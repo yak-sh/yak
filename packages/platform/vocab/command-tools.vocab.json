@@ -1,0 +1,73 @@
+{
+  "$id": "urn:uuid:abd0f76f-4fb3-4bbb-add1-30a58e8fa06c",
+  "$vocabulary": {
+    "https://yak.sh/vocab/core": true
+  },
+  "title": "Command tools",
+  "$defs": {
+    "commands": {
+      "title": "List commands",
+      "step": {
+        "doing": "Looking at what %{app} can do…",
+        "done": "Looked at what %{app} can do",
+        "icon": "list",
+        "by": {
+          "app": {
+            "": {
+              "doing": "Looking at what your apps can do…",
+              "done": "Looked at what your apps can do"
+            }
+          }
+        }
+      },
+      "description": "The commands yaks apps, connected app services, your MCP servers and your connections offer, with the arguments each one accepts. An app's own commands (the ones its vocab.json declares, and the two every component it holds gets, such as add_recipe and find_recipe) are listed here rather than in this tool list, which is the same for everybody. command runs one of them. Omit app to list all reachable apps, or pass an app slug (space/app if ambiguous), service:<app eid>, mcp:<server eid> or connection:<connection eid>, or a kind alone (mcp:, connection:). A connection offers request, an HTTPS request to its service with its credential added, and a built-in integration's own tools beside it. Apps the person uses as a customer, with no seat in them, are listed by address and command names; name one as app (space/app, for one they have not used yet too) to see what its commands take, and pass that app to command. The result gives each command's address and says whether it reads or writes. Documentation: https://yaks.app/docs/tools.",
+      "tool": true,
+      "readOnly": true,
+      "idempotent": true,
+      "input": {
+        "app": {
+          "type": "string",
+          "description": "one app to ask about: its slug, or <space>/<app> when two of their spaces have an app with that slug; service:<app eid>, mcp:<server eid> or connection:<connection eid> for what you connected, or mcp: or connection: for every one of a kind. Omit for all commands."
+        }
+      }
+    },
+    "command": {
+      "title": "Run a command",
+      "step": {
+        "doing": "Using %{app}…",
+        "done": "Used %{app}",
+        "icon": "run"
+      },
+      "description": "Run a command: name it and pass its arguments as args, exactly as commands lists them. Set app to the listed address for a connected service, MCP server or connection, or when two apps declare the same name. To call a service's API through a connection, name request and set app to its connection:<connection eid> address from commands. What an MCP server or a connection answers is outside words. MCP tools use your own connection and may ask you to sign in. App commands run through the app's ordinary API endpoints as the person calling it, so it can do what they could do on the page and never more. To undo whatever it wrote: store_restore, to the moment just before it ran. Returns the command result from the app. Its description in commands says what it does; restoring data cannot undo an external effect such as an email or payment. Documentation: https://yaks.app/docs/tools.",
+      "guessed": [
+        "api_call",
+        "call_api",
+        "http_request",
+        "fetch",
+        "request",
+        "run_command"
+      ],
+      "tool": true,
+      "destructive": true,
+      "openWorld": true,
+      "input": {
+        "name": {
+          "type": "string",
+          "description": "the command name, as commands lists it, e.g. add_recipe"
+        },
+        "app": {
+          "type": "string",
+          "description": "the app whose command it is: its slug, or <space>/<app> when two spaces have that slug. For a connected service, pass the service:<app eid> or mcp:<server eid> address from commands."
+        },
+        "args": {
+          "type": "object",
+          "description": "the command's own arguments, as commands lists them",
+          "additionalProperties": true
+        }
+      },
+      "required": [
+        "name"
+      ]
+    }
+  }
+}

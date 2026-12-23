@@ -1667,9 +1667,15 @@ importers:
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph
+      '@yaks/id':
+        specifier: 0.2.43
+        version: link:../id
       '@yaks/process':
         specifier: 0.2.43
         version: link:../process
+      '@yaks/tools':
+        specifier: 0.2.43
+        version: link:../tools
       '@yaks/vocab':
         specifier: 0.2.43
         version: link:../vocab

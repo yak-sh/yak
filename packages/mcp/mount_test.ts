@@ -1029,3 +1029,14 @@ test('a modern resource read is answered in JSON, refused in its own words, and 
     await client.close()
   }
 })
+
+test('a call already parsed by its outer door does not read the body again', async () => {
+  let message = { jsonrpc: '2.0', id: 13, method: 'ping' }
+  let request = post(message)
+  assertEquals(await request.json(), message)
+  assertEquals(await (await emptyDoor.parsed(request, message)).json(), {
+    jsonrpc: '2.0',
+    id: 13,
+    result: {},
+  })
+})

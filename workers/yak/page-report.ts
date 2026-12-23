@@ -19,7 +19,7 @@
 import { type Break, door, flood, pageAttempt } from '@yaks/tracker/report'
 import { caught, defect, trailed } from '@yaks/workerd/defects'
 import { apex, type Host } from '@yaks/platform/host'
-import { refusal } from './unseen.ts'
+import { refusal } from '@yaks/tracker/unseen'
 import { reportInteractions } from '@yaks/platform/interaction-report'
 import { INTERACTION_PATH } from '@yaks/timing/interaction'
 import { isPerson } from '@yaks/platform/visitor'

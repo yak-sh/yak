@@ -4,7 +4,7 @@ import { mint } from '@yaks/graph'
 import { equal, ok, test } from '@yaks/testing'
 import { connector, fresh, letter, meta, seed, unique } from './probe.ts'
 import { INTERNAL } from './mail-config.ts'
-import { countedIn, KEPT } from './refusals.ts'
+import { countedIn, KEPT } from '@yaks/tracker/refusals'
 import { Wire } from './stream.ts'
 import { state } from './testing.ts'
 

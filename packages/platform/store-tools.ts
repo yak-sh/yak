@@ -8,6 +8,7 @@ import type { Runs } from '@yaks/graph/tools'
 import { USES } from '@yaks/connections/identity'
 import { refuse, text } from '@yaks/tools/arguments'
 import { addressOf, bindingOf, comp, held } from './attached.ts'
+import { type Loading, loading } from './store-load-tool.ts'
 import { logRuns } from './store-log-tools.ts'
 import { merged } from './store-merge-tool.ts'
 import { type Reaching, saying } from './tool-reach.ts'
@@ -16,7 +17,10 @@ let NAME = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/
 
 /** The implementations of the tools ./vocab/store-tools.vocab.json
  * declares. */
-export let runs = (_host: unknown, { reach }: Reaching): Runs => ({
+export let runs = (
+  _host: unknown,
+  { reach }: { reach: Reaching['reach'] & Loading },
+): Runs => ({
   store_attach: async (call) => {
     let args = argsOf(call)
     let { space, app, who } = await reach.app(args)
@@ -54,5 +58,6 @@ export let runs = (_host: unknown, { reach }: Reaching): Runs => ({
   },
 
   store_merge: merged(reach),
+  store_load: loading(reach),
   ...logRuns(reach),
 })

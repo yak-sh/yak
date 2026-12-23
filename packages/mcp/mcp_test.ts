@@ -966,3 +966,17 @@ test('a mistyped apply option refuses the batch instead of committing it', async
   assert(text(out).includes('check'))
   assertEquals(await g.read('.doc.title="Must not land"&*'), [])
 })
+
+test('a published graph_apply call can create an entity without naming it', async () => {
+  let reply = result(
+    await called(oldClient, 'graph_apply', {
+      entities: [{ book: { price: 17 } }],
+    }),
+  )
+  let [made] = bundles(reply)
+  assertEquals(made.book, { price: 17 })
+  assertEquals(
+    (await oldList.read('.book.price=17'))[0].entity.eid,
+    made.entity.eid,
+  )
+})

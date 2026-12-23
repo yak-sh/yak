@@ -237,7 +237,7 @@ tokens, reasoning included, unless `sending.tokens` says more: an answer over
 many rows needs it, and an ask that ran out before writing fails its build.
 On yaks.app a builder spends the account's one budget (M-42105) through the
 store's session runner (workers/yak/builders.ts, models.ts), which is why only
-app editors may write one (workers/yak/public/docs/models.md, "Build from stored
+app editors may write one (plugins/yaks-app/public/docs/models.md, "Build from stored
 rows"). A sample's cost times the rows the query matches is what letting it
 loose will cost.
 

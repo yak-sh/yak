@@ -6,8 +6,8 @@ import { refuse } from '@yaks/api'
 import { loadVocab } from '@yaks/vocab'
 import { ram } from '@yaks/ram'
 import { answered } from '@yaks/platform/meta'
-import { mistaken } from './mistake.ts'
-import { breaks, folds, line, type Seen } from './unseen.ts'
+import { mistaken } from '@yaks/tracker/mistake'
+import { breaks, folds, line, type Seen } from '@yaks/tracker/unseen'
 import type { App } from '@yaks/platform/directory-types'
 
 let words = loadVocab([{

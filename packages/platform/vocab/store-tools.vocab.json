@@ -312,6 +312,54 @@
         "app",
         "of"
       ]
+    },
+    "store_load": {
+      "tool": true,
+      "destructive": true,
+      "title": "Load a data file into the store",
+      "step": {
+        "doing": "Loading data into %{app}…",
+        "done": "Loaded data into %{app}",
+        "icon": "upload"
+      },
+      "description": "Write a data file the app already contains into the app's store, now. path is a file (data/cities.json) or a folder, loading every *.json and *.csv under it. A JSON file holds a list of bundles, as seed.json and graph_apply take: [{\"entity\": {\"eid\": \"$a\"}, \"doc\": {\"title\": \"…\"}}]. For a CSV, `as` names the component a row becomes: as: \"city\" with headers name,country writes city{name, country} per row, converted to the types vocab.json declares (an object or array cell is JSON); `title` and `body` columns go into doc, and an `id` (or `alias`) column becomes alias{name}. map {\"Serves how many\": \"serves\"} renames a header. A header matching no property, or a cell that will not convert, is refused, naming the row and header. Files load in one transaction, in filename order, so an alias made in one file resolves in the next; a refused bundle writes nothing, and the refusal names the file and entry. A load over 2000 entities or 1.9 MB is written in parts of that size, each its own all-or-nothing transaction, where an alias resolves only within its part unless it carries alias: {name}. A refused part leaves the parts before it written, and a call writing for a minute stops between parts; either way the answer names the part: to pass to go on. Unlike a seed it is not once-only: each call patches and adds as the caller, with the caller's attribution, deletes included ($delete: true or tombstone: {}), as the store's access rules allow. A bundle naming an eid patches that row; one naming a $alias creates a new entity each run unless it carries alias: {name: \"…\"}, which resolves to the entity holding that name, so loading twice patches instead of copying, and the name works anywhere an eid does. A large dataset need not be typed into a call: app_files op: fetch downloads it into the app for store_load, or a machine that can reach the app POSTs it as NDJSON to its ./api/apply with a grant token. Returns the entities written and the source filenames (a file count past six). To undo: store_restore, to a moment just before the load. Documentation: https://yaks.app/docs/store.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string",
+          "description": "the file to load (data/cities.json, data/cities.csv) or a folder, which loads every *.json and *.csv under it"
+        },
+        "as": {
+          "type": "string",
+          "description": "for a CSV: the component one row becomes, \"city\", or a platform component such as \"task\". Its properties are the headers"
+        },
+        "map": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "headers that do not match a property, renamed: {\"Serves how many\": \"serves\"}. A header that already matches needs no entry"
+        },
+        "part": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991,
+          "description": "where a load written in parts goes on, counting from 1: the part an earlier answer named. Leave it out to start at the beginning"
+        },
+        "draft": {
+          "type": "string",
+          "description": "the id of the draft the file is read from; left out, this conversation's own draft over the live files"
+        }
+      },
+      "required": [
+        "app",
+        "path"
+      ]
     }
   }
 }

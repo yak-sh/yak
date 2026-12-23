@@ -310,7 +310,7 @@ Each venture's voice (yaks.app's is "soft and friendly", in
 - **The one-liner:** the venture's own (yaks.app: M-37845's "The pitch
   today"), used as it stands until a better line replaces every copy.
 - **What the product does:** the guide pages and the code. For yaks.app that's
-  `workers/yak/public/docs`, and the features the home page names are each
+  `plugins/yaks-app/public/docs`, and the features the home page names are each
   backed there.
 - **Who and how much:** `business-model` for audience, pricing and growth; the
   venture's skill for its plans and pages.

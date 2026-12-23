@@ -28,17 +28,8 @@ import { r2RawObjects } from './lib/objects.ts'
 import { branches, branchWords } from './preview.ts'
 import { type Who } from './session.ts'
 import { vouched } from '@yaks/platform/caller'
-import {
-  APP,
-  type Args,
-  type Ctx,
-  inApp,
-  type Out,
-  runOf,
-  SPACE,
-} from './tool.ts'
-import { refuse, str } from '@yaks/tools/arguments'
-import type { Row } from './tool-words.ts'
+import { type Args, type Ctx, inApp, type Out } from './tool.ts'
+import { refuse } from '@yaks/tools/arguments'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { anew, drafting, draftsOf, NEW, selecting } from './written.ts'
 import { configured } from '@yaks/platform/app-worker-config'
@@ -290,38 +281,7 @@ ${message}`
   return said
 }
 
-export let appTest: Row = {
-  name: 'app_test',
-  destructive: false,
-  role: 'editor',
-  input: {
-    type: 'object',
-    properties: {
-      space: SPACE,
-      app: APP,
-      draft: str(
-        "An open draft id, or 'new' to select the live files. Omit to use this conversation's draft if it has one, otherwise live.",
-      ),
-      paths: {
-        type: 'array',
-        items: { type: 'string' },
-        description:
-          'Use app-relative paths present in the selected draft or live files. Omit to run all test files.',
-      },
-    },
-    required: ['app'],
-  },
-  outlasts: (args, ctx) => ({
-    key: runOf(args, ctx),
-    progress: 'The app tests are still running.',
-  }),
-  run: (ctx, args) => tested(ctx, args),
-  // A run only reads the files and tests on a branch it drops, so one a
-  // restart interrupted is run again rather than left without outcomes.
-  recover: (ctx, args) => tested(ctx, args),
-}
-
-let tested = async (ctx: Ctx, args: Args): Promise<Out> => {
+export let tested = async (ctx: Ctx, args: Args): Promise<Out> => {
   if (!ctx.env.CODE_MODE) {
     throw refuse('unavailable', 'The app test runner is unavailable')
   }

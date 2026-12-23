@@ -1,22 +1,21 @@
-import { jqRegex } from '@yaks/context/result'
-import { argsOf, type Bundle, type Graph, type Tool } from '@yaks/graph'
-import { valued } from '@yaks/tools/value'
-import { KEPT, PATIENCE } from '@yaks/tools/outlast'
+import type { Bundle, Graph, Tool } from '@yaks/graph'
+import { aimed } from '@yaks/platform/aim'
+import { loadTools } from '@yaks/graph/tools'
+import { docs } from '@yaks/context/result-tools-vocab'
+import { runs, slots } from '@yaks/context/tools'
+import { slotted } from '@yaks/vocab/tools'
 import { CallError } from '@yaks/tools/errors'
 import { resultDoor } from './build-door.ts'
 import { opened } from './anon.ts'
-import { queryResult } from './result-query.ts'
+import { queryResult } from '@yaks/context/result-query'
 import { resultOf } from './outlast.ts'
-import { keepResult, missingResult, readResult, unheld } from './results.ts'
 import {
-  apart,
-  APP,
-  type Args,
-  type Ctx,
-  inSpace,
-  SPACE,
-  timedFor,
-} from './tool.ts'
+  keepResult,
+  missingResult,
+  readResult,
+  unheld,
+} from '@yaks/context/kept-result'
+import { apart, type Args, type Ctx, inSpace, timedFor } from './tool.ts'
 
 /** A running Operator already stands inside the space's durable graph. */
 export type ResultHost = { graph: Graph; person: string; space: string }
@@ -144,100 +143,36 @@ export let resultStore = (ctx: Ctx, args: Args = {}, local?: ResultHost) => {
     query: async (id: string, query: string, source: Bundle) =>
       local
         ? await within(
-          () => queryResult(local.graph, id, query, source, local.person),
+          () => queryResult(local.graph, id, query, local.person),
           () => unheld(id),
         )
         : await door('query', { id, query, source: source.entity.eid }),
   }
 }
 
-export let resultTools = (ctx: Ctx, local?: ResultHost): Tool[] => [{
-  name: 'result_query',
-  title: 'Query kept result',
-  step: {
-    doing: 'Looking through an earlier answer…',
-    done: 'Looked through an earlier answer',
-    icon: 'look',
-  },
-  description: 'Run a jq filter against a complete tool result kept by id in ' +
-    'this space. The filter runs on the whole kept answer, not on its rows: ' +
-    'a graph answer is {"result": [rows]}, so .result[:3] gives the first ' +
-    'three rows, where .[:3] fails. Custom tool answers keep their exact ' +
-    'data under .structuredContent, with text in .content; a kept query ' +
-    'output is {"values": [...]}. Follow the shape.path in the saved ' +
-    'result summary. Returns {values: [...]} for the jq output stream. ' +
-    'Supports select, map, slices, projections, ' +
-    'sort_by, group_by, length and other jq filters. Large query outputs are ' +
-    'kept again with an id and preview. code_mode can also await results.read(id).',
-  inputSchema: {
-    type: 'object',
-    properties: {
-      space: SPACE,
-      app: APP,
-      scope: {
-        type: 'string',
-        enum: ['catalogue'],
-        description:
-          'Use catalogue for a kept result from an anonymous public directory tool, as its summary indicates.',
+/** The result tools as seen by the same caller that retained their answers. */
+export let resultTools = (ctx: Ctx, local?: ResultHost): Tool[] =>
+  loadTools(
+    docs.map(aimed),
+    runs(undefined, {
+      reach: {
+        query: (args, call) =>
+          resultStore(ctx, args, local).query(
+            String(args.id),
+            String(args.query),
+            call,
+          ),
+        wait: (handle, call) =>
+          resultOf(
+            ctx.env.OUTLAST,
+            ctx.env.SESSION_SECRET,
+            handle,
+            ctx.person,
+            ctx.who,
+            call.entity.eid,
+            timedFor(ctx, call.entity.eid),
+            ctx.env.CLOCK,
+          ),
       },
-      id: { type: 'string', description: 'The kept result entity id.' },
-      query: {
-        type: 'string',
-        description:
-          'A jq filter, for example .result[:3] | map(.entity.eid). ' +
-          jqRegex,
-      },
-    },
-    required: ['id', 'query'],
-    additionalProperties: false,
-  },
-  outputSchema: { type: 'object' },
-  readOnly: true,
-  run: async (call) => {
-    let args = argsOf(call)
-    return [valued(
-      call,
-      await resultStore(ctx, args, local).query(
-        String(args.id),
-        String(args.query),
-        call,
-      ),
-    )]
-  },
-}, {
-  name: 'result_wait',
-  title: 'Get a pending tool result',
-  description:
-    'Get the answer to a tool call that said it is still running, by the ' +
-    `result_handle in the pending reply's first JSON block and structuredContent. It waits up to ${
-      PATIENCE / 1000
-    } seconds for the answer, so call ` +
-    'it at once, without waiting first; if the call is still running then, ' +
-    'call result_wait again with the same handle. The same handle can ' +
-    `retrieve a completed answer for ${
-      KEPT / 60_000
-    } minutes without running the tool again.`,
-  inputSchema: {
-    type: 'object',
-    properties: {
-      result_handle: {
-        type: 'string',
-        description: 'the result_handle of the pending reply',
-      },
-    },
-    required: ['result_handle'],
-    additionalProperties: false,
-  },
-  readOnly: true,
-  run: (call) =>
-    resultOf(
-      ctx.env.OUTLAST,
-      ctx.env.SESSION_SECRET,
-      String(argsOf(call).result_handle),
-      ctx.person,
-      ctx.who,
-      call.entity.eid,
-      timedFor(ctx, call.entity.eid),
-      ctx.env.CLOCK,
-    ),
-}]
+    }),
+  ).map((tool) => slotted(tool, slots))

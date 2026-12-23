@@ -9,7 +9,8 @@ import type { Who } from './session.ts'
 import { elapsed, recall, writing } from '@yaks/workerd/hops'
 import { platform } from '@yaks/tracker/remote'
 import { metBy } from '@yaks/tracker/met'
-import { repairMessages, reportId } from '@yaks/platform/app-recovery'
+import { repairMessages } from '@yaks/platform/app-recovery'
+import { reportId } from '@yaks/tracker/app-hit'
 import { caught } from '@yaks/workerd/defects'
 
 /** One decoded tracker request. The transport owns credentials, HTTP and its deadline. */

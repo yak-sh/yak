@@ -39,11 +39,11 @@ import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { CallError } from '@yaks/tools/errors'
 import { read } from '@yaks/yaml'
-import { type Sheet, sheet, type Sown } from '@yaks/platform/csv'
+import { type Sheet, sheet, type Sown } from './csv.ts'
 import { refuse } from '@yaks/tools/arguments'
-import { seedy } from '@yaks/platform/files'
+import { seedy } from './files.ts'
 import { Pending } from '@yaks/api/log'
-import { CARRIES, cut, PART } from '@yaks/platform/parts'
+import { CARRIES, cut, PART } from './parts.ts'
 
 /** What a seed is written in: YAML first — the warm path (M-34605) — then
  * JSON, which YAML reads anyway, and a spreadsheet (@yaks/platform/csv). */
@@ -52,7 +52,7 @@ let DATA = ['.yml', '.json', '.csv']
 /** Whether `file` is one a load `path` names: the file itself, or any `*.json`
  * or `*.csv` under it when the path is a folder. A path naming something that
  * is neither still matches, and the parser refuses it in its own name. */
-export let asked = (path: string, file: string) => {
+export let asked = (path: string, file: string): boolean => {
   let p = path.replace(/^\/+|\/+$/g, '')
   return p != '' &&
     (file == p ||
@@ -68,7 +68,7 @@ export type Text = { path: string; text: string }
 export type { Sown }
 
 /** A bundle's place, as a refusal names it. */
-export let at = (one: Sown) => `${one.file}[${one.index}]`
+export let at = (one: Sown): string => `${one.file}[${one.index}]`
 
 let SHAPE = 'Use a top-level array of graph bundles in JSON or YAML. ' +
   'For example, [{"entity":{"eid":"$note"},"doc":{"title":"Welcome"}}].'
@@ -228,7 +228,7 @@ export let load = async (all: Sown[], apply: Applying): Promise<Sown[]> => {
 /** How long one call goes on writing parts: the wait a tool call is given
  * elsewhere on the platform (sandbox_wait). A load that outlasts it stops
  * between parts and says where it goes on. */
-export let STINT = 60_000
+export let STINT: number = 60_000
 
 /** What a call wrote of a load cut into parts: the bundles, and the last part
  * written, counting from 1. */
@@ -241,7 +241,7 @@ export type Wrote = { wrote: Sown[]; last: number }
  * span(1, 3) // 'parts 1–3'
  * ```
  */
-export let span = (from: number, last: number) =>
+export let span = (from: number, last: number): string =>
   from == last ? `part ${from}` : `parts ${from}–${last}`
 
 /**

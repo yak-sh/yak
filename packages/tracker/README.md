@@ -26,6 +26,18 @@ resolved.
 [@yaks/vocab](../vocab)'s, and [effect](../effects/README.md) is
 [@yaks/effects](../effects)'s.
 
+## Hosted app failures and tool refusals
+
+`@yaks/tracker/app-report` submits an app occurrence to a supplied sink and,
+when the failure could be the platform's, submits a separate platform copy.
+`@yaks/tracker/app-errors` reads and marks occurrences through caller-admitted
+stores. `@yaks/tracker/unseen` formats the resulting occurrences and interprets
+archive selections without accessing a store.
+
+`@yaks/tracker/refusals` records tool refusals separately from bugs. It removes
+argument values from messages, groups occurrences, and atomically writes a
+host-supplied report letter with the marks that prevent double counting.
+
 ## From a report to a resolved bug
 
 This example reports a failure into a spool held in memory, admits it, groups

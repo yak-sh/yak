@@ -5,7 +5,7 @@
 // the app's store — is serving_test.ts and report_test.ts.
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
-import { folds, line, named, past, unseenBlock } from './unseen.ts'
+import { folds, line, named, past, unseenBlock } from '@yaks/tracker/unseen'
 
 let E = 'e0000000-0000-4000-8000-00000000000e'
 

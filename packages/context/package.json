@@ -5,7 +5,11 @@
   "exports": {
     ".": "./mod.ts",
     "./host": "./host.ts",
+    "./kept-result": "./kept-result.ts",
     "./result": "./result.ts",
+    "./result-query": "./result-query.ts",
+    "./result-tools-vocab": "./result-tools-vocab.ts",
+    "./tools": "./tools.ts",
     "./vocab": "./vocab.ts"
   },
   "runs": {
@@ -22,7 +26,9 @@
     "@gabrielbryk/jq-ts": "1.7.0",
     "@yaks/file": "0.2.43",
     "@yaks/graph": "0.2.43",
+    "@yaks/id": "0.2.43",
     "@yaks/process": "0.2.43",
+    "@yaks/tools": "0.2.43",
     "@yaks/vocab": "0.2.43"
   },
   "devDependencies": {

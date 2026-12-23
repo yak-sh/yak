@@ -138,7 +138,7 @@ a page draws its first map, and the few rules it needs are put in the page then,
 with the frame's, as one `<style>`.
 
 Apps name it `"@yaks/maps": "platform"` in package.json; yaks.app's guide page
-is workers/yak/public/docs/maps.md.
+is plugins/yaks-app/public/docs/maps.md.
 
 `directions(at)` is the directions link `<Place>` shows:
 

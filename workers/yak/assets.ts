@@ -46,6 +46,8 @@ import { nativeLooks } from '@yaks/platform/skin-assets'
 import { operatorChatScript } from '../../packages/platform/operator-chat-asset.ts'
 import { kit } from './sheet-assets.ts'
 import { SHEETS } from './ui-guide.ts'
+import { AGENT, MARKDOWN } from '../../plugins/yaks-app/docs.ts'
+import { docFile } from '../../plugins/yaks-app/files.ts'
 import { pageDocs } from './operator-words.ts'
 import { SHARED } from './page-imports.ts'
 import {
@@ -92,6 +94,10 @@ let paged = { external }
 let operator = { external, split: 'operator' }
 /** The files of the site but those it draws (`drawn`). */
 export let ASSETS: Asset[] = [
+  ...[...MARKDOWN, `${AGENT.path}.md`].map((path) => ({
+    name: path.slice(1),
+    file: docFile(path),
+  })),
   { name: '_client.js', bundle: of('@yaks/platform/client'), named: true },
   { name: '_operator-chat.js', body: operatorChatScript },
   ...Object.values(CLIENT_MODULES).map((name) => ({
@@ -516,9 +522,9 @@ export let drawn = async (): Promise<Asset[]> => {
     import('./site/mod.ts'),
     import('./operator-store.ts'),
     kit(),
-    import('./docs.ts'),
+    import('../../plugins/yaks-app/docs.ts'),
   ])
-  let markdown = (file: string) => Deno.readTextFile(here(`./public${file}`))
+  let markdown = (file: string) => Deno.readTextFile(docFile(file))
   return [
     {
       name: '_words.js',
@@ -542,7 +548,7 @@ export let drawn = async (): Promise<Asset[]> => {
  * kit behind. */
 export let build = async (to = here('./public/').pathname) =>
   write(to, [...ASSETS, ...await drawn()], {
-    fresh: ['_ui', '_docs'],
+    fresh: ['_ui', '_docs', 'docs'],
     sheet: publishedStyle,
   })
 

@@ -15,7 +15,14 @@ import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { doorOf } from '@yaks/platform/door'
 import { Store } from './graph.ts'
 import { state } from './testing.ts'
-import { mark, moment, oldest, putBack, recorded, WINDOW } from './recover.ts'
+import {
+  mark,
+  moment,
+  oldest,
+  putBack,
+  recorded,
+  WINDOW,
+} from '@yaks/platform/store-recovery'
 
 let DAY = 24 * 60 * 60_000
 let NOW = Date.parse('2026-09-06T14:20:00Z')

@@ -31,7 +31,6 @@ import {
   page,
   pictured,
   reputing,
-  said,
   screenshot,
   searched,
   settled,
@@ -43,6 +42,7 @@ import {
   ticketed,
   unlike,
 } from './gallery.ts'
+import { said } from '@yaks/platform/gallery-listings'
 import { token } from '@yaks/graph'
 import { reputed, standing } from './gallery-row.ts'
 import { DEMOS } from './demos.ts'

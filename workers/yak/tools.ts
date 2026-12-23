@@ -1,4 +1,14 @@
+export { writesFiles } from '@yaks/platform/file-operation'
+import { appDeclarations, fileInputs } from '@yaks/platform/app-tools-vocab'
+import { toolsSaid } from '@yaks/vocab/tools'
 import { token } from '@yaks/graph/sha256'
+import {
+  forgotten,
+  fresh,
+  lost,
+  slug,
+  titled,
+} from '@yaks/platform/address-arguments'
 import { offerRefusal } from '@yaks/platform/offer'
 import { an } from '@yaks/member/seats'
 import { appRoleRows } from './directory.ts'
@@ -11,13 +21,7 @@ import { permit } from './newcomer.ts'
 import { hostedFeedback } from './feedback.ts'
 import { toBase64 } from '@yaks/fp'
 import { decodeHTML } from 'entities'
-import {
-  appTest,
-  gated,
-  suiteRan,
-  type Tests,
-  testsLanded,
-} from './app-test.ts'
+import { gated, suiteRan, tested, type Tests, testsLanded } from './app-test.ts'
 import { FILE_BYTES } from '@yaks/code-mode'
 import { groupBy, lanes, size } from '@yaks/fp'
 import { type LinkRewriter, pageLinks } from '@yaks/platform/page-links'
@@ -126,16 +130,12 @@ import {
   livesIn,
   meant,
   stated,
-  teach,
   unsaid,
   unwritten,
-  wordsOf,
 } from './vocab.ts'
 import {
-  EXAMPLE,
   type Join,
   joinErrors,
-  joinSchema,
   repairManifest,
   VOCABS,
   withoutJoin,
@@ -143,7 +143,6 @@ import {
 import { commandsOf } from '@yaks/platform/app-commands'
 import { mode, reads } from '@yaks/member'
 import type { PropSchema, VocabDoc } from '@yaks/vocab'
-import type { Props, Sheet } from '@yaks/platform/csv'
 import {
   mimeOf,
   prefixOf,
@@ -152,7 +151,7 @@ import {
   warm,
   whereIn,
 } from './files.ts'
-import { entryPages, NOTES_LIMIT, seedy } from '@yaks/platform/files'
+import { entryPages, seedy } from '@yaks/platform/files'
 import { linkFor, seeding as seedsMoved } from '@yaks/platform/preview'
 import { glance, perusal, peruse } from './files_read.ts'
 import { drawn, ICON_SVG } from './raster.ts'
@@ -165,7 +164,6 @@ import {
   type Directory,
   directory,
   draftStore,
-  folded,
   handle,
   homing,
   installOf,
@@ -178,12 +176,9 @@ import {
   NO_UPTAKE,
   ranked,
   RESERVED,
-  stamp,
-  TITLE,
-  unspaced,
   url,
 } from './directory.ts'
-import { chatAccess, chatArgument } from '@yaks/platform/space-apps'
+import { chatAccess } from '@yaks/platform/space-apps'
 import type {
   Access,
   App,
@@ -207,54 +202,30 @@ import {
   vetted,
 } from '@yaks/platform/installs'
 import { fromPreview, kitSaid, unbranched, watching } from './preview.ts'
-import { tools as previewTools } from './preview-tools.ts'
 import { DEMO, demonstrate, ours } from './gallery-demo.ts'
 import * as shared from './shared-skill.ts'
 import { overBudget } from '@yaks/platform/directory-pages'
 import { appFolder, landed, listing, sandboxPath } from './ship.ts'
-import { commandListing, runCommand, viewsMoved } from './declared.ts'
-// A whole store put back to a moment (T-34507) — the data half of what
-// app_rollback does for an app's files.
-import {
-  mark,
-  moment,
-  oldest,
-  putBack,
-  recorded,
-  type Restorable,
-} from './recover.ts'
-import { withdrew } from './withdrawn.ts'
-import { operatorRecovery } from './build-door.ts'
+import { viewsMoved } from './declared.ts'
 import { metaOf } from '@yaks/platform/meta'
 // Only functions, and only ever called: tools.ts and standing.ts are a
 // cycle through declared.ts, so nothing from there may be read while this
 // module's own body runs.
-import { appEntry, commandLine, tooLong } from './standing.ts'
+import { tooLong } from './standing.ts'
 import { installWarning } from './installed-icons.ts'
 import { listable } from './shelf.ts'
 import { meta } from './speaks.ts'
 import {
-  doomed,
-  door,
-  keeping,
-  kept as inTrash,
-  letter,
-  naming,
-  nobodys,
-  refused,
   restoredAddress,
   restoredWords,
   sharedWords,
-  ticket,
   trash,
   trashedApp,
-  trashSpace,
   untrash,
-  untrashSpace,
 } from './erase.ts'
-import { subdomainBox, subdomainMail } from './space-mail.ts'
+import { subdomainBox } from './space-mail.ts'
 import { bound, type Env } from './env.ts'
-import { addressed as sourceAt, integrationEid } from '@yaks/connections'
+import { integrationEid } from '@yaks/connections'
 // The gallery is its own part (gallery.ts): the two stamps, the letter that
 // carries the decision, and the listing every door here reads.
 import {
@@ -269,7 +240,6 @@ import {
   pictureOf,
   review as reviewCode,
   saying,
-  searched,
   submission as gallerySubmission,
   submit as submitGallery,
   ticket as ticketFor,
@@ -277,60 +247,31 @@ import {
 } from './gallery.ts'
 import { reputation, reputed, standing as onGallery } from './gallery-row.ts'
 import type { Caller } from './asking.ts'
-import { mail } from './mail.ts'
 import { requested } from './confirm.ts'
-import { NARROW, PAGES, uriOf, whole } from './guide.ts'
-import {
-  EITHER,
-  NO_ARGS,
-  PUBLIC,
-  publics,
-  servedGuideText,
-  what,
-} from './preauth.ts'
+import { NARROW } from '../../plugins/yaks-app/guide.ts'
+import { EITHER, NO_ARGS, PUBLIC, publics, what } from './preauth.ts'
 import { BUDGET, paid, seconds, spending, workbench } from './sandbox.ts'
 import { CWD, TIMEOUT } from '@yaks/sandbox/cloudflare'
-import {
-  attachmentBytes,
-  attachmentStream,
-  attachmentText,
-} from './attachments.ts'
-import { logoAt, logoBase64, logoed } from './logo.ts'
+import { attachmentBytes } from './attachments.ts'
 import {
   machineDeclared,
   machineTools,
   shellReceipt,
 } from '@yaks/machine/tools'
-import {
-  backTo as sellingAt,
-  connect,
-  disconnect,
-  linkable,
-  platformFee,
-  refusedSell,
-  selling,
-} from './sell.ts'
+import { platformFee, selling } from './sell.ts'
 import { rate } from '@yaks/platform/fee'
-import {
-  payments,
-  plans,
-  shareDonationAccount,
-  via as paymentProvider,
-} from './payments.ts'
-import { donationsOf } from '@yaks/platform/donation-loans'
+import { payments, plans } from './payments.ts'
 import { billedTo } from '@yaks/platform/billing'
-import { PRICE, pricing, refusedPrice } from '@yaks/platform/pricing'
+import { pricing, refusedPrice } from '@yaks/platform/pricing'
 import { owing, Unbought } from '@yaks/platform/purchases'
-import { amount, INTERVALS, perUnit, priceTag } from '@yaks/platform/price'
-import { pair } from './screen.ts'
+import { amount, perUnit, priceTag } from '@yaks/platform/price'
 import { appStarter } from '@yaks/platform/app-starter'
 import { withoutKit } from '@yaks/platform/toolkit'
-import { TOOLKIT } from './content.ts'
-import { mailFrom } from '@yaks/platform/host'
-import { spaceHost, url as hostUrl } from '@yaks/platform/host'
+import { TOOLKIT } from '../../plugins/yaks-app/content.ts'
+import { spaceHost } from '@yaks/platform/host'
 import { pageAt, styleGuideRead } from '@yaks/platform/routes'
-import { fileAppMatches, SLUG } from '@yaks/platform/names'
-import { fileOperation } from '@yaks/platform/file-operation'
+import { fileAppMatches } from '@yaks/platform/names'
+import { fileOperation, writesFiles } from '@yaks/platform/file-operation'
 import { globs, platformPath } from './router.ts'
 import { vocabAt } from './reach.ts'
 import {
@@ -351,18 +292,10 @@ import { type Clock, clock } from './timing.ts'
 import { ACCEPTED } from '@yaks/platform/door'
 import { type Edit, patching } from '@yaks/platform/app-patch'
 import { type Door } from '@yaks/durable-object/door'
-import {
-  asked,
-  loaded,
-  loadParts,
-  parts,
-  sow,
-  type Sown,
-  span,
-  type Text,
-} from './seed.ts'
+import { sow, type Sown, type Text } from '@yaks/platform/seed'
 import { said as sentence } from '@yaks/api/log'
-import { archive, countedIn, folds, line, serve } from './unseen.ts'
+import { folds, line } from '@yaks/tracker/unseen'
+import { archive, countedIn, serve } from './unseen.ts'
 import { scheduleUse, start } from './used.ts'
 import { countedSpend } from './meter.ts'
 import { count } from '@yaks/text/money'
@@ -370,22 +303,13 @@ import {
   appsFull,
   billing,
   buildPaused,
-  extraSaid,
-  FILE_PRICE_SAID,
   gauged,
   type Held,
   heldAloud,
   refusedSpend,
   standingOf,
-  tooManySpaces,
 } from '@yaks/platform/standing'
-import { paid as paying } from '@yaks/platform/plans'
-import {
-  monthOf,
-  requestUnits,
-  VISITOR_CALLS,
-  VISITORS,
-} from '@yaks/platform/meter'
+import { monthOf, requestUnits } from '@yaks/platform/meter'
 import { holding } from './held.ts'
 import { aloud, peopleOwned, shown } from './people.ts'
 import {
@@ -410,9 +334,7 @@ import {
   backTo,
   changeNote,
   crossed,
-  deployedOver,
   type Files,
-  indented,
   KEEP,
   LOCK,
   noFile,
@@ -451,7 +373,6 @@ import {
   type DraftTarget,
   fanned,
   goingBack,
-  guessed,
   history,
   keptFile,
   modifying,
@@ -477,7 +398,6 @@ import {
   accounted,
   admin,
   apart,
-  APP,
   type Args,
   byCaller,
   type Ctx,
@@ -487,7 +407,6 @@ import {
   inSpace,
   noApp,
   type Out,
-  owns,
   ownSpace,
   reacquire,
   renew,
@@ -495,7 +414,6 @@ import {
   seatIn,
   type Shape,
   SPACE,
-  spaceBin,
   spaceRestoreHint,
   type Tool,
 } from './tool.ts'
@@ -589,30 +507,6 @@ let whoami = async (ctx: Ctx) => {
     `${who.until ? `, until ${new Date(who.until * 1000).toISOString()}` : ''}.`
 }
 
-// What an app lets someone who is not a member do with its data (T-32504).
-// The person's agent picks it from their ask, which is why the words are the
-// ask and not the mechanism.
-let ACCESS = {
-  type: 'string',
-  enum: [...MODES],
-  description:
-    'Private apps are readable by members. Public apps are readable by ' +
-    'anyone with the link. Open apps also let anyone with the link add data ' +
-    'and change what they added. Friends apps also let confirmed friends of ' +
-    'a space owner read. Writing requires a writer role unless the app is open.',
-}
-
-// One file of a write, as `files` and each of `drafts` list them.
-let FILE = {
-  type: 'object',
-  properties: {
-    path: str('path relative to the app root'),
-    content: str('the file text'),
-    base64: str('the file bytes, base64, instead of content'),
-  },
-  required: ['path'],
-}
-
 // What app_files does to a file, in the order an app is built, and what each
 // takes: the op's schema and its refusal both say them from here.
 let TAKES: Record<string, string> = {
@@ -631,154 +525,6 @@ let OPS = Object.keys(TAKES)
 let DEFAULT_OP = 'A call with app and optional space or draft lists files. ' +
   'Omit op to read by path or paths, write with content or files, or patch with find and replace or edits.'
 
-// app_files' arguments.
-let GALLERY_SUBMISSION = {
-  type: 'object',
-  description:
-    'the gallery submission {eid, asked, version} from the letter, to read its published release',
-  properties: {
-    eid: str('the submitted app eid'),
-    asked: str('the gallery submission timestamp'),
-    version: { type: 'integer', description: 'the submitted release version' },
-  },
-  required: ['eid', 'asked', 'version'],
-}
-
-let FILES_INPUT: Shape = {
-  type: 'object',
-  properties: {
-    space: SPACE,
-    app: str(APP.description + ' A former slug or exact title also works.'),
-    submission: GALLERY_SUBMISSION,
-    allow_missing: {
-      type: 'boolean',
-      description:
-        'For a file list before a first deploy, return missing: true if the app slug is free in the selected space.',
-    },
-    op: {
-      type: 'string',
-      enum: OPS,
-      description: DEFAULT_OP + ' ' +
-        OPS.map((op) => `${op}: ${TAKES[op]}`).join('; '),
-    },
-    draft: str(
-      'Pass an open draft id when several drafts are open, or to choose ' +
-        'the draft to discard or use as the base for drafts. Omit draft ' +
-        "to use this conversation's only current draft or the app's only current draft. " +
-        "Read and history prefer this conversation's most recently edited current draft. " +
-        'If the choice is still ambiguous, op: list shows the live files and draft IDs when the app has a release. ' +
-        'With none current, a read sees the live ' +
-        'files and a write opens a draft. Released or discarded ids are ' +
-        'closed. Use an open id or write without draft if none are open. ' +
-        'Use new to read or list live files, or to start a separate draft from them on a write.',
-    ),
-    message: str(
-      'For op: describe, a short title on the first line, then what changed and why.',
-    ),
-    path: str(
-      'File path relative to the app root, such as index.html. Required ' +
-        'for fetch, delete, history, a one-file write, and a patch without edits. For restore, ' +
-        'leaving path, sha and at out goes back one write: every file ' +
-        "the app's newest write changed returns to what it replaced",
-    ),
-    paths: {
-      type: 'array',
-      items: { type: 'string' },
-      description: 'for read: several paths answered in one call, each ' +
-        'with its SHA-256. With neither path nor paths, read answers ' +
-        'every text file in the app',
-    },
-    content: str('the file text, for write'),
-    encoding: {
-      type: 'string',
-      enum: ['base64'],
-      description:
-        'For read with a single path, return the original bytes in base64 (up to 1 MiB, optionally from offset).',
-    },
-    offset: {
-      type: 'integer',
-      minimum: 0,
-      description:
-        'For a single base64 read, start at this zero-based byte and return up to 1 MiB. Use the returned next_offset to continue.',
-    },
-    base64: str(
-      'the file bytes, base64-encoded, instead of content: for a file ' +
-        'that is not text, such as the .wasm a worker.js imports',
-    ),
-    find: str(
-      'for patch: the exact text to replace, which must appear exactly ' +
-        'once unless all is true',
-    ),
-    all: { type: 'boolean', description: 'for patch: replace every match' },
-    edits: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          path: str('path relative to the app root'),
-          find: str(
-            'the exact text, which must appear once unless all is true',
-          ),
-          replace: str('what goes in its place; empty removes it'),
-          all: {
-            type: 'boolean',
-            description: 'replace every match for this edit',
-          },
-        },
-        required: ['path', 'find', 'replace'],
-      },
-      description: 'for patch: many edits in one call, instead of ' +
-        "path, find and replace, across any of the app's files. They " +
-        'apply in order, all or none, in one write. Send every edit a ' +
-        'change needs as one patch call rather than one call each',
-    },
-    replace: str(
-      'for patch: what goes in its place; the empty string removes the ' +
-        'text',
-    ),
-    url: str(
-      'for fetch: the https URL whose response body is written to ' +
-        'path, which vendors a library into the app without transcribing ' +
-        'it',
-    ),
-    sha: str(
-      'for restore: the SHA-256 content hash of the version to put back, from op ' +
-        'history. With both sha and at left out, the newest is put back',
-    ),
-    at: str(
-      'for restore: put the file back to what it was at this moment, ' +
-        'e.g. 2026-09-06T14:20:00Z',
-    ),
-    files: {
-      type: 'array',
-      items: FILE,
-      description: 'several files to write at once, instead of ' +
-        'path and content: the whole app in one call',
-    },
-    drafts: {
-      type: 'array',
-      minItems: 1,
-      items: {
-        type: 'object',
-        properties: {
-          files: { type: 'array', items: FILE },
-        },
-        required: ['files'],
-      },
-      description: 'for options the person asked to choose between, each a ' +
-        'different approach to their problem, never another look of one ' +
-        'app. Each entry is ' +
-        '{files: [{path, content}, …]} holding its own files, laid over ' +
-        'what files shares. One entry is a plain write. Two to four entries ' +
-        'write separate drafts. More than four is refused. Send at most four ' +
-        'per call and use draft: new on later batches to start from live. ' +
-        'The first lands in the draft the draft argument picks, each ' +
-        'other opens one beside it, and the answer lists their ids.',
-    },
-  },
-  required: ['app'],
-}
-
 // The names a caller that meant `content` sends it under.
 let CONTENTISH = ['contents', 'text', 'body', 'code', 'source', 'html', 'data']
 
@@ -787,7 +533,7 @@ let CONTENTISH = ['contents', 'text', 'body', 'code', 'source', 'html', 'data']
 // then any argument the tool has no use for, since a caller that left the op
 // out has often guessed a name too (`contents` for `content`).
 let opless = (args: Args) => {
-  let stray = Object.keys(args).filter((k) => !(k in FILES_INPUT.properties))
+  let stray = Object.keys(args).filter((k) => !Object.hasOwn(fileInputs, k))
   let unused = stray.length ? ` app_files takes no ${stray.join(', ')}.` : ''
   let meant = args.edits != null || args.find != null || args.replace != null
     ? 'patch'
@@ -872,17 +618,6 @@ let shaped = <T extends Pick<Tool, 'run'>>(tool: T): T => ({
   },
 })
 
-// The ops that need a writer, which is every one that changes a byte.
-let WRITES = [
-  'write',
-  'patch',
-  'fetch',
-  'delete',
-  'restore',
-  'discard',
-  'describe',
-]
-export let writesFiles = (op: unknown) => WRITES.includes(String(op))
 // The draft a call names (written.ts `chosen`), or none for the caller's own.
 let draftArg = (args: Args) =>
   args.draft == null ? null : text(args.draft, 'draft')
@@ -1080,84 +815,6 @@ let color = (v: unknown, what: string) => {
 // A yes or a no. Models send a JSON boolean where the schema says one and
 // the word where they are typing prose, so both are read rather than
 // teaching an agent to guess again (`list` above takes the same line).
-// What store_restore puts back, and how its answers name it: an app's store,
-// put back by whoever may write it, or with `operator` the space's Operator,
-// which is the whole space's work, so only its owner puts it back.
-let restorable = async (ctx: Ctx, args: Args, operator: boolean) => {
-  if (operator) {
-    let { space } = await owns(ctx, args)
-    return {
-      space,
-      of: space as App | Space,
-      name: `${space.slug}'s Operator`,
-      store: operatorRecovery(ctx.env, space.eid) as Restorable,
-      again: 'store_restore(operator: true',
-    }
-  }
-  if (args.app == null) {
-    throw refuse('arguments', 'app: the app whose store to put back')
-  }
-  let { space, app, store } = await inApp(ctx, args, true)
-  return {
-    space,
-    of: app as App | Space,
-    name: `${space.slug}/${app.slug}'s store`,
-    store: store as Restorable,
-    again: `store_restore(app: '${app.slug}'`,
-  }
-}
-
-// An address, in the one spelling the platform stores (signin.ts canon), so
-// an invite and the sign-in that answers it are the same person.
-let slug = (v: unknown, what: string) => {
-  let s = text(v, what)
-  if (!SLUG.test(s)) {
-    throw refuse('arguments', `${what}: not a slug (a-z, 0-9, -)`)
-  }
-  return s
-}
-
-// A slug about to become an address, which may not be one the platform keeps
-// for itself (directory.ts `RESERVED`).
-let unreserved = (s: string, what: string, kept = RESERVED.has(s)) => {
-  if (kept) {
-    throw refuse(
-      'conflict',
-      `${what}: ${s} is kept for yaks.app itself, so that nobody reads an ` +
-        'address as the platform speaking. Choose another.',
-    )
-  }
-  return s
-}
-
-let fresh = (v: unknown, what: string) => unreserved(slug(v, what), what)
-// A space's, which no address the apex serves a page at may be either, since
-// a space's own is `yaks.app/<space>` (directory.ts `unspaced`).
-let freshSpace = (v: unknown, what: string) => {
-  let s = slug(v, what)
-  return unreserved(s, what, unspaced(s))
-}
-
-// A space's or an app's title: folded to one line, and refused over the cap
-// with the number rather than cut, so the person's name is never half kept
-// (directory.ts `folded`, T-37885).
-let titled = (v: unknown) => {
-  let s = folded(text(v, 'title'))
-  let n = Array.from(s).length
-  if (n > TITLE) {
-    throw refuse(
-      'arguments',
-      `title: ${n} characters — ${TITLE} at most. A title is the app's or ` +
-        "the space's name; what it is for belongs in its files.",
-    )
-  }
-  return s
-}
-
-// The caller as the space's owner, of what a door found: who belongs is the
-// owner's to say. An editor writes the data and the files; they do not hand
-// out keys.
-
 // The caller as the space's owner, on one of its apps. Offering an app to the
 // whole platform is the space's act, not one its editors make: an editor
 // writes the app's files, and publishing hands the code to strangers.
@@ -1355,21 +1012,6 @@ let skipping = async (ctx: Ctx, args: Args): Promise<Actor | null> => {
   return await decider(ctx, args)
 }
 
-// What app_set and app_publish say about skipping review, the same on both.
-let SKIP = {
-  review: {
-    type: 'boolean',
-    description: 'false, with gallery: true, lists the app at once without ' +
-      "review. Only the platform admin may, and only when the platform's " +
-      'owner asks; every other ask goes to him for review',
-  },
-  by: str(
-    "with review: false, who the listing is recorded as: the platform's " +
-      'owner (his address) when he asked for it; never a session',
-  ),
-  via: str('with review: false, the session listing it'),
-}
-
 // What every app in the space declares as its own, ranked as homes are
 // (directory.ts `ranked`) — the routing table a deploy reads to find a word's
 // home (T-32728).
@@ -1436,49 +1078,6 @@ let texts = (
     path,
     text: decoded(await blobs.get(prefix + path)),
   })))
-
-// `map {header: property}` as one argument: its shape, checked once, so a model
-// that sent a list or a nested object hears that rather than a header that
-// silently went nowhere. Whether a mapped name is a property is @yaks/platform/csv's, which
-// is where the header it came from is still known.
-let mapping = (v: unknown): Record<string, string> | undefined => {
-  if (v == null) return undefined
-  if (typeof v != 'object' || Array.isArray(v)) {
-    throw refuse('arguments', 'map: {"Serves how many": "serves"}')
-  }
-  return Object.fromEntries(
-    Object.entries(v as Record<string, unknown>).map(([header, prop]) => [
-      header,
-      text(prop, `map[${JSON.stringify(header)}]`),
-    ]),
-  )
-}
-
-// What a CSV is read as (@yaks/platform/csv): the component a row becomes, and the type
-// each of its properties takes. The words are the platform's own plus this
-// app's, each property as the word that names its type (vocab.ts
-// `wordsOf`) — a core property that is a reference or a closed set holds the
-// text a cell has anyway, and an object or a list is a cell of JSON.
-let sheetOf = async (
-  store: Door,
-  as: string,
-  map?: Record<string, string>,
-  env: Pick<Env, 'APEX'> = {},
-): Promise<Sheet> => {
-  let mine = wordsOf(appDoc(await answer(store, '/vocab')))
-  let words: Record<string, Props> = {}
-  for (let doc of coreDocs()) Object.assign(words, wordsOf(doc))
-  Object.assign(words, mine)
-  if (!(as in words)) {
-    throw refuse(
-      'arguments',
-      `as: ${as} is not a component — this app declares ${
-        Object.keys(mine).sort().join(', ') || 'none yet'
-      }, and the platform declares doc, task, comment, …${teach(env)}`,
-    )
-  }
-  return { as, props: words[as], map }
-}
 
 // Whether a manifest can land on this app at all, asked before anything moves
 // (app_update). The same two rules a deploy holds it to, both of which throw
@@ -3521,15 +3120,6 @@ let fileKey = (space: Space, app: App, path: string) =>
 // two ways, so the words and the arithmetic are here once rather than twice in
 // two tools that would drift.
 
-// Who may join an app through its own rows (join.ts), as app_set takes it.
-let JOIN = {
-  ...joinSchema,
-  description:
-    'Who may join this app without an invitation. Uses the join shape in ' +
-    "the Sharing guide. An installed copy uses its space owner's policy. " +
-    'Set {} to clear the join policy. Only an owner may set it.',
-}
-
 // The `join` app_set was given, checked against the words the app declares,
 // or null for {}: what the row's component becomes.
 let joining = async (
@@ -3546,39 +3136,6 @@ let joining = async (
   if (wrong.length) throw refuse('arguments', `join: ${wrong.join('; ')}`)
   return given as Join
 }
-
-let FORGET = str(
-  'a previous slug (not a URL) this has moved away from, to stop redirects ' +
-    'and let it be taken again; never the current slug. Forgetting is final',
-)
-
-/** Whether an address is one this row has actually left. A refusal rather than
- * a shrug, because forgetting an address is the one thing here that breaks a
- * link somebody holds, and doing it to the wrong name is not a thing to guess
- * at. */
-let forgotten = (live: string, had: string[], drop: string) => {
-  if (drop == live) {
-    throw refuse(
-      'conflict',
-      `${drop} is where it IS — move it first, and the address it leaves is ` +
-        'the one there is to forget',
-    )
-  }
-  if (!had.includes(drop)) {
-    throw refuse(
-      'missing',
-      `${live} does not answer at ${drop}${
-        had.length ? ` — it answers at ${had.join(', ')}` : ' any more'
-      }`,
-    )
-  }
-}
-
-/** What forgetting an address costs, said in what stops working. The whole
- * answer a person needs: the links are the thing they cannot get back. */
-let lost = (address: string) =>
-  `${address} stops redirecting and is free for anyone to take, so a link ` +
-  'or a letter still aimed there now finds nothing'
 
 // The first numbered address beside `slug` that no app answers at, live or
 // by redirect: the one to build at instead.
@@ -4520,26 +4077,6 @@ let LISTED_SHELL: Row = {
 }
 
 // What space_set's `logo` takes the logo off with.
-let UNLOGO = 'none'
-
-// The picture space_set's `logo` or `logo_base64` names: its stream, null to
-// take the logo off, or undefined where neither came.
-let logoSent = async (ctx: Ctx, space: Space, args: Args, who: Who) => {
-  if (args.logo != null && args.logo_base64 != null) {
-    throw refuse('arguments', 'one of logo or logo_base64')
-  }
-  if (args.logo_base64 != null) {
-    return logoBase64(text(args.logo_base64, 'logo_base64'))
-  }
-  if (args.logo == null) return undefined
-  let id = text(args.logo, 'logo')
-  if (id == UNLOGO) return null
-  if (!/^https?:/i.test(id)) return attachmentStream(ctx.env, space, id, who)
-  let read = await logoAt(id)
-  if (typeof read == 'string') throw refuse('arguments', read)
-  return read
-}
-
 // A file the person attached in a conversation with their Operator, which
 // sandbox_write puts in the sandbox as its bytes in place of written text: a
 // spreadsheet export a script parses, an image a build embeds.
@@ -4661,21 +4198,7 @@ let told = (access: Access) =>
 // which would send half a sentence in somebody's name. Control characters go
 // because a letter is lines; markup cannot happen at all, since mail.ts
 // escapes the whole body into the html part.
-/** Whether the caller has room to create a space under their free-space
- * allowance (@yaks/platform/plans `freeSpaces`, `SPACES`, T-131887). */
-let roomFor = async (ctx: Ctx) => {
-  let { held, allowed, canCreate } = await ctx.dir.spaceRoom(ctx.person)
-  if (!canCreate) {
-    throw refuse('limit', tooManySpaces(held, ctx.env, allowed))
-  }
-}
-
 // The pages the `guide` tool offers, said two ways: the names alone for the
-// argument, and a name with its few words for the description, which is where
-// an agent chooses one (guide.ts `brief`).
-let SLUGS = PAGES.map((p) => p.slug).join(', ')
-let COVERING = PAGES.map((p) => `${p.slug} (${p.brief})`).join(', ')
-
 // The caller's spaces holding a live app at `app`, out of their listing: what
 // tool.ts `ownSpace` asks them for.
 let holdingIn = (listing: Listing, app: string) =>
@@ -4812,552 +4335,13 @@ let STARS = { type: 'integer', minimum: 1, maximum: 5 }
 
 // The platform's own rows. The roster every door serves is these plus what
 // the plugins bring — `TOOLS`, at the foot of this file.
-let OURS: Row[] = [
-  {
-    name: 'space_new',
-    destructive: false,
-    input: {
-      type: 'object',
-      properties: {
-        slug: str('the hostname label'),
-        title: str('its name'),
-        operator: str("its Operator's name, one short word"),
-      },
-      required: ['slug', 'title'],
-    },
-    // A space it made would be a space outside the one a narrowed grant
-    // reaches (grants.ts `narrowed`).
-    account: true,
-    run: async (ctx, args) => {
-      let s = freshSpace(args.slug, 'slug')
-      let taken = await ctx.dir.space(s)
-      if (taken) {
-        // Shared space addresses remain held while in trash.
-        let mine = taken.trashed &&
-          await ctx.dir.role(taken, ctx.person) == 'owner'
-        throw refuse(
-          'conflict',
-          mine
-            ? `${s} is in the trash — space_restore(space: '${s}') brings it back whole`
-            : `space ${s} is taken`,
-        )
-      }
-      // An address another space has left is free (D-131924): it redirected
-      // there until now, and from this write on it is this space's alone
-      // (directory.ts `claimed`).
-      let was = await ctx.dir.formerly(s)
-      await roomFor(ctx)
-      // The space with its handle, its owner, and the owner's person row in
-      // one batch (directory.ts `mint`). Once identity writes that row at
-      // sign-in (T-32327) it changes nothing and apply drops it.
-      let eid = await ctx.dir.mint(
-        ctx.person,
-        s,
-        titled(args.title),
-        vouched(asCaller(ctx, 'owner')),
-        args.operator == null
-          ? {}
-          : { operator: text(args.operator, 'operator') },
-      )
-      // The mint is committed; use its identity, not a slug that can be
-      // renamed/reused while acquiring this new scope.
-      renew(ctx)
-      let space = await ctx.dir.at(eid)
-      if (!space) throw refuse('missing', 'the new space no longer exists')
-      if (ctx.reopen) {
-        space = (await reacquire(ctx, space, undefined, true)).space
-      }
-      let at = `https://${spaceHost(ctx.env, s)}/`
-      return {
-        text: `space ${s} (${space.eid}): ${at}, its Operator is ` +
-          space.operator +
-          (was
-            ? ' — another space lived here before and moved away, so links ' +
-              'and letters still aimed at it arrive here now'
-            : ''),
-        space,
-        value: { eid: space.eid, url: at, operator: space.operator },
-      }
-    },
+// The Worker capabilities for app operations that still depend on its host.
+let appWork: Record<string, Pick<Tool, 'run' | 'recover'>> = {
+  app_preview: {
+    run: async (ctx, args) => (await import('./preview.ts')).preview(ctx, args),
   },
-  {
-    name: 'space_set',
-    role: 'owner',
-    destructive: true,
-    idempotent: true,
-    input: {
-      type: 'object',
-      properties: {
-        space: SPACE,
-        slug: str('the new hostname label, to move the space'),
-        title: str('the new name'),
-        forget: FORGET,
-        visitors: {
-          type: 'integer',
-          minimum: 0,
-          maximum: 100,
-          description:
-            "the percent of the space's monthly model and voice budget its " +
-            `apps' visitors may spend together, ${VISITORS} where never set`,
-        },
-        visitor_calls: {
-          type: 'integer',
-          minimum: 0,
-          description:
-            'the model calls one visitor may ask its apps for in a day (UTC), ' +
-            `${VISITOR_CALLS} where never set`,
-        },
-        logo: str(
-          "the space's logo: an attachment id from the conversation (64 hex " +
-            'characters) or an https address naming a PNG, JPEG, WebP or ' +
-            'GIF, or ' +
-            `"${UNLOGO}" to take the logo off`,
-        ),
-        logo_base64: str(
-          "the logo's bytes, base64-encoded, in place of an attachment: a " +
-            'picture read from a file',
-        ),
-        byline: {
-          type: 'boolean',
-          description:
-            'on a paid plan, true to show "Website by yaks.app" at the foot ' +
-            "of every page of the space's apps, linking to yaks.app's page " +
-            'for organizations. False to take it off. Off unless turned on',
-        },
-        badge: {
-          type: 'boolean',
-          description:
-            'on a paid plan, whether apps at yaks.app addresses show the ' +
-            '"Made with yaks.app" badge. On by default',
-        },
-        files_extra: {
-          type: 'integer',
-          minimum: 0,
-          description:
-            'on a paid plan, the GB of photos and files the space may hold ' +
-            "past its plan's allowance, charged by the hour from its budget " +
-            `at ${FILE_PRICE_SAID}; 0 holds none past it. Tell the owner ` +
-            'the price before setting it',
-        },
-      },
-    },
-    run: async (ctx, args) => {
-      let { space, who } = await inSpace(ctx, args, true)
-      let logo = await logoSent(ctx, space, args, who)
-      let to = args.slug == null ? null : freshSpace(args.slug, 'slug')
-      let title = args.title == null ? null : titled(args.title)
-      let drop = args.forget == null ? null : slug(args.forget, 'forget')
-      let share = args.visitors == null ? null : Number(args.visitors)
-      let calls = args.visitor_calls == null ? null : Number(args.visitor_calls)
-      let welcoming = share != null || calls != null
-      let byline = args.byline == null ? null : !!args.byline
-      let badge = args.badge == null ? null : !!args.badge
-      let extra = args.files_extra == null ? null : Number(args.files_extra)
-      if (extra != null && !(Number.isInteger(extra) && extra >= 0)) {
-        throw refuse('arguments', 'files_extra is a whole number of GB')
-      }
-      if (
-        to == null && title == null && drop == null && !welcoming &&
-        logo === undefined && byline == null && badge == null && extra == null
-      ) {
-        throw refuse(
-          'arguments',
-          'nothing to change: pass slug, title, forget, visitors, ' +
-            'visitor_calls, logo, byline, badge, or files_extra',
-        )
-      }
-      let moving = to != null && to != space.slug
-      if (drop != null) forgotten(space.slug, space.slugs, drop)
-      if (moving) {
-        let taken = await ctx.dir.space(to!)
-        if (taken) throw refuse('conflict', `space ${to} is taken`)
-      }
-      // The write the Settings page's Logo card makes (logo.ts `logoed`),
-      // first, so a picture that cannot be a logo changes nothing else.
-      if (logo !== undefined) {
-        let no = await logoed(ctx.env, ctx.dir, space, logo, vouched(who))
-        if (no) throw refuse('arguments', no)
-        space = (await ctx.dir.at(space.eid)) ?? space
-      }
-      // One directory write and nothing else (directory.ts `rename`): every
-      // key the space keeps in the bucket roots at its handle, which a move
-      // leaves alone (D-131924), as it leaves its apps' handles, a custom
-      // domain (which names an eid), memberships, grants and analytics. The
-      // address it leaves keeps answering, as a permanent redirect with the
-      // path kept (apps.ts `served`), letters to `<was>.<app>@yaks.app` still
-      // arrive (inbox.ts `opened`), and hooks and clones aimed there are
-      // served — until another space takes the name, which is anyone's to
-      // take, or the owner forgets it.
-      let now = to == null && title == null && drop == null
-        ? space
-        : await ctx.dir.rename(
-          space,
-          { slug: to, title, forget: drop },
-          vouched(who),
-        )
-      if (byline != null && byline != !!now.byline) {
-        now = await ctx.dir.byline(now, byline, vouched(who))
-      }
-      if (badge != null && paying(now.tier) && !badge != !!now.badgeHidden) {
-        now = await ctx.dir.hideBadge(now, !badge, vouched(who))
-      }
-      if (extra != null && extra != (now.extraFiles ?? 0)) {
-        now = await ctx.dir.storesMore(now, extra, vouched(who))
-      }
-      if (welcoming) {
-        now = await ctx.dir.welcome(
-          now,
-          { percent: share, calls },
-          vouched(who),
-        )
-      }
-      return {
-        text: `space ${now.slug}${title == null ? '' : ` "${title}"`}: ` +
-          `https://${spaceHost(ctx.env, now.slug)}/` +
-          (moving
-            ? ` — moved from ${spaceHost(ctx.env, space.slug)}, which ` +
-              'redirects here, with letters to ' +
-              `${mailFrom(space.slug, '<app>', ctx.env)}` +
-              (subdomainMail(ctx.env, space)
-                ? ` and at ${subdomainMail(ctx.env, space)}`
-                : '') +
-              ' still arriving, ' +
-              `until another space takes the name ${space.slug}: it is free ` +
-              'for anyone now. Give people the new address; every app moved ' +
-              'with the space' +
-              (subdomainMail(ctx.env, space)
-                ? `, and mail at ${spaceHost(ctx.env, now.slug)} is set up ` +
-                  'with its next email'
-                : '')
-            : '') +
-          (drop == null ? '' : ` — ${lost(`${spaceHost(ctx.env, drop)}`)}`) +
-          (logo === undefined
-            ? ''
-            : logo
-            ? ' — it wears the logo now, beside its name and as the icon of ' +
-              'each of its apps with none of its own'
-            : ' — its logo is off, and its first letter stands in its place') +
-          (byline == null
-            ? ''
-            : !byline
-            ? ` — its apps' pages no longer say "Website by yaks.app"`
-            : paying(now.tier)
-            ? ` — its apps' pages say "Website by yaks.app" at their foot`
-            : ` — its apps' pages will say "Website by yaks.app" at their ` +
-              'foot once it is on a paid plan') +
-          (badge == null
-            ? ''
-            : !paying(now.tier)
-            ? ' — the badge switch is available on paid plans'
-            : badge
-            ? ' — the badge is on for apps at yaks.app addresses'
-            : ' — the badge is off') +
-          (extra == null ? '' : ` — ${
-            extraSaid(now) ??
-              (extra && !paying(now.tier)
-                ? `it may hold ${extra} GB more of photos and files once ` +
-                  'it is on a paid plan'
-                : 'it holds no photos and files past its plan')
-          }`) +
-          (welcoming
-            ? ` — its apps' visitors may spend ` +
-              `${now.visitors ?? VISITORS}% of its model and voice budget ` +
-              `each month, and one visitor ` +
-              `${now.visitorCalls ?? VISITOR_CALLS} model calls a day`
-            : ''),
-        space: now,
-      }
-    },
-  },
-  {
-    name: 'space_delete',
-    destructive: true,
-    input: {
-      type: 'object',
-      properties: {
-        space: SPACE,
-        forever: {
-          type: 'boolean',
-          description:
-            'true to email a link that permanently purges an already trashed ' +
-            'space: its apps, everything they saved, their files ' +
-            'and its address, all gone, with no restore. Only when the ' +
-            'person asked for exactly that',
-        },
-      },
-      required: ['space'],
-    },
-    run: async (ctx, args) => {
-      // Naming the space is required here and optional everywhere else: a
-      // tool that guesses which space to destroy from context is a tool that
-      // one day guesses wrong (`ownSpace`), and it costs the agent one word
-      // it already knows.
-      let { space, who } = await spaceBin(
-        ctx,
-        { ...args, space: slug(args.space, 'space') },
-      )
-      let no = await refused(space, ctx.env)
-      if (no) throw refuse('access', no)
-      let forever = args.forever != null && flag(args.forever, 'forever')
-      // Deleting what is already deleted is done: the answer says so, and
-      // how to undo it, so a retry stops here (T-5749).
-      if (space.trashed && !forever) {
-        return {
-          text: `${space.slug} is already in the trash. ` +
-            `space_restore(space: '${space.slug}') brings it back whole; ` +
-            'only a separate confirmation can erase it from the trash.',
-          space,
-        }
-      }
-      let d = await doomed(ctx.dir, space, ctx.person)
-      forever &&= !!space.trashed
-      // Nobody's space has no letter to write, so it goes straight to the
-      // trash, `forever` or not: only a person's separate confirmation purges.
-      if (await nobodys(ctx.dir, d)) {
-        await trashSpace(ctx.env, ctx.dir, space, who)
-        // The answer's unseen rider must see the committed trash mark rather
-        // than ask a store that the notification just made dormant.
-        return {
-          text: inTrash(d, ctx.env),
-          space: (await ctx.dir.space(space.slug))!,
-        }
-      }
-      if (!ctx.env.SESSION_SECRET) {
-        throw new Error('the platform cannot sign a confirmation link here')
-      }
-      // Where the letter goes: the address this caller signs in with, which
-      // is an owner's — never one the agent named, so nothing an agent says
-      // can point this letter at somebody else.
-      let to = await ctx.dir.emailAt(ctx.person)
-      if (!to) throw refuse('missing', 'we have no address to write to you at')
-      // What the link would do, in the words of the act it carries: `forever`
-      // names what is destroyed, the trash names what stops (erase.ts).
-      let bullets = (lines: string[]) => lines.map((l) => `  - ${l}`).join('\n')
-      let said = bullets(forever ? naming(d, ctx.env) : keeping(d, ctx.env))
-      let link = door(
-        space.slug,
-        await ticket(space, ctx.person, ctx.env.SESSION_SECRET, forever),
-        ctx.env,
-      )
-      // A letter that will not be written is not a link to hand over (member_add
-      // does that for an invitation, which is not an irreversible act): the
-      // web door is said instead, and it still wants their cookie, their
-      // ownership and the name typed back. That door trashes whatever was
-      // asked for here — the erase rides in the ticket, and the ticket was in
-      // the letter that did not arrive — so what it would do is said in the
-      // trash's words however this call was made.
-      try {
-        await mail(ctx.env)({ to, ...letter(d, link, forever, ctx.env) })
-      } catch (e) {
-        throw new Error(
-          'the confirmation letter could not be sent. They can still put the ' +
-            `space in the trash themselves, signed in, at ${
-              door(space.slug, undefined, ctx.env)
-            } — which asks them to type ${space.slug} back. That would stop:\n` +
-            bullets(keeping(d, ctx.env)),
-          { cause: e },
-        )
-      }
-      return {
-        text: `nothing is deleted. ${space.slug} is still there, and an ` +
-          'assistant cannot delete a space: a letter is on its way to the ' +
-          'address they sign in with, carrying a link that does it. It ' +
-          'lasts an hour, and opening it asks them once more. Tell them to ' +
-          `check their email. What it would ${
-            forever ? 'destroy' : 'stop, until they restore it'
-          }:\n${said}`,
-        space,
-      }
-    },
-  },
-  {
-    name: 'space_restore',
-    destructive: false,
-    idempotent: true,
-    input: {
-      type: 'object',
-      properties: { space: SPACE },
-      required: ['space'],
-    },
-    run: async (ctx, args) => {
-      let { space, who } = await spaceBin(
-        ctx,
-        { ...args, space: slug(args.space, 'space') },
-      )
-      if (!space.trashed) {
-        throw refuse(
-          'conflict',
-          `${space.slug} is not in the trash — it is serving at ` +
-            `https://${spaceHost(ctx.env, space.slug)}/`,
-        )
-      }
-      await untrashSpace(ctx.env, ctx.dir, space, who)
-      return {
-        text:
-          `${space.slug} is back: https://${
-            spaceHost(ctx.env, space.slug)
-          }/ serves ` +
-          'again and its apps are yours again. Everything they saved is ' +
-          'where it was.',
-        space: (await ctx.dir.space(space.slug))!,
-      }
-    },
-  },
-  {
-    name: 'space_sell',
-    role: 'owner',
-    destructive: false,
-    // Asked again, it converges on the same connected account (sell.ts).
-    idempotent: true,
-    openWorld: true,
-    input: {
-      type: 'object',
-      properties: {
-        space: SPACE,
-        disconnect: {
-          type: 'boolean',
-          description:
-            'true to stop selling through this space: the account at the ' +
-            'payment provider is left untouched, and no app here can charge ' +
-            'on it any more. Connecting again is one call',
-        },
-      },
-    },
-    run: async (ctx, args) => {
-      let { space } = await inSpace(ctx, args, true)
-      let { name, shops } = await payments(ctx.env)
-      if (args.disconnect != null && flag(args.disconnect, 'disconnect')) {
-        if (!space.seller?.account) {
-          throw refuse(
-            'conflict',
-            `${space.slug} is not selling through ${name}`,
-          )
-        }
-        await disconnect(ctx.env, space)
-        return {
-          text: `${space.slug} has stopped selling. Their ${name} account is ` +
-            'untouched — their money, their records, their dashboard, all ' +
-            'exactly where they were — and nothing here can charge on it now.',
-          space,
-        }
-      }
-      if (!shops.on()) {
-        throw refuse('unavailable', 'selling is not switched on here')
-      }
-      let no = refusedSell(space, ctx.env)
-      if (no) throw refuse('limit', no)
-      if (selling(space) == 'ready') {
-        return {
-          text: `${space.slug} is already selling: ${name} has them ready to ` +
-            `take payments, and every app here can charge through POST ` +
-            `/api/pay/checkout. We take ${
-              rate(space.seller?.house ? 0 : await platformFee(ctx.env, space))
-            } of ` +
-            `each sale.`,
-          space,
-        }
-      }
-      // The address the platform already has for them, so the provider's form
-      // opens with it filled in. Never one the agent named — the account is
-      // minted against the person who is signed in, and an address an agent
-      // chose would be an account onboarded to somebody else.
-      let email = await ctx.dir.emailAt(ctx.person) ?? ''
-      let made = await connect(ctx.env, space, email)
-      return {
-        text:
-          `Send them this link to finish setting up with ${name} — it is theirs ` +
-          `alone, it is good once, and it expires:\n\n${made.url}\n\nNothing ` +
-          `can be sold in ${space.slug} until they have been through it. They ` +
-          `are the merchant: their charge, their money, their name on the ` +
-          `statement, and refunds and disputes are theirs. We take ` +
-          `${perUnit(rate(await platformFee(ctx.env, space)), 'sale')}. ` +
-          `Call space_sell again for a fresh link — it opens the ` +
-          `same ${name} account, never a second one.` +
-          (await linkable(ctx.env, space)
-            ? ` If they already have a ${name} account they would rather ` +
-              `use, they connect it on ${sellingAt(space, ctx.env)} instead.`
-            : ''),
-        space,
-      }
-    },
-  },
-  {
-    name: 'space_donation_account',
-    role: 'owner',
-    destructive: true,
-    idempotent: true,
-    input: {
-      type: 'object',
-      properties: {
-        space: SPACE,
-        borrower: str('the borrowing space slug or eid; omit to list grants'),
-        designation: str(
-          'the fund designation; defaults to the borrowing space name',
-        ),
-        withdraw: {
-          type: 'boolean',
-          description: 'true to withdraw the grant for this borrower',
-        },
-      },
-    },
-    run: async (ctx, args) => {
-      let { space, who } = await owns(ctx, args)
-      let withdraw = args.withdraw == null
-        ? false
-        : flag(args.withdraw, 'withdraw')
-      if (args.borrower != null || withdraw || args.designation != null) {
-        await shareDonationAccount(ctx.env, ctx.dir, space, ctx.person, {
-          borrower: text(args.borrower, 'borrower'),
-          withdraw,
-          designation: args.designation == null
-            ? undefined
-            : text(args.designation, 'designation'),
-        }, vouched(who))
-      }
-      let { lent, borrowed } = await donationsOf(
-        ctx.dir,
-        space,
-        paymentProvider,
-      )
-      return {
-        text: [
-          borrowed?.active
-            ? `Donations go to ${borrowed.lender}’s account, designated ${borrowed.designation}.`
-            : borrowed
-            ? `The grant from ${borrowed.lender} for ${borrowed.designation} is currently unused.`
-            : '',
-          lent.length
-            ? lent.map((loan) =>
-              `- ${loan.slug} — designated ${loan.designation}`
-            ).join('\n')
-            : 'No spaces have a grant to use this account.',
-        ].filter(Boolean).join('\n\n'),
-      }
-    },
-  },
-  {
-    name: 'app_new',
-    destructive: false,
-    input: {
-      type: 'object',
-      properties: {
-        space: str(
-          'the space slug to make the app in, as in <space>.yaks.app: one ' +
-            'you own or write in. app_list with no arguments names your ' +
-            'spaces. Omit it for your own space, or an Operator’s own',
-        ),
-        slug: str('the app slug: the short URL path segment, e.g. recipes'),
-        title: str('its name'),
-        access: ACCESS,
-        blank: {
-          type: 'boolean',
-          default: false,
-          description:
-            'Make the app with no files, for a site already built elsewhere that you upload next. Without it the first draft holds the UI kit starter. A blank app has the UI kit and every @yaks package once its package.json names them (guide, pages: kits and toolkit).',
-        },
-      },
-      required: ['slug', 'title'],
-    },
+  app_test: { run: tested, recover: tested },
+  app_new: {
     run: async (ctx, args) => {
       let { space, who } = await inSpace(ctx, args, true)
       paused(ctx, space)
@@ -5493,994 +4477,926 @@ let OURS: Row[] = [
       }
     },
   },
-  shaped({
-    name: 'app_files',
-    destructive: true,
-    looksUp: (args) => !writesFiles(opOf(args)),
-    openWorld: true,
-    input: FILES_INPUT,
-    slots: { notesLimit: String(NOTES_LIMIT) },
-    run: fileReadAdvice(async (ctx, args) => {
-      let batch = files(args.files)
-      let fan = entries(args.drafts)
-      let op = opOf(args)
-      if (!OPS.includes(op)) throw refuse('arguments', opless(args))
-      if (args.submission != null) return await galleryFiles(ctx, args, op)
-      let allowMissing = args.allow_missing === true
-      if (allowMissing && op != 'list') {
-        throw refuse('arguments', 'allow_missing requires a file list')
-      }
-      if (fan.length && op != 'write') {
-        throw refuse('arguments', `drafts: for a write, not op: ${op}`)
-      }
-      if (
-        args.encoding != null &&
-        (op != 'read' || args.path == null || args.paths != null)
-      ) {
-        throw refuse('arguments', 'encoding requires op: read with one path')
-      }
-      if (
-        args.offset != null &&
-        (args.encoding != 'base64' || typeof args.offset != 'number' ||
-          !Number.isSafeInteger(args.offset) || args.offset < 0)
-      ) {
-        throw refuse(
-          'arguments',
-          'offset takes a nonnegative integer for a base64 read.',
-        )
-      }
-      let c = ctx.clock ?? clock()
-      // Reading is the platform admin's in every space, the way the graph
-      // tier is: a gallery code review reads a stranger's files (gallery.ts).
-      let write = writesFiles(op)
-      let { space, app, who } = await c.time(
-        'inApp',
-        () => inAppFiles(ctx, args, write, allowMissing),
-      )
-      if (!app) {
-        return {
-          text: `No app at ${space.slug}/${args.app}.`,
-          space,
-          value: { missing: true },
+  app_files: {
+    run: shaped({
+      run: fileReadAdvice(async (ctx, args) => {
+        let batch = files(args.files)
+        let fan = entries(args.drafts)
+        let op = opOf(args)
+        if (!OPS.includes(op)) throw refuse('arguments', opless(args))
+        if (args.submission != null) return await galleryFiles(ctx, args, op)
+        let allowMissing = args.allow_missing === true
+        if (allowMissing && op != 'list') {
+          throw refuse('arguments', 'allow_missing requires a file list')
         }
-      }
-      let blobs = r2RawObjects(ctx.env.BLOBS)
-      // `draft: 'new'` opens the draft named for this call, so the call run
-      // again after it was cut off lands in it (written.ts `anew`).
-      let id = draftArg(args)
-      let retry = (draft: string) =>
-        `app_files ${
-          JSON.stringify({
-            space: space.slug,
-            app: app.slug,
-            op: write ? 'list' : op,
-            ...op == 'read' || op == 'history' ? { path: args.path } : {},
-            ...op == 'read'
-              ? {
-                paths: args.paths,
-                encoding: args.encoding,
-                offset: args.offset,
-              }
-              : {},
-            draft,
-          })
-        }`
-      let choose = (id?: string | null) =>
-        toolDraft(
-          retry,
-          id,
-          ctx.env.CLOCK,
-          write
-            ? `Inspect a draft with app_files op: "list" below. To apply your change, retry your original app_files call with op: "${op}" and add the chosen draft id as "draft", keeping its other arguments. To start separate work from live, use "draft": "new".`
-            : undefined,
-          ownBy(who),
-          !write
-            ? {
-              onAmbiguity: op == 'list',
-              latestOwn: op == 'read' || op == 'history',
-              retry: retry(NEW),
-            }
-            : undefined,
-        )
-      let asked = id == NEW
-        ? anew(NEW, ctx.fileDraftCall ?? ctx.call)
-        : choose(id)
-      let heldBy = (d: AppDraft | null) => d ? choose(d.eid) : asked
-      // A path as the app names it: written.ts keys the draft by app-relative
-      // paths, and a leading slash names the same file.
-      let named = (path: string) => path.replace(/^\/+/, '')
-      // Reuse the draft read for operations that also display open drafts.
-      let reading: Promise<AppDraft[]> | undefined
-      let drafts = () => reading ??= draftsOf(ctx.dir, app)
-      let mine = async () => selecting(ctx.dir, app, await drafts(), who, asked)
-      let writing: Promise<Written[]> | undefined
-      let writes = () => writing ??= ctx.dir.written(app)
-      // Whether a read answers words from outside the space, so the turn
-      // hears them (operator.ts `OWN_WORDS`, T-3462): bytes an installed
-      // copy's publisher in another space released, or a file no member
-      // wrote (`strangers`); a copy's release words, or a given app's from
-      // before it came; any file the admin reads in a space they hold no
-      // seat in. Its members' files are its own. What it reads of the
-      // directory waits on no file, so a read starts it (`around`) beside its
-      // own reads, and answering costs no round trip of its own; a read
-      // that ends before answering leaves its failure unheard.
-      let of = app.installed?.of
-      let facts = () =>
-        Promise.all([
-          ctx.dir.members(space),
-          writes(),
-          ctx.dir.given(app),
-          of ? ctx.dir.appAt(of) : null,
-          of ? ctx.dir.deploys({ eid: of }) : [],
-        ])
-      let facing: ReturnType<typeof facts> | undefined
-      let around = () => facing ??= facts()
-      let outside = async (files: Files, said: Version[] = []) => {
-        let [members, rows, given, source, theirs] = await around()
-        let ours = new Set([...members, ctx.person])
-        let from = source?.space.eid != space.eid ? theirs : []
-        let copied = from.length > 0 || !!given
-        return (!!who.administrative && !members.includes(ctx.person)) ||
-          strangers(
-            files,
-            rows,
-            (by) => ours.has(by),
-            copied,
-            from.map((v) => v.files),
-          ) ||
-          said.some((v) => from.length > 0 || !!given && v.at <= given)
-      }
-      // The draft names every file it holds by sha (written.ts), so listing,
-      // comparing and finding a file read no bytes; only a file asked for
-      // whole is read, from its content address.
-      let draft = () =>
-        c.time(
-          'draft',
-          () => drafting(blobs, ctx.dir, app, mine()),
-        )
-      let at = (d: Draft, path: string) => `${d.root}/${path}`
-      let selectedDraft = (d: Draft) => d.of?.eid ?? (id == NEW ? id : null)
-      let missing = (
-        d: Draft,
-        path: string,
-        where?: string,
-        create?: Record<string, unknown>,
-      ) => {
-        let tree = d.of
-          ? `draft ${d.of.eid}`
-          : app.version
-          ? `live v${app.version}`
-          : `unreleased ${app.slug}`
-        let draft = selectedDraft(d)
-        return noFile(
-          path,
-          own(Object.keys(d.files)),
-          tree,
-          { space: space.slug, app: app.slug, draft: draft ?? NEW },
-          where,
-          create,
-        )
-      }
-      if (op == 'describe') {
-        let of = await mine()
-        if (!of) throw refuse('missing', 'There is no open draft to describe.')
-        let message = releaseMessage(args.message, 'message')
-        await ctx.dir.stamp({
-          entities: [{
-            entity: { eid: of.eid },
-            app_draft: { message },
-            $was: { app_draft: { app: token(app.eid) } },
-          }],
-        }, vouched(who))
-        return {
-          text: `Described draft ${of.eid}.`,
-          space,
-          value: { draft: of.eid, message },
+        if (fan.length && op != 'write') {
+          throw refuse('arguments', `drafts: for a write, not op: ${op}`)
         }
-      }
-      if (op == 'discard') {
-        // A released draft's preview rows its release left on the branch go
-        // with their branch (draft-merge.ts `keptDiscarded`).
-        let named = draftArg(args)
-        let kept = named && named != NEW
-          ? await ctx.dir.draftRows(app, named)
-          : null
-        if (kept) {
-          let { keptDiscarded } = await import('./draft-merge.ts')
-          await keptDiscarded(ctx.env, ctx.dir, space, app, kept, who)
-          return {
-            text: `discarded the ${rowCount(kept.rows)} released draft ` +
-              `${named}'s preview left on its branch of ` +
-              `${space.slug}/${app.slug}; the live app never had ` +
-              them(kept.rows),
-            space,
-            value: { discarded: named, rows: kept.rows },
-          }
+        if (
+          args.encoding != null &&
+          (op != 'read' || args.path == null || args.paths != null)
+        ) {
+          throw refuse('arguments', 'encoding requires op: read with one path')
         }
-        let all = await drafts()
-        let of = await mine()
-        if (!of) {
+        if (
+          args.offset != null &&
+          (args.encoding != 'base64' || typeof args.offset != 'number' ||
+            !Number.isSafeInteger(args.offset) || args.offset < 0)
+        ) {
           throw refuse(
-            'missing',
-            `no open draft of ${space.slug}/${app.slug} ` +
-              `to discard${all.length ? `; ${whichDraft(all)}` : ''}`,
+            'arguments',
+            'offset takes a nonnegative integer for a base64 read.',
           )
         }
-        return await discardOpen(ctx, space, app, who, of)
-      }
-      if (op == 'list') {
-        around().catch(() => {})
-        let [d, notes, head, rows] = await Promise.all([
-          draft(),
-          ctx.dir.deployNotes(app),
-          ctx.dir.deployHead(app),
-          writes(),
-        ])
-        let live = head.live
-        let files: Files = Object.fromEntries(
-          Object.entries(d.files).filter(([path]) => own([path]).length),
+        let c = ctx.clock ?? clock()
+        // Reading is the platform admin's in every space, the way the graph
+        // tier is: a gallery code review reads a stranger's files (gallery.ts).
+        let write = writesFiles(op)
+        let { space, app, who } = await c.time(
+          'inApp',
+          () => inAppFiles(ctx, args, write, allowMissing),
         )
-        let paths = Object.keys(files).sort()
-        // Against the release that serves, not the version's row: a remake
-        // writes its own lock into the release it makes (esbuild.ts), which
-        // the version it remade keeps naming the lock it replaced.
-        let unreleased = !live || d.unreleased
-        let version = app.version ?? 0
-        let { config } = await configured((p) =>
-          p in files ? d.view.read(at(d, p)) : Promise.resolve(null)
-        )
-        let { dir, source } = sourceOnly(config, paths)
-        let said = noted(notes)
-        // Each open draft as who holds it, which paths it changed and since
-        // when: the presence of everyone else editing the app (D-414), which
-        // nobody locks.
-        let wrote = (eid: string) => rows.filter((w) => w.draft == eid)
-        let of = d.of
-        let others = (await drafts()).filter((o) => o.eid != of?.eid)
-        let names = new Map(
-          await Promise.all(
-            [...new Set(others.flatMap((o) => o.by ? [o.by] : []))].map(
-              async (by) =>
-                [by, (await ctx.dir.nameAt(by)) ?? 'someone'] as const,
-            ),
-          ),
-        )
-        let held = (o: AppDraft) =>
-          o.by ? `${names.get(o.by)}${o.via ? "'s agent" : ''}` : 'no author'
-        let ours = of ? draftPaths(wrote(of.eid)) : []
-        // A path it wrote and then took back, such as a file it added and
-        // deleted, is no difference from live, and is said apart.
-        let differs = ours.filter((p) => d.live[p] != d.files[p])
-        let undone = ours.filter((p) => !differs.includes(p))
-        let gone = ours.filter((p) => !d.files[p])
-        let base = of?.base ?? version
-        // A release since the draft opened that touched a path it changed
-        // too: what the draft would put back over, said before it does.
-        let crossed = of && ours.length && app.version &&
-            (of.base ?? 0) < app.version
-          ? crossedPaths(
-            ours,
-            of.base,
-            app.version,
-            (await Promise.all([
-              of.base ? ctx.dir.deployAt(app, of.base) : null,
-              ctx.dir.deployAt(app, app.version),
-            ])).filter((v) => v != null),
-          )
-          : []
-        // Every fact in the value said in the words too: claude.ai's model
-        // reads only the words, and app_deploy's base is the draft's.
-        return {
-          text: [
-            ...paths.length
-              ? paths.map((path) => `${path} — sha256 ${files[path]}`)
-              : ['(no files)'],
-            ...dir
-              ? [
-                `The app serves ${dir}/; these are source only, not on the ` +
-                `web: ${source.join(', ') || '(none)'}`,
-              ]
-              : [],
-            !of
-              ? id == NEW
-                ? live
-                  ? `These are live v${version}.`
-                  : 'Nothing is released yet.'
-                : live
-                ? `These are live v${version}.` +
-                  (others.length
-                    ? ' Pass a draft ID below to open its files.'
-                    : ' A write opens a draft.')
-                : 'Nothing is released yet, and this conversation has no ' +
-                  'draft of the app; its first write opens one.'
-              : !live
-              ? `Nothing is released yet. Draft ${of.eid} holds these: ` +
-                `app_deploy(draft: '${of.eid}') releases it.`
-              : unreleased
-              ? `Draft ${of.eid} differs from live v${version} in ${
-                pathWords(differs, gone).join(', ') || 'nothing it wrote'
-              }; app_deploy(draft: '${of.eid}', base: ${base}) releases it.`
-              : `Draft ${of.eid} is live v${version}, with nothing unreleased.`,
-            ...live && undone.length
-              ? [
-                `Written in this draft but now the same as live: ${
-                  pathWords(undone, gone).join(', ')
-                }.`,
-              ]
-              : [],
-            ...crossed.length
-              ? [
-                `A release since this draft's base v${base} changed ${
-                  crossed.join(', ')
-                }, which this draft changed too: read them before releasing.`,
-              ]
-              : [],
-            ...others.length
-              ? [
-                'Other open drafts:',
-                ...others.map((o) =>
-                  `- ${o.eid} · ${held(o)} · ${
-                    draftWords(wrote(o.eid)).join(', ') || 'nothing written'
-                  }${o.at ? ` · since ${o.at}` : ''}${
-                    o.behind ? ` · left behind by live v${version}` : ''
-                  }`
-                ),
-              ]
-              : [],
-            ...said.length ? ['', recent(said)] : [],
-          ].join('\n'),
-          space,
-          value: {
-            files: paths.map((path) => ({ path, sha: files[path] })),
-            unreleased,
-            version,
-            draft: of?.eid ?? null,
-            ...of ? { base } : {},
-            drafts: [...of ? [of] : [], ...others].map((o) => ({
-              draft: o.eid,
-              by: o.by,
-              via: o.via,
-              at: o.at,
-              ...o.behind ? { behind: true } : {},
-              paths: draftPaths(wrote(o.eid)),
-              deleted: draftDeleted(wrote(o.eid)),
-              ...o == of ? { yours: true } : {},
-            })),
-            ...dir && { serves: dir, sourceOnly: source },
-            releases: releases(said),
-          },
-          ...await outside(files, said) ? { heard: true as const } : {},
-        }
-      }
-      // One path is that file whole, as what it is (files_read.ts `glance`):
-      // text as its text, a picture as one. Several, or none, is the
-      // app read back in one call (files_read.ts): what an assistant coming
-      // back to an app needs before it changes anything (T-124200). The text
-      // rides in the value too, for a program: the words can carry more than
-      // the file (the unseen block), and `yak admin push` merges copy.json.
-      if (op == 'read' && args.path != null && args.paths == null) {
-        around().catch(() => {})
-        let d = await draft()
-        let path = named(filePath(args.path))
-        let binary = args.encoding == 'base64'
-        let opened = binary ? await d.view.open(at(d, path)) : null
-        let bytes = binary ? null : await d.view.read(at(d, path))
-        if (!bytes && !opened) {
-          let draft = selectedDraft(d)
-          let paths = own(Object.keys(d.files))
-          let pages = path == 'index.html' && paths.length
-            ? entryPages(
-              (await configured((p) => d.view.read(at(d, p)))).config,
-              paths,
-            )
-            : []
-          let guide = styleGuideRead('GET', `/${path}`)
-          let next = guide
-            ? 'This call opens the app’s style guide, which can be generated from its styles.\napp_preview ' +
-              JSON.stringify({
-                space: space.slug,
-                app: app.slug,
-                path: 'style-guide/',
-                draft: d.of?.eid ?? null,
-                screenshot: false,
-              }) + '\n'
-            : pages.length
-            ? `Read ${pages.slice(0, 5).join(', ')} for an existing page.\n`
-            : draft == NEW && !paths.length
-            ? 'A write opens the new draft and saves its first file.\n'
-            : ''
-          let create = {
-            space: space.slug,
-            app: app.slug,
-            draft: draft ?? NEW,
-            op: 'write',
-            path,
-            content: '<file text>',
+        if (!app) {
+          return {
+            text: `No app at ${space.slug}/${args.app}.`,
+            space,
+            value: { missing: true },
           }
-          throw new CallError(
-            'missing',
-            missing(d, path, undefined, create),
-            next.trimEnd() || undefined,
-          )
         }
-        if (opened) {
-          let offset = args.offset as number | undefined
-          let retry = (offset: number) =>
-            'app_files ' + JSON.stringify({
+        let blobs = r2RawObjects(ctx.env.BLOBS)
+        // `draft: 'new'` opens the draft named for this call, so the call run
+        // again after it was cut off lands in it (written.ts `anew`).
+        let id = draftArg(args)
+        let retry = (draft: string) =>
+          `app_files ${
+            JSON.stringify({
               space: space.slug,
               app: app.slug,
-              draft: selectedDraft(d) ?? NEW,
-              op: 'read',
-              path,
-              encoding: 'base64',
-              offset,
+              op: write ? 'list' : op,
+              ...op == 'read' || op == 'history' ? { path: args.path } : {},
+              ...op == 'read'
+                ? {
+                  paths: args.paths,
+                  encoding: args.encoding,
+                  offset: args.offset,
+                }
+                : {},
+              draft,
             })
-          let tooLarge = () =>
-            new CallError(
-              'limit',
-              'A base64 read can hold at most 1 MiB.',
-              `${path} is ${opened.size} bytes. Read its first byte range with ${
-                retry(0)
-              }. ` +
-                'Continue with each returned next_offset and join the decoded bytes.',
-            )
-          if (offset == null && opened.size > FILE_BYTES) throw tooLarge()
-          if (offset != null && offset >= opened.size) {
-            throw refuse(
-              'arguments',
-              `Offset ${offset} is outside ${path} (${opened.size} bytes). Start with ${
-                retry(0)
-              }.`,
-            )
+          }`
+        let choose = (id?: string | null) =>
+          toolDraft(
+            retry,
+            id,
+            ctx.env.CLOCK,
+            write
+              ? `Inspect a draft with app_files op: "list" below. To apply your change, retry your original app_files call with op: "${op}" and add the chosen draft id as "draft", keeping its other arguments. To start separate work from live, use "draft": "new".`
+              : undefined,
+            ownBy(who),
+            !write
+              ? {
+                onAmbiguity: op == 'list',
+                latestOwn: op == 'read' || op == 'history',
+                retry: retry(NEW),
+              }
+              : undefined,
+          )
+        let asked = id == NEW
+          ? anew(NEW, ctx.fileDraftCall ?? ctx.call)
+          : choose(id)
+        let heldBy = (d: AppDraft | null) => d ? choose(d.eid) : asked
+        // A path as the app names it: written.ts keys the draft by app-relative
+        // paths, and a leading slash names the same file.
+        let named = (path: string) => path.replace(/^\/+/, '')
+        // Reuse the draft read for operations that also display open drafts.
+        let reading: Promise<AppDraft[]> | undefined
+        let drafts = () => reading ??= draftsOf(ctx.dir, app)
+        let mine = async () =>
+          selecting(ctx.dir, app, await drafts(), who, asked)
+        let writing: Promise<Written[]> | undefined
+        let writes = () => writing ??= ctx.dir.written(app)
+        // Whether a read answers words from outside the space, so the turn
+        // hears them (operator.ts `OWN_WORDS`, T-3462): bytes an installed
+        // copy's publisher in another space released, or a file no member
+        // wrote (`strangers`); a copy's release words, or a given app's from
+        // before it came; any file the admin reads in a space they hold no
+        // seat in. Its members' files are its own. What it reads of the
+        // directory waits on no file, so a read starts it (`around`) beside its
+        // own reads, and answering costs no round trip of its own; a read
+        // that ends before answering leaves its failure unheard.
+        let of = app.installed?.of
+        let facts = () =>
+          Promise.all([
+            ctx.dir.members(space),
+            writes(),
+            ctx.dir.given(app),
+            of ? ctx.dir.appAt(of) : null,
+            of ? ctx.dir.deploys({ eid: of }) : [],
+          ])
+        let facing: ReturnType<typeof facts> | undefined
+        let around = () => facing ??= facts()
+        let outside = async (files: Files, said: Version[] = []) => {
+          let [members, rows, given, source, theirs] = await around()
+          let ours = new Set([...members, ctx.person])
+          let from = source?.space.eid != space.eid ? theirs : []
+          let copied = from.length > 0 || !!given
+          return (!!who.administrative && !members.includes(ctx.person)) ||
+            strangers(
+              files,
+              rows,
+              (by) => ours.has(by),
+              copied,
+              from.map((v) => v.files),
+            ) ||
+            said.some((v) => from.length > 0 || !!given && v.at <= given)
+        }
+        // The draft names every file it holds by sha (written.ts), so listing,
+        // comparing and finding a file read no bytes; only a file asked for
+        // whole is read, from its content address.
+        let draft = () =>
+          c.time(
+            'draft',
+            () => drafting(blobs, ctx.dir, app, mine()),
+          )
+        let at = (d: Draft, path: string) => `${d.root}/${path}`
+        let selectedDraft = (d: Draft) => d.of?.eid ?? (id == NEW ? id : null)
+        let missing = (
+          d: Draft,
+          path: string,
+          where?: string,
+          create?: Record<string, unknown>,
+        ) => {
+          let tree = d.of
+            ? `draft ${d.of.eid}`
+            : app.version
+            ? `live v${app.version}`
+            : `unreleased ${app.slug}`
+          let draft = selectedDraft(d)
+          return noFile(
+            path,
+            own(Object.keys(d.files)),
+            tree,
+            { space: space.slug, app: app.slug, draft: draft ?? NEW },
+            where,
+            create,
+          )
+        }
+        if (op == 'describe') {
+          let of = await mine()
+          if (!of) {
+            throw refuse('missing', 'There is no open draft to describe.')
           }
-          let end = Math.min(opened.size, (offset ?? 0) + FILE_BYTES)
-          let data = await heldUpTo({
-            size: end - (offset ?? 0),
-            stream: await opened.read(
-              offset == null ? undefined : { from: offset, to: end - 1 },
-            ),
-          }, FILE_BYTES)
-          if (!(data instanceof Uint8Array)) {
-            await data.stream.cancel()
-            throw tooLarge()
-          }
+          let message = releaseMessage(args.message, 'message')
+          await ctx.dir.stamp({
+            entities: [{
+              entity: { eid: of.eid },
+              app_draft: { message },
+              $was: { app_draft: { app: token(app.eid) } },
+            }],
+          }, vouched(who))
           return {
-            text: `Read ${path} as base64 (${size(data.byteLength)}).` +
-              (offset != null && end < opened.size
-                ? ` Continue with ${retry(end)}.`
-                : ''),
+            text: `Described draft ${of.eid}.`,
+            space,
+            value: { draft: of.eid, message },
+          }
+        }
+        if (op == 'discard') {
+          // A released draft's preview rows its release left on the branch go
+          // with their branch (draft-merge.ts `keptDiscarded`).
+          let named = draftArg(args)
+          let kept = named && named != NEW
+            ? await ctx.dir.draftRows(app, named)
+            : null
+          if (kept) {
+            let { keptDiscarded } = await import('./draft-merge.ts')
+            await keptDiscarded(ctx.env, ctx.dir, space, app, kept, who)
+            return {
+              text: `discarded the ${rowCount(kept.rows)} released draft ` +
+                `${named}'s preview left on its branch of ` +
+                `${space.slug}/${app.slug}; the live app never had ` +
+                them(kept.rows),
+              space,
+              value: { discarded: named, rows: kept.rows },
+            }
+          }
+          let all = await drafts()
+          let of = await mine()
+          if (!of) {
+            throw refuse(
+              'missing',
+              `no open draft of ${space.slug}/${app.slug} ` +
+                `to discard${all.length ? `; ${whichDraft(all)}` : ''}`,
+            )
+          }
+          return await discardOpen(ctx, space, app, who, of)
+        }
+        if (op == 'list') {
+          around().catch(() => {})
+          let [d, notes, head, rows] = await Promise.all([
+            draft(),
+            ctx.dir.deployNotes(app),
+            ctx.dir.deployHead(app),
+            writes(),
+          ])
+          let live = head.live
+          let files: Files = Object.fromEntries(
+            Object.entries(d.files).filter(([path]) => own([path]).length),
+          )
+          let paths = Object.keys(files).sort()
+          // Against the release that serves, not the version's row: a remake
+          // writes its own lock into the release it makes (esbuild.ts), which
+          // the version it remade keeps naming the lock it replaced.
+          let unreleased = !live || d.unreleased
+          let version = app.version ?? 0
+          let { config } = await configured((p) =>
+            p in files ? d.view.read(at(d, p)) : Promise.resolve(null)
+          )
+          let { dir, source } = sourceOnly(config, paths)
+          let said = noted(notes)
+          // Each open draft as who holds it, which paths it changed and since
+          // when: the presence of everyone else editing the app (D-414), which
+          // nobody locks.
+          let wrote = (eid: string) => rows.filter((w) => w.draft == eid)
+          let of = d.of
+          let others = (await drafts()).filter((o) => o.eid != of?.eid)
+          let names = new Map(
+            await Promise.all(
+              [...new Set(others.flatMap((o) => o.by ? [o.by] : []))].map(
+                async (by) =>
+                  [by, (await ctx.dir.nameAt(by)) ?? 'someone'] as const,
+              ),
+            ),
+          )
+          let held = (o: AppDraft) =>
+            o.by ? `${names.get(o.by)}${o.via ? "'s agent" : ''}` : 'no author'
+          let ours = of ? draftPaths(wrote(of.eid)) : []
+          // A path it wrote and then took back, such as a file it added and
+          // deleted, is no difference from live, and is said apart.
+          let differs = ours.filter((p) => d.live[p] != d.files[p])
+          let undone = ours.filter((p) => !differs.includes(p))
+          let gone = ours.filter((p) => !d.files[p])
+          let base = of?.base ?? version
+          // A release since the draft opened that touched a path it changed
+          // too: what the draft would put back over, said before it does.
+          let crossed = of && ours.length && app.version &&
+              (of.base ?? 0) < app.version
+            ? crossedPaths(
+              ours,
+              of.base,
+              app.version,
+              (await Promise.all([
+                of.base ? ctx.dir.deployAt(app, of.base) : null,
+                ctx.dir.deployAt(app, app.version),
+              ])).filter((v) => v != null),
+            )
+            : []
+          // Every fact in the value said in the words too: claude.ai's model
+          // reads only the words, and app_deploy's base is the draft's.
+          return {
+            text: [
+              ...paths.length
+                ? paths.map((path) => `${path} — sha256 ${files[path]}`)
+                : ['(no files)'],
+              ...dir
+                ? [
+                  `The app serves ${dir}/; these are source only, not on the ` +
+                  `web: ${source.join(', ') || '(none)'}`,
+                ]
+                : [],
+              !of
+                ? id == NEW
+                  ? live
+                    ? `These are live v${version}.`
+                    : 'Nothing is released yet.'
+                  : live
+                  ? `These are live v${version}.` +
+                    (others.length
+                      ? ' Pass a draft ID below to open its files.'
+                      : ' A write opens a draft.')
+                  : 'Nothing is released yet, and this conversation has no ' +
+                    'draft of the app; its first write opens one.'
+                : !live
+                ? `Nothing is released yet. Draft ${of.eid} holds these: ` +
+                  `app_deploy(draft: '${of.eid}') releases it.`
+                : unreleased
+                ? `Draft ${of.eid} differs from live v${version} in ${
+                  pathWords(differs, gone).join(', ') || 'nothing it wrote'
+                }; app_deploy(draft: '${of.eid}', base: ${base}) releases it.`
+                : `Draft ${of.eid} is live v${version}, with nothing unreleased.`,
+              ...live && undone.length
+                ? [
+                  `Written in this draft but now the same as live: ${
+                    pathWords(undone, gone).join(', ')
+                  }.`,
+                ]
+                : [],
+              ...crossed.length
+                ? [
+                  `A release since this draft's base v${base} changed ${
+                    crossed.join(', ')
+                  }, which this draft changed too: read them before releasing.`,
+                ]
+                : [],
+              ...others.length
+                ? [
+                  'Other open drafts:',
+                  ...others.map((o) =>
+                    `- ${o.eid} · ${held(o)} · ${
+                      draftWords(wrote(o.eid)).join(', ') || 'nothing written'
+                    }${o.at ? ` · since ${o.at}` : ''}${
+                      o.behind ? ` · left behind by live v${version}` : ''
+                    }`
+                  ),
+                ]
+                : [],
+              ...said.length ? ['', recent(said)] : [],
+            ].join('\n'),
             space,
             value: {
-              base64: toBase64(data),
-              size: data.byteLength,
-              ...offset == null ? {} : {
-                offset,
-                sha: d.files[path],
-                total_size: opened.size,
-                next_offset: end < opened.size ? end : null,
-              },
-              version: app.version ?? 0,
+              files: paths.map((path) => ({ path, sha: files[path] })),
+              unreleased,
+              version,
+              draft: of?.eid ?? null,
+              ...of ? { base } : {},
+              drafts: [...of ? [of] : [], ...others].map((o) => ({
+                draft: o.eid,
+                by: o.by,
+                via: o.via,
+                at: o.at,
+                ...o.behind ? { behind: true } : {},
+                paths: draftPaths(wrote(o.eid)),
+                deleted: draftDeleted(wrote(o.eid)),
+                ...o == of ? { yours: true } : {},
+              })),
+              ...dir && { serves: dir, sourceOnly: source },
+              releases: releases(said),
             },
+            ...await outside(files, said) ? { heard: true as const } : {},
+          }
+        }
+        // One path is that file whole, as what it is (files_read.ts `glance`):
+        // text as its text, a picture as one. Several, or none, is the
+        // app read back in one call (files_read.ts): what an assistant coming
+        // back to an app needs before it changes anything (T-124200). The text
+        // rides in the value too, for a program: the words can carry more than
+        // the file (the unseen block), and `yak admin push` merges copy.json.
+        if (op == 'read' && args.path != null && args.paths == null) {
+          around().catch(() => {})
+          let d = await draft()
+          let path = named(filePath(args.path))
+          let binary = args.encoding == 'base64'
+          let opened = binary ? await d.view.open(at(d, path)) : null
+          let bytes = binary ? null : await d.view.read(at(d, path))
+          if (!bytes && !opened) {
+            let draft = selectedDraft(d)
+            let paths = own(Object.keys(d.files))
+            let pages = path == 'index.html' && paths.length
+              ? entryPages(
+                (await configured((p) => d.view.read(at(d, p)))).config,
+                paths,
+              )
+              : []
+            let guide = styleGuideRead('GET', `/${path}`)
+            let next = guide
+              ? 'This call opens the app’s style guide, which can be generated from its styles.\napp_preview ' +
+                JSON.stringify({
+                  space: space.slug,
+                  app: app.slug,
+                  path: 'style-guide/',
+                  draft: d.of?.eid ?? null,
+                  screenshot: false,
+                }) + '\n'
+              : pages.length
+              ? `Read ${pages.slice(0, 5).join(', ')} for an existing page.\n`
+              : draft == NEW && !paths.length
+              ? 'A write opens the new draft and saves its first file.\n'
+              : ''
+            let create = {
+              space: space.slug,
+              app: app.slug,
+              draft: draft ?? NEW,
+              op: 'write',
+              path,
+              content: '<file text>',
+            }
+            throw new CallError(
+              'missing',
+              missing(d, path, undefined, create),
+              next.trimEnd() || undefined,
+            )
+          }
+          if (opened) {
+            let offset = args.offset as number | undefined
+            let retry = (offset: number) =>
+              'app_files ' + JSON.stringify({
+                space: space.slug,
+                app: app.slug,
+                draft: selectedDraft(d) ?? NEW,
+                op: 'read',
+                path,
+                encoding: 'base64',
+                offset,
+              })
+            let tooLarge = () =>
+              new CallError(
+                'limit',
+                'A base64 read can hold at most 1 MiB.',
+                `${path} is ${opened.size} bytes. Read its first byte range with ${
+                  retry(0)
+                }. ` +
+                  'Continue with each returned next_offset and join the decoded bytes.',
+              )
+            if (offset == null && opened.size > FILE_BYTES) throw tooLarge()
+            if (offset != null && offset >= opened.size) {
+              throw refuse(
+                'arguments',
+                `Offset ${offset} is outside ${path} (${opened.size} bytes). Start with ${
+                  retry(0)
+                }.`,
+              )
+            }
+            let end = Math.min(opened.size, (offset ?? 0) + FILE_BYTES)
+            let data = await heldUpTo({
+              size: end - (offset ?? 0),
+              stream: await opened.read(
+                offset == null ? undefined : { from: offset, to: end - 1 },
+              ),
+            }, FILE_BYTES)
+            if (!(data instanceof Uint8Array)) {
+              await data.stream.cancel()
+              throw tooLarge()
+            }
+            return {
+              text: `Read ${path} as base64 (${size(data.byteLength)}).` +
+                (offset != null && end < opened.size
+                  ? ` Continue with ${retry(end)}.`
+                  : ''),
+              space,
+              value: {
+                base64: toBase64(data),
+                size: data.byteLength,
+                ...offset == null ? {} : {
+                  offset,
+                  sha: d.files[path],
+                  total_size: opened.size,
+                  next_offset: end < opened.size ? end : null,
+                },
+                version: app.version ?? 0,
+              },
+              ...await outside({ [path]: d.files[path] })
+                ? { heard: true as const }
+                : {},
+            }
+          }
+          let { text: said, value, images } = await glance(path, bytes!)
+          return {
+            text: said,
+            space,
+            value: { version: app.version ?? 0, ...value },
+            ...images ? { images } : {},
             ...await outside({ [path]: d.files[path] })
               ? { heard: true as const }
               : {},
           }
         }
-        let { text: said, value, images } = await glance(path, bytes!)
-        return {
-          text: said,
-          space,
-          value: { version: app.version ?? 0, ...value },
-          ...images ? { images } : {},
-          ...await outside({ [path]: d.files[path] })
-            ? { heard: true as const }
-            : {},
-        }
-      }
-      // The releases' own words come with it: what the agents before this one
-      // changed and why, so it builds on them rather than over them.
-      if (op == 'read') {
-        around().catch(() => {})
-        let [d, all] = await Promise.all([draft(), ctx.dir.deployNotes(app)])
-        let asked = [...list(args.path, 'path'), ...list(args.paths, 'paths')]
-          .map(named)
-        let paths = asked.length ? asked : own(Object.keys(d.files)).sort()
-        let read = await peruse(paths, (path) => d.view.open(at(d, path)))
-        let version = app.version ?? 0
-        let said = noted(all)
-        return {
-          text: [perusal(read, version), recent(said)].filter(Boolean)
-            .join('\n\n'),
-          space,
-          value: {
-            files: read.files.map(({ path, sha, size }) => ({
-              path,
-              sha,
-              size,
-            })),
-            unread: read.unread,
-            version,
-            releases: releases(said),
-          },
-          ...await outside(
-              Object.fromEntries(read.files.map((f) => [f.path, f.sha])),
-              said,
-            )
-            ? { heard: true as const }
-            : {},
-        }
-      }
-      if (op == 'delete') {
-        let path = named(filePath(args.path))
-        // A delete takes bytes away like a write does, so it keeps them the
-        // same way: the file's last write stays in its history the moment it
-        // stops being a file, and op restore brings it back (T-34508). One
-        // sent again after it landed finds the draft's own delete and says so.
-        let { value: gone, draft: into, drafts: open } = await modifying(
-          blobs,
-          ctx.dir,
-          space,
-          app,
-          who,
-          (d, _app, attempt) => Promise.resolve(deleting(d, path, attempt)),
-          watching(ctx.env, space, app, ctx.person),
-          asked,
-        )
-        if (!who.administrative) scheduleUse(ctx.env, app.eid)
-        return {
-          text: `${gone ? 'deleted' : 'already deleted'} ${path} — ` +
-            `app_files(app: '${app.slug}', op: 'restore', path: '${path}') ` +
-            'brings it back; staged for app_deploy' +
-            landedIn(app, who, into, open),
-          space,
-          value: { draft: into },
-        }
-      }
-      // What this file has been (T-34508): what each write to it the app
-      // keeps took away, newest first, each a sha whose bytes are still
-      // stored. `now` is at the top because "what is there this second" is
-      // half of what somebody reading a history is trying to work out.
-      if (op == 'history') {
-        let path = named(filePath(args.path))
-        let [d, all] = await Promise.all([
-          draft(),
-          history(ctx.dir, app, path),
-        ])
-        let now = d.files[path] ?? null
-        let gone = replaced(all)
-        let sized = sizes(blobs, all)
-        let name = async (by: string | null) =>
-          (by && await ctx.dir.nameAt(by)) || by || 'someone'
-        return {
-          text: [
-            `${path} in ${space.slug}/${app.slug}:`,
-            now
-              ? `now — ${await sized(now, true)}sha256 ${now}`
-              : 'now — no file there',
-            ...await Promise.all(
-              gone.map(async (w) =>
-                `- until ${w.at} — ${await sized(
-                  w.sha,
-                )}sha256 ${w.sha}, by ${await name(w.by)}`
-              ),
-            ),
-            gone.length
-              ? `app_files(app: '${app.slug}', op: 'restore', path: ` +
-                `'${path}') puts back the newest of those; sha or at names ` +
-                'another'
-              : 'Nothing has replaced it, so there is nothing to put back.',
-          ].join('\n'),
-          space,
-          value: { now, replaced: gone },
-        }
-      }
-      // And putting one back, as a new write naming the sha it held, so what
-      // it replaces is kept in turn and a restore can be undone by another.
-      // No bytes move: they are already at their address.
-      // Going back, with no path named: every file the app's newest standing
-      // write changed returns to what it replaced, as one write.
-      if (
-        op == 'restore' && args.path == null && args.sha == null &&
-        args.at == null
-      ) {
-        // Going back walks the writes released and this draft's own, never
-        // another open draft's.
-        let [rows, of] = await Promise.all([ctx.dir.written(app), mine()])
-        let others = new Set(
-          (await drafts()).filter((o) => o.eid != of?.eid).map((o) => o.eid),
-        )
-        let back = goingBack(
-          rows.filter((w) => !w.draft || !others.has(w.draft)),
-        )
-        if (!back) {
-          throw refuse(
-            'missing',
-            `nothing to go back to in ${space.slug}/${app.slug} — no write ` +
-              'it keeps still stands',
-          )
-        }
-        for (let change of back.changes) {
-          if (change.sha) {
-            change.sha = await keptFile(ctx.env, rows, change.path, change.sha)
+        // The releases' own words come with it: what the agents before this one
+        // changed and why, so it builds on them rather than over them.
+        if (op == 'read') {
+          around().catch(() => {})
+          let [d, all] = await Promise.all([draft(), ctx.dir.deployNotes(app)])
+          let asked = [...list(args.path, 'path'), ...list(args.paths, 'paths')]
+            .map(named)
+          let paths = asked.length ? asked : own(Object.keys(d.files)).sort()
+          let read = await peruse(paths, (path) => d.view.open(at(d, path)))
+          let version = app.version ?? 0
+          let said = noted(all)
+          return {
+            text: [perusal(read, version), recent(said)].filter(Boolean)
+              .join('\n\n'),
+            space,
+            value: {
+              files: read.files.map(({ path, sha, size }) => ({
+                path,
+                sha,
+                size,
+              })),
+              unread: read.unread,
+              version,
+              releases: releases(said),
+            },
+            ...await outside(
+                Object.fromEntries(read.files.map((f) => [f.path, f.sha])),
+                said,
+              )
+              ? { heard: true as const }
+              : {},
           }
         }
-        let gone = (await Promise.all(
-          back.changes.map(async (c) =>
-            c.sha && !await blobs.has(addressed(c.sha)) ? [c.path] : []
-          ),
-        )).flat()
-        if (gone.length) {
-          throw refuse(
-            'missing',
-            `the bytes ${gone.join(', ')} held before ${back.at} are no ` +
-              'longer kept — the history goes back 30 days',
+        if (op == 'delete') {
+          let path = named(filePath(args.path))
+          // A delete takes bytes away like a write does, so it keeps them the
+          // same way: the file's last write stays in its history the moment it
+          // stops being a file, and op restore brings it back (T-34508). One
+          // sent again after it landed finds the draft's own delete and says so.
+          let { value: gone, draft: into, drafts: open } = await modifying(
+            blobs,
+            ctx.dir,
+            space,
+            app,
+            who,
+            (d, _app, attempt) => Promise.resolve(deleting(d, path, attempt)),
+            watching(ctx.env, space, app, ctx.person),
+            asked,
           )
-        }
-        let { config, draft: into, drafts: open } = await drafted(
-          ctx.env,
-          space,
-          app,
-          who,
-          back.changes,
-          heldBy(of),
-        )
-        let where = placing(ctx, space, app, config)
-        return {
-          text: `went back past the write of ${back.at}: ` +
-            back.changes.map((c) =>
-              c.sha
-                ? `${c.path} → ${where(c.path)}, sha256 ${c.sha}`
-                : `${c.path} removed`
-            ).join('; ') +
-            '. This is itself a write; op restore with no path again goes ' +
-            'back one more. Staged for app_deploy.' +
-            landedIn(app, who, into, open),
-          space,
-          value: { draft: into },
-        }
-      }
-      if (op == 'restore') {
-        let path = named(filePath(args.path))
-        let [d, all] = await Promise.all([
-          draft(),
-          history(ctx.dir, app, path),
-        ])
-        let now = d.files[path] ?? null
-        let gone = replaced(all)
-        if (!all.length) {
-          throw refuse(
-            'missing',
-            `no history for ${path} in ${space.slug}/${app.slug} — nothing ` +
-              'has replaced it, so what is there is what there has been',
-          )
-        }
-        let { then, want } = restoring(all, now, {
-          ...args.at != null ? { at: when(text(args.at, 'at')).getTime() } : {},
-          ...args.sha != null ? { sha: text(args.sha, 'sha') } : {},
-        })
-        if (!want) {
-          throw refuse(
-            'missing',
-            args.sha != null
-              ? `no ${args.sha} in ${path}'s history — op history lists what ` +
-                'it keeps'
-              : args.at != null && then === undefined
-              ? `${path} has not been written since ${args.at}, so what is ` +
-                'there is already what it was then'
-              : args.at != null
-              ? `there was no file at ${path} at ${args.at} — op delete ` +
-                'removes it'
-              : `nothing has replaced ${path} in ${space.slug}/` +
-                `${app.slug}, so what is there is what there has been`,
-          )
-        }
-        want = await keptFile(ctx.env, all, path, want)
-        if (!await blobs.has(addressed(want))) {
-          throw refuse(
-            'missing',
-            `${path}'s bytes ${want} are no longer kept — the history goes ` +
-              'back 30 days',
-          )
-        }
-        let until = gone.find((w) => w.sha == want)?.at
-        let { config, draft: into, drafts: open } = await drafted(
-          ctx.env,
-          space,
-          app,
-          who,
-          [{
-            path,
-            sha: want,
-            size: all.find((w) => w.sha == want)?.size ?? null,
-          }],
-          heldBy(d.of),
-        )
-        let where = placing(ctx, space, app, config)
-        return {
-          text:
-            `put ${path} back to ${
-              until ? `what it was until ${until}` : `sha256 ${want}`
-            } → ${
-              where(path)
-            }, sha256 ${want}. This is itself a write, so op ` +
-            'history now has the bytes it replaced. Staged for app_deploy.' +
-            landedIn(app, who, into, open),
-          space,
-          value: { draft: into },
-        }
-      }
-      // A read-modify-write of one file, in one call: the loop an agent that
-      // miscounted a bracket in a 46 KB file had no cheap way to run.
-      if (op == 'patch') {
-        let list = edits(args)
-        let d = await draft()
-        // The draft its edits were read from is the one they land in.
-        let held = heldBy(d.of)
-        let paths = [...new Set(list.map((e) => e.path))]
-        let texts: Record<string, string> = Object.create(null)
-        await Promise.all(paths.map(async (p) => {
-          let was = await d.view.read(at(d, p))
-          if (was) texts[p] = decoded(was)
-        }))
-        let done = patching(texts, list, {
-          batch: args.edits != null,
-          missing: (path, where) => missing(d, path, where),
-        })
-        let sent = paths.map((path) => ({
-          path,
-          bytes: new TextEncoder().encode(done.texts[path]),
-        }))
-        // Every file the edits touched, in one write to the draft.
-        let { paths: wrote, config, draft: into, drafts: open } = await wroteAt(
-          ctx.env,
-          space,
-          app,
-          who,
-          sent,
-          c,
-          held,
-        )
-        let where0 = landedIn(app, who, into, open)
-        let where = placing(ctx, space, app, config)
-        let each = await Promise.all(
-          sent.map(async (f, i) =>
-            `${wrote[i]} → ${where(wrote[i])} — ${
-              stored(wrote[i], f.bytes, await digest(new Uint8Array(f.bytes)))
-            }`
-          ),
-        )
-        if (list.length == 1) {
-          let { hits } = done.results[0]
+          if (!who.administrative) scheduleUse(ctx.env, app.eid)
           return {
-            text: `patched ${each[0]}${
-              hits > 1 ? ` (${hits} matches)` : ''
-            }; staged for app_deploy${where0}`,
+            text: `${gone ? 'deleted' : 'already deleted'} ${path} — ` +
+              `app_files(app: '${app.slug}', op: 'restore', path: '${path}') ` +
+              'brings it back; staged for app_deploy' +
+              landedIn(app, who, into, open),
             space,
             value: { draft: into },
           }
         }
-        return {
-          text: `patched ${
-            done.results.reduce((n, r) => n + r.hits, 0)
-          } places in ${sent.length} ` +
-            `file${sent.length == 1 ? '' : 's'}:\n` +
-            done.results.map(({ path, line, hits }, i) =>
-              `edits[${i}] ${path}: ${
-                hits > 1 ? `${hits} matches, first at ` : ''
-              }line ${line}`
-            )
-              .join('\n') +
-            '\n' + each.join('\n') + '\nStaged for app_deploy.' + where0,
-          space,
-          value: {
-            edits: done.results.map(({ path, line }) => ({ path, line })),
-            draft: into,
-          },
+        // What this file has been (T-34508): what each write to it the app
+        // keeps took away, newest first, each a sha whose bytes are still
+        // stored. `now` is at the top because "what is there this second" is
+        // half of what somebody reading a history is trying to work out.
+        if (op == 'history') {
+          let path = named(filePath(args.path))
+          let [d, all] = await Promise.all([
+            draft(),
+            history(ctx.dir, app, path),
+          ])
+          let now = d.files[path] ?? null
+          let gone = replaced(all)
+          let sized = sizes(blobs, all)
+          let name = async (by: string | null) =>
+            (by && await ctx.dir.nameAt(by)) || by || 'someone'
+          return {
+            text: [
+              `${path} in ${space.slug}/${app.slug}:`,
+              now
+                ? `now — ${await sized(now, true)}sha256 ${now}`
+                : 'now — no file there',
+              ...await Promise.all(
+                gone.map(async (w) =>
+                  `- until ${w.at} — ${await sized(
+                    w.sha,
+                  )}sha256 ${w.sha}, by ${await name(w.by)}`
+                ),
+              ),
+              gone.length
+                ? `app_files(app: '${app.slug}', op: 'restore', path: ` +
+                  `'${path}') puts back the newest of those; sha or at names ` +
+                  'another'
+                : 'Nothing has replaced it, so there is nothing to put back.',
+            ].join('\n'),
+            space,
+            value: { now, replaced: gone },
+          }
         }
-      }
-      // A library vendored, rather than a minified file transcribed by hand.
-      if (op == 'fetch') {
-        let path = filePath(args.path)
-        let got = await c.time('fetch', () => fetched(text(args.url, 'url')))
-        let bytes = await heldUpTo(got.body, PIECE)
-        let pinned = bytes instanceof Uint8Array ? null : await c.time(
-          'pin',
-          () => streamedTo(prefixed(r2RawObjects(ctx.env.BLOBS), SHA), bytes),
-        )
-        let { paths: [p], config, draft: into, drafts: open } = pinned
-          ? await wrotePinned(
+        // And putting one back, as a new write naming the sha it held, so what
+        // it replaces is kept in turn and a restore can be undone by another.
+        // No bytes move: they are already at their address.
+        // Going back, with no path named: every file the app's newest standing
+        // write changed returns to what it replaced, as one write.
+        if (
+          op == 'restore' && args.path == null && args.sha == null &&
+          args.at == null
+        ) {
+          // Going back walks the writes released and this draft's own, never
+          // another open draft's.
+          let [rows, of] = await Promise.all([ctx.dir.written(app), mine()])
+          let others = new Set(
+            (await drafts()).filter((o) => o.eid != of?.eid).map((o) => o.eid),
+          )
+          let back = goingBack(
+            rows.filter((w) => !w.draft || !others.has(w.draft)),
+          )
+          if (!back) {
+            throw refuse(
+              'missing',
+              `nothing to go back to in ${space.slug}/${app.slug} — no write ` +
+                'it keeps still stands',
+            )
+          }
+          for (let change of back.changes) {
+            if (change.sha) {
+              change.sha = await keptFile(
+                ctx.env,
+                rows,
+                change.path,
+                change.sha,
+              )
+            }
+          }
+          let gone = (await Promise.all(
+            back.changes.map(async (c) =>
+              c.sha && !await blobs.has(addressed(c.sha)) ? [c.path] : []
+            ),
+          )).flat()
+          if (gone.length) {
+            throw refuse(
+              'missing',
+              `the bytes ${gone.join(', ')} held before ${back.at} are no ` +
+                'longer kept — the history goes back 30 days',
+            )
+          }
+          let { config, draft: into, drafts: open } = await drafted(
+            ctx.env,
+            space,
+            app,
+            who,
+            back.changes,
+            heldBy(of),
+          )
+          let where = placing(ctx, space, app, config)
+          return {
+            text: `went back past the write of ${back.at}: ` +
+              back.changes.map((c) =>
+                c.sha
+                  ? `${c.path} → ${where(c.path)}, sha256 ${c.sha}`
+                  : `${c.path} removed`
+              ).join('; ') +
+              '. This is itself a write; op restore with no path again goes ' +
+              'back one more. Staged for app_deploy.' +
+              landedIn(app, who, into, open),
+            space,
+            value: { draft: into },
+          }
+        }
+        if (op == 'restore') {
+          let path = named(filePath(args.path))
+          let [d, all] = await Promise.all([
+            draft(),
+            history(ctx.dir, app, path),
+          ])
+          let now = d.files[path] ?? null
+          let gone = replaced(all)
+          if (!all.length) {
+            throw refuse(
+              'missing',
+              `no history for ${path} in ${space.slug}/${app.slug} — nothing ` +
+                'has replaced it, so what is there is what there has been',
+            )
+          }
+          let { then, want } = restoring(all, now, {
+            ...args.at != null
+              ? { at: when(text(args.at, 'at')).getTime() }
+              : {},
+            ...args.sha != null ? { sha: text(args.sha, 'sha') } : {},
+          })
+          if (!want) {
+            throw refuse(
+              'missing',
+              args.sha != null
+                ? `no ${args.sha} in ${path}'s history — op history lists what ` +
+                  'it keeps'
+                : args.at != null && then === undefined
+                ? `${path} has not been written since ${args.at}, so what is ` +
+                  'there is already what it was then'
+                : args.at != null
+                ? `there was no file at ${path} at ${args.at} — op delete ` +
+                  'removes it'
+                : `nothing has replaced ${path} in ${space.slug}/` +
+                  `${app.slug}, so what is there is what there has been`,
+            )
+          }
+          want = await keptFile(ctx.env, all, path, want)
+          if (!await blobs.has(addressed(want))) {
+            throw refuse(
+              'missing',
+              `${path}'s bytes ${want} are no longer kept — the history goes ` +
+                'back 30 days',
+            )
+          }
+          let until = gone.find((w) => w.sha == want)?.at
+          let { config, draft: into, drafts: open } = await drafted(
             ctx.env,
             space,
             app,
             who,
             [{
-              path: path.replace(/^\/+/, ''),
-              sha: pinned.sha,
-              size: pinned.size,
+              path,
+              sha: want,
+              size: all.find((w) => w.sha == want)?.size ?? null,
             }],
-            c,
-            asked,
+            heldBy(d.of),
           )
-          : await wroteAt(
+          let where = placing(ctx, space, app, config)
+          return {
+            text:
+              `put ${path} back to ${
+                until ? `what it was until ${until}` : `sha256 ${want}`
+              } → ${
+                where(path)
+              }, sha256 ${want}. This is itself a write, so op ` +
+              'history now has the bytes it replaced. Staged for app_deploy.' +
+              landedIn(app, who, into, open),
+            space,
+            value: { draft: into },
+          }
+        }
+        // A read-modify-write of one file, in one call: the loop an agent that
+        // miscounted a bracket in a 46 KB file had no cheap way to run.
+        if (op == 'patch') {
+          let list = edits(args)
+          let d = await draft()
+          // The draft its edits were read from is the one they land in.
+          let held = heldBy(d.of)
+          let paths = [...new Set(list.map((e) => e.path))]
+          let texts: Record<string, string> = Object.create(null)
+          await Promise.all(paths.map(async (p) => {
+            let was = await d.view.read(at(d, p))
+            if (was) texts[p] = decoded(was)
+          }))
+          let done = patching(texts, list, {
+            batch: args.edits != null,
+            missing: (path, where) => missing(d, path, where),
+          })
+          let sent = paths.map((path) => ({
+            path,
+            bytes: new TextEncoder().encode(done.texts[path]),
+          }))
+          // Every file the edits touched, in one write to the draft.
+          let { paths: wrote, config, draft: into, drafts: open } =
+            await wroteAt(
+              ctx.env,
+              space,
+              app,
+              who,
+              sent,
+              c,
+              held,
+            )
+          let where0 = landedIn(app, who, into, open)
+          let where = placing(ctx, space, app, config)
+          let each = await Promise.all(
+            sent.map(async (f, i) =>
+              `${wrote[i]} → ${where(wrote[i])} — ${
+                stored(wrote[i], f.bytes, await digest(new Uint8Array(f.bytes)))
+              }`
+            ),
+          )
+          if (list.length == 1) {
+            let { hits } = done.results[0]
+            return {
+              text: `patched ${each[0]}${
+                hits > 1 ? ` (${hits} matches)` : ''
+              }; staged for app_deploy${where0}`,
+              space,
+              value: { draft: into },
+            }
+          }
+          return {
+            text: `patched ${
+              done.results.reduce((n, r) => n + r.hits, 0)
+            } places in ${sent.length} ` +
+              `file${sent.length == 1 ? '' : 's'}:\n` +
+              done.results.map(({ path, line, hits }, i) =>
+                `edits[${i}] ${path}: ${
+                  hits > 1 ? `${hits} matches, first at ` : ''
+                }line ${line}`
+              )
+                .join('\n') +
+              '\n' + each.join('\n') + '\nStaged for app_deploy.' + where0,
+            space,
+            value: {
+              edits: done.results.map(({ path, line }) => ({ path, line })),
+              draft: into,
+            },
+          }
+        }
+        // A library vendored, rather than a minified file transcribed by hand.
+        if (op == 'fetch') {
+          let path = filePath(args.path)
+          let got = await c.time('fetch', () => fetched(text(args.url, 'url')))
+          let bytes = await heldUpTo(got.body, PIECE)
+          let pinned = bytes instanceof Uint8Array ? null : await c.time(
+            'pin',
+            () => streamedTo(prefixed(r2RawObjects(ctx.env.BLOBS), SHA), bytes),
+          )
+          let { paths: [p], config, draft: into, drafts: open } = pinned
+            ? await wrotePinned(
+              ctx.env,
+              space,
+              app,
+              who,
+              [{
+                path: path.replace(/^\/+/, ''),
+                sha: pinned.sha,
+                size: pinned.size,
+              }],
+              c,
+              asked,
+            )
+            : await wroteAt(
+              ctx.env,
+              space,
+              app,
+              who,
+              [{ path, bytes: bytes as Uint8Array }],
+              c,
+              asked,
+            )
+          let sha = pinned?.sha ??
+            await digest(bytes as Uint8Array<ArrayBuffer>)
+          let where = placing(ctx, space, app, config)
+          return {
+            // The integrity hash so a page that goes on loading this from a
+            // CDN can be pinned to the very bytes we got; the mime is what the
+            // response claimed, and mimeOf(path) is what the app will serve.
+            text:
+              `fetched ${args.url} → ${where(p)} — ${
+                stored(p, pinned?.size ?? bytes as Uint8Array, sha)
+              }${got.mime ? `, ${got.mime}` : ''}, integrity sha256-${
+                sri(sha)
+              }` +
+              (mimeOf(p) == 'application/octet-stream'
+                ? ' — the app serves it as application/octet-stream; give the ' +
+                  'path a known extension to serve it as anything else'
+                : '') +
+              '; staged for app_deploy' + landedIn(app, who, into, open),
+            space,
+            value: { draft: into },
+          }
+        }
+        let single = () => ({
+          path: filePath(args.path),
+          bytes: bytesOf(args),
+        })
+        let shared = batch.length || args.path == null ? batch : [single()]
+        if (fan.length > 1) {
+          return await fannedOut(
+            ctx,
+            space,
+            app,
+            who,
+            shared,
+            fan,
+            c,
+            id == NEW ? NEW : asked,
+          )
+        }
+        let sent = fan.length
+          ? [
+            ...new Map([...shared, ...fan[0]].map((f) => [named(f.path), f]))
+              .values(),
+          ]
+          : shared.length
+          ? shared
+          : [single()]
+        let { paths, config, already, draft: into, drafts: open } =
+          await wroteAt(
             ctx.env,
             space,
             app,
             who,
-            [{ path, bytes: bytes as Uint8Array }],
+            sent,
             c,
             asked,
           )
-        let sha = pinned?.sha ?? await digest(bytes as Uint8Array<ArrayBuffer>)
+        // What landed, per file: the measurement the caller checks its own
+        // transcription against. A file the draft already held as sent was not
+        // sent again, so a write cut off and sent again says what had landed.
+        let there = new Set(already)
+        let each = await Promise.all(
+          sent.map(async (f, i) =>
+            stored(paths[i], f.bytes, await digest(new Uint8Array(f.bytes))) +
+            (there.has(paths[i]) ? ', already there' : '')
+          ),
+        )
         let where = placing(ctx, space, app, config)
         return {
-          // The integrity hash so a page that goes on loading this from a
-          // CDN can be pinned to the very bytes we got; the mime is what the
-          // response claimed, and mimeOf(path) is what the app will serve.
-          text:
-            `fetched ${args.url} → ${where(p)} — ${
-              stored(p, pinned?.size ?? bytes as Uint8Array, sha)
-            }${got.mime ? `, ${got.mime}` : ''}, integrity sha256-${sri(sha)}` +
-            (mimeOf(p) == 'application/octet-stream'
-              ? ' — the app serves it as application/octet-stream; give the ' +
-                'path a known extension to serve it as anything else'
-              : '') +
-            '; staged for app_deploy' + landedIn(app, who, into, open),
+          text: (paths.length == 1
+            ? `${there.size ? 'already had' : 'wrote'} ${paths[0]} → ${
+              where(paths[0])
+            } — ${each[0]}; staged for app_deploy`
+            : `wrote ${
+              there.size ? `${paths.length - there.size} of ` : ''
+            }${paths.length} files → ${url(space, app, ctx.env)}` +
+              (there.size
+                ? ` (the draft already held ${there.size} of them as sent)`
+                : '') +
+              ':\n' +
+              paths.map((p, i) =>
+                `${p}${where.dir ? ` → ${where(p)}` : ''} — ${each[i]}`
+              ).join('\n') +
+              '\nStaged for app_deploy.') + landedIn(app, who, into, open),
           space,
-          value: { draft: into },
+          value: {
+            wrote: paths.filter((p) =>
+              !there.has(p)
+            ),
+            already,
+            draft: into,
+          },
         }
-      }
-      let single = () => ({
-        path: filePath(args.path),
-        bytes: bytesOf(args),
-      })
-      let shared = batch.length || args.path == null ? batch : [single()]
-      if (fan.length > 1) {
-        return await fannedOut(
-          ctx,
-          space,
-          app,
-          who,
-          shared,
-          fan,
-          c,
-          id == NEW ? NEW : asked,
-        )
-      }
-      let sent = fan.length
-        ? [
-          ...new Map([...shared, ...fan[0]].map((f) => [named(f.path), f]))
-            .values(),
-        ]
-        : shared.length
-        ? shared
-        : [single()]
-      let { paths, config, already, draft: into, drafts: open } = await wroteAt(
-        ctx.env,
-        space,
-        app,
-        who,
-        sent,
-        c,
-        asked,
-      )
-      // What landed, per file: the measurement the caller checks its own
-      // transcription against. A file the draft already held as sent was not
-      // sent again, so a write cut off and sent again says what had landed.
-      let there = new Set(already)
-      let each = await Promise.all(
-        sent.map(async (f, i) =>
-          stored(paths[i], f.bytes, await digest(new Uint8Array(f.bytes))) +
-          (there.has(paths[i]) ? ', already there' : '')
-        ),
-      )
-      let where = placing(ctx, space, app, config)
-      return {
-        text: (paths.length == 1
-          ? `${there.size ? 'already had' : 'wrote'} ${paths[0]} → ${
-            where(paths[0])
-          } — ${each[0]}; staged for app_deploy`
-          : `wrote ${
-            there.size ? `${paths.length - there.size} of ` : ''
-          }${paths.length} files → ${url(space, app, ctx.env)}` +
-            (there.size
-              ? ` (the draft already held ${there.size} of them as sent)`
-              : '') +
-            ':\n' +
-            paths.map((p, i) =>
-              `${p}${where.dir ? ` → ${where(p)}` : ''} — ${each[i]}`
-            ).join('\n') +
-            '\nStaged for app_deploy.') + landedIn(app, who, into, open),
-        space,
-        value: {
-          wrote: paths.filter((p) =>
-            !there.has(p)
-          ),
-          already,
-          draft: into,
-        },
-      }
-    }),
-  }),
-  // The workbench (sandbox.ts, T-34264): the machine tools, and shipping
-  // what they built. They are here rather than in a tier of their own because
-  // they are the platform's verbs like the rest: an owner or editor of the
-  // space calls them, the Operator calls them, and a person's own agent calls
-  // them over the connector.
-  ...SANDBOX,
-  LISTED_SHELL,
-  {
-    name: 'attachment_read',
-    readOnly: true,
-    input: {
-      type: 'object',
-      properties: {
-        space: SPACE,
-        attachment: ATTACHMENT,
-        encoding: {
-          type: 'string',
-          enum: ['utf8', 'base64'],
-          description: 'Read text as UTF-8, or original file bytes as base64.',
-        },
-      },
-      required: ['attachment'],
-    },
-    run: async (ctx, args) => {
-      let { space, who } = await inSpace(ctx, args, true)
-      let bytes = await attachmentBytes(
-        ctx.env,
-        space,
-        text(args.attachment, 'attachment'),
-        who,
-      )
-      return {
-        text: `Read ${bytes.byteLength} bytes${
-          args.encoding == 'base64' ? '' : ' of UTF-8 text'
-        }.`,
-        space,
-        value: args.encoding == 'base64'
-          ? { base64: toBase64(bytes) }
-          : { text: attachmentText(bytes) },
-      }
-    },
+      }),
+    }).run,
   },
-  {
-    name: 'sandbox_ship',
-    destructive: true,
-    openWorld: true,
-    outlasts: sandboxJob,
-    input: {
-      type: 'object',
-      properties: {
-        space: SPACE,
-        app: APP,
-        draft: str(
-          'the draft id from app_files, or new to open one. Omit for this ' +
-            "conversation's latest draft, then the newest draft you opened",
-        ),
-        paths: {
-          type: 'array',
-          items: str(
-            'a file, folder or glob in the sandbox, e.g. dist or ' +
-              'pkg/*.wasm',
-          ),
-          description: 'what to copy into the app: a folder copies the ' +
-            'files inside it, and a file or glob match lands under its own ' +
-            'name, keeping the folders below the one its matches share',
-        },
-        into: str(
-          'a folder of the app to copy into, e.g. dist; left out, the ' +
-            'files land at the app root',
-        ),
-        replace: {
-          type: 'boolean',
-          description: 'with into: the folder then holds exactly what this ' +
-            'ships, and each file in it the build no longer makes is ' +
-            "deleted (kept in its history), so an earlier build's hashed " +
-            'files do not pile up',
-        },
-      },
-      required: ['app', 'paths'],
-    },
+  sandbox_ship: {
     run: async (ctx, args) => {
       let destination = await inApp(ctx, args, true)
       let { space, app, who } = destination
@@ -6608,80 +5524,7 @@ let OURS: Row[] = [
       }
     },
   },
-  {
-    name: 'app_deploy',
-    resumablePreparation: true,
-    // A compile in a cold container, or again under a compiler rollout, can
-    // take longer than a client waits (outlast.ts, T-141686). A call joins
-    // only a release asked with the same arguments: one naming another draft,
-    // base or confirm is a release of its own, which waits its turn
-    // (versions.ts `TURN`) and answers for itself.
-    outlasts: (args, ctx) => ({ key: runOf(args, ctx) }),
-    // The two examples the code owns, said in its words (tools.yml
-    // `app_deploy`): a vocab.json's component and its tool, so the sentence
-    // follows the example rather than keeping a copy of it.
-    slots: { vocab: EXAMPLE, tools: TOOLS_EXAMPLE },
-    destructive: true,
-    openWorld: true,
-    input: {
-      type: 'object',
-      properties: {
-        space: SPACE,
-        app: APP,
-        reload: { type: 'string', enum: ['optional', 'required'] },
-        repair_vocab: str(
-          'platform admin only: the missing vocab.json, applied to live files with base',
-        ),
-        clean_page_links: {
-          type: 'string',
-          enum: ['report', 'release'],
-          description:
-            'Platform admin only. Report obsolete internal page links or release their replacements over the named live base.',
-        },
-        base: {
-          ...SAFE_NONNEGATIVE,
-          description:
-            'the live version these files were made on, from app_files; 0 before the first deploy',
-        },
-        confirm: {
-          type: 'boolean',
-          description:
-            'release from a stale base after reviewing what it would remove or replace',
-        },
-        message: {
-          type: 'string',
-          pattern: '\\S',
-          description:
-            'Optional full Git commit message. Describe what changed and why in ' +
-            'the person’s terms. If omitted, the release summarizes the file changes.',
-        },
-        draft: str(
-          'the id of the draft to release, from app_files. Left out, this ' +
-            "conversation's own draft, else your one open draft; the app's " +
-            'other drafts stay open',
-        ),
-        skip_gate: {
-          type: 'boolean',
-          description:
-            "true releases without waiting on the app's tests where they " +
-            'gate its deploys or roll a failure back (app_set tests), for a ' +
-            'hotfix: they still run and report, and the version records ' +
-            'that it skipped them',
-        },
-        rows: {
-          type: 'string',
-          enum: ['none', 'all'],
-          description:
-            "which rows the draft's preview wrote merge into the live app: " +
-            'none (the default) releases only its files and keeps them on ' +
-            "the draft's branch; all merges them. With rows: all, draft may " +
-            'name a draft already released, to merge the rows it left',
-        },
-      },
-      required: ['app'],
-      if: { required: ['repair_vocab'] },
-      then: { properties: { base: SAFE_POSITIVE }, required: ['base'] },
-    },
+  app_deploy: {
     run: async (ctx, args) => {
       // Keep the call for recovery without allowing a resend to pick a new
       // draft or do any of the release's writes a second time.
@@ -6884,235 +5727,7 @@ let OURS: Row[] = [
       )
     },
   },
-  // Bulk data that is not seed data (T-34392). The seed is the app's first
-  // furniture and runs once; this is the same reading of the same files, asked
-  // for on purpose, whenever a dataset needs to go in.
-  {
-    name: 'store_load',
-    // It overwrites rows already there in place; store_restore is the way
-    // back, and a way back does not make an overwrite safe to call unasked.
-    destructive: true,
-    input: {
-      type: 'object',
-      properties: {
-        space: SPACE,
-        app: APP,
-        path: str(
-          'the file to load (data/cities.json, data/cities.csv) or a ' +
-            'folder, which loads every *.json and *.csv under it',
-        ),
-        as: str(
-          'for a CSV: the component one row becomes, "city", or a platform ' +
-            'component such as "task". Its properties are the headers',
-        ),
-        map: {
-          type: 'object',
-          additionalProperties: { type: 'string' },
-          description:
-            'headers that do not match a property, renamed: {"Serves how ' +
-            'many": "serves"}. A header that already matches needs no entry',
-        },
-        part: {
-          ...SAFE_POSITIVE,
-          description:
-            'where a load written in parts goes on, counting from 1: the ' +
-            'part an earlier answer named. Leave it out to start at the ' +
-            'beginning',
-        },
-        draft: str(
-          'the id of the draft the file is read from; left out, this ' +
-            "conversation's own draft over the live files",
-        ),
-      },
-      required: ['app', 'path'],
-    },
-    run: async (ctx, args) => {
-      let { space, app, who, store } = await inApp(ctx, args, true)
-      let path = text(args.path, 'path')
-      let from = args.part == null ? 1 : Number(args.part)
-      if (!integerIn(from, SAFE_POSITIVE)) {
-        throw refuse('arguments', `part: ${args.part} — a whole number from 1`)
-      }
-      let draft = await drafting(
-        r2RawObjects(ctx.env.BLOBS),
-        ctx.dir,
-        app,
-        await guessed(
-          ctx.dir,
-          app,
-          await draftsOf(ctx.dir, app),
-          who,
-          draftArg(args),
-        ),
-      )
-      let files = await texts(
-        draft.view,
-        `${draft.root}/`,
-        own(Object.keys(draft.files)).filter((p) => asked(path, p)),
-      )
-      if (!files.length) {
-        throw refuse(
-          'missing',
-          noFile(path, own(Object.keys(draft.files)), app.slug),
-        )
-      }
-      let cut = parts(loaded(
-        files,
-        args.as == null ? undefined : await sheetOf(
-          store,
-          text(args.as, 'as'),
-          mapping(args.map),
-          ctx.env,
-        ),
-      ))
-      if (from > Math.max(cut.length, 1)) {
-        throw refuse(
-          'arguments',
-          `part: ${from} — ${path} is ${cut.length} part${
-            cut.length == 1 ? '' : 's'
-          }`,
-        )
-      }
-      // One batch is one transaction, and a store answers nothing else while
-      // it writes one, so a load bigger than a part is written a part at a
-      // time (seed.ts `parts`, `loadParts`), and the answer says so.
-      let { wrote: all, last } = await loadParts(
-        cut,
-        from,
-        applying(store, await byCaller(ctx, who)),
-      )
-      let names = [...new Set(all.map((s) => s.file))]
-      let of = cut.length < 2
-        ? ''
-        : last < cut.length
-        ? ` — ${span(from, last)} of ${cut.length}; part: ${last + 1} goes on`
-        : from == 1
-        ? `, in ${cut.length} parts`
-        : ` — ${span(from, last)} of ${cut.length}, the rest of it`
-      return {
-        text: `loaded ${all.length} ${
-          all.length == 1 ? 'entity' : 'entities'
-        } into ${space.slug}/${app.slug} from ${
-          names.length > 6 ? `${names.length} files under ${path}` : (
-            names.join(', ') || path
-          )
-        }${of}`,
-        space,
-      }
-    },
-  },
-  {
-    name: 'app_versions',
-    readOnly: true,
-    input: {
-      type: 'object',
-      properties: { space: SPACE, app: APP },
-      required: ['app'],
-    },
-    run: async (ctx, args) => {
-      let { space, app } = await inApp(
-        ctx,
-        args,
-        false,
-        appAdminStanding('app_versions', args),
-      )
-      let [all, moves] = await Promise.all([
-        ctx.dir.deployIndex(app),
-        ctx.dir.switches(app),
-      ])
-      if (!all.length) {
-        return {
-          text: `${space.slug}/${app.slug} has not been deployed`,
-          space,
-        }
-      }
-      let page = all.slice(0, KEEP)
-      let bases = page.map((v, i) => deployedOver(all, moves, v) ?? all[i + 1])
-      let shown = [...new Set([...page, ...bases])]
-        .filter((v): v is typeof all[number] => !!v)
-      let numbers = new Map(all.map((v) => [v.eid, v.version]))
-      // Who moved it, as the person reads it: "you", or the name they go by
-      // here, or an agent's for its person (stamps.ts `writers`). An eid is
-      // nobody's name.
-      let [whole, writers] = await Promise.all([
-        ctx.dir.deploysAt(shown),
-        ctx.dir.writers(
-          moves.flatMap((m) => m.switched?.by ? [String(m.switched.by)] : []),
-        ),
-      ])
-      // What each changed over the version it went out over, from the
-      // manifests their rows carry: a release records every file it names,
-      // so the list reads no Git tree (bug c02ee7b4).
-      let clauses = page.map((at, i) =>
-        whatChanged(
-          bases[i] ? whole.get(bases[i].eid)!.files : null,
-          whole.get(at.eid)!.files,
-        )
-      )
-      let movers = new Map(writers)
-      if (ctx.person && movers.has(ctx.person)) movers.set(ctx.person, 'you')
-      // The newest KEEP, and the count says how many there are: an app keeps
-      // every version it ever deployed (versions.ts), so the list is a page
-      // and the older ones are still there to roll back to by number.
-      return {
-        text: [
-          `${space.slug}/${app.slug}: ${all.length} ${
-            all.length == 1 ? 'version' : 'versions'
-          }${all.length > KEEP ? `, newest ${KEEP}` : ''}`,
-          // Each says what it changed over the version it went out over,
-          // which a deploy after a rollback makes older than the number below.
-          ...page.map((at, i) => {
-            let v = whole.get(at.eid)!
-            let over = deployedOver(all, moves, at)
-            return `- v${v.version}${
-              v.version == app.version ? ' (live)' : ''
-            }${v.version == app.published?.version ? ' (offered)' : ''}${
-              v.at ? ` ${v.at}` : ''
-            } — ${clauses[i]}${
-              over && over != all[i + 1] ? ` (over v${over.version})` : ''
-            }${v.commit ? ` [${v.commit}]` : ''}${
-              v.message ? `\n${indented(v.message)}` : ''
-            }`
-          }),
-          ...moves.sort((a, b) =>
-            String(b.switched?.at).localeCompare(String(a.switched?.at))
-          ).slice(0, KEEP).map((row) => {
-            let move = row.switched!
-            let to = `v${numbers.get(String(move.to))}`
-            // A release made again where it stands (a recompile, a recovery)
-            // moved nothing; "moved v22 → v22" reads as a puzzle.
-            return (move.from == move.to
-              ? `- ${to} released again`
-              : `- moved ${
-                move.from ? `v${numbers.get(String(move.from))}` : 'undeployed'
-              } → ${to}`) +
-              ` ${move.at}${
-                move.by ? ` by ${movers.get(move.by) ?? 'someone'}` : ''
-              }`
-          }),
-        ].join('\n'),
-        space,
-      }
-    },
-  },
-  {
-    name: 'app_rollback',
-    destructive: true,
-    openWorld: true,
-    input: {
-      type: 'object',
-      properties: {
-        space: SPACE,
-        app: APP,
-        version: {
-          type: 'number',
-          description:
-            'the version to go back to, from app_versions; left out, the ' +
-            'one the live version replaced when it went out',
-        },
-      },
-      required: ['app'],
-    },
+  app_rollback: {
     run: async (ctx, args) => {
       let { space, app, who, store } = await inApp(ctx, args, true, true)
       if (ctx.rollbackApp && ctx.rollbackApp != app.eid) {
@@ -7187,182 +5802,7 @@ let OURS: Row[] = [
       }
     },
   },
-  // The store's own way back (recover.ts, T-34507). It sits beside
-  // app_rollback because the two are the same word said about the two halves an
-  // app is made of: a rollback puts the files back, this puts the data back.
-  {
-    name: 'store_restore',
-    // A restore overwrites the store's rows with an earlier moment. It
-    // records where the store stood first, so restoring again undoes it, and
-    // the same moment asked twice lands the same store.
-    destructive: true,
-    idempotent: true,
-    input: {
-      type: 'object',
-      properties: {
-        space: SPACE,
-        app: APP,
-        operator: {
-          type: 'boolean',
-          description:
-            "true to put back the space's Operator instead of an app's " +
-            'store: its tasks, comments, conversations and their lines, ' +
-            'wake-ups, and whatever operator_remove removed. Only the ' +
-            "space's owner may",
-        },
-        at: str(
-          'the moment to put the store back to, within the last 30 days, ' +
-            'e.g. 2026-09-06T14:20:00Z. Left out, this reports the window ' +
-            'and the restores already made instead of restoring anything',
-        ),
-      },
-    },
-    run: async (ctx, args) => {
-      let operator = args.operator != null && flag(args.operator, 'operator')
-      let { space, of, name, store, again } = await restorable(
-        ctx,
-        args,
-        operator,
-      )
-      let past = await ctx.dir.restores(of, operator)
-      // What has been done to this store already, newest first — read before
-      // and said after, so the answer to "what happened here" is the same
-      // whether or not this call is the thing that happens.
-      let story = past.length
-        ? '\n\nPut back before:\n' +
-          past.map((r) => `- ${r.at}: to ${r.to}`).join('\n')
-        : ''
-      if (args.at == null) {
-        // Where it stands is asked even though the answer does not say the
-        // bookmark: it is the one question that proves the back end offers
-        // recovery at all, and a person told "any moment in 30 days" by a
-        // store that cannot do it has been told a comfortable lie.
-        await mark(store)
-        return {
-          text: `${name} can be put back to a moment after its first write ` +
-            `since ${oldest().toISOString()} — the last 30 days. ` +
-            'A moment before its first write has no history. ' +
-            `${again}, at: '<moment>') does it, and nothing moves until you name one.` +
-            story,
-          space,
-        }
-      }
-      let at = moment(text(args.at, 'at'))
-      let done = await putBack(
-        store,
-        async (r) => {
-          await stamp(ctx.env, {
-            entities: recorded(
-              operator ? { space: of.eid } : { app: of.eid },
-              r,
-            ),
-          })
-        },
-        at,
-        ctx.person,
-        new Date(),
-        !operator,
-      )
-      // Uploads made after `at` are named by no row now, though nothing
-      // deleted them.
-      if (!operator) await withdrew(ctx.env, of.eid)
-      let when = at.toISOString()
-      return {
-        text:
-          (operator
-            ? `${name} is being put back to ${when}. It restarts to pick it up.`
-            : `${name} was put back to ${when}. Kept ${done.orders} ` +
-              `order${
-                done.orders == 1 ? '' : 's'
-              } along with payment records and buyer access.`) +
-          ` To undo this restore, ${again}, at: '${done.at}').` + story,
-        space,
-      }
-    },
-  },
-  {
-    name: 'app_set',
-    destructive: true,
-    idempotent: true,
-    input: {
-      type: 'object',
-      properties: {
-        space: SPACE,
-        app: APP,
-        slug: str('the new app slug (URL path segment), to move the app'),
-        title: str('the new name'),
-        access: ACCESS,
-        chat: chatArgument,
-        home: {
-          type: 'boolean',
-          description:
-            'true to make this app what <space>.yaks.app/ opens: it is ' +
-            'served at that address, and its own /<app>/ redirects there; ' +
-            'false to unset this app if it is currently the front page, leaving ' +
-            'the space address to list apps a visitor may open. Does not ' +
-            'unset another app that is the front page',
-        },
-        first: {
-          type: 'array',
-          items: { type: 'string' },
-          description:
-            'the path globs the front page handles before the apps that own ' +
-            'them, e.g. ["/recipes/*", "/*/print"]; [] to route nothing ' +
-            'first. The list replaces the one standing, which app_list ' +
-            'names on the front page, so pass every glob to keep. ' +
-            'Only the front page routes, so pass home: true with it ' +
-            'unless this app is already the front page. The platform ' +
-            "reserves /login, /connect, /mcp and every app's /api/ " +
-            'endpoints, so a glob naming one is refused',
-        },
-        gallery: {
-          type: 'boolean',
-          description: 'true to submit this published app for ' +
-            'https://yaks.app/gallery; it appears there once yaks.app ' +
-            'approves it. false to remove it, or withdraw the submission, ' +
-            'at once',
-        },
-        ...SKIP,
-        screenshot: str(
-          "an image among this app's uploads, for its gallery card and the " +
-            `homepage examples: ${shotFrom()}. Only an owner may set it; ` +
-            "'' clears it",
-        ),
-        theme_color: str(
-          "the browser or status-bar colour around the app's installed " +
-            'window, as CSS; a hex colour like #4c773e is safest. Unset, ' +
-            "the platform's own colour is used",
-        ),
-        background_color: str(
-          "the phone's splash-screen colour while the app opens, as CSS. " +
-            "Unset, the platform's own colour is used",
-        ),
-        signin_lead: str(
-          "one line under the title on the app's sign-in page; '' clears it",
-        ),
-        join: JOIN,
-        tests: {
-          type: 'string',
-          enum: [...ON_FAIL],
-          description:
-            "what a failing run of the app's tests does to a deploy, which " +
-            'runs them every time: report (the default) releases it and ' +
-            'reports the failure as an app error; gate releases it only ' +
-            'when they pass; rollback releases it and puts the version ' +
-            'before back on a failure',
-        },
-        sandboxed: {
-          type: 'boolean',
-          description: "for an app installed from someone else's release: " +
-            'true runs it in a browser origin of its own, reaching only its ' +
-            "own data; false lets it out to run like the space's own apps, " +
-            'including a copy installed sandboxed because nobody reviewed ' +
-            'its release. Only an owner can set it',
-        },
-        forget: FORGET,
-      },
-      required: ['app'],
-    },
+  app_set: {
     run: async (ctx, args) => {
       let skip = await skipping(ctx, args)
       let { space, app, who } = await inApp(ctx, args, true, !!skip)
@@ -7654,18 +6094,7 @@ let OURS: Row[] = [
       }
     },
   },
-  {
-    name: 'app_delete',
-    destructive: true,
-    idempotent: true,
-    // Every delete is the trash; this door erases nothing. A client that
-    // still sends the retired `forever` is answered like any other call
-    // (M-37853): the argument is simply not read.
-    input: {
-      type: 'object',
-      properties: { space: SPACE, app: APP },
-      required: ['app'],
-    },
+  app_delete: {
     run: async (ctx, args) => {
       let { space, app, who } = await inBin(ctx, args, true)
       // The directory lives in the meta space's own app: deleting it would
@@ -7702,21 +6131,7 @@ let OURS: Row[] = [
       }
     },
   },
-  {
-    name: 'app_restore',
-    destructive: false,
-    idempotent: true,
-    input: {
-      type: 'object',
-      properties: {
-        space: SPACE,
-        app: APP,
-        slug: str(
-          'address to restore at; defaults to its old slug, or a numbered free slug',
-        ),
-      },
-      required: ['app'],
-    },
+  app_restore: {
     run: async (ctx, args) => {
       let { space, app, who } = await inBin(ctx, args, true)
       if (!app.trashed) {
@@ -7753,18 +6168,7 @@ let OURS: Row[] = [
       }
     },
   },
-  {
-    // The separate permanent purge of an app already in the trash.
-    // An agent's part in it is only to ask: the space's owner is
-    // mailed a link, and the erase is their press on that page (confirm.ts,
-    // erase.ts `trashedApp`).
-    name: 'app_erase',
-    destructive: false,
-    input: {
-      type: 'object',
-      properties: { space: SPACE, app: APP },
-      required: ['app'],
-    },
+  app_erase: {
     run: async (ctx, args) => {
       let { space, app } = owner(await inBin(ctx, args))
       if (!app.trashed) {
@@ -7791,33 +6195,7 @@ let OURS: Row[] = [
       }
     },
   },
-  {
-    name: 'app_errors',
-    destructive: false,
-    idempotent: true,
-    input: {
-      type: 'object',
-      properties: {
-        space: SPACE,
-        app: APP,
-        fixed: {
-          type: 'array',
-          items: { type: 'string' },
-          description:
-            'IDs of errors you fixed and verified live. This archives each ' +
-            'error and records it as fixed. Use a listed id or entity id (eid).',
-        },
-        seen: {
-          type: 'array',
-          items: { type: 'string' },
-          description: 'Archive errors without reporting a fix. Use `all`, ' +
-            '`v3` for everything up to and including that deploy, or a date ' +
-            '(2026-08-14) or a timestamp for everything at or before it. ' +
-            'Ids work here too, so one call can mix them.',
-        },
-      },
-      required: ['app'],
-    },
+  app_errors: {
     run: async (ctx, args) => {
       let done = errorsToArchive(args)
       // Archiving is a write, so it wants a writer; reading the list does
@@ -7859,40 +6237,7 @@ let OURS: Row[] = [
       }
     },
   },
-  {
-    name: 'app_list',
-    readOnly: true,
-    input: {
-      type: 'object',
-      properties: {
-        space: str(
-          'one of the space slugs returned by app_list() with no arguments. ' +
-            'Omit to list all your spaces, or with app, the space holding it.',
-        ),
-        app: str(
-          "one app to list in full, named by its slug ('notes') or " +
-            "<space>/<app> ('ada/notes'); its title or a former slug finds it " +
-            "too. Lists its email, version, bindings, month's usage and " +
-            'everyone who can open it. A space slug no app answers to lists ' +
-            'that space, as space does',
-        ),
-        people: {
-          type: 'boolean',
-          description:
-            'true to name everyone in each space the caller owns, its ' +
-            "members and each app's guests, where the listing counts them",
-        },
-      },
-    },
-    // The listing is one question, so it is asked as one: the caller's
-    // seats, every app across them, everything bound to those apps, who is
-    // in the spaces they own and what to call them come from one directory
-    // snapshot (directory.ts `listing`), and what each space's tracker holds
-    // is asked beside it of the spaces the last listing tracked
-    // (`trackAhead`), and after it of any other.
-    // Asked space by space and app by app it was eleven reads before the
-    // first app and three more per app, in turn (T-35431), and asked kind by
-    // kind it was five to eight in turn (T-148244).
+  app_list: {
     run: async (ctx, args) => {
       // One app asked about is listed alone, in full and with its people
       // named; naming the app names its space, as every other tool reads it.
@@ -8221,182 +6566,7 @@ let OURS: Row[] = [
       }
     },
   },
-  // The apps' own verbs, in two fixed tools (T-34541). What an app declares is
-  // a command, not a tool: `commands` says which there are and what each takes,
-  // `command` runs one. The roster never moves for them — which is the whole
-  // point, since a directory snapshots this list at submission and serves that
-  // snapshot forever (declared.ts).
-  {
-    name: 'commands',
-    readOnly: true,
-    idempotent: true,
-    input: {
-      type: 'object',
-      properties: {
-        app: str(
-          'one app to ask about: its slug, or <space>/<app> when two of ' +
-            'their spaces have an app with that slug; service:<app eid>, ' +
-            'mcp:<server eid> or connection:<connection eid> for what you ' +
-            'connected, or mcp: or connection: for every one of a kind. ' +
-            'Omit for all commands.',
-        ),
-      },
-    },
-    run: async (ctx, args) => {
-      let said = args.app == null ? '' : text(args.app, 'app')
-      let { commands: all, uses, named, heard } = await commandListing(
-        ctx,
-        said,
-      )
-      // Each command whole, for a program: the words below are the same list
-      // said for a model, grouped and shortened.
-      let value = { commands: all, ...uses.length ? { uses } : {} }
-      let outside = heard ? { heard: true as const } : {}
-      if (named) {
-        let { space, app } = named
-        return { value, text: await appEntry(ctx, space, app, all), ...outside }
-      }
-      let used = uses.length
-        ? '## Apps you use as a customer\n' +
-          uses.map((u) => `${u.at}: ${u.names.join(', ')}`).join('\n') +
-          '\ncommands(app) says what each takes; command needs that app too.'
-        : ''
-      if (!all.length) {
-        if (used) return { value, text: used, ...outside }
-        if (sourceAt(said)) {
-          return {
-            value,
-            text:
-              `No commands available at ${said}. Check your access or connection.`,
-          }
-        }
-        return {
-          value,
-          text: said
-            ? `${said} declares no commands — app_deploy plants the two every ` +
-              'word in its vocab.json is worth, and a $defs entry marked ' +
-              '"tool": true declares another'
-            : 'no app you can reach declares a command yet. A vocab.json is ' +
-              'worth two of them per word it declares (add_<word>, ' +
-              'find_<word>), and a $defs entry marked "tool": true declares ' +
-              "any other. To use somebody's app as their customer, name " +
-              'it: commands(app: "<space>/<app>").',
-        }
-      }
-      // Grouped by app, because that is how a person thinks about them: the
-      // app, then its verbs, each with the arguments written the way `command`
-      // takes them. The whole listing is the answer — an agent that reads it
-      // needs no second call to know what to send.
-      let lines: string[] = []
-      let seen = new Set<string>()
-      for (let one of all) {
-        if (!seen.has(one.at)) {
-          seen.add(one.at)
-          lines.push(`${lines.length ? '\n' : ''}## ${one.at}`)
-        }
-        lines.push(commandLine(one))
-      }
-      return {
-        value,
-        ...outside,
-        text: `${lines.join('\n')}\n\nRun one with command(name, args) — and ` +
-          'app too where two apps spell the same command.' +
-          (used ? `\n\n${used}` : ''),
-      }
-    },
-  },
-  {
-    name: 'command',
-    // Which command it is deciding what it does, and this side cannot know
-    // which: half of them read and half write, and a template carrying nulls
-    // can drop a component. So it says the safe thing for all of them rather
-    // than a promise that would be wrong for the other half. An app's command
-    // runs in the app's own worker, which may reach anywhere.
-    destructive: true,
-    openWorld: true,
-    input: {
-      type: 'object',
-      properties: {
-        name: str('the command name, as commands lists it, e.g. add_recipe'),
-        app: str(
-          'the app whose command it is: its slug, or <space>/<app> when ' +
-            'two spaces have that slug. For a connected service, pass the ' +
-            'service:<app eid> or mcp:<server eid> address from commands.',
-        ),
-        // Open on purpose: the arguments are the app's own, and a schema that
-        // declared them would be this tool's shape moving every time somebody
-        // deployed — which is the thing a snapshotted tool list cannot have.
-        args: {
-          type: 'object',
-          description: "the command's own arguments, as commands lists them",
-          additionalProperties: true,
-        },
-      },
-      required: ['name'],
-    },
-    run: (ctx, args) =>
-      runCommand(
-        ctx,
-        args.app == null ? '' : text(args.app, 'app'),
-        text(args.name, 'name'),
-        (args.args ?? {}) as Args,
-      ),
-  },
-  {
-    name: 'app_publish',
-    destructive: false,
-    idempotent: true,
-    openWorld: true,
-    input: {
-      type: 'object',
-      properties: {
-        space: SPACE,
-        app: APP,
-        name: str(
-          'the name others install it by, unique across the whole ' +
-            "platform: the app's own slug the first time, and after that " +
-            'the name it is already published under, unless you pass ' +
-            'another',
-        ),
-        about: str('one line saying what the app is, for someone browsing'),
-        gallery: {
-          type: 'boolean',
-          description:
-            'true to submit it for https://yaks.app/gallery, the public ' +
-            'page of yaks apps. It appears there once yaks.app approves it; ' +
-            'app_set(app, gallery: false) withdraws it at any time',
-        },
-        demo: {
-          type: 'boolean',
-          description:
-            'false to keep no sample of a private app for people who are ' +
-            'not its members. By default a private published app keeps ' +
-            "one, made from the published version's seed and never from " +
-            "the app's own data",
-        },
-        price: {
-          type: 'number',
-          description:
-            'what a copy costs, in dollars to the cent (40, or 4.99), from ' +
-            'a space on a paid plan whose payment account is ready ' +
-            '(space_sell). A buyer pays it before their copy is installed. ' +
-            'Kept when publishing again without one',
-        },
-        interval: {
-          type: 'string',
-          enum: ['once', ...INTERVALS],
-          description: 'how often the price is paid: once by default',
-        },
-        free: {
-          type: 'boolean',
-          description: 'true to take its price off',
-        },
-        skill: shared.SKILL_ARG,
-        ...SKIP,
-      },
-      if: { not: { required: ['skill'] } },
-      then: { properties: { price: PRICE } },
-    },
+  app_publish: {
     run: async (ctx, args) => {
       if (args.skill != null) return await shared.published(ctx, args)
       let skip = await skipping(ctx, args)
@@ -8537,15 +6707,7 @@ let OURS: Row[] = [
       }
     },
   },
-  {
-    name: 'app_unpublish',
-    destructive: true,
-    idempotent: true,
-    openWorld: true,
-    input: {
-      type: 'object',
-      properties: { space: SPACE, app: APP, skill: shared.SKILL_ARG },
-    },
+  app_unpublish: {
     run: async (ctx, args) => {
       if (args.skill != null) return await shared.unpublished(ctx, args)
       let { space, app, who } = await ownsApp(ctx, args)
@@ -8577,26 +6739,7 @@ let OURS: Row[] = [
       }
     },
   },
-  {
-    name: 'app_published',
-    readOnly: true,
-    // The gallery is the one list here that is nobody's own: an offer is made
-    // to the whole platform, so a stranger browses it (anon.ts).
-    security: EITHER,
-    input: {
-      type: 'object',
-      properties: {
-        words: str(
-          'words that must all occur in the listing text: name, title, description, ' +
-            'origin or version details. Omit to list all published apps ' +
-            'and skills',
-        ),
-        name: str(
-          "one published skill's name, to read it in full: its description " +
-            'and instructions',
-        ),
-      },
-    },
+  app_published: {
     run: async (ctx, args) => {
       if (args.name != null) {
         let name = text(args.name, 'name')
@@ -8662,40 +6805,7 @@ let OURS: Row[] = [
       }
     },
   },
-  {
-    name: 'app_install',
-    destructive: false,
-    input: {
-      type: 'object',
-      properties: {
-        space: SPACE,
-        name: str('the published name, from app_published'),
-        message: str(
-          'the release message for this copy. Defaults to the publisher’s commit message or a summary of the file changes',
-        ),
-        as: str(
-          "the new app slug; defaults to the source app's slug if free, " +
-            'otherwise its published name, adding -2, -3, etc. if taken. ' +
-            'app_published lists both. For a skill, the title it is kept ' +
-            'under; its own by default',
-        ),
-        visit: {
-          type: 'boolean',
-          description:
-            'true to keep this account’s visit to the published app in this browser ' +
-            'instead of starting over: the copy takes over that store, rows and ' +
-            'uploads',
-        },
-        version: {
-          type: 'number',
-          description:
-            'for an app of yaks.app’s demo space, whose every release is a ' +
-            'step of a demo on the home page: an earlier release to copy, ' +
-            'from the steps of its demo; left out, the published one',
-        },
-      },
-      required: ['name'],
-    },
+  app_install: {
     run: async (ctx, args) => {
       let name = slug(args.name, 'name')
       let visiting = args.visit != null && flag(args.visit, 'visit')
@@ -9014,24 +7124,7 @@ let OURS: Row[] = [
       }
     },
   },
-  {
-    name: 'app_update',
-    // The copy's files are replaced by the publisher's current ones, so
-    // whatever was written into the copy is overwritten; app_rollback takes
-    // it back. Their data is untouched.
-    destructive: true,
-    idempotent: true,
-    input: {
-      type: 'object',
-      properties: {
-        space: SPACE,
-        app: APP,
-        skill: shared.SKILL_ARG,
-        message: str(
-          'the release message for this update. Defaults to the publisher’s commit messages or a summary of the file changes',
-        ),
-      },
-    },
+  app_update: {
     run: async (ctx, args) => {
       if (args.skill != null) return await shared.updated(ctx, args)
       let { space, app, who, store } = await inApp(ctx, args, true)
@@ -9152,153 +7245,7 @@ let OURS: Row[] = [
       }
     },
   },
-  {
-    name: 'screen_pair',
-    destructive: false,
-    idempotent: true,
-    // The screen follows the person's drafts in every space they write in.
-    account: true,
-    input: {
-      type: 'object',
-      properties: {
-        code: str(
-          'the code the TV shows at yaks.app/tv: eight letters, as the ' +
-            'person reads them out',
-        ),
-      },
-      required: ['code'],
-    },
-    run: async (ctx, args) => {
-      let secret = ctx.env.SESSION_SECRET
-      if (!secret) throw refuse('unavailable', 'Screens are not configured')
-      let no = await pair(
-        ctx.dir,
-        secret,
-        ctx.person!,
-        text(args.code, 'code'),
-        Date.now(),
-      )
-      if (no) throw refuse('missing', no)
-      return {
-        text: 'Paired. Within a few seconds the screen shows, read-only, ' +
-          'the draft this person last wrote, and follows each draft after ' +
-          `it. They unpair it at ${hostUrl(ctx.env, '/tv/pair')}.`,
-      }
-    },
-  },
-  hostedFeedback,
-  // The guide, handed over rather than linked (T-34284). Every description
-  // here points at a page of it, and an agent that cannot fetch yaks.app —
-  // which is most of them, on their default allowlists — could not follow one.
-  // The text is the very files the web serves, out of the serving kernel's
-  // bundle (preauth.ts `servedGuideText`), so this door and that address agree
-  // from the moment a deploy is live.
-  {
-    name: 'guide',
-    // The one row whose words are not a constant: the pages there are today,
-    // said in its own description (tools.yml `guide`, `{{pages}}`).
-    slots: { pages: COVERING },
-    readOnly: true,
-    // The bytes the web already hands anybody at that address, so there is
-    // nobody to sign in as to read them (anon.ts).
-    security: EITHER,
-    input: {
-      type: 'object',
-      properties: {
-        page: str(
-          `the page to read, one of ${SLUGS}. Leave it out for the ` +
-            'overview, which is what to read first',
-        ),
-      },
-    },
-    run: async (ctx, args) => {
-      // A page asked for as `mail.md`, or `Mail`, is the mail page.
-      let asked = typeof args.page == 'string'
-        ? args.page.trim().toLowerCase().replace(/\.md$/, '')
-        : ''
-      let page = PAGES.find((p) => p.slug == asked)
-      let markdown = await servedGuideText(
-        ctx.env,
-        page ? uriOf(page.slug, ctx.env) : whole(ctx.env),
-      )
-      // A page nobody has is a typo, not a refusal: the map is what they
-      // wanted anyway, and one line above it says what the names are.
-      if (asked && !page) {
-        markdown = `There is no guide page \`${asked}\`. The pages are ` +
-          `${SLUGS}. Here is the map.\n\n${markdown}`
-      }
-      return { text: markdown }
-    },
-  },
-  // And the tools anybody may call, signed in or not (preauth.ts, T-33030):
-  // each says one fixed text to a stranger and reads nothing. They are lifted
-  // here rather than listed only at the door, which is what makes the pre-auth
-  // list a subset of this one instead of a second surface that could drift
-  // from it.
-  ...PUBLIC.map((t): Row => ({
-    name: t.name,
-    input: NO_ARGS,
-    // It says one fixed paragraph and looks nothing up — the readable tool
-    // there is, and the one a host should never stop to ask about.
-    readOnly: true,
-    // And they say so in the signed-in list too, since the same tool cannot
-    // need signing in on one list and not the other. Both schemes, because
-    // both work: a token is welcome and none is needed (preauth.ts EITHER).
-    security: EITHER,
-    // A stranger hears the fixed text, which ends in how to sign in. A
-    // signed-in caller hears who they are, how they got in and until when
-    // (`whoami`, T-34385), what yaks.app is, how a read reaches their apps,
-    // the apps themselves, and what this door is listing right now with the
-    // version naming that list (T-34277) — so an agent whose cached list is
-    // old has one call that settles what it has, without reconnecting. Never
-    // the sign-in steps: a model reads those as its next step. The roster is
-    // answered as data too, since a client keeps its cached list by that
-    // version.
-    run: async (ctx) =>
-      ctx.person
-        ? {
-          text: (await Promise.all([
-            whoami(ctx),
-            what(ctx.env),
-            NARROW,
-            said(ctx),
-            rostered(ctx),
-          ])).filter(Boolean).join('\n\n'),
-          ...ctx.roster ? { value: { roster: ctx.roster } } : {},
-        }
-        : { text: publics(ctx.env).find((one) => one.name == t.name)!.text },
-  })),
-  {
-    name: 'gallery_review',
-    idempotent: true,
-    destructive: false,
-    input: {
-      type: 'object',
-      properties: {
-        app: str('the published app to review, as space/app'),
-        skill: shared.SKILL_ARG,
-        decision: { type: 'string', enum: ['approve', 'decline'] },
-        by: str(
-          "who the decision is recorded as: the platform's owner (his " +
-            'address) when he asked for this decision; never a session',
-        ),
-        via: str('the session making the decision'),
-        reason: str('why the app and listing were approved or declined'),
-        submission: {
-          type: 'object',
-          description: 'the one submission to decide, as a review link ' +
-            'binds it: refused, with nothing changed, unless it is still ' +
-            'the one waiting at that version',
-          properties: {
-            eid: str('the app or skill'),
-            asked: str('when that submission was asked (gallery.asked_at)'),
-            version: { type: 'number', description: 'its published version' },
-          },
-          required: ['eid', 'asked', 'version'],
-        },
-      },
-      required: ['decision'],
-    },
+  gallery_review: {
     run: async (ctx, args) => {
       if (args.skill != null) {
         return await shared.decided(ctx, args, await decider(ctx, args))
@@ -9336,32 +7283,7 @@ let OURS: Row[] = [
       }
     },
   },
-  {
-    name: 'gallery_feature',
-    idempotent: true,
-    destructive: false,
-    input: {
-      type: 'object',
-      properties: {
-        app: str('a published app to feature, as space/app'),
-        skill: str('a published skill to feature, by its published name'),
-        integration: str('an integration in the directory, by its name'),
-        space: str(
-          'a space to feature as a publisher, by its slug: everything it ' +
-            'shares shows the mark',
-        ),
-        featured: {
-          type: 'boolean',
-          description: 'true to feature it, false to take the mark off',
-        },
-        by: str(
-          "who the mark is recorded as: the platform's owner (his address) " +
-            'when he asked for this exact act; never a session',
-        ),
-        via: str('the session featuring it'),
-      },
-      required: ['featured'],
-    },
+  gallery_feature: {
     run: async (ctx, args) => {
       if (!await admin(ctx)) {
         throw refuse('access', 'featuring is the platform admin’s act')
@@ -9408,24 +7330,7 @@ let OURS: Row[] = [
       }
     },
   },
-  {
-    name: 'app_rate',
-    idempotent: false,
-    destructive: false,
-    input: {
-      type: 'object',
-      properties: {
-        space: SPACE,
-        name: str('a published app or skill, by its published name'),
-        integration: str('an integration in the directory, by its name'),
-        stars: {
-          ...STARS,
-          description: 'one to five',
-        },
-        why: str("a line or two of the person's own on why, if they gave one"),
-      },
-      required: ['stars'],
-    },
+  app_rate: {
     run: async (ctx, args) => {
       let { space, who } = await inSpace(ctx, args, true)
       let stars = Number(args.stars)
@@ -9454,23 +7359,7 @@ let OURS: Row[] = [
       }
     },
   },
-  {
-    name: 'gallery_code_review',
-    idempotent: false,
-    destructive: false,
-    input: {
-      type: 'object',
-      properties: {
-        app: str('the published app whose code was reviewed, as space/app'),
-        skill: shared.SKILL_ARG,
-        submission: GALLERY_SUBMISSION,
-        verdict: { type: 'string', enum: ['approve', 'reject'] },
-        findings: str('what the review found, as a few lines of text'),
-        by: str('who reviewed it: your project eid; never a session'),
-        via: str('the session that reviewed it'),
-      },
-      required: ['verdict', 'findings'],
-    },
+  gallery_code_review: {
     run: async (ctx, args) => {
       if (args.skill != null) {
         return await shared.codeReviewed(ctx, args, await decider(ctx, args))
@@ -9526,33 +7415,89 @@ let OURS: Row[] = [
       }
     },
   },
-  // And the gallery (gallery.ts, T-34478), which is the same list to a
-  // stranger and to somebody signed in — a listing is a public page, so there
-  // is nothing to narrow per caller. `app_published` above is the wider
-  // question, every offer anybody has made; this one is the shown few.
-  {
-    name: 'gallery_search',
-    readOnly: true,
-    // Both schemes: a token is welcome and none is needed, which is also how
-    // the anonymous door knows it may call this (anon.ts `openly`).
-    security: EITHER,
-    input: {
-      type: 'object',
-      properties: {
-        words: str(
-          'what to look for, in the words the person used; matched against ' +
-            "each listing's name and the line its maker wrote about it",
-        ),
-        limit: {
-          type: 'number',
-          description: 'how many results at most (10 by default, 25 maximum)',
-        },
-      },
-    },
-    run: async (ctx, args) => ({
-      text: await searched(ctx.dir, args, ctx.env),
-    }),
+}
+
+// These operations still depend on the worker's lifecycle. Their declarations
+// are portable, but run them here until the capabilities can be lent directly.
+export let appTools: Tool[] = toolsSaid(appDeclarations).flatMap(
+  (definition) => {
+    let name = definition.name!
+    let work = appWork[name]
+    if (!work) return []
+    let { inputSchema, security, outlasts, ...said } = definition
+    let { additionalProperties: _, ...input } = inputSchema as
+      & Shape
+      & Record<string, unknown>
+    return [{
+      ...said,
+      ...work,
+      name,
+      title: said.title ?? name,
+      input,
+      ...security ? { security: EITHER } : {},
+      ...outlasts
+        ? {
+          outlasts: (args, ctx) => ({
+            key: runOf(args, ctx),
+            progress: outlasts.progress,
+          }),
+          ...outlasts.resumable ? { resumablePreparation: true as const } : {},
+        }
+        : {},
+      ...name == 'app_files'
+        ? { looksUp: (args: Args) => !writesFiles(opOf(args)) }
+        : {},
+    }]
   },
+)
+
+let OURS: Row[] = [
+  // The workbench (sandbox.ts, T-34264): the machine tools, and shipping
+  // what they built. They are here rather than in a tier of their own because
+  // they are the platform's verbs like the rest: an owner or editor of the
+  // space calls them, the Operator calls them, and a person's own agent calls
+  // them over the connector.
+  ...SANDBOX,
+  worded(LISTED_SHELL),
+  hostedFeedback,
+  // And the tools anybody may call, signed in or not (preauth.ts, T-33030):
+  // each says one fixed text to a stranger and reads nothing. They are lifted
+  // here rather than listed only at the door, which is what makes the pre-auth
+  // list a subset of this one instead of a second surface that could drift
+  // from it.
+  ...PUBLIC.map((t): Row => ({
+    name: t.name,
+    input: NO_ARGS,
+    // It says one fixed paragraph and looks nothing up — the readable tool
+    // there is, and the one a host should never stop to ask about.
+    readOnly: true,
+    // And they say so in the signed-in list too, since the same tool cannot
+    // need signing in on one list and not the other. Both schemes, because
+    // both work: a token is welcome and none is needed (preauth.ts EITHER).
+    security: EITHER,
+    // A stranger hears the fixed text, which ends in how to sign in. A
+    // signed-in caller hears who they are, how they got in and until when
+    // (`whoami`, T-34385), what yaks.app is, how a read reaches their apps,
+    // the apps themselves, and what this door is listing right now with the
+    // version naming that list (T-34277) — so an agent whose cached list is
+    // old has one call that settles what it has, without reconnecting. Never
+    // the sign-in steps: a model reads those as its next step. The roster is
+    // answered as data too, since a client keeps its cached list by that
+    // version.
+    run: async (ctx) =>
+      ctx.person
+        ? {
+          text: (await Promise.all([
+            whoami(ctx),
+            what(ctx.env),
+            NARROW,
+            said(ctx),
+            rostered(ctx),
+          ])).filter(Boolean).join('\n\n'),
+          ...ctx.roster ? { value: { roster: ctx.roster } } : {},
+        }
+        : { text: publics(ctx.env).find((one) => one.name == t.name)!.text },
+  })),
 ]
 
 let appTransferTools = new Set([
@@ -9574,13 +7519,12 @@ let appBuildTools = new Set([
 export let TOOLS: Tool[] = [
   worded(gmailMailboxTool),
   ...managedBrowserTools.map(worded),
-  ...previewTools,
-  worded(appTest),
   worded(transferTool),
   ...friendTools.map(worded),
   ...OURS.map(worded),
   ...proposalTools.map(worded),
   ...operatorTools.map(worded),
+  ...appTools,
   ...connectorTools,
   ...numberTools.map(worded),
 ].map(accounted).map((tool) => ({

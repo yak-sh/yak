@@ -17,10 +17,16 @@
 // say. The door in kernel.ts calls `answer` only at the apex. Where a space's
 // apps say nothing at `/robots.txt`, the platform's `spaceRobots` answers
 // (@yaks/platform/ladder `last`).
-import { AGENT, DOCS, DRAWN, MARKDOWN, TECH } from './docs.ts'
+import {
+  AGENT,
+  DOCS,
+  DRAWN,
+  MARKDOWN,
+  TECH,
+} from '../../plugins/yaks-app/docs.ts'
 import { INTEGRATIONS } from './integrations.ts'
 import type { Env } from './env.ts'
-import { PAGES, uriOf, whole } from './guide.ts'
+import { PAGES, uriOf, whole } from '../../plugins/yaks-app/guide.ts'
 import { type Host, hosted, replyTo, spaceHost, url } from '@yaks/platform/host'
 import { asset } from '@yaks/platform/site-assets'
 import { PITCH, PLATFORM } from '@yaks/platform/names'

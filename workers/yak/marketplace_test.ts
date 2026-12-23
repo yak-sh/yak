@@ -33,7 +33,7 @@ import manifest from '../../plugins/yaks-app/.codex-plugin/plugin.json' with {
 import servers from '../../plugins/yaks-app/.mcp.json' with { type: 'json' }
 import { MCP } from '@yaks/platform/routes'
 import { parse } from '@yaks/yaml'
-import { PAGES } from './content.ts'
+import { PAGES } from '../../plugins/yaks-app/content.ts'
 
 let inPackage = (path: string) =>
   new URL(`../../plugins/${manifest.name}/${path}`, import.meta.url)

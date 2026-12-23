@@ -156,3 +156,17 @@ test("a stream is its own caller's, and other methods are refused", async () => 
   let streamless = shop({ stream: undefined })
   equal((await streamless(ask(null, { as: 'ada', method: 'GET' }))).status, 405)
 })
+
+test('the outer door rejects an oversized message before serving it', async () => {
+  let handler = shop({
+    serve: () => {
+      throw new Error('oversized body was served')
+    },
+  })
+  let request = () =>
+    new Request('http://shop.test/mcp', {
+      method: 'POST',
+      headers: { 'content-length': '4194305', authorization: 'ada' },
+    })
+  equal((await handler(request())).status, 413)
+})

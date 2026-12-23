@@ -37,3 +37,8 @@ export let fileOperation = (args: Record<string, unknown>): string => {
   )
   return fits ? op : ''
 }
+
+/** File operations that need a writer. */
+export let writesFiles = (op: unknown): boolean =>
+  ['write', 'patch', 'fetch', 'delete', 'restore', 'discard', 'describe']
+    .includes(String(op))

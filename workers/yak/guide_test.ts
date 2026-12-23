@@ -16,12 +16,12 @@ import { importing } from '@yaks/fp/imports'
 import { pageModule } from './page-module-probe.ts'
 import { coreDocs, reserved, wordOf } from './vocab.ts'
 import { workerLimits } from '@yaks/platform/app-worker'
-import { INSTRUCTIONS, PAGES, uriOf } from './guide.ts'
+import { INSTRUCTIONS, PAGES, uriOf } from '../../plugins/yaks-app/guide.ts'
 import { ORIGIN } from '@yaks/platform/routes'
 import { TOOLS } from './tools.ts'
 
 let guide = Deno.readTextFileSync(
-  new URL('./public/docs.md', import.meta.url),
+  new URL('../../plugins/yaks-app/public/docs.md', import.meta.url),
 )
 
 // A page as it is written: the row in its frontmatter, and the document under
@@ -31,7 +31,9 @@ let guide = Deno.readTextFileSync(
 let pages = new Map(PAGES.map(({ slug }) => [
   slug,
   front(
-    Deno.readTextFileSync(new URL(`./public/docs/${slug}.md`, import.meta.url)),
+    Deno.readTextFileSync(
+      new URL(`../../plugins/yaks-app/public/docs/${slug}.md`, import.meta.url),
+    ),
     `public/docs/${slug}.md`,
   ),
 ]))
@@ -467,7 +469,8 @@ let gameText = pageText('games')
 let gameRulesExample = /```ts\n([\s\S]*?)\n```/.exec(gameText)![1]
 let runGameRulesExample = async () =>
   pageModule(await strip('example.ts', gameRulesExample), {
-    at: new URL('./public/docs/games.md', import.meta.url).href,
+    at: new URL('../../plugins/yaks-app/public/docs/games.md', import.meta.url)
+      .href,
     resolve: (specifier, from) =>
       /^(?:\.{0,2}\/)/.test(specifier)
         ? new URL(specifier, from).href

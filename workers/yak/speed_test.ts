@@ -10,7 +10,7 @@ import { store } from '@yaks/platform/client'
 // The page as the guide shows it: the indented block that opens with a
 // doctype, up to the first line of prose after it.
 let guide = Deno.readTextFileSync(
-  new URL('./public/docs/speed.md', import.meta.url),
+  new URL('../../plugins/yaks-app/public/docs/speed.md', import.meta.url),
 )
 let lines = guide.split('\n')
 let from = lines.indexOf('    <!doctype html>')

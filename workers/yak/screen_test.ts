@@ -8,15 +8,8 @@ import { operators } from './operator-service-probe.ts'
 import { lifecycleStores } from './app-lifecycle-probe.ts'
 import { type Ctx, TOOLS } from './tools.ts'
 import { LIFE } from '@yaks/platform/signin'
-import {
-  code,
-  LENGTH,
-  LETTERS,
-  screens,
-  shown,
-  standing,
-  typed,
-} from './screen.ts'
+import { code, LENGTH, LETTERS, shown, typed } from '@yaks/platform/screen-pair'
+import { screens, standing } from './screen.ts'
 
 let runtime = platform(SECRET, { BUILDER: operators })
 let { env } = { ...runtime, ...lifecycleStores(runtime.env) }

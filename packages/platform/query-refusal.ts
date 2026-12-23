@@ -10,16 +10,12 @@ import {
 } from '@yaks/query/core'
 import type { Correction } from '@yaks/query/corrections'
 import type { Vocab } from '@yaks/vocab'
+import { REFUSAL_READ } from '@yaks/tracker/refusals'
 import { appList, PLATFORM_STORE } from './names.ts'
 
 export let QUERY_GUIDE = '/docs/querying'
 
 let PRIVATE_APPS = '.app.access=private&.fields=app.slug,app.access&.limit=20'
-
-export let REFUSAL_READ =
-  '.counted.report=<report-eid> selects occurrences in yak/platform. ' +
-  'Read tool_refusal.source for the call ID, tool_refusal.session for the caller, ' +
-  'tool_refusal.at for the time, tool_refusal.release for the release, and refusal.code for the code.'
 
 export let DIRECTORY_QUERY =
   'In yak/platform, read app addresses with app.slug and app.space.space.slug. ' +

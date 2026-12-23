@@ -1,7 +1,7 @@
 import { equal, ok, test } from '@yaks/testing'
 import { mint } from '@yaks/graph'
 import { outputView } from '@yaks/context'
-import { keepResult, readResult } from './results.ts'
+import { keepResult, readResult } from '@yaks/context/kept-result'
 import { wordsOf } from '@yaks/session'
 import { toolEid } from '@yaks/tools'
 import { platform } from './directory-probe.ts'

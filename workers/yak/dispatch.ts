@@ -25,7 +25,8 @@ import { scriptOf } from './directory.ts'
 import type { Env } from './env.ts'
 import { oops } from './pages.ts'
 import { ledgerOf } from './visit.ts'
-import { failed, noted, refusal } from './unseen.ts'
+import { noted } from './unseen.ts'
+import { failed, refusal } from '@yaks/tracker/unseen'
 
 type Bindings =
   & Pick<Env, 'APEX' | 'DISPATCH' | 'SESSION_SECRET' | 'CLOCK'>

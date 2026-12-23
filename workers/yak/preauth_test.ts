@@ -12,9 +12,9 @@ import * as io from '@yaks/file/io'
 import { hosted } from '@yaks/platform/host'
 import { assert, assertEquals } from '@std/assert'
 import { WORDS } from './content.ts'
-import { PAGES, uriOf, WHOLE } from './guide.ts'
+import { PAGES, uriOf, WHOLE } from '../../plugins/yaks-app/guide.ts'
 import { answer, DOCS, NO_ARGS, PUBLIC } from './preauth.ts'
-import { IDEAS } from './prompts.ts'
+import { IDEAS } from '../../plugins/yaks-app/prompts.ts'
 import { TOOLS } from './tools.ts'
 
 // The whole world a public answer may touch: the address it answers at. A
@@ -56,7 +56,7 @@ test('every public method answers, out of its words and the guide alone', async 
     contents: { text: string }[]
   }
   let file = await io.readTextFile(
-    new URL('public/docs/querying.md', import.meta.url),
+    new URL('../../plugins/yaks-app/public/docs/querying.md', import.meta.url),
   )
   assertEquals(read.contents[0].text, hosted(file, fyi))
   assert(file.includes('https://yaks.app/'))

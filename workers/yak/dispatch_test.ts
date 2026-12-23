@@ -48,7 +48,7 @@ import { WORKER } from '@yaks/platform/files'
 import { AppWorkerTimeout, stalledBy } from '@yaks/platform/app-worker'
 import { CallError } from '@yaks/tools/errors'
 import { commandAt } from './app-command.ts'
-import { letter, occurrence } from './refusals.ts'
+import { letter, occurrence } from '@yaks/tracker/refusals'
 import { caught, within } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
 import { type Who } from './session.ts'
@@ -734,6 +734,7 @@ test("command refusals group by the worker's reason, not its JSON envelope", asy
       'command',
       {},
       '2026-12-21T12:00:00.000Z',
+      'test version',
     )
   }
   let report = letter(

@@ -17,7 +17,7 @@
 // on the web. A space that leaves the Plus plan keeps receiving there: mail
 // already on its way to a person is never dropped. Only erasing the space
 // removes them.
-import { apex, spaceHost } from '@yaks/platform/host'
+import { apex, spaceHost, subdomainMail } from '@yaks/platform/host'
 import type { DomainRecord } from '@yaks/host/senders'
 import { MailPending } from '@yaks/resend/box-queue'
 import { caught } from '@yaks/workerd/defects'
@@ -31,11 +31,7 @@ import { unwritten, written, type Zone, zoneWaiting } from './zone.ts'
 
 type Bound = Partial<Env> & Zone
 
-/** The space's subdomain when its mail is set up there, or null. */
-export let subdomainMail = (env: Bound, space: Space) => {
-  let name = spaceHost(env, space.slug)
-  return space.mail?.name == name ? name : null
-}
+export { subdomainMail }
 
 /** An app's address at its space's subdomain, once mail is set up there:
  * its name, and every other name too for the front page, which the space's

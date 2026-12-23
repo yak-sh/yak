@@ -1,6 +1,11 @@
+import { slots as guideSlots } from '../../plugins/yaks-app/vocab.ts'
 // The connector's declared tools (config.ts `connector`), each bound to the
 // person calling: its words and schema are its package's declaration, its code
 // is that package's `./tools`, and what it reaches is lent here as the caller.
+import type { Screening } from '@yaks/platform/screen-tools'
+import type { Loading } from '@yaks/platform/store-load-tool'
+import { servedGuideText } from './preauth.ts'
+import { storeLoadReach } from './store-load-reach.ts'
 import { mint } from '@yaks/graph'
 import type { Bundle, Comp, Graph, NamedTool } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
@@ -10,6 +15,7 @@ import { line } from '@yaks/query'
 import type { Reach as Connecting } from '@yaks/connections/reach'
 import type { Reach as Serving } from '@yaks/mcp-client/space-tools'
 import type { AppAt, Reach } from '@yaks/platform/tool-reach'
+import type { ReachingCommands } from '@yaks/platform/command-tools'
 import { KEPT_DAYS } from '@yaks/cloudflare/analytics-engine'
 import { system } from '@yaks/fp'
 import { aimed } from '@yaks/platform/aim'
@@ -25,11 +31,15 @@ import { vaulted } from '@yaks/platform/vault'
 import { refuse, text } from '@yaks/tools/arguments'
 import type { Image } from '@yaks/tools/value'
 import {
+  slotted,
   type ToolDefinition,
   toolsSaid,
   validateToolInput,
 } from '@yaks/vocab/tools'
-import { attachmentStream } from './attachments.ts'
+import { attachmentBytes, attachmentStream } from './attachments.ts'
+import { operatorRecovery } from './build-door.ts'
+import { withdrew } from './withdrawn.ts'
+import type { AppWork } from '@yaks/platform/app-tools'
 import { blobPrefix } from './blob-key.ts'
 import { connector } from './config.ts'
 import { serversReach } from './connected-mcp.ts'
@@ -41,10 +51,11 @@ import {
   spaceConnections,
 } from './connections.ts'
 import { addingAt, pageOf } from '@yaks/platform/connection-reads'
-import { mailbox, url as appUrl } from './directory.ts'
+import { mailbox, stamp, url as appUrl } from './directory.ts'
 import { domainReach } from './domain-reach.ts'
 import { integrationsReach } from './connection-tools.ts'
 import { declarationOf } from './declaration.ts'
+import { commandReach, type Reached } from './declared.ts'
 import { load } from './gateway-load.ts'
 import { r2RawObjects } from './lib/objects.ts'
 import { vocabFacets } from './load.ts'
@@ -52,8 +63,9 @@ import { peopleReach } from './people-reach.ts'
 import { workerKey } from './platform-keys.ts'
 import { NOAUTH, SIGNIN } from './preauth.ts'
 import { titling } from './session.ts'
-import { vouched } from '@yaks/platform/caller'
+import { asCaller, vouched } from '@yaks/platform/caller'
 import { meta } from './speaks.ts'
+import { appEntry } from './standing.ts'
 import {
   admin,
   type Ctx,
@@ -66,10 +78,11 @@ import {
   type Shape,
   type Tool,
 } from './tool.ts'
-import { asCaller } from '@yaks/platform/caller'
 import { acceptsOf, belowFloor, uploaded } from './uploads.ts'
 import { statsFor, statsOf, trail } from './views.ts'
 import { appVocab } from './vocab.ts'
+import { spaceToolReach } from './space-tool-reach.ts'
+import type { SpaceReach } from '@yaks/platform/space-mutations-tools'
 
 // An app the caller was admitted to, as a tool reaches it.
 let appAt = (
@@ -127,7 +140,12 @@ let appAt = (
 }
 
 type Reaches =
+  & Loading
+  & Screening
+  & { guide: (uri: string) => Promise<string>; guideSite: Ctx['env'] }
   & Reach
+  & { spaces: SpaceReach }
+  & ReachingCommands<Reached>
   & Connecting
   & Serving
   & Crediting
@@ -173,7 +191,26 @@ let everyConnection =
   }
 
 /** What a call's tools reach, as its caller. */
-export let reachOf = (ctx: Ctx): Reaches => ({
+export let reachOf = (
+  ctx: Ctx,
+  workedIn: SpaceReach['reported'] = () => {},
+): Reaches => ({
+  ...storeLoadReach(ctx),
+  screens: {
+    directory: ctx.dir,
+    person: ctx.person,
+    secret: ctx.env.SESSION_SECRET,
+    address: hostUrl(ctx.env, '/tv/pair'),
+    now: () => Date.now(),
+  },
+  guide: (uri) => servedGuideText(ctx.env, uri),
+  guideSite: ctx.env,
+  spaces: spaceToolReach(ctx, workedIn),
+  commands: {
+    ...commandReach(ctx),
+    entry: (space, app, commands) => appEntry(ctx, space, app, commands),
+    workedIn,
+  },
   ...peopleReach(ctx),
   ...domainReach(ctx),
   admin: () => admin(ctx),
@@ -253,7 +290,7 @@ export let reachOf = (ctx: Ctx): Reaches => ({
 
 // A tool's answer as the connector's own: its words, its value, and the space
 // the call was admitted to, whose news rides beside it.
-let outOf = (ctx: Ctx, answer: Bundle[]): Out => {
+let outOf = (answer: Bundle[], space: Out['space']): Out => {
   let [said] = answer
   let output = said?.output as { value?: Comp; images?: Image[] } | undefined
   return {
@@ -261,9 +298,22 @@ let outOf = (ctx: Ctx, answer: Bundle[]): Out => {
     ...output?.value ? { value: output.value } : {},
     ...output?.images ? { images: output.images } : {},
     ...said?.heard ? { heard: true } : {},
-    ...ctx.entered ? { space: ctx.entered.space } : {},
+    ...space ? { space } : {},
   }
 }
+
+let appWork = (ctx: Ctx, reported: AppWork['reported']): AppWork => ({
+  person: ctx.person,
+  site: ctx.env,
+  directory: ctx.dir,
+  operatorRecovery: (space) => operatorRecovery(ctx.env, space),
+  recordRestore: async (entities) => {
+    await stamp(ctx.env, { entities })
+  },
+  refreshServing: (app) => withdrew(ctx.env, app),
+  attachmentBytes: (space, id, who) => attachmentBytes(ctx.env, space, id, who),
+  reported,
+})
 
 type Declared = {
   plugin: string
@@ -276,12 +326,17 @@ let ran = async (
   { plugin, options, definition }: Declared,
   ctx: Ctx,
   args: Comp,
+  reported: AppWork['reported'] = () => {},
 ): Promise<Bundle[]> => {
   let name = definition.name!
   let facet = await load(plugin, 'tools')
   // The tool takes its graphs from the reach: the connector is a door over
   // many stores and has no host or graph of its own.
-  let run = facet?.runs?.({} as Host, { ...options, reach: reachOf(ctx) })[name]
+  let run = facet?.runs?.({} as Host, {
+    ...options,
+    ...plugin == 'yak/app-tools' ? { apps: appWork(ctx, reported) } : {},
+    reach: reachOf(ctx, reported),
+  })[name]
   if (!run) throw new Error(`${plugin} declares ${name} and runs nothing`)
   return await run({
     entity: { eid: ctx.call ?? mint() },
@@ -323,12 +378,18 @@ let bound = (declared: Declared): Tool => {
       }
       : {},
     run: async (ctx, args) => {
-      let checked = validateToolInput(
-        { inputSchema: input },
-        args,
-        (message) => refuse('arguments', message),
-      )
-      return outOf(ctx, await ran(declared, ctx, checked))
+      let checked = declared.plugin == 'yak/app-tools'
+        ? args
+        : validateToolInput(
+          { inputSchema: input },
+          args,
+          (message) => refuse('arguments', message),
+        )
+      let report: { space: Out['space'] } | undefined
+      let result = await ran(declared, ctx, checked, (space) => {
+        report = { space }
+      })
+      return outOf(result, report ? report.space : ctx.entered?.space)
     },
   }
 }
@@ -337,7 +398,13 @@ let declarations: Declared[] = (connector.plugins ?? []).flatMap((p) => {
   let plugin = used(p), facets = facetsOf(p)
   if (facets && !facets.includes('tools')) return []
   return toolsSaid((vocabFacets[plugin]?.docs ?? []).map(aimed))
-    .map((definition) => ({ plugin, options: given(p), definition }))
+    .map((definition) => ({
+      plugin,
+      options: given(p),
+      definition: plugin == 'yak/guide'
+        ? slotted(definition, guideSlots)
+        : definition,
+    }))
 })
 
 /** Every declared tool the connector offers beside its stores' own, but those

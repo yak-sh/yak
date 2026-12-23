@@ -10,16 +10,8 @@ import { ADA, as, SECRET, seeded, visit } from './serving-data-probe.ts'
 import { platform } from './deploy-probe.ts'
 import { stores } from './app-store-probe.ts'
 import { call } from './tools.ts'
-import {
-  closing,
-  countedIn,
-  folds,
-  foresee,
-  line,
-  noted,
-  serve,
-  trackedIn,
-} from './unseen.ts'
+import { countedIn, foresee, noted, serve, trackedIn } from './unseen.ts'
+import { closing, folds, line } from '@yaks/tracker/unseen'
 import type { Who } from './session.ts'
 import { tallying } from '@yaks/workerd/hops'
 import { repairStatus, type Send } from './app-errors.ts'

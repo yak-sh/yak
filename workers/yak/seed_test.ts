@@ -24,7 +24,7 @@ import {
   type Sown,
   sown,
   STINT,
-} from './seed.ts'
+} from '@yaks/platform/seed'
 import { seedy } from '@yaks/platform/files'
 import { fits, ROOM } from '@yaks/api/log'
 

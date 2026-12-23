@@ -23,7 +23,7 @@ import type { Env } from './env.ts'
 let blocks = (slug: string) => {
   let out: string[] = [], block: string[] = []
   let text = io.readTextFileSync(
-    new URL(`./public/docs/${slug}.md`, import.meta.url),
+    new URL(`../../plugins/yaks-app/public/docs/${slug}.md`, import.meta.url),
   )
   for (let line of text.split('\n')) {
     if (line.startsWith('    ')) block.push(line.slice(4))

@@ -103,3 +103,12 @@ export let mailFrom = (
   domain
     ? `${app ?? space}@${domain}`
     : `${app ? `${space}.${app}` : space}@${apex(env)}`
+
+/** The space's subdomain when its mail is set up there, or null. */
+export let subdomainMail = (
+  env: Host,
+  space: { slug: string; mail?: { name: string } | null },
+): string | null => {
+  let name = spaceHost(env, space.slug)
+  return space.mail?.name == name ? name : null
+}

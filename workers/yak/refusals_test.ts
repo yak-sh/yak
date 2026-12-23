@@ -15,12 +15,11 @@ import {
   cause,
   countedIn,
   forgotten,
-  hearing,
   letter,
   occurrence,
-  reported,
   reportOf,
-} from './refusals.ts'
+} from '@yaks/tracker/refusals'
+import { hearing, reported } from './refusals.ts'
 
 let vocab = loadVocab(
   [kernelDoc, toolsDoc, docDoc, mailDoc, platformDoc],
@@ -48,6 +47,7 @@ let heard = (
     tool,
     { space, release, slug },
     at,
+    'test version',
   )
 let counted = async (g: ReturnType<typeof store>, report: string) =>
   (await g.read(countedIn(report))).length

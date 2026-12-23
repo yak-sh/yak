@@ -1,9 +1,7 @@
 // The Settings form and space_set share the space's logo writer.
 import { bodyOf, fromChunks } from '@yaks/blob'
-import { fromBase64 } from '@yaks/fp'
 import {
   keepLogo,
-  LOGO_TYPES,
   type LogoInput,
   type LogoSize,
   logoSizes,
@@ -19,7 +17,7 @@ import { r2RawObjects } from './lib/objects.ts'
 import { refuse } from '@yaks/tools/arguments'
 import { fullFiles } from './usage.ts'
 
-export { LOGO_TYPES }
+export { LOGO_TYPES } from '@yaks/platform/space-logo'
 
 // The Images binding accepts at most 20 MB. This is a limit on the display
 // conversion only. Originals are still kept and can be opened at full size.
@@ -93,55 +91,6 @@ export let logoPosted = async (
     }
   }
   return remove ? await save(null) : 'choose a picture for the logo'
-}
-
-/** The connector carries base64 in JSON. Decode its bytes a block at a time. */
-export let logoBase64 = (text: string): LogoInput => ({
-  stream: fromChunks((async function* () {
-    let tail = ''
-    let block = 64 * 1024
-    try {
-      for (let i = 0; i < text.length; i += block) {
-        let piece = tail + text.slice(i, i + block).replace(/[ \t\r\n\f]/g, '')
-        let end = piece.indexOf('=')
-        let length = end < 0 ? piece.length : end
-        let aligned = length - length % 4
-        tail = piece.slice(aligned)
-        if (tail.length > 4) throw new Error('invalid padding')
-        if (aligned) yield fromBase64(piece.slice(0, aligned))
-      }
-      if (tail) yield fromBase64(tail)
-    } catch {
-      throw refuse('arguments', 'logo_base64 is not base64')
-    }
-  })()),
-})
-
-/** The body at an HTTPS address, or why it could not be opened. */
-export let logoAt = async (
-  url: string,
-  fetcher: typeof fetch = fetch,
-): Promise<LogoInput | string> => {
-  let at: URL
-  try {
-    at = new URL(url)
-  } catch {
-    return `${url} is not an address`
-  }
-  if (at.protocol != 'https:') return 'a logo is read from an https address'
-  let res = await fetcher(at, { headers: { accept: LOGO_TYPES } }).catch(
-    (e) => e instanceof Error ? e : new Error(String(e)),
-  )
-  if (res instanceof Error) {
-    return `${at.host} could not be reached: ${res.message}`
-  }
-  if (!res.ok || !res.body) {
-    await res.body?.cancel()
-    return `${at.host} answered ${res.status} for that picture`
-  }
-  return res.headers.has('content-encoding')
-    ? { stream: res.body }
-    : bodyOf(res)
 }
 
 export let logoImage = (env: Env, space: Space, sha: string, size?: LogoSize) =>

@@ -1,16 +1,12 @@
-import { snapshot } from '@yaks/context'
+import { snapshot } from './mod.ts'
 import type { Bundle, Graph, Tool } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { starting } from '@yaks/id/graph'
 import { structured, texts } from '@yaks/tools/result'
 import { imagesIn, valueIn } from '@yaks/tools/value'
+import type { CallError } from '@yaks/tools/errors'
 import { refuse } from '@yaks/tools/arguments'
-import {
-  RESULT_MAX,
-  type ResultSummary,
-  resultSummary,
-} from '@yaks/context/result'
-export { RESULT_MAX, RESULT_SCHEMA } from '@yaks/context/result'
+import { RESULT_MAX, type ResultSummary, resultSummary } from './result.ts'
 
 /** A snapshot names its call and reader; the graph holding it scopes its space. */
 export let keepResult = async (
@@ -59,7 +55,7 @@ export let keepResult = async (
 export let missingResult = (
   where = 'this scope',
   found?: Record<string, unknown> | null,
-) =>
+): CallError =>
   refuse(
     'missing',
     found
@@ -76,7 +72,7 @@ export let missingResult = (
 
 /** A miss inside an Operator, whose reads take no other scope: its own store is
  * the only place to look, so the id or the call is what there is to change. */
-export let unheld = (id: string) =>
+export let unheld = (id: string): CallError =>
   refuse(
     'missing',
     `No kept result here has the id ${id}. Copy the id from the summary that ` +
@@ -85,7 +81,11 @@ export let unheld = (id: string) =>
 
 /** Whether `reader` keeps the result `id` in this graph: what a refusal asks
  * of each of the caller's spaces to say where a result is. */
-export let holdsResult = async (g: Graph, id: string, reader: string) => {
+export let holdsResult = async (
+  g: Graph,
+  id: string,
+  reader: string,
+): Promise<boolean> => {
   let [row] = await g.get([id], ['context_output'])
   return (row?.context_output as { reader?: string } | undefined)?.reader ==
     reader
@@ -183,7 +183,7 @@ export let resultValue = (
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
- * import { keptValue, resultValue } from './results.ts'
+ * import { keptValue, resultValue } from './kept-result.ts'
  * let said = { entity: { eid: '$said' }, output: { value: { version: 2 } } }
  * let schema = { outputSchema: { type: 'object' } }
  * for (let tool of [{}, schema]) {

@@ -1,3 +1,4 @@
+// Report graph refusals caused by the app release, not the caller.
 import { misfit, status } from '@yaks/graph/errors'
 
 type Mistake = {
@@ -22,7 +23,7 @@ export let mistaken = async (
   error: unknown,
   entrypoint: 'query' | 'apply',
   reporter: Reporter,
-) => {
+): Promise<void> => {
   let code = error instanceof Error && 'status' in error
     ? error.status
     : status(error)

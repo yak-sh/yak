@@ -33,7 +33,7 @@ member_add(email: "friend@example.com", app: "holdfast",
 
 The friend accepts the invitation and opens the run link. Copying a link alone
 does not grant permission. A public visitor can watch but cannot spend the
-team's gold. See [app sharing](../../workers/yak/public/docs/sharing.md).
+team's gold. See [app sharing](../../plugins/yaks-app/public/docs/sharing.md).
 
 The four tower families have three tiers each:
 

@@ -90,9 +90,21 @@ export let facets: Record<string, Specifiers> = {
     vocab: at('credential-vocab'),
     tools: at('credential-tools'),
   },
+  'yak/app-tools': {
+    vocab: at('app-tools-vocab'),
+    tools: at('app-tools'),
+  },
   'yak/upload': {
     vocab: at('upload-tools-vocab'),
     tools: at('upload-tools'),
+  },
+  'yak/commands': {
+    vocab: at('command-tools-vocab'),
+    tools: at('command-tools'),
+  },
+  'yak/spaces': {
+    vocab: at('space-mutations-vocab'),
+    tools: at('space-mutations-tools'),
   },
   'yak/stats': {
     vocab: at('stats-tools-vocab'),
@@ -102,6 +114,7 @@ export let facets: Record<string, Specifiers> = {
     vocab: at('store-tools-vocab'),
     tools: at('store-tools'),
   },
+  'yak/screens': { vocab: at('screen-tools-vocab'), tools: at('screen-tools') },
   'yak/client': { routes: at('client-routes') },
 }
 

@@ -896,7 +896,8 @@ The connector's image content accompanies structured console messages,
 JavaScript errors, HTTP status, viewport and estimated browser cost. The
 vendored axe-core checker reports WCAG 2.1 A and AA problems per element and
 elements requiring manual review; findings never refuse a release. The build
-workflow and limits are in [Files and Uploads](public/docs/files.md).
+workflow and limits are in
+[Files and Uploads](../../plugins/yaks-app/public/docs/files.md).
 
 ## App bindings
 
@@ -1412,25 +1413,27 @@ not a reason to change their values through the app API.
 ## Store composition
 
 The Worker's application names its HTTP doors in `kernel.ts` and `apps.ts`, its
-guide pages in `guide.ts`, and its connector rows in `tools.ts`. App pages call
-`views.ts` to record visits. Store anatomy observes the assembly and the
-Worker's host hooks, commands and effect registrations in `anatomy.ts`.
+guide and prompts in `plugins/yaks-app/`, and its remaining connector rows in
+`tools.ts`. App pages call `views.ts` to record visits. Store anatomy observes
+the assembly and the Worker's host hooks, commands and effect registrations in
+`anatomy.ts`.
 
 `config.ts` `worker.stores` selects the directory, app and git stores' plugins,
 facets and words, one config for each kind the Store object serves. `gen.ts`
 writes `load.ts` from those configs and package exports, using literal imports
 for bundled graph, effects and tool facets. `load.ts`, `operator-load.ts`,
-`worker-facets.ts` and `content.ts` (the guide rows, prompts, tool words and the
-Operator's base persona) are never committed: bin/workspace-dependencies writes
-them wherever the Worker is checked out, built, type-checked or tested. The
-connector lists the configured package tools with `space` and, for app stores,
-`app`; `package-tools.ts` forwards their calls to the selected Store's `/call`
-ledger and runner as the caller. A name a directory still lists with an older
-contract is declared in its package's `listed.vocab.json` and run by its
-`listed-tools.ts`, over the package's own tool, which the connector lists with a
-`store_` prefix. The shared directory selects the space-bound memory save/recall
-loop, with space supplied by its host, and connections validate the selected
-owner and app. The Worker's own store facets live under `facets/`.
+`worker-facets.ts`, `content.ts` (tool words and the Operator's base persona),
+and `plugins/yaks-app/content.ts` (guide rows and prompts) are never committed:
+bin/workspace-dependencies writes them wherever the Worker is checked out,
+built, type-checked or tested. The connector lists the configured package tools
+with `space` and, for app stores, `app`; `package-tools.ts` forwards their calls
+to the selected Store's `/call` ledger and runner as the caller. A name a
+directory still lists with an older contract is declared in its package's
+`listed.vocab.json` and run by its `listed-tools.ts`, over the package's own
+tool, which the connector lists with a `store_` prefix. The shared directory
+selects the space-bound memory save/recall loop, with space supplied by its
+host, and connections validate the selected owner and app. The Worker's own
+store facets live under `facets/`.
 
 `mcp_connect` configures a person's remote MCP server in a space, in the
 directory as

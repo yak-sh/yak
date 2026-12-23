@@ -22,8 +22,8 @@ import {
   unique,
   vocabFile,
 } from './probe.ts'
-import { PAGES, uriOf } from './guide.ts'
-import { PROMPTS } from './prompts.ts'
+import { PAGES, uriOf } from '../../plugins/yaks-app/guide.ts'
+import { PROMPTS } from '../../plugins/yaks-app/prompts.ts'
 import { challenge as s256 } from '@yaks/oauth'
 import { facing, GUIDE, HELLO } from './mcp-probe.ts'
 

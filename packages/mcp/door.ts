@@ -10,6 +10,7 @@
 // says what a signed-in caller would find.
 
 import type { Handler } from '@yaks/api'
+import { bounded } from './body.ts'
 import { CallError, REFUSAL_CODE } from '@yaks/tools/errors'
 import { refuse } from '@yaks/tools/arguments'
 import type { Request as Rpc } from './protocol.ts'
@@ -158,9 +159,12 @@ export let door = <Caller>(opts: DoorOptions<Caller>): Handler => {
     }
     let body: unknown
     let unread = false
+    let tooLarge = false
     if (!getting) {
       try {
-        body = JSON.parse(await request.text())
+        let read = await bounded(request)
+        if (read.tooLarge) tooLarge = true
+        else body = JSON.parse(read.text)
       } catch {
         unread = true
       }
@@ -172,6 +176,9 @@ export let door = <Caller>(opts: DoorOptions<Caller>): Handler => {
     if (getting) return who ? await getting(who, request) : denied()
     // A body that is no request at all is a refusal every caller gets, which
     // for one who has not signed in is the challenge.
+    if (tooLarge) {
+      return who ? fault(413, -32000, 'Payload Too Large') : denied()
+    }
     if (unread) return who ? fault(200, -32700, 'parse error') : denied()
     if (Array.isArray(body)) {
       return who

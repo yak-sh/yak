@@ -1,12 +1,17 @@
 import { equal, ok, test } from '@yaks/testing'
 import { assertRejects } from '@std/assert'
 import { CallError } from '@yaks/tools/errors'
-import { operatorMemory } from './operator-testing.ts'
-import { keepResult, readResult, resultValue } from './results.ts'
-import { RESULT_LIMIT, resultBytes, resultSummary } from '@yaks/context/result'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { callDoc } from '@yaks/tools'
+import { contextDoc } from './vocab.ts'
+import { keepResult, readResult, resultValue } from './kept-result.ts'
+import { RESULT_LIMIT, resultBytes, resultSummary } from './result.ts'
 import { queryResult } from './result-query.ts'
 
-let { g } = operatorMemory()
+let vocab = loadVocab([callDoc, contextDoc])
+let g = graph({ vocab, storage: ram(vocab) })
 let person = crypto.randomUUID()
 let source = { entity: { eid: crypto.randomUUID() } }
 let data = Array.from({ length: 100 }, (_, id) => ({
@@ -25,10 +30,9 @@ let narrowed = await queryResult(
   g,
   summary.id,
   '.result | map(select(.id >= 98) | {id, name})',
-  source,
   person,
 )
-let repeated = await queryResult(g, summary.id, '.', source, person)
+let repeated = await queryResult(g, summary.id, '.', person)
 let answer = [{
   entity: source.entity,
   content: { body: 'z'.repeat(300_000) },
@@ -71,7 +75,7 @@ test('jq accepts regex escapes alongside valid jq escapes', async () => {
     '(.result[0].name + "?\\nrow 0!") | split("\\n") | ' +
     'map(select(test("^row \\d+\\?|env\\\\.FILES"; "i")))'
   equal(
-    await queryResult(g, summary.id, query, source, person),
+    await queryResult(g, summary.id, query, person),
     { values: [['row 0?']] },
   )
   equal(
@@ -79,7 +83,6 @@ test('jq accepts regex escapes alongside valid jq escapes', async () => {
       g,
       summary.id,
       '.result[0].name + "?" | test("[?]")',
-      source,
       person,
     ),
     { values: [true] },
@@ -94,7 +97,7 @@ test('a jq syntax refusal names the error past a repaired escape, and a key writ
     ]
   ) {
     let error = await assertRejects(
-      () => queryResult(g, summary.id, query, source, person),
+      () => queryResult(g, summary.id, query, person),
       CallError,
     )
     ok(error.message.includes('as object key'), error.message)
@@ -119,7 +122,7 @@ test('a jq slice refusal supplies a query that can read the sliced target', asyn
     ] as const
   ) {
     let error = await assertRejects(
-      () => queryResult(g, summary.id, query, source, person),
+      () => queryResult(g, summary.id, query, person),
       CallError,
     )
     equal(error.code, 'arguments')
@@ -134,7 +137,7 @@ test('a jq slice refusal supplies a query that can read the sliced target', asyn
     let next = edit ? query.replace(edit[2], edit[1]) : JSON.parse(
       error.message.split('same id and ')[1].slice(0, -1),
     ).query
-    equal(await queryResult(g, summary.id, next, source, person), {
+    equal(await queryResult(g, summary.id, next, person), {
       values: [...values],
     })
   }
@@ -148,7 +151,7 @@ test('a jq to_entries refusal describes the input without printing values', asyn
     ]
   ) {
     let error = await assertRejects(
-      () => queryResult(g, id, query, source, person),
+      () => queryResult(g, id, query, person),
       CallError,
     )
     equal(error.code, 'arguments')
@@ -163,7 +166,7 @@ test('a jq subtraction refusal names the null operand in a slice', async () => {
     '(to_entries | map(select(.value | contains("missing")))[0].key) as $i | ' +
     '$l[$i-5:$i+30]'
   let error = await assertRejects(
-    () => queryResult(g, summary.id, query, source, person),
+    () => queryResult(g, summary.id, query, person),
     CallError,
   )
   equal(error.code, 'arguments')
@@ -174,7 +177,6 @@ test('a jq subtraction refusal names the null operand in a slice', async () => {
     g,
     summary.id,
     query.replace('$i-5', fallback! + '-5'),
-    source,
     person,
   )
   equal(result.values, [[]])
@@ -188,14 +190,14 @@ test('a kept result reports jq syntax locations and gives a working filter', asy
     ]
   ) {
     let error = await assertRejects(
-      () => queryResult(g, summary.id, query, source, person),
+      () => queryResult(g, summary.id, query, person),
       CallError,
     )
     equal(error.code, 'arguments')
     ok(error.message.includes(location), error.message)
     let retry = JSON.parse(/Try (\{[^}]+\})/.exec(error.message)![1])
     equal(
-      await queryResult(g, summary.id, retry.query, source, person),
+      await queryResult(g, summary.id, retry.query, person),
       { values: [data.slice(0, 3)] },
     )
   }
@@ -203,7 +205,7 @@ test('a kept result reports jq syntax locations and gives a working filter', asy
 
 test('a private result query names the recovery for a missing result or a different caller', async () => {
   let withReader = (id: string, reader: string) =>
-    assertRejects(() => queryResult(g, id, '.', source, reader), CallError)
+    assertRejects(() => queryResult(g, id, '.', reader), CallError)
   let missing = await withReader(crypto.randomUUID(), person)
   equal(missing.code, 'missing')
   ok(missing.message.includes('the space and app its summary names'))
@@ -247,7 +249,7 @@ test('a miscopied id is answered with the kept id that begins the same', async (
 test('a public result query cannot discover private results', async () => {
   let publicly = (id: string) =>
     assertRejects(
-      () => queryResult(g, id, '.', source, 'public:catalogue'),
+      () => queryResult(g, id, '.', 'public:catalogue'),
       CallError,
     )
   let present = await publicly(summary.id)

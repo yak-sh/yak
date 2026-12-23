@@ -73,7 +73,6 @@ import { copyOf } from '@yaks/platform/directory-copy'
 // its own resource metadata, whose calls start no image, video or audio model
 // (@yaks/platform/listings).
 import {
-  carrying,
   door,
   erred,
   type Exchange,
@@ -98,7 +97,7 @@ import type { App, Space } from '@yaks/platform/directory-types'
 import { directory, url } from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { ledger } from './ledger.ts'
-import { instructions, pageFor } from './guide.ts'
+import { instructions, pageFor } from '../../plugins/yaks-app/guide.ts'
 import { asking, type Caller, unauthorized } from './asking.ts'
 import { narrowed } from './grants.ts'
 import { instrumentEid, UNNAMED } from '@yaks/platform/instrument'
@@ -123,7 +122,7 @@ import { argsOf, type Bundle, mint } from '@yaks/graph'
 import { inReach, listViews, readView } from './declared.ts'
 import { answer, docs, guideText, SIGNIN } from './preauth.ts'
 import { at, type Reach } from './reach.ts'
-import { PROMPTS, WORK } from './prompts.ts'
+import { PROMPTS, WORK } from '../../plugins/yaks-app/prompts.ts'
 import { says } from '@yaks/platform/routes'
 import { connector } from './seo.ts'
 import { VERSION } from '@yaks/platform/running'
@@ -306,19 +305,6 @@ let heard = (
 ) => {
   if (!SCOPED.has(name)) return args
   let out = translated(name, args)
-  // The old argument shape let a bundle name no entity at all and had the
-  // store mint one; the bundle shape @yaks/mcp accepts wants the alias written
-  // out. An old caller keeps its silence, and the alias it never asked for is
-  // one this code invents.
-  if (
-    name == 'graph_apply' && 'entities' in args && Array.isArray(out.bundles)
-  ) {
-    out.bundles = out.bundles.map((b, i) =>
-      b && typeof b == 'object' && !('entity' in b) && !('id' in b)
-        ? { entity: { eid: `$b${i}` }, ...b }
-        : b
-    )
-  }
   // Signed out, the pair stays exactly where the caller put it: it is the
   // call's own scope there, declared on the tool (anon.ts scope) and read
   // here, not a narrowing of a reach nobody has.
@@ -984,7 +970,7 @@ let stranger = async (
   // changes only when we deploy. `about` signed out returns the same text for
   // everyone, which is what makes it safe to answer without knowing who is
   // asking.
-  return mcp(coded(opts, ctx))(carrying(req, rpc))
+  return mcp(coded(opts, ctx)).parsed(req, rpc)
 }
 
 // The canary (T-37865): a test account's POST here is a defect sent to the tracker
@@ -1233,7 +1219,7 @@ let served = async (
     }
   }
   let out = timed(
-    await built.handle(carrying(req, rpc)),
+    await built.handle.parsed(req, rpc),
     c,
   )
   if (rpc.method == 'tools/call' && auth.person) scheduleUse(env, auth.person)

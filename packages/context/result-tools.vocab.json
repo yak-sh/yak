@@ -1,0 +1,66 @@
+{
+  "$id": "urn:uuid:c6ae7eb7-8ba1-4210-afd5-57e83571e534",
+  "title": "Kept result tools",
+  "$defs": {
+    "result_query": {
+      "tool": true,
+      "title": "Query kept result",
+      "step": {
+        "doing": "Looking through an earlier answer…",
+        "done": "Looked through an earlier answer",
+        "icon": "look"
+      },
+      "description": "Run a jq filter against a complete tool result kept by id in this space. The filter runs on the whole kept answer, not on its rows: a graph answer is {\"result\": [rows]}, so .result[:3] gives the first three rows, where .[:3] fails. Custom tool answers keep their exact data under .structuredContent, with text in .content; a kept query output is {\"values\": [...]}. Follow the shape.path in the saved result summary. Returns {values: [...]} for the jq output stream. Supports select, map, slices, projections, sort_by, group_by, length and other jq filters. Large query outputs are kept again with an id and preview. code_mode can also await results.read(id).",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "catalogue"
+          ],
+          "description": "Use catalogue for a kept result from an anonymous public directory tool, as its summary indicates."
+        },
+        "id": {
+          "type": "string",
+          "description": "The kept result entity id."
+        },
+        "query": {
+          "type": "string",
+          "description": "A jq filter, for example .result[:3] | map(.entity.eid). {{jqRegex}}"
+        }
+      },
+      "required": [
+        "id",
+        "query"
+      ],
+      "outputSchema": {
+        "type": "object"
+      },
+      "readOnly": true
+    },
+    "result_wait": {
+      "tool": true,
+      "title": "Get a pending tool result",
+      "description": "Get the answer to a tool call that said it is still running, by the result_handle in the pending reply's first JSON block and structuredContent. It waits up to {{patience}} seconds for the answer, so call it at once, without waiting first; if the call is still running then, call result_wait again with the same handle. The same handle can retrieve a completed answer for {{kept}} minutes without running the tool again.",
+      "slots": [
+        "patience",
+        "kept"
+      ],
+      "input": {
+        "result_handle": {
+          "type": "string",
+          "description": "the result_handle of the pending reply"
+        }
+      },
+      "required": [
+        "result_handle"
+      ],
+      "readOnly": true
+    }
+  }
+}

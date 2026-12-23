@@ -162,7 +162,7 @@ export let classes: Record<string, Deferred> = {
         if (drawn) return drawn
         let { guideDoor } = await import('@yaks/platform/guide-door')
         let said = guideDoor(req, async (path) => {
-          let { TEXT } = await import('../guide-text.ts')
+          let { TEXT } = await import('../../../plugins/yaks-app/guide-text.ts')
           return TEXT[path]
         })
         if (said) return said
@@ -202,7 +202,9 @@ export let classes: Record<string, Deferred> = {
     base: Object,
     methods: WIRE,
     load: async () =>
-      made(await instrumented(import('../stream.ts').then((m) => m.Wire))),
+      made(
+        await instrumented(import('@yaks/platform/wire').then((m) => m.Wire)),
+      ),
   },
   ...typeof YAK_EXTERNAL_BUILDER != 'undefined' && YAK_EXTERNAL_BUILDER ? {} : {
     Builder: {

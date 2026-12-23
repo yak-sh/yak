@@ -79,7 +79,7 @@
  * @module
  */
 
-export { mcp, type MountOptions } from './mount.ts'
+export { mcp, type Mount, type MountOptions } from './mount.ts'
 export {
   type Asking,
   carrying,

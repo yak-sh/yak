@@ -172,11 +172,24 @@ export let translated = (
 ): Record<string, unknown> => {
   if (!Object.hasOwn(FORMER, tool)) return args
   let now = (k: string) => own(FORMER[tool], k) ?? k
-  return Object.fromEntries(
+  let out = Object.fromEntries(
     Object.entries(args)
       .filter(([k]) => now(k) == k || !Object.hasOwn(args, now(k)))
       .map(([k, v]) => [now(k), v]),
   )
+  // The published `entities` argument allowed a bundle with no identity.
+  // Supply the local alias the current bundle contract asks callers to name.
+  if (
+    tool == 'graph_apply' && Object.hasOwn(args, 'entities') &&
+    !Object.hasOwn(args, 'bundles') && Array.isArray(out.bundles)
+  ) {
+    out.bundles = out.bundles.map((b, i) =>
+      b && typeof b == 'object' && !('entity' in b) && !('id' in b)
+        ? { entity: { eid: `$b${i}` }, ...b }
+        : b
+    )
+  }
+  return out
 }
 
 /**

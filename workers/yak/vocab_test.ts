@@ -14,7 +14,7 @@ import {
 import { schema } from '@yaks/sqlite'
 import type { Stmt } from '@yaks/sql'
 import { fields } from '@yaks/fts'
-import { PAGES } from './guide.ts'
+import { PAGES } from '../../plugins/yaks-app/guide.ts'
 import { EXAMPLE } from '@yaks/platform/manifest'
 import {
   appDoc,
@@ -83,11 +83,14 @@ let manifest = (v: unknown): v is VocabDoc =>
 let examples = (): [string, VocabDoc][] => {
   let sources: [string, string][] = [
     ['vocab.ts EXAMPLE', EXAMPLE],
-    ['docs.md', read('./public/docs.md')],
+    ['docs.md', read('../../plugins/yaks-app/public/docs.md')],
     ...PAGES.map((
       p,
     ) =>
-      [`docs/${p.slug}.md`, read(`./public/docs/${p.slug}.md`)] as [
+      [
+        `docs/${p.slug}.md`,
+        read(`../../plugins/yaks-app/public/docs/${p.slug}.md`),
+      ] as [
         string,
         string,
       ]

@@ -33,7 +33,13 @@
     "./merge": "./merge.ts",
     "./instrument": "./instrument.ts",
     "./digest": "./digest.ts",
-    "./chart": "./chart.ts"
+    "./chart": "./chart.ts",
+    "./app-errors": "./app-errors.ts",
+    "./app-hit": "./app-hit.ts",
+    "./app-report": "./app-report.ts",
+    "./mistake": "./mistake.ts",
+    "./refusals": "./refusals.ts",
+    "./unseen": "./unseen.ts"
   },
   "runs": {
     ".": [

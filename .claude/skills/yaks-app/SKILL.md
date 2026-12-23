@@ -46,7 +46,7 @@ packages/admin/forward.ts, and the root-owned forwarder that runs that file is
 not replaced by `yak land` or a restart: reinstall it as packages/admin/README.md
 says, or the tool answers `403 Choose a platform control door`.
 
-The guide (`workers/yak/public/docs/`) is the one account of what yaks.app can
+The guide (`plugins/yaks-app/public/docs/`) is the one account of what yaks.app can
 do: Operators, a person's own assistant and our reviewers learn the platform
 from it and nothing else. So a change that alters what yaks.app or a yaks app
 can do (a tool, an ability, a limit, a price, something it stops doing)
@@ -247,7 +247,7 @@ package each area goes to; the move for your area is the one to do or to follow.
   in the owning package's vocab and run by its `./tools` facet, listed in a
   store's config; the older tools are in `tools.ts` and the door in `mcp.ts`,
   both moving to each owner's `./tools` and @yaks/mcp (T-163667);
-  `prompts/` and `public/docs/` are what those assistants read.
+  `plugins/yaks-app/` owns the connector prompts and guide.
 - **An app's own MCP server**: `app-mcp.ts` answers `<app>/mcp` for every app,
   the address a business hands its customers' assistants (printbound.net/mcp).
   Its tools are the app's commands the caller may run
@@ -739,17 +739,17 @@ each answer against its listing as it leaves and reports one that doesn't fit.
 Prompts and examples start from the person's own situation, never a scenario
 invented for them (M-37856; the owner on one such example, verbatim: "these are
 still made-up scenarios"). The guide's list of taken words lives in
-`public/docs/components.md`, and `guide_test.ts` keeps it true.
+`plugins/yaks-app/public/docs/components.md`, and `guide_test.ts` keeps it true.
 
-Guide pages live in `workers/yak/public/docs/<slug>.md`; their frontmatter
+Guide pages live in `plugins/yaks-app/public/docs/<slug>.md`; their frontmatter
 supplies the connector's title, brief and description. The title and
 description together become the page's skill description in the plugin, which
 the Agent Skills format caps at 1024 characters. A title is the subject's
 standard technical name (Frontend Data, Backend Code, Performance), and the page
 is explicit, technical reference (`writing-documentation`). Link each offered
-page from `workers/yak/public/docs.md` and add its slug to `PAGES` in
-`workers/yak/guide.ts`. The pre-commit hook redraws the connector skills under
-`plugins/yaks-app/` from the page and stages them, and `workers/yak/content.ts`
+page from `plugins/yaks-app/public/docs.md` and add its slug to `PAGES` in
+`plugins/yaks-app/guide.ts`. The pre-commit hook redraws the connector skills under
+`plugins/yaks-app/` from the page and stages them, and `plugins/yaks-app/content.ts`
 is written wherever the Worker is built or tested (`gen.ts`); don't edit those
 projections by hand. Examples and claims must be checked against the
 implementing packages and working apps, not just against other prose.

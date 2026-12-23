@@ -1,3 +1,12 @@
+import {
+  code,
+  pair,
+  type Screen,
+  screen,
+  screenAt,
+  screenOf,
+  shown,
+} from '@yaks/platform/screen-pair'
 // A TV paired with a person (D-136180, T-136193): the device-code flow of
 // RFC 8628. The TV opens yaks.app/tv and shows a short code; the person,
 // signed in on their phone, types it at yaks.app/tv/pair; from then on the TV
@@ -19,11 +28,8 @@
 // back to a code at its next look. Nothing the TV holds can write: not the
 // draft, not the preview's data, not the person's account.
 import { line } from '@yaks/query'
-import type { Bundle } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
-import { derivedEid } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/sha256'
-import { labelKey } from '@yaks/secrets/signed'
 import { writes } from '@yaks/member'
 import { type Directory, directory, idOf } from './directory.ts'
 import * as dirPart from './directory.ts'
@@ -36,14 +42,6 @@ import { place, within } from '@yaks/workerd/rate'
 import { failing } from '@yaks/workerd/defects'
 import { LIFE } from '@yaks/platform/signin'
 import { pairing, screenCode, watching } from './pages.ts'
-
-/** The letters a code is made of: RFC 8628 §6.1's, no vowels, so no code
- * spells a word, and none of the letters a TV's font confuses. */
-export let LETTERS = 'BCDFGHJKLMNPQRSTVWXZ'
-
-/** How many letters a code has: 20⁸, about 26 billion, against codes that
- * stand ten minutes ({@link LIFE}, a sign-in code's). */
-export let LENGTH = 8
 
 /** How often a TV asks whether it is paired, and then what to show: RFC
  * 8628's five seconds while it shows a code, longer once it shows a draft,
@@ -61,69 +59,6 @@ let KEPT = 400 * 24 * 60 * 60
  * has taken up the pairing that code found. */
 export type Held = { code: string; at: number; taken?: boolean }
 
-/** A fresh code. */
-export let code = () =>
-  Array.from(
-    crypto.getRandomValues(new Uint32Array(LENGTH)),
-    (n) => LETTERS[n % LETTERS.length],
-  ).join('')
-
-/** A code as a person typed it, or null for one that cannot be any code:
- * case, spaces and the dash between its halves are nobody's mistake. */
-export let typed = (said: string) => {
-  let letters = said.toUpperCase().replace(/[\s-]/g, '')
-  return letters.length == LENGTH &&
-      [...letters].every((l) => LETTERS.includes(l))
-    ? letters
-    : null
-}
-
-/** A code as the TV shows it: two halves of four. */
-export let shown = (code: string) => `${code.slice(0, 4)}-${code.slice(4)}`
-
-/** The TV's row: named for its code under the platform's secret, so the
- * eid says nothing of the code and nobody without the secret can name it. */
-export let screenAt = async (code: string, secret: string) =>
-  derivedEid(
-    `screen|${
-      new Uint8Array(
-        await crypto.subtle.sign(
-          'HMAC',
-          await labelKey(secret, 'yaks.app/screen'),
-          new TextEncoder().encode(code),
-        ),
-      ).toHex()
-    }`,
-  )
-
-/** A pairing, as its row reads. */
-export type Screen = {
-  eid: string
-  person: string
-  paired: string
-  at: string | null
-}
-
-let screenOf = (row: Bundle): Screen | null => {
-  let s = row.screen as
-    | { person?: unknown; paired?: string; at?: string }
-    | undefined
-  return s?.person && s.paired
-    ? {
-      eid: row.entity.eid,
-      person: idOf(s.person as string),
-      paired: s.paired,
-      at: s.at ?? null,
-    }
-    : null
-}
-
-/** The pairing standing at a row, or null. */
-export let screen = async (dir: Directory, eid: string) => {
-  let [row] = await dir.read(line`.entity.eid=${eid}&.screen`)
-  return row ? screenOf(row) : null
-}
-
 /** A person's screens, newest first. A code they typed that no TV took up
  * in its ten minutes was never on a screen, so it goes as it is read. */
 export let screens = async (dir: Directory, person: string, now: number) => {
@@ -138,41 +73,6 @@ export let screens = async (dir: Directory, person: string, now: number) => {
   }
   return all.filter((s) => !stale.includes(s))
     .sort((a, b) => b.paired.localeCompare(a.paired))
-}
-
-/** Why a code pairs nothing, said to the person who typed it. */
-export let UNKNOWN =
-  'That code does not match a screen. Check the code on your TV and try again.'
-
-/**
- * Pair the TV showing `code` with `person`. Only a code no pairing stands at
- * is paired; one already paired with this person is theirs already.
- */
-export let pair = async (
-  dir: Directory,
-  secret: string,
-  person: string,
-  said: string,
-  now: number,
-): Promise<string | null> => {
-  let letters = typed(said)
-  if (!letters) return UNKNOWN
-  let eid = await screenAt(letters, secret)
-  let standing = await screen(dir, eid)
-  if (standing) return standing.person == person ? null : UNKNOWN
-  try {
-    await dir.stamp({
-      entities: [{
-        entity: { eid },
-        screen: { person, paired: new Date(now).toISOString() },
-        $was: { screen: { person: token(null) } },
-      }],
-    })
-  } catch (e) {
-    if (e instanceof Stale) return UNKNOWN
-    throw e
-  }
-  return null
 }
 
 /** Unpair one of a person's screens: its row goes, and with it the TV's

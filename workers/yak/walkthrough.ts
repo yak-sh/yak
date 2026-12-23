@@ -20,7 +20,7 @@ import { theirs } from '@yaks/session/conversation'
 import { toolEid } from '@yaks/tools/result'
 import type { Env } from './env.ts'
 import { builderOf, SPACE, WALKTHROUGH } from './build-door.ts'
-import { keptValue } from './results.ts'
+import { keptValue } from '@yaks/context/kept-result'
 import { spoken } from '@yaks/platform/operator-draw'
 
 /** One step of a walkthrough as it leaves the demo space (`said`): what was

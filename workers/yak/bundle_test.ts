@@ -6,7 +6,7 @@ import { build, stop } from 'esbuild'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { carried, lacking, options } from './bundle.ts'
-import { drawingAt } from './docs.ts'
+import { drawingAt } from '../../plugins/yaks-app/docs.ts'
 
 cleanup(stop)
 

@@ -21,7 +21,7 @@ import { defect, filing, within } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
 import { declined, oops } from './pages.ts'
 import { slid } from './session.ts'
-import { refusal } from './unseen.ts'
+import { refusal } from '@yaks/tracker/unseen'
 
 type Next = (req: Request) => Promise<Response>
 

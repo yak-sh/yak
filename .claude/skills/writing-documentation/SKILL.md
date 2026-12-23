@@ -202,7 +202,7 @@ it says why, and doesn't retell what the code already makes plain.
 - **A README faces outward.** jsr publishes it to people outside this repo, so
   task ids, fleet data and the owner's name belong elsewhere. Judgment for
   agents working here goes in a skill that points at the README. A guide page
-  under workers/yak/public/docs is read by people on yaks.app and their
+  under plugins/yaks-app/public/docs is read by people on yaks.app and their
   assistants.
 - **Pointers, not copies.** A link to another package's documentation stays
   true when that package moves; a copy doesn't.

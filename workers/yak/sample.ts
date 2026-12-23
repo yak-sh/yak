@@ -119,7 +119,7 @@ export let sampled = async (
     method: 'POST',
     body: JSON.stringify(declared.tools),
   }, head)
-  await (await import('./seed.ts')).sow(
+  await (await import('@yaks/platform/seed')).sow(
     await seedFiles(raw, files),
     applying(draft, head, '/seed'),
   )

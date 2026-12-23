@@ -344,7 +344,7 @@ An app never holds a key. It says what it needs with `connection_need`; the
 person pastes the key or signs in at
 `https://yaks.app/manage/connections?space=<slug>`, and `connection_attach`
 grants one the space already has. What app builders read is the guide's
-"Keys" section (workers/yak/public/docs/code.md).
+"Keys" section (plugins/yaks-app/public/docs/code.md).
 
 - The app is handed a sentinel per binding: `env.NAME` in its worker, set as a
   Workers secret on the live release's script (workers/yak/connections.ts

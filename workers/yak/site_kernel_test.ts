@@ -5,7 +5,7 @@
 import { test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
-import { PAGES, uriOf, WHOLE } from './guide.ts'
+import { PAGES, uriOf, WHOLE } from '../../plugins/yaks-app/guide.ts'
 import { connector, kernel, meta, seed, unique } from './probe.ts'
 import { ADDRESSES } from './seo.ts'
 import type { Env } from './env.ts'

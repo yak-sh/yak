@@ -50,6 +50,7 @@ import {
   prepared,
   server,
 } from './server.ts'
+import { bounded, MAX } from './body.ts'
 import {
   CAPABILITIES,
   CLIENT,
@@ -468,31 +469,6 @@ let isJson = (type: string | null) =>
   type == 'application/json' ||
   (type ?? '').split(';', 1)[0].trim().toLowerCase() == 'application/json'
 
-// A body read once, and no further than the protocol's limit.
-let MAX = 4 * 1024 * 1024
-let bounded = async (request: Request) => {
-  let length = Number(request.headers.get('content-length'))
-  if (length > MAX) return { tooLarge: true as const }
-  let reader = request.body?.getReader()
-  let parts: Uint8Array[] = []
-  let size = 0
-  for (;;) {
-    if (!reader) break
-    let { done, value } = await reader.read()
-    if (done || !value) break
-    size += value.byteLength
-    if (size > MAX) {
-      await reader.cancel()
-      return { tooLarge: true as const }
-    }
-    parts.push(value)
-  }
-  let bytes = new Uint8Array(size)
-  let at = 0
-  for (let part of parts) bytes.set(part, at), at += part.byteLength
-  return { text: new TextDecoder().decode(bytes) }
-}
-
 // ---- subscriptions/listen --------------------------------------------------
 //
 // The one modern request answered with a stream: the subscription
@@ -624,6 +600,12 @@ let listening = (open: Set<() => void>) =>
   })
 }
 
+/** The HTTP handler accepts a parsed message from an outer MCP door. */
+export type Mount = Handler & {
+  /** Serve a request whose body an outer MCP door already parsed. */
+  parsed: (request: Request, message: unknown) => Promise<Response>
+}
+
 /**
  * Build the HTTP handler for a graph. A `POST` carries one JSON-RPC request
  * and is answered with one JSON-RPC reply; a JSON-RPC notification is answered
@@ -634,7 +616,7 @@ let listening = (open: Set<() => void>) =>
  * Deno.serve((request) => handler(request))
  * ```
  */
-export let mcp = (opts: MountOptions): Handler => {
+export let mcp = (opts: MountOptions): Mount => {
   if (opts.sessions && !opts.sessions.vocab.comp(SESSION)) {
     throw new Error('the MCP session graph has no session vocabulary')
   }
@@ -805,7 +787,7 @@ export let mcp = (opts: MountOptions): Handler => {
     )
   }
 
-  return async (request) => {
+  let handle = async (request: Request, from?: { message: unknown }) => {
     try {
       // The host's authentication and security boundary runs before either
       // era, once per request, and is handed the message where it was read: a
@@ -820,8 +802,8 @@ export let mcp = (opts: MountOptions): Handler => {
           -32000,
           'Unsupported Media Type: Content-Type must be application/json',
         )
-      let body: unknown
-      if (request.method == 'POST') {
+      let body = from?.message
+      if (!from && request.method == 'POST') {
         let read
         try {
           read = await bounded(request)
@@ -882,4 +864,8 @@ export let mcp = (opts: MountOptions): Handler => {
       return refusing(err, request)
     }
   }
+  return Object.assign((request: Request) => handle(request), {
+    parsed: (request: Request, message: unknown) =>
+      handle(request, { message }),
+  })
 }

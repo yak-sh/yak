@@ -19,7 +19,7 @@ import { mint } from '@yaks/graph/mint'
 import type { Door } from '@yaks/durable-object/door'
 import { evicted } from '@yaks/durable-object/resets'
 import { APP_REWIND } from '@yaks/durable-object/bookmarks'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL } from './meta.ts'
 import { refuse, rejected } from '@yaks/tools/arguments'
 
 /**

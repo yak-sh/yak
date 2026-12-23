@@ -27,7 +27,7 @@ import {
   FRAMED,
   pageParts,
 } from './frame.ts'
-import { AGENT } from './docs.ts'
+import { AGENT } from '../../plugins/yaks-app/docs.ts'
 import { icons } from '@yaks/platform/icons'
 import { createElement as h } from 'react'
 import { NAMES } from '@yaks/ui/navigate'

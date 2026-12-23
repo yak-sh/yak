@@ -17,7 +17,7 @@ import { pruned } from './written.ts'
 import { GRACE } from './versions.ts'
 import { spineDoc } from '@yaks/kernel/vocab'
 import { reclaimFiles, referenced } from '@yaks/blob/retirement-graph'
-import { WINDOW } from './recover.ts'
+import { WINDOW } from '@yaks/platform/store-recovery'
 
 let vocab = loadVocab([
   spineDoc,

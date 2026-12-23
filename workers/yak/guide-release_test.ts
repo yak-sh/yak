@@ -5,7 +5,7 @@ import { assertEquals } from '@std/assert'
 import { fences } from '../../packages/testing/examples.ts'
 
 let page = Deno.readTextFileSync(
-  new URL('./public/docs/files.md', import.meta.url),
+  new URL('../../plugins/yaks-app/public/docs/files.md', import.meta.url),
 )
 let example = fences(page).find((f) =>
   f.lang == 'js' && /\byak-release\b/.test(f.code)

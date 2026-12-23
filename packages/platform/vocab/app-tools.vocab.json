@@ -1,0 +1,1527 @@
+{
+  "$id": "urn:uuid:32be024b-fadf-4e63-9571-f293b160a20e",
+  "$vocabulary": {
+    "https://yak.sh/vocab/core": true
+  },
+  "title": "App and gallery tools",
+  "$defs": {
+    "app_preview": {
+      "tool": true,
+      "destructive": false,
+      "openWorld": true,
+      "title": "Preview an app",
+      "step": {
+        "doing": "Opening %{app}…",
+        "done": "Opened %{app}",
+        "icon": "run",
+        "by": {
+          "width": {
+            "390": {
+              "doing": "Opening %{app} at phone size…",
+              "done": "Opened %{app} at phone size"
+            }
+          }
+        }
+      },
+      "description": "Open a page of the app in a browser on yaks.app. Pass an open draft id to preview that draft privately before app_deploy. Omit draft to show this conversation's only current draft or the app's only current draft. Before the first release, if several drafts are open and this conversation does not hold exactly one, the refusal gives each draft's ID, author and age. Retry with the chosen ID as draft. When no current draft is open, the preview shows the released app at its own address with its live data and says so. Pass draft: null or released: true to open the released app directly. To check a new release, wait for app_deploy to report success, then call app_preview in a separate step. During deployment the previous release may still serve. Released or discarded draft ids are closed. When no draft is open, an app_files write without draft opens one. Returns the address, a PNG screenshot the client displays, visible text and control selectors, and console messages, JavaScript errors, the page's HTTP status, whether the page fits the window's width (and what reaches past its edge when it scrolls sideways), which buttons, cards and other drawn boxes their text spills out of, and an axe-core WCAG 2.1 AA accessibility report (rule, element and one-line fix per problem, plus elements needing manual review), and the lines a cold reader finds odd: a model shown only the words the app's pages show, and who it is for in the person's own words (for), names each line of the page a visitor would find odd, one that answers a question nobody asked, explains the system, or denies something nobody suspected. If the copy review is still running when the browser finishes, the preview returns without those findings; preview again later to see them. Fix the reported problems and rewrite the odd lines before deploying; findings are a report and never refuse a release. Automated checks do not prove conformance. Choose path, width (390 for a phone, {{widthDefault}} for desktop, default) and height (default {{heightDefault}}), each {{sizeRange}} CSS pixels, and wait, {{captureRange}} milliseconds. Longer capture waits use {{captureMax}} ms. Without a wait, the capture comes once the page has loaded nothing for {{quiet}} ms, within {{captureDefault}} ms. The screenshot shows the window only, never more than {{heightMax}} pixels of the page, while the visible text is read from the whole page (its first 2000 and last 4000 characters when longer). To see further down a taller page, scroll before the capture with a step such as {press: 'PageDown'} or {press: 'End'}, or call again with more of them. The steps array accepts at most {{stepsMax}} actions per call. Use it to tap a control, type into a field, press a key or wait in the same browser. Set screenshot: false to run steps and read diagnostics without a PNG. With no steps, screenshot: false returns just the preview link. {{wait}} The browser gives the page {{render}} seconds to load and be captured and {{step}} more for each step, {{most}} seconds at most; wait and wait steps get time of their own besides. A selector step waits up to {{find}} seconds for a visible match. If it expires, the refusal names the step and shows the visible controls, their selectors, and page IDs where available, alongside the path, title, landmarks and browser errors after any earlier steps ran. To read the page before choosing a step, send steps: [{wait: 0}] and screenshot: false. A released preview of a private app signs the browser in as you. Steps on a release can change live data. The browser runs on yaks.app; no local files, CLI or computer is needed. A draft build or browser check still in progress after 40 seconds returns a pending result: call result_wait with its result_handle at once to get the preview. The draft reads the app's live rows as they stood when it was first previewed, in the draft's vocabulary, on a branch of its own, so preview edits never change released app data unless app_deploy merges them with rows: all. Each draft has its own short link, <space>.yaks.app/<app>/~<code>/, which opens with no sign-in (on a TV or another device). It does not expire: it opens until revoke: true ends it or the draft is discarded, and after a release it shows the live app read-only, a private one's rows included, so hand it only to whom it is for; several drafts preview side by side: a page open on one shows each file written to that draft, and once app_deploy releases it, what was released. A new app's first draft is released with app_deploy and its address handed over, not this link. Browser use costs $0.09 per hour from the space's monthly budget; the result reports the estimated cost. A draft whose wrangler config binds d1_databases, r2_buckets, vectorize, durable_objects or migrations is refused, naming them: those run only in a release, so release it with app_deploy and preview with released: true. A draft worker's external service calls still reach those services.",
+      "slots": [
+        "widthDefault",
+        "heightDefault",
+        "sizeRange",
+        "captureRange",
+        "captureMax",
+        "quiet",
+        "captureDefault",
+        "heightMax",
+        "stepsMax",
+        "wait",
+        "render",
+        "step",
+        "most",
+        "find"
+      ],
+      "outlasts": {
+        "resumable": true
+      },
+      "input": {
+        "space": {
+          "type": "string",
+          "description": "the space slug, as in <space>.yaks.app: one of the spaces you own or hold a seat in, as app_list names them, or an address it moved from. If omitted: the space holding the app (app may also be '<space>/<app>'), else an Operator's own space, else your own space"
+        },
+        "app": {
+          "type": "string",
+          "description": "the app slug, eid or short hex id, optionally prefixed with <space>/"
+        },
+        "path": {
+          "type": "string",
+          "description": "Use a path from the app root, such as about/ or /guide/details.html?tab=2#top. A leading slash, query string, and fragment are optional. Omit path or use / for the front page. Full URLs, paths starting with //, backslashes in the path, and _preview/ directories are refused. Open the app’s style guide with style-guide/."
+        },
+        "dark": {
+          "type": "boolean",
+          "description": "Emulate dark mode with true or light mode with false."
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 240,
+          "maximum": 2560,
+          "description": "viewport CSS pixels, 240 to 2560. Use 390 for a phone or 1280 for a desktop (default)."
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 240,
+          "maximum": 2560,
+          "description": "viewport CSS pixels, 240 to 2560, default 900. The screenshot shows this window only. To see further down a taller page, add a step such as {press: 'PageDown'} or {press: 'End'}."
+        },
+        "wait": {
+          "type": "number",
+          "description": "whole milliseconds to capture logs and render after DOMContentLoaded, 0 to 3000. Longer waits use 3000 ms. Omitted, the capture comes once the page has loaded nothing for 200 ms, within 1000 ms."
+        },
+        "screenshot": {
+          "type": "boolean",
+          "description": "default true; false omits the PNG. Steps still run and return page diagnostics. Without steps, false returns the address only."
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "tap": {
+                "type": "string",
+                "description": "click the visible element matching this CSS selector; ::-p-text(Save) matches by visible text, as in button::-p-text('Save')",
+                "minLength": 1
+              },
+              "type": {
+                "type": "string",
+                "description": "type this text"
+              },
+              "into": {
+                "type": "string",
+                "description": "with type, focus the visible element matching this selector",
+                "minLength": 1
+              },
+              "press": {
+                "type": "string",
+                "description": "press a key, such as Enter or PageDown",
+                "minLength": 1
+              },
+              "history": {
+                "type": "string",
+                "enum": [
+                  "back",
+                  "forward"
+                ],
+                "description": "traverse the browser history"
+              },
+              "wait": {
+                "type": "number",
+                "description": "A wait step takes 0–3000 ms in whole numbers. Longer waits are capped at 3000 ms. For example, {\"wait\": 500} pauses for half a second."
+              }
+            }
+          },
+          "description": "steps takes 0–6 actions. Use tap, type (optionally with into), press, history, or wait. {press: 'PageDown'} or {press: 'End'} scrolls a tall page. Released actions run with your live permissions."
+        },
+        "draft": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Pass an open draft id to choose a draft. Omit draft to show this conversation's only current draft or the app's only current draft. When no current draft is open, the preview shows the live release. Pass null to open the live release directly. Released or discarded ids are closed. Write with app_files without draft to open a new draft when none are open."
+        },
+        "released": {
+          "type": "boolean",
+          "description": "true opens the released app with live data, as a visitor sees a public app and as you see a private one. To check a new release, wait for app_deploy to report success before calling app_preview."
+        },
+        "revoke": {
+          "type": "boolean",
+          "description": "true ends preview links instead of opening one: draft's, open or released, or every link of the app with draft omitted. Their addresses stop opening. Only when the person asks."
+        },
+        "for": {
+          "type": "string",
+          "description": "who the app is for, quoted from the person's own words, never your summary. A cold reader, a model shown only the words the app's pages show and these words, lists each line of the page a visitor would find odd: rewrite those lines."
+        },
+        "keep": {
+          "type": "boolean",
+          "description": "Save the screenshot as the picture of the current release. Requires released: true (or draft: null) and screenshot: true (the default)."
+        }
+      },
+      "required": [
+        "app"
+      ]
+    },
+    "app_test": {
+      "tool": true,
+      "destructive": false,
+      "role": "editor",
+      "title": "Run app tests",
+      "step": {
+        "doing": "Running tests…",
+        "done": "Ran app tests",
+        "icon": "run"
+      },
+      "description": "Compile and run *_test.ts and *_test.js from the selected draft or live files, each in its own isolate against a temporary branch of the store. Use test(name, callback) or Deno.test(name, callback). The callback receives store with query and apply. The answer includes each test’s name and outcome. Requires a seat that can edit the app. Use app_files with op: 'list' and the same draft selection to find test paths. Pass paths to run specific files. Tests kept only in the source repository run there. If no paths were requested and the selected files contain no tests, it returns an empty result and says no tests ran. Every app_deploy runs the release's tests; app_set tests says what a failure does then. If the connector returns a result_handle, use result_wait. Documentation: https://yaks.app/docs/code#app-tests.",
+      "outlasts": {
+        "progress": "The app tests are still running."
+      },
+      "input": {
+        "space": {
+          "type": "string",
+          "description": "the space slug, as in <space>.yaks.app: one of the spaces you own or hold a seat in, as app_list names them, or an address it moved from. If omitted: the space holding the app (app may also be '<space>/<app>'), else an Operator's own space, else your own space"
+        },
+        "app": {
+          "type": "string",
+          "description": "the app slug, eid or short hex id, optionally prefixed with <space>/"
+        },
+        "draft": {
+          "type": "string",
+          "description": "An open draft id, or 'new' to select the live files. Omit to use this conversation's draft if it has one, otherwise live."
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Use app-relative paths present in the selected draft or live files. Omit to run all test files."
+        }
+      },
+      "required": [
+        "app"
+      ]
+    },
+    "app_new": {
+      "tool": true,
+      "destructive": false,
+      "title": "Create an app",
+      "step": {
+        "doing": "Creating the app %{slug}…",
+        "done": "Created the app %{slug}",
+        "icon": "make"
+      },
+      "description": "Before creating an app, read the yaks app standard (guide, page: culture).\nCreate a new app, for a new thing, served at <space>.yaks.app/<slug>/. A change to an app that is already live, a redesign or makeover included, is a draft of that app, not a new app: write it with app_files on that app, show it with app_preview's link while the live app keeps serving, and release it with app_deploy when the person is happy. Pass its slug and its title (its name). Creating it does not choose a front page for the space; an owner can do that with app_set(home: true). It stages a full-screen UI kit starter with a toolbar. Build on it with app_files. Pass blank: true only for a site already built elsewhere that you upload next. Every build has the UI kit and every @yaks package once its package.json names them as \"platform\" dependencies (guide, pages: kits and toolkit). app_deploy releases a version. New apps default to 'private', so only members can read them. Choose 'public' when anyone with the link should be able to read the app and its unrestricted data. Choose 'open' when anyone with the link should also be able to write to it (vote, add a line, sign up). On an app that mixes public and private data, use 'personal' in vocab.json for each person's own rows and 'readers' for rows restricted by role (guide, page: components). Returns the app's entity id, URL and draft id unless the app is blank. The URL serves nothing until app_deploy releases a version, so hand the person the link app_deploy answers, not this one. A new app is made, not drafted: once app_preview shows its first draft works, release it with app_deploy as its first version and hand the person its address, never the draft's link. A slug that already holds a live app makes nothing: the answer names that app and a free slug beside it, and the new app is built there. An existing app is rebuilt in a draft of its own, never deleted, trashed, moved or replaced by a second app. An app already in the trash releases its slug immediately, so a new app may use that slug. Write the new app's copy, the words its pages show, in a copy.json beside index.html and mark each element with data-copy, so the person can edit the words on the page (https://yaks.app/docs/copy). Build one app, the one you judge best, open-ended requests included. Offer options (one app_files call with drafts, and one decision_new whose choices show them) only when the person asks for options or the request could mean apps that work differently, and make each option a different approach (structure, workflow or main screen), never another look of the same app (https://yaks.app/docs/files). Documentation: https://yaks.app/docs.",
+      "input": {
+        "space": {
+          "type": "string",
+          "description": "the space slug to make the app in, as in <space>.yaks.app: one you own or write in. app_list with no arguments names your spaces. Omit it for your own space, or an Operator’s own"
+        },
+        "slug": {
+          "type": "string",
+          "description": "the app slug: the short URL path segment, e.g. recipes"
+        },
+        "title": {
+          "type": "string",
+          "description": "its name"
+        },
+        "access": {
+          "type": "string",
+          "enum": [
+            "public",
+            "open",
+            "private",
+            "friends"
+          ],
+          "description": "Private apps are readable by members. Public apps are readable by anyone with the link. Open apps also let anyone with the link add data and change what they added. Friends apps also let confirmed friends of a space owner read. Writing requires a writer role unless the app is open."
+        },
+        "blank": {
+          "type": "boolean",
+          "default": false,
+          "description": "Make the app with no files, for a site already built elsewhere that you upload next. Without it the first draft holds the UI kit starter. A blank app has the UI kit and every @yaks package once its package.json names them (guide, pages: kits and toolkit)."
+        }
+      },
+      "required": [
+        "slug",
+        "title"
+      ]
+    },
+    "app_files": {
+      "tool": true,
+      "destructive": true,
+      "openWorld": true,
+      "title": "Read or write app files",
+      "step": {
+        "doing": "Working on the files of %{app}…",
+        "done": "Worked on the files of %{app}",
+        "icon": "edit",
+        "by": {
+          "op": {
+            "list": {
+              "doing": "Listing the files of %{app}…",
+              "done": "Listed the files of %{app}",
+              "icon": "list"
+            },
+            "read": {
+              "doing": "Reading %{path}…",
+              "done": "Read %{path}",
+              "icon": "read"
+            },
+            "write": {
+              "doing": "Writing %{path}…",
+              "done": "Wrote %{path}"
+            },
+            "patch": {
+              "doing": "Editing %{path}…",
+              "done": "Edited %{path}"
+            },
+            "fetch": {
+              "doing": "Downloading %{path}…",
+              "done": "Downloaded %{path}",
+              "icon": "download"
+            },
+            "delete": {
+              "doing": "Deleting %{path}…",
+              "done": "Deleted %{path}",
+              "icon": "delete"
+            },
+            "history": {
+              "doing": "Looking up earlier versions of %{path}…",
+              "done": "Looked up earlier versions of %{path}",
+              "icon": "look"
+            },
+            "restore": {
+              "doing": "Restoring %{path}…",
+              "done": "Restored %{path}",
+              "icon": "restore"
+            }
+          }
+        }
+      },
+      "description": "Write, read and change an app's code, configuration and interface assets. Every change to an app, from one line to a whole redesign, is made here as a draft of it: the live app keeps serving while the draft is checked with app_preview, and app_deploy releases it. After making a draft, use app_files op: describe with message: a short title on the first line, followed by what changed and why in the person's terms. The Drafts tab shows those words and uses them when the person releases the draft. Before the first release, omit draft to use this conversation's only current draft or the app's only current draft. If several are open and this conversation does not hold exactly one, the refusal gives each draft's ID, author and age. Retry with the chosen ID as draft. Find the app's manifest at vocab.json or vocab.yml in the app root, if it has one. When both exist, vocab.yml is used. Keep photos, PDFs, archives and other source data in uploads at ./api/blob. Use app_upload for a ChatGPT attachment or app_upload_link for local bytes. Store structured records as app rows and refer to uploads by blob eid. JS and TS scripts can access the same draft through code_mode's fs under /apps/<app>. Every call requires app. Use its slug, id, former slug or exact title. With op omitted, app_files lists files, reads a path or paths, writes supplied file data, or applies supplied edits or find and replace. The platform admin can pass submission from a gallery letter to list or read that exact published release, without reading drafts. Before editing an existing app, read the recent commit messages returned by either operation. Use app_versions when you need older messages. op is one of: write (or op left out): requires path and either content (text) or base64 (bytes) for one file, or files: [{path, content}, …] for several. For separate drafts, pass drafts: [{files: [{path, content}, …]}, …]; list: requires only app. An optional draft chooses which files to list. The answer gives the selected draft id for code_mode, each path and its SHA-256, the live version, which paths the selected draft changed or deleted, and every other open draft; read: path returns one file whole (its text, a picture as an image, other bytes as their SHA-256, size and media type). For raw bytes, set encoding to base64. Add offset: 0 to read in 1 MiB ranges, then pass each returned next_offset until it is null. Pass paths for several files, or omit both to read every text file up to 64 KB total; patch: requires path, find and replace (named so, not old_string and new_string), or edits: [{path, find, replace}, …] for multiple edits. Use empty replace to remove the matched text. Make find unique with surrounding text, or set all: true on a single patch or an edits entry to replace every match; fetch: requires path and an HTTPS url (how a library is vendored); delete: requires path; history: requires path. Lists the bytes each write replaced or deleted (sha256, size, when, by whom); restore: pass path to restore its newest replaced bytes, or add sha or at to select an older version. Omit path, sha and at to undo the last write. A restore is itself a write; discard: closes an open draft and requires its draft id when several drafts are open; describe: requires message, the open draft's title and explanation. Pass draft with an open draft id to pick a specific draft. Without one, the tool uses this conversation's only current draft or the app's only current draft. After the first release, read and history prefer this conversation's most recently edited current draft. When the choice is still ambiguous, op: list shows the live files if released and names the open draft IDs. With none open, reads see the live files and writes open a draft. Released or discarded draft ids are closed. Use an open id, or write without draft to open a new one when none are open. Every write returns its draft id. Use draft: new to list or read the live files, or to start a separate draft from them on a write. One drafts entry is a plain write. Two to four entries write separate drafts. For more, send batches of at most four. list and a read of several files or all of them end with the messages of the newest releases: read them before changing the app. A write of a .json file says whether it parses. Check the draft with app_preview at phone and desktop widths, including its console and errors, before app_deploy. No local files or browser are needed. Edits stay private until app_deploy releases them with the app's vocabulary and worker; released files serve at <space>.yaks.app/<app>/<path>, index.html for the directory, another page at its own name (about.html at /about), and a 404.html for a page that is not there. An app's data lives in its own store, never localStorage. Follow Live data and collaboration in guide with page store. The app's @yaks/client is at ./api/client.js. Kit pages draw a list with @yaks/ux Answer over useAnswered(app, filter), which says loading, empty or could not load. Plain JavaScript pages use subscribe. Submit changes with apply() and show refusal reasons beside the changed record. syncStatus(element) belongs in the app shell. Each page gets a `<base>` at its own folder under the app's address, so relative URLs still work in a copy installed elsewhere; a page in a folder reaches the client at ../api/client.js. A page's words go in copy.json at the app's root, a key per snippet, and an element names the one it shows, <h1 data-copy=\"hero.title\"></h1>, which the platform fills as it serves the page; leave the text out of the element (https://yaks.app/docs/copy). Write shared page markup once under _partials/. Include _partials/footer.html on any page with <template data-include=\"footer\"></template>. Mark the shared words with data-copy too. Move an existing app's text into copy.json only when an owner asks. The app's icon, wherever yaks.app lists it and on a home screen, is its icon.png: a PNG fetched there with op: fetch, or else an icon.svg written as content (a square viewBox, no <text>), which the platform draws as icon.png. yaks.app generates artwork for a released app without an icon. While the icon is pending, app lists display the app's initial and home screens use the yaks.app icon. NOTES.md beside index.html holds the app's notes in the person's words, returned by the about tool; like vocab.json it is never served on the web. NOTES.md is limited to {{notesLimit}} UTF-8 bytes. Store larger documents as uploads with app_upload or app_upload_link. Documentation: https://yaks.app/docs/files.",
+      "slots": [
+        "notesLimit"
+      ],
+      "input": {
+        "space": {
+          "type": "string",
+          "description": "the space slug, as in <space>.yaks.app: one of the spaces you own or hold a seat in, as app_list names them, or an address it moved from. If omitted: the space holding the app (app may also be '<space>/<app>'), else an Operator's own space, else your own space"
+        },
+        "app": {
+          "type": "string",
+          "description": "the app slug, eid or short hex id, optionally prefixed with <space>/ A former slug or exact title also works."
+        },
+        "submission": {
+          "type": "object",
+          "description": "the gallery submission {eid, asked, version} from the letter, to read its published release",
+          "properties": {
+            "eid": {
+              "type": "string",
+              "description": "the submitted app eid"
+            },
+            "asked": {
+              "type": "string",
+              "description": "the gallery submission timestamp"
+            },
+            "version": {
+              "type": "integer",
+              "description": "the submitted release version"
+            }
+          },
+          "required": [
+            "eid",
+            "asked",
+            "version"
+          ]
+        },
+        "allow_missing": {
+          "type": "boolean",
+          "description": "For a file list before a first deploy, return missing: true if the app slug is free in the selected space."
+        },
+        "op": {
+          "type": "string",
+          "enum": [
+            "list",
+            "read",
+            "write",
+            "patch",
+            "fetch",
+            "delete",
+            "history",
+            "restore",
+            "discard",
+            "describe"
+          ],
+          "description": "A call with app and optional space or draft lists files. Omit op to read by path or paths, write with content or files, or patch with find and replace or edits. list: an optional draft; read: path, paths, or neither for every text file; write: path and content (base64 for bytes), or files: [{path, content}, …]; patch: path, find and replace, or edits: [{path, find, replace}, …]; fetch: path and url; delete: path; history: path; restore: path with optional sha or at, or no path to undo the last write; discard: draft when several drafts are open; describe: a short title and explanation in message"
+        },
+        "draft": {
+          "type": "string",
+          "description": "Pass an open draft id when several drafts are open, or to choose the draft to discard or use as the base for drafts. Omit draft to use this conversation's only current draft or the app's only current draft. Read and history prefer this conversation's most recently edited current draft. If the choice is still ambiguous, op: list shows the live files and draft IDs when the app has a release. With none current, a read sees the live files and a write opens a draft. Released or discarded ids are closed. Use an open id or write without draft if none are open. Use new to read or list live files, or to start a separate draft from them on a write."
+        },
+        "message": {
+          "type": "string",
+          "description": "For op: describe, a short title on the first line, then what changed and why."
+        },
+        "path": {
+          "type": "string",
+          "description": "File path relative to the app root, such as index.html. Required for fetch, delete, history, a one-file write, and a patch without edits. For restore, leaving path, sha and at out goes back one write: every file the app's newest write changed returns to what it replaced"
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "for read: several paths answered in one call, each with its SHA-256. With neither path nor paths, read answers every text file in the app"
+        },
+        "content": {
+          "type": "string",
+          "description": "the file text, for write"
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "base64"
+          ],
+          "description": "For read with a single path, return the original bytes in base64 (up to 1 MiB, optionally from offset)."
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "For a single base64 read, start at this zero-based byte and return up to 1 MiB. Use the returned next_offset to continue."
+        },
+        "base64": {
+          "type": "string",
+          "description": "the file bytes, base64-encoded, instead of content: for a file that is not text, such as the .wasm a worker.js imports"
+        },
+        "find": {
+          "type": "string",
+          "description": "for patch: the exact text to replace, which must appear exactly once unless all is true"
+        },
+        "all": {
+          "type": "boolean",
+          "description": "for patch: replace every match"
+        },
+        "edits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "description": "path relative to the app root"
+              },
+              "find": {
+                "type": "string",
+                "description": "the exact text, which must appear once unless all is true"
+              },
+              "replace": {
+                "type": "string",
+                "description": "what goes in its place; empty removes it"
+              },
+              "all": {
+                "type": "boolean",
+                "description": "replace every match for this edit"
+              }
+            },
+            "required": [
+              "path",
+              "find",
+              "replace"
+            ]
+          },
+          "description": "for patch: many edits in one call, instead of path, find and replace, across any of the app's files. They apply in order, all or none, in one write. Send every edit a change needs as one patch call rather than one call each"
+        },
+        "replace": {
+          "type": "string",
+          "description": "for patch: what goes in its place; the empty string removes the text"
+        },
+        "url": {
+          "type": "string",
+          "description": "for fetch: the https URL whose response body is written to path, which vendors a library into the app without transcribing it"
+        },
+        "sha": {
+          "type": "string",
+          "description": "for restore: the SHA-256 content hash of the version to put back, from op history. With both sha and at left out, the newest is put back"
+        },
+        "at": {
+          "type": "string",
+          "description": "for restore: put the file back to what it was at this moment, e.g. 2026-09-06T14:20:00Z"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "description": "path relative to the app root"
+              },
+              "content": {
+                "type": "string",
+                "description": "the file text"
+              },
+              "base64": {
+                "type": "string",
+                "description": "the file bytes, base64, instead of content"
+              }
+            },
+            "required": [
+              "path"
+            ]
+          },
+          "description": "several files to write at once, instead of path and content: the whole app in one call"
+        },
+        "drafts": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "files": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "description": "path relative to the app root"
+                    },
+                    "content": {
+                      "type": "string",
+                      "description": "the file text"
+                    },
+                    "base64": {
+                      "type": "string",
+                      "description": "the file bytes, base64, instead of content"
+                    }
+                  },
+                  "required": [
+                    "path"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "files"
+            ]
+          },
+          "description": "for options the person asked to choose between, each a different approach to their problem, never another look of one app. Each entry is {files: [{path, content}, …]} holding its own files, laid over what files shares. One entry is a plain write. Two to four entries write separate drafts. More than four is refused. Send at most four per call and use draft: new on later batches to start from live. The first lands in the draft the draft argument picks, each other opens one beside it, and the answer lists their ids."
+        }
+      },
+      "required": [
+        "app"
+      ]
+    },
+    "attachment_read": {
+      "tool": true,
+      "readOnly": true,
+      "title": "Read source text",
+      "step": {
+        "doing": "Reading what you attached…",
+        "done": "Read what you attached",
+        "icon": "read"
+      },
+      "description": "Read original UTF-8 text from a message or file by its attachment id in this space. Use the id from the conversation, or list your attachments with graph_query using the same space, self true and q \".attachment&*\". Pass a row's attachment.artifact value as attachment. Call inside code_mode: structuredContent.result[0].output.value.text contains the complete text, preserving whitespace, with no truncation. Parse, reconcile and verify in the script; return only counts or concise differences. This does not wake the sandbox. Set encoding to base64 to read binary or invalid UTF-8 files, or use sandbox_write with attachment to write their bytes into the sandbox.",
+      "input": {
+        "space": {
+          "type": "string",
+          "description": "the space slug, as in <space>.yaks.app: one of the spaces you own or hold a seat in, as app_list names them, or an address it moved from. If omitted: the space holding the app (app may also be '<space>/<app>'), else an Operator's own space, else your own space"
+        },
+        "attachment": {
+          "type": "string",
+          "description": "an attachment id from the conversation (64 hex characters), naming the bytes of a file"
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf8",
+            "base64"
+          ],
+          "description": "Read text as UTF-8, or original file bytes as base64."
+        }
+      },
+      "required": [
+        "attachment"
+      ]
+    },
+    "sandbox_ship": {
+      "tool": true,
+      "destructive": true,
+      "openWorld": true,
+      "title": "Copy sandbox files into the app",
+      "step": {
+        "doing": "Copying sandbox files into %{app}…",
+        "done": "Copied sandbox files into %{app}",
+        "icon": "upload"
+      },
+      "description": "Copy code and interface assets from the sandbox into the app's draft, such as a built site or a compiled .wasm. Keep photos, PDFs, archives and other source data in uploads at ./api/blob. Store structured records as app rows and refer to uploads by blob eid. Pass a draft id from app_files to choose where the files land. With draft omitted, this takes the latest draft of this conversation, then the newest draft you opened. The answer names the draft to preview and release. Name files, folders or wildcard patterns (globs) relative to /workspace. A folder copies every file inside it and keeps its subfolders: dist lands dist/about/index.html at about/index.html. A file or glob match lands under its own name, below the deepest folder its matches share: pkg/*.wasm lands beside index.html, and dist/* lands as dist does. into names a folder of the app to land them under instead of its root, and replace: true makes that draft folder hold exactly what this call stages there, deleting each earlier draft file (kept in its history). Two different files landing on one path are refused. The app keeps the files independently of the sandbox. Files over 32 MiB are streamed into the app's blob storage and returned with their /api/blob URLs. Those uploads are available without app_deploy. This call does not itself destroy the sandbox. Binary files are copied as bytes, so a .wasm arrives intact. Waking the sandbox is metered by the second, as with sandbox_shell. To undo: these are written through app_files, so each keeps the bytes it replaced; use app_files op: history, then op: restore. Returns the copied paths, file count and app URL. Check the staged files with app_preview before app_deploy; it runs the browser and returns the screenshot, console messages and page errors. Documentation: https://yaks.app/docs/sandbox.",
+      "outlasts": {
+        "progress": "The sandbox is preparing to run your request."
+      },
+      "input": {
+        "space": {
+          "type": "string",
+          "description": "the space slug, as in <space>.yaks.app: one of the spaces you own or hold a seat in, as app_list names them, or an address it moved from. If omitted: the space holding the app (app may also be '<space>/<app>'), else an Operator's own space, else your own space"
+        },
+        "app": {
+          "type": "string",
+          "description": "the app slug, eid or short hex id, optionally prefixed with <space>/"
+        },
+        "draft": {
+          "type": "string",
+          "description": "the draft id from app_files, or new to open one. Omit for this conversation's latest draft, then the newest draft you opened"
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "description": "a file, folder or glob in the sandbox, e.g. dist or pkg/*.wasm"
+          },
+          "description": "what to copy into the app: a folder copies the files inside it, and a file or glob match lands under its own name, keeping the folders below the one its matches share"
+        },
+        "into": {
+          "type": "string",
+          "description": "a folder of the app to copy into, e.g. dist; left out, the files land at the app root"
+        },
+        "replace": {
+          "type": "boolean",
+          "description": "with into: the folder then holds exactly what this ships, and each file in it the build no longer makes is deleted (kept in its history), so an earlier build's hashed files do not pile up"
+        }
+      },
+      "required": [
+        "app",
+        "paths"
+      ]
+    },
+    "app_deploy": {
+      "tool": true,
+      "destructive": true,
+      "openWorld": true,
+      "title": "Release a version",
+      "step": {
+        "doing": "Releasing a new version of %{app}…",
+        "done": "Released a new version of %{app}",
+        "icon": "deploy"
+      },
+      "description": "Release one draft of the app as a version: files, vocabulary and worker begin serving together, and error reports name this version. To sell a monthly plan from a connected Stripe account, seed a product with price_cents and interval: month and post it to ./api/pay/checkout. See guide page selling for the subscription status and portal. Keep the yaks app standard in view (guide, page: culture). Its edits are laid over the live files, so paths it did not change stay as live has them, and the app's other drafts stay open. A release closes the draft it releases: nothing more is written to it, and the next app_files write without draft opens a new draft, released by its own id. Rows its preview wrote stay on its branch unless rows: all merges them, a property both sides changed waiting for the person's pick; app_files op: discard drops them. Options wait for the person to choose one (decision_new); release only the one they chose. If you pass a Git commit message in message, describe what changed and why in the person's terms, including what they can now do or see. If you omit message, the release summarizes the file changes. The full message appears in version history. Before releasing, check the private draft with app_preview at widths 390 and 1280 and fix what its screenshots, accessibility problems, console messages and page errors show. No local computer or browser is needed. Send base as the live version the draft was made on (app_files op: list says it). When base is behind, the answer names the files this draft would remove or replace and keeps it unreleased; after reviewing them, repeat with the same base and confirm: true. Leaving base out releases as usual. The app's *_test.ts and *_test.js files run on every release, compiled beside it, and the answer says what they found; what a failure does is the app's tests setting (app_set): report, gate or rollback. skip_gate: true releases a hotfix without waiting on a gate or a rollback, and the version records it. reload: required marks a contract change open pages must reload to use; optional (or none) derives severity from what changed. Open pages are notified after the release and never reload on their own. It creates the components the app's vocab.json declares ({{vocab}}): a component is a named group of typed fields on a stored record, an entity. A reference property declares {\"type\": \"string\", \"ref\": \"entity\", \"death\": \"detach\"} to clear its value when the target is deleted. Choose the death word for the behavior the app needs (Components and vocab.json in the guide). The platform's own component names are reserved, since every app's store already holds those components and a name means one thing in every store: doc, comment, email, event, cost, error, deploy, file and the rest the guide lists under \"Reserved component names\". Declaring one refuses the whole manifest before anything is created, naming every reserved word. A component another app in the space declares keeps that app's property types: declare its properties with the same types, or new names. A component or property the manifest no longer names that holds nothing is dropped. It reports the properties added, and those still holding values the manifest no longer names: a property with values is never renamed or retyped, so a new name is added beside the old one, which keeps its rows. A seed.json beside index.html (a list of bundles, each an entity id and its components; or a seed/ folder of *.json) is written into the store once per store, after the components; deploying again seeds nothing. A $defs entry marked \"tool\": true gives the app a command of its own ({{tools}}), which everyone who can reach the app runs with the command tool. A worker.js beside index.html is the app's server code: it handles every request not under /api/ before the files, and its 404s fall through to them. esbuild compiles TypeScript and npm packages here: a worker.ts, a worker importing a package, and each page module script that is TypeScript or imports a package package.json lists under dependencies. A compiled page script serves at its own address as JavaScript; package-lock.json pins the versions installed; a compile error refuses the deploy with the compiler's lines while the last release keeps serving. A published app's published version stays put until app_publish, and this tool says when it falls behind. Every deploy is kept. To undo: app_rollback, which moves the live pointer to a kept version. Returns the new version, URL, and any schema, seed, command or worker details. A release still going after 40 seconds says so; result_wait with its result_handle waits for how it ended. Documentation: https://yaks.app/docs.",
+      "slots": [
+        "vocab",
+        "tools"
+      ],
+      "outlasts": {
+        "resumable": true
+      },
+      "input": {
+        "space": {
+          "type": "string",
+          "description": "the space slug, as in <space>.yaks.app: one of the spaces you own or hold a seat in, as app_list names them, or an address it moved from. If omitted: the space holding the app (app may also be '<space>/<app>'), else an Operator's own space, else your own space"
+        },
+        "app": {
+          "type": "string",
+          "description": "the app slug, eid or short hex id, optionally prefixed with <space>/"
+        },
+        "reload": {
+          "type": "string",
+          "enum": [
+            "optional",
+            "required"
+          ]
+        },
+        "repair_vocab": {
+          "type": "string",
+          "description": "platform admin only: the missing vocab.json, applied to live files with base"
+        },
+        "clean_page_links": {
+          "type": "string",
+          "enum": [
+            "report",
+            "release"
+          ],
+          "description": "Platform admin only. Report obsolete internal page links or release their replacements over the named live base."
+        },
+        "base": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "the live version these files were made on, from app_files; 0 before the first deploy"
+        },
+        "confirm": {
+          "type": "boolean",
+          "description": "release from a stale base after reviewing what it would remove or replace"
+        },
+        "message": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "Optional full Git commit message. Describe what changed and why in the person’s terms. If omitted, the release summarizes the file changes."
+        },
+        "draft": {
+          "type": "string",
+          "description": "the id of the draft to release, from app_files. Left out, this conversation's own draft, else your one open draft; the app's other drafts stay open"
+        },
+        "skip_gate": {
+          "type": "boolean",
+          "description": "true releases without waiting on the app's tests where they gate its deploys or roll a failure back (app_set tests), for a hotfix: they still run and report, and the version records that it skipped them"
+        },
+        "rows": {
+          "type": "string",
+          "enum": [
+            "none",
+            "all"
+          ],
+          "description": "which rows the draft's preview wrote merge into the live app: none (the default) releases only its files and keeps them on the draft's branch; all merges them. With rows: all, draft may name a draft already released, to merge the rows it left"
+        }
+      },
+      "required": [
+        "app"
+      ],
+      "if": {
+        "required": [
+          "repair_vocab"
+        ]
+      },
+      "then": {
+        "properties": {
+          "base": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "base"
+        ]
+      }
+    },
+    "app_versions": {
+      "tool": true,
+      "readOnly": true,
+      "title": "List app versions",
+      "step": {
+        "doing": "Listing the versions of %{app}…",
+        "done": "Listed the versions of %{app}",
+        "icon": "list"
+      },
+      "description": "List the newest 20 kept deploys, newest first, their dates and file changes, each release's message (what it changed and why), which version is live, and recorded pointer moves (from, to, when, by whom and through which session). All deploys are kept; the total is reported, and any kept version can be selected by app_rollback. If unsure which app your account can read, use app_list() first. Documentation: https://yaks.app/docs/errors.",
+      "input": {
+        "space": {
+          "type": "string",
+          "description": "the space slug, as in <space>.yaks.app: one of the spaces you own or hold a seat in, as app_list names them, or an address it moved from. If omitted: the space holding the app (app may also be '<space>/<app>'), else an Operator's own space, else your own space"
+        },
+        "app": {
+          "type": "string",
+          "description": "the app slug, eid or short hex id, optionally prefixed with <space>/"
+        }
+      },
+      "required": [
+        "app"
+      ]
+    },
+    "app_rollback": {
+      "tool": true,
+      "destructive": true,
+      "openWorld": true,
+      "title": "Roll back to an earlier version",
+      "step": {
+        "doing": "Rolling %{app} back…",
+        "done": "Rolled %{app} back",
+        "icon": "restore"
+      },
+      "description": "Move the live pointer to a kept version without minting a new version. Its files, vocabulary, commands and worker become live together, and the move is recorded. Leave version out for the deploy before the live one, or name any kept version from app_versions, including a newer one to undo a rollback. Existing data rows are not restored or deleted. Returns the version now live, URL and changed files. Documentation: https://yaks.app/docs/errors.",
+      "input": {
+        "space": {
+          "type": "string",
+          "description": "the space slug, as in <space>.yaks.app: one of the spaces you own or hold a seat in, as app_list names them, or an address it moved from. If omitted: the space holding the app (app may also be '<space>/<app>'), else an Operator's own space, else your own space"
+        },
+        "app": {
+          "type": "string",
+          "description": "the app slug, eid or short hex id, optionally prefixed with <space>/"
+        },
+        "version": {
+          "type": "number",
+          "description": "the version to go back to, from app_versions; left out, the one the live version replaced when it went out"
+        }
+      },
+      "required": [
+        "app"
+      ]
+    },
+    "store_restore": {
+      "tool": true,
+      "destructive": true,
+      "idempotent": true,
+      "title": "Restore the store to a point in time",
+      "step": {
+        "doing": "Restoring the data of %{app}…",
+        "done": "Restored the data of %{app}",
+        "icon": "restore"
+      },
+      "description": "Restore app data to a moment in the store's history. Use this to undo a bad import or recover deleted rows. The restore keeps orders, refunds, buyer access and sale receipt delivery status. Set at to a timestamp such as 2026-09-06T14:20:00Z, within the last 30 days and after the store's first write. Call without at to see the restore window and history. The app restarts to load the restored data. To restore app files, use app_rollback or app_files with op set to restore. A space owner can set operator to true to restore the space's Operator, including its tasks, comments, conversations and rows removed by operator_remove. To undo a restore, call store_restore with the timestamp given in the response. Documentation: https://yaks.app/docs/files.",
+      "input": {
+        "space": {
+          "type": "string",
+          "description": "the space slug, as in <space>.yaks.app: one of the spaces you own or hold a seat in, as app_list names them, or an address it moved from. If omitted: the space holding the app (app may also be '<space>/<app>'), else an Operator's own space, else your own space"
+        },
+        "app": {
+          "type": "string",
+          "description": "the app slug, eid or short hex id, optionally prefixed with <space>/"
+        },
+        "operator": {
+          "type": "boolean",
+          "description": "true to put back the space's Operator instead of an app's store: its tasks, comments, conversations and their lines, wake-ups, and whatever operator_remove removed. Only the space's owner may"
+        },
+        "at": {
+          "type": "string",
+          "description": "the moment to put the store back to, within the last 30 days, e.g. 2026-09-06T14:20:00Z. Left out, this reports the window and the restores already made instead of restoring anything"
+        }
+      }
+    },
+    "app_set": {
+      "tool": true,
+      "destructive": true,
+      "idempotent": true,
+      "title": "Rename, move or reshare an app",
+      "step": {
+        "doing": "Changing the settings of %{app}…",
+        "done": "Changed the settings of %{app}",
+        "icon": "edit"
+      },
+      "description": "Rename an app, move it to another address, or change who may use it. The title is its name; the slug is its address, so a new slug moves the app, files and data included, to <space>.yaks.app/<new>/, and the old address redirects there until another app takes it. A trashed app releases its slug immediately. A slug another live app holds is refused with that app and a free slug to use. Omit access to keep the current setting. Use 'public' to let anyone with the link read, 'open' to also let them write, 'private' for members only, or 'friends' to also let confirmed friends of a space owner read. home makes this app the space's front page, what <space>.yaks.app/ opens; no app is the front page just by being created. home: false removes this app as the front page if it is one, never another app; with none, the space address lists the apps a visitor can open. first is the front page's own routing, as globs of paths its worker.js handles before the app owning them: [\"/recipes/*\"] sends everything under /recipes/ to the front page; an empty list puts every path back. gallery: true submits a published app to https://yaks.app/gallery, the public page of yaks apps, for review by the platform's owner; false withdraws it at once. Review needs a picture for the app's card: set screenshot first, in this call or an earlier one, or give its index.html an og:image; gallery: true without one is refused. review: false with gallery: true lists it without review: only the platform admin may, and only when the platform's owner asks. screenshot sets the picture on its gallery and homepage cards, without redeploying: an image among this app's uploads, named by the eid POST /<app>/api/blob answered for it (64 hex characters, not the attachment it answered beside it; the url it answered works too), or by the screenshot app_preview answered with released: true and keep: true; an empty string clears it. forget with a slug this app has left drops it: it stops redirecting and another app can take it, final for that address. tests says what a failing run of the app's tests does to a deploy: report (the default) releases it and reports the failure as an app error, gate releases it only when they pass, rollback releases it and puts the version before back. sandboxed: true runs an app installed from someone else's release in a browser origin of its own, reaching only its own data, with localStorage supplied by the platform; false lets it out, including a copy installed sandboxed because nobody reviewed its release. join sets who may join without an invitation. Installed copies use the policy set by an owner of their space. An empty join object clears the join policy. Only an owner may set home, screenshot, forget, sandboxed, join or chat. Set chat to off, signed-in or anyone for embedded Operator chat (guide page chat). Visitors spend the space’s model budget. Returns the current URL and a summary of the changes. Documentation: https://yaks.app/docs/home.",
+      "input": {
+        "space": {
+          "type": "string",
+          "description": "the space slug, as in <space>.yaks.app: one of the spaces you own or hold a seat in, as app_list names them, or an address it moved from. If omitted: the space holding the app (app may also be '<space>/<app>'), else an Operator's own space, else your own space"
+        },
+        "app": {
+          "type": "string",
+          "description": "the app slug, eid or short hex id, optionally prefixed with <space>/"
+        },
+        "slug": {
+          "type": "string",
+          "description": "the new app slug (URL path segment), to move the app"
+        },
+        "title": {
+          "type": "string",
+          "description": "the new name"
+        },
+        "access": {
+          "type": "string",
+          "enum": [
+            "public",
+            "open",
+            "private",
+            "friends"
+          ],
+          "description": "Private apps are readable by members. Public apps are readable by anyone with the link. Open apps also let anyone with the link add data and change what they added. Friends apps also let confirmed friends of a space owner read. Writing requires a writer role unless the app is open."
+        },
+        "chat": {
+          "type": "string",
+          "enum": [
+            "off",
+            "signed-in",
+            "anyone"
+          ],
+          "description": "Who can use embedded Operator chat in this app. Off by default. A space owner can enable chat for signed-in people or anyone who can open the app. Chat uses the space’s model budget."
+        },
+        "home": {
+          "type": "boolean",
+          "description": "true to make this app what <space>.yaks.app/ opens: it is served at that address, and its own /<app>/ redirects there; false to unset this app if it is currently the front page, leaving the space address to list apps a visitor may open. Does not unset another app that is the front page"
+        },
+        "first": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "the path globs the front page handles before the apps that own them, e.g. [\"/recipes/*\", \"/*/print\"]; [] to route nothing first. The list replaces the one standing, which app_list names on the front page, so pass every glob to keep. Only the front page routes, so pass home: true with it unless this app is already the front page. The platform reserves /login, /connect, /mcp and every app's /api/ endpoints, so a glob naming one is refused"
+        },
+        "gallery": {
+          "type": "boolean",
+          "description": "true to submit this published app for https://yaks.app/gallery; it appears there once yaks.app approves it. false to remove it, or withdraw the submission, at once"
+        },
+        "review": {
+          "type": "boolean",
+          "description": "false, with gallery: true, lists the app at once without review. Only the platform admin may, and only when the platform's owner asks; every other ask goes to him for review"
+        },
+        "by": {
+          "type": "string",
+          "description": "with review: false, who the listing is recorded as: the platform's owner (his address) when he asked for it; never a session"
+        },
+        "via": {
+          "type": "string",
+          "description": "with review: false, the session listing it"
+        },
+        "screenshot": {
+          "type": "string",
+          "description": "an image among this app's uploads, for its gallery card and the homepage examples: the eid POST /<app>/api/blob answered for it (64 hex characters, not the attachment it answered beside it; the url it answered works too), or the screenshot app_preview answered with released: true and keep: true. Only an owner may set it; '' clears it"
+        },
+        "theme_color": {
+          "type": "string",
+          "description": "the browser or status-bar colour around the app's installed window, as CSS; a hex colour like #4c773e is safest. Unset, the platform's own colour is used"
+        },
+        "background_color": {
+          "type": "string",
+          "description": "the phone's splash-screen colour while the app opens, as CSS. Unset, the platform's own colour is used"
+        },
+        "signin_lead": {
+          "type": "string",
+          "description": "one line under the title on the app's sign-in page; '' clears it"
+        },
+        "join": {
+          "type": "object",
+          "properties": {
+            "emails": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "phones": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "where": {
+              "type": "string"
+            },
+            "domain": {
+              "type": "string"
+            },
+            "role": {
+              "type": "string",
+              "enum": [
+                "viewer",
+                "editor"
+              ]
+            }
+          },
+          "description": "Who may join this app without an invitation. Uses the join shape in the Sharing guide. An installed copy uses its space owner's policy. Set {} to clear the join policy. Only an owner may set it."
+        },
+        "tests": {
+          "type": "string",
+          "enum": [
+            "report",
+            "gate",
+            "rollback"
+          ],
+          "description": "what a failing run of the app's tests does to a deploy, which runs them every time: report (the default) releases it and reports the failure as an app error; gate releases it only when they pass; rollback releases it and puts the version before back on a failure"
+        },
+        "sandboxed": {
+          "type": "boolean",
+          "description": "for an app installed from someone else's release: true runs it in a browser origin of its own, reaching only its own data; false lets it out to run like the space's own apps, including a copy installed sandboxed because nobody reviewed its release. Only an owner can set it"
+        },
+        "forget": {
+          "type": "string",
+          "description": "a previous slug (not a URL) this has moved away from, to stop redirects and let it be taken again; never the current slug. Forgetting is final"
+        }
+      },
+      "required": [
+        "app"
+      ]
+    },
+    "app_delete": {
+      "tool": true,
+      "destructive": true,
+      "idempotent": true,
+      "title": "Move an app to trash",
+      "step": {
+        "doing": "Moving %{app} to the trash…",
+        "done": "Moved %{app} to the trash",
+        "icon": "delete"
+      },
+      "description": "Move an app to recoverable trash. Its address stops answering, its tools and pages leave the roster and it stops being the front page. All files, versions and saved data remain. Its slug is free immediately for a new app. Never trash or replace someone's app to rebuild it: a rebuild is a draft of the existing app (app_files), released with app_deploy. app_restore brings it back at any time; permanent erasure requires the owner's separate confirmation through app_erase. A platform admin may trash any app. Returns its trash eid and restore instructions. Documentation: https://yaks.app/docs/errors.",
+      "input": {
+        "space": {
+          "type": "string",
+          "description": "the space slug, as in <space>.yaks.app: one of the spaces you own or hold a seat in, as app_list names them, or an address it moved from. If omitted: the space holding the app (app may also be '<space>/<app>'), else an Operator's own space, else your own space"
+        },
+        "app": {
+          "type": "string",
+          "description": "the app slug, eid or short hex id, optionally prefixed with <space>/"
+        }
+      },
+      "required": [
+        "app"
+      ]
+    },
+    "app_restore": {
+      "tool": true,
+      "destructive": false,
+      "idempotent": true,
+      "title": "Restore an app from trash",
+      "step": {
+        "doing": "Bringing back %{app}…",
+        "done": "Brought back %{app}",
+        "icon": "restore"
+      },
+      "description": "Restore an app from trash with all files, versions and saved data. Its old slug is used if free; otherwise it gets a free numbered slug and the answer names the new address. Pass slug to choose another free name. Find the deleted app in app_list's Trash section. Platform admins can also query .app .trashed ?doc ?former in yak/platform and restore any app. Pass the app eid or a short hex id. Its old slug also works while no live app owns it. Trash has no automatic expiry. Documentation: https://yaks.app/docs/errors.",
+      "input": {
+        "space": {
+          "type": "string",
+          "description": "the space slug, as in <space>.yaks.app: one of the spaces you own or hold a seat in, as app_list names them, or an address it moved from. If omitted: the space holding the app (app may also be '<space>/<app>'), else an Operator's own space, else your own space"
+        },
+        "app": {
+          "type": "string",
+          "description": "the app slug, eid or short hex id, optionally prefixed with <space>/"
+        },
+        "slug": {
+          "type": "string",
+          "description": "address to restore at; defaults to its old slug, or a numbered free slug"
+        }
+      },
+      "required": [
+        "app"
+      ]
+    },
+    "app_erase": {
+      "tool": true,
+      "destructive": false,
+      "title": "Ask to erase an app from the trash",
+      "step": {
+        "doing": "Asking you to confirm erasing %{app}…",
+        "done": "Asked you to confirm erasing %{app}",
+        "icon": "ask"
+      },
+      "description": "Ask an owner to permanently erase an app already in trash, only when they specifically chose permanent erasure. The tool erases nothing: it emails a confirmation link valid for one hour. Only an owner’s confirmation purges its files, versions and saved data. Pass the app eid from app_delete or app_list. Until confirmed, app_restore brings it back. Documentation: https://yaks.app/docs/errors.",
+      "input": {
+        "space": {
+          "type": "string",
+          "description": "the space slug, as in <space>.yaks.app: one of the spaces you own or hold a seat in, as app_list names them, or an address it moved from. If omitted: the space holding the app (app may also be '<space>/<app>'), else an Operator's own space, else your own space"
+        },
+        "app": {
+          "type": "string",
+          "description": "the app slug, eid or short hex id, optionally prefixed with <space>/"
+        }
+      },
+      "required": [
+        "app"
+      ]
+    },
+    "app_errors": {
+      "tool": true,
+      "destructive": false,
+      "idempotent": true,
+      "title": "List open errors",
+      "step": {
+        "doing": "Checking %{app} for errors…",
+        "done": "Checked %{app} for errors",
+        "icon": "look"
+      },
+      "description": "List unarchived error reports for the named app: what a page threw in someone's browser, what a request threw on the server, and what the platform reported. Each is a stored record with its own id in the tracker; ids from older app-store reports keep answering. New ones are also appended, once, to the next reply from a tool that changes something; a read-only tool leaves them unseen. Use `fixed` for IDs you have fixed and verified live. It archives them and records the fix for people who encountered the error. Use `seen` to archive without recording a fix. It accepts IDs, `all`, `v3` for everything through that deploy, or a date. Returns any archive count followed by the remaining reports, or “no open errors”, then the app's warnings: the components, references and flags its vocab.json gives no description, which stay until one is written. Archiving a report does not fix the underlying problem. Documentation: https://yaks.app/docs/errors.",
+      "input": {
+        "space": {
+          "type": "string",
+          "description": "the space slug, as in <space>.yaks.app: one of the spaces you own or hold a seat in, as app_list names them, or an address it moved from. If omitted: the space holding the app (app may also be '<space>/<app>'), else an Operator's own space, else your own space"
+        },
+        "app": {
+          "type": "string",
+          "description": "the app slug, eid or short hex id, optionally prefixed with <space>/"
+        },
+        "fixed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "IDs of errors you fixed and verified live. This archives each error and records it as fixed. Use a listed id or entity id (eid)."
+        },
+        "seen": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Archive errors without reporting a fix. Use `all`, `v3` for everything up to and including that deploy, or a date (2026-08-14) or a timestamp for everything at or before it. Ids work here too, so one call can mix them."
+        }
+      },
+      "required": [
+        "app"
+      ]
+    },
+    "app_list": {
+      "tool": true,
+      "readOnly": true,
+      "title": "List the person's apps",
+      "step": {
+        "doing": "Looking at %{app}…",
+        "done": "Looked at %{app}",
+        "icon": "list",
+        "by": {
+          "app": {
+            "": {
+              "doing": "Looking at your apps…",
+              "done": "Looked at your apps"
+            }
+          }
+        }
+      },
+      "description": "What the person already has here, short enough to pass on as it is: every space of theirs and which app its address opens, its plan as the Billing page shows it (when a plan given free runs out or a cancelled one ends, AI credit left; whom it is billed to when an owner names the space alone), in a space they own whether it takes payments and what yaks.app keeps of a sale, a line of what its month has counted against each of its limits and what models and voice spent there (and, near or at a limit, where its plan is settled), then each app in a line with its address, its access (public, open or private), how many errors are still open in it (app_errors lists them), how much of the space's app data and photos and files it holds, so the person can see where the space's storage goes before it fills, and whether it is published or was installed from a published app. In the space's Apps page, choose Open in an app's menu to see its Preview beside the Operator. In a space they own, it names every invitation not accepted yet with the day its latest letter went, so \"my friend can't get in\" starts here (member_add sends another letter, member_remove withdraws one), and counts everyone else; people: true names them. Name an app to list it alone and in full: its email address, version, open draft ids, bindings, month's usage and everyone who can open it. Deleted apps are listed with what they still hold until app_restore brings them back or an owner confirms permanent erasure. Documentation: https://yaks.app/docs.",
+      "input": {
+        "space": {
+          "type": "string",
+          "description": "one of the space slugs returned by app_list() with no arguments. Omit to list all your spaces, or with app, the space holding it."
+        },
+        "app": {
+          "type": "string",
+          "description": "one app to list in full, named by its slug ('notes') or <space>/<app> ('ada/notes'); its title or a former slug finds it too. Lists its email, version, bindings, month's usage and everyone who can open it. A space slug no app answers to lists that space, as space does"
+        },
+        "people": {
+          "type": "boolean",
+          "description": "true to name everyone in each space the caller owns, its members and each app's guests, where the listing counts them"
+        }
+      }
+    },
+    "app_publish": {
+      "tool": true,
+      "destructive": false,
+      "idempotent": true,
+      "openWorld": true,
+      "title": "Publish an app for others to install",
+      "step": {
+        "doing": "Publishing %{app} for others to install…",
+        "done": "Published %{app} for others to install",
+        "icon": "deploy"
+      },
+      "description": "Publish this app so anyone in any other space can install it by name. Someone else then calls app_install and gets their own copy: their own store, their own address, their own data from the first byte, pinned to the version you published; nothing is shared but the code. The name is platform-wide, so it is the app's slug unless that is taken, and a taken name is refused. Publishing again publishes whatever is deployed now under the name it already has; a name is claimed once, and only an explicit new name moves it, which leaves the old name resolving to nothing. Nobody who installed it moves to the new version until they call app_update. Only an owner may publish. price is what a copy costs in dollars, paid once or, with interval, each month or year. A buyer pays it on the maker's own payment account before their copy is installed. Setting one needs a space on a paid plan whose payment account is ready, which space_sell connects. Publishing again keeps the price unless it names another, and free: true takes it off. gallery: true also submits it to be shown on https://yaks.app/gallery, a public page of what people have made. That is separate from publishing. Gallery review needs a picture for the app's card, so give it one first: upload an image to the app's /api/blob door and pass the eid it answered to app_set(screenshot: …), or keep a picture of the live app with app_preview(released: true, keep: true) and pass the screenshot it answered to app_set, or give its index.html an og:image; gallery: true without one is refused. It is not listed at once; an agent reviews its code first, unless it is one of the platform's own, then the platform's owner reviews the submission and decides, and the app is published either way. review: false lists it at once instead: only the platform admin may, and only when the platform's owner asks. Returns the published name and version, how to install it, and any gallery submission status. Documentation: https://yaks.app/docs/sharing.",
+      "input": {
+        "space": {
+          "type": "string",
+          "description": "the space slug, as in <space>.yaks.app: one of the spaces you own or hold a seat in, as app_list names them, or an address it moved from. If omitted: the space holding the app (app may also be '<space>/<app>'), else an Operator's own space, else your own space"
+        },
+        "app": {
+          "type": "string",
+          "description": "the app slug, eid or short hex id, optionally prefixed with <space>/"
+        },
+        "name": {
+          "type": "string",
+          "description": "the name others install it by, unique across the whole platform: the app's own slug the first time, and after that the name it is already published under, unless you pass another"
+        },
+        "about": {
+          "type": "string",
+          "description": "one line saying what the app is, for someone browsing"
+        },
+        "gallery": {
+          "type": "boolean",
+          "description": "true to submit it for https://yaks.app/gallery, the public page of yaks apps. It appears there once yaks.app approves it; app_set(app, gallery: false) withdraws it at any time"
+        },
+        "demo": {
+          "type": "boolean",
+          "description": "false to keep no sample of a private app for people who are not its members. By default a private published app keeps one, made from the published version's seed and never from the app's own data"
+        },
+        "price": {
+          "type": "number",
+          "description": "what a copy costs, in dollars to the cent (40, or 4.99), from a space on a paid plan whose payment account is ready (space_sell). A buyer pays it before their copy is installed. Kept when publishing again without one"
+        },
+        "interval": {
+          "type": "string",
+          "enum": [
+            "once",
+            "month",
+            "year"
+          ],
+          "description": "how often the price is paid: once by default"
+        },
+        "free": {
+          "type": "boolean",
+          "description": "true to take its price off"
+        },
+        "skill": {
+          "type": "string",
+          "description": "the title of a skill, to act on it instead of an app: a skill this space keeps, or for gallery_review and gallery_code_review the name it is published under"
+        },
+        "review": {
+          "type": "boolean",
+          "description": "false, with gallery: true, lists the app at once without review. Only the platform admin may, and only when the platform's owner asks; every other ask goes to him for review"
+        },
+        "by": {
+          "type": "string",
+          "description": "with review: false, who the listing is recorded as: the platform's owner (his address) when he asked for it; never a session"
+        },
+        "via": {
+          "type": "string",
+          "description": "with review: false, the session listing it"
+        }
+      },
+      "if": {
+        "not": {
+          "required": [
+            "skill"
+          ]
+        }
+      },
+      "then": {
+        "properties": {
+          "price": {
+            "exclusiveMinimum": 0
+          }
+        }
+      }
+    },
+    "app_unpublish": {
+      "tool": true,
+      "destructive": true,
+      "idempotent": true,
+      "openWorld": true,
+      "title": "Unpublish an app",
+      "step": {
+        "doing": "Stopping others from installing %{app}…",
+        "done": "Stopped others from installing %{app}",
+        "icon": "delete"
+      },
+      "description": "Stop offering the app for install. It stays exactly as it is, and so does every copy anyone installed, since their data is theirs, but nobody new can install it, and the name is free again. It leaves the gallery at the same moment, if it was on it. Only an owner may unpublish. To undo: app_publish, which publishes it again under the same name unless somebody else has taken it meanwhile. Returns a confirmation, including whether its gallery listing or submission was removed. Documentation: https://yaks.app/docs/sharing.",
+      "input": {
+        "space": {
+          "type": "string",
+          "description": "the space slug, as in <space>.yaks.app: one of the spaces you own or hold a seat in, as app_list names them, or an address it moved from. If omitted: the space holding the app (app may also be '<space>/<app>'), else an Operator's own space, else your own space"
+        },
+        "app": {
+          "type": "string",
+          "description": "the app slug, eid or short hex id, optionally prefixed with <space>/"
+        },
+        "skill": {
+          "type": "string",
+          "description": "the title of a skill, to act on it instead of an app: a skill this space keeps, or for gallery_review and gallery_code_review the name it is published under"
+        }
+      }
+    },
+    "app_published": {
+      "tool": true,
+      "readOnly": true,
+      "title": "List published apps",
+      "step": {
+        "doing": "Looking for apps to install that match “%{words}”…",
+        "done": "Looked for apps to install that match “%{words}”",
+        "icon": "search",
+        "by": {
+          "words": {
+            "": {
+              "doing": "Looking at apps you can install…",
+              "done": "Looked at apps you can install",
+              "icon": "list"
+            }
+          }
+        }
+      },
+      "description": "What other people have published here, newest first: the name to install by, what the app is, and which space it came from. app_install gives them their own copy of one, with their own data. Pass words to list only the apps whose name, title or description contain them; the match also includes the printed origin and version details. It needs no account: a published app is offered to everybody. The listing includes each source space and app slug, not a guarantee that the source app's own pages are public. Documentation: https://yaks.app/docs/sharing.",
+      "security": [
+        "noauth",
+        "oauth2"
+      ],
+      "input": {
+        "words": {
+          "type": "string",
+          "description": "words that must all occur in the listing text: name, title, description, origin or version details. Omit to list all published apps and skills"
+        },
+        "name": {
+          "type": "string",
+          "description": "one published skill's name, to read it in full: its description and instructions"
+        }
+      }
+    },
+    "app_install": {
+      "tool": true,
+      "destructive": false,
+      "title": "Install a published app",
+      "step": {
+        "doing": "Installing %{name}…",
+        "done": "Installed %{name}",
+        "icon": "make"
+      },
+      "description": "Take an app somebody published (app_published lists them) and make the person their own copy of it: their own address, their own data store, their own everything from the first byte. Nothing is shared but the code, so what they save is theirs alone and the publisher never sees it. No key travels either: the copy asks the person's space for each connection the app uses, by the same env.NAME, and they connect their own on their connections page; the answer names each and where. The copy is pinned to the version it was installed from; the publisher's next version does not arrive on its own, and app_update moves the copy forward while keeping their data. Pass the published name and optionally as for the new app slug. By default it uses the source app slug if free, otherwise the published name, adding -2, -3, and so on until free. A copy of a release yaks.app reviewed, or one somebody in the space made, runs like the space's own apps, with the browser's own storage and access to everything in the space. Any other copy is installed sandboxed, in a browser origin of its own reaching only its own data, and the answer says so; an owner's app_set(sandboxed: false) lets it out, and app_set(sandboxed: true) walls any copy off. A priced app is paid for first: where the space has no current purchase of it, nothing is installed and the answer is a link for the person to buy it. Their copy is installed when they come back from paying. Returns the installed version, file count, new URL and deployment details. Documentation: https://yaks.app/docs/sharing.",
+      "input": {
+        "space": {
+          "type": "string",
+          "description": "the space slug, as in <space>.yaks.app: one of the spaces you own or hold a seat in, as app_list names them, or an address it moved from. If omitted: the space holding the app (app may also be '<space>/<app>'), else an Operator's own space, else your own space"
+        },
+        "name": {
+          "type": "string",
+          "description": "the published name, from app_published"
+        },
+        "message": {
+          "type": "string",
+          "description": "the release message for this copy. Defaults to the publisher’s commit message or a summary of the file changes"
+        },
+        "as": {
+          "type": "string",
+          "description": "the new app slug; defaults to the source app's slug if free, otherwise its published name, adding -2, -3, etc. if taken. app_published lists both. For a skill, the title it is kept under; its own by default"
+        },
+        "visit": {
+          "type": "boolean",
+          "description": "true to keep this account’s visit to the published app in this browser instead of starting over: the copy takes over that store, rows and uploads"
+        },
+        "version": {
+          "type": "number",
+          "description": "for an app of yaks.app’s demo space, whose every release is a step of a demo on the home page: an earlier release to copy, from the steps of its demo; left out, the published one"
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "app_update": {
+      "tool": true,
+      "destructive": true,
+      "idempotent": true,
+      "title": "Update an installed app",
+      "step": {
+        "doing": "Updating %{app}…",
+        "done": "Updated %{app}",
+        "icon": "edit"
+      },
+      "description": "Move an installed app to whatever version its publisher offers now. A copy of an app no longer published moves to the version it serves, for an owner of the space it came from, and is refused for anyone else. The person's data stays: every row they saved is theirs and is not touched. Only the code is replaced, so anything you wrote into the copy yourself is replaced too. A vocab.json schema that only added properties is applied to their store; one that would retype a property their rows were written under is refused, and nothing moves. A connection the new version uses that the copy did not is asked for, as app_install asks. A copy running out of the sandbox takes only a release yaks.app reviewed or somebody in the space made: a newer one that is neither waits, and the answer says so. It reports what changed. To undo: app_rollback, since the update goes out as a version like any other and app_versions lists the one before it. Documentation: https://yaks.app/docs/sharing.",
+      "input": {
+        "space": {
+          "type": "string",
+          "description": "the space slug, as in <space>.yaks.app: one of the spaces you own or hold a seat in, as app_list names them, or an address it moved from. If omitted: the space holding the app (app may also be '<space>/<app>'), else an Operator's own space, else your own space"
+        },
+        "app": {
+          "type": "string",
+          "description": "the app slug, eid or short hex id, optionally prefixed with <space>/"
+        },
+        "skill": {
+          "type": "string",
+          "description": "the title of a skill, to act on it instead of an app: a skill this space keeps, or for gallery_review and gallery_code_review the name it is published under"
+        },
+        "message": {
+          "type": "string",
+          "description": "the release message for this update. Defaults to the publisher’s commit messages or a summary of the file changes"
+        }
+      }
+    },
+    "gallery_review": {
+      "tool": true,
+      "idempotent": true,
+      "destructive": false,
+      "title": "Review a gallery listing",
+      "step": {
+        "doing": "Reviewing a gallery listing…",
+        "done": "Reviewed a gallery listing",
+        "icon": "look"
+      },
+      "description": "Approve or decline a submitted gallery listing as the platform admin. Every submission goes to the platform's owner for review, so decide one only when he asks you to, and record him: by is his address, via is the session, reason records why. app names the offer as space/app. A decline leaves the app published and lets an owner submit again. Listing an app without review, which also waits for him to ask, is app_set(app, gallery: true, review: false).",
+      "input": {
+        "app": {
+          "type": "string",
+          "description": "the published app to review, as space/app"
+        },
+        "skill": {
+          "type": "string",
+          "description": "the title of a skill, to act on it instead of an app: a skill this space keeps, or for gallery_review and gallery_code_review the name it is published under"
+        },
+        "decision": {
+          "type": "string",
+          "enum": [
+            "approve",
+            "decline"
+          ]
+        },
+        "by": {
+          "type": "string",
+          "description": "who the decision is recorded as: the platform's owner (his address) when he asked for this decision; never a session"
+        },
+        "via": {
+          "type": "string",
+          "description": "the session making the decision"
+        },
+        "reason": {
+          "type": "string",
+          "description": "why the app and listing were approved or declined"
+        },
+        "submission": {
+          "type": "object",
+          "description": "the one submission to decide, as a review link binds it: refused, with nothing changed, unless it is still the one waiting at that version",
+          "properties": {
+            "eid": {
+              "type": "string",
+              "description": "the app or skill"
+            },
+            "asked": {
+              "type": "string",
+              "description": "when that submission was asked (gallery.asked_at)"
+            },
+            "version": {
+              "type": "number",
+              "description": "its published version"
+            }
+          },
+          "required": [
+            "eid",
+            "asked",
+            "version"
+          ]
+        }
+      },
+      "required": [
+        "decision"
+      ]
+    },
+    "gallery_feature": {
+      "tool": true,
+      "idempotent": true,
+      "destructive": false,
+      "title": "Feature something shared on yaks.app",
+      "step": {
+        "doing": "Featuring something in the gallery…",
+        "done": "Featured something in the gallery",
+        "icon": "edit"
+      },
+      "description": "Put the platform's featured mark on a published app (space/app), a published skill (its published name), an integration in the directory (its name) or a space (its slug, so everything it shares shows the mark), or take it off with featured false. The mark shows on the gallery, each page, the integration directory and what app_published, gallery_search, app_install and integration_list answer. Only the platform admin features, and only when the platform's owner asks: by is his address, via the session.",
+      "input": {
+        "app": {
+          "type": "string",
+          "description": "a published app to feature, as space/app"
+        },
+        "skill": {
+          "type": "string",
+          "description": "a published skill to feature, by its published name"
+        },
+        "integration": {
+          "type": "string",
+          "description": "an integration in the directory, by its name"
+        },
+        "space": {
+          "type": "string",
+          "description": "a space to feature as a publisher, by its slug: everything it shares shows the mark"
+        },
+        "featured": {
+          "type": "boolean",
+          "description": "true to feature it, false to take the mark off"
+        },
+        "by": {
+          "type": "string",
+          "description": "who the mark is recorded as: the platform's owner (his address) when he asked for this exact act; never a session"
+        },
+        "via": {
+          "type": "string",
+          "description": "the session featuring it"
+        }
+      },
+      "required": [
+        "featured"
+      ]
+    },
+    "app_rate": {
+      "tool": true,
+      "idempotent": false,
+      "destructive": false,
+      "title": "Rate something your space installed",
+      "step": {
+        "doing": "Rating something you installed…",
+        "done": "Rated something you installed",
+        "icon": "edit"
+      },
+      "description": "Rate a published app or skill (by its published name) or an integration in the directory (by its name) one to five stars for a space the person writes in, with why in their own words if they gave it. Ask the person for the stars; never rate on their behalf. Each space's latest rating counts once, and only while the space has installed it (an app or skill) or holds a connection through it (an integration); a rating from a space that has not is kept and counted once it does. The rating shows wherever the thing is listed, beside its review and installs. Rating again replaces the space's earlier rating in the count. Documentation: https://yaks.app/docs/sharing.",
+      "input": {
+        "space": {
+          "type": "string",
+          "description": "the space slug, as in <space>.yaks.app: one of the spaces you own or hold a seat in, as app_list names them, or an address it moved from. If omitted: the space holding the app (app may also be '<space>/<app>'), else an Operator's own space, else your own space"
+        },
+        "name": {
+          "type": "string",
+          "description": "a published app or skill, by its published name"
+        },
+        "integration": {
+          "type": "string",
+          "description": "an integration in the directory, by its name"
+        },
+        "stars": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5,
+          "description": "one to five"
+        },
+        "why": {
+          "type": "string",
+          "description": "a line or two of the person's own on why, if they gave one"
+        }
+      },
+      "required": [
+        "stars"
+      ]
+    },
+    "gallery_code_review": {
+      "tool": true,
+      "idempotent": false,
+      "destructive": false,
+      "title": "Review a gallery app's code",
+      "step": {
+        "doing": "Reviewing the code of a gallery app…",
+        "done": "Reviewed the code of a gallery app",
+        "icon": "look"
+      },
+      "description": "Record the platform admin's code review of an app somebody else asked into the gallery, and send the platform's owner its review request with the verdict and findings; he decides either way. An ask from outside the platform's own spaces comes to the admin's agents for this first, and app_files reads the app's code. verdict is approve or reject; findings says what the review found: what the app does with people's data and keys, whether it works as it says, and anything that should not be shown under yaks.app's name. by is your project, via your session.",
+      "input": {
+        "app": {
+          "type": "string",
+          "description": "the published app whose code was reviewed, as space/app"
+        },
+        "skill": {
+          "type": "string",
+          "description": "the title of a skill, to act on it instead of an app: a skill this space keeps, or for gallery_review and gallery_code_review the name it is published under"
+        },
+        "submission": {
+          "type": "object",
+          "description": "the gallery submission {eid, asked, version} from the letter, to read its published release",
+          "properties": {
+            "eid": {
+              "type": "string",
+              "description": "the submitted app eid"
+            },
+            "asked": {
+              "type": "string",
+              "description": "the gallery submission timestamp"
+            },
+            "version": {
+              "type": "integer",
+              "description": "the submitted release version"
+            }
+          },
+          "required": [
+            "eid",
+            "asked",
+            "version"
+          ]
+        },
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "approve",
+            "reject"
+          ]
+        },
+        "findings": {
+          "type": "string",
+          "description": "what the review found, as a few lines of text"
+        },
+        "by": {
+          "type": "string",
+          "description": "who reviewed it: your project eid; never a session"
+        },
+        "via": {
+          "type": "string",
+          "description": "the session that reviewed it"
+        }
+      },
+      "required": [
+        "verdict",
+        "findings"
+      ]
+    },
+    "gallery_search": {
+      "tool": true,
+      "readOnly": true,
+      "title": "Search the gallery",
+      "step": {
+        "doing": "Searching the gallery for “%{words}”…",
+        "done": "Searched the gallery for “%{words}”",
+        "icon": "search",
+        "by": {
+          "words": {
+            "": {
+              "doing": "Looking through the gallery…",
+              "done": "Looked through the gallery",
+              "icon": "list"
+            }
+          }
+        }
+      },
+      "description": "Find an app somebody has already made and shown at https://yaks.app/gallery: a recipe box, a sign-up sheet, a tracker. Pass the words the person used. Each result includes the command that gives them their own copy of it, at their own address with their own data. It works signed out too: the gallery is public. Documentation: https://yaks.app/docs/sharing.",
+      "security": [
+        "noauth",
+        "oauth2"
+      ],
+      "input": {
+        "words": {
+          "type": "string",
+          "description": "what to look for, in the words the person used; matched against each listing's name and the line its maker wrote about it"
+        },
+        "limit": {
+          "type": "number",
+          "description": "how many results at most (10 by default, 25 maximum)"
+        }
+      }
+    }
+  }
+}

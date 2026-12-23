@@ -101,7 +101,7 @@ import { r2Objects, r2RawObjects, servedObjects } from './lib/objects.ts'
 import { COOKIE, sign } from '@yaks/platform/token'
 import { onHold } from './model-spend.ts'
 import { coldReadFiles, copyText } from './copy-files.ts'
-import { TOOLKIT } from './content.ts'
+import { TOOLKIT } from '../../plugins/yaks-app/content.ts'
 import { handRolledIn } from '@yaks/platform/toolkit'
 import { type Odd, oddLines, onPage } from '@yaks/copy'
 import { ModelError } from '@yaks/model'
@@ -113,7 +113,7 @@ import { Unsent } from '@yaks/host/senders'
 import { mint } from '@yaks/graph/identity'
 import { atRelease, filesIn, filesOf, staged } from './release.ts'
 import type { Index } from '@yaks/platform/release-index'
-import { loaded, pinned } from './seed.ts'
+import { loaded, pinned } from '@yaks/platform/seed'
 import {
   admits,
   aimed,
@@ -190,7 +190,7 @@ import {
 } from '@yaks/platform/browser-visit'
 import { sourceOf } from '@yaks/platform/app-worker-config'
 import { walled } from '@yaks/platform/installs'
-import { screen as screenAt } from './screen.ts'
+import { screen as screenAt } from '@yaks/platform/screen-pair'
 import { sharing } from './lib/shared.ts'
 import { browserDollars } from '@yaks/platform/meter'
 import {

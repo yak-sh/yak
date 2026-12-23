@@ -493,7 +493,7 @@ Smooth-scroll to in-page links. The kit base supplies
 `@media (prefers-reduced-motion: reduce)`. Offset fixed headers with
 `scroll-padding-top`, let the app router manage view scroll, and use
 `behavior: 'instant'` for long programmatic jumps. See
-[Visual Design](../../../workers/yak/public/docs/design.md#motion).
+[Visual Design](../../../plugins/yaks-app/public/docs/design.md#motion).
 
 A yaks app with a design of its own (apps/crayonbloom) wears the kit the same
 way: a theme of custom properties, a skin sheet laid over each kit part it

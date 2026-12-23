@@ -1,7 +1,7 @@
 import type { Graph } from '@yaks/graph'
 import { attachmentRows } from '@yaks/blob/attachment'
 import { attachedOf, type File } from '@yaks/platform/operator-files'
-import { holdsResult, keepResult, readResult } from './results.ts'
+import { holdsResult, keepResult, readResult } from '@yaks/context/kept-result'
 
 /** Result storage is bookkeeping after the kernel has authorized its reader. */
 export let resultRequest = async (
@@ -29,9 +29,9 @@ export let resultRequest = async (
     return Response.json(await readResult(g, String(args.id), reader))
   }
   if (path == 'query') {
-    let { queryResult } = await import('./result-query.ts')
+    let { queryResult } = await import('@yaks/context/result-query')
     return Response.json(
-      await queryResult(g, String(args.id), String(args.query), source, reader),
+      await queryResult(g, String(args.id), String(args.query), reader),
     )
   }
   return null

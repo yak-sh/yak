@@ -164,7 +164,7 @@ export let options = (
  * a colo's first read of a deploy's file waits 100-460 ms, and a page not yet
  * kept there would wait on it. */
 export let carried = async (publicDir: string) => {
-  let { DRAWINGS, drawingAt } = await import('./docs.ts')
+  let { DRAWINGS, drawingAt } = await import('../../plugins/yaks-app/docs.ts')
   let out: Record<string, string> = {}
   for (let path of DRAWINGS) {
     try {

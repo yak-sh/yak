@@ -11,7 +11,7 @@ import { toolsDoc } from '@yaks/tools'
 import { docDoc } from '@yaks/doc'
 import { mailDoc } from '@yaks/mail'
 import { platformDoc } from '@yaks/platform/vocab'
-import { forgotten } from './refusals.ts'
+import { forgotten } from '@yaks/tracker/refusals'
 
 let previous = structuredClone(platformDoc)
 delete previous.$defs!.tool_refusal.properties!.at.index

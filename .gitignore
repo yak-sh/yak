@@ -116,10 +116,16 @@ node_modules
 # The modules the kernel Worker imports that workers/yak/gen.ts writes from
 # their sources wherever the Worker is built or tested (bin/workspace-dependencies).
 /workers/yak/content.ts
-/workers/yak/guide-text.ts
+/plugins/yaks-app/content.ts
+/plugins/yaks-app/guide-text.ts
 /workers/yak/load.ts
 /workers/yak/gateway-load.ts
 /workers/yak/operator-load.ts
 /workers/yak/worker-facets.ts
 # Where gen.ts formats the plugin's skills before it compares them.
 /plugins/.gen/
+
+# Generated deployment copies of the yaks.app plugin documentation.
+/workers/yak/public/docs/
+/workers/yak/public/docs.md
+/workers/yak/public/agent.md

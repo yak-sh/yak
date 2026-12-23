@@ -379,7 +379,7 @@ equal(asked, 1)
 
 | Import             | Exports and purpose                                                                                                                      |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `@yaks/mcp`        | `mcp`, `MountOptions`, `Handler`: HTTP handler and its types                                                                             |
+| `@yaks/mcp`        | `mcp`, `MountOptions`, `Mount`, `Handler`: HTTP handler and its types                                                                    |
 | `@yaks/mcp`        | `server`, `Options`, `instructed`: the server answering one request at a time, and the instructions an exchange sends                    |
 | `@yaks/mcp`        | `protocol`, `ProtocolError`, `Server`, `Era`: the protocol's dispatch table, without tools or a transport                                |
 | `@yaks/mcp`        | `core`, `CoreOpts`, `Search`, `Guide`: generic tool construction and callbacks                                                           |
@@ -830,6 +830,10 @@ import { translated } from '@yaks/mcp/tools'
 
 assertEquals(translated('graph_apply', { change: [] }), { bundles: [] })
 ```
+
+The yaks.app connector supplies implementations to `published` and
+`publishedMail` for tool names and schemas present in cached directory listings.
+The compatibility contracts are independent of the host's current tool schemas.
 
 New components automatically appear in `graph_schema`, and `graph_apply` writes
 them. A new component therefore does not require a new tool.

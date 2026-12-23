@@ -9,12 +9,14 @@
 // own frontmatter applied twice to a store is one entity.
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertThrows } from '@std/assert'
-import { contentIdentity } from './content-identity.ts'
+import { contentIdentity } from '../../plugins/yaks-app/content-identity.ts'
 import { front } from '@yaks/yaml'
 import type { Bundle } from '@yaks/graph'
 import { graph, identityEid } from '@yaks/graph'
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
-import content from './content.vocab.json' with { type: 'json' }
+import content from '../../plugins/yaks-app/content.vocab.json' with {
+  type: 'json',
+}
 import { memory } from '../../packages/graph/testing.ts'
 
 // The spine and the words a page shares with everything else, so the bundle in
@@ -82,7 +84,7 @@ for (let [kind, prop] of [['guide', 'slug'], ['prompt', 'name']] as const) {
 
 // The store the page is applied to, and the page as read, both made once.
 let g = graph({ storage: memory(), vocab })
-let { meta } = file('./public/docs/store.md')
+let { meta } = file('../../plugins/yaks-app/public/docs/store.md')
 let once = g.apply([{ ...meta, entity: { eid: '$page' } }]) as Bundle[]
 
 test('a page applied twice is one entity, at the id its slug names', () => {

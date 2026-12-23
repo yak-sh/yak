@@ -37,6 +37,7 @@
 // the file is refused over CAP at the write rather than truncated at the read
 // — half of what somebody wrote is worse than a pointer to all of it.
 import { once } from '@yaks/fp'
+import { commandLine, signature } from '@yaks/platform/command-tools'
 import { NOTES_LIMIT as CAP } from '@yaks/platform/files'
 import { clock } from './timing.ts'
 import { r2RawObjects, servedObjects } from './lib/objects.ts'
@@ -343,50 +344,6 @@ let entry = (e: Listed & { said?: string }, notes: boolean, env: Host) =>
   `${e.commands.length ? ` Commands: ${e.commands.join(', ')}.` : ''}` +
   `${notes ? e.said ? `\n\n${e.said}` : '' : e.noted ? ` ${HAS_NOTES}` : ''}`
 
-// A command's arguments as JSON Schema, as far as its signature reads them.
-type Schema = {
-  type?: unknown
-  format?: unknown
-  enum?: unknown[]
-  items?: Schema
-  properties?: Record<string, Schema>
-  required?: string[]
-  description?: unknown
-}
-
-// One command's arguments, as a signature a model reads: each in the order
-// declared, `?` on one it may leave out, what it holds and, where the app
-// said, what it is for. It is the JSON Schema `command` takes in `args`
-// (@yaks/tools/declared `schemaOf`) said the short way, every fact of it,
-// since some hosts show their model only the words; the schema rides in the
-// answer's data too.
-let argsOf = (input: unknown): string => {
-  let s = (input ?? {}) as Schema
-  let need = new Set(s.required ?? [])
-  return Object.entries(s.properties ?? {}).map(([arg, a]) => {
-    let what = shape(a)
-    return `${arg}${need.has(arg) ? '' : '?'}${what && `: ${what}`}${
-      a.description ? ` (${a.description})` : ''
-    }`
-  }).join(', ')
-}
-
-// What one argument holds: the values it may take, or its type with its
-// format, what an array holds and an object's own fields.
-let shape = (a: Schema): string =>
-  a.enum ? a.enum.map((v) => JSON.stringify(v)).join(' | ') : [
-    ...a.type == null ? [] : [[a.type].flat().join(' | ')],
-    ...a.format == null ? [] : [String(a.format)],
-    ...a.items ? [`of ${shape(a.items) || 'anything'}`] : [],
-    ...a.properties ? [`{${argsOf(a)}}`] : [],
-  ].join(' ')
-
-/** A command's signature, effect and description, as a model reads it. */
-export let commandLine = (one: Command): string =>
-  `${one.name}(${argsOf(one.input)}) ${
-    one.readOnly ? 'reads' : 'writes'
-  } — ${one.description}`
-
 // The commands each kind is given, said once for all of them.
 let given = (made: Command[]) =>
   `${made.map((one) => one.name).join(', ')} — each add_ writes one of its ` +
@@ -431,7 +388,7 @@ export let appEntry = async (
       ? [
         '\n### Components',
         ...components.map(([name, schema]) =>
-          `${name}{${argsOf(schema)}}${
+          `${name}{${signature(schema)}}${
             schema.description ? ` — ${schema.description}` : ''
           }`
         ),

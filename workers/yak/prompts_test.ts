@@ -6,7 +6,12 @@
 // through the kernel by mcp_test.ts.
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
-import { IDEAS, missing, promptOf, PROMPTS } from './prompts.ts'
+import {
+  IDEAS,
+  missing,
+  promptOf,
+  PROMPTS,
+} from '../../plugins/yaks-app/prompts.ts'
 
 test('a prompt is pickable by name, once', () => {
   let names = PROMPTS.map((p) => p.name)

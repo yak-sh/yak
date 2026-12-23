@@ -4,7 +4,8 @@
 import type { Comp } from '@yaks/graph'
 import type { Handlers } from '@yaks/effects'
 import type { Options } from './store.ts'
-import { forgotten, reported } from '../refusals.ts'
+import { forgotten } from '@yaks/tracker/refusals'
+import { reported } from '../refusals.ts'
 
 export let effects = (_host: unknown, options: Options): Handlers => {
   let at = options.store

@@ -832,7 +832,10 @@ test('sandbox_shell names what is in the image, and where the rest comes from', 
 
 // The guide's page and the limits page, read once, as read rather than as
 // wrapped: the formatter may break a line anywhere.
-let [guide, tech] = ['public/docs/sandbox.md', 'public/docs/technical.md']
+let [guide, tech] = [
+  '../../plugins/yaks-app/public/docs/sandbox.md',
+  '../../plugins/yaks-app/public/docs/technical.md',
+]
   .map((page) => at(page).replace(/\s+/g, ' '))
 
 test('the guide and the limits page say the same image', () => {

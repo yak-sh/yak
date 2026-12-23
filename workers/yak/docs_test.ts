@@ -10,17 +10,18 @@ import { front } from '@yaks/yaml'
 import { parseHTML } from 'linkedom'
 import {
   AGENT,
-  answer,
   CONTENTS,
   DOCS,
   drawingAt,
   drawn,
   PATH,
   pathOf,
-} from './docs.ts'
+} from '../../plugins/yaks-app/docs.ts'
+import { answer } from './docs.ts'
+import { docFile } from '../../plugins/yaks-app/files.ts'
 import { claudeAdd } from '@yaks/platform/agent-guide'
 import type { Env } from './env.ts'
-import { PAGES } from './guide.ts'
+import { PAGES } from '../../plugins/yaks-app/guide.ts'
 import { esc } from './html.ts'
 import { KEEP } from '@yaks/platform/versions'
 
@@ -29,10 +30,7 @@ let site = () =>
   ({
     ASSETS: {
       fetch: async (req: Request) => {
-        let at = new URL(
-          `./public${new URL(req.url).pathname}`,
-          import.meta.url,
-        )
+        let at = docFile(new URL(req.url).pathname)
         try {
           return new Response(await Deno.readTextFile(at))
         } catch {
@@ -91,7 +89,7 @@ test('/docs draws the guide with a link to every page', async () => {
 let heading = (slug: string) =>
   /^# (.+)$/m.exec(
     Deno.readTextFileSync(
-      new URL(`./public/docs/${slug}.md`, import.meta.url),
+      new URL(`../../plugins/yaks-app/public/docs/${slug}.md`, import.meta.url),
     ),
   )![1]
 
@@ -148,8 +146,7 @@ test('every page of the documentation carries the whole list beside it', async (
 // What is on the page, linked by the ids the renderer gave those very
 // headings (@yaks/markdown). A contents list whose links land nowhere is
 // worse than none, so both halves are asserted against the same file.
-let fileAt = (path: string) =>
-  Deno.readTextFileSync(new URL(`./public${path}`, import.meta.url))
+let fileAt = (path: string) => Deno.readTextFileSync(docFile(path))
 
 let sourceOf = (path: string) => front(fileAt(path), path).body
 
@@ -300,8 +297,7 @@ test('the drawn pages stop where the files start', async () => {
 // The build's drawings (assets.ts `drawn`), from the same markdown: one of
 // each kind, the map, a subject and the agent's page.
 let kinds = [PATH, pathOf('copy'), AGENT.path]
-let markdown = (file: string) =>
-  Deno.readTextFile(new URL(`./public${file}`, import.meta.url))
+let markdown = (file: string) => Deno.readTextFile(docFile(file))
 let drawings = new Map(
   await Promise.all(
     kinds.map(async (p) => [drawingAt(p), await drawn(p, markdown)] as const),

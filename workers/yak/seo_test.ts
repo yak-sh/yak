@@ -1,6 +1,11 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
-import { instructions, pageFor, uriOf, whole } from './guide.ts'
+import {
+  instructions,
+  pageFor,
+  uriOf,
+  whole,
+} from '../../plugins/yaks-app/guide.ts'
 import { addresses, connector, llms, robots, security, sitemap } from './seo.ts'
 
 test('seo: staging metadata and guide addresses stay on its own host', () => {

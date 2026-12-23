@@ -170,3 +170,15 @@ equal(jqOver('.rows[].title', value), ['Dune', 'Emma'])
 | `@yaks/context/host`   | `instructionFiles`                                                                                                              |
 | `@yaks/context/result` | `resultSummary`, `resultBytes`, `jqOver`, `jqRegex`, `RESULT_LIMIT`, `RESULT_MAX`, `RESULT_SCHEMA`                              |
 | `@yaks/context/vocab`  | the component document and its `docs` list, without filesystem code                                                             |
+
+### Kept results and pending calls
+
+`@yaks/context/kept-result` stores a complete answer with `keepResult` and reads
+it with `readResult` in the graph that retained it. A multi-user host supplies
+the reader and chooses the graph. `@yaks/context/result-query` applies a jq
+filter to the kept answer after checking that reader. A public reader cannot
+distinguish another reader's result from a missing result.
+
+The `./tools` facet defines the implementations for `result_query` and
+`result_wait`, with arguments declared by `./result-tools-vocab`. The host
+supplies the scope-aware query and wait operations.

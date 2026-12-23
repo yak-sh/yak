@@ -1,6 +1,8 @@
 // A space keeps the original and its display sizes under the same digest.
 import {
+  bodyOf,
   broken,
+  fromChunks,
   mediaTypeOf,
   type Objects,
   type Opened,
@@ -8,6 +10,8 @@ import {
   stage,
   type Streamed,
 } from '@yaks/blob'
+import { fromBase64 } from '@yaks/fp'
+import { refuse } from '@yaks/tools/arguments'
 
 export let LOGO_TYPES = 'image/png,image/jpeg,image/webp,image/gif'
 
@@ -109,4 +113,53 @@ export let openLogo = async (
     image = await objects.open(key)
   }
   return image && { ...image, type: logoSizes[size].format }
+}
+
+/** The connector carries base64 in JSON. Decode its bytes a block at a time. */
+export let logoBase64 = (text: string): LogoInput => ({
+  stream: fromChunks((async function* () {
+    let tail = ''
+    let block = 64 * 1024
+    try {
+      for (let i = 0; i < text.length; i += block) {
+        let piece = tail + text.slice(i, i + block).replace(/[ \t\r\n\f]/g, '')
+        let end = piece.indexOf('=')
+        let length = end < 0 ? piece.length : end
+        let aligned = length - length % 4
+        tail = piece.slice(aligned)
+        if (tail.length > 4) throw new Error('invalid padding')
+        if (aligned) yield fromBase64(piece.slice(0, aligned))
+      }
+      if (tail) yield fromBase64(tail)
+    } catch {
+      throw refuse('arguments', 'logo_base64 is not base64')
+    }
+  })()),
+})
+
+/** The body at an HTTPS address, or why it could not be opened. */
+export let logoAt = async (
+  url: string,
+  fetcher: typeof fetch = fetch,
+): Promise<LogoInput | string> => {
+  let at: URL
+  try {
+    at = new URL(url)
+  } catch {
+    return `${url} is not an address`
+  }
+  if (at.protocol != 'https:') return 'a logo is read from an https address'
+  let res = await fetcher(at, { headers: { accept: LOGO_TYPES } }).catch(
+    (e) => e instanceof Error ? e : new Error(String(e)),
+  )
+  if (res instanceof Error) {
+    return `${at.host} could not be reached: ${res.message}`
+  }
+  if (!res.ok || !res.body) {
+    await res.body?.cancel()
+    return `${at.host} answered ${res.status} for that picture`
+  }
+  return res.headers.has('content-encoding')
+    ? { stream: res.body }
+    : bodyOf(res)
 }

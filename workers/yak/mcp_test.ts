@@ -27,8 +27,8 @@ import {
   vocabFile,
   when,
 } from './probe.ts'
-import { PAGES, uriOf } from './guide.ts'
-import { PROMPTS } from './prompts.ts'
+import { PAGES, uriOf } from '../../plugins/yaks-app/guide.ts'
+import { PROMPTS } from '../../plugins/yaks-app/prompts.ts'
 import { digest } from '@yaks/graph/sha256'
 import { toolEid } from '@yaks/tools'
 import { facing, GUIDE, minted } from './mcp-probe.ts'

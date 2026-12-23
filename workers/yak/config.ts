@@ -542,8 +542,13 @@ export let worker = {
 export let connector: Config = {
   plugins: [
     'yak/library',
+    'yak/screens',
+    'yak/guide',
     'yak/stores',
+    'yak/spaces',
     'yak/stats',
+    'yak/commands',
+    'yak/app-tools',
     'yak/upload',
     '@yaks/maps',
     'yak/connections',
@@ -633,6 +638,10 @@ export let ARRIVAL = 'cloudflare'
  * for what moved there (`facets`), and beside them at local paths what is
  * still the Worker's own. */
 export let domains = beside({
+  'yak/guide': {
+    vocab: '../../plugins/yaks-app/vocab.ts',
+    tools: '../../plugins/yaks-app/tools.ts',
+  },
   'yak/tracker': {
     vocab: '@yaks/tracker/platform-vocab',
     tools: '@yaks/tracker/platform-tools',
