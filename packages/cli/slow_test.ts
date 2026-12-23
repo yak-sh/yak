@@ -79,6 +79,7 @@ test('intentional waits complete without reporting slowness', async () => {
       ['session_new', {}],
       ['session_send', {}],
       ['session_send', { wait: false }],
+      ['admin_support', { thread: 'support-thread' }],
     ] as const
   ) {
     equal(

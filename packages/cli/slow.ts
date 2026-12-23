@@ -5,7 +5,8 @@ import type { Declared } from './words.ts'
 export let shortLived = (tool: Pick<Declared, 'roles' | 'longRunning'>) =>
   !tool.longRunning && !tool.roles?.some((role) => role != 'graph')
 
-// These commands wait for work or for a change to go live rather than doing it themselves.
+// These commands spend their duration waiting for a remote operation or for a
+// change to go live rather than doing local work themselves.
 let waiting = (name: string, args: Record<string, unknown>): boolean => {
   switch (name) {
     case 'session_listen':
@@ -23,6 +24,9 @@ let waiting = (name: string, args: Record<string, unknown>): boolean => {
       return typeof args.live == 'string' && args.live != ''
     case 'admin_query':
       // A query reads a remote app's store: its wait is the network's and the store's, not this command's.
+      return true
+    case 'admin_support':
+      // Reads and answers go to yaks.app's remote support store.
       return true
     default:
       return false
