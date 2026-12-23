@@ -368,7 +368,7 @@ export let own: Command[] = [
   helpTool(YAK),
   {
     name: 'completion',
-    description: 'Print the script that completes yak commands on Tab: ' +
+    description: 'Print the Tab completion script: ' +
       '`source <(yak completion bash)`',
     inputSchema: {
       type: 'object',

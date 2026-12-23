@@ -1,7 +1,7 @@
 {
   "$id": "urn:uuid:f8bd3b74-70ec-4310-81f3-9fd01190455d",
   "nouns": {
-    "cites": "Checks and verifies the citations a document makes to its sources."
+    "cites": "The citations a document makes to its sources."
   },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true,

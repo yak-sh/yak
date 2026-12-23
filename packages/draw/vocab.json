@@ -1,7 +1,7 @@
 {
   "$id": "urn:uuid:894fbd1e-cb52-4664-872e-913454cc28af",
   "nouns": {
-    "image": "Draws a picture."
+    "image": "Pictures an agent draws for itself, and their cost."
   },
   "title": "draw",
   "$vocabulary": {

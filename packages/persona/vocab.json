@@ -1,7 +1,7 @@
 {
   "$id": "urn:uuid:6bc0e00a-ea63-4aef-9f34-3f428c816d24",
   "nouns": {
-    "persona": "Personas: read one, or write the persona files."
+    "persona": "The personas agents work under, and their files."
   },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true,

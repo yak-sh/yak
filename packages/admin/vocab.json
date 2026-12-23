@@ -1,9 +1,9 @@
 {
   "$id": "urn:uuid:1cb9611d-acee-4fc6-a2ce-818bc79085c0",
   "nouns": {
-    "app": "An app's files, versions, previews, tests, deploys and transfers.",
-    "gallery": "The gallery of apps: record a code review of a submission.",
-    "admin": "Operator commands for yaks.app: accounts, spaces, spend, deploys, support and the platform's records."
+    "app": "A yaks app: its files, versions, tests and deploys.",
+    "gallery": "The gallery of apps people publish, and their reviews.",
+    "admin": "Operator tools for running yaks.app as a platform."
   },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true

@@ -1,8 +1,8 @@
 {
   "$id": "urn:uuid:30982e84-79d3-44dd-882d-aa41c0e58087",
   "nouns": {
-    "git": "Git: supply a yaks.app credential to Git.",
-    "unit": "systemd units of this box: report one that failed, or hand its role over while its last ready unit drains."
+    "git": "The yaks.app credential that Git asks for.",
+    "unit": "The systemd units of this box, which run its yak processes."
   },
   "title": "cli",
   "$defs": {

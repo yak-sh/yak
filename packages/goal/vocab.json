@@ -1,7 +1,7 @@
 {
   "$id": "urn:uuid:7e3a63c3-8684-4371-95cb-4426ac1d1d8d",
   "nouns": {
-    "goal": "Goals, the purposes the work serves: set one, list them, or update one."
+    "goal": "The purposes the work serves, which tasks satisfy."
   },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true,

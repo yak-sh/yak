@@ -1,8 +1,8 @@
 {
   "$id": "urn:uuid:7db60ead-fba7-419e-b1cc-4e1e5e56feda",
   "nouns": {
-    "archetype": "Checks each entity against the component set its kind declares.",
-    "storage": "Checks the database file."
+    "archetype": "The component sets each kind of entity declares.",
+    "storage": "The database file this box keeps the graph in."
   },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true

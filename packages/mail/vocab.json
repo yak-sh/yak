@@ -1,7 +1,7 @@
 {
   "$id": "urn:uuid:9943b3f1-54f6-408b-808b-ea7e402a6aa1",
   "nouns": {
-    "mail": "Mail: check it, read a message, reply to one, or send one."
+    "mail": "Email that a person receives and sends."
   },
   "title": "mail",
   "$defs": {

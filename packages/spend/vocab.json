@@ -1,7 +1,7 @@
 {
   "$id": "urn:uuid:fea551fc-ed67-457f-8a90-2dbda48fe650",
   "nouns": {
-    "spend": "Token spend: show where it went, tally the days again, or backfill past requests."
+    "spend": "Token spend, and where the model tokens went."
   },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true

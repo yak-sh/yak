@@ -1,7 +1,7 @@
 {
   "$id": "urn:uuid:de4b07e4-bed4-4479-b581-3e70aa37ee82",
   "nouns": {
-    "branch": "Graph branches: make one, list them, merge one into main, or trash and restore it."
+    "branch": "Graph branches, kept apart from main until merged."
   },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true

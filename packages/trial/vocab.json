@@ -1,7 +1,7 @@
 {
   "$id": "urn:uuid:ea9c19e2-5172-4542-a283-2aec314b6f5b",
   "nouns": {
-    "trial": "Trials: score skills and personas against the misses in the graph, and plan, hold and tally their rounds."
+    "trial": "Trials that score skills and personas against real misses."
   },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true

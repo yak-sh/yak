@@ -1,8 +1,8 @@
 {
   "$id": "urn:uuid:2385f33f-db14-4861-a5db-ec3406078f8b",
   "nouns": {
-    "board": "Checks the board queries: the saved views of the graph.",
-    "project": "Checks each project covers its part of the graph."
+    "board": "The saved views of the graph, each one a query.",
+    "project": "The groups the graph's records belong to."
   },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true,

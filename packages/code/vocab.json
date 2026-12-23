@@ -1,7 +1,7 @@
 {
   "$id": "urn:uuid:47d95c29-9269-48b4-aaa6-2325f7eaf425",
   "nouns": {
-    "code": "Syncs the codebase into the graph."
+    "code": "The codebase, synced into the graph."
   },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true,
