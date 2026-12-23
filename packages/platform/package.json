@@ -143,6 +143,8 @@
     "./connections-page": "./connections-page.ts",
     "./connection-reads": "./connection-reads.ts",
     "./connection-apps": "./connection-apps.ts",
+    "./connection-settling": "./connection-settling.ts",
+    "./connections-rows": "./connections-rows.ts",
     "./attempts": "./attempts.ts",
     "./confirm-kind": "./confirm-kind.ts",
     "./connection-catalog": "./connection-catalog.ts",
