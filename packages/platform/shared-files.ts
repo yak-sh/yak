@@ -11,7 +11,7 @@ let keyOf = (root: string) => `${root}.files.json`
 export let keepShared = async (
   blobs: Pick<Objects, 'put' | 'has'>,
   files: Files,
-) => {
+): Promise<void> => {
   let groups = new Map<string, Files>()
   for (let [path, text] of Object.entries(files)) {
     let at = path.indexOf('/', '__packages/'.length)

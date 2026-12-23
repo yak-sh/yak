@@ -32,7 +32,7 @@
 // A run Cloudflare could not answer for now (@yaks/cloudflare/api `Unavailable`:
 // its own failure, through every resend), or a service could not (@yaks/graph
 // `unheard`: a phone provider's `Unsent`, or the compiler with no container
-// free, esbuild.ts `asked`), is the same: no fault of the job's, and the next
+// free, @yaks/platform/app-compiler `asked`), is the same: no fault of the job's, and the next
 // run does what it could not. A recurring job's next run is its next instant;
 // a one-shot's is armed on its row, sooner after a short streak and later
 // after a long one (`backoff`). It is a line in the log and the streak goes

@@ -56,7 +56,7 @@ export let gitSweep = async (
 // The jobs that compile, by name, each given what its row asks for.
 let compiles = {
   toolkit: async (env: Env) => {
-    let { compiling } = await import('./esbuild.ts')
+    let { compiling } = await import('@yaks/platform/app-compiler')
     let { keptToolkit } = await import('@yaks/platform/hashed')
     let { appStarter } = await import('@yaks/platform/app-starter')
     await keptToolkit(compiling(env), appStarter('')['package.json'])

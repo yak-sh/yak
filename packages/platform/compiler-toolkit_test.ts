@@ -1,9 +1,9 @@
 import { equal, test } from '@yaks/testing'
 import type { Toolkits } from '@yaks/esbuild/plan'
 import { within } from '@yaks/workerd/defects'
-import type { Env } from './env.ts'
-import { IMPORTS } from '@yaks/platform/fingerprint'
-import { current, stale } from './toolkit.ts'
+import { IMPORTS } from './fingerprint.ts'
+import type { ReleaseEnv } from './bucket.ts'
+import { current, stale, type ToolkitEnv } from './compiler-toolkit.ts'
 
 // A Store host's ASSETS: one binding for its isolate's life, answering for
 // whichever kernel serves now.
@@ -17,7 +17,7 @@ let kernel = (kit: { now: Toolkits }) =>
             : new Response(null, { status: 404 }),
         ),
     },
-  }) as unknown as Env
+  }) as unknown as ToolkitEnv & ReleaseEnv
 
 let one = (version: string): Toolkits => ({
   '@yaks/store': { version, uses: [] },
@@ -43,7 +43,9 @@ test('a release holding a publication’s packages is not made again', async () 
       {},
       () =>
         stale(
-          { ...env, RELEASE_VIEWS: views } as unknown as Env,
+          { ...env, RELEASE_VIEWS: views } as unknown as
+            & ToolkitEnv
+            & ReleaseEnv,
           'app/release',
         ),
     )

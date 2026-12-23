@@ -1,9 +1,8 @@
 import { equal, test } from '@yaks/testing'
 import { memoryBucket } from '@yaks/blob/memory'
-import type { Env } from './env.ts'
-import { r2RawObjects } from '@yaks/platform/bucket'
+import { r2RawObjects } from './bucket.ts'
 import { keepShared } from './shared-files.ts'
-import { fetch } from './shared.ts'
+import { fetch } from './package-files.ts'
 
 let types = {
   'x.html': 'application/octet-stream',
@@ -30,7 +29,7 @@ let types = {
 let body = '<script>parent.postMessage(document.cookie, "*")</script>'
 let b = memoryBucket()
 let raw = r2RawObjects(b.bucket)
-let env = { BLOBS: b.bucket } as unknown as Env
+let env = { BLOBS: b.bucket }
 let asked = (root: string, path: string, init?: RequestInit) =>
   fetch(new Request(`https://yaks.app/${root}${path}`, init), env)
 

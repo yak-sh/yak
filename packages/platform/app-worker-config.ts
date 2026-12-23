@@ -17,7 +17,7 @@ import {
 // The upload wrapper is platform-owned, never the app's `main`.
 export let WRAPPER: string = '__yak_entry.js'
 // The server source an app wrote in TypeScript, which app_deploy compiles
-// (esbuild.ts). worker.js is read first when an app has both.
+// (app-compiler.ts). worker.js is read first when an app has both.
 export let TYPED: string = 'worker.ts'
 
 /** The app's server source: the one its config names, else worker.js, else

@@ -9,7 +9,7 @@ import {
 import { connected, reaching, searching } from './agent.ts'
 import { inReach, picked } from './declared.ts'
 import type { Reach } from './reach.ts'
-import { stripping } from './esbuild.ts'
+import { stripping } from '@yaks/platform/app-compiler'
 import { ledger } from './ledger.ts'
 import { argsOf, type Bundle } from '@yaks/graph'
 import { toolName } from '@yaks/graph/call'

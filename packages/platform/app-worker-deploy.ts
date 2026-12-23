@@ -84,7 +84,7 @@ let unreached = (space: Space, app: App, config: Config) => {
 /**
  * The app's worker, deployed: `parsed` is its wrangler config as
  * `configured` read it, and `compiled` the worker the release's compile
- * step made of a source that needed one (esbuild.ts), uploaded in place of
+ * step made of a source that needed one (app-compiler.ts), uploaded in place of
  * the source's own modules.
  */
 export let deployWorker = async <Retirement, Binding extends Bound>(

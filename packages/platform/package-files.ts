@@ -9,19 +9,18 @@
 // `__packages/<sha256>/` holds the files of the registry tarball whose SHA-256
 // names it, each put there the first time a page asks for it. Beside it,
 // `__packages/<sha256>.json` says where that tarball is, written when a compile
-// first names the home (esbuild.ts), and once the tarball has been read, every
+// first names the home (app-compiler.ts), and once the tarball has been read, every
 // path it holds, so a path it does not hold answers 404 without reading it
 // again. Only a home a compile named is ever filled.
-import { mimeOf, type Objects, rangedOpen } from '@yaks/blob'
+import { type Bucket, mimeOf, type Objects, rangedOpen } from '@yaks/blob'
 import { REGISTRY } from '@yaks/esbuild'
-import { immutable, packagePath } from '@yaks/platform/kept'
-import type { Env } from './env.ts'
-import { r2RawObjects } from '@yaks/platform/bucket'
+import { immutable, packagePath } from './kept.ts'
+import { r2RawObjects } from './bucket.ts'
 import { openShared } from './shared-files.ts'
 
-export let PREFIX = '__packages/'
+export let PREFIX: string = '__packages/'
 
-export let valid = (path: string) =>
+export let valid = (path: string): boolean =>
   path.startsWith(PREFIX) && packagePath('/' + path)
 
 /** Where a home's tarball is, and once read, every path it holds. */
@@ -32,14 +31,14 @@ let encode = (home: Home) => new TextEncoder().encode(JSON.stringify(home))
 
 /** Whether a compile may name this home: a SHA-256, filled from a tarball on
  * the npm registry, since the door fetches it for whoever asks. */
-export let fillable = (sha256: string, tarball: string) =>
+export let fillable = (sha256: string, tarball: string): boolean =>
   /^[a-f0-9]{64}$/.test(sha256) && tarball.startsWith(`${REGISTRY}/`)
 
 /** Note where each home a compile named is filled from, once. */
 export let noted = (
   blobs: Pick<Objects, 'has' | 'put'>,
   tarballs: Record<string, string>,
-) =>
+): Promise<void[]> =>
   Promise.all(
     Object.entries(tarballs).map(async ([sha256, tarball]) => {
       if (!await blobs.has(noteOf(sha256))) {
@@ -85,7 +84,10 @@ let typeOf = (path: string) => {
     : 'application/octet-stream'
 }
 
-export let fetch = async (req: Request, env: Env): Promise<Response> => {
+export let fetch = async (
+  req: Request,
+  env: { BLOBS: Bucket },
+): Promise<Response> => {
   let headers = {
     'access-control-allow-origin': '*',
     'access-control-allow-methods': 'GET, HEAD, OPTIONS',

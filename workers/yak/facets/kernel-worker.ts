@@ -333,14 +333,23 @@ export let classes: Record<string, Deferred> = {
         (await import('../site.ts')).fetch(req, env),
       purge: (await import('@yaks/workerd/cache')).purging(ctx.cache),
       refresh: async (app: string, source: string) => {
-        if (await (await import('../toolkit.ts')).stale(env, source)) {
+        if (
+          await (await import('@yaks/platform/compiler-toolkit')).stale(
+            env,
+            source,
+          )
+        ) {
           await (await import('../remake.ts')).ask(env, { app, source })
         }
       },
       // A page Site answered whose modules are not packed yet: packed here,
       // where the compiler is bound.
       pack: async (roots: string[], assets: Assets) =>
-        (await import('../esbuild.ts')).packed(env, roots, assets),
+        (await import('@yaks/platform/app-compiler')).packed(
+          env,
+          roots,
+          assets,
+        ),
       // A platform job that compiles, asked by the directory's alarm, whose
       // isolate every directory request shares.
       job: async (name: Compiles, asked?: Remake) =>

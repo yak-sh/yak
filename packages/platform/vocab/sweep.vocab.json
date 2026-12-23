@@ -51,7 +51,7 @@
       "component": true,
       "fence": "own",
       "type": "object",
-      "description": "a release to make again as itself, compiled by the toolkit serving it now (toolkit.ts), done once by the remake sweep its row wakes",
+      "description": "a release to make again as itself, compiled by the toolkit serving it now (compiler-toolkit.ts), done once by the remake sweep its row wakes",
       "properties": {
         "app": {
           "$id": "urn:uuid:a3754b43-853d-4d69-9e90-11af2b5b5ab0",

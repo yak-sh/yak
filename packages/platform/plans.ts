@@ -300,7 +300,7 @@ export let SUBSCRIBED: number = 100
 export let PRO_GRANT: number = 200
 
 // Compute seconds a month: the sandbox container's (sandbox.ts) and the compile
-// at app_deploy's (esbuild.ts). An hour free is six builds' whole sandbox
+// at app_deploy's (app-compiler.ts). An hour free is six builds' whole sandbox
 // budget (sandbox.ts `BUDGET`); ten hours on the Plus plan is about $1.30 of
 // standard-2 time at Cloudflare's rates (wrangler.toml), and fifty on the Pro
 // plan about $6.50. A compile's second

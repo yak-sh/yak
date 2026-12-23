@@ -6,7 +6,7 @@
 // release keeps the toolkit it was compiled with for as long as it serves.
 // A fix in a shared package reached an app only when it next deployed. Now a
 // compile records the source digest of each toolkit package it reached
-// (`RECORD`, esbuild.ts), and the platform's own digests ride beside its
+// (`RECORD`, app-compiler.ts), and the platform's own digests ride beside its
 // catalog (`_compiler/toolkit.json`, bin/compiler-packages.ts). A page served
 // from a release whose record differs from them, or that was compiled before
 // compiles kept one, has that release made again as itself, compiled by the
@@ -25,23 +25,27 @@ import {
   type Toolkits,
   toolkits,
 } from '@yaks/esbuild/plan'
-import type { Env } from './env.ts'
-import { url } from '@yaks/platform/host'
-import { atRelease } from '@yaks/platform/release-files'
-import { IMPORTS } from '@yaks/platform/fingerprint'
-import { pinnedToolkit } from '@yaks/platform/hashed'
+import type { Fetcher } from './door.ts'
+import { type Host, url } from './host.ts'
+import { atRelease } from './release-files.ts'
+import { IMPORTS } from './fingerprint.ts'
+import { pinnedToolkit } from './hashed.ts'
 import {
   r2RawObjects,
+  type ReleaseEnv,
   releaseIndex,
   servedObjects,
-} from '@yaks/platform/bucket'
-import { BUILT } from '@yaks/platform/versions'
+} from './bucket.ts'
+import { BUILT } from './versions.ts'
 import { sharing } from '@yaks/workerd/shared'
 import { invocationKey } from '@yaks/workerd/defects'
 import { digest } from '@yaks/graph/sha256'
 
+/** What reading the toolkit takes from a host. */
+export type ToolkitEnv = Host & { ASSETS: Fetcher }
+
 /** Where a release keeps the digests of the toolkit it was compiled with. */
-export let RECORD = `${BUILT}.toolkit.json`
+export let RECORD: string = `${BUILT}.toolkit.json`
 let COMPILED = `${BUILT}.compile.json`
 
 // Read once per invocation, never kept past it. A kernel's assets are its own
@@ -52,8 +56,8 @@ let COMPILED = `${BUILT}.compile.json`
 // before: its remake made a release the new toolkit compiled again with the
 // old one, whose modules lacked what the app imported. A kernel whose assets
 // hold no toolkit.json (a probe's) reads the digests out of its catalog.
-let kits = new WeakMap<object, WeakMap<Env['ASSETS'], Toolkits>>()
-let asset = async (env: Pick<Env, 'ASSETS'> & Partial<Env>, path: string) => {
+let kits = new WeakMap<object, WeakMap<Fetcher, Toolkits>>()
+let asset = async (env: ToolkitEnv, path: string) => {
   let r = await env.ASSETS.fetch(new Request(url(env, path)))
   if (r.ok) return await r.json()
   await r.body?.cancel()
@@ -62,7 +66,7 @@ let asset = async (env: Pick<Env, 'ASSETS'> & Partial<Env>, path: string) => {
 
 /** The toolkit the kernel serving now compiles with. */
 export let current = (
-  env: Pick<Env, 'ASSETS'> & Partial<Env>,
+  env: ToolkitEnv,
 ): Promise<Toolkits> => {
   let scope = invocationKey() ?? {}
   let kept = kits.get(scope) ?? new WeakMap()
@@ -78,8 +82,8 @@ export let current = (
 
 /** Forget the toolkit this invocation read, so the next {@link current}
  * asks the kernel serving now: the one read may be the kernel a deploy is
- * replacing (esbuild.ts `serving`). */
-export let reread = (env: Pick<Env, 'ASSETS'>): void => {
+ * replacing (app-compiler.ts `serving`). */
+export let reread = (env: Pick<ToolkitEnv, 'ASSETS'>): void => {
   let scope = invocationKey()
   if (scope) kits.get(scope)?.delete(env.ASSETS)
 }
@@ -87,17 +91,17 @@ export let reread = (env: Pick<Env, 'ASSETS'>): void => {
 /** What every compile on this platform is made by, as one digest: each
  * toolkit package's source and the compiler's own. Nothing else of a kernel
  * changes what a compile answers, so a deploy that changes neither keeps each
- * app's compiled worker and pages (esbuild.ts). It is the whole toolkit's and
+ * app's compiled worker and pages (app-compiler.ts). It is the whole toolkit's and
  * not an app's own `used`: a package an app does not reach can still decide
  * how it compiles, as @yaks/preact's renderer does for any app importing
  * preact. */
 export let maker = async (
-  env: Pick<Env, 'ASSETS'> & Partial<Env>,
+  env: ToolkitEnv,
 ): Promise<string> => await digest(JSON.stringify(await current(env)))
 
 /** What a compile of an app with this package.json is made of. */
 export let used = async (
-  env: Pick<Env, 'ASSETS'> & Partial<Env>,
+  env: ToolkitEnv,
   pkg: string | null,
 ): Promise<Record<string, string>> => toolkitOf(pkg, await current(env))
 
@@ -124,7 +128,7 @@ export let behind = (
  * platform has moved on from. A release that compiled nothing serves its
  * files as written, and has no toolkit to fall behind. */
 export let stale = async (
-  env: Pick<Env, 'ASSETS' | 'BLOBS'> & Partial<Env>,
+  env: ToolkitEnv & ReleaseEnv,
   source: string,
 ): Promise<boolean> => {
   let files = env.RELEASE_VIEWS?.get(source)?.index ??

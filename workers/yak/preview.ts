@@ -13,7 +13,7 @@
 // built by the first request that finds it missing (`following`) and found
 // again by any isolate after. A state starts from the one before the newest
 // write: what that one compiled carries over, so a page script is compiled
-// once per sha (esbuild.ts), and the worker, the branch's vocabulary and its
+// once per sha (@yaks/platform/app-compiler), and the worker, the branch's vocabulary and its
 // seed rows are set up again only by the write that changed them. Each write
 // is told to the link's pages (`watching`); public/release.js takes it there.
 //
@@ -76,14 +76,14 @@ import { firstPreview, newest, toolDraft } from '@yaks/platform/draft-choice'
 import { mode, reads, writes } from '@yaks/member'
 import { ours } from '@yaks/platform/authorization'
 import { admin } from './tool.ts'
+import { compiled } from './esbuild.ts'
 import {
   type Compiled,
-  compiled,
   hashedRelease,
   hashing,
   pageInputs,
   pagesPacked,
-} from './esbuild.ts'
+} from '@yaks/platform/app-compiler'
 import { configured } from '@yaks/platform/app-worker-config'
 import { baseOf } from '@yaks/platform/woven'
 import {
@@ -1594,7 +1594,7 @@ let previewStage = <T>(
         : run(),
   )
 
-// A modules compile's stages (esbuild.ts `hashedRelease`) as a preview names
+// A modules compile's stages (@yaks/platform/app-compiler `hashedRelease`) as a preview names
 // them, under its own `preview_modules`: its scripts, its server's upload,
 // and each package it waited on the compiler's container to pack.
 let STAGES: Record<string, string> = { modules: 'scripts' }
@@ -2128,7 +2128,7 @@ let serve = async (
   if (!app) return privateResponse(cors(previewWaiting(req, true)))
   signal?.throwIfAborted()
   // A script the page loads by its compiled module's name (the draft's
-  // modules, as its release will serve them: esbuild.ts `hashedRelease`).
+  // modules, as its release will serve them: @yaks/platform/app-compiler `hashedRelease`).
   let named = moduleNamed(req, path)
   if (named) {
     let got = await filesDoor(env).fetch(new Request(moduleAt(named)))

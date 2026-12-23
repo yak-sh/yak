@@ -19,8 +19,8 @@
 import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers'
 import { compiled, strip } from '@yaks/esbuild/strip'
 import type { FileOptions } from '@yaks/esbuild/file'
-import { forwarded } from '../../../packages/esbuild/forward.ts'
-import { compiler } from '../../../packages/esbuild/container.ts'
+import { forwarded } from '@yaks/esbuild/forward'
+import { compiler } from '@yaks/esbuild/container'
 import { shelf, shelving } from '@yaks/platform/compiler-shelf'
 
 type Env = { COMPILER: DurableObjectNamespace<Compiler> }

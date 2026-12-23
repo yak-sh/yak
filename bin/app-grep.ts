@@ -19,7 +19,7 @@
 // `deploy.files`. So a sha match is code that a draft, a release or a kept
 // version holds. The rest of the bucket is not an app's code: what people
 // uploaded (`<space>/.apps/<app eid>/blobs/`), the registry packages apps
-// depend on (`__packages/`, shared.ts), and the objects under `git/`
+// depend on (`__packages/`, @yaks/platform/package-files), and the objects under `git/`
 // (packages/platform/git-objects.ts), which name the same bytes again.
 //
 // It reads production and never writes to it, through R2's S3 endpoint: the

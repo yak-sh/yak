@@ -71,13 +71,13 @@ import { configured } from '@yaks/platform/app-worker-config'
 import { testPaths } from '@yaks/platform/app-tests'
 import { retirementLetter } from './durable-retirement.ts'
 import { type Config, sourceOf } from '@yaks/platform/app-worker-config'
+import { compiled } from './esbuild.ts'
 import {
   type Compiled,
-  compiled,
   hashedRelease,
   hashing,
   leftover,
-} from './esbuild.ts'
+} from '@yaks/platform/app-compiler'
 import { bindings, boundOf } from './bindings.ts'
 import { bindingLines } from '@yaks/platform/app-worker-deploy'
 import {
@@ -2556,7 +2556,7 @@ export let recompileRelease = async (
   // and recorded it, so every later page asked again (T-2720). It waits for a
   // page served once the toolkit here is the new one.
   if (behind) {
-    let { stale } = await import('./toolkit.ts')
+    let { stale } = await import('@yaks/platform/compiler-toolkit')
     if (!await stale(ctx.env, current.source!)) return
   }
   let live = current.version

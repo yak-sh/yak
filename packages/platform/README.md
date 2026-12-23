@@ -974,6 +974,12 @@ the runtime's bindings and compiled WebAssembly.
 - `./outbound`: `outbounds(host)` makes an app's calls to outside services over
   the directory and connections its host lends: the two ways in (a Worker's own
   fetch, a page's `./api/fetch`) and the one way out, through @yaks/egress.
+- `./app-compiler`: what a deploy compiles, over the `ESBUILD` binding:
+  `hashedRelease` makes an app's scripts modules of their own, and
+  `compiled(count)` and `compileEntry(count)` bundle, handing `count` the
+  seconds to put on the space. `./compiler-toolkit` says which toolkit a release
+  was compiled with and whether it is behind. `./package-files` serves the
+  modules compiles share, kept by `./shared-files`.
 - `./compiler-shelf`: `shelf(sql)` keeps what the compiler's container fetched
   and built in a Durable Object's SQLite, and `shelving(keeper)` is the door the
   container reaches it by.

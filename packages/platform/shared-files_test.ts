@@ -3,10 +3,9 @@ import { assertRejects } from '@std/assert'
 import { bucketObjects, rangedOpen } from '@yaks/blob'
 import { memoryBucket } from '@yaks/blob/memory'
 import { keepShared, openShared } from './shared-files.ts'
-import { writeResources } from './esbuild.ts'
-import { fetch } from './shared.ts'
-import { r2RawObjects } from '@yaks/platform/bucket'
-import type { Env } from './env.ts'
+import { writeResources } from './app-compiler.ts'
+import { fetch } from './package-files.ts'
+import { r2RawObjects } from './bucket.ts'
 
 let root = `__packages/${'a'.repeat(64)}/`
 let files = Object.fromEntries(
@@ -69,7 +68,7 @@ test('a failed group write leaves no completion and the next deploy retries', as
   equal(!!await openShared(failing, root + 'chunk-0.js'), true)
 })
 
-let env = { BLOBS: b.bucket } as unknown as Env
+let env = { BLOBS: b.bucket }
 let asked = (path: string, init?: RequestInit) =>
   fetch(new Request(`https://yaks.app/${root}${path}`, init), env)
 

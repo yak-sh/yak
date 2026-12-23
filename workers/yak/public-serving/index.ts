@@ -357,7 +357,7 @@ let fileHost = (
       if (seen.size > 512) seen.delete(seen.keys().next().value!)
       background(
         inFlight(seen, source, async () => {
-          let { stale } = await import('../toolkit.ts')
+          let { stale } = await import('@yaks/platform/compiler-toolkit')
           if (await stale(env, source)) {
             await legacy.refresh(app.eid, source)
           } else {

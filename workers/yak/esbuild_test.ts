@@ -1,5 +1,5 @@
 // The deploy's compile step through app_deploy and the door that serves the
-// app (esbuild.ts): what is asked of the compiler, what serves after, and what
+// app (@yaks/platform/app-compiler): what is asked of the compiler, what serves after, and what
 // a refusal leaves standing. The compiler is yak-esbuild behind a binding, a
 // Worker in front of a container, so here it is a stand-in answering what the
 // test says it compiled; @yaks/esbuild's own tests hold the plan and the
@@ -29,14 +29,9 @@ import {
 } from '@yaks/esbuild/file'
 import { unheard } from '@yaks/graph/errors'
 import * as ui from '@yaks/ui/ui'
-import type { Catalog } from '../../packages/esbuild/platform.ts'
+import type { Catalog } from '@yaks/esbuild'
 import { unexported } from '../../packages/esbuild/shared.ts'
-import {
-  DIGEST,
-  PACKED_BY,
-  sealed,
-  UNKNOWN,
-} from '../../packages/esbuild/container.ts'
+import { DIGEST, PACKED_BY, sealed, UNKNOWN } from '@yaks/esbuild/container'
 import { Unsent } from '@yaks/host/senders'
 import { CallError } from '@yaks/tools/errors'
 import * as apps from './apps.ts'
@@ -49,7 +44,7 @@ import {
   pagePack,
   toolkitCompiled,
   writeResources,
-} from './esbuild.ts'
+} from '@yaks/platform/app-compiler'
 import {
   compiledModules,
   type Hashed,
@@ -477,7 +472,7 @@ test('a changed lock or previously plain script replans a release', async () => 
 })
 
 // A page served from a release whose toolkit has moved on has the release
-// made again, as itself, by the toolkit serving it now (toolkit.ts).
+// made again, as itself, by the toolkit serving it now (@yaks/platform/compiler-toolkit).
 let remakes = await (async () => {
   let n = 0
   await using s = await scenario((ask) => ({

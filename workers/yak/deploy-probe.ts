@@ -1,7 +1,7 @@
 // A deployment's Store boundary accepts the app's empty declaration. Tests
 // about vocabulary or saved rows use directory-probe's app Stores instead.
 import { assertEquals } from '@std/assert'
-import type { Catalog } from '../../packages/esbuild/platform.ts'
+import type { Catalog } from '@yaks/esbuild'
 import { toolkits } from '@yaks/esbuild'
 import type { Env } from './env.ts'
 import { operators } from './operator-service-probe.ts'

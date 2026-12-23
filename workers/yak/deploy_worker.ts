@@ -27,7 +27,7 @@ import {
   type Read,
   WRAPPER,
 } from '@yaks/platform/app-worker-config'
-import type { Compiled } from './esbuild.ts'
+import type { Compiled } from '@yaks/platform/app-compiler'
 import { meta } from './speaks.ts'
 import { connectedEnv } from './connections.ts'
 import { retirementRequested } from './durable-retirement.ts'

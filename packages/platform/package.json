@@ -681,7 +681,11 @@
     "./browser-render": "./browser-render.ts",
     "./browser-testing": "./browser-testing.ts",
     "./outbound": "./outbound.ts",
-    "./compiler-shelf": "./compiler-shelf.ts"
+    "./compiler-shelf": "./compiler-shelf.ts",
+    "./app-compiler": "./app-compiler.ts",
+    "./compiler-toolkit": "./compiler-toolkit.ts",
+    "./package-files": "./package-files.ts",
+    "./shared-files": "./shared-files.ts"
   },
   "runs": {
     "./operator-chat": [

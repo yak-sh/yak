@@ -14,7 +14,9 @@
     "./scripts": "./scripts.ts",
     "./pack": "./pack.ts",
     "./resolve": "./resolve.ts",
-    "./dependencies": "./dependencies.ts"
+    "./dependencies": "./dependencies.ts",
+    "./container": "./container.ts",
+    "./forward": "./forward.ts"
   },
   "license": "Apache-2.0",
   "description": "Compiles an app's TypeScript and npm imports: the module graph of its files, what a deploy must compile, and the compile itself with native esbuild, which yaks.app runs in a container.",

@@ -8,7 +8,7 @@
 //
 // The subscription reports failures, and when the build uploaded the serving
 // kernel, warms recently used app Stores, compiles the toolkit packages its
-// catalog names that nobody has compiled yet (esbuild.ts `toolkitCompiled`),
+// catalog names that nobody has compiled yet (@yaks/platform/app-compiler `toolkitCompiled`),
 // and takes the apex's pages the old kernel drew out of Site's cache, which
 // keeps them a day (@yaks/platform/kept `APEX`). Reading the directory's current rows works
 // while its object is still serving the previous code.
@@ -39,7 +39,7 @@ import {
 } from '@yaks/cloudflare/builds'
 import { purge } from '@yaks/workerd/purge'
 import { SITE_TAG } from '@yaks/platform/kept'
-import { toolkitCompiled } from './esbuild.ts'
+import { toolkitCompiled } from '@yaks/platform/app-compiler'
 
 /** The part of a Workers Builds event this reads. */
 export type Built = {

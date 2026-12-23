@@ -403,7 +403,7 @@ let MANIFEST = new Set([
   '/worker.ts',
   '/wrangler.jsonc',
   '/wrangler.json',
-  // What app_deploy installs from and pins (workers/yak esbuild.ts).
+  // What app_deploy installs from and pins (app-compiler.ts).
   '/package.json',
   '/package-lock.json',
   // Either format of a declaration (./manifest.ts `VOCABS`): a `.yml` is the

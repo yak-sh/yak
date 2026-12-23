@@ -64,7 +64,8 @@ export type Container = {
   monitor(): Promise<void>
 }
 
-let pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
+let pause = (ms: number): Promise<void> =>
+  new Promise<void>((done) => setTimeout(done, ms))
 let message = (e: unknown) => e instanceof Error ? e.message : String(e)
 
 let exitCode = async (container: Container) => {
@@ -98,10 +99,12 @@ let failure = async (container: Container, error: unknown) => {
  * coming: a job sent while it starts waits for the same start. */
 export let compiler = (
   container: Container,
-  now = Date.now,
-  wait = pause,
+  now: () => number = Date.now,
+  wait: (ms: number) => Promise<void> = pause,
   shelf?: Door,
-) => {
+): ((request: Request) => Promise<Response>) & {
+  warm: () => Promise<void>
+} => {
   let prepared = false
   let opening: Promise<number | undefined> | undefined
 

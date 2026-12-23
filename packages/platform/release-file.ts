@@ -136,7 +136,7 @@ export let releaseFile = async (
   let type = mimeOf(key)
   let resource = path.startsWith('/__packages/')
   // A compiled page script is kept by its source's path from the app's root
-  // (esbuild.ts), whatever folder is served.
+  // (app-compiler.ts), whatever folder is served.
   let built = script.test(key)
     ? `${prefix}/${BUILT}${key.slice(prefix.length + 1)}`
     : resource
@@ -156,7 +156,7 @@ export let releaseFile = async (
     })
   }
   // A page script the deploy compiled serves in its source's place, as
-  // JavaScript whatever its extension (esbuild.ts): `<script type="module"
+  // JavaScript whatever its extension (app-compiler.ts): `<script type="module"
   // src="main.ts">` gets main.ts compiled. Asked for beside the source, in the
   // same round trip. One read, not a stat and then a read (T-33176): the
   // bucket is a round trip away.

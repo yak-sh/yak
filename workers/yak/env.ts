@@ -468,7 +468,7 @@ export type Env = AdSettings & AiBindings & {
   }
   // yak-esbuild, whose container compiles an app's TypeScript and npm imports
   // at deploy, and which strips TypeScript to JavaScript for the module walk
-  // and code mode, so sucrase is in its upload and not this one (esbuild.ts
+  // and code mode, so sucrase is in its upload and not this one (@yaks/platform/app-compiler
   // `stripping`). Its `warm` wakes the compiler ahead of a compile its
   // caller knows is coming. Absent in a test run and the workerd probes.
   ESBUILD?: Fetcher & {

@@ -54,7 +54,7 @@ import {
 import type { Env, Fetcher } from './env.ts'
 import { drawn } from '@yaks/platform/raster'
 import type { Config } from '@yaks/platform/app-worker-config'
-import * as shared from './shared.ts'
+import * as shared from '@yaks/platform/package-files'
 import { inFlight } from '@yaks/workerd/shared'
 import { system } from '@yaks/fp'
 import {
