@@ -75,7 +75,13 @@ import { choiceOf } from './domain-renewal.ts'
 import { vouched, type Who } from './session.ts'
 import { readMail } from './domain-mail.ts'
 import { dnsHostOf } from '@yaks/domains/dns-hosts'
-import { elsewhere, leaveBe, lineOf, onlyForwards } from '@yaks/domains/setup'
+import {
+  elsewhere,
+  leaveBe,
+  lineOf,
+  mailPurposeOf,
+  onlyForwards,
+} from '@yaks/domains/setup'
 import {
   answered,
   doh,
@@ -702,7 +708,11 @@ let statusOf = async (
       ...(apex(host.name) && r.name == host.name ? { bare: true } : {}),
     }))
   let mailed = mail && !ready(mail)
-    ? mail.records.map((r) => ({ ...r, mail: true }))
+    ? mail.records.map((r) => ({
+      ...r,
+      mail: true,
+      purpose: mailPurposeOf(hostApex(env), host.mail!.name, r.type),
+    }))
     : []
   let unmailed = mail && !ready(mail) && !mail.records.length && host.mail
     ? `Mail at ${host.mail.name} is being set up; the records it needs appear here when they are ready.`

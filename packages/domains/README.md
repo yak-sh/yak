@@ -323,6 +323,10 @@ equal(mailChoices({ domain: 'ada.com', zone: 'ada.com', email: false }), [
   person adds is for. A TXT record lets `platform` confirm that the person
   controls `name`; any other makes `name` show the person's site on `platform`.
   The setup step names each record by it, in place of its type and name.
+- `mailPurposeOf(platform, domain, type)`: the same for a record a mail domain
+  needs. An MX carries mail through `platform`, a TXT lets other mail servers
+  check it, and any other record routes part of that mail through `platform`.
+  Read from the type alone, so it holds whichever provider carries the domain.
 - `lineOf(platform, name, record, now?)`: a record's line: what it is for, or,
   where its name points somewhere else (`now`), the change to make, naming what
   it holds now.

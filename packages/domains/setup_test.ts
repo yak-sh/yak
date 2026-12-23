@@ -9,6 +9,7 @@ import {
   lineOf,
   lookedUp,
   mailChoices,
+  mailPurposeOf,
   onlyForwards,
   planned,
   purposeOf,
@@ -30,6 +31,21 @@ test('each record says what it is for, in one plain sentence', () => {
   equal(
     purposeOf('yaks.app', 'www.ada.com', 'TXT'),
     'Lets yaks.app confirm that you control www.ada.com.',
+  )
+})
+
+test('each mail record says what it is for, whatever carries the domain', () => {
+  equal(
+    mailPurposeOf('yaks.app', 'mail.ada.com', 'MX'),
+    'Carries mail to and from mail.ada.com through yaks.app.',
+  )
+  equal(
+    mailPurposeOf('yaks.app', 'mail.ada.com', 'TXT'),
+    'Lets other mail servers check that mail from mail.ada.com is really from yaks.app.',
+  )
+  equal(
+    mailPurposeOf('yaks.app', 'mail.ada.com', 'CNAME'),
+    'Routes part of the mail for mail.ada.com through yaks.app.',
   )
 })
 
