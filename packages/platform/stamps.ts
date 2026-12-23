@@ -1,6 +1,6 @@
 import { time } from '@yaks/ui/parts'
 import type { H } from '@yaks/render'
-import { agentName } from '@yaks/platform/instrument'
+import { agentName } from './instrument.ts'
 import { calledOf } from './operator-name.ts'
 // A stamp as a person reads it: when, and who (T-151161). Every page of
 // yaks.app and /admin that shows one says it through `stamped`, with the names
@@ -33,14 +33,14 @@ export let stampOf = (c: unknown): Stamp | null =>
     : null
 
 /** What to call a person, from their row. */
-export let personName = (b: Record<string, unknown>) =>
+export let personName = (b: Record<string, unknown>): string =>
   str((b.doc as Comp)?.title) ||
   str((b.email as Comp)?.address).split('@')[0] ||
   str((b.phone as Comp)?.number) ||
   `Person #${(b.entity as Comp)?.num ?? '?'}`
 
 /** The persons the agents among `rows` write for, whose names theirs need. */
-export let principals = (rows: Row[]) =>
+export let principals = (rows: Row[]): string[] =>
   rows.flatMap((r) => idOf((r.acts_for as Comp)?.person) ?? [])
 
 /**
@@ -69,7 +69,8 @@ export let principals = (rows: Row[]) =>
 export let writerName = <R extends Row>(
   r: R,
   person: (r: R) => string = personName,
-) => r.acts_for ? agentName(r) ?? 'an agent' : r.space ? calledOf(r) : person(r)
+): string =>
+  r.acts_for ? agentName(r) ?? 'an agent' : r.space ? calledOf(r) : person(r)
 
 /** What each writer row is called ({@link writerName}), by its eid. */
 export let writers = (rows: Row[]): Map<string, string> =>

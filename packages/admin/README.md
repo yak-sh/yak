@@ -960,6 +960,7 @@ yak admin app-icons --queue --as admin@bot.yak.sh
 | `@yaks/admin/graph`   | `keepers`: the `worker` keeper                                                       |
 | `@yaks/admin/routes`  | `GET /bot/work`                                                                      |
 | `@yaks/admin/watched` | `WATCHED`                                                                            |
+| `@yaks/admin/action`  | `audit` and `recorded`, which write an `admin_action`                                |
 
 ## Limits
 

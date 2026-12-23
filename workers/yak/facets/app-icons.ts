@@ -1,6 +1,6 @@
 import type { Handlers } from '@yaks/effects'
 import type { Directory, OnOffer } from '../directory.ts'
-import { stamp } from '../directory.ts'
+import { stamp, stamping } from '../directory.ts'
 import type { Env } from '../env.ts'
 import type { Stored } from '../graph.ts'
 import { hasInstallArtwork } from '../installed-icons.ts'
@@ -17,7 +17,7 @@ import {
   type IconApp,
   type IconPage,
 } from '@yaks/platform/app-icon'
-import { audit } from '../admin-action.ts'
+import { audit } from '@yaks/admin/action'
 import type { Who } from '../session.ts'
 import { singleFlight } from '@yaks/fp'
 
@@ -129,7 +129,7 @@ export let appIcons = async (
         status: 503,
       })
     }
-    await audit(env, who, {
+    await audit(stamping(env), who, {
       operation: 'app icon backfill',
       target: after || undefined,
     })

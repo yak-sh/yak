@@ -3,14 +3,15 @@
 // parts, each a row for a `Rows` list, drawn into its pages as nodes; the admin's directory rows are
 // portable renderers, drawn as markup (admin.ts).
 
-import type { AppAround, Stamp, Writers } from '@yaks/platform/app-tile'
+import type { AppAround } from '@yaks/platform/app-tile'
+import type { Stamp, Writers } from '@yaks/platform/stamps'
 import { render as markup } from '@yaks/html'
 import { type Bundle, type Context, define } from '@yaks/render'
 import type { SpacePage } from '../pages.ts'
 import { platformVocab } from '../vocab.ts'
 import { once } from '@yaks/fp'
 import { app, appTile } from '@yaks/platform/app-tile'
-import { directory } from './directory.ts'
+import { directory } from '@yaks/platform/directory-view'
 
 export let registry = define([app])
 let rows = define(directory)

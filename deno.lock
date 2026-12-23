@@ -3696,6 +3696,7 @@
             "npm:@yaks/tools@0.2.43",
             "npm:@yaks/tracker@0.2.43",
             "npm:@yaks/vocab@0.2.43",
+            "npm:@yaks/workerd@0.2.43",
             "npm:node-diff3@4.0.0"
           ]
         }

@@ -18,7 +18,7 @@
 // `rename` and `trash`, the dialogs that rename it and move it to the trash
 // on this page; `visits`, where its visits are
 // counted; `made` and `deployed`, when it was made and last deployed, and by
-// whom; `writers`, what each writer is called (workers/yak stamps.ts), and `me`, the
+// whom; `writers`, what each writer is called (./stamps.ts), and `me`, the
 // person looking; and `gallery`, how it stands with the gallery, said only to
 // its owner.
 
@@ -49,12 +49,7 @@ import Lock from 'lucide/dist/esm/icons/lock.mjs'
 import Pencil from 'lucide/dist/esm/icons/pencil.mjs'
 import { appMarkImage, appWarmAt, type MarkedApp } from './routes.ts'
 import { appActions, type AppAround, appMenuId } from './app-actions.ts'
-
-/** When something was written, and by whom. */
-export type Stamp = { at: string; by: string | null }
-
-/** What each writer is called, by eid. */
-export type Writers = ReadonlyMap<string, string>
+import type { Stamp, Writers } from './stamps.ts'
 
 // Who may use an app, as a glyph and the words its tooltip says.
 let ACCESS = {

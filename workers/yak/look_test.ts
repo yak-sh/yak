@@ -1,7 +1,7 @@
 import { equal, test } from '@yaks/testing'
 import { verify } from '@yaks/platform/token'
 import { type LookDirectory, lookFor } from './look.ts'
-import type { Action } from './admin-action.ts'
+import type { Action } from '@yaks/admin/action'
 import type { Env } from './env.ts'
 
 let ADMIN = crypto.randomUUID(), JEFF = crypto.randomUUID()
@@ -21,10 +21,11 @@ let dir = (owners = [ADMIN, JEFF, BOT]) =>
   }) as unknown as LookDirectory
 
 let records: Action[] = []
-let record = (wrote: boolean) => (_env: Env, _who: unknown, a: Action) => {
-  records.push(a)
-  return Promise.resolve(wrote)
-}
+let record =
+  (wrote: boolean) => (_write: unknown, _who: unknown, a: Action) => {
+    records.push(a)
+    return Promise.resolve(wrote)
+  }
 
 test('the admin bot looks as the platform owner, recorded before it is sealed', async () => {
   records = []

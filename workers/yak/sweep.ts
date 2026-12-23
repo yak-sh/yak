@@ -1,4 +1,4 @@
-import { audit } from './admin-action.ts'
+import { audit } from '@yaks/admin/action'
 import { door as confirmationDoor } from './confirm.ts'
 // The mover's sweep door (mover.ts, D-45640): every store the platform has,
 // and one store at a time asked to rehearse its rules or to move what it owes.
@@ -44,7 +44,7 @@ import { door as confirmationDoor } from './confirm.ts'
 // page goes straight to the object, which answers only a
 // table its file holds.
 import * as dirPart from './directory.ts'
-import { appStore, directory, storeName } from './directory.ts'
+import { appStore, directory, stamping, storeName } from './directory.ts'
 import { mode } from '@yaks/member'
 import { GIT_STORE } from '@yaks/platform/door'
 import { storeOf } from './speaks.ts'
@@ -286,7 +286,9 @@ let copying = async (
   // A copy of a space is one act, recorded at its plan, as graves records
   // only its first page: a sweep takes a page per 2,000 rows, and a record a
   // page wrote tens of thousands of entities to the directory in an hour.
-  if (plan) await audit(env, who, { operation: 'operator_copy', space })
+  if (plan) {
+    await audit(stamping(env), who, { operation: 'operator_copy', space })
+  }
   // A page is a read: it is taken whole inside the retry that asked it, so a
   // body cut off on its way from the object is asked again, and the answer
   // leaves with its length, never as a stream that can end early behind a 200
@@ -318,7 +320,10 @@ let graphing = async (
   if (!space) return json(404, 'no_space', `no space is ${slug || '(nothing)'}`)
   let asked = await req.json() as Graphed
   if (asked.bundles && !asked.check) {
-    await audit(env, who, { operation: 'operator_apply', space: space.eid })
+    await audit(stamping(env), who, {
+      operation: 'operator_apply',
+      space: space.eid,
+    })
   }
   let body = JSON.stringify({ ...asked, by: who.person })
   return await builderOf(env, space.eid)(
@@ -394,7 +399,9 @@ let buried = async (req: Request, env: Env, who: Who): Promise<Response> => {
       trash: (eids, page) => dir.trash!(eids, page),
     }, window)
     // A walk is recorded once, at its first page.
-    if (window.after == null) await audit(env, who, { operation: 'graves' })
+    if (window.after == null) {
+      await audit(stamping(env), who, { operation: 'graves' })
+    }
     return Response.json(page, {
       headers: { 'cache-control': 'private, no-store' },
     })
@@ -426,7 +433,7 @@ let using = async (
   if (!space || !app) {
     return json(404, 'no_app', `no app is ${at || '(nothing)'}`)
   }
-  await audit(env, who, {
+  await audit(stamping(env), who, {
     operation: 'uses',
     space: space.eid,
     target: app.eid,
@@ -545,7 +552,7 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
     return json(404, 'no_store', `no store is named ${name || '(nothing)'}`)
   }
   let rehearse = url.searchParams.get('rehearse') == '1'
-  await audit(env, who, { operation: 'move', store: name, rehearse })
+  await audit(stamping(env), who, { operation: 'move', store: name, rehearse })
   let store = storeOf(env.STORE, name)
   return rehearse
     ? await rehearsal(

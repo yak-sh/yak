@@ -1,6 +1,7 @@
 // The kernel's door to a space's Builder, the object its Operator runs in:
 // its request protocol, independent of the Durable Object itself.
-import { audit } from './admin-action.ts'
+import { audit } from '@yaks/admin/action'
+import { stamping } from './directory.ts'
 import { jittered, retried } from '@yaks/durable-object/resets'
 import { type Level, level } from '@yaks/member'
 import {
@@ -454,7 +455,7 @@ export let operatorDoor = async (
   if (who.administrative && ['read', 'work', 'conversation'].includes(path)) {
     let asked = (args ?? {}) as { task?: string; open?: string }
     let target = asked.task || asked.open
-    await audit(env, who, {
+    await audit(stamping(env), who, {
       operation: `operator_${path}`,
       space: space.eid,
       ...target ? { target } : {},

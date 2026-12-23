@@ -11,7 +11,8 @@
     "./effects": "./effects.ts",
     "./tools": "./tools.ts",
     "./service": "./service.ts",
-    "./watched": "./watched.ts"
+    "./watched": "./watched.ts",
+    "./action": "./action.ts"
   },
   "description": "Platform operations on yaks.app as a selected connection: sign-in links, fee, stores, deploys, logs, rollback and revert. Unpublished: installed into the box's own yak.",
   "dependencies": {
@@ -40,6 +41,7 @@
     "@yaks/tools": "0.2.43",
     "@yaks/tracker": "0.2.43",
     "@yaks/vocab": "0.2.43",
+    "@yaks/workerd": "0.2.43",
     "node-diff3": "4.0.0"
   },
   "devDependencies": {

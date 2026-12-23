@@ -68,7 +68,7 @@ import {
 } from '@yaks/platform/regional-route'
 import type { Row as WhereaboutsRow } from '@yaks/notify/whereabouts'
 import { christened, named, pick } from '@yaks/persona/name'
-import { calledOf } from './operator-name.ts'
+import { calledOf } from '@yaks/platform/operator-name'
 import type { Door as Entry } from './arrival.ts'
 import type { RecordedReferral as Referral } from '@yaks/platform/referral'
 export type { RecordedReferral as Referral } from '@yaks/platform/referral'
@@ -213,7 +213,7 @@ import type { Texting } from './operator-texts.ts'
 import type { Alerting } from '@yaks/notify/alerts'
 import type { Gone, Target } from '@yaks/push'
 import type { Row as GrantRow } from './grant-rows.ts'
-import { principals, type Stamp, stampOf, writers } from './stamps.ts'
+import { principals, type Stamp, stampOf, writers } from '@yaks/platform/stamps'
 import { agentName, instrumentEid } from '@yaks/platform/instrument'
 import { type Id, idOf, unnamed } from '@yaks/platform/listing'
 import type { Payment } from '@yaks/platform/plan-payment'
@@ -1333,6 +1333,14 @@ export let stamp = async (
   cleared(metaStore(env))
   return applied
 }
+
+/** {@link stamp} with its directory given, as a package that writes there
+ * takes it (@yaks/admin/action `Write`). */
+export let stamping = (env: { STORE: Namespace }) =>
+(
+  mutation: { entities: Bundle[] },
+  opts: { stamp?: boolean; actor?: Actor } = {},
+) => stamp(env, mutation, opts)
 
 // `stamp` for rows that each stand alone, like the meter's readings, a page
 // at a time (`PAGED`): each page is a write of its own, and the requests

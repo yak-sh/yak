@@ -1012,7 +1012,8 @@ module that draws them and a `-browser` module that runs it in the browser.
   `invite-binding`, `invite-browser`, `settings-drafts`,
   `settings-drafts-browser`, `credential-drafts`, `credential-draft-move`,
   `passkeys`, `passkey-browser`, `consent`.
-- Administration: `admin-nav`, `admin-visits`, `admin-visits-view`.
+- Administration: `admin-nav`, `admin-visits`, `admin-visits-view`,
+  `directory-view`, `stamps`, `operator-name`.
 - Updates and tasks: `views` (yaks.app's own cards and where cards lead, over
   `@yaks/dashboard/updates-view`), `updates-across` (a person's Updates read and
   answered across their spaces, through a `Desk` the host hands in),

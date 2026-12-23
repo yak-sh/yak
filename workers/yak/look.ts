@@ -17,8 +17,8 @@ import { apex } from '@yaks/platform/host'
 import { ADMIN, HANDOFF, hostOf, LOGOUT, MANAGE } from '@yaks/platform/routes'
 import { SLUG } from '@yaks/platform/names'
 import { sign } from '@yaks/platform/token'
-import { recorded } from './admin-action.ts'
-import type { Directory } from './directory.ts'
+import { recorded } from '@yaks/admin/action'
+import { type Directory, stamping } from './directory.ts'
 import type { Env } from './env.ts'
 
 /** What a look asks of the directory. */
@@ -56,7 +56,7 @@ export let lookFor = async (
   if (by != await dir.personAt(ADMIN_BOT)) return null
   let person = await lookedAt(dir)
   if (!person || !env.SESSION_SECRET) return null
-  let wrote = await record(env, { person: by, role: 'owner' }, {
+  let wrote = await record(stamping(env), { person: by }, {
     operation: 'look',
     target: person,
   })

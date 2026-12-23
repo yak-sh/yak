@@ -12,7 +12,7 @@ import { parse } from '@yaks/query'
 import { NAMES as NAMED } from '@yaks/ui/navigate'
 import { type Days, sparkline } from '@yaks/ui/chart'
 import type { Child, Context, H, Renderer } from '@yaks/render'
-import { compedSpace, NAMES } from '@yaks/platform/plans'
+import { compedSpace, NAMES } from './plans.ts'
 import { drawRows, time } from '@yaks/ui/parts'
 import {
   personName,
@@ -20,9 +20,9 @@ import {
   stamped as saying,
   stampOf,
   type Writers,
-} from '../stamps.ts'
+} from './stamps.ts'
 import { size } from '@yaks/fp'
-import { count, dollars } from '@yaks/platform/standing'
+import { count, dollars } from './standing.ts'
 
 /** What one row uses, as the page counted it. */
 export type Uses = {
@@ -488,7 +488,8 @@ let appPage: Renderer = {
   },
 }
 
-export let directory = [
+/** Every renderer of a directory row, for the admin's registry. */
+export let directory: Renderer[] = [
   person,
   space,
   app,

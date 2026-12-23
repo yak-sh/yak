@@ -49,7 +49,7 @@ import { detailRow, linkedRow, listCard } from '@yaks/platform/page-parts'
 // kept on the rows as the app changes (used.ts, usage.ts), so no store, tracker
 // or analytics read waits under a list.
 //
-// The rows and pages are drawn by the worker's registry (render/directory.ts);
+// The rows and pages are drawn by the worker's registry (@yaks/platform/directory-view);
 // this file counts what each uses and draws the desk around them.
 //
 // A space's page opens on its Operator's conversations, every person's, each
@@ -75,6 +75,7 @@ import {
   type Row,
   SPACE_PARTS,
   spaceOf,
+  stamping,
   testIs,
 } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
@@ -95,10 +96,15 @@ import {
 } from '@yaks/platform/budget'
 import { DAILY, opened, PER_BUILD, PER_SOURCE } from './newcomer.ts'
 import { sessionAt, type Who } from './session.ts'
-import { recorded } from './admin-action.ts'
+import { recorded } from '@yaks/admin/action'
 import { drawn } from './render/mod.ts'
-import { type Ref, type Uses } from './render/directory.ts'
-import { personName, stampOf, type Writers, writers } from './stamps.ts'
+import { type Ref, type Uses } from '@yaks/platform/directory-view'
+import {
+  personName,
+  stampOf,
+  type Writers,
+  writers,
+} from '@yaks/platform/stamps'
 import {
   createElement as h,
   Fragment,
@@ -2483,7 +2489,9 @@ let inspectConnections = async (
   let { space } = seat
   let operation = 'connections_inspect'
   let action = { operation, space: space.eid, target: person }
-  if (!await recorded(env, who, action)) return oops(env, undefined, true)
+  if (!await recorded(stamping(env), who, action)) {
+    return oops(env, undefined, true)
+  }
   let [{ desk }, { connectionsRow }, { pickable }] = await Promise.all([
     import('./desk-pages.ts'),
     import('./connections.ts'),

@@ -1,26 +1,20 @@
 import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
-import { audit, recorded } from './admin-action.ts'
 import { within } from '@yaks/workerd/defects'
-import type { Env } from './env.ts'
+import { audit, recorded } from './action.ts'
 
 let reports: Bundle[][] = []
 let env = {
-  STORE: {
-    idFromName: (name: string) => name,
-    get: () => ({
-      fetch: () => Promise.reject(Error('audit storage unavailable')),
-    }),
-  },
   ERRORS: {
     send: (rows: Bundle[]) => Promise.resolve(void reports.push(rows)),
   },
-} as unknown as Env
+} as unknown as Parameters<typeof within>[0]
+let down = () => Promise.reject(Error('audit storage unavailable'))
 
 test('an audit outage reports its cause and lets the action continue', async () => {
   let continued = false
   await within(env, { request: 'admin audit proof' }, async () => {
-    await audit(env, { person: crypto.randomUUID(), role: 'owner' }, {
+    await audit(down, { person: crypto.randomUUID() }, {
       operation: 'move',
       store: 'checks/notes',
     })
@@ -36,9 +30,11 @@ test('an audit outage reports its cause and lets the action continue', async () 
   )
 })
 
-test('a read that must be recorded learns the record failed', async () => {
-  let who = { person: crypto.randomUUID(), role: 'owner' as const }
+test('a read that must be recorded learns whether the record was written', async () => {
+  let who = { person: crypto.randomUUID() }
+  let action = { operation: 'connections_inspect' }
   await within(env, { request: 'admin audit proof' }, async () => {
-    equal(await recorded(env, who, { operation: 'connections_inspect' }), false)
+    equal(await recorded(down, who, action), false)
+    equal(await recorded(() => Promise.resolve(), who, action), true)
   })
 })

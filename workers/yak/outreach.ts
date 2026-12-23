@@ -13,7 +13,7 @@ import type { Facts } from '@yaks/platform/outreach'
 import { BOT } from '@yaks/platform/bots'
 import { type Census, fieldsOf, TILES, uses } from './admin.ts'
 import { idOf, spaceOf } from './directory.ts'
-import { calledOf } from './operator-name.ts'
+import { calledOf } from '@yaks/platform/operator-name'
 
 let str = (v: unknown) => typeof v == 'string' ? v : ''
 

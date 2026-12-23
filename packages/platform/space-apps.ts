@@ -19,7 +19,7 @@
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import type { VocabDoc } from '@yaks/vocab'
-import type { Stamp, Writers } from './app-tile.ts'
+import type { Stamp, Writers } from './stamps.ts'
 import { refuse } from '@yaks/tools/arguments'
 import type { MarkedApp } from './routes.ts'
 import spaceAppsJson from './vocab/space-apps.vocab.json' with { type: 'json' }

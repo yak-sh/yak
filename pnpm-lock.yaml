@@ -512,6 +512,9 @@ importers:
       '@yaks/vocab':
         specifier: 0.2.43
         version: link:../vocab
+      '@yaks/workerd':
+        specifier: 0.2.43
+        version: link:../workerd
       node-diff3:
         specifier: 4.0.0
         version: 4.0.0

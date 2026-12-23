@@ -46,7 +46,7 @@ import type { Env } from './env.ts'
 import { changeNote, own, pins, same } from '@yaks/platform/versions'
 import { background, caught, failing } from '@yaks/workerd/defects'
 import { apart } from '@yaks/workerd/hops'
-import { writerName } from './stamps.ts'
+import { writerName } from '@yaks/platform/stamps'
 import { directoryPages } from '@yaks/platform/directory-pages'
 import {
   type Carried,
