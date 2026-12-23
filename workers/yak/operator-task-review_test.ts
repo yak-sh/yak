@@ -1,6 +1,7 @@
 import { equal, match, ok, test } from '@yaks/testing'
 import type { Item } from '@yaks/model'
 import { spacedAt } from '@yaks/platform/operator-root'
+import { SUMMARIES } from '@yaks/platform/operator-summary-move'
 import { ownCommits } from '@yaks/platform/operator-watches'
 import { reviewTasks, tasksChanged } from '@yaks/platform/operator-tasks'
 import { platform } from './directory-probe.ts'
@@ -58,7 +59,7 @@ await store.g.apply([{
   session: {},
   operator_session: { person, space },
 }], { trusted: true })
-let review = { g: store.g, marks: new Map<string, string>() }
+let review = { g: store.g, marks: new Map([[SUMMARIES, 'done']]) }
 spacedAt(review, space)
 await reviewTasks(
   review,
@@ -95,7 +96,7 @@ test('a task review keeps its report in the conversation without messaging the p
 })
 
 let inbox = operatorMemory()
-let state = { g: inbox.g, marks: new Map<string, string>() }
+let state = { g: inbox.g, marks: new Map([[SUMMARIES, 'done']]) }
 spacedAt(state, space)
 let at = 1, due = 0
 inbox.g.use(ownCommits((changes) => {
