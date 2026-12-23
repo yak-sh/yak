@@ -17,12 +17,12 @@ export let integrationOwnerRule: Rule = {
     if (!read) {
       throw new Error("an integration's owner is read off its connections")
     }
-    let name = (row.integration as Comp).name
-    // A name is somebody's words, which a line would have to quote, so the
-    // connections are compared here, after the read.
-    let through = read(line`.connection&*&.order=created.at`)
-      .map((b) => b.connection as Comp)
-      .filter((c) => c.integration == name)
+    // Only this integration's connections: reading them all for each row held
+    // the directory for 4 s in one rehearsal (T-9221).
+    let name = String((row.integration as Comp).name)
+    let through = read(
+      line`.connection.integration=${name}&*&.order=created.at`,
+    ).map((b) => b.connection as Comp)
     let owners = [...new Set(through.map((c) => String(c.owner)))]
     let spaces = owners.length
       ? new Set(

@@ -12,6 +12,9 @@ import { provenanceDoc } from '@yaks/provenance'
 import { connectionsDoc, integrationEid } from '@yaks/connections'
 import { integrationOwnerRule } from './integration-move.ts'
 
+// A name is somebody's words, so it may hold what a query line reads as its own.
+let ODD = `Ada's "notes", v2|(.space) & more`
+
 let vocab = loadVocab([kernelDoc, provenanceDoc, connectionsDoc, {
   $defs: {
     space: { component: true, type: 'object', properties: {} },
@@ -36,6 +39,15 @@ await g.apply([
   made('esv'),
   made('lonely'),
   made('theirs'),
+  {
+    entity: { eid: integrationEid(ODD) },
+    integration: { name: ODD, hosts: ['odd.example'] },
+  },
+  {
+    entity: { eid: 'odd-bob' },
+    connection: { integration: ODD, owner: 'bob' },
+    created: at(4),
+  },
   // A person's own came first; the oldest a space holds is ada's.
   through('esv', 'cy', 1),
   through('esv', 'bob', 3),
@@ -56,5 +68,6 @@ test('a custom integration made before owners were kept takes the space that fir
     esv: [{ owner: 'ada' }],
     lonely: [],
     theirs: [],
+    [ODD]: [{ owner: 'bob' }],
   })
 })
