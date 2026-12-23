@@ -233,7 +233,9 @@ let causeOf = (row: Row) => {
   let body = text(row.content, 'body')
   let slug = text(row.tool_refusal, 'slug')
   if (!slug) return body
-  let word = `(?<![A-Za-z0-9_-])${slug}(?![A-Za-z0-9_-])`
+  // Escaped, so a slug's own punctuation matches only itself.
+  let escaped = slug.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  let word = `(?<![A-Za-z0-9_-])${escaped}(?![A-Za-z0-9_-])`
   return body.replace(new RegExp(word, 'g'), '<space>')
 }
 
