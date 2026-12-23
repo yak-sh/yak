@@ -1872,6 +1872,7 @@ export let recounted = async (
     wrote += await recount(g, log.path, log.read, {
       session,
       signal: o.signal,
+      stream: copy?.stream?.(o.signal),
     })
   }
   return wrote

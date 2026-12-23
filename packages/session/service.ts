@@ -74,7 +74,7 @@ import {
 } from './tail.ts'
 import { sessionEid, sessionFor } from './who.ts'
 import { step, walker } from './parts.ts'
-import { archive } from './archive.ts'
+import { archive, type Chunks } from './archive.ts'
 import {
   accountRows,
   type Found,
@@ -943,12 +943,26 @@ export let recounted = async (
  */
 export let kept = async (
   o: Options = {},
-): Promise<Map<string, { path: string; read: Reader }>> =>
+): Promise<Map<string, Copy>> =>
   new Map(
     (await held(await homes(o.homes, o.find)))
-      .filter((f) => !f.parent && !f.path.endsWith('.zst'))
-      .map((f) => [f.id, { path: f.path, read: format(f) }]),
+      .filter((f) => !f.parent)
+      .map((f): [string, Copy] => [f.id, {
+        path: f.path,
+        read: format(f),
+        ...f.path.endsWith('.zst')
+          ? { stream: (signal) => archive(f.path, signal) }
+          : {},
+      }]),
   )
+
+/** A provider's copy of a thread: where it is, how its lines read, and, where
+ * the file is compressed, its text as a stream. */
+export type Copy = {
+  path: string
+  read: Reader
+  stream?: (signal?: AbortSignal) => Chunks
+}
 
 // What each request of the graph's own sessions carried (./parts.ts), walked
 // from their entries as the graph holds them, for the requests written before

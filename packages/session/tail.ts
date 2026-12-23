@@ -784,7 +784,13 @@ export let recount = async (
   g: Graph,
   path: string,
   read: Reader,
-  o: { session: Eid; person?: Eid; signal?: AbortSignal },
+  o: {
+    session: Eid
+    person?: Eid
+    signal?: AbortSignal
+    /** the log's text, where the file at `path` is compressed */
+    stream?: Chunks
+  },
 ): Promise<number> => {
   let [file] = await onDisk(g, path)
   let own = await owns(g, o.session, file.entity.eid)
@@ -840,7 +846,7 @@ export let recount = async (
     wrote += kept.flat().filter((b) => b.entry && b.ask).length
   }
   let breath = performance.now()
-  for await (let raw of records(path)) {
+  for await (let raw of records(path, o.stream)) {
     if (o.signal?.aborted) break
     if (performance.now() - breath > 50) {
       await new Promise((go) => setTimeout(go, 0))

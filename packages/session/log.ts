@@ -81,8 +81,16 @@ export let batches = async function* (
   }
 }
 
-/** A log followed from its first line, with no file held between lines. */
-export let records = async function* (path: string): AsyncGenerator<string> {
-  let t = { path, at: 0, rest: '', dec: new TextDecoder() }
-  for await (let lines of batches(t, true)) yield* lines
+/** A log followed from its first line, with no file held between lines, or
+ * read from `stream` where the file is compressed (./archive.ts). */
+export let records = async function* (
+  path: string,
+  stream?: Chunks,
+): AsyncGenerator<string> {
+  let t = { path, at: 0, rest: '', dec: new TextDecoder(), stream }
+  try {
+    for await (let lines of batches(t, true)) yield* lines
+  } finally {
+    await stream?.close()
+  }
 }
