@@ -118,6 +118,25 @@ test('saved continuations reuse a socket without changing the stored response or
   equal(socket.readyState, 3)
 })
 
+test('a socket continuation encodes its input only for the frame it sends', async () => {
+  let encoded = 0
+  let input = [{ role: 'user', content: 'continue' }]
+  let socket = new Socket((s) => s.hear(completed))
+  let api = client(() => Promise.resolve(upgrade(socket)))
+  let reply = await api.run({
+    ...ask,
+    input: {
+      toJSON: () => {
+        encoded++
+        return input
+      },
+    },
+  }, { conversation: 'chat' })
+  equal(reply.transport, 'websocket')
+  equal(socket.sent.map((frame) => frame.input), [input])
+  equal(encoded, 1)
+})
+
 test('a rejected upgrade leaves the generation to HTTP under one durable submission', async () => {
   let methods: ('upgrade' | 'post')[] = []
   let submitted = 0

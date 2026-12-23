@@ -774,7 +774,7 @@ export let transport = (options: ResponseOptions): {
           Object.entries(shaped).filter(([key]) => key != 'max_output_tokens'),
         )
         : shaped) as ResponseRequest
-      let payload = JSON.stringify(sent)
+      let payload: string | undefined
       let headers = headersOf(auth)
       headers.set('accept', 'text/event-stream')
       headers.set('content-type', 'application/json')
@@ -782,13 +782,18 @@ export let transport = (options: ResponseOptions): {
       if (endpoint == CODEX && run.conversation) {
         headers.set('session_id', run.conversation)
       }
-      return { endpoint, sent, payload, headers }
+      return {
+        endpoint,
+        sent,
+        headers,
+        body: () => payload ??= JSON.stringify(sent),
+      }
     }
     let prepared = prepare()
     let hookFailed = false
     while (true) {
       run.signal?.throwIfAborted()
-      let { endpoint, payload, headers } = prepared
+      let { endpoint, sent, headers } = prepared
 
       let socket: Awaited<ReturnType<typeof openingSocket>>
       if (
@@ -800,8 +805,11 @@ export let transport = (options: ResponseOptions): {
           socket = await openingSocket(endpoint, headers, run.signal)
         }
       }
+      // A socket encodes its own frame. Keep a serialized body only for HTTP
+      // retries, before calling the submit hook, as on the original send.
+      let payload = socket ? undefined : prepared.body()
       try {
-        if (!corrected) await run.submit?.(prepared.sent)
+        if (!corrected) await run.submit?.(sent)
         run.signal?.throwIfAborted()
       } catch (error) {
         socket?.release(true)
