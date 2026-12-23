@@ -2504,19 +2504,23 @@ export let react = async (
     }
   }
   let effort = using?.effort ?? served?.effort
-  const results = deps.resultText
-    ? new Map(
-      await Promise.all(
+  // What the turn reads beside its window answers none of the others, so they
+  // are asked together: the turn waits on the slowest, not on each in turn
+  // (bug 52444713).
+  const [results, inputs, withholds, compactCap] = await Promise.all([
+    deps.resultText
+      ? Promise.all(
         window.filter((b) => b.result).map(async (b) =>
           [b.entity.eid, await deps.resultText!(b)] as const
         ),
-      ),
-    )
-    : undefined
-  const inputs = await deps.inputText?.(entries)
+      ).then((pairs) => new Map(pairs))
+      : undefined,
+    deps.inputText?.(entries),
+    deps.withholds?.(session),
+    sized(g, 'compact_at', served, using?.provider),
+  ])
   let questions = asking && comp(asking, QUESTIONS)!.asked as Questions
   let modalities = modalitiesOf(served?.modalities)
-  let withholds = await deps.withholds?.(session)
   // Resolve media once, before admission, and project beside its source entry.
   let media: Map<Eid, Item[]> | undefined
   let dynamic: Item[]
@@ -2541,8 +2545,7 @@ export let react = async (
     output: (sending?.tokens ? Number(sending.tokens) : undefined) ??
       (Number(served?.output) || undefined),
     share: deps.compactShare?.(using, modelName) ?? deps.compactAt,
-    cap: await sized(g, 'compact_at', served, using?.provider) ??
-      COMPACT_AT,
+    cap: compactCap ?? COMPACT_AT,
   }
   let point = summarizer ? limits : undefined
   try {
