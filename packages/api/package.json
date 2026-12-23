@@ -17,7 +17,8 @@
     "./routed": "./routed.ts",
     "./log": "./log.ts",
     "./receipts": "./receipts.ts",
-    "./reached": "./reached.ts"
+    "./reached": "./reached.ts",
+    "./recall": "./recall.ts"
   },
   "license": "Apache-2.0",
   "description": "Serves graph writes, queries, and live query subscriptions through an HTTP and WebSocket request handler.",

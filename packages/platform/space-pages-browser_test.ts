@@ -1,8 +1,8 @@
-import { equal, test } from '@yaks/testing'
+import { clock, equal, test } from '@yaks/testing'
+import process from 'node:process'
 import type { Bundle } from '@yaks/graph'
 import { WriteRefused } from '@yaks/client'
-import { FakeTime } from '@std/testing/time'
-import { bindSpace, CHECKS } from './space-pages-browser.ts'
+import { bindSpace, RESTS } from './space-pages-browser.ts'
 import { SAVE_THROUGH, type SavingForm } from './page-parts.ts'
 import {
   binnedRows,
@@ -39,13 +39,14 @@ let bound = (
     answer = ok,
     posted = (_: HTMLFormElement) => Promise.resolve(Response.json({})),
     spaces = [] as SpaceChoice[],
+    time = clock(),
   } = {},
 ) => {
   let root = page(spaceView(on, { spaces }), rows)
   let g = graph(answer)
   for (let [line, kept] of lines(rows)) g.set(line, kept)
   let went: string[] = []
-  bindSpace(root, g, (to) => went.push(to), posted)
+  bindSpace(root, g, (to) => went.push(to), posted, time)
   let save = (fields: Record<string, string | string[]>) => {
     let body = new FormData()
     for (let [k, v] of Object.entries(fields)) {
@@ -62,7 +63,7 @@ let bound = (
         cancelable: true,
       }),
     )
-  return { root, g, save, submit, went }
+  return { root, g, save, submit, went, time }
 }
 let ok = (b: Bundle[]) => Promise.resolve(b)
 let said = (words: string) => (b: Bundle[]) =>
@@ -434,21 +435,48 @@ test('a domain stuck says what is wrong in a sentence', () => {
   )
 })
 
-test('while a domain sets up the page asks how far it has come, and stops once it serves', async () => {
-  using time = new FakeTime()
+// The runtime's armed timers, counted around a synchronous act to say how many
+// it armed.
+let armed = () =>
+  process.getActiveResourcesInfo().filter((r) => r == 'Timeout').length
+
+test('a page left open on a domain setting up arms no timer and writes nothing', async () => {
+  let before = armed()
+  let { g, time } = bound({ on: 'domains', rows: held({ domains: [pending] }) })
+  equal([armed() - before, time.pending()], [0, 0])
+  await time.advance(86_400_000)
+  equal(acts(g), [])
+})
+
+test('a domain that starts serving while the page is open is drawn as live', () => {
   let { root, g } = bound({ on: 'domains', rows: held({ domains: [pending] }) })
-  await time.tickAsync(CHECKS)
-  equal(acts(g), [[{ checkDomain: { space: SPACE } }]])
   g.set(
     spaceDomains(SPACE),
     domainRows(SPACE, [{ ...pending, stage: 'active', records: undefined }]),
   )
-  await time.tickAsync(CHECKS * 3)
-  equal(acts(g).length, 1)
+  equal(root.querySelector('[data-domain-stage]'), null)
   equal(
     /\b0\b/.test(root.querySelector('[data-owned-domain]')!.textContent!),
     false,
   )
+})
+
+test('the registrar is asked for what was typed, once typing rests', async () => {
+  let { root, g, time } = bound({ on: 'domains' })
+  let field = root.querySelector<HTMLInputElement>('#domain-query')!
+  let type = (value: string) => {
+    field.value = value
+    let { Event } = root.ownerDocument.defaultView!
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+  }
+  let asked = () => g.open.filter((l) => [oa, oak].includes(l))
+  let [oa, oak] = [domainOffers('oa'), domainOffers('oak')]
+  type('oa')
+  await time.advance(RESTS - 1)
+  type('oak')
+  equal(asked(), [])
+  await time.advance(RESTS)
+  equal(asked(), [oak])
 })
 
 test('a search watches the registrar’s offers for what was typed', () => {

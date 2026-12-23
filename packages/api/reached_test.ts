@@ -9,6 +9,7 @@ import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
 import { beside, computed, reached, watched } from './reached.ts'
 import { faults } from './refuse.ts'
+import { recallFrom } from './recall.ts'
 import type { Frame } from './subs.ts'
 
 let book = (eid: string) => ({ entity: { eid }, book: {} })
@@ -287,4 +288,34 @@ test('a refusal relayed from the store a watch reads is said in its words, and a
   } finally {
     off()
   }
+})
+
+test('a watch reads outside the graph as it loads, never as it is asked again', async () => {
+  let kept = new Map<string, unknown>()
+  let shelf = {
+    get: <T>(key: string) => Promise.resolve(kept.get(key) as T | undefined),
+    put: (key: string, value: unknown) => void kept.set(key, value),
+  }
+  let outside = 0
+  let books = [book('dune')]
+  let subs = reached({
+    read: async (_line, _opts, _writer, load) => {
+      await recallFrom(shelf, load)('dns', () => Promise.resolve(++outside))
+      return books
+    },
+  })
+  let sink = () => {}
+  subs.open(sink, 'a', '.book')
+  // A write while it loads shares the load's read.
+  await subs.hear()
+  books = [book('emma')]
+  await subs.hear()
+  equal(outside, 1)
+  // One reopened after its host slept draws from what was kept.
+  await subs.restore([{ sink, id: 'b', query: '.book' }])
+  await tick()
+  equal(outside, 1)
+  subs.open(sink, 'c', '.book')
+  await tick()
+  equal(outside, 2)
 })

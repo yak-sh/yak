@@ -69,6 +69,7 @@ import {
 import { background, caught } from '@yaks/workerd/defects'
 import { running } from '@yaks/platform/running'
 import { within } from '@yaks/fp'
+import { afresh, type Recall } from '@yaks/api/recall'
 import { plans } from './payments.ts'
 import { choiceOf } from './domain-renewal.ts'
 import { vouched, type Who } from './session.ts'
@@ -278,6 +279,8 @@ export let forwardsOnly = async (
 export type Look = {
   stage: HostStage
   records: Rec[]
+  /** The ownership challenge the hostname is held to after this look. */
+  verification?: Partial<Rec> | null
   held?: boolean
   ready?: boolean
   /** The attachment was gone by the time this look was kept. */
@@ -296,12 +299,25 @@ export let look = async (
 
 // How `row` stands (`look`), or null when that could
 // not be read, which the tracker hears.
-let standing = async (env: Env, row: Hostname) => {
-  try {
-    return await look(env, row)
-  } catch (e) {
-    return report(e, 'read domain provisioning', row.name)
-  }
+let standing = async (
+  env: Env,
+  row: Hostname,
+  recall: Recall = afresh,
+): Promise<(Look & { forwards?: boolean }) | null> => {
+  // What a look is about: the row's stage and the challenge it is held to.
+  let about = (stage: string | null, held?: Partial<Rec> | null) =>
+    `${stage} ${held?.value}`
+  let is = about(row.stage, row.verification)
+  let [was, now] = await recall(`look:${row.eid}`, async () =>
+    [
+      is,
+      await look(env, row)
+        .catch((e) => report(e, 'read domain provisioning', row.name)),
+    ] as const)
+  if (is == was || now && is == about(now.stage, now.verification)) return now
+  // The sweep, a visitor or an agent has moved the row since that look, which
+  // says nothing of it now: it is drawn from what the row says.
+  return row.stage == 'active' ? { stage: row.stage, records: [] } : null
 }
 
 // The records a person adds for `row`: as it stands, or as the row keeps them
@@ -330,6 +346,7 @@ export let pointings = async (
   space: Space,
   eids: string[],
   zoned: Map<string, Glanced> = new Map(),
+  recall: Recall = afresh,
 ): Promise<Map<string, Pointing>> => {
   let rows = (await dir.hosts(space)).filter((h) => !h.trashed && h.serves)
   let waiting = rows.filter((h) => eids.includes(h.eid))
@@ -355,7 +372,7 @@ export let pointings = async (
       }
       let stood = await Promise.all(
         of.map(async (h) =>
-          glance && !h.verified ? null : await standing(env, h)
+          glance && !h.verified ? null : await standing(env, h, recall)
         ),
       )
       let shut = of.filter((_, i) => stood[i]?.stage != 'active')
@@ -488,8 +505,9 @@ export let refresh = async (
   }
   // What Cloudflare is stuck on goes to the tracker in its own words, and the
   // people it belongs to see it waiting. One coming up is told of as it gets
-  // stuck, since its page asks again and again; one that is live at every look,
-  // since the certificate it serves with runs out while the next is refused.
+  // stuck, since it is looked at again and again; one that is live at every
+  // look, since the certificate it serves with runs out while the next is
+  // refused.
   let why = now && (stage == 'active' || stage != row.stage)
     ? stuck(now)
     : undefined
@@ -508,6 +526,7 @@ export let refresh = async (
   )
   return {
     stage,
+    verification,
     ready,
     held,
     records: [
@@ -639,9 +658,18 @@ let renewalOf = async (
   env: Env,
   purchase: Purchase,
   terms: RenewalTerms,
+  recall: Recall = afresh,
 ) => {
-  let current = await registrationOf(env, purchase.order.name)
-    .catch((e) => report(e, 'read domain registration', purchase.order.name))
+  let { name } = purchase.order
+  let was = purchase.registered?.expires
+  let [of, kept] = await recall(`registration:${name}`, async () =>
+    [
+      was,
+      await registrationOf(env, name)
+        .catch((e) => report(e, 'read domain registration', name)),
+    ] as const)
+  // One read before the row's own expiry moved (a renewal) is out of date.
+  let current = of == was ? kept : null
   let expires = current?.expires_at ?? purchase.registered?.expires
   let credit = terms.for(purchase, expires)
   let quote = purchase.renewal?.expires == expires
@@ -675,21 +703,22 @@ export let included = (space: Space) =>
 // managed, each marked once it has arrived; its mail's too, until every one
 // has. A bare name has no record, only the line of the one thing its owner
 // does. The rest is what domain_status reads out, as fields. Reading it is a
-// look that advances it (`refresh`), so the page asks for its domains again
-// while one waits. One stuck on our side is still setting up to the people it
-// belongs to: the tracker has why.
+// look that advances it (`refresh`); a waiting one nobody reads is looked at
+// by the sweep (@yaks/domains/sweep). One stuck on our side is still setting
+// up to the people it belongs to: the tracker has why.
 let statusOf = async (
   env: Env,
   host: Hostname,
   glance?: Glanced,
   bought = false,
+  recall: Recall = afresh,
 ): Promise<Partial<Domain>> => {
   if (host.trashed) return {}
   // One connected by its nameservers asks for no record, and nothing of
   // Cloudflare's hostnames until its DNS is ours (`verified`, ./domain-zone.ts
   // `attachOwned`): it says where the switch stands.
   if (glance) {
-    let now = host.verified ? await standing(env, host) : null
+    let now = host.verified ? await standing(env, host, recall) : null
     return now?.stage == 'active' && !now.forwards
       ? { stage: 'active' }
       : { stage: 'pending', status: glance.said }
@@ -697,8 +726,10 @@ let statusOf = async (
   // Read for a bare name too, which lists none of these records: the read is
   // what asks its mail provider to check them.
   let [now, mail] = await Promise.all([
-    standing(env, host),
-    host.mail ? readMail(env, host.mail) : null,
+    standing(env, host, recall),
+    host.mail
+      ? recall(`mail:${host.mail.name}`, () => readMail(env, host.mail!))
+      : null,
   ])
   let live = (now?.stage ?? host.stage) == 'active'
   // A bare name is asked for no record: its owner changes its nameservers,
@@ -742,6 +773,7 @@ let asDomain = async (
   purchase: Purchase | undefined,
   terms: RenewalTerms,
   glance?: Glanced,
+  recall: Recall = afresh,
 ): Promise<Domain> => {
   // `stage` as a look just read it (`statusOf`), which may be newer than the
   // row's.
@@ -757,10 +789,10 @@ let asDomain = async (
   if (!host && !purchase?.registered) return view()
   let [how, when] = await Promise.all([
     host
-      ? statusOf(env, host, glance, !!purchase && !purchase.refused)
+      ? statusOf(env, host, glance, !!purchase && !purchase.refused, recall)
       : {} as Partial<Domain>,
     purchase?.registered
-      ? renewalOf(env, purchase, terms)
+      ? renewalOf(env, purchase, terms, recall)
       : { renewal: 'Renewal managed by your registrar.' },
   ])
   return {
@@ -780,6 +812,7 @@ export let ownedDomains = async (
   space: Space,
   apps: DomainApp[],
   zoned: Map<string, Glanced> = new Map(),
+  recall: Recall = afresh,
 ) => {
   let [hosts, orders] = await Promise.all([
     dir.hosts(walkTo(space.slug, space.eid)),
@@ -804,6 +837,7 @@ export let ownedDomains = async (
           purchase,
           terms,
           hostname && zoned.get(domainOf(hostname.name)),
+          recall,
         )
       ),
   )

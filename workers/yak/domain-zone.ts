@@ -3,6 +3,7 @@
 // (@yaks/cloudflare/zones, CF_REGISTRAR_TOKEN), its graph the directory, and
 // a name whose DNS is ours is attached the way a bought one is, since the
 // platform writes every record either one needs.
+import { afresh, type Recall } from '@yaks/api/recall'
 import type { Bundle } from '@yaks/graph'
 import { line, sub } from '@yaks/query'
 import { pause } from '@yaks/fp'
@@ -288,6 +289,7 @@ export let dropZone = async (env: Env, space: string, name: string) => {
 export let zonedOf = async (
   env: Env,
   space: string,
+  recall: Recall = afresh,
 ): Promise<Map<string, Glanced>> => {
   let rows = await graphOf(env).read(
     line`.domain_zone.space=${space}&!trashed`,
@@ -300,17 +302,21 @@ export let zonedOf = async (
   return new Map(
     await Promise.all(rows.map(async (b) => {
       let domain = (b.domain_zone as { name: string }).name
-      let glance = await glanced(ports, domain).catch((e): Glanced => {
-        if (!(e instanceof CallError)) {
-          caught(e, { request: 'glance at a connected domain', domain })
-        }
-        return {
-          stands: 'prepare',
-          said: sentence(said('prepare', { domain })),
-          nameservers: [],
-          email: false,
-        }
-      })
+      let glance = await recall(
+        `glance:${domain}`,
+        () =>
+          glanced(ports, domain).catch((e): Glanced => {
+            if (!(e instanceof CallError)) {
+              caught(e, { request: 'glance at a connected domain', domain })
+            }
+            return {
+              stands: 'prepare',
+              said: sentence(said('prepare', { domain })),
+              nameservers: [],
+              email: false,
+            }
+          }),
+      )
       return [domain, glance] as const
     })),
   )

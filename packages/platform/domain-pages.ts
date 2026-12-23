@@ -265,7 +265,7 @@ let setup = (domain: Domain) => [
   domain.stage == 'pending' && web(domain).length > 0 && h(
     Rows.Meta,
     { 'data-domain-stage': 'pending' },
-    'Setting up. Make the changes below where this domain’s DNS is managed; this updates as each arrives. DNS usually takes minutes and can take a day.',
+    'Setting up. Make the changes below where this domain’s DNS is managed. DNS usually takes minutes and can take a day. Reload the page to check again. A daily check also puts the domain live once the changes arrive.',
   ),
   domain.problem && h(
     Notice,

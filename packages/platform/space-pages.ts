@@ -29,9 +29,10 @@
  * `pointDomain{space, name, destination}`,
  * `chooseDomain{space, name}`, `offerDomain{space, name, to}`,
  * `attachDomain{space, name, destination}` (a domain the person already
- * owns) and `checkDomain{space}` (how far each domain not serving yet has
- * come, asked while one waits). The door does each as the person and
- * answers what it came to, with `said` where a sentence says it.
+ * owns). The door does each as the person and answers what it came to, with
+ * `said` where a sentence says it. A tab drawn before a waiting domain's
+ * checks moved to the sweep (@yaks/domains/sweep) still sends
+ * `checkDomain{space}` on a timer, which is answered with nothing.
  *
  * @module
  */

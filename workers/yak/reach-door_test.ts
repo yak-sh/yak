@@ -113,10 +113,14 @@ import { manage } from './manage.ts'
 import { pageGraph, WHO } from './reach-door.ts'
 import { PLATFORM_OBJECT } from '@yaks/platform/door'
 import { SEAT, seated, seatOf } from './build-door.ts'
+import { blockers } from '@yaks/platform/blockers'
 import {
+  attach,
+  cloudflare,
   connector,
   dnsTxt,
   domainState,
+  endpoint,
   kernel,
   meta,
   onPlus,
@@ -454,7 +458,7 @@ test('a tab reads and changes its space’s Settings, Trash and Domains through 
   )
 })
 
-test('a tab attaches a domain its person already owns, lists the records to add, and checks it until it serves', async () => {
+test('a tab attaches a domain its person already owns, lists the records to add, and sees it serve on the next load', async () => {
   let slug = unique('oaks')
   let oak = await seed(k, [{ slug, apps: ['recipes'] }])
   let space = oak.eids[slug]
@@ -497,11 +501,14 @@ test('a tab attaches a domain its person already owns, lists the records to add,
       ['TXT', challenge.name, challenge.value, false],
     ],
   )
-  // Its TXT record arrives, and the page's next check sees it serve.
+  // Its TXT record arrives. The check a tab drawn earlier still sends on a
+  // timer looks at nothing; loading the page looks.
   await dnsTxt(k, challenge.name, challenge.value)
   let checked = await act('checkDomain', {})
-  equal(checked.status, 200, JSON.stringify(checked.body))
-  let [now] = domainsOf(checked.body)
+  equal([checked.status, checked.body], [200, []])
+  let kept = (await k.dir.hosts({ eid: space })).find((h) => h.name == host)!
+  equal(kept.stage, 'pending')
+  let [now] = domainsOf(await rowsOf(oak, spaceDomains(space)))
   // Serving, its web records are done with; its mail's stay until they arrive.
   equal(now.stage, 'active')
   equal(
@@ -1093,21 +1100,10 @@ test('a tab’s socket is held by its person’s object, for whom its session sa
   }
 })
 
-test('a page socket pushes presence to confirmed friends through hibernation and the last tab closing', async () => {
-  await using runtime = platform()
+// The platform's stores answering each socket with one the test delivers, the
+// way the runtime does for a hibernatable object. Answers what undoes it.
+let wired = (runtime: ReturnType<typeof platform>) => {
   let { env } = runtime
-  let { dir } = await seeded(env)
-  let friend = crypto.randomUUID(), stranger = crypto.randomUUID()
-  let yes = { decided: { verdict: 'approved' } }
-  await dir.stamp({
-    entities: [
-      { entity: { eid: friend }, person: {} },
-      { entity: { eid: stranger }, person: {} },
-      friendSide(ADA, friend, yes),
-      friendSide(friend, ADA, yes),
-      friendSide(ADA, stranger, yes),
-    ],
-  })
   let undo = installPair()
   let store = env.STORE
   let used = new Set<Pair[1]>()
@@ -1138,6 +1134,25 @@ test('a page socket pushes presence to confirmed friends through hibernation and
       },
     }),
   }
+  return undo
+}
+
+test('a page socket pushes presence to confirmed friends through hibernation and the last tab closing', async () => {
+  await using runtime = platform()
+  let { env } = runtime
+  let { dir } = await seeded(env)
+  let friend = crypto.randomUUID(), stranger = crypto.randomUUID()
+  let yes = { decided: { verdict: 'approved' } }
+  await dir.stamp({
+    entities: [
+      { entity: { eid: friend }, person: {} },
+      { entity: { eid: stranger }, person: {} },
+      friendSide(ADA, friend, yes),
+      friendSide(friend, ADA, yes),
+      friendSide(ADA, stranger, yes),
+    ],
+  })
+  let undo = wired(runtime)
   let pages: ReturnType<typeof linked>[] = []
   let open = async (person: string) => {
     let res = await manage(
@@ -1212,6 +1227,95 @@ test('a page socket pushes presence to confirmed friends through hibernation and
   } finally {
     for (let ws of pages) ws.close()
     undo()
+  }
+})
+
+test('a page left open on a waiting domain asks Cloudflare and DNS nothing, whatever is written', async () => {
+  let cf = cloudflare()
+  let outside: string[] = []
+  // The stand-in behind a door that writes down what reaches it.
+  let counted = endpoint((req) => {
+    let { pathname, search } = new URL(req.url)
+    outside.push(pathname)
+    return fetch(new Request(cf.url + pathname + search, req))
+  })
+  await using runtime = platform({
+    CF_ZONE: 'zone',
+    CF_HOSTNAMES_TOKEN: 'a-token',
+    HOSTNAMES_API: counted.url,
+    DNS_API: `${counted.url}/dns-query`,
+  })
+  let { env } = runtime
+  let { dir, space, app } = await seeded(env)
+  let name = 'www.oak.test'
+  await attach({ cloudflare: cf.url }, name)
+  let eid = crypto.randomUUID()
+  let host = (hostname: Record<string, unknown>) =>
+    dir.stamp({ entities: [{ entity: { eid }, hostname }] })
+  // The row holds its ownership challenge, as domain_attach keeps it.
+  let verification = (await domainState({ cloudflare: cf.url }, name))
+    .ownership_verification
+  await host({ name, serves: app.eid, stage: 'pending', verification })
+  let undo = wired(runtime)
+  let tabs: ReturnType<typeof linked>[] = []
+  // A tab loading the page: the domains' rows and the steps still to set up.
+  let open = async () => {
+    let res = await manage(
+      new Request(`https://yaks.app${REACH}/ws?${TAB_PERSON}=${ADA}`, {
+        headers: { cookie: await as(ADA), upgrade: 'websocket' },
+      }),
+      env,
+    )
+    equal(res.status, 101)
+    let ws = linked(made.at(-1)!)
+    tabs.push(ws)
+    let sent: Record<string, Bundle[]> = {}
+    ws.addEventListener('message', ({ data }) => {
+      let packet = JSON.parse(String(data)) as Frame | { frames: Frame[] }
+      for (let f of 'frames' in packet ? packet.frames : [packet]) {
+        if (f.bundles) sent[f.id!] = f.bundles
+      }
+    })
+    let watch = (id: string, line: string) =>
+      ws.send(JSON.stringify({ subscribe: line, id }))
+    watch('domains', spaceDomains(space.eid))
+    watch('setup', blockers(space.eid))
+    await until(() => sent.domains && sent.setup)
+    return () => domainsOf(sent.domains)[0]
+  }
+  try {
+    let domain = await open()
+    await runtime.settled()
+    let loaded = outside.length
+    ok(loaded)
+    // The ownership record arrives, so any look from here would turn the
+    // domain live.
+    let txt = domain().records!.find((r) => r.type == 'TXT')!
+    await dnsTxt({ cloudflare: cf.url }, txt.name, txt.value)
+    // A write elsewhere, then one that moves the domain: the page is drawn
+    // again from the rows, and again after the directory has slept.
+    await dir.stamp({
+      entities: [{
+        entity: { eid: crypto.randomUUID() },
+        doc: { title: 'Elsewhere' },
+      }],
+    })
+    await host({ serves: space.eid })
+    await until(() => domain().destination == 'space')
+    await runtime.settled()
+    runtime.evict(PLATFORM_OBJECT)
+    await host({ serves: app.eid })
+    await until(() => domain().destination == app.eid)
+    await runtime.settled()
+    equal([outside.slice(loaded), domain().stage], [[], 'pending'])
+    // Loading the page looks, and the one left open hears it from the row.
+    equal((await open())().stage, 'active')
+    await until(() => domain().stage == 'active')
+  } finally {
+    for (let ws of tabs) ws.close()
+    undo()
+    await counted.stop()
+    await cf.stop()
   }
 })
 

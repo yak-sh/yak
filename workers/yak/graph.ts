@@ -511,6 +511,7 @@ import type { Role } from '@yaks/platform/directory-types'
 import { monthOf, rowDollars } from '@yaks/platform/meter'
 import type { Payer } from '@yaks/durable-object/ceiling'
 import { beside, computed, type Reached, reached } from '@yaks/api/reached'
+import { recallFrom, type Shelf } from '@yaks/api/recall'
 import { FILED } from '@yaks/api/refuse'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { type Mark, type Stamp, type Standing } from '@yaks/platform/mover'
@@ -3116,11 +3117,22 @@ export class Store extends Durable {
             apply: async (rows) => await g.apply(rows, { trusted: true }),
             whereabouts: (people) => this.#pageWhereabouts(g, people),
           })
-          return async (line, read) => {
+          // What these lines take from outside the graph (a domain's DNS and
+          // its certificate) is read as a page loads and kept through this
+          // object's sleep, so a write elsewhere redraws without asking.
+          let shelf: Shelf = {
+            get: <T>(key: string) =>
+              this.#ctx.storage.get<T>?.(`outside:${key}`),
+            put: (key, value) =>
+              this.#ctx.storage.put?.(`outside:${key}`, value),
+          }
+          return async (line, read, _writer, load) => {
             if (!read?.person) return []
+            let recall = recallFrom(shelf, load)
             if (spaceLine(line)) {
               let { spaceRows } = await import('./space-pages.ts')
-              return await spaceRows(this.#bind as Env, dir, read.person, line)
+              let env = this.#bind as Env
+              return await spaceRows(env, dir, read.person, line, recall)
             }
             if (line != UPDATE_WAITING) {
               let { personRows } = await import('./side.ts')
@@ -3129,6 +3141,7 @@ export class Store extends Durable {
                 read.person,
                 line,
                 this.#bind as Env,
+                { recall },
               )
             }
             let { updatesDesk } = await import('./updates.ts')

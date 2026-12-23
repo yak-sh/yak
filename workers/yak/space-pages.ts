@@ -6,6 +6,7 @@
 // domain search's offers are the registrar's, read by the door
 // (reach-door.ts).
 import type { Bundle } from '@yaks/graph'
+import { afresh, type Recall } from '@yaks/api/recall'
 import { Refused, Stale } from '@yaks/graph/errors'
 import { shown } from '@yaks/phone'
 import { paid } from '@yaks/platform/plans'
@@ -84,11 +85,12 @@ export let spaceRows = async (
   dir: Directory,
   person: string,
   line: string,
+  recall: Recall = afresh,
 ): Promise<Bundle[]> => {
   let asked = spaceLine(line)
   if (!asked) return []
   let mine = await owned(dir, person, asked.space)
-  return mine ? pageRows(env, dir, mine, asked.page) : []
+  return mine ? pageRows(env, dir, mine, asked.page, recall) : []
 }
 
 // The rows of the space's `page`, for its owner.
@@ -97,6 +99,7 @@ let pageRows = async (
   dir: Directory,
   { space, who }: { space: Space; who: Who },
   page: SpacePage,
+  recall: Recall = afresh,
 ): Promise<Bundle[]> => {
   // As the page's own reads ask them (manage.ts `desk`), so a page drawn
   // from these rows reads the directory once.
@@ -123,7 +126,8 @@ let pageRows = async (
         dir,
         space,
         all,
-        await zonedOf(env, space.eid),
+        await zonedOf(env, space.eid, recall),
+        recall,
       ),
     )
   }
@@ -491,8 +495,9 @@ export let spaceApply = async (
           : `${host} is attached. ${unswitched()}`,
       )
     } else if (b.checkDomain) {
-      // Answering the space's domains advances each one not live yet.
-      moved.add('domains')
+      // A tab drawn before the sweep did the checking sends this on a timer
+      // (@yaks/platform/space-pages): answered with nothing, and no lookup.
+      continue
     } else if (b.chooseDomain) {
       let { name } = b.chooseDomain as { name: string }
       await chooseDomain(dir, space, as, name).catch(refused)

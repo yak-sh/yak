@@ -11,11 +11,10 @@
  * and Offer transfer write `pointDomain`, `chooseDomain` and `offerDomain`,
  * each saying what it came to where it was pressed. A domain the person
  * already owns is typed into a form the Operator's door takes, which the
- * page leaves for; while any domain is
- * still setting up, the page asks how far it has come (`checkDomain`) every
- * `CHECKS`, and its records and status move as it does. Domains made from
- * the space's names are asked for as the page opens (`domainSuggestions`):
- * the last ones the server kept show at once, and the fresh ones replace
+ * page leaves for. A domain still setting up is checked by the platform's own
+ * sweep (@yaks/domains/sweep), never by a timer here, and the page draws
+ * again as its row moves. Domains made from the space's names are asked for
+ * as the page opens (`domainSuggestions`): the last ones the server kept show at once, and the fresh ones replace
  * them. A search watches the
  * registrar's offers for what was typed (`domainOffers`); Buy and Renew go to
  * the payment provider's checkout.
@@ -31,6 +30,7 @@ import type { Bundle } from '@yaks/graph'
 import type { Client, Watch } from '@yaks/client'
 import { mint } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
+import { type Clock, system } from '@yaks/fp'
 import { copying, shown } from '@yaks/ui/copy-browser'
 import { result } from '@yaks/ui/interaction'
 import { leaving, morph, PAGE } from '@yaks/ui/navigate'
@@ -43,7 +43,6 @@ import { managePath } from './routes.ts'
 import { sideApps, sideWords } from './side-rows.ts'
 import {
   domainOffers,
-  domainsOf,
   domainSuggestions,
   settingsEid,
   settingsOf,
@@ -137,9 +136,6 @@ let valuesOf = (form: HTMLFormElement): Record<string, string> => {
 /** How long typing rests before a search asks the registrar. */
 export let RESTS = 325
 
-/** How often the page asks how far a domain setting up has come. */
-export let CHECKS = 10_000
-
 /** Send `form` to its own address as the page's script, answered in JSON. */
 export let sendForm = (form: HTMLFormElement): Promise<Response> =>
   fetch(form.action, {
@@ -156,6 +152,7 @@ export let bindSpace = (
   graph: Pick<Client, 'watch' | 'mutate'>,
   go: (to: string) => void = (to) => location.assign(to),
   send: typeof sendForm = sendForm,
+  clock: Clock = system,
 ): () => void => {
   let view = JSON.parse(root.dataset.spaceView!) as SpaceView
   let space = view.space
@@ -194,33 +191,6 @@ export let bindSpace = (
       form[SAVE_THROUGH] = save
     }
     shown(root)
-    waits()
-  }
-  // While a domain is setting up, ask how far it has come; it answers in the
-  // domains' rows, which draw the page again.
-  let checks: ReturnType<typeof setInterval> | undefined
-  let asking = false
-  let check = async () => {
-    if (asking || doc.visibilityState == 'hidden') return
-    asking = true
-    try {
-      await graph.mutate(
-        [{ entity: { eid: mint() }, checkDomain: { space } }],
-        {
-          optimistic: false,
-        },
-      )
-    } catch {
-      // Refused or unreached, the rows keep saying where it stood, and the
-      // next check asks again. The door reports what it did not expect.
-    }
-    asking = false
-  }
-  let waits = () => {
-    let setting = domainsOf(watches.page?.value ?? [])
-      .some((d) => d.stage == 'pending' || d.stage == 'error')
-    if (setting && !checks) checks = setInterval(check, CHECKS)
-    if (!setting && checks) checks = void clearInterval(checks)
   }
   let say = (key: string, words: string, refused = false) => {
     state.notes = { ...state.notes, [key]: { words, refused } }
@@ -347,12 +317,12 @@ export let bindSpace = (
     }
     draw()
   }
-  let timer: ReturnType<typeof setTimeout> | undefined
+  let rest: (() => void) | undefined
   let typed = (e: Event) => {
     if ((e.target as Element).id != 'domain-query') return
-    clearTimeout(timer)
+    rest?.()
     state.query = field()!.value.trim()
-    timer = setTimeout(() => search(state.query), RESTS)
+    rest = clock.after(RESTS, () => search(state.query))
   }
   // A chosen logo is sent in place and said at once; once kept, the new
   // picture arrives through the space's settings like a change from another
@@ -407,8 +377,7 @@ export let bindSpace = (
   if (state.query) search(state.query)
   draw()
   return () => {
-    clearTimeout(timer)
-    clearInterval(checks)
+    rest?.()
     uncopy()
     root.removeEventListener('click', click)
     root.removeEventListener('submit', submit)

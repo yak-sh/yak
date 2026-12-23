@@ -13,6 +13,7 @@
 import type { Bundle, Graph, ReadOpts, Reduced } from '@yaks/graph'
 import { hook } from '@yaks/graph/plugin'
 import { after, type Clock, system } from '@yaks/fp'
+import type { Load } from './recall.ts'
 import { fault, refusal, type Tags } from './refuse.ts'
 import type {
   Ask,
@@ -58,12 +59,18 @@ type Watch = {
   said?: string
   cancel?: () => void
   revision?: number
+  /** Until it is answered, what its first answer read outside the graph
+   * (./recall.ts). One reopened after its host slept has none. */
+  load?: Load
 }
 
 type Read = (
   line: string,
   opts?: ReadOpts,
   writer?: PeerWriter,
+  /** Present until the watch is first answered, a page's load: a read that
+   * costs something outside the graph pays it then (./recall.ts). */
+  load?: Load,
 ) => Promise<Bundle[] | Reduced>
 
 type Reader = { read: Read; readBatch?: never } | {
@@ -139,8 +146,10 @@ export let reached = (
     let revision = opts.revision?.()
     let current = () =>
       held.get(sink)?.get(id) === watch && watch.asked == asked
-    return read(watch.line, watch.opts, watch.writer).then((answer) => {
+    let answering = read(watch.line, watch.opts, watch.writer, watch.load)
+    return answering.then((answer) => {
       if (!current()) return
+      watch.load = undefined
       let next = opts.renew?.(answer)
       if (next !== undefined) {
         let read = () => ask(sink, id, watch)
@@ -178,11 +187,13 @@ export let reached = (
     writer?: PeerWriter,
     quiet = false,
     batch?: Read,
+    restored = false,
   ) => {
     let mine = held.get(sink) ?? new Map<string, Watch>()
     held.set(sink, mine)
     mine.get(id)?.cancel?.()
-    let watch: Watch = { line, asked: 0, opts: read, writer }
+    let load = restored ? undefined : new Map()
+    let watch: Watch = { line, asked: 0, opts: read, writer, load }
     mine.set(id, watch)
     if (!quiet) {
       let asked = ask(sink, id, watch, batch)
@@ -233,7 +244,7 @@ export let reached = (
       let work: Promise<void>[] = []
       for (let { sink, id, query, opts: read, writer } of openings) {
         if (query === true) continue
-        let asked = open(sink, id, query, read, writer, quiet, batch)
+        let asked = open(sink, id, query, read, writer, quiet, batch, true)
         if (asked) work.push(asked)
       }
       return joined(work)

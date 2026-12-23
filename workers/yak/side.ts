@@ -1,4 +1,5 @@
 import { joinLink } from '@yaks/platform/referral'
+import type { Recall } from '@yaks/api/recall'
 import { caught } from '@yaks/workerd/defects'
 // What the person's own pages draw, read from the directory: the sidebar's
 // spaces and apps (@yaks/platform/side-rows), their account, browsers and
@@ -239,7 +240,7 @@ export let personRows = async (
   person: string,
   line: string,
   env: Env,
-  opening?: { inviteApp?: string },
+  opening?: { inviteApp?: string; recall?: Recall },
 ): Promise<Bundle[]> => {
   if (line == ACCOUNT) {
     let [name, email, hidden, panes] = await Promise.all([
@@ -362,7 +363,9 @@ export let personRows = async (
           dir,
           space,
           eids,
-          await (await import('./domain-zone.ts')).zonedOf(env, space.eid),
+          await (await import('./domain-zone.ts'))
+            .zonedOf(env, space.eid, opening?.recall),
+          opening?.recall,
         ),
     )
     return blockerRows(person, blocked, all)
