@@ -37,21 +37,21 @@ suite('sum', ({ it, equal }) => {
 From this repository, `deno task test` selects tests through the dependency
 graph and recorded reads. It keeps changed tests, down to individual cases where
 the file's setup is unchanged, then direct consumers and farther ones, nearest
-first, within a four-second budget. The run ends within ten seconds: at its
-deadline it starts no more tests, keeps what passed, and leaves the rest, and
-any source check still running, to CI. Main's CI runs every test the push
-reaches, with no budget (`--reached`), and splits the Deno files among four
-runtimes at once (`--jobs=4`); a run elsewhere keeps one, so it takes one of a
-shared box's cores. The closing line counts deferred files. It applies
-formatting to changed files, lints changed code, checks the public API of each
-changed package for slow types, and checks the types of the modules a change
-reaches, those changed, those importing one, and those of their package
-importing one however far, with their doc comment examples
-(`deno task
-check:types` alone). The changed modules come first, and the run
-says how many of the others it left to main's CI. Paths and tags narrow a run
-while iterating; the finished change uses the no-path command to include its
-consumers. Tests run in process; page behavior uses linkedom, and terminal
+first, within a four-second budget. The no-paths run has a deadline under ten
+seconds, including dependency setup and selection. If it hits that deadline
+before producing a result, it prints `INCOMPLETE` and leaves the remaining work
+to CI. Main's CI runs every test the push reaches, with no budget (`--reached`),
+and splits the Deno files among four runtimes at once (`--jobs=4`); a run
+elsewhere keeps one, so it takes one of a shared box's cores. The closing line
+counts deferred files. It applies formatting to changed files, lints changed
+code, checks the public API of each changed package for slow types, and checks
+the types of the modules a change reaches, those changed, those importing one,
+and those of their package importing one however far, with their doc comment
+examples (`deno task
+check:types` alone). The changed modules come first, and
+the run says how many of the others it left to main's CI. Paths and tags narrow
+a run while iterating; the finished change uses the no-path command to include
+its consumers. Tests run in process; page behavior uses linkedom, and terminal
 behavior uses @yaks/tui's `lay`. There are no browser tests or slow platform
 tier.
 

@@ -21,7 +21,9 @@ import { preactImports, usesPreact } from './app-renderer.ts'
  * inherits it, so a run started from inside one refuses. */
 export let RUN = 'TASKS_TEST_RUN'
 
-let began = Date.now()
+// Use the same clock as the command's outer deadline, leaving time for a
+// result and cleanup when the runner can stop on its own.
+let began = Number(Deno.env.get('TASKS_TEST_STARTED')) || Date.now()
 /** What a change's own run has from its start, in milliseconds: past the
  * first it starts nothing more, and past the second it ends what is still
  * running. With starting and closing it stays under ten seconds. */

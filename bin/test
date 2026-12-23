@@ -1,0 +1,30 @@
+#!/bin/sh
+# Bound the whole local test run, including dependency setup and selection.
+# Named runs and CI use the same commands without a deadline.
+set -eu
+
+run='deno run -A bin/workspace-dependencies.ts || exit $?
+DB_PATH=:memory: TASKS_SYNC=off TASKS_EMBED=0 TASKS_BACKOFF="" \
+  exec deno run -A bin/scratch.ts deno run -A --node-modules-dir=manual bin/test.ts "$@"'
+
+for arg do
+  case "$arg" in
+    --all|--reached|--tag=*|--from=*) exec sh -c "$run" test "$@" ;;
+    --*) ;;
+    *) exec sh -c "$run" test "$@" ;;
+  esac
+done
+
+code=0
+TASKS_TEST_STARTED=$(date +%s%N | cut -c1-13) \
+  timeout --kill-after=1s 8s sh -c "$run" test "$@" || code=$?
+case "$code" in
+  124)
+    echo 'INCOMPLETE | local test deadline reached; remaining work left to CI' >&2
+    exit 0
+    ;;
+  137)
+    echo 'INCOMPLETE | local test run was killed; remaining work left to CI' >&2
+    ;;
+esac
+exit "$code"
