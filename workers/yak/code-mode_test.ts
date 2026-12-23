@@ -142,7 +142,7 @@ test('an execution says where its time went: its stages, and each nested call', 
       },
     },
   )
-  equal(stages, ['compile', 'reach', 'calls', 'command'])
+  equal(stages, ['compile', 'reach', 'ready', 'calls', 'command'])
   equal(called.sort(), out.calls.map((c) => `echo ${c.id}`).sort())
 })
 
@@ -1027,4 +1027,33 @@ test('a known digest cannot read another member’s conversation attachment', as
       reference!,
       { person: graphPerson.person, role: 'editor' },
     ), 'keeps no attachment')
+})
+
+test("a nested call's standing up and recorded effects are its ready stage, not the script's command", async () => {
+  let at = 0
+  let stages: Record<string, number> = {}
+  let out = await execute(
+    'return await tools.yaks.echo({text: "a"})',
+    one.catalog,
+    one.run,
+    one.asked,
+    evaluate,
+    strip,
+    {
+      clock: { now: () => at, after: () => () => {} },
+      current: () =>
+        Promise.resolve({
+          admit: (asked) => {
+            let admitted = one.run.admit(asked)
+            return admitted &&
+              { ...admitted, ensure: () => (at += 300, Promise.resolve([])) }
+          },
+        }),
+      beforeCall: () => (at += 200, Promise.resolve()),
+      timed: { stage: (name, ms) => stages[name] = ms, call() {} },
+    },
+  )
+  equal(out.calls.length, 1)
+  equal(stages.ready, 500)
+  equal(stages.command, 0)
 })

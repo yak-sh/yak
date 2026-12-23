@@ -79,10 +79,12 @@ export type Called = { id: string; name: string; at: number; ms: number }
 export type Timed = {
   /** A stage of the execution, in milliseconds: `compile` (its script read
    * into modules), `reach` (finding the runner each nested call reaches),
-   * `calls` (the time at least one nested call was running), `hear` (asking
+   * `ready` (standing up each nested call's tool and recording its possible
+   * effects before it runs), `calls` (the time at least one nested call
+   * was running), `hear` (asking
    * `Options.hears` of the nested answers, given one) and the rest of its
    * run, the script's own code: `command`, or `browser` for a script given
-   * `browser`, which drives the pages it opens. `reach`, `calls` and `hear`
+   * `browser`, which drives the pages it opens. `reach`, `ready`, `calls` and `hear`
    * are each the span their parallel parts cover. */
   stage(name: string, ms: number): void
   /** Each nested call that reached its tool, once its run ends. */
@@ -199,6 +201,10 @@ export let execute = async (
     }
   }
   let reaching = spanning(), running = spanning(), bridged = spanning()
+  // Standing up a nested call's tool and recording its possible effects,
+  // before it runs. It is inside `bridged`, so the script's own run leaves
+  // it out, and it is a stage of its own rather than unnamed time.
+  let readying = spanning()
   let hearing = spanning()
   let hears = async (tool: Tool, answer: Bundle[], args: unknown) => {
     if (!opts.hears) return false
@@ -355,8 +361,13 @@ export let execute = async (
         if (!admitted || admitted.tool.name != name) {
           throw new CallError('tool', `tool ${path} is no longer available`)
         }
-        await admitted.ensure()
-        await opts.beforeCall?.(set, admitted.tool)
+        readying.enter()
+        try {
+          await admitted.ensure()
+          await opts.beforeCall?.(set, admitted.tool)
+        } finally {
+          readying.leave()
+        }
         if (!active) throw new CallError('expired', ENDED)
         let landed = await timedRun(id, name, () => admitted.call())
           .finally(() => admitted.tool.readOnly || writes++)
@@ -468,6 +479,7 @@ export let execute = async (
     controller.abort()
     cancel()
     opts.timed?.stage('reach', reaching.total())
+    opts.timed?.stage('ready', readying.total())
     opts.timed?.stage('calls', running.total())
     if (opts.hears) opts.timed?.stage('hear', hearing.total())
     if (evaluating != null) {
