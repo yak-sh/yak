@@ -13,9 +13,11 @@ let page = (main = '') => {
     <main>${main}</main>
   </body></html>`)
   let frames: (() => void)[] = []
-  let win = Object.assign(window, {
-    location: new URL('https://yaks.app/i/a'),
-    requestAnimationFrame: (run: () => void) => frames.push(run),
+  // Its own object over linkedom's window, which writes what it is given
+  // through to globalThis, where every later test file would find it.
+  let win = Object.create(window, {
+    location: { value: new URL('https://yaks.app/i/a') },
+    requestAnimationFrame: { value: (run: () => void) => frames.push(run) },
   })
   document.getElementById('own')!.addEventListener(
     'submit',
