@@ -43,7 +43,6 @@ import { connectorTools } from './connector-tools.ts'
 import { uploadTools } from './upload-tools.ts'
 import { numberTools } from './numbers.ts'
 import { searchConsoleTools } from './search-console.ts'
-import { placeTools } from './places.ts'
 import {
   ownedPrefix,
   releasesPrefix,
@@ -10165,7 +10164,6 @@ export let TOOLS: Tool[] = [
   worded(mcpRemove),
   ...numberTools.map(worded),
   ...searchConsoleTools.map(worded),
-  ...placeTools.map(worded),
 ].map(accounted).map((tool) => ({
   ...tool,
   run: async (ctx, args) => {

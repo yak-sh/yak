@@ -125,6 +125,8 @@ space or app from the call takes a `Reach` (`@yaks/platform/tool-reach`) as its
 | ----------------------- | --------------------------------------------------------------------------- |
 | `app(args, write)`      | the app `space` and `app` name, admitted, with its store read as the caller |
 | `app(…).uploads()`      | how to keep a file among that app's uploads, refused below its upload floor |
+| `space(args, write)`    | the space `space` names, admitted                                           |
+| `directory`             | rows every space shares, written as the platform                            |
 | `attachment(space, id)` | the bytes of a file attached in a conversation there                        |
 
 `@yaks/platform/aim` describes the `space` and `app` arguments once, for every

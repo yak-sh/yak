@@ -56,7 +56,6 @@ let cliFiles = [
   '../workers/yak/connection-tools.ts',
   '../workers/yak/connected-mcp.ts',
   '../workers/yak/numbers.ts',
-  '../workers/yak/places.ts',
   '../workers/yak/search-console.ts',
   '../workers/yak/result-tools.ts',
   'platform/app-role-tools.ts',

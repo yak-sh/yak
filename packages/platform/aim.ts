@@ -1,6 +1,6 @@
 // The arguments that aim a tool at one of a person's spaces and apps, said
 // once. A declaration names `space` and `app` with their type alone, and
-// `aimed` gives them these words as its document loads.
+// `aimed` gives them these words where a host lists the tool.
 import type { VocabDoc } from '@yaks/vocab'
 
 /** What `space` means on every tool that takes one. */

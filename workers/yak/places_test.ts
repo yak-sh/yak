@@ -1,5 +1,5 @@
 // place_find: a place looked up once through Nominatim and kept in the
-// directory, so asking again never reaches the geocoder (places.ts).
+// directory, so asking again never reaches the geocoder (@yaks/maps/tools).
 import { assertStringIncludes } from '@std/assert'
 import { equal, test } from '@yaks/testing'
 import { connector, kernel, seed } from './probe.ts'

@@ -29,6 +29,11 @@ export type AppAt = {
 
 /** One caller's way to what they may use. */
 export type Reach = {
+  /** the space `space` names; `write` asks for a writer's seat */
+  space: (args: Comp, write?: boolean) => Promise<{ space: Space; who: Who }>
+  /** the host's own directory, read and written as the platform: rows every
+   * space shares, which no caller's seat decides */
+  directory: Pick<Meta, 'query' | 'apply'>
   /** the app `space` and `app` name; `write` asks for a writer's seat */
   app: (args: Comp, write?: boolean) => Promise<AppAt>
   /** the bytes of a file attached in a conversation in this space */

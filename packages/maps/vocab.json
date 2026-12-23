@@ -95,7 +95,10 @@
       "$id": "urn:uuid:c9b5fafd-0a64-40b9-be55-15a4f89ccef6",
       "component": true,
       "type": "object",
-      "identity": ["provider", "query"],
+      "identity": [
+        "provider",
+        "query"
+      ],
       "description": "one answer a geocoder gave, kept so the same words are never asked of it again; its eid is derived from the provider and the words",
       "properties": {
         "provider": {
@@ -130,6 +133,33 @@
           "description": "when it answered"
         }
       }
+    },
+    "place_find": {
+      "tool": true,
+      "readOnly": true,
+      "openWorld": true,
+      "title": "Find where a place is",
+      "step": {
+        "doing": "Finding %{query} on the map…",
+        "done": "Found %{query} on the map"
+      },
+      "description": "Find where a place is, from its name, address, or town and country, for an app's map. Answers its latitude and longitude, how OpenStreetMap names it, and the <Place> line from @yaks/maps that pins it; write that point into the app, since a page never looks a place up. Each answer is kept, so asking again costs nothing. Answers come from OpenStreetMap's Nominatim, so a map showing one credits OpenStreetMap, which <Place> and <Map> do. Documentation: https://yaks.app/docs/maps.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "query": {
+          "type": "string",
+          "description": "the place: a name, an address, or a town and its country, such as Nakasongola, Uganda"
+        },
+        "lang": {
+          "type": "string",
+          "description": "the language the answer names the place in, en by default"
+        }
+      },
+      "required": [
+        "query"
+      ]
     }
   }
 }

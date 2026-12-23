@@ -123,7 +123,7 @@ export let directoryConfig: Config = {
       with: { sender: { via: 'platform' } },
     },
     // Where a place is, as a geocoder answered it once for every space
-    // (places.ts, @yaks/maps/lookup).
+    // (@yaks/maps/tools).
     { use: '@yaks/maps', facets: ['vocab'], words: ['geocode'] },
     // The browsers and phone apps a person allowed notifications on, and
     // each phone message Expo took until its receipt is read
@@ -775,7 +775,7 @@ export let worker = {
  * (connector-tools.ts), each lent the caller's reach
  * (@yaks/platform/tool-reach). A tool that works inside one store is its
  * store's instead (`worker.stores`). */
-export let connector: Config = { plugins: ['yak/library'] }
+export let connector: Config = { plugins: ['yak/library', '@yaks/maps'] }
 
 /** The mail providers the kernel Worker itself lends to its layers: letters
  * it sends (post.ts), the notices a provider posts about them

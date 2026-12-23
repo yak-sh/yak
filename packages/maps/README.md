@@ -173,7 +173,8 @@ before it is answered, nothing found included. An answer is
 provider and the words as `queryOf` writes them (`geocodeEid`). The host lends
 `read`, `keep` and `fetch`. Calls to a geocoder from one isolate are paced by
 its `interval`. yaks.app keeps the answers in its directory and asks through the
-`place_find` tool (workers/yak/places.ts).
+`place_find` tool (`@yaks/maps/tools`), whose host lends the graph answers are
+kept in.
 
 The second lookup of the same words reads the kept answer:
 

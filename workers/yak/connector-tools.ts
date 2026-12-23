@@ -6,7 +6,8 @@ import type { Bundle, Comp, Graph } from '@yaks/graph'
 import type { Host } from '@yaks/host'
 import { facetsOf, given, used } from '@yaks/host/config'
 import type { Reach } from '@yaks/platform/tool-reach'
-import { metaOf } from '@yaks/platform/meta'
+import { aimed } from '@yaks/platform/aim'
+import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { refuse } from '@yaks/tools/arguments'
 import type { Image } from '@yaks/tools/value'
 import {
@@ -20,9 +21,11 @@ import { load } from './gateway-load.ts'
 import { vocabFacets } from './load.ts'
 import { NOAUTH, SIGNIN } from './preauth.ts'
 import { titling, vouched } from './session.ts'
+import { meta } from './speaks.ts'
 import {
   type Ctx,
   inApp,
+  inSpace,
   type Out,
   runOf,
   type Shape,
@@ -58,6 +61,12 @@ export let reachOf = (ctx: Ctx): Reach => ({
           uploaded(ctx.env, space, app, graph, bytes, { ...o, accepts })
       },
     }
+  },
+  space: (args, write) => inSpace(ctx, args, write),
+  directory: {
+    query: (line, opts) => meta(ctx.env).query(line, opts),
+    apply: (bundles, headers, opts) =>
+      meta(ctx.env).apply(bundles, { ...headers, ...KERNEL }, opts),
   },
   attachment: (space, id) => openedAttachment(ctx.env, space, id),
 })
@@ -135,6 +144,6 @@ let bound = (
 export let connectorTools: Tool[] = (connector.plugins ?? []).flatMap((p) => {
   let plugin = used(p), facets = facetsOf(p)
   if (facets && !facets.includes('tools')) return []
-  return toolsSaid(vocabFacets[plugin]?.docs ?? [])
+  return toolsSaid((vocabFacets[plugin]?.docs ?? []).map(aimed))
     .map((definition) => bound(plugin, given(p), definition))
 })
