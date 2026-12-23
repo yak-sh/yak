@@ -394,9 +394,9 @@ export let stockOf = (g: Giver): Shelf[] => {
 }
 
 /** A deal as the store holds it: the villager's row, the hero's, what the
- * villager gives and what for, in words (`goods`), who wrote it, what it came
- * through (the transcript of the turn whose command wrote it, which the store
- * stamps and no page can) and when the store took it, in ms. A deal naming no
+ * villager gives and what for, in words (`goods`), who wrote it, the villager
+ * whose own turn it came through, or nothing (deals.ts, off the `created` stamp
+ * no page can write) and when the store took it, in ms. A deal naming no
  * hero is a job the villager posted on their village's notice board, open to
  * whichever hero takes it first. */
 export type Deal = {

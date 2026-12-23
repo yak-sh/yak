@@ -10,7 +10,7 @@ import { creatureNamed, frontOf, heroLevel, spawnedAt } from './spawn.ts'
 import { useBeasts } from './beasts.ts'
 import { resolveHero, resolveTarget } from './target.ts'
 import { GIVERS } from './quests.ts'
-import { decided, retired, where as villagerWhere } from './villagers.ts'
+import { plansOf, retired, where as villagerWhere } from './villagers.ts'
 import { eidOf } from './villager-id.ts'
 import { inspectOf } from './inspect.ts'
 import { objectiveOf } from './companion.ts'
@@ -238,23 +238,13 @@ let targetPlace = async (env, v, eid) => {
   if (placed) return placed
   let giver = GIVERS.find((g) => eidOf(g.id) == eid)
   if (!giver) return null
-  let [outputs, choices] = await Promise.all([
-    read(
-      env.STORE,
-      `.entry.session=${
-        JSON.stringify(eid)
-      }&.output&?content&?answer&?created&.order=-created.at&.limit=60`,
-    ),
-    read(
-      env.STORE,
-      `.going.villager=${
-        JSON.stringify(eid)
-      }&?created&.order=-created.at&.limit=60`,
-    ),
-  ])
-  let plans =
-    decided(outputs, choices, (session) => session == eid ? giver.id : null)
-      .plans.get(giver.id) ?? []
+  let choices = await read(
+    env.STORE,
+    `.going.villager=${
+      JSON.stringify(eid)
+    }&?created&.order=-created.at&.limit=60`,
+  )
+  let plans = plansOf(choices).get(giver.id) ?? []
   let [x, , z] = villagerWhere(giver, v, plans, Date.now())
   return placeOf({ companion: { x, z } }, 'companion')
 }
@@ -338,7 +328,7 @@ let inspect = async (req, env, v, themes) => {
         JSON.stringify(id)
       }&?created&.order=-created.at&.limit=10`,
     )
-    related.going = choices.find((c) => c.created?.via == id)
+    related.going = choices.find((c) => plansOf([c]).size)
   }
   let objective = row.directive ? row : related.objective
   if (objective) {

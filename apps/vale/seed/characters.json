@@ -1,7 +1,17 @@
 [
   {
     "entity": {
-      "eid": "870c334b-0a64-8f54-8671-1ecd5ad508ce"
+      "eid": "0c4268b6-c379-8d6a-8fc8-26a757777ddf"
+    },
+    "doc": {
+      "title": "Elder Wren"
+    },
+    "villager": {
+      "id": "wren",
+      "level": "mossvale",
+      "home": "plaza",
+      "workplace": "hall",
+      "role": "elder"
     },
     "character": {
       "story": "She once failed to bring a traveller home before nightfall. Since then she keeps track of every road and waits up for those still on it.",
@@ -14,7 +24,15 @@
   },
   {
     "entity": {
-      "eid": "744b934d-ac04-8713-88f3-539fce751517"
+      "eid": "e5e03ed6-578a-8e18-87f3-21a30f95413a"
+    },
+    "doc": {
+      "title": "Pip"
+    },
+    "villager": {
+      "id": "pip",
+      "level": "mossvale",
+      "home": "plaza"
     },
     "character": {
       "story": "Pip lost a welcome note three times, then made a place where nobody could lose it. They hope every newcomer finds the fire.",
@@ -27,7 +45,17 @@
   },
   {
     "entity": {
-      "eid": "838e5f82-a0d1-86ca-b8d4-dc4f60a0462a"
+      "eid": "f23d76dc-ad57-87cc-b28e-c5fafe50de5b"
+    },
+    "doc": {
+      "title": "Rowan the smith"
+    },
+    "villager": {
+      "id": "rowan",
+      "level": "mossvale",
+      "home": "plaza",
+      "workplace": "smithy",
+      "role": "smith"
     },
     "character": {
       "story": "A blade Rowan rushed to finish once cracked on the road. Now every piece leaves the forge only after a second inspection.",
@@ -40,7 +68,17 @@
   },
   {
     "entity": {
-      "eid": "6226f363-a863-845a-9507-152a6127f848"
+      "eid": "e3ec0c4d-ed3e-8a45-8fa7-cc334391fbae"
+    },
+    "doc": {
+      "title": "Elsie the tailor"
+    },
+    "villager": {
+      "id": "elsie",
+      "level": "mossvale",
+      "home": "plaza",
+      "workplace": "tailor",
+      "role": "tailor"
     },
     "character": {
       "story": "Elsie learned to mend coats by repairing one that passed from traveller to traveller. She remembers people by the wear on their sleeves.",
@@ -53,7 +91,17 @@
   },
   {
     "entity": {
-      "eid": "ba19dfcf-0657-821c-8da3-7cfa2fffe00f"
+      "eid": "73d7b89f-ec0b-8ef9-b707-864be59acff5"
+    },
+    "doc": {
+      "title": "Juniper the carpenter"
+    },
+    "villager": {
+      "id": "juniper",
+      "level": "mossvale",
+      "home": "plaza",
+      "workplace": "carpentry",
+      "role": "carpenter"
     },
     "character": {
       "story": "Juniper rebuilt a bridge after a flood and still checks its joints whenever rain comes. They prefer showing a craft to boasting of it.",
@@ -66,7 +114,17 @@
   },
   {
     "entity": {
-      "eid": "9420545c-f7d1-8141-a836-4816fc146b7a"
+      "eid": "f7bd8b8b-29a1-8323-a8e5-3556420676ee"
+    },
+    "doc": {
+      "title": "Maren the apothecary"
+    },
+    "villager": {
+      "id": "maren",
+      "level": "mossvale",
+      "home": "plaza",
+      "workplace": "apothecary",
+      "role": "apothecary"
     },
     "character": {
       "story": "Maren first studied herbs when an old neighbour fell ill far from any healer. She labels every jar so nobody has to guess in a hurry.",
@@ -79,7 +137,16 @@
   },
   {
     "entity": {
-      "eid": "474939e8-5cac-8f93-9b26-e784a775f71c"
+      "eid": "0ee9de87-b4d6-8bae-8307-20abe58472f6"
+    },
+    "doc": {
+      "title": "Reeve Alder"
+    },
+    "villager": {
+      "id": "alder",
+      "level": "birchmere",
+      "home": "green",
+      "role": "reeve"
     },
     "character": {
       "story": "Alder keeps an extra seat at his table for Wren, who rarely visits. He settles quarrels over supper before they reach the road.",
@@ -92,7 +159,16 @@
   },
   {
     "entity": {
-      "eid": "4f4eae89-a022-8211-a7b0-defe3bbb829a"
+      "eid": "4743f01a-a2af-8215-9860-59347fbd8fce"
+    },
+    "doc": {
+      "title": "Sorrel the herbwife"
+    },
+    "villager": {
+      "id": "sorrel",
+      "level": "birchmere",
+      "home": "green",
+      "role": "herbwife"
     },
     "character": {
       "story": "Sorrel learned the herbs of the mere from her grandmother and still tests every new remedy on herself first.",
@@ -105,7 +181,15 @@
   },
   {
     "entity": {
-      "eid": "b062e95f-3971-8420-a2d5-253dba63d3ed"
+      "eid": "8072332d-c81c-8824-b2bb-ad85c989ac7f"
+    },
+    "doc": {
+      "title": "Mira of the mere"
+    },
+    "villager": {
+      "id": "mira",
+      "level": "birchmere",
+      "home": "mere"
     },
     "character": {
       "story": "Mira spent a summer searching the bottom of the mere for a lost keepsake. She found something else and never speaks of it at once.",
@@ -118,7 +202,16 @@
   },
   {
     "entity": {
-      "eid": "a6fb952a-457e-8c7a-b985-471fda37c222"
+      "eid": "93b47024-f053-808a-b170-fae2d4a666e3"
+    },
+    "doc": {
+      "title": "Fenn the shepherd"
+    },
+    "villager": {
+      "id": "fenn",
+      "level": "birchmere",
+      "home": "fields",
+      "role": "shepherd"
     },
     "character": {
       "story": "Fenn knows each sheep by its call. The one he rescued from a storm follows him even when the flock is safe.",
@@ -131,7 +224,16 @@
   },
   {
     "entity": {
-      "eid": "13285160-1a5f-8d79-b3f5-804724e16545"
+      "eid": "9577aa37-61f2-8d4b-9891-c75b250980f0"
+    },
+    "doc": {
+      "title": "Hazel the woodcutter"
+    },
+    "villager": {
+      "id": "hazel",
+      "level": "birchmere",
+      "home": "woods",
+      "role": "woodcutter"
     },
     "character": {
       "story": "Hazel once felled the wrong tree and planted ten in apology. She marks the old trunks before lifting her axe now.",
@@ -144,7 +246,16 @@
   },
   {
     "entity": {
-      "eid": "eee54e43-5e19-85f3-9f91-8f021d3d05e8"
+      "eid": "20e14530-a79d-8a9e-bcfd-912cf626f87a"
+    },
+    "doc": {
+      "title": "Mab the beekeeper"
+    },
+    "villager": {
+      "id": "mab",
+      "level": "clovermead",
+      "home": "meadow",
+      "role": "beekeeper"
     },
     "character": {
       "story": "Mab moved a wild hive out of a farmer’s roof by hand. She believes most trouble settles when given enough space.",
@@ -157,7 +268,16 @@
   },
   {
     "entity": {
-      "eid": "76567b57-12e8-8cf4-8249-cf084ad01c36"
+      "eid": "5a4e6697-e38c-85b7-bf4d-18813279813a"
+    },
+    "doc": {
+      "title": "Warden Oriel"
+    },
+    "villager": {
+      "id": "oriel",
+      "level": "fernwood",
+      "home": "glade",
+      "role": "warden"
     },
     "character": {
       "story": "Oriel learned the quiet of Fernwood can mean danger. She walks its paths at dawn so other people can sleep.",
@@ -170,7 +290,16 @@
   },
   {
     "entity": {
-      "eid": "cdb8e7d2-d062-8bd2-a798-15fb6ffc1420"
+      "eid": "99eb52ec-24bc-86d0-a6a6-3be07b95eb0e"
+    },
+    "doc": {
+      "title": "Bryony the forager"
+    },
+    "villager": {
+      "id": "bryony",
+      "level": "fernwood",
+      "home": "glade",
+      "role": "forager"
     },
     "character": {
       "story": "Bryony keeps a map of good foraging spots, but shares it only with people who leave enough behind for the forest.",
@@ -183,7 +312,16 @@
   },
   {
     "entity": {
-      "eid": "f21b543b-4777-8a96-b1e4-eeb707b868b9"
+      "eid": "72df0e72-6279-8f8e-9f68-da9cd1eb96df"
+    },
+    "doc": {
+      "title": "Hollis the woodward"
+    },
+    "villager": {
+      "id": "hollis",
+      "level": "fernwood",
+      "home": "glade",
+      "role": "woodward"
     },
     "character": {
       "story": "Hollis watched one stand of saplings grow into shelter for a whole path. He measures time by trees, not seasons.",
@@ -196,7 +334,16 @@
   },
   {
     "entity": {
-      "eid": "5febbb5a-c880-8494-9dd5-914b68c5733a"
+      "eid": "7c00de4c-74e7-8e8e-bea6-50176c4b527f"
+    },
+    "doc": {
+      "title": "Ysolde the Greenwarden"
+    },
+    "villager": {
+      "id": "ysolde",
+      "level": "elderglade",
+      "home": "heart",
+      "role": "greenwarden"
     },
     "character": {
       "story": "Ysolde has tended the Elder Heart since it first faltered under her watch. Every new leaf feels like a promise she must keep.",
@@ -209,7 +356,16 @@
   },
   {
     "entity": {
-      "eid": "8f75556f-0eef-8fcf-b761-18e8c95a1a01"
+      "eid": "c0fcc009-4e1a-85d2-a818-de116a720791"
+    },
+    "doc": {
+      "title": "Hake the trapper"
+    },
+    "villager": {
+      "id": "hake",
+      "level": "greypine",
+      "home": "pines",
+      "role": "trapper"
     },
     "character": {
       "story": "Hake learned trapping from a father who always set one more snare than needed. He now releases what his neighbours cannot use.",
@@ -222,7 +378,15 @@
   },
   {
     "entity": {
-      "eid": "279fd7c3-389b-8b89-b237-80fb0230d34d"
+      "eid": "5d038ba9-9ed5-879d-982b-f11ad7606415"
+    },
+    "doc": {
+      "title": "Brenna of the Den"
+    },
+    "villager": {
+      "id": "brenna",
+      "level": "wolfden",
+      "home": "pines"
     },
     "character": {
       "story": "Brenna opened the Den fire to a stranger on a bitter night and found a friend. She keeps it lit for the next one.",
@@ -235,7 +399,15 @@
   },
   {
     "entity": {
-      "eid": "f5ac2fff-985a-8e04-a61d-261982f8dc3f"
+      "eid": "feb60989-714b-852c-8e2b-5a83dd3993ad"
+    },
+    "doc": {
+      "title": "Nell of the Stilts"
+    },
+    "villager": {
+      "id": "nell",
+      "level": "reedmarsh",
+      "home": "stilts"
     },
     "character": {
       "story": "Nell helped raise the stilt boards after the last deep flood. She still tests each plank before letting visitors cross.",
@@ -248,7 +420,16 @@
   },
   {
     "entity": {
-      "eid": "fcacc37b-36b2-8756-bfc6-48a136cb2628"
+      "eid": "7c4463e3-6524-8f3c-9bb2-0e10f3bb21b2"
+    },
+    "doc": {
+      "title": "Wade the reed-cutter"
+    },
+    "villager": {
+      "id": "wade",
+      "level": "reedmarsh",
+      "home": "stilts",
+      "role": "reed-cutter"
     },
     "character": {
       "story": "Wade cuts reeds where his family has cut them for generations. He can tell the season by their sound in the wind.",
@@ -261,7 +442,15 @@
   },
   {
     "entity": {
-      "eid": "ce9a6caa-b621-8655-867f-bb467e8c4bc8"
+      "eid": "fb8d7e77-b60b-8748-a29a-1fcb107a146b"
+    },
+    "doc": {
+      "title": "Old Tamsin"
+    },
+    "villager": {
+      "id": "tamsin",
+      "level": "reedmarsh",
+      "home": "stilts"
     },
     "character": {
       "story": "Tamsin once fished with a friend who no longer comes to the bank. She keeps a second place beside her all the same.",
@@ -274,7 +463,15 @@
   },
   {
     "entity": {
-      "eid": "898d7eea-c580-8801-8025-33348d6a728e"
+      "eid": "aae36278-fc37-88f7-b620-52cae3aadb99"
+    },
+    "doc": {
+      "title": "Old Sedge"
+    },
+    "villager": {
+      "id": "sedge",
+      "level": "mirewood",
+      "home": "marsh"
     },
     "character": {
       "story": "Sedge has spent years retrieving things the mire swallowed. He knows that asking who lost them is sometimes unkind.",
@@ -287,7 +484,16 @@
   },
   {
     "entity": {
-      "eid": "68ff4ec5-3c58-82f5-9ef2-84571e995df4"
+      "eid": "49279173-d475-8473-a189-954a8261ee06"
+    },
+    "doc": {
+      "title": "Digger Maud"
+    },
+    "villager": {
+      "id": "maud",
+      "level": "fenhollow",
+      "home": "ruins",
+      "role": "digger"
     },
     "character": {
       "story": "Maud dug drains when Fenhollow nearly drowned. She reads every stone as a clue to where water will go next.",
@@ -300,7 +506,15 @@
   },
   {
     "entity": {
-      "eid": "65b50cfa-cd53-8e9c-a088-e9217a447b87"
+      "eid": "5666ced0-b35c-8bb1-9d32-a588fd1facae"
+    },
+    "doc": {
+      "title": "Brother Tobin"
+    },
+    "villager": {
+      "id": "tobin",
+      "level": "sunkenkirk",
+      "home": "kirk"
     },
     "character": {
       "story": "Tobin rings the kirk bell for people who cannot make the journey to it. He listens to its echo as carefully as its toll.",
@@ -313,7 +527,15 @@
   },
   {
     "entity": {
-      "eid": "6219b9f1-b93d-84ce-bff1-249f47f4dfbd"
+      "eid": "acc9fc86-3142-82e7-9b4f-005565213f7f"
+    },
+    "doc": {
+      "title": "Granny Rush"
+    },
+    "villager": {
+      "id": "rush",
+      "level": "bogheart",
+      "home": "marsh"
     },
     "character": {
       "story": "Rush began keeping a kettle on for lost travellers and never found a reason to stop. She learns their news over the first cup.",
@@ -326,7 +548,16 @@
   },
   {
     "entity": {
-      "eid": "d9971704-9910-8170-b0b1-cc6b54176c34"
+      "eid": "a5cca04d-729e-892a-acc5-9a7a43cc304c"
+    },
+    "doc": {
+      "title": "Puffball the spore-picker"
+    },
+    "villager": {
+      "id": "puff",
+      "level": "sporefen",
+      "home": "toadstools",
+      "role": "spore-picker"
     },
     "character": {
       "story": "Puffball once sneezed away a whole basket of spores. Now every harvest is a careful little ceremony.",
@@ -339,7 +570,16 @@
   },
   {
     "entity": {
-      "eid": "ef314b23-81a8-82a9-a00f-b8088c5473ec"
+      "eid": "b19f3958-60d3-8a5f-999e-4ff851296d76"
+    },
+    "doc": {
+      "title": "Harbourmaster Kett"
+    },
+    "villager": {
+      "id": "kett",
+      "level": "gullwick",
+      "home": "harbour",
+      "role": "harbourmaster"
     },
     "character": {
       "story": "Kett held the harbour through a gale that took the old breakwater. He counts the boats back in before calling any day good.",
@@ -352,7 +592,15 @@
   },
   {
     "entity": {
-      "eid": "58b82d3a-4abc-8509-8bb1-68d7b769c96f"
+      "eid": "c30d2eb6-5c27-896c-8e57-739782306244"
+    },
+    "doc": {
+      "title": "Marigold Furrow"
+    },
+    "villager": {
+      "id": "marigold",
+      "level": "gullwick",
+      "home": "harbour"
     },
     "character": {
       "story": "Marigold reclaimed a salty field one row at a time. She keeps its first good harvest seed in a jar by the door.",
@@ -365,7 +613,16 @@
   },
   {
     "entity": {
-      "eid": "6910a8ed-c533-8e2b-861b-cb96347ece56"
+      "eid": "2b015f42-ff0e-81fb-b042-8f547b3a8747"
+    },
+    "doc": {
+      "title": "Corrie the shepherd"
+    },
+    "villager": {
+      "id": "corrie",
+      "level": "saltreach",
+      "home": "moor",
+      "role": "shepherd"
     },
     "character": {
       "story": "Corrie followed a stray sheep along the cliffs and discovered a sheltered grazing path. She prefers the company of her flock.",
@@ -378,7 +635,16 @@
   },
   {
     "entity": {
-      "eid": "7a718c71-48c7-8e89-9bbe-00b10d133325"
+      "eid": "5d170370-355d-8108-9e4e-07b957fe9fcb"
+    },
+    "doc": {
+      "title": "Isla the pearl-diver"
+    },
+    "villager": {
+      "id": "isla",
+      "level": "shellstrand",
+      "home": "isles",
+      "role": "pearl-diver"
     },
     "character": {
       "story": "Isla dives where her mother once found a pearl and has yet to match it. The search matters more to her than the sale.",
@@ -391,7 +657,16 @@
   },
   {
     "entity": {
-      "eid": "8e0735ee-35b7-884b-b3e6-489b69b18b6f"
+      "eid": "32b13b89-f18b-8eed-a704-54dc02ec8f09"
+    },
+    "doc": {
+      "title": "Keeper Morrow"
+    },
+    "villager": {
+      "id": "morrow",
+      "level": "stormhead",
+      "home": "moor",
+      "role": "keeper"
     },
     "character": {
       "story": "Morrow kept the lighthouse burning through a night when no ship was seen. One sailor later said that light brought him home.",
@@ -404,7 +679,16 @@
   },
   {
     "entity": {
-      "eid": "af6b81f9-db89-8440-ba48-fabe282717e2"
+      "eid": "5c079ea9-e70c-8212-acff-121ac51c4a39"
+    },
+    "doc": {
+      "title": "Maddock the wrecker"
+    },
+    "villager": {
+      "id": "maddock",
+      "level": "stormhead",
+      "home": "coast",
+      "role": "wrecker"
     },
     "character": {
       "story": "Maddock salvages what storms leave behind and returns anything with a name on it. He keeps a box of names he cannot yet find.",
@@ -417,7 +701,16 @@
   },
   {
     "entity": {
-      "eid": "5d9f7ecd-cf31-8b89-9e01-af5381a6cf8b"
+      "eid": "77236996-23b8-8c1d-914d-75f1d850ef86"
+    },
+    "doc": {
+      "title": "Anneke the shipwright"
+    },
+    "villager": {
+      "id": "anneke",
+      "level": "driftwood",
+      "home": "wharf",
+      "role": "shipwright"
     },
     "character": {
       "story": "Anneke rebuilt a wreck into a boat that sailed again. She sees possibility in timber everyone else would burn.",
@@ -430,7 +723,16 @@
   },
   {
     "entity": {
-      "eid": "1d5062a1-df0f-8b16-8b87-973326604ef6"
+      "eid": "7acea970-26f1-8e19-b5eb-5b8a6dcb174f"
+    },
+    "doc": {
+      "title": "Skipper Dunn"
+    },
+    "villager": {
+      "id": "dunn",
+      "level": "driftwood",
+      "home": "wharf",
+      "role": "skipper"
     },
     "character": {
       "story": "Dunn once ignored a shifting wind and came home a day late. He now watches the sky before believing any chart.",
@@ -443,7 +745,16 @@
   },
   {
     "entity": {
-      "eid": "0ba0f7a9-2587-8cc3-8d40-4fe1c8fa70db"
+      "eid": "7cbf0c8c-b8b2-8447-b8d3-bac088df5f0c"
+    },
+    "doc": {
+      "title": "Captain Hale"
+    },
+    "villager": {
+      "id": "hale",
+      "level": "stonestep",
+      "home": "steps",
+      "role": "captain"
     },
     "character": {
       "story": "Hale inherited a wall with gaps and made the watch mend each one. He still walks the length of it after every sunset.",
@@ -456,7 +767,16 @@
   },
   {
     "entity": {
-      "eid": "e07bf3b9-d50a-8448-997e-1acc5b7c3711"
+      "eid": "396a948c-c66f-8192-8e58-3981c51f76f2"
+    },
+    "doc": {
+      "title": "Bram the smith"
+    },
+    "villager": {
+      "id": "bram",
+      "level": "stonestep",
+      "home": "steps",
+      "role": "smith"
     },
     "character": {
       "story": "Bram forged a sword that outlasted its owner. He would rather make a sound hinge, but he knows what the road asks for.",
@@ -469,7 +789,15 @@
   },
   {
     "entity": {
-      "eid": "65c68cbc-d232-897d-81d9-acffc6310113"
+      "eid": "ffa5a239-2e6e-8fc6-a40e-8706202c6eaa"
+    },
+    "doc": {
+      "title": "Greta Flint"
+    },
+    "villager": {
+      "id": "greta",
+      "level": "stonestep",
+      "home": "steps"
     },
     "character": {
       "story": "Greta learned to stack stone beside a mason who never raised his voice. She still pauses before placing the last piece.",
@@ -482,7 +810,16 @@
   },
   {
     "entity": {
-      "eid": "451241a0-d22b-8e8d-8981-c9363749a824"
+      "eid": "77df4749-c98b-8b68-9e2d-25f7399d809d"
+    },
+    "doc": {
+      "title": "Lark the shepherdess"
+    },
+    "villager": {
+      "id": "lark",
+      "level": "heatherfell",
+      "home": "moor",
+      "role": "shepherdess"
     },
     "character": {
       "story": "Lark stayed with a lamb through a heather storm and learned every hollow that gives shelter. She sings directions better than she gives them.",
@@ -495,7 +832,16 @@
   },
   {
     "entity": {
-      "eid": "acaa13a4-1915-8075-a599-f43bf2a30482"
+      "eid": "673cb19f-fa58-8bf7-a59f-60478fd83521"
+    },
+    "doc": {
+      "title": "Scholar Quill"
+    },
+    "villager": {
+      "id": "quill",
+      "level": "oldwall",
+      "home": "ruins",
+      "role": "scholar"
     },
     "character": {
       "story": "Quill found an inscription beneath the old wall that no one had copied. He fears rain will erase more history before he can record it.",
@@ -508,7 +854,16 @@
   },
   {
     "entity": {
-      "eid": "757ef08c-5ae5-8aa1-a158-6b6c5bfad9c1"
+      "eid": "eaca0ea6-f246-8850-a482-dc1fbf49153e"
+    },
+    "doc": {
+      "title": "Sexton Grey"
+    },
+    "villager": {
+      "id": "grey",
+      "level": "kingsbarrow",
+      "home": "barrow",
+      "role": "sexton"
     },
     "character": {
       "story": "Grey cares for the barrow because someone cared for his ancestors. He distrusts people who disturb old stones for a quick reward.",
@@ -521,7 +876,16 @@
   },
   {
     "entity": {
-      "eid": "9cec2c92-f404-8a97-89aa-2987526599e8"
+      "eid": "0638f353-4a7e-89cf-bbb0-7f38e8cacda6"
+    },
+    "doc": {
+      "title": "Old Gorm the stonecaller"
+    },
+    "villager": {
+      "id": "gorm",
+      "level": "giantsteps",
+      "home": "moor",
+      "role": "stonecaller"
     },
     "character": {
       "story": "Gorm once heard a stone shift before anyone saw the slope give way. Since then he listens first and speaks second.",
@@ -534,7 +898,16 @@
   },
   {
     "entity": {
-      "eid": "922e3245-eaf1-8c42-abe7-a3f6387352a9"
+      "eid": "bb9b87ae-ca16-81ff-9848-fc62dc7d4a3d"
+    },
+    "doc": {
+      "title": "Capwife Morel"
+    },
+    "villager": {
+      "id": "morel",
+      "level": "glowcap",
+      "home": "hollow",
+      "role": "capwife"
     },
     "character": {
       "story": "Morel learned to grow food under the caps when the upper paths became dangerous. She keeps a place for anyone who needs shelter.",
@@ -547,7 +920,16 @@
   },
   {
     "entity": {
-      "eid": "6436b917-5410-8639-bdc7-3a7736f530ce"
+      "eid": "164cf9d2-d934-84b7-81c5-116d145161a5"
+    },
+    "doc": {
+      "title": "Nib the lamplighter"
+    },
+    "villager": {
+      "id": "nib",
+      "level": "glowcap",
+      "home": "hollow",
+      "role": "lamplighter"
     },
     "character": {
       "story": "Nib took over the lamps after one dark walk frightened him. He tends them so nobody else needs to stumble home.",
@@ -560,7 +942,16 @@
   },
   {
     "entity": {
-      "eid": "56b238d7-2827-8663-92aa-b3999340c58e"
+      "eid": "205cd2cd-968f-8143-850a-46a28c722675"
+    },
+    "doc": {
+      "title": "Dunstan the miner"
+    },
+    "villager": {
+      "id": "dunstan",
+      "level": "gleamdeep",
+      "home": "toadstools",
+      "role": "miner"
     },
     "character": {
       "story": "Dunstan broke a crystal by striking too hard and heard its song stop. He now teaches miners to listen before they swing.",
@@ -573,7 +964,16 @@
   },
   {
     "entity": {
-      "eid": "8b6ca850-e148-8c09-aef8-c20279527f93"
+      "eid": "08d8c2ff-f481-8147-af62-7b000fda82bd"
+    },
+    "doc": {
+      "title": "Ondine the seer"
+    },
+    "villager": {
+      "id": "ondine",
+      "level": "shardvault",
+      "home": "toadstools",
+      "role": "seer"
     },
     "character": {
       "story": "Ondine has watched one shard change colour with the seasons. She is still deciding whether it reflects the world or remembers it.",
@@ -586,7 +986,15 @@
   },
   {
     "entity": {
-      "eid": "7ec306fe-fead-8931-b639-053be416bd83"
+      "eid": "77cde787-b87f-8a8c-812b-685f2f50930e"
+    },
+    "doc": {
+      "title": "Zahra of the well"
+    },
+    "villager": {
+      "id": "zahra",
+      "level": "dustmere",
+      "home": "well"
     },
     "character": {
       "story": "Zahra rationed water through a long dry spell and still offers the first cup freely. The well is a trust she will not sell.",
@@ -599,7 +1007,16 @@
   },
   {
     "entity": {
-      "eid": "61debaa0-ab19-871e-a94c-9f8f33f3ff67"
+      "eid": "85068566-4fba-8b3b-8f86-cbb989a75098"
+    },
+    "doc": {
+      "title": "Hesper the water-seller"
+    },
+    "villager": {
+      "id": "hesper",
+      "level": "dustmere",
+      "home": "well",
+      "role": "water-seller"
     },
     "character": {
       "story": "Hesper began taking stories in payment from people without coin. His favourite ones are about places he has never seen.",
@@ -612,7 +1029,16 @@
   },
   {
     "entity": {
-      "eid": "5bc00cdb-371a-8c74-809f-39c4b26c3f91"
+      "eid": "4698a49e-87fe-8bf4-bd5f-7b4e9aa7adef"
+    },
+    "doc": {
+      "title": "Idris the caravan-master"
+    },
+    "villager": {
+      "id": "idris",
+      "level": "palmwell",
+      "home": "camp",
+      "role": "caravan-master"
     },
     "character": {
       "story": "Idris once pushed a caravan through a sandstorm and lost the road. Now he waits an extra day whenever the sky looks wrong.",
@@ -625,7 +1051,16 @@
   },
   {
     "entity": {
-      "eid": "9e22f68e-bade-8009-944b-9faac6245ede"
+      "eid": "9e957a47-e444-85be-9f83-2c3f3a919801"
+    },
+    "doc": {
+      "title": "Rafi the date-grower"
+    },
+    "villager": {
+      "id": "rafi",
+      "level": "palmwell",
+      "home": "camp",
+      "role": "date-grower"
     },
     "character": {
       "story": "Rafi planted palms with his mother and still waters the oldest tree first. He knows a harvest belongs to those who wait.",
@@ -638,7 +1073,16 @@
   },
   {
     "entity": {
-      "eid": "666c4b1f-dec0-801f-ba2a-ef1741334d16"
+      "eid": "4a15d971-db46-824b-8415-b4e10c5ffae9"
+    },
+    "doc": {
+      "title": "Sef the nomad"
+    },
+    "villager": {
+      "id": "sef",
+      "level": "sunscar",
+      "home": "dunes",
+      "role": "nomad"
     },
     "character": {
       "story": "Sef crossed the Sunscar alone to prove he could. He now tells travellers the safe paths, whether they thank him or not.",
@@ -651,7 +1095,16 @@
   },
   {
     "entity": {
-      "eid": "d9305815-ac31-8cd7-af41-7354b5d5ee71"
+      "eid": "848d8784-5de7-8c25-a993-cb1140de0e37"
+    },
+    "doc": {
+      "title": "Tali the hawk-mother"
+    },
+    "villager": {
+      "id": "tali",
+      "level": "redmesa",
+      "home": "oasis",
+      "role": "hawk-mother"
     },
     "character": {
       "story": "Tali nursed an injured hawk that returned to the mesa each year. She knows which birds will stay and which must fly.",
@@ -664,7 +1117,16 @@
   },
   {
     "entity": {
-      "eid": "e9003ac2-856d-8d51-bf24-5bd0a5f3f95a"
+      "eid": "82864259-2a81-868b-8605-609f5e74a622"
+    },
+    "doc": {
+      "title": "Nadim the salt-trader"
+    },
+    "villager": {
+      "id": "nadim",
+      "level": "redmesa",
+      "home": "mesa",
+      "role": "salt-trader"
     },
     "character": {
       "story": "Nadim traded salt for a rumour that saved a caravan. He learned that news can be worth more than the sacks on his back.",
@@ -677,7 +1139,16 @@
   },
   {
     "entity": {
-      "eid": "6ad525ff-64aa-8fe1-a1ea-6484a795e298"
+      "eid": "6b06905d-7f9c-82b0-9da2-b7b5e210152f"
+    },
+    "doc": {
+      "title": "Warden Sabra"
+    },
+    "villager": {
+      "id": "sabra",
+      "level": "tombsands",
+      "home": "tombs",
+      "role": "warden"
     },
     "character": {
       "story": "Sabra came to guard the tombs after finding signs of a disturbed grave. She names each old resting place before taking the watch.",
@@ -690,7 +1161,16 @@
   },
   {
     "entity": {
-      "eid": "7c9a1a36-1801-8638-967a-24383156958c"
+      "eid": "103eefa9-4f61-863b-9cf3-e46d53d9b60d"
+    },
+    "doc": {
+      "title": "Ulf the trapper"
+    },
+    "villager": {
+      "id": "ulf",
+      "level": "frostmoor",
+      "home": "snow",
+      "role": "trapper"
     },
     "character": {
       "story": "Ulf survived his first winter by following tracks to shelter. He leaves markers now for people who cannot read snow as he does.",
@@ -703,7 +1183,16 @@
   },
   {
     "entity": {
-      "eid": "09e8d921-92b7-8fad-b199-1107cc86e029"
+      "eid": "fc28e5b9-0ec6-84a8-a096-b0bd1d70f8ba"
+    },
+    "doc": {
+      "title": "Gudrun the ice-cutter"
+    },
+    "villager": {
+      "id": "gudrun",
+      "level": "frostmoor",
+      "home": "snow",
+      "role": "ice-cutter"
     },
     "character": {
       "story": "Gudrun learned to cut winter ice beside a sister who left for warmer lands. She saves the first clear block for her return.",
@@ -716,7 +1205,16 @@
   },
   {
     "entity": {
-      "eid": "b924b281-15a8-8e6d-be24-ae8bbc6dd381"
+      "eid": "4ef4f481-088a-8ab2-b08a-97af8513703d"
+    },
+    "doc": {
+      "title": "Sigrun the holt-elder"
+    },
+    "villager": {
+      "id": "sigrun",
+      "level": "rimeholt",
+      "home": "holt",
+      "role": "holt-elder"
     },
     "character": {
       "story": "Sigrun kept Rimeholt’s fire through three days of blizzard. She counts every guest as one more reason it must keep burning.",
@@ -729,7 +1227,16 @@
   },
   {
     "entity": {
-      "eid": "c146414d-e726-8edd-9073-0e70ccaf91eb"
+      "eid": "167b92d4-07cd-8638-9c82-dcdc6cc178b4"
+    },
+    "doc": {
+      "title": "Hilde the furrier"
+    },
+    "villager": {
+      "id": "hilde",
+      "level": "rimeholt",
+      "home": "holt",
+      "role": "furrier"
     },
     "character": {
       "story": "Hilde learned to sew furs for children before she made anything for sale. She checks every seam against the wind.",
@@ -742,7 +1249,16 @@
   },
   {
     "entity": {
-      "eid": "375c5edd-9a18-8018-8067-fba1f94a1862"
+      "eid": "af118eb7-84d0-8abe-bb9d-b86b448bf885"
+    },
+    "doc": {
+      "title": "Birgit the woodcutter"
+    },
+    "villager": {
+      "id": "birgit",
+      "level": "frostpine",
+      "home": "snow",
+      "role": "woodcutter"
     },
     "character": {
       "story": "Birgit found a stand of dry pine when the holt had no fuel. She guards its young growth more fiercely than its timber.",
@@ -755,7 +1271,16 @@
   },
   {
     "entity": {
-      "eid": "c705a6ad-f795-8a7c-bfea-dfa4ba3cc07f"
+      "eid": "630dcc35-734c-8a1c-a38c-10b094ba5c57"
+    },
+    "doc": {
+      "title": "Ansel the climber"
+    },
+    "villager": {
+      "id": "ansel",
+      "level": "icefall",
+      "home": "snow",
+      "role": "climber"
     },
     "character": {
       "story": "Ansel reached a high ridge by a route everyone called impossible. He still climbs because the next peak may prove him wrong.",
@@ -768,7 +1293,15 @@
   },
   {
     "entity": {
-      "eid": "ee297b6f-26f9-888a-8f9e-a3ce864492e7"
+      "eid": "447f9059-236b-8b8d-b6ea-4040a9865ff3"
+    },
+    "doc": {
+      "title": "Aud of the high snow"
+    },
+    "villager": {
+      "id": "aud",
+      "level": "whitepeak",
+      "home": "snow"
     },
     "character": {
       "story": "Aud climbed to Whitepeak long ago and stayed to watch the snow change. She gives advice only to those who make the climb.",
@@ -781,7 +1314,16 @@
   },
   {
     "entity": {
-      "eid": "baaba89d-c925-888b-bac1-81eb8355adbe"
+      "eid": "4587928c-ef74-888b-a4a1-100dc847630b"
+    },
+    "doc": {
+      "title": "Brannagh the forgewife"
+    },
+    "villager": {
+      "id": "brannagh",
+      "level": "emberfall",
+      "home": "forge",
+      "role": "forgewife"
     },
     "character": {
       "story": "Brannagh kept the forge alive when ash buried its hearth. She treats every fresh flame as a victory shared by Emberfall.",
@@ -794,7 +1336,16 @@
   },
   {
     "entity": {
-      "eid": "0eaaecbd-3a88-81b9-918f-37799755b025"
+      "eid": "44257e04-3348-83a9-871b-799abc9f9f75"
+    },
+    "doc": {
+      "title": "Ashby the bellows-boy"
+    },
+    "villager": {
+      "id": "ashby",
+      "level": "emberfall",
+      "home": "forge",
+      "role": "bellows-boy"
     },
     "character": {
       "story": "Ashby learned the bellows because he was too small to lift a hammer. He measures his growth in how long he can keep the fire bright.",
@@ -807,7 +1358,16 @@
   },
   {
     "entity": {
-      "eid": "b08df78d-1d2e-81a9-b93f-9150bdd382ca"
+      "eid": "45ef3969-5107-8272-84e1-58a0b8d715b3"
+    },
+    "doc": {
+      "title": "Cole the ash-walker"
+    },
+    "villager": {
+      "id": "cole",
+      "level": "cinderreach",
+      "home": "ash",
+      "role": "ash-walker"
     },
     "character": {
       "story": "Cole crossed hot ash to lead a lost neighbour home. He reads the ground now because he knows a safe trail can vanish overnight.",
@@ -820,7 +1380,15 @@
   },
   {
     "entity": {
-      "eid": "12293c4b-b805-8ac1-a8de-5b7bb3d7b724"
+      "eid": "5bd1c80a-3fa3-8019-bbba-28caa187bdbd"
+    },
+    "doc": {
+      "title": "Sir Garrow"
+    },
+    "villager": {
+      "id": "garrow",
+      "level": "ashkeep",
+      "home": "keep"
     },
     "character": {
       "story": "Garrow remains at Ashkeep after most of its guard departed. He mends one room at a time and refuses to call the keep lost.",
@@ -833,7 +1401,16 @@
   },
   {
     "entity": {
-      "eid": "12a67c19-2d98-81bd-af4e-1057bb73c770"
+      "eid": "b562ce11-8b85-8d06-ac4d-690f5ab28a4e"
+    },
+    "doc": {
+      "title": "Esk the pilgrim"
+    },
+    "villager": {
+      "id": "esk",
+      "level": "maw",
+      "home": "ash",
+      "role": "pilgrim"
     },
     "character": {
       "story": "Esk walked from Mossvale to see the Maw after hearing too many stories about it. She intends to bring back one account she can trust.",

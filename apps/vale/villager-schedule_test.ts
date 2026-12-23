@@ -4,9 +4,9 @@ import { equal, test } from '@yaks/testing'
 import { born } from './villagers.ts'
 import { GIVERS } from './quests.ts'
 
-test('a villager is born with a transcript but no autonomous scheduled turn', () => {
+test('a villager is born with no transcript and no scheduled turn', () => {
   let row = born(GIVERS[0])
-  equal(row.session, {})
+  equal('session' in row, false)
   equal('wake' in row, false)
   equal('call' in row, false)
 })
@@ -25,6 +25,7 @@ test('legacy clock retirement preserves dialogue and a changed human call', asyn
     tx.patch([
       {
         ...villager,
+        session: {},
         call: { to: toolEid('think'), args: { villager: id } },
         wake: { every: '5m' },
       },
@@ -62,7 +63,12 @@ test('legacy think worker retires its named clock once without touching dialogue
   let villager = born(GIVERS[0]), id = villager.entity.eid
   await g.storage.tx((tx) =>
     tx.patch([
-      { ...villager, call: { to: toolEid('think') }, wake: { every: '5m' } },
+      {
+        ...villager,
+        session: {},
+        call: { to: toolEid('think') },
+        wake: { every: '5m' },
+      },
       {
         entity: { eid: 'human-line' },
         entry: { session: id, seq: 1 },

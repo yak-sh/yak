@@ -33,7 +33,7 @@ import {
   type Step,
   steps,
 } from './stock.ts'
-import { eidOf, hears } from './villagers.ts'
+import { eidOf, hears, spoken } from './villagers.ts'
 
 // How long a gift waits after the store took it before this page takes it
 // up, in ms.
@@ -48,16 +48,18 @@ let atOf = (b: Bundle) => Date.parse(str(comp(b, 'created').at)) || 0
 // Whether the store has taken a row: it names who wrote it.
 let stamped = (b: Bundle) => !!writer(b) && !!atOf(b)
 
-let dealOf = (b: Bundle): Deal => {
-  let d = comp(b, 'deal')
+// `via` names the villager where their own turn made the row, which is what
+// the rules ask (stock.ts).
+let dealOf = (land: Map<string, Giver>) => (b: Bundle): Deal => {
+  let d = comp(b, 'deal'), villager = str(d.villager), g = land.get(villager)
   return {
     eid: b.entity.eid,
-    villager: str(d.villager),
+    villager,
     player: str(d.player),
     give: str(d.give),
     take: str(d.take),
     by: writer(b),
-    via: str(comp(b, 'created').via),
+    via: g && spoken(g.id, b) ? villager : '',
     at: atOf(b),
   }
 }
@@ -168,7 +170,7 @@ export let deals = (net: Net) => {
     // A row counts from when the store took it: one this page is still
     // sending has only this page's stamp, with nobody's name on it, and no
     // place in the order yet.
-    let deals = r.filter(stamped).map(dealOf)
+    let deals = r.filter(stamped).map(dealOf(land))
     let replies = [
       ...a.filter(stamped).map(replyOf('agreed')),
       ...h.filter(stamped).map(replyOf('handed')),
@@ -276,15 +278,16 @@ export let deals = (net: Net) => {
           if (state == 'void') {
             told.add(d.eid)
             out.push({ text: `${g.name} could not ${what} that.` })
-            write([hears(
+            write(hears(
               g.id,
+              d.by,
               `(You found you could not ${what} ${d.give}${
                 gift ? '' : ` for ${d.take}`
               }${job ? ' on the notice board' : ` to ${name}`}: ${
                 book.why.get(d.eid)
               }.)`,
               uuidOf(`heard/void/${d.eid}`),
-            )])
+            ))
           } else if (state == 'open' && terms && job) {
             told.add(d.eid)
             out.push({
@@ -384,8 +387,11 @@ export let deals = (net: Net) => {
     /** the hero agrees to a villager's offer, or takes their job off the
      * board */
     agree: (id: string, eid: string): string | null => {
-      let hero = mine(), f = find(id, eid)
-      if (!hero || !f || f.state != 'open' || done.has(`agreed/${eid}`)) {
+      let hero = mine(), person = me?.person, f = find(id, eid)
+      if (
+        !hero || !person || !f || f.state != 'open' ||
+        done.has(`agreed/${eid}`)
+      ) {
         return null
       }
       done.add(`agreed/${eid}`)
@@ -396,8 +402,9 @@ export let deals = (net: Net) => {
           entity: { eid: uuidOf(`agreed/${eid}/${hero}`) },
           agreed: { deal: eid, villager: eidOf(id), player: hero },
         },
-        hears(
+        ...hears(
           id,
+          person,
           `(${nameOf(hero)} ${
             job ? 'took your job off the notice board' : 'agreed to your offer'
           }: ${said(f.take)} for your ${said(f.give)}.)`,
@@ -413,11 +420,11 @@ export let deals = (net: Net) => {
     /** the hero hands a deal in: what it asks leaves their bag, and what
      * it gives comes into it */
     hand: (id: string, eid: string, s: Sheet): string | null => {
-      let hero = mine(), f = find(id, eid)
+      let hero = mine(), person = me?.person, f = find(id, eid)
       let paid = f && pay(s.bag, f.take, worn(s))
       let far = f ? steps(f.take, f.since, kills(), s.bag) : []
       if (
-        !hero || !f || !paid || done.has(eid) ||
+        !hero || !person || !f || !paid || done.has(eid) ||
         far.some((x) => x.have < x.n)
       ) return null
       done.add(eid)
@@ -433,8 +440,9 @@ export let deals = (net: Net) => {
         })),
         ...given(`${eid}/back`, hero, paid.back, now),
         ...given(eid, hero, f.give, now),
-        hears(
+        ...hears(
           id,
+          person,
           `(${nameOf(hero)} handed in your deal: ${said(f.take)}, and you ` +
             `gave them ${said(f.give)}.)`,
           uuidOf(`heard/handed/${eid}`),
@@ -444,9 +452,9 @@ export let deals = (net: Net) => {
     },
     /** the hero turns an offer down */
     refuse: (id: string, eid: string) => {
-      let hero = mine(), f = find(id, eid)
+      let hero = mine(), person = me?.person, f = find(id, eid)
       if (
-        !hero || !f || f.state != 'open' || !f.d.player ||
+        !hero || !person || !f || f.state != 'open' || !f.d.player ||
         f.d.player != hero || !f.take.length || refused.has(eid)
       ) return
       refused.add(eid)
@@ -455,8 +463,9 @@ export let deals = (net: Net) => {
           entity: { eid: uuidOf(`declined/${eid}/${hero}`) },
           declined: { deal: eid, villager: eidOf(id), player: hero },
         },
-        hears(
+        ...hears(
           id,
+          person,
           `(${nameOf(hero)} turned down your offer of ${said(f.give)} for ${
             said(f.take)
           }; the work is pinned on the notice board.)`,

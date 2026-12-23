@@ -108,7 +108,9 @@ export let lineOf = (b: Bundle): Line | null => {
  * assertEquals(writer(undefined), '')
  * ```
  */
-export let writer = (b: Bundle | undefined): string => {
+export let writer = (
+  b: { entity: { eid: string }; created?: unknown } | undefined,
+): string => {
   let by = part(b?.created).by
   return typeof by == 'string' ? by : String(part(by).eid ?? '')
 }

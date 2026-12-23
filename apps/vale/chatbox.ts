@@ -65,10 +65,10 @@ let ASKING = 6000
 let STAY = 20000
 let FADE = 4000
 
-// A line of mine, and the rest of its row when it is said to a villager.
+// A line of mine, and what else to write with it when a villager hears it.
 type Said = Line & {
   level: string
-  to: Record<string, unknown> | null
+  to: ((line: Bundle) => Bundle[]) | null
   send: (bundles: Bundle[]) => Promise<boolean>
 }
 type Notice = { eid: string; text: string; at: number; markdown: boolean }
@@ -235,12 +235,12 @@ export let chatbox = (
     let l = outbox.shift()!
     went = t
     waiting.push(l)
-    void l.send([{
+    let line = {
       entity: { eid: l.eid },
       chat: { level: l.level, player: l.player },
       doc: { body: l.text },
-      ...l.to,
-    }]).then((accepted) => {
+    }
+    void l.send(l.to ? l.to(line) : [line]).then((accepted) => {
       if (!accepted) waiting = waiting.filter((row) => row.eid != l.eid)
     }).catch((e) => {
       waiting = waiting.filter((row) => row.eid != l.eid)
@@ -509,7 +509,7 @@ export let chatbox = (
       lines?.close()
       box.remove()
     },
-    /** E opens chat focused on the villager, while replies remain public. */
+    /** E opens chat focused on the villager. */
     converse: () => show(),
     /** the keyboard is the chat's while a line is being written */
     get typing() {

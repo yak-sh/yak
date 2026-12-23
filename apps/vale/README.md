@@ -38,6 +38,12 @@ default direction. Wildlife positions only relay. Teleport requests carry a
 rhythm derived in each page. Human dialogue asks a model; playing nearby creates
 no autonomous model turn or world clock.
 
+A villager's row (`villager`, `character`) is seeded with the app, so every
+player reads it. What a player says to one, and the reply, is in a transcript of
+their own with that villager (`talk`), which nobody else reads, the app's
+editors included. A deal or a move counts only where it came through such a
+transcript (`created.via`).
+
 Vale's chat slash commands use the shared browser-safe `@yaks/cli/grammar` for
 parsing (`argsFor`) and completion (`complete`). Command arguments accept both
 `--name=value` and `--name value`. Commands declare `positional` beside `input`;
