@@ -78,6 +78,8 @@ import { objects } from '@yaks/sqlite'
 import {
   type Checkpoint,
   durable as raw,
+  type Pitr,
+  state as objectState,
 } from '../../packages/durable-object/testing.ts'
 import { dropDdl } from '@yaks/journal'
 import { docDoc } from '@yaks/doc'
@@ -93,108 +95,19 @@ import { inProcess } from '@yaks/durable-object/door'
 import { PLATFORM_OBJECT } from '@yaks/platform/door'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 
-/**
- * Point-in-time recovery, faked (recover.ts, T-34507).
- *
- * There is nowhere at all to drive a restore against a runtime: local workerd
- * answers `getCurrentBookmark` and refuses the other two — "This Durable
- * Object's storage back-end does not implement point-in-time recovery" —
- * so the probe kernel (probe.ts) cannot hold this gesture either. What is
- * imitated here is the contract and not the recovery: a bookmark that moves
- * with every read, a bookmark for a moment inside the window and a throw
- * outside it, and the restore remembered rather than performed.
- *
- * That is enough for the half that is ours — the order the record is written
- * in, the sentence that comes back, the restart being asked for — and it
- * proves nothing whatever about SQLite going backwards, which is Cloudflare's
- * half and is not ours to test.
- */
-export type Pitr = {
-  /** The bookmark the object was last told to wake at, if it was told one. */
-  restore: string
-  /** How many times a restart was asked for. */
-  aborts: number
-  /** Every bookmark handed out, in order. */
-  marks: string[]
-}
-
-/** One Durable Object's state, as the Store constructor takes it. */
+/** One Durable Object's state, as the Store constructor takes it: over an
+ * installed store's storage, a checkpoint's, or an empty one's. */
 export let state = (
   name = '',
   prepared: boolean | Checkpoint = true,
-) => {
-  let live: Wire[] = []
-  let tagged = new WeakMap<Wire, string[]>()
-  let pending = new Set<Promise<unknown>>()
-  let pitr: Pitr = { restore: '', aborts: 0, marks: [] }
-  let bookmark = (name: string) => {
-    pitr.marks.push(name)
-    return Promise.resolve(name)
-  }
-  return {
-    pending,
-    settled: async () => {
-      while (pending.size) await Promise.allSettled([...pending])
-    },
-    // The answer has gone once read: nothing behind it waits a beat.
-    beat: 0,
-    waitUntil: (work: Promise<unknown>) => {
-      pending.add(work)
-      work.then(() => pending.delete(work), () => pending.delete(work))
-    },
-    storage: Object.assign(
-      typeof prepared == 'function'
-        ? prepared()
-        : prepared
-        ? durable(name)
-        : raw(),
-      {
-        getCurrentBookmark: () => bookmark(`at-${pitr.marks.length}`),
-        getBookmarkForTime: (at: number | Date) => {
-          let t = at instanceof Date ? at.getTime() : at
-          if (Date.now() - t > 30 * 24 * 60 * 60_000) {
-            return Promise.reject(
-              new Error('the bookmark is outside the 30-day window'),
-            )
-          }
-          return bookmark(`at-${new Date(t).toISOString()}`)
-        },
-        onNextSessionRestoreBookmark: (b: string) => {
-          pitr.restore = b
-          return Promise.resolve(`undo-${b}`)
-        },
-      },
-    ),
-    live,
-    pitr,
-    abort: () => void pitr.aborts++,
-    acceptWebSocket: (ws: Wire, tags: string[] = []) => {
-      live.push(ws)
-      tagged.set(ws, tags)
-    },
-    // A socket that closed is no longer the object's, as in the runtime: let
-    // go of here, it would keep the page that opened it for the platform's
-    // life.
-    getWebSockets: (tag?: string) => {
-      for (let i = live.length; i--;) {
-        if (live[i].readyState > 1) live.splice(i, 1)
-      }
-      return tag == null
-        ? live
-        : live.filter((ws) => tagged.get(ws)?.includes(tag))
-    },
-    // The runtime lets go of a socket's tags once it has closed, and reading
-    // them after throws.
-    getTags: (ws: Wire) => {
-      if (ws.readyState > 1) {
-        throw new Error(
-          "you must call 'acceptWebSocket()' before attempting to access the tags of a WebSocket.",
-        )
-      }
-      return tagged.get(ws) ?? []
-    },
-  }
-}
+) =>
+  objectState(
+    typeof prepared == 'function'
+      ? prepared()
+      : prepared
+      ? durable(name)
+      : raw(),
+  )
 
 /** Build a fixture once, then give each caller private storage and runtime state. */
 export let seededState = (

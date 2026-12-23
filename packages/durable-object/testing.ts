@@ -26,6 +26,7 @@
 // so a bug this stand-in cannot see is a bug the runtime would not have shown
 // either.
 
+import type { Wire } from './sockets.ts'
 import {
   col,
   eq,
@@ -401,5 +402,92 @@ export let namespace = (answers: Answer[] = []) => {
     gets,
     idFromName: (name: string): unknown => name,
     get: (...args: unknown[]) => (gets.push(args), stub),
+  }
+}
+
+/**
+ * What an object's state was asked of point-in-time recovery. Local workerd
+ * refuses a restore, so {@link state} imitates the contract and not the
+ * recovery: a bookmark that moves with every read, one for a moment inside the
+ * 30-day window and a refusal outside it, and a restore remembered rather than
+ * performed.
+ */
+export type Pitr = {
+  /** The bookmark the object was last told to wake at, if it was told one. */
+  restore: string
+  /** How many times a restart was asked for. */
+  aborts: number
+  /** Every bookmark handed out, in order. */
+  marks: string[]
+}
+
+/** One Durable Object's state, as an object's constructor takes it, over `storage`. */
+export let state = (storage: StandIn = durable()) => {
+  let live: Wire[] = []
+  let tagged = new WeakMap<Wire, string[]>()
+  let pending = new Set<Promise<unknown>>()
+  let pitr: Pitr = { restore: '', aborts: 0, marks: [] }
+  let bookmark = (name: string) => {
+    pitr.marks.push(name)
+    return Promise.resolve(name)
+  }
+  return {
+    pending,
+    settled: async () => {
+      while (pending.size) await Promise.allSettled([...pending])
+    },
+    // The answer has gone once read: nothing behind it waits a beat.
+    beat: 0,
+    waitUntil: (work: Promise<unknown>) => {
+      pending.add(work)
+      work.then(() => pending.delete(work), () => pending.delete(work))
+    },
+    storage: Object.assign(
+      storage,
+      {
+        getCurrentBookmark: () => bookmark(`at-${pitr.marks.length}`),
+        getBookmarkForTime: (at: number | Date) => {
+          let t = at instanceof Date ? at.getTime() : at
+          if (Date.now() - t > 30 * 24 * 60 * 60_000) {
+            return Promise.reject(
+              new Error('the bookmark is outside the 30-day window'),
+            )
+          }
+          return bookmark(`at-${new Date(t).toISOString()}`)
+        },
+        onNextSessionRestoreBookmark: (b: string) => {
+          pitr.restore = b
+          return Promise.resolve(`undo-${b}`)
+        },
+      },
+    ),
+    live,
+    pitr,
+    abort: () => void pitr.aborts++,
+    acceptWebSocket: (ws: Wire, tags: string[] = []) => {
+      live.push(ws)
+      tagged.set(ws, tags)
+    },
+    // A socket that closed is no longer the object's, as in the runtime: let
+    // go of here, it would keep the page that opened it for the platform's
+    // life.
+    getWebSockets: (tag?: string) => {
+      for (let i = live.length; i--;) {
+        if (live[i].readyState > 1) live.splice(i, 1)
+      }
+      return tag == null
+        ? live
+        : live.filter((ws) => tagged.get(ws)?.includes(tag))
+    },
+    // The runtime lets go of a socket's tags once it has closed, and reading
+    // them after throws.
+    getTags: (ws: Wire) => {
+      if (ws.readyState > 1) {
+        throw new Error(
+          "you must call 'acceptWebSocket()' before attempting to access the tags of a WebSocket.",
+        )
+      }
+      return tagged.get(ws) ?? []
+    },
   }
 }
