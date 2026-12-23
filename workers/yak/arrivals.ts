@@ -1,7 +1,9 @@
-// Where each person came from when they signed up (T-154825): the directory's
-// `arrived` on their row, written once by whichever door they first came in
-// by (`welcomed`), and read back as one list since a time (`arrivals`), which
-// the admin's funnel answers beside its counts (admin.ts `funnelDoor`).
+// Who signed up, and where they came from (T-154825). `arrived` on a person's
+// row is written once, by whichever door they first came in by (`welcomed`).
+// They are a yaks.app sign-up once they also have a space of their own, which
+// `signedUp` counts and tells once (D-523), and `arrivals` reads them back as
+// one list since a time, which the admin's funnel answers beside its counts
+// (admin.ts `funnelDoor`).
 //
 //   box          the home page's box opened their newcomer (identity.ts
 //                `begun`), in the same write; keeping it hands it over
@@ -14,16 +16,22 @@
 //   email, text  a letter or a text to the platform signed them up
 //                (identity.ts `joined`, `textedIn`), with no browser to say
 //                more
+//   app          they signed in to an app, which it names (identity.ts
+//                `cameIn`); no sign-up until they start building
 import type { Bundle } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { and, eq, every, list, stringify } from '@yaks/query'
 import { line } from '@yaks/query'
 import type { Arrived } from './arrival.ts'
-import { idOf, type Row, testIs } from './directory.ts'
+import { type Directory, idOf, type Row, testIs } from './directory.ts'
 import type { Namespace } from '@yaks/durable-object/door'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { hear, type Tell } from './owner-news.ts'
+import { url as hostUrl } from '@yaks/platform/host'
+import { joinedBy } from './arrival.ts'
+import { step } from './funnel.ts'
+import { told } from './ads.ts'
 import type { Env as Whole } from './env.ts'
 import { joined, namedOf, type Row as NewsRow } from '@yaks/platform/owner-news'
 
@@ -58,6 +66,54 @@ export let welcomed = async (
   }
 }
 
+/**
+ * Count `person`'s sign-up, once they are everything one is: somebody with an
+ * address or a number, a space of their own (`started`) and an `arrived`. The
+ * funnel's `signup` step, what an ad's network is told and yaks.app's owners'
+ * news all go from here. `signed_up` is written first, so they are once.
+ * A newcomer has a space before an address, and an app's customer neither
+ * until they start building.
+ */
+export let signedUp = async (
+  env: Whole,
+  person: string,
+  dir?: Pick<Directory, 'platform' | 'owners'>,
+) => {
+  let store = meta(env)
+  let [row] = await store.query(
+    line`.entity.eid=${person}&.person&.started&.arrived&?email&?phone&?newcomer&?test&?signed_up`,
+  ) as Row[]
+  if (!row || row.signed_up || !(row.email || row.phone)) return
+  let came = row.arrived!
+  try {
+    await store.apply([{
+      entity: { eid: person },
+      signed_up: { at: new Date().toISOString() },
+      ...came.agent ? { arrived: { agent: null, clicked: null } } : {},
+      $was: { signed_up: { at: null } },
+    } as Bundle], KERNEL)
+  } catch (error) {
+    if (error instanceof Stale) return
+    throw error
+  }
+  // As a step a request takes is counted: a script's counts nothing.
+  let test = testIs(row) || came.client == 'test'
+  if (test || !came.client || came.client == 'browser') {
+    step(env, 'signup', undefined, {
+      who: row.email?.address ?? null,
+      campaign: came.campaign,
+      page: came.page,
+      test,
+    })
+  }
+  let ad = joinedBy(
+    { ...came, agent: came.agent ?? undefined, clicked: came.clicked ?? '' },
+    { id: crypto.randomUUID(), url: hostUrl(env, '/') },
+  )
+  if (ad) await told(env, ad)
+  if (env.BUILDER) await heardJoin(env, person, { dir })
+}
+
 /** One person who signed up, where they came from, and who they are: their
  * address or number, and, for the app and the inviter that brought them, the
  * app's slug and the inviter's address. The inviter is whoever sent the
@@ -83,25 +139,38 @@ let rowsOf = async (env: Env, eids: string[]) =>
 /**
  * Everybody who signed up at `since` or after, oldest first, each with where
  * they came from. A newcomer who has given no address yet has not signed up,
- * and test accounts and agents' checks (@yaks/platform/bots `testIs`) are not people:
- * both are left out.
+ * nor has anybody with no space of their own, and test accounts and agents'
+ * checks (@yaks/platform/bots `testIs`) are not people: all are left out.
  */
-export let arrivals = async (env: Env, since: string): Promise<SignUp[]> =>
-  signUpsOf(
+export let arrivals = async (env: Env, since: string): Promise<SignUp[]> => {
+  let store = meta(env)
+  let [marked, unmarked] = await Promise.all([
+    store.query(
+      line`.person&.signed_up.at>=${since}&.arrived&?email&?phone&?doc&?newcomer&?test`,
+    ),
+    // Who signed up before the mark did so as they arrived.
+    store.query(
+      line`.person&.arrived.at>=${since}&.started&!signed_up&?email&?phone&?doc&?newcomer&?test`,
+    ),
+  ]) as Row[][]
+  return signUpsOf(
     env,
-    (await meta(env).query(
-      line`.person&.arrived.at>=${since}&?email&?phone&?doc&?newcomer&?test`,
-    ) as Row[]).filter((r) => (r.email || r.phone) && !testIs(r)),
+    [...marked, ...unmarked].filter((r) => (r.email || r.phone) && !testIs(r)),
   )
+}
 
 /** Tell yaks.app's owners that `person` signed up, and where they came from
  * (owner-news.ts): nothing for a test account. */
-export let heardJoin = (env: Whole, person: string, send?: Tell) =>
+export let heardJoin = (
+  env: Whole,
+  person: string,
+  to: { send?: Tell; dir?: Pick<Directory, 'platform' | 'owners'> } = {},
+) =>
   hear(env, [person], async (rows) => {
     let row = rows.get(person)! as Row
     let [came] = row.arrived ? await signUpsOf(env, [row]) : []
     return joined(person, namedOf(row as NewsRow), came ?? null)
-  }, { send })
+  }, to)
 
 // Each of `people`, who signed up, with where they came from, oldest first.
 let signUpsOf = async (env: Env, people: Row[]): Promise<SignUp[]> => {
@@ -130,10 +199,18 @@ let signUpsOf = async (env: Env, people: Row[]): Promise<SignUp[]> => {
   )
   return people
     .map((r): SignUp => {
-      let { app, inviter: sent, ...arrived } = r.arrived!
+      let {
+        app,
+        inviter: sent,
+        client: _client,
+        agent: _agent,
+        clicked: _clicked,
+        ...arrived
+      } = r.arrived!
       let inviter = sent ?? referrer.get(r.entity.eid)
       return {
         ...arrived as Arrived,
+        at: r.signed_up?.at ?? arrived.at,
         person: r.entity.eid,
         who: whoOf(r),
         ...app

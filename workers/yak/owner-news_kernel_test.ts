@@ -24,6 +24,8 @@ import { events } from './operator-event-probe.ts'
 let k = await kernel()
 let heard = async (k: Kernel) => {
   let platform = (await k.dir.platform())!
+  // A sign-up is told by the directory's pool, behind the answer.
+  await k.settled()
   await k.deliveries()
   let { lines, updates } = await events(k, platform.eid, k.owner.person)
   assertEquals(updates, [])

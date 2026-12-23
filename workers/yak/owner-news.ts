@@ -14,7 +14,7 @@ import { background, caught } from '@yaks/workerd/defects'
 import { apart } from '@yaks/workerd/hops'
 import type { Happened } from '@yaks/platform/operator-event'
 import type { Space } from '@yaks/platform/directory-types'
-import { directoryOf } from './directory.ts'
+import { type Directory, directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
 import { meta } from './speaks.ts'
 import { tell } from './build-door.ts'
@@ -42,7 +42,11 @@ export let hear = async (
   env: Env,
   people: string[],
   of: (rows: Map<string, Row>) => News | null | Promise<News | null>,
-  { whom, send = tell }: { whom?: string; send?: Tell } = {},
+  { whom, send = tell, dir = directoryOf(env.STORE) }: {
+    whom?: string
+    send?: Tell
+    dir?: Pick<Directory, 'platform' | 'owners'>
+  } = {},
 ) => {
   try {
     if (whom && isFleetAddress(whom)) return
@@ -50,7 +54,6 @@ export let hear = async (
     if (!anybodys(people.map((p) => rows.get(p)))) return
     let news = await of(rows)
     if (!news) return
-    let dir = directoryOf(env.STORE)
     let platform = await dir.platform()
     if (!platform) return
     let owners = (await dir.owners(platform)).filter((o) => !people.includes(o))

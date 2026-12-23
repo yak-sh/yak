@@ -2441,6 +2441,33 @@
         }
       }
     },
+    "signed_up": {
+      "$id": "urn:uuid:fd05d83f-23e2-4b9f-8eda-894efa5b0b82",
+      "component": true,
+      "type": "object",
+      "description": "A yaks.app sign-up: a person with an address or a number who has a space of their own and an `arrived`. Marked once, by the kernel, and the write that marks it is the one that counts them and tells yaks.app's owners. Somebody who only uses apps wears none.",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:b348c929-1ab5-4726-b0d2-76932fb508a4",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true
+        }
+      },
+      "$comment": "arrivals.ts `signedUp`."
+    },
+    "sign_up": {
+      "effect": true,
+      "created": [
+        "started",
+        "arrived"
+      ],
+      "removed": [
+        "newcomer"
+      ],
+      "target": ".person&.started&.arrived&!signed_up",
+      "description": "Count a person's sign-up and tell yaks.app's owners, once they have a space of their own."
+    },
     "signup_source": {
       "$id": "urn:uuid:9f3caa30-b029-4767-b203-655258ea7164",
       "component": true,
@@ -2457,7 +2484,7 @@
     },
     "arrived": {
       "$id": "urn:uuid:9bd90cf9-8dc8-44f4-a12d-4bfdbeff0d2a",
-      "description": "Where a person came from when they signed up: the door, and the page, campaign, app, assistant or inviter that brought them. Written once, by the kernel, the first time they come in by any door, and never moved after. Somebody invited by another's code is that `referral`'s to say.",
+      "description": "Where a person came from when they first came in: the door, and the page, campaign, app, assistant or inviter that brought them. Written once, by the kernel, the first time they come in by any door, and never moved after. An app's customer has one and is no yaks.app sign-up until they wear `signed_up`. Somebody invited by another's code is that `referral`'s to say.",
       "component": true,
       "type": "object",
       "properties": {
@@ -2470,14 +2497,15 @@
         "door": {
           "$id": "urn:uuid:c1ff567a-22f6-4ecb-8966-ed114634b457",
           "type": "string",
-          "description": "The way in: the home page's box (`box`), the sign-in page (`login`), an assistant's connector (`connector`), an invitation's link (`invitation`), or a letter or a text to the platform (`email`, `text`).",
+          "description": "The way in: the home page's box (`box`), the sign-in page (`login`), an assistant's connector (`connector`), an invitation's link (`invitation`), a letter or a text to the platform (`email`, `text`), or an app's own sign-in (`app`).",
           "enum": [
             "box",
             "login",
             "connector",
             "invitation",
             "email",
-            "text"
+            "text",
+            "app"
           ],
           "stamped": true
         },
@@ -2505,7 +2533,7 @@
         "app": {
           "$id": "urn:uuid:5e4747c9-3cad-4b70-8b3e-cb8c7c8c4679",
           "type": "string",
-          "description": "The app whose badge they followed.",
+          "description": "The app they signed in to, by the door `app`; else the app whose badge they followed.",
           "ref": "entity",
           "death": "keep",
           "stamped": true
@@ -2522,6 +2550,25 @@
           "description": "Who sent the invitation.",
           "ref": "entity",
           "death": "keep",
+          "stamped": true
+        },
+        "client": {
+          "$id": "urn:uuid:9dced4cc-e6a6-49fa-8804-25d997bce4d2",
+          "type": "string",
+          "description": "What kind of client they came in by, as `newcomer.client` says it: `browser`, `verified`, `agent`, `bot` or `test`. None for a letter or a text.",
+          "stamped": true
+        },
+        "agent": {
+          "$id": "urn:uuid:43c181f9-e063-493b-bc19-73001cfccfec",
+          "type": "string",
+          "description": "The user agent of the browser an ad's click brought, for what the ad's network is told when they sign up, and gone once it is.",
+          "stamped": true
+        },
+        "clicked": {
+          "$id": "urn:uuid:3c4da71c-1a47-4b05-a92a-08ea821480b1",
+          "type": "string",
+          "format": "date-time",
+          "description": "When that ad's link was opened, gone with `agent`.",
           "stamped": true
         }
       },

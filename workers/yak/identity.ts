@@ -300,13 +300,11 @@ import {
   arrival,
   arrivedOf,
   campaign,
-  checked,
+  clientOf,
   type Door,
   referred,
 } from './arrival.ts'
-import { heardJoin, welcomed } from './arrivals.ts'
-import { classed } from '@yaks/platform/visitor'
-import * as ads from './ads.ts'
+import { welcomed } from './arrivals.ts'
 import { Blocked, consentEid, shown } from '@yaks/phone'
 import { sendable, Undeliverable } from '@yaks/mail'
 import { codeIn, codeOf, credit, linkOf } from '@yaks/platform/referral'
@@ -361,39 +359,54 @@ let doorOf = async (env: Env, resource: string | string[] | undefined) => {
   return await appAt(env, dirOf(env), named[0])
 }
 
-// The name of the shop an authorization asks to use, where it names one
-// app's own door rather than yaks.app: what its card and its code's letter
-// say the customer is signing in to.
-let shopNamed = async (env: Env, resource: string | string[] | undefined) => {
+/** What a sign-in is for, where it is for one app rather than yaks.app: the
+ * name its card and its code's letter say the customer is signing in to, and
+ * the app, where one is named. */
+type Shop = { name: string; app?: string }
+
+// The shop an authorization asks to use, where it names one app's own door
+// rather than yaks.app.
+let shopAsked = async (
+  env: Env,
+  resource: string | string[] | undefined,
+): Promise<Shop | undefined> => {
   if (forUs(resource, env)) return undefined
   let shop = await doorOf(env, resource)
-  return shop ? shop.app.title || shop.app.slug : undefined
+  return shop
+    ? { name: shop.app.title || shop.app.slug, app: shop.app.eid }
+    : undefined
 }
 
-// The name of the app a sign-in is for, where it is for one rather than for
+// The app a sign-in is for, where it is for one rather than for
 // yaks.app: the shop its authorization names, or the app at a return on a
 // customer's own domain (handoff.ts `destination`). A domain on a whole space
 // names the app at its path where strangers may open it, else the space, so an
 // address guessed there never says a private app's title. Always the
 // directory's name for a domain it serves, never the request's.
-let appNamed = async (
+let shopFor = async (
   env: Env,
   q: string | null | undefined,
   back: string | null | undefined,
-) => {
-  if (q) return shopNamed(env, new URLSearchParams(q).getAll('resource'))
+): Promise<Shop | undefined> => {
+  if (q) return shopAsked(env, new URLSearchParams(q).getAll('resource'))
   if (!back) return undefined
   let dir = dirOf(env)
   let at = await destination(dir, back, env)
   if (!at) return undefined
   let { space, app } = at.served
-  if (app) return app.title || app.slug
+  if (app) return { name: app.title || app.slug, app: app.eid }
   let slug = at.url.pathname.split('/')[1]
   let on = slug ? await dir.app(space, slug) : null
   return on && !on.trashed && reads(mode(on.access), null)
-    ? on.title || on.slug
-    : space.title || space.slug
+    ? { name: on.title || on.slug, app: on.eid }
+    : { name: space.title || space.slug }
 }
+
+let appNamed = async (
+  env: Env,
+  q: string | null | undefined,
+  back: string | null | undefined,
+) => (await shopFor(env, q, back))?.name
 
 // Every credential the platform gave a person, taken back: their connectors'
 // and the box's OAuth grants, the CLI's grants and their standing sign-in
@@ -1136,7 +1149,8 @@ let askedFor = async (
  * page. The person behind the address, found or minted and called what the
  * letter called them, else the front of their address; whoever's invite the
  * letter's words carry, credited; that they came by a letter, for one who had
- * no space yet (arrivals.ts); and their own space.
+ * no space yet (arrivals.ts); and their own space, which makes them a sign-up
+ * (arrivals.ts `signedUp`).
  */
 export let joined = async (
   env: Env,
@@ -1158,7 +1172,6 @@ export let joined = async (
     await arrivedBy(env, person, 'email', undefined, {
       source: await sourceOfReply?.(),
     })
-    await heardJoin(env, person)
   }
   return { person, space: await settle(env, person), signup: !back }
 }
@@ -1175,7 +1188,7 @@ let arrivedBy = (
   welcomed(
     env,
     person,
-    arrivedOf(req ? arrival(req) : null, door, more),
+    arrivedOf(req ? arrival(req) : null, door, { ...more, req }),
     more?.source,
   )
     .then(() => {}, (e) => caught(e, { request: 'arrived' }))
@@ -1205,7 +1218,6 @@ export let textedIn = async (
   ], KERNEL)
   await invitedBy(env, person, wordsBy(consent))
   await arrivedBy(env, person, 'text')
-  await heardJoin(env, person)
   return { person, space: await settle(env, person) }
 }
 
@@ -1294,29 +1306,22 @@ let landed = async (
   // An app's sign-in mints no space (T-9173), and neither does a browser that
   // is signed in already and only being sent on: a person with a space lands
   // on it, and anybody else on their account page (D-523).
-  let app = !!here || !!await appNamed(env, q, back)
-  let own = home || app || held ? null : dir.own(person)
+  let shop = here ? { app: here.app } : await shopFor(env, q, back)
+  let own = home || shop || held ? null : dir.own(person)
   background(
     apart(() =>
       (own ? settle(env, person, own) : founding(env, person))
         .then(() => {}, (e) => defect(e, { request: 'settle' }))
     ),
   )
-  // A person who has never signed in before is the funnel's sign-up
-  // (funnel.ts): the first time, whether their row came from this sign-in or
-  // from somebody inviting them.
+  // Where somebody new came from is kept. It is a sign-up once they have a
+  // space of their own too (arrivals.ts `signedUp`), which an app's customer
+  // may never ask for.
   if (proved) {
     step(env, 'signed_in', req, { who: proved.who })
-    if (proved.first) {
-      step(env, 'signup', req, { who: proved.who })
-      ads.after(env, 'signup', req)
-      // Where they came from is kept first, for yaks.app's owners to hear
-      // (arrivals.ts `heardJoin`).
+    if (proved.first && !recorded) {
       background(
-        apart(async () => {
-          if (!recorded) await cameIn(req, env, person, q, inviter)
-          await heardJoin(env, person)
-        }).then(
+        apart(() => cameIn(req, env, person, q, inviter, shop)).then(
           () => {},
           (e) => caught(e, { request: 'arrived' }),
         ),
@@ -1438,13 +1443,13 @@ let begun = async (
     await meta(env).apply([{
       entity: { eid: person },
       person: {},
-      arrived: arrivedOf(from, 'box'),
+      arrived: arrivedOf(from, 'box', { req }),
       // A script's newcomer, or an agent's check's, is nobody's
       // (@yaks/platform/bots `testIs`), whatever it goes on to build.
       newcomer: {
         at: new Date().toISOString(),
         campaign: came,
-        client: checked(from) ? 'test' : classed(req),
+        client: clientOf(req, from),
       },
     }], KERNEL)
     set = await minted(req, env, secret(env), person)
@@ -1574,8 +1579,8 @@ let guessed = async (
   let newcomer = await c.time('credentials', () => arrivingOn(env, req))
   let session = await sessionStart(req, env)
   let came = arrival(req)
-  let origin = !newcomer && !q && !referred(req)
-    ? arrivedOf(came, 'login')
+  let origin = !newcomer && !q && !app && !referred(req)
+    ? arrivedOf(came, 'login', { req })
     : undefined
   let arrived = await c.time('check', async () =>
     codeCheck(
@@ -2111,7 +2116,8 @@ let consented = async (
 }
 
 // Where somebody signing in for the first time came from (arrivals.ts): by
-// an assistant's connector when an authorize request rides along, naming the
+// an app, naming it, when the sign-in is for one (`shopFor`); by an
+// assistant's connector when an authorize request rides along, naming the
 // client as it registered; by an invitation's link when it names an inviter;
 // else by the sign-in page. A newcomer kept on this browser came by the box,
 // which already says so.
@@ -2121,13 +2127,24 @@ let cameIn = async (
   person: string,
   q: string,
   inviter?: string,
+  shop?: { app?: string },
 ) => {
   let ask = q ? await asked(req, env, q).catch(() => null) : null
   let assistant = ask && !(ask instanceof Response)
     ? (await api(env).lookupClient(ask.clientId))?.clientName ?? ask.clientId
     : undefined
-  let way: Door = q ? 'connector' : inviter ? 'invitation' : 'login'
-  await arrivedBy(env, person, way, req, { assistant, inviter })
+  let way: Door = shop
+    ? 'app'
+    : q
+    ? 'connector'
+    : inviter
+    ? 'invitation'
+    : 'login'
+  await arrivedBy(env, person, way, req, {
+    assistant,
+    inviter,
+    app: shop?.app,
+  })
 }
 
 // The name a person sees on the consent card: what the client called itself
@@ -2624,7 +2641,7 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
       await clientName(env, ask),
       await consenting(secret(env), person, q),
       env,
-      await shopNamed(env, ask.resource),
+      (await shopAsked(env, ask.resource))?.name,
     )
   }
 

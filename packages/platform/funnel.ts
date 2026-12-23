@@ -81,9 +81,10 @@ export let badgeReferralCounts = (
 
 /** One person who signed up in the window and where they came from
  * (workers/yak arrivals.ts): when; who, their address or number; the way in
- * (`door`: `box`, `login`, `connector`, `invitation`, `email` or `text`); the
- * home page they opened last and the campaign their link named; the app whose
- * badge they followed (`slug`); the assistant whose connector they came by;
+ * (`door`: `box`, `login`, `connector`, `invitation`, `email`, `text` or
+ * `app`); the home page they opened last and the campaign their link named;
+ * the app (`slug`) they signed in to by the door `app`, else whose badge they
+ * followed; the assistant whose connector they came by;
  * who invited them (`invited`): the invitation's sender, or whoever's invite,
  * a texted code or a link, they signed up by. */
 export type FunnelPerson = {
@@ -152,7 +153,7 @@ export let cameSays = (
   [
     doorSays(p.door, p.page),
     p.campaign && `campaign ${p.campaign}`,
-    p.slug && `badge of ${p.slug}`,
+    p.slug && `${p.door == 'app' ? 'signed in to' : 'badge of'} ${p.slug}`,
     p.assistant && `assistant ${p.assistant}`,
     p.invited &&
     `${p.door == 'invitation' ? 'invited' : 'brought'} by ${p.invited}`,

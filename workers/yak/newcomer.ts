@@ -478,8 +478,10 @@ export let keep = async (
     ...first
       ? [{ entity: { eid: person }, started: { space: theirs[0].space.eid } }]
       : [],
-    // Where they came from is the box's, unless they had come in before.
-    ...came.arrived && !recipient.arrived
+    // Where they came from is the box's, unless they had come in before: an
+    // account with a space and no `arrived` signed up before those were kept,
+    // and handing it one would sign it up again (arrivals.ts `signedUp`).
+    ...came.arrived && !recipient.arrived && !recipient.started && !mine.length
       ? [{ entity: { eid: person }, arrived: handed(came.arrived) }]
       : [],
   ])

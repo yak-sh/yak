@@ -15,6 +15,9 @@ import { PROVIDERS } from './oidc.ts'
 import type { Env } from './env.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
+import { arrivals } from './arrivals.ts'
+import { FUNNEL } from './view-point.ts'
+import { events } from './operator-event-probe.ts'
 
 // Google's token endpoint, stood in for: every code is `gina`'s.
 let CLIENT = 'yaks-signin.apps.googleusercontent.com'
@@ -70,7 +73,7 @@ await meta(env).apply([{
 
 // A browser on one host: it keeps the cookies it is given, and every address
 // it asked is kept too.
-let browser = (host: string) => {
+let browser = (host: string, agent = '') => {
   let jar = new Map<string, string>()
   let asked: string[] = []
   let ask = async (path: string, fields?: Record<string, string>) => {
@@ -79,6 +82,7 @@ let browser = (host: string) => {
       redirect: 'manual',
       headers: {
         cookie: [...jar].map(([n, v]) => `${n}=${v}`).join('; '),
+        ...agent ? { 'user-agent': agent } : {},
         ...(fields
           ? { 'content-type': 'application/x-www-form-urlencoded' }
           : {}),
@@ -151,6 +155,45 @@ test("a stranger signs in on the app's page at its own domain", async () => {
   equal(await k.dir.seats(after.person!, 'owner'), [])
   // Signed in already, the page sends them on.
   equal((await b.ask('/_yaks/signin')).status, 303)
+})
+
+let SAFARI = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ' +
+  'AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15'
+
+test("an app's customer is a yaks.app sign-up only once they have a space", async () => {
+  let email = buyer(), since = new Date().toISOString()
+  let platform = (await k.dir.platform())!
+  let signups = () =>
+    k.views.points.filter((p) =>
+      p.indexes?.[0] == FUNNEL && p.blobs?.[1] == 'signup'
+    ).length
+  let told = async () => {
+    await k.deliveries()
+    let { lines } = await events(k, platform.eid, k.owner.person)
+    return lines.join('\n').split(`${email} joined yaks.app`).length - 1
+  }
+  let listed = async () =>
+    (await arrivals(env, since)).filter((p) => p.who == email)
+      .map((p) => [p.door, p.slug])
+  let before = signups()
+
+  let b = browser(shop, SAFARI)
+  await b.ask('/_yaks/signin', { address: email })
+  let code = /\b\d{6}\b/.exec((await letter(k, email, 'code')).subject)![0]
+  await b.ask('/_yaks/signin', { address: email, code })
+  await k.settled()
+  equal([signups() - before, await told(), await listed()], [0, 0, []])
+
+  // Signing in at yaks.app itself mints their space.
+  await signIn(k, email)
+  await k.settled()
+  equal(
+    [signups() - before, await told(), await listed()],
+    [1, 1, [['app', app]]],
+  )
+  await signIn(k, email)
+  await k.settled()
+  equal([signups() - before, await told()], [1, 1])
 })
 
 test("the letter's link signs in on the host that asked for it", async () => {

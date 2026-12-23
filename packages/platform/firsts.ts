@@ -225,7 +225,7 @@ export let firstAppRows = async (
 }
 
 /** First sign-ins and first apps by outside people with a verified signup
- * source. A reply can precede the first sign-in or lead to an app by email. */
+ * source. Somebody with no space of their own has not signed up. A reply can precede the first sign-in or lead to an app by email. */
 export let signupSourceCounts = (
   d: Directory,
   source: string,
@@ -242,7 +242,10 @@ export let signupSourceCounts = (
     typeof at == 'string' && Date.parse(at) >= start
   return {
     source,
-    signins: people.filter((p) => inWindow(comp(p, 'signed_in')?.first)).length,
+    signins:
+      people.filter((p) =>
+        comp(p, 'started') && inWindow(comp(p, 'signed_in')?.first)
+      ).length,
     apps: [...firsts.values()].filter(inWindow).length,
   }
 }
@@ -300,7 +303,9 @@ export let cameFrom = (d: Directory): (person: string) => string => {
     return a.campaign
       ? `campaign ${a.campaign}`
       : app
-      ? `badge of ${said(app, 'app', 'slug')}`
+      ? `${a.door == 'app' ? 'signed in to' : 'badge of'} ${
+        said(app, 'app', 'slug')
+      }`
       : inviter
       ? `invited by ${said(inviter, 'email', 'address')}`
       : a.assistant

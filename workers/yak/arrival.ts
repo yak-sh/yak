@@ -21,7 +21,7 @@
 // The funnel counts its steps by the campaign and the home page (funnel.ts),
 // and an ad network is told of a visit its click brought (conversions.ts).
 // The edge front uses the same arrival and referral handling.
-import { isPerson } from '@yaks/platform/visitor'
+import { classed, isPerson } from '@yaks/platform/visitor'
 import { lookingAhead } from '@yaks/ui/ahead'
 import { CHECK } from '@yaks/platform/bots'
 import { shown, VARIANTS } from './variant.ts'
@@ -324,9 +324,9 @@ export let conversionOf = (
   }
 }
 
-/** The way somebody came in when they signed up: the home page's box, the
- * sign-in page, an assistant's connector, an invitation's link, or a letter
- * or a text to the platform. */
+/** The way somebody first came in: the home page's box, the sign-in page, an
+ * assistant's connector, an invitation's link, a letter or a text to the
+ * platform, or an app's own sign-in. */
 export type Door =
   | 'box'
   | 'login'
@@ -334,10 +334,13 @@ export type Door =
   | 'invitation'
   | 'email'
   | 'text'
+  | 'app'
 
-/** Where a person came from when they signed up, as the directory keeps it
- * (`arrived`), from the door, the arrival their browser carried, if any, and
- * the assistant or inviter the door names. */
+/** Where a person came from when they first came in, as the directory keeps
+ * it (`arrived`), from the door, the arrival their browser carried, if any,
+ * and the assistant, inviter or app the door names. `agent` is their browser's
+ * user agent, kept when an ad's click brought them, for what the ad network
+ * is told once they sign up (`joinedBy`). */
 export type Arrived = {
   at: string
   door: Door
@@ -347,11 +350,21 @@ export type Arrived = {
   app?: string
   assistant?: string
   inviter?: string
+  client?: string
+  agent?: string
+  clicked?: string
 }
 
+/** What kind of client `req` is (@yaks/platform/visitor `classed`), or `test`
+ * for one whose arrival names an agent's check. */
+export let clientOf = (req: Request, came: Came | null): string =>
+  checked(came) ? 'test' : classed(req)
+
 /**
- * The `arrived` a sign-up through `door` keeps, at `now`: what its arrival
- * says, and whoever else brought them. Nothing it does not know is written.
+ * The `arrived` somebody first coming in through `door` keeps, at `now`: what
+ * its arrival says, whoever else brought them, and, where their request is in
+ * hand, the kind of client that made it. `app` is the app door's. Nothing it
+ * does not know is written.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
@@ -369,26 +382,93 @@ export type Arrived = {
  *   door: 'connector',
  *   assistant: 'Claude',
  * })
+ * let agent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ' +
+ *   'AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15'
+ * let safari = new Request('https://yaks.app/login', {
+ *   headers: { 'user-agent': agent },
+ * })
+ * assertEquals(arrivedOf(came, 'app', { now: at, app: 'books', req: safari }), {
+ *   at,
+ *   door: 'app',
+ *   page: 'church',
+ *   campaign: 'meta//',
+ *   said: { utm_source: 'meta', fbclid: 'Ab1' },
+ *   app: 'books',
+ *   client: 'browser',
+ *   agent,
+ *   clicked: '1970-01-01T00:00:00.005Z',
+ * })
  * ```
  */
 export let arrivedOf = (
   came: Came | null,
   door: Door,
-  { now = new Date().toISOString(), assistant, inviter }: {
+  { now = new Date().toISOString(), assistant, inviter, app, req }: {
     now?: string
     assistant?: string
     inviter?: string
+    app?: string
+    req?: Request
   } = {},
 ): Arrived => {
   let said = came?.said ?? {}, named = campaign(came)
+  let brought = door == 'app' ? app : came?.app
+  let client = req && clientOf(req, came)
+  // Kept until they sign up, for what the ad's network is told (`joinedBy`).
+  let agent = client == 'browser' && clicked(came)
+    ? req?.headers.get('user-agent')
+    : undefined
   return {
     at: now,
     door,
     ...came?.page ? { page: came.page } : {},
     ...named ? { campaign: named } : {},
     ...Object.keys(said).length ? { said } : {},
-    ...came?.app ? { app: came.app } : {},
+    ...brought ? { app: brought } : {},
     ...assistant ? { assistant: assistant.slice(0, CAP) } : {},
     ...inviter ? { inviter } : {},
+    ...client ? { client } : {},
+    ...came && agent
+      ? {
+        agent: agent.slice(0, CAP),
+        clicked: new Date(came.at).toISOString(),
+      }
+      : {},
   }
+}
+
+/**
+ * What an ad network is told of a sign-up kept as `arrived`, made once its
+ * person has a space, when no request of theirs is in hand: null unless an
+ * ad's click in a person's browser brought them.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let came = { at: 5, said: { fbclid: 'Ab1' } }
+ * let kept = {
+ *   said: came.said,
+ *   agent: 'Safari',
+ *   clicked: '1970-01-01T00:00:00.005Z',
+ * }
+ * let told = joinedBy(kept, { id: 'ann', url: 'https://yaks.app/login', now: 9 })
+ * assertEquals(told, {
+ *   told: 'signup',
+ *   id: 'ann',
+ *   url: 'https://yaks.app/login',
+ *   at: 9,
+ *   ip: '',
+ *   agent: 'Safari',
+ *   came,
+ * })
+ * assertEquals(joinedBy(arrivedOf(came, 'email'), { id: 'bo', url: '' }), null)
+ * ```
+ */
+export let joinedBy = (
+  kept: Pick<Arrived, 'said' | 'agent' | 'clicked'>,
+  { id, url, now = Date.now() }: { id: string; url: string; now?: number },
+): Conversion | null => {
+  let came = { at: Date.parse(kept.clicked ?? ''), said: kept.said ?? {} }
+  return kept.agent && kept.clicked && clicked(came)
+    ? { told: 'signup', id, url, at: now, ip: '', agent: kept.agent, came }
+    : null
 }

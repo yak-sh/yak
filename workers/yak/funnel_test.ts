@@ -272,7 +272,7 @@ test('the funnel reads each step, a share of the one it follows, and where visit
     assertEquals(of.code_sent.share, 0.5)
     assertEquals(of.signed_in.share, 0)
     // A share of a step nobody took is no share at all.
-    assertEquals(of.signup, { name: 'signup', say: 'First sign-ins', n: 8 })
+    assertEquals(of.signup, { name: 'signup', say: 'Sign-ups', n: 8 })
     // A checkout is a share of the sign-ups, and a plan bought of the
     // checkouts.
     assertEquals(of.checkout.share, 0.5)
@@ -720,6 +720,8 @@ test("signing in through the doors in a browser counts a person's steps, and a t
     })
     assertEquals(inn.status, 303)
     await inn.body?.cancel()
+    // The sign-up is counted by the directory's pool, behind the answer.
+    await k.settled()
     return k.views.points.slice(before)
       .filter((p) => p.indexes?.[0] == FUNNEL)
       .map((p) => `${p.blobs?.[1]} ${p.blobs?.[5]}`)
@@ -732,7 +734,8 @@ test("signing in through the doors in a browser counts a person's steps, and a t
   assertEquals(await signs(`${unique('ada')}@example.com`), [
     'code_sent browser',
     'signed_in browser',
-    'signup browser',
+    // Taken away from a request: no client word, which counts as a person's.
+    'signup ',
   ])
 })
 

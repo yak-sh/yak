@@ -94,7 +94,7 @@ export let STEPS = [
   },
   { name: 'code_sent', say: 'Sign-in codes sent', of: 'home_loaded' },
   { name: 'signed_in', say: 'Sign-ins finished', of: 'code_sent' },
-  { name: 'signup', say: 'First sign-ins', of: 'signed_in' },
+  { name: 'signup', say: 'Sign-ups', of: 'signed_in' },
   { name: 'connector_start', say: 'Connector sign-ins started' },
   {
     name: 'connector_granted',
@@ -143,8 +143,8 @@ export type { Funnel }
  * share of: a visit to the home page, then by either of two doors, a build
  * begun in the home page's box by a newcomer, never by somebody signed in
  * (`started_signed_in`), or a connector's sign-in begun from an
- * assistant, which no visit leads to; a first sign-in, by either door or the
- * sign-in page, so a share of neither; a space's first app, and coming back a
+ * assistant, which no visit leads to; a sign-up, somebody's first space, by
+ * whichever door, so a share of neither; a space's first app, and coming back a
  * day or more later. The steps join nobody to anybody, so a stage counts the
  * times it was reached, not who reached it. */
 export let STAGES = [
@@ -160,7 +160,7 @@ export let STAGES = [
     say: 'Connector sign-ins begun',
     step: 'connector_start',
   },
-  { name: 'signup', say: 'First sign-ins', step: 'signup' },
+  { name: 'signup', say: 'Sign-ups', step: 'signup' },
   { name: 'first_app', say: 'First apps', step: 'first_app', of: 'signup' },
   {
     name: 'back',

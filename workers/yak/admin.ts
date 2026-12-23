@@ -2220,7 +2220,7 @@ let badgeReferrals = async (dir: Directory, since: string) => {
 let signupSources = async (env: Env, dir: Directory, since: string) => {
   let source = 'yak.sh'
   let people = await dir.read(
-    line`.person&.signup_source.source=${source}&?email&?test&?newcomer&?signed_in&.fields=signup_source.source,email.address,test,newcomer.client,signed_in.first`,
+    line`.person&.signup_source.source=${source}&?email&?test&?newcomer&?signed_in&?started&.fields=signup_source.source,email.address,test,newcomer.client,signed_in.first,started.space`,
   ) as Row[]
   if (!people.length) return [{ source, signins: 0, apps: 0 }]
   let platform = await dir.platform()

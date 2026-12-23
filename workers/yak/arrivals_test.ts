@@ -167,6 +167,17 @@ test('one read lists each new person since a time and where they came from', asy
   ])
 })
 
+test('each was marked a sign-up, once they had a space', async () => {
+  await k.settled()
+  let marked = new Set(
+    (await meta(env).query('.person .signed_up') as Row[]).map((r) =>
+      r.entity.eid
+    ),
+  )
+  let listed = await arrivals(env, since)
+  equal(listed.filter((p) => !marked.has(p.person)), [])
+})
+
 test("a person's invite link says who invited them and what they get, over the sign-in form", () => {
   equal(link.pathname.length, '/i/'.length + 5)
   equal(card.querySelector('h1')?.textContent, 'owner invited you to yaks.app')

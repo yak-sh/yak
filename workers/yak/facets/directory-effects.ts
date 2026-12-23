@@ -153,6 +153,10 @@ export let effects = (_host: unknown, options: Options): Handlers => {
     }
   }
   return {
+    sign_up: async ({ entity }) => {
+      let { signedUp } = await import('../arrivals.ts')
+      await signedUp(at.env as Env, entity.eid, dir())
+    },
     ...bindingEffects(async (eid, gone) => {
       let target = await dir().appAt(eid)
       if (!target || target.app.trashed) return

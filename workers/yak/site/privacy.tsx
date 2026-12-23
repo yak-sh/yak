@@ -19,7 +19,7 @@ export let Privacy = () => (
     copy='privacy'
     path='/privacy'
   >
-    <Top at='privacy.top' updated='2026-12-04T00:00:00Z' />
+    <Top at='privacy.top' updated='2026-12-22T00:00:00Z' />
     <Section at='privacy.about' says={{ questions: { mail } }}>
       <Postal at='privacy.about.address' />
     </Section>

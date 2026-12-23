@@ -581,8 +581,8 @@ export type Arrival = {
 export type Via = 'code' | 'link' | 'passkey' | Named
 
 /** Who a code signed in, whether it is the first time they ever got in,
- * which is the funnel's sign-up (funnel.ts), and the space marked their own,
- * where they land, when they have one (directory.ts `own`). */
+ * which is when where they came from is kept (arrivals.ts `welcomed`), and the
+ * space marked their own, where they land, when they have one (directory.ts `own`). */
 export type Arrived = {
   /** This browser has guest attribution for the landing to claim. */
   claim?: boolean
