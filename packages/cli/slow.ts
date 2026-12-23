@@ -25,6 +25,9 @@ let waiting = (name: string, args: Record<string, unknown>): boolean => {
     case 'admin_query':
       // A query reads a remote app's store: its wait is the network's and the store's, not this command's.
       return true
+    case 'admin_logs':
+      // Workers Logs and edge analytics are remote reads, not local command work.
+      return true
     case 'admin_support':
       // Reads and answers go to yaks.app's remote support store.
       return true

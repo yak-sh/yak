@@ -80,6 +80,7 @@ test('intentional waits complete without reporting slowness', async () => {
       ['session_send', {}],
       ['session_send', { wait: false }],
       ['admin_support', { thread: 'support-thread' }],
+      ['admin_logs', { since: '10m', match: '/api' }],
     ] as const
   ) {
     equal(
