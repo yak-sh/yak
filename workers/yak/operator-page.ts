@@ -13,6 +13,7 @@ import {
   panelView,
 } from '@yaks/platform/operator-panel-view'
 import { attachmentAt } from '@yaks/platform/operator-attachments'
+import type { TalkRead } from '@yaks/platform/operator-conversation'
 import { browserPart } from '@yaks/platform/operator-timing'
 import { replyReference } from '@yaks/platform/operator-source'
 import { fromOurs } from './page-report.ts'
@@ -495,7 +496,8 @@ export let operatorAnswer = async (
     panel && !(req.method == 'GET' &&
         (q.has('talk') &&
             [...q.keys()].every((key) =>
-              ['talk', 'line', 'chat', 'from', 'before', 'take'].includes(key)
+              ['talk', 'data', 'line', 'chat', 'from', 'before', 'take']
+                .includes(key)
             ) ||
           q.has('attachment') &&
             [...q.keys()].every((key) =>
@@ -983,6 +985,7 @@ export let operatorAnswer = async (
     let open = panel ? '' : q.get('talk')!
     let talked = await conversationOf(env, space, who, at, open, {
       lines: q.has('lines'),
+      data: q.has('data'),
       ...appChat ? { app: appChat } : {},
       ...sequences(q),
     })
@@ -1008,6 +1011,7 @@ export let operatorAnswer = async (
         }
         : {},
       html: talked.html,
+      ...talked.read ? { read: talked.read } : {},
       ...talked.lines ? { lines: talked.lines, now: talked.now } : {},
       standing: talked.standing,
       ...talked.aside ? { aside: talked.aside } : {},
@@ -1118,8 +1122,9 @@ export let storeAnswer = async (
  * taken it. `everyone` reads any person's, for the platform's admin, each
  * titled by whose it is, `opens` is where its helpers' conversations open,
  * by their id (the chat app's unless the admin's), `lines` answers its lines
- * as data, and `updates` the person's Updates beside it, in the same
- * request. `from` keeps entries past the initial page's oldest sequence,
+ * as data, `data` the whole of it as its page holds it
+ * (@yaks/platform/operator-view `talkRead`), and `updates` the person's
+ * Updates beside it, in the same request. `from` keeps entries past the initial page's oldest sequence,
  * `before` reads the entries before that sequence instead, the earlier lines
  * a page asks for, and `take` is how many entries it reads. An id in
  * its words opens where the reader's own server says (`mentions`, read from
@@ -1134,6 +1139,7 @@ export let conversationOf = async (
     everyone = false,
     opens,
     lines: drawing = false,
+    data = false,
     updates = false,
     activity = false,
     from,
@@ -1145,6 +1151,7 @@ export let conversationOf = async (
     everyone?: boolean
     opens?: string
     lines?: boolean
+    data?: boolean
     updates?: boolean
     activity?: boolean
     from?: number
@@ -1185,6 +1192,7 @@ export let conversationOf = async (
     title,
     html,
     lines = null,
+    read: again,
     now = '',
     waiting = [],
     standing,
@@ -1204,6 +1212,7 @@ export let conversationOf = async (
       ...everyone ? { everyone } : {},
       ...opens ? { opens } : {},
       ...drawing ? { lines: true } : {},
+      ...data ? { data: true } : {},
       ...updates ? { updates: true, updateCounts: true } : {},
       ...activity ? { activity: true } : {},
       ...from != null ? { from } : {},
@@ -1222,6 +1231,7 @@ export let conversationOf = async (
     title: string
     html: string
     lines?: Lines | null
+    read?: TalkRead
     now?: string
     waiting: Bundle[]
     standing: string
@@ -1238,6 +1248,7 @@ export let conversationOf = async (
     begun,
     title,
     html: html + conversation(waiting),
+    read: again,
     lines,
     now,
     standing,
@@ -3395,7 +3406,7 @@ let talk = mountTalk({
     await read()
     poll()
   },
-  older: async (before, reading) => (await talked(encodeURIComponent(talk.task()) + '&before=' + encodeURIComponent(before), 'Earlier lines of the conversation', AbortSignal.any([signal, reading]))).html,
+  older: (before, reading) => talked(encodeURIComponent(talk.task()) + '&data=1&before=' + encodeURIComponent(before), 'Earlier lines of the conversation', AbortSignal.any([signal, reading])).then((got) => got.read ?? got.html),
   threaded: { ...${
     script({
       root,
@@ -3710,11 +3721,11 @@ let left = async (ids) => {
 // stands, \`at\`).
 let reads = rereading(async () => {
   let from = selectedApp ? null : talk.from()
-  let got = await talked(encodeURIComponent(open) + (from == null ? '' : '&from=' + encodeURIComponent(from)), 'The conversation read again')
+  let got = await talked(encodeURIComponent(open) + '&data=1' + (from == null ? '' : '&from=' + encodeURIComponent(from)), 'The conversation read again')
   if (signal.aborted) return
   standing = got.standing
-  if (got.html) {
-    let missing = talk.read(got.html)
+  if (got.read || got.html) {
+    let missing = talk.read(got.read ?? got.html)
     redrawn()
     if (missing.length && !reads.behind(got)) await left(missing)
     if (signal.aborted) return

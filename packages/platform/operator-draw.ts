@@ -1796,6 +1796,24 @@ export let put = <
   return next.filter((l, i) => i == at || !taken(l))
 }
 
+/** Whether drawing `line` reads what a model was sent: its instructions and
+ * tools, which run to many times the rest of a conversation and which a page
+ * draws in a closed fold. */
+export let briefs = (line: Line, entries: Bundle[], seen: Seen = {}) => {
+  let used = new Set(line.uses)
+  let sent = (b: Bundle) => {
+    let sending = b.ask && comp(b, 'sending')
+    return !!sending &&
+      !!(sending.offer || sending.told || sending.instructions)
+  }
+  return entries.some((b) => used.has(b.entity.eid) && sent(b)) ||
+    (seen.helpers ?? []).some((h) =>
+      (h.call && used.has(h.call) ||
+        h.entries.some((b) => b.entity.eid == line.id)) &&
+      h.entries.some(sent)
+    )
+}
+
 /** These lines of `entries`, as {@link Lines}: only what they read. A
  * helper's lines are only what it was told (its asks and notes), all a
  * step it started draws of it. */

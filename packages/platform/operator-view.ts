@@ -24,7 +24,7 @@ import type { H } from '@yaks/render'
 import { createElement as h } from 'react'
 import { markup as renderToString } from '@yaks/html'
 import { Host } from '@yaks/markdown'
-import { Folds } from '@yaks/ux/conversation'
+import { Folds, TAKE } from '@yaks/ux/conversation'
 import { screenOf } from './operator-panel.ts'
 import { Search } from '@yaks/ui/Search'
 import { CONVERSATION_RESULTS } from './talk-views.ts'
@@ -33,6 +33,7 @@ import { pretty } from '@yaks/ui/relative'
 import type { Doing } from './mascot.ts'
 import {
   asked,
+  briefs,
   cameBy,
   helped,
   type Helper,
@@ -47,7 +48,7 @@ import {
   wire,
 } from './operator-draw.ts'
 import { called, type Names, opening, theirs } from '@yaks/session/conversation'
-import { readerAt, Talk } from './operator-conversation.ts'
+import { readerAt, Talk, type TalkRead } from './operator-conversation.ts'
 import { type HelperLine, type Turn, Work } from './operator-aside.ts'
 import { going, type Standing } from './work-standing.ts'
 
@@ -793,6 +794,67 @@ export let talk = (
       }),
     ),
   ))
+}
+
+/** The conversation {@link talk} draws, as data for a page that reads it
+ * again: the same last `take` lines, each with the entries it is drawn from,
+ * or as drawn where it draws what a model was sent. */
+export let talkRead = (
+  task: Bundle,
+  entries: Bundle[],
+  names: Names,
+  seen: Seen,
+  { drawn, shown = entries, take = TAKE, more, from = firstOf(entries) }: {
+    drawn: Line[]
+    /** the entries the lines are drawn from, words not yet taken in too */
+    shown?: Bundle[]
+    take?: number
+    more?: boolean
+    from?: number
+  },
+): TalkRead => {
+  let turn = turnOf(entries, names)
+  let settled = drawn.filter((l) => l.tone != 'on')
+  let earlier = Math.max(0, settled.length - take)
+  let before = new Set(settled.slice(0, earlier))
+  let rows = drawn.filter((l) => !before.has(l))
+  let closed = new Set(rows.filter((l) => briefs(l, shown, seen)))
+  let html = ({ id, node }: Line) =>
+    renderToString(h(
+      Host.Provider,
+      { value: opening(seen.mentions) },
+      called(seen.ids, h(Folds, { line: id }, node)),
+    ))
+  let { lines: _, entries: read, ...beside } = wire(
+    rows.filter((l) => !closed.has(l)),
+    shown,
+    seen,
+    names,
+  )
+  return {
+    task: task.entity.eid,
+    ...from == null ? {} : { from: String(from) },
+    now: turn?.what ?? '',
+    pending: !!turn,
+    ...turn ? { doing: doingOf(entries), since: turn.since } : {},
+    earlier,
+    ...more ? { more } : {},
+    lines: rows.map((l) => ({
+      id: l.id,
+      at: l.at,
+      ...l.seq == null ? {} : { seq: l.seq },
+      ...l.of ? { of: l.of } : {},
+      ...l.is ? { is: l.is } : {},
+      ...l.chat ? { chat: l.chat } : {},
+      ...l.is == 'theirs' ? { mine: true } : {},
+      ...l.live ? { live: true } : {},
+      ...l.tone == 'on' ? { transient: true } : {},
+      ...l.running ? { running: l.running } : {},
+      ...closed.has(l) ? { html: html(l) } : { uses: l.uses },
+    })),
+    beside,
+    entries: read,
+  }
 }
 
 /** A piece of the Operator's work as its lists show it, drawn by the row

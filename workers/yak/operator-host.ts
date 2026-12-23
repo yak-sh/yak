@@ -3272,7 +3272,8 @@ export let operatorRequest = async (
         app: typeof args.app == 'string' && root == open ? args.app : undefined,
       },
     )
-    let input = picture && await folded(store, picture, operator.named, paint)
+    let found = picture && await folded(store, picture, operator.named, paint)
+    let input = found && { ...found, data: args.data === true }
     let drawn = input &&
       await paint('conversation', input, () => conversationDrawing(input))
     // One line as data, for a page opening a fold of it.

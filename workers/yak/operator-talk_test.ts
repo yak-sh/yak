@@ -14,11 +14,18 @@ import { panelView } from '@yaks/platform/operator-panel-view'
 import { namer } from '@yaks/session/conversation'
 import { inputOf } from '@yaks/session/intake'
 import { TAKE } from '@yaks/ux/conversation'
-import { conversationSearch, frame, talk } from '@yaks/platform/operator-view'
+import {
+  conversationSearch,
+  frame,
+  talk,
+  talkRead,
+} from '@yaks/platform/operator-view'
+import { lines, type Seen } from '@yaks/platform/operator-draw'
 import {
   mountTalk,
   type Talking,
 } from '@yaks/platform/operator-conversation-browser'
+import type { TalkRead } from '@yaks/platform/operator-conversation'
 import { pageGraph } from '@yaks/platform/page-graph'
 import { operatorVocab } from './operator-store.ts'
 import { pageDocs } from './operator-words.ts'
@@ -65,7 +72,7 @@ let canon = (e: Element): string =>
 // shows.
 let page = (
   entries: Bundle[],
-  older?: (before: string) => Promise<string>,
+  older?: (before: string) => Promise<string | TalkRead>,
   take?: number,
   unfold?: (fold: OpenedFold, signal: AbortSignal) => Promise<Lines | null>,
   tab: 'new' | 'same' = 'new',
@@ -1213,4 +1220,66 @@ test('retry takes up a saved request once, without a new message', () => {
   button.dispatchEvent(new p.Event('click', { bubbles: true }))
   button.dispatchEvent(new p.Event('click', { bubbles: true }))
   equal(p.retries, ['original'])
+})
+
+// The same read answered as data (`?talk=…&data=1`), as it crosses the wire.
+let data = (
+  entries: Bundle[],
+  seen: Seen = {},
+  window: { take?: number; more?: boolean; from?: number } = {},
+): TalkRead =>
+  JSON.parse(JSON.stringify(
+    talkRead(task, entries, names, seen, {
+      drawn: lines(entries, names, seen),
+      ...window,
+    }),
+  ))
+
+test('a read answered as data draws what the same read drawn as HTML does', () => {
+  let all = [asked, call, result, answer]
+  for (let entries of [all, all.slice(0, 2), words(6)]) {
+    using p = page([asked])
+    let missing = p.talk.read(data(entries))
+    using q = page([asked])
+    equal(missing, q.talk.read(talk(task, entries, names)))
+    equal(p.rows(), q.rows())
+    equal(p.talk.working(), q.talk.working())
+    equal(p.talk.doing(), q.talk.doing())
+    equal(p.talk.from(), q.talk.from())
+  }
+})
+
+test('earlier lines answered as data go before those the page holds', async () => {
+  let all = words(9), asks: string[] = []
+  using p = page(all.slice(-2), (before) => {
+    asks.push(before)
+    let read = all.filter((b) =>
+      (b.entry as { seq: number }).seq < Number(before)
+    ).slice(-3)
+    return Promise.resolve(data(read, {}, { take: 3, more: read[0] != all[0] }))
+  })
+  await act(() => tick())
+  equal(asks, ['8', '5', '2'])
+  equal(p.rows(), rowsOf(talk(task, all, names, {}, { take: 9 })))
+})
+
+test('a line that draws what a model was sent comes drawn with its fold closed, without its tools or instructions', () => {
+  let sent = entry('sent', 2, { ask: {}, sending: { offer: 'o1', told: 't1' } })
+  let seen: Seen = {
+    offers: new Map([['o1', [{
+      name: 'secret_tool',
+      description: 'Its long account',
+      input_schema: {},
+    }]]]) as unknown as Seen['offers'],
+    instructions: new Map([['t1', 'Its long instructions']]),
+  }
+  let entries = [asked, sent, answer]
+  let read = data(entries, seen)
+  let said = JSON.stringify(read)
+  equal(said.includes('Its long account'), false)
+  equal(said.includes('Its long instructions'), false)
+  equal(read.lines.filter((l) => l.html != null).length, 1)
+  using p = page([asked])
+  p.talk.read(read)
+  equal(p.rows(), rowsOf(talk(task, entries, names, seen)))
 })

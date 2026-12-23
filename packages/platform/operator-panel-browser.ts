@@ -339,9 +339,12 @@ export let mountPanel = (
       do {
         again = false
         changed = []
-        let got = await talked(range(), 'The Operator chat')
+        let got = await talked(
+          { data: '1', ...range() },
+          'The Operator chat',
+        )
         standing = got.standing
-        if (got.html) talk.read(got.html)
+        if (got.read || got.html) talk.read(got.read ?? got.html)
         problem.hidden = true
         newest()
       } while (again || changed.some((at) => !covers(standing, at)))
@@ -365,9 +368,14 @@ export let mountPanel = (
     pane: () => pane,
     unfold,
     onError: disconnected,
-    older: async (before, reading) =>
-      (await talked({ before }, 'Earlier lines of the Operator chat', reading))
-        .html,
+    older: async (before, reading) => {
+      let got = await talked(
+        { data: '1', before },
+        'Earlier lines of the Operator chat',
+        reading,
+      )
+      return got.read ?? got.html
+    },
     threaded: { root, app },
   })
   // The message being sent: its form, and the page it carries once read.

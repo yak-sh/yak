@@ -18,7 +18,8 @@ import {
   type HelperPicture,
   type SeenPicture,
 } from './operator-picture.ts'
-import { now, talk, turnOf } from './operator-view.ts'
+import type { TalkRead } from './operator-conversation.ts'
+import { now, talk, talkRead, turnOf } from './operator-view.ts'
 import { CONVERSATION } from './talk-views.ts'
 
 /** Entries and related graph data for a conversation. Only the runtime
@@ -36,6 +37,8 @@ export type ConversationPicture = {
   at: number
   fold?: OpenedFold
   lines?: boolean
+  /** answered as data for the page (operator-view.ts `talkRead`), not HTML */
+  data?: boolean
 }
 
 let drawing = (picture: ConversationPicture) => {
@@ -74,7 +77,7 @@ let titleOf = (title: ConversationPicture['title']): string =>
 
 let pageOf = (
   picture: ConversationPicture,
-  { names, seen, rows }: ReturnType<typeof drawing>,
+  { shown, names, seen, rows }: ReturnType<typeof drawing>,
 ) => {
   let { task, entries, self, page, at } = picture
   let working = [...entries, ...picture.waiting ?? []]
@@ -88,14 +91,21 @@ let pageOf = (
     ),
     ...own ? { self: own } : {},
   }
+  let about = { entity: { eid: task } }
+  let window = {
+    drawn: rows,
+    take: page.all ? Math.max(page.take ?? 0, rows.length) : page.take,
+    from: page.from,
+    more: page.more,
+  }
   return {
     title: titleOf(picture.title),
-    html: talk({ entity: { eid: task } }, working, names, seen, {
-      drawn: rows,
-      take: page.all ? Math.max(page.take ?? 0, rows.length) : page.take,
-      from: page.from,
-      more: page.more,
-    }),
+    ...picture.data
+      ? {
+        html: '',
+        read: talkRead(about, working, names, seen, { ...window, shown }),
+      }
+      : { html: talk(about, working, names, seen, window) },
     now: now(working, names),
     aside,
   }
@@ -128,6 +138,7 @@ export let drawConversation = (picture: ConversationPicture): {
 export let conversationDrawing = (picture: ConversationPicture): {
   title?: string
   html?: string
+  read?: TalkRead
   now?: string
   aside?: Aside
   lines?: Lines

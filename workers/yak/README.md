@@ -1597,10 +1597,16 @@ drew as 1.42 MB (229 KB), in 201–276 ms warm against 229–321 ms, and its lin
 as data took no second drawing, where they took 86–139 ms more. The page's
 script grew with the page graph it mounts over the conversation: `_talk.js` 332
 KB (125 KB gzipped) against 190 KB (72 KB), and the store's words beside it,
-`_words.js`, 46 KB (6 KB), kept by the browser; the data behind a whole
-conversation is about twice its drawing (3.2 MB for that one), so the page holds
-the lines the server drew as drawn and draws from data only the lines its socket
-sends.
+`_words.js`, 46 KB (6 KB), kept by the browser; the page mounts over the lines
+the server drew.
+
+A page reads its conversation again, and its earlier lines, as data
+(`?talk=…&data=1`, @yaks/platform/operator-view `talkRead`): each line with the
+entries it is drawn from. A line that draws what a model was sent, its
+instructions and tools, comes as drawn with its fold closed, and opening the
+fold fetches them. On a copy of the `checks` store on 2026-12-23, the data of
+its 12 longest conversations without those two was 41–57% of their HTML (84–105%
+gzipped); with them it was up to 3.4 times the HTML, and 9 times gzipped.
 
 A Store imports its graph and effects facets before opening its boot
 transaction, then binds them with `@yaks/host` over its storage, vault, blobs

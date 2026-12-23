@@ -6,12 +6,14 @@
 // (@yaks/client) that the entries its socket sends (operator-draw.ts `Lines`)
 // are put into, with the reply being written and where its reader is
 // (`Conversation{take, away}`) and which of its folds are open
-// (`Disclosure{open}`). A line a step sent is drawn here from the
-// entries it reads, as the server draws it; the rest stay as the server drew
-// them, since the data behind a whole conversation is about twice its
-// drawing. The reply being written is a page-only row of the shape the
-// harness streams one in (packages/harness/streaming_test.ts): an `output`
-// whose `content` grows, drawn as a settled reply is.
+// (`Disclosure{open}`). A line a step or a later read sent is drawn here from
+// the entries it reads, as the server draws it. The lines the page opened with
+// stay as the server drew them, and so does a line that draws what a model was
+// sent (operator-draw.ts `briefs`), whose instructions and tools can be
+// several times the rest of the read. The reply being written is a page-only
+// row of the shape the harness streams one in
+// (packages/harness/streaming_test.ts): an `output` whose `content` grows,
+// drawn as a settled reply is.
 //
 // `Talk`, `heard`, `reread` and `prior` are pure; operator-talk-browser.ts
 // reads what the server drew (`parsed`) and mounts it (`mountTalk`).
@@ -89,6 +91,11 @@ export type Held = {
   lines: Kept[]
   beside: Beside
 }
+
+/** The conversation read again, or its earlier lines, as the page holds it,
+ * with the entries its lines are drawn from. A line that draws what a model
+ * was sent (operator-draw.ts `briefs`) comes as drawn, its fold closed. */
+export type TalkRead = Held & { entries: Bundle[] }
 
 /** A line of the conversation, and what it is when it is not the Operator's
  * words to the person: a step, a notice, their own words or a helper's row
@@ -278,6 +285,27 @@ let threadsHeld = (
   return threads
 }
 
+// What lines are drawn with, once more of it has come.
+let gathered = (b: Beside, sent: Beside): Beside => {
+  let helpers = new Map(b.helpers.map((h) => [helperKey(h), h]))
+  for (let h of sent.helpers ?? []) helpers.set(helperKey(h), h)
+  return {
+    tools: { ...b.tools, ...sent.tools },
+    steps: { ...b.steps, ...sent.steps },
+    details: { ...b.details, ...sent.details },
+    offers: { ...b.offers, ...sent.offers },
+    instructions: { ...b.instructions, ...sent.instructions },
+    threads: threadsHeld(b.threads, sent.threads),
+    rooms: { ...b.rooms, ...sent.rooms },
+    helpers: [...helpers.values()],
+    ...b.ids || sent.ids ? { ids: { ...b.ids, ...sent.ids } } : {},
+    ...b.files || sent.files ? { files: { ...b.files, ...sent.files } } : {},
+    ...kept('person', sent, b),
+    ...kept('called', sent, b),
+    ...kept('opens', sent, b),
+  }
+}
+
 export let heard = (was: Held, sent: Lines): Held => {
   let lines = [...was.lines]
   let drawn = new Map(drawLines(sent).map((l) => [l.id, l]))
@@ -303,28 +331,7 @@ export let heard = (was: Held, sent: Lines): Held => {
     }
     lines = put(lines, line, theirs)
   }
-  let helpers = new Map(was.beside.helpers.map((h) => [helperKey(h), h]))
-  for (let h of sent.helpers ?? []) helpers.set(helperKey(h), h)
-  let b = was.beside
-  return {
-    ...was,
-    lines,
-    beside: {
-      tools: { ...b.tools, ...sent.tools },
-      steps: { ...b.steps, ...sent.steps },
-      details: { ...b.details, ...sent.details },
-      offers: { ...b.offers, ...sent.offers },
-      instructions: { ...b.instructions, ...sent.instructions },
-      threads: threadsHeld(b.threads, sent.threads),
-      rooms: { ...b.rooms, ...sent.rooms },
-      helpers: [...helpers.values()],
-      ...b.ids || sent.ids ? { ids: { ...b.ids, ...sent.ids } } : {},
-      ...b.files || sent.files ? { files: { ...b.files, ...sent.files } } : {},
-      ...kept('person', sent, b),
-      ...kept('called', sent, b),
-      ...kept('opens', sent, b),
-    },
-  }
+  return { ...was, lines, beside: gathered(was.beside, sent) }
 }
 
 /** A read of the whole conversation over what the page held: the read's
@@ -377,7 +384,7 @@ export let reread = (
       from: was.from != null && read.from != null
         ? String(Math.min(Number(was.from), Number(read.from)))
         : was.from ?? read.from,
-      beside: { ...was.beside, ...kept('called', read.beside, was.beside) },
+      beside: gathered(was.beside, read.beside),
     },
     missing,
   }
@@ -395,6 +402,7 @@ export let prior = (was: Held, read: Held, before: string): Held => {
   let { more: _, ...held } = was
   return {
     ...held,
+    beside: gathered(was.beside, read.beside),
     lines: [
       ...read.lines.filter((l) => !l.transient && !ids.has(l.id))
         .map((l) => ({ ...l, before })),

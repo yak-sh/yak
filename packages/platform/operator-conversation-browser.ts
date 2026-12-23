@@ -54,6 +54,7 @@ import {
   reread,
   Talk,
   type TalkProps,
+  type TalkRead,
   typingAt,
 } from './operator-conversation.ts'
 
@@ -129,10 +130,10 @@ export type Talking = ReturnType<typeof mountTalk>
  * page graph (@yaks/platform/page-graph), drawn for `person` and grown with
  * the store's `words` (`_words.js`, yaks.app's assets.ts): a step's frame (`heard`), a
  * reply's words as written so far (`typed`), a whole read (`read`, the
- * `?talk=` answer's HTML) and
+ * `?talk=…&data=1` answer) and
  * Stop pressed (`stopped`).
  * `newest` takes them back; `older` reads the lines before the sequence
- * `before` (the `?talk=…&before=` answer's HTML) when the conversation wants
+ * `before` (the `?talk=…&before=` answer) when the conversation wants
  * lines the page does not hold. A fold drawn closed
  * holding only `Loading…` (@yaks/ux `Disclosure` `lazy`) in a line held as
  * the server drew it opens at once, and `unfold` fetches that line's entries
@@ -162,7 +163,7 @@ export let mountTalk = (
     mentions?: string
     pane?: () => HTMLElement | null
     query?: Parameters<typeof searchConversation>[1]
-    older?: (before: string, signal: AbortSignal) => Promise<string>
+    older?: (before: string, signal: AbortSignal) => Promise<string | TalkRead>
     unfold?: (fold: OpenedFold, signal: AbortSignal) => Promise<Lines | null>
     retry?: (request: string) => Promise<void>
     onError?: (error: Error) => void
@@ -197,11 +198,14 @@ export let mountTalk = (
   // The moment the server drew it about, which hydrating over it reads as
   // now, so its ages and dividers are the server's until it has hydrated.
   let drawn = drawnAt(box)
-  // The conversation an answer's HTML draws.
-  let parse = (html: string) => {
+  // The conversation an answer holds: as data, or as the HTML a server on
+  // other code still draws.
+  let parse = (said: string | TalkRead): TalkRead | null => {
+    if (typeof said != 'string') return said
     let made = box.ownerDocument.createElement('template')
-    made.innerHTML = html
-    return parsed(made.content)
+    made.innerHTML = said
+    let read = parsed(made.content)
+    return read && { ...read, entries: [] }
   }
   // The lines the conversation wants (`Conversation{take}`), and those it
   // holds.
@@ -251,7 +255,7 @@ export let mountTalk = (
     if (!older || asking || !short() || start == null) return
     asking = true
     let before = String(Number(start) + 1)
-    let read: Held | null
+    let read: TalkRead | null
     try {
       // A link in the address asks for earlier lines while mountTalk is still
       // running, and the caller's `older` may read what it returns.
@@ -262,9 +266,12 @@ export let mountTalk = (
     }
     if (!held || !read) return
     if (read.task != held.task) return ask()
-    if (begins() == start) held = prior(held, read, before)
-    if (!seeking || !jump(seeking)) draw()
-    if (begins() != start) ask()
+    let { entries, ...earlier } = read
+    if (begins() == start) held = prior(held, earlier, before)
+    put(entries, () => {
+      if (!seeking || !jump(seeking)) draw()
+      if (begins() != start) ask()
+    })
   }, { report: onError, signal: closing.signal })
   let ask = () => void (!asking && short() && reach())
   let state = (task: string) =>
@@ -772,23 +779,26 @@ export let mountTalk = (
         shown?.()
       })
     },
-    /** the whole conversation read again, as the `?talk=` answer drew it;
+    /** the whole conversation read again, as the `?talk=` answer holds it;
      * what it answers is the person's words it left out */
-    read: (html: string): string[] => {
-      let read = parse(html)
-      if (!read) return []
+    read: (said: string | TalkRead): string[] => {
+      let answer = parse(said)
+      if (!answer) return []
+      let { entries, ...read } = answer
       let fresh = held?.task != read.task
       let { held: next, missing } = reread(held, read)
       held = next
       if (fresh) wanted = 0, seeking = undefined
-      draw(fresh)
-      ask()
-      // A fold open as the server drew it again holds only Loading: its line
-      // is fetched again, as when it was opened.
-      for (let fold of box.querySelectorAll('[data-lazy][open]')) {
-        let eid = fold.getAttribute('data-disclosure')
-        if (eid) unfolded(eid)
-      }
+      put(entries, () => {
+        draw(fresh)
+        ask()
+        // A fold open as the server drew it again holds only Loading: its
+        // line is fetched again, as when it was opened.
+        for (let fold of box.querySelectorAll('[data-lazy][open]')) {
+          let eid = fold.getAttribute('data-disclosure')
+          if (eid) unfolded(eid)
+        }
+      })
       return missing
     },
     /** lines whose entries were removed from the store, taken off */
