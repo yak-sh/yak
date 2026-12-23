@@ -574,10 +574,14 @@ test('a recall that runs out of its wait names the parts still pending', async (
     before: '2026-02-01T00:00:00Z',
     wait: 5,
     clock: time,
-    meaning: (_, opts) =>
-      (opts?.within ?? '').includes('Ada')
-        ? ranking.promise
-        : Promise.resolve([]),
+    meaning: Object.assign(
+      (_: string, opts?: { within?: string }) =>
+        (opts?.within ?? '').includes('Ada')
+          ? ranking.promise
+          : Promise.resolve([]),
+      { embed: () => Promise.resolve(new Float32Array(1)) },
+    ),
+    state: () => '3 reads waited for a lane',
     failed: (error) => failures.push(error as Error),
   })
   await time.advance(5)
@@ -585,8 +589,9 @@ test('a recall that runs out of its wait names the parts still pending', async (
   equal(failures.map((e) => e.name), ['TimeoutError'])
   equal(
     (failures[0].cause as Error).message,
-    'name answered at 0 ms; earlier words ranked still pending; ' +
-      'earlier words still pending; memories and decisions answered at 0 ms',
+    'name answered at 0 ms; embed answered at 0 ms; ' +
+      'earlier words ranked still pending; earlier words still pending; ' +
+      'memories and decisions answered at 0 ms; 3 reads waited for a lane',
   )
   ranking.resolve([])
 })

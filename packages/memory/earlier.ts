@@ -124,6 +124,9 @@ type Asked = Deadline & {
   /** the similarity one of the person's earlier words must reach to be
    * quoted (default {@link QUOTED}) */
   quoted?: number
+  /** what the reads behind the recall are doing now, told with a recall that
+   * ran out of its wait */
+  state?: () => string
 }
 
 // The person's name, as their quotations are attributed.
@@ -172,16 +175,21 @@ let theirs = (
 }
 
 // `meaning` for the searches of one subject: its `words` are embedded once, by
-// the first search, and every search ranks by that vector.
+// the first search, and every search ranks by that vector. `seen` is given the
+// embedding as it starts.
 let once = (
   meaning: Meaning | undefined,
   words: string,
+  seen: <T>(embedding: Promise<T>) => Promise<T> = (p) => p,
 ): Meaning | undefined => {
   let embed = meaning?.embed
   if (!meaning || !embed) return meaning
-  let vector: ReturnType<typeof embed> | undefined
+  let vector: Promise<Awaited<ReturnType<typeof embed>>> | undefined
   return async (_, opts) =>
-    await meaning(words, { ...opts, vector: await (vector ??= embed(words)) })
+    await meaning(words, {
+      ...opts,
+      vector: await (vector ??= seen((async () => await embed(words))())),
+    })
 }
 
 // The rows among `line` nearest `words` in meaning and at least `floor`
@@ -334,7 +342,6 @@ export async function earlierAnswer(
   if (!person || !words.trim() || !Number.isFinite(Date.parse(before))) {
     return emptyRecall()
   }
-  let meaning = once(options.meaning, words)
   let tokens = keywords(words)
   let subject = lifecycleSubject(words)
   if (tokens.length < 2 && !subject) return emptyRecall()
@@ -348,9 +355,13 @@ export async function earlierAnswer(
   let took = new Map<string, number>()
   let timed = <T>(part: string, p: Promise<T>): Promise<T> =>
     p.finally(() => took.set(part, Math.round(clock.now() - begun)))
+  // Every search waits on the one embedding, a request to another server, so
+  // it is told apart from the ranking a reader does.
+  let meaning = once(options.meaning, words, (p) => timed('embed', p))
   let parts = [
     'name',
     ...subject ? ['premise'] : [],
+    ...options.meaning?.embed ? ['embed'] : [],
     ...meaning ? ['earlier words ranked'] : [],
     'earlier words',
     'memories and decisions',
@@ -360,11 +371,14 @@ export async function earlierAnswer(
       error instanceof Error && error.name == 'TimeoutError' && !error.cause
         ? Object.assign(error, {
           cause: new Error(
-            parts.map((p) =>
-              took.has(p)
-                ? `${p} answered at ${took.get(p)} ms`
-                : `${p} still pending`
-            ).join('; '),
+            [
+              ...parts.map((p) =>
+                took.has(p)
+                  ? `${p} answered at ${took.get(p)} ms`
+                  : `${p} still pending`
+              ),
+              ...options.state ? [options.state()] : [],
+            ].join('; '),
           ),
         })
         : error,

@@ -40,6 +40,9 @@ export type Reader = Pick<Graph, 'read' | 'rows' | 'get'> & {
   statements: {
     query: (stmt: Stmt, opts?: { first?: boolean }) => Promise<Row[]>
   }
+  /** what each lane is reading now, for how long and for whom, and how many
+   * reads wait: what a caller with a short wait says it ran beside */
+  doing: () => string
   tool: (name: string, call: Bundle) => Promise<Bundle[]>
   readable: (answer: Bundle[]) => Promise<Bundle[]>
 }
@@ -477,6 +480,20 @@ export let readThread = (
           value as Row[]
         ),
     },
+    // A reply posted and not yet heard is this thread's delay, not the lane's.
+    doing: () =>
+      [
+        ...[...lanes].map(({ job, activity }) => {
+          if (!job) return 'a read lane was idle'
+          let what = asked(job.call) +
+            (job.asker ? ` (asked by ${job.asker.door})` : '')
+          return job.sent == undefined
+            ? `a read lane was starting for ${what}`
+            : `a read lane had ${what} for ${now() - job.sent} ms` +
+              (activity.completed(job.id) ? ', its reply not yet heard' : '')
+        }),
+        `${waiting.length} reads waited for a lane`,
+      ].join('; '),
     tool: (name, call) =>
       ask({ op: 'tool', name, call }).then((value) => value as Bundle[]),
     // Drawing only makes an answer easier to read, so one that takes too long

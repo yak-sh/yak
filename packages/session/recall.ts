@@ -32,6 +32,9 @@ export type Recalling = {
   floors?: Floors
   clock?: Clock
   report?: Host['report']
+  /** the reader its reads go through, which says what it is doing when a
+   * recall runs out of its wait */
+  reader?: Pick<NonNullable<Host['reader']>, 'doing'>
 }
 
 let comp = (b: Bundle, name: string): Comp => (b[name] ?? {}) as Comp
@@ -137,6 +140,7 @@ export let recall = (
         wait: wait == null ? null : Math.max(0, wait - (clock.now() - begun)),
         clock: host.clock,
         failed: report,
+        state: host.reader?.doing,
         ...ready.held ? { held: ready.held } : {},
       })
     } catch (error) {

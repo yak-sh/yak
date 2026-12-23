@@ -560,6 +560,34 @@ test('raw storage reads keep their arguments and connection-local revisions dist
   }
 })
 
+test('a reader says what its lanes are reading and what waits', async () => {
+  let { workers, restore } = fakes()
+  let at = 0
+  let reader = readThread('unused.json', { now: () => at })
+  try {
+    let reads = [reader.read('.a'), reader.read('.b'), reader.read('.c')]
+    at = 40
+    workers[1].posted()
+    assertEquals(
+      reader.doing(),
+      'a read lane had .a for 40 ms; ' +
+        'a read lane had .b for 40 ms, its reply not yet heard; ' +
+        '1 reads waited for a lane',
+    )
+    workers[1].answer()
+    workers[0].answer()
+    workers[1].answer()
+    await Promise.all(reads)
+    assertEquals(
+      reader.doing(),
+      'a read lane was idle; a read lane was idle; 0 reads waited for a lane',
+    )
+  } finally {
+    await reader.close()
+    restore()
+  }
+})
+
 // The journal feed's statements must keep up with what the feed keeps: one
 // asked first takes the next free lane ahead of reads already waiting.
 test('a statement asked first goes ahead of the reads waiting', async () => {
