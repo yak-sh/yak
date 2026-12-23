@@ -373,11 +373,13 @@ A write or query naming a component nobody declared is refused with an
 explanation of how a new component is declared, never with what some other store
 has:
 
-    unknown component: dayline — the app's vocab.json does not declare it.
-      Declare the component in vocab.json, like
-      {"$defs": {"recipe": {"properties": {"serves": {"type": "number"}}}}},
-      and deploy the app with app_deploy to install it · how to declare one:
-      call guide with page components, or https://yaks.app/docs.md
+    unknown component: dayline — the app's vocab.json does not declare it
+      (it declares .recipe). To add it, edit vocab.json with app_files and
+      release it with app_deploy. Call graph_schema() to list the components
+      and their properties. Example vocab.json:
+      {"$defs": {"recipe": {"properties": {"serves": {"type": "number"}}}}}
+      · how to declare one: call guide with page components, or
+      https://yaks.app/docs.md
 
 A write to a property that exists but is set by the server (`created.at`,
 `completed.via`) is refused too, naming the property, and nothing in the batch
