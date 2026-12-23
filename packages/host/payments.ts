@@ -383,6 +383,8 @@ export type Quote =
     quantity: number
     currency: string
     subtotal: number
+    /** First copy and each extra in cents. A reorder has no first-copy charge. */
+    copies?: { first?: number; extra: number }
     expires: string
     receipt?: QuoteReceipt
   }

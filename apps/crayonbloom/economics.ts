@@ -9,7 +9,7 @@ import {
   order,
   type Venture,
 } from '@yaks/print/economics'
-import { pricing } from './offer.ts'
+import { first, pricing } from './offer.ts'
 
 // Lulu's production cost calculation for the coloring SKU
 // (0850X1100BWSTDPB060UW444MXX) to Sturgis MI, 2026-12-12, through
@@ -90,6 +90,7 @@ let offers = (way: Way): Offer[] => [
     name: 'Coloring book of 6 drawn pages (32 printed)',
     product: 'coloring',
     pages: 32,
+    first: first(6),
     making: making(6, way),
     print: { order: 75, copy: 339, source: lulu },
     shipping: mail,
@@ -98,6 +99,7 @@ let offers = (way: Way): Offer[] => [
     name: 'Coloring book of 24 drawn pages (32 printed)',
     product: 'coloring',
     pages: 32,
+    first: first(24),
     making: making(24, way),
     print: { order: 75, copy: 339, source: lulu },
     shipping: mail,
@@ -106,6 +108,7 @@ let offers = (way: Way): Offer[] => [
     name: 'Coloring book of 48 drawn pages, the most a story has',
     product: 'coloring',
     pages: 48,
+    first: first(48),
     making: making(48, way),
     print: { order: 75, copy: 401, source: lulu },
     shipping: mail,

@@ -71,6 +71,7 @@ export type ShippingLevel = {
   id: string
   shipping: ShippingRate
   subtotal: number
+  copies?: Quote['copies']
   tax: number
   total: number
   arrival: Arrival
@@ -493,8 +494,8 @@ export let priceCheckout = async (
       manifest: offer.manifest,
       print,
       receipt: ports.receipt(offer.manifest, offer),
-      subtotal: (cost, fee) =>
-        price(
+      books: (cost, fee) => ({
+        subtotal: price(
           ports.pricing,
           cost,
           product,
@@ -503,6 +504,7 @@ export let priceCheckout = async (
             each(ports.pricing, unit(cost, fee, copies), product),
           fee,
         ),
+      }),
       expires: new Date(ends).toISOString(),
       checkout: id,
       first: offer.subtotal,

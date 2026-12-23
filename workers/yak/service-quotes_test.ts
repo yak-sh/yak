@@ -1,5 +1,6 @@
 import type { Line } from '@yaks/query'
 import { equal, match, test, throws } from '@yaks/testing'
+import { session } from '@yaks/stripe/shops'
 import type { Paid, Quote } from '@yaks/host/payments'
 import { graph } from '@yaks/graph'
 import { mint } from '@yaks/graph/identity'
@@ -119,6 +120,30 @@ let paid: Paid = {
   email: 'ana@example.com',
   tags: sale.tags,
 }
+
+test('Stripe receives the first and extra copy prices from the frozen subtotal, with one shipment', () => {
+  let first = { ...quote, copies: { first: 1500, extra: 500 } }
+  let reorder = { ...quote, copies: { extra: 1000 } }
+  let at = {
+    space: id(6),
+    app: 'crayonbloom',
+    bps: 0,
+    done: 'https://seller/ok',
+    cancel: 'https://seller/back',
+  }
+  let lines = (q: Quote) =>
+    Object.values(
+      session(quotedSale(validQuote(q), at)).line_items as Record<
+        number,
+        { price_data: { unit_amount: number }; quantity: number }
+      >,
+    )
+      .map((line) => [line.price_data.unit_amount, line.quantity])
+  equal(lines(first), [[1500, 1], [500, 1], [200, 1]])
+  equal(lines(reorder), [[1000, 2], [200, 1]])
+  equal(quotedSale(first, at).shipping?.cents, 500)
+  throws(() => validQuote({ ...first, copies: { first: 1500, extra: 499 } }))
+})
 
 test('quoted checkout charges shipping and tax once, and its receipt points to the caller', () => {
   equal(

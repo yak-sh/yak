@@ -66,6 +66,7 @@ export type ServicePorts = Fulfillment & {
   sleep: (ms: number) => Promise<void>
   preview: boolean
   pricing: Pricing
+  editionPricing?: (manifest: Prepared, draft?: Preparation['draft']) => Pricing
   /** The states the seller collects sales tax in (./tax.ts). */
   registrations: Registration[]
   contact: string
@@ -80,7 +81,7 @@ export type ServicePorts = Fulfillment & {
 type DocumentRow = {
   entity: { eid: string }
   print_document: { manifest: Prepared }
-  print_preparation: { person?: string; via?: string }
+  print_preparation: { person?: string; via?: string; state?: Preparation }
 }
 type QuoteRow = {
   entity: { eid: string }
@@ -228,7 +229,11 @@ let ordering = async (
     shipping: String(args.shipping ?? ''),
     currency: 'USD',
   })
-  return { person, document, manifest, print }
+  let pricing = ports.editionPricing?.(
+    manifest,
+    row.print_preparation.state?.draft,
+  )
+  return { person, document, manifest, print, pricing }
 }
 
 /** The quote itself, priced at the printer: only the app's own scheduled
@@ -240,7 +245,12 @@ let priced = async (
   args: Record<string, unknown>,
   who: Who,
 ) => {
-  let { person, document, manifest, print } = await ordering(ports, args, who)
+  let { person, document, manifest, print, pricing } = await ordering(
+    ports,
+    args,
+    who,
+  )
+  let terms = pricing ?? ports.pricing
   let product = manifest.specification.id
   // A buyer who already has this book pays the extra-copy price for every
   // copy they order again.
@@ -254,17 +264,30 @@ let priced = async (
     manifest,
     print,
     receipt: ports.receipt(manifest),
-    subtotal: (cost, fee) =>
-      price(
-        ports.pricing,
+    // Keep the unit prices on the quote so Stripe and the studio show exactly
+    // what was priced, even if the catalog changes before this quote expires.
+    books: (cost, fee) => {
+      let extra = each(terms, unit(cost, fee, print.quantity), product)
+      let subtotal = price(
+        terms,
         cost,
         product,
         print.quantity,
-        again
-          ? each(ports.pricing, unit(cost, fee, print.quantity), product)
-          : undefined,
+        again ? extra : undefined,
         fee,
-      ),
+      )
+      return {
+        subtotal,
+        ...(pricing && terms.extra && {
+          copies: {
+            ...(again
+              ? {}
+              : { first: subtotal - (print.quantity - 1) * extra }),
+            extra,
+          },
+        }),
+      }
+    },
     expires: new Date(Date.parse(ports.now()) + 60 * 60_000).toISOString(),
   })
   return print.shipping

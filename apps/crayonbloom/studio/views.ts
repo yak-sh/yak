@@ -468,7 +468,12 @@ export let Editor = (s: Studio) =>
       h(Desk.Pair, {}, h(Idea, s), h(Story, s)),
       s.book && s.pages.length > 0 &&
         h(Leaves, { place: s.place, book: s.book, pages: s.pages }),
-      h(Print, { place: s.place, book: s.book, signed: s.signed }),
+      h(Print, {
+        place: s.place,
+        book: s.book,
+        signed: s.signed,
+        pages: s.pages,
+      }),
       s.book && !s.book.photos && h(Consent, { book: s.book }),
       s.book && h(Delete, { book: s.book, discarding: s.discarding }),
     ),

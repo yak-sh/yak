@@ -11,7 +11,7 @@ import { runtime } from '@yaks/print/runtime'
 import { commands, quoteStep } from '@yaks/print/service'
 import type { ShippingLevel } from '@yaks/print/shared-checkout'
 import { each } from '@yaks/print/pricing'
-import { pricing } from './offer.ts'
+import { first, pricing } from './offer.ts'
 
 // The words the workflow's approval step writes beside the app's own.
 let words = {
@@ -255,7 +255,17 @@ test('a preview book ships at the chosen rate for the latest address, with singl
     },
     {
       entity: { eid: document },
-      print_preparation: { person: who.person },
+      print_preparation: {
+        person: who.person,
+        state: {
+          draft: {
+            pages: [
+              ...Array.from({ length: 24 }, () => ({ kind: 'image' })),
+              ...Array.from({ length: 8 }, () => ({ kind: 'puzzle' })),
+            ],
+          },
+        },
+      },
       print_document: {
         manifest: {
           title: book.doc.title,
@@ -329,8 +339,12 @@ test('a preview book ships at the chosen rate for the latest address, with singl
   // The first copy at CrayonBloom's copy price, the second as an extra.
   assertEquals(
     next.subtotal,
-    pricing.paperback + each(pricing, 700, 'coloring'),
+    first(24) + each(pricing, 700, 'coloring'),
   )
+  assertEquals(options[0].copies, {
+    first: first(24),
+    extra: each(pricing, 700, 'coloring'),
+  })
   let priced = await read()
   await assertRejects(() => press.purchase(priced, [page], single.id), Refusal)
   await assertRejects(() => press.purchase(priced, [page]), Refusal)

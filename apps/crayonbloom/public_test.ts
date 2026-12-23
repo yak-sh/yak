@@ -1,5 +1,6 @@
 import { equal, ok, test } from '@yaks/testing'
 import { DOMParser, parseHTML } from 'linkedom'
+import { included, money, perPage, pricing } from './offer.ts'
 import { publicPage } from './public.ts'
 import { written } from './pages/prose.ts'
 import routes from './public-routes.json' with { type: 'json' }
@@ -34,6 +35,27 @@ let env = {
       ),
   },
 }
+
+test('public pricing and FAQ show the same starting prices as the quote', async () => {
+  for (let path of ['/pricing', '/faq']) {
+    let response = await publicPage(
+      new Request('https://crayonbloom.test' + path),
+      env,
+    )
+    let html = await response!.text()
+    for (
+      let expected of [
+        money(pricing.paperback),
+        money(pricing.extra.paperback),
+        `${included} illustrated story pages`,
+        money(perPage),
+      ]
+    ) {
+      ok(html.includes(expected), path + ' must show ' + expected)
+    }
+    ok(!html.includes('__COPY_PRICE__'))
+  }
+})
 
 test('a post and feed preserve published text and mounted links', async () => {
   let base = 'https://checks.yaks.app/crayonbloom-preview'

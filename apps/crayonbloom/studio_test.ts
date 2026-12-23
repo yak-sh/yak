@@ -173,6 +173,7 @@ test('a parent compares the rates for their address and can change it without st
       id: shipping.id,
       shipping,
       subtotal: 1400,
+      copies: { first: 1000, extra: 400 },
       tax: 100,
       total: 1500 + shipping.cents,
       arrival: { earliest: '2026-12-15', latest: '2026-12-19' },
@@ -203,6 +204,10 @@ test('a parent compares the rates for their address and can change it without st
   ])
   ok(choices[0].closest('label')!.textContent!.includes('20.00'))
   ok(choices[1].closest('label')!.textContent!.includes('30.00'))
+  let standard = choices[0].closest('label')!.textContent!
+  ok(standard.includes('$10.00 first copy · $4.00 per extra copy'))
+  ok(standard.includes('$2.50 shipping per copy on average'))
+  ok(standard.includes('$6.50 per extra copy with its share of shipping'))
   ok(card.querySelector('[data-checkout]')!.textContent!.includes('Dec 15'))
   equal(
     card.querySelector('[name=street1]')!.getAttribute('value'),

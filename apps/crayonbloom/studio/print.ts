@@ -8,7 +8,7 @@ import { Sheet } from '../look/parts/Sheet.ts'
 import { Shipping } from './shipping.ts'
 import type { Place } from '../pages/chrome.ts'
 import { filed, press } from './kit.ts'
-import type { Book, Edition } from './rows.ts'
+import type { Book, Edition, Leaf } from './rows.ts'
 import { APPROVE, CHANGE } from '../approve.ts'
 
 let Review = (
@@ -53,7 +53,12 @@ let Review = (
   )
 
 export let Print = (
-  { place, book, signed }: { place: Place; book: Book | null; signed: boolean },
+  { place, book, signed, pages }: {
+    place: Place
+    book: Book | null
+    signed: boolean
+    pages: Leaf[]
+  },
 ) => {
   let edition = book?.book_print_review?.document
   if (!book || !edition) return null
@@ -61,7 +66,11 @@ export let Print = (
   return [
     h(Review, { edition, file: filed(place, book) }),
     h(Approve, { book, signed }),
-    approved && h(Shipping, { book }),
+    approved &&
+    h(Shipping, {
+      book,
+      drawn: pages.filter((p) => !p.coloring_page.activity).length,
+    }),
   ]
 }
 

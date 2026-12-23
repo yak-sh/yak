@@ -738,7 +738,7 @@
     },
     "doc": {
       "title": "CrayonBloom's print settings",
-      "body": "How @yaks/print sells CrayonBloom's prints: coloring books on 60# uncoated white, priced by the terms in offer.ts, printed through CrayonBloom's own Lulu connection, and each paid order read by the space's owner before it goes to the printer."
+      "body": "How @yaks/print sells CrayonBloom's prints: coloring books on 60# uncoated white, with the first copy priced by illustrated story pages and extra copies priced for printing, from offer.ts. Copies in one order share shipping. Books are printed through CrayonBloom's own Lulu connection, and each paid order is read by the space's owner before it goes to the printer."
     },
     "print_service": {
       "preview": false,

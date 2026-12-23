@@ -3,12 +3,12 @@ import { Button, Card, Check, Form, Notice } from '@yaks/ui/parts'
 import { Labeled } from './kit.ts'
 import { checkoutBy, type Priced } from '../quote.ts'
 import type { Book } from './rows.ts'
-import { prices } from '../offer.ts'
+import { first, money, prices } from '../offer.ts'
 
 /** Where to send the book, and how many copies: a parent who already
  * bought it pays the extra-copy price for every copy. */
 let Destination = (
-  { quote, again }: { quote?: Priced; again?: boolean },
+  { quote, again, drawn }: { quote?: Priced; again?: boolean; drawn: number },
 ) => {
   let to = quote?.destination, address = to?.address
   return h(
@@ -59,8 +59,10 @@ let Destination = (
       title: 'Copies',
       hint: prices(
         again
-          ? '__EXTRA_PRICE__ a copy, since you already have this book. Copies ship together.'
-          : '__COPY_PRICE__ for the first copy, __EXTRA_PRICE__ for each extra. Copies ship together.',
+          ? 'Reorder copies from __EXTRA_PRICE__ each, plus shared shipping.'
+          : `First copy from ${
+            money(first(drawn))
+          }. Extra copies from __EXTRA_PRICE__ each. Copies ship together and share the shipping cost.`,
       ),
       name: 'quantity',
       placeholder: 'e.g. 1',
@@ -114,7 +116,7 @@ let Options = ({ quote }: { quote: Priced }) => {
           } before shipping and any sales tax`
           : 'Total with shipping and any sales tax',
       ),
-      levels.map(({ id, shipping, arrival, total, tax }, index) =>
+      levels.map(({ id, shipping, arrival, total, tax, copies }, index) =>
         h(
           Check,
           { key: id },
@@ -137,6 +139,25 @@ let Options = ({ quote }: { quote: Priced }) => {
                 `${cost(shipping.cents)} shipping${
                   tax ? ` · ${cost(tax)} sales tax` : ''
                 }`,
+              copies && [
+                h('br', {}),
+                copies.first !== undefined
+                  ? `${cost(copies.first)} first copy · ${
+                    cost(copies.extra)
+                  } per extra copy`
+                  : `${cost(copies.extra)} per reorder copy`,
+              ],
+              copies && quote.quantity && quote.quantity > 1 &&
+                shipping.cents != null && [
+                h('br', {}),
+                `One shipment · ${
+                  cost(shipping.cents / quote.quantity)
+                } shipping per copy on average`,
+                h('br', {}),
+                `${cost(copies.extra + shipping.cents / quote.quantity)} per ${
+                  copies.first === undefined ? 'reorder' : 'extra'
+                } copy with its share of shipping, before sales tax`,
+              ],
               arrival &&
                 [
                   h('br', {}),
@@ -168,7 +189,7 @@ let Options = ({ quote }: { quote: Priced }) => {
   )
 }
 
-export let Shipping = ({ book }: { book: Book }) => {
+export let Shipping = ({ book, drawn }: { book: Book; drawn: number }) => {
   let quote = book.book_print_quote?.quote
   let priced = quote && !quote.pending && !('failed' in quote)
     ? quote
@@ -184,7 +205,7 @@ export let Shipping = ({ book }: { book: Book }) => {
       (used && receipt?.status === 'expired'))
   let repeat = used && !!receipt?.payment
   let choose = priced && !used && !expired
-  let form = h(Destination, { quote: priced, again: !!repeat })
+  let form = h(Destination, { quote: priced, again: !!repeat, drawn })
   return h(
     Card,
     {},

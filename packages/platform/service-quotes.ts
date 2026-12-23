@@ -112,6 +112,14 @@ export let validQuote = (q: Quote): Quote => {
   if (!text(q.currency) || !/^[a-z]{3}$/.test(q.currency)) {
     refuse('invalid quote currency')
   }
+  if (q.copies !== undefined) {
+    let { first, extra } = q.copies ?? {}
+    if (
+      !cents(extra!) || (first !== undefined && !cents(first)) ||
+      (first ?? 0) + (q.quantity - Number(first !== undefined)) * extra! !==
+        q.subtotal
+    ) refuse('copy prices must add up to the quoted subtotal')
+  }
   if (!told(q.receipt)) refuse('invalid receipt words')
   if (q.shippingOptions !== undefined) fixedOptions(q)
   else exactPrice(q)
@@ -162,6 +170,26 @@ export let readQuote = async (store: Meta, id: string): Promise<Quote> => {
   return q
 }
 
+let copyLines = (q: Quote): Sale['lines'] => {
+  if (!q.copies) {
+    return [{ name: `${q.name} × ${q.quantity}`, cents: q.subtotal, qty: 1 }]
+  }
+  let { first, extra } = q.copies
+  let qty = q.quantity - Number(first !== undefined)
+  return [
+    ...(first === undefined
+      ? []
+      : [{ name: `${q.name} — first copy`, cents: first, qty: 1 }]),
+    ...(qty
+      ? [{
+        name: `${q.name} — ${first === undefined ? 'reorder' : 'extra copies'}`,
+        cents: extra,
+        qty,
+      }]
+      : []),
+  ]
+}
+
 /** The caller may buy only the verified destination and quantity. Stripe's
  * hosted checkout requires at least thirty minutes remaining on its expiry. */
 export let checkedQuote = (
@@ -204,7 +232,7 @@ export let quotedSale = (
 ): Sale => ({
   key: q.id,
   lines: [
-    { name: `${q.name} × ${q.quantity}`, cents: q.subtotal, qty: 1 },
+    ...copyLines(q),
     ...(q.tax ? [{ name: 'Sales tax', cents: q.tax, qty: 1 }] : []),
   ],
   currency: q.currency,

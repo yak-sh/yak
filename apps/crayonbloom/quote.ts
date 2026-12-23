@@ -7,7 +7,7 @@ export type Quote =
   | Priced
 
 // Older quotes kept the total and service without a cost breakdown.
-type Single = Pick<ShippingLevel, 'id' | 'total'> & {
+type Single = Pick<ShippingLevel, 'id' | 'total' | 'copies'> & {
   shipping: { name: string; cents?: number }
   tax?: number
   arrival?: ShippingLevel['arrival']

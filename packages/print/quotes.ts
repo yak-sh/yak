@@ -48,7 +48,7 @@ export type Sold = {
   receipt: QuoteReceipt
   /** What the copies sell for, from what Lulu charges to print them, its
    * tax included, `fee` of it Lulu's once an order. */
-  subtotal: (cost: number, fee: number) => number
+  books: (cost: number, fee: number) => Pick<Quote, 'subtotal' | 'copies'>
   expires: string
   /** The shared checkout its quotes are bought through. */
   checkout?: string
@@ -80,10 +80,10 @@ export let levelQuotes = async (
     let cost = await ports.printer.quote(at)
     let a = at.address
     // The printer's tax is part of what printing costs (./tax.ts).
-    let subtotal = sold.subtotal(
-      cost.subtotal - cost.shipping + cost.tax,
-      cost.fee ?? 0,
-    )
+    let printCost = cost.subtotal - cost.shipping + cost.tax
+    let fee = cost.fee ?? 0
+    let books = sold.books(printCost, fee)
+    let { subtotal } = books
     let tax = salesTax(
       ports.registrations,
       a.state_code ?? '',
@@ -121,7 +121,7 @@ export let levelQuotes = async (
           estimate: within(ports.now(), arrival),
         },
       },
-      subtotal,
+      ...books,
       tax,
       total: subtotal + cost.shipping + tax,
       expires: sold.expires,
@@ -162,7 +162,7 @@ export type Levels =
   & {
     levels: Pick<
       Leveled,
-      'id' | 'shipping' | 'subtotal' | 'tax' | 'total' | 'arrival'
+      'id' | 'shipping' | 'subtotal' | 'copies' | 'tax' | 'total' | 'arrival'
     >[]
   }
 
@@ -177,10 +177,13 @@ export let leveled = (quotes: Leveled[]): Levels => {
     destination: first.destination,
     subtotal: first.subtotal,
     expires: first.expires,
-    levels: quotes.map(({ id, shipping, subtotal, tax, total, arrival }) => ({
+    levels: quotes.map((
+      { id, shipping, subtotal, copies, tax, total, arrival },
+    ) => ({
       id,
       shipping,
       subtotal,
+      ...(copies && { copies }),
       tax,
       total,
       arrival,

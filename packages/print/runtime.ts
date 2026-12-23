@@ -46,6 +46,8 @@ export type Seller = {
   cancel: string
   /** Terms supplied by the app when its prices are part of its release. */
   pricing?: Pricing
+  /** An owned edition may have a different first-copy price than stock. */
+  editionPricing?: ServicePorts['editionPricing']
   /** Where page `page` of the edition `edition` shared at `preview` is
    * shown as a picture, relative to the app's root; only its `region`, in
    * fractions of the page, when one is given. */
@@ -545,6 +547,7 @@ export let runtime = async (
       })
     },
     pricing,
+    editionPricing: seller.editionPricing,
     registrations: registered(settings.sales_tax_from),
     contact: settings.contact,
     receipt: (manifest, shared): QuoteReceipt => {
