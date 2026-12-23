@@ -1,7 +1,32 @@
+import {
+  type Doomed,
+  doomed,
+  going,
+  nobodys,
+  refused as blocked,
+  returnsOf,
+} from '@yaks/platform/erase'
+export {
+  type Doomed,
+  doomed,
+  door,
+  going,
+  keeping,
+  kept,
+  letter,
+  LIFE,
+  naming,
+  nobodys,
+  restoredAddress,
+  restoredWords,
+  type Ticket,
+  ticket,
+  ticketed,
+  went,
+} from '@yaks/platform/erase'
 import { type Row as DirRow } from '@yaks/platform/directory-row'
 import { platformSpace } from '@yaks/platform/names'
 import { declarationsPrefix, releasesPrefix } from '@yaks/platform/file-root'
-import { planSettings } from '@yaks/platform/routes'
 import { ownedPrefix } from '@yaks/platform/file-root'
 import { handed, rehome } from '@yaks/platform/manifest'
 import { storagePrefixes } from './held.ts'
@@ -30,8 +55,7 @@ import { meta } from './speaks.ts'
 import { MORE } from './wake.ts'
 import { type Given, VISITS, visits } from '@yaks/platform/visits'
 import { ledgerOf } from './visit.ts'
-import { opened, seal } from '@yaks/platform/token'
-import { type Kind, LIFE } from './confirm.ts'
+import type { Kind } from './confirm.ts'
 import { purgeTunnel } from './tunnel-trash.ts'
 import { wiped } from './build-door.ts'
 import { reachChanged, toolsOf, viewsMoved } from './declared.ts'
@@ -42,12 +66,10 @@ import {
   type Directory,
   directory,
   draftStore,
-  type Host,
   idOf,
   type PhoneLine,
   ranked,
   storeName,
-  url,
 } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import * as dirPart from './directory.ts'
@@ -55,22 +77,11 @@ import { drop } from '@yaks/cloudflare/app-scripts'
 import { deleteBindings } from './bindings.ts'
 import { reachable, release } from './domains.ts'
 import { dropZone } from './domain-zone.ts'
-import { unanswered } from '@yaks/domains/zone'
-import {
-  type Bought,
-  boughtOf,
-  erasedLine,
-  home,
-  movedLine,
-  trashedLine,
-  under as boughtName,
-} from '@yaks/platform/domain-erasure'
 import { unmail } from './domain-mail.ts'
 import { unmailSpace } from './space-mail.ts'
 import { bound, type Env } from './env.ts'
 import { hasAppAccount } from '@yaks/cloudflare/app-scripts'
 import { apex, type Host as HostEnv } from '@yaks/platform/host'
-import { confirmation, envelope } from '@yaks/platform/letters'
 import { purgedAll } from './sandbox.ts'
 import { vouched, type Who } from './session.ts'
 import { storeOf } from './speaks.ts'
@@ -82,10 +93,7 @@ import { own } from '@yaks/platform/versions'
 import { holding, pruned } from './written.ts'
 import { purgedPrefix, retiring, retiringPrefix } from './file-retirement.ts'
 import { refuse } from '@yaks/tools/arguments'
-import { perUnit } from '@yaks/platform/price'
-import { dollars } from './numbers.ts'
 import { returnWork } from './number-release.ts'
-import { shown } from '@yaks/phone'
 import { caught } from '@yaks/workerd/defects'
 import { delivered, type Rows } from './trash.ts'
 import { eraseAppGit } from './gitobj.ts'
@@ -102,54 +110,8 @@ import {
   whole,
 } from '@yaks/query'
 
-// A space's ticket lives as long as every confirmation's (confirm.ts).
-export { LIFE }
-
-// What the letter carries: the space, the person it was mailed to, the unix
-// second it dies, and whether the button under it trashes or erases. The kernel signs
-// it; nobody else can mint one — so `forever` cannot be talked onto a link,
-// which is the whole reason it rides in here rather than in the query string.
-export type Ticket = {
-  space: string
-  person: string
-  exp: number
-  forever?: boolean
-}
-
-export let ticket = (
-  space: Space,
-  person: string,
-  secret: string,
-  forever = false,
-) =>
-  seal(
-    'erase',
-    {
-      space: space.eid,
-      person,
-      exp: Math.floor((Date.now() + LIFE) / 1000),
-      ...(forever ? { forever: true } : {}),
-    } satisfies Ticket,
-    secret,
-  )
-
-export let ticketed = async (
-  token: string,
-  secret: string,
-  now = Date.now(),
-): Promise<Ticket | null> => {
-  let t = await opened<Ticket>('erase', token, secret)
-  return t && typeof t.space == 'string' && typeof t.person == 'string' &&
-      typeof t.exp == 'number' && t.exp * 1000 > now
-    ? { space: t.space, person: t.person, exp: t.exp, forever: !!t.forever }
-    : null
-}
-
-// The door itself, and the door with a ticket in hand — the address the
-// letter carries and the page posts back to.
-export let door = (slug: string, token?: string, env: HostEnv = {}) =>
-  `https://${apex(env)}/space/${slug}/delete` +
-  (token ? `?t=${encodeURIComponent(token)}` : '')
+export let refused = (space: Space, env: HostEnv): Promise<string> =>
+  blocked(space, env, plans)
 
 // Erasing one app from retained trash, as a person
 // confirms it (confirm.ts). Two steps, and an agent takes at most the first:
@@ -179,179 +141,6 @@ export let trashedApp: Kind<App> = {
       files == 1 ? 'file' : 'files'
     } and everything it saved.`
   },
-}
-
-// Everything one space's death takes with it, read before anything moves —
-// the census the letter and the page both name, and the list the act itself
-// walks. Members are named, never addressed: a name is what the platform says
-// out loud about a person (T-32654).
-export type Doomed = {
-  space: Space
-  apps: App[]
-  hosts: Host[]
-  /** the connected domains whose DNS goes with it (directory.ts `zones`) */
-  zones: string[]
-  lines: PhoneLine[]
-  members: { person: string; name: string | null }[]
-  /** domains the space bought, which erasing it keeps for `person` */
-  bought: Bought[]
-  person?: string
-  /** the space of theirs that takes them, where they have one */
-  to?: Space
-}
-
-// The hostnames that go with the space: every one but a bought domain's,
-// which stay, so the name is nobody else's to claim.
-let going = (d: Doomed) => d.hosts.filter((h) => !boughtName(h.name, d.bought))
-
-export let doomed = async (
-  dir: Directory,
-  space: Space,
-  person?: string,
-): Promise<Doomed> => {
-  let bought = boughtOf(await dir.domainOrders(space))
-  let members: Doomed['members'] = []
-  for (let person of await dir.members(space)) {
-    members.push({ person, name: await dir.nameAt(person) })
-  }
-  return {
-    space,
-    apps: await dir.apps(space),
-    hosts: await dir.hosts(space),
-    zones: await dir.zones(space),
-    lines: await dir.lines(space),
-    members,
-    bought,
-    person,
-    to: bought.length && person
-      ? await home(dir, person, space.eid)
-      : undefined,
-  }
-}
-
-// A space that is nobody's work: everyone with a way in is a test account
-// (@yaks/platform/bots), or nobody has one at all. The letter exists so an
-// assistant cannot delete a person's work on its own; with no person in the
-// space there is nobody to ask, so the act asked for happens at once (tools.ts
-// `space_delete`). A protected space has somebody waiting on it even with only
-// test accounts in it, a directory's next reviewer, so it takes the letter,
-// which only the fleet can read.
-export let nobodys = async (dir: Directory, d: Doomed) => {
-  if (protectedSpace(d.space)) return false
-  for (let m of d.members) {
-    if (!isTestAddress(await dir.emailAt(m.person) ?? '')) return false
-  }
-  return true
-}
-
-// Why this space may not be deleted at all, or empty. Two of them, and both
-// are refusals rather than a warning, because each is something that outlives
-// the delete and costs somebody money or breaks the platform:
-//
-//   the meta space is the directory itself — deleting it would take every
-//   space, app and membership on the platform with it, whoever owns `yak`
-//   (tools.ts app_delete holds the same line for its app);
-//
-//   a space whose subscription has not ended holds one this door does not
-//   cancel, and a subscription with nothing left to bill for is a charge
-//   every month for a space that is gone. Over is where the payment provider
-//   says its status stands (payments.ts, `ended`), which it never moves a
-//   subscription out of. Cancelling is the person's own, at their billing
-//   page, and it is one click away.
-export let refused = async (space: Space, env: HostEnv) =>
-  platformSpace(space)
-    ? 'The platform space cannot be deleted.'
-    : space.plan?.subscription &&
-        (await plans(env)).standing(space.plan.status) != 'ended'
-    ? `${space.slug} is subscribed to the Plus plan. ` +
-      'Cancel the subscription first with "Manage billing" at ' +
-      `${planSettings(space.slug, env)}, and delete it after that, so ` +
-      'nothing keeps billing for a space that is gone'
-    : ''
-
-// What is about to be destroyed, as lines a person reads: the apps by name
-// with the address each answers at, every domain, everyone who loses their
-// way in, and the address itself going back into circulation. The same lines
-// go in the letter, on the confirmation page, and in the answer the agent
-// reads out, so nobody is told three different stories.
-export let naming = (d: Doomed, env: HostEnv = {}): string[] => [
-  ...d.apps.map((app) =>
-    `${app.title} (${url(d.space, app, env)}) — its pages, its files and ` +
-    'everything it has saved'
-  ),
-  ...going(d).map((h) => `${h.name} stops serving and is given back`),
-  ...d.bought.map((b) => erasedLine(b, d.to, env)),
-  ...d.zones.filter((z) => !boughtName(z, d.bought)).map(unanswered),
-  ...d.lines.map((l) =>
-    `${shown(l.number)} will be returned to the phone company automatically`
-  ),
-  ...(d.members.length > 1
-    ? [
-      `${d.members.length} people lose their way in: ` +
-      d.members.map((m) => m.name ?? 'someone').join(', '),
-    ]
-    : []),
-  `the address ${d.space.slug}.${apex(env)} goes back into circulation, so ` +
-  'somebody else may take it later — any link to it stops being yours',
-]
-
-// The same census said as what a trash does, which is a different list and
-// not a softer wording of that one: nothing here is destroyed, so every line
-// says what stops rather than what goes, and the last line is the opposite of
-// the last line above — the address is held, not released.
-export let keeping = (d: Doomed, env: HostEnv = {}): string[] => [
-  ...d.apps.map((app) =>
-    `${app.title} (${
-      url(d.space, app, env)
-    }) stops answering — its pages, its ` +
-    'files and everything it has saved are kept'
-  ),
-  ...going(d).map((h) => `${h.name} stops serving until the space is back`),
-  ...d.bought.map((b) => trashedLine(b, env)),
-  ...d.lines.map((l) =>
-    `${shown(l.number)} stays the space's, and costs ${
-      perUnit(dollars(l.monthly), 'month')
-    } until it is erased`
-  ),
-  ...(d.members.length > 1
-    ? [
-      `${d.members.length} people lose their way in until then: ` +
-      d.members.map((m) => m.name ?? 'someone').join(', '),
-    ]
-    : []),
-  `the address ${d.space.slug}.${
-    apex(env)
-  } is held for you while in the trash — ` +
-  'nobody else can take it, and every link to it works again the moment you ' +
-  'restore the space',
-]
-
-// The letter an agent's ask sends, from the space's Operator
-// (@yaks/platform/letters `confirmation`), and never counted against a
-// space's month: refusing to send it would lock a person inside a space they
-// are trying to close. The directory sends it, so a space already in the
-// trash still gets the letter that erases it.
-export let letter = (
-  d: Doomed,
-  link: string,
-  forever = false,
-  env: HostEnv = {},
-) => {
-  let erasing = forever && !!d.space.trashed
-  return {
-    ...envelope(d.space, env),
-    ...confirmation({
-      space: d.space,
-      subject: `Delete ${d.space.slug}.${apex(env)}?`,
-      asked: `Your assistant asked to delete ${d.space.slug}.${apex(env)}.`,
-      link,
-      what: erasing ? 'It cannot be undone. What happens:' : 'It puts the ' +
-        'space in the trash. Nothing is erased, and you can bring it back ' +
-        'until you separately choose permanent erasure. What stops until ' +
-        'you do:',
-      lines: erasing ? naming(d, env) : keeping(d, env),
-    }),
-  }
 }
 
 // Ordinary cleanup retains bytes. Only a person's confirmed purge removes them.
@@ -567,39 +356,6 @@ export let erase = async (
     returning: d.lines.map((l) => l.number),
   }
 }
-
-let returnsOf = (numbers: string[]) =>
-  numbers.length
-    ? ` yaks.app will keep trying automatically to return ${
-      numbers.map(shown).join(', ')
-    } to the phone company. The return needs no action from you.`
-    : ''
-
-// What went, as a sentence: the same summary the page and the tool answer
-// both say back.
-export let went = (
-  d: Doomed,
-  out: {
-    files: number
-    apps: number
-    hosts: number
-    trashed?: boolean
-    returning?: string[]
-  },
-  env: HostEnv = {},
-) =>
-  out.trashed
-    ? kept(d, env)
-    : `${d.space.slug}.${apex(env)} is gone: ${out.apps} ${
-      out.apps == 1 ? 'app' : 'apps'
-    }, ${out.files} ${out.files == 1 ? 'file' : 'files'}, everything they ` +
-      `saved${
-        out.hosts
-          ? `, ${out.hosts} ${out.hosts == 1 ? 'domain' : 'domains'} given back`
-          : ''
-      }. The address is free for somebody else to take.${
-        d.bought.map((b) => ` ${movedLine(b, d.to, env)}`).join('')
-      }${returnsOf(out.returning ?? [])}`
 
 // ---- the trash: deleted, and brought back (T-34430, T-34431) ----
 //
@@ -880,21 +636,6 @@ export let sharedWords = async (
   return by
 }
 
-/** A restore tells its caller which of its words another app homes now. */
-export let restoredWords = (app: string, by: Record<string, string[]>) =>
-  Object.entries(by).map(([at, names]) => {
-    let words = names.join(', ')
-    return ` ${words} ${names.length == 1 ? 'is' : 'are'} also ${at}'s, ` +
-      `declared there while ${app} was in the trash: ${app}'s pages keep ` +
-      `their own ${words}, and the rest of the space uses ${at}'s.`
-  }).join('')
-
-/** A restore tells the person when its address changed. */
-export let restoredAddress = (previous: string, slug: string) =>
-  previous == slug
-    ? ''
-    : ` Its previous address was /${previous}/; it is now /${slug}/.`
-
 // A restore answers once its stores are awake. The mark alone leaves each one
 // asleep until the directory's effect delivers it (trash.ts `delivered`), and
 // meanwhile the directory names the app while its store answers a page or a
@@ -952,20 +693,6 @@ export let untrashSpace = async (
   await woken(env, await dir.apps(space))
   await reachMoved(env, dir, space)
 }
-
-// What a space's trashing says back — `went`'s opposite number, and the same
-// sentence on the confirmation page and in the answer the agent reads out, so
-// nobody is told two different stories about where their space went.
-export let kept = (d: Doomed, env: HostEnv = {}) =>
-  `${d.space.slug}.${
-    apex(env)
-  } is in the trash. Nothing was erased: ${d.apps.length} ${
-    d.apps.length == 1 ? 'app' : 'apps'
-  }, their files and everything they ` +
-  'saved are all kept, and the address is held. Restore it any time — ' +
-  `signed in at https://${d.space.slug}.${apex(env)}/, or ` +
-  `space_restore(space: '${d.space.slug}'). Only your separate confirmation ` +
-  'can erase it from the trash.'
 
 // One app gone for good: its storage (`emptied` above, the same call a
 // space's death makes), then the row that says the app exists — that order,

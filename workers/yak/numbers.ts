@@ -22,7 +22,7 @@
 // day of the month it was bought (@yaks/platform/meter-graph `lines`), and a
 // space that is erased releases every number it holds (erase.ts).
 import { type Numbers, type Offer, shown, type TollFree } from '@yaks/phone'
-import { perUnit } from '@yaks/platform/price'
+import { dollars, perUnit } from '@yaks/platform/price'
 import { numberPrice, uses } from '@yaks/platform/numbers'
 import { manageAt } from '@yaks/platform/routes'
 import { platformSpace } from '@yaks/platform/names'
@@ -61,7 +61,7 @@ let NUMBER = str('the number, in E.164 form, such as +18335550100')
 
 let free = (number: string) => /^\+18(00|33|44|55|66|77|88)\d{7}$/.test(number)
 
-export let dollars = (n: number) => `$${n.toFixed(2)}`
+export { dollars } from '@yaks/platform/price'
 
 // An offer at our price.
 let priceOf = (o: Offer): Offer => ({ ...o, ...numberPrice(o) })

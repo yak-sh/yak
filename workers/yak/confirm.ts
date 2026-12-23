@@ -24,12 +24,8 @@ import { mail } from './mail.ts'
 import type { Who } from './session.ts'
 import { refuse } from '@yaks/tools/arguments'
 
-// An hour to walk over to the inbox and read the letter. Longer than a
-// sign-in code's ten minutes, because nobody is standing at the form waiting
-// for this one, and short enough that a link left in a mailbox stops being a
-// live wire the same day. Unconfirmed, it simply lapses: nothing was written
-// when it was minted, so nothing has to be swept when it dies.
-export let LIFE = 60 * 60_000
+import { LIFE } from '@yaks/platform/erase'
+export { LIFE }
 
 /** One act a person confirms, on a target found again at the door. */
 export type Kind<T> = {

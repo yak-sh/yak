@@ -200,6 +200,8 @@
     "./talk-views-browser": "./talk-views-browser.ts",
     "./profile-view": "./profile-view.ts",
     "./profile-browser": "./profile-browser.ts",
+    "./erase": "./erase.ts",
+    "./idle-spaces": "./idle-spaces.ts",
     "./invite": "./invite.ts",
     "./invite-view": "./invite-view.ts",
     "./invite-binding": "./invite-binding.ts",

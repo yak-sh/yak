@@ -177,3 +177,6 @@ export let offerLd = (price: Price | null): Record<string, unknown> => {
       : {},
   }
 }
+
+/** A price in dollars, with two decimal places. */
+export let dollars = (n: number): string => `$${n.toFixed(2)}`
