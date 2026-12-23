@@ -354,7 +354,7 @@ let accessCredential = (c: Pick<Shown, 'face' | 'keyed'>) =>
 
 let credentialFields = (face: Face, id: string) => [
   h(Form.Hint, null, credentialHelp(face)),
-  keyBox(id, 'API key', null, '', face.fields),
+  keyBox(id, credentialLabel(face), null, '', face.fields),
   h(Save.Slot, { label: 'Save' }),
 ]
 
@@ -796,6 +796,9 @@ let connection = (
               ['title', 'Name', c.face.title],
               ['tagline', 'Description', 'Short description'],
               ['site', 'Website', 'https://…'],
+              ...c.face.fields.length == 1
+                ? [['secret_label', 'Credential name', 'API key'] as const]
+                : [],
               ...credential == 'API key'
                 ? [
                   [

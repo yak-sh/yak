@@ -393,6 +393,10 @@
         "listed": {
           "type": "boolean",
           "description": "true lists it in the integration directory at yaks.app/integrations, where anyone may find it and add it to a space of theirs with their own key; false takes it out"
+        },
+        "secret_label": {
+          "type": "string",
+          "description": "what the single credential is called, such as signing secret, token or password"
         }
       },
       "required": [

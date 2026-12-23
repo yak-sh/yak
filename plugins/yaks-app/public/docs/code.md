@@ -895,14 +895,16 @@ An integration you name yourself can say how a person gets its key, so someone
 you share the app with, and their agent, can get their own key: `instructions`,
 in markdown, written for the person and for the agent helping them (where to
 sign up, which page issues the key, what to paste), with a `title`, a one-line
-`tagline` and its https `site`. Pass them when `store_connection_need` creates
-the integration; afterwards an owner of the space changes them with
-`integration_set`, or under the connection on the connections page. They are
-shown beside the connection on every connections page that needs that key, above
-the input on the page where a person connects their own key, and in the
-`store_connection_need` and `store_connection_list` responses, so you can guide
-the person through it. Only the space that created an integration can change
-what it says, and the hosts its key may be sent to cannot be changed.
+`tagline` and its https `site`. For a single credential that is not an API key,
+give `secret_label` (for example, `signing secret`) so the paste box names it.
+Pass them when `store_connection_need` creates the integration; afterwards an
+owner of the space changes them with `integration_set`, or under the connection
+on the connections page. They are shown beside the connection on every
+connections page that needs that key, above the input on the page where a person
+connects their own key, and in the `store_connection_need` and
+`store_connection_list` responses, so you can guide the person through it. Only
+the space that created an integration can change what it says, and the hosts its
+key may be sent to cannot be changed.
 
 ### Hearing and answering on a chat connection
 

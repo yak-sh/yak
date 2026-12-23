@@ -372,3 +372,34 @@ test('a missing section is distinguished from an empty one while connection upda
   )
   equal(messages.includes('weather'), true)
 })
+
+test('a custom credential is named throughout its paste box', async () => {
+  let { faceOf } = await import('./connections-rows.ts')
+  let { accessOf } = await import('@yaks/connections/why')
+  let i = {
+    name: 'webhook',
+    title: 'Webhook signing secret',
+    hosts: [],
+    secret_label: 'Signing secret',
+    instructions: 'Find the signing secret.',
+  }
+  let face = await faceOf(i.name, i, i.instructions)
+  let c = shown('webhook', 'unheld')
+  let root = page(
+    undefined,
+    connections({
+      open: 'webhook',
+      list: [{ ...c, face, access: accessOf(i, []) }],
+    }),
+  )
+  let text = root.textContent ?? ''
+  equal(text.includes('Enter your signing secret'), true)
+  equal(text.includes('How to get the signing secret'), true)
+  equal(accessOf(i, []), ['A signing secret'])
+  equal(text.includes('Copy an API key from your'), false)
+  equal(
+    root.querySelector('label[for*="key"]')?.textContent?.toLowerCase()
+      .includes('signing secret'),
+    true,
+  )
+})

@@ -82,6 +82,7 @@ export type About = {
   site?: string
   instructions?: string
   example?: string
+  secret_label?: string
 }
 
 /** One app calling out through a connection, as the page shows it. */

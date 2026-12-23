@@ -92,7 +92,11 @@ export let givenOf = (
 ): Pasted | string => {
   let at = (k: string) => String(form.get(k) ?? '').trim()
   if (fields.length == 1) {
-    return at('key') ? { key: at('key') } : 'Enter the API key.'
+    return at('key')
+      ? { key: at('key') }
+      : `Enter the ${
+        fields[0].label == 'Key' ? 'API key' : fields[0].label.toLowerCase()
+      }.`
   }
   let said = Object.fromEntries(
     fields.map((f) => [f.name, at(`key.${f.name}`)]),

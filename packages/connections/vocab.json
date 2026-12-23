@@ -312,6 +312,11 @@
           "type": "string",
           "description": "how a person gets the credential, in markdown, written for them and for the agent helping them: where to sign up, which page issues the key, what to paste. Shown beside every connection it is needed for"
         },
+        "secret_label": {
+          "$id": "urn:uuid:30606781-bf82-46f9-b7fe-b40770694c02",
+          "type": "string",
+          "description": "what a person calls the single credential, such as signing secret, token or password; absent means API key"
+        },
         "example": {
           "$id": "urn:uuid:c0c50db9-630b-4a67-9a04-320bc097be52",
           "type": "string",
@@ -671,6 +676,10 @@
             "type": "string"
           },
           "description": "for a custom connection, the hosts that may receive its credential. The owner may correct them until a credential is saved; hosts left empty may still be named once afterward"
+        },
+        "secret_label": {
+          "type": "string",
+          "description": "for a custom integration, what the single credential is called, such as signing secret, token or password; omit for API key"
         },
         "fields": {
           "type": "array",

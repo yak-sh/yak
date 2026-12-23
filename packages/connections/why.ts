@@ -93,11 +93,13 @@ export let reasonFor = (
   who: each
     ? `You, with your own ${service} account.`
     : fields && !loginFields(fields)
-    ? `Someone who can get ${
+    ? `Someone who can provide ${
       fields.length > 1
         ? `the ${BOTH.format(fields.map((f) => f.label))}`
-        : 'a key'
-    } from the ${service} account ${app} should use.`
+        : fields[0]?.label == 'Key'
+        ? 'the API key'
+        : `the ${fields[0]?.label.toLowerCase()}`
+    }.`
     : account
     ? `Someone who can sign in to ${service} as ${account}.`
     : `Someone who can sign in to the ${service} account ${app} should use.`,
@@ -164,6 +166,7 @@ export let accessOf = (
       | 'broker'
       | 'hosts'
       | 'fields'
+      | 'secret_label'
     >
     | undefined,
   scopes: string[],
@@ -172,6 +175,8 @@ export let accessOf = (
   if (keyed(i)) {
     let what = (i.fields?.length ?? 0) > 1
       ? i.fields!.map((f) => f.label).join(', ')
+      : i.secret_label
+      ? `A ${i.secret_label.toLowerCase()}`
       : 'An API key'
     let hosts = i.hosts ?? []
     return [hosts.length ? `${what}, sent only to ${hosts.join(', ')}` : what]

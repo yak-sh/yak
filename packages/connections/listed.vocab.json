@@ -42,6 +42,14 @@
           },
           "description": "for an integration that is not built in: the API hosts its key may be sent to, e.g. [\"api.weatherapi.com\"]"
         },
+        "secret_label": {
+          "type": "string",
+          "description": "for a custom integration, the name of its single credential, such as signing secret, token or password; omit for API key"
+        },
+        "instructions": {
+          "type": "string",
+          "description": "for a custom integration, instructions for obtaining the credential"
+        },
         "site": {
           "type": "string",
           "description": "for a custom integration: the service's HTTPS website"

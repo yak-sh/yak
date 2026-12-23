@@ -27,7 +27,9 @@ export let credentialLabel = (face: Face): string =>
     ? 'sign-in details'
     : face.fields.length > 1
     ? 'credentials'
-    : 'API key'
+    : face.fields[0]?.label == 'Key'
+    ? 'API key'
+    : face.fields[0]?.label.replace(/^./, (c) => c.toLowerCase()) ?? 'API key'
 
 /** The box a key is pasted in: @yaks/connections' own, wherever a person is
  * asked for a key. */
@@ -51,13 +53,8 @@ export let links = (face: Face) =>
 /** A short instruction beside the fields. The service's full instructions
  * are available separately. */
 export let credentialHelp = (face: Face): Kids => {
-  let service = link(face, face.site, face.title) ?? face.title
-  if (siteLogin(face)) {
-    return ['Use your ', service, ' username and password.']
-  }
-  return credentialLabel(face) == 'API key'
-    ? ['Copy an API key from your ', service, ' account.']
-    : ['Use the credentials from your ', service, ' account.']
+  if (face.instructions) return null
+  return `Enter the ${credentialLabel(face)}.`
 }
 
 /** What a person needs to know about the integration before connecting. */
@@ -139,7 +136,7 @@ export let howTo = (f: Face, open: boolean) =>
           ? 'Sign-in instructions'
           : f.fields.length > 1
           ? 'Credential instructions'
-          : 'How to get an API key',
+          : `How to get the ${credentialLabel(f)}`,
       ),
       h(More.Body, null, raw(f.instructions)),
     )

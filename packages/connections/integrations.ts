@@ -162,6 +162,8 @@ export type Integration = {
   /** what its one key looks like, shown in the box it is pasted in:
    * ElevenLabs' `sk_••••••••` */
   example?: string
+  /** what a person calls its single credential */
+  secret_label?: string
   /** its own hosted MCP server's address, which a person connects by signing
    * in to their account there (./mcp.ts), as well as or instead of a key */
   mcp?: string
@@ -433,7 +435,14 @@ export let catalogHeld = (
  * where its credential is sent. */
 export type About = Pick<
   Integration,
-  'title' | 'tagline' | 'site' | 'instructions' | 'example' | 'check' | 'image'
+  | 'title'
+  | 'tagline'
+  | 'site'
+  | 'instructions'
+  | 'example'
+  | 'secret_label'
+  | 'check'
+  | 'image'
 >
 /** The properties of {@link About}, in the order a page shows them. */
 export let ABOUT = [
@@ -442,6 +451,7 @@ export let ABOUT = [
   'site',
   'instructions',
   'example',
+  'secret_label',
   'check',
 ] as const
 

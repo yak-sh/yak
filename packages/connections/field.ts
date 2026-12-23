@@ -24,8 +24,10 @@ export let loginFields = (fields: Field[]): boolean =>
  * page asks for it: the fields it declares, or its one key, shaped as the
  * integration says. */
 export let fieldsOf = (
-  i?: { fields?: Field[]; example?: string },
+  i?: { fields?: Field[]; example?: string; secret_label?: string },
 ): Field[] =>
-  i?.fields?.length
-    ? i.fields
-    : [i?.example ? { ...KEY, example: i.example } : KEY]
+  i?.fields?.length ? i.fields : [{
+    ...KEY,
+    ...i?.secret_label ? { label: i.secret_label } : {},
+    ...i?.example ? { example: i.example } : {},
+  }]
