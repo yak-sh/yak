@@ -52,7 +52,7 @@ let settle = async (
   for (let attempt = 0; attempt < 3; attempt++) {
     let [builder] = await tx.get([eid])
     if (!builder?.builder) return
-    let kept = await preserve(tx, builder, o.vocab)
+    let kept = await preserve(tx, builder, o.vocab, o.image)
     if (kept.length) {
       await write(kept)
       let [fresh] = await tx.get([eid])

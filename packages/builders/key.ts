@@ -2,7 +2,7 @@
 // identifies one attempt; definition edits never invalidate an input fingerprint.
 // Nested collections change the key without changing the build's identity.
 
-import type { Binding, Bundle, Eid } from '@yaks/graph'
+import type { Binding, Bundle, Comp, Eid } from '@yaks/graph'
 import { sha256 } from '@yaks/graph/sha256'
 import type { Wiring } from './answer.ts'
 
@@ -50,12 +50,32 @@ let tree = (binding: Binding): unknown => [
 export let inputKey = (binding: Binding): string =>
   `binding:${sha256(JSON.stringify(tree(binding)))}`
 
+/** What a definition is made with beyond its builder row: the template,
+ * using and sending a call overrides, and the sandbox image a shell job runs
+ * in, as its host names it. */
+export type Overrides = {
+  template?: string
+  using?: Record<string, unknown>
+  sending?: Record<string, unknown>
+  image?: string
+}
+
+// A shell job is what its sandbox runs: its command, setup, files and bounds,
+// in the image its host names. A builder without one adds nothing here, so no
+// existing definition changes.
+let shellJob = (job: Comp, image = ''): unknown[] => [
+  image,
+  job.command ?? null,
+  job.setup ?? null,
+  details(job.files),
+  job.timeout ?? null,
+  job.bytes ?? null,
+]
+
 export let definitionKey = (
   builder: Bundle,
   tool: Bundle,
-  template?: string,
-  using?: Record<string, unknown>,
-  sending?: Record<string, unknown>,
+  o: Overrides = {},
 ): string => {
   let definition = builder.builder as
     | { to?: string; wiring?: Wiring }
@@ -63,13 +83,16 @@ export let definitionKey = (
   let wiring = details(definition?.wiring).map((
     [slot, refs],
   ) => [slot, details(refs)])
+  let job = builder.shell_job as Comp | undefined
   return sha256(JSON.stringify([
-    template ?? (builder.content as { body?: string } | undefined)?.body ?? '',
-    details(using ?? builder.using ?? {}),
-    details(sending ?? builder.sending ?? {}),
+    o.template ?? (builder.content as { body?: string } | undefined)?.body ??
+      '',
+    details(o.using ?? builder.using ?? {}),
+    details(o.sending ?? builder.sending ?? {}),
     definition?.to,
     (tool.tool as { revision?: string }).revision ?? '',
     ...wiring.length ? [wiring] : [],
+    ...job ? [shellJob(job, o.image)] : [],
   ]))
 }
 
@@ -78,13 +101,11 @@ export let key = (
   builder: Bundle,
   tool: Bundle,
   binding: Binding,
-  template?: string,
-  using?: Record<string, unknown>,
+  o: Overrides = {},
   nonce = '',
-  sending?: Record<string, unknown>,
 ): string =>
   sha256(JSON.stringify([
-    definitionKey(builder, tool, template, using, sending),
+    definitionKey(builder, tool, o),
     inputKey(binding),
     nonce,
   ]))

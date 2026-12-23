@@ -83,7 +83,9 @@ export let build = async (
   if (definition.archived) {
     throw new CallError('refused', `${human(vocab)(definition)} is archived`)
   }
-  let kept = await graph.storage.tx((tx) => preserve(tx, definition, vocab))
+  let kept = await graph.storage.tx((tx) =>
+    preserve(tx, definition, vocab, options.image)
+  )
   if (kept.length) await graph.apply(signed(kept, actor), { trusted: true })
   let base = definition.using as Comp | undefined
   let sent = definition.sending as Comp | undefined

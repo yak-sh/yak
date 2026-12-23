@@ -238,15 +238,16 @@ reroll gets a fresh one, even with identical inputs. Definition edits never
 invalidate current outputs.
 
 `builder.definition` fingerprints the template, effective using, wiring, tool
-and its revision. `build.definition` and `built.definition` keep the fingerprint
-used by the attempt and output. `.build.outdated=true` finds attempts made under
-a different definition; `.built.build.build.outdated=true&.built.current=true`
-finds their current outputs. `build.stale` still means a vanished binding.
-Legacy attempt keys and outputs stay untouched. The last call's frozen binding
-is adopted as the input fingerprint without a call; existing builds are never
-marked stale by a change to fingerprint computation. A legacy definition whose
-historical tool revision was not recorded is unknown (null), and counts as
-outdated.
+and its revision, and a shell job's command, setup, files, bounds, and the
+sandbox image its host names. `build.definition` and `built.definition` keep the
+fingerprint used by the attempt and output. `.build.outdated=true` finds
+attempts made under a different definition;
+`.built.build.build.outdated=true&.built.current=true` finds their current
+outputs. `build.stale` still means a vanished binding. Legacy attempt keys and
+outputs stay untouched. The last call's frozen binding is adopted as the input
+fingerprint without a call; existing builds are never marked stale by a change
+to fingerprint computation. A legacy definition whose historical tool revision
+was not recorded is unknown (null), and counts as outdated.
 
 Immediate builders keep `builder_dep{builder,source}` rows. A `component:name`
 source names a component their query reads, including nested collections; an

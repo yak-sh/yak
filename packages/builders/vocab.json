@@ -54,10 +54,55 @@
           "$id": "urn:uuid:4db59b63-f40f-4f18-8c37-3671fa112d38",
           "type": "string",
           "stamped": true,
-          "description": "fingerprint of the current template, effective using, wiring, tool and its revision; definition edits never invalidate outputs"
+          "description": "fingerprint of the current template, effective using, wiring, tool and its revision, and any shell_job; definition edits never invalidate outputs"
         }
       },
       "description": "a query-to-tool transformation; content.body is its optional $var template and using chooses a model"
+    },
+    "shell_job": {
+      "$id": "urn:uuid:9024ad9e-032e-4aa7-9373-f46cce7b26f6",
+      "component": true,
+      "type": "object",
+      "properties": {
+        "command": {
+          "$id": "urn:uuid:d1bbec90-858f-445d-9db3-185f58038bff",
+          "type": "string",
+          "minLength": 1,
+          "description": "the command the sandbox runs in the job directory for each binding; values from the binding are never spliced into it"
+        },
+        "setup": {
+          "$id": "urn:uuid:a05d5df4-8d35-4cf0-9203-c0d29589b0cb",
+          "type": "string",
+          "description": "a command the sandbox runs once for each distinct setup text, before the command, to pin the toolchain the command needs"
+        },
+        "files": {
+          "$id": "urn:uuid:bfa19054-14e8-4bbd-8010-0f49470865b3",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "files written into the job directory for each binding, keyed by relative path; each value is a template whose $vars are filled from that binding"
+        },
+        "timeout": {
+          "$id": "urn:uuid:ca5f66e0-73ee-4659-bc6f-880c28986c44",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 240,
+          "description": "seconds the command may run before it is cut off and its build fails; 60 when unset, 240 at most"
+        },
+        "bytes": {
+          "$id": "urn:uuid:18e1ec04-e2bf-4e33-a87e-ebdc459d9ab2",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8388608,
+          "description": "the largest outputs.json the command may write, in bytes; 1 MiB when unset, 8 MiB at most"
+        }
+      },
+      "required": [
+        "command"
+      ],
+      "description": "the shell job a builder runs in its app's sandbox: the command for each binding, the setup that pins its toolchain, its files and its bounds"
     },
     "staged": {
       "$id": "urn:uuid:fa0c0300-b076-481e-b0d8-6701b7eff722",
@@ -565,7 +610,8 @@
         "builder.wiring",
         "content.body",
         "using",
-        "sending"
+        "sending",
+        "shell_job"
       ],
       "description": "reconcile a builder after its definition changes"
     },

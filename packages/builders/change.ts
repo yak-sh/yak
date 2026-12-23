@@ -16,7 +16,7 @@ import { type Options, reconcile } from './build.ts'
 
 /** What an input write's reconciliation answers in place, and who hears an
  * in-place answer that threw (./code.ts). */
-export type Here = Pick<Options, 'tools' | 'report' | 'withholds'>
+export type Here = Pick<Options, 'tools' | 'report' | 'withholds' | 'image'>
 
 // How many steps one write's in-place answers may chain. A loop of steps
 // that keep changing each other's inputs stops here, and is reported.

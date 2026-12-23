@@ -20,6 +20,7 @@ import {
   membersOf,
   OUTPUT_OF,
   outputOf,
+  type Overrides,
 } from './key.ts'
 import { inputs, queried, sync } from './deps.ts'
 import type { Wiring } from './answer.ts'
@@ -39,6 +40,9 @@ export type Options = {
   template?: string
   using?: Comp
   sending?: Comp
+  /** the sandbox image a shell job runs in, by its tag. A shell job's
+   * definition names it, so a new image makes that job's builds outdated. */
+  image?: string
   /** build only the bindings whose outer entities these name */
   only?: Eid[]
   /** build only the first n bindings */
@@ -72,6 +76,7 @@ export type Plan = {
   using: Comp
   sending?: Comp
   wiring?: Wiring
+  shell_job?: Comp
   withholds?: Withholds
 }
 
@@ -269,6 +274,7 @@ export let start = (
           using: p.using,
           sending: p.sending ?? {},
           ...p.wiring ? { wiring: p.wiring } : {},
+          ...p.shell_job ? { shell_job: p.shell_job } : {},
         },
       },
       ...p.withholds ? { withholds: p.withholds } : {},
@@ -339,7 +345,7 @@ export let reconcile = (
       ) => [b.entity.eid, b]),
     )
     let plans: Plan[] = []
-    let latest = definitionKey(builder, tool)
+    let latest = definitionKey(builder, tool, { image: o.image })
     if (definition.definition != latest) {
       writes.push({
         entity: builder.entity,
@@ -353,6 +359,14 @@ export let reconcile = (
       // builders, whose writes resolve together (./change.ts).
       let build = owners.get(buildOf(builder.entity.eid, match, variant)) ??
         `$build:${builder.entity.eid}:${plans.length}`
+      let using = { ...comp(builder, 'using'), ...o.using }
+      let sending = { ...comp(builder, 'sending'), ...o.sending }
+      let overrides: Overrides = {
+        template: o.template,
+        using,
+        sending,
+        image: o.image,
+      }
       let p: Plan = {
         builder: builder.entity.eid,
         build,
@@ -360,27 +374,14 @@ export let reconcile = (
         variant,
         binding,
         inputs: inputKey(binding),
-        definition: definitionKey(builder, tool, o.template, {
-          ...comp(builder, 'using'),
-          ...o.using,
-        }, { ...comp(builder, 'sending'), ...o.sending }),
-        key: key(
-          builder,
-          tool,
-          binding,
-          o.template,
-          {
-            ...comp(builder, 'using'),
-            ...o.using,
-          },
-          '',
-          { ...comp(builder, 'sending'), ...o.sending },
-        ),
+        definition: definitionKey(builder, tool, overrides),
+        key: key(builder, tool, binding, overrides),
         to,
         template: o.template ?? str(comp(builder, 'content'), 'body'),
-        using: { ...comp(builder, 'using'), ...o.using },
-        sending: { ...comp(builder, 'sending'), ...o.sending },
+        using,
+        sending,
         wiring: definition.wiring as Wiring | undefined,
+        shell_job: comp(builder, 'shell_job'),
         withholds: o.withholds,
       }
       plans.push(p)
@@ -421,15 +422,7 @@ export let reconcile = (
       let redo = o.rebuild || o.outdated && before?.definition != p.definition
       if (!same || redo) {
         // Every attempt gets a distinct key, even when nothing changed.
-        p.key = key(
-          builder,
-          tool,
-          binding,
-          o.template,
-          p.using,
-          (o.eid ?? mint)(),
-          p.sending,
-        )
+        p.key = key(builder, tool, binding, overrides, (o.eid ?? mint)())
         if (!here) {
           writes.push(...start(p, before, o.eid))
           continue

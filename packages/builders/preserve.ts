@@ -19,13 +19,14 @@ export let preserve = (
   tx: ReadTx,
   builder: Bundle,
   vocab: Vocab,
+  image?: string,
 ): Bundle[] | Promise<Bundle[]> =>
   steps(function* () {
     let definition = builder.builder as Comp
     let [tool] = yield* step(tx.get([String(definition.to)]))
     if (!tool?.tool) return []
     let writes: Bundle[] = []
-    let latest = definitionKey(builder, tool)
+    let latest = definitionKey(builder, tool, { image })
     if (definition.definition != latest) {
       writes.push({
         entity: builder.entity,

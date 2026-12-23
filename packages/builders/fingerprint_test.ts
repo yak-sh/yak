@@ -1,13 +1,14 @@
 // Only values passed to a builder are inputs; adopting their fingerprint keeps
 // existing attempts and outputs without asking the tool again.
 import { equal, test } from '@yaks/testing'
-import { type Binding, type Comp, graph } from '@yaks/graph'
+import { type Binding, type Bundle, type Comp, graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { toolEid } from '@yaks/tools'
 import { plugins } from './graph.ts'
-import { workshop } from './testing.ts'
+import { code } from './code.ts'
+import { ids, shop, workshop } from './testing.ts'
 import { build } from './tools.ts'
-import { inputKey } from './key.ts'
+import { definitionKey, inputKey, type Overrides } from './key.ts'
 
 test('unread bound-entity changes preserve an attempt, including fingerprint cutover', async () => {
   let vocab = workshop()
@@ -113,4 +114,93 @@ test('reconciliation adopts an old frozen bracket call without generating anothe
   equal((kept.build as Comp).call, attempt.call)
   equal((kept.build as Comp).inputs, attempt.inputs)
   equal((await g.read('.call')).length, 1)
+})
+
+// A shell job is what its sandbox runs, so it is part of its builder's
+// definition, along with the image its host runs it in.
+let shellTool: Bundle = {
+  entity: { eid: 'builder-shell' },
+  tool: { name: 'builder_shell', revision: '1' },
+}
+let job = {
+  command: 'elm make src/Main.elm --output=main.js',
+  setup: 'fetch elm 0.19.1, then check its hash',
+  files: { 'src/Main.elm': '$source' },
+  timeout: 60,
+  bytes: 1048576,
+}
+let plain: Bundle = {
+  entity: { eid: ids.builder },
+  builder: { query: '.doc.title=Source', to: 'builder-shell' },
+}
+let withJob = (changes: Comp = {}): Bundle => ({
+  ...plain,
+  shell_job: { ...job, ...changes },
+})
+let defined = (b: Bundle, o?: Overrides) => definitionKey(b, shellTool, o)
+
+test('a shell job is part of its builder definition, with the image its host names', () => {
+  equal(defined(plain, { image: 'sandbox:2' }), defined(plain))
+  equal(defined(withJob()) == defined(plain), false)
+  for (
+    let change of [
+      { command: 'elm make' },
+      { setup: 'fetch elm 0.19.2, then check its hash' },
+      { files: { 'src/Main.elm': '$other' } },
+      { timeout: 120 },
+      { bytes: 2048 },
+    ]
+  ) {
+    equal(defined(withJob(change)) == defined(withJob()), false)
+  }
+  equal(
+    defined(withJob(), { image: 'sandbox:2' }) ==
+      defined(withJob(), { image: 'sandbox:1' }),
+    false,
+  )
+  equal(
+    defined(withJob({ files: { a: '$x', b: '$y' } })),
+    defined(withJob({ files: { b: '$y', a: '$x' } })),
+  )
+})
+
+test('editing a shell job changes its builder definition, and its current outputs stay current', async () => {
+  let answered = 0
+  let stand = code({
+    name: 'shell',
+    description: 'Answers for builder_shell in this test',
+    answer: ({ binding }) => {
+      answered++
+      return {
+        outputs: [{
+          slot: 'main',
+          inputs: binding.entities.map(String),
+          components: { doc: { body: 'Built' } },
+        }],
+      }
+    },
+  })
+  let { g, fx, failed } = await shop({ tools: [stand] }, [], [stand])
+  await g.apply([
+    { entity: { eid: ids.source }, doc: { title: 'Source' } },
+    {
+      entity: { eid: ids.builder },
+      builder: { query: '.doc.title=Source', to: toolEid('shell') },
+      shell_job: { command: 'elm make', setup: 'v1' },
+    },
+  ])
+  await fx.idle()
+  equal(answered, 1)
+  let [before] = await g.get([ids.builder])
+  await g.apply([{ entity: { eid: ids.builder }, shell_job: { setup: 'v2' } }])
+  await fx.idle()
+  let [after] = await g.get([ids.builder])
+  equal(
+    (after.builder as Comp).definition == (before.builder as Comp).definition,
+    false,
+  )
+  equal(answered, 1)
+  equal((await g.read('.build.outdated=true')).length, 1)
+  equal((await g.read('.built.current=true')).length, 1)
+  equal(failed, [])
 })
