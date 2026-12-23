@@ -19,7 +19,7 @@ import { carrying } from './apps.ts'
 import { looking, protectedCookie } from './browser-cookie.ts'
 import { defect, filing, within } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
-import { oops } from './pages.ts'
+import { declined, oops } from './pages.ts'
 import { slid } from './session.ts'
 import { refusal } from './unseen.ts'
 
@@ -86,7 +86,8 @@ let hosting = async (
     // line for the tail, and preserve its body and 4xx at JSON doors.
     // Typed tool refusals use the tools package's JSON and HTTP status.
     // A shaped refusal without a status is a bad request (400). Pages
-    // keep a page, with the refusal's status.
+    // keep a page, with the refusal's status, and a typed refusal's page
+    // says its reason.
     let said = e instanceof Error ? e.message : String(e)
     let carried = e as { status?: number; body?: string } | null
     let tool = e instanceof CallError ? toolRefusal(e) : null
@@ -116,7 +117,7 @@ let hosting = async (
           env,
         )
       }
-      let page = oops(env)
+      let page = tool ? declined(env, said, status) : oops(env)
       return sealed(
         new Response(page.body, {
           status,

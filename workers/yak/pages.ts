@@ -914,6 +914,20 @@ export let oops = (env: Host = {}, requestId?: string, filed = false) =>
     home(env),
   )
 
+/** A page request refused for what the person sent, saying why in the
+ * refusal's own words, which can open with a name the person wrote. */
+export let declined = (env: Host, why: string, status: number) =>
+  page(
+    env,
+    {
+      title: 'That could not be done.',
+      lead: h('span', { role: 'status' }, why),
+      status,
+    },
+    h('p', null, h('a', { href: '' }, 'Go back')),
+    home(env),
+  )
+
 // The owner and Operator can check individual DNS records through domain_status.
 export let provisioning = (
   host: string,

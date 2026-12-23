@@ -55,6 +55,22 @@ test('escaped refusals keep their JSON and status at machine doors, and pages st
   }
 })
 
+test('a typed refusal of a page request draws a page that says why', async () => {
+  let env = {
+    IDENTITY: {
+      fetch: () => {
+        throw new CallError('arguments', 'notes.txt is <empty>')
+      },
+    },
+  } as unknown as Env
+  let out = await handler.fetch(new Request('https://yaks.app/login'), env)
+  assertEquals(out.status, 400)
+  assertStringIncludes(out.headers.get('content-type') ?? '', 'text/html')
+  let html = await out.text()
+  assertStringIncludes(html, 'notes.txt is &lt;empty')
+  assertEquals(html.includes('Something went wrong'), false)
+})
+
 test('a typed tool refusal escaping before the tool runs keeps its code and message', async () => {
   for (
     let [code, status] of [
