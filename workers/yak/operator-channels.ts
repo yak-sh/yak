@@ -23,7 +23,12 @@ import { tellWatch } from '@yaks/platform/operator-watches'
 import { topOf } from '@yaks/session'
 import { owns } from '@yaks/platform/operator-access'
 import { CONTENT_CHAT } from '@yaks/platform/operator-panel'
-import { askedOf, PROPOSAL_REVIEW } from '@yaks/platform/operator-arrival'
+import {
+  arrivalOf,
+  ARRIVING,
+  askedOf,
+  PROPOSAL_REVIEW,
+} from '@yaks/platform/operator-arrival'
 import { attachedTo } from '@yaks/blob/attachment'
 import type { Choice } from '@yaks/task'
 import { breakTask } from '@yaks/platform/task-rows'
@@ -99,7 +104,7 @@ import { inputOf, type Intake } from '@yaks/session/intake'
 import { refusedSpend } from '@yaks/platform/standing'
 import { channelOf } from '@yaks/platform/operator-view'
 import { handover, naming } from './handover.ts'
-import { rootAt, rootOf, spaceOf } from '@yaks/platform/operator-root'
+import { rootAt, rootOf, spacedAt, spaceOf } from '@yaks/platform/operator-root'
 import { kindOf } from './operator-escalate.ts'
 import { linked, PLATFORMS } from './chat.ts'
 import {
@@ -386,8 +391,9 @@ export let fileText = async (env: Env, space: Space, file: File) => {
   return 'The original is kept, but this file format cannot be read. Ask the sender for a PDF, image, or text file.'
 }
 
-/** Save words for `operator_receive` to give to their conversation. The same
- * `id` again saves nothing. */
+/** Save words for `operator_receive`, or, from a screen of yaks.app
+ * (@yaks/platform/operator-arrival), `operator_arrive`, to give to their
+ * conversation. The same `id` again saves nothing. */
 export let receive = async (
   store: Store,
   request: Request,
@@ -416,11 +422,14 @@ export let receive = async (
   if (!text.trim() && !request.files?.length) {
     throw refuse('arguments', 'Say what you want done or attach a document.')
   }
+  let arrives = ARRIVING.has(request.channel)
+  let kept = arrives ? 'operator_arrival' : 'operator_request'
+  if (arrives) spacedAt(store, request.space)
   try {
     await store.g.apply([
       {
         entity: { eid: id },
-        operator_request: request,
+        ...arrives ? arrivalOf(request) : { operator_request: request },
         ...replyMark(options.replyTo),
         doc: {
           title: options.title ?? text.split('\n')[0].slice(0, 160),
@@ -441,9 +450,7 @@ export let receive = async (
           : {},
         ...options.heard ? { heard: {} } : {},
         ...options.withholds ? { withholds: options.withholds } : {},
-        ...options.first
-          ? { $was: { operator_request: { channel: null } } }
-          : {},
+        ...options.first ? { $was: { [kept]: { channel: null } } } : {},
       },
       ...attachmentRows(id, (request.files ?? []).map(attachedOf)),
       ...options.also ?? [],
@@ -452,7 +459,7 @@ export let receive = async (
   } catch (error) {
     if (
       !(options.first && error instanceof Stale && error.eid == id &&
-        error.comp == 'operator_request')
+        error.comp == kept)
     ) throw error
   }
   return id

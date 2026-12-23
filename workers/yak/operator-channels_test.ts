@@ -1,4 +1,5 @@
 import { line as ql } from '@yaks/query'
+import { attachedTo } from '@yaks/blob/attachment'
 import { answer as atApex } from './apex.ts'
 import { wholeAsked, wholeDoor, wholeOf } from './text-whole.ts'
 import { WHOLE_DAYS } from '@yaks/platform/operator-sent'
@@ -1013,13 +1014,11 @@ let savedOnlyFile = await liveDraft.spend('operator', [{
   entity: { eid: onlyFile },
 }])
 let [onlyFileRow] = await f.served.g.get([onlyFile])
+let onlyFileSent = await attachedTo(f.served.g, [onlyFile])
 liveDraft.close()
 test('an attachment-only page submission reaches intake even when its draft is empty', () => {
   assertEquals(savedOnlyFile, true)
-  assertEquals(
-    (onlyFileRow.operator_request as { files: unknown[] }).files.length,
-    1,
-  )
+  assertEquals(onlyFileSent.get(onlyFile)?.length, 1)
   assertEquals((onlyFileRow.doc as { body: string }).body, '')
 })
 

@@ -163,7 +163,7 @@ test('a line posted to the old builder door goes to the Operator as a new app', 
     title: 'a recipe box please',
     body: 'a recipe box please',
   })
-  let { new_app, page } = asked.operator_request as Record<string, unknown>
+  let { new_app, page } = asked.operator_screen as Record<string, unknown>
   assertEquals([new_app, page], [true, 'https://yaks.app/manage/ada/new'])
 })
 

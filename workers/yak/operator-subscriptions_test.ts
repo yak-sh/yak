@@ -97,7 +97,7 @@ let script: Record<string, [string, unknown]> = {
   }],
   'Watch my chats': ['subscription_set', {
     say: 'Note what they said.',
-    query: '.operator_request.channel=chat',
+    query: '.operator_arrival.channel=chat',
     mine: true,
   }],
   'Keep a record of meetings': ['subscription_set', {
@@ -447,7 +447,7 @@ test("a subscription's firing cancels that subscription, and no other", () => {
 test('subscription_list shows each subscription, wake_list leaves them out, and subscription_cancel ends one', () => {
   assertEquals(listed.length, 2)
   let chats = listed.find((s: { mine?: boolean }) => s.mine)
-  assertEquals(chats.query, '.operator_request.channel=chat')
+  assertEquals(chats.query, '.operator_arrival.channel=chat')
   assertEquals(chats.rows > 0, true)
   assertEquals(wakes, [])
   assertEquals(gone.filter((b) => b && !b.tombstone).length, 0)
