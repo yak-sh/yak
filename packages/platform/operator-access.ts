@@ -16,6 +16,7 @@ import type { Meta } from '@yaks/sqlite'
 import { absent, and, eq, or, pred, present } from '@yaks/query/core'
 import { OWNERS, visibleOwner } from '@yaks/platform/operator-owner'
 import { MEMORY_OWNERS } from '@yaks/platform/operator-memory'
+import { SUMMARIES } from './operator-summary-move.ts'
 import type { Conversing } from '@yaks/harness/conversations'
 import type { Store } from './operator-root.ts'
 import { spaceOf } from './operator-root.ts'
@@ -207,7 +208,12 @@ export let sight = (
   return {
     visibility: {
       entity: and(
-        visibleOwner(person, member, kept),
+        visibleOwner(
+          person,
+          member,
+          kept,
+          !store.marks || store.marks.get(SUMMARIES) == 'done',
+        ),
         ...contentApp
           ? [
             or(

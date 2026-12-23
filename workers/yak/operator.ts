@@ -1,3 +1,4 @@
+import { worksFor } from '@yaks/platform/operator-summary-move'
 import { goTo } from '@yaks/platform/operator-go-tool'
 import {
   calledFor,
@@ -4091,6 +4092,7 @@ export let operating = (
       ...runner,
       selectUsing,
       withholds: async (session) => (await workFor(session)).held.withholds,
+      worksFor: (session) => worksFor(g, session),
       resolveModel: async (using, row, prior) => {
         let selected = await family(using, row, prior)
         if (!selected) return runner.resolveModel!(using, row)

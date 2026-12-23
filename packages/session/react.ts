@@ -447,6 +447,9 @@ export type Deps = {
   /** The outputs `session` may start no model for (@yaks/model
    * `Withholds`), where whoever asked for its work withholds any. */
   withholds?: (session: Eid) => Promise<Withholds | undefined>
+  /** The person `session` works for (`works_for`), where the host keeps
+   * people's conversations apart: its summaries are theirs too. */
+  worksFor?: (session: Eid) => Promise<Eid | undefined>
   /** Choose the provider that serves the model, and what it calls the model. */
   resolveModel?: (
     using: Comp | undefined,
@@ -1174,10 +1177,17 @@ let summarize = async (
     tools: [],
     signal: deps.signal,
   }
-  let compacted = await compactAsk(g, parent, source, {
-    ...summarizer,
-    account: signed?.using?.account as Eid | undefined,
-  }, req)
+  let compacted = await compactAsk(
+    g,
+    parent,
+    source,
+    {
+      ...summarizer,
+      account: signed?.using?.account as Eid | undefined,
+    },
+    req,
+    deps.worksFor && { person: await deps.worksFor(parent) },
+  )
   let summary = compacted.items.filter((i) => i.kind == 'assistant')
     .map((i) => i.text).join('\n').trim()
   if (!summary) throw new ModelError('compaction', 'Empty summary')

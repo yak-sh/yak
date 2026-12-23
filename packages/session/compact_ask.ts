@@ -93,13 +93,17 @@ export let completeCompact = async (
 export let summarizing = (parent: Eid): Eid =>
   identityEid('compaction', [parent])
 
-/** One observed compaction exchange, with stable affinity across cuts. */
+/** One observed compaction exchange, with stable affinity across cuts. It
+ * holds what was said and the summary of it, so where the host keeps people's
+ * conversations apart, `whose` names the person the conversation works for, in
+ * the commit that makes it: an empty one is nobody's to read. */
 export let compactAsk = async (
   g: Graph,
   parent: Eid,
   source: Eid,
   offered: { model: Model; name: string; provider?: Eid; account?: Eid },
   req: Request,
+  whose?: { person?: Eid },
 ): Promise<Reply> => {
   let served = offered
   let conversation = summarizing(parent)
@@ -140,7 +144,11 @@ export let compactAsk = async (
       call: { to: tool, source },
       execution: {},
     },
-    { entity: { eid: conversation }, session: { source: call } },
+    {
+      entity: { eid: conversation },
+      session: { source: call },
+      ...whose ? { works_for: { person: whose.person ?? null } } : {},
+    },
     {
       entity: { eid: input },
       entry: { session: conversation },

@@ -1141,6 +1141,18 @@ export class Builder extends Durable {
           return logosOf(ctxOf(this.#env).graph.read, this.#env, named)
         }
         owing(store.fx, () => this.#work())
+        // Whose each summary is, named before anyone reads the store: until
+        // then a member is shown nothing without an owner
+        // (@yaks/platform/operator-summary-move). What the store's windows or
+        // a failure leave goes on from its alarm.
+        try {
+          let { summaryBackfill } = await import(
+            '@yaks/platform/operator-summary-move'
+          )
+          while (!store.waiting?.() && await summaryBackfill(store));
+        } catch (e) {
+          caught(e, { request: 'operator summaries' })
+        }
         // A commit here wakes those waiting on this store's commits, and
         // stirs the subscriptions over it, one stir at a time: one under way
         // already looks after the commit.
@@ -1474,6 +1486,14 @@ export class Builder extends Durable {
               '@yaks/platform/channel-move'
             )
             return backfill(channelBackfill(store))
+          },
+          // Whose each conversation's summaries are
+          // (operator-summary-move.ts).
+          summaries: async () => {
+            let { summaryBackfill } = await import(
+              '@yaks/platform/operator-summary-move'
+            )
+            return backfill(summaryBackfill(store))
           },
           // What a conversation raised, in @yaks/session's `escalation`
           // (operator-escalation-move.ts).

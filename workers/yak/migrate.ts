@@ -361,6 +361,10 @@ export let BOUNDARIES = [
   // What an Operator's conversation raised is @yaks/session's `escalation`
   // (@yaks/platform/operator-escalation-move, T-9704).
   'yak/store/operator-escalation/1',
+  // A conversation's summaries name the person they are (`works_for`), and
+  // code before it neither writes nor reads that
+  // (@yaks/platform/operator-summary-move, T-9969).
+  'yak/store/operator-summary/1',
   // Every space born before the starter became $20 keeps the $100 it held
   // (starter-move.ts, T-1313).
   'yak/store/starter-kept/1',

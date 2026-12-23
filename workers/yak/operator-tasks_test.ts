@@ -1,5 +1,6 @@
 // A space's tasks and goals, kept in its Operator's store: made, listed and
 // finished there by the shared tools, which the connector lists and sends on.
+import { SUMMARIES } from '@yaks/platform/operator-summary-move'
 import { line } from '@yaks/query'
 import { equal, test } from '@yaks/testing'
 import { assertRejects } from '@std/assert'
@@ -238,7 +239,7 @@ test("a session asked of a developer's machine runs there and reports on its tas
   // A populated space has all the tables a scoped status read can use.
   using db = durable(snapshot(operatorVocab))
   let store = await operatorStore(db)
-  for (let mark of [OWNERS, ORACLES, MEMORY_OWNERS]) {
+  for (let mark of [OWNERS, ORACLES, MEMORY_OWNERS, SUMMARIES]) {
     store.marks!.set(mark, 'done')
   }
   let work = (name: string, args: Record<string, unknown>) =>

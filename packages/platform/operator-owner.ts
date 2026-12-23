@@ -45,6 +45,7 @@ import {
  * A third value names the component carrying the property when it is separate. */
 export const OWNED: [string, string, string?][] = [
   ['operator_session', 'person'],
+  ['works_for', 'person'],
   ['operator_oracle', 'person'],
   ['operator_request', 'person'],
   ['operator_watch', 'person'],
@@ -80,6 +81,8 @@ export const HUNG: [string, string][] = [
   ['attachment', 'message'],
   ['operator_answer', 'request'],
 ]
+// What says whom the session that made something works for.
+let WORKING = ['operator_session', 'works_for']
 /** What is also its conversation's: a call, its result, a model's output. */
 export const MADE = ['call', 'result', 'output']
 
@@ -106,7 +109,9 @@ let paths = (person: string) => {
     })
   )
   let made = or(...MADE.map(present))
-  let writer = eq('created.via.operator_session.person', person)
+  let writer = or(
+    ...WORKING.map((c) => eq(`created.via.${c}.person`, person)),
+  )
   let memory = eq('operator_memory.person', person)
   return {
     claimed: and(
@@ -114,7 +119,7 @@ let paths = (person: string) => {
       ...names.map((path) => path.claimed),
       or(
         and(...MADE.map(absent)),
-        absent('created.via.operator_session'),
+        and(...WORKING.map((c) => absent(`created.via.${c}`))),
         writer,
       ),
     ),
@@ -127,8 +132,18 @@ let paths = (person: string) => {
 }
 
 /** What the reader owns, and for a member, the space's shared work. Older
- * decisions without a stored owner are read by the person they were filed with. */
-export let visibleOwner = (person: string, member: boolean, kept: boolean) => {
+ * decisions without a stored owner are read by the person they were filed with.
+ * Until a store's summaries are `named` (./operator-summary-move.ts), what has
+ * no owner may be one, so a member reads none of it. Dropping that branch is
+ * what fits: a clause telling a summary from the rest nests a read past what
+ * workerd's SQLite takes. */
+export let visibleOwner = (
+  person: string,
+  member: boolean,
+  kept: boolean,
+  named = true,
+) => {
+  let shared = member && named
   let readers = [
     eq('owner.person', person),
     contains('owner.readers', readerTag(person)),
@@ -142,17 +157,21 @@ export let visibleOwner = (person: string, member: boolean, kept: boolean) => {
         absent('owner'),
         or(
           and(or(...ASSIGNED.map(present)), eq('filed.assignee', person)),
-          ...member ? [and(...ASSIGNED.map(absent))] : [],
+          ...shared ? [and(...ASSIGNED.map(absent))] : [],
         ),
       ),
     )
   }
   // Until message owners are backfilled, a missing owner isn't enough
   // evidence that the message (and therefore its bytes) is shared.
-  let { claimed, named } = paths(person)
+  let { claimed, named: theirs } = paths(person)
   return or(
     and(present('artifact'), or(...readers)),
-    and(absent('artifact'), claimed, ...member ? [] : [named]),
+    and(
+      absent('artifact'),
+      claimed,
+      ...shared ? [] : [theirs],
+    ),
   )
 }
 
@@ -220,9 +239,7 @@ export let owners = (
     ...named(at(ref(e, 'spawned', 'parent'))),
     ...named(session),
     ...named(at(ref(session, 'spawned', 'parent'))),
-    ...via?.operator_session
-      ? [ref(via, 'operator_session', 'person') ?? null]
-      : [],
+    ...WORKING.flatMap((c) => via?.[c] ? [ref(via, c, 'person') ?? null] : []),
   ]
 }
 

@@ -3,6 +3,7 @@
 // owner is named on, the kept owner admits for each person what the paths
 // themselves admit, and a person's whole `.session` read answers under
 // workerd's SQLite.
+import { SUMMARIES } from '@yaks/platform/operator-summary-move'
 import { line, sub } from '@yaks/query'
 import { equal, test } from '@yaks/testing'
 import { type Bundle, graph, signed } from '@yaks/graph'
@@ -40,7 +41,8 @@ let owners = async (...eids: string[]) =>
     b.owner ? (b.owner as { person?: string }).person ?? 'nobody' : undefined
   )
 let legacyOwners = {
-  get: (mark: string) => mark == MEMORY_OWNERS ? 'done' : undefined,
+  get: (mark: string) =>
+    mark == MEMORY_OWNERS || mark == SUMMARIES ? 'done' : undefined,
 }
 // What each person reads by the kept owners, beside what the paths admit.
 let agree = async (g = store.g) => {
@@ -321,7 +323,7 @@ test('a person reads every session of the Operator’s store under workerd’s S
 let briefStore = await operatorStore(
   durable(snapshot(labelStored(operatorVocab))),
 )
-for (let mark of [OWNERS, ORACLES, MEMORY_OWNERS]) {
+for (let mark of [OWNERS, ORACLES, MEMORY_OWNERS, SUMMARIES]) {
   briefStore.marks!.set(mark, 'done')
 }
 let conversation = id(), pending = id(), idle = id(), hidden = id()

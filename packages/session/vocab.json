@@ -995,6 +995,21 @@
         }
       }
     },
+    "works_for": {
+      "$id": "urn:uuid:38539711-b6bb-498d-92cb-932702b14dc9",
+      "component": true,
+      "type": "object",
+      "description": "on a session: whose work it does, in a store several people share. A host that keeps each person's conversations apart reads the session, and what hangs on it, as theirs; without a person it is nobody's to read.",
+      "properties": {
+        "person": {
+          "$id": "urn:uuid:7f706d5d-bbb0-4c8a-89eb-c30944ce50e1",
+          "type": "string",
+          "ref": "person",
+          "death": "keep",
+          "description": "the person it works for"
+        }
+      }
+    },
     "spawned": {
       "$id": "urn:uuid:891fbbf5-3815-4389-bcf7-3304126ed537",
       "component": true,
