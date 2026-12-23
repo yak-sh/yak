@@ -4,9 +4,10 @@ import { createElement as h } from 'react'
 import { parseHTML } from 'linkedom'
 import { AHEAD, bindUpdates } from './updates-list-browser.ts'
 import { VIEW as TALK_VIEW, VIEWED } from './talk-views.ts'
-import { cardsView, type UpdatesView } from './updates-view.ts'
-import { offerRows, SHOWN, type Update, updateOffers } from './update-rows.ts'
-import { updateCards, updateRows } from '@yaks/dashboard/update-rows'
+import { cardsView, type UpdatesView } from '@yaks/dashboard/updates-view'
+import { offerRows, type Update, updateOffers } from './update-rows.ts'
+import { cards } from './views.ts'
+import { SHOWN, updateCards, updateRows } from '@yaks/dashboard/update-rows'
 import { graph } from './page-graph_fixture_test.ts'
 import { drawnRows } from './page-graph.ts'
 import { sideApps } from './side-rows.ts'
@@ -33,7 +34,12 @@ let page = (updates: Update[], at = view) => {
     h(
       'div',
       { 'data-view': 'updates', 'data-updates-view': JSON.stringify(at) },
-      cardsView(at, updates.map((u) => ({ ...u, space: home })), () => []),
+      cardsView(
+        cards,
+        at,
+        updates.map((u) => ({ ...u, space: home })),
+        () => [],
+      ),
       h('script', {
         type: 'application/json',
         'data-page-graph': '',

@@ -10,6 +10,9 @@ import LogOut from 'lucide/dist/esm/icons/log-out.mjs'
 import type { Kit } from '@yaks/ui'
 import { beside, Icon } from '@yaks/ui/parts'
 import { Sidebar } from './Sidebar.ts'
+import { card, UpdateCard } from './updates-view.ts'
+import type { Update } from './update-rows.ts'
+import { views } from './views.ts'
 
 let here = beside(import.meta.url)
 
@@ -52,6 +55,27 @@ let shown = (id: string, collapsed: boolean) =>
     }),
   )
 
+// One sample card, in a space of its own, its links going nowhere.
+let drawn = (eid: string, more: Partial<Update>) =>
+  card(
+    {
+      kinds: views,
+      paths: { updates: () => '#', chat: () => '#', entity: () => '#' },
+      space: { eid: 'guide-space', slug: 'bakery', operator: 'Elihu' },
+      apex: 'yaks.app',
+    },
+    {
+      eid,
+      at: '2026-11-03T09:30:00Z',
+      needs: false,
+      unread: false,
+      dismissed: false,
+      words: '',
+      ...more,
+    },
+    [],
+  )
+
 export let kits: Record<string, Kit> = {
   dashboard: {
     Sidebar: {
@@ -63,6 +87,48 @@ export let kits: Record<string, Kit> = {
       specimens: () => [
         ['Sidebar', shown('guide-sidebar', false)],
         ['Sidebar-rail', shown('guide-sidebar-rail', true)],
+      ],
+    },
+    Update: {
+      Component: UpdateCard,
+      css: here('./Update.css'),
+      description:
+        'One thing for a person to read or answer: a notice, a question with its choices or a task.',
+      sheet: () => ({}),
+      specimens: () => [
+        [
+          'A new notice',
+          drawn('guide-notice', {
+            unread: true,
+            subject: 'The order form takes pickup times',
+            quote: 'Can people pick when they collect?',
+            words: 'They can now. Pickup runs **Friday and Saturday**.',
+          }),
+        ],
+        [
+          'A question',
+          drawn('guide-question', {
+            needs: true,
+            words: 'Which day should the Saturday loaves close for orders?',
+            recommended: 'Thursday',
+            choices: [
+              { label: 'Wednesday', description: 'Time to buy flour.' },
+              { label: 'Thursday', description: 'More orders come in.' },
+            ],
+          }),
+        ],
+        [
+          'A task',
+          drawn('guide-task', {
+            needs: true,
+            subject: 'Order the flour',
+            words: 'Two sacks of rye.',
+            task: {
+              deadline: '2026-11-06T00:00:00Z',
+              blocks: ['Bake Saturday', 'Open the stall'],
+            },
+          }),
+        ],
       ],
     },
   },

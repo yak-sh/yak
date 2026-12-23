@@ -63,9 +63,3 @@ export let offerRows: (
  * the directory's offers, in their page's order. */
 export let spaceUpdates = (rows: Bundle[], space: string): Update[] =>
   updatesIn<Update>(rows, space, 'updateOffer')
-
-/** The most Updates a page draws, the first of them in `newsOrder`: every
- * space's together drew each one's 50, 435 KB for 200 cards across 13
- * spaces, and its server's render grew with them (T-3422). Search finds the
- * rest. */
-export let SHOWN = 50

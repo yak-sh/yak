@@ -5,13 +5,24 @@ import { searchGets } from '@yaks/ux/search-get'
 import { type Browsing, start } from '@yaks/ui/navigate'
 import {
   card,
+  type Cards,
   cardsView,
   updatesControls,
   type UpdatesView,
 } from './updates-view.ts'
 import type { Update } from './update-rows.ts'
+import { views } from './views.ts'
 
+let cards: Cards = {
+  kinds: views,
+  paths: {
+    updates: (space) => `/manage/${space}/updates`,
+    chat: (space) => `/manage/${space}`,
+    entity: (space, eid) => `/manage/${space}/tasks?item=${eid}`,
+  },
+}
 let at = {
+  ...cards,
   space: { eid: 'space-home', slug: 'home', operator: 'Elihu' },
   apex: 'yaks.app',
 }
@@ -40,39 +51,10 @@ test('a reply Update puts the original ask above its body, not in its title', ()
   equal(shown?.nextElementSibling?.textContent, notice.words)
 })
 
-test('a draft proposal shows the file as text and can be approved or returned', () => {
-  let text = '<h1>Sunday service</h1>'
-  let update: Update = {
-    ...notice,
-    needs: true,
-    subject: 'Church site proposal',
-    words: 'Update the welcome heading.',
-    proposal: {
-      files: [{ path: 'index.html', content: text }],
-      canPublish: true,
-    },
-  }
-  let { document } = parseHTML(renderToStaticMarkup(card(at, update, apps)))
-  equal(document.querySelector('pre code')?.textContent, text)
-  equal(document.querySelector('pre h1'), null)
-  equal(
-    document.querySelector('form[data-inbox-action="approveProposal"] button')
-      ?.textContent,
-    'Approve and release',
-  )
-  let returned = document.querySelector(
-    'form[data-inbox-action="returnProposal"]',
-  )!
-  equal(
-    returned.querySelector('textarea[name="answer"]')?.hasAttribute('required'),
-    true,
-  )
-  equal(returned.querySelector('button')?.textContent, 'Return proposal')
-})
-
 test('Updates in adjacent views open their own menus and send their own forms', () => {
   let view = (props: Partial<UpdatesView>) =>
     renderToStaticMarkup(cardsView(
+      cards,
       { person: 'me', spaces: [at.space], apex: at.apex, ...props },
       [
         { ...notice, space: at.space },
@@ -92,9 +74,9 @@ test('Updates in adjacent views open their own menus and send their own forms', 
       view({ back: '/updates' })
     }<main>${view({ here, filter: { q: 'it' } })}</main></body></html>`,
   )
-  let cards = document.querySelectorAll('[data-inbox-card]')
-  equal(cards.length, 6)
-  for (let root of cards) {
+  let roots = document.querySelectorAll('[data-inbox-card]')
+  equal(roots.length, 6)
+  for (let root of roots) {
     let id = root.querySelector('[aria-haspopup="menu"]')!.getAttribute(
       'popovertarget',
     )!
@@ -169,14 +151,35 @@ test("an update's menu offers what its card does, sent by the card's form", () =
       sends: ['choose choice=Blue', 'choose choice=Red'],
     },
   )
-  equal(drawn({ needs: true, friend: { person: 'p', suggested: false } }), {
-    menu: ['Add friend', 'Not now', 'Copy link'],
-    card: ['Add friend', 'Not now'],
-    sends: ['friend answer=approved', 'friend answer=declined'],
+  equal(drawn({ needs: true, task: {} }), {
+    menu: ['See the chat', 'View task', 'Copy link'],
+    card: ['See the chat', 'View task'],
+    sends: [],
   })
-  equal(drawn({ friend: { person: 'p', suggested: false } }).menu, [
-    'Copy link',
-  ])
+})
+
+test('a task card says its words, when it is due and what waits on it', () => {
+  let { document } = parseHTML(renderToStaticMarkup(card(at, {
+    ...notice,
+    needs: true,
+    subject: 'Order the flour',
+    words: 'Two sacks of rye.',
+    task: {
+      deadline: '2026-11-06T00:00:00Z',
+      blocks: ['Bake Saturday', 'Open the stall'],
+    },
+  }, apps)))
+  equal(document.querySelector('.Card_Title')?.textContent, 'Order the flour')
+  equal(
+    document.querySelector('.Update_Words')?.textContent?.trim(),
+    'Two sacks of rye.',
+  )
+  equal(document.querySelector('time')?.getAttribute('datetime') != null, true)
+  equal(
+    [...document.querySelectorAll('.Update_Meta')].map((p) => p.textContent)
+      .includes('Blocks 2: Bake Saturday · Open the stall'),
+    true,
+  )
 })
 
 test('All updates searches history as words settle, keeping the field and selected space', async () => {

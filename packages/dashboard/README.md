@@ -14,6 +14,10 @@ sidebar, and the Updates that wait on them.
 - An **Update** (`Update`) is one thing for a person to read or answer. A
   space's Updates are held as `updateCard{space, rank, update}` rows, one each,
   which a page graph watches (`updateCards(space)`).
+- A **card** draws one Update. A **card kind** (`UpdateKind`) is a @yaks/render
+  registration saying what the cards of some Updates say and offer (`cardKind`).
+- **Paths** (`Paths`) say where a space's Updates page, its conversation and one
+  of its entities are. The host hands them in, with its card kinds (`Cards`).
 
 ## Example
 
@@ -47,17 +51,50 @@ let rows = updateRows('ada', 'oak', [
 equal(updatesIn(rows, 'oak').map((u) => u.words), ['Which color?', 'Built.'])
 ```
 
+A host draws cards with this package's kinds, or registers its own ahead of
+them:
+
+```ts
+import { card } from '@yaks/dashboard/updates-view'
+import { views } from '@yaks/dashboard/views'
+import { equal } from '@yaks/testing'
+import { renderToStaticMarkup } from 'react-dom/server'
+
+let drawn = renderToStaticMarkup(card({
+  kinds: views,
+  paths: {
+    updates: (space) => `/${space}/updates`,
+    chat: (space) => `/${space}`,
+    entity: (space, eid) => `/${space}/tasks?item=${eid}`,
+  },
+  space: { eid: 'oak', slug: 'oak', operator: 'Elihu' },
+  apex: 'example.com',
+}, {
+  eid: 'a',
+  at: '2026-01-01T00:00:00Z',
+  needs: true,
+  unread: false,
+  dismissed: false,
+  words: 'Which color?',
+  choices: [{ label: 'Blue', description: 'Like the sign.' }],
+}, []))
+equal(drawn.includes('Like the sign.'), true)
+```
+
 ## Exports
 
-| subpath         | what it exports                                                                                                                                                           |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `./Sidebar`     | `Sidebar`, the sidebar of a signed-in app, and its props type                                                                                                             |
-| `./ui`          | the kit holding `Sidebar` with its stylesheet (`Sidebar.css`) and specimens                                                                                               |
-| `./places`      | `Item`, `Picture`, `Section`, `Across`, `Counts`; `link`, `section`, `acrossBadge`, `countOf`                                                                             |
-| `./update-rows` | `Update`, `Place`, `Shown`, `UpdateFilter`; `updateRows`, `updatesIn`, `rowsOf`, `updateCards`, `cardsSpace`, `updateFilter`, `updateSearch`, `updateAnchor`, `newsOrder` |
-| `./vocab`       | `updateWords`, `docs`, `description`: `updateCard{space, rank, update}`                                                                                                   |
+| subpath          | what it exports                                                                                                                                                                                    |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `./Sidebar`      | `Sidebar`, the sidebar of a signed-in app, and its props type                                                                                                                                      |
+| `./ui`           | `kits`: `Sidebar` and an Update's card, with their stylesheets (`Sidebar.css`, `Update.css`) and specimens                                                                                         |
+| `./updates-view` | `card`, `cardsView`, `updateActions`, `updatesControls`, `updatesAt`, `updateResultAt`, `placedIn`, `answerBox`, `cardKind`; `Cards`, `Paths`, `UpdateKind`, `At`, `Spot`, `Placed`, `UpdatesView` |
+| `./views`        | `views`: the card kinds every host has, a notice, a question with its choices and a task                                                                                                           |
+| `./places`       | `Item`, `Picture`, `Section`, `Across`, `Counts`; `link`, `section`, `acrossBadge`, `countOf`                                                                                                      |
+| `./update-rows`  | `Update`, `Place`, `Shown`, `UpdateFilter`; `updateRows`, `updatesIn`, `rowsOf`, `updateCards`, `cardsSpace`, `updateFilter`, `updateSearch`, `updateAnchor`, `newsOrder`                          |
+| `./vocab`        | `updateWords`, `docs`, `description`: `updateCard{space, rank, update}`                                                                                                                            |
 
-It draws with [@yaks/ui](../ui) parts and [@yaks/ux](../ux) menus. It makes no
-request and knows no host: the host says what the places are, hands `Sidebar`
-its brand and where folding posts, and keeps them current. A host with cascade
-layers puts `Sidebar.css` above its kit's parts.
+It draws with [@yaks/ui](../ui) parts and [@yaks/ux](../ux) menus, and a card's
+forms are taken by [@yaks/inbox](../inbox)'s actions. It makes no request and
+knows no host: the host says what the places are, hands `Sidebar` its brand and
+where folding posts, says where a card leads, and keeps them current. A host
+with cascade layers puts `Sidebar.css` above its kit's parts.

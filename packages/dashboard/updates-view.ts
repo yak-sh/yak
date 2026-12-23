@@ -1,9 +1,11 @@
 /**
- * A person's Updates as cards (D-475 step 4): a notice, a question that needs
- * them with its choices, an offer (an app or domain, a friend request), and a
- * friend's message, each with what acts on it. The server draws a space's
- * Updates page with them from the person's rows (./update-rows.ts), and the
- * browser draws the cards again as the rows move (./updates-list-browser.ts).
+ * A person's Updates as cards: a notice, a question that needs them with its
+ * choices, a task that waits on them, and whatever cards a host adds, each
+ * with what acts on it. A card's kind is chosen through @yaks/render's
+ * registry (`UpdateKind`): this package's (./views.ts) and a host's own. The
+ * host says where a card's conversation, entity and Updates page are
+ * (`Paths`).
+ *
  * A card's forms are taken by @yaks/inbox's actions through the page graph.
  * What can be done with an update is declared once (`updateActions`): its
  * card's buttons and links, and its menu (a right-click, a long press, its ⋯:
@@ -12,7 +14,12 @@
  * @module
  */
 import { Snooze } from '@yaks/wake/SnoozeControl'
-import { createElement as h, Fragment, type ReactNode } from 'react'
+import {
+  createElement as h,
+  Fragment,
+  type ReactElement,
+  type ReactNode,
+} from 'react'
 import { Button } from '@yaks/ui/Button'
 import { Composer } from '@yaks/ui/Composer'
 import { Card } from '@yaks/ui/Card'
@@ -25,11 +32,10 @@ import { State } from '@yaks/ui/State'
 import { Tabs } from '@yaks/ui/Tabs'
 import { READY } from '@yaks/ui/navigate'
 import { Time } from '@yaks/ui/Time'
-import { MessageQuote, Transcript } from '@yaks/ui/Transcript'
+import { MessageQuote } from '@yaks/ui/Transcript'
 import { markdown } from '@yaks/ui/prose'
 import { actionKinds } from '@yaks/inbox/actions'
 import type { Choice } from '@yaks/task'
-import { chatPath, talkPath, taskEntityPath } from './routes.ts'
 import { entityLink } from '@yaks/ux/entity-popup'
 import {
   type Action,
@@ -38,15 +44,19 @@ import {
   menuOf,
   MoreMenu,
 } from '@yaks/ux/context-menu'
-import { messageLine } from './friends-dock-view.ts'
 import type { Bundle } from '@yaks/graph'
+import { parse } from '@yaks/query/core'
+import { type Registration, type Registry, resolve } from '@yaks/render'
+import { loadVocab, type Vocab } from '@yaks/vocab/runtime'
 import {
   newsOrder,
+  SHOWN,
   type Shown,
+  type Update,
   updateAnchor,
   type UpdateFilter,
-} from '@yaks/dashboard/update-rows'
-import { SHOWN, spaceUpdates, type Update } from './update-rows.ts'
+  updatesIn,
+} from './update-rows.ts'
 
 /** The space a card is drawn in: what links into it, and its Operator's
  * name. */
@@ -60,12 +70,93 @@ export type Spot = {
 /** The apps an update can be about, by eid, where they open. */
 export type Apps = { eid: string; slug: string; title: string }[]
 
+/** Where a host's cards lead. */
+export type Paths = {
+  /** A space's Updates page, where its cards' forms are posted. */
+  updates: (space: string) => string
+  /** A space's conversation, at `open` where one is named. */
+  chat: (space: string, open?: string) => string
+  /** The page of one of a space's entities, opened over the page shown. */
+  entity: (space: string, eid: string) => string
+}
+
+/** What a host draws cards with: where they lead, and its kinds of card,
+ * this package's (./views.ts) among them. */
+export type Cards = { paths: Paths; kinds: Registry<UpdateKind> }
+
+/** One kind of card, a @yaks/render registration of the view `Update`: what
+ * its card says and what can be done with it. */
+export type UpdateKind = Registration & {
+  /** The part of an update this kind is matched by (`cardKind`). */
+  word?: string
+  /** What its card and menu offer, besides Copy link. */
+  actions?: (at: At, u: Update, apps: Apps) => Actions
+  /** What its card says. */
+  body: (at: At, u: Update, actions: Actions) => ReactNode
+  /** The action beside its menu, where it has no Dismiss. */
+  corner?: (at: At, u: Update) => ReactNode
+  /** Its card is titled by its subject even while it needs the person. */
+  titled?: boolean
+  /** Its card is never marked as needing the person, or as new. */
+  unmarked?: boolean
+  /** It can't be set aside until later. */
+  lasts?: boolean
+}
+
+/** A kind of card, for the updates that have `word` (`needs`, `task`, or a
+ * host's own part), or for any where there is none. */
+export let cardKind = (
+  word: string | undefined,
+  kind: Omit<UpdateKind, 'view' | 'match' | 'word'>,
+): UpdateKind => ({
+  view: 'Update',
+  match: word ? parse(`.${word}`) : true,
+  word,
+  ...kind,
+})
+
+// The words a registry's kinds match by, as the vocabulary they are read in.
+let read = new WeakMap<Registry<UpdateKind>, [string[], Vocab]>()
+let vocabOf = (kinds: Registry<UpdateKind>) => {
+  let found = read.get(kinds)
+  if (!found) {
+    let words = kinds.renderers.flatMap((k) => k.word ? [k.word] : [])
+    read.set(
+      kinds,
+      found = [
+        words,
+        loadVocab([{
+          $defs: Object.fromEntries(
+            words.map((w) => [w, { component: true, properties: {} }]),
+          ),
+        }]),
+      ],
+    )
+  }
+  return found
+}
+
+// The kind of card an update is drawn as.
+let kindOf = ({ kinds }: Pick<Cards, 'kinds'>, u: Update): UpdateKind => {
+  let [words, vocab] = vocabOf(kinds)
+  let has = words.filter((w) => u[w as keyof Update])
+  let bundle = {
+    entity: { eid: u.eid },
+    ...Object.fromEntries(has.map((w) => [w, {}])),
+  }
+  return resolve(kinds, bundle, 'Update', vocab)!
+}
+
 /** Where an update opens its chat: the conversation it came from, at the
  * entry it was written from, drawn from just before that entry so an old
  * one is on the page, and named in the address the page scrolls to and marks
  * (`row-<entry>`). */
-export let chatAt = (space: Pick<Spot, 'slug'>, u: Pick<Update, 'from'>) => {
-  let at = chatPath(space.slug, u.from?.chat)
+export let chatAt = (
+  paths: Pick<Paths, 'chat'>,
+  space: Pick<Spot, 'slug'>,
+  u: Pick<Update, 'from'>,
+): string => {
+  let at = paths.chat(space.slug, u.from?.chat)
   let { entry, seq } = u.from ?? {}
   return entry ? `${at}${seq ? `?from=${seq - 1}` : ''}#row-${entry}` : at
 }
@@ -73,7 +164,10 @@ export let chatAt = (space: Pick<Spot, 'slug'>, u: Pick<Update, 'from'>) => {
 // The inbox, All updates and a search or archive can share one document.
 // Browser commands (popover targets and submit buttons) resolve ids across
 // that document, including hidden views. Only the inbox owns the public link.
-let ids = ({ space, scope }: Pick<At, 'space' | 'scope'>, u: Update) => {
+export let updateIds = (
+  { space, scope }: Pick<At, 'space' | 'scope'>,
+  u: Pick<Update, 'eid'>,
+): { card: string; menu: string; answer: string; dismiss: string } => {
   let anchor = updateAnchor(u.eid)
   let card = scope ? `${scope}-${space.slug}-${anchor}` : anchor
   return {
@@ -84,68 +178,38 @@ let ids = ({ space, scope }: Pick<At, 'space' | 'scope'>, u: Update) => {
   }
 }
 
-// An answer a card's button sends: its value and its label.
-type Answer = [string, string]
-
-// What an offer is sent under (an app or domain offered, a friend request),
-// and the answers it takes.
-let offered = (u: Update): [[string, string], Answer[]] | undefined =>
-  u.transfer
-    ? [['transfer', u.eid], [
-      ['accept', u.transfer.kind == 'domain' ? 'Accept domain' : 'Accept app'],
-      ...u.transfer.editor
-        ? [['accept-with-editor', 'Accept and keep editor'] as Answer]
-        : [],
-      ['decline', 'Decline'],
-    ]]
-    : u.friend
-    ? [['friend', u.friend.person], [
-      ['approved', 'Add friend'],
-      ['declined', 'Not now'],
-    ]]
-    : undefined
-
 // A question's choices, the one it recommends first.
 let ranked = (u: Update) =>
   [...u.choices ?? []].sort((a, b) =>
     +(b.label == u.recommended) - +(a.label == u.recommended)
   )
 
-/** What can be done with the update `u` drawn at `at`, declared once: its
- * card's buttons and links, and its menu, are drawn from these. A question
- * is answered by one of its choices and an offer by one of its answers,
- * while they need the person; a question or notice leads to the chat it came
- * from, the app it is about and the Operator's entity it tells of; a notice
- * is put away; a friend's messages may carry a game to join, the newest
- * of which the menu offers. */
-export let updateActions = (at: At, u: Update, apps: Apps): Actions => {
-  let { space, apex } = at
-  let id = ids(at, u)
-  let offer = offered(u)
-  let told = !offer && !u.message && !u.proposal
-  let game = u.message?.said.findLast((m) => m.invite)?.invite
-  let app = told ? apps.find((a) => a.eid == u.about) : undefined
-  let about = !told
-    ? undefined
-    : u.needs
-    ? { eid: u.eid, kind: 'decision' }
-    : u.about && u.aboutKind
-    ? { eid: u.about, kind: u.aboutKind }
-    : undefined
-  let answers: [string, Action][] = !u.needs
-    ? []
-    : offer
-    ? offer[1].map(([value, label]) => [
-      `answer-${value}`,
-      { label, submits: id.answer, sends: ['answer', value] },
-    ])
-    : ranked(u).map((c) => [
-      `choice-${c.label}`,
-      { label: c.label, submits: id.answer, sends: ['choice', c.label] },
-    ])
+/** A button that answers the update at `at`: `value` sent as `field` of the
+ * form its card holds. */
+export let answer = (
+  at: At,
+  u: Update,
+  field: string,
+  value: string,
+  label: string,
+): Action => ({
+  label,
+  submits: updateIds(at, u).answer,
+  sends: [field, value],
+})
+
+/** Where a card that tells of the person's own things leads: the chat it
+ * came from, the app it is about and the entity it tells of (`about`). */
+export let leading = (
+  at: At,
+  u: Update,
+  apps: Apps,
+  about: { eid: string; kind: string } | undefined,
+): Actions => {
+  let { space, apex, paths } = at
+  let app = apps.find((a) => a.eid == u.about)
   return {
-    ...Object.fromEntries(answers),
-    chat: told ? { label: 'See the chat', href: chatAt(space, u) } : undefined,
+    chat: { label: 'See the chat', href: chatAt(paths, space, u) },
     app: app
       ? {
         label: `Open ${app.title || app.slug}`,
@@ -156,20 +220,52 @@ export let updateActions = (at: At, u: Update, apps: Apps): Actions => {
     about: about
       ? {
         label: `View ${about.kind}`,
-        href: taskEntityPath(space.slug, about.eid),
+        href: paths.entity(space.slug, about.eid),
       }
       : undefined,
-    game: game ? { label: 'Join game', href: game } : undefined,
+  }
+}
+
+/** A notice's actions: where it leads, and putting it away. */
+export let noticeActions = (at: At, u: Update, apps: Apps): Actions => ({
+  ...leading(
+    at,
+    u,
+    apps,
+    u.about && u.aboutKind ? { eid: u.about, kind: u.aboutKind } : undefined,
+  ),
+  dismiss: u.dismissed
+    ? undefined
+    : { label: 'Dismiss', submits: updateIds(at, u).dismiss },
+})
+
+/** A question's actions: each of its choices, and where it leads. */
+export let questionActions = (at: At, u: Update, apps: Apps): Actions => ({
+  ...Object.fromEntries(
+    ranked(u).map((c) => [
+      `choice-${c.label}`,
+      answer(at, u, 'choice', c.label, c.label),
+    ]),
+  ),
+  ...leading(at, u, apps, { eid: u.eid, kind: 'decision' }),
+})
+
+/** What can be done with the update `u` drawn at `at`, declared once: its
+ * card's buttons and links, and its menu, are drawn from these. Its kind
+ * says what, and any update's link can be copied. */
+export let updateActions = (at: At, u: Update, apps: Apps): Actions => {
+  let { dismiss, ...own } = kindOf(at, u).actions?.(at, u, apps) ?? {}
+  let id = updateIds(at, u)
+  return {
+    ...own,
     copy: {
       label: 'Copy link',
       // A search result or archived item may have left the live inbox.
       link: at.scope == 'history' && at.back
         ? `${at.back}#${id.card}`
-        : `${talkPath('updates', space.slug)}#${updateAnchor(u.eid)}`,
+        : `${at.paths.updates(at.space.slug)}#${updateAnchor(u.eid)}`,
     },
-    dismiss: told && !u.needs && !u.dismissed
-      ? { label: 'Dismiss', submits: id.dismiss }
-      : undefined,
+    dismiss,
   }
 }
 
@@ -187,12 +283,14 @@ let link = (a: Action | undefined, over = false) =>
     )
     : null
 
-// An action's own button on its card, filled where it is the one to press.
-let press = (a: Action, go = false) =>
+/** An action's own button on its card, filled where it is the one to
+ * press. */
+export let pressed = (a: Action, go = false): ReactNode =>
   h(Button, { key: a.label, mod: go && 'go', ...actionProps(a) }, a.label)
 
-// The actions that answer an update: its choices or its offer's answers.
-let answering = (actions: Actions) =>
+/** The actions that answer an update: its choices, or a host's answers
+ * (named `answer-…`). */
+export let answering = (actions: Actions): Action[] =>
   Object.entries(actions).flatMap(([name, a]) =>
     a && /^(answer|choice)-/.test(name) ? [a] : []
   )
@@ -208,10 +306,11 @@ let leads = (actions: Actions) =>
       .filter(Boolean).flatMap((a, i) => i ? [' · ', a] : [a]),
   )
 
-/** Where an update's card is drawn: its space, the zone its spaces answer
- * under, and the page it is on where that is not the space's own Updates
- * (`back`), which a choice or a dismissal returns to. */
-export type At = {
+/** Where an update's card is drawn: what its host draws cards with, its
+ * space, the zone its spaces answer under, and the page it is on where that
+ * is not the space's own Updates (`back`), which a choice or a dismissal
+ * returns to. */
+export type At = Cards & {
   space: Spot
   apex: string
   back?: string
@@ -221,19 +320,19 @@ export type At = {
 // Every form a card holds is one of its actions, which the page sends by
 // script (@yaks/inbox `bindActions`) and the server takes as a plain post
 // too. A reply carries a request id so sending it twice sends it once.
-let form = (
-  { space, back }: At,
+export let updateForm = (
+  { space, back, paths }: At,
   fields: [string, string][],
   id: string | undefined,
   ...inner: ReactNode[]
-) =>
+): ReactNode =>
   h(
     Form,
     {
       id,
       className: 'Update_Form',
       method: 'post',
-      action: talkPath('updates', space.slug),
+      action: paths.updates(space.slug),
       ...actionKinds.some((kind) => kind == fields[0]?.[0])
         ? {
           'data-inbox-action': fields[0][0],
@@ -249,7 +348,7 @@ let form = (
     ...inner,
   )
 
-// What an update says, in the Markdown the Operator writes it in.
+/** What an update says, drawn from its Markdown. */
 let words = (text: string) =>
   h('div', { className: 'Update_Words' }, markdown(text))
 
@@ -274,17 +373,17 @@ let opened = (u: Update) =>
 // Where what a choice shows is read: a file kept in the space, through the
 // question that shows it, or an app's draft, at the reader's own preview
 // link (`shownAnswer`).
-let shownAt = (space: Spot, u: Update, s: Shown) =>
+let shownAt = ({ space, paths }: At, u: Update, s: Shown) =>
   s.artifact
-    ? `${talkPath('updates', space.slug)}?shown=${
-      encodeURIComponent(u.eid)
-    }&eid=${encodeURIComponent(s.eid)}${bySha(s.artifact)}`
-    : draftAt(space, s.eid)
+    ? `${paths.updates(space.slug)}?shown=${encodeURIComponent(u.eid)}&eid=${
+      encodeURIComponent(s.eid)
+    }${bySha(s.artifact)}`
+    : draftAt(paths, space, s.eid)
 
 // What a choice shows, drawn by its components: a picture, a file to open,
 // prose, or else an app, its draft in a frame.
-let showing = (space: Spot, u: Update, s: Shown) => {
-  let at = shownAt(space, u, s)
+let showing = (card: At, u: Update, s: Shown) => {
+  let at = shownAt(card, u, s)
   if (s.artifact) {
     return s.artifact.media_type.startsWith('image/')
       ? h('img', { className: 'Update_Picture', src: at, alt: s.choice })
@@ -324,10 +423,10 @@ let shownChoices = (
   choices: Choice[],
   presses: Action[],
 ) =>
-  form(
+  updateForm(
     at,
     [['choose', u.eid]],
-    ids(at, u).answer,
+    updateIds(at, u).answer,
     h(
       'ul',
       { className: 'Update_Choices Update_Choices-shown' },
@@ -336,9 +435,9 @@ let shownChoices = (
           'li',
           { className: 'Update_Choice', key: c.label },
           (u.shown ?? []).filter((s) => s.choice == c.label)
-            .map((s) => showing(at.space, u, s)),
+            .map((s) => showing(at, u, s)),
           h('p', null, h('b', null, c.label), `: ${c.description}`),
-          press(presses[i], !i),
+          pressed(presses[i], !i),
         )
       ),
     ),
@@ -348,7 +447,7 @@ let shownChoices = (
 // each (the one it recommends first and filled), "Other" for an answer in
 // their own words, and below them a way to ask
 // about it, opened in place. Choices that show something are drawn with it.
-let question = (at: At, u: Update, actions: Actions) => {
+export let question = (at: At, u: Update, actions: Actions): ReactNode => {
   let choices = ranked(u)
   let presses = answering(actions)
   return h(
@@ -374,11 +473,11 @@ let question = (at: At, u: Update, actions: Actions) => {
             )
           ),
         ),
-        form(
+        updateForm(
           at,
           [['choose', u.eid]],
-          ids(at, u).answer,
-          h(Card.Actions, null, presses.map((a, i) => press(a, !i))),
+          updateIds(at, u).answer,
+          h(Card.Actions, null, presses.map((a, i) => pressed(a, !i))),
         ),
       )
       : null,
@@ -387,11 +486,11 @@ let question = (at: At, u: Update, actions: Actions) => {
   )
 }
 
-// A box for a person's words and the button that sends them, on one row.
-let composer = (
+/** A box for a person's words and the button that sends them, on one row. */
+export let composer = (
   field: { name: string; placeholder: string; [prop: string]: unknown },
   label = 'Send',
-) =>
+): ReactNode =>
   h(
     Composer,
     null,
@@ -415,7 +514,7 @@ export let answerBox = (): ReactNode =>
 // Operator as the answer. A question with no choices asks for their words
 // alone, so its box is open.
 let other = (at: At, u: Update) => {
-  let box = form(at, [['choose', u.eid]], undefined, answerBox())
+  let box = updateForm(at, [['choose', u.eid]], undefined, answerBox())
   return u.choices?.length
     ? h(
       More,
@@ -435,7 +534,7 @@ let replying = (at: At, u: Update) =>
     h(
       More.Body,
       {},
-      form(
+      updateForm(
         at,
         [['reply', u.eid]],
         undefined,
@@ -450,94 +549,24 @@ let replying = (at: At, u: Update) =>
 
 // Set aside until a time, or brought back from it.
 let snoozing = (at: At, u: Update) =>
-  u.message || u.transfer || u.friend ? null : form(
+  updateForm(
     at,
     [[u.snoozed ? 'unsnooze' : 'snooze', u.eid]],
     undefined,
     h(Snooze, { snoozed: !!u.snoozed }),
   )
 
-// The action beside the menu. The menu's Dismiss submits this same form.
-let action = (at: At, u: Update, { dismiss }: Actions) => {
-  if (dismiss) {
-    return form(
-      at,
-      [['dismiss', u.eid]],
-      dismiss.submits,
-      h(Card.Action, actionProps(dismiss), dismiss.label),
-    )
-  }
-  if (!u.message) return null
-  return h(Card.Action, {
-    type: 'button',
-    'data-dock-friend': u.message.friend,
-    'data-dock-name': u.message.name,
-  }, 'Open chat')
-}
-
-// Something the directory holds for a person to answer (an app offered to
-// them, a friend request): its subject, its words, and a button for each
-// answer while it needs them, the first filled.
-let offerBody = (
-  at: At,
-  u: Update,
-  actions: Actions,
-  field: [string, string],
-  prompt?: string,
-) =>
-  h(
-    Fragment,
-    null,
-    h(
-      'p',
-      { className: 'Update_Words' },
-      u.words,
-      prompt ? h('span', { 'data-inbox-pending': '' }, ` ${prompt}`) : null,
-    ),
-    u.needs
-      ? form(
-        at,
-        [field],
-        ids(at, u).answer,
-        h(
-          Card.Actions,
-          null,
-          answering(actions).map((a, i) => press(a, !i)),
-        ),
-      )
-      : null,
+// The menu's Dismiss submits this same form.
+let dismissing = (at: At, u: Update, dismiss: Action) =>
+  updateForm(
+    at,
+    [['dismiss', u.eid]],
+    dismiss.submits,
+    h(Card.Action, actionProps(dismiss), dismiss.label),
   )
 
-// A friend's unread messages as a small chat: who they are from, what they
-// said, a way into the friend chat, and a box to answer them while they are
-// still a friend.
-let messages = (
-  at: At,
-  { friend, name, said, readOnly }: NonNullable<Update['message']>,
-) =>
-  h(
-    Fragment,
-    null,
-    h(
-      Transcript.Lines,
-      null,
-      said.map((m) => messageLine(m, m.to, name)),
-    ),
-    readOnly ? null : form(
-      at,
-      [['message', friend]],
-      undefined,
-      composer({
-        name: 'say',
-        maxlength: 4000,
-        'aria-label': `Your reply to ${name}`,
-        placeholder: `Reply to ${name}…`,
-      }),
-    ),
-  )
-
-// A notice and where it leads, with a way to ask about it.
-let notice = (at: At, u: Update, actions: Actions) =>
+/** A notice and where it leads, with a way to ask about it. */
+export let notice = (at: At, u: Update, actions: Actions): ReactNode =>
   h(
     Fragment,
     null,
@@ -555,67 +584,35 @@ let notice = (at: At, u: Update, actions: Actions) =>
     replying(at, u),
   )
 
-// Review a proposal as text. Opening this card never loads the proposed app.
-let proposal = (at: At, u: Update, change: NonNullable<Update['proposal']>) =>
-  h(
+/** A task that waits on the person: its words, when it is due, what waits
+ * on it, and where it leads. */
+export let taskBody = (at: At, u: Update, actions: Actions): ReactNode => {
+  let { deadline, blocks = [] } = u.task ?? {}
+  return h(
     Fragment,
     null,
-    h('p', { className: 'Update_Words Update_ProposalWords' }, u.words),
-    change.files.map(({ path, content }) =>
-      h(
-        More,
-        { key: path, mod: 'quiet' },
-        h(More.Summary, null, path),
-        h(
-          More.Body,
-          { className: 'Update_Prose' },
-          h(
-            'pre',
-            { className: 'Update_ProposalCode' },
-            h('code', null, content),
-          ),
-        ),
-      )
-    ),
-    change.outcome
-      ? h('p', { className: 'Update_ProposalWords' }, change.outcome)
-      : !change.files.length
+    words(u.words),
+    deadline
+      ? h('p', { className: 'Update_Meta' }, 'Due ', h(Time, { at: deadline }))
+      : null,
+    blocks.length
       ? h(
         'p',
         { className: 'Update_Meta' },
-        'This request needs proposed files before release.',
+        `Blocks ${blocks.length > 1 ? `${blocks.length}: ` : ''}${
+          blocks.join(' · ')
+        }`,
       )
       : null,
-    u.needs && change.canPublish
-      ? form(
-        at,
-        [['approveProposal', u.eid]],
-        undefined,
-        h(Button, { type: 'submit', mod: 'go' }, 'Approve and release'),
-      )
-      : null,
-    u.needs
-      ? h(
-        More,
-        { mod: 'quiet', 'data-inbox-pending': '' },
-        h(More.Summary, null, 'Return for changes'),
-        h(
-          More.Body,
-          null,
-          form(
-            at,
-            [['returnProposal', u.eid]],
-            undefined,
-            composer({
-              name: 'answer',
-              placeholder: 'What needs to change?',
-              'aria-label': 'Reason for returning the proposal',
-            }, 'Return proposal'),
-          ),
-        ),
-      )
-      : null,
+    h('p', { className: 'Update_Meta' }, leads(actions)),
+    replying(at, u),
   )
+}
+
+/** A card as a kit names it: `card` over props. */
+export let UpdateCard = (
+  { at, update, apps = [] }: { at: At; update: Update; apps?: Apps },
+): ReactElement => card(at, update, apps)
 
 /** One of the person's Updates as its card, `where` naming where it came
  * from on a page of several spaces'. A card's id for its actions is fresh
@@ -626,12 +623,12 @@ export let card = (
   u: Update,
   apps: Apps,
   where: ReactNode = null,
-) => {
+): ReactElement => {
+  let kind = kindOf(at, u)
   let actions = updateActions(at, u, apps)
-  let { card, menu } = ids(at, u)
-  let offer = offered(u)
-  let asking = !offer && !u.message && u.needs
-  let fresh = !offer && !u.message && !u.needs && u.unread
+  let { card, menu } = updateIds(at, u)
+  let asking = !kind.unmarked && u.needs
+  let fresh = !kind.unmarked && !u.needs && u.unread
   return h(
     Card,
     {
@@ -646,7 +643,7 @@ export let card = (
       'data-inbox-card': crypto.randomUUID(),
       'data-inbox-waits': u.needs ? at.space.slug : undefined,
       ...menuOf(menu),
-      title: asking && !u.proposal
+      title: asking && !kind.titled
         ? h(State, {
           className: 'Update_Needs',
           mod: 'negative',
@@ -672,7 +669,9 @@ export let card = (
       actions: h(
         Fragment,
         null,
-        action(at, u, actions),
+        actions.dismiss
+          ? dismissing(at, u, actions.dismiss)
+          : kind.corner?.(at, u),
         h(MoreMenu, {
           as: Card.Action,
           id: menu,
@@ -688,22 +687,8 @@ export let card = (
         }),
       ),
     },
-    u.proposal ? proposal(at, u, u.proposal) : offer
-      ? offerBody(
-        at,
-        u,
-        actions,
-        offer[0],
-        u.friend?.suggested
-          ? 'Add them as a friend? They see a request only if you do.'
-          : undefined,
-      )
-      : u.message
-      ? messages(at, u.message)
-      : u.needs
-      ? question(at, u, actions)
-      : notice(at, u, actions),
-    snoozing(at, u),
+    kind.body(at, u, actions),
+    kind.lasts ? null : snoozing(at, u),
     h('output', {
       className: 'Update_Status',
       'data-inbox-status': '',
@@ -715,12 +700,15 @@ export let card = (
 
 /** A kept file's address said by its bytes (`?sha=`, `shownAt`): asked for
  * by it, the browser keeps it for good, since those bytes never change. */
-export let bySha = (file: { address: string }) =>
+export let bySha = (file: { address: string }): string =>
   `&sha=${encodeURIComponent(file.address)}`
 /** Where a draft of one of the space's apps is read in a page's frame: the
  * reader's own preview link of it (`shownAnswer`). */
-export let draftAt = (space: Pick<Spot, 'slug'>, draft: string) =>
-  `${talkPath('updates', space.slug)}?draft=${encodeURIComponent(draft)}`
+export let draftAt = (
+  paths: Pick<Paths, 'updates'>,
+  space: Pick<Spot, 'slug'>,
+  draft: string,
+): string => `${paths.updates(space.slug)}?draft=${encodeURIComponent(draft)}`
 
 /** What a list of Updates cards says about itself beside the rows: whose
  * they are, the spaces they come from, and the zone apps answer under. With
@@ -739,7 +727,7 @@ export type UpdatesView = {
 export let updatesAt = (
   base: string,
   { q, archived, snoozed }: UpdateFilter = {},
-) => {
+): string => {
   let add = q
     ? `${new URLSearchParams({ q })}`
     : archived
@@ -752,10 +740,14 @@ export let updatesAt = (
 
 /** A matching card may be archived or older than the live inbox. Open the
  * same search that found it, at the card in that view. */
-export let updateResultAt = (q: string, u: Placed): string => {
+export let updateResultAt = (
+  paths: Pick<Paths, 'updates'>,
+  q: string,
+  u: Placed,
+): string => {
   let { space } = u
-  let base = updatesAt(talkPath('updates', space.slug), { q })
-  return `${base}#${ids({ space, scope: 'history' }, u).card}`
+  let base = updatesAt(paths.updates(space.slug), { q })
+  return `${base}#${updateIds({ space, scope: 'history' }, u).card}`
 }
 
 /** Inbox and archive navigation and one search across both. Each view is
@@ -764,7 +756,7 @@ export let updateResultAt = (q: string, u: Placed): string => {
 export let updatesControls = (
   base: string,
   { q, archived, snoozed }: UpdateFilter = {},
-) => {
+): { tabs: ReactNode; search: ReactNode } => {
   let [action, params] = base.split('?')
   let tab = (href: string, label: string, on: boolean) =>
     h(Tabs.Tab, {
@@ -798,7 +790,7 @@ export let updatesControls = (
 }
 
 /** An update, and the space it came from. */
-export type Placed = Update & { space: Spot }
+export type Placed<U extends Update = Update> = U & { space: Spot }
 
 /** The part of `space` a view carries. */
 export let spotOf = (
@@ -806,27 +798,30 @@ export let spotOf = (
 ): Spot => ({ eid, slug, title, operator })
 
 /** The updates `rows` hold for each of `spaces`, together in the order the
- * page lists them. */
-export let placedIn = (rows: Bundle[], spaces: Spot[]): Placed[] =>
+ * page lists them. `also` names a host's other words holding updates
+ * (`updatesIn`). */
+export let placedIn = <U extends Update = Update>(
+  rows: Bundle[],
+  spaces: Spot[],
+  ...also: string[]
+): Placed<U>[] =>
   spaces.flatMap((space) =>
-    spaceUpdates(rows, space.eid).map((u) => ({
-      ...u,
-      space,
-    }))
+    updatesIn<U>(rows, space.eid, ...also).map((u) => ({ ...u, space }))
   ).sort(newsOrder)
 
 // Which space and Operator an update came from, leading to that space's own
 // Updates.
-let whereFrom = (space: Spot) =>
+let whereFrom = (paths: Paths, space: Spot) =>
   h(
     'a',
-    { className: 'Update_Where', href: talkPath('updates', space.slug) },
+    { className: 'Update_Where', href: paths.updates(space.slug) },
     `${space.title || space.slug} · ${space.operator}`,
   )
 
 /** The cards of the person's `updates`, the first `SHOWN` of them, each
  * with the apps of its space (`apps`), or that there are none yet. */
 export let cardsView = (
+  cards: Cards,
   view: UpdatesView,
   updates: Placed[],
   apps: (space: Spot) => Apps,
@@ -836,6 +831,7 @@ export let cardsView = (
       ...updates.slice(0, SHOWN).map((u) =>
         card(
           {
+            ...cards,
             space: u.space,
             apex: view.apex,
             back: view.here ?? view.back,
@@ -846,7 +842,7 @@ export let cardsView = (
           h(
             Fragment,
             null,
-            view.back ? whereFrom(u.space) : null,
+            view.back ? whereFrom(cards.paths, u.space) : null,
             view.filter?.q && u.dismissed ? h(State, null, 'Archived') : null,
           ),
         )

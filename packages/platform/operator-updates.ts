@@ -32,7 +32,8 @@ import {
   type UpdateFilter,
   updateSearch,
 } from '@yaks/dashboard/update-rows'
-import { SHOWN, type Update } from './update-rows.ts'
+import { SHOWN } from '@yaks/dashboard/update-rows'
+import type { Update } from './update-rows.ts'
 
 export type { Place, Shown, Update }
 import { refuse } from '@yaks/tools/arguments'

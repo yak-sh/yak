@@ -8,7 +8,9 @@
     "./vocab": "./vocab.ts",
     "./Sidebar": "./Sidebar.ts",
     "./*.css": "./*.css",
-    "./ui": "./ui.ts"
+    "./ui": "./ui.ts",
+    "./updates-view": "./updates-view.ts",
+    "./views": "./views.ts"
   },
   "runs": {
     "./places": [
@@ -25,6 +27,12 @@
     ],
     "./ui": [
       "browser"
+    ],
+    "./updates-view": [
+      "browser"
+    ],
+    "./views": [
+      "browser"
     ]
   },
   "license": "Apache-2.0",
@@ -32,14 +40,19 @@
   "dependencies": {
     "@yaks/fts": "0.2.43",
     "@yaks/graph": "0.2.43",
+    "@yaks/inbox": "0.2.43",
+    "@yaks/query": "0.2.43",
+    "@yaks/render": "0.2.43",
     "@yaks/task": "0.2.43",
     "@yaks/ui": "0.2.43",
     "@yaks/ux": "0.2.43",
     "@yaks/vocab": "0.2.43",
+    "@yaks/wake": "0.2.43",
     "lucide": "1.31.0"
   },
   "devDependencies": {
     "@yaks/testing": "0.2.43",
+    "linkedom": "^0.18.12",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },

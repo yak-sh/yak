@@ -8,7 +8,7 @@ import { snooze, unsnooze } from '@yaks/wake/snooze'
 import { refuse } from '@yaks/tools/arguments'
 import type { Role } from '@yaks/platform/directory-types'
 import type { OperatorStore as Store } from '@yaks/platform/operator-store'
-import { SHOWN } from '@yaks/platform/update-rows'
+import { SHOWN } from '@yaks/dashboard/update-rows'
 import {
   handledOf,
   opening,

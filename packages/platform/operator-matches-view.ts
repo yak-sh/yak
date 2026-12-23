@@ -28,7 +28,8 @@ import { Rows } from '@yaks/ui/Rows'
 import { Stack } from '@yaks/ui/Stack'
 import { markdown } from '@yaks/ui/prose'
 import { talkPath } from './routes.ts'
-import { bySha, draftAt } from './updates-view.ts'
+import { bySha } from '@yaks/dashboard/updates-view'
+import { draftAt } from './views.ts'
 import type { Matches, Tapped, Tapping } from './operator-matches.ts'
 
 /** What the page says beside its row: whose it is, the space and what its

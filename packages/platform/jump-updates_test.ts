@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { parseHTML } from 'linkedom'
 import { updateResults } from './jump-updates.ts'
 import { updateFilter } from '@yaks/dashboard/update-rows'
-import { cardsView } from './updates-view.ts'
+import { cardsView } from '@yaks/dashboard/updates-view'
+import { cards as drawing } from './views.ts'
 
 test('a search hit in archived notes opens the matching card in its space', () => {
   let space = { eid: 's', slug: 'gallery', operator: 'Elihu' }
@@ -26,6 +27,7 @@ test('a search hit in archived notes opens the matching card in its space', () =
   let filter = updateFilter(url.searchParams)
   equal(filter, { q })
   let cards = cardsView(
+    drawing,
     { person: 'me', spaces: [space], apex: url.host, filter },
     [update],
     () => [],

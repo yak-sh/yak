@@ -13,7 +13,7 @@ import {
   viewTitles,
 } from './routes.ts'
 import type { Picked } from './side-rows.ts'
-import { updatesAt } from './updates-view.ts'
+import { updatesAt } from '@yaks/dashboard/updates-view'
 
 import { connectAgent, newSections } from './agents-view.ts'
 import { availableSection } from './connections-view.ts'

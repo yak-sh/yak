@@ -1,11 +1,16 @@
 import { snippet } from '@yaks/graph/hit'
 import { named, split } from '@yaks/fts/term'
 import type { Destination } from '@yaks/ux/jump'
-import { SHOWN } from './update-rows.ts'
-import { type Placed, updateResultAt } from './updates-view.ts'
+import { SHOWN } from '@yaks/dashboard/update-rows'
+import type { Placed } from '@yaks/dashboard/updates-view'
+import type { Update } from './update-rows.ts'
+import { updateResultAt } from './views.ts'
 
 /** Only the cards a person's Updates search draws have links. */
-export let updateResults = (q: string, updates: Placed[]): Destination[] => {
+export let updateResults = (
+  q: string,
+  updates: Placed<Update>[],
+): Destination[] => {
   if (!q) return []
   let terms = split(q)
   let substring = !terms.some((word) => word.startsWith('"'))

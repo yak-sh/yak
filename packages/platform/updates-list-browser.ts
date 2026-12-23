@@ -26,7 +26,7 @@ import type { Client } from '@yaks/client'
 import type { Bundle } from '@yaks/graph'
 import { leaving, morph, PAGE } from '@yaks/ui/navigate'
 import { updateCards } from '@yaks/dashboard/update-rows'
-import { offerWords, updateOffers } from './update-rows.ts'
+import { offerWords, type Update, updateOffers } from './update-rows.ts'
 import { updateWords } from '@yaks/dashboard/vocab'
 import { appsOf, sideApps, sideWords } from './side-rows.ts'
 import {
@@ -35,7 +35,8 @@ import {
   type Placed,
   placedIn,
   type UpdatesView,
-} from './updates-view.ts'
+} from '@yaks/dashboard/updates-view'
+import { cards } from './views.ts'
 import { drawn, pageGraph } from './page-graph.ts'
 import { VIEW as TALK_VIEW, VIEWED } from './talk-views.ts'
 import { REDRAWN } from '@yaks/inbox/actions-browser'
@@ -78,7 +79,11 @@ let keepIds = (root: HTMLElement, next: HTMLElement) => {
 let links = (rows: Bundle[], space: string): Apps =>
   appsOf(rows, space).map(({ eid, slug, title }) => ({ eid, slug, title }))
 
-let reading = (updates: Placed[], apps: Apps[]) =>
+// The cards held for each of `spaces`, the Operator's and the directory's.
+let placed = (rows: Bundle[], spaces: UpdatesView['spaces']) =>
+  placedIn<Update>(rows, spaces, 'updateOffer')
+
+let reading = (updates: Placed<Update>[], apps: Apps[]) =>
   JSON.stringify([updates, apps])
 
 /** Keep the cards view `root` drawn from `graph`; the answer lets go.
@@ -96,9 +101,9 @@ export let bindUpdates = (
   }))
   let watched = lines.flatMap((l) => [...l.news, l.apps])
   let held = () =>
-    placedIn(lines.flatMap((l) => l.news.flatMap((w) => w.value)), view.spaces)
+    placed(lines.flatMap((l) => l.news.flatMap((w) => w.value)), view.spaces)
   let was = drawn(view.person, root)
-  let opening = was ? placedIn(was.rows, view.spaces) : held()
+  let opening = was ? placed(was.rows, view.spaces) : held()
   // New when the page opened, which opening it read.
   let fresh = new Set(opening.filter((u) => u.unread).map((u) => u.eid))
   let last = was
@@ -123,6 +128,7 @@ export let bindUpdates = (
       fragment(
         root.ownerDocument,
         cardsView(
+          cards,
           view,
           updates,
           (space) => apps.get(space.eid) ?? [],

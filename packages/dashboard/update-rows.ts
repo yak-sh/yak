@@ -66,6 +66,9 @@ export type Update = {
   resurfaced?: boolean
   choices?: Choice[]
   recommended?: string
+  /** It is a task that waits on them: when it is due, and the names of the
+   * open tasks that wait on it. */
+  task?: { deadline?: string; blocks?: string[] }
   /** What its choices show, in the order they show it. */
   shown?: Shown[]
 }
@@ -96,6 +99,12 @@ export let updateSearch = (q: string): (u: UpdateText) => number => {
   return ({ subject, words, doc }) =>
     rank(subject, words, doc?.title, doc?.body)
 }
+
+/** The most Updates a page draws, the first of them in `newsOrder`: every
+ * space's together drew each one's 50, 435 KB for 200 cards across 13
+ * spaces, and its server's render grew with them (T-3422). Search finds the
+ * rest. */
+export let SHOWN = 50
 
 /** Where an update's card is on its page, for a link to it. */
 export let updateAnchor = (eid: string): string => `u-${eid}`

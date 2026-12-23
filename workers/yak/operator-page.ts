@@ -242,7 +242,7 @@ import {
 } from '@yaks/platform/dashboard-view'
 import { offerRows } from '@yaks/platform/update-rows'
 import { type UpdateFilter, updateRows } from '@yaks/dashboard/update-rows'
-import { updatesAt, updatesControls } from '@yaks/platform/updates-view'
+import { updatesAt, updatesControls } from '@yaks/dashboard/updates-view'
 
 // What this page draws, as markup: the edge where its parts become text.
 let html = (node: Node) => renderToString(h(Fragment, null, node))

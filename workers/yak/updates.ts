@@ -32,19 +32,19 @@ import {
   type Apps,
   bySha,
   cardsView,
-  chatAt,
-  draftAt,
   type Spot,
   spotOf,
   type UpdatesView,
-} from '@yaks/platform/updates-view'
+} from '@yaks/dashboard/updates-view'
+import { cards, chatAt, draftAt } from '@yaks/platform/views'
 import {
   newsOrder,
+  SHOWN,
   type UpdateFilter,
   updateRows,
   updateSearch,
 } from '@yaks/dashboard/update-rows'
-import { offerRows, SHOWN } from '@yaks/platform/update-rows'
+import { offerRows } from '@yaks/platform/update-rows'
 import { appRows } from '@yaks/platform/side-rows'
 import type { MarkedApp } from '@yaks/platform/routes'
 import { drawnRows } from '@yaks/platform/page-graph'
@@ -329,6 +329,7 @@ export let historyCards = (
     'div',
     { className: 'Update_List' },
     cardsView(
+      cards,
       { person: '', spaces: [], apex: apex(env), ...view },
       updates,
       apps,
@@ -445,7 +446,7 @@ let listed = (
       'data-view': 'updates',
       'data-updates-view': JSON.stringify(view),
     },
-    drawn ? cardsView(view, updates, apps) : null,
+    drawn ? cardsView(cards, view, updates, apps) : null,
     person && read.length
       ? h('script', {
         type: 'application/json',

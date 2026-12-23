@@ -1,0 +1,10 @@
+/* yaks.app's own Updates (views.ts): a proposed app change's words and files. */
+.Update_ProposalWords {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.Update_ProposalCode {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

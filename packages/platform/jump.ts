@@ -13,7 +13,8 @@ import { managePath } from './routes.ts'
 import type { Role, Space } from './directory-types.ts'
 import { pageDestinations } from './jump-pages.ts'
 import { updateResults } from './jump-updates.ts'
-import type { Placed } from './updates-view.ts'
+import type { Placed } from '@yaks/dashboard/updates-view'
+import type { Update } from './update-rows.ts'
 import type { Picked } from './side-rows.ts'
 
 let choicesOf = eidOf(directoryDoc, 'search_choices')
@@ -84,7 +85,7 @@ type Reader<S extends Seat> = {
   connections: (seat: S) => Promise<Destination[]>
   operator: (seat: S, q: string) => Promise<Destination[]>
   updates: (seats: S[], q: string) => Promise<{
-    updates: Placed[]
+    updates: Placed<Update>[]
     missed: { space: Space; error?: unknown }[]
   }>
 }

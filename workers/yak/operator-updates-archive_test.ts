@@ -5,7 +5,7 @@ import {
   notification,
   updatesOf,
 } from '@yaks/platform/operator-updates'
-import { SHOWN } from '@yaks/platform/update-rows'
+import { SHOWN } from '@yaks/dashboard/update-rows'
 import { storage } from '@yaks/sqlite'
 import { open } from '@yaks/sqlite/db'
 import { equal, test } from '@yaks/testing'

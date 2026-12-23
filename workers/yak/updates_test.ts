@@ -23,7 +23,7 @@ import type { Space } from '@yaks/platform/directory-types'
 import { updates } from './updates.ts'
 import { AGAIN, AHEAD, FRAME, READY } from '@yaks/ui/navigate'
 import type { Telling } from '@yaks/platform/operator-updates'
-import { updatesAt } from '@yaks/platform/updates-view'
+import { updatesAt } from '@yaks/dashboard/updates-view'
 
 let k = await kernel()
 let slug = unique('told')

@@ -42,7 +42,7 @@ import {
 } from '@yaks/platform/account-rows'
 import { updateCards } from '@yaks/dashboard/update-rows'
 import { spaceUpdates, updateOffers } from '@yaks/platform/update-rows'
-import type { UpdatesView } from '@yaks/platform/updates-view'
+import type { UpdatesView } from '@yaks/dashboard/updates-view'
 import { draftRows } from '@yaks/platform/operator-drafts'
 import {
   ALERTING,
