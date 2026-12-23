@@ -1,3 +1,4 @@
+import type { OperatorRead } from '@yaks/platform/operator-history'
 import type { Inspected, Inspecting } from '@yaks/platform/operator-inspect'
 import { workingFrom, WORKS } from '@yaks/platform/operator-working'
 import type { Env } from './env.ts'
@@ -3183,33 +3184,9 @@ export let operatorRequest = async (
     return Response.json(JSON.parse(String(comp(said, 'content')?.body)))
   }
   if (path == '/operator/read') {
-    // An id naming nothing here is answered as a missing conversation is,
-    // with the recent ones to choose from, its own words leading. Another
-    // person's work reads as missing as nothing does.
-    let summary = `No operator task or conversation ${args.task} of yours ` +
-      'is in this space.'
-    try {
-      let read = await operatorRead(store, held, args)
-      if (read) return Response.json(read)
-    } catch (e) {
-      if (!(e instanceof Refused)) throw e
-      summary = e.message
-    }
-    let { tasks, conversations } = await operatorListing(store, held)
-    let choices = [...tasks.slice(0, 3), ...conversations.slice(0, 3)]
-      .map((r) => r.entity.eid)
-    let detail = `Call operator_read with no task using ${
-      JSON.stringify({ space: spaceId })
-    }. Set task to the matching row's entity.eid from tasks or conversations. `
-    detail += choices.length
-      ? `Recent IDs you can read include ${choices.join(', ')}. `
-      : 'You have no recent tasks or conversations in this space. '
-    detail +=
-      "On a connector refusal, tool_refusal.session can be the connector's instrument ID. " +
-      'Read work using the task or session ID from operator_chat, operator_run ' +
-      'or operator_helper, or a known transcript line ID, in the space where it was recorded. ' +
-      'For an Operator session in a tracker error or turn timing, pass its session as task ' +
-      'and its space or space_id as space.'
+    let read = await historyIn(store, held, args)
+    if (!read.missing) return Response.json(read)
+    let { summary, detail } = read.missing
     return Response.json({
       message: `${summary}\n${detail}`,
       summary,
@@ -3219,18 +3196,43 @@ export let operatorRequest = async (
   return null
 }
 
-/** What operator_read answers (`operatorRead`). */
-export type OperatorRead = {
-  tasks?: Bundle[]
-  conversations?: Bundle[]
-  task?: Bundle
-  comments?: Bundle[]
-  sessions?: Bundle[]
-  entries?: Bundle[]
-  earlier?: { count: number; before: string }
-  waiting?: Bundle[]
-  wakes?: Bundle[]
-  subscriptions?: Bundle[]
+/** What operator_read answers `held` (`operatorRead`), old rows moved first.
+ * An id naming nothing here is answered as a missing conversation is, with the
+ * recent ones to choose from, its own words leading. Another person's work
+ * reads as missing as nothing does. */
+export let historyIn = async (
+  store: Store,
+  held: OperatorReader,
+  args: Record<string, unknown>,
+): Promise<OperatorRead> => {
+  await phoneTexts(store.g)
+  await channeled(store.g, store.marks)
+  await escalationsMoved(store)
+  let summary = `No operator task or conversation ${args.task} of yours ` +
+    'is in this space.'
+  try {
+    let read = await operatorRead(store, held, args)
+    if (read) return read
+  } catch (e) {
+    if (!(e instanceof Refused)) throw e
+    summary = e.message
+  }
+  let { tasks, conversations } = await operatorListing(store, held)
+  let choices = [...tasks.slice(0, 3), ...conversations.slice(0, 3)]
+    .map((r) => r.entity.eid)
+  let detail = `Call operator_read with no task using ${
+    JSON.stringify({ space: held.space })
+  }. Set task to the matching row's entity.eid from tasks or conversations. `
+  detail += choices.length
+    ? `Recent IDs you can read include ${choices.join(', ')}. `
+    : 'You have no recent tasks or conversations in this space. '
+  detail +=
+    "On a connector refusal, tool_refusal.session can be the connector's instrument ID. " +
+    'Read work using the task or session ID from operator_chat, operator_run ' +
+    'or operator_helper, or a known transcript line ID, in the space where it was recorded. ' +
+    'For an Operator session in a tracker error or turn timing, pass its session as task ' +
+    'and its space or space_id as space.'
+  return { missing: { summary, detail } }
 }
 
 // How many of a conversation's newest lines operator_read answers.

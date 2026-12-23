@@ -672,6 +672,7 @@
     "./operator-search": "./operator-search.ts",
     "./operator-repairs": "./operator-repairs.ts",
     "./operator-inspect": "./operator-inspect.ts",
+    "./operator-history": "./operator-history.ts",
     "./operator-open": "./operator-open.ts",
     "./operator-removing": "./operator-removing.ts",
     "./operator-tasks-page": "./operator-tasks-page.ts",

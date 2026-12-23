@@ -610,6 +610,38 @@
           "type": "string"
         }
       }
+    },
+    "operatorHistory": {
+      "$id": "urn:uuid:a15f8e00-d49b-4b79-993b-7d60928c84ac",
+      "component": true,
+      "type": "object",
+      "description": "What operator_read reads of a space's Operator, asked by the kernel: the newest work, or one task or conversation.",
+      "properties": {
+        "space": {
+          "$id": "urn:uuid:c7c65083-5c51-48db-a909-27746a698b5c",
+          "type": "string"
+        },
+        "task": {
+          "$id": "urn:uuid:1e2d2021-c155-42e0-82f1-13e76e17c8af",
+          "type": "string"
+        },
+        "before": {
+          "$id": "urn:uuid:4444a114-6452-4ef6-9eea-b9b74095c4a5",
+          "type": "string"
+        },
+        "since": {
+          "$id": "urn:uuid:7a06a40d-88da-44ff-805a-768eee940417",
+          "type": "string"
+        },
+        "context": {
+          "$id": "urn:uuid:36d85583-4a02-427f-80fc-7f9b4873765a",
+          "type": "boolean"
+        },
+        "read": {
+          "$id": "urn:uuid:c175d8b4-989b-4d11-9f06-8436e814be73",
+          "type": "object"
+        }
+      }
     }
   }
 }

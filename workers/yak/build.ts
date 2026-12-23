@@ -1,3 +1,4 @@
+import type { HistoryAsked } from '@yaks/platform/operator-history'
 import type { Pressing } from '@yaks/platform/operator-press'
 import type { Inspecting } from '@yaks/platform/operator-inspect'
 import type { Said } from '@yaks/platform/person-said'
@@ -856,6 +857,10 @@ export class Builder extends Durable {
         ...request.headers.get(KEPT) == '1'
           ? {
             kept: true,
+            history: async (asked: HistoryAsked) => {
+              let { historyIn } = await import('./operator-host.ts')
+              return historyIn(read.store, held, asked)
+            },
             repairs: async (ids: string[]) => {
               let { activeRepairs } = await import(
                 '@yaks/platform/operator-wait'

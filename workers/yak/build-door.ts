@@ -1,6 +1,12 @@
 // The kernel's door to a space's Builder, the object its Operator runs in:
 // its request protocol, independent of the Durable Object itself.
 import {
+  type HistoryAsked,
+  historyOf,
+  operatorHistory,
+  type OperatorRead,
+} from '@yaks/platform/operator-history'
+import {
   opensOf,
   operatorOpen,
   operatorSettle,
@@ -582,6 +588,45 @@ export let storeRepairs = async (
       { [KEPT]: '1' },
     ) as Bundle[],
   )
+
+/** What operator_read reads of the space's Operator as `who`: a refusal with
+ * status 404 where what it names is missing or not theirs. A read by the
+ * platform's administrator is audited. */
+export let storeHistory = async (
+  env: Env,
+  space: Space,
+  who: Who,
+  asked: Omit<HistoryAsked, 'space'>,
+): Promise<OperatorRead> => {
+  if (who.administrative) {
+    await audit(stamping(env), who, {
+      operation: 'operator_read',
+      space: space.eid,
+      ...asked.task ? { target: asked.task } : {},
+    })
+  }
+  let read = historyOf(
+    await storeDoor(
+      env,
+      space,
+      who,
+      'query',
+      { q: operatorHistory({ ...asked, space: space.eid }) },
+      { replayable: true },
+      { [KEPT]: '1' },
+    ) as Bundle[],
+  )
+  if (!read) throw new Error('The Operator store answered no history.')
+  if (read.missing) {
+    let { summary, detail } = read.missing
+    throw Object.assign(new Error(`${summary}\n${detail}`), {
+      status: 404,
+      summary,
+      detail,
+    })
+  }
+  return read
+}
 
 /** What the platform's admin inspects of the space's Operator, whoever's it is
  * (@yaks/platform/operator-inspect). Listing everyone's work is audited. */

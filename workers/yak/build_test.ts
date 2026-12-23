@@ -2,6 +2,7 @@
 // A space's Operator's object (build.ts), on the stand-in: its doors, its
 // wake and its wipe, and the old builder door that forwards a line into the
 // person's conversation.
+import { operatorHistory } from '@yaks/platform/operator-history'
 import { operatorSettle } from '@yaks/platform/operator-open'
 import { operatorRemove } from '@yaks/platform/operator-removing'
 import { requestAsk } from '@yaks/platform/support-contract'
@@ -42,6 +43,7 @@ import {
   OWED,
   seated,
   storeApply,
+  storeHistory,
   storeJoin,
   storeOpen,
   storeQuery,
@@ -1758,6 +1760,35 @@ test('a viewer reads the Tasks page and adds a task once through the store, and 
   }
   await assertRejects(() => storeQuery(o.env, o.space, viewer, '.task'))
   assertEquals(tasksOf(await ask()).length, 1)
+})
+
+test('the kernel reads a person their own work, and says what is missing', async () => {
+  let o = await seeded()
+  o.bound()
+  let id = crypto.randomUUID()
+  await storeSend(o.env, o.space, o.held, {
+    id,
+    say: 'Paint the barn.',
+    request: { channel: 'chat' },
+  })
+  let read = await storeHistory(o.env, o.space, o.held, { task: id })
+  assertStringIncludes(JSON.stringify(read), 'Paint the barn.')
+  let gone = crypto.randomUUID()
+  let error = await assertRejects(() =>
+    storeHistory(o.env, o.space, o.held, { task: gone })
+  ) as Error & { status: number; summary: string }
+  assertEquals(error.status, 404)
+  assertStringIncludes(error.summary, gone)
+  // Asked without the kernel's mark, it answers nothing.
+  assertEquals(
+    await storeQuery(
+      o.env,
+      o.space,
+      o.held,
+      operatorHistory({ space: o.space.eid, task: id }),
+    ),
+    [],
+  )
 })
 
 test('the kernel files a support request once, settles it and removes what is theirs', async () => {

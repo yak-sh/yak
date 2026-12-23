@@ -18,6 +18,12 @@
 // one moved, and on a frame or delivery once the held read is older than
 // FRESH, so a notice that was lost costs that long. Once they no longer write
 // in the space it hears nothing more, and closes.
+import {
+  type HistoryAsked,
+  historyAsked,
+  historyRow,
+  type OperatorRead,
+} from '@yaks/platform/operator-history'
 import { api, type Handler, subscriptions } from '@yaks/api'
 import { beside, computed, type Reached } from '@yaks/api/reached'
 import { type Hibernation, socketRenewals, sockets } from '@yaks/durable-object'
@@ -171,6 +177,8 @@ export type Asker = {
   /** asked by the kernel itself (build.ts `KEPT`), which alone removes and
    * settles what is here and files a support request */
   kept?: boolean
+  /** what operator_read reads as theirs, on the kernel's own read alone */
+  history?: (asked: HistoryAsked) => Promise<OperatorRead>
   /** every person's work here or what it spent, on the kernel's own read for
    * the platform's admin alone (build.ts `KEPT`) */
   inspect?: (asked: Inspecting) => Promise<Inspected>
@@ -625,6 +633,14 @@ export let operatorApi = (
           administrative,
         })
         return Response.json(waiting.map((o) => openRow(open, o)))
+      }
+      let history = historyAsked(line)
+      if (history) {
+        return Response.json(
+          who.history && history.space == who.space
+            ? [historyRow(history, await who.history(history))]
+            : [],
+        )
       }
       let inspect = inspectAsked(line)
       if (inspect) {

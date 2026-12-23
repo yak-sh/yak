@@ -1,3 +1,4 @@
+import type { HistoryAsked } from '@yaks/platform/operator-history'
 import { type Clock, system as runtimeClock } from '@yaks/fp'
 import type { Graph, Storage } from '@yaks/graph'
 import { ram } from '@yaks/ram'
@@ -41,6 +42,7 @@ import { operating, type Operator, type Options } from './operator.ts'
 import { chat, converse, ended, keptFrom } from './operator-conversations.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import {
+  historyIn,
   inspectIn,
   operatorFrames,
   operatorReply,
@@ -398,6 +400,11 @@ export let operatorService = (
         ...req.headers.get(KEPT) == '1'
           ? {
             kept: true,
+            history: (asked: HistoryAsked) =>
+              historyIn(store, {
+                ...held,
+                administrative: req.headers.get('x-yak-administrative') == '1',
+              }, asked),
             repairs: (ids: string[]) => activeRepairs(store.g, held.space, ids),
             ...req.headers.get('x-yak-administrative') == '1'
               ? {
