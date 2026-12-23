@@ -24,15 +24,18 @@ import {
 import { Pending } from '@yaks/api/log'
 import { fenced, killed, moved } from '@yaks/durable-object/resets'
 import { QUEUE_WAITS } from '@yaks/durable-object/binding-waits'
-import { type Clock, system } from '@yaks/fp'
+import { type Clock, system, within as heard } from '@yaks/fp'
 import { stopped } from '@yaks/durable-object/ceiling'
 
 export type Hit = { id: string; account: 'person' | 'test' }
 type Tags = Record<string, string | null | undefined>
-/** What a Worker binds for reporting: the tracker's queue, the environment
- * and deployment it runs as. */
+/** What a Worker binds for reporting: the tracker's queue, the tracker itself
+ * with the secret its door is signed under, for a report the queue does not
+ * take, and the environment and deployment it runs as. */
 export type Bindings = {
   ERRORS?: { send(rows: Bundle[]): Promise<void> }
+  TRACKER?: { fetch(request: Request): Promise<Response> }
+  TRACKER_SECRET?: string
   ENVIRONMENT?: string
   CF_VERSION_METADATA?: { id: string; tag?: string; timestamp?: string }
   WORKER_NAME?: string
@@ -87,19 +90,20 @@ let ticking = (time?: WindowClock): Clock =>
     }
     : system
 
-// The tracker's queue, where a send that never answers fails at its wait. An
-// invocation answers only once its reports are sent (`within`), so a stuck
-// queue would hold a person's answer. The report then goes to the console
-// (@yaks/tracker/report `coalesce`). A Durable Object is not restarted for it:
-// a restart would cut the calls in flight and send the report no sooner.
-let tracker = (
+// How long the tracker's own door may take to accept a report its queue did
+// not. A Worker's work behind an answer is cut off after 30 s.
+let DOOR_WAIT = 20_000
+
+// The tracker's queue, where a send that never answers fails at its wait.
+let queued = (
   binding: NonNullable<Bindings['ERRORS']>,
-  clock?: WindowClock,
+  time: Clock,
+  wait?: number,
 ): Sink =>
   queue(fenced(
     binding,
-    QUEUE_WAITS,
-    ticking(clock),
+    wait == null ? QUEUE_WAITS : { send: wait },
+    time,
     (call) =>
       console.warn(
         'yak report stalled',
@@ -111,8 +115,58 @@ let tracker = (
     (call) => new Error(`ERRORS.${call} did not answer`),
   ))
 
+// The tracker's signed door (@yaks/tracker/remote `delivery`), which the box
+// files through too. It does not pass through the queue, and is loaded only once
+// the queue has failed. The tracker keeps an occurrence once by its eid, so a
+// queue that takes the report after all files it no second time.
+let posted = (
+  { TRACKER, TRACKER_SECRET }: Bindings,
+  time: Clock,
+): Sink | undefined =>
+  TRACKER && TRACKER_SECRET
+    ? async (rows) => {
+      let { bound, delivery } = await import('@yaks/tracker/remote')
+      let { remote, fetch } = bound(TRACKER, TRACKER_SECRET)
+      let sent = delivery(remote, fetch, time)(rows).then(() => true)
+      if (!await heard(sent, DOOR_WAIT, time)) {
+        throw new Error('TRACKER.fetch did not answer')
+      }
+    }
+    : undefined
+
+// A report's way to the tracker: its queue, then its door. A report neither
+// takes is rejected, and its caller says it on the console. With `behind`, the
+// door is asked behind the answer where the host can keep the work alive.
+let tracker = (
+  env: Bindings,
+  clock?: WindowClock,
+  { wait, behind }: { wait?: number; behind?: boolean } = {},
+): Sink => {
+  let time = ticking(clock)
+  let first = queued(env.ERRORS!, time, wait), door = posted(env, time)
+  return async (rows) => {
+    try {
+      await first(rows)
+    } catch (error) {
+      if (!door) throw error
+      let sending = Promise.resolve(door(rows))
+      let retain = behind ? context.getStore()?.retain : undefined
+      if (!retain) return await sending
+      retain(
+        sending.catch((error) =>
+          console.error('yak report lost', JSON.stringify(rows), error)
+        ),
+      )
+    }
+  }
+}
+
+// An invocation answers only once its reports are sent (`within`), so a stuck
+// queue holds a person's answer for its wait and no longer. A Durable Object is
+// not restarted for a report: a restart would cut the calls in flight and send
+// it no sooner.
 export let delivery = (env: Bindings, clock?: WindowClock): Coalesced =>
-  coalesce(env.ERRORS ? tracker(env.ERRORS, clock) : () => {}, {
+  coalesce(env.ERRORS ? tracker(env, clock, { behind: true }) : () => {}, {
     window: 10_000,
     clock,
   })
@@ -411,15 +465,16 @@ let captured = (
 
 /** Send a queue event's occurrence before the caller acknowledges the event.
  * A failed send rejects so the queue can redeliver it. The tracker accepts
- * the same occurrence id once. */
+ * the same occurrence id once. `wait` is how long the tracker's queue has to
+ * take it before the tracker's door is asked. */
 export let deliverDefect = async (
   error: unknown,
   tags: Tags,
-  details: Details & { eid?: string },
+  details: Details & { eid?: string; wait?: number },
 ): Promise<void> => {
   let invocation = context.getStore()
   if (!invocation?.env.ERRORS) throw Error('tracker queue unavailable')
-  let sink = tracker(invocation.env.ERRORS, invocation.clock)
+  let sink = tracker(invocation.env, invocation.clock, { wait: details.wait })
   await sink(captured(invocation, error, tags, details, sink, details.eid))
 }
 

@@ -255,29 +255,34 @@ export let request = async (
     ? new DOMException('Remote tracker did not answer in time', 'TimeoutError')
     : new Unavailable('Remote tracker is unavailable')
 }
-export let delivery =
-  (remote: Remote, go: typeof fetch = fetch): Delivery => async (rows) => {
-    let response = await request(
-      remote,
-      'errors',
-      new URLSearchParams({ scope: 'platform' }),
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(rows),
-      },
-      go,
-    ).catch((error) => {
-      throw unanswered(error)
-    })
-    await response.body?.cancel()
-    if (!response.ok) {
-      throw refused(
-        response,
-        `Remote tracker refused intake (${response.status})`,
-      )
-    }
+export let delivery = (
+  remote: Remote,
+  go: typeof fetch = fetch,
+  clock: Clock = system,
+): Delivery =>
+async (rows) => {
+  let response = await request(
+    remote,
+    'errors',
+    new URLSearchParams({ scope: 'platform' }),
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(rows),
+    },
+    go,
+    clock,
+  ).catch((error) => {
+    throw unanswered(error)
+  })
+  await response.body?.cancel()
+  if (!response.ok) {
+    throw refused(
+      response,
+      `Remote tracker refused intake (${response.status})`,
+    )
   }
+}
 
 /// marking('a', 'resolved', { cause: 'a race', recur: 'no' }) -> { door: 'resolve', body: '{"bug":"a","cause":"a race","recur":"no"}' }
 /// marking('b', 'archived') -> { door: 'archive', body: '{"bug":"b"}' }

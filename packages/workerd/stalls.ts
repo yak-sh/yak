@@ -11,12 +11,13 @@ type Tags = Record<string, string | null | undefined>
  * first argument and what else its host knows of it. */
 export type Stall = { fault: string; call: string; key: unknown; tags?: Tags }
 
-/** How long a stall's report may take to be accepted: the queue can be stuck
- * along with the call that stalled. */
-let REPORT_WAIT = 1_000
+/** How long the tracker's queue has to take a stall's report, since it can be
+ * stuck along with the call that stalled, and how long the report may take in
+ * all, by the tracker's door when the queue did not take it. */
+let QUEUE_WAIT = 1_000, REPORT_WAIT = 3_000
 
-/** File `error` as the stall it describes, and wait at most a second for the
- * tracker's queue to take it. The console line is what is left when it cannot
+/** File `error` as the stall it describes, and wait at most three seconds for
+ * the tracker to take it. The console line is what is left when it cannot
  * be sent. */
 export let stalled = async (
   error: Error,
@@ -32,7 +33,7 @@ export let stalled = async (
   let said = { ...tags, call, key }
   console.warn(`yak ${fault}`, JSON.stringify(said))
   await within(
-    deliverDefect(error, said, { fault })
+    deliverDefect(error, said, { fault, wait: QUEUE_WAIT })
       .catch((e) => console.error(`yak ${fault}, not reported`, e)),
     REPORT_WAIT,
     clock,

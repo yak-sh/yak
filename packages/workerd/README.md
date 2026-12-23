@@ -697,8 +697,12 @@ and throws on anything else, and `responding(run, tags)` answers a failure as a
 JSON response.
 
 An invocation answers once its reports are sent. A send the queue has not taken
-in 10 s (`QUEUE_WAITS`, `@yaks/durable-object/binding-waits`) is given up: the
-report is written to the console and the answer goes out.
+in 10 s (`QUEUE_WAITS`, `@yaks/durable-object/binding-waits`) is given up, and
+the answer goes out. The report is then posted to the tracker's signed door,
+over the service binding `TRACKER` with the secret `TRACKER_SECRET`, which does
+not use the queue. The tracker keeps an occurrence once by its eid, so a queue
+that takes the report late files it no second time. A Worker without both
+bindings writes the report to the console, as does one whose door fails too.
 
 ```ts
 import { caught, within } from '@yaks/workerd/defects'

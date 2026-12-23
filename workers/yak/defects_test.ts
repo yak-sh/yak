@@ -4,7 +4,15 @@ import { clock, equal, ok, test } from '@yaks/testing'
 import { type Bundle, Refused } from '@yaks/graph'
 import { capture, faultOf, origin } from '@yaks/tracker/report'
 import { batch } from '../tracker/queue.ts'
-import { platform } from '../tracker/core.ts'
+import {
+  options as trackerOptions,
+  platform,
+  store as trackerStore,
+  vocab as trackerVocab,
+} from '../tracker/core.ts'
+import { door as trackerDoor } from '../tracker/door.ts'
+import { ram } from '@yaks/ram'
+import { stalled } from '@yaks/workerd/stalls'
 import { CallError } from '@yaks/tools/errors'
 import {
   caught,
@@ -361,6 +369,75 @@ test('a report its queue never takes holds the answer for 10 s, not for good', a
   equal(got, undefined)
   await time.advance(1_000)
   equal(await answer, 'answered')
+})
+
+// A Worker whose tracker queue never takes a report, beside the tracker's own
+// signed door. `late` is what the queue was sent and may still deliver.
+let stuckQueue = () => {
+  let secret = 'fixture', late: Bundle[][] = [], kept: Promise<void>[] = []
+  let intake = trackerStore(ram(trackerVocab, trackerOptions), {
+    sink: () => {},
+  })
+  let env = {
+    ...recorded().env,
+    ERRORS: {
+      send: (rows: Bundle[]) => {
+        late.push(rows)
+        return new Promise<void>(() => {})
+      },
+    },
+    // The door takes a version only by its id, as the runtime names one.
+    CF_VERSION_METADATA: { id: crypto.randomUUID() },
+    TRACKER: { fetch: trackerDoor(intake, platform, secret) },
+    TRACKER_SECRET: secret,
+  }
+  let errors = async () =>
+    (await intake.graph.read('.error *')).map((row) =>
+      row.error as { fault?: string; tags: unknown }
+    )
+  // The ticket is signed by this clock and read by the door's own.
+  return { env, intake, late, kept, errors, time: clock(Date.now()) }
+}
+
+let unsent = stuckQueue()
+test('a report its queue never takes is filed once through the tracker’s door', async () => {
+  let { env, intake, late, kept, errors, time } = unsent
+  let answer = within(
+    env,
+    { store: 'ada/vale' },
+    () => {
+      caught(storm, { request: 'stuck queue' })
+      return Promise.resolve('answered')
+    },
+    time,
+    { retain: (work) => void kept.push(work) },
+  )
+  await time.advance(10_000)
+  equal(await answer, 'answered')
+  await Promise.all(kept)
+  let filed = [{ store: 'ada/vale', request: 'stuck queue' }]
+  equal((await errors()).map((error) => error.tags), filed)
+  // The queue delivers it after all.
+  for (let rows of late) await intake.ingest(rows)
+  equal((await errors()).map((error) => error.tags), filed)
+})
+
+let restarting = stuckQueue()
+test('a stall’s report its queue never takes is filed through the tracker’s door', async () => {
+  let { env, errors, time } = restarting
+  let filing = within(env, {}, () =>
+    stalled(storm, {
+      fault: 'store stalled',
+      call: 'ERRORS.send',
+      key: undefined,
+      tags: { store: 'ada/vale' },
+    }, time), time)
+  await time.advance(1_000)
+  await filing
+  equal((await errors()).map(({ fault, tags }) => ({ fault, tags })), [{
+    fault: 'store stalled',
+    tags: { store: 'ada/vale', call: 'ERRORS.send' },
+  }])
 })
 
 test('an internal buffered response keeps native cache clone cancellation', async () => {
