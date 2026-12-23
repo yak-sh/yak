@@ -56,7 +56,7 @@ sandbox_shell:
     and Impress (`libreoffice --headless`); Go 1.27.1; Zig
     0.16.0, also the C and C++ compiler (`zig cc -target wasm32-freestanding
     -nostdlib -Wl,--no-entry` makes a module a browser loads with no glue
-    code, -target wasm32-wasi one a WASI layer runs); Deno 2.9.1, and the
+    code, -target wasm32-wasi one a WASI layer runs); Deno 2.9.8, and the
     image's Node and Bun. Playwright 1.65.1 and headless Chromium with
     software WebGL are ready using require('playwright') from Node.
     Read, edit and write PDF, DOCX, XLSX, PPTX, CSV

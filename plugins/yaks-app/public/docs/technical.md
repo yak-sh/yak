@@ -207,7 +207,7 @@ Operator or your agent runs commands and keeps files while it works, to run a
 script over a file you sent, call an API, or compile Rust to WebAssembly and
 copy the result into your app. The container comes with Rust 1.98.1 (and
 wasm-bindgen 0.2.128, wasm-opt 132), Python 3.13.15 with pip, Go 1.27.1, Zig
-0.16.0 — which is also its C and C++ compiler — and Deno 2.9.1 alongside Node
+0.16.0 — which is also its C and C++ compiler — and Deno 2.9.8 alongside Node
 and Bun. Playwright 1.65.1 and headless Chromium are also installed. Anything
 else installs for that session with `apt` or a package manager; the container's
 network reaches the whole internet. One build gets **10 minutes** of container

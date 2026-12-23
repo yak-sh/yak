@@ -151,8 +151,8 @@ RUN set -eux; \
 # carry, and it earns it by being the runtime the platform itself is written
 # in, so a script in the sandbox can be a .ts file rather than a shell heredoc.
 # The base image is Ubuntu with `unzip` and `curl` already in it.
-ARG DENO_VERSION=2.9.1
-ARG DENO_SHA256=710c54d63477d1100844ef4818f19507ce0dbf40510903b1d883f19e394446a2
+ARG DENO_VERSION=2.9.8
+ARG DENO_SHA256=e890975bc2549807bbcc0b584ffafda72cc7c93349dd99c80483dd784f6c4609
 RUN set -eux; \
     curl -fsSL -o /tmp/deno.zip \
       "https://github.com/denoland/deno/releases/download/v${DENO_VERSION}/deno-x86_64-unknown-linux-gnu.zip"; \

@@ -36,7 +36,7 @@ Preinstalled:
     LibreOffice      Writer, Calc and Impress, run with --headless
     Go 1.27.1        GOOS=js GOARCH=wasm, and lib/wasm/wasm_exec.js beside it
     Zig 0.16.0       and with it C and C++: `zig cc`, `zig c++`
-    Deno 2.9.1       plus the Node and Bun the base image ships
+    Deno 2.9.8       plus the Node and Bun the base image ships
     Playwright 1.65.1 with headless Chromium
 
 `zig cc -target wasm32-freestanding -nostdlib -Wl,--no-entry` is the shortest
