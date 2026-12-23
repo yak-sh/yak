@@ -17,7 +17,7 @@ import {
   namespace,
 } from '../../packages/durable-object/testing.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
-import { retry as retryWrite } from './write-log.ts'
+import { retry as retryWrite } from '@yaks/platform/write-log'
 import { counts, tallying } from '@yaks/workerd/hops'
 import { directory } from './directory.ts'
 import { EPOCH } from '@yaks/platform/directory-copy'

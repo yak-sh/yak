@@ -225,14 +225,7 @@ import {
 } from './recover.ts'
 import { withdrew } from './withdrawn.ts'
 import { operatorRecovery } from './build-door.ts'
-import {
-  inspect as inspectWrites,
-  retry as retryWrite,
-  retryEffects,
-  said as writesSaid,
-} from './write-log.ts'
-import { KERNEL, metaOf } from '@yaks/platform/meta'
-import { inspect as inspectStore } from './store-inspect.ts'
+import { metaOf } from '@yaks/platform/meta'
 // Only functions, and only ever called: tools.ts and standing.ts are a
 // cycle through declared.ts, so nothing from there may be read while this
 // module's own body runs.
@@ -478,6 +471,7 @@ import {
 } from './written.ts'
 import { promptly } from '@yaks/workerd/purge'
 import { appTag, keepable, SHORT, spaceTag } from '@yaks/platform/kept'
+import { owner } from '@yaks/platform/tool-reach'
 import {
   accounted,
   admin,
@@ -493,12 +487,10 @@ import {
   inSpace,
   noApp,
   type Out,
-  owner,
   owns,
   ownSpace,
   reacquire,
   renew,
-  retainedApp,
   runOf,
   seatIn,
   type Shape,
@@ -1172,27 +1164,6 @@ let titled = (v: unknown) => {
 // space, which an ask that skips gallery review asks of (`skipping`).
 let ownsApp = async (ctx: Ctx, args: Args, over = false) =>
   owner(await inApp(ctx, args, true, over))
-
-let inspectsApp = async (ctx: Ctx, args: Args) => {
-  try {
-    return owner(await retainedApp(ctx, args))
-  } catch (e) {
-    if (e instanceof CallError && e.code == 'access') {
-      throw refuse(
-        'access',
-        e.message +
-          ' Store inspection requires an owner of the space. Connect ' +
-          'with your owner account, then retry with space and app from app_list().',
-      )
-    }
-    throw e
-  }
-}
-
-let STORED_APP = str(
-  "the app slug listed by app_list(space: '<space slug>'), or the eid " +
-    'from its trash to inspect a retained store without restoring it',
-)
 
 // Asking for the gallery (gallery.ts, T-34476), from either door that takes
 // the word — `app_publish(gallery: true)` and `app_set(gallery: true)`. The
@@ -4797,80 +4768,7 @@ export type Listed = {
   machine?: true
 }
 
-let TRACE_NEXT = { type: 'integer', minimum: 0, maximum: 100 }
-let TRACE_RATE = { type: 'number', minimum: 0, maximum: 1 }
 let STARS = { type: 'integer', minimum: 1, maximum: 5 }
-
-let storeInspection = (administrative: boolean): Row => ({
-  name: administrative ? 'admin_store_inspect' : 'store_inspect',
-  readOnly: true,
-  connectorOnly: administrative,
-  input: {
-    type: 'object',
-    properties: {
-      space: SPACE,
-      app: str(
-        "the app in this space, using its slug from app_list(space: '<space slug>') " +
-          "or its eid from that list's trash. A bare Store's direct /inspect needs no app.",
-      ),
-      seq: {
-        ...SAFE_POSITIVE,
-        description: 'a held write to dry-run, by its seq from store_writes',
-      },
-      eid: {
-        type: 'string',
-        minLength: 1,
-        maxLength: 256,
-        description: 'an entity whose presence to report, by its eid',
-      },
-      since: {
-        type: 'string',
-        format: 'date-time',
-        description: 'where the window of deletions to count starts',
-      },
-      until: {
-        type: 'string',
-        format: 'date-time',
-        description: 'where the window of deletions to count ends',
-      },
-      after: {
-        type: 'integer',
-        minimum: 0,
-        description: 'the next a previous page of the window returned',
-      },
-    },
-    required: ['app'],
-  },
-  run: async (ctx, args) => {
-    if (administrative && !await admin(ctx)) {
-      throw refuse(
-        'access',
-        'platform admin required. Space owners can call store_inspect with the same arguments.',
-      )
-    }
-    let { space, store } = administrative
-      ? await retainedApp(ctx, args, true)
-      : await inspectsApp(ctx, args)
-    let seq = args.seq == null ? undefined : Number(args.seq)
-    if (seq != null && !integerIn(seq, SAFE_POSITIVE)) {
-      throw refuse('arguments', 'seq must be a positive integer')
-    }
-    let result = await inspectStore(store, {
-      seq,
-      eid: args.eid == null ? undefined : String(args.eid),
-      ...(args.since != null || args.until != null
-        ? {
-          deletions: {
-            since: String(args.since ?? ''),
-            until: String(args.until ?? ''),
-            after: args.after == null ? undefined : Number(args.after),
-          },
-        }
-        : {}),
-    })
-    return { text: '', value: result, space }
-  },
-})
 
 // The platform's own rows. The roster every door serves is these plus what
 // the plugins bring — `TOOLS`, at the foot of this file.
@@ -7337,155 +7235,6 @@ let OURS: Row[] = [
                 done.orders == 1 ? '' : 's'
               } along with payment records and buyer access.`) +
           ` To undo this restore, ${again}, at: '${done.at}').` + story,
-        space,
-      }
-    },
-  },
-  {
-    name: 'store_trace',
-    readOnly: false,
-    destructive: false,
-    input: {
-      type: 'object',
-      properties: {
-        space: SPACE,
-        app: APP,
-        next: {
-          ...TRACE_NEXT,
-          description: 'how many of the next Store requests to record',
-        },
-        rate: {
-          ...TRACE_RATE,
-          description: 'the share of ordinary requests to sample',
-        },
-      },
-      required: ['app', 'next'],
-    },
-    run: async (ctx, args) => {
-      if (!await admin(ctx)) {
-        throw refuse(
-          'access',
-          'platform admin required. Connect with a platform-admin account and retry store_trace.',
-        )
-      }
-      let { space, store } = await inApp(ctx, args, true, true)
-      let next = Number(args.next),
-        rate = args.rate == null ? undefined : Number(args.rate)
-      if (
-        !integerIn(next, TRACE_NEXT) ||
-        (rate != null && (!Number.isFinite(rate) ||
-          rate < TRACE_RATE.minimum || rate > TRACE_RATE.maximum))
-      ) {
-        throw refuse(
-          'arguments',
-          `next must be ${TRACE_NEXT.minimum}..${TRACE_NEXT.maximum} and rate must be ${TRACE_RATE.minimum}..${TRACE_RATE.maximum}`,
-        )
-      }
-      let value = await store.consume('/trace', async (response) => {
-        let value = await response.json() as Record<string, unknown>
-        if (!response.ok) {
-          throw rejected(response.status, String(value.message ?? ''))
-        }
-        return value
-      }, {
-        method: 'POST',
-        body: JSON.stringify({ next, rate }),
-      }, KERNEL)
-      return { text: '', value, space }
-    },
-  },
-  storeInspection(false),
-  storeInspection(true),
-  {
-    name: 'store_writes',
-    readOnly: true,
-    input: {
-      type: 'object',
-      properties: {
-        space: SPACE,
-        app: STORED_APP,
-        seq: {
-          ...SAFE_POSITIVE,
-          description: 'one write to inspect, by its seq',
-        },
-        recent: {
-          type: 'boolean',
-          description: 'list the newest 100 writes, applied ones included',
-        },
-      },
-      required: ['app'],
-    },
-    run: async (ctx, args) => {
-      let { space, app, store } = await inspectsApp(ctx, args)
-      let seq = args.seq == null ? undefined : Number(args.seq)
-      if (seq != null && !integerIn(seq, SAFE_POSITIVE)) {
-        throw refuse('arguments', 'seq must be a positive integer')
-      }
-      let rows = await inspectWrites(store, seq, args.recent === true)
-      return {
-        text: rows.length
-          ? writesSaid(rows, seq != null)
-          : `no kept writes in ${space.slug}/${app.slug}`,
-        value: { writes: rows },
-        space,
-      }
-    },
-  },
-  {
-    name: 'store_retry',
-    destructive: false,
-    input: {
-      type: 'object',
-      properties: {
-        space: SPACE,
-        app: APP,
-        seq: {
-          ...SAFE_POSITIVE,
-          description: 'the write to retry, by its seq from store_writes',
-        },
-      },
-      required: ['app', 'seq'],
-    },
-    run: async (ctx, args) => {
-      let { space, app, store } = await ownsApp(ctx, args)
-      let seq = Number(args.seq)
-      if (!integerIn(seq, SAFE_POSITIVE)) {
-        throw refuse('arguments', 'seq must be a positive integer')
-      }
-      let rows = await retryWrite(store, seq)
-      return {
-        text: rows.length
-          ? `in ${space.slug}/${app.slug}, write ${writesSaid(rows, true)}`
-          : `write ${seq} applied in ${space.slug}/${app.slug}`,
-        value: { writes: rows },
-        space,
-      }
-    },
-  },
-  {
-    name: 'store_effect_retry',
-    destructive: false,
-    input: {
-      type: 'object',
-      properties: {
-        space: SPACE,
-        app: APP,
-        of: {
-          type: 'string',
-          minLength: 1,
-          description: "a handler name (all its failed runs) or one run's id",
-        },
-      },
-      required: ['app', 'of'],
-    },
-    run: async (ctx, args) => {
-      let { space, app, store } = await ownsApp(ctx, args)
-      let of = String(args.of)
-      let retried = await retryEffects(store, of)
-      return {
-        text:
-          `retried ${retried} failed run(s) of ${of} in ${space.slug}/${app.slug}`,
-        value: { retried },
         space,
       }
     },

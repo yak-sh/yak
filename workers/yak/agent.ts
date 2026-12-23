@@ -421,7 +421,7 @@ export let platform = (ctx: Ctx): Plugin => {
   return {
     name: 'yak/platform',
     tools: [
-      ...TOOLS.filter((t) => !t.connectorOnly || ctx.surface != 'operator')
+      ...TOOLS.filter((t) => !t.surfaces || ctx.surface != 'operator')
         .map(bound),
       ...PUBLISHED.map(bound),
       ...packageTools(ctx).map(signed),

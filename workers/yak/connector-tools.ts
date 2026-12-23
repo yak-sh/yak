@@ -149,8 +149,11 @@ let linking =
 export let reachOf = (ctx: Ctx): Reaches => ({
   ...peopleReach(ctx),
   ...domainReach(ctx),
-  app: async (args, write) => appAt(ctx, await inApp(ctx, args, write)),
-  retained: async (args) => appAt(ctx, await retainedApp(ctx, args)),
+  admin: () => admin(ctx),
+  app: async (args: Comp, write?: boolean, over?: boolean) =>
+    appAt(ctx, await inApp(ctx, args, write, over)),
+  retained: async (args: Comp, over?: boolean) =>
+    appAt(ctx, await retainedApp(ctx, args, over)),
   rows: async (args, write) =>
     appAt(ctx, await inAppRows(ctx, args, write, false)),
   chatFiles: ctx.env.CHAT_FILE_FETCH,

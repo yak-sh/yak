@@ -83,6 +83,235 @@
         "from",
         "into"
       ]
+    },
+    "store_trace": {
+      "tool": true,
+      "readOnly": false,
+      "destructive": false,
+      "title": "Record the next Store requests",
+      "step": {
+        "doing": "Watching how %{app} reads and saves…",
+        "done": "Watched how %{app} reads and saves",
+        "icon": "look"
+      },
+      "description": "Platform-admin only. Name any space and app to record the next N Store requests into its space's tracker. next is 0..100; optional rate sets ordinary-request sampling probability from 0 to 1. Threshold traces are retained above 10,000 rows read or written. The setting lasts for this Store incarnation; eviction clears it. The reply says whether queue delivery is available. This does not make synthetic app requests.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string"
+        },
+        "next": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "how many of the next Store requests to record"
+        },
+        "rate": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "the share of ordinary requests to sample"
+        }
+      },
+      "required": [
+        "app",
+        "next"
+      ]
+    },
+    "store_inspect": {
+      "tool": true,
+      "readOnly": true,
+      "title": "Inspect store size and dry-run cost",
+      "step": {
+        "doing": "Checking how much %{app} holds…",
+        "done": "Checked how much %{app} holds",
+        "icon": "look"
+      },
+      "description": "Show bounded table row counts and index names for an app's store. Name eid for bounded physical identity, tombstone and component-table presence, without component values. Name since and until to count deletions in that time window by minute, reading at most 1,000 graves; repeat with the returned next as after until next is null, adding the page counts. Name seq to dry-run one held write and report phase durations and bundle count: a write store_writes lists as interrupted, unreviewed or failed, never an applied one. Only an owner can use this tool; platform admins can call admin_store_inspect with the same arguments. Use app_list() to find the space. Set app to an active app slug in app_list(space: '<space slug>'), or use an eid from that space's trash list to inspect a retained store without restoring it. A bare Store's direct /inspect route needs no app argument because the request already targets the Store. A dry run with seq needs the app running; omit seq to inspect it while trashed. The dry run rolls back every graph batch; this tool never retries or applies the write.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string",
+          "description": "the app in this space, using its slug from app_list(space: '<space slug>') or its eid from that list's trash. A bare Store's direct /inspect needs no app."
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991,
+          "description": "a held write to dry-run, by its seq from store_writes"
+        },
+        "eid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "description": "an entity whose presence to report, by its eid"
+        },
+        "since": {
+          "type": "string",
+          "format": "date-time",
+          "description": "where the window of deletions to count starts"
+        },
+        "until": {
+          "type": "string",
+          "format": "date-time",
+          "description": "where the window of deletions to count ends"
+        },
+        "after": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "the next a previous page of the window returned"
+        }
+      },
+      "required": [
+        "app"
+      ]
+    },
+    "admin_store_inspect": {
+      "tool": true,
+      "readOnly": true,
+      "title": "Inspect a store as platform admin",
+      "step": {
+        "doing": "Checking how much an app holds…",
+        "done": "Checked how much an app holds",
+        "icon": "look"
+      },
+      "description": "Platform-admin only. If you own the space but are not a platform admin, use store_inspect with the same arguments. Inspect bounded table row counts and index names for an app store in any space. Use space and an app slug, or the eid of a retained app. Name eid to inspect physical row presence, since and until to count deletions, or seq to dry-run a held write.",
+      "surfaces": [
+        "mcp"
+      ],
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string",
+          "description": "the app in this space, using its slug from app_list(space: '<space slug>') or its eid from that list's trash. A bare Store's direct /inspect needs no app."
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991,
+          "description": "a held write to dry-run, by its seq from store_writes"
+        },
+        "eid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "description": "an entity whose presence to report, by its eid"
+        },
+        "since": {
+          "type": "string",
+          "format": "date-time",
+          "description": "where the window of deletions to count starts"
+        },
+        "until": {
+          "type": "string",
+          "format": "date-time",
+          "description": "where the window of deletions to count ends"
+        },
+        "after": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "the next a previous page of the window returned"
+        }
+      },
+      "required": [
+        "app"
+      ]
+    },
+    "store_writes": {
+      "tool": true,
+      "readOnly": true,
+      "title": "Inspect kept store writes",
+      "step": {
+        "doing": "Looking at recent changes to %{app}…",
+        "done": "Looked at recent changes to %{app}",
+        "icon": "look"
+      },
+      "description": "List writes the named app's store still holds, including interrupted writes that a storage reset stopped. Name seq to inspect one write's original body and final outcome. Set recent to list the newest 100 writes, including applied writes, with a kernel flag but never request headers. Only an owner can inspect these private writes; connect with that owner's account. Send the space slug and active app slug from app_list(), or a trash eid from app_list(space)'s trash list to inspect retained writes without restoring the app. A store handle is not an app id. Nothing is retried.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string",
+          "description": "the app slug listed by app_list(space: '<space slug>'), or the eid from its trash to inspect a retained store without restoring it"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991,
+          "description": "one write to inspect, by its seq"
+        },
+        "recent": {
+          "type": "boolean",
+          "description": "list the newest 100 writes, applied ones included"
+        }
+      },
+      "required": [
+        "app"
+      ]
+    },
+    "store_retry": {
+      "tool": true,
+      "destructive": false,
+      "title": "Retry an interrupted store write",
+      "step": {
+        "doing": "Trying a change to %{app} again…",
+        "done": "Tried a change to %{app} again",
+        "icon": "run"
+      },
+      "description": "Explicitly retry one interrupted or unreviewed write by its seq, after inspecting its body and fixing the cause of interruption. Only the space owner can retry. The store keeps the original body, idempotency key, and full final outcome together with the graph batch. A reset may interrupt it again.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991,
+          "description": "the write to retry, by its seq from store_writes"
+        }
+      },
+      "required": [
+        "app",
+        "seq"
+      ]
+    },
+    "store_effect_retry": {
+      "tool": true,
+      "destructive": false,
+      "title": "Retry an app store's failed effect runs",
+      "step": {
+        "doing": "Retrying the background work of %{app}…",
+        "done": "Retried the background work of %{app}",
+        "icon": "run"
+      },
+      "description": "Put an app store's failed effect runs back to pending with a fresh attempt allowance, after fixing what failed them, so the store works them again: a document's extraction, an upload's deletion, a builder's install. Takes a handler name, such as document_extract, for all its failed runs, or one run's id. Only an owner can retry. A run that fails again is left failed again.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string"
+        },
+        "of": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a handler name (all its failed runs) or one run's id"
+        }
+      },
+      "required": [
+        "app",
+        "of"
+      ]
     }
   }
 }

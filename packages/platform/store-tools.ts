@@ -1,12 +1,14 @@
 // The tools that work on whole stores. `store_attach` (./attached.ts, D-469)
 // attaches one app to another app's store, writing the `uses` link the serving
-// path reads; `store_merge` is ./store-merge-tool.ts.
+// path reads; `store_merge` is ./store-merge-tool.ts, and the tools that inspect
+// a store and retry what it left undone are ./store-log-tools.ts.
 import { link, unlink } from '@yaks/edge'
 import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
 import { USES } from '@yaks/connections/identity'
 import { refuse, text } from '@yaks/tools/arguments'
 import { addressOf, bindingOf, comp, held } from './attached.ts'
+import { logRuns } from './store-log-tools.ts'
 import { merged } from './store-merge-tool.ts'
 import { type Reaching, saying } from './tool-reach.ts'
 
@@ -52,4 +54,5 @@ export let runs = (_host: unknown, { reach }: Reaching): Runs => ({
   },
 
   store_merge: merged(reach),
+  ...logRuns(reach),
 })

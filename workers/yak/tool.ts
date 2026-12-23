@@ -12,6 +12,7 @@
 //
 // Nothing here decides anything a caller could not decide for themselves; it
 // is the vocabulary a row is written in.
+import { below, owner } from '@yaks/platform/tool-reach'
 import type { Security } from '@yaks/mcp'
 import { edits, type Level, mode, writes } from '@yaks/member'
 import { appCodes, appStanding } from '@yaks/platform/app-authority'
@@ -286,8 +287,9 @@ export type Tool = {
   // space-scoped tool meets in the directory never reaches it. A credential
   // narrowed to one space is refused it (`accounted`).
   account?: boolean
-  /** A connector tool outside the Operator's delegated tool roster. */
-  connectorOnly?: boolean
+  // Where it is offered (@yaks/vocab `ToolDefinition`). One that names its
+  // surfaces is outside the Operator's roster.
+  surfaces?: ('cli' | 'mcp')[]
   // The least role in its space a call needs: `owner`, `editor`, `viewer`;
   // or `self`, what only the person may do, for themselves (mail as them, a
   // terminal signed in as them). Admitting the caller refuses a seat below it
@@ -961,16 +963,6 @@ let callerIn = async (
   return who
 }
 
-// The refusal of a seat below what a call needs.
-let below = (space: Space, need: Role) =>
-  refuse(
-    'access',
-    need == 'owner'
-      ? `not an owner of ${space.slug} — ask an owner to make this call, ` +
-        'or reconnect with your owner account if you own the space.'
-      : `not a writer of ${space.slug}`,
-  )
-
 export let spaceRestoreHint = (slug: string, canRestore: boolean) =>
   canRestore
     ? `space_restore(space: '${slug}') brings it back`
@@ -1159,12 +1151,6 @@ let admitted = (ctx: Ctx, space: Space, who: Who, apps?: App[] | null) => {
 // refused; reading one still answers (app_list says what is in it).
 export let inSpace = (ctx: Ctx, args: Args, write = false, over = false) =>
   seated(ctx, args, write, over, false)
-
-/** The caller, refused unless they own the space. */
-export let owner = <T extends { space: Space; who: Who }>(it: T) => {
-  if (it.who.role != 'owner') throw below(it.space, 'owner')
-  return it
-}
 
 /** The caller writing in a space they own. */
 export let owns = async (ctx: Ctx, args: Args) =>

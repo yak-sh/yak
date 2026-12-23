@@ -6,6 +6,8 @@ import type { Comp, Graph } from '@yaks/graph'
 import type { Door } from '@yaks/durable-object/door'
 import type { Objects, Put } from '@yaks/blob'
 import type { File, Upload, UploadName } from '@yaks/blob/upload'
+import { refuse } from '@yaks/tools/arguments'
+import type { CallError } from '@yaks/tools/errors'
 import type { Who } from './caller.ts'
 import type { UploadTicket } from './connector-upload.ts'
 import type { App, Space } from './directory-types.ts'
@@ -67,8 +69,11 @@ export type Reach = {
   /** the host's own directory, read and written as the platform: rows every
    * space shares, which no caller's seat decides */
   directory: Pick<Meta, 'query' | 'apply'>
-  /** the app `space` and `app` name; `write` asks for a writer's seat */
-  app: (args: Comp, write?: boolean) => Promise<AppAt>
+  /** whether the caller is the platform's admin */
+  admin: () => Promise<boolean>
+  /** the app `space` and `app` name; `write` asks for a writer's seat, and
+   * `over` lets the platform's admin in as its owner */
+  app: (args: Comp, write?: boolean, over?: boolean) => Promise<AppAt>
   /** an app as {@link Reach.app} answers it, open to its guests too: for a
    * tool that works on its data alone */
   rows: (args: Comp, write?: boolean) => Promise<AppAt>
@@ -81,7 +86,7 @@ export type Reach = {
   /** the directory, written as a caller this reach admitted */
   directoryAs: (who: Who) => Pick<Meta, 'query' | 'apply'>
   /** an app as {@link Reach.app} answers it, one in the trash included */
-  retained: (args: Comp) => Promise<AppAt>
+  retained: (args: Comp, over?: boolean) => Promise<AppAt>
   /** the app a slug names in a space already admitted to */
   appIn: (space: Space, slug: string) => Promise<App | null>
   /** every app of a space already admitted to, the trash's included */
@@ -103,5 +108,21 @@ export type Reach = {
 
 /** The options a plugin's `./tools` is given where a host lends a reach. */
 export type Reaching = { reach: Reach }
+
+/** The refusal of a seat below what a call needs. */
+export let below = (space: Space, need: Who['role']): CallError =>
+  refuse(
+    'access',
+    need == 'owner'
+      ? `not an owner of ${space.slug} — ask an owner to make this call, ` +
+        'or reconnect with your owner account if you own the space.'
+      : `not a writer of ${space.slug}`,
+  )
+
+/** The caller, refused unless they own the space. */
+export let owner = <T extends { space: Space; who: Who }>(it: T): T => {
+  if (it.who.role != 'owner') throw below(it.space, 'owner')
+  return it
+}
 
 export { saying } from '@yaks/tools/value'

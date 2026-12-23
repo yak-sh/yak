@@ -28,7 +28,8 @@ import {
   registryOf,
 } from './domains.ts'
 import { vouched } from './session.ts'
-import { type Ctx, inApp, inSpace, owner, owns } from './tool.ts'
+import { owner } from '@yaks/platform/tool-reach'
+import { type Ctx, inApp, inSpace, owns } from './tool.ts'
 
 /** The domain tools' reach, as the caller of `ctx`. */
 export let domainReach = (ctx: Ctx): Reach<Space, App, Custom, Hostname> => ({

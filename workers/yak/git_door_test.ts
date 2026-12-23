@@ -57,7 +57,7 @@ import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { PLATFORM_OBJECT } from '@yaks/platform/door'
 import { storeOf } from './speaks.ts'
-import { retryEffects } from './write-log.ts'
+import { retryEffects } from '@yaks/platform/write-log'
 import { unpack } from '../../packages/git/unpack.ts'
 
 let ADA = 'a0000000-0000-4000-8000-0000000000ad'

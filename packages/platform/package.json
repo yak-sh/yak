@@ -436,6 +436,8 @@
     "./reseed": "./reseed.ts",
     "./parts": "./parts.ts",
     "./store-merge": "./store-merge.ts",
+    "./store-inspect": "./store-inspect.ts",
+    "./write-log": "./write-log.ts",
     "./page-links": "./page-links.ts",
     "./facebook": "./facebook.ts",
     "./asset-bytes": "./asset-bytes.ts",

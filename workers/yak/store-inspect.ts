@@ -1,12 +1,6 @@
-// Owner-only inspection of one Store's physical size and a kept write's dry
-// run cost. The Store answers counts and timings; no rows or SQL cross here.
+// What a Store answers its inspection from (@yaks/platform/store-inspect asks
+// it): counts and timings, never rows or SQL.
 
-import type {
-  Deletions,
-  DeletionWindow,
-  Identity,
-  StoreSize,
-} from '@yaks/sqlite'
 import {
   bindStorage,
   deletions,
@@ -17,28 +11,9 @@ import {
 import { mainTables } from '@yaks/sqlite/physical'
 import type { Driver } from '@yaks/sql'
 import type { Event } from '@yaks/trace'
-import type { Door } from '@yaks/durable-object/door'
-import type { Version } from '@yaks/platform/running'
-import { KERNEL } from '@yaks/platform/meta'
+import type { Inspection } from '@yaks/platform/store-inspect'
 import { KV, shapeOf, slotsOf } from './store-schema.ts'
-import { rejected } from '@yaks/tools/arguments'
 import { versions } from '@yaks/platform/config'
-
-export type Inspection = {
-  physical?: StoreSize
-  state?: 'empty' | 'never_loaded' | 'trashed'
-  /** The Worker version the store runs. */
-  running?: { version: Version | null }
-  identity?: Identity
-  deletions?: Deletions
-  dryRun?: {
-    seq: number
-    status: number
-    bundles: number | null
-    ms: number
-    phases: Record<string, number>
-  }
-}
 
 /** An unopened Store reads its layout from the declarations it already holds. */
 export let retained = (
@@ -97,30 +72,4 @@ export let phases = (spans: readonly Event[]): Record<string, number> => {
     out[span.name] = (out[span.name] ?? 0) + span.duration!
   }
   return out
-}
-
-export let inspect = async (
-  store: Door,
-  options: { seq?: number; eid?: string; deletions?: DeletionWindow } = {},
-): Promise<Inspection> => {
-  let { seq, eid, deletions } = options
-  let query = new URLSearchParams()
-  if (seq != null) query.set('seq', String(seq))
-  if (eid != null) query.set('eid', eid)
-  if (deletions) {
-    query.set('since', deletions.since)
-    query.set('until', deletions.until)
-    if (deletions.after != null) query.set('after', String(deletions.after))
-    if (deletions.eids) query.set('eids', '1')
-  }
-  return await store.consume(
-    `/inspect?${query}`,
-    async (r) => {
-      let result = await r.json() as Inspection & { message?: string }
-      if (!r.ok) throw rejected(r.status, result.message ?? '')
-      return result
-    },
-    {},
-    KERNEL,
-  )
 }
