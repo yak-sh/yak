@@ -376,13 +376,15 @@ refusing it would only make the model retry with another guess.
 
 ### File arguments
 
-An argument with `"format": "file"` takes a file from the space's Operator: a
-file someone attached in a conversation with it, or one `browser_act` downloaded
-from a website. The caller sends its attachment id, as the conversation names it
-(`attachment <id>`), or `{"attachment": "<id>", "name": "receipt.pdf"}` to give
-the name it is kept under. yaks.app keeps the bytes among the app's uploads as
-the caller, the same write `POST ./api/blob` makes, so the app's upload floor
-and the types its `blob` accepts still hold, and hands the command the upload:
+An argument with `"format": "file"` takes one of the caller's own files from the
+space's Operator: one they attached in a conversation with it, or one
+`browser_act` downloaded for them from a website. Another member's file is
+refused as missing. The caller sends its attachment id, as the conversation
+names it (`attachment <id>`), or `{"attachment": "<id>", "name": "receipt.pdf"}`
+to give the name it is kept under. yaks.app keeps the bytes among the app's
+uploads as the caller, the same write `POST ./api/blob` makes, so the app's
+upload floor and the types its `blob` accepts still hold, and hands the command
+the upload:
 
     { "url": "./api/blob/<sha>/<eid>", "sha": "<sha>", "name": "receipt.pdf",
       "type": "application/pdf", "size": 48213 }
@@ -390,7 +392,7 @@ and the types its `blob` accepts still hold, and hands the command the upload:
 An argument declared `{"type": "string", "format": "file"}` is handed the `url`
 alone, which an `apply` template can keep on a row. A `worker` command reads the
 bytes with `env.STORE.fetch(url.replace('./api/', ''))`. Only a member of the
-space hands its attachments to an app, so an Operator, an agent and a scheduled
+space hands an attachment to its apps, so an Operator, an agent and a scheduled
 Operator run can, and a guest of one app cannot:
 
     "receipt_add": {
