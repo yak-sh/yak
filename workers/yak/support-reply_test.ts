@@ -6,6 +6,7 @@ import { line } from '@yaks/query'
 import { equal, ok, test } from '@yaks/testing'
 import type { Item, Request } from '@yaks/model'
 import { platform } from './directory-rows-probe.ts'
+import { builderOf, SPACE } from './build-door.ts'
 import { directoryOf } from './directory.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
 import { receive } from './operator-channels.ts'
@@ -119,11 +120,59 @@ test('an outcome starts a turn that may tell them, kept once', async () => {
   equal(asked.length, before + 1)
   ok(JSON.stringify(asked.at(-1)!.items).includes('It is done.'))
   equal(await posted('It is done.'), [])
+  // Its input is the conversation's own: no row stands outside it for
+  // another member to read.
+  equal(
+    await store.g.read(line`.operator_request.channel=support`),
+    [],
+  )
+  let told = (await store.g.read(
+    line`.entry.session=${root}&.channel.name=support&!notice&*`,
+  ))[0] as Record<string, Record<string, unknown>>
+  equal([told.intake.item, !!told.system, !!told.heard], [
+    undefined,
+    true,
+    false,
+  ])
+})
+
+test("an app owner's answer to a visitor steers the turn it starts", async () => {
+  let eid = crypto.randomUUID()
+  let took = await builderOf(env, space)(() =>
+    new Request('https://builder/operator/support', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-yak-kernel': '1',
+        [SPACE]: space,
+      },
+      body: JSON.stringify({
+        person,
+        session: root,
+        answer: {
+          eid,
+          body: 'The owner says yes.',
+          turn: true,
+          hearsay: true,
+          by: null,
+          via: null,
+        },
+      }),
+    })
+  )
+  equal(await took.json(), { session: root })
+  await service.drain()
+  let inputs = await store.g.read(
+    line`.entry.session=${root}&.channel.name=support&.heard&*`,
+  )
+  equal(inputs.length, 1)
+  ok(JSON.stringify(inputs[0].content).includes('The owner says yes.'))
 })
 
 test("somebody else's conversation never takes it", async () => {
   let other = crypto.randomUUID()
   let took = await heard(
+    env,
     store,
     {
       person: other,
@@ -138,7 +187,7 @@ test("somebody else's conversation never takes it", async () => {
       },
     },
     space,
-    () => undefined,
+    () => Promise.reject(new Error('a note starts no Operator')),
   )
   equal(took.session, null)
   equal(

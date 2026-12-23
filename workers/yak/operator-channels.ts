@@ -493,11 +493,6 @@ export let told = (
   })
 }
 
-/** The channels whose doors take their words in themselves ({@link hear}):
- * email and each chat platform (chat.ts); the rest keep a request that
- * `operator_receive` takes in, until each moves. */
-export let TAKING = new Set(['email', ...PLATFORMS.keys()])
-
 /** The channel another person's conversation is woken on by a note one of
  * the Operator's sessions sent it (operator-send.ts). */
 export let THREAD = 'thread'
@@ -511,6 +506,12 @@ export let PAGE = 'page'
 /** The channel an answer to feedback comes on (support-reply.ts): words for
  * the Operator, never drawn to its person (operator-draw.ts). */
 export let SUPPORT_CHANNEL = 'support'
+
+/** The channels a person's words come by whose doors take them in themselves
+ * ({@link hear}): email and each chat platform (chat.ts). An answer to
+ * feedback is taken in at its own door too (support-reply.ts); the rest keep
+ * a request that `operator_receive` takes in, until each moves. */
+export let TAKING = new Set(['email', ...PLATFORMS.keys()])
 
 /** What the Operator is told of an answer, before the answer itself. */
 export let ANSWERED =
@@ -721,7 +722,11 @@ export let speakersOf =
  * again, they write nothing (`fresh` false).
  * Words that could not be taken in keep why on the item, and their channel
  * answers what the person reads: a refusal written for them, else
- * {@link TROUBLE}. The person is the door's to have checked.
+ * {@link TROUBLE}. The platform's own words (`SYSTEM_CHANNELS`) are held by
+ * whoever carries them, so no item is kept: until its input named it, nobody
+ * would own it and every member could read it. What stopped them is thrown, for
+ * them to be given again. Words that may be someone else's (`heard` on the
+ * item) steer their turn. The person is the door's to have checked.
  */
 export let hear = async (
   operator: Pick<Operator, 'store' | 'listening'>,
@@ -741,8 +746,9 @@ export let hear = async (
   if (!text.trim() && !files.length) {
     throw refuse('arguments', 'Say what you want done or attach a document.')
   }
-  await g.apply([item], { trusted: true })
   let { channel } = request
+  let system = SYSTEM_CHANNELS.has(channel)
+  if (!system) await g.apply([item], { trusted: true })
   try {
     let framed = async () => {
       let [who, [about]] = await Promise.all([
@@ -762,6 +768,7 @@ export let hear = async (
         { person: request.person, administrative: request.administrative },
         space,
         {
+          channel,
           ...request.model ? { model: request.model } : {},
           ...request.provider ? { provider: request.provider } : {},
         },
@@ -772,12 +779,13 @@ export let hear = async (
       session: open.session,
       body: text,
       source: '',
-      by: SYSTEM_CHANNELS.has(channel) ? space.eid : writerOf(request),
-      item: id,
+      by: system ? space.eid : writerOf(request),
+      ...system ? { id } : { item: id },
       ...from ? { from } : {},
       channel: channelOf(channel, framing),
       files: files.map(attachedOf),
-      system: SYSTEM_CHANNELS.has(channel),
+      system,
+      ...item.heard ? { with: { heard: {} } } : {},
     }
     let { fresh } = await open.give(words, {
       files,
@@ -792,7 +800,7 @@ export let hear = async (
     })
     return { fresh, session: open.session }
   } catch (error) {
-    if ((error as { retry?: unknown })?.retry) throw error
+    if (system || (error as { retry?: unknown })?.retry) throw error
     caught(error, { request: 'operator intake', channel, space: space.slug })
     // The person reads a refusal written for them (a spent budget, a file it
     // cannot read), and anything else in plain words; the error itself is

@@ -244,6 +244,18 @@ export let operatorService = (
           String(args.reader),
         ) ?? new Response(null, { status: 404 })
       }
+      if (path == '/operator/support') {
+        let { heard } = await import('./support-reply.ts')
+        return Response.json(
+          await heard(
+            env,
+            store,
+            await req.json(),
+            held.space,
+            () => Promise.resolve(operator),
+          ),
+        )
+      }
       return operatorReply(
         operator,
         held.space,

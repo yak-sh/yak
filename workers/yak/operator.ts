@@ -3015,7 +3015,7 @@ export let operating = (
     let mark = direct?.mark ?? reply.mark
     if (!mark) return
     let task = await taskOf(store, session)
-    let space = (await workingOf(store, session))?.space
+    let { space, person } = await workingOf(store, session) ?? {}
     let words = direct ? [direct.input] : reply.given
     let given = new Set(words.map((b) => b.entity.eid))
     let givenRequests = new Set(words.flatMap((b) => {
@@ -3136,6 +3136,7 @@ export let operating = (
     let ids = [
       ...receipt ? [receipt.entity.eid] : [],
       ...comment ? [comment] : [],
+      derivedEid('operator-stopped|' + mark.entity.eid),
       ...answers.map((b) => b.entity.eid),
       ...sent.filter((b) => b.deliver).map((b) => b.entity.eid),
     ]
@@ -3150,21 +3151,18 @@ export let operating = (
     // A run whose answer alerts nobody (operator-channels.ts `UNTOLD`) and
     // that could not finish leaves a line in its conversation, which its next
     // turn reads. A fork's end is told by its receipt.
-    let stopped = reply.broke && space && !receipt
-      ? requests.filter((r) =>
-        UNTOLD.has(String(comp(r, 'operator_request')?.channel))
-      ).slice(-1).map((r) =>
-        waits(
-          derivedEid('operator-stopped|' + mark.entity.eid),
-          session,
-          space,
-          {
-            to: String(comp(r, 'operator_request')!.person),
-            words:
-              'A problem on yaks.app stopped this work before it finished. yaks.app has the report, and the work starts again once the problem is fixed.',
-          },
-        )
-      )
+    let untold = words.some((b) => UNTOLD.has(cameBy(b).name ?? ''))
+    let stopped = reply.broke && space && person && !receipt && untold
+      ? [waits(
+        derivedEid('operator-stopped|' + mark.entity.eid),
+        session,
+        space,
+        {
+          to: person,
+          words:
+            'A problem on yaks.app stopped this work before it finished. yaks.app has the report, and the work starts again once the problem is fixed.',
+        },
+      )]
       : []
     let handoffs = space
       ? requests.filter((r) => comp(r, 'operator_request')?.channel == HANDOFF)

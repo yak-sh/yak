@@ -12,7 +12,13 @@ import { platform } from './testing.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
 import { operating } from './operator.ts'
-import { breakTask, handleChannels, receive } from './operator-channels.ts'
+import {
+  breakTask,
+  handleChannels,
+  hear,
+  receive,
+  SUPPORT_CHANNEL,
+} from './operator-channels.ts'
 import { rerun } from './operator-rerun.ts'
 import { conversationOf } from './operator-host.ts'
 import { within } from '@yaks/workerd/defects'
@@ -221,4 +227,58 @@ test("a turn that threw is filed under its conversation, even with a refusal's s
     await drain(store)
   })
   assertEquals(await stalled(), [])
+})
+
+test('a conversation whose words came by a channel that keeps no request is taken up again', async () => {
+  let dir = directoryOf(p.env.STORE)
+  let person = crypto.randomUUID()
+  await dir.apply({
+    entities: [
+      { entity: { eid: person }, person: {}, doc: { title: 'Bea' } },
+      {
+        entity: { eid: crypto.randomUUID() },
+        member: { person, space, role: 'editor' },
+      },
+    ],
+  }, { 'x-yak-person': owner, 'x-yak-role': 'owner' })
+  let at = (await dir.at(space))!
+  broken = true
+  await run(async () => {
+    await hear(
+      operator,
+      p.env,
+      at,
+      { space, person, channel: SUPPORT_CHANNEL },
+      'Your report is fixed.',
+      { entity: { eid: crypto.randomUUID() } },
+    )
+    await drain(store)
+  })
+  let [stopped] = await stalled()
+  let lines = await store.g.read(
+    q`.entry.session=${stopped.session} .notice .content .fields=content.body`,
+  )
+  assertEquals(
+    lines.filter((b) =>
+      String((b.content as Comp).body).includes('stopped this work')
+    ).length,
+    1,
+  )
+  broken = false
+  let made = await run(async () => {
+    let made = await rerun(store, space, {
+      faults: [stopped.fault],
+      bug: 'support',
+      said,
+    })
+    await drain(store)
+    return made
+  })
+  let [row] = await store.g.get(made)
+  let request = row.operator_request as Comp
+  assertEquals([request.person, request.session, await stalled()], [
+    person,
+    stopped.session,
+    [],
+  ])
 })

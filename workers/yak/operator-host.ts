@@ -52,7 +52,6 @@ import { refuse } from '@yaks/tools/arguments'
 import { remove } from '@yaks/platform/operator-remove'
 import { settle, waitingFor } from '@yaks/platform/operator-settle'
 import { draftEid } from '@yaks/draft'
-import type { Carried } from './support-reply.ts'
 import { effectInvocation } from '@yaks/effects'
 import { derivedEid } from '@yaks/graph/identity'
 import { signed } from '@yaks/graph/provenance'
@@ -2667,14 +2666,6 @@ export let operatorReply = async (
   let { store } = operator
   let proposal = await proposalIntake(operator, space, path, args, armed)
   if (proposal) return proposal
-  // An answer to feedback someone here filed (support-reply.ts), for their
-  // Operator.
-  if (path == '/operator/support') {
-    let { heard } = await import('./support-reply.ts')
-    return Response.json(
-      await heard(store, args as unknown as Carried, space, armed),
-    )
-  }
   // A walkthrough the home page shows (walkthrough.ts).
   if (path == WALKTHROUGH) {
     return Response.json({

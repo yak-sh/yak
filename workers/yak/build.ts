@@ -542,6 +542,21 @@ export class Builder extends Durable {
             await this.#arming
             return Response.json({ ok: true })
           }
+          // An answer to feedback someone here filed, for their Operator
+          // (support-reply.ts).
+          if (url.pathname == '/operator/support') {
+            let { heard } = await import('./support-reply.ts')
+            let { store } = await this.#stored()
+            let took = await heard(
+              this.#env,
+              store,
+              await request.json(),
+              space,
+              () => this.#work(),
+            )
+            await this.#arming
+            return Response.json(took)
+          }
           // A letter yaks.app owes a person, written by the space's Operator
           // (mail.ts `owe`).
           if (url.pathname == '/operator/write') {

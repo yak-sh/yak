@@ -50,17 +50,22 @@ export let rerun = async (
   for (let { entity: { eid: session } } of stalled) {
     let id = derivedEid(`operator-rerun|${bug}|${session}`)
     let top = await topOf(store.g, session)
-    // Whose words it carried on, as its newest request says, and the task
-    // it works on, where it has one.
-    let [[had], [newest], [link], lines] = await Promise.all([
+    // Whose words it carried on, as its newest request says, or the
+    // conversation where each came by a channel that keeps none
+    // (operator-channels.ts `TAKING`), and the task it works on, where it has
+    // one.
+    let [[had], [newest], [held], [link], lines] = await Promise.all([
       store.g.get([id]),
       store.g.read(
         q`.operator_request.session=${top} .order=-created.at .limit=1 .fields=operator_request`,
       ),
+      store.g.get([top], ['operator_session']),
       store.g.read(q`.contains .edge.to=${top}`),
       transcript(store.g, session),
     ])
-    let asked = newest?.operator_request as Request | undefined
+    let asked = (newest?.operator_request ?? held?.operator_session) as
+      | Request
+      | undefined
     let task = comp(link, 'edge')?.from
     if (!had && asked?.person && asked.space == space) {
       let repair = asked.channel == 'error'

@@ -41,6 +41,7 @@ import {
   type Thread,
 } from './support.ts'
 import type { OperatorStore } from '@yaks/platform/operator-store'
+import type { Operator } from './operator.ts'
 import { topOf } from '@yaks/session'
 import { rootAt } from '@yaks/platform/operator-root'
 
@@ -255,26 +256,34 @@ let conversation = async (store: Store, session: string, person: string) => {
 }
 
 /** The Builder's half: an answer starts a turn in the person's conversation,
- * or waits there as a line that starts none. */
+ * or waits there as a line that starts none. `work` is the Operator, asked for
+ * only to start a turn. */
 export let heard = async (
+  env: Env,
   store: Store,
   c: Carried,
   space: string,
-  armed: () => Promise<void> | undefined,
+  work: () => Promise<Pick<Operator, 'store' | 'listening'>>,
 ): Promise<{ session: string | null }> => {
   let filed = c.session ? await conversation(store, c.session, c.person) : null
   let a = c.answer
-  let { ANSWERED, receive, SUPPORT_CHANNEL } = await import(
+  let { ANSWERED, hear, SUPPORT_CHANNEL } = await import(
     './operator-channels.ts'
   )
   if (a.turn) {
-    await receive(
-      store,
+    let at = await directoryOf(env.STORE).at(space)
+    if (!at || at.trashed) return { session: filed }
+    await hear(
+      await work(),
+      env,
+      at,
       { space, person: c.person, channel: SUPPORT_CHANNEL },
       a.body,
-      { id: derivedEid(`support-answer|${a.eid}`), heard: a.hearsay },
+      {
+        entity: { eid: derivedEid(`support-answer|${a.eid}`) },
+        ...a.hearsay ? { heard: {} } : {},
+      },
     )
-    await armed()
     return { session: filed }
   }
   let root = filed ?? await rootAt(store, space, c.person)
