@@ -1,7 +1,9 @@
 // An upload's text read on this machine, with no model: text and web pages as
 // they stand, and the text a PDF already holds (PDFium). A format or a scan
 // that needs more is left unread, with the reason on the upload.
+import { createRequire } from 'node:module'
 import { gathered } from '@yaks/blob/stream'
+import * as disk from '@yaks/file/io'
 import { parseDocument } from '@yaks/html/parse'
 import { converted } from './document-convert.ts'
 import { type Converter, UnreadableDocument } from './document-index.ts'
@@ -39,10 +41,18 @@ let markdown = async (name: string, file: Response) => {
   }
 }
 
+// PDFium, handed its WebAssembly from disk: left to find its own, it takes a
+// process with a `window` global for a browser and refuses to start.
+let engine = async () => {
+  let { PDFiumLibrary } = await import('@hyzyla/pdfium')
+  let at = createRequire(import.meta.url).resolve('@hyzyla/pdfium/pdfium.wasm')
+  let wasmBinary = new Uint8Array(await disk.readFile(at)).buffer
+  return await PDFiumLibrary.init({ wasmBinary })
+}
+
 /** The text of each page of a PDF, as the file holds it. */
 let pagesOf = async (bytes: Uint8Array): Promise<string[]> => {
-  let { PDFiumLibrary } = await import('@hyzyla/pdfium')
-  let library = await PDFiumLibrary.init()
+  let library = await engine()
   try {
     let doc = await library.loadDocument(bytes).catch((e) => {
       throw new UnreadableDocument('PDF extraction failed: ' + e.message)
