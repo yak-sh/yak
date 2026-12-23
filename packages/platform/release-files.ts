@@ -1,6 +1,8 @@
 // A release names immutable bytes already stored: its index maps each path to
 // the bytes' content address (@yaks/platform/versions `addressed`), and a deploy writes
 // that index, beside what its compile made, before the app row selects it.
+import type { Space } from './directory-types.ts'
+import type { App } from './directory-types.ts'
 import {
   gathered,
   type Objects,
@@ -22,7 +24,13 @@ import {
 } from './fingerprint.ts'
 import { type Hashed, ownAddress } from './hashed.ts'
 import { rootOf, script, type Serving, serving } from './files.ts'
-import { RECORD as PREVIEW_RECORD } from './preview.ts'
+import {
+  type Drafting,
+  linkFor,
+  RECORD as PREVIEW_RECORD,
+  starting,
+  stateOf,
+} from './preview.ts'
 import { elapsed } from '@yaks/workerd/hops'
 import { addressed, BUILT, type Files, own, SHA } from './versions.ts'
 import {
@@ -703,4 +711,29 @@ export let staged = (
     return { files: manifest(), index }
   }
   return { files: view, manifest, finish }
+}
+
+/**
+ * A release of a draft's files, starting from what the draft's preview built
+ * of exactly those files: its compiled pages, worker and compile cache, and
+ * the lock it compiled with where the release has the draft's manifest and
+ * lock, named by the shas already stored, so the release's compile finds them
+ * current and asks the compiler nothing. Where the preview has not finished
+ * building these files, the release starts from `files` alone and compiles as
+ * it would. `built` is the preview state's index, whose texts and checks of
+ * the same bytes the release takes (`staged`).
+ */
+export let fromPreview = async (
+  raw: Objects,
+  space: Pick<Space, 'store'>,
+  app: App,
+  of: Drafting,
+  drafted: Files,
+  files: Files,
+): Promise<{ files: Files; built: Index | null }> => {
+  let built = await atRelease(
+    raw,
+    stateOf(space.store, app.eid, linkFor(app, of), drafted),
+  )
+  return { files: starting(files, built && filesOf(built), drafted), built }
 }

@@ -28,6 +28,9 @@ import { turnKeywords } from '@yaks/provenance/turn'
 import type { Computed } from '@yaks/match'
 import { EXAMPLE } from './manifest.ts'
 
+/** A document that declares its words, though it may declare none. */
+export type Defined = VocabDoc & { $defs: Record<string, PropSchema> }
+
 /** The keyword vocabularies the stores have always understood. */
 export let appKeywords: Keywords[] = [
   blobKeywords,
@@ -47,7 +50,8 @@ export let packagesOf = (doc: VocabDoc): string[] =>
   Array.isArray(doc.packages) ? doc.packages : []
 
 // The names an app's own manifest declares, which no dependency lends again.
-export let declares = (doc: VocabDoc) =>
+/** The names a manifest declares itself, less those it only extends. */
+export let declares = (doc: VocabDoc): string[] =>
   Object.entries(doc.$defs ?? {}).filter(([, s]) => s?.extends !== true)
     .map(([name]) => name)
 export let appDerived = (vocab: Vocab, reading: Derived = {}): Derived => ({
@@ -60,12 +64,12 @@ export let appComputed = (vocab: Vocab): Computed =>
   vocab.prop('authorship', 'writers') ? written : {}
 
 // The names a manifest's $defs take, save its commands and its lens steps.
-export let words = (doc: VocabDoc) =>
+export let words = (doc: VocabDoc): [string, PropSchema][] =>
   Object.entries(doc.$defs ?? {}).filter(([, e]) =>
     e?.tool !== true && e?.lens !== true
   )
 // Its components: those names, save its rules and its effects.
-export let components = (doc: VocabDoc) =>
+export let components = (doc: VocabDoc): [string, PropSchema][] =>
   words(doc).filter(([, e]) => e?.rule !== true && e?.effect !== true)
 
 export let componentsOf = (docs: VocabDoc[]): string[] =>
@@ -79,7 +83,11 @@ let OWN = 12
  * said when there are few enough to read at a glance. An app never deployed
  * (`released` false) holds none of its words yet, whatever its draft
  * declares: app_deploy installs them. */
-export let teach = (env: Host = {}, own?: string[], released = true) =>
+export let teach = (
+  env: Host = {},
+  own?: string[],
+  released = true,
+): string =>
   (released
     ? " — the app's vocab.json does not declare it" +
       (own && own.length <= OWN
@@ -223,7 +231,12 @@ export let grownBy = (
   lends: Record<string, PropSchema>,
   rows: (name: string, prop?: string) => number,
   retype: (name: string, prop: string, had: PropSchema) => void,
-) => {
+): {
+  was: Defined
+  added: string[]
+  retyped: string[]
+  dropped: string[]
+} => {
   let defs = { ...was.$defs }
   let added: string[] = [], retyped: string[] = [], dropped: string[] = []
   for (let [name, held] of Object.entries(defs)) {
@@ -317,7 +330,15 @@ let clashes = (
  * A manifest that says `local` keeps every word its own store's, homes or
  * none: nothing is borrowed, so nothing is grown or refused elsewhere.
  */
-export let homed = (next: VocabDoc, homes: Homes, apart = false) => {
+export let homed = (
+  next: VocabDoc,
+  homes: Homes,
+  apart = false,
+): {
+  mine: Defined
+  uses: Record<string, string>
+  grows: Record<string, Record<string, Record<string, PropSchema>>>
+} => {
   if (next.local) homes = {}
   let mine: Record<string, PropSchema> = {}
   let uses: Record<string, string> = {}
@@ -398,7 +419,7 @@ export let lending = async <D extends VocabDoc>(
  * What a deploy says about a word it uses from another app: where the
  * component lives, whether the caller is an agent, command or page.
  */
-export let livesIn = (uses: Record<string, string>) =>
+export let livesIn = (uses: Record<string, string>): string[] =>
   Object.entries(uses).map(([name, at]) => `uses: ${name} from ${at}`)
 
 /**

@@ -542,3 +542,35 @@ export let serving = (text: string): Serving => {
   if (Object.keys(assets).length) config.assets = assets
   return config
 }
+
+/** What a deploy says of the folder its app serves, if it serves one. */
+export let servesSaid = (dir?: string): string =>
+  dir
+    ? `\nserves ${dir}/ — its front page is ${dir}/index.html; ` +
+      'files outside it are source only, not on the web'
+    : ''
+
+/** The file, at the app's root. */
+export let NOTES: string = 'NOTES.md'
+
+let root = (path: string) => path.replace(/^\/+/, '')
+
+/**
+ * Why this write is refused, or '' when it is fine — the ceiling said with the
+ * number, so an agent that wrote too much knows by how much.
+ *
+ * ```ts
+ * tooLong('NOTES.md', 5000) // 'NOTES.md is 5000 bytes — 4096 at most (904 bytes over). …'
+ * ```
+ */
+export let tooLong = (path: string, n: number): string =>
+  root(path) == NOTES && n > NOTES_LIMIT
+    ? `${root(path)} is ${n} bytes — ${NOTES_LIMIT} at most (${
+      n - NOTES_LIMIT
+    } byte${
+      n == NOTES_LIMIT + 1 ? '' : 's'
+    } over). To store the full file as an upload, call app_upload for a ` +
+      'chat attachment or app_upload_link for local bytes, then PUT those ' +
+      'bytes to the returned URL with its Authorization header. ' +
+      "Keep the app's standing notes in NOTES.md."
+    : ''

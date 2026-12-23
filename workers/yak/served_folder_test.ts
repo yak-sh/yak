@@ -3,7 +3,8 @@
 // files.ts `whereIn`, `sourceOnly` and `servesSaid`.
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { test } from '@yaks/testing'
-import { servesSaid, sourceOnly, whereIn } from './files.ts'
+import { sourceOnly, whereIn } from './files.ts'
+import { servesSaid } from '@yaks/platform/files'
 
 let dist = { assets: { directory: 'dist' } }
 let at = 'https://ada.yaks.app/site/'

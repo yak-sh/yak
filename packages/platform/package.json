@@ -430,6 +430,7 @@
     "./app-graph": "./app-graph.ts",
     "./facets": "./facets.ts",
     "./manifest": "./manifest.ts",
+    "./kit-advice": "./kit-advice.ts",
     "./manifest-words": "./manifest-words.ts",
     "./released": "./released.ts",
     "./released-worker": "./released-worker.ts",

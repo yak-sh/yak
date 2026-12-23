@@ -21,6 +21,7 @@
 // ticket admits, which door a request goes to, where a state is kept and
 // what building it sets up again. This file does the reading and building
 // they name: the directory, the draft's rows, R2 and the dispatch namespace.
+import { kitSaid } from '@yaks/platform/kit-advice'
 import { stated } from './vocab.ts'
 import {
   ACCEPTED,
@@ -103,7 +104,6 @@ import { onHold } from './model-spend.ts'
 import { coldReadFiles, copyText } from '@yaks/platform/copy-files'
 import { copies } from './copy-files.ts'
 import { TOOLKIT } from '../../plugins/yaks-app/content.ts'
-import { handRolledIn } from '@yaks/platform/toolkit'
 import { type Odd, oddLines, onPage } from '@yaks/copy'
 import { ModelError } from '@yaks/model'
 import { firstFound, system, within as waitWithin } from '@yaks/fp'
@@ -118,7 +118,6 @@ import {
   filesOf,
   staged,
 } from '@yaks/platform/release-files'
-import type { Index } from '@yaks/platform/release-index'
 import { loaded, pinned } from '@yaks/platform/seed'
 import {
   admits,
@@ -156,13 +155,7 @@ import { type Args, type Ctx, inPreviewApp, reacquire } from './tool.ts'
 import { integerIn, refuse, rejected } from '@yaks/tools/arguments'
 import { CallError } from '@yaks/tools/errors'
 import { misfit, unheard } from '@yaks/graph/errors'
-import {
-  addressed,
-  type Files,
-  LOCK,
-  own,
-  type Version,
-} from '@yaks/platform/versions'
+import { addressed, LOCK, type Version } from '@yaks/platform/versions'
 import { digest } from '@yaks/graph/sha256'
 import { fromBase64 } from '@yaks/fp'
 import { blobPrefix } from './blob-key.ts'
@@ -446,31 +439,6 @@ let fingerprint = async (modules: Module[], config: unknown) =>
       modules.map(async (m) => [m.name, await digest(m.bytes)]),
     ),
   ]))
-
-/**
- * A release of a draft's files, starting from what the draft's preview built
- * of exactly those files: its compiled pages, worker and compile cache, and
- * the lock it compiled with where the release has the draft's manifest and
- * lock, named by the shas already stored, so the release's compile finds them
- * current and asks the compiler nothing. Where the preview has not finished
- * building these files, the release starts from `files` alone and compiles as
- * it would. `built` is the preview state's index, whose texts and checks of
- * the same bytes the release takes (release.ts `staged`).
- */
-export let fromPreview = async (
-  raw: Objects,
-  space: Pick<Space, 'store'>,
-  app: App,
-  of: AppDraft,
-  drafted: Files,
-  files: Files,
-): Promise<{ files: Files; built: Index | null }> => {
-  let built = await atRelease(
-    raw,
-    stateOf(space.store, app.eid, linkFor(app, of), drafted),
-  )
-  return { files: starting(files, built && filesOf(built), drafted), built }
-}
 
 /** The state of a draft's link before its last write, `previous`, and its
  * files: null where that write left the link's state as it was. A state's
@@ -1553,7 +1521,13 @@ let readings = (
   return {
     odd,
     kit: files.then(
-      (f) => kitSaid(Object.keys(f), (path) => copyText(raw, f, path), where),
+      (f) =>
+        kitSaid(
+          Object.keys(f),
+          (path) => copyText(raw, f, path),
+          TOOLKIT,
+          where,
+        ),
       (error) => {
         caught(error, where)
         return ''
@@ -1561,22 +1535,6 @@ let readings = (
     ),
   }
 }
-
-/** A line of an answer naming the kit parts that would draw the controls an
- * app's pages draw for themselves (@yaks/platform/toolkit `handRolled`), or
- * nothing. A read that fails is filed and says nothing. */
-export let kitSaid = (
-  paths: string[],
-  read: (path: string) => Promise<string>,
-  where: Record<string, string>,
-): Promise<string> =>
-  handRolledIn(own(paths), read, TOOLKIT).then(
-    (said) => said ? `\n${said}` : '',
-    (error) => {
-      caught(error, where)
-      return ''
-    },
-  )
 
 let oddSaid = (odd: Odd[]) =>
   odd.length

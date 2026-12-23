@@ -36,6 +36,7 @@
 // Bounded, because the notes are handed to every agent that reaches the app:
 // the file is refused over CAP at the write rather than truncated at the read
 // — half of what somebody wrote is worse than a pointer to all of it.
+import { NOTES } from '@yaks/platform/files'
 import { once } from '@yaks/fp'
 import { commandLine, signature } from '@yaks/platform/command-tools'
 import { NOTES_LIMIT as CAP } from '@yaks/platform/files'
@@ -62,29 +63,6 @@ import { background, caught } from '@yaks/workerd/defects'
 import type { Ctx } from './tools.ts'
 import { sharing } from '@yaks/workerd/shared'
 import { declarationsFor } from './declaration.ts'
-
-/** The file, at the app's root. */
-export let NOTES = 'NOTES.md'
-
-let root = (path: string) => path.replace(/^\/+/, '')
-
-/**
- * Why this write is refused, or '' when it is fine — the ceiling said with the
- * number, so an agent that wrote too much knows by how much.
- *
- * ```ts
- * tooLong('NOTES.md', 5000) // 'NOTES.md is 5000 bytes — 4096 at most (904 bytes over). …'
- * ```
- */
-export let tooLong = (path: string, n: number): string =>
-  root(path) == NOTES && n > CAP
-    ? `${root(path)} is ${n} bytes — ${CAP} at most (${n - CAP} byte${
-      n == CAP + 1 ? '' : 's'
-    } over). To store the full file as an upload, call app_upload for a ` +
-      'chat attachment or app_upload_link for local bytes, then PUT those ' +
-      'bytes to the returned URL with its Authorization header. ' +
-      "Keep the app's standing notes in NOTES.md."
-    : ''
 
 /** One app on the roster: its rows, and what it says about itself. */
 export type Listed = {

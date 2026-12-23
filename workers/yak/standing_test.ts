@@ -13,8 +13,8 @@ import {
   names,
   passage,
   picked,
-  tooLong,
 } from './standing.ts'
+import { tooLong } from '@yaks/platform/files'
 import { memoryBucket } from '@yaks/blob/memory'
 import { app as fixture, space as home } from './testing.ts'
 import type { Ctx } from './tools.ts'

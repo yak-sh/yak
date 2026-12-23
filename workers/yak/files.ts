@@ -131,13 +131,6 @@ export let sourceOnly = (config: Config, paths: string[]) => {
   }
 }
 
-/** What a deploy says of the folder its app serves, if it serves one. */
-export let servesSaid = (dir?: string) =>
-  dir
-    ? `\nserves ${dir}/ — its front page is ${dir}/index.html; ` +
-      'files outside it are source only, not on the web'
-    : ''
-
 // Each read is counted as `files` and timed as `files_wait`. A cache hit
 // never reaches the bucket.
 type FileRoutes = Pick<

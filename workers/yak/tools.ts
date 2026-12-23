@@ -137,14 +137,8 @@ import {
 import { commandsOf } from '@yaks/platform/app-commands'
 import { mode, reads } from '@yaks/member'
 import type { PropSchema, VocabDoc } from '@yaks/vocab'
-import {
-  mimeOf,
-  prefixOf,
-  servesSaid,
-  sourceOnly,
-  warm,
-  whereIn,
-} from './files.ts'
+import { mimeOf, prefixOf, sourceOnly, warm, whereIn } from './files.ts'
+import { servesSaid } from '@yaks/platform/files'
 import { entryPages, seedy } from '@yaks/platform/files'
 import { linkFor, seeding as seedsMoved } from '@yaks/platform/preview'
 import { glance, perusal, peruse } from './files_read.ts'
@@ -194,7 +188,9 @@ import {
   taken,
   vetted,
 } from '@yaks/platform/installs'
-import { fromPreview, kitSaid, unbranched, watching } from './preview.ts'
+import { unbranched, watching } from './preview.ts'
+import { fromPreview } from '@yaks/platform/release-files'
+import { kitSaid } from '@yaks/platform/kit-advice'
 import { DEMO } from './gallery-demo.ts'
 import * as shared from './shared-skill.ts'
 import { overBudget } from '@yaks/platform/directory-pages'
@@ -204,7 +200,7 @@ import { metaOf } from '@yaks/platform/meta'
 // Only functions, and only ever called: tools.ts and standing.ts are a
 // cycle through declared.ts, so nothing from there may be read while this
 // module's own body runs.
-import { tooLong } from './standing.ts'
+import { tooLong } from '@yaks/platform/files'
 import { trash } from './erase.ts'
 import { meta } from './speaks.ts'
 import { subdomainBox } from './space-mail.ts'
@@ -1658,6 +1654,7 @@ let published = async (
   let kitting = target || recompile || repair ? undefined : kitSaid(
     Object.keys(files.manifest() ?? {}),
     async (path) => decoder.decode(await bytesAt(path) ?? new Uint8Array()),
+    TOOLKIT,
     { space: space.slug, app: app.slug },
   )
   let finish = async (): Promise<Released> => {
