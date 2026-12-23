@@ -878,6 +878,58 @@ export let signInAt = (page: string, env: Host): string => {
   return to.href
 }
 
+/** An app's own sign-in page, under its address (./signin-page.ts). */
+export let SIGNIN_PAGE = '/_yaks/signin'
+
+/** Where signing in on `page` may hand a person back to: `to` where it is
+ * another address on the page's own origin, else null.
+ *
+ * ```ts
+ * import { returnOn } from '@yaks/platform/routes'
+ * import { assertEquals } from '@std/assert'
+ * let page = new URL('https://her.com/_yaks/signin')
+ * assertEquals(returnOn(page, '/soup?x=1'), 'https://her.com/soup?x=1')
+ * assertEquals(returnOn(page, 'https://other.com/soup'), null)
+ * assertEquals(returnOn(page, '//other.com/soup'), null)
+ * assertEquals(returnOn(page, 'https://her.com/_yaks/signin?t=1'), null)
+ * ```
+ */
+export let returnOn = (
+  page: URL,
+  to: string | null | undefined,
+): string | null => {
+  let url = to ? URL.parse(to, page) : null
+  return url && url.origin == page.origin && url.pathname != page.pathname
+    ? url.href
+    : null
+}
+
+/** Where someone who has not signed in to an app is sent: the sign-in page
+ * under the app's address `root` (`shownRoot`), holding where to hand them
+ * back (`from`). An app page of the apex's own is yaks.app's, so it goes to
+ * yaks.app's sign-in.
+ *
+ * ```ts
+ * import { signInAppAt } from '@yaks/platform/routes'
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(
+ *   signInAppAt(new URL('https://her.com/'), {}, 'https://her.com/soup'),
+ *   'https://her.com/_yaks/signin?return=https%3A%2F%2Fher.com%2Fsoup',
+ * )
+ * assertEquals(
+ *   signInAppAt(new URL('https://yaks.app/'), {}, 'https://yaks.app/docs'),
+ *   'https://yaks.app/login?return=https%3A%2F%2Fyaks.app%2Fdocs',
+ * )
+ * ```
+ */
+export let signInAppAt = (root: URL, env: Host, from: string): string => {
+  if (root.hostname == apex(env)) return signInAt(from, env)
+  let page = new URL(SIGNIN_PAGE.slice(1), root)
+  let back = returnOn(page, from)
+  if (back) page.searchParams.set('return', back)
+  return page.href
+}
+
 /** Send a signed-out visitor to sign-in with the requested platform page. */
 export let signInReturn = (req: Request, env: Host): Response => {
   let { pathname, search } = new URL(req.url)

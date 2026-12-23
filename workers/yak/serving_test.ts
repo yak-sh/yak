@@ -1460,7 +1460,10 @@ test('an open app takes a write from nobody, and a public one does not', async (
   assertEquals(no.status, 401)
   let said = await no.json()
   assertEquals(said.error.code, 'not_a_writer')
-  assert(said.error.signIn.includes('/login'), said.error.signIn)
+  assert(
+    said.error.signIn.includes('/cookbook/_yaks/signin'),
+    said.error.signIn,
+  )
 })
 
 test('a break is the platform writing about the app, not in it', async () => {

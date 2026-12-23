@@ -122,11 +122,12 @@ Call `me()` when the page loads, not after a write is refused; that is what
 
 **`private`** — the default for new apps. Only members can read or write. The
 page itself is visible only to members: a signed-out person who requests it is
-redirected (303) to the login page, with that page as the return address, and a
-signed-in person who is not a member of the space gets the same "No apps at this
-address." page as a wrong address, so the answer does not reveal whether the app
-exists. The app's `/api/` endpoints answer `not_a_reader` rather than a
-not-found answer.
+redirected (303) to the app's
+[sign-in page](./store.md#signing-in-your-apps-customers), with that page as the
+return address, and a signed-in person who is not a member of the space gets the
+same "No apps at this address." page as a wrong address, so the answer does not
+reveal whether the app exists. The app's `/api/` endpoints answer `not_a_reader`
+rather than a not-found answer.
 
 For an [agent guide](./store.md#using-an-app-from-an-agent) that requires
 access, the platform returns an approval link with HTTP 401 when signed out or

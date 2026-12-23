@@ -120,7 +120,16 @@ import {
   testIs,
   unspaced,
 } from './directory.ts'
-import type { Space } from '@yaks/platform/directory-types'
+import type { App, Space } from '@yaks/platform/directory-types'
+import { installVersion } from '@yaks/platform/install-icons'
+import {
+  type Asked,
+  type Failed,
+  MISTYPED,
+  shownName,
+  signInPage,
+} from '@yaks/platform/signin-page'
+import { staged } from '@yaks/web/stage'
 import { type Book, listing, through } from './grant-rows.ts'
 import {
   doomed,
@@ -144,6 +153,7 @@ import {
   links,
   type Once,
   onceLink,
+  onceOn,
   opens,
   type Pass,
   passOf,
@@ -189,7 +199,6 @@ import {
   askHandoff,
   askLink,
   deleted,
-  type Failed,
 } from './signin-pages.ts'
 import {
   askable,
@@ -199,6 +208,7 @@ import {
   LOGOUT,
   MANAGE,
   managePath,
+  MOUNT,
   OAUTH,
   onZone,
   PASSKEY,
@@ -206,6 +216,9 @@ import {
   PASSKEY_ADD_OPTIONS,
   PASSKEY_OPTIONS,
   PASSKEY_REMOVE,
+  returnOn,
+  shownRoot,
+  SIGNIN_PAGE,
   YAK_SH,
 } from '@yaks/platform/routes'
 import * as passkeys from '@yaks/platform/passkeys'
@@ -227,6 +240,7 @@ import {
   type Arrived,
   type Ask,
   canon,
+  CODE_NOTE,
   codeLetter,
   codeText,
   drawn,
@@ -251,6 +265,7 @@ import {
   browserOf,
   browsing,
   type Caller,
+  domainOf,
   minted,
   sessionAt,
   sessionStart,
@@ -959,9 +974,12 @@ let send = async (
     from: string
     q: string | null
     back: string | null
+    /** asked on an app's own sign-in page: the letter's link lands there, and
+     * the code names the app */
+    on?: { page: string; shop: string }
   },
 ) => {
-  let { address, ask } = o
+  let { address, ask, on } = o
   let text = texted(address)
   let kept = false
   try {
@@ -973,18 +991,21 @@ let send = async (
     // none of its hour's letters (signin.ts sends) on it.
     if (!text && !(await mailable(env))) return { why: NO_MAIL, told: false }
     let session = browserOf(req, env.SESSION_SECRET, env)
+    let once = {
+      email: address,
+      code: ask.code,
+      q: o.q || undefined,
+      back: o.back || undefined,
+    }
     let letters = text ? [] : await Promise.all([
-      onceLink(secret(env), {
-        email: address,
-        code: ask.code,
-        q: o.q || undefined,
-        back: o.back || undefined,
-      }, apex(env)),
+      on
+        ? onceOn(secret(env), once, on.page)
+        : onceLink(secret(env), once, apex(env)),
       met(env, address).catch((e) => {
         defect(e, { request: 'POST /login (met)' })
         return false
       }),
-      appNamed(env, o.q, o.back),
+      on?.shop ?? appNamed(env, o.q, o.back),
     ]).then(([link, greeted, shop]) =>
       letterRows(
         shop
@@ -1012,7 +1033,10 @@ let send = async (
       let { phoneOf } = await import('./phones.ts')
       await (await phoneOf(env)).send({
         to: address,
-        text: codeText(ask.code, await appNamed(env, o.q, o.back)),
+        text: codeText(
+          ask.code,
+          on?.shop ?? await appNamed(env, o.q, o.back),
+        ),
       })
       return null
     }
@@ -1040,6 +1064,60 @@ let send = async (
 // always gone or failed well within it: after it, the card ends saying
 // nothing.
 let LETTER = 10_000
+
+// A code asked for at what was typed, on yaks.app's card or an app's own
+// page: why none goes there, or the letter's fate. A code is kept and sent
+// behind the answer (`send`), and the page says at its end what became of the
+// letter once it is known, so nothing waits on a store (T-150301).
+let askedFor = async (
+  env: Env,
+  req: Request,
+  typed: string,
+  o: {
+    q: string | null
+    back: string | null
+    on?: { page: string; shop: string }
+  },
+  c: Clock,
+): Promise<Asked> => {
+  let address = canon(typed)
+  let texts = await textable(env)
+  let text = texts && texted(address)
+  if (!text && !sendable(address)) {
+    return { address, why: texts ? NOT_ADDRESS : NOT_EMAIL, status: 400 }
+  }
+  // Per source, before `mint`, so a loop spends none of any address's
+  // letters: the address cap above protects an inbox, this one the
+  // platform's mail from somebody asking for a code at every address. It
+  // is counted per visitor by the hour as well, since this one is by the
+  // minute: the codes nobody spent, in the write that keeps the code
+  // (signin.ts `asked`), and texts here (`mayText`), since a text costs.
+  let from = await visitor(secret(env), source(req))
+  if (
+    !await c.time(
+      'rate',
+      async () =>
+        (await Promise.all([
+          within(env.SIGNIN_RATE, place(req), failing('rate limit')),
+          !text || mayText(meta(env), from),
+        ])).every(Boolean),
+    )
+  ) {
+    return { address, why: TOO_MANY, status: 429 }
+  }
+  // Apart from this answer's count: its trips are not this answer's.
+  let ask = drawn()
+  let sending = apart(() => send(env, req, { address, ask, from, ...o }))
+  background(sending.then(() => {}))
+  let letter = new Promise<Failed | null>((done) => {
+    let stop = (env.CLOCK ?? system).after(LETTER, () => done(null))
+    sending.then((why) => {
+      stop()
+      done(why)
+    })
+  })
+  return { address, letter }
+}
 
 /**
  * Signing up by a letter whose domain vouched for its sender (inbox.ts,
@@ -1141,6 +1219,9 @@ type Landing = {
   recorded?: boolean
   /** Who sent the invitation whose link this is, for one that is. */
   inviter?: string
+  /** Signed in on an app's own page: where they go back to, the space the
+   * cookie is held to (none on our own zone) and the app that brought them. */
+  here?: { to: string; space: string | null; app: string }
 }
 
 // The person is known: the cookie, the space that is theirs, the first-owner
@@ -1158,6 +1239,7 @@ let landed = async (
     inviter,
     recorded,
     held,
+    here,
   }: Landing,
   q: string,
   back: string,
@@ -1169,7 +1251,9 @@ let landed = async (
   // The space invitation whose letter signed them in credited its sender
   // as it was accepted (invite.ts `seated`); else the referral link their
   // browser kept is credited.
-  let by = proved?.first && !inviter ? referred(req) : null
+  let by = proved?.first && !inviter
+    ? referred(req) ?? (here ? { from_app: here.app } : null)
+    : null
   let credited = !!inviter || proved?.first && (by || newcomer) &&
       await c.time('referral', () => broughtIn(env, person, newcomer, by))
   await c.time(
@@ -1198,7 +1282,7 @@ let landed = async (
   let to = back && onZone(back, env)
   // An app's sign-in mints no space (T-9173): a person who has one lands on
   // it, and anybody else goes to their profile, never an Operator's chat.
-  let app = !!await appNamed(env, q, back)
+  let app = !!here || !!await appNamed(env, q, back)
   let own = home || app ? null : dir.own(person)
   background(
     apart(() =>
@@ -1230,15 +1314,23 @@ let landed = async (
   if (!held && (!session || claim)) {
     await c.time('claimed', () => claimed(req, env, person))
   }
-  let set = held
-    ? undefined
-    : await minted(req, env, secret(env), person, null, session)
+  let set = held ? undefined : await minted(
+    req,
+    env,
+    secret(env),
+    person,
+    here?.space ?? null,
+    session,
+  )
   // Signing in grants nothing more. An authorize request it carried came
   // from whoever asked for the code or the letter, maybe somebody else
   // entirely (T-777), so the browser, signed in now, is sent to the consent
   // card, which names the client and the host it reports to and is the one
   // place a grant is made (/oauth/allow).
   if (q) return redirect(`${OAUTH.authorize}?${q}`, set, 303)
+  // An app's own page asked for the code on this host, so it is signed in
+  // here, with no handoff to press.
+  if (here) return redirect(here.to, set, 303)
   // A customer's own hostname asks for a click before receiving a session:
   // proving the account on our site does not authorize signing into theirs.
   // Other returns are our own zone or the fallback, decided by `backTo`.
@@ -1424,9 +1516,6 @@ let SAID = 4000
 /** A code attempt either signs its person in, answering who that is and
  * whether it is their first time, or returns the same closed sign-in card.
  * `newcomer` is who the browser is signed in as (signin.ts `guess`). */
-let MISTYPED =
-  'The sign-in code expired or was mistyped. Re-enter the code or request a new one.'
-
 export let codeCheck = async (
   store: Meta,
   address: string,
@@ -1456,6 +1545,49 @@ export let codeCheck = async (
       why: MISTYPED,
       status: 400,
     }, env)
+
+// A code typed after `address`, on yaks.app's card or an app's own page: the
+// landing it opens, or yaks.app's card again where it opened nothing. The
+// guess that opens the code finds or mints whoever signs in and stamps them
+// signed in (signin.ts `guess`), so a new person waits on one trip for the
+// code, who they are and whether it is their first sign-in.
+let guessed = async (
+  env: Env,
+  req: Request,
+  { address, code, q, back, app }: {
+    address: string
+    code: string
+    q: string
+    back: string
+    app: boolean
+  },
+  c: Clock,
+): Promise<Landing | Response> => {
+  let newcomer = await c.time('credentials', () => arrivingOn(env, req))
+  let session = await sessionStart(req, env)
+  let came = arrival(req)
+  let origin = !newcomer && !q && !referred(req)
+    ? arrivedOf(came, 'login')
+    : undefined
+  let arrived = await c.time('check', async () =>
+    codeCheck(
+      meta(env),
+      address,
+      await mac(address, code, secret(env)),
+      q,
+      back,
+      env,
+      newcomer,
+      session,
+      instrumentEid(session.via),
+      await visitor(secret(env), source(req)),
+      origin,
+      app,
+    ))
+  return arrived instanceof Response
+    ? arrived
+    : proving(arrived, address, newcomer)
+}
 
 // What a sign-in proved, for the funnel (`landed`): whether it was their
 // first, and the address it is for (funnel.ts `step`).
@@ -1662,13 +1794,18 @@ let building = async (env: Env, req: Request) => {
 
 // A letter's one click spends its code just as the form does, and keeps
 // the newcomer's build on the browser that proved the address.
-let spent = async (env: Env, req: Request, once: Once) => {
+let spent = async (
+  env: Env,
+  req: Request,
+  once: Once,
+  app?: boolean,
+) => {
   let newcomer = await arrivingOn(env, req)
   let arrived = await spend(meta(env), secret(env), once.email, once.code, {
     session: await sessionStart(req, env),
     newcomer,
     via: 'link',
-    app: !!await appNamed(env, once.q, once.back),
+    app: app ?? !!await appNamed(env, once.q, once.back),
   })
   return arrived && proving(arrived, once.email, newcomer)
 }
@@ -1703,6 +1840,93 @@ let quiet = (r: Response) => {
   let headers = new Headers(r.headers)
   headers.set('referrer-policy', 'no-referrer')
   return new Response(r.body, { status: r.status, headers })
+}
+
+/** An app's own sign-in page (@yaks/platform/signin-page, D-523), wired to
+ * this sign-in: the same asks, limits, guesses and landing as yaks.app's
+ * card, on the app's host. `mount` is the root the app answers at. */
+export let appSignInPage = async (
+  req: Request,
+  env: Env,
+  { space, app, mount }: { space: Space; app: App; mount: string },
+): Promise<Response> => {
+  let root = shownRoot(req, mount)
+  let page = new URL(SIGNIN_PAGE.slice(1), root)
+  let name = shownName(space, app, req.headers.has(MOUNT))
+  // The app's line is read beside its name, and a stranger kept from the
+  // name is kept from the line too.
+  let lead = name == (app.title || app.slug)
+    ? await meta(env).query(line`.entity.eid=${app.eid}&.app ?signin_page`)
+      .then(
+        ([row]) => (row as { signin_page?: { lead?: string } })?.signin_page,
+        (e) => void caught(e, { request: 'sign-in lead', app: app.eid }),
+      )
+    : undefined
+  // Signed in here, as the app they are going back to reads it: the cookie
+  // of a whole account on our zone, or of this space on its own domain.
+  let here = (to: string) => ({
+    to,
+    space: domainOf(req, env) ? null : space.eid,
+    app: app.eid,
+  })
+  let land = async (to: string, arrived: Landing | null, c = clock()) =>
+    arrived &&
+    quiet(await landed(req, env, { ...arrived, here: here(to) }, '', to, c))
+  return signInPage(
+    req,
+    {
+      name,
+      lead: lead?.lead,
+      icon: `${page.pathname}?icon&v=${installVersion(app)}`,
+      theme: app.theme,
+    },
+    mount,
+    env,
+    {
+      signedIn: async () =>
+        !!await addressed(
+          env,
+          (await sessionAt(req, env, space.eid))?.person ?? null,
+        ),
+      texts: () => textable(env),
+      note: CODE_NOTE,
+      ask: (typed, back) => {
+        let c = clock()
+        return c.counting(() =>
+          askedFor(env, req, typed, {
+            q: null,
+            back,
+            on: { page: page.href, shop: name },
+          }, c)
+        )
+      },
+      code: (typed, code, to) => {
+        let address = canon(typed)
+        let c = clock()
+        return c.counting(async () => {
+          let arrived = await guessed(env, req, {
+            address,
+            code,
+            q: '',
+            back: to,
+            app: true,
+          }, c)
+          return arrived instanceof Response ? null : await land(to, arrived, c)
+        })
+      },
+      // Only a letter this page's own app asked for: a yaks.app letter's
+      // link stays yaks.app's.
+      linked: async (t) => {
+        let once = (await passOf(t, secret(env)))?.once
+        return once && returnOn(page, once.back) ? once : null
+      },
+      link: async (t, to) => {
+        let once = (await passOf(t, secret(env)))?.once
+        return once ? land(to, await spent(env, req, once, true)) : null
+      },
+      stage: staged,
+    },
+  )
 }
 
 // The authorize request as the provider reads it, re-parsed from the query
@@ -2075,57 +2299,19 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
   // The box was `email` before it took a number, and a card a browser still
   // holds from before posts that name.
   if (path == '/login' && req.method == 'POST') {
-    let address = canon(field('address') || field('email'))
+    let typed = field('address') || field('email')
     let q = field('q') || null
     let back = field('return') || null
-    let texts = await textable(env)
-    let text = texts && texted(address)
-    if (!text && !sendable(address)) {
-      return signCard(env, {
-        q,
-        back,
-        why: texts ? NOT_ADDRESS : NOT_EMAIL,
-        status: 400,
-      })
-    }
     // Each wait a named stage on the answer's `Server-Timing` (timing.ts),
     // with its store hops and waits, as spending the code has: this is the
     // first thing a new person waits on.
     let c = clock()
     return c.counting(async () => {
-      // Per source, before `mint`, so a loop spends none of any address's
-      // letters: the address cap above protects an inbox, this one the
-      // platform's mail from somebody asking for a code at every address. It
-      // is counted per visitor by the hour as well, since this one is by the
-      // minute: the codes nobody spent, in the write that keeps the code
-      // (signin.ts `asked`), and texts here (`mayText`), since a text costs.
-      let from = await visitor(secret(env), source(req))
-      if (
-        !await c.time(
-          'rate',
-          async () =>
-            (await Promise.all([
-              within(env.SIGNIN_RATE, place(req), failing('rate limit')),
-              !text || mayText(meta(env), from),
-            ])).every(Boolean),
-        )
-      ) {
-        return signCard(env, { q, back, why: TOO_MANY, status: 429 })
+      let said = await askedFor(env, req, typed, { q, back }, c)
+      if ('why' in said) {
+        return signCard(env, { q, back, why: said.why, status: said.status })
       }
-      // The code is kept and sent behind the answer (`send`), and the card
-      // says at its end what became of the letter once it is known, so
-      // nothing waits on a store (T-150301). Apart from this answer's count:
-      // its trips are not this answer's.
-      let ask = drawn()
-      let sending = apart(() => send(env, req, { address, ask, from, q, back }))
-      background(sending.then(() => {}))
-      let letter = new Promise<Failed | null>((done) => {
-        let stop = (env.CLOCK ?? system).after(LETTER, () => done(null))
-        sending.then((why) => {
-          stop()
-          done(why)
-        })
-      })
+      let { address, letter } = said
       return timed(askCode({ address, q, back, letter }, env), c)
     })
   }
@@ -2149,36 +2335,15 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
           c,
         )
       }
-      // The guess that opens the code finds or mints whoever signs in and
-      // stamps them signed in (signin.ts `guess`), so a new person waits on
-      // one trip for the code, who they are and whether it is their first
-      // sign-in.
-      let newcomer = await c.time('credentials', () => arrivingOn(env, req))
-      let session = await sessionStart(req, env)
-      let came = arrival(req)
-      let origin = !newcomer && !q && !referred(req)
-        ? arrivedOf(came, 'login')
-        : undefined
-      let arrived = await c.time('check', async () =>
-        codeCheck(
-          meta(env),
-          address,
-          await mac(address, field('code'), secret(env)),
-          q,
-          back,
-          env,
-          newcomer,
-          session,
-          instrumentEid(session.via),
-          await visitor(secret(env), source(req)),
-          origin,
-          !!await appNamed(env, q, back),
-        ))
+      let arrived = await guessed(env, req, {
+        address,
+        code: field('code'),
+        q,
+        back,
+        app: !!await appNamed(env, q, back),
+      }, c)
       if (arrived instanceof Response) return timed(arrived, c)
-      return timed(
-        await landed(req, env, proving(arrived, address, newcomer), q, back, c),
-        c,
-      )
+      return timed(await landed(req, env, arrived, q, back, c), c)
     })
   }
 

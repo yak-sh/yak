@@ -194,6 +194,13 @@ test('rung: the home app answers every path no app claims', async () => {
   ])
 })
 
+test("rung: an app's sign-in page is under its mount, the home app's at the root", async () => {
+  assertEquals(await stop('/_yaks/signin', { home: site }), [
+    'app',
+    { app: 'site', path: '/_yaks/signin', front: true, bare: '/' },
+  ])
+})
+
 test('rung: a reserved first segment is never looked for as a moved app', async () => {
   // `former` and `formerly` are not told, so asking either throws.
   let home = { home: site }

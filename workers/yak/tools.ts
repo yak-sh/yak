@@ -7862,6 +7862,9 @@ let OURS: Row[] = [
           "the phone's splash-screen colour while the app opens, as CSS. " +
             "Unset, the platform's own colour is used",
         ),
+        signin_lead: str(
+          "one line under the title on the app's sign-in page; '' clears it",
+        ),
         join: JOIN,
         tests: {
           type: 'string',
@@ -7918,6 +7921,11 @@ let OURS: Row[] = [
       let background = args.background_color == null
         ? null
         : color(args.background_color, 'background_color')
+      let lead = args.signin_lead == null
+        ? null
+        : args.signin_lead == ''
+        ? ''
+        : text(args.signin_lead, 'signin_lead').replace(/\s+/g, ' ').trim()
       let wall = args.sandboxed == null
         ? null
         : flag(args.sandboxed, 'sandboxed')
@@ -7928,13 +7936,13 @@ let OURS: Row[] = [
       if (
         title == null && to == null && open == null && home == null &&
         first == null && show == null && image == null && drop == null &&
-        themeColor == null && background == null && wall == null &&
-        args.join == null && fails == null && chat == null
+        themeColor == null && background == null && lead == null &&
+        wall == null && args.join == null && fails == null && chat == null
       ) {
         throw refuse(
           'arguments',
           'nothing to change: pass title, slug, access, chat, home, first, ' +
-            'gallery, screenshot, theme_color, background_color, ' +
+            'gallery, screenshot, theme_color, background_color, signin_lead, ' +
             'join, tests, sandboxed, forget, or all',
         )
       }
@@ -8037,6 +8045,7 @@ let OURS: Row[] = [
             ? {}
             : { screenshot: image ? { blob: image } : null }),
           ...(join === undefined ? {} : { join: { policy: join } }),
+          ...(lead == null ? {} : { signin_page: lead ? { lead } : null }),
           ...(themeColor != null || background != null
             ? {
               theme: {

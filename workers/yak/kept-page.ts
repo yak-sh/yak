@@ -29,7 +29,7 @@ import {
 import type { Fetcher } from './env.ts'
 import { PATHS } from './variant.ts'
 import { COOKIE, HOST_COOKIE } from '@yaks/platform/cookie'
-import { PICTURES, signInAt } from '@yaks/platform/routes'
+import { ADDRESS, PICTURES, signInAppAt, signInAt } from '@yaks/platform/routes'
 import { appReferralLink } from '@yaks/platform/app-referral'
 import { url } from '@yaks/platform/host'
 import { claimed, SPACE } from './site-data.ts'
@@ -228,7 +228,14 @@ export let asked = async (
   let answer: Response
   if (read == 'who' && browser) {
     let env = { APEX: browser.apex }
-    let signIn = signInAt(req.headers.get('referer') || req.url, env)
+    // The app's own sign-in page, as apps.ts names it (`appSignIn`).
+    let root = new URL(
+      mount ??
+        (at.slug && path.startsWith(`/${at.slug}/`) ? `/${at.slug}/` : '/'),
+      req.headers.get(ADDRESS) ?? req.url,
+    )
+    let from = req.headers.get('referer') || req.url
+    let signIn = at.app ? signInAppAt(root, env, from) : signInAt(from, env)
     answer = Response.json({
       ...await got.json() as Record<string, unknown>,
       signIn: at.app ? appReferralLink(signIn, at.app, url(env)) : signIn,

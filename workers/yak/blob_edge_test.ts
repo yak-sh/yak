@@ -128,9 +128,9 @@ test('public reads reuse Site with their own keys and anonymous standing', async
   assertStringIncludes(who.headers.get('server-timing')!, 'edge;desc="HIT"')
   assertEquals(await who.json(), {
     ...stranger,
-    signIn: `https://yaks.app/login?return=${
+    signIn: `https://ada.yaks.app/cookbook/_yaks/signin?return=${
       encodeURIComponent(referer)
-    }&from_app=${reads.app}`,
+    }`,
   })
   assertEquals(reads.edge.misses(), fills)
   let before = reads.forwarded()

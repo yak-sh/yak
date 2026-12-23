@@ -132,7 +132,10 @@ test('the served client: a page saves, lists and watches', async () => {
     // A `public` app: a stranger reads and does not write, and is told where
     // signing in happens, holding this page as its return address (T-32593).
     assertEquals([guest.reads, guest.writes], [true, false])
-    assertMatch(guest.signIn, /^https:\/\/yaks\.app\/login\?return=/)
+    assertMatch(
+      guest.signIn,
+      /^https:\/\/[^/]+\/recipes\/_yaks\/signin\?return=/,
+    )
 
     // The guide's own example: a recipe saved, an alias for the eid it mints.
     let saved = await store.apply({
@@ -306,7 +309,7 @@ test('the served client: a page saves, lists and watches', async () => {
     )
     assertMatch(
       (strangers as Error & { signIn: string }).signIn,
-      /^https:\/\/yaks\.app\/login\?return=/,
+      /^https:\/\/[^/]+\/[^/]+\/_yaks\/signin\?return=/,
     )
     // And the status it came with, so the reporter can tell a no the page
     // never caught from a break (report.js).

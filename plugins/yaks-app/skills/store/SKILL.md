@@ -757,7 +757,7 @@ What `me()` returns:
 - `roles`: every role they hold on this app, its own app roles included
   ([Access, Publishing and Installing](./sharing.md#app-roles-and-abilities)).
 - `reads` / `writes`: this app's access, already worked out for this caller.
-- `signIn`: the platform login page, already carrying this page as its return
+- `signIn`: the app's sign-in page, already carrying this page as its return
   address. `null` once they are signed in. It is set even on an `open` app,
   where signing in is not needed to write but a page may still want a named
   guest.
@@ -776,26 +776,32 @@ What `me()` returns:
 
 ## Signing in your app's customers
 
-An app never builds a sign-in of its own. Its customers, members or not, sign in
-with yaks.app's: send them to `me().signIn` (or `e.signIn` from a refusal). They
-type their email address or a US mobile number, receive a six-digit code by
-email or text, and come back to the page signed in. The page reads who they are
-from `me().person`, and a worker from the `x-yak-person` header, which no client
-can forge (<https://yaks.app/docs/code.md>).
+An app never builds a sign-in of its own, because it already has one:
+`_yaks/signin` under the app's address, at
+`https://<space>.yaks.app/<app>/_yaks/signin` or, on the app's own domain,
+`https://<domain>/_yaks/signin`. Send customers, members or not, to
+`me().signIn` (or `e.signIn` from a refusal), which names that page. They type
+their email address or a US mobile number there, receive a six-digit code by
+email or text, type it on the same page and come back signed in. The page reads
+who they are from `me().person`, and a worker from the `x-yak-person` header,
+which no client can forge (<https://yaks.app/docs/code.md>).
+
+The sign-in page shows the app's title and icon, `theme_color` on its button and
+`background_color` behind it (hex colours), and "on yaks.app" under the form.
+`app_set(app, signin_lead: 'Sign in to see your orders.')` puts one line under
+the title.
 
 - **Nothing to store.** The app keeps no password, passcode, PIN, session token
   or recovery question, and runs no recovery flow. Recovery is signing in again:
   a new phone or a forgotten device is one more code to the same address. A
-  person who adds a passkey under Profile (`https://yaks.app/manage/profile`)
-  signs in with it instead of a code. A browser stays signed in while it is
-  used, until ninety days pass without use.
-- **The first sign-in makes a free yaks.app account**, with no invitation and no
-  role in your space. A customer is not a member: what they may do in the app is
-  the app's own data. Record who owns what on the row, set from the verified
-  person (`x-yak-person` in the worker, written through `env.APP`), or give the
-  component `personal` so each person keeps their own rows
-  (<https://yaks.app/docs/components.md>). The worker checks that row before it
-  acts.
+  browser stays signed in while it is used, until ninety days pass without use.
+- **The first sign-in makes a free yaks.app account**, with no invitation, no
+  role in your space and no space of their own. A customer is not a member: what
+  they may do in the app is the app's own data. Record who owns what on the row,
+  set from the verified person (`x-yak-person` in the worker, written through
+  `env.APP`), or give the component `personal` so each person keeps their own
+  rows (<https://yaks.app/docs/components.md>). The worker checks that row
+  before it acts.
 - **A buyer is the same person.** Checkout records the signed-in buyer, so their
   receipt and subscription follow them to another device once they sign in there
   (<https://yaks.app/docs/selling.md>).
@@ -1053,7 +1059,7 @@ directly from `curl`, from another page, or from your own `worker.js` through
     GET ./api/who
     → {"person": null, "name": null, "role": null, "roles": [],
        "reads": true, "writes": false, "writeOwner": true,
-       "signIn": "https://yaks.app/login?return=…",
+       "signIn": "https://<space>.yaks.app/<app>/_yaks/signin?return=…",
        "invited": false, "join": null, "visit": null}
 
     POST ./api/operator/send               ← the app's words, never the reader's
@@ -1144,7 +1150,7 @@ the two exceptions at the end of this section:
 
 `code` is a fixed word a program can test, and `message` is a sentence for the
 person. When signing in would allow the request, the object also holds `signIn`:
-the platform's login address, with this page already set as its return address.
+the app's sign-in page, with this page already set as its return address.
 
 `client.js` throws each error response as an `Error`. `e.message` is the
 response's `message`, whole and without the status in front of it. `e.status` is

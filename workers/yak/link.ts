@@ -94,9 +94,21 @@ export type Links = NonNullable<ReturnType<typeof links>>
 export let linkTo = (t: string, at = PLATFORM) =>
   `https://${at}${LINK}?t=${encodeURIComponent(t)}`
 
+// A code just minted, sealed into what its one-click link carries.
+let sealedOnce = (secret: string, once: Once) =>
+  seal('link', { once } satisfies Pass, secret)
+
 /** The one-click link for a code just minted, for the letter to carry. */
 export let onceLink = async (secret: string, once: Once, at = PLATFORM) =>
-  linkTo(await seal('link', { once } satisfies Pass, secret), at)
+  linkTo(await sealedOnce(secret, once), at)
+
+/** The same link for a code asked on an app's own sign-in page (`page`),
+ * which spends it on that host (@yaks/platform/signin-page). */
+export let onceOn = async (secret: string, once: Once, page: string) => {
+  let to = new URL(page)
+  to.searchParams.set('t', await sealedOnce(secret, once))
+  return to.href
+}
 
 // A link as it sits in prose: `https://` up to a space or a quote, less the
 // punctuation that ends the sentence around it.

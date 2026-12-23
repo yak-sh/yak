@@ -13,6 +13,7 @@ import { tile } from './render/mod.ts'
 import { Sky } from '@yaks/platform/home/sky'
 import { Idle } from '@yaks/platform/mascot'
 import { shown } from '@yaks/phone'
+import type { Failed } from '@yaks/platform/signin-page'
 import { CODE_NOTE, texted } from './signin.ts'
 import { beginPath, type Offered } from './oidc.ts'
 import {
@@ -404,8 +405,7 @@ let inviteCard = (by: string) => ({
 // (T-149702), so it is said at the card's end once known, everything above it
 // shown and pressable meanwhile (pages.ts `later`): nobody waits on it, and no
 // later card has to ask (T-150301).
-/** Why a code's letter never left, and whether the tracker heard of it. */
-export type Failed = { why: string; told: boolean }
+export type { Failed }
 
 export let askCode = (at: {
   address: string

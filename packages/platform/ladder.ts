@@ -60,7 +60,7 @@ import { decoded, SITEMAP } from './files.ts'
 import { type Host, spaceHost, url } from './host.ts'
 import { PLATFORM_STORE, RESERVED } from './names.ts'
 import { MEMBER } from './refused.ts'
-import { MANAGE, movedFor, OURS, route, spaced } from './routes.ts'
+import { MANAGE, movedFor, OURS, route, SIGNIN_PAGE, spaced } from './routes.ts'
 
 /** A space as the ladder reads it. */
 export type Spaced = { slug: string; trashed?: unknown }
@@ -284,7 +284,12 @@ let stop = async <R extends Reading>(
   // these addresses, so each view is sent on to its new one, query and all. A
   // form posted from a page left open since has nothing to land on and is
   // sent to the page instead.
-  if (pathname == OURS || pathname.startsWith(`${OURS}/`)) {
+  // An app's own sign-in page is under its mount (./signin-page.ts), so the
+  // front page's is here at the root.
+  if (
+    pathname != SIGNIN_PAGE &&
+    (pathname == OURS || pathname.startsWith(`${OURS}/`))
+  ) {
     let path = movedFor(MANAGE + pathname.slice(OURS.length), space.slug)
     if (!path) return { to: 'nothing', ...at }
     let to = new URL(path, url(env))

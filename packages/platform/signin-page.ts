@@ -1,0 +1,420 @@
+// An app's own sign-in page (D-523), at `/_yaks/signin` under the app's
+// address: the app's name, icon, colours and one line of its words, then an
+// email address or mobile number, then the code, all on the app's own host.
+// The page and what it reads off a request are here. Asking for a code,
+// spending one and setting this host's cookie are the host's (`Doors`), which
+// are yaks.app's sign-in's own, with its limits.
+import { markup } from '@yaks/html'
+import { mode, reads } from '@yaks/member'
+import { shown } from '@yaks/phone'
+import { Button, Card, Field, Form } from '@yaks/ui/parts'
+import { createElement as h, type ReactNode } from 'react'
+import { esc } from './escape.ts'
+import { type Host, url as hostUrl } from './host.ts'
+import { APP_GUIDE_CSS, returnOn, shownRoot, SIGNIN_PAGE } from './routes.ts'
+
+/** What a code that opened nothing is told. */
+export let MISTYPED =
+  'The sign-in code expired or was mistyped. Re-enter the code or request a new one.'
+
+/** What a letter's link that opens nothing is told. */
+export let EXPIRED =
+  'The sign-in link expired or was already used. Ask for a new code.'
+
+/** Why a code's letter never left, and whether the tracker heard of it. */
+export type Failed = { why: string; told: boolean }
+
+/** What asking for a code at what was typed came to: the address as kept,
+ * and either why no code goes there or what becomes of its letter. */
+export type Asked =
+  & { address: string }
+  & ({ why: string; status: number } | { letter: Promise<Failed | null> })
+
+/** A page sent in two parts: `later` replaces `marker` once it is known. */
+export type Stage = (
+  open: string,
+  close: string,
+  later: { marker: string; contents: Promise<string> } | undefined,
+  init: ResponseInit,
+) => Response
+
+export type Doors = {
+  /** whether this browser is signed in here already */
+  signedIn(): Promise<boolean>
+  /** whether a code can go by text */
+  texts(): Promise<boolean>
+  /** what a text agrees to, said under the box */
+  note: string
+  /** ask for a code, to be handed back to `back` */
+  ask(typed: string, back: string): Promise<Asked>
+  /** spend a typed code: signed in here and sent to `back`, or null where
+   * the code opened nothing */
+  code(address: string, code: string, back: string): Promise<Response | null>
+  /** what a letter's link carries, spending nothing; null for no link */
+  linked(t: string): Promise<{ email: string; back?: string } | null>
+  /** spend a letter's link, as `code` spends a code */
+  link(t: string, back: string): Promise<Response | null>
+  stage: Stage
+}
+
+export type Look = {
+  name: string
+  lead?: string | null
+  /** the icon's address */
+  icon: string
+  theme?: {
+    themeColor?: string | null
+    backgroundColor?: string | null
+  } | null
+}
+
+/** The name a stranger is shown: the app's where they may open it or the
+ * address is the app's own (`mounted`, its own domain), else the space's, so
+ * a guessed address never says a private app's title.
+ *
+ * ```ts
+ * import { shownName } from '@yaks/platform/signin-page'
+ * import { assertEquals } from '@std/assert'
+ * let space = { slug: 'ada', title: 'Ada' }
+ * let app = { slug: 'books', title: 'Books', access: 'private' }
+ * assertEquals(shownName(space, app, false), 'Ada')
+ * assertEquals(shownName(space, app, true), 'Books')
+ * assertEquals(shownName(space, { ...app, access: 'public' }, false), 'Books')
+ * ```
+ */
+export let shownName = (
+  space: { slug: string; title?: string | null },
+  app: { slug: string; title?: string | null; access?: string | null },
+  mounted: boolean,
+): string =>
+  mounted || reads(mode(app.access), null)
+    ? app.title || app.slug
+    : space.title || space.slug
+
+// A `#rgb` or `#rrggbb` colour's relative luminance (WCAG), else null.
+let luminance = (color: string): number | null => {
+  let hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color)?.[1]
+  if (!hex) return null
+  let full = hex.length == 3 ? [...hex].map((c) => c + c).join('') : hex
+  let [r, g, b] = [0, 2, 4].map((i) => {
+    let v = parseInt(full.slice(i, i + 2), 16) / 255
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/** The app's colours on its page: `backgroundColor` around the card, and
+ * `themeColor` filling the send button, its words black or white, whichever
+ * reads. The card is light or dark as the background is, whatever the device
+ * prefers. A colour that is no hex one leaves the page's own.
+ *
+ * ```ts
+ * import { painted } from '@yaks/platform/signin-page'
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(
+ *   painted({ themeColor: '#123', backgroundColor: 'red;}' }),
+ *   '.SignIn .Button-go{--button-fill:#123;--button-ink:#fff}',
+ * )
+ * assertEquals(
+ *   painted({ backgroundColor: '#fff' }),
+ *   ':root{color-scheme:light}.SignIn{background:#fff}',
+ * )
+ * ```
+ */
+export let painted = (theme: Look['theme']): string => {
+  let fill = theme?.themeColor ?? '', around = theme?.backgroundColor ?? ''
+  let light = luminance(fill), ground = luminance(around)
+  return (ground == null
+    ? ''
+    : `:root{color-scheme:${
+      ground > 0.179 ? 'light' : 'dark'
+    }}.SignIn{background:${around}}`) +
+    (light == null
+      ? ''
+      : `.SignIn .Button-go{--button-fill:${fill};--button-ink:${
+        light > 0.179 ? '#000' : '#fff'
+      }}`)
+}
+
+let CSS = '.SignIn{min-height:100svh;display:grid;place-items:center;' +
+  'padding:1rem;box-sizing:border-box}' +
+  '.SignIn_Card{box-sizing:border-box;width:min(100%,26rem);display:grid;' +
+  'gap:var(--gap);padding:1.5rem 1.25rem}' +
+  '.SignIn_Card :where(h1,p){margin:0;overflow-wrap:anywhere}' +
+  '.SignIn_Icon{width:4.5rem;height:4.5rem;border-radius:22%}' +
+  '.SignIn_Head{display:grid;gap:.5rem;justify-items:center;' +
+  'text-align:center}' +
+  '.SignIn_Why{color:var(--negative)}' +
+  '.SignIn_On{color:var(--muted);font-size:var(--small);text-align:center}'
+
+let LATER = '<div data-later=""></div>'
+
+let document = (
+  app: Look,
+  kids: ReactNode[],
+  doors: Doors,
+  status = 200,
+  later?: Promise<ReactNode>,
+): Response => {
+  let open = '<!doctype html><html lang="en" data-yak-kit><head>' +
+    '<meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+    '<meta name="color-scheme" content="light dark">' +
+    '<meta name="robots" content="noindex">' +
+    `<title>Sign in to ${esc(app.name)}</title>` +
+    `<link rel="icon" href="${esc(app.icon)}">` +
+    `<link rel="stylesheet" href="${APP_GUIDE_CSS}">` +
+    `<style>${CSS}${painted(app.theme)}</style>` +
+    '</head><body class="SignIn">' +
+    markup(h(
+      Card,
+      { as: 'main', className: 'SignIn_Card' },
+      h(
+        'header',
+        { className: 'SignIn_Head' },
+        h('img', {
+          className: 'SignIn_Icon',
+          src: app.icon,
+          alt: '',
+          width: 72,
+          height: 72,
+        }),
+        h('h1', null, app.name),
+        app.lead ? h('p', null, app.lead) : null,
+      ),
+      ...kids,
+      later ? h('div', { 'data-later': '' }) : null,
+      h('p', { className: 'SignIn_On' }, 'on yaks.app'),
+    ))
+  return doors.stage(
+    open,
+    '</body></html>',
+    later && { marker: LATER, contents: later.then((it) => markup(it)) },
+    {
+      status,
+      headers: {
+        'content-type': 'text/html; charset=utf-8',
+        'cache-control': 'private, no-store',
+        'referrer-policy': 'no-referrer',
+        'content-security-policy': "frame-ancestors 'none'",
+      },
+    },
+  )
+}
+
+let held = (name: string, value: string) =>
+  h(Form.Hidden, { name, defaultValue: value })
+
+let why = (said?: string) =>
+  said ? h('p', { className: 'SignIn_Why', role: 'alert' }, said) : null
+
+let send = (label: string) => h(Button, { type: 'submit', mod: 'go' }, label)
+
+type At = { action: string; back: string; env: Host }
+
+let addressForm = async (
+  app: Look,
+  at: At,
+  doors: Doors,
+  said?: string,
+  status = 200,
+) => {
+  let texts = await doors.texts()
+  return document(
+    app,
+    [
+      why(said),
+      h(
+        Form,
+        { method: 'post', action: at.action },
+        held('return', at.back),
+        h(
+          Form.Field,
+          null,
+          h(
+            Form.Label,
+            { htmlFor: 'sign-in-address' },
+            texts ? 'Email or mobile number' : 'Email',
+          ),
+          h(
+            Form.Line,
+            null,
+            h(Field, {
+              id: 'sign-in-address',
+              name: 'address',
+              required: true,
+              autofocus: true,
+              ...texts
+                ? {
+                  type: 'text',
+                  autocomplete: 'username',
+                  autocapitalize: 'off',
+                  spellcheck: 'false',
+                  placeholder: 'you@example.com',
+                  'aria-describedby': 'by-text',
+                }
+                : {
+                  type: 'email',
+                  autocomplete: 'email',
+                  placeholder: 'you@example.com',
+                },
+            }),
+            send('Send me a code'),
+          ),
+          texts
+            ? h(
+              Form.Hint,
+              { id: 'by-text' },
+              `${doors.note} Terms: `,
+              h('a', { href: hostUrl(at.env, '/terms') }, 'yaks.app/terms'),
+              ' Privacy: ',
+              h('a', { href: hostUrl(at.env, '/privacy') }, 'yaks.app/privacy'),
+            )
+            : null,
+        ),
+      ),
+    ],
+    doors,
+    status,
+  )
+}
+
+let codeForm = (
+  app: Look,
+  at: At,
+  doors: Doors,
+  address: string,
+  { said, status = 200, letter }: {
+    said?: string
+    status?: number
+    letter?: Promise<Failed | null>
+  } = {},
+) => {
+  let text = !address.includes('@')
+  let to = text ? shown(address) : address
+  return document(
+    app,
+    [
+      why(said),
+      h(
+        'p',
+        null,
+        `${text ? 'Check your texts' : 'Check your email'} for a six-digit ` +
+          `code at ${to}. Delivery can take a moment. The code is valid for ` +
+          'ten minutes.',
+      ),
+      h(
+        Form,
+        { method: 'post', action: at.action },
+        held('return', at.back),
+        held('address', address),
+        h(
+          Form.Field,
+          null,
+          h(Form.Label, { htmlFor: 'sign-in-code' }, 'Your six-digit code'),
+          h(
+            Form.Line,
+            null,
+            h(Field, {
+              id: 'sign-in-code',
+              name: 'code',
+              inputmode: 'numeric',
+              pattern: '[0-9]{6}',
+              maxlength: 6,
+              required: true,
+              autofocus: true,
+              autocomplete: 'one-time-code',
+              placeholder: '6 digits',
+            }),
+            send('Sign in'),
+          ),
+        ),
+      ),
+      h(
+        Form,
+        { method: 'post', action: at.action },
+        held('return', at.back),
+        held('address', address),
+        h(Button, { type: 'submit' }, 'Send a new code'),
+      ),
+    ],
+    doors,
+    status,
+    letter?.then((left) =>
+      why(
+        left
+          ? `The ${text ? 'text' : 'letter'} with your code to ${to} never ` +
+            `left: ${left.why.replace(/\.?$/, '.')}` +
+            (left.told ? ' We have been told.' : '')
+          : undefined,
+      )
+    ),
+  )
+}
+
+/** Answer an app's sign-in page. `mount` is the root the app answers at for
+ * the browser that asked. */
+export let signInPage = async (
+  req: Request,
+  app: Look,
+  mount: string,
+  env: Host,
+  doors: Doors,
+): Promise<Response> => {
+  let root = shownRoot(req, mount)
+  let page = new URL(SIGNIN_PAGE.slice(1), root)
+  let back = (to?: string | null) => returnOn(page, to) ?? root.href
+  let at = (to: string): At => ({ action: page.pathname, back: to, env })
+  let go = (to: string) =>
+    new Response(null, { status: 303, headers: { location: to } })
+  let expired = () => addressForm(app, at(root.href), doors, EXPIRED, 400)
+  if (req.method == 'GET' || req.method == 'HEAD') {
+    let q = new URL(req.url).searchParams
+    let to = back(q.get('return'))
+    // A letter's link: opening it spends nothing, so a preview fetch leaves
+    // it whole, and the button spends it.
+    let t = q.get('t')
+    if (t) {
+      let pass = await doors.linked(t)
+      if (!pass) return expired()
+      return document(app, [
+        h(
+          'p',
+          null,
+          `This link signs you in as ${pass.email}, once, for ten minutes.`,
+        ),
+        h(
+          Form,
+          { method: 'post', action: page.pathname },
+          held('t', t),
+          send('Sign in'),
+        ),
+      ], doors)
+    }
+    if (await doors.signedIn()) return go(to)
+    return addressForm(app, at(to), doors)
+  }
+  if (req.method != 'POST') {
+    return new Response(null, {
+      status: 405,
+      headers: { allow: 'GET, HEAD, POST' },
+    })
+  }
+  let form = await req.formData().catch(() => new FormData())
+  let field = (name: string) => String(form.get(name) ?? '')
+  let t = field('t')
+  if (t) {
+    let pass = await doors.linked(t)
+    return (pass && await doors.link(t, back(pass.back))) || expired()
+  }
+  let to = back(field('return'))
+  let address = field('address')
+  if (form.has('code')) {
+    return await doors.code(address, field('code'), to) ??
+      codeForm(app, at(to), doors, address, { said: MISTYPED, status: 400 })
+  }
+  let asked = await doors.ask(address, to)
+  return 'why' in asked
+    ? addressForm(app, at(to), doors, asked.why, asked.status)
+    : codeForm(app, at(to), doors, asked.address, { letter: asked.letter })
+}

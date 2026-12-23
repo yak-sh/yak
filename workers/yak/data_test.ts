@@ -174,7 +174,7 @@ let page = (cookie: string) => {
 test('the door sends a stranger to sign in and hides from who holds nothing', async () => {
   let out = await k.at(host, '/site/_web/data', { redirect: 'manual' })
   assertEquals(out.status, 303)
-  assertStringIncludes(out.headers.get('location') ?? '', '/login')
+  assertStringIncludes(out.headers.get('location') ?? '', '/site/_yaks/signin?')
   let stranger = await signIn(k)
   let none = await k.at(host, '/site/_web/data', {
     headers: { cookie: stranger.cookie },

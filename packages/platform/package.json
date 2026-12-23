@@ -66,6 +66,7 @@
     "./mail-senders": "./mail-senders.ts",
     "./letters": "./letters.ts",
     "./routes": "./routes.ts",
+    "./signin-page": "./signin-page.ts",
     "./site-header": "./site-header.ts",
     "./site-nav": "./site-nav.ts",
     "./page-graph": "./page-graph.ts",

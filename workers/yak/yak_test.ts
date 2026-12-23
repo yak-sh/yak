@@ -242,7 +242,7 @@ test('the kernel routes, vouches, serves, and surfaces', async () => {
     let guest = await asMe()
     assertEquals([guest.person, guest.name, guest.role], [null, null, null])
     assertEquals([guest.reads, guest.writes], [true, false])
-    assertMatch(guest.signIn, /^https:\/\/yaks\.app\/login\?return=/)
+    assertMatch(guest.signIn, /^https:\/\/[^/]+\/[^/]+\/_yaks\/signin\?return=/)
     let cake = crypto.randomUUID()
     // A refusal answers a sentence beside its code: the page catches it and
     // shows it, and the person's agent reads it after that (C-32574 item 2,
@@ -254,7 +254,7 @@ test('the kernel routes, vouches, serves, and surfaces', async () => {
     assertEquals(said.message, 'sign in to change this app')
     // ...and where signing in happens, holding this page as its return
     // address, so the person comes back to it (T-32593).
-    assertMatch(said.signIn, /^https:\/\/yaks\.app\/login\?return=/)
+    assertMatch(said.signIn, /^https:\/\/[^/]+\/[^/]+\/_yaks\/signin\?return=/)
     await owner.applied([
       { entity: { eid: cake }, doc: { title: "Grandma's lemon cake" } },
     ])
@@ -487,7 +487,7 @@ test('an app says who may read it and who may write it', async () => {
     assertEquals([voter.person, voter.writes], [null, true])
     // Signing in is still offered — an open app may want named guests — it is
     // simply not the way through here.
-    assertMatch(voter.signIn, /^https:\/\/yaks\.app\/login\?return=/)
+    assertMatch(voter.signIn, /^https:\/\/[^/]+\/[^/]+\/_yaks\/signin\?return=/)
     // `/api/me` is the name pages shipped before `who` ask it by, and it
     // answers them the same, but for the address they sign in back to and
     // the browser each stranger's request came in as.
@@ -515,10 +515,9 @@ test('an app says who may read it and who may write it', async () => {
       let stranger = await k.at(host, path, { redirect: 'manual' })
       assertEquals(stranger.status, 303)
       let login = new URL(stranger.headers.get('location') ?? '')
-      assertEquals(login.origin, 'https://yaks.app')
-      assertEquals(login.pathname, '/login')
+      assertEquals(login.origin, `https://${host}`)
+      assertEquals(login.pathname, '/diary/_yaks/signin')
       assertEquals(login.searchParams.get('return'), `https://${host}${path}`)
-      assertEquals(login.searchParams.get('from_app'), diary.value?.eid)
       assertEquals(
         (await k.at(host, path, { headers: { cookie } })).status,
         200,

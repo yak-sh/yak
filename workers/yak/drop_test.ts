@@ -75,7 +75,10 @@ test('a dropped zip becomes an app at its own address', async () => {
     // at the reported address with the folder prefix gone.
     let cold = await k.at(host, '/recipes/', { redirect: 'manual' })
     assertEquals(cold.status, 303)
-    assertStringIncludes(cold.headers.get('location') ?? '', '/login?return=')
+    assertStringIncludes(
+      cold.headers.get('location') ?? '',
+      '/_yaks/signin?return=',
+    )
     let headers = { cookie: them.cookie }
     let live = await k.at(host, '/recipes/', { headers })
     assertEquals(live.status, 200)
@@ -292,7 +295,10 @@ test("the drop zone is on the owner's New app page", async () => {
     assert(!cold.includes('/deploy'), cold)
     let shut = await k.at('yaks.app', path, { redirect: 'manual' })
     assertEquals(shut.status, 303)
-    assertStringIncludes(shut.headers.get('location') ?? '', '/login?return=')
+    assertStringIncludes(
+      shut.headers.get('location') ?? '',
+      '/login?return=',
+    )
     await shut.body?.cancel()
   } finally {
     await k.stop()

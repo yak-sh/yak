@@ -202,6 +202,8 @@ import {
   paged as pagePath,
   QUERY_PASS,
   queryPath,
+  SIGNIN_PAGE,
+  signInAppAt,
   signInAt,
   styleGuideRead,
 } from '@yaks/platform/routes'
@@ -909,8 +911,23 @@ export let wearing = (
   }
 }
 
-let appSignIn = (from: string, env: Host, app: App) =>
-  appReferralLink(signInAt(from, env), app.eid, hostUrl(env))
+// Where someone who has not signed in is sent: the app's own sign-in page
+// (@yaks/platform/signin-page), under the address the browser asked, to hand
+// them back to that address. An `api/` door has nowhere to hand them back to,
+// so it names the page that asked (`referred`, the Referer).
+let appSignIn = (req: Request, env: Env, app: App, referred = false) => {
+  let root = shownRoot(
+    req,
+    req.headers.get(MOUNT) ?? (app.home ? '/' : `/${app.slug}/`),
+  )
+  let from = (referred ? req.headers.get('referer') : null) ||
+    req.headers.get(ADDRESS) || req.url
+  return appReferralLink(
+    signInAppAt(root, env, from),
+    app.eid,
+    hostUrl(env),
+  )
+}
 
 /** The "Made with yaks.app" badge is for a visitor who is not signed in;
  * a person signed in has yaks.app's side-car, or nothing there. A preview's
@@ -2228,7 +2245,7 @@ let apiAsk = (
         401,
         what,
         SAYS[what],
-        appSignIn(req.headers.get('referer') || req.url, env, app),
+        appSignIn(req, env, app, true),
       ),
 })
 
@@ -2493,9 +2510,7 @@ export let storeApi = async (
           // them a store of their own (visit.ts).
           writes: mayPost || onSample(app),
           writeOwner: true,
-          signIn: person
-            ? null
-            : appSignIn(req.headers.get('referer') || req.url, env, app),
+          signIn: person ? null : appSignIn(req, env, app, true),
           invited,
           join,
           visit: who.visit ?? null,
@@ -3668,7 +3683,7 @@ let appAccess = async (
         ? apiAsk(req, env, dir, space, app, path, who).refuse('not_a_reader')
         : who.person
         ? nothingHere(env)
-        : redirect(appSignIn(req.url, env, app), 303)
+        : redirect(appSignIn(req, env, app), 303)
     }
   }
   // A stranger at a private published app is served the app from its sample,
@@ -4053,6 +4068,18 @@ let served = async (
       (who) => acting(env, space, app, who),
     )
   }
+  // The app's own sign-in page (@yaks/platform/signin-page), ahead of the
+  // walls a signed-out visitor meets and of the app's files and worker.
+  if (path == SIGNIN_PAGE) {
+    if (edge) return passed()
+    // Its icon is the app's install icon, which a stranger kept from the app
+    // may still draw.
+    if (url.searchParams.has('icon')) {
+      return installOut(req, env, space, app, bare, 'icon-192.png')
+    }
+    let { appSignInPage } = await import('./identity.ts')
+    return appSignInPage(req, env, { space, app, mount: bare })
+  }
   let accessFor = () =>
     appAccess(
       req,
@@ -4316,7 +4343,7 @@ let served = async (
       to.status,
       to.code,
       to.says ?? SAYS[to.code],
-      to.signIn ? appSignIn(req.url, env, app) : undefined,
+      to.signIn ? appSignIn(req, env, app) : undefined,
     )
   }
   if (to.to == 'seen') {
@@ -4337,7 +4364,7 @@ let served = async (
         `${space.slug}/${app.slug}`,
       )
     }
-    if (to.part == 'sign-in') return redirect(appSignIn(req.url, env, app), 303)
+    if (to.part == 'sign-in') return redirect(appSignIn(req, env, app), 303)
     if (to.part == 'nothing') return nothingHere(env)
     if (to.part == 'script') return platformFile(req, env, '/data.js')
     if (to.part == 'asset') return dataAsset(req, env, to.name)
@@ -4657,7 +4684,7 @@ let served = async (
       }
     }
     if (answering == 'sign-in') {
-      return redirect(appSignIn(req.url, env, app), 303)
+      return redirect(appSignIn(req, env, app), 303)
     }
     return await shut(
       env,

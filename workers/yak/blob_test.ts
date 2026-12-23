@@ -652,7 +652,10 @@ test('the file door: a page uploads bytes and gets an address', async () => {
     ).catch((e: Error & { signIn?: string }) => e)
     assert(no instanceof Error)
     assertEquals(no.message, 'sign in to change this app')
-    assertMatch(no.signIn ?? '', /^https:\/\/yaks\.app\/login\?return=/)
+    assertMatch(
+      no.signIn ?? '',
+      /^https:\/\/[^/]+\/photos\/_yaks\/signin\?return=/,
+    )
     assertEquals(
       (await fetch(`${anyone.origin}${file.url}`)).status,
       200,

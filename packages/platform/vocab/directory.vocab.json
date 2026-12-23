@@ -1720,6 +1720,20 @@
         }
       }
     },
+    "signin_page": {
+      "$id": "urn:uuid:ba74e7a4-4716-46af-bc17-cddbb3e10666",
+      "component": true,
+      "fence": "keep",
+      "type": "object",
+      "description": "What an app's own sign-in page says beyond its name, icon and colours, set by its owner through `app_set`.",
+      "properties": {
+        "lead": {
+          "$id": "urn:uuid:b7df0fa5-80af-4dc5-8f96-7329c52a1cbf",
+          "type": "string",
+          "description": "one line shown under the app's name"
+        }
+      }
+    },
     "theme": {
       "$id": "urn:uuid:d037517e-ff23-492b-938c-63ffc70de462",
       "component": true,

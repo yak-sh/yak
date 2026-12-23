@@ -18,7 +18,8 @@ program and a `message` for the person:
     {"error": {"code": "not_a_writer", "message": "sign in to change this app"}}
 
 When signing in would allow the request, it carries a third field, `signIn`: the
-platform's login page, with this page already set as its return address.
+app's [sign-in page](./store.md#signing-in-your-apps-customers), with this page
+already set as its return address.
 
 The codes an endpoint returns, and what each means:
 
@@ -106,7 +107,7 @@ visitor who is not signed in gets past the per-minute rate for an app's data
 from one place, and the platform's HTML error page, a 500, when yaks.app itself
 fails. `e.status` is the HTTP status in every case.
 
-`e.signIn` is set only when signing in would allow the request, and the login
+`e.signIn` is set only when signing in would allow the request, and the sign-in
 page returns to the page they were on. Check it first: a signed-out visitor who
 typed something into a `public` app still has their input in the form, and
 sending them through the sign-in is the only way to keep it.
