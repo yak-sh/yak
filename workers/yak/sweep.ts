@@ -67,7 +67,7 @@ import { inspect } from '@yaks/platform/store-inspect'
 import { ICONS } from '@yaks/platform/app-icon'
 import { backfill, VIDEO_POSTERS } from '@yaks/platform/poster-backfill'
 import { queuePoster } from '@yaks/platform/stream-posters'
-import { r2RawObjects } from './lib/objects.ts'
+import { r2RawObjects } from '@yaks/platform/bucket'
 import { caught } from '@yaks/workerd/defects'
 export { ICONS, VIDEO_POSTERS }
 

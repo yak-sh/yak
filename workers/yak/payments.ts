@@ -9,7 +9,7 @@ import * as policy from '@yaks/platform/payments'
 import { payments as config, sandboxPayments as sandbox } from './config.ts'
 import { type Directory, directory, fetch } from './directory.ts'
 import { bound, type Env } from './env.ts'
-import { sharing } from './lib/shared.ts'
+import { sharing } from '@yaks/workerd/shared'
 
 let borrow: Borrow = async (env, kind, from) =>
   (await import('./lent.ts')).lent(env, kind, from)

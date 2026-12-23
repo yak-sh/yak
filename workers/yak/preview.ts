@@ -97,7 +97,7 @@ import { moduleNamed, moduleServed } from '@yaks/platform/app-file'
 import { CLEAN_PAGE, door as filesDoor, fileBytes, prefixOf } from './files.ts'
 import { spaceHost } from '@yaks/platform/host'
 import { appCodes, appStanding } from '@yaks/platform/app-authority'
-import { r2Objects, r2RawObjects, servedObjects } from './lib/objects.ts'
+import { r2Objects, r2RawObjects, servedObjects } from '@yaks/platform/bucket'
 import { COOKIE, sign } from '@yaks/platform/token'
 import { onHold } from './model-spend.ts'
 import { coldReadFiles, copyText } from './copy-files.ts'
@@ -111,7 +111,12 @@ import { Unavailable } from '@yaks/cloudflare/api'
 import { evicted, jittered, retried } from '@yaks/durable-object/resets'
 import { Unsent } from '@yaks/host/senders'
 import { mint } from '@yaks/graph/identity'
-import { atRelease, filesIn, filesOf, staged } from './release.ts'
+import {
+  atRelease,
+  filesIn,
+  filesOf,
+  staged,
+} from '@yaks/platform/release-files'
 import type { Index } from '@yaks/platform/release-index'
 import { loaded, pinned } from '@yaks/platform/seed'
 import {
@@ -191,7 +196,7 @@ import {
 import { sourceOf } from '@yaks/platform/app-worker-config'
 import { walled } from '@yaks/platform/installs'
 import { screen as screenAt } from '@yaks/platform/screen-pair'
-import { sharing } from './lib/shared.ts'
+import { sharing } from '@yaks/workerd/shared'
 import { browserDollars } from '@yaks/platform/meter'
 import {
   cors,

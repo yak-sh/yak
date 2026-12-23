@@ -159,7 +159,7 @@ import { outputView } from '@yaks/context'
 import type { Handlers } from '@yaks/effects'
 import { type Directory, directoryOf } from './directory.ts'
 import { expiring } from '@yaks/fp'
-import { sharing } from './lib/shared.ts'
+import { sharing } from '@yaks/workerd/shared'
 import type { Role, Space } from '@yaks/platform/directory-types'
 import { readingReach } from './operator-reach.ts'
 import {

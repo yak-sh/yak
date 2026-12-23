@@ -61,7 +61,7 @@ import {
   r2RawObjects,
   releasedBytes,
   releaseIndex,
-} from './lib/objects.ts'
+} from '@yaks/platform/bucket'
 import { generatedIconKey } from '@yaks/platform/app-icon'
 import { installFile, isInstallPath } from '@yaks/platform/install-icons'
 import { installOut, installVersion } from './installed-icons.ts'
@@ -107,7 +107,7 @@ import {
   releasedAlias,
   versionedAsset,
 } from '@yaks/platform/release-asset'
-import { assetsIn, keptAsset, servingIn } from './release.ts'
+import { assetsIn, keptAsset, servingIn } from '@yaks/platform/release-files'
 import * as files from './files.ts'
 import * as fence from '@yaks/platform/files'
 import { readView, type ServingIndex } from '@yaks/platform/release-index'
@@ -311,7 +311,7 @@ import {
   refusing,
 } from '@yaks/workerd/defects'
 import { apart } from '@yaks/workerd/hops'
-import { sharing } from './lib/shared.ts'
+import { sharing } from '@yaks/workerd/shared'
 import {
   atApp,
   barOf,

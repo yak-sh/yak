@@ -32,7 +32,7 @@ import { handed, rehome } from '@yaks/platform/manifest'
 import { storagePrefixes } from './held.ts'
 // Deletion first keeps a recoverable trash mark. Only an owner's confirmed
 // purge removes app stores, files or shared names; the daily sweep never does.
-import { r2RawObjects } from './lib/objects.ts'
+import { r2RawObjects } from '@yaks/platform/bucket'
 import { purgeParts } from '@yaks/blob'
 import { blobPrefix, receiptPrefix, uploadPrefix } from './blob-key.ts'
 import { type Bundle, dead, minted } from '@yaks/graph'

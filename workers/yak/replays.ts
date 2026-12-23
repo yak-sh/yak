@@ -12,7 +12,7 @@ import type { Env } from './env.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { fromOurs } from './page-report.ts'
-import { r2RawObjects } from './lib/objects.ts'
+import { r2RawObjects } from '@yaks/platform/bucket'
 import { REPLAY } from './sheets.ts'
 
 /** The platform store, as the replay package reads and writes it. */

@@ -38,7 +38,13 @@ import { derivedEid, mint } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/sha256'
 import { appAbout, appDraftOf, type Directory, writtenOf } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
-import { assetKey, atRelease, filesAt, filesIn, viewOf } from './release.ts'
+import {
+  assetKey,
+  atRelease,
+  filesAt,
+  filesIn,
+  viewOf,
+} from '@yaks/platform/release-files'
 import { type Who } from './session.ts'
 import { vouched } from '@yaks/platform/caller'
 import { refuse } from '@yaks/tools/arguments'

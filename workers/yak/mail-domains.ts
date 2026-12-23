@@ -7,7 +7,7 @@ import { lent } from '@yaks/host/lending'
 import type { MailDomains } from '@yaks/host/senders'
 import type { Env } from './env.ts'
 import { mailDomains as config } from './config.ts'
-import { sharing } from './lib/shared.ts'
+import { sharing } from '@yaks/workerd/shared'
 
 let lending = lent(
   'mailDomains',

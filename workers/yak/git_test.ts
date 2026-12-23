@@ -20,7 +20,7 @@ import {
   assertStringIncludes,
 } from '@std/assert'
 import { treeEntries } from '@yaks/git'
-import { r2Objects, r2RawObjects } from './lib/objects.ts'
+import { r2Objects, r2RawObjects } from '@yaks/platform/bucket'
 import { directory } from './directory.ts'
 import * as dirPart from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'

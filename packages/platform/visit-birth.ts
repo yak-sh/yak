@@ -15,7 +15,7 @@ type Host = {
 }
 
 // The births under way, by app and browser, shared within a request
-// (lib/shared.ts). Two requests that write at once each bear one; the edge
+// (@yaks/workerd/shared). Two requests that write at once each bear one; the edge
 // keeps the first, and the other's copy is emptied (`settled`).
 let births = {}
 

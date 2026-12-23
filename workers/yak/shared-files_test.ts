@@ -5,7 +5,7 @@ import { bucket } from './binding-probe.ts'
 import { keepShared, openShared } from './shared-files.ts'
 import { writeResources } from './esbuild.ts'
 import { fetch } from './shared.ts'
-import { r2RawObjects } from './lib/objects.ts'
+import { r2RawObjects } from '@yaks/platform/bucket'
 import type { Env } from './env.ts'
 
 let root = `__packages/${'a'.repeat(64)}/`

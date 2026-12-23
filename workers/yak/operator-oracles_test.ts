@@ -19,8 +19,8 @@ import {
   oracleTopic,
 } from './operator-oracles.ts'
 import { NOTES } from './standing.ts'
-import { staged } from './release.ts'
-import { r2RawObjects } from './lib/objects.ts'
+import { staged } from '@yaks/platform/release-files'
+import { r2RawObjects } from '@yaks/platform/bucket'
 import { conversationOf } from './operator-host.ts'
 import { rootOf } from '@yaks/platform/operator-root'
 import { instructionsOf } from '@yaks/session/told'

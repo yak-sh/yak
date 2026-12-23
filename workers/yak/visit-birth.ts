@@ -8,7 +8,7 @@ import type { Env } from './env.ts'
 import { COPY } from '@yaks/durable-object/relocate-paths'
 import { cleared } from './sample.ts'
 import { ledgerOf } from './visit.ts'
-import { inFlight } from './lib/shared.ts'
+import { inFlight } from '@yaks/workerd/shared'
 
 export let born = (
   env: Env,

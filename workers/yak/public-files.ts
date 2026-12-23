@@ -34,7 +34,7 @@ import type { Directory, PublicFile } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { blobBytes } from './files.ts'
-import { r2Objects } from './lib/objects.ts'
+import { r2Objects } from '@yaks/platform/bucket'
 import { fullFiles } from './usage.ts'
 
 let SEGMENT = /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/

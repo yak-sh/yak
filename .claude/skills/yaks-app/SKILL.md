@@ -431,7 +431,7 @@ A query that works on the box can be refused in a store.
   every request and every object in the isolate; a Durable Object's own fields
   are not, since it runs all its requests in one I/O context. Keep a value
   there, never a promise, with @yaks/fp: `sharing` keeps a read's answer and
-  shares a read under way only within the request (lib/shared.ts binds it to the
+  shares a read under way only within the request (@yaks/workerd/shared binds it to the
   invocation), `lazy` loads a module or client until one lands, `turns` and
   `locks` queue callers that each look at the queue on their own clock, and
   `waitFor` waits on a value another request sets. A promise made by hand is

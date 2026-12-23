@@ -23,7 +23,7 @@ import {
   type ReleaseView,
   releaseView,
 } from '@yaks/platform/release-index'
-import { r2RawObjects } from './lib/objects.ts'
+import { r2RawObjects } from '@yaks/platform/bucket'
 import type { Env } from './env.ts'
 import { handler } from './kernel.ts'
 

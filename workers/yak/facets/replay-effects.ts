@@ -5,7 +5,7 @@ import type { Comp } from '@yaks/graph'
 import type { Handlers } from '@yaks/effects'
 import { forget, type Rows } from '@yaks/replay'
 import type { Options } from './store.ts'
-import { r2RawObjects } from '../lib/objects.ts'
+import { r2RawObjects } from '@yaks/platform/bucket'
 
 export let effects = (_host: unknown, options: Options): Handlers => {
   let at = options.store

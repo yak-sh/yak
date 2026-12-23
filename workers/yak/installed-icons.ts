@@ -21,9 +21,9 @@ import { caught } from '@yaks/workerd/defects'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { fileBytes, prefixOf } from './files.ts'
-import { r2RawObjects, releaseIndex } from './lib/objects.ts'
+import { r2RawObjects, releaseIndex } from '@yaks/platform/bucket'
 import { pictured } from './raster.ts'
-import { assetsIn } from './release.ts'
+import { assetsIn } from '@yaks/platform/release-files'
 
 import { installVersion } from '@yaks/platform/install-icons'
 export { installVersion }

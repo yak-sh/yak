@@ -10,11 +10,11 @@ import {
   keptAsset,
   releaseFiles,
   staged,
-} from './release.ts'
+} from '@yaks/platform/release-files'
 import { fileBytes } from './files.ts'
 import { bucket } from './binding-probe.ts'
 import type { Env } from './env.ts'
-import { r2RawObjects } from './lib/objects.ts'
+import { r2RawObjects } from '@yaks/platform/bucket'
 import { holding } from './written.ts'
 import type { Directory } from './directory.ts'
 import type { App } from '@yaks/platform/directory-types'
@@ -354,7 +354,7 @@ let first = async (written: Record<string, Body>, path: string) => {
   }
   await stage.finish()
   let env = { BLOBS: b.r2 } as unknown as Env
-  // A view is one request, which shares its own reads (lib/shared.ts).
+  // A view is one request, which shares its own reads (@yaks/workerd/shared).
   let r = await within(
     {},
     {},

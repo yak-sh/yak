@@ -545,7 +545,7 @@ let booted = async (ctx: Ctx) => {
 
 // How many round trips a deploy took, on its own answer (timing.ts, hops.ts):
 // `hops` is the store doors it went through (door.ts), `stmts` their SQL,
-// and `r2` the bucket operations (lib/objects.ts `counted`).
+// and `r2` the bucket operations (@yaks/platform/bucket `counted`).
 // The numbers are asserted exactly, and that is the point of the test: a
 // duration says a deploy got slower, and only a count says it got slower
 // because something started asking one file at a time. Read back through the

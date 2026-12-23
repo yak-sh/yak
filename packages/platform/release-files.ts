@@ -19,12 +19,12 @@ import {
   IMPORTS,
   PACKAGES,
   plainAssets,
-} from '@yaks/platform/fingerprint'
-import { type Hashed, ownAddress } from '@yaks/platform/hashed'
-import { rootOf, script, type Serving, serving } from '@yaks/platform/files'
-import { RECORD as PREVIEW_RECORD } from '@yaks/platform/preview'
+} from './fingerprint.ts'
+import { type Hashed, ownAddress } from './hashed.ts'
+import { rootOf, script, type Serving, serving } from './files.ts'
+import { RECORD as PREVIEW_RECORD } from './preview.ts'
 import { elapsed } from '@yaks/workerd/hops'
-import { addressed, BUILT, type Files, own, SHA } from '@yaks/platform/versions'
+import { addressed, BUILT, type Files, own, SHA } from './versions.ts'
 import {
   checkedIndex,
   conflictLine,
@@ -34,8 +34,8 @@ import {
   type Index,
   META,
   type ServingIndex,
-} from '@yaks/platform/release-index'
-import { inFlight, sharing } from './lib/shared.ts'
+} from './release-index.ts'
+import { inFlight, sharing } from '@yaks/workerd/shared'
 
 type Named = Pick<File, 'key'> & Partial<File>
 
@@ -77,7 +77,7 @@ let written = async (raw: Objects, source: string, index: Index) => {
   all.set(`${source}/`, { index, size: heapOf(bytes) })
   trim(all)
 }
-// A read under way is shared within its request (lib/shared.ts); what lands
+// A read under way is shared within its request (@yaks/workerd/shared); what lands
 // is kept as a value for every request after, unless `keep` is false: a
 // reader passing through every release once (the daily sweep, written.ts
 // `pruned`) would otherwise fill the cache with indexes nobody reads next and
@@ -242,11 +242,11 @@ export let atRelease = (
   source: string,
   { keep = true, read = raw.read }: { keep?: boolean; read?: Objects['read'] } =
     {},
-) => indexAt(raw, `${source}/`, read, keep)
+): Promise<Index | null> => indexAt(raw, `${source}/`, read, keep)
 
 // This app's retained content addresses. The marker holds the media type so
 // a caller cannot turn an arbitrary bucket hash into a served file.
-export let assetKey = (root: string, path: string, sha: string) =>
+export let assetKey = (root: string, path: string, sha: string): string =>
   `${root}.assets/${sha}/${path}`
 
 /**
@@ -263,7 +263,7 @@ export let departed = async (
   root: string,
   previous: string | null | undefined,
   assets: Assets,
-) => {
+): Promise<void> => {
   if (!previous || !release(previous + '/')) return
   let prior = await assetsIn(raw, previous)
   // A script's module is loaded by its own name (`moduleHref`), never here.
@@ -597,6 +597,20 @@ let alike = (index: Index, earlier: (Index | null)[]): Index => {
   )
 }
 
+/** A release being staged: its files, what they are named by, and the act
+ * that writes its index. */
+export type Staged = {
+  files: Objects
+  manifest: () => Files
+  finish: (
+    config?: Serving,
+    previous?: string | null,
+    texts?: Record<string, string>,
+    hashed?: Hashed,
+    beforePublish?: (assets: Assets) => Promise<void>,
+  ) => Promise<{ files: Files; index: Index | null }>
+}
+
 /**
  * A release in the making: the files `from` names, read under `prefix`, with
  * what its compile writes there pinned by their bytes and added, and what it
@@ -618,7 +632,7 @@ export let staged = (
   incoming?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>,
   built: Index | null = null,
   released: Index | null = null,
-) => {
+): Staged => {
   // Bytes at a content address never change, so every reader of this release
   // (its references, its modules, its compile and its index) shares one read
   // of each: read four times over, a release of 150 new scripts queued 600

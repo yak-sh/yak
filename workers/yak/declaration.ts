@@ -11,7 +11,7 @@ import type { Tools } from '@yaks/tools/declared'
 import { type Directory, releaseOf } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { background, caught } from '@yaks/workerd/defects'
-import { inFlight, sharing } from './lib/shared.ts'
+import { inFlight, sharing } from '@yaks/workerd/shared'
 import { refuse } from '@yaks/tools/arguments'
 
 /** An app's words and commands as a release declared them, and the digest of
@@ -20,7 +20,7 @@ import { refuse } from '@yaks/tools/arguments'
 export type Declaration = { vocab: VocabDoc; tools: Tools; told?: string }
 // Where an app's declarations are kept, and each one's name there.
 let prefix = declarationsPrefix
-// Files' door (files.ts) and the bucket's (lib/objects.ts) load when a
+// Files' door (files.ts) and the bucket's (@yaks/platform/bucket) load when a
 // declaration is first read or kept: a store that does neither compiles
 // neither.
 let keptBytes: typeof import('./files.ts').keptBytes = (...args) =>
@@ -59,7 +59,7 @@ export let keepDeclaration = async (
 ) => {
   let at = prefix(space, app) + name(app, release)
   let text = JSON.stringify(value)
-  let { r2RawObjects } = await import('./lib/objects.ts')
+  let { r2RawObjects } = await import('@yaks/platform/bucket')
   await r2RawObjects(env.BLOBS).put(at, new TextEncoder().encode(text))
   hold(at, text)
   // Read once through Files, behind the write, so the first isolate to want
@@ -132,7 +132,7 @@ export let declarationsFor = async (
   let missing = wanted.filter((w) => !held.has(w.at))
   // One declaration costs one read either way.
   if (!holder || missing.length < 2) return
-  let { r2RawObjects } = await import('./lib/objects.ts')
+  let { r2RawObjects } = await import('@yaks/platform/bucket')
   let objects = r2RawObjects(env.BLOBS)
   // The vocabulary and the roster ask at once in one turn: one read for both.
   let was = await inFlight(gathering, holder, async (): Promise<Gathered> => {

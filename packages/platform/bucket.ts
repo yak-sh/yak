@@ -7,8 +7,8 @@ import {
   type Objects,
   wholeObject,
 } from '@yaks/blob'
-import { assetBytes } from '@yaks/platform/asset-bytes'
-import { addressed } from '@yaks/platform/versions'
+import { assetBytes } from './asset-bytes.ts'
+import { addressed } from './versions.ts'
 import {
   background,
   failing,
@@ -18,8 +18,10 @@ import {
 import { sleep } from '@yaks/fp'
 import { storedBytes } from '@yaks/workerd/cache'
 import { apart, elapsed, hop, type Tally } from '@yaks/workerd/hops'
-import { releaseFiles } from '../release.ts'
-import type { Env } from '../env.ts'
+import { releaseFiles } from './release-files.ts'
+import type { Stored } from '@yaks/workerd/cache'
+import type { Clock } from '@yaks/fp'
+import type { ServingIndex } from './release-index.ts'
 
 /**
  * The same store, with every verb counted as one round trip on the request's
@@ -94,7 +96,7 @@ export let counted = (objects: Objects, tally?: Tally): Objects => {
 
 // One store per bucket for the isolate's life: the count is the request's
 // (hops.ts), so nothing in it belongs to a caller, and what a reader keeps
-// about immutable keys (release.ts `indexed`) is kept per store.
+// about immutable keys (release-files.ts `indexed`) is kept per store.
 let raw = new WeakMap<Bucket, Objects>()
 
 /** The bucket's physical keys, for staging and sweeping. */
@@ -120,7 +122,7 @@ export let releasedBytes = (
   env: ReleaseEnv,
   asset: Parameters<typeof assetBytes>[1],
   control: string,
-) =>
+): Promise<Response> =>
   assetBytes(req, asset, control, {
     whole: (sha) => {
       hop('r2.get')
@@ -138,7 +140,13 @@ export let releasedBytes = (
     patience: 30,
   })
 
-type ReleaseEnv = Pick<Env, 'BLOBS' | 'FILE_CACHE' | 'CLOCK' | 'RELEASE_VIEWS'>
+/** What reading a release's files takes of the host. */
+export type ReleaseEnv = {
+  BLOBS: Bucket
+  FILE_CACHE?: () => Promise<Stored>
+  CLOCK?: Clock
+  RELEASE_VIEWS?: ReadonlyMap<string, ServingIndex>
+}
 
 /** Site and Files read the same immutable index across isolates in a colo. */
 export let releaseIndex = (env: ReleaseEnv): Objects['read'] => {

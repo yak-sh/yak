@@ -14,7 +14,7 @@ import { turns } from '@yaks/fp'
 import { line, whole } from '@yaks/query'
 import { caught } from '@yaks/workerd/defects'
 import { type Env, hasStore } from './env.ts'
-import { inFlight } from './lib/shared.ts'
+import { inFlight } from '@yaks/workerd/shared'
 import { vaulted } from '@yaks/platform/vault'
 
 let FRESH = 60_000

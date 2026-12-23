@@ -8,8 +8,8 @@ import * as dirPart from './directory.ts'
 import type { Env } from './env.ts'
 import { declared } from './directory-fixture.ts'
 import type { Serving } from '@yaks/platform/files'
-import { staged } from './release.ts'
-import { r2RawObjects } from './lib/objects.ts'
+import { staged } from '@yaks/platform/release-files'
+import { r2RawObjects } from '@yaks/platform/bucket'
 
 export let SECRET = 'a probe secret'
 

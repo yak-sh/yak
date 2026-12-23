@@ -54,7 +54,7 @@
 // `offers()` (directory.ts) screens a trashed app and a trashed space out. So a
 // trashed app leaves the gallery the moment it is thrown away, and a restored
 // one is back where it was without asking anybody twice.
-import { r2Objects } from './lib/objects.ts'
+import { r2Objects } from '@yaks/platform/bucket'
 import { mediaTypeOf, type Objects } from '@yaks/blob'
 import { blobPrefix } from './blob-key.ts'
 import { opened, seal } from '@yaks/platform/token'

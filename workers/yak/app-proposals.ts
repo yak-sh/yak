@@ -20,8 +20,8 @@ import {
   type Directory,
 } from './directory.ts'
 import type { Env } from './env.ts'
-import { r2RawObjects } from './lib/objects.ts'
-import { filesAt } from './release.ts'
+import { r2RawObjects } from '@yaks/platform/bucket'
+import { filesAt } from '@yaks/platform/release-files'
 import { type Who } from './session.ts'
 import { acting, vouched } from '@yaks/platform/caller'
 import { APP, type Args, type Ctx, inAppRows, SPACE } from './tool.ts'

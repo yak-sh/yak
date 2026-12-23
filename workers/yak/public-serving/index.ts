@@ -28,14 +28,14 @@ import {
   responding,
   within,
 } from '@yaks/workerd/defects'
-import { inFlight, sharing } from '../lib/shared.ts'
+import { inFlight, sharing } from '@yaks/workerd/shared'
 import {
   r2RawObjects,
   releasedBytes,
   releaseIndex,
   servedObjects,
-} from '../lib/objects.ts'
-import { assetsIn, servingIn } from '../release.ts'
+} from '@yaks/platform/bucket'
+import { assetsIn, servingIn } from '@yaks/platform/release-files'
 import { releaseReads } from '@yaks/platform/release-reads'
 import { drawn } from '../raster.ts'
 import { asset, client } from '@yaks/platform/site-assets'

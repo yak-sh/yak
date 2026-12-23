@@ -60,7 +60,7 @@ import { asCaller } from '@yaks/platform/caller'
 import { refuse } from '@yaks/tools/arguments'
 import { mode, reads } from '@yaks/member'
 import type { Reach } from './reach.ts'
-import { r2Objects } from './lib/objects.ts'
+import { r2Objects } from '@yaks/platform/bucket'
 import { prefixOf } from './files.ts'
 import { told } from './stream.ts'
 import {

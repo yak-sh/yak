@@ -11,7 +11,7 @@ import {
 import { effectInvocation } from '@yaks/effects'
 import type { Comp } from '@yaks/graph'
 import { line } from '@yaks/query'
-import { r2Objects } from './lib/objects.ts'
+import { r2Objects } from '@yaks/platform/bucket'
 import { directory, releaseOf } from './directory.ts'
 import { keepDeclaration } from './declaration.ts'
 import * as dirPart from './directory.ts'

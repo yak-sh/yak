@@ -3,7 +3,7 @@
 // of ours in a person's browser, and the admin's Replays pages list, play and
 // draw what was kept.
 import { gunzip, keyOf } from '@yaks/replay'
-import { r2RawObjects } from './lib/objects.ts'
+import { r2RawObjects } from '@yaks/platform/bucket'
 import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { kernel } from './probe.ts'

@@ -134,7 +134,7 @@ let fresh = (kept: Kept | undefined) =>
   !!kept && kept.v == VERSION && Date.now() - kept.at <= DAY
 
 // One read at a time in a request: a page drawn while it is under way waits
-// on the same one (lib/shared.ts).
+// on the same one (@yaks/workerd/shared).
 let once = (env: CatalogEnv, read: () => Promise<Kept | undefined>) =>
   inFlight(held, env.BLOBS, () =>
     read().then((kept) => {

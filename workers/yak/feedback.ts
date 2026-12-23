@@ -18,7 +18,7 @@ import { EITHER } from './preauth.ts'
 import { VERSION } from '@yaks/platform/running'
 import { sessionAt, titling } from './session.ts'
 import { vouched } from '@yaks/platform/caller'
-import { r2RawObjects } from './lib/objects.ts'
+import { r2RawObjects } from '@yaks/platform/bucket'
 import { lastApp } from './stream.ts'
 import {
   adding,

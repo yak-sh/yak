@@ -46,7 +46,7 @@ import { storeAt } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import * as files from './files.ts'
-import { discard, r2Objects } from './lib/objects.ts'
+import { discard, r2Objects } from '@yaks/platform/bucket'
 import { KERNEL, type Meta, metaOf } from '@yaks/platform/meta'
 import type { Who } from './session.ts'
 import { fullFiles } from './usage.ts'
@@ -68,7 +68,7 @@ export let uploadBlobs = (bucket: Env['BLOBS'], space: Space, app: App) =>
   prefixed(r2Objects(bucket), blobPrefix(space, app), discard)
 
 /** Where the app's uploads are kept: its prefix in the bucket, counted as
- * every trip to it is (lib/objects.ts), in its own scope and words, held to
+ * every trip to it is (@yaks/platform/bucket), in its own scope and words, held to
  * the room its space has. The bucket takes whatever Cloudflare lets through,
  * so it sets no limit of its own. */
 export let keptAt = (env: Env, space: Space, app: App): Upload => {

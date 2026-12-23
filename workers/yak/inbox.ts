@@ -79,7 +79,7 @@ import { lent } from './lent.ts'
 import { copyOf } from '@yaks/platform/directory-copy'
 import { mail as post } from './mail.ts'
 import { keepMail } from '@yaks/cloudflare-mail/source'
-import { r2RawObjects } from './lib/objects.ts'
+import { r2RawObjects } from '@yaks/platform/bucket'
 
 /** A letter refused at the door: the sender is told; its private source stays kept. */
 export class Refused extends Error {}

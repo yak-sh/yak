@@ -69,7 +69,7 @@ let PosterWorkflow = WorkflowEntrypoint as unknown as new (
 export class VideoPoster extends PosterWorkflow {
   override async run({ payload }: { payload: PosterInput }, step: PosterStep) {
     let { workPoster } = await import('@yaks/platform/stream-posters')
-    let { r2RawObjects } = await import('./lib/objects.ts')
+    let { r2RawObjects } = await import('@yaks/platform/bucket')
     let { caught, within } = await import('@yaks/workerd/defects')
     let env = this.env
     return within(

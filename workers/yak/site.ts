@@ -53,7 +53,7 @@ import {
   hostOf,
   ready,
 } from '@yaks/platform/routes'
-import { r2Objects } from './lib/objects.ts'
+import { r2Objects } from '@yaks/platform/bucket'
 import { directory } from './directory.ts'
 import * as dirPart from './directory.ts'
 import { bound, type Env } from './env.ts'

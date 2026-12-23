@@ -8,7 +8,7 @@ import { type Directory, directory } from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { adminWho } from './asking.ts'
 import { screenshot } from '@yaks/feedback/page'
-import { r2RawObjects } from './lib/objects.ts'
+import { r2RawObjects } from '@yaks/platform/bucket'
 import { meta } from './speaks.ts'
 import { vouched } from '@yaks/platform/caller'
 import {

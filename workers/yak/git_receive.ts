@@ -34,8 +34,8 @@ import {
 } from './tools.ts'
 import { recordLive, recordPush } from './versions.ts'
 import { ownBy } from './written.ts'
-import { filesAt } from './release.ts'
-import { r2RawObjects } from './lib/objects.ts'
+import { filesAt } from '@yaks/platform/release-files'
+import { r2RawObjects } from '@yaks/platform/bucket'
 import { caught } from '@yaks/workerd/defects'
 import { waiting } from '@yaks/workerd/waits'
 

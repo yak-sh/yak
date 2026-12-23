@@ -8,8 +8,8 @@ import { VOCABS } from '@yaks/platform/manifest'
 import { type Directory } from './directory.ts'
 import type { App } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
-import { r2Objects } from './lib/objects.ts'
-import { sharing } from './lib/shared.ts'
+import { r2Objects } from '@yaks/platform/bucket'
+import { sharing } from '@yaks/workerd/shared'
 import { appDoc } from './vocab.ts'
 
 let held = new WeakMap<Env, Map<string, Status>>()

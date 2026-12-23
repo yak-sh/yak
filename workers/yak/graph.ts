@@ -3798,7 +3798,7 @@ export class Store extends Durable {
     if (!held) throw new Refused('The app is unavailable.')
     let [{ dropUploads }, { r2Objects }, { blobPrefix }] = await Promise.all([
       import('@yaks/platform/upload-erase'),
-      import('./lib/objects.ts'),
+      import('@yaks/platform/bucket'),
       import('./blob-key.ts'),
     ])
     return await dropUploads(

@@ -287,7 +287,7 @@ that reaches no bare specifier needs no linking and keeps its name.
   linked module, a package module at its address. It answers a `Linking`, which
   the next release passes back as `previous`, so only what changed is read and
   only what nobody kept is written. yaks.app serves the worker's own address as
-  `import "./grow.ts?v=<linked>"` (workers/yak/release.ts), and
+  `import "./grow.ts?v=<linked>"` (packages/platform/release-files.ts), and
   `yak release serve` answers it with the linked module (@yaks/platform
   files-routes.ts).
 - `serverUpload(main, release, files, read, source)` is a Worker's upload of

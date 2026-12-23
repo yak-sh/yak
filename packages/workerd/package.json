@@ -16,6 +16,7 @@
     "./upgrade": "./upgrade.ts",
     "./defects": "./defects.ts",
     "./hops": "./hops.ts",
+    "./shared": "./shared.ts",
     "./waits": "./waits.ts",
     "./stalls": "./stalls.ts"
   },

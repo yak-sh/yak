@@ -39,7 +39,7 @@ export let gitSweep = async (
 ): Promise<boolean> => {
   let { backfilled, held, indexManifests } = await import('./gitobj.ts')
   let { importDrafts } = await import('./written.ts')
-  let { r2RawObjects } = await import('./lib/objects.ts')
+  let { r2RawObjects } = await import('@yaks/platform/bucket')
   let dir = held(meta(env))
   let made = await backfilled(env, dir, spent)
   if (made) console.log(`yak-git: ${made} deploys committed`)

@@ -4,7 +4,7 @@ import { memoryBucket } from '../../packages/blob/testing.ts'
 import type { Incoming } from '@yaks/host/senders'
 import type { Env } from './env.ts'
 import { keepMail, type MailCapture } from '@yaks/cloudflare-mail/source'
-import { r2RawObjects } from './lib/objects.ts'
+import { r2RawObjects } from '@yaks/platform/bucket'
 
 let mail: Incoming = {
   from: 'relay@example.com',

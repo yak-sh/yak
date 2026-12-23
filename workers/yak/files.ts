@@ -12,8 +12,12 @@ import { type Clock, clock, timed } from './timing.ts'
 //
 // Its requests use internal addresses from @yaks/platform/kept. Both the
 // gateway and the named Files entrypoint use the same local cache.
-import { r2RawObjects, releaseIndex, servedObjects } from './lib/objects.ts'
-import { filesIn } from './release.ts'
+import {
+  r2RawObjects,
+  releaseIndex,
+  servedObjects,
+} from '@yaks/platform/bucket'
+import { filesIn } from '@yaks/platform/release-files'
 import { MODULES_AT, servedAppModule, servedModule } from '@yaks/esbuild/file'
 import { rangedOpen, type Representation } from '@yaks/blob'
 import { servable } from '@yaks/blob/upload'
@@ -51,7 +55,7 @@ import type { Env, Fetcher } from './env.ts'
 import { drawn } from './raster.ts'
 import type { Config } from '@yaks/platform/app-worker-config'
 import * as shared from './shared.ts'
-import { inFlight } from './lib/shared.ts'
+import { inFlight } from '@yaks/workerd/shared'
 import { system } from '@yaks/fp'
 import {
   jittered,
@@ -79,7 +83,7 @@ export { mimeOf } from '@yaks/blob'
 
 import { releaseReads } from '@yaks/platform/release-reads'
 import { releaseId } from '@yaks/platform/versions'
-import { sharing } from './lib/shared.ts'
+import { sharing } from '@yaks/workerd/shared'
 export let { configOf, ofRelease } = releaseReads(sharing)
 
 export type StoreAt = { name: string; app: Served }

@@ -5,7 +5,7 @@
 import { artifactBytes, type Blobs, prefixed } from '@yaks/blob'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
-import { r2Objects } from './lib/objects.ts'
+import { r2Objects } from '@yaks/platform/bucket'
 import { refuse } from '@yaks/tools/arguments'
 import { holdsAttachment } from '@yaks/platform/operator-attachments'
 import { storeQuery } from './build-door.ts'
@@ -14,7 +14,7 @@ import type { Who } from './session.ts'
 import { attachmentPrefix } from '@yaks/platform/attachment-key'
 
 /** The space's Operator attachments, a @yaks/blob store under their prefix,
- * counted as every trip to the bucket is (lib/objects.ts). */
+ * counted as every trip to the bucket is (@yaks/platform/bucket). */
 export let attachments = (
   env: Pick<Env, 'BLOBS'>,
   space: Pick<Space, 'store'>,

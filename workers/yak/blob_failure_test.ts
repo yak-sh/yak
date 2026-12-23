@@ -8,7 +8,7 @@ import { memoryBlobs, representation } from '@yaks/blob'
 import { routes } from '@yaks/blob/routes'
 import * as files from './files.ts'
 import { within } from '@yaks/workerd/defects'
-import { r2RawObjects } from './lib/objects.ts'
+import { r2RawObjects } from '@yaks/platform/bucket'
 import { platform } from './serving-probe.ts'
 
 let internal = new Error(

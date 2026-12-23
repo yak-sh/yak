@@ -9,8 +9,8 @@
 import { clock, test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 import { gathered, type Objects } from '@yaks/blob'
-import { counted } from './lib/objects.ts'
-import { releaseFiles, staged } from './release.ts'
+import { counted } from '@yaks/platform/bucket'
+import { releaseFiles, staged } from '@yaks/platform/release-files'
 import type { Tally } from '@yaks/workerd/hops'
 import * as dirPart from './directory.ts'
 import type { Directory } from './directory.ts'
@@ -54,7 +54,7 @@ let ONE: Pinner[] = [{ prefix: PREFIX, app: APP }]
 // each object landed, which the sweep's grace period reads — `clock` moves it,
 // so a test can put bytes that look a day old.
 //
-// It is counted by the platform's own counter (lib/objects.ts `counted`), told this
+// It is counted by the platform's own counter (@yaks/platform/bucket `counted`), told this
 // test's tally rather than a request's, so what the numbers below assert is
 // what a deploy reports as `r2;dur=<n>` on its Server-Timing — one truth, and
 // not a second tally that can drift from it. `trips()` is a snapshot, so a

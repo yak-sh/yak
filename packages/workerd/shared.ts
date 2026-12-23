@@ -6,9 +6,13 @@ import {
   sharing as shared,
   singleFlight,
 } from '@yaks/fp'
-import { background, caught, invocationKey } from '@yaks/workerd/defects'
+import { background, caught, invocationKey } from './defects.ts'
 
-export let inFlight = singleFlight(invocationKey, background)
+/** Share a read under way within the current invocation. */
+export let inFlight: ReturnType<typeof singleFlight> = singleFlight(
+  invocationKey,
+  background,
+)
 
 /** Keep completed values across invocations and pending reads within one
  * (@yaks/fp `sharing`). */

@@ -431,6 +431,8 @@
     "./local-worker": "./local-worker.ts",
     "./hashed": "./hashed.ts",
     "./packs": "./packs.ts",
+    "./bucket": "./bucket.ts",
+    "./release-files": "./release-files.ts",
     "./release-index": "./release-index.ts",
     "./version-view": "./version-view.ts",
     "./versions": "./versions.ts",

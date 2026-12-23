@@ -1,7 +1,7 @@
 import { equal, test } from '@yaks/testing'
 import { bucket } from './binding-probe.ts'
 import type { Env } from './env.ts'
-import { r2RawObjects } from './lib/objects.ts'
+import { r2RawObjects } from '@yaks/platform/bucket'
 import { keepShared } from './shared-files.ts'
 import { fetch } from './shared.ts'
 

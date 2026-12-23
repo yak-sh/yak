@@ -58,7 +58,7 @@ import {
 import { pins } from '@yaks/esbuild'
 import { PACKS } from '@yaks/platform/packs'
 import { type Assets, IMPORTS } from '@yaks/platform/fingerprint'
-import { r2Objects } from './lib/objects.ts'
+import { r2Objects } from '@yaks/platform/bucket'
 import type { Env } from './env.ts'
 import { ADA, seeded, visit } from './serving-data-probe.ts'
 import { platform } from './deploy-probe.ts'

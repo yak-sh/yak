@@ -92,7 +92,7 @@ import {
 import { Untaken } from '@yaks/blob/upload'
 import { blobPrefix } from './blob-key.ts'
 import { belowFloor, uploaded } from './uploads.ts'
-import { r2Objects, r2RawObjects } from './lib/objects.ts'
+import { r2Objects, r2RawObjects } from '@yaks/platform/bucket'
 import {
   assetsIn,
   atRelease,
@@ -100,7 +100,7 @@ import {
   filesAt,
   staged,
   viewOf,
-} from './release.ts'
+} from '@yaks/platform/release-files'
 import { checkedIndex, releaseView } from '@yaks/platform/release-index'
 import { fullFiles } from './usage.ts'
 import { TOOLS_EXAMPLE, viewsOf } from '@yaks/tools/declared'

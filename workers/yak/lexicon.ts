@@ -32,7 +32,7 @@ import type { Reach } from './reach.ts'
 import { appVocab } from './vocab.ts'
 import { caught } from '@yaks/workerd/defects'
 import { Durable, type State } from '@yaks/durable-object/object'
-import { sharing } from './lib/shared.ts'
+import { sharing } from '@yaks/workerd/shared'
 
 /** Entries a lexicon keeps before it admits everything. */
 export let LIMIT = 16_000

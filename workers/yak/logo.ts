@@ -13,7 +13,7 @@ import type { directory } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { parts } from './form.ts'
-import { r2RawObjects } from './lib/objects.ts'
+import { r2RawObjects } from '@yaks/platform/bucket'
 import { refuse } from '@yaks/tools/arguments'
 import { fullFiles } from './usage.ts'
 

@@ -7,7 +7,7 @@ import { refuse } from '@yaks/tools/arguments'
 import { builderOf, SPACE } from './build-door.ts'
 import { directoryAt } from './directory.ts'
 import type { Env } from './env.ts'
-import { r2Objects } from './lib/objects.ts'
+import { r2Objects } from '@yaks/platform/bucket'
 import type { Operator } from './operator.ts'
 import type { Ctx } from './tool.ts'
 

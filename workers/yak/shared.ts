@@ -16,7 +16,7 @@ import { mimeOf, type Objects, rangedOpen } from '@yaks/blob'
 import { REGISTRY } from '@yaks/esbuild'
 import { immutable, packagePath } from '@yaks/platform/kept'
 import type { Env } from './env.ts'
-import { r2RawObjects } from './lib/objects.ts'
+import { r2RawObjects } from '@yaks/platform/bucket'
 import { openShared } from './shared-files.ts'
 
 export let PREFIX = '__packages/'

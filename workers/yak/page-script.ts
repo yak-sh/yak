@@ -3,7 +3,7 @@ import {
   scriptsName as named,
 } from '@yaks/platform/page-script'
 import { failing } from '@yaks/workerd/defects'
-import { sharing } from './lib/shared.ts'
+import { sharing } from '@yaks/workerd/shared'
 
 export type { Scripts } from '@yaks/platform/page-script'
 

@@ -20,7 +20,7 @@ import {
 import { appAbout, directory } from './directory.ts'
 import { STATIC_QUERY } from '@yaks/platform/door'
 import { visitEdge, visitOfRow, visitorRole } from '@yaks/platform/visits'
-import { inFlight } from './lib/shared.ts'
+import { inFlight } from '@yaks/workerd/shared'
 
 type Word =
   | 'name'

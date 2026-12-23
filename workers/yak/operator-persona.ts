@@ -45,7 +45,7 @@ import { speechFrom } from '@yaks/speech'
 import { BASE, personaFor } from '@yaks/platform/operator-model'
 import { timePolicy } from '@yaks/platform/local-time'
 import { type Clock, expiring, type Kept, system } from '@yaks/fp'
-import { refreshing } from './lib/shared.ts'
+import { refreshing } from '@yaks/workerd/shared'
 
 /** The persona every Operator is worn on, kept in the directory: the file
  * plugins/yaks-app/persona/base.md, as each doc's eid is its file's name, and

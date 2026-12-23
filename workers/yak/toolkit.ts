@@ -27,12 +27,16 @@ import {
 } from '@yaks/esbuild/plan'
 import type { Env } from './env.ts'
 import { url } from '@yaks/platform/host'
-import { atRelease } from './release.ts'
+import { atRelease } from '@yaks/platform/release-files'
 import { IMPORTS } from '@yaks/platform/fingerprint'
 import { pinnedToolkit } from '@yaks/platform/hashed'
-import { r2RawObjects, releaseIndex, servedObjects } from './lib/objects.ts'
+import {
+  r2RawObjects,
+  releaseIndex,
+  servedObjects,
+} from '@yaks/platform/bucket'
 import { BUILT } from '@yaks/platform/versions'
-import { sharing } from './lib/shared.ts'
+import { sharing } from '@yaks/workerd/shared'
 import { invocationKey } from '@yaks/workerd/defects'
 import { digest } from '@yaks/graph/sha256'
 

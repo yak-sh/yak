@@ -1,7 +1,7 @@
 import { said } from '@yaks/api/log'
 import type { Loading } from '@yaks/platform/store-load-tool'
 import { rejected } from '@yaks/tools/arguments'
-import { r2RawObjects } from './lib/objects.ts'
+import { r2RawObjects } from '@yaks/platform/bucket'
 import { applying } from './release-seed.ts'
 import { byCaller, type Ctx, inApp } from './tool.ts'
 import { appDoc, coreDocs, teach, wordsOf } from './vocab.ts'
