@@ -429,7 +429,6 @@ test('first chats in empty home spaces provide only custom addresses for signup 
   for (let { first, next } of [custom, shared]) {
     assertStringIncludes(first, 'Someone signing up')
     assertStringIncludes(first, 'Their space has no apps yet.')
-    assert(!first.includes('ask once, naturally, what they go by'))
     assert(!next.includes("This is the person's first message"))
   }
   assertStringIncludes(custom.first, 'dana@work.example')

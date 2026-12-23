@@ -119,21 +119,16 @@ export let keepName = async (
 export let unnamed = (title: string | undefined, email: string | undefined) =>
   !learnedName({ doc: { title } }, email)
 
-/** What each turn knows of the stored name. Only the first reply in the
- * person's own conversation is invited to ask for it. */
-export let nameItem = async (
-  dir: Dir,
-  person: string,
-  first?: () => Promise<boolean>,
-) => {
+/** What each turn knows of the person's name: the one they gave, else the
+ * address they sign in with, which often says it. */
+export let nameItem = async (dir: Dir, person: string) => {
   let row = await personAt(dir, person)
   if (!row) return
   let name = learnedName(row)
-  if (name) {
-    return `Their saved display name is ${JSON.stringify(name)}.`
-  }
-  return await first?.()
-    ? 'Their name is unknown. In your first reply, ask once, naturally, what they go by, alongside helping with what they came for. If they already told you their name, save it instead.'
+  if (name) return `Their saved display name is ${JSON.stringify(name)}.`
+  let address = row.email?.address
+  return address
+    ? `They sign in as ${address} and haven't said what they go by. Where the address suggests a name, take that as theirs. It is a guess, so once, at a natural moment in the conversation, mention lightly the name you have for them and that they can tell you another. Keep what they answer with name_set.`
     : 'Their name is unknown. When they tell you their own name, keep it with name_set.'
 }
 

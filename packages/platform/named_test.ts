@@ -1,4 +1,4 @@
-import { equal, test } from '@yaks/testing'
+import { equal, ok, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import type { Dir } from './located.ts'
 import { nameItem, nameSet, unnamed } from './named.ts'
@@ -33,10 +33,7 @@ test('a title is no name when it is empty, an address or its front', () => {
 
 test('name_set keeps a supplied name even if it matches the fallback', async () => {
   let dir = directory('dana')
-  equal(
-    await nameItem(dir, 'dana'),
-    'Their name is unknown. When they tell you their own name, keep it with name_set.',
-  )
+  ok((await nameItem(dir, 'dana'))?.includes('dana@example.com'))
   let set = nameSet(() => dir, 'dana')
   equal(await set.run({ name: ' x@y.z ' }), 'Give their name, not an address.')
   equal(

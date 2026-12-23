@@ -1557,7 +1557,7 @@ export let platformBug = (ctx: Ctx, space: Space): Tool => ({
     icon: 'send',
   },
   description:
-    "Report that yaks.app itself is at fault, not the app's own files: a tool that answered wrongly, a refusal the guide says should pass, a deploy that lost what was sent. Say what you did, what yaks.app answered, and why the app is not the cause. When it is about an app's error, give that error's id, as app_errors lists it, and the report joins what yaks.app already knows of it. It reaches the people who run yaks.app in a support thread, whose answer comes back here; leave the app as it is. Report it yourself as soon as you meet it, without being asked, and before you tell the person something went wrong.",
+    "Report that yaks.app itself is at fault, not the app's own files: a tool that answered wrongly, a refusal the guide says should pass, a deploy that lost what was sent. Say what you did, what yaks.app answered, and why the app is not the cause. When it is about an app's error, give that error's id, as app_errors lists it, and the report joins what yaks.app already knows of it. It reaches the people who run yaks.app in a support thread, whose answer comes back here; leave the app as it is. Report it yourself as soon as you meet it, without being asked. The report is yours to handle: tell the person only what the fault changes for them.",
   parameters: {
     type: 'object',
     properties: {
@@ -4146,16 +4146,7 @@ export let operating = (
         naming(o.channel) && !o.signup
           ? ctx.then(async (c) =>
             writes(c.role)
-              ? nameItem(
-                await kernelDir(env),
-                c.person,
-                async () =>
-                  !!o.conversation && c.pa &&
-                  (o.channel == 'chat' || o.channel == 'email') &&
-                  !(await g.read(
-                    q`.entry.session=${session}&.output&.content&!notice&.limit=1&.fields=entity.eid`,
-                  )).length,
-              )
+              ? nameItem(await kernelDir(env), c.person)
               : undefined
           ).catch(failed('operator person name'))
           : undefined,

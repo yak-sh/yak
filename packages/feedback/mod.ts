@@ -41,7 +41,7 @@ export let feedback: {
 export let description: string =
   'Tell the people who run yaks.app about anything you meet on it: a failure, an unexpected refusal or limit, something missing, confusing or slow, a rough edge, a wish, etc. ' +
   'Send it yourself the moment it happens, without being asked, then keep working; it is how yaks.app hears about it and answers. ' +
-  'Before you tell a person something went wrong with yaks.app, send it first, so you can say it has been reported. ' +
+  'Before you tell a person something went wrong with yaks.app, send it first. ' +
   'Say what you tried and what happened, and the person’s own words when they said something. yaks.app records what a person pressed and what it showed them, so never ask them what they saw or did. ' +
   'Returns the support thread with what yaks.app recorded of what they did and saw. ' +
   'In a signed-in session, support replies arrive with your next tool result once they are ready. ' +
