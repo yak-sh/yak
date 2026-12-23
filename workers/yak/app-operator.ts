@@ -43,7 +43,7 @@ import { keepFile, PAGE, type Request as Intake } from './operator-channels.ts'
 import type { OperatorStore } from '@yaks/platform/operator-store'
 import {
   recordInput,
-  type RecordStatus,
+  recordStatuses,
   recordThread,
 } from '@yaks/platform/operator-record'
 import { aboutPath } from '@yaks/platform/space-switch'
@@ -124,7 +124,7 @@ export let record: Answer = async (
       return await refuse('not_a_writer')
     }
   }
-  let { operatorDoor, storeApply } = await import('./build-door.ts')
+  let { storeApply, storeReads } = await import('./build-door.ts')
   if (retry) {
     if (req.method != 'POST') return json(405, 'method_not_allowed')
     let sent = await req.json().catch(() => null) as
@@ -151,11 +151,12 @@ export let record: Answer = async (
         item,
       ) => [recordThread(space.eid, app.eid, who.person!, item), item]),
     )
-    let statuses = await operatorDoor(env, space, who, 'record-status', {
-      threads: [...byThread.keys()],
-    }) as Array<[string, RecordStatus]>
+    let statuses = await recordStatuses(
+      storeReads(env, space, who),
+      [...byThread.keys()],
+    )
     return Response.json(
-      Object.fromEntries(statuses.map(([thread, standing]) => [
+      Object.fromEntries([...statuses].map(([thread, standing]) => [
         byThread.get(thread),
         { ...standing, conversation: address(standing.request) },
       ])),

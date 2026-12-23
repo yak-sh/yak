@@ -17,7 +17,16 @@ import { apart } from '@yaks/workerd/hops'
 import { background, caught } from '@yaks/workerd/defects'
 import { operatorSend, type Sending } from '@yaks/platform/operator-send'
 import type { Withholds } from '@yaks/model'
-import type { Bundle } from '@yaks/graph'
+import type { Bundle, Graph } from '@yaks/graph'
+import {
+  and,
+  type Clause,
+  eq,
+  every,
+  list,
+  stringify,
+  want,
+} from '@yaks/query/core'
 import {
   operatorReading,
   type Read,
@@ -527,6 +536,26 @@ let storeDoor = async (
 /** What `q` answers in the space's Operator store, as `who` reads it. */
 export let storeQuery = (env: Env, space: Space, who: Who, q: string) =>
   storeDoor(env, space, who, 'query', { q }, { readOnly: true })
+
+/** The space's Operator store as `who` reads it, for a read written over a
+ * graph (@yaks/platform/operator-record `recordStatuses`): each of its reads
+ * is a query of the store's. */
+export let storeReads = (
+  env: Env,
+  space: Space,
+  who: Who,
+): Pick<Graph, 'read' | 'get'> => {
+  let read = (q: string | Clause) =>
+    storeQuery(env, space, who, typeof q == 'string' ? q : stringify(q))
+  let get = (ids: string[], comps?: string[]) =>
+    ids.length
+      ? read(and(
+        eq('entity.eid', list(...ids)),
+        ...comps ? comps.map((name) => want(name)) : [every()],
+      ))
+      : Promise.resolve([])
+  return { read, get } as Pick<Graph, 'read' | 'get'>
+}
 
 /** A conversation with the space's Operator, as a page of `who`'s opens on it
  * (@yaks/platform/operator-reading): nothing where it is missing or not
