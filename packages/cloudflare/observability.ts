@@ -7,17 +7,22 @@ import { type Account, accountUrl, failure, resent } from './api.ts'
 export type Filter = {
   key: string
   operation: string
-  value: string
-  type: 'string'
+  value: string | number
+  type: 'string' | 'number'
 }
 
 /** One filter on an event's field, `eq` unless another operation is named
- * (`includes`, `starts_with`, `in` with comma-separated values). */
-export let filter = (key: string, value: string, operation = 'eq'): Filter => ({
+ * (`includes`, `starts_with`, `in` with comma-separated values, `gte`). A
+ * number is compared as one. */
+export let filter = (
+  key: string,
+  value: string | number,
+  operation = 'eq',
+): Filter => ({
   key,
   operation,
   value,
-  type: 'string',
+  type: typeof value == 'number' ? 'number' : 'string',
 })
 
 /** An event as the query answers it: an invocation, a span, or a console

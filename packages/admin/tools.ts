@@ -1701,6 +1701,7 @@ export let runs = (
         hostname: word(a, 'hostname'),
         path: word(a, 'path'),
         errors: a.errors === true,
+        slow: a.slow == undefined ? undefined : Number(a.slow),
         since: word(a, 'since'),
         until: word(a, 'until'),
         limit: a.limit == undefined ? undefined : Number(a.limit),

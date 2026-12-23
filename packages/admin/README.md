@@ -240,6 +240,7 @@ user agent.
 yak admin logs --ray a6684244dac669cd
 yak admin logs --since 2026-12-07T21:35:39Z --until 2026-12-07T21:35:51Z --service yak --match /mcp
 yak admin logs --since 2026-12-22T22:35:29Z --until 2026-12-22T22:35:32Z --hostname printbound.net --path /send.ts
+yak admin logs --since 2026-12-22T14:52:00Z --until 2026-12-22T14:56:00Z --match r2_ --slow 5000
 ```
 
 ## Letters and news to Operators

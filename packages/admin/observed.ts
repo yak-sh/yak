@@ -33,6 +33,7 @@ export type Ask = {
   hostname?: string
   path?: string
   errors?: boolean
+  slow?: number
   since?: string
   until?: string
   limit?: number
@@ -95,6 +96,7 @@ export let reading = (ask: Ask, now: number): Read => {
     ...ask.service ? [filter('$metadata.service', ask.service)] : [],
     ...ask.match ? [filter('$metadata.message', ask.match, 'includes')] : [],
     ...ask.errors ? [filter('$metadata.level', 'error')] : [],
+    ...ask.slow ? [filter('durationMS', ask.slow, 'gte')] : [],
     // An invocation's message is its method and address. A ray or trace is
     // read whole, so neither is narrowed by these.
     ...ray || trace ? [] : [
@@ -107,7 +109,7 @@ export let reading = (ask: Ask, now: number): Read => {
   if (!filters.length && until - since > 6 * HOUR) {
     throw new CallError(
       'since',
-      'Name a ray, trace, service, match, hostname, path or errors for a window over six hours',
+      'Name a ray, trace, service, match, hostname, path, errors or slow for a window over six hours',
     )
   }
   return { id: 'yak-admin-logs', since, until, limit, filters }

@@ -123,6 +123,7 @@ test('a window reads the filters it names', async () => {
       service: 'yak',
       match: '/mcp',
       errors: true,
+      slow: 5000,
       limit: 1,
     },
     door,
@@ -134,7 +135,14 @@ test('a window reads the filters it names', async () => {
     '$metadata.service',
     '$metadata.message',
     '$metadata.level',
+    'durationMS',
   ])
+  equal(asked[0].parameters.filters.at(-1), {
+    key: 'durationMS',
+    operation: 'gte',
+    value: 5000,
+    type: 'number',
+  })
 })
 
 test('a read it cannot make is refused, naming the input', async () => {
