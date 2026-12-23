@@ -634,6 +634,14 @@
             "resumable": { "type": "boolean" }
           }
         },
+        "role": {
+          "description": "The least a caller must hold where it acts: a seat (owner, editor, viewer), or self for what only the person may do, as themselves. Its door refuses anyone below it.",
+          "enum": ["owner", "editor", "viewer", "self"]
+        },
+        "account": {
+          "description": "It acts on the caller's whole account, so a credential narrowed to one space is refused it.",
+          "type": "boolean"
+        },
         "slots": {
           "description": "The {{name}} holes in its description, which the host fills.",
           "type": "array",

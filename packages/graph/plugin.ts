@@ -291,6 +291,10 @@ export type Tool<R = Bundle[]> = {
   security?: ToolDefinition['security']
   /** it may take longer than a client waits, and how its run is joined */
   outlasts?: ToolDefinition['outlasts']
+  /** the least a caller must hold where it acts */
+  role?: ToolDefinition['role']
+  /** it acts on the caller's whole account rather than in one space */
+  account?: ToolDefinition['account']
   /** what the tool answers as data, as JSON Schema, when its answer is not
    * entities: it answers text for a person in `content{body}` and the value
    * in this shape in `output{value}` (@yaks/tools `structured`). A tool that

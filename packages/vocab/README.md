@@ -897,7 +897,7 @@ is shown a lone one as its page; any other answer reads a line per entity, a
 list of one included. These are metadata for consumers; this package does not
 run tools or expose a command line.
 
-Four more describe a tool to the door that serves it:
+These describe a tool to the door that serves it:
 
 - `security` lists who may call it, `noauth`, `oauth2` or both, where that is
   not what the door asks of every tool.
@@ -908,6 +908,10 @@ Four more describe a tool to the door that serves it:
 - `slots` names the `{{name}}` holes in its description. `slotted(tool, values)`
   fills them, and throws for a hole with no value.
 - `guessed` lists names callers reach for that no tool has.
+- `role` is the least a caller must hold where it acts: `owner`, `editor`,
+  `viewer`, or `self` for what only the person may do, as themselves.
+- `account: true` says it acts on the caller's whole account, so a credential
+  narrowed to one space is refused it.
 
 `noun` and `verb` are lowercase words with digits and hyphens allowed. Either
 may stand alone or both may be supplied. `positional` orders input property

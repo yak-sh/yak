@@ -481,6 +481,13 @@ export type ToolDefinition = {
   /** the `{{name}}` holes in its description, which the host fills
    * ({@link slotted}) */
   slots?: string[]
+  /** the least a caller must hold where it acts: a seat, or `self` for what
+   * only the person may do, as themselves. Its door refuses anyone below it.
+   * (`roles` is the process's, not the caller's.) */
+  role?: 'owner' | 'editor' | 'viewer' | 'self'
+  /** it acts on the caller's whole account, so a credential narrowed to one
+   * space is refused it */
+  account?: boolean
 }
 
 /** How a call that outlasts its caller runs. */
@@ -631,6 +638,8 @@ export const toolDefinitionSchema: Record<string, unknown> = {
       },
     },
     slots: NAMES,
+    role: { enum: ['owner', 'editor', 'viewer', 'self'] },
+    account: { type: 'boolean' },
   },
 }
 
@@ -773,6 +782,8 @@ let HINTS = [
   'security',
   'outlasts',
   'slots',
+  'role',
+  'account',
 ] as const
 
 /**
