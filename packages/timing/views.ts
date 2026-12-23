@@ -4,7 +4,7 @@
  * does. A trace's page, which reads its spans, is ./inspect.ts.
  * @module
  */
-import type { Item } from '@yaks/dashboard/places'
+import type { Line } from '@yaks/ui/SideNav'
 // @ts-types="@yaks/ui/lucide"
 import Activity from 'lucide/dist/esm/icons/activity.mjs'
 import { define, type H, type Registry, type RenderContext } from '@yaks/render'
@@ -249,7 +249,7 @@ export let inspectViews = (): Promise<View[]> =>
   import('./inspect.ts').then((m) => m.inspectViews)
 
 /** The page a browsing app's sidebar offers: every trace, newest first. */
-export let places: Item[] = [
+export let places: Line[] = [
   {
     href: '/?page=traces',
     label: 'Traces',

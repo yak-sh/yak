@@ -5,7 +5,7 @@
  * and how an attempt is named wherever one is drawn.
  * @module
  */
-import type { Item } from '@yaks/dashboard/places'
+import type { Line } from '@yaks/ui/SideNav'
 import { define, type Registry, type RenderContext } from '@yaks/render'
 import { parse } from '@yaks/query/core'
 import type { Bundle } from '@yaks/graph'
@@ -40,7 +40,7 @@ export let inspectViews = (): Promise<View[]> =>
 
 /** The pages the sidebar offers: every trial's attempts by their inputs,
  * and every change a trial decided (./adopted-page.ts). */
-export let places: Item[] = [
+export let places: Line[] = [
   {
     href: '/?page=trials',
     label: 'Trials',

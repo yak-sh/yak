@@ -38,12 +38,24 @@ import users from 'lucide/dist/esm/icons/users.mjs'
 import sliders from 'lucide/dist/esm/icons/sliders-horizontal.mjs'
 // @ts-types="./lucide.d.ts"
 import receipt from 'lucide/dist/esm/icons/receipt.mjs'
+import type { IconNode } from 'lucide'
 import { block, el, type Part } from './el.ts'
 import { toggle } from './DisclosureMark.ts'
 import { navigationTab } from './Surface.ts'
 import { Icon } from './Icon.ts'
 import { Identity } from './Identity.ts'
 import type { Colors, Specimen } from './theme.ts'
+
+/** What one line of a sidebar says, as a package offers it. */
+export type Line = {
+  href: string
+  label: string
+  icon: IconNode
+  /** What the page a line opens holds, where the host draws that page from
+   * the line: the rows `query` finds, under the page part `view` draws, or
+   * that part alone. */
+  page?: { query?: string; view?: string }
+}
 
 /** A side navigation. The light behind a link can lift and fade while
  * its contents and hit area stay in place. */

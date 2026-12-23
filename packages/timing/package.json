@@ -30,7 +30,6 @@
   "license": "Apache-2.0",
   "description": "Timing summaries, stored span-entity traces and trace views for insight into request time and rows in tracker stores.",
   "dependencies": {
-    "@yaks/dashboard": "0.2.43",
     "@yaks/graph": "0.2.43",
     "@yaks/inspect": "0.2.43",
     "@yaks/match": "0.2.43",

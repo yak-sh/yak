@@ -13,8 +13,7 @@
  * @module
  */
 
-import type { Item } from '@yaks/dashboard/places'
-import type { Update } from '@yaks/dashboard/update-rows'
+import type { Line } from '@yaks/ui/SideNav'
 // @ts-types="@yaks/ui/lucide"
 import Bell from 'lucide/dist/esm/icons/bell.mjs'
 // @ts-types="@yaks/ui/lucide"
@@ -24,6 +23,21 @@ import Bookmark from 'lucide/dist/esm/icons/bookmark.mjs'
 import type { Bundle, Io } from '@yaks/inspect'
 
 type Edge = { from: string; to: string }
+
+/** What `home` says of one open task or decision: the fields of an Update
+ * (@yaks/dashboard) it fills. */
+export type Waiting = {
+  eid: string
+  at: string
+  needs: boolean
+  unread: boolean
+  dismissed: boolean
+  subject: string
+  words: string
+  choices?: { label: string; description?: string }[]
+  recommended?: string
+  task?: { deadline?: string; blocks?: string[] }
+}
 
 let str = (b: Bundle, comp: string, prop: string): string =>
   String((b[comp] as Record<string, unknown> | undefined)?.[prop] ?? '')
@@ -53,10 +67,10 @@ let blockers = (io: Io, ids: string[]): Map<string, string[]> => {
 }
 
 // One open task or decision, as the card it is drawn as.
-let update = (b: Bundle, blocks: string[] | undefined): Update => {
+let update = (b: Bundle, blocks: string[] | undefined): Waiting => {
   let title = str(b, 'doc', 'title')
   let decision = b.decision as
-    | { question?: string; choices?: Update['choices']; recommended?: string }
+    | { question?: string; choices?: Waiting['choices']; recommended?: string }
     | undefined
   return {
     eid: b.entity.eid,
@@ -85,7 +99,7 @@ export let home = {
   icon: Bell,
   empty: 'Nothing is waiting on you.',
   /** The cards, or none while the store has not answered. A hook. */
-  updates: (owner: string, io: Io): Update[] | undefined => {
+  updates: (owner: string, io: Io): Waiting[] | undefined => {
     let tasks = io.ask({
       tasks: `${
         asked(owner)
@@ -108,7 +122,7 @@ export let home = {
 export let ranking = 'queue'
 
 /** The sidebar's pages, each listing what its query finds. */
-export let places: Item[] = [
+export let places: Line[] = [
   {
     href: '/?page=projects',
     label: 'Projects',

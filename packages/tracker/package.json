@@ -56,7 +56,6 @@
     "@yaks/api": "0.2.43",
     "@yaks/blob": "0.2.43",
     "@yaks/code": "0.2.43",
-    "@yaks/dashboard": "0.2.43",
     "@yaks/effects": "0.2.43",
     "@yaks/file": "0.2.43",
     "@yaks/fp": "0.2.43",

@@ -7,7 +7,7 @@
  *
  * @module
  */
-import type { Item } from '@yaks/dashboard/places'
+import type { Line } from '@yaks/ui/SideNav'
 import type { View } from '@yaks/inspect'
 import { parse } from '@yaks/query/core'
 import { type Bundle, define, type H, type Registry } from '@yaks/render'
@@ -78,7 +78,7 @@ export let inspectViews = (): Promise<View[]> =>
   import('./page.ts').then((m) => m.inspectViews)
 
 /** The page the sidebar offers: what history keeps, over the days. */
-export let places: Item[] = [
+export let places: Line[] = [
   {
     href: '/?page=history',
     label: 'History',

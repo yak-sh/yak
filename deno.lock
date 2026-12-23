@@ -4401,7 +4401,6 @@
         "packageJson": {
           "dependencies": [
             "npm:@jsr/std__assert@1",
-            "npm:@yaks/dashboard@0.2.43",
             "npm:@yaks/fp@0.2.43",
             "npm:@yaks/graph@0.2.43",
             "npm:@yaks/id@0.2.43",
@@ -4555,7 +4554,6 @@
         "packageJson": {
           "dependencies": [
             "npm:@yaks/blob@0.2.43",
-            "npm:@yaks/dashboard@0.2.43",
             "npm:@yaks/fp@0.2.43",
             "npm:@yaks/graph@0.2.43",
             "npm:@yaks/inspect@0.2.43",
@@ -4974,7 +4972,6 @@
           "dependencies": [
             "npm:@jsr/std__assert@1",
             "npm:@yaks/blob@0.2.43",
-            "npm:@yaks/dashboard@0.2.43",
             "npm:@yaks/edge@0.2.43",
             "npm:@yaks/effects@0.2.43",
             "npm:@yaks/file@0.2.43",
@@ -5451,7 +5448,6 @@
           "dependencies": [
             "npm:@jsr/std__assert@1",
             "npm:@yaks/client@0.2.43",
-            "npm:@yaks/dashboard@0.2.43",
             "npm:@yaks/doc@0.2.43",
             "npm:@yaks/edge@0.2.43",
             "npm:@yaks/effects@0.2.43",
@@ -5709,7 +5705,6 @@
         "packageJson": {
           "dependencies": [
             "npm:@jsr/std__assert@1",
-            "npm:@yaks/dashboard@0.2.43",
             "npm:@yaks/doc@0.2.43",
             "npm:@yaks/edge@0.2.43",
             "npm:@yaks/fp@0.2.43",
@@ -5935,7 +5930,6 @@
             "npm:@yaks/claude@0.2.43",
             "npm:@yaks/cli@0.2.43",
             "npm:@yaks/context@0.2.43",
-            "npm:@yaks/dashboard@0.2.43",
             "npm:@yaks/doc@0.2.43",
             "npm:@yaks/durable-object@0.2.43",
             "npm:@yaks/edge@0.2.43",
@@ -6055,7 +6049,6 @@
           "dependencies": [
             "npm:@yaks/api@0.2.43",
             "npm:@yaks/cli@0.2.43",
-            "npm:@yaks/dashboard@0.2.43",
             "npm:@yaks/file@0.2.43",
             "npm:@yaks/fp@0.2.43",
             "npm:@yaks/graph@0.2.43",
@@ -6266,7 +6259,6 @@
       "packages/timing": {
         "packageJson": {
           "dependencies": [
-            "npm:@yaks/dashboard@0.2.43",
             "npm:@yaks/doc@0.2.43",
             "npm:@yaks/graph@0.2.43",
             "npm:@yaks/inspect@0.2.43",
@@ -6333,7 +6325,6 @@
         "packageJson": {
           "dependencies": [
             "npm:@jsr/std__assert@1",
-            "npm:@yaks/dashboard@0.2.43",
             "npm:@yaks/doc@0.2.43",
             "npm:@yaks/edge@0.2.43",
             "npm:@yaks/graph@0.2.43",
@@ -6379,7 +6370,6 @@
             "npm:@yaks/api@0.2.43",
             "npm:@yaks/blob@0.2.43",
             "npm:@yaks/code@0.2.43",
-            "npm:@yaks/dashboard@0.2.43",
             "npm:@yaks/doc@0.2.43",
             "npm:@yaks/effects@0.2.43",
             "npm:@yaks/file@0.2.43",
@@ -6426,7 +6416,6 @@
             "npm:@yaks/blob@0.2.43",
             "npm:@yaks/cli@0.2.43",
             "npm:@yaks/copy@0.2.43",
-            "npm:@yaks/dashboard@0.2.43",
             "npm:@yaks/doc@0.2.43",
             "npm:@yaks/edge@0.2.43",
             "npm:@yaks/effects@0.2.43",
@@ -6721,7 +6710,6 @@
         "packageJson": {
           "dependencies": [
             "npm:@jsr/std__assert@1",
-            "npm:@yaks/dashboard@0.2.43",
             "npm:@yaks/doc@0.2.43",
             "npm:@yaks/edge@0.2.43",
             "npm:@yaks/effects@0.2.43",

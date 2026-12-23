@@ -3,7 +3,7 @@
 // are portable renderers through the host's hyperscript, so `yak bug list`
 // prints the same rows a browser lists. A message reads as its headline; the
 // whole of it is on the page (./inspect.ts), one press away.
-import type { Item } from '@yaks/dashboard/places'
+import type { Line } from '@yaks/ui/SideNav'
 // @ts-types="@yaks/ui/lucide"
 import Bug from 'lucide/dist/esm/icons/bug.mjs'
 import { bars, type ByDay, series } from '@yaks/ui/chart'
@@ -20,7 +20,7 @@ import { explained } from './resolution.ts'
 export { occurrences, openBugs, relatedTraces } from './reading.ts'
 
 /** The page a browsing app's sidebar offers: the open bugs, worst first. */
-export let places: Item[] = [
+export let places: Line[] = [
   {
     href: '/?page=bugs',
     label: 'Bugs',

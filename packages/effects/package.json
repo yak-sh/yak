@@ -29,7 +29,6 @@
   "license": "Apache-2.0",
   "description": "Runs application code after graph changes commit, with isolated failures, an optional pool for persisted runs, and leases for work held by one process.",
   "dependencies": {
-    "@yaks/dashboard": "0.2.43",
     "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",
     "@yaks/id": "0.2.43",

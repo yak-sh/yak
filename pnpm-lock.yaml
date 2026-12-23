@@ -2098,9 +2098,6 @@ importers:
 
   packages/effects:
     dependencies:
-      '@yaks/dashboard':
-        specifier: 0.2.43
-        version: link:../dashboard
       '@yaks/fp':
         specifier: 0.2.43
         version: link:../fp
@@ -2451,9 +2448,6 @@ importers:
       '@yaks/blob':
         specifier: 0.2.43
         version: link:../blob
-      '@yaks/dashboard':
-        specifier: 0.2.43
-        version: link:../dashboard
       '@yaks/fp':
         specifier: 0.2.43
         version: link:../fp
@@ -3480,9 +3474,6 @@ importers:
 
   packages/journal:
     dependencies:
-      '@yaks/dashboard':
-        specifier: 0.2.43
-        version: link:../dashboard
       '@yaks/file':
         specifier: 0.2.43
         version: link:../file
@@ -4474,9 +4465,6 @@ importers:
 
   packages/persona:
     dependencies:
-      '@yaks/dashboard':
-        specifier: 0.2.43
-        version: link:../dashboard
       '@yaks/doc':
         specifier: 0.2.43
         version: link:../doc
@@ -5139,9 +5127,6 @@ importers:
 
   packages/project:
     dependencies:
-      '@yaks/dashboard':
-        specifier: 0.2.43
-        version: link:../dashboard
       '@yaks/fp':
         specifier: 0.2.43
         version: link:../fp
@@ -5611,9 +5596,6 @@ importers:
       '@yaks/claude':
         specifier: 0.2.43
         version: link:../claude
-      '@yaks/dashboard':
-        specifier: 0.2.43
-        version: link:../dashboard
       '@yaks/edge':
         specifier: 0.2.43
         version: link:../edge
@@ -5923,9 +5905,6 @@ importers:
       '@yaks/api':
         specifier: 0.2.43
         version: link:../api
-      '@yaks/dashboard':
-        specifier: 0.2.43
-        version: link:../dashboard
       '@yaks/file':
         specifier: 0.2.43
         version: link:../file
@@ -6407,9 +6386,6 @@ importers:
 
   packages/timing:
     dependencies:
-      '@yaks/dashboard':
-        specifier: 0.2.43
-        version: link:../dashboard
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph
@@ -6563,9 +6539,6 @@ importers:
 
   packages/topic:
     dependencies:
-      '@yaks/dashboard':
-        specifier: 0.2.43
-        version: link:../dashboard
       '@yaks/edge':
         specifier: 0.2.43
         version: link:../edge
@@ -6675,9 +6648,6 @@ importers:
       '@yaks/code':
         specifier: 0.2.43
         version: link:../code
-      '@yaks/dashboard':
-        specifier: 0.2.43
-        version: link:../dashboard
       '@yaks/effects':
         specifier: 0.2.43
         version: link:../effects
@@ -6802,9 +6772,6 @@ importers:
       '@yaks/copy':
         specifier: 0.2.43
         version: link:../copy
-      '@yaks/dashboard':
-        specifier: 0.2.43
-        version: link:../dashboard
       '@yaks/doc':
         specifier: 0.2.43
         version: link:../doc
@@ -7488,9 +7455,6 @@ importers:
 
   packages/workflow:
     dependencies:
-      '@yaks/dashboard':
-        specifier: 0.2.43
-        version: link:../dashboard
       '@yaks/effects':
         specifier: 0.2.43
         version: link:../effects

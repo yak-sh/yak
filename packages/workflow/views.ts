@@ -1,7 +1,7 @@
 // The `@yaks/workflow/views` facet: a workflow's page (./inspect.ts), loaded
 // only by an interface that draws it; the tab a workflow opens on; and the
 // page the sidebar offers, every workflow.
-import type { Item } from '@yaks/dashboard/places'
+import type { Line } from '@yaks/ui/SideNav'
 // @ts-types="@yaks/ui/lucide"
 import Workflow from 'lucide/dist/esm/icons/workflow.mjs'
 import type { View } from '@yaks/inspect'
@@ -14,7 +14,7 @@ export let inspectViews = (): Promise<View[]> =>
 export let tabs = [{ view: 'Workflow', icon: 'workflow' }]
 
 /** The page the sidebar offers: every workflow, newest first. */
-export let places: Item[] = [
+export let places: Line[] = [
   {
     href: '/?page=workflows',
     label: 'Workflows',

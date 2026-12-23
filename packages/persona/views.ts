@@ -3,7 +3,7 @@
 // interface that draws them (./inspect.ts); the tab a persona or a skill opens
 // on; and the page the sidebar offers, Context, every persona and skill on the
 // desk.
-import type { Item } from '@yaks/dashboard/places'
+import type { Line } from '@yaks/ui/SideNav'
 import type { View } from '@yaks/inspect'
 // @ts-types="@yaks/ui/lucide"
 import NotebookPen from 'lucide/dist/esm/icons/notebook-pen.mjs'
@@ -17,7 +17,7 @@ export let tabs = [{ view: 'Context', icon: 'notebook-pen' }]
 
 /** The page the sidebar offers: every persona and skill, and the field that
  * finds one. */
-export let places: Item[] = [
+export let places: Line[] = [
   {
     href: '/?page=context',
     label: 'Context',

@@ -18,7 +18,7 @@ import { Form } from '@yaks/ui/Form'
 import { Icon } from '@yaks/ui/Icon'
 import { IconButton } from '@yaks/ui/IconButton'
 import { Identity } from '@yaks/ui/Identity'
-import { SideNav } from '@yaks/ui/SideNav'
+import { type Line, SideNav } from '@yaks/ui/SideNav'
 import { HOLD, NAMES, READY, WARM } from '@yaks/ui/navigate'
 import { menuOf } from '@yaks/ux/context-menu'
 
@@ -29,9 +29,7 @@ export type Picture = {
 }
 
 /** One line of a sidebar: a link, or a button posting a form (`submit`). */
-export type Item = {
-  href: string
-  label: string
+export type Item = Line & {
   controls?: string
   /** What the page it opens is called, where that is known here: the
    * page's title says it the moment the link is pressed (@yaks/ui/navigate
@@ -44,7 +42,6 @@ export type Item = {
    * `HOLD`), as every page link's is unless it says not. */
   held?: boolean
   warm?: string
-  icon: IconNode
   /** A picture drawn in place of the icon. */
   image?: Picture
   current?: boolean
@@ -73,10 +70,6 @@ export type Item = {
   /** What a `submit` item's form posts besides its press. */
   fields?: Record<string, string>
   target?: '_self' | '_blank'
-  /** What the page a line opens holds, where the host draws that page from
-   * the line: the rows `query` finds, under the page part `view` draws, or
-   * that part alone. */
-  page?: { query?: string; view?: string }
 }
 
 /** Lines of a sidebar, with the heading over them where they have one. */

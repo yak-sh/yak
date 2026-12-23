@@ -7,7 +7,7 @@
 // (./talk.ts); and `inspectViews`, the inspector's pages and parts for an
 // entry and a session (./inspect.ts). The three the kit draws load when asked
 // for, so a host that prints text loads no kit.
-import type { Item } from '@yaks/dashboard/places'
+import type { Line } from '@yaks/ui/SideNav'
 import type { Bundle, Io, View } from '@yaks/inspect'
 // @ts-types="@yaks/ui/lucide"
 import MessageCircle from 'lucide/dist/esm/icons/message-circle.mjs'
@@ -29,7 +29,7 @@ let str = (b: Bundle | undefined, comp: string, prop: string): string =>
 /** The conversations a browsing app keeps one click away, under its home: the
  * session operating each project (`operating{session}`), named for the persona
  * it wears, else for the project. */
-export let pinned = (io: Io): Item[] => {
+export let pinned = (io: Io): Line[] => {
   let read = (name: string, ids: string[], fields: string) =>
     io.ask(
       ids.length
