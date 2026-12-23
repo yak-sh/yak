@@ -927,7 +927,7 @@ one is refused entirely:
 
 The complete list of reserved names:
 
-    $id _change _pace _privacy _tx about access account_alert account_usage
+    _change _pace _privacy _tx about access account_alert account_usage
     acts_for admin_action agent_step alias answer answered anthropic app
     app_ability app_draft app_friend app_friends app_icon app_icon_draw
     app_permission app_proposal app_proposal_prepared app_proposal_published

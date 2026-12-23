@@ -35,7 +35,7 @@ export type DirectoryReads = {
     copy: ServingCopyDoor | undefined,
     time?: Clock,
     used?: () => void,
-  ): Fetcher
+  ): Fetcher & { stale?: boolean }
   signedDirectory(
     via: Fetcher,
     copy: ServingCopyDoor | undefined,

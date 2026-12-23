@@ -3,8 +3,9 @@
 // in archetypes; the ordinary app-store vocabulary keeps its own identities.
 import type { VocabDoc } from '@yaks/vocab'
 import { memberDoc } from './comp.ts'
-import hosted from './directory-words.json' with { type: 'json' }
+import document from './directory-words.json' with { type: 'json' }
 
+let hosted = document.$defs
 let base = memberDoc.$defs!
 let reference = (
   word: 'member' | 'grant',
