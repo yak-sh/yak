@@ -14,7 +14,7 @@ import {
   quotedSale,
   readQuote,
   validQuote,
-} from './service-quotes.ts'
+} from '@yaks/platform/service-quotes'
 import type { Meta } from '@yaks/platform/meta'
 
 let now = Date.parse('2026-11-10T00:00:00Z')

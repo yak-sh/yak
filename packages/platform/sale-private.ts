@@ -3,8 +3,8 @@
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { owns } from '@yaks/member'
-import { instrumentEid } from '@yaks/platform/instrument'
-import { opened, seal } from '@yaks/platform/token'
+import { instrumentEid } from './instrument.ts'
+import { opened, seal } from './token.ts'
 
 export type SaleAccess = { buyer?: string | null; via?: string | null }
 export type Buyer = {
@@ -52,7 +52,7 @@ export let protectedArtifact = (
 }
 
 export type ArtifactTicket = { app: string; sha: string; exp: number }
-export let ARTIFACT_LIFE = 15 * 60_000
+export let ARTIFACT_LIFE: number = 15 * 60_000
 
 /** A provider may fetch exactly these bytes until expiry. Renewal goes through
  * the authenticated artifact door and checks current ownership again. */
@@ -61,7 +61,8 @@ export let artifactTicket = (
   sha: string,
   secret: string,
   now = Date.now(),
-) => seal('artifact', { app, sha, exp: now + ARTIFACT_LIFE }, secret)
+): Promise<string> =>
+  seal('artifact', { app, sha, exp: now + ARTIFACT_LIFE }, secret)
 
 export let artifactPermit = async (
   token: string,

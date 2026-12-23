@@ -10,7 +10,7 @@ import type {
 } from '@yaks/host/payments'
 import { Stale } from '@yaks/graph/errors'
 import { sha256 } from '@yaks/graph/sha256'
-import type { Meta } from '@yaks/platform/meta'
+import type { Meta } from './meta.ts'
 import { refuse as refusal } from '@yaks/tools/arguments'
 
 let refuse = (message: string): never => {
@@ -45,7 +45,7 @@ let completeAddress = (destination: Shipping): boolean => {
 }
 
 // A delivery estimate in whole days after payment, the earliest first.
-let days = (e: DeliveryEstimate) =>
+let days = (e: DeliveryEstimate): boolean =>
   [e?.minimum, e?.maximum].every((n) =>
     Number.isSafeInteger(n) && n >= 0 && n <= 365
   ) && e.minimum <= e.maximum
@@ -238,7 +238,10 @@ export let quotedSale = (
 
 /** The browser which opened a quote stays in its app. Only the sale goes
  * to the payment provider. Older checkouts have no browser recorded. */
-export let frozenCheckout = async (store: Meta, quote: Quote) => {
+export let frozenCheckout = async (
+  store: Meta,
+  quote: Quote,
+): Promise<{ sale: Sale; via?: string } | undefined> => {
   let [row] = await store.query(line`.entity.eid=${quote.id}`)
   let stored = row?.service_checkout as { snapshot?: string } | undefined
   if (!stored?.snapshot) return
@@ -303,7 +306,22 @@ let collectedOrder = (
 
 /** Paid events may be delivered after expiry: the provider already enforced
  * the checkout deadline. Amount and snapshot must still agree exactly. */
-export let quotedOrder = (q: Quote, paid: Paid) => {
+type QuotedOrder = {
+  quote: string
+  document: string
+  revision: string
+  specification: string
+  buyer: string
+  source: string
+  quantity: number
+  currency: string
+  destination?: Shipping
+  shipping_level?: string
+  shipping_cents: number
+  tax_cents: number
+}
+
+export let quotedOrder = (q: Quote, paid: Paid): QuotedOrder => {
   if (
     paid.tags.quote != q.id || paid.tags.quote_hash != quoteHash(q) ||
     (!q.shippingOptions && paid.total != q.total) || paid.currency != q.currency
@@ -339,7 +357,7 @@ let money = (cents: number, currency: string, omitZeroCents = false) =>
 /// estimated('2026-12-11T22:00:00Z', { minimum: 9, maximum: 13 }) -> 'Sun, Dec 20 to Thu, Dec 24'
 /// estimated('2026-12-11T22:00:00Z', { minimum: 3, maximum: 3 }) -> 'Mon, Dec 14'
 /** A delivery estimate in days after `paid`, as the dates a buyer reads. */
-export let estimated = (paid: string, e: DeliveryEstimate) => {
+export let estimated = (paid: string, e: DeliveryEstimate): string => {
   let day = (n: number) =>
     new Date(Date.parse(paid.slice(0, 10)) + n * 86_400_000)
       .toLocaleDateString('en-US', {
@@ -376,7 +394,7 @@ export let quotedLetter = (
     destination?: Shipping
   },
   at: { paid: string; page?: string },
-) => {
+): { title: string; body: string } => {
   let told = q.receipt ?? {}
   let cost = (cents: number) => money(cents, q.currency)
   let subtotal = money(

@@ -46,7 +46,7 @@ import {
   mayReceive,
   protectedArtifact,
   type SaleAccess,
-} from './sale-private.ts'
+} from '@yaks/platform/sale-private'
 
 let privateJson = (body: unknown, status = 200) =>
   Response.json(body, {

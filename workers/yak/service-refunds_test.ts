@@ -10,7 +10,7 @@ import {
   recoverRefund,
   type RefundRow,
   requestRefund,
-} from './service-refunds.ts'
+} from '@yaks/platform/service-refunds'
 
 let id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 let now = '2026-11-10T01:00:00Z'

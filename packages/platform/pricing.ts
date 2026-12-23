@@ -3,15 +3,14 @@
 // space that can sell goods (sell.ts): a paid plan and a payment account
 // ready to take money. A price is the offer's, stored on `published`
 // (@yaks/platform/price), so a new one reaches new buyers only.
-import { type Interval, INTERVALS, type Price } from '@yaks/platform/price'
-import { type Host, url } from '@yaks/platform/host'
-import type { Space } from '@yaks/platform/directory-types'
+import { type Interval, INTERVALS, type Price } from './price.ts'
+import { type Host, url } from './host.ts'
+import type { Space } from './directory-types.ts'
 import { refusedSell, selling } from './sell.ts'
-import { type Args } from './tool.ts'
 import { flag, refuse } from '@yaks/tools/arguments'
 
 let SAY = 'a price in dollars to the cent, such as 40 or 4.99'
-export let PRICE = { exclusiveMinimum: 0 }
+export let PRICE: { exclusiveMinimum: number } = { exclusiveMinimum: 0 }
 
 // Dollars to whole cents. A model sends a number as text as often as not,
 // and a dollar sign with it.
@@ -39,7 +38,10 @@ let every = (v: unknown): Interval | null => {
 /** The price an app_publish call leaves on the offer: the one it names,
  * none for `free: true`, and else the one it had (`was`), the way a
  * republish keeps the name and the line it had. */
-export let pricing = (args: Args, was: Price | null): Price | null => {
+export let pricing = (
+  args: Record<string, unknown>,
+  was: Price | null,
+): Price | null => {
   if (args.free != null && flag(args.free, 'free')) {
     if (args.price != null || args.interval != null) {
       throw refuse('arguments', 'free: true takes no price or interval')
@@ -58,7 +60,11 @@ export let pricing = (args: Args, was: Price | null): Price | null => {
 
 /** Why `space` cannot put a price on an app, as the refusal naming all it
  * lacks, or null when it can. `name` is the payment provider's. */
-export let refusedPrice = (space: Space, name: string, env: Host = {}) => {
+export let refusedPrice = (
+  space: Space,
+  name: string,
+  env: Host = {},
+): ReturnType<typeof refuse> | null => {
   let plan = refusedSell(space, env) != null
   let stands = selling(space)
   if (!plan && stands == 'ready') return null

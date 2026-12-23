@@ -26,7 +26,7 @@ import { CALL_MODELS, callsDoor, platformCalls } from './speech.ts'
 import { BASE } from '@yaks/platform/operator-model'
 import { REACH, TAB_PERSON } from '@yaks/platform/page-graph'
 import { packed, type Quote } from '@yaks/host/payments'
-import { checkoutQuote, issueQuote } from './service-quotes.ts'
+import { checkoutQuote, issueQuote } from '@yaks/platform/service-quotes'
 import { aim } from '@yaks/platform/routes'
 import { call, type Ctx } from './tools.ts'
 import {

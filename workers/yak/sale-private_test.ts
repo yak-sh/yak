@@ -1,6 +1,10 @@
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
-import { artifactPermit, artifactTicket, mayReceive } from './sale-private.ts'
+import {
+  artifactPermit,
+  artifactTicket,
+  mayReceive,
+} from '@yaks/platform/sale-private'
 import { seal } from '@yaks/platform/token'
 
 test('customer authority follows the person, with guest browser continuation', () => {

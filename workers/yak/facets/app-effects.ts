@@ -13,7 +13,7 @@ import { maintenance } from '@yaks/platform/lent'
 import { mourned } from '../deaths.ts'
 import { withdrew } from '../withdrawn.ts'
 import { noticePost } from '../notices.ts'
-import { refundSale } from '../service-refunds.ts'
+import { refundSale } from '../service-refund-effect.ts'
 import { noticeEnabled } from '@yaks/platform/notices-vocab'
 
 export let effects = (host: Host, options: Options): Handlers => {
