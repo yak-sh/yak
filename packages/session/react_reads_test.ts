@@ -528,3 +528,54 @@ for (let [bodies, summary] of [[false, false], [true, false], [true, true]]) {
     assert(prose <= 4, `read the prose of ${prose} lines of 136`)
   })
 }
+
+// Rejects when `p` does not settle within `ms`: a read that waits for another
+// read still to start fails here rather than hanging the run.
+let atMost = <T>(ms: number, p: Promise<T>): Promise<T> => {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  return Promise.race([
+    p,
+    new Promise<T>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('read waited its turn')), ms)
+    }),
+  ]).finally(() => clearTimeout(timer))
+}
+
+test('the reads a turn makes before its window are asked together, not one after another', async () => {
+  let d = mem(), s = storage(d, vocab, { derived: sessionDerived(vocab) })
+  let g = graph({ vocab, storage: s, plugins: [sessions()] })
+  let m = identityEid('model', ['fake'])
+  await g.apply([
+    { entity: { eid: m }, model: { name: 'fake' } },
+    { entity: { eid: 'parent' }, session: {} },
+    {
+      entity: { eid: 'input' },
+      entry: { session: 'parent', seq: 1 },
+      using: { model: m },
+      sending: { window: 16 },
+      content: { body: 'now' },
+    },
+  ])
+  let release!: () => void
+  let withholdsAsked = new Promise<void>((r) => release = r)
+  let step = await react(g, 'parent', {
+    tools: [],
+    // Waits on the withholds read, which starts beside it: were the two read
+    // one after the other, this would fail instead of settling.
+    readable: async () => {
+      await atMost(2000, withholdsAsked)
+      return undefined
+    },
+    withholds: () => {
+      release()
+      return Promise.resolve(undefined)
+    },
+    model: () =>
+      Promise.resolve({
+        id: 'r',
+        model: 'fake',
+        items: [{ kind: 'assistant', text: 'done' }],
+      }),
+  })
+  assertEquals(step.status, 'settled')
+})

@@ -2480,7 +2480,15 @@ export let react = async (
   let said = start
     ? lines(entries.filter((b) => seqOf(b) >= seqOf(start)), asking)
     : lines(elide(context(entries), elision), asking)
-  let readable = await deps.readable?.(session)
+  // What the turn reads before its window is known answers none of the
+  // others, so they are asked together: the turn waits on the slowest, not on
+  // each in turn (bug 52444713).
+  let [readable, held, withholds, compactCap] = await Promise.all([
+    deps.readable?.(session),
+    checkpoint ? tasksOf(g, session) : [],
+    deps.withholds?.(session),
+    sized(g, 'compact_at', served, using?.provider),
+  ])
   let reads = readable ? said.filter((b) => b == asking || readable(b)) : said
   let window = anchorId
     ? reads.filter((b) =>
@@ -2492,7 +2500,6 @@ export let react = async (
     )
     : recent(reads, sending?.window)
   if (!bodies) await withProse(g, window)
-  let held = checkpoint ? await tasksOf(g, session) : []
   if (checkpoint) {
     let tasks = snapshot(held)
     let changed = changes(admitted(entries, checkpoint), tasks)
@@ -2504,10 +2511,10 @@ export let react = async (
     }
   }
   let effort = using?.effort ?? served?.effort
-  // What the turn reads beside its window answers none of the others, so they
-  // are asked together: the turn waits on the slowest, not on each in turn
-  // (bug 52444713).
-  const [results, inputs, withholds, compactCap] = await Promise.all([
+  // Results and inputs are projected from the prose read just above, and
+  // neither answers the other, so they are asked together. Inputs must wait
+  // for withProse: their replies are found by the content each line holds.
+  const [results, inputs] = await Promise.all([
     deps.resultText
       ? Promise.all(
         window.filter((b) => b.result).map(async (b) =>
@@ -2516,8 +2523,6 @@ export let react = async (
       ).then((pairs) => new Map(pairs))
       : undefined,
     deps.inputText?.(entries),
-    deps.withholds?.(session),
-    sized(g, 'compact_at', served, using?.provider),
   ])
   let questions = asking && comp(asking, QUESTIONS)!.asked as Questions
   let modalities = modalitiesOf(served?.modalities)
