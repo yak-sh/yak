@@ -96,6 +96,12 @@ let live = async (path: string, marker: string, t0: number) => {
   for (;;) {
     let res = await fetch(url(path), { cache: 'no-store' })
     let body = await res.text()
+    // A script's plain address re-exports the release's own copy of it.
+    let copy = /^export \* from "([^"]+)"/.exec(body)?.[1]
+    if (res.ok && copy) {
+      res = await fetch(new URL(copy, url(path)), { cache: 'no-store' })
+      body = await res.text()
+    }
     if (res.ok && body.includes(marker)) return performance.now() - t0
     if (performance.now() - t0 > 30_000) throw new Error(`not live: ${path}`)
     await new Promise((r) => setTimeout(r, 25))
