@@ -1244,12 +1244,10 @@ test('an owner re-offering their own copy lists it once', async () => {
   ])
 })
 
-// An install whose manifest is refused is refused before a byte is written:
-// it once arrived only after the copy had been minted and its code written,
-// leaving an app nobody asked for in the installer's space and counted
-// against its ceiling (T-37809).
+// The person installing can edit neither manifest, so a published word that
+// differs from the space's own stays the copy's (T-9402).
 test(
-  'an install refused on its manifest leaves nothing',
+  "an installed copy keeps a word that differs from the space's as its own",
   async () => {
     let k = await kernel()
     let manifest = unique('recipe-manifest')
@@ -1296,19 +1294,18 @@ test(
         content: vocabFile({ recipe: { serves: txt } }),
       })
       await his.tool('app_deploy', { space: pantry, app: 'shelf' })
-      // A published manifest may be valid where it was made but conflict
-      // with a word homed in the space taking it. Refuse before making a copy.
-      assertStringIncludes(
-        (await assertRejects(
-          () => his.tool('app_install', { space: pantry, name: manifest }),
-          Error,
-        )).message,
-        'recipe.serves is number here and text in shelf',
-      )
-      assertEquals(
-        (await his.tool('app_list', { space: pantry })).includes('recipes'),
-        false,
-      )
+      await his.tool('app_install', {
+        space: pantry,
+        name: manifest,
+        as: 'box',
+      })
+      for (let [app, serves] of [['box', 4], ['shelf', 'four']]) {
+        await his.tool('graph_apply', {
+          space: pantry,
+          app,
+          entities: [{ recipe: { serves } }],
+        })
+      }
     } finally {
       await k.stop()
     }
