@@ -6,6 +6,11 @@ import type { Config, Plug } from '@yaks/host/config'
 import type { FacetName } from '@yaks/host'
 import { modelFamilies, modelOutputs } from './app-model-families.ts'
 
+/** The sandbox image a store's shell jobs run in, by the tag its Dockerfile
+ * hashes to. A builder's definition names it, so a new image makes its shell
+ * builds outdated (@yaks/builders `preserve`). */
+export let SANDBOX_IMAGE = 'base-4899dcb5afb77e5f'
+
 /** The rows each read as the entity they name does (@yaks/member
  * `through`): a document's pages, and a heard recording's turns. */
 export let THROUGH: Record<string, string> = {
@@ -212,7 +217,11 @@ export let appConfig: Config = {
     {
       use: '@yaks/builders',
       facets: toolFacets,
-      with: { modelSelectors: modelFamilies, modelOutputs },
+      with: {
+        modelSelectors: modelFamilies,
+        modelOutputs,
+        image: SANDBOX_IMAGE,
+      },
       words: [
         'builder',
         'staged',
@@ -233,6 +242,10 @@ export let appConfig: Config = {
         'builder_model',
         // A step the person's own agent takes (@yaks/builders/agent).
         'builder_agent',
+        // A command run in the app's sandbox (@yaks/builders/shell).
+        'shell_job',
+        'builder_shell',
+        'builder_shell_cut',
         'agent_step',
         'step_list',
         'step_answer',

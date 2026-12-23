@@ -1,4 +1,5 @@
 import { equal, test } from '@yaks/testing'
+import { SANDBOX_IMAGE } from '@yaks/platform/config'
 import { pinned, tag } from './base.ts'
 
 let dockerfile = Deno.readTextFileSync(
@@ -10,4 +11,8 @@ let configuration = Deno.readTextFileSync(
 let image = pinned(configuration)!
 test('the sandbox names the base its Dockerfile hashes to', () => {
   equal(image.split('/').at(-1), `yak-sandbox:${tag(dockerfile)}`)
+})
+
+test('a builder shell job is fingerprinted with the image the sandbox names', () => {
+  equal(image.split(':').at(-1), SANDBOX_IMAGE)
 })

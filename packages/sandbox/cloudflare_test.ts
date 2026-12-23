@@ -165,6 +165,31 @@ test('a retried start reads its process after an acknowledgement is lost', async
   equal(sandbox.ran, [command])
 })
 
+test('a relative path is a file of the working directory, for calls and commands alike', async () => {
+  let sandbox = sandboxes()
+  let ns = sandbox.WORKBENCH
+  let cwds: unknown[] = []
+  let provider = cloudflareProvider({
+    ...ns,
+    get: (id) => {
+      let box = ns.get(String(id))
+      return {
+        ...box,
+        startProcess: (command, opts) => {
+          cwds.push(opts?.cwd)
+          return box.startProcess(command, opts)
+        },
+      }
+    },
+  }, { ephemeral: true })
+  let { workspace } = await provider.connect({ id: 'workbench' })
+  await workspace.write('jobs/a/input.json', '{}')
+  equal([...sandbox.files.keys()], ['/workspace/jobs/a/input.json'])
+  equal(await workspace.read('jobs/a/input.json'), '{}')
+  await workspace.start('make', 'jobs/a')
+  equal(cwds, ['/workspace/jobs/a'])
+})
+
 let stopping = async (
   error: Error,
   after: Awaited<ReturnType<Box['getProcess']>>,
@@ -442,7 +467,7 @@ test('Cloudflare sends a workspace call once, the object preparing its own stora
   equal(await workspace.read('draft'), 'retained edit')
   await workspace.write('/workspace/a/b', 'x')
   equal(calls, [
-    'readFile draft',
+    'readFile /workspace/draft',
     'mkdir /workspace/a',
     'writeFile /workspace/a/b',
   ])

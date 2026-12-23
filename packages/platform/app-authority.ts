@@ -261,6 +261,7 @@ export let FLOORS: Floors = {
   [DELIVER]: 'editor',
   using: 'editor',
   builder: 'editor',
+  shell_job: 'editor',
 }
 
 /**
@@ -270,7 +271,12 @@ export let FLOORS: Floors = {
  * Only the owner reaches these, and nobody is the owner of a visitor's store
  * until it is installed.
  */
-let VISITING: Floors = { [DELIVER]: 'owner', using: 'owner', builder: 'owner' }
+let VISITING: Floors = {
+  [DELIVER]: 'owner',
+  using: 'owner',
+  builder: 'owner',
+  shell_job: 'owner',
+}
 
 /** Who may upload into the app, as its manifest's `"blob": {"floor": …}` says:
  * an `open` library takes its visitors' questions and keeps its shelves to its

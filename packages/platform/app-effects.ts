@@ -6,6 +6,7 @@ import { effectInvocation, type Handlers } from '@yaks/effects'
 import { line } from '@yaks/query'
 import type { Host } from '@yaks/host'
 import { preserve } from '@yaks/builders'
+import { SANDBOX_IMAGE } from './config.ts'
 import { maintenance, type Options } from './lent.ts'
 import { extractMetadata } from './metadata-effect.ts'
 import { extraction, uploaded } from './document-index.ts'
@@ -44,7 +45,9 @@ export let effects = (host: Host, { store }: Options): Handlers => ({
     let writes: Bundle[] = []
     for (let builder of await graph.read('.builder&*')) {
       writes.push(
-        ...await graph.storage.tx((tx) => preserve(tx, builder, graph.vocab)),
+        ...await graph.storage.tx((tx) =>
+          preserve(tx, builder, graph.vocab, SANDBOX_IMAGE)
+        ),
       )
     }
     if (writes.length) await graph.apply(writes, { trusted: true })

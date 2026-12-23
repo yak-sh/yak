@@ -577,6 +577,10 @@ let missingOnKill = (error: unknown, id: string): boolean => {
 
 let lines = (said: string) => said ? said.replace(/\n$/, '').split('\n') : []
 
+// The container's file calls stand elsewhere, so a relative path is put under
+// the working directory, as the commands' is.
+let under = (path: string) => path.startsWith('/') ? path : `${CWD}/${path}`
+
 /**
  * A container as the workspace @yaks/harness's machine tools run on
  * (`machineTools`). Every command is a background process of the container's
@@ -593,7 +597,7 @@ let workspaceOf = (box: Box): Workspace => ({
   poll: 500,
   start: async (command, cwd, call) =>
     (await box.startProcess(command, {
-      cwd: cwd ?? CWD,
+      cwd: cwd ? under(cwd) : CWD,
       timeout: TIMEOUT,
       autoCleanup: false,
       ...call ? { processId: call } : {},
@@ -621,18 +625,19 @@ let workspaceOf = (box: Box): Workspace => ({
       if (p && RUNNING.has(p.status)) throw error
     }
   },
-  read: async (path) => (await box.readFile(path)).content,
+  read: async (path) => (await box.readFile(under(path))).content,
   readBytes: async (path, max) => {
     let size = Number(
       await checked(box, `cd ${CWD} && stat -L -c %s -- ${quote(path)}`),
     )
     if (size > max) throw tooBig(path, size, max)
-    let { content } = await box.readFile(path, { encoding: 'base64' })
+    let { content } = await box.readFile(under(path), { encoding: 'base64' })
     return unbase64(content)
   },
   stat: shellStat((script) => checked(box, `cd ${CWD} || exit 1\n${script}`)),
-  write: (path, content) => writeFile(box, path, content),
-  writeBytes: (path, bytes) => writeFile(box, path, base64(bytes), 'base64'),
+  write: (path, content) => writeFile(box, under(path), content),
+  writeBytes: (path, bytes) =>
+    writeFile(box, under(path), base64(bytes), 'base64'),
 })
 
 let writeFile = async (

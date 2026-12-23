@@ -927,11 +927,11 @@ The complete list of reserved names:
     binding blob bounced browser browser_clock browser_login browser_run
     browser_session budget build build_of build_slot builder builder_answer
     builder_dep builder_edit builder_model_answer builder_open builder_ring
-    built byline call call_ready call_woken called calls cancel cancelled
-    chat_account chat_hears chat_message chat_post chat_private chat_room
-    chat_serves checkout chosen cites clear_face_templates cli_grant
-    code_review comment commit comp compat completed connection
-    connection_binding connection_given connection_gone
+    builder_shell_cut built byline call call_ready call_woken called calls
+    cancel cancelled chat_account chat_hears chat_message chat_post
+    chat_private chat_room chat_serves checkout chosen cites
+    clear_face_templates cli_grant code_review comment commit comp compat
+    completed connection connection_binding connection_given connection_gone
     connection_hold_lapse connection_holds connection_linked
     connection_owner_gone connection_sealed contains content conversation
     cost counted created credential_purge credential_purged decided decision
@@ -992,19 +992,19 @@ The complete list of reserved names:
     search_choices secret seeded seller sender sending serves
     service_checkout service_quote session session_access session_input
     session_result session_resume session_run sessions_ended sfu shared
-    shell sign_up signed_in signed_up signin signin_miss signin_page
-    signup_source skill sms_consent snoozed space space_logo speech
-    speech_hear spend staged standing_link started starter step step_due
-    step_fire step_run stop stream_item submitted subscribed subscription
-    supersedes supervises support support_contract support_contract_billing
-    support_contract_pending support_contract_time sweep sweep_live_domains
-    sweep_waiting_domains switched task test text text_post theme told tool
-    tool_refusal topic trashed tree_entry trend tunnel tunnel_trashed typed
-    unchecked unsubscribed untrashed updated upstream usage uses using
-    verified visit visitor_build visitor_calls visitor_share volume wait
-    waitlisted wake wake_run wants watch web whereabouts why withdrawn
-    withholds work_review_send work_spend worked workflow workflow_case
-    workspace worktree write written yaks_account
+    shell shell_job sign_up signed_in signed_up signin signin_miss
+    signin_page signup_source skill sms_consent snoozed space space_logo
+    speech speech_hear spend staged standing_link started starter step
+    step_due step_fire step_run stop stream_item submitted subscribed
+    subscription supersedes supervises support support_contract
+    support_contract_billing support_contract_pending support_contract_time
+    sweep sweep_live_domains sweep_waiting_domains switched task test text
+    text_post theme told tool tool_refusal topic trashed tree_entry trend
+    tunnel tunnel_trashed typed unchecked unsubscribed untrashed updated
+    upstream usage uses using verified visit visitor_build visitor_calls
+    visitor_share volume wait waitlisted wake wake_run wants watch web
+    whereabouts why withdrawn withholds work_review_send work_spend worked
+    workflow workflow_case workspace worktree write written yaks_account
 
 A reserved name listed under Platform components above is in your store already,
 and the refusal names its properties: when it means what you meant, such as

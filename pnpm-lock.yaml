@@ -4893,6 +4893,9 @@ importers:
       '@yaks/lens':
         specifier: 0.2.43
         version: link:../lens
+      '@yaks/machine':
+        specifier: 0.2.43
+        version: link:../machine
       '@yaks/mail':
         specifier: 0.2.43
         version: link:../mail

@@ -5,7 +5,9 @@ import { type Comp, type Graph, graph } from '@yaks/graph'
 import type { Host } from '@yaks/host'
 import { loadVocab, metaDoc } from '@yaks/vocab'
 import { ram } from '@yaks/ram'
-import { current, supply } from '@yaks/builders'
+import { current, preserve, supply } from '@yaks/builders'
+import { SHELL, shellTool } from '@yaks/builders/shell'
+import { SANDBOX_IMAGE } from './config.ts'
 import { keys } from '@yaks/key'
 import { edges } from '@yaks/edge'
 import { toolEid, toolRow } from '@yaks/tools'
@@ -96,6 +98,28 @@ test('builders install preserves legacy provenance in a store declaring builders
   let after = await g.get([build, 'builder', output])
   await install(g)
   assertEquals(await g.get([build, 'builder', output]), after)
+})
+
+test('builders install fingerprints a shell job with the image its store runs', async () => {
+  let vocab = workshop()
+  let g = graph({
+    storage: ram(vocab),
+    vocab,
+    plugins: [keys(vocab), edges(vocab)],
+  })
+  let tool = shellTool(() => Promise.reject(new Error('nothing runs')))
+  await g.apply([toolRow({ ...tool, name: SHELL }), {
+    entity: { eid: 'builder' },
+    builder: { query: '$s .doc.title=Source', to: toolEid(SHELL) },
+    shell_job: { command: 'make' },
+  }])
+  await install(g)
+  let [builder] = await g.get(['builder'])
+  assert(typeof (builder.builder as Comp).definition == 'string')
+  let left = (image?: string) =>
+    g.storage.tx((tx) => preserve(tx, builder, vocab, image))
+  assertEquals(await left(SANDBOX_IMAGE), [])
+  assertEquals((await left()).length, 1)
 })
 
 // A row written before the scan existed. Replaying backfill after the scan

@@ -55,6 +55,7 @@ import {
 } from '@yaks/platform/app-read'
 import { plainRead, storeListing } from '@yaks/platform/store-listing'
 import { type Lend, lends, type Lent } from '@yaks/platform/lent'
+import { shellLend } from '@yaks/platform/shell'
 import { eraseStore, weighing } from '@yaks/platform/app-storage'
 import { reviveStore, suspendStore } from './app-dormancy.ts'
 import {
@@ -2249,6 +2250,23 @@ export class Store extends Durable {
       observed.commands(declared, () => host.runner.tools)
       return declared
     }
+    // Who an effect or a shell job runs for, and what they may do in the app.
+    let caller = async (app: string, actor: Actor | undefined) => {
+      let dir = this.#directory()
+      let held = await dir.appAt(app)
+      if (!held || held.app.trashed || held.space.trashed) {
+        throw new Refused('The app is unavailable.')
+      }
+      let authority = this.#authority(actor)
+      let person = runsAs(app, actor, authority?.person, false)
+      let level = person == app
+        ? 'editor' as const
+        : person && !authority?.visit
+        ? await dir.role(held.space, person) ??
+          (await dir.grant(held.app, person))?.access ?? null
+        : null
+      return { held, person, level }
+    }
     // What each plugin is given beside its configured options, the store's
     // own given `stored`.
     let optionsOf = (stored: Stored): Lend => {
@@ -2262,6 +2280,21 @@ export class Store extends Durable {
             // The owner's copy (directory `bcc`), which also turns on
             // `mail_copy`: a change rebuilds (app-serving-authority.ts).
             bcc: [this.#get('bcc')].filter((a): a is string => !!a),
+          }
+        }
+        if (
+          plugin == '@yaks/builders' && app && env.STORE &&
+          storeKind(name) == 'app'
+        ) {
+          return {
+            ...options,
+            lend: shellLend(async (actor) => {
+              let { held, level } = await caller(app, actor)
+              return {
+                edits: mayWrite(level),
+                use: (run) => storeWorkspace(env as Env, held.space, app, run),
+              }
+            }),
           }
         }
         if (plugin == '@yaks/forms') return { ...options, ...formsOptions(at) }
@@ -2481,26 +2514,10 @@ export class Store extends Durable {
       operations: (made) => {
         if (!app || !env.STORE || storeKind(name) != 'app') return {}
         let graph = this.#kernelGraph(made.graph)
-        let caller = async (actor: Actor | undefined) => {
-          let dir = this.#directory()
-          let held = await dir.appAt(app)
-          if (!held || held.app.trashed || held.space.trashed) {
-            throw new Refused('The app is unavailable.')
-          }
-          let authority = this.#authority(actor)
-          let person = runsAs(app, actor, authority?.person, false)
-          let level = person == app
-            ? 'editor' as const
-            : person && !authority?.visit
-            ? await dir.role(held.space, person) ??
-              (await dir.grant(held.app, person))?.access ?? null
-            : null
-          return { held, person, level }
-        }
         return {
           fetch: async (args, context) => {
             let { actor, id } = context
-            let { held, person, level } = await caller(actor)
+            let { held, person, level } = await caller(app, actor)
             let { space, app: target } = held
             let base = appUrl(space, target, env)
             let mail = new URL('api/mail/send', base).href
@@ -2575,7 +2592,7 @@ export class Store extends Durable {
             return await fetch(args, context)
           },
           ...workspaceEffects(graph, async (workspace, actor, run) => {
-            let { held, level } = await caller(actor)
+            let { held, level } = await caller(app, actor)
             if (!mayWrite(level)) {
               throw new Refused('Workspace access requires an app editor.')
             }

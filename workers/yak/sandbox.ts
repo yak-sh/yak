@@ -569,6 +569,10 @@ export let storeWorkspace = async <T>(
   spend.since = now()
   try {
     return await use((await provider.request!({ id })).workspace)
+  } catch (error) {
+    // A full pool started no container, so its wait is not the space's.
+    if (error instanceof Error && error.message == POOL_BUSY) spend.since = null
+    throw error
   } finally {
     await paid(
       spend,

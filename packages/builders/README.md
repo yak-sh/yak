@@ -278,6 +278,11 @@ nothing and counts toward `CUTS`; a cut after it counts toward `ASKS`, as a
 model request that was sent does. A newer revision of the build stops the
 processes its older attempts left running.
 
+A shell job whose host has no workspace free (`Busy`) keeps its call and asks
+again after a wait that doubles. The build fails with the host's words once the
+call has waited `PATIENCE` (30 minutes). A full host is expected, so it is never
+reported.
+
 A model turn that ends any other way without an answer fails its build at once,
 and `failed{reason}` says why in the session's own words: a refusal's code and
 message (`limit: What is left of the budget…`), or the error that was thrown.

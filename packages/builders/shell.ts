@@ -7,12 +7,14 @@
 // `failed{reason}`: its cause, then the last lines the workspace printed. A
 // cut-off run fails no build, and effects.ts asks it again (`shelling`). A newer
 // attempt of the build stops the processes its older attempts left running.
+// A host with no workspace free (`Busy`) is asked again until PATIENCE is spent.
 // Nothing here knows a container, an account or a meter: the host lends a
 // workspace for as long as one job runs.
 //
-// A failure is reported unless it is a CallError (M-37965). The job's own
-// outcome answers its binding: a nonzero exit, a timeout, or an outputs.json
-// that is missing or off the contract is a CallError, which is expected. A
+// A failure is reported unless it is a refusal or a full host (M-37965). The
+// job's own outcome answers its binding: a nonzero exit, a timeout, or an
+// outputs.json that is missing or off the contract is a CallError, which is
+// expected. A
 // setup serves no one binding, and a workspace that loses a process, cannot
 // learn an exit code or cannot read a tail is at fault: those are reported.
 
@@ -22,7 +24,8 @@ import { mint } from '@yaks/graph/identity'
 import { sha256, token } from '@yaks/graph/sha256'
 import { type Clock, sleep, system } from '@yaks/fp'
 import { settle, type Workspace } from '@yaks/machine'
-import { CallError, Interrupted } from '@yaks/tools/errors'
+import { refusalOf } from '@yaks/tools'
+import { Busy, CallError, Interrupted } from '@yaks/tools/errors'
 import { toolsSaid } from '@yaks/vocab/tools'
 import doc from './vocab.json' with { type: 'json' }
 import { BUILD, ids } from './build.ts'
@@ -40,8 +43,9 @@ let NL = String.fromCharCode(10)
 
 /** Lends the workspace a job's call runs in, for as long as `body` runs. The
  * host says which computer or container that is, what it costs and whether it
- * may run now: the shape of `storeWorkspace`. A CallError it throws fails the
- * build with its words; any other throw is a fault. */
+ * may run now: the shape of `storeWorkspace`. A refusal it throws fails the
+ * build with its words, a `Busy` is asked again first, and any other throw is
+ * a fault. */
 export type Lend = <T>(
   call: Bundle,
   graph: Graph,
@@ -72,6 +76,9 @@ let MOST_SECONDS = 240
 // Bytes of outputs.json a job may write, and the most it may ask for.
 let BYTES = 1 << 20
 let MOST_BYTES = 8 << 20
+/** How long a call waits for a host with no workspace free before its build
+ * fails, in ms. */
+export let PATIENCE = 30 * 60_000
 // The last lines a failure says after its cause.
 let TAIL = 20
 // Where a job's directory lives, and where a setup leaves its marker.
@@ -190,6 +197,24 @@ let failed = async (
   }]
 }
 
+// A host with no workspace free is asked again: the runner puts the call down
+// and its effect takes it up after the wait (@yaks/tools `Busy`), holding
+// nothing meanwhile. Each wait is as long as the call has waited so far, so
+// waits double, and the last try comes as PATIENCE ends. Undefined once it has.
+let again = (call: Bundle, err: Busy, now: number): Busy | undefined => {
+  let since = Math.max(
+    ...[comp(call, 'created')?.at, comp(call, 'wake')?.at]
+      .filter((at) => at != null).map((at) => Date.parse(String(at))),
+  )
+  let waited = now - since
+  return waited < PATIENCE
+    ? new Busy(
+      err.message,
+      Math.min(Math.max(err.after, waited), PATIENCE - waited),
+    )
+    : undefined
+}
+
 // Whether the build still waits on this call. A newer revision, or a cut-off
 // run's re-ask, takes its place, and a call it has left runs nothing.
 let current = async (call: Bundle, graph: Graph): Promise<boolean> => {
@@ -241,8 +266,8 @@ let superseded = async (
 
 /** The shell tool. A builder's call runs its job in the workspace `use` lends.
  * `clock` times the waits (a test gives a virtual one). `report` hears a fault
- * of ours or of the workspace's, never a CallError: a refused input or the
- * job's own outcome. */
+ * of ours or of the workspace's, never a refusal, a full host or the job's own
+ * outcome. */
 export let shellTool = (
   use: Lend,
   options: { clock?: Clock; report?: (err: unknown) => void } = {},
@@ -294,7 +319,7 @@ export let shellTool = (
             `mkdir -p ${MARKS} && touch ${MARKS}/${mark}`,
           ].join(NL),
           undefined,
-          `${attempt} setup`,
+          `${attempt}-setup`,
           MOST_SECONDS,
           clock,
         )
@@ -346,7 +371,10 @@ export let shellTool = (
       } catch (err) {
         // A cut-off run fails no build; the runner records it as interrupted.
         if (err instanceof Interrupted) throw err
-        if (!(err instanceof CallError)) options.report?.(err)
+        if (err instanceof Busy) {
+          let wait = again(call, err, clock.now())
+          if (wait) throw wait
+        } else if (!refusalOf(err)) options.report?.(err)
         return await failed(
           graph,
           call,

@@ -6,7 +6,7 @@ import { line } from '@yaks/query'
 import { type Proc, type Stat, tooBig, type Workspace } from '@yaks/machine'
 import { type Runner, toolEid } from '@yaks/tools'
 import { Busy, CallError, Interrupted } from '@yaks/tools/errors'
-import { type Lend, SHELL, shellTool } from './shell.ts'
+import { type Lend, PATIENCE, SHELL, shellTool } from './shell.ts'
 import { ASKS, CUTS } from './effects.ts'
 import { shop } from './testing.ts'
 
@@ -402,17 +402,37 @@ test('a file naming a variable the query does not bind fails its build as a refu
   assertEquals(made.failed, [])
 })
 
-test('a sandbox with no free slot fails its build with that reason, and is reported', async () => {
+test('a host with no workspace free is asked again under the same call, and fails its build once PATIENCE is spent', async () => {
   let reported: unknown[] = []
-  let made = await lending(() => {
+  let time = Date.now()
+  let made = await shop({}, [], [shellTool(() => {
     throw new Busy('Every sandbox slot is in use', 1000)
-  }, { report: (err) => void reported.push(err) })
+  }, {
+    clock: { ...virtual(), now: () => time },
+    report: (err) => void reported.push(err),
+  })])
+  await made.g.apply([input('a'), ...compile(job())])
+  let [call] = await calls(made.g)
+  let waits: number[] = []
+  let ask = () =>
+    made.runner.due(call.entity.eid, {
+      defer: (ms) => {
+        waits.push(ms)
+        time += ms
+        return Promise.resolve()
+      },
+    })
+  await ask()
+  assertEquals((await made.g.read('.build&.failed&*')).length, 0)
+  for (let i = 0; i < 30 && waits.length > i; i++) await ask()
   let [build] = await made.g.read('.build&.failed&*')
   assertEquals(
     String(comp(build, 'failed').reason),
     'Every sandbox slot is in use',
   )
-  assertEquals(reported.length, 1)
+  assertEquals((await calls(made.g)).length, 1)
+  assertEquals(waits.reduce((a, b) => a + b) >= PATIENCE - 1000, true)
+  assertEquals(reported, [])
   assertEquals(made.failed, [])
 })
 
