@@ -389,11 +389,16 @@ test('history windows do not split tool activity into separate folds', async () 
   )
   equal(
     /, and \d+ more\s*$/.test(
-      document.querySelector('.More > summary')?.textContent ?? '',
+      document.querySelector('.More > summary .Transcript_Done')?.textContent ??
+        '',
     ),
     true,
   )
-  equal(document.querySelectorAll('.Transcript_Live').length, 0)
+  equal(
+    document.querySelectorAll('.Transcript_Live:not(.Transcript_Latest *)')
+      .length,
+    0,
+  )
   let at = Number(
     document.querySelector('[data-from]')?.getAttribute('data-from'),
   )
@@ -402,8 +407,9 @@ test('history windows do not split tool activity into separate folds', async () 
   })
   equal(
     /, and \d+ more\s*$/.test(
-      parseHTML(older.html).document.querySelector('.More > summary')
-        ?.textContent ?? '',
+      parseHTML(older.html).document.querySelector(
+        '.More > summary .Transcript_Done',
+      )?.textContent ?? '',
     ),
     true,
   )

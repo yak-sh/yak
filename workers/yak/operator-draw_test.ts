@@ -694,7 +694,7 @@ test('a run of steps shows a failure only when its work ended on one', () => {
   assertEquals(fold(true, false, false), ['no', false, '2 failed', 2])
 })
 
-test('a closed fold says the step under way, then the one that mattered and how many more', () => {
+test('a closed fold says the step under way, then the one that mattered and how many more, with the latest step for a turn still going', () => {
   let calls = Array.from(
     { length: 5 },
     (_, i) => entry(`call${i}`, i * 2, { call: { to: `Tool ${i}` } }),
@@ -721,7 +721,11 @@ test('a closed fold says the step under way, then the one that mattered and how 
   assertEquals(says(before.document), 'Running Tool 3')
   assertEquals(says(after.document), 'Running Tool 4')
   let done = draw(5, false)
-  assertEquals(says(done.document), 'Finished Tool 0, and 4 more')
+  let part = (name: string) =>
+    done.document.querySelector(`.More > summary .Transcript_${name}`)
+      ?.textContent
+  assertEquals(part('Done'), 'Finished Tool 0, and 4 more')
+  assertEquals(part('Latest'), 'Finished Tool 4')
   assertEquals(
     done.document.querySelectorAll('.More_Body [id^="row-"]').length,
     5,

@@ -219,6 +219,7 @@
   align-items: center;
   gap: .4rem;
   min-inline-size: 0;
+  max-inline-size: 100%;
   font-weight: 500;
 }
 .Transcript_Step > .Icon {
@@ -239,9 +240,29 @@
   font-weight: normal;
   color: var(--negative);
 }
+/* A finished run says what it came to. While the turn runs, the newest line's
+   run says its latest step instead, so nothing counts up between calls. */
+.Transcript_Done {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+}
+.Transcript_Done > .Transcript_StepText {
+  flex: none;
+}
+.Transcript_Latest {
+  display: none;
+}
+.Transcript[data-pending] > .Transcript_Lines > .Transcript_Row:last-child .Transcript_Done {
+  display: none;
+}
+.Transcript[data-pending] > .Transcript_Lines > .Transcript_Row:last-child .Transcript_Latest {
+  display: contents;
+}
 /* The step under way, the closed fold's line while the work goes on: its
    words in present tense with a quiet shimmer, still for reduced motion. */
 .Transcript_Live {
+  display: flex;
   min-inline-size: 0;
 }
 .Transcript_Live .Transcript_StepText {

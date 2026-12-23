@@ -60,6 +60,8 @@ export let Transcript:
     | 'StepText'
     | 'StepFailed'
     | 'Live'
+    | 'Done'
+    | 'Latest'
     | 'Note'
     | 'Source'
     | 'Origin'
@@ -92,6 +94,8 @@ export let Transcript:
     StepText: 'span',
     StepFailed: 'span',
     Live: 'span',
+    Done: 'span',
+    Latest: 'span',
     Note: tagged(Surface, 'aside'),
     Source: 'div',
     Origin: 'div',
@@ -404,6 +408,55 @@ export let specimens = (): Specimen[] => [
     ),
   ],
   ...([
+    ['Transcript, a finished run of steps', false],
+    ['Transcript, a run of steps between two calls of a running turn', true],
+  ] as const).map(([name, pending]): Specimen => [
+    name,
+    h(
+      Transcript,
+      { 'data-pending': pending ? '' : undefined },
+      h(
+        Transcript.Lines,
+        {},
+        h(
+          Transcript.Row,
+          {},
+          h(
+            Transcript.Entry,
+            { mod: 'step' },
+            h(
+              More,
+              { mod: ['quiet', 'step'] },
+              h(
+                More.Summary,
+                {},
+                h(
+                  Transcript.Step,
+                  {},
+                  h(
+                    Transcript.Done,
+                    {},
+                    h(StepLabel, { icon: 'send' }, 'Merged give into website'),
+                    h(Transcript.StepText, {}, ', and 2 more'),
+                  ),
+                  h(
+                    Transcript.Latest,
+                    {},
+                    h(
+                      Transcript.Live,
+                      {},
+                      h(StepLabel, { icon: 'look' }, 'Checked lovedfirst.org'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  ]),
+  ...([
     ['Transcript, steps', STEPS, 0],
     ['Transcript, steps where one failed and the work went on', RETRIED, 0],
     ['Transcript, steps that ended on a failure', ENDED, 1],
@@ -637,6 +690,8 @@ export let native = (c: Colors): Native => ({
   Transcript_Divider: { alignItems: 'center' },
   Transcript_Step: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   Transcript_StepFailed: { fontSize: 12, color: c.negative },
+  Transcript_Done: { flexDirection: 'row', alignItems: 'center' },
+  Transcript_Latest: { display: 'none' },
   Transcript_Note: { padding: 10, borderRadius: 8, backgroundColor: c.surface },
   Transcript_Source: { fontWeight: '600', fontSize: 13, color: c.muted },
   Transcript_Origin: { flexDirection: 'row', alignItems: 'center', gap: 4 },

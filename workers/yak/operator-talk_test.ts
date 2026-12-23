@@ -1130,7 +1130,7 @@ test('a quote opens the group named by the first row of the newly read window', 
 test('steps and sourced notices share a fold that stays open as updates arrive', () => {
   let notice = entry('notice', 4, {
     system: {},
-    channel: { name: 'support' },
+    channel: { name: 'event' },
     content: { body: 'A release is available.\n\n[Read more](/release).' },
   })
   let entries = [asked, call, result, notice]
@@ -1139,7 +1139,7 @@ test('steps and sourced notices share a fold that stays open as updates arrive',
   let group = () => list.querySelector('details')!
   let divider = () => list.querySelectorAll('.Transcript_Divider')
   equal(
-    group().querySelector('summary')?.textContent,
+    group().querySelector('summary .Transcript_Done')?.textContent,
     'Used a tool, and 1 more',
   )
   equal(group().hasAttribute('open'), false)
@@ -1154,7 +1154,7 @@ test('steps and sourced notices share a fold that stays open as updates arrive',
   let note = group().querySelector('.Transcript_Note')!
   equal(
     note.querySelector('.Transcript_Source')?.textContent,
-    'From Shep, who runs yaks.app',
+    'From yaks.app',
   )
   equal(note.querySelector('a')?.getAttribute('href'), '/release')
   let another = entry('another', 5, {
@@ -1170,7 +1170,7 @@ test('steps and sourced notices share a fold that stays open as updates arrive',
     frame('task-1', [...entries, another, reply], names, 4).operator,
   )
   equal(
-    group().querySelector('summary')?.textContent,
+    group().querySelector('summary .Transcript_Done')?.textContent,
     'Used a tool, and 2 more',
   )
   equal(group().hasAttribute('open'), true)

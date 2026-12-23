@@ -801,24 +801,38 @@ export let standsFor = (line: { id: string; of?: string[] }) => {
   return (id: string) => ids.has(id)
 }
 
-// The words a closed run of steps says: the step under way, live, while the
-// work goes on; once it is done, the step that mattered most, and how many
-// more came with it. Opening the fold lists every step as a row.
+// The words a closed run of steps says: the step under way, live; once none
+// is, the call that mattered most and how many steps came with it. A change
+// matters more than a read, and either more than what the model was told or
+// thought. The latest step is drawn beside it, which shows instead while the
+// turn runs on between calls (@yaks/ui Transcript).
 let READS = new Set(['read', 'look', 'list', 'search', 'think', 'remember'])
 let closedLine = (run: Line[]): Node | undefined => {
-  let under = run.findLast((l) => l.tone == 'on' && l.preview)
+  let said = run.filter((l) => l.preview)
+  if (!said.length) return undefined
+  let under = said.findLast((l) => l.tone == 'on')
   if (under) return h(Transcript.Live, {}, under.preview)
-  let mattered = (l: Line) => !READS.has(l.icon ?? 'read')
-  let named = run.find((l) => l.preview && l.tone != 'no' && mattered(l)) ??
-    run.find((l) => l.preview && mattered(l)) ??
-    run.find((l) => l.preview)
-  if (!named) return undefined
+  // Only a call carries an icon. A change that failed still outranks a read.
+  let calls = said.filter((l) => l.icon)
+  let ok = (l: Line) => l.tone != 'no'
+  let changed = (l: Line) => !READS.has(l.icon!)
+  let named = calls.find((l) => ok(l) && changed(l)) ?? calls.find(changed) ??
+    calls.find(ok) ?? calls[0] ?? said[0]
   let more = run.length - 1
   return h(
     Fragment,
     null,
-    named.preview,
-    more ? h(Transcript.StepText, {}, `, and ${more} more`) : null,
+    h(
+      Transcript.Done,
+      {},
+      named.preview,
+      more ? h(Transcript.StepText, {}, `, and ${more} more`) : null,
+    ),
+    h(
+      Transcript.Latest,
+      {},
+      h(Transcript.Live, {}, said.at(-1)!.preview),
+    ),
   )
 }
 

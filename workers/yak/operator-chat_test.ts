@@ -272,10 +272,10 @@ test('a conversation opens in the chat app: its words, each step in plain words,
   // steps are one line, opening on them.
   assertEquals(
     text(
-      '.Transcript_Lines .Transcript_StepText:not(.More_Body .More_Body *)',
+      '.Transcript_Lines .Transcript_StepText:not(.More_Body .More_Body *, .Transcript_Latest *)',
     ),
     [
-      'Model context',
+      'Tried listing the files of notices',
       ', and 3 more',
       'The context the Operator was given',
       'Checked what the data looks like',
