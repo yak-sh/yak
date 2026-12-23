@@ -564,7 +564,14 @@ let load = async (
     assign: (to: URL | string) => void went.push(String(to)),
     origin: 'https://yaks.app',
     href: base + '/' + open,
+    pathname: new URL(base + '/' + open).pathname,
+    search: new URL(base + '/' + open).search,
+    hash: '',
   }
+  Object.defineProperty(document, 'defaultView', {
+    configurable: true,
+    value: Object.create(document.defaultView, { location: { value: place } }),
+  })
   Object.defineProperty(document, 'baseURI', {
     configurable: true,
     get: () =>

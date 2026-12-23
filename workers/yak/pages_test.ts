@@ -153,11 +153,11 @@ test('pages: a stranger signing in for a copy reads which app it is of', async (
 
 test('pages: staging space management and connector forms keep their host', async () => {
   for (let view of ['apps', 'settings', 'agents', 'selling'] as const) {
-    await staged(desk({ ...page, view }, env), [
-      'ada.yaks.fyi',
-      'https://yaks.fyi/help',
-    ])
+    await staged(desk({ ...page, view }, env), ['ada.yaks.fyi'])
   }
+  await staged(desk({ ...page, view: 'account' }, env), [
+    'https://yaks.fyi/help',
+  ])
   await staged(
     spaceIndex({
       space: 'ada',

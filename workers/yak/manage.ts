@@ -795,11 +795,12 @@ export let manage = async (
     who.role != 'owner'
   ) {
     let reads = sideReads(dir, who)
-    let [support, { desk: deskPage }, side, spaces, name, panes, staff] =
+    let [support, { desk: deskPage }, mine, spaces, name, panes, staff] =
       await Promise.all([
         supportFor(env, walkTo(space.slug, space.eid), dir),
         import('./desk-pages.ts'),
-        sideIn(env, dir, person, reads[0], space.slug),
+        // Answered from the page's own read, which held every app here.
+        apps(),
         ...reads,
       ])
     if (support) {
@@ -811,7 +812,7 @@ export let manage = async (
         member: true,
         spaces,
         panes,
-        side: { apps: side.apps, name, admin: staff },
+        side: { apps: sideApps(mine), name, admin: staff },
         supportAvailable: true,
         view: 'billing',
         support: contactCard(space.slug, support, {

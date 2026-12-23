@@ -270,9 +270,11 @@ test('All updates sits above the space picker and opens with that space still se
     chatPath(club.slug),
     talkPath('tasks', club.slug),
     updates,
+    // Manage, and the one page it lists for a member.
+    managePath('operator', club.slug),
+    managePath('operator', club.slug),
     `${chatPath(club.slug, 'new')}?app=notes`,
     `${chatPath(club.slug, 'new')}?app=meetings`,
-    managePath('operator', club.slug),
   ])
   let acrossPage = parseHTML(
     await (await get(all!.getAttribute('href')!)).text(),

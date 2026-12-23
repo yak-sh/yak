@@ -48,7 +48,7 @@ test('a space wears the logo its owner chooses, and its letter without one', asy
     let tile = async () => {
       let html = await (await get(settings)).text()
       return parseHTML(html).document.querySelector(
-        '.Identity .Identity_Avatar',
+        '.Sidebar_Whose .Select_Button .Identity_Avatar',
       )!
     }
 
@@ -104,7 +104,7 @@ test('space_set sets the logo its Operator is given and apps keep their own icon
         headers: { cookie: them.cookie },
       })).text()
       return parseHTML(html).document.querySelector(
-        '.Identity .Identity_Avatar',
+        '.Sidebar_Whose .Select_Button .Identity_Avatar',
       )!
     }
     await agent.tool('app_new', {
