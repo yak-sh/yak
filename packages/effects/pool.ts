@@ -873,7 +873,13 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
   let pending: And, signature = ''
   // The worker's wait between passes, which a wake cuts short.
   let nap: AbortController | undefined
-  type Pass = { started: Promise<void>[]; more: boolean; progressed: boolean }
+  type Pass = {
+    started: Promise<void>[]
+    more: boolean
+    progressed: boolean
+    /** It looked for nothing: the thread's last turn came back late. */
+    late?: boolean
+  }
   // In a single-owner store most passes find no run but the ones this
   // process has going: every alarm and deployment pass, and the last pass of
   // each drain a commit nudges. The state index can answer that before
@@ -919,6 +925,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       return {
         started,
         more: member && !!names.length && behind > LATE,
+        late: behind > LATE,
         progressed,
       }
     }
@@ -1694,7 +1701,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
             n < passes && clock() < until && requested.while?.() !== false;
             n++
           ) {
-            let { started, more, progressed: advanced } = await pass(
+            let { started, more, late, progressed: advanced } = await pass(
               g,
               n ? page : page - opening.length,
             )
@@ -1707,7 +1714,10 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
             let pending = passes == Infinity
               ? [...started, ...[...running.values()].map((h) => h.run)]
               : started
-            if (pending.length) {
+            // A pass a late thread refused left slots free: it looks again after
+            // a turn, not once a run ends, which may be waiting on another.
+            if (late && passes == Infinity) await renew(g)
+            else if (pending.length) {
               let settled = passes == Infinity
                 ? Promise.race(pending)
                 : Promise.all(pending)

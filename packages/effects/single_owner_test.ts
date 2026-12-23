@@ -8,7 +8,7 @@ import { equal, ok, test, until } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
 import { effects, type Opts } from './registry.ts'
 import { owes, pooledBlog } from './testing.ts'
-import { effectDoc } from './pool.ts'
+import { effectDoc, LATE } from './pool.ts'
 
 let vocab = loadVocab([...pooledBlog.docs, {
   $defs: { boot: { effect: true, start: true } },
@@ -349,6 +349,38 @@ for (let singleOwner of [true, false]) {
     if (singleOwner) noLeases(a)
   })
 }
+
+test('a drain whose turn came back late still fills its free slots', async () => {
+  // The drain's first turn comes back late, by the pool's clock.
+  let skew = 0
+  let a = proc(store(), {
+    max: 2,
+    clock: {
+      now: () => system.now() + skew,
+      after: (ms, fn) =>
+        system.after(ms, () => {
+          if (!ms && !skew) skew = LATE + 1
+          fn()
+        }),
+    },
+  })
+  // Each run waits for the other to start.
+  let both = Promise.withResolvers<void>()
+  a.fx.handle({
+    post_note: async (e) => {
+      a.ran.push(e.entity.eid)
+      if (a.ran.length == 2) both.resolve()
+      await both.promise
+    },
+    post_swept: () => {},
+    boot: () => {},
+  })
+  await a.g.apply([post('p1'), post('p2')])
+  await a.fx.work(a.g)
+  ok(skew)
+  equal(a.ran.sort(), ['p1', 'p2'])
+  equal(a.errors, [])
+})
 
 test('single owner live work and idle never renew claims or take presence duties', async () => {
   let t = 0
