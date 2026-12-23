@@ -35,14 +35,8 @@ import {
   transcript,
   valueOf,
 } from './support.ts'
-import {
-  apart,
-  type Args,
-  asCaller,
-  type Ctx,
-  ownSpace,
-  SPACE,
-} from './tool.ts'
+import { apart, type Args, type Ctx, ownSpace, SPACE } from './tool.ts'
+import { asCaller } from '@yaks/platform/caller'
 import { text } from '@yaks/tools/arguments'
 import type { Row } from './tool-words.ts'
 import { metIn } from './app-errors.ts'

@@ -2007,7 +2007,7 @@ export let directoryRows = (rows: {
       return rows.purgeTrashEntities(eids)
     },
     // One filter line, answered as rows: a read the questions below don't
-    // name (connections.ts `connectionsOf`), asked through this client so it
+    // name (connections-rows.ts `connectionsOf`), asked through this client so it
     // travels with whatever else this moment asks. The rows are as the store
     // keeps them, each reference an eid: the door names a person's for the
     // people who read it (listing.ts `named`), and these readers compare eids.
@@ -2399,7 +2399,7 @@ export let directoryRows = (rows: {
     formerly: async (slug: string) => await decided.formerly(slug),
     // The space an address reaches: the one living there, else the one that
     // left it and still answers there. What a letter, a webhook and a clone
-    // aimed at an old address follow (inbox.ts, connections.ts `hook`,
+    // aimed at an old address follow (inbox.ts, connection-doors.ts `hook`,
     // git_door.ts) and are served by where they land, since none of their
     // senders follows a redirect — the hostname's pages redirect instead
     // (apps.ts `served`). Asked in that order, so a space living at the name

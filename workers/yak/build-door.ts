@@ -109,7 +109,7 @@ export let operatorReady = async (
 }
 
 /** The header the kernel says the space it read in, beside its vouch for the
- * asker's seat there (session.ts `vouched`): the object takes the kernel's
+ * asker's seat there (@yaks/platform/caller `vouched`): the object takes the kernel's
  * word for both, as a store does, rather than reading them again. */
 export let SEAT = 'x-yak-seat'
 export let CONTENT_APP = 'x-yak-content-app'

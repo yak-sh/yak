@@ -778,7 +778,7 @@ export let manageAt = (
   env: Host = {},
 ): string => url(env, managePath(view, space))
 /** A connections page's address, still naming the testing integrations it
- * was opened for (connections.ts `enabled`), so its forms and a sign-in begun
+ * was opened for (connection-signin.ts `enabled`), so its forms and a sign-in begun
  * there come back to the page as it was. */
 export let enabling = (to: string, enable: string[] = []): string => {
   if (!enable.length) return to

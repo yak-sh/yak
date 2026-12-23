@@ -68,7 +68,7 @@ export let DRAFT = 'Keep the draft’s', LIVE = 'Keep the live app’s'
 
 /**
  * Merge branch `branch` of the store behind `store` into its live rows with
- * `picks`, written as the caller `head` vouches for (session.ts `vouched`).
+ * `picks`, written as the caller `head` vouches for (@yaks/platform/caller `vouched`).
  */
 export let mergeBranch = (
   store: Door,

@@ -783,7 +783,7 @@ let pages = (page: Page) => {
   }
 
   // The Connect button an app that asks each person to connect their own
-  // account is given (connections.ts `own`): which app, which service and how it
+  // account is given (connection-doors.ts `own`): which app, which service and how it
   // looks, whether this person's is connected, and the one form that connects
   // it — a key pasted, or a sign-in at the service. The form posts back to this
   // page.

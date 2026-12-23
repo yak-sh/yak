@@ -143,6 +143,8 @@
     "./connections-page": "./connections-page.ts",
     "./connection-reads": "./connection-reads.ts",
     "./connection-apps": "./connection-apps.ts",
+    "./connection-install": "./connection-install.ts",
+    "./connected-mcp": "./connected-mcp.ts",
     "./connection-signin": "./connection-signin.ts",
     "./connection-acts": "./connection-acts.ts",
     "./connection-doors": "./connection-doors.ts",

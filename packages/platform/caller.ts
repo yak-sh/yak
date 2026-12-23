@@ -139,3 +139,25 @@ export let acting = (who: Who): { who: Who; rows: Bundle[] } =>
       rows: [agentRow(who.person, who.agent)],
     }
     : { who, rows: [] }
+
+/** A call as its door names it: the person, and the verified credential. */
+export type Calls = {
+  person: string
+  who?: {
+    actor?: string
+    agent?: string
+    withholds?: Withholds
+    instrument?: string
+  }
+}
+
+/** This caller at one permission level. A door's verified credential names
+ * the instrument; internal callers that name none keep the person's byline. */
+export let asCaller = (ctx: Calls, role: Who['role']): Who => ({
+  person: ctx.person,
+  role,
+  ...(ctx.who?.actor ? { actor: ctx.who.actor } : {}),
+  ...(ctx.who?.agent ? { agent: ctx.who.agent } : {}),
+  ...(ctx.who?.withholds ? { withholds: ctx.who.withholds } : {}),
+  ...(ctx.who?.instrument ? { via: ctx.who.instrument } : {}),
+})

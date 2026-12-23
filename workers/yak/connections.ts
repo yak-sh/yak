@@ -15,7 +15,10 @@ import { connectionReads } from '@yaks/platform/connection-reads'
 import { connectionSettling } from '@yaks/platform/connection-settling'
 import { chatRows, connectionRows } from '@yaks/platform/connections-rows'
 export { chatRows }
-import { connectionSignIn } from '@yaks/platform/connection-signin'
+import {
+  type ConnectionSignIn,
+  connectionSignIn,
+} from '@yaks/platform/connection-signin'
 import { connectionActs } from '@yaks/platform/connection-acts'
 import { connectionDoors } from '@yaks/platform/connection-doors'
 import { connectionApps } from '@yaks/platform/connection-apps'
@@ -75,10 +78,11 @@ export let { connectionsAsked, connectionsOf, connectionsRow } = connectionRows<
 /** What an app gets from its connections (@yaks/platform/connection-apps). */
 export let { connectedEnv, rebind, carried, usedBy } = connectionApps(reads)
 
-// The directory the doors below ask, as apps.ts asks it.
-let dirOf = (env: Env) => directory(bound(env.DIRECTORY, dirPart.fetch, env))
+/** The directory the connections' doors ask, as apps.ts asks it. */
+export let dirOf = (env: Env) =>
+  directory(bound(env.DIRECTORY, dirPart.fetch, env))
 
-let signs = connectionSignIn<Env>({
+let signs: ConnectionSignIn<Env> = connectionSignIn<Env>({
   ...reads,
   ...settles,
   hold,

@@ -479,7 +479,6 @@ import {
   apart,
   APP,
   type Args,
-  asCaller,
   byCaller,
   type Ctx,
   inApp,
@@ -500,6 +499,7 @@ import {
   spaceRestoreHint,
   type Tool,
 } from './tool.ts'
+import { asCaller } from '@yaks/platform/caller'
 import {
   bytesOf,
   flag,

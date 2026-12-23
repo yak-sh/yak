@@ -139,7 +139,7 @@ export type Turn = {
   /** The address an app transfer names, including when given by friend ID. */
   transferEmail?: (args: Args) => Promise<string>
   /** who outside the space would call out through a connection given to
-   * an app (connections.ts `outsiders`): none, and it is given without
+   * an app (@yaks/platform/connection-reads `outsiders`): none, and it is given without
    * asking; null where the connection is not the space's own */
   ours?: (
     connection: string,
@@ -148,7 +148,7 @@ export type Turn = {
   ) => Promise<string[] | null>
   /** how the person knows the app and the connection a connection_attach
    * names: the app's title, the connection's service and the account it
-   * signs in as (connections.ts `connectionNamed`) */
+   * signs in as (@yaks/platform/connection-reads `connectionNamed`) */
   named?: (args: Args) => Promise<Named>
   /** The space's connections the app already uses, for an act widening it. */
   connections?: (args: Args, tool: Widening) => Promise<string[]>

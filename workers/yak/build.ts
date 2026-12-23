@@ -1108,7 +1108,7 @@ export class Builder extends Durable {
             ),
         )
         // The logos of integrations its lines and approvals name, as the
-        // platform keeps them (connections.ts `logosOf`).
+        // platform keeps them (@yaks/platform/connection-reads `logosOf`).
         store.logos = async (named) => {
           let { ctxOf, logosOf } = await import('./connections.ts')
           return logosOf(ctxOf(this.#env).graph.read, this.#env, named)

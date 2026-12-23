@@ -79,7 +79,7 @@ let uncredited = (headers: Headers) => {
 
 // The request an app's worker is handed: the visitor's own, minus what only
 // the kernel may say and minus the visitor's credentials, plus who is looking
-// (session.ts `vouched`, said the same way everything else the kernel serves
+// (caller.ts `vouched`, said the same way everything else the kernel serves
 // says it) and the two grants — the visitor the worker answers, and the app
 // itself.
 let handed = async (

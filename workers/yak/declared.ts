@@ -52,7 +52,7 @@ import {
 import { legacyOptions } from '@yaks/vocab/tools'
 import type { Ctx, Out } from './tools.ts'
 import { uiMeta, VIEW_MIME } from '@yaks/tools/app-view'
-import { asCaller } from './tool.ts'
+import { asCaller } from '@yaks/platform/caller'
 import type { Who } from './session.ts'
 import { refuse } from '@yaks/tools/arguments'
 import { mode, reads } from '@yaks/member'
@@ -271,7 +271,7 @@ let personal = (ctx: PoolCtx): Ctx => {
 }
 
 // Whose connections a caller sends through: their own where the channel
-// reaches the person's sources (connected-mcp.ts `reaches`), and a space's
+// reaches the person's sources (@yaks/platform/connected-mcp `reaches`), and a space's
 // for its owner in a context naming that space. An app's code sends through
 // those the app uses that its caller may call out through (`usable`): the
 // connections its space allowed it and those its person granted it.

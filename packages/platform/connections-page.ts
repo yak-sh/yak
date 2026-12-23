@@ -7,7 +7,7 @@
  *   space and what its address asks (`ask`: the search, the service opened,
  *   the MCP server opened, the trash). No store holds it: the page graph's
  *   door reads it of the directory, the vault and the catalog
- *   (yaks.app's connections.ts `connectionsOf`), and reads it again as the
+ *   (connections-rows.ts `connectionsOf`), and reads it again as the
  *   space's connections, their links and the person's MCP servers move.
  * - `connectionAct{space, page, form}`: one of the page's buttons pressed,
  *   the fields its form sent (`do` among them) as `page` showed it. The door

@@ -67,7 +67,7 @@ export type OperatorStore = Graphed & {
     share?: (model: Embedder) => Embedder,
   ) => Meaning
   /** where the logo of each integration named is drawn from, as the
-   * platform keeps it (yaks.app's connections.ts `logosOf`), where the object lends it */
+   * platform keeps it (connection-reads.ts `logosOf`), where the object lends it */
   logos?: (named: string[]) => Promise<Record<string, string | null>>
   /** The display names and locations of apps a chat can be sent from. */
   chatApps?: ChatApps

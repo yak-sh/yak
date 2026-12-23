@@ -53,7 +53,6 @@ import { vouched } from '@yaks/platform/caller'
 import { meta } from './speaks.ts'
 import {
   admin,
-  asCaller,
   type Ctx,
   inApp,
   inAppRows,
@@ -64,6 +63,7 @@ import {
   type Shape,
   type Tool,
 } from './tool.ts'
+import { asCaller } from '@yaks/platform/caller'
 import { acceptsOf, belowFloor, uploaded } from './uploads.ts'
 import { statsFor, statsOf, trail } from './views.ts'
 import { appVocab } from './vocab.ts'

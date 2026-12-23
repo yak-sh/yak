@@ -15,7 +15,7 @@
 // may go to, and what its owner wrote is drawn as theirs, its links marked
 // rel="nofollow ugc" (@yaks/platform/theirs). Each entry adds it to a space of the
 // reader's own: the connections page opened with `#<name>`, which offers
-// it ready to paste a key or sign in (connections.ts `connectionsOf`).
+// it ready to paste a key or sign in (@yaks/platform/connections-rows `connectionsOf`).
 import type { Listed } from '@yaks/connections'
 import { keyed } from '@yaks/connections'
 import { createElement as h, type ReactNode } from 'react'

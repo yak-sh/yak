@@ -125,7 +125,8 @@ let PRIVATE = {
   'referrer-policy': 'no-referrer',
 }
 
-type Page<E> = (
+/** How a host draws one of its pages. */
+export type Page<E> = (
   env: E,
   said: PageSaid,
   ...parts: Kids[]

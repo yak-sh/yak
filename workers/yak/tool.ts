@@ -1,3 +1,4 @@
+import { asCaller } from '@yaks/platform/caller'
 // What a connector tool IS, and the small kit for saying one: the shape of a
 // row, what a running tool is handed, and the three questions every row asks
 // before it does anything — which space, which app, and is this caller allowed
@@ -76,7 +77,7 @@ export type Ctx = {
   person: string
   /** Whether this channel can reach the person’s connected MCP servers. Unsaid
    * at a door, where a credential narrowed to one space reaches none
-   * (connected-mcp.ts `reaches`). */
+   * (@yaks/platform/connected-mcp `reaches`). */
   remote?: boolean
   /** The app whose code is calling, as the person using it (./api/command
    * with `at`), and what they hold on it: it reaches only the sources that
@@ -202,17 +203,6 @@ export let timedFor = (ctx: Ctx, call?: string) => (header: string) => {
 export let renew = (ctx: Ctx) => {
   if (ctx.reopen) ctx.dir = ctx.reopen(true)
 }
-
-/** This caller at one permission level. A door's verified credential names
- * the instrument; internal callers that name none keep the person's byline. */
-export let asCaller = (ctx: Ctx, role: Who['role']): Who => ({
-  person: ctx.person,
-  role,
-  ...(ctx.who?.actor ? { actor: ctx.who.actor } : {}),
-  ...(ctx.who?.agent ? { agent: ctx.who.agent } : {}),
-  ...(ctx.who?.withholds ? { withholds: ctx.who.withholds } : {}),
-  ...(ctx.who?.instrument ? { via: ctx.who.instrument } : {}),
-})
 
 export type Args = Record<string, unknown>
 
