@@ -147,12 +147,13 @@ test('a failure on a commit before its resolution’s fix is explained by it', a
 })
 
 // Reports through `reporting`, whose doors answer from `logs` (the failing
-// tests of a run by id, each `name file`), `commits` (each commit's paths) and
-// `fix` (a fault's resolution); b was landed by session s for task t. The log
-// of each run in `unread` fails its first read, and each run in `stopped` was
-// cancelled rather than failed. Given `red`, a test can be run at a commit, and
-// fails at those `red` names. Says each report's message, and the last
-// one's context in `context`.
+// tests of a run by id, each `name file`; none for a failed step that names
+// none, and a run left out has no failed step), `commits` (each commit's
+// paths) and `fix` (a fault's resolution); b was landed by session s for task
+// t. The log of each run in `unread` fails its first read, and each run in
+// `stopped` was cancelled rather than failed. Given `red`, a test can be run at
+// a commit, and fails at those `red` names. Says each report's message, and the
+// last one's context in `context`.
 let context: Record<string, unknown> = {}
 let told = async (
   ticks: string[][],
@@ -173,15 +174,29 @@ let told = async (
     probe: red &&
       (() => (sha, them) =>
         Promise.resolve(them.filter((f) => red[f.name]?.includes(sha)))),
-    cancelled: (r) => Promise.resolve(stopped.includes(r.databaseId)),
-    log: (r) =>
-      unread.includes(r.databaseId) && !tried.has(r.databaseId)
-        ? (tried.add(r.databaseId), Promise.reject(new Error('gh 502')))
+    // Each run has one job, of the run's id.
+    jobs: ({ databaseId: id }) =>
+      Promise.resolve([{
+        id,
+        conclusion: 'failure',
+        steps: [
+          { name: 'checkout', conclusion: 'success' },
+          ...logs[id] || unread.includes(id)
+            ? [{ name: 'tests', conclusion: 'failure' }]
+            : [],
+          ...stopped.includes(id)
+            ? [{ name: 'tests', conclusion: 'cancelled' }]
+            : [],
+        ],
+      }]),
+    log: ({ id }) =>
+      unread.includes(id) && !tried.has(id)
+        ? (tried.add(id), Promise.reject(new Error('gh 502')))
         : Promise.resolve(
-          (logs[r.databaseId] ?? []).map((t) => {
+          (logs[id] ?? []).map((t) => {
             let [name, file] = t.split(' ')
-            return `gate\ttests\tT ${name} => ./${file}:3:1`
-          }).join('\n'),
+            return `2026-11-06T10:58:20.1234567Z ${name} => ./${file}:3:1\n`
+          }).join(''),
         ),
     imports: (file) =>
       file in imports
@@ -352,6 +367,13 @@ test('a log that cannot be read is read again next pass, not reported without de
       b: ['w/x.ts'],
     }, { unread: [2] }),
     ['gate failed on main: lens (w/lens_test.ts); since b (b) run/2'],
+  )
+})
+
+test('a failed step whose log names no failure is reported by its name', async () => {
+  equal(
+    await told([['ok', 'red']], { 2: [] }, { a: [], b: ['w/x.ts'] }),
+    ['gate failed on main: tests; since b (b) run/2'],
   )
 })
 

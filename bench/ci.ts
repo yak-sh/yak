@@ -264,28 +264,35 @@ export let predates = (
   }
 }
 
-// A line of `gh run view --log-failed`: its job, its step, a timestamp, then
-// what the step printed.
-let LINE = /^[^\t]*\t([^\t]*)\t\S+ ?(.*)$/
+/** A run's job as GitHub's REST API lists it: its id, how it and each of its
+ * steps concluded. */
+export type Job = {
+  id: number
+  conclusion: string | null
+  steps?: { name: string; conclusion: string | null }[]
+}
 
-/// failing('g\ttests\t2026-11-06T10:58:20Z a test => ./w/a_test.ts:4:1\ng\ttests\t2026-11-06T10:58:21Z a test => ./w/a_test.ts:4:1')
+// A line of a job's log: a timestamp, then what a step printed.
+let LINE = /^\uFEFF?\d{4}-\S+Z ?(.*?)\r?$/
+
+/// failing('2026-11-06T10:58:20Z a test => ./w/a_test.ts:4:1\n2026-11-06T10:58:21Z a test => ./w/a_test.ts:4:1', ['tests'])
 ///   -> [{ name: 'a test', file: 'w/a_test.ts' }]
-/// failing('g\tcheck\tT FAILED | 8 passed | 2 failed: check:fmt, check:lint (3.1s)')
+/// failing('2026-11-06T10:58:20Z FAILED | 8 passed | 2 failed: check:fmt, check:lint (3.1s)', ['check'])
 ///   -> [{ name: 'check:fmt' }, { name: 'check:lint' }]
-/// failing('g\ttests\tT FAILED | 0 passed | 1 failed: a (w/a_test.ts) | 0 over budget (2.0s)\ng\ttests\tT ##[error]Process completed with exit code 1.')
+/// failing('2026-11-06T10:58:20Z FAILED | 0 passed | 1 failed: a (w/a_test.ts) | 0 over budget (2.0s)', ['tests'])
 ///   -> [{ name: 'tests' }]
-/// failing('g\tbuild\tT ##[error]Process completed with exit code 1.')
-///   -> [{ name: 'build' }]
-/// failing('g\ttests\tT test deno: timed out after 31s on loading w/a_test.ts\ng\ttests\tT ERRORS\ng\ttests\tT loading w/a_test.ts => ./w/a_test.ts\ng\ttests\tT ##[error]Process completed with exit code 1.')
+/// failing('', ['build']) -> [{ name: 'build' }]
+/// failing('', []) -> []
+/// failing('2026-11-06T10:58:20Z test deno: timed out after 31s on loading w/a_test.ts\n2026-11-06T10:58:20Z ERRORS\n2026-11-06T10:58:20Z loading w/a_test.ts => ./w/a_test.ts', ['tests'])
 ///   -> [{ name: 'loading w/a_test.ts', file: 'w/a_test.ts' }]
-/** What failed in a run, from its failed steps' log: each test the runner's
- * errors name (a runtime ended for hanging names the test it hung on, and
- * each that failed before it: bin/test.ts `named`), each check the checks'
- * closing line names, else each step that failed. */
-export let failing = (log: string): Failed[] => {
-  let tests = new Map<string, Failed>(), steps = new Set<string>()
+/** What failed in a job, from its log and the names of its failed steps: each
+ * test the runner's errors name (a runtime ended for hanging names the test it
+ * hung on, and each that failed before it: bin/test.ts `named`), each check
+ * the checks' closing line names, else each step that failed. */
+export let failing = (log: string, steps: string[]): Failed[] => {
+  let tests = new Map<string, Failed>()
   for (let line of log.split('\n')) {
-    let [, step, said] = line.match(LINE) ?? []
+    let said = line.match(LINE)?.[1]
     if (said == undefined) continue
     let named = test(said)
     // The checks' closing line ends at the names; the tests' goes on.
@@ -295,9 +302,9 @@ export let failing = (log: string): Failed[] => {
     if (named) tests.set(said, named)
     else if (checks) {
       for (let name of checks[1].split(', ')) tests.set(name, { name })
-    } else if (said.startsWith('##[error]')) steps.add(step)
+    }
   }
-  return tests.size ? [...tests.values()] : [...steps].map((name) => ({ name }))
+  return tests.size ? [...tests.values()] : steps.map((name) => ({ name }))
 }
 
 /** A commit on main and the paths it changed. */
@@ -393,7 +400,6 @@ export let said = (
   } (${broke.subject}) ${run.url}${first}${ran}`
 }
 
-/** What reporting a red run reads, and where it sends the report. */
 /// stopped(['success', 'cancelled', 'skipped']) -> true
 /// stopped(['success', 'failure', 'cancelled']) -> false
 /// stopped(['success']) -> false
@@ -402,12 +408,12 @@ export let said = (
 export let stopped = (steps: string[]): boolean =>
   steps.includes('cancelled') && !steps.includes('failure')
 
+/** What reporting a red run reads, and where it sends the report. */
 export type Doors = {
-  /** the log of a run's failed steps */
-  log: (run: Run) => Promise<string>
-  /** whether a run GitHub concluded failed was stopped instead: a step of it
-   * was cancelled and none failed */
-  cancelled: (run: Run) => Promise<boolean>
+  /** a run's jobs and how each step of them concluded */
+  jobs: (run: Run) => Promise<Job[]>
+  /** the whole log of a job */
+  log: (job: Job) => Promise<string>
   /** `git log --format=%x00%H%x09%s --name-only` after `from` up to `to` */
   history: (from: string | undefined, to: string) => Promise<string>
   /** runs failures at a commit, compared with `base` as the gate was; without
@@ -424,26 +430,45 @@ export type Doors = {
   send: (error: Error, context: Record<string, unknown>) => Promise<void>
 }
 
-/** A pass's `report` for `watch`. Each run's log is read once. When it gives
- * no failure details, report the workflow failure without attributing a
- * cause to a commit, unless the run was stopped rather than failed (a
- * cancelled step, which GitHub concludes as failure): nothing failed, so
- * nothing is reported. A log that cannot be read is not one without details:
- * the report throws, and `watch` reads it again next pass. A failure on a
- * commit that predates its fix is already explained by that fix. */
+/** A pass's `report` for `watch`. Each run's jobs, and the log of each that
+ * failed, are read once. When no step of them failed, report the workflow
+ * failure without attributing a cause to a commit, unless the run was stopped
+ * rather than failed (a cancelled step, which GitHub concludes as failure):
+ * nothing failed, so nothing is reported. A log that cannot be read is not one
+ * without details: the report throws, and `watch` reads it again next pass. A
+ * failure on a commit that predates its fix is already explained by that
+ * fix. */
 export let reporting = (doors: Doors) => {
-  let logs = new Map<number, Promise<Failed[]>>()
-  let failed = (run: Run) => {
-    if (!logs.has(run.databaseId)) {
-      logs.set(
+  type Read = { failed: Failed[]; cancelled: boolean }
+  let runs = new Map<number, Promise<Read>>()
+  let concluded = (job: Job, how: string) =>
+    (job.steps ?? []).filter((s) => s.conclusion == how).map((s) => s.name)
+  let look = async (run: Run): Promise<Read> => {
+    let jobs = await doors.jobs(run)
+    let red = jobs.filter((j) => concluded(j, 'failure').length)
+    let failed = await Promise.all(
+      red.map(async (j) =>
+        failing(await doors.log(j), concluded(j, 'failure'))
+      ),
+    )
+    return {
+      failed: failed.flat(),
+      cancelled: stopped(
+        jobs.flatMap((j) => (j.steps ?? []).map((s) => s.conclusion ?? '')),
+      ),
+    }
+  }
+  let reading = (run: Run) => {
+    if (!runs.has(run.databaseId)) {
+      runs.set(
         run.databaseId,
-        doors.log(run).then(failing, (e) => {
-          logs.delete(run.databaseId)
+        look(run).catch((e) => {
+          runs.delete(run.databaseId)
           throw e
         }),
       )
     }
-    return logs.get(run.databaseId)!
+    return runs.get(run.databaseId)!
   }
   // What each failing test file imports, read once; a door that fails reads
   // none, and its test is blamed by where it lives.
@@ -527,12 +552,12 @@ export let reporting = (doors: Doors) => {
     blamed: Blamed,
     green?: string,
   ): Promise<Blamed> => {
-    let all = await failed(run)
+    let { failed: all, cancelled } = await reading(run)
     let next = { ...blamed }
     // Older monitors recorded every missing log under the same empty name.
     delete next['']
     if (!all.length) {
-      if (await doors.cancelled(run)) return next
+      if (cancelled) return next
       await doors.send(
         new Error(
           `${workflow} failed on main without failure details ${run.url}`,
@@ -623,20 +648,18 @@ if (import.meta.main) {
   let until = Date.now() + SEARCH
   let report = reporting({
     probe: (base) => probing(onMachine(base, until), holds),
-    log: (run) =>
-      output('gh', ['run', 'view', String(run.databaseId), '--log-failed']),
-    cancelled: async (run) => {
-      let { jobs } = JSON.parse(
+    // From the API, never `gh run view --log-failed`, which drops the rest of
+    // a step from a very long line on (102 KB, a page a test compared), and
+    // with it the closing report that names what failed.
+    jobs: async (run) =>
+      JSON.parse(
         await output('gh', [
-          'run',
-          'view',
-          String(run.databaseId),
-          '--json',
-          'jobs',
+          'api',
+          `repos/{owner}/{repo}/actions/runs/${run.databaseId}/jobs?per_page=100`,
         ]),
-      ) as { jobs: { steps: { conclusion: string }[] }[] }
-      return stopped(jobs.flatMap((j) => j.steps.map((s) => s.conclusion)))
-    },
+      ).jobs,
+    log: (job) =>
+      output('gh', ['api', `repos/{owner}/{repo}/actions/jobs/${job.id}/logs`]),
     imports: async (file) => {
       let root = `${Deno.cwd()}/`
       let { modules } = JSON.parse(
