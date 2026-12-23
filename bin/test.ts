@@ -271,7 +271,9 @@ export type Progress = {
 export let millis = (said: string) => {
   let [, m, n, unit] = said.match(/^(?:(\d+)m(?=\d))?(\d+)(µs|ms|s)$/) ?? []
   return Number(m ?? 0) * 60_000 +
-    Number(n ?? 0) * (unit == 'µs' ? 0.001 : unit == 's' ? 1000 : 1)
+    (unit == 'µs'
+      ? Number(n) / 1000
+      : Number(n ?? 0) * (unit == 's' ? 1000 : 1))
 }
 
 export let observe = async (
@@ -923,7 +925,16 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
     if (late) recorded(i)
     // One the deadline ended has only its failures to say, a test that would
     // not end among them.
-    if (late && !progress[i].failed.length && !stopped.has(i)) return
+    if (late && !progress[i].failed.length && !stopped.has(i)) {
+      if (verbose) {
+        report(Deno.stdout, bytes(heard[i].out))
+        report(Deno.stderr, bytes(heard[i].err))
+        console.error(
+          `test ${runs[i].name}: out of time on ${progress[i].name}`,
+        )
+      }
+      return
+    }
     let ok = status?.success ?? false
     // A runtime that died (out of memory, say) never listed its failures.
     let [out, err] = recent(i)
