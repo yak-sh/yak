@@ -221,7 +221,7 @@ the two are one, no manifest where their files are the same, and is null where
 either is not kept.
 
 ```ts
-import { reloadLevel } from '@yaks/platform'
+import { reloadLevel } from '@yaks/platform/release'
 import { equal } from '@yaks/testing'
 
 let text = { properties: { text: { type: 'string' } } } as const
