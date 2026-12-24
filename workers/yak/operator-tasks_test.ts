@@ -273,10 +273,13 @@ test("a session asked of a developer's machine runs there and reports on its tas
     pid: 9,
     exit: 0,
   })
-  equal(
-    (await store.g.read(line`.comment.target=${made.entity.eid}`)).length,
-    0,
-  )
+  // The words sent to the run at work are kept on its task, said already; its
+  // report waits until it has taken them up.
+  let kept = async () =>
+    (await store.g.read(
+      line`.comment.target=${made.entity.eid}&.order=created.at&*`,
+    )).map((b) => [String((b.doc as Comp).body), !!b.notified])
+  equal(await kept(), [['Check the pedals too.', true]])
   let continued = handedOf(
     body(await store.readable(await work('session_take', { machine: 'mbp' }))),
   )!
@@ -293,9 +296,9 @@ test("a session asked of a developer's machine runs there and reports on its tas
   let peeked = body(await work('session_peek', { session: job.session }))
   equal(peeked.includes('Tuned.'), true)
   equal(peeked.includes('Pedals checked.'), true)
-  let notes = await store.g.read(line`.comment.target=${made.entity.eid}&*`)
-  equal(notes.length, 1)
-  equal(String((notes[0].doc as Comp).body).includes('Pedals checked.'), true)
+  let notes = await kept()
+  equal(notes.length, 2)
+  equal(String(notes[1][0]).includes('Pedals checked.'), true)
   // Its claim went with it: the task is asked of a machine again.
   await work('session_spawn', { task: id(made), provider: 'claude on mbp' })
   let again = handedOf(body(await work('session_take', { machine: 'mbp' })))!
@@ -303,7 +306,7 @@ test("a session asked of a developer's machine runs there and reports on its tas
   await work('comment_new', { target: made.entity.eid, body: 'Sounds right.' })
   equal(
     (await store.g.read(line`.comment.target=${made.entity.eid}`)).length,
-    2,
+    3,
   )
 })
 
