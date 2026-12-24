@@ -171,6 +171,59 @@ test('helper_spawn requires a caller-owned private chat, a writing seat, and a n
   )
 })
 
+let work = crypto.randomUUID(), theirs = crypto.randomUUID()
+await service.store.g.apply([
+  {
+    entity: { eid: work },
+    task: {},
+    doc: { title: 'Sunday check', body: 'Say whether Sunday is free.' },
+    operator_item: { person },
+  },
+  {
+    entity: { eid: theirs },
+    task: {},
+    doc: { title: 'Private', body: 'Not yours.' },
+    operator_item: { person: stranger },
+  },
+], { trusted: true })
+let hidden = await call(ctx, 'helper_spawn', {
+  space: 'home',
+  chat: task,
+  task: theirs,
+}).then(() => undefined, (e) => e)
+let assigned = String(
+  (await call(ctx, 'helper_spawn', { space: 'home', chat: task, task: work }))
+    .value!.session,
+)
+let [taken] = await service.store.g.get([work])
+await service.drain()
+let [left] = await service.store.g.get([work])
+let kept = await service.store.g.read(line`.comment.target=${work}&*`)
+let opened = (await transcript(service.store.g, assigned)).find((b) =>
+  (b.entry as Comp).from == 'your parent session'
+)!
+let [made] = await service.store.g.read(
+  `.task&.doc.body="Check Tuesday."&*`,
+)
+test('a helper takes the task it is named, opens on it and leaves its report there', () => {
+  assertEquals((taken.claim as Comp).session, assigned)
+  assertStringIncludes(
+    String((opened.content as Comp).body),
+    'Say whether Sunday is free.',
+  )
+  assertEquals(kept.length, 1)
+  assertStringIncludes(String((kept[0].doc as Comp).body), 'Tuesday is free')
+  assertEquals((kept[0].owner as Comp).person, person)
+  assertEquals(left.completed, undefined)
+})
+test('a helper is refused a task its person cannot see', () => {
+  assertEquals(hidden instanceof Error, true)
+})
+test('a brief from an older caller is its person’s task, done with its helper', () => {
+  assertEquals((made.owner as Comp).person, person)
+  assertEquals(!!made.completed, true)
+})
+
 let questioning = (await call(ctx, 'helper_spawn', {
   space: 'home',
   task,

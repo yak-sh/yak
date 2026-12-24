@@ -1168,7 +1168,7 @@ export let spendingOf = async (
         q`.ask .created.at>=${since} .fields=${sub(ASKED)}`,
       ),
       store.g.read(
-        '.session .fields=spawned.parent,spawned.call,fixed.parts,session.status,session.source,created.at,updated.at',
+        '.session .fields=doc.title,spawned.parent,spawned.call,fixed.parts,session.status,session.source,created.at,updated.at',
       ),
       store.g.read('.task .fields=doc.title'),
       store.g.read('.contains .fields=edge.from,edge.to'),
@@ -1220,7 +1220,10 @@ export let spendingOf = async (
     )[0].slice(0, 80),
   ]))
   let called = new Map(sessions.flatMap((s) => {
-    let brief = briefs.get(String(comp(s, 'spawned')?.call))
+    if (!s.spawned) return []
+    // Named by its task; one started before that, by the words it was sent.
+    let brief = String(comp(s, 'doc')?.title ?? '') ||
+      briefs.get(String(comp(s, 'spawned')?.call))
     return brief ? [[s.entity.eid, brief] as const] : []
   }))
   let titles = new Map([

@@ -37,6 +37,7 @@ import {
 import { type ChildLimits, deliverChild } from './children.ts'
 import { workingChildren } from './working.ts'
 import { finished } from './finished.ts'
+import { briefTask } from './opening.ts'
 import { assignment, readyToEnd, tailOf } from './task-session.ts'
 import { CLAIM } from './comp.ts'
 import { takers } from './lease.ts'
@@ -188,6 +189,11 @@ let ended = async (g: Graph, session: Eid, r: Runner) => {
   let tail = task ? await tailOf(g, session) : undefined
   let status = await currentStatus(g, session)
   if (!ENDED.includes(status)) return
+  // A task made from a caller's words is done with its helper's report, before
+  // a host asks after work left open: nobody told the helper to close it.
+  if (status == 'settled' && task == briefTask(session)) {
+    await finished(g, session)
+  }
   if (status == 'settled' && await r.recoverSettled?.(session)) return
   await r.ended?.(session)
   // A native helper's ending is what a managed one's exit is to it.

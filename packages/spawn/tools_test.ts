@@ -600,7 +600,7 @@ test('an added instruction keeps the task body as the spec', async () => {
   assertStringIncludes(instruction, 'Check the edge case too.')
 })
 
-test('a new run on a task reads every ask its earlier runs were sent, oldest first', async () => {
+test('a new run on a task reads every ask its earlier runs were sent, oldest first, then what they reported', async () => {
   let { g } = host()
   let jeff = mint()
   let ask = (text: string, at: string, from?: string) => ({
@@ -624,6 +624,7 @@ test('a new run on a task reads every ask its earlier runs were sent, oldest fir
   assertEquals(said.map((l) => l.replace(/^- \S+ /, '')), [
     'from Jeff: Keep the hill gradient.',
     'from Jeff: Animate the mascot per section.',
+    'A run’s own report.',
   ])
 })
 

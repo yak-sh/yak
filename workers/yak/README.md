@@ -1772,11 +1772,14 @@ with the reason when the chat failed or was stopped. A new input clears those
 marks; closing again updates its existing notice. Each turn uses the caller's
 current permissions.
 
-`helper_spawn({space, task, brief, title?, model?, machine?})` queues a helper
-under the private chat named by `task` (its task or session id), and returns
-`{session, parent,
-text}` immediately. The helper uses the caller's permissions
-and the space's shared budget. `operator_read` and `operator_stop` accept its
+`helper_spawn({space, task, chat, model?, report?, machine?})` queues a helper
+on `task` under the private chat named by `chat` (its task or session id), and
+returns `{session, parent, text}` immediately. The helper holds the task's
+claim, opens on what the task says (@yaks/session `opening`), and its report is
+kept there as a comment. A caller that learned the tool earlier names its chat
+as `task` and sends a `brief`, which becomes the body of a task made for the
+helper and closed when it finishes. The helper uses the caller's permissions and
+the space's shared budget. `operator_read` and `operator_stop` accept its
 session id. Helpers report by passive notice to the thread that started them;
 their results are included in that chat's closing notice. A failure also reaches
 the main thread immediately, and a question filed with `decision_new` sends a
@@ -1788,19 +1791,19 @@ as `mcp_server.machine` names one), the helper runs on that machine instead of
 in the sandbox, for the space's Operator alone and only where the machine
 already answers its steps (@yaks/operator/operator-machine `machineFor`). The
 machine is asked once, `POST /session/spawn` through the tunnel
-(@yaks/spawn/routes), with the brief, title and model; it files the brief as a
-task and starts an agent on it through its own spawn path and providers,
-recorded `by` the persona its tunnel config names and `via` the session standing
-there for the chat. Here the helper is the same child of the chat, holding the
-brief and `operator_machine{space, task,
-session, names}`, and nothing here runs
-it. The run's report knocks that standing session, the machine tells it back on
-the `machine` channel naming the task (`about`), and those words are the
-helper's answer (@yaks/operator/operator-machine-helper `machineReport`),
-reaching the chat as any helper's report does. A stop of the helper here
-(`operator_stop` on it or the chat above it) asks the machine to stop the run,
-`POST /session/stop` with its session there, as an effect of the helper's stop
-entry (`operator_machine_stop`, @yaks/operator/operator-machine-helper
+(@yaks/spawn/routes), with what the task says, its title and the model; it files
+those words as a task of its own and starts an agent on it through its own spawn
+path and providers, recorded `by` the persona its tunnel config names and `via`
+the session standing there for the chat. Here the helper is the same child of
+the chat, holding the claim on the task here and
+`operator_machine{space, task, session, names}`, and nothing here runs it. The
+run's report knocks that standing session, the machine tells it back on the
+`machine` channel naming the task (`about`), and those words are the helper's
+answer (@yaks/operator/operator-machine-helper `machineReport`), reaching the
+chat as any helper's report does. A stop of the helper here (`operator_stop` on
+it or the chat above it) asks the machine to stop the run, `POST /session/stop`
+with its session there, as an effect of the helper's stop entry
+(`operator_machine_stop`, @yaks/operator/operator-machine-helper
 `stopOnMachine`). The machine opens both paths to the Operator by listing them
 under its tunnel's `callers.operator.routes`.
 
@@ -1846,7 +1849,7 @@ the conversation through the request the Operator answered, with one system
 instruction supplied by the harness. It answers as the Operator in the original
 conversation and on the channel where the request arrived. The reply is a
 passive delivery receipt, so it starts no turn. A reply to an earlier message
-quotes that request. The Operator uses `spawn` with a brief at the fork cutoff
+quotes that request. The Operator uses `spawn` with a task at the fork cutoff
 (64,000 input tokens, or half the model's context window if smaller) or when the
 work needs a different model. A fork can use `spawn` for a separate part that
 needs a fresh helper. Work is charged to the same space. This entry accepts

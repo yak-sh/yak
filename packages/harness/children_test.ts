@@ -44,7 +44,7 @@ for (let kind of ['fork', 'spawn']) {
     let model: Model = (req) => {
       if (
         req.items.at(-1)?.kind == 'user' &&
-        (req.items.at(-1) as { text: string }).text.endsWith('child work')
+        (req.items.at(-1) as { text: string }).text.includes('child work')
       ) {
         childAsked.resolve(req)
         return childReply.promise
@@ -91,18 +91,28 @@ for (let kind of ['fork', 'spawn']) {
     )
     assertEquals(req.model, 'alternate')
     assertEquals(req.effort, 'high')
-    assert(
-      req.items.some((i) =>
-        i.kind == 'instruction' &&
-        i.text == 'From your parent session:\nchild instructions'
-      ),
+    let users = req.items.filter((i) => i.kind == 'user').map((i) =>
+      i.text.replace(/^From [^\n]*:\n\[Sent [^\n]*\]\n/, '')
     )
-    assertEquals(
-      req.items.filter((i) => i.kind == 'user').map((i) =>
-        i.text.replace(/^From [^\n]*:\n\[Sent [^\n]*\]\n/, '')
-      ),
-      kind == 'fork' ? ['parent context', 'child work'] : ['child work'],
-    )
+    if (kind == 'fork') {
+      assert(
+        req.items.some((i) =>
+          i.kind == 'instruction' &&
+          i.text == 'From your parent session:\nchild instructions'
+        ),
+      )
+      assertEquals(users, ['parent context', 'child work'])
+    } else {
+      // Words sent with a helper are kept as the body of the task it holds.
+      let [task] = await h.g.read('.task&*')
+      assertEquals((task.claim as Comp).session, child.entity.eid)
+      assertEquals(
+        (task.doc as Comp).body,
+        'child work\n\nchild instructions',
+      )
+      assertEquals(users.length, 1)
+      assert(users[0].endsWith('child work\n\nchild instructions'))
+    }
     // No inherited unanswered delegation call can fork recursively.
     assert(!req.items.some((i) => i.kind == 'call'))
     childReply.resolve(reply('child final'))

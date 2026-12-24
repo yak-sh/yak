@@ -34,8 +34,8 @@ export type Own = {
 export const GENERIC = '@yaks/graph'
 
 // Composed for the connector, whose caller is a person: the sessions their
-// machines run and their comments. The Operator starts its own helpers.
-let CONNECTOR = ['@yaks/spawn', '@yaks/kernel']
+// machines run. The Operator starts its own helpers.
+let CONNECTOR = ['@yaks/spawn']
 
 // Composed for the platform's admin alone (`administering`).
 let ADMIN = ['yak/tracker', 'yak/admin']

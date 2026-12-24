@@ -7,9 +7,10 @@
 // stops the run there ({@link stopOnMachine}).
 import { type Working, workingRow } from './operator-working.ts'
 import { line } from '@yaks/query'
-import type { Comp } from '@yaks/graph'
+import type { Bundle, Comp } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
-import { deliverChild } from '@yaks/session'
+import { atRest, briefTask, deliverChild, kept, taking } from '@yaks/session'
+import { refuse } from '@yaks/tools/arguments'
 import { type Asked, spawnThere, stopThere } from '@yaks/spawn/remote'
 import type { OperatorStore } from './operator-store.ts'
 
@@ -20,39 +21,70 @@ import type { OperatorStore } from './operator-store.ts'
 export let helperOnMachine = async (
   { g }: Pick<OperatorStore, 'g'>,
   reached: typeof fetch,
-  { space, parent, scope, report, ...asked }: Asked & {
+  { space, parent, scope, report, task, made, ...asked }: Asked & {
+    /** the task here it works, else one is made of its brief */
+    task?: string
+    /** what a task made of its brief carries beside the words */
+    made?: Omit<Bundle, 'entity'>
     space: string
     parent: string
     scope?: Working
     report?: 'resume' | 'record'
   },
 ): Promise<{ session: string; names: string }> => {
-  let run = await spawnThere(reached, asked)
   let session = crypto.randomUUID()
+  let work = task ?? briefTask(session)
+  // Looked at before the machine is asked, so a task somebody is on starts
+  // nothing there.
+  let [on] = task ? await g.get([task], ['claim']) : []
+  let holder = (on?.claim as Comp | undefined)?.session
+  if (holder && !await atRest(g, String(holder), work)) {
+    throw refuse('claimed', `Session ${holder} is working on that task.`)
+  }
+  let claim = await taking(g, work, session)
+  let run = await spawnThere(reached, asked)
   let names = `${run.names.task} ${run.names.session}`
-  await g.apply([
-    {
-      entity: { eid: session },
-      session: { id: session },
-      spawned: { parent, notice: true, ...report ? { report } : {} },
-      ...scope ? workingRow({ ...scope, conversation: undefined }) : {},
-      operator_machine: {
-        space,
-        task: run.task,
-        session: run.session,
-        names,
-        ...run.machine ? { machine: run.machine } : {},
-        ...run.model ? { model: run.model } : {},
+  try {
+    await g.apply([
+      ...task ? [] : [{
+        entity: { eid: work },
+        task: {},
+        doc: {
+          title: asked.title || asked.brief.split('\n', 1)[0].slice(0, 80),
+          body: asked.brief,
+        },
+        ...made,
+      }],
+      claim,
+      {
+        entity: { eid: session },
+        session: { id: session, task: work },
+        spawned: { parent, notice: true, ...report ? { report } : {} },
+        ...scope ? workingRow({ ...scope, conversation: undefined }) : {},
+        operator_machine: {
+          space,
+          task: run.task,
+          session: run.session,
+          names,
+          ...run.machine ? { machine: run.machine } : {},
+          ...run.model ? { model: run.model } : {},
+        },
+        ...asked.title ? { doc: { title: asked.title } } : {},
       },
-      ...asked.title ? { doc: { title: asked.title } } : {},
-    },
-    {
-      entity: { eid: derivedEid(`${session}:input`) },
-      entry: { session, from: 'your parent session' },
-      content: { body: asked.brief },
-    },
-    ...report != 'record' ? [{ entity: { eid: parent }, completed: null }] : [],
-  ], { trusted: true })
+      {
+        entity: { eid: derivedEid(`${session}:input`) },
+        entry: { session, from: 'your parent session' },
+        content: { body: asked.brief },
+      },
+      ...report != 'record'
+        ? [{ entity: { eid: parent }, completed: null }]
+        : [],
+    ], { trusted: true })
+  } catch (error) {
+    // Nothing here stands for the run, so it does not go on there.
+    await stopThere(reached, run.session, names)
+    throw error
+  }
   return { session, names }
 }
 
@@ -92,6 +124,8 @@ export let machineReport = async (
       ...told.outcome == 'failed' ? { failed: { reason: told.text } } : {},
     },
   ], { trusted: true })
+  let [row] = await store.g.get([session])
+  if (row) await kept(store.g, row)
   await deliverChild(store.g, session)
   return session
 }

@@ -21,6 +21,10 @@ let until = async (test: () => boolean | Promise<boolean>) => {
   }
   throw new Error('pool failed to progress')
 }
+// The words a session was started with: a helper's are its task's, last in
+// what it opens on.
+let asked = (text: string) =>
+  text.replace(/^From [^\n]*:\n\[Sent [^\n]*\]\n/, '').split('\n\n').at(-1)!
 // A graph in a file of its own, for a test that closes it and opens it again:
 // what a restart finds is what the file kept.
 let file = async () => {
@@ -53,9 +57,9 @@ test('shared FIFO pool admits IDs before preparation and never over-admits acros
     ...bound,
     model: (req) => {
       let text = req.items.find((i) => i.kind == 'user') as { text: string }
-      starts.push(text.text.replace(/^From [^\n]*:\n\[Sent [^\n]*\]\n/, ''))
+      starts.push(asked(text.text))
       return replies[
-        Number(text.text.replace(/^From [^\n]*:\n\[Sent [^\n]*\]\n/, ''))
+        Number(asked(text.text))
       ]
         .promise
     },
@@ -157,8 +161,10 @@ test('cap one nested delegated wait releases and reacquires its slot', async () 
     h,
     maxChildren: 1,
     model: (req) => {
-      let name = (req.items.find((i) => i.kind == 'user') as { text: string })
-        .text.replace(/^From [^\n]*:\n\[Sent [^\n]*\]\n/, '')
+      let name = asked(
+        (req.items.find((i) => i.kind == 'user') as { text: string })
+          .text,
+      )
       let n = turns.get(name) ?? 0
       turns.set(name, n + 1)
       let call = (tool: string, args: unknown): Reply => ({

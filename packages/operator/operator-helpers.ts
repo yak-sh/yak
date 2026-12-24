@@ -11,12 +11,14 @@ import { line } from '@yaks/query'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import {
+  briefing,
   calledIn,
   type ChildLimits,
   noticeParent,
   raiseNotice,
   sessionTools,
   spawnChild,
+  taskRow,
   type Tool,
   type ToolContext,
 } from '@yaks/session'
@@ -89,24 +91,41 @@ export let helperParent = async (
   return row.entity.eid
 }
 
-/** A helper started under the caller's private chat (`helperParent`) on
- * `args.brief`, with the model `args.model` names or the Operator's own
+/** A helper started under the caller's private chat (`helperParent`) on the
+ * task `args.task`, with the model `args.model` names or the Operator's own
  * (`choose`), hosted as every Operator's helpers are unless `args.machine`
- * names a machine (`children`), answered at once; its report reaches the chat
- * as the session tools' helpers' do (@yaks/session `spawnChild`). */
+ * names a machine (`children`), answered at once; its report is kept on the
+ * task and reaches the chat as the session tools' helpers' do (@yaks/session
+ * `spawnChild`). A caller that learned the tool earlier names its chat as
+ * `task` and sends a `brief`, which becomes the body of a task made for it. */
 export let spawnHelper = async (
   { store, choose, design, machine, children }: Helping,
   held: Asker,
   space: Space,
   args: Record<string, unknown>,
 ): Promise<{ session: string; parent: string; text: string }> => {
+  let brief = typeof args.brief == 'string' ? args.brief.trim() : ''
+  let chat = args.chat ?? (brief ? args.task : undefined)
+  if (!chat) {
+    throw refuse(
+      'arguments',
+      refusalWords(
+        'Name the chat the helper reports to: the task or session returned by ',
+        commandRef('operator_chat'),
+        ', as chat.',
+      ),
+    )
+  }
   let parent = await helperParent(
     store,
     { ...held, space: space.eid },
-    String(args.task ?? ''),
+    String(chat),
   )
-  let brief = typeof args.brief == 'string' ? args.brief : ''
-  if (!brief.trim()) throw refuse('arguments', 'Give the helper a brief.')
+  // The work it names, which is the chat itself only for an older caller.
+  let work = args.chat != null && args.task != null
+    ? String(args.task)
+    : undefined
+  if (!work && !brief) throw refuse('arguments', 'Name the task to start.')
   let scope = await workingAt(store.g, parent)
   // The same person may have used the admin door earlier; a connector
   // helper must not borrow that authority from an older chat.
@@ -139,14 +158,29 @@ export let spawnHelper = async (
         }, or omit machine for yaks.app's sandbox.`,
       )
     }
-    routed = await design(parent, source, brief)
+    let seen = await children.sight?.(parent) ?? store.g
+    let task = work ? await taskRow(seen, work) : undefined
+    let words = [
+      ...task
+        // The title crosses beside the words.
+        ? await briefing(seen, [{
+          ...task,
+          doc: { ...task.doc as Comp, title: undefined },
+        }])
+        : [],
+      brief,
+    ].filter(Boolean).join('\n\n')
+    title ||= String((task?.doc as Comp | undefined)?.title ?? '')
+    routed = await design(parent, source, words || title)
     if (!routed) {
       let { helperOnMachine } = await import(
         './operator-machine-helper.ts'
       )
       let run = await helperOnMachine(store, reached, {
-        brief,
+        brief: words || title,
         title,
+        task: task?.entity.eid,
+        made: await children.briefTask?.(parent),
         ...model ? { model } : {},
         report,
         space: space.eid,
@@ -167,7 +201,8 @@ export let spawnHelper = async (
     store.g,
     parent,
     {
-      prompt: brief,
+      ...work ? { task: work } : {},
+      ...brief ? { prompt: brief } : {},
       ...selected ? { model: selected.model } : {},
       ...title ? { title } : {},
       ...report ? { report } : {},
@@ -234,7 +269,9 @@ export let questionNotice = async (
  * limits every helper of the Operator starts under. */
 export let consultingOf = (
   g: Graph,
-  { using, topic }: {
+  { using, topic, sight }: {
+    /** the store as a session's person reads it */
+    sight: NonNullable<ChildLimits['sight']>
     using: NonNullable<ChildLimits['using']>
     /** how the tool describes the topic a helper consults */
     topic: Record<string, unknown>
@@ -253,6 +290,11 @@ export let consultingOf = (
         return undefined
       }),
     using,
+    sight,
+    // A task made from a helper's words is its person's, as the words were.
+    briefTask: async (parent) => ({
+      operator_item: { person: (await workingAt(g, parent))?.person ?? null },
+    }),
   }
   let helper = (limits: ChildLimits) =>
     sessionTools(g, { ...limits, childProperties: { topic } })
@@ -261,7 +303,7 @@ export let consultingOf = (
   let consulting: Tool = {
     ...spawn,
     description:
-      "Start a fresh helper with a short prompt, the person's own words and the goal, leaving the how to the helper, when the conversation is very long, the work needs a different model, or you are already in a fork and a separate part needs a clean start. A task id can supply its original title and body instead. To consult an app or space oracle, supply the space/app slug, space slug or #id as topic and the question as prompt. Its answer comes back automatically.",
+      "Start a fresh helper on a task, when the conversation is very long, the work needs a different model, or you are already in a fork and a separate part needs a clean start. The helper is given the task and nothing else of this conversation: make it with task_new, or pick one that's open, and say there what done looks like, with the person's own words. Several helpers are several tasks, with requires where one waits for another. Its report is kept on the task and comes back here by itself. To consult an app or space oracle, supply the space/app slug, space slug or #id as topic, and a task whose body is the question.",
     parameters: {
       ...spawn.parameters,
       properties: {

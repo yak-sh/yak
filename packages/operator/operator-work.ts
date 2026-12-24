@@ -10,8 +10,8 @@
 // comments on them (@yaks/spawn, @yaks/kernel's `comment_new`): a session is
 // asked of a provider a developer's machine lends, and that machine's runner
 // takes it, runs it and hands it back (@yaks/spawn/machines). These are the
-// person's own, called through the connector; the Operator holds none of
-// them.
+// person's own, called through the connector; of them the Operator holds
+// `comment_new` alone, for what is found or asked on a task.
 import type { Bundle, Comp } from '@yaks/graph'
 import { goalDoc } from '@yaks/goal/vocab'
 import { kernelDoc } from '@yaks/kernel/vocab'

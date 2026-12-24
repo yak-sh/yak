@@ -38,6 +38,8 @@ import { planWaits, unwait } from './plan-wait.ts'
 import { spendAlerts, spendSaid } from './spend-alert.ts'
 import { outside } from './providers.ts'
 import { taking } from './takeover.ts'
+import { adding, briefTask, opening } from './opening.ts'
+import { CLAIM } from './comp.ts'
 import { workingChildren } from './working.ts'
 
 export type ChildLimits = {
@@ -55,6 +57,14 @@ export type ChildLimits = {
     request: Bundle,
     visible: ReadonlySet<Eid>,
   ) => Promise<string | undefined>
+  /** What a task made from a helper's words carries beside them, such as whose
+   * it is, given the session that sent them. */
+  briefTask?: (
+    parent: Eid,
+  ) => Omit<Bundle, 'entity'> | Promise<Omit<Bundle, 'entity'>>
+  /** The graph as the session `parent` may read it, where that is less than
+   * the whole: a task it names, and all its helper opens on, is read there. */
+  sight?: (parent: Eid) => Graph | Promise<Graph>
   /** Application-owned optional spawn parameters and preparation, applied when
    * the child is admitted. */
   childProperties?: Record<string, unknown>
@@ -95,12 +105,14 @@ export let childPlace = async (
     ['dispatch', 'admitted', 'waiting'].filter((name) => g.vocab.comp(name)),
   ))[0]
 
-let taskRow = async (
+/** The task `id` names as `g` reads it, refused where it names none. */
+export let taskRow = async (
   g: Graph,
   id: string,
   comps?: string[],
 ): Promise<Bundle> => {
-  let b = await row(g, id, comps)
+  let at = (await g.address([id])).get(id) ?? id
+  let b = await row(g, at, comps)
   if (!b && parse(id)) [b] = await g.read(line`.task .entity.eid=${id} *`)
   if (!b?.task) throw new ToolError('task', `not a task: ${id}`)
   return b
@@ -185,6 +197,10 @@ let named = (g: Graph, title: unknown) =>
   typeof title == 'string' && title.trim() && g.vocab.comp('doc')
     ? { doc: { title: title.trim().replace(/\s+/g, ' ') } }
     : {}
+
+let titleOf = (title: unknown, body: string) =>
+  (typeof title == 'string' && title.trim()) ||
+  body.trim().split('\n')[0].slice(0, 120)
 
 let FORK_LATEST =
   'You are a fork of this conversation; do the work the latest message asks for, then report'
@@ -287,16 +303,24 @@ let delegation = (
     ? 'Default for delegating the latest request. The fork sees your conversation through that request and reports back automatically. Give it a short title. The harness supplies its only instruction. When the person has more than one ask waiting, fork once for each one that needs the work, naming it with ask.'
     : fork
     ? 'Fork your transcript before this tool turn with a prompt, a task, or both. Name the task whenever the work has one: it is claimed atomically, its title/body become the input, and your prompt follows them. The session holding the claim is the one owner: a task whose holder is at work or due to resume starts nothing, so send that holder what you know. If you disagree with how a finished task ended, comment on it rather than reopening it. Returns the concurrent child session id; completion is delivered automatically. For work of many steps or parts that run side by side; do what takes a call or two yourself.'
-    : 'Start a fresh subagent with a prompt, a task, or both. Name the task whenever the work has one: it is claimed atomically, its title/body become the input, and your prompt follows them. The session holding the claim is the one owner: a task whose holder is at work or due to resume starts nothing, so send that holder what you know. If you disagree with how a finished task ended, comment on it rather than reopening it. Returns a child ID immediately; a shared worker pool queues excess work durably and delivers completion automatically. For work of many steps or that needs a clean start; do what takes a call or two yourself.',
+    : 'Start a fresh helper by assigning it a task: one that is open, or one you make first. The task is all it is given: its title and body, the words it cites, what it requires and what those came to, and its comments. So the task says what done looks like and links the words asking for it. The helper holds its claim, keeps what it finds on it, and its report is kept there and delivered to you automatically. To add something later, comment on the task. Several helpers are several tasks, with requires where one waits for another. A task whose holder is at work or due to resume starts nothing: comment on it instead. Returns the child session id immediately. For work of many steps or that needs a clean start; do what takes a call or two yourself.',
   parameters: {
     type: 'object',
     properties: {
       ...fork != 'latest'
         ? {
           ...limits.childProperties,
-          prompt: { type: 'string' },
-          task: { type: 'string', description: 'task entity id or T-id' },
-          instructions: { type: 'string' },
+          ...fork
+            ? { prompt: { type: 'string' }, instructions: { type: 'string' } }
+            : {},
+          // Not `required`: a turn under way when this changed still sends a
+          // prompt, which a required task would refuse before it is kept.
+          task: {
+            type: 'string',
+            description: fork
+              ? 'task entity id or T-id'
+              : 'The task it takes, by its id. Always name one.',
+          },
           model: {
             type: 'string',
             description: 'model name, model entity id, or a tier: ' +
@@ -360,7 +384,7 @@ let delegation = (
     ) {
       throw new ToolError(
         'spawn',
-        'name a prompt, a task, or both',
+        fork ? 'name a prompt, a task, or both' : 'name the task it takes',
       )
     }
     if (
@@ -396,8 +420,32 @@ let delegation = (
     return admit(g, ctx.session, limits, async () => {
       // A concurrent replay may have waited behind the original admission.
       if (await row(g, eid)) return started
+      // A fresh helper is given its task and nothing beside it. Words sent
+      // with one, as callers did before, are kept on the task: as its body
+      // where none was named.
+      let assigns = !fork && !minted && !!g.vocab.comp('task') &&
+        !!g.vocab.comp(CLAIM)
+      let extra = assigns
+        ? [args.prompt, args.instructions].filter(Boolean).join('\n\n')
+        : ''
+      let seen = await limits.sight?.(ctx.session) ?? g
       let task = minted ??
-        (args.task == null ? undefined : await taskRow(g, String(args.task)))
+        (args.task != null
+          ? await taskRow(seen, String(args.task))
+          : assigns
+          ? {
+            entity: { eid: briefTask(eid) },
+            task: {},
+            doc: { title: titleOf(args.title, extra) },
+            ...await limits.briefTask?.(ctx.session),
+          }
+          : undefined)
+      let edit: Bundle | undefined
+      if (assigns && extra) {
+        let added = adding(task!, extra)
+        task = added.task
+        edit = args.task == null ? added.task : added.edit
+      }
       let work = minted
         ? await g.read(line`.task .claim.session=${ctx.session}`)
         : []
@@ -412,6 +460,8 @@ let delegation = (
         ? args.ask ? forkAsk(String(args.ask)) : FORK_LATEST
         : minted
         ? doc?.body || doc?.title || ''
+        : assigns
+        ? (await opening(seen, [task!]))[0]
         : task
         ? [doc?.title, doc?.body, args.prompt].filter(Boolean).join('\n\n')
         : args.prompt
@@ -520,7 +570,7 @@ let delegation = (
           },
         })
       }
-      if (args.instructions != null) {
+      if (args.instructions != null && !assigns) {
         context.push({
           entity: { eid: derivedEid(eid + ':guidance') },
           prompt: { scope: 'local', source: 'delegation:instructions' },
@@ -571,6 +621,7 @@ let delegation = (
           : [],
         ...models,
         ...context,
+        ...edit ? [edit] : [],
         ...minted
           ? [
             minted,
@@ -606,7 +657,7 @@ let delegation = (
               },
             }
             : {},
-          ...named(g, args.title),
+          ...named(g, args.title ?? (assigns ? doc?.title : undefined)),
         },
         ...recap
           ? [{
@@ -1058,7 +1109,9 @@ export let deliverChild = async (
   // through it (`via`; `by` is the actor it works for). Fall back to the
   // ordinary child receipt identity: a new child response must still arrive,
   // while an already delivered response must not echo on completion/restart.
-  let announceTask = ready &&
+  // A task made from the helper's own words is no news beside its answer, and
+  // each later answer is told too.
+  let announceTask = ready && task!.entity.eid != briefTask(child) &&
     (taskStatus(g.vocab, task!) != 'done' ||
       comp(task, 'completed')?.via != String(link.parent))
   let receipt = (last: Bundle) =>

@@ -77,15 +77,17 @@ test('task spawn snapshots doc and commits claim before first entry effect; repl
       'work',
     ],
   )
-  assertEquals(
-    textOf((await transcript(h.g, String(child)))[0]),
-    'Title\n\nBody',
+  assert(
+    textOf((await transcript(h.g, String(child)))[0]).endsWith(
+      'Title\n\nBody',
+    ),
   )
   await h.g.apply([{ entity: { eid: 'work' }, doc: { title: 'Edited' } }])
   assertEquals(await spawn.run({ task: 'work' }, ctx), child)
-  assertEquals(
-    textOf((await transcript(h.g, String(child)))[0]),
-    'Title\n\nBody',
+  assert(
+    textOf((await transcript(h.g, String(child)))[0]).endsWith(
+      'Title\n\nBody',
+    ),
   )
   await assertRejects(() =>
     Promise.resolve(spawn.run({ task: 'work', model: 'orphan' }, {
@@ -143,9 +145,10 @@ test('a spawn with a task and a prompt claims the task and carries both', async 
   let child = await spawn.run({ task: 'work', prompt: 'Look here' }, ctx)
   let [task] = await h.g.read('.task&*')
   assertEquals((task.claim as Comp).session, child)
-  assertEquals(
-    textOf((await transcript(h.g, String(child)))[0]),
-    'Title\n\nBody\n\nLook here',
+  assert(
+    textOf((await transcript(h.g, String(child)))[0]).endsWith(
+      'Title\n\nBody\n\nLook here',
+    ),
   )
   await assertRejects(
     () =>

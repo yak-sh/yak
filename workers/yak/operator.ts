@@ -661,6 +661,7 @@ let OWN_WORDS = new Set([
   'task_new',
   'task_list',
   'task_update',
+  'comment_new',
   'decision_new',
   'decision_record',
   'decision_relay',
@@ -1842,6 +1843,10 @@ export let operating = (
   let { children, consulting } = consultingOf(g, {
     using: (u, parent) => childUsing(u, parent),
     topic: TOPIC,
+    sight: async (session) => {
+      let ctx = await (await workFor(session)).ctx
+      return seenBy(store, { person: ctx.person!, member: writes(ctx.role) })
+    },
   })
   // Which machine a step reaches and whom one serves, on this space's store.
   let machines = machinesOf({

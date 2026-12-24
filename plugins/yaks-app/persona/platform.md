@@ -10,9 +10,10 @@ doc:
 yaks.app builds, hosts and shares web apps. The map lists what apps in the
 current space hold and do. For other spaces, `commands` finds the apps you can
 reach and what they do. In a work fork or helper, read the app's notes first.
-Consult its oracle with `spawn({topic: '<space/app>', prompt: '<question>'})`
-for missing context such as space preferences. Report what you learned to the
-conversation.
+For missing context such as space preferences, consult its oracle: make a task
+whose body is the question, then
+`spawn({topic: '<space/app>', task: '<its id>'})`. Report what you learned to
+the conversation.
 
 The Free plan gives a person's first space $20 of building credit at sign-up. It
 has no expiry and is spent before the monthly AI budget. For current plan

@@ -137,11 +137,6 @@ export let losing = (b: Burn, now: number): string =>
     b.reset ? 'until its held reset expires' : 'to reset'
   }`
 
-const BRIEF = 'This was started from the ready queue, with nobody watching, ' +
-  'on plan use that would otherwise be lost. Read the newest comments first. ' +
-  'If it is already done or no longer wanted, close it and say why. If only a ' +
-  'person can decide something it needs, ask with a decision and stop.'
-
 const PLAN = 'The ready queue is nearly empty while an account has plan use ' +
   'to spend before it is lost. Read the goals (goal_list) with their measures ' +
   'and the work that recently satisfied them, find the ones that are flat or ' +
@@ -250,9 +245,6 @@ export let fill = async (
     let tier = next.low_risk ? 'small' : 'strong'
     let burn = await routed({ grade: tier })
     if (!burn) return
-    return await start(next.entity.eid, {
-      tier,
-      instruction: `${BRIEF}\n\n${losing(burn, now)}.`,
-    })
+    return await start(next.entity.eid, { tier })
   })
 }

@@ -319,21 +319,27 @@
         "done": "Started a helper",
         "icon": "run"
       },
-      "description": "Start a helper with brief, a short title naming the job (3 to 6 words) and an optional model under the private task or session returned by operator_chat, named by task. Returns its session id immediately. It runs in yaks.app's sandbox, acting with your permissions and charging the space's shared budget, or with machine (a space you own whose tunnel goes to your own machine) as an agent there, on that machine's own providers and tools. Its report is a passive notice to that chat, included in the chat's closing notice. Only failures or choices needing the person reach the main conversation directly. operator_read and operator_stop accept the helper's session id.",
+      "description": "Start a helper on a task in your operator chat. The helper is given the task and nothing else: its title and body, the person's words it cites, what it requires and what those came to, and its comments. Make it with task_new, or pick one that's open, and say there what done looks like. Returns the helper's session id immediately. The task is claimed for it, its report is kept on the task, and a passive notice of it goes to the chat. Several helpers are several tasks, with requires where one waits for another. It runs in yaks.app's sandbox, acting with your permissions and charging the space's shared budget, or with machine (a space you own whose tunnel goes to your own machine) as an agent there, on that machine's own providers and tools. Only failures or choices needing the person reach the main conversation directly. operator_read and operator_stop accept the helper's session id.",
       "input": {
         "space": {
           "type": "string"
         },
         "task": {
           "type": "string",
-          "description": "The private task or session returned by operator_chat."
+          "description": "The task it works, by its id."
+        },
+        "chat": {
+          "type": "string",
+          "description": "The chat it reports to: the task or session returned by operator_chat. Always name it."
         },
         "title": {
           "type": "string",
+          "deprecated": true,
           "description": "A short name for the job, 3 to 6 words, as a person would name it. The chat’s list of helpers shows it."
         },
         "brief": {
           "type": "string",
+          "deprecated": true,
           "description": "The work for the helper to do, with the context it needs."
         },
         "model": {
@@ -354,8 +360,7 @@
         }
       },
       "required": [
-        "task",
-        "brief"
+        "task"
       ]
     },
     "operator_read": {

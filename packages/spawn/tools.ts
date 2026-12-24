@@ -34,11 +34,14 @@ import { EXIT, PROCESS } from '@yaks/process/vocab'
 import { cheaply } from '@yaks/session/low-risk'
 import {
   actorOf,
+  adding,
+  ask,
   carrying,
   CONTENT,
   ENTRY,
   entryStatus,
   handing,
+  opening,
   ordered,
   OUTPUT,
   parkedLine,
@@ -66,7 +69,6 @@ import {
 import { graded, spelling } from './asked.ts'
 import { type Grade, WORK, type Work } from '@yaks/model/route'
 import { adapters } from './adapters.ts'
-import { briefs } from './brief.ts'
 import { linking } from '@yaks/edge'
 import { quoted } from '@yaks/memory'
 import { importing } from '@yaks/fp/imports'
@@ -402,6 +404,8 @@ export let runs = (
       // reads.
       let from = (args.from ?? []) as string[]
       let words = await quoted(graph, from)
+      // Words sent beside the task, as callers did before, are kept on it.
+      let extra = str(args.instruction).trim()
       let handed = async (): Promise<string | undefined> => {
         let run = await carrying(graph, task)
         if (!run) return
@@ -414,11 +418,19 @@ export let runs = (
                   graph,
                   run,
                   task,
-                  [str(args.instruction) || `Carry on with ${name}.`, words]
+                  [extra || `Carry on with ${name}.`, words]
                     .filter(Boolean).join('\n\n'),
                   { eid: input },
                 ),
                 ...linking(input, 'cites', from),
+                // Said to the run above already, so it knocks nobody.
+                ...extra && graph.vocab.comp('comment') &&
+                    graph.vocab.comp('knock') && graph.vocab.comp('notified')
+                  ? [{
+                    ...ask(run, task, extra, who(call)?.via ?? who(call)?.by),
+                    notified: {},
+                  }]
+                  : [],
               ],
               who(call),
             ),
@@ -436,7 +448,7 @@ export let runs = (
         let line =
           `${
             human(graph.vocab)((await one(graph, run))!)
-          } carries on ${name}: it got this instruction, on its own provider, ` +
+          } carries on ${name}: it was told to, on its own provider, ` +
           'and no second run started'
         return [said(
           call,
@@ -483,10 +495,9 @@ export let runs = (
       // for a provider that has no graph tools in its own context. Every ask
       // already made of its work comes with it (@yaks/session ./asks.ts), so
       // a new run does not undo what an earlier one was told.
+      let kept = extra ? adding(on, extra) : undefined
       let instruction = [
-        `Work ${name} in your own checkout. You already hold its claim under this session.`,
-        ...await briefs(graph, session, [on]),
-        str(args.instruction),
+        ...await opening(graph, [kept?.task ?? on]),
         words,
       ].filter(Boolean).join('\n\n')
       let brief = uuid()
@@ -598,6 +609,7 @@ export let runs = (
                 ...realtime ? { realtime } : {},
               },
             },
+            ...kept ? [kept.edit] : [],
             await taking(graph, task, session),
             ...trial ? [trial.mark] : [],
             ...linking(brief, 'cites', from),

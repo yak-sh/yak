@@ -148,13 +148,16 @@ yak session spawn T-123 --tier strong --effort high
 ```
 
 `session_spawn` puts the task body into the request, so a provider with no graph
-tools has it too. It adds any `instruction`, and the memories named in `from`,
-which the request cites.
+tools has it too. With it come the words the task cites, the tasks it requires
+and what those came to, and its newest comments (@yaks/session `opening`), then
+the memories named in `from`, which the request cites. Nothing else describes
+the work: say it on the task, where the next run reads it too. An `instruction`
+from a caller that learned the tool earlier is added to the task's body.
 
 A task takes one run at a time. A spawn on a task that a run is parked on
 ([below](#carrying-a-session-on)), whose run a wake has asked for or started, or
 whose earlier session is still at work after losing its claim, starts nothing:
-that run gets the instruction, and the answer says so.
+that run is told to carry on, and the answer says so.
 
 ### Choosing the provider and model
 

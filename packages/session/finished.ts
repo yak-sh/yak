@@ -11,6 +11,7 @@ import { Stale } from '@yaks/graph/errors'
 import { signed } from '@yaks/graph/provenance'
 import { human } from '@yaks/id'
 import { settled, statusOf } from '@yaks/task'
+import { briefTask } from './opening.ts'
 import { workingChildren } from './working.ts'
 import { endOf, entryStatus, saidOf } from './reach.ts'
 import { textOf } from './state.ts'
@@ -95,6 +96,55 @@ export let publish = async (
 // The statuses a native turn ends with.
 let ENDS = ['settled', 'failed', 'stopped']
 
+/** A helper's report, kept on the task it was assigned. Its parent is
+ * told by the child's own receipt (./children.ts `deliverChild`), so where the
+ * graph knocks, the comment names that parent as told already and a watcher
+ * rings it no second time (./watch.ts `told`). A task made from the words a
+ * caller sent is done once its helper is; any other is its holder's to close. */
+export let kept = async (g: Graph, row: Bundle): Promise<void> => {
+  let session = row.entity.eid
+  let target = str(comp(row, 'session')?.task)
+  if (!target || row.fork || !g.vocab.comp('comment')) return
+  let status = await entryStatus(g, session)
+  if (!ENDS.includes(status)) return
+  if (
+    status == 'settled' &&
+    (await workingChildren(g, session) || await parked(g, session))
+  ) return
+  let last = status == 'settled' && await saidOf(g, session) ||
+    await endOf(g, session, status)
+  if (!last) return
+  let eid = derivedEid(`helper report ${session} ${last.entity.eid}`)
+  if ((await g.get([eid], ['doc']))[0]?.doc) return
+  let [task] = await g.get([target])
+  if (!task?.task) return
+  let why = status == 'settled' ? '' : `Its helper ${status}.`
+  let body = [why, await reportOf(g, row)].filter(Boolean).join('\n\n')
+  let parent = str(comp(row, 'spawned')?.parent)
+  let told = parent && g.vocab.comp('knock') && g.vocab.comp('notified')
+  let closes = status == 'settled' && target == briefTask(session) &&
+    !settled(statusOf(g.vocab, task))
+  try {
+    await g.apply(
+      signed([
+        {
+          entity: { eid },
+          doc: { body },
+          comment: { target },
+          ...told
+            ? { knock: { target: parent, about: target }, notified: {} }
+            : {},
+          $was: { doc: { body: null } },
+        },
+        ...closes ? [{ entity: { eid: target }, completed: {} }] : [],
+      ], await speaking(g, row)),
+      { trusted: true },
+    )
+  } catch (error) {
+    if (!(error instanceof Stale)) throw error
+  }
+}
+
 /**
  * Tell a native run a spawn started that its turn ended, as an outside run's
  * exit is told: not a harness child (`spawned`, whose parent the runner tells
@@ -110,7 +160,8 @@ let ENDS = ['settled', 'failed', 'stopped']
  */
 export let finished = async (g: Graph, session: Eid): Promise<void> => {
   let [row] = await g.get([session])
-  if (!row?.native || row.spawned || row.helping || row.fixer) return
+  if (!row?.native || row.helping || row.fixer) return
+  if (row.spawned) return await kept(g, row)
   let source = str(comp(row, 'session')?.source)
   let [call] = source ? await g.get([source], ['call']) : []
   if (!call?.call) return

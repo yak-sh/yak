@@ -68,9 +68,7 @@ that would serve the agent better.
 (M-14370), steps as a numbered list, and his words linked with `from`. The task
 body is the brief.
 Edit it there, then start the run with `session_spawn` with
-`{task: "T-…", provider: "codex"}` (or `provider: "claude"`). The request
-carries the body and asks the agent to read `graph_show` with `ids: ["T-…"]`
-(CLI: `yak graph show T-… --json`) for updates. The task outlives your context,
+`{task: "T-…", provider: "codex"}` (or `provider: "claude"`). The agent is given the task and nothing else: its title and body, the words it cites, what it requires and what those came to, and its newest comments. So the task must stand on its own. A follow-up is a comment on it, which reaches the running agent. The task outlives your context,
 and it's where the next agent, and the owner, look (M-3715).
 
 **His words, linked where he said them**, wherever they set the direction. A
@@ -135,9 +133,7 @@ SIGTERM beside a native session already working it. Give a running session’s
 task to that session; `session spawn` takes the claim atomically, so an occupied
 task refuses before a second run starts.
 
-The harness's own `spawn` and `fork` claim it too when you name `task`; put your
-brief in `prompt` beside it. A task id written only inside a prompt claims
-nothing, which is how two routers once started fixers on the same bugs. Leave a
+The harness's own `spawn` works the same way: it takes the `task`, claims it for the helper, and keeps the helper's report on it. Several helpers are several tasks, with `requires` where one waits for another. A task id written only inside another task's words claims nothing, which is how two routers once started fixers on the same bugs. Leave a
 claim in place unless its session has ended and nothing is waiting to resume it.
 When you disagree with how another agent finished a task or resolved its bug,
 comment on the task with your evidence; its owner decides, and the work isn't
