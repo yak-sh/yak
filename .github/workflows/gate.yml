@@ -130,10 +130,12 @@ jobs:
         # leaves its farther consumers to this run, so this run takes them all.
         # Tests unchanged since they passed here are still left out. The whole
         # suite took eleven minutes and is not run here.
-        # `--jobs=4`: a deno runtime for each of the runner's four cores, each
-        # holding at most 2.5 GiB of its 15 GB (`--full`).
+        # `--jobs=8`: a deno runtime for each of the runner's eight threads,
+        # each holding at most 1.5 GiB of its 15 GB (`--full`). The tests are
+        # CPU-bound in SQLite: the same 227 files took 123 s on eight runtimes
+        # and 158 s on four (runs 51472375751 and 51474016271).
         run: >-
-          DB_PATH=:memory: deno task test --reached --jobs=4 --full=2684354560
+          DB_PATH=:memory: deno task test --reached --jobs=8 --full=1610612736
           --verbose
 
       - name: retain suite timings
