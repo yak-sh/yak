@@ -2,9 +2,9 @@
 // holding it, people who commented on it and actors subscribed to it, each once, through a knock its bus
 // says (./listen.ts `hear`), committed and run as `session_watch` is.
 
-import { type Bundle, graph } from '@yaks/graph'
+import { type Actor, type Bundle, type Comp, graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
-import { loadVocab } from '@yaks/vocab'
+import { loadVocab, type VocabDoc } from '@yaks/vocab'
 import { effects } from '@yaks/effects'
 import { human, idDoc } from '@yaks/id'
 import { ids } from '@yaks/id/graph'
@@ -36,6 +36,22 @@ let naming = () => ({
 })
 import { mentions } from '@yaks/id'
 
+// The tracker's time a closed bug's task keeps, as @yaks/heal declares it.
+let closedDoc: VocabDoc = {
+  $defs: Object.fromEntries(
+    [['completed', 'resolved'], ['cancelled', 'archived']].map((
+      [mark, time],
+    ) => [mark, {
+      component: true,
+      extends: true,
+      type: 'object',
+      properties: {
+        [time]: { type: 'string', format: 'date-time', stamped: true },
+      },
+    }]),
+  ),
+}
+
 let vocab = loadVocab([
   kernelDoc,
   idDoc,
@@ -50,6 +66,7 @@ let vocab = loadVocab([
   personaDoc,
   projectDoc,
   processDoc,
+  closedDoc,
 ], [kernelKeywords, edgeKeywords])
 
 let JEFF = { by: 'jeff', via: 'web' }
@@ -98,7 +115,7 @@ let office = async (filer = 'worker', more: Bundle[] = []) => {
     doc: { title: 'Give the Worker a token', body: 'steps' },
     $actor: { by: 'taskmaster', via: filer },
   }], { trusted: true })
-  let write = async (bundles: Bundle[], actor = JEFF) => {
+  let write = async (bundles: Bundle[], actor: Actor = JEFF) => {
     await g.apply(bundles.map((b) => ({ ...b, $actor: actor })), {
       trusted: true,
     })
@@ -163,6 +180,21 @@ test("a mark naming nobody who made it, another store's act at its time, knocks 
   equal(t.completed, { at: '2026-11-14T16:06:20.796Z' })
   equal(await o.g.read('.knock'), [])
 })
+
+for (
+  let [name, mark] of [
+    ['completed', { resolved: '2026-11-14T16:06:20.796Z' }],
+    ['cancelled', { archived: '2026-11-14T16:06:20.796Z' }],
+  ] as const
+) {
+  test(`a task ${name} for its tracker bug knocks nobody, though its writer is signed`, async () => {
+    let o = await office('gone', [{ entity: { eid: 'heal' }, process: {} }])
+    await o.write([{ entity: { eid: 't' }, [name]: mark }], { via: 'heal' })
+    let [t] = await o.g.get(['t'])
+    equal((t[name] as Comp).via, 'heal')
+    equal(await o.g.read('.knock'), [])
+  })
+}
 
 // What `session` said: an output in its log naming the task.
 let says = (session: string, body: string, seq = 1): Bundle => ({

@@ -68,6 +68,34 @@
       "type": "object",
       "properties": {},
       "description": "on a project: bugs filed under it start no fixer. On the project unowned bugs are filed under, no bug starts one"
+    },
+    "completed": {
+      "component": true,
+      "extends": true,
+      "type": "object",
+      "properties": {
+        "resolved": {
+          "$id": "urn:uuid:d9229306-f4ea-4870-9ee0-dc41b8ec0323",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "on a bug's task its tracker closed, when the tracker resolved the bug; `at` is when this task was completed for it"
+        }
+      }
+    },
+    "cancelled": {
+      "component": true,
+      "extends": true,
+      "type": "object",
+      "properties": {
+        "archived": {
+          "$id": "urn:uuid:170a6b8a-9c2f-4342-b272-3439e7261688",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "on a bug's task its tracker closed, when the tracker archived the bug; `at` is when this task was cancelled for it"
+        }
+      }
     }
   }
 }

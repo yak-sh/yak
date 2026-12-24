@@ -419,13 +419,13 @@ export let follow = (
           if (close) {
             let source = close == 'cancelled' ? 'archived' : 'resolved'
             closed = true
-            // At the tracker's time, so the mark names nobody who made it:
-            // the tracker tells of the act, and no watcher is knocked for it
+            // The mark keeps the tracker's time beside its own, which says
+            // the tracker tells of the act, so no watcher is knocked for it
             // (@yaks/session `knocks`).
             await g.apply([{
               entity: task.entity,
               [close]: {
-                at: comp(bug, source)?.at,
+                [source]: comp(bug, source)?.at,
                 ...close == 'cancelled' && comp(bug, 'archived')?.reason
                   ? { reason: comp(bug, 'archived')?.reason }
                   : {},
@@ -447,7 +447,12 @@ export let follow = (
           // completion, cancelled work when it hits again after the
           // cancellation, since a bug nobody works never closes.
           let closing = task.cancelled ? 'cancelled' : 'completed'
-          let undid = comp(task, closing)?.at
+          // A bug that came back between its resolution and this task's
+          // completion is later than the resolution alone.
+          let undone = comp(task, closing)
+          let undid =
+            (closing == 'cancelled' ? undone?.archived : undone?.resolved) ??
+              undone?.at
           let reopen = !!task[closing] &&
             moment(
                 closing == 'cancelled'

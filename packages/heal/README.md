@@ -51,6 +51,8 @@ equal(actionable('no such table: bug'), true)
 - `nofix{}` sits on a project. Its tasks start no fixer; on the home project
   (config `project`), no task starts one.
 
+- `completed{resolved}` and `cancelled{archived}`, on a bug's task the follower
+  closed, are when the tracker resolved or archived the bug.
 - `blamed{session}` sits on a bug's task whose failure CI blamed on a commit
   that session landed.
 
@@ -73,12 +75,13 @@ page.
 import { routes } from '@yaks/heal/routes'
 import { healDoc } from '@yaks/heal/vocab'
 import { graph, mint } from '@yaks/graph'
+import { kernelDoc, kernelKeywords } from '@yaks/kernel'
 import { projectDoc } from '@yaks/project'
 import { ram } from '@yaks/ram'
 import { equal } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
 
-let vocab = loadVocab([projectDoc, healDoc])
+let vocab = loadVocab([kernelDoc, projectDoc, healDoc], [kernelKeywords])
 let g = graph({ vocab, storage: ram(vocab) })
 let project = mint()
 await g.apply([{ entity: { eid: project }, project: {}, nofix: {} }])
@@ -248,8 +251,10 @@ leaves the bug as it was. A completed task resolves nothing: a resolution needs
 its explanation, which only the resolver can give, so its bug stays open until
 someone resolves it explained. Archiving a bug is likewise an act on the bug,
 with its reason (`bug_archive`). A tracker resolution completes its task;
-archival cancels it, carrying its reason. The mark takes the tracker's time and
-names nobody who made it, so it starts no one
+archival cancels it, carrying its reason. The mark keeps the tracker's time
+(`completed{resolved}`, `cancelled{archived}`) beside its own `at`, so a bug
+that comes back before its task is closed still reopens it. That time says the
+tracker tells of the act, so the mark starts no one
 ([@yaks/session](../session/README.md)): the bug's letters and its fixer's
 report tell of it, and a resolution is not a failure. Only open bugs file tasks
 or request fixers. A running fixer that holds a bug's task marks the bug

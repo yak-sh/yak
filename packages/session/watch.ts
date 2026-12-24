@@ -50,10 +50,11 @@
 // A person's answer to a decision also asks one session to carry it out
 // (./carry.ts): its knock says so, and it is knocked whoever wrote the answer.
 //
-// A mark that names nobody who made it, no `by` and no `via`, records an act in
-// another store at that store's time, as @yaks/heal closes a bug's task when
-// the tracker resolves or archives the bug. That store tells of the act, so the
-// mark knocks nobody.
+// A mark that keeps a tracker's time (`completed.resolved`,
+// `cancelled.archived`) records an act in another store: @yaks/heal closes a
+// bug's task when the tracker resolves or archives the bug. That store tells of
+// the act, so the mark knocks nobody, and neither does one that names nobody who
+// made it, no `by` and no `via`.
 //
 // One event is one knock. A managed run that ends leaves its whole report as
 // a comment on its task that knocks whoever started it (`reported`, which
@@ -457,9 +458,11 @@ let marked = (g: G, task: Bundle): Change | undefined => {
     : undefined
   if (!mark) return
   let c = comp(task, mark.name)
-  // A mark naming nobody who made it records an act in another store, at that
-  // store's time: @yaks/heal closes a bug's task with the tracker's
-  // resolution or archival. That store tells it, so it knocks nobody here.
+  // A mark keeping the tracker's time is @yaks/heal closing a bug's task for
+  // its resolution or archival. That store tells it, so it knocks nobody here,
+  // as a mark naming nobody who made it does.
+  if (mark.name == 'completed' && c.resolved) return
+  if (mark.name == 'cancelled' && c.archived) return
   if (!str(c.by) && !str(c.via)) return
   let reason = mark.name == 'cancelled' && str(c.reason)
     ? ` (${fold(str(c.reason))})`

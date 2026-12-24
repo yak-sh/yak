@@ -85,7 +85,7 @@ let vocab = loadVocab([
   pick(toolsDoc, 'content', 'output', 'exception', 'refusal'),
   pick(modelDoc, 'provider', 'model', 'account', 'rate_limit'),
   pick(processDoc, 'process', 'exit'),
-  pick(healDoc, 'fixer', 'nofix'),
+  pick(healDoc, 'fixer', 'nofix', 'completed', 'cancelled'),
   pick(adminDoc, 'deployed'),
   pick(gitDoc, 'commit'),
   pick(harnessDoc, 'lands'),
@@ -1130,7 +1130,8 @@ for (
     await f.replay()
     await f.replay()
     let [task] = await f.g.get([taskEid(bug)])
-    equal(comp(task, taskMark).at, '2026-10-02T00:00:02.000Z')
+    equal(comp(task, taskMark)[bugMark], '2026-10-02T00:00:02.000Z')
+    ok(comp(task, taskMark).at != comp(task, taskMark)[bugMark])
     equal(comp(task, taskMark).reason, reason.reason)
     equal(f.commits.length, 1)
     equal(f.trackerCommits, [])
@@ -1171,11 +1172,34 @@ test('work resumed after a resolution stays open until a later resolution', asyn
   }])
   await resumed.replay()
   equal(
-    comp((await resumed.g.get([taskEid(bug)]))[0], 'completed').at,
+    comp((await resumed.g.get([taskEid(bug)]))[0], 'completed').resolved,
     '2026-10-02T00:00:04.000Z',
   )
   equal(await count(resumed.g, 'fixer'), 1)
   resumed.close()
+})
+
+// The bug came back after its resolution and before the box completed its task,
+// so the regression is older than the completion and newer than the resolution.
+let between = await fixture()
+await between.replay()
+await put(between.tracker, [{
+  entity: { eid: bug },
+  resolved: { at: '2026-10-02T00:00:02.000Z' },
+}])
+await between.replay()
+let [closedLate] = await between.g.get([taskEid(bug)])
+await put(between.tracker, [{
+  entity: { eid: bug },
+  resolved: null,
+  regressed: { at: '2026-10-02T00:00:03.000Z' },
+}])
+await between.replay()
+let [cameBack] = await between.g.get([taskEid(bug)])
+between.close()
+test("a regression older than its task's completion still reopens the task", () => {
+  ok(String(comp(closedLate, 'completed').at) > '2026-10-02T00:00:03.000Z')
+  ok(!cameBack.completed)
 })
 
 let archiveDone = await off()
@@ -1362,8 +1386,10 @@ for (let between of [true, false]) {
   }, stop.signal)
   let [completed] = [comp(await task(), 'completed')]
   f.close()
-  test(`a bug resolved ${between ? 'between passes' : 'while no follower ran'} completes its work at its time, naming nobody`, () => {
-    equal(completed, { at: '2026-10-02T00:00:02.000Z' })
+  test(`a bug resolved ${between ? 'between passes' : 'while no follower ran'} completes its work, keeping its time and naming nobody`, () => {
+    let { at, ...rest } = completed
+    ok(at)
+    equal(rest, { resolved: '2026-10-02T00:00:02.000Z' })
   })
 }
 
