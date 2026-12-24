@@ -150,8 +150,9 @@ export let inbox = (m, ui, who, number) => {
   `
 }
 
-// The line (voip.ms) reports a text accepted, not that a phone received it,
-// so a sent text is "Sent", never "Delivered".
+// The line (voip.ms) reports a text accepted. What it later lists of delivery
+// is wrong too often to use (@yaks/voipms README, Delivery), so a sent text is
+// "Sent", never "Delivered", and its receipt says so.
 let state = (t) => {
   if (t.state == 'delivered') return 'Sent'
   if (t.state == 'bounced') {
@@ -492,6 +493,12 @@ export let sent = (m, eid, who, ui) => {
           r[key].length
             ? html`
               <h3>${heading}</h3>
+              ${key == 'delivered'
+                ? html`
+                  <p
+                    class="muted small">Delivery isn’t confirmed. A text to a landline, or one a carrier dropped, also shows as sent.</p>
+                `
+                : ''}
               <ul class="people">${r[key].map(person)}</ul>
             `
             : ''

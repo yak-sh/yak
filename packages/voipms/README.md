@@ -93,6 +93,14 @@ it lists is delivered with its id; one it does not list yet fails as `Unsure`
 (@yaks/host/senders), and `went(text, since)` asks the same list later, as
 @yaks/phone does every minute for an hour while voip.ms lags.
 
+`delivered` means voip.ms took the text, not that a phone received it. voip.ms
+sends no delivery report. Each text `getSMS` and `getMMS` list has a
+`carrier_status`, such as `Message delivered to handset.` or `undelivered`, but
+`undelivered` does not show that a text failed: on 2026-11-23 a text listed so
+had reached another of our numbers two seconds after it was sent. Bouncing a
+text on it would offer to send again what the person already has, so nothing
+here reads it.
+
 ## Numbers
 
 `numbers({ user, key })` sells local US numbers from our own account
