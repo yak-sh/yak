@@ -9,6 +9,7 @@
     "./tools": "./tools.ts",
     "./lease": "./lease.ts",
     "./progress": "./progress.ts",
+    "./gather": "./gather.ts",
     "./outage": "./outage.ts",
     "./views": "./views.ts"
   },

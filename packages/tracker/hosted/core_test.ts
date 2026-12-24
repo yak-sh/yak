@@ -405,8 +405,12 @@ test('a page trail and the occurrence it joins, in one batch either way, are kep
 })
 
 test('an occurrence its bug trims away owes no frames', async () => {
-  // Grouped by hand, as nothing drains the pool here: every run waits.
-  let { graph: g } = fixture()
+  // Grouped by hand, as nothing drains the pool here: every run waits. Only a
+  // store with a frame resolver owes them.
+  let { graph: g } = store(ram(vocab, options), {
+    sink: () => {},
+    enrich: (row) => row,
+  })
   let ids = [1, 2, 3, 4].map(() => crypto.randomUUID())
   let bug: string | undefined
   for (let [i, id] of ids.entries()) {

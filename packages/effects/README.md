@@ -625,6 +625,14 @@ a steady load on the store. `attempt.stays` is true on a standing worker with no
 `max`, where a waiting run keeps no other from starting: a handler there can
 wait in place and defer only when `attempt.leaving` aborts.
 
+`gathered(run)` from `@yaks/effects/gather` makes a handler that takes the
+events of the runs a pass started together in one call, so a backlog's shared
+rollup is written once for them rather than once a run. Each run keeps its own
+claim, attempts and ending. If a call for several fails, each event is handled
+again alone, so one bad event spends only its own tries; `report` hears a
+failure they all recovered from. `max` and `page` bound how many arrive
+together.
+
 A handler can expose `waiting()` to report a dependency this worker still lacks.
 A pending run deferred with that reason stays in the queue without another
 claim. A worker that sees the dependency available can pick up the run when its

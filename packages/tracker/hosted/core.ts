@@ -294,6 +294,9 @@ export let store = (storage: Storage, config: Config): TrackerStore => {
     singleOwner: true,
     defer: true,
     max: 4,
+    // With no resolver, grouping has already written the frames and the place
+    // they put the bug: a run to resolve them again would write nothing.
+    disabled: config.enrich ? [] : ['error_frames'],
     free: config.free,
     write: (rows) => g.apply(rows, { trusted: true }),
     report,

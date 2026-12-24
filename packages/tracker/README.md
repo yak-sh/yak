@@ -1018,7 +1018,10 @@ leases and process wind-down. It imports no web routes.
 Those three roles run here in one process: a temporary directory is the spool,
 and a `stash` (@yaks/mail) stands in for the mail provider. The `./effects`
 handlers are `error_group` and `error_frames` on an occurrence, `bug_settle` on
-a resolution and `bug_digest` on the digest's wake.
+a resolution and `bug_digest` on the digest's wake. Occurrences that
+`error_group` takes together write their bug once, each keeping its own receipt.
+The hosted tracker has no frame resolver, so it owes no `error_frames` runs:
+grouping writes the frames and the bug's place itself.
 
 ```ts
 import { loadVocab } from '@yaks/vocab'

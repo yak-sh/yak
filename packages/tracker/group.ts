@@ -6,7 +6,7 @@ import { type ByDay, kept } from '@yaks/ui/chart'
 import type { Bundle, Comp } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
-import { after, same } from '@yaks/fp'
+import { after, each, groupBy, same } from '@yaks/fp'
 import {
   absent,
   and,
@@ -232,6 +232,8 @@ let COUNTED = fields(
   'bug.days',
   'bug.first',
   'bug.last',
+  'bug.culprit',
+  'bug.spot',
   'resolved.at',
   'resolved.live',
 )
@@ -338,63 +340,168 @@ let faded = (g: Desk, now = Date.now()): Bundle[] | Promise<Bundle[]> =>
       })),
   )
 
-/** Existing groups can have migrated eids. New groups have deterministic ids;
- * guarded counters serialize competing workers without process-local locks.
- * Contention rebases here, without spending the effect's failure attempts.
- * A warning joins none. Answers the bug the occurrence joined, if this call grouped it. */
+/** Where a host with no resolver says this occurrence puts its bug: its
+ * grouping has the only frames there will be, so what reframing would write
+ * goes with the count. A culprit, once named, stays. */
+let shifted = (row: Bundle, bug: Bundle): Comp => {
+  let frames = comp(row, 'exception').frames
+  return Array.isArray(frames) && !resolverFailed(row) &&
+      !comp(bug, 'bug').culprit
+    ? placed(frames)
+    : {}
+}
+
+// What a batch has decided so far: the bug as its occurrences so far leave
+// it, the one patch that writes it, and those occurrences' receipts.
+type Fold = {
+  bug?: Bundle
+  rollup?: Bundle
+  marks: Bundle[]
+  seen: Bundle[]
+}
+
+// One patch laid over an earlier one of the same bug, a component at a time.
+let over = (was: Bundle, next: Bundle): Bundle =>
+  Object.fromEntries(
+    Object.entries({ ...was, ...next }).map(([name, value]) => [
+      name,
+      was[name] && value && name != 'entity'
+        ? { ...was[name] as Comp, ...value as Comp }
+        : value,
+    ]),
+  ) as Bundle
+
+/** Occurrences of one fault, each decided as if those before it had landed,
+ * written in one transaction: every receipt keeps its guard, and the bug is
+ * guarded as it was read and written once. */
+let fold = (
+  g: Desk,
+  rows: Bundle[],
+  place: boolean,
+): string | undefined | Promise<string | undefined> => {
+  let [row] = rows
+  let step = (f: Fold, row: Bundle): Fold | Promise<Fold> =>
+    after(earlier(g, row, f.bug), (stored) => {
+      let until = str(comp(f.bug, 'resolved').at)
+      let before = [
+        ...stored,
+        ...f.seen.filter((b) => str(comp(b, 'error').at) <= until),
+      ]
+      let [mark, joins] = grouped(row, f.bug, before)
+      let { $was, ...patch } = joins
+      if (place && f.bug) {
+        patch.bug = { ...patch.bug as Comp, ...shifted(row, f.bug) }
+      }
+      return {
+        bug: over(f.bug ?? { entity: joins.entity }, patch),
+        rollup: f.rollup ? over(f.rollup, patch) : { ...patch, $was },
+        marks: [...f.marks, mark],
+        seen: [...f.seen, row],
+      }
+    })
+  return after(
+    joined(g, row, faultOf(row), str(comp(row, 'during').app)),
+    (bug) =>
+      after(
+        each<Bundle, Fold>(rows, { bug, marks: [], seen: [] }, step),
+        ({ marks, rollup }) =>
+          after(
+            g.apply([...marks, rollup!], { trusted: true }),
+            () => rollup!.entity.eid,
+          ),
+      ),
+  )
+}
+
+/** Probes get their receipts and join no bug. */
+let receipts = (g: Desk, rows: Bundle[]): undefined | Promise<undefined> =>
+  after(spent(g), (gone) =>
+    after(
+      g.apply(
+        [...rows.flatMap((row) => grouped(row, undefined, [])), ...gone],
+        {
+          trusted: true,
+        },
+      ),
+      () => undefined,
+    )) as undefined | Promise<undefined>
+
+// What is grouped together: an app's occurrences of a fault. An imported
+// sample weighs every other sample's marks, so it goes alone.
+let together = (row: Bundle): string =>
+  row.probe ? 'probe' : JSON.stringify([
+    str(comp(row, 'during').app),
+    faultOf(row),
+    imported(row) ? row.entity.eid : '',
+  ])
+
+/** Group these occurrences, those of one fault in one transaction, in the
+ * order given. Existing groups can have migrated eids. New groups have
+ * deterministic ids; guarded counters serialize competing workers without
+ * process-local locks. Contention rebases here, without spending the effect's
+ * failure attempts: a batch that lost reads its receipts again and counts only
+ * what is still ungrouped. A warning joins none. `place` moves each bug to
+ * where its latest occurrence broke, for a host that will not reframe them.
+ * Answers the bugs this call's occurrences joined. */
+export let groupAll = async (
+  g: Desk,
+  eids: string[],
+  enrich: Enrich = enrichFrames(),
+  place = false,
+): Promise<string[]> => {
+  let bugs = new Set<string>()
+  let left = [...new Set(eids)]
+  while (left.length) {
+    let found = new Map(
+      (await g.get(left, ITS)).map((row) => [row.entity.eid, row]),
+    )
+    let rows = left.flatMap((eid) => {
+      let row = found.get(eid)
+      return !row?.error || row.refusal || comp(row, 'error').bug ||
+          comp(row, 'probe').grouped
+        ? []
+        : [row]
+    })
+    left = []
+    // Lost to another writer: read again on the next turn of the loop.
+    let landing = async <T>(rows: Bundle[], write: () => T) => {
+      try {
+        return await write()
+      } catch (error) {
+        if (!(error instanceof Stale)) throw error
+        left.push(...rows.map((row) => row.entity.eid))
+      }
+    }
+    let warnings = rows.filter(warning)
+    if (warnings.length) {
+      await landing(warnings, async () => {
+        let gone = await faded(g)
+        if (gone.length) await g.apply(gone, { trusted: true })
+      })
+    }
+    let full = await Promise.all(
+      rows.filter((row) => !warning(row)).map((row) => enrich(row)),
+    )
+    for (let batch of groupBy(full, together).values()) {
+      // Local reads and admission stay in one turn. Other processes still
+      // compete through the guards.
+      let bug = await landing(
+        batch,
+        () => batch[0].probe ? receipts(g, batch) : fold(g, batch, place),
+      )
+      if (bug) bugs.add(bug)
+    }
+  }
+  return [...bugs]
+}
+
+/** Group one occurrence ({@link groupAll}). Answers the bug it joined, if
+ * this call grouped it. */
 export let group = async (
   g: Desk,
   eid: string,
   enrich?: Enrich,
-): Promise<string | undefined> => {
-  for (;;) {
-    let [row] = await g.get([eid], ITS)
-    if (
-      !row?.error || row.refusal || comp(row, 'error').bug ||
-      comp(row, 'probe').grouped
-    ) return
-    if (warning(row)) {
-      try {
-        let gone = await faded(g)
-        if (gone.length) await g.apply(gone, { trusted: true })
-        return
-      } catch (error) {
-        if (!(error instanceof Stale)) throw error
-        continue
-      }
-    }
-    let full = await (enrich ?? enrichFrames())(row)
-    let fault = faultOf(full)
-    let app = str(comp(full, 'during').app)
-    try {
-      // Local reads and admission stay in one turn. Other processes still
-      // compete through the guards, and a lost claim rereads its receipt too.
-      return await after(
-        joined(g, full, fault, app),
-        (bug) =>
-          after(
-            earlier(g, full, bug),
-            (before) =>
-              after(
-                row.probe ? spent(g) : [],
-                (gone) => {
-                  // A probe's receipt is all it writes, so it joins none.
-                  let [mark, joins] = grouped(full, bug, before)
-                  return after(
-                    g.apply([mark, ...joins ? [joins] : [], ...gone], {
-                      trusted: true,
-                    }),
-                    () => joins?.entity.eid,
-                  )
-                },
-              ),
-          ),
-      )
-    } catch (error) {
-      if (!(error instanceof Stale)) throw error
-    }
-  }
-}
+): Promise<string | undefined> => (await groupAll(g, [eid], enrich))[0]
 
 /** Newest hundred, plus the first occurrence of each release and the newest
  * of each owner whose stopped work it names (`rerunOf`), which its bug's
@@ -451,14 +558,18 @@ export let trim = async (
   }
 }
 
+// Whether an occurrence is a frame resolver's own failure.
+let resolverFailed = (row: Bundle): boolean => {
+  let tags = comp(row, 'error').tags
+  return !!tags && typeof tags == 'object' &&
+    'handler' in tags && tags.handler == 'error_frames'
+}
+
 /** A frame resolver's own failure remains grouped text, not another catalog job.
  * Reporting still records terminal failures; it cannot feed enrichment itself. */
-export let frameable = (row: Bundle | undefined): row is Bundle => {
-  let tags = comp(row, 'error').tags
-  return !!row?.error && !!row.exception && !!comp(row, 'error').bug &&
-    !(tags && typeof tags == 'object' &&
-      'handler' in tags && tags.handler == 'error_frames')
-}
+export let frameable = (row: Bundle | undefined): row is Bundle =>
+  !!row?.error && !!row.exception && !!comp(row, 'error').bug &&
+  !resolverFailed(row)
 
 // What reframing reads of an occurrence: the frames, and what they come from.
 let FRAMED = ['error', 'exception']

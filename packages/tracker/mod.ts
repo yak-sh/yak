@@ -6,6 +6,7 @@ export { bugEid, faultKey, faultOf, normalize } from './fault.ts'
 export {
   type Enrich,
   group,
+  groupAll,
   grouped,
   regresses,
   release,

@@ -5,8 +5,9 @@
 
 import type { Graph } from '@yaks/graph'
 import type { Handlers } from '@yaks/effects'
+import { gathered } from '@yaks/effects/gather'
 import { comp, type Desk, str } from './model.ts'
-import { type Enrich, group, reframe, trim } from './group.ts'
+import { type Enrich, groupAll, reframe, trim } from './group.ts'
 import { enrichFrames } from './frames.ts'
 import { occurring } from './reading.ts'
 import { type Explanation, explanation, unexplained } from './resolution.ts'
@@ -142,10 +143,17 @@ export let effects = (
     // Grouping trims the bug it grew, which reads one row until the bug
     // outgrows what it keeps: a run of its own per report cost more rows
     // than the report.
-    error_group: async (e) => {
-      let bug = await group(host.graph, e.entity.eid)
-      if (bug) await trim(host.graph, bug, options.retain)
-    },
+    // Occurrences that arrive together are counted, and their bug trimmed,
+    // once.
+    error_group: gathered(async (events) => {
+      let bugs = await groupAll(
+        host.graph,
+        events.map((e) => e.entity.eid),
+        undefined,
+        !options.enrich,
+      )
+      for (let bug of bugs) await trim(host.graph, bug, options.retain)
+    }, { report: (error) => void options.report?.(error) }),
     error_frames: async (e, _tx, _write, attempt) => {
       try {
         await reframe(host.graph, e.entity.eid, enrich)
