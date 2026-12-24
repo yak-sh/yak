@@ -21,6 +21,8 @@ import * as dirPart from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { doomed, erase, erased, trash } from './erase.ts'
+import { derivedEid } from '@yaks/graph/identity'
+import { job } from './jobs.ts'
 import { collectGit, rehearsed, standingRoots } from '@yaks/git/app-collect'
 import { objects as objectReader } from '@yaks/git'
 import { reached } from '@yaks/git/collect'
@@ -689,6 +691,49 @@ test('an erased app leaves no Git object, file name or message of its own', asyn
   for (let words of ['One', 'Three']) {
     assert(clone.has(await oid('blob', utf8.encode(words))))
   }
+})
+
+test('the daily job removes an erased app’s Git objects, and a pass that fails is made again', async () => {
+  let t = await collecting()
+  let { env, dir, space, app } = t
+  await trash(env, dir, space, app, WHO)
+  await erased(env, dir, space, (await dir.binned(space, app.eid))!, WHO)
+  let start = Date.now()
+  let sweep = (days: number) => {
+    let at = start + days * 86_400_000 + 1000
+    // Only the job runs at that time: no other object's alarm comes due.
+    env.CLOCK = { now: () => at, after: () => () => {} }
+    return job(
+      env,
+      'git_collect',
+      {
+        entity: { eid: derivedEid('git object collection') },
+        wake: { every: '@daily' },
+        sweep: { kind: 'git_collect' },
+        Now: { at: new Date(at).toISOString() },
+      } as unknown as Parameters<typeof job>[2],
+    )
+  }
+  await sweep(0)
+  assert((await t.says('lost.txt')).length)
+  let blobs = env.BLOBS
+  env.BLOBS = new Proxy(blobs, {
+    get: (to, name) => {
+      let of = Reflect.get(to, name)
+      if (typeof of != 'function') return of
+      return name == 'delete'
+        ? () => Promise.reject(new Error('the bucket is down'))
+        : of.bind(to)
+    },
+  })
+  await assertRejects(() => sweep(1), Error, 'the bucket is down')
+  env.BLOBS = blobs
+  assert((await t.says('lost.txt')).length)
+  await sweep(1)
+  assertEquals(await t.says('lost.txt'), [])
+  await sweep(2)
+  let { stored, whole } = await t.kept()
+  assertEquals(stored, whole)
 })
 
 test('a commit a standing app let go of keeps its objects when another app that shares them is erased', async () => {

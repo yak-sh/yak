@@ -52,7 +52,7 @@ Entry points:
 - `@yaks/git/app-history`: who held each path under `apps/`, and rewriting a
   space's history when an app is erased.
 - `@yaks/git/app-collect`: which commits an erased app or space let go of, and
-  the pass that removes the objects only they reach
+  the pass that removes the objects only they reach.
 - `@yaks/git/prepare`: the commit origin's branch points at, and putting a
   commit in a new workspace on a branch of its own.
 - `@yaks/git/cites`: how a citation stands against the code it names, derived

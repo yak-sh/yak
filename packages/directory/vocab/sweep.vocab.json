@@ -147,6 +147,8 @@
           "enum": [
             "domains",
             "domain_zones",
+            "git_collect",
+            "git_rehearse",
             "live_domains",
             "git",
             "kills",

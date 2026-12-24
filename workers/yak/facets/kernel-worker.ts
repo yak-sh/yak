@@ -27,7 +27,7 @@ import type { EntryCache } from '@yaks/workerd/cache'
 import type { Assets } from '@yaks/platform/fingerprint'
 import type { Conversion } from '@yaks/visits/platform-arrival'
 import type { builds } from '../builds.ts'
-import type { Compiles } from '../jobs.ts'
+import type { KernelJob } from '../jobs.ts'
 import type { Remake } from '../remake.ts'
 import type { Bundle } from '@yaks/graph'
 import type { Explanation } from '@yaks/tracker/resolution'
@@ -357,9 +357,9 @@ export let classes: Record<string, Deferred> = {
           roots,
           assets,
         ),
-      // A platform job that compiles, asked by the directory's alarm, whose
+      // A heavy platform job, asked by the directory's alarm, whose
       // isolate every directory request shares.
-      job: async (name: Compiles, asked?: Remake) =>
+      job: async (name: KernelJob, asked?: Remake) =>
         (await import('../jobs.ts')).worked(env, name, asked),
     }),
   ),

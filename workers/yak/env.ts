@@ -438,11 +438,11 @@ export type Env = AdSettings & AiBindings & {
   // home and gallery, and every public page an app serves. Its `purge` takes
   // pages out of its cache (@yaks/workerd/purge); the in-process stand-in has
   // none, and no cache either.
-  // `job` runs a platform job that compiles, apart from the directory's own
+  // `job` runs a heavy platform job, apart from the directory's own
   // isolate (jobs.ts `worked`).
   SITE?: Fetcher & Partial<Purges> & {
     job?: (
-      name: import('./jobs.ts').Compiles,
+      name: import('./jobs.ts').KernelJob,
       asked?: import('./remake.ts').Remake,
     ) => Promise<import('./jobs.ts').Ended>
   }

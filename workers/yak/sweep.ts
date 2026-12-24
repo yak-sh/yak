@@ -47,6 +47,7 @@ import * as dirPart from './directory.ts'
 import { appStore, directory, stamping, storeName } from './directory.ts'
 import { mode } from '@yaks/member'
 import { GIT_STORE } from '@yaks/platform/door'
+import { derivedEid } from '@yaks/graph/identity'
 import { storeOf } from './speaks.ts'
 import { DIRECTORY, PLATFORM_STORE } from '@yaks/platform/names'
 import { rehearsal, type Swept } from '@yaks/admin/mover'
@@ -82,38 +83,47 @@ export let GRAVES_PATH = '/api/graves'
 export let USES_PATH = '/api/uses'
 
 /** The rehearsal that counts the Git objects erasing everything now in the
- * trash would remove, a line for each type. The sweep does the removing. */
+ * trash would remove. It reads every commit and tree still needed, which
+ * outlasts a request, so asking queues a one-shot job (jobs.ts
+ * `git_rehearse`) that logs its counts and changes no Git object. */
 export let GIT_COLLECT = 'yak/store/git-collect/1'
 
-let gitRehearsal = async (env: Env, dir: ReturnType<typeof dirOf>) => {
+let queueGitRehearsal = async (env: Env) => {
+  await meta(env).apply([{
+    entity: { eid: derivedEid('git object rehearsal') },
+    wake: {
+      at: new Date(env.CLOCK?.now() ?? Date.now()).toISOString(),
+      note: 'Count the Git objects erasing the trash would remove',
+    },
+    sweep: { kind: 'git_rehearse' },
+  }], KERNEL)
+  return Response.json({
+    store: GIT_STORE,
+    rules: [{
+      mark: `${GIT_COLLECT} queued; its counts are logged as ` +
+        `"yak-git: rehearsal"`,
+      moved: 0,
+      batches: 0,
+    }],
+  })
+}
+
+/** Count what erasing everything now in the trash would remove. */
+export let gitRehearsal = async (env: Env) => {
   let { rehearsed } = await import('@yaks/git/app-collect')
   let { gitLoan, held } = await import('@yaks/directory/directory-git')
   let { lentStore } = await import('./machine.ts')
+  let dir = dirOf(env)
   let spaces = await dir.all()
   let binned = new Set(spaces.filter((s) => s.trashed).map((s) => s.eid))
   let apps = (await dir.allApps(spaces)).filter((app) =>
     app.trashed || binned.has(app.space)
   )
-  let { standing, going } = await rehearsed(
+  return await rehearsed(
     gitLoan(lentStore(env))!,
     held(meta(env), true),
     { apps: apps.map((app) => app.eid), spaces: [...binned] },
   )
-  let line = (what: string, rows: number) => ({
-    mark: `${GIT_COLLECT} ${what}`,
-    rows,
-    moved: 0,
-    batches: 0,
-  })
-  return Response.json({
-    store: GIT_STORE,
-    rules: [
-      line('standing', standing),
-      ...['commit', 'tree', 'blob'].map((type) =>
-        line(`going ${type}`, going[type] ?? 0)
-      ),
-    ],
-  })
 }
 
 let dirOf = (env: Env) => directory(bound(env.DIRECTORY, dirPart.fetch, env))
@@ -595,7 +605,7 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
   if (
     rehearse && name == GIT_STORE &&
     url.searchParams.get('rule') == GIT_COLLECT
-  ) return await gitRehearsal(env, dir)
+  ) return await queueGitRehearsal(env)
   let store = storeOf(env.STORE, { kind: named.kind ?? 'app', name })
   return rehearse
     ? await rehearsal(

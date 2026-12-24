@@ -6,12 +6,13 @@ import { ledgerOf } from './visit.ts'
 // them with its bindings (graph.ts `Stored`). Each job is imported when it
 // first runs, so composing a store never loads one.
 //
-// A job that compiles runs in the kernel (`compiles`), asked over the SITE
-// binding: a compile holds the compiler's whole catalog and a release's files,
-// and in the directory's own isolate that ran it out of memory, resetting every
-// request the directory was answering (bug 5151ee22). The directory keeps the
-// job's row, its retries and its report, and its alarm holds the call open, so
-// the compile still has an alarm's time.
+// A heavy job runs in the kernel (`kernelJobs`), asked over the SITE binding.
+// A compile holds the compiler's whole catalog and a release's files, and in
+// the directory's own isolate that ran it out of memory, resetting every
+// request the directory was answering (bug 5151ee22). Collecting Git objects
+// holds the id of every one still needed. The directory keeps the job's row,
+// its retries and its report, and its alarm holds the call open, so the job
+// still has an alarm's time.
 import type { Bound } from '@yaks/graph'
 import { marked } from '@yaks/cloudflare/alarm-logs'
 import { evicted } from '@yaks/durable-object/resets'
@@ -60,8 +61,8 @@ export let gitSweep = async (
   return spent()
 }
 
-// The jobs that compile, by name, each given what its row asks for.
-let compiles = {
+// The jobs the kernel runs, by name, each given what its row asks for.
+let kernelJobs = {
   toolkit: async (env: Env) => {
     let { compiling } = await import('@yaks/platform/app-compiler')
     let { keptToolkit } = await import('@yaks/platform/hashed')
@@ -72,10 +73,34 @@ let compiles = {
     let { remade } = await import('./remake.ts')
     await remade(env, asked!)
   },
+  git_collect: async (env: Env) => {
+    let { collectGit } = await import('@yaks/git/app-collect')
+    let { held, gitLoan } = await import('@yaks/directory/directory-git')
+    let loan = gitLoan(lentStore(env))
+    if (!loan) return
+    let now = env.CLOCK?.now() ?? Date.now()
+    let done = await collectGit(loan, held(meta(env), true), now)
+    if (done) {
+      console.log(
+        `yak-git: objects: ${done.standing} standing, ${done.marked} marked, ` +
+          `${done.cleared} cleared, ${done.removed} removed`,
+      )
+    }
+  },
+  git_rehearse: async (env: Env) => {
+    let { gitRehearsal } = await import('./sweep.ts')
+    let start = Date.now()
+    let { standing, going } = await gitRehearsal(env)
+    let { commit = 0, tree = 0, blob = 0 } = going
+    console.log(
+      `yak-git: rehearsal: ${standing} standing, going ${commit} commits, ` +
+        `${tree} trees, ${blob} blobs, in ${Date.now() - start} ms`,
+    )
+  },
 }
 
-/** The name of a job that compiles. */
-export type Compiles = keyof typeof compiles
+/** The name of a job the kernel runs. */
+export type KernelJob = keyof typeof kernelJobs
 
 /** How a job the kernel ran ended: with nothing, or with the failure that
  * ended it. An error crossing an RPC loses its name, which says whether the
@@ -84,15 +109,15 @@ export type Ended = {
   error?: { name: string; message: string; stack?: string }
 }
 
-/** Run a compiling job here, in the kernel, for the directory that asked. Its
+/** Run one of those jobs here, in the kernel, for the directory that asked. Its
  * failure is the directory's to report, so it is answered and not thrown. */
 export let worked = async (
   env: Env,
-  name: Compiles,
+  name: KernelJob,
   asked?: Remake,
 ): Promise<Ended> => {
   try {
-    await compiles[name](env, asked)
+    await kernelJobs[name](env, asked)
     return {}
   } catch (e) {
     let { name, message, stack } = e instanceof Error ? e : Error(String(e))
@@ -100,12 +125,12 @@ export let worked = async (
   }
 }
 
-// Ask the kernel for a compiling job, or run it here where no kernel is bound
+// Ask the kernel for one of its jobs, or run it here where no kernel is bound
 // (a test). A deploy that replaces the kernel cuts the call off, and a kernel
 // from before this door has no such method, since the Store's Worker goes live
 // first: both are `Unsent`, and the job's next run asks again.
-let inKernel = async (env: Env, name: Compiles, asked?: Remake) => {
-  if (!env.SITE?.job) return await compiles[name](env, asked)
+let inKernel = async (env: Env, name: KernelJob, asked?: Remake) => {
+  if (!env.SITE?.job) return await kernelJobs[name](env, asked)
   let ended: Ended
   try {
     ended = await env.SITE.job(name, asked)
@@ -219,6 +244,14 @@ let jobs: Record<string, Job> = {
   // `sweep_install`): the toolkit packages the kit starter names, and theirs,
   // compiled and kept before an app's deploy waits on them.
   toolkit: (env, row) => reporting(env, row, () => inKernel(env, 'toolkit')),
+  // The daily pass that removes the Git objects erased apps and spaces leave
+  // (@yaks/git/app-collect). One that fails is finished by the next.
+  git_collect: (env, row) =>
+    reporting(env, row, () => inKernel(env, 'git_collect')),
+  // The count of what that pass would remove were the trash erased now, asked
+  // for by the platform's owner (sweep.ts `GIT_COLLECT`).
+  git_rehearse: (env, row) =>
+    reporting(env, row, () => inKernel(env, 'git_rehearse')),
   // The remake sweep, fired by a release's remake row (remake.ts).
   remake: (env, row) =>
     reporting(env, row, () => {
