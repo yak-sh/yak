@@ -21,7 +21,7 @@ import { test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 import { clock } from '@yaks/testing'
 import { type Bundle, mint } from '@yaks/graph'
-import { faultOf } from '@yaks/tracker/report'
+import { bugEid, faultOf } from '@yaks/tracker/report'
 import { COOKIE, seal, sign } from '@yaks/platform/token'
 import { tokenOf as grantToken } from './grants.ts'
 import { paging } from './page-token.ts'
@@ -808,6 +808,7 @@ test('a command failure is captured once across worker and caller, naming its co
       request_id: undefined,
       command: 'inspect',
       account: 'person',
+      mirror: bugEid('', faultOf(shared().at(-1)!)),
     })
     assertEquals(wrote[0].during, {
       space: space.eid,
@@ -1136,6 +1137,7 @@ test('an answered worker 5xx reaches the tracker with its app', () =>
         request_id: undefined,
         worker_status: '503',
         account: 'person',
+        mirror: bugEid('', faultOf(shared().at(-1)!)),
       },
     )
   }))
