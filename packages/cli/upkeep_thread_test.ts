@@ -1,6 +1,7 @@
 import { equal, test } from '@yaks/testing'
 import { assertRejects } from '@std/assert'
 import { portLink } from '@yaks/sync/port'
+import { encodeError } from '@yaks/threads/graph'
 import { upkeepThread } from './upkeep_thread.ts'
 
 let draining = await (async () => {
@@ -27,8 +28,11 @@ let draining = await (async () => {
     )
     let sent = await entered.promise
     let before = ended
-    await peer.request('analyze', 'disk failure')
-    let failure = errors[0] as [Error, string]
+    let thrown = Object.assign(new Error('disk failure'), {
+      statement: 'begin immediate',
+    })
+    await peer.request('analyze', encodeError(thrown))
+    let [error, work] = errors[0] as [typeof thrown, string]
     stopping.abort()
     await running
     return {
@@ -36,7 +40,8 @@ let draining = await (async () => {
       config,
       before,
       ended,
-      failure: [failure[0].message, failure[1]],
+      failure: [error.message, error.statement, error.stack == thrown.stack],
+      work,
     }
   } finally {
     peer.close()
@@ -48,7 +53,8 @@ let draining = await (async () => {
 test('file upkeep runs beside its caller and drains its write before ending', () => {
   equal(draining.sent, draining.config)
   equal([draining.before, draining.ended], [0, 1])
-  equal(draining.failure, ['disk failure', 'analyze'])
+  equal(draining.work, 'analyze')
+  equal(draining.failure, ['disk failure', 'begin immediate', true])
 })
 
 let failing = await (async () => {

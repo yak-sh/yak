@@ -12,8 +12,15 @@ import { Refused, Stale } from '@yaks/graph/errors'
 import { type Port, type PortLink, portLink } from '@yaks/sync/port'
 import type { Vocab } from '@yaks/vocab'
 
-// Error identity matters: losing a claim is a Stale refusal, not a failed run.
-let encodeError = (cause: unknown) => {
+/** An error as a value a port can carry: its name, message, stack and own
+ * properties, which {@link decodeError} restores. Error identity matters:
+ * losing a claim is a Stale refusal, not a failed run. */
+export let encodeError = (cause: unknown): {
+  name: string
+  message: string
+  stack?: string
+  details: Record<string, unknown>
+} => {
   let error = cause instanceof Error ? cause : new Error(String(cause))
   return {
     name: error.name,
@@ -22,7 +29,8 @@ let encodeError = (cause: unknown) => {
     details: { ...error },
   }
 }
-let decodeError = (value: unknown): Error => {
+/** The error {@link encodeError} encoded. */
+export let decodeError = (value: unknown): Error => {
   let e = value as {
     name: string
     message: string

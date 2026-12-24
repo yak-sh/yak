@@ -430,6 +430,42 @@ test('a chore is worked a window at a time while it finds work, and one that fai
   ])
 })
 
+// Each kind of window refused the write lock by another connection, then asked
+// again a moment on: how often it asked for the lock, and what was done.
+let contended = (chores: Chore[], daily: Daily[], owing = false) =>
+  stage((db) => {
+    if (owing) build(db, [index('big')])
+    let begins = 0
+    let locked: Driver = {
+      ...db,
+      query: (s) => {
+        if (s.t != 'begin') return db.query(s)
+        begins++
+        throw new Error('database is locked')
+      },
+    }
+    let w = work(locked, NOW, daily, chores)
+    let first = w && `${w.name}${'error' in w ? ' failed' : ''}`
+    return [first, begins, work(db, NOW + 1, daily, chores)?.name]
+  }, files)[1]
+let once = (): Chore[] => {
+  let left = 1
+  return [{ name: 'pieces', run: () => left-- > 0 }]
+}
+let contentions = [
+  contended(once(), []),
+  contended([], [{ name: 'check', run: () => {} }]),
+  contended([], [], true),
+]
+
+test('a window refused the write lock says so at once and stays due', () => {
+  assertEquals(contentions, [
+    ['chore:pieces failed', 1, 'chore:pieces'],
+    ['daily:check failed', 1, 'daily:check'],
+    ['owed:index:big_x failed', 1, 'owed:index:big_x'],
+  ])
+})
+
 // The statistics done, then an index built over `big`: what was done each
 // time.
 let [counted, counting] = stage((db) => did(db, NOW, [statistics]), files)

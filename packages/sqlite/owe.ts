@@ -293,6 +293,28 @@ export type Chore = { name: string; run: (driver: Driver) => boolean }
 
 let CHORE = 'chore:'
 
+// Whether a unit was refused the write lock before it began (./unit.ts).
+let refused = (error: unknown): boolean =>
+  error instanceof Error && 'retryable' in error && error.retryable === true
+
+// A window that failed, put off by `mark`. One refused the write lock did
+// nothing and is not at fault, and its mark would wait for that same lock
+// before the failure was told: it stays due, unmarked. So does one whose mark
+// is refused the lock.
+let failed = (
+  driver: Driver,
+  name: string,
+  error: unknown,
+  mark: () => void,
+): Worked => {
+  try {
+    if (!refused(error)) unit(driver, mark)
+  } catch (e) {
+    if (!refused(e)) throw e
+  }
+  return { name, error }
+}
+
 // One window of the first of `chores` that is not put off and finds work to
 // do; one that throws is put off an hour.
 let chore = (
@@ -312,8 +334,12 @@ let chore = (
       })
       if (did) return { name, done: false }
     } catch (error) {
-      unit(driver, () => m.set(name, new Date(now + RETRY).toISOString()))
-      return { name, error }
+      return failed(
+        driver,
+        name,
+        error,
+        () => m.set(name, new Date(now + RETRY).toISOString()),
+      )
     }
   }
 }
@@ -383,11 +409,12 @@ let analysis = (
     let left = analyze(driver, sizes.count)
     return left == null ? undefined : { name: ANALYZING, done: !left }
   } catch (error) {
-    unit(
+    return failed(
       driver,
+      ANALYZING,
+      error,
       () => meta(driver).set(ANALYZING, new Date(now + RETRY).toISOString()),
     )
-    return { name: ANALYZING, error }
   }
 }
 
@@ -397,7 +424,8 @@ let analysis = (
  * analysis ({@link analyze}), else of giving free pages back
  * ({@link reclaim}), else of the first of `daily` that is due. Undefined
  * when nothing is. A window that throws leaves its work as it was, marked to
- * be tried again in an hour, and says why.
+ * be tried again in an hour, and says why; one refused the write lock says so
+ * and stays due.
  */
 export let work = (
   driver: Driver,
@@ -417,13 +445,12 @@ export let work = (
       () => ({ name: key(due), done: step(driver, due, sizes) }),
     )
   } catch (error) {
-    unit(driver, () =>
+    return failed(driver, key(due), error, () =>
       owe(driver, {
         ...due,
         error: error instanceof Error ? error.message : String(error),
         next: new Date(now + RETRY).toISOString(),
       }))
-    return { name: key(due), error }
   }
 }
 
@@ -461,8 +488,12 @@ export let reclaim = (
     )
     return { name: RECLAIMING, done: n == past }
   } catch (error) {
-    unit(driver, () => m.set(RECLAIMING, new Date(now + RETRY).toISOString()))
-    return { name: RECLAIMING, error }
+    return failed(
+      driver,
+      RECLAIMING,
+      error,
+      () => m.set(RECLAIMING, new Date(now + RETRY).toISOString()),
+    )
   }
 }
 
@@ -485,8 +516,7 @@ export let upkeep = (
     })
     return { name, done: true }
   } catch (error) {
-    unit(driver, () => later(RETRY))
-    return { name, error }
+    return failed(driver, name, error, () => later(RETRY))
   }
 }
 
@@ -850,7 +880,8 @@ let sleep = (ms: number, signal: AbortSignal) =>
  * window, a pause as long as the window held the lock so other writers get
  * their turn, and a look every `idle` milliseconds while nothing is due.
  * `daily` is the host's upkeep beside the statistics, and `chores` the work
- * its rows owe. A failed window is `report`ed and waits its hour.
+ * its rows owe. A failed window is `report`ed and waits its hour, or, refused
+ * the write lock, until the next look.
  */
 export let tend = async (
   driver: Driver,
@@ -869,6 +900,7 @@ export let tend = async (
     let did = work(driver, Date.now(), daily, SIZES, opts.chores)
     if (did && 'error' in did) opts.report?.(did.error, did.name)
     let held = performance.now() - at
-    await sleep(did ? Math.max(10, held) : idle, opts.signal)
+    let more = did && !('error' in did)
+    await sleep(more ? Math.max(10, held) : idle, opts.signal)
   }
 }

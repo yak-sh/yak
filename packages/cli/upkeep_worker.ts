@@ -3,6 +3,7 @@
 import { compose, facet } from './host.ts'
 import type { Config } from './config.ts'
 import { type Port, portLink } from '@yaks/sync/port'
+import { encodeError } from '@yaks/threads/graph'
 
 let stopping = new AbortController()
 let link = portLink(self as unknown as Port, {
@@ -14,11 +15,7 @@ let link = portLink(self as unknown as Port, {
     })
     try {
       await host.upkeep(stopping.signal, (error, work) => {
-        void link.request(
-          work,
-          error instanceof Error ? error.stack ?? error.message : String(error),
-          { timeout: null },
-        )
+        void link.request(work, encodeError(error), { timeout: null })
       })
     } finally {
       await host.close()

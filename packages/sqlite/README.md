@@ -1267,7 +1267,9 @@ Owed work sits in `server_meta` as `owed:<kind>:<name>`, its statements as data,
 so any process can finish it. `work(driver, now?, daily?, sizes?, chores?)` does
 one window of the first that is due (indexes, then fills, then refits, then
 clearing); a window that throws is kept with its error and tried again an hour
-later.
+later. A window of any kind refused the write lock is not at fault: it returns
+that error at once, unmarked, and `tend` tries it again at its next look, a
+minute on.
 
 With none due, a window does the first **chore** (`Chore`, `{name, run}`) in
 `chores` that finds work: work the rows owe rather than the schema, found in

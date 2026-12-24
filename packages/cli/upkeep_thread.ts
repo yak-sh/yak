@@ -2,6 +2,7 @@
 // Keep that connection, its ANALYZE and its write locks off the duty loop.
 import type { Config } from './config.ts'
 import { type Port, portLink } from '@yaks/sync/port'
+import { decodeError } from '@yaks/threads/graph'
 
 type Thread = Port & { terminate: () => void }
 
@@ -17,7 +18,7 @@ export let upkeepThread = async (
   if (signal.aborted) return
   let worker = start()
   let link = portLink(worker, {
-    receive: (work, error) => report(new Error(String(error)), work),
+    receive: (work, error) => report(decodeError(error), work),
   })
   // Stop cooperatively: ending a worker during its write would leave a lock
   // held until the native call returned, and would discard its failure.
