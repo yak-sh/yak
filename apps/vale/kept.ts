@@ -5,10 +5,12 @@
 // none of its own.
 import { chunkKey, type Patch, type Shelf } from '@yaks/voxel/ground'
 import { courseOf } from '@yaks/game'
-import type { Client } from '@yaks/client'
+import { type Client, client } from '@yaks/client'
 import type { Access, Comp, Eid } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { type Built, line } from '@yaks/query'
+import { loadVocab } from '@yaks/vocab'
+import groundWords from './ground-vocab.json' with { type: 'json' }
 import { type Memo, type Memos, MOST } from './memos.ts'
 import { streetOf } from './streets.ts'
 import {
@@ -441,3 +443,6 @@ export let borrow = async (
   let held = row?.ground as Comp | undefined
   return held && patch(held)
 }
+
+/** Generated scenery stays in a graph without store watches or disk effects. */
+export let scenery = () => client(loadVocab(groundWords), [], { vault: false })

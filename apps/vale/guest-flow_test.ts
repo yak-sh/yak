@@ -166,6 +166,11 @@ test('a visitor talks, takes the job offered, and keeps both when they sign in',
       p.tick(), p.deal.standing(sheet, 'wren')[0]?.state == 'taken'
     )
     await until(taken(guest), { label: 'agreed' })
+    let agreement = `.agreed.deal=${offer}&?created`
+    await until(async () => {
+      let [row] = await store.read(whole(agreement))
+      return row?.created?.via == browser && !row.created.by
+    }, { label: 'stored with the visitor’s provenance before sign-in' })
 
     // The limit is said by the villager, and never as the platform's words.
     store.apply([{

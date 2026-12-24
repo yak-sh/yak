@@ -105,7 +105,7 @@ import {
   VOXEL,
   withoutSpent,
 } from './terrain.ts'
-import { shelves } from './kept.ts'
+import { scenery, shelves } from './kept.ts'
 import { TRADES } from './trades.ts'
 import { ledger } from './tradebook.ts'
 import { preview as tradePreview } from './trade-preview.ts'
@@ -154,10 +154,10 @@ let opening = connect(base, await vocabulary(base), {
   // Keeps the page-only rows, a signed-out player's settings, in this browser.
   vault: globalThis.indexedDB ? idb({ name: 'mossvale' }) : false,
 })
-// What the world grows is rows of the page's own graph, which its workers
-// read.
-keepIn(shelves(opening.client))
-useGraph(opening.client.graph)
+// Workers read generated scenery from a page graph with no store watches.
+let ground = scenery()
+keepIn(shelves(ground))
+useGraph(ground.graph)
 // The world, shops, crafting and item pictures read store designs. Start
 // asking who is here alongside the watches, then grow ground from them.
 let asking = opening.me()

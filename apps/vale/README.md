@@ -3,20 +3,19 @@
 ## Where state lives
 
 Mossvale exists to exercise yaks.app and the @yaks packages (M-41238). Its state
-lives in the page's graph, the @yaks/client graph `net.ts` keeps, and nowhere
-beside it:
+lives in page graphs:
 
-- What the store holds is read from that graph, never copied into a module's own
-  array or Map.
-- The page's own state (selection, open panels, what was generated for the page)
-  is page-only entities in the same graph (`sync: none`), the way @yaks/ux keeps
-  a component's state (M-39550).
+- What the store holds is read from the `net.ts` graph, never copied into a
+  module's own array or Map.
+- Panel navigation and selection are page-only entities in the `net.ts` graph
+  (`sync: none`), the way @yaks/ux keeps a component's state (M-39550).
 - A chunk's grown ground is `ground{voxel, ci, ck, n, layers, …}` and what
   stands in it `planted{ci, ck, props}` (ground-vocab.json), on eids derived
   from the chunk (kept.ts), as is `walls{voxel, ci, ck, walls}`, what a walker
-  bumps into there. The world workers read that ground from the page's graph
-  (@yaks/threads) and keep none between asks; terrain.ts knows only the shelves
-  it is given (`keepIn`).
+  bumps into there. The world workers read that ground from the scenery graph
+  (`kept.ts`) over @yaks/threads and keep none between asks. The scenery graph
+  has no store watches, vault, or outbox. Terrain.ts knows only the shelves it
+  is given (`keepIn`).
 - What the generator works out once is rows there too (memos.ts, kept.ts):
   `road{from, to, xs, zs, bed, river, signs}`,
   `street{level, voxel, at, cells, heights, doors, entries}`,

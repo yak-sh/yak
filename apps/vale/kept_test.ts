@@ -7,7 +7,14 @@ import { client } from '@yaks/client'
 import { remote, serve } from '@yaks/threads/graph'
 import { loadVocab } from '@yaks/vocab'
 import ground from './ground-vocab.json' with { type: 'json' }
-import { borrow, borrowMemos, fillMemos, packMemo, shelves } from './kept.ts'
+import {
+  borrow,
+  borrowMemos,
+  fillMemos,
+  packMemo,
+  scenery,
+  shelves,
+} from './kept.ts'
 import { inMemory, memos, useMemos } from './memos.ts'
 import { chunk } from './chunks.ts'
 import { seedDesigns } from './designs_fixture.ts'
@@ -252,6 +259,18 @@ test('what levels build, villages furnish and walkers bump into are rows', () =>
     }
   } finally {
     keepIn()
+    c.close()
+  }
+})
+
+test('scenery stays in memory while workers can still borrow it', async () => {
+  let c = scenery()
+  try {
+    let grown = patch(2, 3)
+    shelves(c).ground(1).put(2, 3, grown)
+    assertEquals(await borrow(c.graph, 1, 2, 3), grown)
+    assertEquals(c.wire, undefined)
+  } finally {
     c.close()
   }
 })

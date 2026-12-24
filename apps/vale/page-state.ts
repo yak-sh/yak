@@ -12,13 +12,11 @@ import { kitDocs } from '@yaks/ux'
 import { docs as gameDocs } from '@yaks/game/vocab'
 import { ux as base } from '@yaks/ux/ui'
 import { selected, selection, ux } from './ux-kit.ts'
-import ground from './ground-vocab.json' with { type: 'json' }
 
 /** Base declarations are composed once, not copied into Vale's vocabulary. */
 export let pageDocs = () => [
   ...kitDocs({ ...base, ...ux }),
   ...gameDocs,
-  ground,
 ]
 let query = (eid: string) => `.entity.eid=${JSON.stringify(eid)}`
 
