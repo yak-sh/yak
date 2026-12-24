@@ -1,3 +1,5 @@
+import { connectorOf } from '@yaks/platform/connector-roster'
+import { permit, previewing } from './newcomer.ts'
 import type { Supporting } from '@yaks/platform/support-tools'
 import { NARROW } from '../../plugins/yaks-app/guide.ts'
 import { publics, servedGuideText, what } from './preauth.ts'
@@ -20,7 +22,6 @@ import { within as observing } from '@yaks/workerd/defects'
 import { released, versionSource } from '@yaks/platform/app-release'
 import { held, importReleases } from '@yaks/platform/git-objects'
 import { step } from '@yaks/platform/funnel-step'
-import { previewing } from './newcomer.ts'
 import { start } from './used.ts'
 import { ledgerOf } from './visit.ts'
 import { installWarning } from './installed-icons.ts'
@@ -35,16 +36,7 @@ import { slots as guideSlots } from '../../plugins/yaks-app/vocab.ts'
 import type { Screening } from '@yaks/platform/screen-tools'
 import type { Loading } from '@yaks/platform/store-load-tool'
 import { storeLoadReach } from './store-load-reach.ts'
-import {
-  type Bundle,
-  type Comp,
-  type Graph,
-  mint,
-  type NamedTool,
-} from '@yaks/graph'
-import { argsOf } from '@yaks/graph/call'
-import type { Host } from '@yaks/host'
-import { facetsOf, given, used } from '@yaks/host/config'
+import { type Comp } from '@yaks/graph'
 import { line } from '@yaks/query'
 import type { Reach as Connecting } from '@yaks/connections/reach'
 import type { Reach as Serving } from '@yaks/mcp-client/space-tools'
@@ -52,7 +44,6 @@ import type { AppAt, Reach } from '@yaks/platform/tool-reach'
 import type { ReachingCommands } from '@yaks/platform/command-tools'
 import { KEPT_DAYS } from '@yaks/cloudflare/analytics-engine'
 import { system } from '@yaks/fp'
-import { aimed } from '@yaks/platform/aim'
 import type { Reach as Crediting } from '@yaks/platform/credential-tools'
 import {
   signUpload,
@@ -63,13 +54,6 @@ import { apex, url as hostUrl } from '@yaks/platform/host'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { vaulted } from '@yaks/platform/vault'
 import { refuse, text } from '@yaks/tools/arguments'
-import type { Image } from '@yaks/tools/value'
-import {
-  slotted,
-  type ToolDefinition,
-  toolsSaid,
-  validateToolInput,
-} from '@yaks/vocab/tools'
 import { attachmentBytes, attachmentStream } from './attachments.ts'
 import { operatorRecovery } from './build-door.ts'
 import { withdrew } from './withdrawn.ts'
@@ -124,14 +108,11 @@ import {
   inPreviewApp,
   inSpace,
   noApp,
-  type Out,
   ownSpace,
   reacquire,
   renew,
   retainedApp,
   seatIn,
-  type Shape,
-  type Tool,
 } from './tool.ts'
 import { acceptsOf, belowFloor, uploaded } from './uploads.ts'
 import { statsFor, statsOf, trail } from './views.ts'
@@ -379,20 +360,6 @@ export let reachOf = (
   attachment: (space, id, who) => attachmentStream(ctx.env, space, id, who),
 })
 
-// A tool's answer as the connector's own: its words, its value, and the space
-// the call was admitted to, whose news rides beside it.
-let outOf = (answer: Bundle[], space: Out['space']): Out => {
-  let [said] = answer
-  let output = said?.output as { value?: Comp; images?: Image[] } | undefined
-  return {
-    text: String((said?.content as Comp | undefined)?.body ?? ''),
-    ...output?.value ? { value: output.value } : {},
-    ...output?.images ? { images: output.images } : {},
-    ...said?.heard ? { heard: true } : {},
-    ...space ? { space } : {},
-  }
-}
-
 // tools.ts loads this file, and the release's host loads tools.ts.
 // The Workers runtime's.
 declare let HTMLRewriter: { new (): LinkRewriter }
@@ -567,111 +534,18 @@ let appWork = (ctx: Ctx, reported: AppWork['reported']): AppWork => ({
   reported,
 })
 
-type Declared = {
-  plugin: string
-  options: Record<string, unknown>
-  definition: ToolDefinition
-}
-
-// A declared tool's code, run once as the caller.
-let ran = async (
-  { plugin, options, definition }: Declared,
-  ctx: Ctx,
-  args: Comp,
-  reported: AppWork['reported'] = () => {},
-  part: 'runs' | 'recovers' = 'runs',
-): Promise<Bundle[]> => {
-  let name = definition.name!
-  let facet = await load(plugin, 'tools')
-  // The tool takes its graphs from the reach: the connector is a door over
-  // many stores and has no host or graph of its own.
-  let run = facet?.[part]?.({} as Host, {
-    ...options,
-    ...plugin == 'yak/app-tools' ? { apps: appWork(ctx, reported) } : {},
-    reach: reachOf(ctx, reported),
-  })[name]
-  if (!run) throw new Error(`${plugin} declares ${name} and ${part} nothing`)
-  return await run({
-    entity: { eid: ctx.call ?? mint() },
-    call: { args },
-    $actor: { by: ctx.person },
-  }, undefined as unknown as Graph)
-}
-
-// The published schema says nothing of arguments it does not know.
-let inputOf = ({ inputSchema }: ToolDefinition) => {
-  let { additionalProperties: _, ...input } = inputSchema as
-    & Record<string, unknown>
-    & Shape
-  return input
-}
-
-let bound = (declared: Declared): Tool => {
-  let { definition } = declared
-  let name = definition.name!
-  let inputSchema = inputOf(definition)
-  // The answer, and the space it says it worked in, else the one entered.
-  let reporting = async (
-    ctx: Ctx,
-    args: Comp,
-    part: 'runs' | 'recovers',
-  ): Promise<[Bundle[], Out['space']]> => {
-    let report: { space: Out['space'] } | undefined
-    let said = await ran(declared, ctx, args, (space) => {
-      report = { space }
-    }, part)
-    return [said, report ? report.space : ctx.entered?.space]
-  }
-  return {
-    ...definition,
-    name,
-    title: definition.title ?? name,
-    inputSchema,
-    run: async (ctx, args) => {
-      let checked = declared.plugin == 'yak/app-tools'
-        ? args
-        : validateToolInput(
-          { inputSchema },
-          args,
-          (message) => refuse('arguments', message),
-        )
-      return outOf(...await reporting(ctx, checked, 'runs'))
-    },
-    ...definition.outlasts?.recovers
-      ? {
-        recover: async (ctx: Ctx, args: Comp) => {
-          let [said, space] = await reporting(ctx, args, 'recovers')
-          return said.length ? outOf(said, space) : undefined
-        },
-      }
-      : {},
-  }
-}
-
-let declarations: Declared[] = (connector.plugins ?? []).flatMap((p) => {
-  let plugin = used(p), facets = facetsOf(p)
-  if (facets && !facets.includes('tools')) return []
-  return toolsSaid((vocabFacets[plugin]?.docs ?? []).map(aimed))
-    .map((definition) => ({
-      plugin,
-      options: given(p),
-      definition: plugin == 'yak/guide'
-        ? slotted(definition, guideSlots)
-        : definition,
-    }))
-})
-
-/** Every declared tool the connector offers beside its stores' own, but those
- * {@link connectorRows} lists. */
-export let connectorTools: Tool[] = declarations
-  .filter((d) => !d.definition.applied).map(bound)
-
-/** The declared tools that answer rows a store already holds (`applied`)
- * rather than words, bound to this caller. */
-export let connectorRows = (ctx: Ctx): NamedTool[] =>
-  declarations.filter((d) => d.definition.applied).map((d) => ({
-    ...d.definition,
-    name: d.definition.name!,
-    inputSchema: inputOf(d.definition),
-    run: (call) => ran(d, { ...ctx, call: call.entity.eid }, argsOf(call)),
-  }))
+/** The connector's declared tools: `connectorTools` bound but unguarded,
+ * `TOOLS` as they are offered, and `connectorRows` those that answer rows a
+ * store already holds. */
+export let { bound: connectorTools, tools: TOOLS, rows: connectorRows } =
+  connectorOf<Ctx>({
+    plugins: connector.plugins ?? [],
+    docs: (plugin) => vocabFacets[plugin]?.docs ?? [],
+    slots: { 'yak/guide': guideSlots },
+    tools: (plugin) => load(plugin, 'tools'),
+    lent: (plugin, ctx, reported) => ({
+      ...plugin == 'yak/app-tools' ? { apps: appWork(ctx, reported) } : {},
+      reach: reachOf(ctx, reported),
+    }),
+    permit: (ctx, name) => permit(ctx, name),
+  })

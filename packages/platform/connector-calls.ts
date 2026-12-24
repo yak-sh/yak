@@ -1,6 +1,7 @@
 // One of the platform's own tools, called for one person: the run, its answer
 // as bundles, and what is unseen in the space it worked in. A host lends the
 // caller's standing, the news, and the object that finishes a long call.
+import type { ConnectorTool } from './connector-roster.ts'
 import { fileOperation, writesFiles } from './file-operation.ts'
 import type { Bundle, Eid, Tool } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
@@ -41,18 +42,6 @@ export type Calling = {
   staged?: (call: string, stages: string) => void
 }
 
-/** A declared tool with its code bound to take the caller. */
-export type Bound<C> = Omit<ToolDefinition, 'inputSchema'> & {
-  name: string
-  title: string
-  inputSchema: object
-  run: (ctx: C, args: Record<string, unknown>) => Promise<Answer>
-  recover?: (
-    ctx: C,
-    args: Record<string, unknown>,
-  ) => Promise<Answer | undefined>
-}
-
 /** What a host lends the calls. */
 export type CallingHost<C> = {
   /** the caller's seat in a space, read again */
@@ -74,7 +63,7 @@ export type CallingHost<C> = {
    * where it runs in place */
   outlast: (
     ctx: C,
-    tool: Bound<C>,
+    tool: ConnectorTool<C>,
     args: Record<string, unknown>,
     o: {
       call?: Eid
@@ -94,9 +83,9 @@ export type Calls<C> = {
   ) => Promise<Bundle[]>
   running: (
     ctx: C,
-    t: Bound<C>,
+    t: ConnectorTool<C>,
   ) => (args: Record<string, unknown>, call?: Eid) => Promise<Bundle[]>
-  sugared: (ctx: C, t: Bound<C>) => Tool
+  sugared: (ctx: C, t: ConnectorTool<C>) => Tool
 }
 
 // Keep the declared JSON Schema whole; converting through a partial Zod
@@ -246,7 +235,8 @@ export let callsOf = <C extends Calling>(host: CallingHost<C>): Calls<C> => {
    * the space it worked in, as the connector runs it ({@link sugared}).
    */
   let running =
-    (ctx: C, t: Bound<C>) => (args: Record<string, unknown>, call?: Eid) => {
+    (ctx: C, t: ConnectorTool<C>) =>
+    (args: Record<string, unknown>, call?: Eid) => {
       let invocation = { ...ctx, ...(call ? { call } : {}) }
       let session = followsApp(t.name) ? ctx.mcpSession : undefined
       let remember = session
@@ -282,9 +272,9 @@ export let callsOf = <C extends Calling>(host: CallingHost<C>): Calls<C> => {
       return own ? ran.finally(() => staged?.(call!, own.stages())) : ran
     }
 
-  let described = new WeakMap<Bound<C>, Map<string, Description>>()
+  let described = new WeakMap<ConnectorTool<C>, Map<string, Description>>()
 
-  let said = (t: Bound<C>, env: Host): Description => {
+  let said = (t: ConnectorTool<C>, env: Host): Description => {
     let by = described.get(t) ?? new Map<string, Description>()
     described.set(t, by)
     let at = apex(env)
@@ -317,7 +307,7 @@ export let callsOf = <C extends Calling>(host: CallingHost<C>): Calls<C> => {
 
   /** One of the platform's own tools, as a graph `Tool`. The answer is the same
    * sentence it always was, worn as the one bundle that carries words. */
-  let sugared = (ctx: C, t: Bound<C>): Tool => ({
+  let sugared = (ctx: C, t: ConnectorTool<C>): Tool => ({
     ...said(t, ctx.env),
     // The runner hands a tool the call and the graph; what a platform verb reads
     // is its arguments, which the runner has already checked, and the call it is

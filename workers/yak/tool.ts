@@ -1,3 +1,5 @@
+import type { ConnectorTool } from '@yaks/platform/connector-roster'
+export { runOf, type Shape } from '@yaks/platform/connector-roster'
 import { admissionOf, type Entered } from '@yaks/platform/admission'
 export {
   admin,
@@ -11,7 +13,6 @@ export {
 export type { Entered }
 import type { Answer as Out } from '@yaks/platform/app-tools'
 export type { Out }
-import type { ToolDefinition } from '@yaks/vocab/tools'
 // What a connector tool IS, and the small kit for saying one: the shape of a
 // row, what a running tool is handed, and the three questions every row asks
 // before it does anything — which space, which app, and is this caller allowed
@@ -26,7 +27,7 @@ import type { ToolDefinition } from '@yaks/vocab/tools'
 //
 // Nothing here decides anything a caller could not decide for themselves; it
 // is the vocabulary a row is written in.
-import { type Level } from '@yaks/member'
+import type { Level } from '@yaks/member'
 import {
   appRoleStanding,
   appStore,
@@ -35,8 +36,7 @@ import {
 } from './directory.ts'
 import type { Binding } from '@yaks/platform/connected-activity'
 import type { Bundle, Comp } from '@yaks/graph'
-import { refuse, str } from '@yaks/tools/arguments'
-import { sha256 } from '@yaks/graph/sha256'
+import { str } from '@yaks/tools/arguments'
 import * as AIM from '@yaks/platform/aim'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Offered } from '@yaks/platform/purchases'
@@ -54,7 +54,7 @@ import {
   refused,
   toolTags,
 } from '@yaks/workerd/defects'
-import { type Need } from '@yaks/platform/operator-route'
+import type { Need } from '@yaks/platform/operator-route'
 
 export type Ctx = {
   env: Env
@@ -185,59 +185,6 @@ export let renew = (ctx: Ctx) => {
 
 export type Args = Record<string, unknown>
 
-/** Which run a call that outlasts its caller (outlast.ts) joins: one asked in
- * the same credential's space with the same `fields`, every argument by
- * default. A call that asks for anything else is its own run, and never hears
- * another's answer. */
-export let runOf = (
-  args: Args,
-  { who }: Pick<Ctx, 'who'>,
-  fields: unknown[] = Object.keys(args).sort().map((key) => [key, args[key]]),
-): string => sha256(JSON.stringify([who?.spaceEid ?? who?.space, ...fields]))
-
-export type Shape = {
-  type: 'object'
-  properties: Record<string, unknown>
-  required?: string[]
-  if?: Record<string, unknown>
-  then?: Record<string, unknown>
-}
-
-/** A declared tool, with its code bound to take the caller. Its schema leaves
- * out that it knows no other arguments, as it is published. */
-export type Tool = Omit<ToolDefinition, 'inputSchema'> & {
-  name: string
-  title: string
-  inputSchema: Shape
-  run: (ctx: Ctx, args: Args) => Promise<Out>
-  recover?: (ctx: Ctx, args: Args) => Promise<Out | undefined>
-}
-
-/**
- * The tool, run only for a credential that reaches the whole account when it
- * says it acts on the account (`Tool.account`). A session on a custom domain,
- * a CLI grant naming a space, and the grant a build's sandbox is lent each
- * reach one space and nothing else of the person's (T-787).
- */
-export let accounted = (tool: Tool): Tool =>
-  tool.account
-    ? {
-      ...tool,
-      run: (ctx, args) => {
-        let narrowed = ctx.who?.space
-        if (narrowed) {
-          throw refuse(
-            'access',
-            `This credential reaches ${narrowed} and no other space, and ` +
-              `${tool.name} acts on the whole account. Call it where you ` +
-              'signed in to yaks.app itself: the connector, or the browser.',
-          )
-        }
-        return tool.run(ctx, args)
-      },
-    }
-    : tool
-
 // The two arguments nearly every tool takes, so each word here is sent once
 // per tool on every listing.
 export let SPACE = str(AIM.SPACE)
@@ -288,3 +235,6 @@ export let {
     appRoleStanding(env, space, app, role, roles),
   titling: (dir, person) => titling(dir, person),
 })
+
+/** A connector tool, bound to this Worker's calls. */
+export type Tool = ConnectorTool<Ctx>
