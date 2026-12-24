@@ -493,3 +493,43 @@ test('install repairs standing versions even when the vocabulary is behind live'
     [{ title: 'original', n: null }, { title: 'original', n: 42 }],
   )
 })
+
+let versioned = () => {
+  let driver = open(':memory:')
+  driver.query(CLOCK)
+  let store = storage(driver, vocab, { history })
+  store.install()
+  return store
+}
+let committed = versioned()
+let rolledBack = versioned()
+
+test('writes across an await share one version clock', async () => {
+  let eids = ['first', 'second']
+  let clock = await committed.tx(async (tx) => {
+    tx.patch([{ entity: { eid: eids[0] }, page: { title: 'Before' } }])
+    await Promise.resolve()
+    tx.patch([{ entity: { eid: eids[1] }, page: { title: 'After' } }])
+    return tx.clock!()
+  })
+  let versions = committed.statements.versions!.of({ eids, comps: ['page'] })
+  equal(versions.map((v) => [v.from, v.value.title]).sort(), [
+    [clock, 'After'],
+    [clock, 'Before'],
+  ])
+})
+
+test('a rejected asynchronous write leaves no live row or version', async () => {
+  let eids = ['rejected']
+  await throws(
+    async () =>
+      await rolledBack.tx(async (tx) => {
+        await Promise.resolve()
+        tx.patch([{ entity: { eid: eids[0] }, page: { title: 'Rejected' } }])
+        throw new Error('rollback this write')
+      }),
+    /rollback this write/,
+  )
+  equal(rolledBack.get(eids), [])
+  equal(rolledBack.statements.versions!.of({ eids, comps: ['page'] }), [])
+})

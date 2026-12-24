@@ -432,11 +432,19 @@ export let within = <R>(
   let unit: Unit = {}
   k.units.push(unit)
   let clock = () => unit.id ??= taken(driver, k)
+  let close = () => k.units.splice(k.units.lastIndexOf(unit), 1)
+  let out: R
   try {
-    return body(clock)
-  } finally {
-    k.units.splice(k.units.lastIndexOf(unit), 1)
+    out = body(clock)
+  } catch (error) {
+    close()
+    throw error
   }
+  // SQL units stay open across an await. A driver's own transaction, such
+  // as Durable Object transactionSync, ends when the callback returns.
+  if (!driver.tx && out instanceof Promise) return out.finally(close) as R
+  close()
+  return out
 }
 
 let taken = (driver: Driver, k: Keeping): number => {
