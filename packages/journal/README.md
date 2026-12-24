@@ -34,7 +34,7 @@ unless it was imported into the journal.
 | ---------------- | ---------------------------------------------------------------- |
 | `journal_tx`     | Transaction sequence, timestamp, actor references, host and note |
 | `journal_change` | Ordered component upserts/removals, or an entity deletion        |
-| `journal_field`  | Ordered property values after each change                        |
+| `journal_field`  | Ordered property values after each change, without versions      |
 | `journal_word`   | The label of each name a row records, from the vocabulary        |
 
 A transaction's timestamp is the write's own moment, the one `created`,
@@ -440,6 +440,19 @@ let picked = merged(vocab, changes, [
 equal(picked.conflicts, [])
 equal(picked.bundles[0].page, { title: 'Branch title' })
 ```
+
+With versions on, the journal keeps no value of its own. `history`, `undo`,
+`j.wrote`, `j.seek` and `_change.value` read the versions the store lends
+(@yaks/sql `Versions`, ./told.ts): a change's value is the difference between
+the version before its transaction and the one after. So a property written to
+the value it already had is not in the change, and a component one transaction
+wrote twice tells its whole movement at the last of the two. Which transactions
+touched an entity is attribution's to say, so `history` and `undo` need both
+aspects. A write carrying several writers' work is a transaction for each, and
+`journal_tx.clock` names the one its versions carry. A filter or `.fields`
+projection on `_change.value` sees no value there: read the whole change. A
+value is erased with `purgeEntities`, since `j.scrubValue` and `j.scrubRef`
+rewrite `journal_field` rows alone.
 
 Options that name neither aspect record attribution and every value, as
 `journal_field` rows.

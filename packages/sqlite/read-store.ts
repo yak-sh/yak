@@ -19,6 +19,7 @@ import { burying } from './buried.ts'
 import { measure } from './measure.ts'
 import { bindings } from './rules.ts'
 import { branching } from './branches.ts'
+import { lasting, versions } from './lent.ts'
 import type { History } from './history.ts'
 import { bindStorage } from './shape.ts'
 import { newest } from './watch.ts'
@@ -32,6 +33,13 @@ export let storage = (
   base: BindOpts & { history?: History } = {},
 ): Store => {
   vocab = bindStorage(driver, vocab)
+  if (base.history) {
+    base = {
+      ...base,
+      versions: versions(driver, vocab, () => opts()),
+      ...base.backed ? { backed: lasting(base.backed) } : {},
+    }
+  }
   let opts = options(driver, vocab, base)
   let sql = statements(driver)
   let graves = burying(driver, vocab)
@@ -55,6 +63,7 @@ export let storage = (
       ...sql,
       atomic: (body) => unit(driver, body, 'read'),
       archetypes: true,
+      versions: base.versions,
     },
     checks: checks(driver),
     writes: writeLog(driver),

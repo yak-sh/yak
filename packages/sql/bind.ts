@@ -172,6 +172,7 @@ import {
   tagIn,
   type Tags,
 } from './derived.ts'
+import type { Versions } from './statements.ts'
 import {
   claimed,
   type Extension,
@@ -231,6 +232,8 @@ export type BindOpts = {
   /** what each backed component's eids end with in this store, which a
    * statement binds rather than spells (./derived.ts `tagIn`) */
   tags?: Tags
+  /** the versions the store keeps, which a backing's rows are filled from */
+  versions?: Versions
   extend?: Extension[]
   now?: number
   /** Unordered windows use physical owner order, not entity numbers. */

@@ -51,6 +51,8 @@ export type Names = {
   comp: (label: string) => string
   /** what a row records for a property, by its component's label and its */
   prop: (comp: string, label: string) => string
+  /** the label the store itself gives a component, by its label here */
+  kept: (label: string) => string
   /** every name a row may hold for a component: its identity and its labels */
   comps: (label: string) => string[]
   /** every name a row may hold for a property: its identity and its label */
@@ -251,6 +253,7 @@ export let names = (vocab: Vocab): Names => {
   got = {
     comp: (label) => idOf(label) ?? label,
     prop: (comp, label) => vocab.prop(comp, label)?.id ?? label,
+    kept: (label) => heldAs[label] ?? label,
     comps: (label) => unique([idOf(label), label, heldAs[label]]),
     props: (comp, label) => unique([vocab.prop(comp, label)?.id, label]),
     compLabel: (recorded) => comps[recorded] ?? recorded,

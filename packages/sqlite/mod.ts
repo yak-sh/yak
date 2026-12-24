@@ -115,6 +115,7 @@ import { exclusive, unit, unwaiting } from './unit.ts'
 import { enter } from '@yaks/graph/enter'
 import type { Branches } from '@yaks/graph/storage'
 import { branching, unborn } from './branches.ts'
+import { lasting, versions } from './lent.ts'
 import { busy } from './error.ts'
 import { options } from './reader.ts'
 import { catalog, setOf } from './catalog.ts'
@@ -701,12 +702,21 @@ export let storage = (
 }
 
 let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
+  if (base.history) {
+    base = {
+      ...base,
+      versions: versions(driver, vocab, () => opts()),
+      ...base.backed ? { backed: lasting(base.backed) } : {},
+    }
+  }
   let effective = options(driver, vocab, base)
   if (base.history) keep(driver, vocab, base.history, base.mode)
   // What a store with history adds beside its own schema, run and printed
   // with it.
   let besides = base.history ? historySchema(vocab) : []
-  let versions = besides.flatMap((s) => s.t == 'create table' ? [s.name] : [])
+  let besideTables = besides.flatMap((s) =>
+    s.t == 'create table' ? [s.name] : []
+  )
   let printed = () => {
     let own = printedOf(vocab, base.derived, !!driver.file)
     return besides.length ? sha256(`${own};history`) : own
@@ -776,7 +786,7 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
     ]
     return [
       printed(),
-      shape(driver, [...answers, ...versions, ...strays]),
+      shape(driver, [...answers, ...besideTables, ...strays]),
       ...strays,
     ]
       .join(' ')
@@ -1665,11 +1675,15 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
   return {
     ...branches ? { branches } : {},
     statements: keeping
-      ? Object.assign(statements(driver), { archetypes: true })
+      ? Object.assign(statements(driver), {
+        archetypes: true,
+        versions: base.versions,
+      })
       : base.mode
       ? {
         ...statements(driver),
         archetypes: false,
+        versions: base.versions,
         // A mode's driver is bound to another mode under the store
         // (./mode.ts).
         get mode() {

@@ -54,6 +54,9 @@ export {
   type Mode,
   type Statements,
   statements,
+  type Version,
+  type Versions,
+  type VersionsAsked,
 } from './statements.ts'
 export { backingsIn, derivedIn } from './namespace.ts'
 export * from './writes.ts'

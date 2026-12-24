@@ -1470,6 +1470,12 @@ plugin hands it (@yaks/journal's `history(options)`): `clock` takes the id of
 the transaction a unit's versions name, run by the unit's first versioned write,
 and `tip` reads the newest. So a unit writing only exempt components takes none.
 
+The store lends its versions as data, `statements.versions.of(asked)`
+(./lent.ts): each says its entity, component and value, and the transactions
+`from` and `to` it held it between, `to` being 0 while it still does. They are
+asked for by entity, by component, by the transactions they stood in, or by a
+text they hold. A history plugin reads values there rather than from the tables.
+
 A **mode** reads the past or a branch, through a driver of its own:
 `moded(driver, vocab, { history }, mode)` with `{ at }`, main as of a
 transaction, which refuses every write; or a branch from

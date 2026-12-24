@@ -24,7 +24,9 @@
  *   than one);
  * - `journal_change` — one ordered row per component that transaction patched
  *   or removed;
- * - `journal_field` — one ordered after-image per property that row wrote.
+ * - `journal_field` — one ordered after-image per property that row wrote,
+ *   where the store keeps no versions; where it does, values are read from
+ *   those (./told.ts).
  *
  * After-images only. The before-value a history read needs is rebuilt from the
  * entity's own rows in the log, a read bounded to one entity and never a table

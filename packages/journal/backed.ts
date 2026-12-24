@@ -39,6 +39,7 @@ import {
   join,
   left,
   lit,
+  oneOf,
   type Select,
   select,
   sub,
@@ -48,6 +49,7 @@ import {
 import type { Backings, Held } from '@yaks/sql'
 import type { Vocab } from '@yaks/vocab'
 import { type Names, names } from './names.ts'
+import { telling } from './told.ts'
 
 let jc = (c: string) => col(c, 'jc')
 let jf = (c: string) => col(c, 'jf')
@@ -242,6 +244,12 @@ let registry = (vocab: Vocab, derived: Derived): Backings => {
     _change: {
       about: tells('id', named),
       held: heldIn(named),
+      // A store that keeps versions holds each value there, not in a field.
+      fill: (ids, query, versions) =>
+        new Map(
+          telling(query, vocab).values(versions, oneOf(jc('id'), ids))
+            .map(([id, { value }]) => [id, value ? { value } : {}]),
+        ),
       rows: select({
         cols: [
           as(jc('id'), 'entity'),

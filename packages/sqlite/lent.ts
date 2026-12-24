@@ -1,0 +1,160 @@
+// The versions a store with history keeps (./history.ts), lent as data: what
+// each entity's component held, and the transactions it held it between. A
+// history plugin (@yaks/journal) reads its values here, and never the tables
+// they stand in.
+
+import {
+  among,
+  and,
+  array,
+  as,
+  type Backings,
+  type BindOpts,
+  col,
+  type Driver,
+  eq,
+  exists,
+  type Expr,
+  field,
+  isNull,
+  lit,
+  oneOf,
+  op,
+  or,
+  select,
+  table,
+  val,
+  type Version,
+  type Versions,
+  type VersionsAsked,
+} from '@yaks/sql'
+import type { Vocab } from '@yaks/vocab'
+import { TOMBSTONE } from '@yaks/graph/bundle'
+import { covered } from './history.ts'
+import { beside, BRANCH, FROM, SHAPES, TO } from './history-shapes.ts'
+import { versionsIn } from './read.ts'
+
+// The components these entities have held at any time, from the store's own
+// record of memberships, so a read asks only the tables that hold them.
+let worn = (driver: Driver, ids: number[]): string[] =>
+  driver.query(select({
+    distinct: true,
+    cols: [col('component')],
+    from: table(SHAPES),
+    where: and(oneOf(col('entity'), ids), eq(col(BRANCH), lit(0))),
+  })).map((r) => String(r.component))
+
+/** The versions main keeps in the store over `driver`, read with `opts` as
+ * its reads are. */
+export let versions = (
+  driver: Driver,
+  vocab: Vocab,
+  opts: () => BindOpts = () => ({}),
+): Versions => ({
+  of: ({ eids, comps, since, until, text }: VersionsAsked) => {
+    let named = (where: Expr) =>
+      driver.query(select({
+        cols: [col('id'), col('eid')],
+        from: table('entity'),
+        where,
+      })).map((r): [number, string] => [Number(r.id), String(r.eid)])
+    let names = new Map(eids ? named(among(col('eid'), array(eids))) : [])
+    if (eids && !names.size) return []
+    let ids = eids && [...names.keys()]
+    let asked = comps ?? (ids ? worn(driver, ids) : [...covered(vocab)])
+    // A component no longer kept (`journal: false`) has what was kept before;
+    // one never kept has none.
+    let found = asked.filter((c) => c != 'archetype' && covered(vocab).has(c))
+      .flatMap((comp) => {
+        let own = (name: string) => col(name, comp)
+        return versionsIn(
+          driver,
+          vocab,
+          comp,
+          beside(comp),
+          and(
+            eq(own(BRANCH), lit(0)),
+            ...ids ? [oneOf(own('entity'), ids)] : [],
+            // One that ended at `since` is what stood just before it.
+            ...since == null
+              ? []
+              : [or(eq(own(TO), lit(0)), op('>=', own(TO), val(since)))],
+            ...until == null
+              ? []
+              : [or(isNull(own(FROM)), op('<=', own(FROM), val(until)))],
+          ),
+          opts(),
+          { also: [FROM, TO], text },
+        ).map(([id, value, row]) => ({
+          id,
+          comp,
+          // A computed property is read from what stands now, never kept.
+          value: Object.fromEntries(
+            Object.entries(value).filter(([p]) =>
+              !vocab.prop(comp, p)?.computed
+            ),
+          ),
+          from: row[FROM] == null ? null : Number(row[FROM]),
+          to: Number(row[TO]),
+        }))
+      })
+    let lost = [...new Set(found.map((v) => v.id))].filter((i) => !names.has(i))
+    if (lost.length) {
+      for (let [id, eid] of named(oneOf(col('id'), lost))) names.set(id, eid)
+    }
+    return found
+      .sort((a, b) => (a.from ?? 0) - (b.from ?? 0))
+      .map(({ id, ...v }): Version => ({ eid: names.get(id)!, ...v }))
+  },
+})
+
+// Each registry's own over versions, made once, so stores sharing a registry
+// go on sharing every statement compiled through it.
+let told = new WeakMap<Backings, Backings>()
+
+/** `backed` with each history telling what an entity last held (`held`) from
+ * the versions: a component's open one, or the one its entity's deletion
+ * ended. */
+export let lasting = (backed: Backings): Backings => {
+  let made = told.get(backed)
+  if (made) return made
+  made = Object.fromEntries(
+    Object.entries(backed).map(([name, b]) => [
+      name,
+      b.held
+        ? {
+          ...b,
+          held: (comp, props) => {
+            let v = (c: string) => col(c, '__v'),
+              t = (c: string) => col(c, '__t')
+            return select({
+              cols: [
+                as(v('entity'), 'entity'),
+                ...props.map((p) => as(v(field(p.name)), p.as)),
+              ],
+              from: table(beside(comp), '__v'),
+              where: and(
+                eq(v(BRANCH), lit(0)),
+                or(
+                  eq(v(TO), lit(0)),
+                  exists(select({
+                    cols: [lit(1)],
+                    from: table(beside(TOMBSTONE), '__t'),
+                    where: and(
+                      eq(t('entity'), v('entity')),
+                      eq(t(BRANCH), lit(0)),
+                      eq(t(TO), lit(0)),
+                      eq(t(FROM), v(TO)),
+                    ),
+                  })),
+                ),
+              ),
+            })
+          },
+        }
+        : b,
+    ]),
+  )
+  told.set(backed, made)
+  return made
+}

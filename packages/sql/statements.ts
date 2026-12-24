@@ -41,6 +41,8 @@ export type Statements = {
   /** What this connection reads, where it is not main as it stands: main as
    * of a transaction, or a branch, whose writes reach no other host. */
   mode?: Mode
+  /** The versions the store keeps, where it keeps history. */
+  versions?: Versions
 }
 
 /** What a store keeps history with, as statements its history plugin hands
@@ -48,6 +50,33 @@ export type Statements = {
  * transaction a unit's versions name, and `tip` reads the newest one's; each
  * answers it as `id`. */
 export type History = { clock: Stmt; tip: Stmt }
+
+/** One version of an entity's component: what it held from transaction `from`
+ * (null where it held it before history began) until `to`, 0 while it holds it
+ * still. An entity lies deleted while its `tombstone` has an open version. */
+export type Version = {
+  eid: string
+  comp: string
+  value: Record<string, unknown>
+  from: number | null
+  to: number
+}
+
+/** Which versions are asked for: of these entities, of these components, that
+ * stood at any time from just before transaction `since` through `until`, or
+ * holding `text` in a value. Each left out narrows nothing. */
+export type VersionsAsked = {
+  eids?: string[]
+  comps?: string[]
+  since?: number
+  until?: number
+  text?: string
+}
+
+/** The versions a store with history keeps of main's components, oldest
+ * first, read as the components are. One declared `journal: false` has only
+ * those kept before it was. */
+export type Versions = { of: (asked: VersionsAsked) => Version[] }
 
 /** What a connection to a store with history reads: main as of a
  * transaction, or a branch, which reads main as it stood at its fork under

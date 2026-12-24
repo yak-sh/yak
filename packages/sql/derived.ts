@@ -46,6 +46,9 @@ import {
   when,
 } from './ast.ts'
 import { type Tag, tagOf } from './sqlite.ts'
+import type { Stmt } from './ast.ts'
+import type { Row } from './driver.ts'
+import type { Versions } from './statements.ts'
 
 // A stored archetype proves physical presence, not membership after a component
 // mask. Expressions using that shortcut can select their ordinary table reads.
@@ -331,6 +334,14 @@ export type Backing = {
    * row; its selector finds them through an index instead, as
    * {@link DerivedProp.select} does for a derived property. */
   select?: Record<string, (values: Expr[]) => Select>
+  /** What these rows hold that only the store's versions can say, by row id,
+   * laid over each row as it is gathered. Asked of a store that keeps
+   * versions; a filter or projection reads `rows` alone. */
+  fill?: (
+    ids: number[],
+    query: (s: Stmt) => Row[],
+    versions: Versions,
+  ) => Map<number, Record<string, unknown>>
 }
 
 /** A property a history is asked to tell (`Backing.held`): its name, the

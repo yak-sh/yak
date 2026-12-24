@@ -355,7 +355,7 @@ test('a value can be sought and scrubbed in place', () => {
     'title',
     'hunter2',
   ])
-  f.j.scrubValue(hit.field, JSON.stringify('—'))
+  f.j.scrubValue(hit.field!, JSON.stringify('—'))
   assertEquals(f.j.seek('hunter2'), [])
   assertEquals(f.j.history('p1')[0].deltas.at(-1)?.after, '—')
 })

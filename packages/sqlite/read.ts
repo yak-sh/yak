@@ -57,6 +57,7 @@ import {
   lit,
   oneOf,
   op,
+  or,
   pinned,
   type Query as Sub,
   type Raw,
@@ -386,29 +387,68 @@ let named = (
  * (./history.ts) does, so any version reads as the live row it was.
  */
 export let valuesOf = (
+  ...[driver, vocab, comp, name, where, opts]: Reading
+): [number, Comp][] =>
+  versionsIn(driver, vocab, comp, name, where, opts)
+    .map(([id, value]) => [id, value])
+
+type Reading = [
   driver: Driver,
   vocab: Vocab,
   comp: string,
   name: string,
   where: Expr,
-  opts: BindOpts = {},
-): [number, Comp][] => {
+  opts?: BindOpts,
+]
+
+/** The same rows, each with the table's columns named in `also` beside its
+ * value, and only those holding `text` in a property where it is given. */
+export let versionsIn = (
+  ...[driver, vocab, comp, name, where, opts = {}, { also = [], text } = {}]: [
+    ...Required<Reading>,
+    { also?: string[]; text?: string }?,
+  ] | Reading
+): [number, Comp, Row][] => {
   let p = project(vocab, comp, opts.derived, opts.backed, opts.tags, true)
+  // A JSON property holds the text as JSON writes it.
+  let holds = text == null ? [] : [or(
+    ...p.sel.flatMap((e) => {
+      if (e.t != 'as' && e.t != 'col' || p.refs?.includes(e.name)) return []
+      let said = vocab.prop(comp, e.name)?.scalar == 'jsonb'
+        ? JSON.stringify(text).slice(1, -1)
+        : text
+      let from = e.t == 'as' ? e.e : e
+      return [op('>', fn('instr', from, val(said)), lit(0))]
+    }),
+    lit(false),
+  )]
   let rows = driver.query(select({
     with: tagging(p, opts.tags),
-    cols: [as(col('entity', comp), '@id'), ...p.sel],
+    cols: [
+      as(col('entity', comp), '@id'),
+      ...also.map((c) => as(col(c, comp), `@${c}`)),
+      ...p.sel,
+    ],
     from: table(name, comp),
     joins: p.joins,
-    where,
+    where: and(where, ...holds),
   }))
   let names = naming(
     driver,
     rows.flatMap((r) => p.refs?.map((x) => r[x]) ?? []),
   )
-  return rows.map(({ '@id': id, ...value }) => [
-    Number(id),
-    decoded(vocab, comp, named(value, p.refs, names)) as Comp,
-  ])
+  return rows.map(({ '@id': id, ...row }) => {
+    let beside: Row = {}
+    for (let c of also) {
+      beside[c] = row[`@${c}`]
+      delete row[`@${c}`]
+    }
+    return [
+      Number(id),
+      decoded(vocab, comp, named(row, p.refs, names)) as Comp,
+      beside,
+    ]
+  })
 }
 
 /** Whole components keyed by identity, for reads that select one version. */
@@ -1363,15 +1403,30 @@ let backedGet = (
     let p: Projection = asked
       ? project(vocab, comp, opts.derived, opts.backed, opts.tags)
       : { sel: [], joins: [] }
-    return driver.query(select({
+    let rows = driver.query(select({
       with: tagging(p, opts.tags),
       cols: [as(col('entity', comp), '@id'), ...p.sel],
       from: from(b.rows, comp),
       joins: p.joins,
       where: oneOf(col('entity', comp), ids),
-    })).map(({ '@id': id, ...value }): Bundle => ({
+    }))
+    let filled = asked && rows.length && opts.versions
+      ? b.fill?.(
+        rows.map((r) => Number(r['@id'])),
+        (s) => driver.query(s),
+        opts.versions,
+      )
+      : undefined
+    return rows.map(({ '@id': id, ...value }): Bundle => ({
       entity: { eid: eidOf(tag, Number(id)) },
-      ...asked ? { [comp]: decoded(vocab, comp, value) as Comp } : {},
+      ...asked
+        ? {
+          [comp]: {
+            ...decoded(vocab, comp, value),
+            ...filled?.get(Number(id)),
+          } as Comp,
+        }
+        : {},
     }))
   })
 

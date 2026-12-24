@@ -76,11 +76,13 @@ import {
   sub,
   table,
   val,
+  type Versions,
 } from '@yaks/sql'
 import type { Batch, Delta, Entry, Patch } from './batch.ts'
 import { dec, enc } from './value.ts'
 import { heldNow } from './held.ts'
 import { names, words, wordTable } from './names.ts'
+import { telling } from './told.ts'
 
 /** A statement, run for its rows: the whole of what the caller has to supply.
  * A write goes through it too — `insert … returning id` returns a row. */
@@ -109,8 +111,9 @@ export type Cas = {
  * content-addressed.
  */
 export type Hit = {
-  /** the row's own id — what a redaction names to rewrite it */
-  field: number
+  /** the row's own id, what a redaction names to rewrite it; none for a value
+   * the store's versions hold, which `purgeEntities` erases */
+  field?: number
   /** the entity the value was written about */
   target: Eid | null
   /** the component and property it belongs to */
@@ -142,6 +145,9 @@ export type LogOpts = {
    * read back through its `text`, so history and undo hold what a reader of
    * the graph sees and what a writer writes */
   derived?: Derived
+  /** the versions the store keeps, asked at each read. A log given them reads
+   * every value there (./told.ts), and none from `journal_field`. */
+  versions?: () => Versions | undefined
   /** who this log writes as: the one host (a graph opened by one process or
    * thread) whose transactions it records, so history can tell one host's
    * from another's. Default: a fresh id, one per log. */
@@ -216,6 +222,9 @@ let tables = (spine: string): Stmt[] => {
       text('host'),
       // the branch it wrote to, where it wrote to one (@yaks/sqlite `moded`)
       { name: 'branch', type: 'integer' },
+      // the transaction its versions name, where that is another writer's of
+      // the same write (./told.ts)
+      { name: 'clock', type: 'integer' },
     ]),
     created('journal_change', [
       id,
@@ -276,6 +285,9 @@ export type Recording = {
   values?: boolean
   /** the branch the transaction wrote to, where it wrote to one */
   branch?: number
+  /** the transaction the store's versions of this write name, where that is
+   * another writer's */
+  clock?: number
 }
 
 /** The log bound to one store: the writer, and the questions a journal is kept
@@ -502,15 +514,23 @@ export let log = (opts: LogOpts): Log => {
     return out
   }
 
+  let tells = telling(rows, opts.vocab, {
+    table: spine,
+    id: idCol,
+    eid: eidCol,
+  })
+
   /** One transaction's operations, whole or cut to one entity, in applied
    * order. */
-  let patches = (seq: number, target?: Eid): Patch[] =>
-    rebuild(rows(changes(
-      target == null
-        ? eq(jc('tx'), val(seq))
-        : and(eq(jc('tx'), val(seq)), eq(col(eidCol, 'e'), val(target))),
-      [jc('ordinal')],
-    )))
+  let patches = (seq: number, target?: Eid): Patch[] => {
+    let where = target == null
+      ? eq(jc('tx'), val(seq))
+      : and(eq(jc('tx'), val(seq)), eq(jc('entity'), idOf(target)))
+    let versions = opts.versions?.()
+    return versions
+      ? tells.patches(versions, where)
+      : rebuild(rows(changes(where, [jc('ordinal')])))
+  }
 
   let entryOf = (r: Row, target?: Eid): Entry => ({
     seq: num(r.id),
@@ -545,6 +565,7 @@ export let log = (opts: LogOpts): Log => {
       trace: val(meta.note ?? null),
       host: val(host),
       ...record.branch == null ? {} : { branch: val(record.branch) },
+      ...record.clock == null ? {} : { clock: val(record.clock) },
     }
     let seq = record.seq ?? num(
       one({
@@ -691,16 +712,27 @@ export let log = (opts: LogOpts): Log => {
     }
     if (value == null) delete past.state[comp]
     else {
-      past.state[comp] = { ...past.state[comp], ...value }
+      let next = { ...past.state[comp], ...value }
+      // A version holds no cleared property; a log of fields names it null.
+      past.state[comp] = opts.versions?.()
+        ? Object.fromEntries(Object.entries(next).filter(([, v]) => v != null))
+        : next
       past.dead = false
     }
     return past
   }
-  let past = (target: Eid, seq: number): Past =>
-    rebuild(rows(changes(
+  let past = (target: Eid, seq: number): Past => {
+    let versions = opts.versions?.()
+    if (versions) {
+      let { [TOMBSTONE]: grave, ...state } = tells.before(versions, target, seq)
+      // A component no longer kept leaves its last version open past a death.
+      return { state: grave ? {} : state, dead: !!grave }
+    }
+    return rebuild(rows(changes(
       and(eq(jc('entity'), idOf(target)), lt(jc('tx'), val(seq))),
       [jc('tx'), jc('ordinal')],
     ))).reduce(remember, { state: {}, dead: false })
+  }
 
   /** One entity's components as of just before `seq`, rebuilt from its own
    * rows in the log. */
@@ -894,8 +926,14 @@ export let log = (opts: LogOpts): Log => {
   let wrote = (
     comp: string,
     prop: string,
-  ): { target: Eid; value: unknown; seq: number }[] =>
-    rows(select({
+  ): { target: Eid; value: unknown; seq: number }[] => {
+    let versions = opts.versions?.()
+    if (versions) {
+      return tells.writes(versions, { comps: [comp] })
+        .filter((w) => w.prop == prop)
+        .map(({ target, value, seq }) => ({ target, value, seq }))
+    }
+    return rows(select({
       cols: [
         as(eidOf(jc('entity')), 'target'),
         as(jf('value'), 'value'),
@@ -917,6 +955,7 @@ export let log = (opts: LogOpts): Log => {
         seq: num(r.seq),
       }]
     )
+  }
 
   /** The highest seq the log holds, or 0 — the cursor a reader starts from. */
   let tip = (): number =>
@@ -954,6 +993,8 @@ export let log = (opts: LogOpts): Log => {
    * caller's policy, not the log's.
    */
   let seek = (text: string): Hit[] => {
+    let versions = opts.versions?.()
+    if (versions) return tells.seek(versions, text)
     let encoded = JSON.stringify(text).slice(1, -1)
     let within = (e: Expr, s: string) => gt(fn('instr', e, val(s)), lit(0))
     return rows(select({
@@ -1292,14 +1333,17 @@ export let journal = (
         let at = context?.now?.() ?? new Date().toISOString()
         // Where the store keeps versions, the transaction its versions name
         // is the first writer's: the batch's own (@yaks/graph `writers`).
+        // Another writer's names it as its `clock`.
         let first = true
         for (let { actor, applied } of by.values()) {
-          let seq = first && tx.clock ? tx.clock() : undefined
+          let taken = tx.clock?.()
+          let seq = first ? taken : undefined
+          let clock = first ? undefined : taken
           first = false
           n.write(
             { at, by: actor.by ?? null, via: actor.via ?? null },
             applied,
-            { ...opts.record, seq },
+            { ...opts.record, seq, clock },
           )
         }
         return bundles.map((b) => {
