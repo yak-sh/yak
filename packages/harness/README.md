@@ -1289,12 +1289,14 @@ nor a kind, the request uses the project's configuration or the
 
 The runner picks a model in that tier from the Claude and Codex subscriptions
 using their recent plan readings. Automatic requests require verified room under
-weekly pace and disabled overage. The request records its tier and each ask
-records the selected model and account. If no subscription qualifies, a turn the
-runner takes waits, unasked, and looks again each minute until one does; a turn
-taken outside the runner reports `subscription_capacity`. Design uses Claude,
-with Opus available when the Fable allowance is spent and the account still
-qualifies.
+weekly pace. Claude also requires verified disabled overage. Codex uses its
+included allowance before drawing on credits; the router checks each active
+window reported by Codex and stops at the limit. The request records its tier
+and each ask records the selected model and account. If no subscription
+qualifies, a turn the runner takes waits, unasked, and looks again each minute
+until one does; a turn taken outside the runner reports `subscription_capacity`.
+Design uses Claude, with Opus available when the Fable allowance is spent and
+the account still qualifies.
 
 An explicit `--model` can be paired with `--provider`. A model named alone is
 asked wherever it is served. Graph profiles that configure a named model or
@@ -1347,12 +1349,12 @@ limits which plans take each kind of work. Frontier design uses Fable and can
 use strong Claude when its Fable cap is exhausted.
 
 The harness checks every ask against recent readings for the selected account
-and requires known paid overage to be disabled. A turn with no eligible
-subscription waits for one before model submission, as the same step, so a
-helper or lander started while every plan is spent starts once one has room;
-outside the runner it ends with `refusal{code: "subscription_capacity"}`. A
-provider quota refusal ends the turn. These turns use neither the interactive
-default nor a separate compaction model.
+and does not route work to spent windows. A turn with no eligible subscription
+waits for one before model submission, as the same step, so a helper or lander
+started while every plan is spent starts once one has room; outside the runner
+it ends with `refusal{code: "subscription_capacity"}`. A provider quota refusal
+ends the turn. These turns use neither the interactive default nor a separate
+compaction model.
 
 A session started on a person's comment (@yaks/session
 [A comment starts a session](../session/README.md#a-comment-starts-a-session))

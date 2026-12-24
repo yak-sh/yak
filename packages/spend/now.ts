@@ -5,7 +5,8 @@
  *
  * @module
  */
-import type { Bundle, Graph } from '@yaks/graph'
+import type { Bundle, Comp, Graph } from '@yaks/graph'
+import { identityEid } from '@yaks/graph/identity'
 import { accountHome, type Runner } from '@yaks/model'
 import { GRADES, type Reading } from '@yaks/model/route'
 import { env } from '@yaks/process/env'
@@ -59,7 +60,12 @@ export let planned = async (
         usage,
         login,
       )
-      return { tier, why: String(to.using?.why ?? to.spent) }
+      return {
+        tier,
+        why: String(to.using?.why ?? to.spent),
+        account: to.using?.account,
+        skipped: to.skipped,
+      }
     })),
   ])
   // The newest reading of an account's window, where that window still runs.
@@ -75,8 +81,18 @@ export let planned = async (
       let eid = b.entity.eid
       let week = read(eid, 10080), hours = read(eid, 300)
       let lost = burn.find((x) => x.account == eid)
+      let reasons = new Map<string, string[]>()
+      for (let { tier, account, skipped } of next) {
+        if (account == eid) continue
+        let why = skipped?.find((x) => x.account == eid)?.why ??
+          'no eligible model for this tier and work'
+        reasons.set(why, [...reasons.get(why) ?? [], tier])
+      }
       return {
         name: nameOf(b),
+        codex:
+          (b.account as Comp).provider == identityEid('provider', ['codex']),
+        skipped: [...reasons].map(([why, tiers]) => ({ tiers, why })),
         week: week?.used,
         ends: week?.resets,
         hours: hours?.used,
@@ -86,7 +102,7 @@ export let planned = async (
         ...lost ? { losing: losing(lost, now) } : {},
       }
     }),
-    next,
+    next: next.map(({ tier, why }) => ({ tier, why })),
     ...queue
       ? {
         ready: queue.length,

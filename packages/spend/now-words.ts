@@ -14,6 +14,9 @@ export type AccountNow = {
   /** percent of the five hours used, and when they reset */
   hours?: number
   hoursEnd?: string
+  codex?: boolean
+  /** Why the router skipped this account, grouped by tiers with the same reason. */
+  skipped?: { tiers: string[]; why: string }[]
   /** when each held reset expires */
   resets: string[]
   /** sessions at work on it */
@@ -67,6 +70,9 @@ export let until = (at: string, now: number): string => {
  *   '.claude: 20% of the week used, resets in 5h; 7% of five hours used, resets in 2h; no reset held; 2 at work')
  * equal(accountLine({ name: 'codex', resets: ['2026-11-14T09:00:00Z'], running: 0 }, now),
  *   'codex: week not read; five hours not read; holds 1 reset, expiring in 9h; 0 at work')
+ * equal(accountLine({ name: '.codex', codex: true, week: 80, resets: [], running: 0,
+ *   skipped: [{ tiers: ['small', 'mid'], why: '18 points over its weekly pace' }] }, now),
+ *   '.codex: 80% of the week used; no active five-hour window reported; no reset held; 0 at work; skipped small/mid: 18 points over its weekly pace')
  * ```
  */
 export let accountLine = (a: AccountNow, now: number): string => {
@@ -83,9 +89,14 @@ export let accountLine = (a: AccountNow, now: number): string => {
   return `${a.name}: ${
     [
       window('week', a.week, a.ends),
-      window('five hours', a.hours, a.hoursEnd),
+      a.hours == null && a.week != null && a.codex
+        ? 'no active five-hour window reported'
+        : window('five hours', a.hours, a.hoursEnd),
       held,
       `${a.running} at work`,
+      ...(a.skipped ?? []).map(({ tiers, why }) =>
+        `skipped ${tiers.join('/')}: ${why}`
+      ),
     ].join('; ')
   }`
 }

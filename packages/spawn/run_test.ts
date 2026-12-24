@@ -219,13 +219,13 @@ test('a grade-only request launches on its selected subscription, and later refu
   let account = accountEid(home)
   let at = new Date(ACCOUNT_TIME - 60_000).toISOString()
   let resets = new Date(ACCOUNT_TIME + 48 * 3_600_000).toISOString()
-  let meter = (overage: boolean) =>
+  let meter = (used: number) =>
     limitRows([{
       provider: 'codex',
       account,
       window: 10080,
-      used: 20,
-      overage,
+      used,
+      overage: true,
       resets,
     }], at)
   let input = (session: string, eid: string): Bundle[] => [
@@ -245,7 +245,7 @@ test('a grade-only request launches on its selected subscription, and later refu
     { entity: { eid: model }, model: { name: 'sol', grade: 'strong' } },
     { ...link(provider, 'serves', model), serves: { name: 'sol' } },
     { entity: { eid: account }, account: { home, provider, offered: true } },
-    ...meter(false),
+    ...meter(20),
     ...input('S1', 'E1'),
   ], { trusted: true })
   let dir = Deno.makeTempDirSync({ prefix: 'spawn-' })
@@ -281,7 +281,7 @@ test('a grade-only request launches on its selected subscription, and later refu
       model,
       account,
     }
-    await g.apply([...blocked, ...meter(true)], { trusted: true })
+    await g.apply([...blocked, ...meter(100)], { trusted: true })
     assertEquals(await start(g, 'S2', options), null)
     assertEquals(launched.started.length, 1)
     let stopped = (await entries(g)).find((b) =>

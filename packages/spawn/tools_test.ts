@@ -362,7 +362,7 @@ test('spawns skip spent windows and refuse exhausted choices before claiming the
           window,
           at,
           resets: resets(window == 300 ? 2 : 48),
-          overage: false,
+          overage: provider == codex,
           overage_at: at,
         },
       },
@@ -389,7 +389,7 @@ test('spawns skip spent windows and refuse exhausted choices before claiming the
   let session = String(comp(claimed, 'claim')?.session)
   let [request] = await g.read(line`.entry.session=${session} .using *`)
   assertEquals(comp(request, 'using')?.account, accountEid('/u/.codex'))
-  await g.apply([{ entity: { eid: meters[2] }, rate_limit: { overage: true } }])
+  await g.apply([{ entity: { eid: meters[2] }, rate_limit: { used: 100 } }])
   await assertRejects(
     () => spawn({ task: other }),
     Error,

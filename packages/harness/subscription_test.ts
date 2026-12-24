@@ -143,7 +143,7 @@ test('a scheduled native turn selects a measured subscription, over pace when no
         account: { provider: provider(name), home, offered: true },
       })),
       ...metered('claude', 100, false),
-      ...metered('codex', 10, true),
+      ...metered('codex', 100, true),
     ])
     // With none, the turn waits for one, unasked and unrefused.
     let waits = await fire('strong', 'code')
@@ -158,7 +158,7 @@ test('a scheduled native turn selects a measured subscription, over pace when no
     await fire('strong', 'code', true)
     equal(asked, [`${claudeHome}/opus`])
 
-    await write(metered('codex', 10, false))
+    await write(metered('codex', 10, true))
     let routed = (await fire('strong', 'code')).find((e) => e.ask)
     equal((routed?.using as Comp)?.account, accountEid(codexHome))
     equal(asked.at(-1), `${codexHome}/sol`)

@@ -490,12 +490,22 @@ let newestOf = (
     r.account == account && r.window == window && !r.model == !capped
   ).sort((x, y) => (y.at ?? '').localeCompare(x.at ?? ''))[0]
 
+// An account can report windows other than the week and five hours.
+let windowsOf = (readings: Reading[], account: Eid) => {
+  let own = readings.filter((r) =>
+    r.account == account && !r.model && r.window > 0
+  )
+  return [...new Set(own.map((r) => r.window))].map((w) =>
+    newestOf(own, account, w)
+  )
+}
+
 // Whether a reading is of a window its account has spent: its five hours
 // nearly used, or its week used up, however far under pace a Fable reset
 // would put it.
 let spends = (r: Reading, now: number) =>
   !(r.resets && Date.parse(r.resets) <= now) &&
-  r.used >= (r.window == WEEK ? 100 : FULL)
+  r.used >= (r.window == HOURS ? FULL : 100)
 
 /** Use an account is about to lose: the points `unused`, when they are lost,
  * and whether that is a held `reset` expiring rather than its week ending.
@@ -605,6 +615,73 @@ const CHEAPEST: Partial<Record<string, SubscriptionOffer['runner']>> = {
   small: 'codex',
 }
 
+type SubscriptionAsked = {
+  offers: SubscriptionOffer[]
+  accounts: SubscriptionAccount[]
+  readings: Reading[]
+  grade: string
+  work: Work
+  now: number
+  realtime?: boolean
+  held?: { model: Eid; account: Eid }
+  continuing?: boolean
+}
+
+type SubscriptionChoice = Routed & { account: Eid; under: number }
+
+let starts = (r: Reading) => Date.parse(r.resets!) - r.window * 60_000
+let fresh = (at: number, start: number, now: number) =>
+  at >= start && at <= now + LATE && now - at < HOURS * 60_000
+
+// A reading of the window now running, however old.
+let running = (r: Reading | undefined, now: number): r is Reading => {
+  if (!r || !Number.isFinite(r.used) || r.used < 0 || r.used > 100) {
+    return false
+  }
+  let at = Date.parse(r.at ?? '')
+  return Date.parse(r.resets ?? '') > now && at >= starts(r) &&
+    at <= now + LATE
+}
+
+let current = (r: Reading | undefined, now: number): r is Reading =>
+  running(r, now) && fresh(Date.parse(r.at!), starts(r), now)
+
+let capacity = (
+  a: SubscriptionAccount,
+  route: SubscriptionOffer,
+  own: Reading[],
+  now: number,
+) => {
+  let week = newestOf(own, a.account, WEEK)
+  let windows = windowsOf(own, a.account).filter((r) =>
+    !(Date.parse(r.resets ?? '') <= now)
+  )
+  let spent = windows.find((r) => spends(r, now))
+  if (spent) {
+    return `${Math.round(spent.used)}% of its ${
+      span(spent.window)
+    } used (at the routing limit)`
+  }
+  if (!current(week, now)) return 'no current weekly reading'
+  if (inReserve(a, week.used, now)) {
+    return 'leaving the operator’s weekly reserve'
+  }
+  let unread = windows.find((r): boolean => !current(r, now))
+  if (unread) return `no current reading for its ${span(unread.window)} window`
+  // Codex reports a credit balance, not an overage setting. It spends the
+  // included windows first; the same window checks apply even with credits.
+  if (route.runner == 'codex') return week
+  let [overage] = own.filter((r) =>
+    !r.model && r.window == WEEK &&
+    fresh(Date.parse(r.overage_at ?? ''), starts(week), now)
+  ).sort((a, b) => (b.overage_at ?? '').localeCompare(a.overage_at ?? ''))
+  return overage?.overage === false
+    ? week
+    : overage?.overage === true
+    ? 'paid overage is enabled'
+    : 'paid overage is not verified off'
+}
+
 /**
  * Route automatic work on current, measured subscription capacity: the
  * account furthest under its weekly pace, a `last` one only after the rest;
@@ -614,8 +691,9 @@ const CHEAPEST: Partial<Record<string, SubscriptionOffer['runner']>> = {
  * Work nobody is waiting on waits while every account is over pace; only
  * `realtime` work (a person waiting: support, feedback, an outage) then takes
  * the one with the most room that spends no money, never a `paced` one. An
- * account spends money once its week is used up, its five hours are nearly
- * used, or it has turned on overage; none of those is ever chosen. Pace only
+ * account at its weekly limit or near its five-hour limit is never chosen.
+ * Claude must have paid overage disabled; Codex may hold a credit balance,
+ * but only verified room in its included windows counts. Pace only
  * decides where work starts: a request `continuing` on the model and account
  * an earlier step was `held` on may tip a few points over pace to finish
  * there, never on a `paced` account. New work on a held session (a fork, a
@@ -726,7 +804,12 @@ const CHEAPEST: Partial<Record<string, SubscriptionOffer['runner']>> = {
  * equal([mine(20), mine(90)], ['a', 'b'])
  * ```
  */
-export let subscriptionRoute = ({
+export let subscriptionRoute = (
+  asked: SubscriptionAsked,
+): SubscriptionChoice | undefined => subscriptionDecision(asked).chosen
+
+/** The subscription choice and the reason each other account was skipped. */
+export let subscriptionDecision = ({
   offers,
   accounts,
   readings,
@@ -736,31 +819,10 @@ export let subscriptionRoute = ({
   realtime,
   held,
   continuing,
-}: {
-  offers: SubscriptionOffer[]
-  accounts: SubscriptionAccount[]
-  readings: Reading[]
-  grade: string
-  work: Work
-  now: number
-  realtime?: boolean
-  held?: { model: Eid; account: Eid }
-  continuing?: boolean
-}): (Routed & { account: Eid; under: number }) | undefined => {
-  let fresh = (at: number, start: number) =>
-    at >= start && at <= now + LATE && now - at < HOURS * 60_000
-  let starts = (r: Reading) => Date.parse(r.resets!) - r.window * 60_000
-  // A reading of the window now running, however old.
-  let running = (r: Reading | undefined): r is Reading => {
-    if (!r || !Number.isFinite(r.used) || r.used < 0 || r.used > 100) {
-      return false
-    }
-    let at = Date.parse(r.at ?? '')
-    return Date.parse(r.resets ?? '') > now && at >= starts(r) &&
-      at <= now + LATE
-  }
-  let current = (r: Reading | undefined): r is Reading =>
-    running(r) && fresh(Date.parse(r.at!), starts(r))
+}: SubscriptionAsked): {
+  chosen?: SubscriptionChoice
+  skipped: { account: Eid; why: string }[]
+} => {
   let allowed = offers.filter((o) => SUBSCRIPTIONS[work].includes(o.runner))
   // A tier whose every model refuses the work would never start: it runs on
   // the work's own tier (an auditor's small helper).
@@ -770,36 +832,25 @@ export let subscriptionRoute = ({
     allowed.filter((o) => o.runner == 'claude' && o.grade == 'frontier')
       .map((o) => o.model),
   )
+  let skipped = new Map<Eid, string>()
+  let skip = (a: SubscriptionAccount, why: string, capped: boolean) => {
+    if (!capped || !skipped.has(a.account)) skipped.set(a.account, why)
+    return []
+  }
   let pick = (grade: string, capped = false) => {
     let routes = newest(allowed, grade, work)
     return routes.flatMap((route) =>
       accounts.flatMap((a) => {
         if (a.plan != route.plan) return []
-        let own = readings.filter((r) => r.provider == a.plan)
-        let week = newestOf(own, a.account, WEEK)
-        let hours = newestOf(own, a.account, HOURS)
-        if (
-          !current(week) || spends(week, now) || inReserve(a, week.used, now)
-        ) return []
-        let overage = own.filter((r) =>
-          r.account == a.account && r.window == WEEK && !r.model &&
-          fresh(Date.parse(r.overage_at ?? ''), starts(week))
-        ).sort((a, b) =>
-          (b.overage_at ?? '').localeCompare(a.overage_at ?? '')
-        )[0]
-        if (overage?.overage !== false) return []
-        if (
-          hours && !(Date.parse(hours.resets ?? '') <= now) &&
-          (!current(hours) || spends(hours, now))
-        ) {
-          return []
-        }
+        let own = readings.filter((r) =>
+          r.provider == a.plan && r.account == a.account
+        )
+        let week = capacity(a, route, own, now)
+        if (typeof week == 'string') return skip(a, week, capped)
         let claude = route.runner == 'claude'
         let cap = claude
           ? newestOf(
-            own.filter((r) =>
-              r.model && frontier.has(r.model)
-            ),
+            own.filter((r) => r.model && frontier.has(r.model)),
             a.account,
             WEEK,
             true,
@@ -808,9 +859,15 @@ export let subscriptionRoute = ({
         // Only a run reads a cap once its account's CLI sign-in has expired,
         // so a cap reading holds until its window resets, and is unused after.
         let reset = !!cap?.resets && Date.parse(cap.resets) <= now
-        let fable = reset ? 0 : running(cap) ? cap.used : undefined
+        let fable = reset ? 0 : running(cap, now) ? cap.used : undefined
         if (claude && grade == 'frontier' && !(fable != null && fable < 100)) {
-          return []
+          return skip(
+            a,
+            fable == 100
+              ? 'Fable’s weekly cap is spent'
+              : 'no current Fable cap reading',
+            capped,
+          )
         }
         if (capped && !(claude && fable == 100)) {
           return []
@@ -851,22 +908,42 @@ export let subscriptionRoute = ({
     )
   let chosen = kept ?? paced(routes) ?? paced(capped) ??
     (realtime ? room(routes) ?? room(capped) : undefined)
-  if (!chosen) return
+  let passed = accounts.filter((a) => a.account != chosen?.a.account).map(
+    (a) => {
+      let eligible = [...routes, ...capped].find((r) =>
+        r.a.account == a.account
+      )
+      let why = !eligible
+        ? skipped.get(a.account) ?? 'no eligible model for this tier and work'
+        : eligible.under <= 0 && (!realtime || eligible.a.paced)
+        ? eligible.under == 0
+          ? 'at its weekly pace'
+          : `${(-eligible.under).toFixed(1)} points over its weekly pace`
+        : eligible.a.last && chosen && !chosen.a.last
+        ? 'reserved for the operator while another account has room'
+        : 'another account ranked first'
+      return { account: a.account, why }
+    },
+  )
+  if (!chosen) return { skipped: passed }
   let { route, a, under, more, soon } = chosen
   return {
-    provider: route.provider,
-    model: route.model,
-    account: a.account,
-    under: Math.round(under * 10) / 10,
-    why: `${route.name}: ${a.name} is ${Math.abs(under).toFixed(1)} points ${
-      under > 0
-        ? `under its weekly pace${more ? ', counting a held reset' : ''}${
-          soon ? ', its week about to reset' : ''
-        }`
-        : chosen == kept
-        ? 'over its weekly pace, where this session runs'
-        : 'over its weekly pace, the most room of any account'
-    }`,
+    skipped: passed,
+    chosen: {
+      provider: route.provider,
+      model: route.model,
+      account: a.account,
+      under: Math.round(under * 10) / 10,
+      why: `${route.name}: ${a.name} is ${Math.abs(under).toFixed(1)} points ${
+        under > 0
+          ? `under its weekly pace${more ? ', counting a held reset' : ''}${
+            soon ? ', its week about to reset' : ''
+          }`
+          : chosen == kept
+          ? 'over its weekly pace, where this session runs'
+          : 'over its weekly pace, the most room of any account'
+      }`,
+    },
   }
 }
 
@@ -1084,8 +1161,6 @@ export let freest = (
   let current = (r: Reading) => !(r.resets && Date.parse(r.resets) <= now)
   let newest = (a: Account, window: number, capped = false) =>
     newestOf(readings, a.account, window, capped)
-  let spent = (week?: Reading, hours?: Reading) =>
-    [week, hours].find((r) => r && spends(r, now))
   // Points under pace, and what the reason says where it is not a number.
   let weigh = (
     a: Account,
@@ -1119,7 +1194,7 @@ export let freest = (
       running,
       score: (pull(pace.under - pace.more, left) + pace.more) / 2 - used -
         running * RUN,
-      spent: spent(week, hours),
+      spent: windowsOf(readings, a.account).find((r) => spends(r, now)),
       weekUsed: week?.used,
       reserve: !!week && current(week) && inReserve(a, week.used, now),
       over: pace.under < (asked.continuing && !a.paced ? -TIP : 0) &&

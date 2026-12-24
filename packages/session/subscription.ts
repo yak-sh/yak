@@ -4,7 +4,7 @@ import {
   type Burn,
   burning,
   GRADES,
-  subscriptionRoute,
+  subscriptionDecision,
   WORK,
   type Work,
 } from '@yaks/model/route'
@@ -72,7 +72,7 @@ export let subscriptionUsing = async (
   login?: (runner: string) => string | undefined,
   accepts?: (account: string) => boolean,
   continuing = false,
-): Promise<Signed> => {
+): Promise<Signed & { skipped?: { account: string; why: string }[] }> => {
   let grade = GRADES.find((g) => g == using.grade)
   let work = (using.work ?? 'code') as Work
   let unavailable = { spent: 'No subscription has verified room.' }
@@ -133,7 +133,7 @@ export let subscriptionUsing = async (
     ]),
   )
   let mine = await reserved(g, accounts)
-  let choice = subscriptionRoute({
+  let { chosen: choice, skipped } = subscriptionDecision({
     grade,
     work,
     now,
@@ -162,7 +162,7 @@ export let subscriptionUsing = async (
     continuing,
     readings: accounts.length ? await readingsOf(g, accounts, readUsage) : [],
   })
-  if (!choice) return unavailable
+  if (!choice) return { ...unavailable, skipped }
   let { under, ...chosen } = choice
   let row = accounts.find((b) => b.entity.eid == chosen.account)
   let home = comp(row, 'account')?.home
@@ -171,6 +171,7 @@ export let subscriptionUsing = async (
   return {
     using: { ...using, ...chosen },
     home: String(home),
+    skipped,
     ...over ? { over } : {},
   }
 }
