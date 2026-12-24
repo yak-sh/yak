@@ -2,6 +2,7 @@
 import { equal, test, throws } from '@yaks/testing'
 import {
   computer,
+  localConnector,
   pveConnector,
   pveRequest,
   sshConnector,
@@ -24,6 +25,13 @@ test('SSH keeps scripts on the configured computer and pins explicit identity', 
   equal(sent[0].args.includes('StrictHostKeyChecking=yes'), true)
   equal(sent[0].args.includes('IdentityAgent=none'), true)
   equal(sent[0].input, 'printf remote')
+})
+
+test('a local control script is outside the process group of its worker', async () => {
+  let local = await localConnector().connect('local://')
+  let said = await local.execute('echo $$; ps -o pgid= -p $$')
+  let [pid, group] = said.trim().split(/\s+/)
+  equal(group, pid)
 })
 
 test('unknown computers and unsupported PVE LXC targets fail closed', async () => {

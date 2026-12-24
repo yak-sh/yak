@@ -129,10 +129,12 @@ independent scope through `@yaks/process/isolate`; stopping the launcher's unit
 leaves the command, output and exit receipt intact. Failure to enter the scope
 fails the launch rather than keeping it in the launcher's unit. The detached
 supervisor has its own process group. Stop checks both its boot id and process
-birth token before signalling that group, never an unrelated reused PID. If the
-supervisor dies without writing an exit code, `look` records an unknown exit,
-not an invented success. No connector reaps or sweeps user receipts; deletion
-belongs to explicit resource disposal.
+birth token before signalling that group, never an unrelated reused PID. Control
+scripts lead a group of their own too, so a worker can stop the command that
+started it without ending the script that sends the signal. If the supervisor
+dies without writing an exit code, `look` records an unknown exit, not an
+invented success. No connector reaps or sweeps user receipts; deletion belongs
+to explicit resource disposal.
 
 A target's optional `limits` are systemd properties each command's scope
 carries, such as `['MemoryMax=6G', 'MemorySwapMax=0']`: a command that grows

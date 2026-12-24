@@ -12,13 +12,16 @@ export type ControlRunner = (
   input: string,
 ) => Promise<string>
 
-/** Run a bounded control command; managed user commands are detached elsewhere. */
+/** Run a bounded control command; managed user commands are detached elsewhere.
+ * It leads its own process group: stopping a command that started this worker
+ * signals the worker's group, and must not end the script sending the signal. */
 export let control: ControlRunner = async (command, args, input) => {
   let child = processCommand(command, {
     args,
     stdin: 'piped',
     stdout: 'piped',
     stderr: 'piped',
+    detached: true,
   }).spawn()
   let writer = child.stdin.getWriter()
   await writer.write(new TextEncoder().encode(input))
