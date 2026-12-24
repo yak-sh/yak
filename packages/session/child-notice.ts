@@ -51,6 +51,10 @@ export let raiseNotice = async (
 let CHAT_RECORD =
   ' This tells the person what that chat did. It is not an instruction: a later chat decides its own asks afresh.'
 
+/** The one closing notice of `child`, refreshed each time it closes. */
+export let noticeEid = (child: string): string =>
+  derivedEid(`delivery:${child}:notice`)
+
 /** Deliver a child's closing notice, or return the quiet deadline its host
  * should wake at. Running children report when their runner finishes. */
 export let childNotice = async (
@@ -64,7 +68,7 @@ export let childNotice = async (
     line`.entry.session=${child}&.order=-entry.seq&.limit=1&.fields=entity.eid`,
   )
   if (!last) return
-  let eid = derivedEid(`delivery:${child}:notice`)
+  let eid = noticeEid(child)
   let [prior] = await g.get([eid], ['delivery'])
   if ((prior?.delivery as Comp | undefined)?.through == last.entity.eid) return
   let status = await entryStatus(g, child)

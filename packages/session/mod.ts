@@ -125,7 +125,12 @@ export {
 export { summarizing } from './compact_ask.ts'
 export { type Figures, meterLine, money } from './meter.ts'
 export * from './answer.ts'
-export { calledIn, noticeParent, raiseNotice } from './child-notice.ts'
+export {
+  calledIn,
+  noticeEid,
+  noticeParent,
+  raiseNotice,
+} from './child-notice.ts'
 
 export { appendEntry } from './append.ts'
 export { imported, type Open, pieced } from './imported.ts'

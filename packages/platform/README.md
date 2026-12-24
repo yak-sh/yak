@@ -1248,7 +1248,8 @@ module that draws them and a `-browser` module that runs it in the browser.
   `operator-file-marks`, `operator-machine`, `operator-machine-helper`,
   `operator-answering`, `operator-listening`, `operator-models`,
   `operator-offering`, `operator-reads`, `operator-telling`, `operator-receive`,
-  `operator-trust`, `operator-acting`, `operator-chat-fork`, `operator-helpers`,
+  `operator-trust`, `operator-acting`, `operator-chat-fork`,
+  `operator-chat-close`, `operator-chat-move`, `operator-helpers`,
   `operator-skills`, `operator-skill-copy`, `operator-decisions`,
   `operator-alerts`, `operator-push`, `operator-schedule-move`,
   `operator-escalation-move`, `build-queue`.

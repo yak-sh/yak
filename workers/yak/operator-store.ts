@@ -23,6 +23,7 @@ import { phoneTexts } from '@yaks/platform/phone-move'
 import { REQUESTS } from '@yaks/platform/operator-request-move'
 import { channeled, CHANNELS } from '@yaks/platform/channel-move'
 import { ESCALATIONS } from '@yaks/platform/operator-escalation-move'
+import { CLOSED } from '@yaks/platform/operator-chat-move'
 import { SUMMARIES } from '@yaks/platform/operator-summary-move'
 import { FILES, INTAKE } from '@yaks/platform/operator-file-marks'
 import { operatorDoc } from '@yaks/platform/operator-vocab'
@@ -266,6 +267,7 @@ export let operatorStore = async (
           [CHANNELS]: 'done',
           [ESCALATIONS]: 'done',
           [SUMMARIES]: 'done',
+          [CLOSED]: 'done',
           [SESSIONS]: 'done',
           [REQUESTS]: 'done',
           [FILES]: 'done',

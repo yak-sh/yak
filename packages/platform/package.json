@@ -691,6 +691,8 @@
     "./vault": "./vault.ts",
     "./token": "./token.ts",
     "./operator-escalation-move": "./operator-escalation-move.ts",
+    "./operator-chat-close": "./operator-chat-close.ts",
+    "./operator-chat-move": "./operator-chat-move.ts",
     "./operator-summary-move": "./operator-summary-move.ts",
     "./operator-working": "./operator-working.ts",
     "./operator-session-move": "./operator-session-move.ts",

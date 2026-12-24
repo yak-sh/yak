@@ -1733,7 +1733,8 @@ cursor never skips an oversized entry. Use `since` for an inclusive timestamp
 filter and keep it on continuation pages. `context: true` includes model
 instruction snapshots. Omit `task` to list recent tasks, or continue work with
 `operator_chat({space, task, say})`. A settled model turn may be a question: the
-operator explicitly completes a task through `task_update` after finishing it.
+operator can complete a task through `task_update` after finishing it, and a
+task still open when its chat closes is settled with it (below).
 
 The space's tasks and goals are kept in its Operator's store. An Operator holds
 @yaks/task's and @yaks/goal's tools as the packages declare them: `task_new`,
@@ -1752,9 +1753,11 @@ conversation: what was asked, the final report, and outstanding work. Stopping
 or failing closes it immediately. The notice starts no model turn. The quiet
 interval is recorded as `spawned.quiet` in milliseconds; the object's alarm
 reconstructs its deadline from the newest input's timestamp after a reset.
-Closing marks the chat `completed{}` so later alarms skip it. A new input clears
-that mark; closing again updates its existing notice. Each turn uses the
-caller's current permissions.
+Closing marks the chat `completed{}` so later alarms skip it, and settles its
+task in the same commit (@yaks/platform/operator-chat-close): done, or cancelled
+with the reason when the chat failed or was stopped. A new input clears those
+marks; closing again updates its existing notice. Each turn uses the caller's
+current permissions.
 
 `helper_spawn({space, task, brief, title?, model?, machine?})` queues a helper
 under the private chat named by `task` (its task or session id), and returns

@@ -73,6 +73,8 @@ await deliverChild(store.g, first.session, deadline)
 let after = await transcript(store.g, main.session)
 let notices = after.filter((b) => b.delivery)
 let answerCount = asked.length
+let taskAt = async (task: string) => (await store.g.get([task]))[0]
+let closedTask = await taskAt(first.task)
 let quietAfterClosing = await drain(store)
 let closedWork = await store.g.read('.spawned.notice=true&!completed')
 
@@ -98,6 +100,7 @@ await chatted(resumed, held, space, {
   task: first.task,
   say: 'Choose Tuesday.',
 })
+let reopenedTask = await taskAt(first.task)
 let ending = await drain(store)
 await deliverChild(store.g, first.session, Number(ending))
 let refreshed = (await transcript(store.g, main.session)).filter((b) =>
@@ -110,6 +113,7 @@ let stopping = await chatted(operator, held, space, {
 })
 let stopped = await stopAll(store.g, stopping.session, person)
 await drain(store)
+let stoppedTask = await taskAt(stopping.task)
 let stoppedNotice = (await transcript(store.g, main.session)).find((b) =>
   (b.delivery as Comp | undefined)?.child == stopping.session
 )
@@ -185,6 +189,16 @@ test('a resumed chat refreshes its single notice and explicit stop closes immedi
   )
   assertEquals(stopped, true)
   assertEquals((stoppedNotice!.delivery as Comp).outcome, 'stopped')
+})
+
+test("a chat's task is settled as the chat closes and opened again by new words", () => {
+  assertEquals((closedTask.task as Comp).status, 'done')
+  assertEquals((reopenedTask.task as Comp).status, 'open')
+  assertEquals((stoppedTask.task as Comp).status, 'cancelled')
+  assertEquals(
+    (stoppedTask.cancelled as Comp).reason,
+    'The chat was stopped.',
+  )
 })
 
 let boundary = operatorMemory()

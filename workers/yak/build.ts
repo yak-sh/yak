@@ -1564,6 +1564,14 @@ export class Builder extends Durable {
             )
             return backfill(summaryBackfill(store))
           },
+          // The task of each chat that closed before closing settled it
+          // (operator-chat-move.ts).
+          closedChats: async () => {
+            let { closedBackfill } = await import(
+              '@yaks/platform/operator-chat-move'
+            )
+            return backfill(closedBackfill(store))
+          },
           // What its sessions work with, in the words any session shares
           // (operator-session-move.ts), after the attachment pass.
           sessions: async () => {
