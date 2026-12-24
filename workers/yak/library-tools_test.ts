@@ -1,4 +1,4 @@
-// The library tools (@yaks/platform/library-tools) as an agent building a Document Q&A
+// The library tools (@yaks/documents/library-tools) as an agent building a Document Q&A
 // app calls them: a PDF and a web page added by address become extracted,
 // searched documents that keep where they came from, what a site forbids is
 // skipped and said, a file attached in chat and bytes sent along are added

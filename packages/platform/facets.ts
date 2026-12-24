@@ -13,7 +13,6 @@ let at = (name: string): string => `@yaks/platform/${name}`
 export let facets: Record<string, Specifiers> = {
   'yak/app': {
     vocab: at('app-vocab'),
-    graph: at('app-graph'),
     effects: at('app-effects'),
   },
   'yak/directory': {
@@ -59,7 +58,15 @@ export let facets: Record<string, Specifiers> = {
     vocab: '@yaks/admin/admin-vocab',
     tools: '@yaks/admin/admin-tools',
   },
-  'yak/library': { vocab: at('library-vocab'), tools: at('library-tools') },
+  // An upload read as cited pages is @yaks/documents's.
+  'yak/documents': {
+    graph: '@yaks/documents/graph',
+    effects: '@yaks/documents/effects',
+  },
+  'yak/library': {
+    vocab: '@yaks/documents/library-vocab',
+    tools: '@yaks/documents/library-tools',
+  },
   // @yaks/connections' tools that work across a person's spaces.
   'yak/connections': {
     vocab: '@yaks/connections/space-vocab',

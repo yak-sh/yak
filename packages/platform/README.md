@@ -91,30 +91,6 @@ no files, configures no DNS, sends no sign-in email, charges nobody and enforces
 no access rule. Code that does those is a separate export here or another
 package: @yaks/domains for DNS, @yaks/mail for email, @yaks/stripe for payments.
 
-## Cited documents
-
-A store indexes an upload as one
-`document_page{document, blob, page, location, text}` per cited page and records
-completion in `document_text{blob, pages}`. Extraction resumes after the pages
-it already saved. An upload it can't read keeps its bytes and carries
-`failed{reason}`.
-
-The host lends a `converter` (`@yaks/platform/lent`), and a store whose host
-lends none extracts nothing.
-
-| converter                                                      | what it reads                                                                                 |
-| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `converted(lending, file)` (`@yaks/platform/document-convert`) | what the host's rasterizer, vision model and file converter read, scans and pictures included |
-| `local` (`@yaks/platform/document-local`)                      | text, CSV, web pages and the text a PDF already holds; `yak serve` lends this one             |
-
-`@yaks/platform/document-search` combines the store's text and semantic results
-and cites each page from the current attachment. `@yaks/platform/document-door`
-answers `/documents/search`, `/documents/ask` and `/pdf` with the store, models
-and rasterizer its host lends.
-
-The `library_*` tools (plugin `yak/library`) add, list, read and remove those
-documents. They skip what a site's robots.txt or `noarchive` forbids.
-
 ## Tools across a person's spaces
 
 A tool that works in one store is that store's plugin's. One that finds its
@@ -872,10 +848,8 @@ its callers use. Three documents only point at another package's words:
   in the write's own transaction, refused where it is held past what is left,
   and the hourly meter and each held number's month asked of the host
   (`Lent.job`)
-- `documents`, `document-graph`, `app-graph`: which files a store reads as
-  documents (`DOCUMENTS`, `supported`, `isPdf`, `plain`); `documentPages`, which
-  keeps a document's pages with it; and the `yak/app` graph facet that adds it
-  where a store's words have pages
+- `pdf-metadata`: `pdfMetadata` reads a PDF's author and dates from its bytes,
+  and `rasterMetadata` asks them of the `RASTER` binding.
 - `app-authority`: `Vouch` and `vouchOf`, who the kernel vouches a request for;
   `authenticating`; `FLOORS` and `floorsOf`, the level each write needs;
   `appGuard`
@@ -964,9 +938,8 @@ the runtime's bindings and compiled WebAssembly.
   listing, `./view-point` writes the page view as an analytics point, and
   `./site-data` clears an origin's storage when its address changes spaces.
 - `./raster-draw`: `draw(req)` turns a posted SVG into a PNG, or answers 422
-  with the reason it cannot. `./raster-pdf`: `pdf(req, library)` reads a PDF
-  page's text and draws a scanned one; `split(req)` cuts a tall scan. `./raster`
-  is the caller's side, over the `RASTER` binding.
+  with the reason it cannot. `./raster` is the caller's side, over the `RASTER`
+  binding.
 - `./outbound`: `outbounds(host)` makes an app's calls to outside services over
   the directory and connections its host lends: the two ways in (a Worker's own
   fetch, a page's `./api/fetch`) and the one way out, through @yaks/egress.
@@ -1028,12 +1001,13 @@ form's file question takes no upload (no `./api/blob`). The store is kept in
 `@yaks/platform/released` is the same in code: `release(dir)`, the directory's
 app name and manifest; `releaseConfig`, what its store composes; `reader(dir)`,
 the directory's files as `Lent.file` reads them; `opened(dir, roles)`, its store
-composed by @yaks/cli's host; and `serve`. Of the effects yak/app declares, a
-release served here runs the ones `@yaks/platform/app-effects` holds (its
-builders kept with their provenance); the rest (letters, models, the trash
-sweep, attribution, an upload's bytes) are the Worker's Cloudflare work, which
-its own facets run beside these, and here they owe no run. A command's `floor`
-is not asked: this machine's store has no members.
+composed by @yaks/cli's host; and `serve`. Of the effects an app's store
+declares, a release served here runs the ones `@yaks/platform/app-effects` holds
+(its builders kept with their provenance) and reads each upload with no model
+([@yaks/documents](../documents/README.md)); the rest (letters, models, the
+trash sweep, attribution) are the Worker's Cloudflare work, which its own facets
+run beside these, and here they owe no run. A command's `floor` is not asked:
+this machine's store has no members.
 
 The app's own server code runs only with `--worker` (`worker: true` in code).
 Without it, a command whose template calls the worker answers that the worker is

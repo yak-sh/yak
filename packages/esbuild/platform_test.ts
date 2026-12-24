@@ -309,7 +309,7 @@ test('compile distinguishes an undeclared platform dependency from an unavailabl
         'Add "@yaks/client": "platform" to package.json dependencies',
       ],
       ['@yaks/client/private', 'unavailable to apps'],
-      ['@yaks/platform/document-ocr', 'unavailable to apps'],
+      ['@yaks/documents/document-ocr', 'unavailable to apps'],
     ]
   ) {
     let answer = await compile({

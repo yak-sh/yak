@@ -316,6 +316,7 @@ export let appConfig: Config = {
     { use: '@yaks/effects', words: ['provisional', 'effect', 'lease'] },
     '@yaks/rtc',
     'yak/app',
+    { use: 'yak/documents', facets: ['graph', 'effects'] },
     { use: 'yak/trash', words: [] },
     { use: 'yak/meter', words: [] },
     { use: 'yak/models', with: {} },

@@ -114,7 +114,7 @@ export let hits = async (
 export let question = (
   words: string,
   sources: Hit[],
-  now = new Date(),
+  now: Date = new Date(),
 ): Record<string, unknown> => ({
   messages: [
     {

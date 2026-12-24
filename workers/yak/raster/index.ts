@@ -6,8 +6,8 @@ import wasm from '@resvg/resvg-wasm/index_bg.wasm'
 import { draw } from '@yaks/platform/raster-draw'
 import { PDFiumLibrary } from '@hyzyla/pdfium'
 import pdfWasm from '@hyzyla/pdfium/pdfium.wasm'
-import { pdf, split } from '@yaks/platform/raster-pdf'
-import { pdfMetadata } from '@yaks/platform/documents'
+import { pdf, split } from '@yaks/documents/raster-pdf'
+import { pdfMetadata } from '@yaks/platform/pdf-metadata'
 
 let ready: Promise<void> | undefined
 let pdfReady: Promise<PDFiumLibrary> | undefined

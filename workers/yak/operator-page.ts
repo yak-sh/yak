@@ -196,7 +196,7 @@ import {
   row,
 } from '@yaks/platform/operator-draw'
 import { PICTURES, reply, textual, trouble } from '@yaks/session/conversation'
-import { DOCUMENTS } from '@yaks/platform/documents'
+import { DOCUMENTS } from '@yaks/documents/documents'
 import { phoneAddress } from './phones.ts'
 import { icons } from '@yaks/platform/icons'
 import { updatesDesk } from './updates.ts'

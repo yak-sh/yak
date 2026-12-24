@@ -1,7 +1,7 @@
 // Read selected embedded fields without decoding pixels or changing the file.
 import { DOMParser, onErrorStopParsing } from '@xmldom/xmldom'
 import ExifReader, { type ExpandedTags } from 'exifreader'
-import { type PdfMetadata, pdfMetadata } from './documents.ts'
+import { type PdfMetadata, pdfMetadata } from './pdf-metadata.ts'
 
 let xml = new DOMParser({ onError: onErrorStopParsing })
 let domParser = {

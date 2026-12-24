@@ -1,5 +1,6 @@
 import type { Letter } from './directory-letter.ts'
 import type { Host } from './host.ts'
+import type { Host as Running } from '@yaks/host'
 // What a host lends an app store's own graph facets: the work a committed
 // write owes where the store runs. yaks.app's Store lends its own (workers/yak
 // graph.ts `Stored`); another host lends what it has.
@@ -7,8 +8,7 @@ import type { Blobs, Loaded } from '@yaks/blob'
 import type { Handler } from '@yaks/effects'
 import type { Bound, Bundle, Comp, Graph, Plugin, Tx } from '@yaks/graph'
 import type { VocabDoc } from '@yaks/vocab'
-import type { PdfMetadata } from './documents.ts'
-import type { Converter } from './document-index.ts'
+import type { PdfMetadata } from './pdf-metadata.ts'
 import type { Hashed } from './hashed.ts'
 import type { Assets, Packing } from './fingerprint.ts'
 import type { Kept } from '@yaks/esbuild/file'
@@ -83,8 +83,6 @@ export type Lent = {
   uploadBlobs?: () => Blobs | Promise<Blobs>
   /** Parse PDF metadata outside the process that owns the graph. */
   pdfMetadata?: (body: ReadableStream<Uint8Array>) => Promise<PdfMetadata>
-  /** Read an upload's text, to be cited page by page. */
-  converter?: Converter
 }
 
 /** The options each of these facets is bound with. */
@@ -119,6 +117,13 @@ export type Lend = <O extends Record<string, unknown>>(
   plugin: string,
   options: O,
 ) => O
+
+/** Where a store's uploads are: the upload door's own bytes where the host
+ * lends them, else the host's artifacts. */
+export let uploadsOf =
+  (host: Pick<Running, 'artifacts'>, store: Lent) =>
+  (): Blobs | Promise<Blobs> =>
+    store.uploadBlobs ? store.uploadBlobs() : host.artifacts
 
 /** A handler that is the store's own upkeep, not anyone's use of it: a host
  * that measures use does not count its run (yaks.app's dormancy). */

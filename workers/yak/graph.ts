@@ -8519,7 +8519,7 @@ export class Store extends Durable {
       let screen = (line: string) =>
         this.#texts.screen(line, this.#graph.scope(reader))
       let { hits: documentHits } = await import(
-        '@yaks/platform/document-search'
+        '@yaks/documents/document-search'
       )
       return Response.json(
         await documentHits(

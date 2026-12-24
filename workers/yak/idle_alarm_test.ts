@@ -248,18 +248,21 @@ test('a later alarm runs available work while a document is still extracting', a
   let held = Promise.withResolvers<void>()
   let began = false
   let deleted = false
-  let controlled: Load = async (plugin, facet) =>
-    plugin == 'yak/app' && facet == 'effects'
+  let extracting: Load = async (plugin, facet) =>
+    plugin == 'yak/documents' && facet == 'effects'
       ? {
         effects: () => ({
           document_extract: async () => {
             began = true
             await held.promise
           },
-          delete_upload: () => void (deleted = true),
         }),
       }
       : await load(plugin, facet)
+  let controlled: Load = async (plugin, facet) =>
+    plugin == 'yak/app' && facet == 'effects'
+      ? { effects: () => ({ delete_upload: () => void (deleted = true) }) }
+      : await extracting(plugin, facet)
   await using p = platform('overlapping-effect-alarms')
   let ctx = state()
   let store = p.register(

@@ -10,16 +10,16 @@ import {
   type Extractor,
   indexDocument,
   pageBundle,
-} from '@yaks/platform/document-index'
-import { documentPages } from '@yaks/platform/document-graph'
-import { transcribe } from '@yaks/platform/document-ocr'
+} from '@yaks/documents/document-index'
+import { documentPages } from '@yaks/documents/document-graph'
+import { transcribe } from '@yaks/documents/document-ocr'
 import { failure, requestTimedOut } from '@yaks/workers-ai'
 import {
   cited,
   type Hit,
   hits,
   type PageHit,
-} from '@yaks/platform/document-search'
+} from '@yaks/documents/document-search'
 
 let vocab = storeWords('app').vocab
 let indexes = ftsSchema(fields(vocab))

@@ -1,15 +1,13 @@
 // yaks.app's yak/app effects: the Cloudflare work beside what
 // @yaks/platform/app-effects runs on any host. This facet lends its PDF
-// metadata reader and document converter, and binds the Worker's hearing,
+// metadata reader, and binds the Worker's hearing,
 // upload withdrawal, death, refund and notice effects.
-import { directoryOf } from '../directory.ts'
-import { uploadBlobs } from '../uploads.ts'
-import { converter } from '../documents.ts'
-import { rasterMetadata } from '@yaks/platform/document-convert'
+import { rasterMetadata } from '@yaks/platform/pdf-metadata'
 import { effects as everywhere } from '@yaks/platform/app-effects'
 import type { Host } from '@yaks/host'
 import type { Handlers } from '@yaks/effects'
 import type { Options } from './store.ts'
+import { storeUploads } from './store-uploads.ts'
 import { maintenance } from '@yaks/platform/lent'
 import { mourned } from '../deaths.ts'
 import { withdrew } from '../withdrawn.ts'
@@ -24,16 +22,7 @@ export let effects = (host: Host, options: Options): Handlers => {
       store: {
         ...at,
         pdfMetadata: at.env.RASTER && rasterMetadata(at.env.RASTER),
-        converter: converter(at),
-        uploadBlobs: async () => {
-          let { env, app } = at
-          let { STORE, BLOBS } = env
-          let found = STORE && app && await directoryOf(STORE).appAt(app)
-          if (!found || !BLOBS) {
-            throw new Error('This store has no bound app storage')
-          }
-          return uploadBlobs(BLOBS, found.space, found.app)
-        },
+        uploadBlobs: storeUploads(at),
       },
     }),
     refund_sale: refundSale(at),

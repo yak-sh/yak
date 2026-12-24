@@ -5,7 +5,7 @@ import { mediaTypeOf } from '@yaks/blob'
 import { fromBase64 } from '@yaks/fp'
 import { type SplitScan, transcribe } from './document-ocr.ts'
 import { type Extractor, UnreadableDocument } from './document-index.ts'
-import { type PdfMetadata, plain } from './documents.ts'
+import { plain } from './documents.ts'
 
 /** The model that reads a page's picture. */
 export let VISION = '@cf/google/gemma-4-26b-a4b-it'
@@ -93,15 +93,3 @@ export let converted = (
     },
   }
 }
-
-/** A PDF's author and dates, read by the rasterizer, outside the process that
- * owns the graph. */
-export let rasterMetadata =
-  (raster: Rasterizer) =>
-  async (body: ReadableStream<Uint8Array>): Promise<PdfMetadata> => {
-    let res = await raster.fetch(
-      new Request('https://raster/pdf-metadata', { method: 'POST', body }),
-    )
-    if (!res.ok) throw new Error('PDF metadata failed: ' + await res.text())
-    return await res.json()
-  }

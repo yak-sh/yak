@@ -1,0 +1,44 @@
+{
+  "name": "@yaks/documents",
+  "version": "0.2.43",
+  "type": "module",
+  "exports": {
+    "./documents": "./documents.ts",
+    "./document-convert": "./document-convert.ts",
+    "./document-door": "./document-door.ts",
+    "./document-graph": "./document-graph.ts",
+    "./document-index": "./document-index.ts",
+    "./document-local": "./document-local.ts",
+    "./document-ocr": "./document-ocr.ts",
+    "./document-search": "./document-search.ts",
+    "./library-vocab": "./library-vocab.ts",
+    "./library-tools": "./library-tools.ts",
+    "./raster-pdf": "./raster-pdf.ts",
+    "./graph": "./graph.ts",
+    "./effects": "./effects.ts",
+    "./extracting": "./extracting.ts"
+  },
+  "license": "Apache-2.0",
+  "description": "An upload read as cited pages: conversion, extraction, search over the pages, and the library tools.",
+  "dependencies": {
+    "@hyzyla/pdfium": "3.0.0",
+    "@yaks/blob": "0.2.43",
+    "@yaks/effects": "0.2.43",
+    "@yaks/file": "0.2.43",
+    "@yaks/fp": "0.2.43",
+    "@yaks/graph": "0.2.43",
+    "@yaks/host": "0.2.43",
+    "@yaks/html": "0.2.43",
+    "@yaks/member": "0.2.43",
+    "@yaks/platform": "0.2.43",
+    "@yaks/query": "0.2.43",
+    "@yaks/tools": "0.2.43",
+    "@yaks/vocab": "0.2.43",
+    "fast-png": "8.0.0"
+  },
+  "devDependencies": {
+    "@std/assert": "npm:@jsr/std__assert@^1.0.0",
+    "@yaks/testing": "0.2.43",
+    "pdf-lib": "1.17.1"
+  }
+}

@@ -654,6 +654,7 @@ export let domains = beside({
   },
   'yak/kernel': { worker: './facets/kernel-worker.ts' },
   'yak/app': { effects: './facets/app-effects.ts' },
+  'yak/documents': { effects: './facets/documents-effects.ts' },
   'yak/directory': {
     effects: './facets/directory-effects.ts',
   },

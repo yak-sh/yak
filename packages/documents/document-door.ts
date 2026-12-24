@@ -3,10 +3,10 @@
 // page read and drawn for its server code (`/pdf`). The host lends the store,
 // the model and the rasterizer.
 import { writes } from '@yaks/member'
-import { appReader, appReads } from './app-authority.ts'
+import { appReader, appReads } from '@yaks/platform/app-authority'
 import { cited, type Hit, question } from './document-search.ts'
 import type { Rasterizer } from './document-convert.ts'
-import type { Role } from './directory-types.ts'
+import type { Role } from '@yaks/platform/directory-types'
 
 /** The model that answers a question from what the search found. */
 export let ANSWER = '@cf/google/gemma-4-26b-a4b-it'

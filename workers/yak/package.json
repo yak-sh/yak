@@ -155,7 +155,8 @@
     "react": "19.3.0",
     "@yaks/react": "0.2.43",
     "@yaks/print": "0.2.36",
-    "@yaks/store": "0.2.43"
+    "@yaks/store": "0.2.43",
+    "@yaks/documents": "0.2.43"
   },
   "devDependencies": {
     "@std/path": "npm:@jsr/std__path@1.1.2",

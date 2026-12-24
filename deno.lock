@@ -4317,6 +4317,29 @@
           ]
         }
       },
+      "packages/documents": {
+        "packageJson": {
+          "dependencies": [
+            "npm:@hyzyla/pdfium@3.0.0",
+            "npm:@jsr/std__assert@1",
+            "npm:@yaks/blob@0.2.43",
+            "npm:@yaks/effects@0.2.43",
+            "npm:@yaks/file@0.2.43",
+            "npm:@yaks/fp@0.2.43",
+            "npm:@yaks/graph@0.2.43",
+            "npm:@yaks/host@0.2.43",
+            "npm:@yaks/html@0.2.43",
+            "npm:@yaks/member@0.2.43",
+            "npm:@yaks/platform@0.2.43",
+            "npm:@yaks/query@0.2.43",
+            "npm:@yaks/testing@0.2.43",
+            "npm:@yaks/tools@0.2.43",
+            "npm:@yaks/vocab@0.2.43",
+            "npm:fast-png@8.0.0",
+            "npm:pdf-lib@1.17.1"
+          ]
+        }
+      },
       "packages/dom": {
         "packageJson": {
           "dependencies": [
@@ -5572,7 +5595,6 @@
       "packages/platform": {
         "packageJson": {
           "dependencies": [
-            "npm:@hyzyla/pdfium@3.0.0",
             "npm:@jsr/std__assert@1",
             "npm:@resvg/resvg-wasm@2.6.2",
             "npm:@types/ua-parser-js@0.7.39",
@@ -5717,6 +5739,7 @@
             "npm:@jsr/std__assert@1",
             "npm:@pdf-lib/fontkit@1.1.1",
             "npm:@yaks/client@0.2.43",
+            "npm:@yaks/documents@0.2.43",
             "npm:@yaks/embedding@0.2.43",
             "npm:@yaks/graph@0.2.43",
             "npm:@yaks/host@0.2.43",
@@ -6885,6 +6908,7 @@
             "npm:@yaks/design@0.2.43",
             "npm:@yaks/discord@0.2.0",
             "npm:@yaks/doc@0.2.43",
+            "npm:@yaks/documents@0.2.43",
             "npm:@yaks/domains@0.2.43",
             "npm:@yaks/draft@0.2.43",
             "npm:@yaks/dreaming@0.2.43",

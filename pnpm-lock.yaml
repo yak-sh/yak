@@ -1956,6 +1956,61 @@ importers:
         specifier: 0.2.43
         version: link:../testing
 
+  packages/documents:
+    dependencies:
+      '@hyzyla/pdfium':
+        specifier: 3.0.0
+        version: 3.0.0(patch_hash=13b521d0d22a4ef1c25a8dd057dce84603326d66edc79f702c4330068546c3ce)
+      '@yaks/blob':
+        specifier: 0.2.43
+        version: link:../blob
+      '@yaks/effects':
+        specifier: 0.2.43
+        version: link:../effects
+      '@yaks/file':
+        specifier: 0.2.43
+        version: link:../file
+      '@yaks/fp':
+        specifier: 0.2.43
+        version: link:../fp
+      '@yaks/graph':
+        specifier: 0.2.43
+        version: link:../graph
+      '@yaks/host':
+        specifier: 0.2.43
+        version: link:../host
+      '@yaks/html':
+        specifier: 0.2.43
+        version: link:../html
+      '@yaks/member':
+        specifier: 0.2.43
+        version: link:../member
+      '@yaks/platform':
+        specifier: 0.2.43
+        version: link:../platform
+      '@yaks/query':
+        specifier: 0.2.43
+        version: link:../query
+      '@yaks/tools':
+        specifier: 0.2.43
+        version: link:../tools
+      '@yaks/vocab':
+        specifier: 0.2.43
+        version: link:../vocab
+      fast-png:
+        specifier: 8.0.0
+        version: 8.0.0
+    devDependencies:
+      '@std/assert':
+        specifier: npm:@jsr/std__assert@^1.0.0
+        version: '@jsr/std__assert@1.0.19'
+      '@yaks/testing':
+        specifier: 0.2.43
+        version: link:../testing
+      pdf-lib:
+        specifier: 1.17.1
+        version: 1.17.1
+
   packages/dom:
     dependencies:
       htmlparser2:
@@ -4789,9 +4844,6 @@ importers:
 
   packages/platform:
     dependencies:
-      '@hyzyla/pdfium':
-        specifier: 3.0.0
-        version: 3.0.0(patch_hash=13b521d0d22a4ef1c25a8dd057dce84603326d66edc79f702c4330068546c3ce)
       '@resvg/resvg-wasm':
         specifier: 2.6.2
         version: 2.6.2
@@ -5233,6 +5285,9 @@ importers:
       '@std/assert':
         specifier: npm:@jsr/std__assert@^1.0.0
         version: '@jsr/std__assert@1.0.19'
+      '@yaks/documents':
+        specifier: 0.2.43
+        version: link:../documents
       '@yaks/id':
         specifier: 0.2.43
         version: link:../id
@@ -7934,6 +7989,9 @@ importers:
       '@yaks/doc':
         specifier: 0.2.43
         version: link:../../packages/doc
+      '@yaks/documents':
+        specifier: 0.2.43
+        version: link:../../packages/documents
       '@yaks/domains':
         specifier: 0.2.43
         version: link:../../packages/domains

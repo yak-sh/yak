@@ -1,9 +1,9 @@
-// The Worker's bindings for reading an upload (@yaks/platform/document-convert):
+// The Worker's bindings for reading an upload (@yaks/documents/document-convert):
 // account metering, the PDF rasterizer and conversion through Workers AI.
 import { requestTimedOut } from '@yaks/workers-ai'
 import { markdown } from '@yaks/workers-ai/documents'
-import { converted, VISION } from '@yaks/platform/document-convert'
-import type { Converter, Extractor } from '@yaks/platform/document-index'
+import { converted, VISION } from '@yaks/documents/document-convert'
+import type { Converter, Extractor } from '@yaks/documents/document-index'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Stored } from './graph.ts'
 import { directoryOf } from './directory.ts'

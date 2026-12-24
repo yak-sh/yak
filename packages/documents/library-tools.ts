@@ -3,7 +3,7 @@
 // read. These tools add a document from a web address, from what the person
 // attached in a conversation, or from bytes sent along; list the library with
 // each document's extraction; read a document's text; and remove one. Every
-// upload is the caller's own, through the app's own uploads (./tool-reach.ts
+// upload is the caller's own, through the app's own uploads (@yaks/platform/tool-reach
 // `Keep`), so its `blob` floor and limits hold and extraction runs as it does
 // for a page's.
 import { line, sub } from '@yaks/query'
@@ -16,7 +16,12 @@ import { bytesOf, refuse, rejected, text } from '@yaks/tools/arguments'
 import { Untaken, type UploadName } from '@yaks/blob/upload'
 import { DOCUMENTS, supported } from './documents.ts'
 import { allowed, uncopyable } from './robots.ts'
-import { type AppAt, type Reach, type Reaching, saying } from './tool-reach.ts'
+import {
+  type AppAt,
+  type Reach,
+  type Reaching,
+  saying,
+} from '@yaks/platform/tool-reach'
 
 // What the library sends as itself, and the token a robots.txt group names
 // it by.
@@ -324,7 +329,7 @@ let pooled = async <T, R>(list: T[], n: number, each: (t: T) => Promise<R>) => {
 }
 
 /** A document's removal: its content row, which takes its bytes, its
- * attachment and its extracted pages with it (./app-vocab.ts). */
+ * attachment and its extracted pages with it (@yaks/platform/app-vocab). */
 let removal = (row: Bundle): Bundle[] => {
   let blob = (row.attachment as Comp | undefined)?.blob
   return [

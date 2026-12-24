@@ -1,6 +1,6 @@
 import { equal, test } from '@yaks/testing'
 import { pdfDoor } from './document-door.ts'
-import type { Role } from './directory-types.ts'
+import type { Role } from '@yaks/platform/directory-types'
 
 let calls: Request[] = []
 let render = (page: string, role: Role | null = 'editor') =>

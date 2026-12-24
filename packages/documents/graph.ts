@@ -1,4 +1,4 @@
-// The yak/app graph facet: a document's pages kept with it, in a store whose
+// The `yak/documents` graph facet: a document's pages kept with it, in a store whose
 // words have them (./document-graph.ts).
 import type { Plugin } from '@yaks/graph'
 import type { Host } from '@yaks/host'
