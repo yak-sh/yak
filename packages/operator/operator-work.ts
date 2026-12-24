@@ -102,10 +102,11 @@ export let working = async (
   if (!tool) throw refuse('missing', `no Operator work tool ${name}`)
   // An agent asking for the person writes as itself (M-31958).
   let actor = { by: reader.actor ?? reader.person }
-  // Whose comment starts a session is read off the person's own row, which
-  // the store has only of people its Operator has talked with.
+  // The store has a person's row only once its Operator has talked with them.
+  // A write may name the person it is for (a task's assignee), and whose
+  // comment starts a session is read off that row.
   if (
-    name == 'comment_new' && !reader.actor && reader.person &&
+    !tool.readOnly && reader.person &&
     !(await store.g.get([reader.person], ['person']))[0]?.person
   ) {
     await store.g.apply([{ entity: { eid: reader.person }, person: {} }], {

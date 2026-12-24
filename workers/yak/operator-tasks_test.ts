@@ -93,6 +93,16 @@ test('a task and a goal made in the store are listed there', async () => {
   equal(links.map((b) => (b.edge as Comp).from), [task.entity.eid])
 })
 
+test('a task is assigned to a person the Operator has not talked with yet', async () => {
+  let store = operatorMemory()
+  let person = crypto.randomUUID()
+  let [task] = await working(store, { person, member: true }, 'task_new', {
+    title: 'Bring the photos',
+    assignee: person,
+  })
+  equal((task.filed as Comp).assignee, person)
+})
+
 test('a finished task leaves the open list and is done', async () => {
   await work('task_update', { task: task.entity.eid, status: 'done' })
   equal(await work('task_list', {}), [])
