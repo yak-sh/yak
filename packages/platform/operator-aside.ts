@@ -12,7 +12,7 @@
 // conversation still opens it. A helper's row (`Work`) is the one every
 // place on the page draws it with: the Helpers box, the step that started
 // it, the aside on its own page, and the admin's list of the Operator's work.
-import { createElement as h, type ReactNode as Node } from 'react'
+import { createElement as h, Fragment, type ReactNode as Node } from 'react'
 import { markdown } from '@yaks/ui/prose'
 import { onScreen } from '@yaks/render/screen'
 import { MarkdownInline } from '@yaks/markdown'
@@ -262,13 +262,12 @@ export let glanceOf = ({ turn, helpers, self }: Aside) => {
  * `mark`) where the aside is put away: dots and "+N" after the icon. Its
  * `data-label` describes the activity to screen readers. */
 export let Glance = ({ aside }: { aside: Aside }) => {
-  let { dots, more, label } = glanceOf(aside)
+  let { dots, more } = glanceOf(aside)
   return h(
     'span',
     {
       className: 'Talk_Glance',
       'data-glance': '',
-      'data-label': label,
     },
     dots.map((mod) => h(Dot, { mod, 'aria-hidden': 'true' })),
     more ? h(Popover.Count, { 'aria-hidden': 'true' }, `+${more}`) : null,
@@ -276,23 +275,14 @@ export let Glance = ({ aside }: { aside: Aside }) => {
 }
 
 let AsideBody = withContents(el('div', 'Talk_Aside'))
+let HappeningBody = withContents(el('div', 'Talk_Happening'))
 
-/** The aside: on a helper's page the helper's own row (`self`), which says
- * how it stands, when it began or ended, what it came to and its model;
- * then Helpers once a helper was started, and below them `reach`, the ways
- * to reach the Operator (yaks.app's operator-ways.ts). The turn under way is said once,
- * under the conversation's lines (operator-talk.ts `Talk`), never here too.
- * Hidden while no helper was started and there is nothing below them. */
-export let Aside = (
-  { aside, now, reach }: { aside: Aside; now: number; reach?: Node },
-) =>
+/** The aside's own cards: a helper's row on its page, then the helpers. The
+ * page draws them again as the work goes (./operator-aside-browser.ts). */
+export let Happening = ({ aside, now }: { aside: Aside; now: number }) =>
   h(
-    AsideBody,
-    {
-      id: 'aside-now',
-      'data-aside': '',
-      'aria-label': 'What is happening now',
-    },
+    Fragment,
+    null,
     aside.self
       ? h(
         Card,
@@ -314,9 +304,32 @@ export let Aside = (
         Rows,
         { 'data-helping': '' },
         aside.helpers.map((helper) =>
-          h(Work, { work: helper, now, fold: true })
+          h(Work, { key: helper.session, work: helper, now, fold: true })
         ),
       ),
+    ),
+  )
+
+/** The aside: on a helper's page the helper's own row (`self`), which says
+ * how it stands, when it began or ended, what it came to and its model;
+ * then Helpers once a helper was started, and below them `reach`, the ways
+ * to reach the Operator (yaks.app's operator-ways.ts). The turn under way is said once,
+ * under the conversation's lines (operator-talk.ts `Talk`), never here too.
+ * Hidden while no helper was started and there is nothing below them. */
+export let Aside = (
+  { aside, now, reach }: { aside: Aside; now: number; reach?: Node },
+) =>
+  h(
+    AsideBody,
+    {
+      id: 'aside-now',
+      'data-aside': '',
+      'aria-label': 'What is happening now',
+    },
+    h(
+      HappeningBody,
+      { 'data-happening': '' },
+      h(Happening, { aside, now }),
     ),
     reach,
   )

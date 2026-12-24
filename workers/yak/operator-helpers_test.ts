@@ -12,8 +12,9 @@ import { platform } from './directory-rows-probe.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
 import { rootAt } from '@yaks/platform/operator-root'
 import { conversationOf } from './operator-host.ts'
-import { helperDrawn } from '@yaks/platform/operator-rows'
-import { parseHTML } from 'linkedom'
+import { Work } from '@yaks/platform/operator-aside'
+import { createElement as h } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { call, type Ctx } from './tools.ts'
 
 let person = crypto.randomUUID()
@@ -212,11 +213,9 @@ let done = listed.find((h) => h.session == nativeChild.entity.eid)!
 test('the chat’s aside lists a helper by its title, how long ago it ended and what it came to', () => {
   assertEquals(done.title, 'Friday schedule check')
   assertEquals(done.recap, 'Helper checked the schedule; Tuesday is free.')
-  let html = helperDrawn(
-    parseHTML('<!doctype html><body></body>').document,
-    done,
-    Date.parse(done.until!) + 2 * 86_400_000,
-  ).outerHTML
+  let html = renderToStaticMarkup(
+    h(Work, { work: done, now: Date.parse(done.until!) + 2 * 86_400_000 }),
+  )
   assertStringIncludes(html, 'aria-label="Done"')
   assertStringIncludes(html, '2 days ago')
   assertStringIncludes(

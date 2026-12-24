@@ -2,11 +2,7 @@
 // (yaks.app's assets.ts): its conversation, mounted over what the server drew
 // (operator-talk-browser.ts), and the aside beside it, drawn as elements of the
 // page's document for the parts of the page the script puts in place.
-import { createElement as h, type ReactNode } from 'react'
-import { fragment } from '@yaks/html/dom'
 import './updates-browser.ts'
-import { Aside, Glance, type HelperLine, Self, Work } from './operator-aside.ts'
-import { Mark } from './work-standing.ts'
 
 export { mountTalk } from './operator-conversation-browser.ts'
 export { showError } from '@yaks/ui/ErrorNotice'
@@ -26,37 +22,9 @@ export { browserDrafts } from '@yaks/draft/browser'
 export { takeEarlyDraft } from './operator-early-draft.ts'
 
 // The aside beside the lines, drawn the same way (operator-aside.ts).
-export { long, ordered, showing } from './operator-aside.ts'
+export { long, showing } from './operator-aside.ts'
 
-// What `node` draws, as one element of `doc`.
-let one = (doc: Document, node: ReactNode) =>
-  fragment(doc, node).firstElementChild as HTMLElement
-
-/** The aside. */
-export let asideDrawn = (doc: Document, aside: Aside, now = Date.now()) =>
-  one(doc, h(Aside, { aside, now }))
-
-/** The summary the bar's button to the aside wears. */
-export let glanceDrawn = (doc: Document, aside: Aside) =>
-  one(doc, h(Glance, { aside }))
-
-/** A helper's row, as every place on the page draws it: with `fold` as the
- * Helpers box does, its fold `open` or not. */
-export let helperDrawn = (
-  doc: Document,
-  helper: HelperLine,
-  now = Date.now(),
-  fold = false,
-  open = false,
-) => one(doc, h(Work, { work: helper, now, fold, open }))
-
-/** A helper's own row on its own page (operator-aside.ts `Self`). */
-export let selfDrawn = (doc: Document, helper: HelperLine, now = Date.now()) =>
-  one(doc, h(Self, { self: helper, now }))
-
-/** How a piece of work stands, as the pip beside its title. */
-export let markDrawn = (doc: Document, standing: HelperLine['standing']) =>
-  one(doc, h(Mark, { standing }))
+export { mountAside } from './operator-aside-browser.ts'
 
 // Its times said in the reader's clock and zone (dates.ts).
 export { dates } from './dates.ts'

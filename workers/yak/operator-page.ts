@@ -3186,7 +3186,7 @@ let chatScript = (
   `<script type="module" data-operator-chat="${visit}">
 import { follow } from '${file('follow.js')}'
 import { frames } from '${file('frames.js')}'
-import { actedOf, afterPaint, approvalPress, asideDrawn, browserDrafts, confirmedOf, contactConfirm, dates, entryPresses, glanceDrawn, heed, helperDrawn, keepTurn, keptOffline, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, operatorReading, operatorRetry, operatorScreen, operatorStop, ordered, pageDrafts, pageGo, pageTalk, pressedOf, readConversation, readingOf, refreshing, rememberChat, rereading, selfDrawn, showError, showing, takeEarlyDraft, takeTurn, turnClock, updateAct } from '${
+import { actedOf, afterPaint, approvalPress, browserDrafts, confirmedOf, contactConfirm, dates, entryPresses, heed, keepTurn, keptOffline, leaving, long, menus, mountAside, mountAsk, mountConnected, mountTalk, operatorAt, operatorReading, operatorRetry, operatorScreen, operatorStop, pageDrafts, pageGo, pageTalk, pressedOf, readConversation, readingOf, refreshing, rememberChat, rereading, showError, showing, takeEarlyDraft, takeTurn, turnClock, updateAct } from '${
     file('_talk.js')
   }'
 import words from '${file('_words.js')}'
@@ -3432,7 +3432,9 @@ let titled = (title) => {
     let was = JSON.parse(view.dataset.talkView)
     view.dataset.talkView = JSON.stringify({ ...was, title, page: title + was.page.slice(was.title.length) })
   }
-  if (!view?.hidden) heading.textContent = title
+  // A helper's title keeps the pip before it.
+  let mark = heading.querySelector('[data-mark]')
+  if (!view?.hidden) heading.replaceChildren(...mark ? [mark, ' '] : [], title)
 }
 // The app open beside the chat (T-140509) is drawn again from the page graph
 // as the Operator works on it (@yaks/platform/app-canvas-browser), and its
@@ -3533,64 +3535,26 @@ if (form && !given.asking.to) {
 }
 let working = () => talk.working()
 // The aside (operator-aside.ts), at the top of the pane at the page's right:
-// the helpers (\`happening\`), each put in place as a frame tells it, shown
-// while any is there, and how long each has lasted kept current every second.
-// The turn under way is said under the lines, not here. The bar's button to
-// the pane, where it is not in sight, wears a summary of both, drawn again
-// with each.
-let happening = ${script(now)}
-let aside = () => document.querySelector('[data-aside]')
-let shown = () => {
-  if (!aside()) return
-  for (let glance of document.querySelectorAll('[data-glance]')) {
-    let next = glanceDrawn(document, happening)
-    glance.replaceWith(next)
-    let open = next.closest('[data-aside-open]')
-    open?.setAttribute('aria-description', next.dataset.label)
-    open?.setAttribute('data-tip', next.dataset.label)
-  }
-}
+// the helpers, each drawn as a frame tells it. The turn under way is said
+// under the lines, not here. The bar's button to the pane, where it is not
+// in sight, wears a summary of both.
+let happening = mountAside(document, ${script(now)})
 // Work that will take a while is when the page offers an alert for when it
 // is done (alerts-browser.ts \`offer\`), once.
 let longSaid = false
 let lengthy = () => {
-  if (longSaid || happening.self || !long(happening, Date.now())) return
+  let now = happening.now()
+  if (longSaid || now.self || !long(now, Date.now())) return
   longSaid = true
   document.querySelector('[data-alerts-offer]')?.setAttribute('data-due', '')
   document.dispatchEvent(new Event('yak-long-work'))
 }
-let turning = (turn) => {
-  if (happening.self) return
-  happening.turn = turn ?? null
-  shown()
-}
-// A helper's row, put in place wherever the page draws it (operator-aside.ts
-// \`Work\`): in the Helpers box, where it runs folded away, and in the step
-// that started it. On its own page, whose Helpers box lists only the helpers
-// it started, it is the aside's own row (\`Self\`), the pip in the bar's
-// title and the summary's dot.
+// A helper's line, in the aside and its summary, and on its own page the pip
+// in the bar's title. The conversation draws its row from the step's lines.
 let helped = (helper) => {
-  let at = '[data-help="' + helper.session + '"]'
-  // The Helpers box folds where it runs; a fold pressed open stays open.
-  let made = (row) => {
-    let fold = !!row?.closest('[data-helping]')
-    return helperDrawn(document, helper, Date.now(), fold, !!row?.querySelector('[data-fold]')?.open)
-  }
-  if (helper.session == talk.task()) {
-    happening.self = helper
-    document.querySelector('[data-self] [data-help]')?.replaceWith(selfDrawn(document, helper))
-    let mark = document.querySelector('[data-title] [data-mark]')
-    mark?.replaceChildren(markDrawn(document, helper.standing))
-    return shown()
-  }
-  for (let row of document.querySelectorAll(at)) row.replaceWith(made(row))
-  happening.helpers = ordered([helper, ...happening.helpers.filter((h) => h.session != helper.session)])
-  show()
-  let list = aside()?.querySelector('[data-helping]')
-  if (!list) return
-  if (!list.querySelector(at)) list.prepend(helperDrawn(document, helper, Date.now(), true))
-  shown()
-  lengthy()
+  let own = helper.session == talk.task()
+  happening.helper(helper, own)
+  if (!own) show(), lengthy()
 }
 // Every time on the page is the kit's (\`Time\`), said again in the person's
 // clock and zone each second, so a duration counts up, and at once after
@@ -3618,7 +3582,7 @@ let moves = ${JSON.stringify(MOVES)}
 let yak = form?.querySelector('[data-idle]')
 let talking = 'idle', last = 'idle'
 let show = () => {
-  let now = showing(talking, happening.helpers)
+  let now = showing(talking, happening.now().helpers)
   if (!yak || now == last) return
   last = now
   let move = moves[now]
@@ -3659,7 +3623,7 @@ let stop = async (b) => {
   if (!task) return
   let undo = talk.stopped()
   doing('idle')
-  turning(null)
+  happening.turn(null)
   try {
     await store.apply([operatorStop(task)])
     if (signal.aborted) return
@@ -3716,13 +3680,7 @@ let reads = rereading(async () => {
     if (missing.length && !reads.behind(got)) await left(missing)
     if (signal.aborted) return
   }
-  if (got.aside && aside()) {
-    // The ways to reach the Operator are drawn once, and stay below the helpers.
-    let reach = aside().querySelector('[data-reach]')
-    happening = got.aside, aside().replaceWith(asideDrawn(document, happening))
-    if (reach) aside().querySelector('[data-helpers]').after(reach)
-    shown(), show()
-  }
+  if (got.aside) happening.set(got.aside), show()
   if (got.title) titled(got.title)
   dates(document)
   return got
@@ -3748,7 +3706,7 @@ let hear = (o) => {
   if (!talk.task()) return void refresh()
   if (o.refresh) return void refresh()
   if (talk.task() != o.task) return
-  if ('turn' in o) turning(o.turn)
+  if ('turn' in o) happening.turn(o.turn)
   if (o.helping) helped(o.helping)
   standing = undefined
   talk.heard(o)
@@ -3864,6 +3822,7 @@ signal.addEventListener('abort', () => {
   conversation.close()
   for (let id of timers) cancel(id)
   boxed?.close()
+  happening.close()
   talk.close()
   drafts.close()
 }, { once: true })

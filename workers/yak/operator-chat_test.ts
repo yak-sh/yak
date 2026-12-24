@@ -30,7 +30,7 @@ import { inputOf } from '@yaks/session/intake'
 import { inputBody } from '@yaks/platform/operator-source'
 import { personalMarks } from '@yaks/platform/operator-replies'
 import { CONVERSATION } from '@yaks/platform/talk-views'
-import { asideDrawn } from '@yaks/platform/operator-rows'
+import { mountAside } from '@yaks/platform/operator-aside-browser'
 import { countAcross } from '@yaks/platform/side-browser'
 import { contentsHidden, withinHiddenContents } from '@yaks/ui/container'
 import { vapidKey } from '@yaks/push'
@@ -535,9 +535,9 @@ test('the page lists every way to reach the Operator below its helpers, each one
     `Contact ${space.operator}`,
   )
   // Contact remains visible when there are no helpers to list.
-  let helpers = section.previousElementSibling!
-  assert(helpers.hasAttribute('data-helpers'))
-  assert(contentsHidden(helpers))
+  let happening = section.previousElementSibling!
+  assert(happening.querySelector('[data-helpers]'))
+  assert(contentsHidden(happening))
   assert(!contentsHidden(section.closest('[data-aside]')!))
   assertEquals(
     document.querySelector('.Sidebar [data-reach], #side-reach'),
@@ -1226,21 +1226,20 @@ test('a helper’s page is zoomed in: one line in the bar, the way back out, its
     ),
     'Running',
   )
-  let listed = asideDrawn(
-    parseHTML('<!doctype html><body></body>').document,
-    {
-      turn: null,
-      helpers: [{
-        session: helper,
-        title: 'Import the CSV',
-        step: '',
-        since: new Date().toISOString(),
-        standing: 'running',
-        runs: 'Your machine',
-        model: 'Sonnet 5.5',
-      }],
-    },
-  )
+  let listed = parseHTML(
+    '<!doctype html><body><div data-aside><div data-happening></div></div></body>',
+  ).document
+  let mounted = mountAside(listed, { turn: null, helpers: [] })
+  assert(contentsHidden(listed.querySelector('[data-helpers]')!))
+  mounted.helper({
+    session: helper,
+    title: 'Import the CSV',
+    step: '',
+    since: new Date().toISOString(),
+    standing: 'running',
+    runs: 'Your machine',
+    model: 'Sonnet 5.5',
+  })
   assert(!contentsHidden(listed.querySelector('[data-helpers]')!))
   // Where it runs and its model share its status line, never a fold.
   assertEquals(listed.querySelector('[data-helping] [data-fold]'), null)

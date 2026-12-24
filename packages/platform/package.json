@@ -694,6 +694,7 @@
     "./operator-draw": "./operator-draw.ts",
     "./operator-aside": "./operator-aside.ts",
     "./operator-box": "./operator-box.ts",
+    "./operator-aside-browser": "./operator-aside-browser.ts",
     "./operator-box-browser": "./operator-box-browser.ts",
     "./operator-rows": "./operator-rows.ts",
     "./operator-contact-card": "./operator-contact-card.ts",

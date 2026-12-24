@@ -791,6 +791,9 @@
     align-content: start;
     gap: .75rem;
   }
+  .Talk_Happening {
+    display: contents;
+  }
   .Talk_Aside[hidden],
   .Talk_Lists[hidden] {
     display: none;
