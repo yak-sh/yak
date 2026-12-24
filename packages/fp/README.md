@@ -300,11 +300,13 @@ reject. An already aborted signal resolves without waiting.
 `within(asking, ms, clock?)` is what `asking` answers within `ms` of the clock's
 time (`heard`), or null once they lapse. `unless(signal, work)` is what `work`
 answers, or a rejection with the signal's reason as soon as it aborts, whether
-or not the work heeds the signal. `turns(clock?, lapse?, hold?)` makes a
-first-come queue: each call takes a `Turn`, whose `ready` resolves when it holds
-the turn and whose `end` passes it on. A turn woken and not taken within `lapse`
-ms, or seen taken and still held `hold` ms later, passes on, so a caller that
-never comes back cannot keep it.
+or not the work heeds the signal. `turns(clock?, lapse?, hold?, beat?, pulse?)`
+makes a first-come queue: each call takes a `Turn`, whose `ready` resolves when
+it holds the turn and whose `end` passes it on. A turn woken and not taken
+within `lapse` ms, or seen taken and still held `hold` ms later, passes on, so a
+caller that never comes back cannot keep it. With `pulse`, a holder shows it is
+alive on its own clock, and one silent for `lapse` ms passes on without waiting
+out `hold`.
 
 ```ts
 import { backoff, sleep, within } from '@yaks/fp'

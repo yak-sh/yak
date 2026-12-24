@@ -452,3 +452,127 @@ test('a failed effect run the kernel retries is worked again', async () => {
   )
   assertEquals(await read.json(), [])
 })
+
+test('a run open across a pool replacement holds up no other effect', async () => {
+  let held = Promise.withResolvers<void>()
+  let extracted = 0, deleted = false
+  let controlled: Load = async (plugin, facet) =>
+    facet == 'effects' && plugin == 'yak/documents'
+      ? {
+        effects: () => ({
+          document_extract: async () => {
+            extracted++
+            await held.promise
+          },
+        }),
+      }
+      : await uploadEffect(() => void (deleted = true))(plugin, facet)
+  await using p = platform('replaced-effect-pool')
+  let ctx = state()
+  let store = p.register(
+    'ada/idle',
+    ctx,
+    () => new Store(ctx, {}, [], undefined, controlled),
+  )
+  assertEquals((await kernel(store, [])).status, 200)
+  await p.settled()
+  let pending = (handler: string, comp: string) => [{
+    entity: { eid: crypto.randomUUID() },
+    effect: {
+      handler,
+      kind: 'created',
+      comp,
+      state: 'pending',
+      at: new Date().toISOString(),
+    },
+  }]
+  try {
+    await kernel(store, pending('document_extract', 'attachment'))
+    await alarm(store)
+    await until(() => extracted)
+    // New words build a new graph, and with it a new pool.
+    let taught = await store.fetch(
+      new Request('http://store/vocab', {
+        method: 'POST',
+        headers: { ...headers, 'x-yak-kernel': '1' },
+        body: JSON.stringify({ $defs: { pebble: { component: true } } }),
+      }),
+    )
+    assertEquals(taught.status, 200)
+    await taught.body?.cancel()
+    await kernel(store, pending('delete_upload', 'blob'))
+    await alarm(store)
+    await until(() => deleted)
+    // The new pool leaves the run still going alone.
+    assertEquals(extracted, 1)
+  } finally {
+    held.resolve()
+  }
+  await p.settled()
+})
+
+test('a deploy pass waits for no run, so a slow one holds up no other effect', async () => {
+  let held = Promise.withResolvers<void>()
+  let packing = false, purged = false
+  let controlled: Load = async (plugin, facet) =>
+    facet != 'effects' ? await load(plugin, facet) : plugin == 'yak/git'
+      ? {
+        effects: () => ({
+          git_pack: async () => {
+            packing = true
+            await held.promise
+          },
+        }),
+      }
+      : plugin == 'yak/pages'
+      ? { effects: () => ({ purge_pages: () => void (purged = true) }) }
+      : {}
+  await using p = platform('deploy-effect-alarm')
+  let ctx = state()
+  let open = (id: string) =>
+    new Store(
+      ctx,
+      { CF_VERSION_METADATA: { id } },
+      [],
+      undefined,
+      controlled,
+    )
+  let write = async (store: Store, handler: string) => {
+    let answer = await store.fetch(
+      new Request('http://store/apply', {
+        method: 'POST',
+        headers: {
+          'x-store': 'yak/platform',
+          'x-yak-kind': 'directory',
+          'x-yak-kernel': '1',
+        },
+        body: JSON.stringify([{
+          entity: { eid: crypto.randomUUID() },
+          effect: {
+            handler,
+            kind: 'created',
+            comp: 'ref',
+            state: 'pending',
+            at: new Date().toISOString(),
+          },
+        }]),
+      }),
+    )
+    assertEquals(answer.status, 200)
+    await answer.body?.cancel()
+  }
+  let store = p.register('yak/platform', ctx, () => open('one'))
+  await write(store, 'git_pack')
+  let ringing = alarm(store)
+  try {
+    await until(() => packing)
+    await write(store, 'purge_pages')
+    await until(() => ctx.storage.getAlarm())
+    ringing = Promise.all([ringing, alarm(store)]).then(() => {})
+    await until(() => purged)
+  } finally {
+    held.resolve()
+    await ringing
+  }
+  await p.settled()
+})

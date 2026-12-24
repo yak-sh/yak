@@ -280,6 +280,10 @@ export type PoolOpts = {
   /** Maximum handlers this worker runs together (default: no bound but its
    * event loop, {@link LATE}). */
   max?: number
+  /** What this pool shares with the ones it replaces over the same store
+   * ({@link crew}): their runs still going are never taken again and count
+   * against `max`, and hold up nothing else. */
+  crew?: Crew
   /** Ask the host to wake after a commit owes work or a full pool frees a slot. */
   nudge?: () => void
   /** Positive integer maximum candidates examined per pass, including fresh
@@ -479,15 +483,35 @@ let still = (
     p.then(over, over)
   })
 
-// A run going in this process: what it is, the claim it holds, and the run
-// itself.
-type Held = Run & {
+/** A run going in this process: what it is, the claim it holds, and the run
+ * itself. */
+export type Held = Run & {
+  /** The pool that started it. */
+  by: object
   token: string
   attempts: number
   expiry: number
   lost?: AbortController
   run: Promise<void>
 }
+
+/** What the pools one process works over one store have going between them. */
+export type Crew = {
+  /** Every run going, whichever pool started it. */
+  running: Map<Eid, Held>
+  /** Runs being admitted, not yet in `running`. */
+  admitting: number
+  /** The admission pass under way: one at a time, whichever pool's it is. */
+  passing: Promise<unknown>
+}
+
+/** A crew with nothing going. A host that can replace its registry over one
+ * store hands each the same crew (`PoolOpts.crew`). */
+export let crew = (): Crew => ({
+  running: new Map(),
+  admitting: 0,
+  passing: Promise.resolve(),
+})
 
 /** The pool over one registry: what a commit owes, and the worker. */
 export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
@@ -557,8 +581,11 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
   // then, what it commits is written down for somebody else.
   let member = false
   let graph: Access | undefined
-  let running = new Map<Eid, Held>()
-  let admitting = 0
+  let all = opts.crew ?? crew()
+  let { running } = all
+  // The runs this pool started: what it waits for. Another pool's hold slots
+  // here, but its own host waits for them.
+  let own = () => [...running.values()].filter((h) => h.by === ctx)
   // Runs that ended here, however they ended: in all, by the second, and how
   // many threw. What a worker says of itself (./worker.ts).
   let ran = 0, errors = 0
@@ -575,7 +602,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
   // Whether this process takes another run: it works the pool, has a slot,
   // and its thread is keeping up.
   let room = (taken = 0) =>
-    member && running.size + admitting + taken < max && behind <= LATE
+    member && running.size + all.admitting + taken < max && behind <= LATE
 
   // What an attempt records as it starts: the code it runs, and, on a shared
   // store, the claim.
@@ -667,6 +694,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       })
     }
     let held: Held = {
+      by: ctx,
       eid,
       handler: String(row.handler),
       target: String(row.target),
@@ -873,7 +901,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
         })
       })
       .finally(() => {
-        let saturated = running.size + admitting >= max
+        let saturated = running.size + all.admitting >= max
         running.delete(eid)
         ran++
         ends.count(clock())
@@ -952,7 +980,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
     let priorities = new Map(slots.map((s) => [s.id, priority(s)]))
     let names = [...new Set([...priorities.keys(), ...disabled])]
     if (!room() || !names.length) {
-      full = member && running.size + admitting >= max
+      full = member && running.size + all.admitting >= max
       // A thread behind takes its next turn before it looks again.
       return {
         started,
@@ -1110,7 +1138,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
           below: available.below,
         })
       } else claims.push({ eid, row, mine })
-      admitting++
+      all.admitting++
       reserved++
     }
     // What the page holds of a handler's runs heads its backlog. A short page
@@ -1151,7 +1179,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
         }
         let cached = heads.get(name)
         if (!cached || !cached.rows.length && cached.full) {
-          let n = Math.min(budget, max - running.size - admitting)
+          let n = Math.min(budget, max - running.size - all.admitting)
           let rows = await g.read(
             except(
               head(
@@ -1186,7 +1214,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
     }
     let admit = async () => {
       let begin = ({ eid, row, mine }: Claim) => {
-        admitting--
+        all.admitting--
         reserved--
         started.push(start(g, eid, { ...row, ...mine }))
       }
@@ -1231,7 +1259,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
         claims.length = limited.length = 0
       }
     } finally {
-      admitting -= reserved
+      all.admitting -= reserved
     }
     full = member && running.size >= max
     let more = started.length > 0 || budget <= 0
@@ -1242,10 +1270,9 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
   // Drains may overlap on the same registry. Serialize selection
   // through attempt persistence and local admission: another pass must see the
   // running set before reading an attempt just written by this pass.
-  let passing: Promise<unknown> = Promise.resolve()
   let pass = (g: Access, budget = page): Promise<Pass> => {
-    let next = passing.then(() => due(g, budget))
-    passing = next.catch(() => {})
+    let next = all.passing.then(() => due(g, budget))
+    all.passing = next.catch(() => {})
     return next
   }
 
@@ -1435,19 +1462,19 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       }
     }
     let reserved = mine.length
-    admitting += reserved
+    all.admitting += reserved
     try {
       let applied = rows.length ? await g.apply(rows, { trusted: true }) : []
       let committed = new Set(applied.map((b) => b.entity.eid))
       return mine.flatMap(({ eid, row }) => {
         let kept = !opts.singleOwner
         if (kept && !committed.has(eid)) return []
-        admitting--
+        all.admitting--
         reserved--
         return [start(g, eid, row, undefined, kept)]
       })
     } finally {
-      admitting -= reserved
+      all.admitting -= reserved
     }
   }
   let startup = async (g: Access): Promise<void> => {
@@ -1493,14 +1520,15 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
     for (;;) {
       // Discovery and claim persistence precede running.set. Wait for the
       // current admission pass before deciding whether anything is running.
-      let pending = passing
+      let pending = all.passing
       await pending
-      if (pending !== passing) continue
-      if (!running.size && !(loop?.signal.aborted && loop.done)) return
+      if (pending !== all.passing) continue
+      let mine = own()
+      if (!mine.length && !(loop?.signal.aborted && loop.done)) return
       let stopping = loop?.signal.aborted ? loop.done : undefined
       let settled = Promise.allSettled([
         stopping,
-        ...[...running.values()].map((h) => h.run),
+        ...mine.map((h) => h.run),
       ])
       if (opts.singleOwner) {
         await settled
@@ -1528,7 +1556,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
   // the first run it finds. If later runs exist, walk each handler's `next`
   // index to find the earliest one without sorting all deferred runs.
   let soonest = async (g: Access, now = clock()): Promise<number | null> => {
-    if (running.size + admitting >= max) return null
+    if (running.size + all.admitting >= max) return null
     if (opts.singleOwner && await emptyQueue(g)) return null
     let slots = ctx.slots().filter((s) =>
       s.effect && s.run && !disabled.has(s.id)
@@ -1762,12 +1790,12 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
             )
             progressed ||= advanced
             if (!n && opening.length) started = [...opening, ...started]
-            if (!started.length && !more && !running.size) break
+            if (!started.length && !more && !own().length) break
             // A drain refills a slot as soon as its run ends, even while a
             // slower run still holds another. A finite pass settles its batch
             // and leaves newly owed work for the next wake.
             let pending = passes == Infinity
-              ? [...started, ...[...running.values()].map((h) => h.run)]
+              ? [...started, ...own().map((h) => h.run)]
               : started
             // A pass a late thread refused left slots free: it looks again after
             // a turn, not once a run ends, which may be waiting on another.

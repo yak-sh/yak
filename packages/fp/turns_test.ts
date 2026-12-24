@@ -74,3 +74,18 @@ test('a turn held past its hold passes on, and its late end passes nothing', asy
   await time.advance(10)
   equal(taken, ['a', 'b'])
 })
+
+test('a holder that stops pulsing passes on within a lapse, a live one keeps its hold', async () => {
+  let time = clock(), dead = false
+  let lossy = {
+    now: time.now,
+    after: (ms: number, f: () => void) =>
+      time.after(ms, () => dead && ms == 250 ? undefined : f()),
+  }
+  let { taken } = taking(['a', 'b'], turns(lossy, 1000, 60_000, 10, true))
+  await time.advance(5000)
+  equal(taken, ['a'])
+  dead = true
+  await time.advance(1300)
+  equal(taken, ['a', 'b'])
+})

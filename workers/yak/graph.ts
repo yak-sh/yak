@@ -295,7 +295,7 @@ import {
   type Spec,
   type State as Held,
 } from '@yaks/durable-object/object'
-import { type Effects, effects } from '@yaks/effects'
+import { crew, type Effects, effects } from '@yaks/effects'
 import { settling } from '@yaks/effects/tools'
 import {
   fields,
@@ -1360,7 +1360,9 @@ export class Store extends Durable {
   #effects!: Effects
   #effectsReady = false
   #effectWork = new Set<Promise<void>>()
-  #workingPool?: Effects
+  // The runs going here, whichever graph's pool started them: `#build` makes a
+  // new pool, and a run outlives the one it replaces.
+  #crew = crew()
   // The text this object embeds, over the storage it was built on, how the
   // store narrows a search by a filter line, and the drains of its queue
   // (`#vectors`).
@@ -2115,6 +2117,7 @@ export class Store extends Durable {
       write: (b) => this.#asIs(b),
       clock: clockOf(this.#time),
       singleOwner: true,
+      crew: this.#crew,
       // App effects can hold R2 ranges, parsed documents and model replies
       // across I/O. Bound them across alarm passes, including bulk imports.
       max: name && this.kind == 'app' ? 4 : undefined,
@@ -5082,7 +5085,9 @@ export class Store extends Durable {
     }, () => !this.#dormant),
     deploy: this.#own(async () => {
       if (this.#deploying()) {
-        await this.#maintenance(() => this.#installDeployment())
+        // Queued, for the effects work below to start: a run waited for here,
+        // such as one the deploy cut off, would hold every other work.
+        await this.#maintenance(() => this.#installDeployment('queue'))
       }
       return null
     }),
@@ -5108,9 +5113,6 @@ export class Store extends Durable {
     }),
     effects: this.#own(async () => {
       let now = this.#now()
-      if (this.#workingPool && this.#workingPool !== this.#effects) {
-        return now + Store.RETRY
-      }
       let next = await this.#nextEffect(now)
       if (next == null || next > now) {
         return earliest(next, this.#effectWork.size ? now + Store.RETRY : null)
@@ -5263,7 +5265,7 @@ export class Store extends Durable {
   }
 
   #installDeployment = async (
-    startup: 'run' | 'queue' = 'run',
+    startup: 'run' | 'queue',
   ): Promise<void> => {
     // The binding has already fitted the schema and its embedding triggers.
     // The deployment pass supplies the rows and queues work over that schema.
@@ -5279,8 +5281,8 @@ export class Store extends Durable {
     if (this.kind == 'app') {
       await this.#releasing(() => this.#installAppLenses())
     }
-    // Ordinary requests record startup runs for the alarm. An explicit
-    // installation and the platform's own deploy pass finish their batch.
+    // Ordinary requests and the platform's own deploy pass record startup
+    // runs for the alarm. An explicit installation finishes its batch.
     if (startup == 'run') await this.#effects.idle()
     await this.#effects.work(this.#stored(this.#graph).graph, undefined, {
       passes: startup == 'queue' ? 0 : 1,
@@ -6073,11 +6075,10 @@ export class Store extends Durable {
       return
     }
     let pool = this.#effects
-    if (this.#workingPool && this.#workingPool !== pool) return
-    this.#workingPool = pool
     // One admitted batch per platform event. Refilling slots here would run
     // a continuation chain inside one alarm's I/O lineage. A later alarm can
-    // fill free slots while the same pool is waiting on a slow run.
+    // fill free slots while this one is waiting on a slow run, and so can the
+    // pool of a graph built since (`#crew`).
     let work = apart(async () =>
       await this.#alarmJob('effects', async () => {
         let worked = await pool.work(
@@ -6103,10 +6104,6 @@ export class Store extends Durable {
         )
     }).finally(() => {
       this.#effectWork.delete(work)
-      if (!this.#effectWork.size) {
-        this.#workingPool = undefined
-        if (pool !== this.#effects) this.#owedEffects()
-      }
     })
     this.#effectWork.add(work)
     this.#ctx.waitUntil?.(work)

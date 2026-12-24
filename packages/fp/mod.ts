@@ -554,6 +554,9 @@ export type Turn = {
  * in time the waiter could hear (a look more than a beat late counts
  * nothing), is passed on: its caller ended, or its request did.
  * A waiter can observe the owner at the head whenever that head changes.
+ * With `pulse`, a holder shows it is alive on its own clock, and one silent
+ * for `lapse` ms is passed on too, so `hold` can be long without a holder
+ * whose request was canceled keeping the turn for all of it.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
@@ -576,25 +579,35 @@ export let turns = <Owner = undefined>(
   lapse = 1_000,
   hold = 5_000,
   beat = 10,
+  pulse = false,
 ): (owner?: Owner, behind?: (owner: Owner | undefined) => void) => Turn => {
-  type Place = { taken: boolean; owner: Owner | undefined }
+  type Place = { taken: boolean; owner: Owner | undefined; pulses: number }
   let queue: Place[] = []
   let drop = (p: Place) => {
     let at = queue.indexOf(p)
     if (at >= 0) queue.splice(at, 1)
   }
   return (owner, behind) => {
-    let p: Place = { taken: false, owner }
+    let p: Place = { taken: false, owner, pulses: 0 }
     queue.push(p)
     let { promise: ready, resolve } = resolvers<void>()
     // The turn ahead as last seen, and how long it has stood so.
+    // `silent` is how long since its last pulse.
     let ahead: Place | undefined, taken = false, stood = 0
+    let pulses = 0, silent = 0
     let last = clock.now()
+    let quiet = () => {}
+    let live = () => {
+      if (!queue.includes(p)) return
+      p.pulses++
+      quiet = clock.after(lapse / 4, live)
+    }
     let look = (): void => {
       if (!queue.includes(p)) return
       let head = queue[0]
       if (head == p) {
         p.taken = true
+        if (pulse) live()
         return resolve()
       }
       let now = clock.now(), step = now - last
@@ -602,15 +615,24 @@ export let turns = <Owner = undefined>(
       if (head != ahead || head.taken != taken) {
         if (head != ahead) behind?.(head.owner)
         ahead = head, taken = head.taken, stood = 0
-      } else if (step <= 2 * beat) stood += step
-      if (stood >= (taken ? hold : lapse)) {
+        pulses = head.pulses, silent = 0
+      } else if (step <= 2 * beat) {
+        stood += step
+        silent = head.pulses == pulses ? silent + step : 0
+        pulses = head.pulses
+      }
+      if (stood >= (taken ? hold : lapse) || pulse && silent >= lapse) {
         drop(head)
         return look()
       }
       clock.after(beat, look)
     }
     look()
-    return { ready, end: () => drop(p), gone: () => !queue.includes(p) }
+    return {
+      ready,
+      end: () => (quiet(), drop(p)),
+      gone: () => !queue.includes(p),
+    }
   }
 }
 

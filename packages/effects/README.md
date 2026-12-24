@@ -487,7 +487,9 @@ start-up runs. Attempts are persisted before handler invocation and outcomes
 afterwards, so crash recovery, retry backoff, attempt limits and non-idempotent
 interruption handling still apply. `max`, `defer`, and `Attempt.progressed` keep
 their meaning. Overlapping calls to `work` on the same registry share its
-running set.
+running set. A host that replaces its registry over one store while runs are
+going hands each the same `crew: crew()`: the new pool starts other work at
+once, never takes a run still going, and counts it against `max`.
 
 To owe and deliver start-up runs together, call
 `work(g, undefined, {startup: true, passes: 1})`. A run given a free slot starts

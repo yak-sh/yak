@@ -1,6 +1,6 @@
 // Stored clone packs over a bucket in memory.
 
-import { test } from '@yaks/testing'
+import { clock, test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import {
   bucketObjects,
@@ -14,7 +14,7 @@ import type { History } from './objects.ts'
 import { concat, oid } from './oid.ts'
 import { pack } from './pack.ts'
 import { unpack } from './unpack.ts'
-import { storedPacks } from './pack-store.ts'
+import { building, storedPacks } from './pack-store.ts'
 
 let A = 'a'.repeat(40), B = 'b'.repeat(40)
 let utf8 = new TextEncoder()
@@ -164,4 +164,28 @@ test('a clone joins a legacy base to the first stored segment', async () => {
   )
   assertEquals([...objects.keys()].sort(), [a, b].sort())
   assertEquals(await bucket.get('main'), oldPack(a, base))
+})
+
+test('a canceled build gives up its turn promptly, a slow live one keeps it', async () => {
+  let time = clock(), canceled = false
+  // A canceled request: its build never settles and its timers never fire.
+  let request = {
+    now: time.now,
+    after: (ms: number, f: () => void) =>
+      time.after(ms, () => canceled && ms == 250 ? undefined : f()),
+  }
+  let alone = building(request)
+  let ran: string[] = []
+  void alone(() => {
+    ran.push('slow')
+    return new Promise<void>(() => {})
+  })
+  let next = alone(() => Promise.resolve(void ran.push('next')))
+  await time.advance(30_000)
+  assertEquals(ran, ['slow'])
+  canceled = true
+  await time.advance(1300)
+  await time.advance(0)
+  assertEquals(ran, ['slow', 'next'])
+  await next
 })

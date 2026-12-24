@@ -4,7 +4,7 @@ import {
   ObjectChanged,
   type Objects as Bucket,
 } from '@yaks/blob'
-import { system, turns } from '@yaks/fp'
+import { type Clock, system, turns } from '@yaks/fp'
 import { mint } from '@yaks/graph'
 import {
   type Catalog,
@@ -22,17 +22,26 @@ let INDEX_LIMIT = 8 * 1024 * 1024
 let PACK_HEADER = 12
 let PACK_TRAILER = 20
 
-// Limit multipart buffering to one build per isolate.
-let turn = turns(system, 1_000, 5 * 60_000)
-let alone = async <T>(build: () => Promise<T>): Promise<T> => {
-  let mine = turn()
-  try {
-    await mine.ready
-    return await build()
-  } finally {
-    mine.end()
+/** Runs one pack build at a time. */
+export type Building = <T>(build: () => Promise<T>) => Promise<T>
+
+/** A queue of pack builds. A canceled build never reaches its `finally`, so a
+ * build shows it is alive as it goes and a silent one is passed in a second. */
+export let building = (clock: Clock = system): Building => {
+  let turn = turns(clock, 1_000, 5 * 60_000, 10, true)
+  return async (build) => {
+    let mine = turn()
+    try {
+      await mine.ready
+      return await build()
+    } finally {
+      mine.end()
+    }
   }
 }
+
+// Limit multipart buffering to one build per isolate.
+let oneBuild = building()
 
 let legacyPack = async (bucket: Bucket, key: string) => {
   let object = await bucket.open(key)
@@ -97,6 +106,7 @@ export let storedPacks = (
   bucket: Bucket,
   key: string,
   current: () => Promise<string | null>,
+  alone: Building = oneBuild,
 ): StoredPacks => {
   let headKey = key + '/head'
   let archive = key + '/archive/'
