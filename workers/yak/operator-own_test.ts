@@ -3,6 +3,7 @@
 // the model calls it, answers nothing of another person's.
 import { equal, ok, test } from '@yaks/testing'
 import { mint } from '@yaks/graph'
+import { own } from '@yaks/operator/operator-own'
 import { line as query } from '@yaks/query'
 import { wordsOf } from '@yaks/session'
 import { sessionDoc } from '@yaks/session/vocab'
@@ -237,4 +238,14 @@ test("a turn's topic tools reach none of another person's topics", async () => {
   ok(!(await b('topic_read', { topic })).includes(secret))
   await b('topic_add', { topic, ids: [note] })
   equal(await store.g.read(query`.contains&.edge.from=${topic}`), [])
+})
+
+test('a turn holds none of the tools the store keeps for itself or a command line', () => {
+  let names = own(store, { person: ada, member: true }).tools.map((t) => t.name)
+  let kept = ['serve', 'effect_check', 'effect_retry', 'effect_drop']
+    .concat('result_query', 'result_wait', 'vector_check')
+  equal(kept.filter((name) => names.includes(name)), [])
+  // They are composed, so it is the turn that leaves them out.
+  let all = store.over({ graph: store.g }).list().map((t) => t.name)
+  ok(all.includes('serve') && all.includes('effect_retry'))
 })

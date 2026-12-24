@@ -5,6 +5,7 @@
 // runs see only what that person may, so a turn for them reads nothing they
 // could not.
 import type { Comp, Graph, NamedTool } from '@yaks/graph'
+import { offered } from '@yaks/graph'
 import { textSearch } from '@yaks/graph/tools'
 import type { Host, View } from '@yaks/host'
 import type { Tool } from '@yaks/session'
@@ -42,7 +43,16 @@ let CONNECTOR = ['@yaks/spawn']
 // Composed for the platform's admin alone (`administering`).
 let ADMIN = ['yak/tracker', 'yak/admin']
 
-let apart = new Set([...CONNECTOR, ...ADMIN])
+// Composed for the store itself. The effect tools settle any run of the
+// store's as the system, whoever it was for; the vector check reads the
+// store's own index; and a turn's kept results are read through the host's
+// tools of the same names, which are lent what they reach.
+let STORE = ['@yaks/effects', '@yaks/embedding', '@yaks/context']
+
+let apart = new Set([...CONNECTOR, ...ADMIN, ...STORE])
+
+// A turn is no command line: a tool that keeps its process is not offered.
+let served = offered('mcp')
 
 // Of @yaks/session's tools a turn holds the general ones, and `session_send`
 // lent whom it may reach (`sending`).
@@ -83,6 +93,7 @@ export let own = (
   return {
     graph,
     tools: made.list().filter((t) =>
+      served(t) &&
       t.name != 'decision_answer' && !apart.has(from(t.name) ?? '') &&
       (from(t.name) != SESSIONS || sessions.has(t.name))
     ).map((t) =>

@@ -55,7 +55,7 @@ export let gitConfig: Config = {
  */
 export let operatorConfig: Config = {
   plugins: [
-    { use: '@yaks/api', facets: ['graph'] },
+    '@yaks/api',
     '@yaks/kernel',
     provenance,
     '@yaks/doc',
@@ -95,8 +95,8 @@ export let operatorConfig: Config = {
     '@yaks/tools',
     // Its REPLs and their cells (repl.ts).
     '@yaks/code-mode',
-    { use: '@yaks/context', facets: ['vocab'] },
-    { use: '@yaks/effects', facets: ['vocab'] },
+    '@yaks/context',
+    '@yaks/effects',
     '@yaks/edge',
     // The releases a task shipped (@yaks/session/changes).
     { use: '@yaks/git', facets: ['vocab'], words: ['commit'] },
@@ -165,7 +165,7 @@ export let operatorConfig: Config = {
     '@yaks/blob',
     // What was said, embedded and ranked by meaning. Its readers see different
     // rows, so a write is not answered with neighbours.
-    { use: '@yaks/embedding', facets: ['graph'], with: { reply: false } },
+    { use: '@yaks/embedding', with: { reply: false } },
   ],
 }
 
