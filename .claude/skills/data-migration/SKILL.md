@@ -206,6 +206,11 @@ alarm once it serves, fifty rows to a transaction. workers/yak/README.md,
 - `store_restore` puts an Operator store back to any moment in the last 30 days,
   old rows included. So a retired word's declaration, readers and pass stay until
   30 days after the last store moved; set a wake for the deletion.
+  Its label stays as it is until then, and the only one by that name in the
+  store's words. Some Operator files still name their tables by label, and in
+  those a relabelled word, or one a second plugin also declares, reads as no rows
+  while its table still holds them (T-165367). A copy taken before the move shows
+  it: open a throwaway file of it with the changed words and read the old rows.
 - `yak admin copy --apps [space]` copies every app's store the same way (its
   sample's and its visitors' too) to `.scratch/stores/<space>--<app>.db`, read
   out of each Store object's file as it stands. A pass that changes what a read

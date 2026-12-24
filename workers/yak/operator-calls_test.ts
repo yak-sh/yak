@@ -739,7 +739,7 @@ test('a voice the Operator sets on its persona during a call is heard on its nex
   // What the Operator writes, asked: the same write as its settings page's.
   await store.g.apply([{
     entity: { eid: personaFor(space.eid) },
-    operator: { voice: PANDORA },
+    speech: { voice: PANDORA },
   }], { trusted: true })
   c.call.answered('This is Pandora.')
   await until(() => c.played() == 2)

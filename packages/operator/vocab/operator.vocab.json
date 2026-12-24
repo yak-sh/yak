@@ -32,7 +32,7 @@
           "type": "number"
         }
       },
-      "$comment": "Retired: the Operator's settings as its persona held them before its name was the persona's title, its voice @yaks/speech's `speech` and its cache @yaks/model's `cache`. The store moves them onto those on its first read of the persona (operator-persona.ts `held`), and this goes once every store has (T-164108)."
+      "$comment": "Retired: the Operator's settings as its persona held them before its name was the persona's title, its voice @yaks/speech's `speech` and its cache @yaks/model's `cache`. The store moves them onto those on its first read of the persona (operator-persona.ts `held`), and every store had by 2026-12-24. It stays until 2027-01-24, while store_restore can still bring an old row back (T-165367). Until then its label stays too, and stays the only `operator` here: a file that names its tables by label loses sight of the row otherwise."
     },
     "operator_design": {
       "$id": "urn:uuid:d2c2dfbc-b6d8-454f-8768-9d9a2c3928aa",
