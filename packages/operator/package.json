@@ -58,7 +58,6 @@
     "./operator-lists": "./operator-lists.ts",
     "./operator-lists-view": "./operator-lists-view.ts",
     "./operator-lists-browser": "./operator-lists-browser.ts",
-    "./tasks-view": "./tasks-view.ts",
     "./task-rows": "./task-rows.ts",
     "./operator-tasks": "./operator-tasks.ts",
     "./operator-work": "./operator-work.ts",

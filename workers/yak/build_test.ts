@@ -19,7 +19,7 @@ import { foundOf, operatorSearch } from '@yaks/operator/operator-search'
 import { operatorJoin } from '@yaks/operator/operator-join'
 import { operatorSend } from '@yaks/operator/operator-send'
 import { personSaid } from '@yaks/connector/person-said'
-import { taskItem } from '@yaks/operator/task-rows'
+import { taskItem } from '@yaks/task/rows'
 import {
   addedOf,
   detailOf,

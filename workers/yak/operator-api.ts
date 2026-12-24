@@ -52,10 +52,10 @@ import {
   addedRow,
   type TaskAdded,
   type TaskAdding,
-  type TaskDetail,
   tasksAsked,
   tasksRow,
 } from '@yaks/operator/operator-tasks-page'
+import type { TaskDetail } from '@yaks/task/page'
 import type { Destination } from '@yaks/ux/jump'
 import { UPDATE_WAITING, waitingBundle } from '@yaks/platform/update-waiting'
 import { cardsSpace, updateRows } from '@yaks/dashboard/update-rows'

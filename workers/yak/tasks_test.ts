@@ -1,7 +1,7 @@
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { mint } from '@yaks/graph'
 import { talkPath, taskEntityPath } from '@yaks/platform/routes'
-import { taskPart } from '@yaks/operator/task-rows'
+import { taskPart } from '@yaks/task/rows'
 import { test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { connector, kernel, seed, signIn, unique } from './probe.ts'

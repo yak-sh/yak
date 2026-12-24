@@ -20,7 +20,7 @@ import {
 } from './operator-messages.ts'
 import type { Store } from './operator-root.ts'
 import { admits, chatPath, taskEntityPath } from '@yaks/platform/routes'
-import { taskItem, taskPart, taskWord } from './task-rows.ts'
+import { taskItem, taskPart, taskWord } from '@yaks/task/rows'
 
 type Reader = { person: string; role: Level | null }
 type Place = Pick<Space, 'slug' | 'title' | 'eid' | 'trashed'>

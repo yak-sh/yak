@@ -7,16 +7,14 @@ import { ownerOf, seenBy } from './operator-access.ts'
 import { SUMMARIES } from './operator-summary-move.ts'
 import { spaceOf, type Store } from './operator-root.ts'
 import type { Give } from './operator-given.ts'
-import { conversationTask, taskPart, taskWord } from './task-rows.ts'
+import { conversationTask } from './task-rows.ts'
+import type { TaskDetail } from '@yaks/task/page'
+import { taskPart, taskWord } from '@yaks/task/rows'
 import { taskText } from '@yaks/task/text'
 import { refuse } from '@yaks/tools/arguments'
 import { receive } from './operator-receive.ts'
 import type { OperatorStore } from './operator-store.ts'
-import type {
-  TaskAdded,
-  TaskAdding,
-  TaskDetail,
-} from './operator-tasks-page.ts'
+import type { TaskAdded, TaskAdding } from './operator-tasks-page.ts'
 import { askedOf } from './operator-arrival.ts'
 
 let QUEUED = parse(

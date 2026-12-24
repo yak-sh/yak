@@ -16,21 +16,10 @@
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { and, eq, parse, stringify } from '@yaks/query/core'
+import type { TaskDetail } from '@yaks/task/page'
 
 /** What the page asks: the space, and the entity it opens, if one. */
 export type TasksAsked = { space: string; item?: string }
-
-/** One entity as the page opens it, and the conversation about it. */
-export type TaskDetail = {
-  row: Bundle
-  conversation?: { request: string; answer?: string }
-  /** the person's own words the task came from, oldest first */
-  requests?: string[]
-  /** the agents that changed something for it, latest first */
-  agents?: { agent: string; did: string; at: string; now: boolean }[]
-  /** the message of each release made for it, latest first */
-  releases?: string[]
-}
 
 /** A task the form adds: the id it chose, and what needs doing. */
 export type TaskAdding = { id: string; title: string }

@@ -1,3 +1,11 @@
+/**
+ * The Tasks page: what needs the person, the goals, the open tasks under what
+ * they are filed in, a search over them, and one task's detail. A host reads
+ * the rows, says where the page's links lead (`TaskPaths`) and puts what this
+ * draws in its frame.
+ *
+ * @module
+ */
 import { Search } from '@yaks/ui/Search'
 import { createElement as h, type ReactElement, type ReactNode } from 'react'
 import { Button } from '@yaks/ui/Button'
@@ -11,35 +19,62 @@ import { entityLink } from '@yaks/ux/entity-popup'
 import { type Actions, menuOf, MoreMenu } from '@yaks/ux/context-menu'
 import { markdown } from '@yaks/ui/prose'
 import type { Bundle } from '@yaks/graph'
-import type { Choice } from '@yaks/task'
-import { ago } from '@yaks/session/changes'
-import type { TaskDetail } from './operator-tasks-page.ts'
-import { chatPath, talkPath, taskEntityPath } from '@yaks/platform/routes'
-import { updateAnchor } from '@yaks/dashboard/update-rows'
+import { Time } from '@yaks/ui/Time'
+import type { Choice } from './decision.ts'
 import {
   grouped,
-  type TaskApp,
+  type TaskGroup,
   type TaskItem,
   taskItem,
   taskPart as part,
   taskWord as word,
-} from './task-rows.ts'
+} from './rows.ts'
+
+/** Where a host's Tasks page leads. */
+export type TaskPaths = {
+  /** The space the page is of, for a menu that acts in one. */
+  space?: string
+  /** One entity's page. */
+  entity: (eid: string) => string
+  /** Whether that page opens over the one shown (@yaks/ux/entity-popup). */
+  popup?: boolean
+  /** Where a question waiting on the person is answered, if not on its page. */
+  answer?: (eid: string) => string
+  /** The conversation a request started, for a person who may open it. */
+  chat?: (request: string) => string
+  /** Where the form that adds a task posts. */
+  add?: string
+}
+
+/** One entity as the page opens it, and what is known of the work on it. */
+export type TaskDetail = {
+  row: Bundle
+  conversation?: { request: string; answer?: string }
+  /** the person's own words the task came from, oldest first */
+  requests?: string[]
+  /** the agents that changed something for it, latest first */
+  agents?: { agent: string; did: string; at: string; now: boolean }[]
+  /** the message of each release made for it, latest first */
+  releases?: string[]
+}
+
+/** A task being written in the page's form, on the id it will have. */
+export type TaskDraft = { id: string; title: string; error?: string }
 
 /** What can be done with a task, goal or decision on the Tasks page,
  * declared once: its row's link, its menu (a right-click, a long press:
  * @yaks/ux context-menu) and its detail's links are drawn from it. Open it;
- * answer a decision waiting on the person in Updates, where `canChat`. */
+ * answer a decision waiting on the person, where the host says where. */
 export let taskActions = (
-  space: string,
+  paths: TaskPaths,
   item: TaskItem,
-  canChat = true,
 ): Actions => ({
-  open: { label: 'Open', href: taskEntityPath(space, item.eid) },
-  copy: { label: 'Copy link', link: taskEntityPath(space, item.eid) },
-  answer: item.kind == 'decision' && item.needs && canChat
+  open: { label: 'Open', href: paths.entity(item.eid) },
+  copy: { label: 'Copy link', link: paths.entity(item.eid) },
+  answer: item.kind == 'decision' && item.needs && paths.answer
     ? {
       label: 'Answer in Updates',
-      href: `${talkPath('updates', space)}#${updateAnchor(item.eid)}`,
+      href: paths.answer(item.eid),
     }
     : undefined,
 })
@@ -49,8 +84,8 @@ let menuId = (eid: string) => `task-menu-${eid}`
 
 // One row: its link opens the task over the page, its menu (a right-click,
 // its ⋯) what else.
-let row = (space: string, item: TaskItem, group: string) => {
-  let actions = taskActions(space, item)
+let row = (paths: TaskPaths, item: TaskItem, group: string) => {
+  let actions = taskActions(paths, item)
   let menu = menuId(item.eid)
   return h(
     Rows.Item,
@@ -66,7 +101,13 @@ let row = (space: string, item: TaskItem, group: string) => {
       h(
         Rows.Name,
         null,
-        h(Rows.Open, entityLink(actions.open!.href!), item.title),
+        h(
+          Rows.Open,
+          paths.popup
+            ? entityLink(actions.open!.href!)
+            : { href: actions.open!.href! },
+          item.title,
+        ),
       ),
     ),
     item.state ? h(Rows.Status, null, h(State, null, item.state)) : null,
@@ -78,32 +119,32 @@ let row = (space: string, item: TaskItem, group: string) => {
       h(MoreMenu, {
         id: menu,
         label: `More for ${item.title}`,
-        entity: { eid: item.eid, title: item.title, space },
+        entity: { eid: item.eid, title: item.title, space: paths.space },
         actions,
       }),
     ),
   )
 }
 
-let section = (space: string, title: string, items: TaskItem[]) =>
+let section = (paths: TaskPaths, title: string, items: TaskItem[]) =>
   h(
     Card,
     { key: title, title, 'data-tasks': '' },
     h(
       Rows,
       { as: 'ul' },
-      items.map((item) => row(space, item, title)),
+      items.map((item) => row(paths, item, title)),
     ),
   )
 
 /** One line of work; the task and the conversation are kept together. */
 let add = (
-  space: string,
-  draft: { id: string; title: string; error?: string },
+  action: string,
+  draft: TaskDraft,
 ) =>
   h(
     Form,
-    { action: talkPath('tasks', space), method: 'post' },
+    { action, method: 'post' },
     h(Form.Hidden, { name: 'id', value: draft.id }),
     h(
       Form.Line,
@@ -121,6 +162,7 @@ let add = (
     draft.error ? h(Form.Hint, { role: 'alert' }, draft.error) : null,
   )
 
+/** The search that narrows the page's lists. */
 export let tasksSearch = (): ReactElement<Parameters<typeof Search>[0]> =>
   h(Search, {
     label: 'Search tasks',
@@ -128,25 +170,27 @@ export let tasksSearch = (): ReactElement<Parameters<typeof Search>[0]> =>
     groups: '[data-tasks]',
   })
 
+/** The page's lists, of the open work `person` may see. */
 export let tasksView = (
-  space: string,
+  paths: TaskPaths,
   person: string,
   rows: Bundle[],
-  apps: TaskApp[],
-  draft?: { id: string; title: string; error?: string },
+  groups: TaskGroup[],
+  { draft, rest }: { draft?: TaskDraft; rest?: string } = {},
 ): ReactNode[] => {
   let items = rows.flatMap((row) => taskItem(row, person) ?? [])
   let needs = items.filter((item) => item.needs)
   let goals = items.filter((item) => item.kind == 'goal')
   let tasks = grouped(
     items.filter((item) => item.kind == 'task' && !item.needs),
-    apps,
+    groups,
+    rest,
   )
   return [
-    section(space, 'Needs you', needs),
-    section(space, 'Goals', goals),
-    draft ? add(space, draft) : null,
-    ...tasks.map(([title, tasks]) => section(space, title, tasks)),
+    section(paths, 'Needs you', needs),
+    section(paths, 'Goals', goals),
+    draft && paths.add ? add(paths.add, draft) : null,
+    ...tasks.map(([title, tasks]) => section(paths, title, tasks)),
     !needs.length && !tasks.length
       ? h(Rows.Note, null, 'No open tasks.')
       : null,
@@ -155,7 +199,7 @@ export let tasksView = (
 
 let listed = (
   title: string,
-  lines: { name: string; status?: string }[],
+  lines: { name: string; status?: ReactNode }[],
 ): ReactNode =>
   lines.length
     ? h(
@@ -178,14 +222,13 @@ let listed = (
 
 /** The same detail appears in a popup and when opened at its own address. */
 export let taskDetail = (
-  space: string,
+  paths: TaskPaths,
   row: Bundle,
   item: TaskItem,
   { conversation, requests = [], agents = [], releases = [] }: Omit<
     TaskDetail,
     'row'
   > = {},
-  canChat = true,
 ): ReactNode[] => {
   let decision = part(row, 'decision')
   let question = word(decision?.question)
@@ -193,7 +236,7 @@ export let taskDetail = (
   let choices = (decision?.choices ?? []) as Choice[]
   let chosen = word(part(row, 'decided')?.choice)
   let blocked = word(part(row, 'blocked')?.on)
-  let { answer } = taskActions(space, item, canChat)
+  let { answer } = taskActions(paths, item)
   return [
     item.state ? h(State, null, item.state) : null,
     question && question != item.title ? markdown(question) : null,
@@ -205,7 +248,7 @@ export let taskDetail = (
       'Agents',
       agents.map(({ agent, now, at }) => ({
         name: agent,
-        status: now ? 'Working now' : ago(Date.now() - Date.parse(at)),
+        status: now ? 'Working now' : h(Time, { at }),
       })),
     ),
     listed(
@@ -230,10 +273,10 @@ export let taskDetail = (
     chosen ? h('p', null, `Chosen · ${chosen}`) : null,
     blocked ? markdown(blocked) : null,
     answer ? h('a', { href: answer.href }, answer.label) : null,
-    conversation && canChat
+    conversation && paths.chat
       ? h(
         'a',
-        { href: chatPath(space, conversation.request) },
+        { href: paths.chat(conversation.request) },
         'See the conversation',
       )
       : conversation?.answer

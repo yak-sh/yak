@@ -4,7 +4,12 @@ import { cloneElement, createElement as h } from 'react'
 import { parseHTML } from 'linkedom'
 import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
-import { tasksSearch, tasksView } from './tasks-view.ts'
+import { tasksSearch, tasksView } from './page.ts'
+
+let paths = {
+  entity: (eid: string) => `/tasks?item=${eid}`,
+  answer: (eid: string) => `/updates#${eid}`,
+}
 
 let drawn = (...rows: Bundle[]) =>
   parseHTML(
@@ -14,7 +19,7 @@ let drawn = (...rows: Bundle[]) =>
       )
     }${
       renderToStaticMarkup(
-        h('main', { id: 'content' }, tasksView('ada', 'me', rows, [])),
+        h('main', { id: 'content' }, tasksView(paths, 'me', rows, [])),
       )
     }</body></html>`,
   ).document
@@ -78,7 +83,7 @@ test('search narrows tasks by group and title, clearing brings decisions back', 
     ]
       .map((row) => row.textContent)
   }
-  equal(shown('BREAD space'), ['Bake bread'])
+  equal(shown('BREAD other'), ['Bake bread'])
   equal(shown('jam'), [])
   equal(
     doc.querySelector('[role=status]:not([hidden])')?.textContent,

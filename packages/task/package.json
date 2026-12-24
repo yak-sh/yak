@@ -9,7 +9,9 @@
     "./tools": "./tools.ts",
     "./text": "./text.ts",
     "./form": "./DecisionForm.ts",
-    "./views": "./views.ts"
+    "./views": "./views.ts",
+    "./page": "./page.ts",
+    "./rows": "./rows.ts"
   },
   "runs": {
     ".": [
@@ -25,6 +27,12 @@
       "browser"
     ],
     "./views": [
+      "browser"
+    ],
+    "./page": [
+      "browser"
+    ],
+    "./rows": [
       "browser"
     ]
   },

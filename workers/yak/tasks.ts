@@ -6,8 +6,15 @@ import { type Bundle, mint, minted } from '@yaks/graph'
 import { writes } from '@yaks/member'
 import { Head } from '@yaks/ui/parts'
 import { EntityDetail } from '@yaks/ux/entity-popup'
-import { taskItem } from '@yaks/operator/task-rows'
-import { taskDetail, tasksSearch, tasksView } from '@yaks/operator/tasks-view'
+import { taskItem } from '@yaks/task/rows'
+import {
+  taskDetail,
+  type TaskPaths,
+  tasksSearch,
+  tasksView,
+} from '@yaks/task/page'
+import { updateAnchor } from '@yaks/dashboard/update-rows'
+import { breakTask } from '@yaks/operator/task-rows'
 import { chatPath, talkPath, taskEntityPath } from '@yaks/platform/routes'
 import { apex, url } from '@yaks/platform/host'
 import {
@@ -31,6 +38,21 @@ let PRIVATE = {
   'cache-control': 'private, no-store',
   'x-robots-tag': 'noindex',
 }
+
+// Where the page's links lead in `space`, for a person who may write there or
+// only read.
+let pathsIn = (space: string, chats: boolean): TaskPaths => ({
+  space,
+  entity: (eid) => taskEntityPath(space, eid),
+  popup: true,
+  add: talkPath('tasks', space),
+  ...chats
+    ? {
+      answer: (eid) => `${talkPath('updates', space)}#${updateAnchor(eid)}`,
+      chat: (request) => chatPath(space, request),
+    }
+    : {},
+})
 
 export let tasksPage = async (
   req: Request,
@@ -86,20 +108,18 @@ export let tasksPage = async (
   let shown = detail && taskItem(detail.row, who.person)
   if (item && (!detail || !shown)) return nothingHere(env)
   let title = shown?.title ?? 'Tasks'
+  let paths = pathsIn(space.slug, writes(who.role))
   let content = detail && shown
-    ? taskDetail(
-      space.slug,
-      detail.row,
-      shown,
-      detail,
-      writes(who.role),
-    )
+    ? taskDetail(paths, detail.row, shown, detail)
     : tasksView(
-      space.slug,
+      paths,
       who.person,
       tasksOf(held),
-      beside?.apps ?? [],
-      draft,
+      (beside?.apps ?? []).map((app) => ({
+        ...app,
+        also: [breakTask(app.eid)],
+      })),
+      { draft, rest: 'Space tasks' },
     )
   if (popup) {
     return new Response(
