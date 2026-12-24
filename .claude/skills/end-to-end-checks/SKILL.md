@@ -359,7 +359,8 @@ test('look', async () => {
 ```
 
 ```sh
-deno test -A --no-check workers/yak/look_scratch_test.ts
+mkdir -p .scratch
+deno test -A --no-check --preload bin/test-runtime.ts workers/yak/look_scratch_test.ts
 yak admin browse /checks/updates --html .scratch/updates.html
 yak admin browse /checks/updates --html .scratch/updates.html --width 1280 --height 800 --touch=false
 ```

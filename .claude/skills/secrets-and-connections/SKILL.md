@@ -594,13 +594,13 @@ config, for wrangler.
   owner-configured credential keeps the auth he gave it.
 - **What people hold keeps working** (M-37923). Sessions, the CLI's bearer,
   sign-in links and a letter's tickets are sealed under keys derived from
-  `SESSION_SECRET` (workers/yak/lib/token.ts); every kept key is encrypted under
+  `SESSION_SECRET` (packages/platform/token.ts); every kept key is encrypted under
   `VAULT_KEY`, which the README marks never changed; every sentinel an app was
   handed is a handle hashed under its vault's salt. Rotating any of them, or
   changing how a token is sealed, a value is encrypted or a sentinel is derived,
   breaks what people hold. So such a change is a migration in which the old
   form keeps working until it could have expired, as
-  workers/yak/lib/token_legacy.ts does (`data-migration` has the craft). One
+  packages/platform/token_legacy.ts does (`data-migration` has the craft). One
   that can't avoid a break is the owner's call before it lands.
 
 ## When a call fails on auth
