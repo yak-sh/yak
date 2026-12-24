@@ -1,4 +1,4 @@
-import { equal, test } from '@yaks/testing'
+import { equal, ok, test } from '@yaks/testing'
 import { doorOf } from './door.ts'
 import { restore } from './store-restore-tool.ts'
 import type { Reach } from './tool-reach.ts'
@@ -47,14 +47,20 @@ test('undoing a restore wakes the store at the bookmark that restore kept', asyn
     { at: ago(30_000), to: at, from: 'second' },
     { at, to: ago(90_000), from: 'first' },
   ])
-  await ask(at)
+  let { text } = await ask(at)
   equal(woke, ['first'])
+  ok(text.includes(`the saved state before the restore requested at ${at}`))
+  ok(!text.includes('did not report the actual recovery time'))
 })
 
 test('a moment no restore was made at is looked up by its time', async () => {
   let { ask, woke } = fixture([
     { at: ago(30_000), to: ago(90_000), from: 'first' },
   ])
-  await ask(ago(60_000))
+  let at = ago(60_000)
+  let { text } = await ask(at)
   equal(woke, ['early'])
+  ok(text.includes(`requested time ${at}`))
+  ok(text.includes('did not report the actual recovery time'))
+  ok(text.includes('writes made before the requested time can be missing'))
 })

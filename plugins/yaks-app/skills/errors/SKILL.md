@@ -501,12 +501,13 @@ description ends by naming how. There are four ways, at four scopes:
   `space_restore` brings back the files and data; an app may return at a
   different address.
 - `store_restore` can recover a store from the last 30 days. A timestamp selects
-  an approximate recovery point and may omit writes shortly before the requested
-  time. Verify the restored rows. To undo the restore, pass the timestamp from
-  the response: it identifies the saved pre-restore bookmark rather than looking
-  up a recovery point by time. The app store keeps orders, refunds, buyer access
-  and sale receipt delivery status. Call the tool without a time to see the
-  restore window and history.
+  an approximate recovery point. Cloudflare does not report the actual recovery
+  time, and writes made before the requested time can be missing. Verify the
+  restored rows. To undo the restore, pass the timestamp from the response: it
+  identifies the saved pre-restore bookmark rather than looking up a recovery
+  point by time. The app store keeps orders, refunds, buyer access and sale
+  receipt delivery status. Call the tool without a time to see the restore
+  window and history.
 - Every file write retains what it replaced, and
   `app_files(op: 'history', path)` and `app_files(op: 'restore', path)` list and
   put one back (<https://yaks.app/docs/files.md>).

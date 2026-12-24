@@ -36,7 +36,7 @@ export let oldest = (now = Date.now()) => new Date(now - WINDOW)
 export type Restore = {
   /** When it was asked for — the moment to ask for to undo it. */
   at: string
-  /** The moment it put the store back to. */
+  /** The requested target time, not the actual time of the chosen bookmark. */
   to: string
   /** Who asked. */
   by: string

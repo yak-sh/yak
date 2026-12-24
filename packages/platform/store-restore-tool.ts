@@ -65,7 +65,7 @@ export let restore = async (
   // whether or not this call is the thing that happens.
   let story = past.length
     ? '\n\nPut back before:\n' +
-      past.map((r) => `- ${r.at}: to ${r.to}`).join('\n')
+      past.map((r) => `- ${r.at}: requested ${r.to}`).join('\n')
     : ''
   if (args.at == null) {
     // Where it stands is asked even though the answer does not say the
@@ -76,7 +76,8 @@ export let restore = async (
     return {
       text: `${name} can be put back to a moment after its first write ` +
         `since ${oldest().toISOString()} — the last 30 days. ` +
-        'Timestamp restores may land earlier than requested. ' +
+        'Cloudflare does not report the actual time of a timestamp restore. ' +
+        'Rows written before the requested time can be missing. ' +
         `${again}, at: '<moment>') does it, and nothing moves until you name one.` +
         story,
       space,
@@ -105,9 +106,13 @@ export let restore = async (
   // Uploads made after `at` are named by no row now, though nothing
   // deleted them.
   if (!operator) await work.refreshServing(of.eid)
-  let when = `${
-    undoes ? 'the saved state before the restore at' : 'a recovery point near'
-  } ${at.toISOString()}`
+  let when = undoes
+    ? `the saved state before the restore requested at ${at.toISOString()}`
+    : `a recovery point selected using the requested time ${at.toISOString()}`
+  let precision = undoes
+    ? ''
+    : ' Cloudflare did not report the actual recovery time. ' +
+      'Verify the restored rows: writes made before the requested time can be missing.'
   return {
     text:
       (operator
@@ -116,7 +121,7 @@ export let restore = async (
           `order${
             done.orders == 1 ? '' : 's'
           } along with payment records and buyer access.`) +
-      ` To undo this restore, ${again}, at: '${done.at}').` + story,
+      precision + ` To undo this restore, ${again}, at: '${done.at}').` + story,
     space,
   }
 }
