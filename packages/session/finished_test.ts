@@ -27,6 +27,7 @@ import { sessions } from './plugin.ts'
 import { finished } from './finished.ts'
 import { closings } from './closings.ts'
 import { deliverChild } from './children.ts'
+import { briefTask } from './opening.ts'
 
 let vocab = loadVocab([
   kernelDoc,
@@ -152,7 +153,8 @@ test('a harness child, or a run no spawn started, publishes nothing', async () =
 })
 
 // A locus's helper `run` on task `gate`, which cancelled eleven tasks, and
-// whose own helper finished one; another session finished `else`.
+// whose own helper finished one and the task made from the words it was sent;
+// another session finished `else`.
 let swept = async () => {
   let g = graph({
     storage: ram(vocab, { computed: statusComputed, number: true }),
@@ -174,7 +176,7 @@ let swept = async () => {
       native: {},
       spawned: { parent: 'run' },
     },
-    ...['gate', 'one', 'else', ...twins].map((eid) => ({
+    ...['gate', 'one', 'else', briefTask('hand'), ...twins].map((eid) => ({
       entity: { eid },
       task: {},
       doc: { title: eid },
@@ -187,7 +189,7 @@ let swept = async () => {
     )
   await mark(['gate'], 'completed', 'run')
   await mark(twins, 'cancelled', 'run')
-  await mark(['one'], 'completed', 'hand')
+  await mark(['one', briefTask('hand')], 'completed', 'hand')
   await mark(['else'], 'completed', 'locus')
   return g
 }

@@ -4,6 +4,7 @@
 import { line } from '@yaks/query'
 import type { Bundle, Eid, Graph } from '@yaks/graph'
 import { calledIn } from './child-notice.ts'
+import { briefTask } from './opening.ts'
 
 // How far down a run's helpers are followed, as ./watch.ts follows them up.
 let DEPTH = 8
@@ -34,8 +35,9 @@ let family = async (g: Graph, run: Eid): Promise<Eid[]> => {
 }
 
 /** One line counting the tasks `run`, and what it started, completed or
- * cancelled, leaving out `except`, which its report is about; empty where
- * there were none. */
+ * cancelled, leaving out `except`, which its report is about, and the tasks
+ * made from the words its helpers were sent, which close as each reports;
+ * empty where there were none. */
 export let closings = async (
   g: Graph,
   run: Eid,
@@ -43,10 +45,11 @@ export let closings = async (
 ): Promise<string> => {
   if (!g.vocab.comp('task')) return ''
   let by = await family(g, run)
+  let known = new Set([...except, ...by.map(briefTask)])
   let marked = async (mark: 'completed' | 'cancelled'): Promise<Bundle[]> =>
     g.vocab.prop(mark, 'via')
       ? (await g.read(line`.task&.${mark}.via=${by}&.fields=entity`))
-        .filter((b) => !except.includes(b.entity.eid))
+        .filter((b) => !known.has(b.entity.eid))
       : []
   let cancelled = await marked('cancelled')
   let off = new Set(cancelled.map((b) => b.entity.eid))

@@ -948,7 +948,6 @@ export let deliverChild = async (
       (ready ? '; task ' + taskStatus(g.vocab, task!) : '') + '\nResult:\n'
     : ''
   let closed = await closings(g, child, [
-    briefTask(child),
     String(comp(self, 'session')?.task ?? ''),
     ...task ? [task.entity.eid] : [],
   ])
