@@ -33,6 +33,15 @@ test('a closed database refuses cached and new statements', () => {
   ) assertThrows(operation, Error, 'the database is closed')
 })
 
+test('text comes back as it was kept, a leading byte-order mark included', () => {
+  let sql = open(':memory:')
+  let text = '\ufeffname,group'
+  assertEquals(sql.query(select({ cols: [as(val(text), 'value')] })), [{
+    value: text,
+  }])
+  sql.close()
+})
+
 let dir = Deno.makeTempDirSync()
 let file = open(`${dir}/nested/graph.db`)
 
