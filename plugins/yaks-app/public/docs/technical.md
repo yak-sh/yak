@@ -92,8 +92,9 @@ audio model. Both this endpoint and `https://yaks.app/mcp/chatgpt`, for OpenAI's
 plugin directory, omit `commands`, `command`, `code_mode`, `sandbox_shell` and
 `sandbox_exec`. The ChatGPT directory endpoint also omits browser tools, face
 recognition, tools that take a key or hand out a token, tools that sell or buy,
-and the price of a published app. The custom connector at `/mcp` retains its
-full tool list.
+and price arguments for publishing. It reports usage and current limits without
+subscription offers or Billing links, and does not give purchase links for paid
+app copies. The custom connector at `/mcp` retains its full tool list.
 
 Authentication uses OAuth with dynamic client registration and Client ID
 Metadata Documents (CIMD). Accounts have no password; yaks.app emails or texts a

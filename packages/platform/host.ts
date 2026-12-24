@@ -17,6 +17,8 @@ import { PLATFORM, SLUG } from './names.ts'
 /** A deployment: its addresses, and which deploy of it is running, read
  * from its bindings, so a Worker's env is one. */
 export type Host = {
+  /** This request uses a connector that cannot offer digital purchases. */
+  commerceRestricted?: true
   /** the hostname it answers at; `yaks.app` when unset */
   APEX?: string
   /** `1` on a local run, where `x-yak-host` may name the hostname */

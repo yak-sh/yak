@@ -57,6 +57,8 @@ export type Caller = {
   withholds?: Withholds
   /** A verified instrument, independent of the authentication method below. */
   instrument?: string
+  /** Digital commerce is not offered at the caller’s connector address. */
+  commerceRestricted?: true
   /** Stable identity of the OAuth connection, independent of token rotation. */
   connection?: string
   // How they got in. `grant` is the CLI's short-lived bearer (grants.ts),

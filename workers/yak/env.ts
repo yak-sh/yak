@@ -85,6 +85,7 @@ export type Vars = Partial<Env> & Record<string, unknown>
 
 // The ad networks' settings (@yaks/platform/ads) are the package's to name.
 export type Env = AdSettings & AiBindings & {
+  commerceRestricted?: true
   // Connected account used for test-mode donations alongside live payments.
   STRIPE_SANDBOX_ACCOUNT?: string
   LOADER?: Loader

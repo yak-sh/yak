@@ -61,6 +61,7 @@ directly to checkout. The link is their space's
 `https://yaks.app/manage/<space>/billing` page. If they need to sign in, the
 normal sign-in flow returns them to that page. The sign-in email already offers
 a single-use link; do not create or expose a login token in the conversation.
+The ChatGPT connector explains the requirement without a Billing link.
 
 Both paid plans allow any number of domains, each serving the space or one of
 its apps. If a plan ever limits how many, `domain_attach` says the limit and how

@@ -176,6 +176,7 @@ export let { answered, running, sugared } = callsOf<Ctx>({
           runKey(
             ctx.person,
             t.name,
+            ...ctx.env.commerceRestricted ? ['restricted-commerce'] : [],
             ...operator ? [operator.space, ctx.who?.instrument ?? ''] : [],
             key,
           ),

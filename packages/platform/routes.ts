@@ -1851,8 +1851,12 @@ export type Listing = {
   omits?: RegExp
   /** the sentences left out of its tools' descriptions */
   unsaid?: RegExp
+  /** replacements for descriptions that mix allowed and omitted features */
+  descriptions?: Record<string, string>
   /** the arguments left out of its tools' schemas, by tool */
   unasked?: Record<string, string[]>
+  /** omit digital offers and subscription promotion */
+  commerceRestricted?: true
   /** what its instructions say of them */
   note?: string
 }
@@ -1880,11 +1884,17 @@ export let LISTINGS = new Map<string, Listing>([
     },
   }],
   ['/mcp/chatgpt', {
+    commerceRestricted: true,
     omits: new RegExp(
       `^(?:${EXECUTORS}|(app_)?secret_set|platform_connection_import|grant|browser_(start|act)|face_.+|space_sell|domain_search|number_(find|buy|verify))$`,
     ),
     unsaid:
-      /free month|gives their month|monthly plan|page selling|what a copy costs|buyer pays|keeps the price|paid plan whose/,
+      /free month|gives their month|monthly plan|page selling|what a copy costs|buyer pays|keeps the price|paid plan whose|A priced app is paid for first|come back from paying|plan-settings URL|Signing in opens plan settings/,
+    descriptions: {
+      app_list:
+        'List your spaces and apps, their addresses, access and usage. ' +
+        'Name a space or app to narrow the answer, or pass people: true to include names.',
+    },
     unasked: {
       app_publish: ['price', 'interval', 'free'],
       space_set: ['files_extra'],
@@ -1892,7 +1902,7 @@ export let LISTINGS = new Map<string, Listing>([
     note:
       'This address leaves out some tools the text below may name: commands, ' +
       'command, code_mode, sandbox_shell, secret_set, browser_start, the face ' +
-      'tools, space_sell, domain_search and number_buy. Read and change what ' +
+      'tools. Read and change what ' +
       'an app holds with graph_query and graph_apply. A key goes in through ' +
       'connection_need, whose page the person fills in themselves. For the ' +
       'rest, the person works on yaks.app.',

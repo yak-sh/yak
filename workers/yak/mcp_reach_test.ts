@@ -552,7 +552,20 @@ test('the free tier: a warning once, then the refusals', async () => {
 
   // The line rides the unseen channel, once — the reply after is quiet. A
   // look-up leaves it unsaid: only a call that writes carries the channel.
+  let chatgpt = connector(k, cookie, undefined, '/mcp/chatgpt')
   let listed = await agent.tool('app_list', { space: brim36 })
+  assertStringIncludes(listed, 'space_sell')
+  let restricted = await chatgpt.tool('app_list', { space: brim36 })
+  assertStringIncludes(restricted, '40,500 of 50,000 request units')
+  assert(
+    !/space_sell|Plus plan|per sale|\/billing/.test(restricted),
+    restricted,
+  )
+  let answer = await chatgpt.call('tools/call', {
+    name: 'app_list',
+    arguments: { space: brim36 },
+  })
+  assert(!JSON.stringify(answer).includes('/billing'))
   assert(!listed.includes('## ceiling'))
   // The listing's line for the space names the ceiling it is near.
   assertStringIncludes(listed, '40,500 of 50,000 request units')
@@ -592,6 +605,21 @@ test('the free tier: a warning once, then the refusals', async () => {
     agent.tool('app_new', { blank: true, space: brim36, slug, title: slug })
   await another('a5')
   let sixth = await assertRejects(() => another('a6'), Error, 'which is 5 apps')
+  let restrictedRefusal = await assertRejects(
+    () =>
+      chatgpt.tool('app_new', {
+        blank: true,
+        space: brim36,
+        slug: 'a6',
+        title: 'a6',
+      }),
+    Error,
+    'which is 5 apps',
+  )
+  assert(
+    !/Plus plan|Pro plan|\/billing|\$\d/.test(restrictedRefusal.message),
+    restrictedRefusal.message,
+  )
   // And where the ceiling lifts: the pricing page, never a checkout link
   // (usage.ts `atCeiling`).
   assertStringIncludes(

@@ -119,6 +119,12 @@ let BLOCKS: Record<
     env: Host,
   ) => Record<string, string>
 > = {
+  share: (_a, _made, env) => ({
+    reward: env.commerceRestricted
+      ? ''
+      : '\n\nIf they are new to yaks.app, tell me that once they accept and build their first\n' +
+        'app, my own space gets one more free month of the Plus plan.',
+  }),
   publish: (a) => ({
     about: a.about?.trim() ? `\n\nThe line to offer it under: ${a.about}` : '',
   }),

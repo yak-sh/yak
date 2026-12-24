@@ -85,7 +85,9 @@ let ran = async (
     c.include(`outlast_entered;dur=${Date.now() - options.entered}`)
   }
   let ctx: Ctx = {
-    env,
+    env: asked.who?.commerceRestricted
+      ? { ...env, commerceRestricted: true }
+      : env,
     dir: reopen(),
     reopen,
     person: asked.person,

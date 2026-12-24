@@ -113,6 +113,12 @@ let set = async (reach: SpaceReach, args: Comp) => {
   let byline = args.byline == null ? null : !!args.byline
   let badge = args.badge == null ? null : !!args.badge
   let extra = args.files_extra == null ? null : Number(args.files_extra)
+  if (extra != null && reach.host.commerceRestricted) {
+    throw refuse(
+      'arguments',
+      'This connector cannot change paid storage allowances.',
+    )
+  }
   if (extra != null && !(Number.isInteger(extra) && extra >= 0)) {
     throw refuse('arguments', 'files_extra is a whole number of GB')
   }

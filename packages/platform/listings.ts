@@ -54,22 +54,23 @@ type Listed = { name?: string; description?: string; inputSchema?: unknown }
  * ```
  */
 export let offeredBy = <T extends Listed>(
-  { omits, unsaid, unasked }: Listing,
+  { omits, unsaid, unasked, descriptions }: Listing,
   tools: T[],
 ): T[] =>
   tools.filter((t) => !omits?.test(t.name ?? '')).map((t) => {
     let args = unasked?.[t.name ?? '']
-    let wordy = unsaid?.test(t.description ?? '')
-    if (!args && !wordy) return t
+    let description = descriptions?.[t.name ?? ''] ?? t.description
+    let wordy = unsaid?.test(description ?? '')
+    if (!args && !wordy && description == t.description) return t
     let schema = t.inputSchema as { properties?: Record<string, unknown> }
     return {
       ...t,
       ...wordy
         ? {
-          description: t.description!.split(/(?<=[.!?]) +/)
+          description: description!.split(/(?<=[.!?]) +/)
             .filter((said) => !unsaid!.test(said)).join(' '),
         }
-        : {},
+        : { description },
       ...args
         ? {
           inputSchema: {

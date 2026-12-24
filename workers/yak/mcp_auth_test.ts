@@ -822,6 +822,44 @@ test('discovery requires sign-in unless auth=mixed', async () => {
     let strict = await tools('/mcp?auth=required')
     assertEquals(strict, await tools('/mcp'))
     assertEquals(strict, await tools('/mcp?auth=mixed'))
+    let restricted = connector(k, jeff.cookie, undefined, '/mcp/chatgpt')
+    let ordinary = connector(k, jeff.cookie)
+    let hasSelling = /space_sell|docs\/selling|sell\s+a monthly plan/
+    assert(
+      hasSelling.test((await ordinary.call('initialize', HELLO)).instructions),
+    )
+    let init = await restricted.call('initialize', HELLO)
+    assert(!hasSelling.test(init.instructions), init.instructions)
+    let chatgptTools = (await restricted.call('tools/list')).tools
+    let publish = chatgptTools.find((tool: { name: string }) =>
+      tool.name == 'app_publish'
+    )
+    for (let name of ['price', 'interval', 'free']) {
+      assert(!(name in publish.inputSchema.properties), name)
+    }
+    let list = chatgptTools.find((tool: { name: string }) =>
+      tool.name == 'app_list'
+    )
+    assert(!/billing|sale|plan/i.test(list.description), list.description)
+    let share = await restricted.call('prompts/get', {
+      name: 'share',
+      arguments: {},
+    })
+    assert(!JSON.stringify(share).includes('free month'))
+    let fullShare = await ordinary.call('prompts/get', {
+      name: 'share',
+      arguments: {},
+    })
+    assert(JSON.stringify(fullShare).includes('free month'))
+    for (
+      let name of ['space_sell', 'domain_search', 'number_find', 'number_buy']
+    ) {
+      await assertRejects(
+        () => restricted.tool(name, {}),
+        Error,
+        `Tool ${name} not found`,
+      )
+    }
     let executors = [
       'commands',
       'command',

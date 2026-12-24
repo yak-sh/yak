@@ -537,6 +537,8 @@ let answered = async (
     return json(404, { error: { code: 'not_found' } })
   }
   let limits = listingOf(url.pathname)
+  let { commerceRestricted } = limits
+  if (commerceRestricted) env = { ...env, commerceRestricted }
   let base = directory(bound(env.DIRECTORY, dirPart.fetch, env), {
     git: env,
     copy: copyOf(env),
@@ -631,6 +633,7 @@ let served = async (
   // A tool this client has not listed, called through `command`, is that
   // tool's call from here on, answered as `command` is listed.
   let limits = listingOf(url.pathname)
+  let { commerceRestricted } = limits
   let through = limits.omits?.test(CARRIER) ? undefined : carried(rpc)
   if (through) rpc = through
   let knockRecipient = knockLane(auth, req.headers.get(VIA) ?? '')
@@ -656,6 +659,7 @@ let served = async (
     ...instrument ? { instrument } : {},
     ...agent ? { agent } : {},
     ...withholds ? { withholds } : {},
+    ...commerceRestricted ? { commerceRestricted } : {},
   }
   let observation = env.WIRE
     ? observing(

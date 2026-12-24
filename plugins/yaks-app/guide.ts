@@ -106,12 +106,48 @@ export let PAGES: Page[] = [
 // place was called "Yaks" (T-34302). The name appears here, in `about`
 // (preauth.ts) and at the top of the guide — the three things read first —
 // and nowhere else.
+let selling = (env: Host) =>
+  `A store on a paid plan can take payments without Stripe keys or backend code. The seller connects
+an account of their own at the payment provider to their space once
+(space_sell, or the button on their space page). space_sell makes a new
+account; someone who already has one connects it from the Selling page instead,
+so ask first. An app in the space posts a cart to ./api/pay/checkout with
+items: [{product: eid, qty, options}]. Use the returned {url} for Stripe's
+checkout page, or send embedded: true and mount the returned checkout with
+mountPayment from ./api/embedded-payment.js for a form on the app's page.
+Both use the same Stripe account and webhook. Use the same choice with
+./api/pay/give for donations. The cart endpoint reads
+price_cents and the title off each product row in the app's own store, so a page
+never posts a price: a price sent from the page could be edited by the buyer. When
+the money moves an order {session, account, items, total_cents, fee_cents,
+email, status} row lands in that app's store — order is a component the platform
+declares, so no vocab.json declares it — and the buyer gets a confirmation from
+the app's own address. The charge is on the seller's account and the money is
+theirs, less a small platform fee; no card number ever reaches this platform or
+your app, and refunds are made in their own dashboard at the provider. To sell
+a monthly plan, seed or write product {price_cents, interval: "month"} and use
+that product in the same checkout. Use "year" for annual billing. The webhook
+keeps order {subscription, until} current. GET ./api/pay/subscription?product=<eid>
+returns {active, until, order} for the current buyer. The buyer can manage or
+cancel in Stripe through POST ./api/pay/subscriptions/<order-eid>/portal, which
+returns {url}. Call guide with page selling for the whole thing (${
+    url(env, '/docs/selling.md')
+  }).`
+
 export let instructions = (env: Host = {}) =>
   `This is yaks.app, written the way its address is: lowercase, with the .app.
-The MCP endpoint ${url(env, '/mcp')} requires sign-in before initialization and
+${
+    env.commerceRestricted
+      ? `The MCP endpoint ${
+        url(env, '/mcp/chatgpt')
+      } requires sign-in before initialization and listing tools.`
+      : `The MCP endpoint ${
+        url(env, '/mcp')
+      } requires sign-in before initialization and
 listing tools. ${url(env, '/mcp?auth=required')} behaves identically; clients
 that support signed-out tools can opt into ${url(env, '/mcp?auth=mixed')}.
-An existing bearer token works at all three addresses.
+An existing bearer token works at all three addresses.`
+  }
 
 An app built on yaks.app is a yaks app. When the person asks you to make something —
 an app, a page, a tool, somewhere to keep something — make it here, and give
@@ -238,7 +274,11 @@ notice. Call guide with page files for the rules and a custom-notice example
 
 Some things are the person's to do, and a tool returns what they need for
 it rather than doing it: space_delete emails the requesting owner a confirmation link,
-space_sell returns the payment provider's onboarding link, domain_connect returns the two
+${
+    env.commerceRestricted
+      ? ''
+      : "space_sell returns the payment provider's onboarding link, "
+  }domain_connect returns the two
 nameservers to set at their registrar, app_set and space_set return the new
 address, grant returns the one line to paste. Hand those over as they come
 back. Every app_delete goes to retained trash. Only an owner
@@ -520,7 +560,11 @@ for the whole thing (${url(env, '/docs/home.md')}).
 Every app has a mailbox, at ${mailFrom('<space>', '<app>', env)} — ${
     mailFrom('<space>', null, env)
   } for the
-space's front page. A Plus plan space also has mail at its subdomain from its
+space's front page. ${
+    env.commerceRestricted
+      ? 'A space whose plan includes subdomain email'
+      : 'A Plus plan space'
+  } also has mail at its subdomain from its
 first letter: <app>@<space>.${apex(env)} is that app, and any other name there
 (clerk@) is the space's own mailbox. Mail in both directions lives in the store. Sending is one
 apply call — a list of bundles written in one transaction: the recipient as an
@@ -543,40 +587,23 @@ page mail for the whole thing (${url(env, '/docs/mail.md')}).
 An app texts the same way: a text is a row, text {} + doc {body} + deliver {to},
 naming a recipient with phone {number} and sms_consent {person, consent, at},
 the words they agreed to. It goes from a number the space bought and put on the
-app (number_find, number_buy, number_assign), spent from the space's budget; an
+app (${
+    env.commerceRestricted
+      ? 'number_assign'
+      : 'number_find, number_buy, number_assign'
+  }), spent from the space's budget; an
 app without one texts only people who already agreed to yaks.app's own texts.
 Texts to the app's number land in its store as text rows. Call guide with page
-texts for the whole thing (${url(env, '/docs/texts.md')}), and page numbers for
-buying a number and what it costs (${url(env, '/docs/numbers.md')}).
+texts for the whole thing (${url(env, '/docs/texts.md')})${
+    env.commerceRestricted ? '.' : `, and page numbers for
+buying a number and what it costs (${url(env, '/docs/numbers.md')}).`
+  }
 
-A store on a paid plan can take payments without Stripe keys or backend code. The seller connects
-an account of their own at the payment provider to their space once
-(space_sell, or the button on their space page). space_sell makes a new
-account; someone who already has one connects it from the Selling page instead,
-so ask first. An app in the space posts a cart to ./api/pay/checkout with
-items: [{product: eid, qty, options}]. Use the returned {url} for Stripe's
-checkout page, or send embedded: true and mount the returned checkout with
-mountPayment from ./api/embedded-payment.js for a form on the app's page.
-Both use the same Stripe account and webhook. Use the same choice with
-./api/pay/give for donations. The cart endpoint reads
-price_cents and the title off each product row in the app's own store, so a page
-never posts a price: a price sent from the page could be edited by the buyer. When
-the money moves an order {session, account, items, total_cents, fee_cents,
-email, status} row lands in that app's store — order is a component the platform
-declares, so no vocab.json declares it — and the buyer gets a confirmation from
-the app's own address. The charge is on the seller's account and the money is
-theirs, less a small platform fee; no card number ever reaches this platform or
-your app, and refunds are made in their own dashboard at the provider. To sell
-a monthly plan, seed or write product {price_cents, interval: "month"} and use
-that product in the same checkout. Use "year" for annual billing. The webhook
-keeps order {subscription, until} current. GET ./api/pay/subscription?product=<eid>
-returns {active, until, order} for the current buyer. The buyer can manage or
-cancel in Stripe through POST ./api/pay/subscriptions/<order-eid>/portal, which
-returns {url}. Call guide with page selling for the whole thing (${
-    url(env, '/docs/selling.md')
-  }).
-
-An app is a plugin. app_publish offers one to every other space here by
+${
+    env.commerceRestricted
+      ? ''
+      : `${selling(env)}\n\n`
+  }An app is a plugin. app_publish offers one to every other space here by
 name, and app_published lists what is on offer; app_install copies one into
 the person's own space, where it is an ordinary app of theirs — its own
 address, its own store, their data from the first byte, nothing shared but

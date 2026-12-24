@@ -209,7 +209,7 @@ let offered = async (
   work: GalleryWork,
   args: Comp,
 ): Promise<Answer> => {
-  let { directory, gallery } = work
+  let { directory, gallery, site } = work
   if (args.name != null) {
     let name = text(args.name, 'name')
     let one = await gallery.skills.reading(name)
@@ -254,7 +254,9 @@ let offered = async (
       app.published!.about ? `: ${app.published!.about}` : ''
     } (from ${space.slug}/${app.slug}, installs as ${app.slug}, ` +
     `published ${app.published!.at.slice(0, 10)}; ${
-      app.published!.price ? `${priceTag(app.published!.price)}; ` : ''
+      app.published!.price && !site.commerceRestricted
+        ? `${priceTag(app.published!.price)}; `
+        : ''
     }${
       reputed(
         reputation(app, uptakes.get(app.eid) ?? NO_UPTAKE, space),

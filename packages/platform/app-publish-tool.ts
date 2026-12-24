@@ -20,6 +20,15 @@ export let publish = async (
   work: AppWork,
   args: Comp,
 ): Promise<Answer> => {
+  if (
+    work.site.commerceRestricted &&
+    ['price', 'interval', 'free'].some((key) => key in args)
+  ) {
+    throw refuse(
+      'arguments',
+      'This connector cannot change the cost of an app copy.',
+    )
+  }
   if (args.skill != null) return await work.gallery.skills.published(args)
   let skip = await skipping(reach, work, args)
   let { space, app, who } = owner(await reach.app(args, true, !!skip))
@@ -70,6 +79,12 @@ export let publish = async (
   // that can only refuse its buyers.
   let had = app.published?.price ?? null
   let price = pricing(args, had)
+  if (price && work.site.commerceRestricted) {
+    throw refuse(
+      'conflict',
+      'This connector cannot publish paid copies. Nothing was changed.',
+    )
+  }
   if (price) {
     let { name, shops } = await work.payments()
     let no = refusedPrice(space, name, work.site)

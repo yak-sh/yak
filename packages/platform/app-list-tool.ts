@@ -299,19 +299,21 @@ export let list = async (
   // What the Billing and Selling pages show beside the month: whom the
   // provider bills, asked only of the one space its owner names, as the
   // Billing page asks it; and the platform's cut of a sale.
-  let [payer, cut] = await Promise.all([
-    namedSpace != null && seats.length == 1 &&
-      seats[0]!.role == 'owner' && seats[0]!.space.plan?.customer
-      ? work.listings.plans().then((lent) => billedTo(lent, seats[0]!.space))
-        .catch((e) => {
-          caught(e, { request: 'app_list payer', space: namedSpace })
-          return null
-        })
-      : null,
-    seats.some((s) => s.role == 'owner')
-      ? listing.fee ?? work.listings.fee()
-      : 0,
-  ])
+  let [payer, cut] = work.site.commerceRestricted
+    ? [null, 0] as const
+    : await Promise.all([
+      namedSpace != null && seats.length == 1 &&
+        seats[0]!.role == 'owner' && seats[0]!.space.plan?.customer
+        ? work.listings.plans().then((lent) => billedTo(lent, seats[0]!.space))
+          .catch((e) => {
+            caught(e, { request: 'app_list payer', space: namedSpace })
+            return null
+          })
+        : null,
+      seats.some((s) => s.role == 'owner')
+        ? listing.fee ?? work.listings.fee()
+        : 0,
+    ])
   let draftList = (app: App) => {
     let ids = listing.drafts.get(app.eid)
     return ids?.length ? { drafts: ids } : {}
@@ -450,8 +452,10 @@ export let list = async (
         }`,
       // Its plan and whom it bills, and whether it takes payments, as
       // its Billing and Selling pages say them.
-      billing(space, now, payer) +
+      ...work.site.commerceRestricted ? [] : [
+        billing(space, now, payer) +
         (role == 'owner' ? ` ${sells(space, rate(space.fee ?? cut))}` : ''),
+      ],
       // Where the space stands this month (T-32758), so the agent knows
       // before it makes the sixth app, not when the door says no.
       ...alive

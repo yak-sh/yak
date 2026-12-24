@@ -123,6 +123,12 @@ export let installed = async (
   // a space that could take the copy, so nobody pays to be refused above.
   let now = making.clock?.now() ?? Date.now()
   if ((await owing(host.directory, offer, [space], work.person, now)).length) {
+    if (site.commerceRestricted) {
+      throw refuse(
+        'conflict',
+        'This app requires an existing purchase. Nothing was installed or charged.',
+      )
+    }
     throw new Unbought(name, offer.app.published.price!, space, site)
   }
   // The address the copy takes: the source app's own slug, not the

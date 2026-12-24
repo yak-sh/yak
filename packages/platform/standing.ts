@@ -65,7 +65,7 @@ export type Holding = Held & {
 
 /** A space's standing as data (`standingOf`). */
 export type SpaceStanding = {
-  tier: Tier
+  tier?: Tier
   month: string
   read: string | null
   level: Level
@@ -77,7 +77,7 @@ export type SpaceStanding = {
   voice: number
   held: number
   estimated: number
-  settings: string
+  settings?: string
 }
 
 /** Where a space stands: nothing to say, near a ceiling, or past one. */
@@ -414,7 +414,7 @@ export let standingOf = (
     Math.max(0, m[what] - (unsure?.held[what] ?? 0))
   let draw = split(used(m, 'models'), unsure)
   return {
-    tier: space.tier ?? 'free',
+    ...env.commerceRestricted ? {} : { tier: space.tier ?? 'free' },
     month: m.month,
     read: m.at || null,
     level: level(space, apps, now, held),
@@ -423,7 +423,9 @@ export let standingOf = (
     voice: measured('realtime'),
     held: draw.held,
     estimated: draw.estimated,
-    settings: planSettings(space.slug, env),
+    ...env.commerceRestricted
+      ? {}
+      : { settings: planSettings(space.slug, env) },
   }
 }
 
@@ -497,7 +499,11 @@ export let gauged = (
     close.length
       ? ` — ${state} the limit for ${
         close.map(([what]) => NAME[what]).join(', ')
-      }; plan settings: ${planSettings(space.slug, env)}`
+      }${
+        env.commerceRestricted
+          ? ''
+          : `; plan settings: ${planSettings(space.slug, env)}`
+      }`
       : ''
   }`
 }
@@ -565,6 +571,11 @@ export let atCeiling = (
       `You can still use your apps and deploy plain HTML, CSS and JavaScript ` +
       `that need no compilation`,
   }[what]()
+  if (env.commerceRestricted) {
+    return what == 'seconds'
+      ? `${said}. The allowance covers sandbox time and compilation. It resets on the 1st.`
+      : `${said}.`
+  }
   if (what == 'seconds') {
     let comp = space.tier == 'pro'
       ? ''
@@ -578,6 +589,7 @@ export let atCeiling = (
 }
 
 let computePlans = (space: Pick<Metered, 'slug' | 'tier'>, env: Host) => {
+  if (env.commerceRestricted) return 'The space has reached its current limit.'
   let settings = planSettings(space.slug, env)
   if (space.tier == 'pro') {
     return `You can review usage in Settings: ${settings}`
@@ -718,6 +730,9 @@ export let domainsFull = (
   if (limit == null) return null
   let settings = planSettings(space.slug, env)
   if (limit == 0) {
+    if (env.commerceRestricted) {
+      return 'The space’s current plan does not include custom domains. No domain or DNS changes have been made.'
+    }
     return `Custom domains require ${planName('plus')}. Open your space's ` +
       `plan settings to compare paid plans: ${settings}. Sign in if asked; ` +
       `you will return to settings. No domain or DNS changes have been made.`
@@ -727,8 +742,11 @@ export let domainsFull = (
     : `${space.slug} is on ${planName(space.tier)}, which is ${count(limit)} ` +
       `custom ${limit == 1 ? 'domain' : 'domains'}, and ${count(held)} ${
         held == 1 ? 'is' : 'are'
-      } attached. Detach one to attach another. What each plan includes is ` +
-      `in its settings: ${settings}. No domain or DNS changes have been made.`
+      } attached. Detach one to attach another. ` +
+      (env.commerceRestricted
+        ? ''
+        : `What each plan includes is in its settings: ${settings}. `) +
+      'No domain or DNS changes have been made.'
 }
 
 /** Whether a space's plan includes custom domains at all. */
@@ -779,6 +797,8 @@ export let PAUSED: string = 'Your apps keep running; subscribe to keep building'
 export let buildPaused = (space: Metered, env: Host = {}): string | null =>
   paid(space.tier) || !space.trial
     ? null
+    : env.commerceRestricted
+    ? `${space.slug}'s trial has ended. Building is paused, but your apps keep running.`
     : `${space.slug}'s trial has ended. ${PAUSED}. ${plans(space, env)}`
 
 /** What one app holds, as a person reads it, leaving out what it holds none
@@ -841,12 +861,18 @@ export let atStored = (
   } and holds ${size(held[what])}${each ? ` (${each})` : ''} — ${
     what != 'files'
       ? 'delete what it no longer needs to save more'
-      : more
+      : more && !env.commerceRestricted
       ? `delete files it no longer needs, or let it hold more past its ` +
         `plan at ${FILE_PRICE_SAID} from its budget (space_set files_extra)`
       : 'delete files it no longer needs to upload more'
-  }. ${
-    more ? `Plan settings: ${planSettings(space.slug, env)}` : plans(space, env)
+  }.${
+    env.commerceRestricted
+      ? ''
+      : ` ${
+        more
+          ? `Plan settings: ${planSettings(space.slug, env)}`
+          : plans(space, env)
+      }`
   }`
 }
 
@@ -879,7 +905,11 @@ export let unpaidFiles = (space: Metered, env: Host = {}): string =>
   `past ${planName(space.tier)}'s ${
     size(FILES[space.tier ?? 'free'])
   } are paid from it — delete files it no longer needs, or wait for next ` +
-  `month. Plan settings: ${planSettings(space.slug, env)}`
+  `month.${
+    env.commerceRestricted
+      ? ''
+      : ` Plan settings: ${planSettings(space.slug, env)}`
+  }`
 
 /**
  * What a space may hold past its plan's allowance, said before anything is
@@ -924,9 +954,11 @@ export let tooManySpaces = (
     `${
       allowed == SPACES ? 'one person gets' : 'you get'
     } ${gets}, and you own ${count(held.length)} ` +
-      `(${held.map((s) => s.slug).join(', ')}) — put ${
-        extra == 1 ? 'one' : extra
-      } on ${planName('plus')} or delete ${extra == 1 ? 'one' : 'them'} (`,
+      `(${held.map((s) => s.slug).join(', ')}) — ` +
+      (env.commerceRestricted
+        ? ''
+        : `put ${extra == 1 ? 'one' : extra} on ${planName('plus')} or `) +
+      `delete ${extra == 1 ? 'one' : 'them'} (`,
     commandRef('space_delete'),
     `) to make another. A space on a paid plan does not ` +
       `count, and neither does a space somebody else invited you into. `,
@@ -934,8 +966,11 @@ export let tooManySpaces = (
     commandRef('app_list', { space: held[0].slug }),
     ` and pass space: "${held[0].slug}" to `,
     commandRef('app_new'),
-    '. ' +
-      `Compare paid plans in its settings: ${planSettings(held[0].slug, env)}`,
+    env.commerceRestricted
+      ? '.'
+      : `. Compare paid plans in its settings: ${
+        planSettings(held[0].slug, env)
+      }`,
   )
 }
 
