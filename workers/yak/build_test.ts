@@ -2,6 +2,8 @@
 // A space's Operator's object (build.ts), on the stand-in: its doors, its
 // wake and its wipe, and the old builder door that forwards a line into the
 // person's conversation.
+import { asked as kernelAsked } from './walkthrough.ts'
+import { WALKED, WALKTHROUGH } from './build-door.ts'
 import { operatorCalling } from '@yaks/platform/operator-calling'
 import { operatorHistory } from '@yaks/platform/operator-history'
 import { operatorSettle } from '@yaks/platform/operator-open'
@@ -1547,6 +1549,17 @@ test('words sent with a file are taken in once from the kernel, and never from a
     false,
   )
   assertEquals(none?.operator_arrival, undefined)
+})
+
+// Both are asked by the kernel with no person named: the home page's visitor is
+// nobody in the demo space.
+test('the kernel reads a walkthrough, and one through a step, for a visitor nobody knows', async () => {
+  let o = await seeded()
+  o.bound()
+  let ask = (path: string) =>
+    kernelAsked(o.env, o.space.eid, path, { app: 'club', step: 0 })
+  assertEquals(await ask(WALKTHROUGH), { walkthrough: null })
+  assertEquals(await ask(WALKED), { walked: null })
 })
 
 test("a page's turn timing is recorded for its person's own words alone", async () => {

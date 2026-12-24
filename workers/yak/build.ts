@@ -78,6 +78,7 @@ import {
   SEATED,
   seatOf,
   SPACE,
+  WALKED,
   WALKTHROUGH,
 } from './build-door.ts'
 import { keyed, keysOn } from './platform-keys.ts'
@@ -511,7 +512,8 @@ export class Builder extends Durable {
           url.pathname == '/operator/handoff' ||
           url.pathname == '/operator/approval' ||
           url.pathname == '/operator/whole' ||
-          url.pathname == WALKTHROUGH
+          url.pathname == WALKTHROUGH ||
+          url.pathname == WALKED
         ) {
           let space = request.headers.get(SPACE)
           if (request.headers.get('x-yak-kernel') != '1' || !space) {
