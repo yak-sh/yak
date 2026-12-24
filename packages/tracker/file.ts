@@ -3,6 +3,7 @@ import { trash } from '@yaks/process/trash'
 // A file spool appends immutable JSONL segments. The newline publishes one
 // complete record; committed intake moves it to trash. Writers share no offsets.
 
+import { type Clock, system } from '@yaks/fp'
 import type { Bundle } from '@yaks/graph'
 import type { Source } from './service.ts'
 
@@ -17,22 +18,51 @@ let sync = async (dir: string) => {
   }
 }
 
-export let files = (dir: string): {
+// A writer fills its segment in one go, so one still without its newline this
+// long after its last write belongs to a writer that died.
+let ABANDONED = 60 * 60_000
+
+let abandoned = async (path: string, now: number) => {
+  try {
+    let { mtime } = await io.stat(path)
+    return !!mtime && now - mtime.getTime() > ABANDONED
+  } catch (error) {
+    if (io.isNotFound(error)) return false
+    throw error
+  }
+}
+
+/** The spool in `dir`. `clock` says when an unfinished segment is abandoned,
+ * and `open` is how a segment is opened, so a test can hold either. */
+export let files = (
+  dir: string,
+  { clock = system, open = io.open }: {
+    clock?: Pick<Clock, 'now'>
+    open?: typeof io.open
+  } = {},
+): {
   append: (line: string) => Promise<void>
   source: Source
 } => ({
   append: async (line) => {
     await io.mkdir(dir, { recursive: true, mode: 0o700 })
-    let name = `${dir}/${Date.now()}-${crypto.randomUUID()}`
-    let file = await io.open(`${name}.jsonl`, {
+    let path = `${dir}/${clock.now()}-${crypto.randomUUID()}.jsonl`
+    let bytes = new TextEncoder().encode(line)
+    let file = await open(path, {
       write: true,
       createNew: true,
       mode: 0o600,
     })
     try {
-      let bytes = new TextEncoder().encode(line)
-      let at = 0
-      while (at < bytes.length) at += await file.write(bytes.subarray(at))
+      try {
+        let at = 0
+        while (at < bytes.length) at += await file.write(bytes.subarray(at))
+      } catch (error) {
+        // A full disk creates the file and then refuses its bytes. The caller
+        // hears the failure; the unfinished segment would tell nobody.
+        await io.remove(path).catch(() => {})
+        throw error
+      }
       await file.sync()
     } finally {
       file.close()
@@ -63,7 +93,13 @@ export let files = (dir: string): {
       }
       // A writer may still be filling this segment. Neither a partial tail
       // nor a crash before its newline can hold later complete records back.
-      if (!text.endsWith('\n')) continue
+      // One its writer abandoned goes to trash, with whatever bytes it holds.
+      if (!text.endsWith('\n')) {
+        if (await abandoned(path, clock.now())) {
+          await trash(path, `${dir}/.trash`)
+        }
+        continue
+      }
       let rows: Bundle[] = text.trimEnd().split('\n').flatMap((line) =>
         JSON.parse(line)
       )

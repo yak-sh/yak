@@ -1531,8 +1531,10 @@ newest parts of every matching turn come first.
 ## File spool recovery
 
 A **record** is the immutable bundle array in a complete newline-terminated
-JSONL segment. An incomplete segment remains untouched and does not block later
-complete records. Intake visits complete records in filename order. A temporary
+JSONL segment. An incomplete segment does not block later complete records. It
+stays while its writer may still be filling it; an hour after its last write,
+intake moves it to `.trash`. An append whose write fails removes its own segment
+and rejects. Intake visits complete records in filename order. A temporary
 failure, such as a locked database, leaves that record retryable and does not
 block later records in the pass. A graph refusal renames its segment to
 `.refused`: its bytes are preserved, but automatic intake no longer offers it.

@@ -1,6 +1,7 @@
 // File intake replays immutable reporter eids; acknowledgement belongs to the
 // commit, never to reading or to a failed write.
 
+import * as io from '@yaks/file/io'
 import { equal, ok, test, throws } from '@yaks/testing'
 import { capture, spool } from './report.ts'
 import { files } from './file.ts'
@@ -137,6 +138,44 @@ test('partial unpublished records remain while later complete appends drain', as
     equal(await left(dir), ['0-partial.jsonl'])
   } finally {
     await Deno.remove(dir, { recursive: true })
+  }
+})
+
+// One empty and one partial segment, read just after they were written and
+// again two hours later.
+let stale = await Deno.makeTempDir()
+await Deno.writeTextFile(`${stale}/0-empty.jsonl`, '')
+await Deno.writeTextFile(`${stale}/1-partial.jsonl`, '[{"entity":')
+await Array.fromAsync(files(stale).source())
+let young = await left(stale)
+let later = { now: () => Date.now() + 2 * 60 * 60_000 }
+await Array.fromAsync(files(stale, { clock: later }).source())
+let old = await left(stale)
+let trashed = await Promise.all(
+  (await Array.fromAsync(Deno.readDir(`${stale}/.trash`))).map((e) =>
+    Deno.readTextFile(`${stale}/.trash/${e.name}/data`)
+  ),
+)
+await Deno.remove(stale, { recursive: true })
+test('a segment its writer abandoned moves to trash, and a fresh one stays', () => {
+  equal(young.sort(), ['0-empty.jsonl', '1-partial.jsonl'])
+  equal(old, [])
+  equal(trashed.sort(), ['', '[{"entity":'])
+})
+
+let full = await Deno.makeTempDir()
+test('an append the disk refuses fails and leaves no segment', async () => {
+  try {
+    let { append } = files(full, {
+      open: async (path, options) =>
+        Object.assign(await io.open(path, options), {
+          write: () => Promise.reject(new Error('ENOSPC')),
+        }),
+    })
+    await throws(() => append('[]\n'))
+    equal(await left(full), [])
+  } finally {
+    await Deno.remove(full, { recursive: true })
   }
 })
 
