@@ -1,7 +1,7 @@
 // A WebSocket carried from a caller to a server on a Unix socket: the server's
 // side is opened first, then the caller's, and each frame is passed across.
 import { denoUpgrade } from '@yaks/api'
-import { Agent, WebSocket } from 'undici'
+import { Agent, WebSocket } from '#platform/http'
 
 // A close code a peer may send; the rest only report how a socket ended.
 let sendable = (code: number) =>

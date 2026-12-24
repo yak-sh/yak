@@ -8,11 +8,17 @@ modules.
 
 ## Exports
 
-| export           | what it is                                                                           |
-| ---------------- | ------------------------------------------------------------------------------------ |
-| `./sqlite`       | `engine`: `node:sqlite` as @yaks/sqlite's engine (@yaks/sql/engine)                  |
-| `./file`         | the disk, paths, URLs and process @yaks/file's `./io` is written on                  |
-| `./workerd-file` | the same for workerd, which has no disk: each use of a file is refused with `Absent` |
+| export              | what it is                                                                                        |
+| ------------------- | ------------------------------------------------------------------------------------------------- |
+| `./sqlite`          | `engine`: `node:sqlite` as @yaks/sqlite's engine (@yaks/sql/engine)                               |
+| `./file`            | the disk, paths, URLs and process @yaks/file's `./io` is written on                               |
+| `./workerd-file`    | the same for workerd, which has no disk: each use of a file is refused with `Absent`              |
+| `./process`         | child processes, sockets, streams, threads and the machine's facts, for @yaks/process             |
+| `./workerd-process` | the same for workerd, which starts no process or thread: each use of one is refused with `Absent` |
+| `./http`            | undici's connection pools, for @yaks/process's `./http`                                           |
+| `./workerd-http`    | the same for workerd, whose requests go through its own `fetch`: each use of a pool is refused    |
+| `./env`             | the process object alone, light enough for a Worker to load for one variable                      |
+| `./timers`          | timers whose handles can be unref'd                                                               |
 
 ```ts
 import { engine } from '@yaks/node/sqlite'
@@ -44,9 +50,10 @@ Applications open a database through `@yaks/sqlite/db`, never through this.
 `node:sqlite` has no file control, so a file on Node grows a page at a time (no
 `chunk`).
 
-The variant for workerd sits here because @yaks/workerd depends on @yaks/file,
-and a package cannot depend on one that depends on it. A Worker can load a
-module that names a file operation; only running that operation fails.
+The variants for workerd sit here because @yaks/workerd depends on @yaks/file
+and @yaks/process, and a package cannot depend on one that depends on it. A
+Worker can load a module that names a file or process operation; only running
+that operation fails.
 
 ## License
 

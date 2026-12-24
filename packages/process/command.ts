@@ -1,14 +1,15 @@
 // Commands and their byte streams, implemented at the process boundary.
 import {
   type ChildProcess as NativeChild,
+  fileURLToPath,
+  fs,
+  path as paths,
+  process,
+  Readable,
   spawn,
   spawnSync,
-} from 'node:child_process'
-import { statSync } from 'node:fs'
-import process from 'node:process'
-import { delimiter, join, resolve } from 'node:path'
-import { Readable, Writable } from 'node:stream'
-import { fileURLToPath } from 'node:url'
+  Writable,
+} from '#platform'
 import { type Signal, signalCode } from './system.ts'
 
 export type CommandOptions = {
@@ -166,9 +167,11 @@ export let found = (
   name: string,
   dirs = process.env.PATH ?? '',
 ): string | undefined =>
-  dirs.split(delimiter).filter(Boolean).map((dir) => join(dir, name)).find(
+  dirs.split(paths.delimiter).filter(Boolean).map((dir) =>
+    paths.join(dir, name)
+  ).find(
     (file) => {
-      let stat = statSync(file, { throwIfNoEntry: false })
+      let stat = fs.statSync(file, { throwIfNoEntry: false })
       return stat?.isFile() && (stat.mode & 0o111) != 0
     },
   )
@@ -194,7 +197,9 @@ let launch = (
   let dirs = (given.env ?? process.env).PATH
   let setsid = found('setsid', dirs)
   let runs = file.includes('/')
-    ? statSync(resolve(given.cwd ?? '.', file), { throwIfNoEntry: false })
+    ? fs.statSync(paths.resolve(given.cwd ?? '.', file), {
+      throwIfNoEntry: false,
+    })
       ?.isFile()
     : found(file, dirs) != null
   if (!setsid || !runs) return [file, args, given]

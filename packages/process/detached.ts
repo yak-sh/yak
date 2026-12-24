@@ -1,8 +1,7 @@
 // Spawning can sleep in kernel_clone even with asynchronous child streams.
 // One shared thread owns detached launches; callers only send command data.
-import { Worker } from 'node:worker_threads'
+import { fileURLToPath, Worker } from '#platform'
 import type { CommandOptions } from './command.ts'
-import { fileURLToPath } from 'node:url'
 
 /** A launch with no streams or channel held by its caller. */
 export type DetachedOptions = Pick<

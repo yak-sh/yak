@@ -1,6 +1,4 @@
-import * as disk from 'node:fs/promises'
-import { createHash } from 'node:crypto'
-import { resolve } from 'node:path'
+import { createHash, fsp as disk, path as hostPath } from '#platform'
 import * as system from './system.ts'
 import { detached } from './detached.ts'
 import { trash } from './trash.ts'
@@ -165,7 +163,7 @@ let files = (dir: string, eid: string) => ({
 // directory as well as by eid, so independent stores can use the same eid.
 let recoveryOf = (dir: string, eid: string, o: Opts) => {
   if ((o.os ?? system.build.os) != 'linux') return undefined
-  let key = createHash('sha256').update(resolve(dir)).digest('hex')
+  let key = createHash('sha256').update(hostPath.resolve(dir)).digest('hex')
   return `${bus(system.uid() ?? 0).XDG_RUNTIME_DIR}/yak-exit-${key}/${eid}`
 }
 
@@ -810,7 +808,10 @@ export let launch = async (
     await disk.writeFile(f.input, spec.stdin, { flag: 'wx', mode: 0o600 })
   }
   if (recovery) {
-    await disk.mkdir(resolve(recovery, '..'), { recursive: true, mode: 0o700 })
+    await disk.mkdir(hostPath.resolve(recovery, '..'), {
+      recursive: true,
+      mode: 0o700,
+    })
     await clear(recovery)
   }
   await disk.writeFile(f.started, String(Date.now()))

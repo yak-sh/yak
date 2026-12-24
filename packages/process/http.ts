@@ -2,10 +2,10 @@
 // without changing other callers' pools. undici is loaded by the first request,
 // not by importing this module: it is about 100 CommonJS files, and most
 // processes that import a module that can fetch never do.
-import type { Dispatcher } from 'undici'
+import type { Dispatcher } from '#platform/http'
 
-let undici: Promise<typeof import('undici')> | undefined
-let loaded = () => undici ??= import('undici')
+let undici: Promise<typeof import('#platform/http')> | undefined
+let loaded = () => undici ??= import('#platform/http')
 
 type Client = {
   fetch: typeof fetch

@@ -1,4 +1,4 @@
-import { parentPort } from 'node:worker_threads'
+import { parentPort } from '#platform'
 import { command } from './command.ts'
 import type { Launch, Launched } from './detached.ts'
 

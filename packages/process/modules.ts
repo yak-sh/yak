@@ -1,9 +1,10 @@
 // The module graph Deno resolves from a set of roots, at the process
 // boundary: `deno info`, run in a tree under that tree's own config.
-import { copyFile, mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { fsp, tmpdir } from '#platform'
 import { command } from './command.ts'
 import { cwd as here, execPath } from './system.ts'
+
+let { copyFile, mkdtemp, rm, writeFile } = fsp
 
 /** A module graph, as `deno info --json` says one. */
 export type Info = {

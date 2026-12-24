@@ -358,6 +358,10 @@ provisioning belongs to [@yaks/sandbox](../sandbox/README.md).
 This package runs processes on the machine its host is on. Running commands in a
 chosen directory or another machine is [@yaks/machine](../machine/README.md)'s.
 
+It takes the platform from `#platform`: [@yaks/node](../node/README.md), or
+[@yaks/bun](../bun/README.md) on Bun. In a Worker it loads, and refuses each
+attempt to start a process.
+
 ## Linux isolation
 
 `@yaks/process/isolate` provides `scope(unit)`, the argv prefix that runs a

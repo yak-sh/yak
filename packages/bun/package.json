@@ -4,13 +4,29 @@
   "type": "module",
   "exports": {
     "./sqlite": "./sqlite.ts",
-    "./file": "./file.ts"
+    "./file": "./file.ts",
+    "./env": "./env.ts",
+    "./process": "./process.ts",
+    "./http": "./http.ts",
+    "./timers": "./timers.ts"
   },
   "runs": {
     "./sqlite": [
       "node"
     ],
     "./file": [
+      "node"
+    ],
+    "./env": [
+      "node"
+    ],
+    "./process": [
+      "node"
+    ],
+    "./http": [
+      "node"
+    ],
+    "./timers": [
       "node"
     ]
   },

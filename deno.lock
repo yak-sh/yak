@@ -5646,7 +5646,8 @@
       "packages/node": {
         "packageJson": {
           "dependencies": [
-            "npm:@yaks/sql@0.2.43"
+            "npm:@yaks/sql@0.2.43",
+            "npm:undici@^7.28.0"
           ]
         }
       },
@@ -6096,10 +6097,12 @@
           "dependencies": [
             "npm:@jsr/std__assert@1",
             "npm:@yaks/api@0.2.43",
+            "npm:@yaks/bun@0.2.43",
             "npm:@yaks/effects@0.2.43",
             "npm:@yaks/fp@0.2.43",
             "npm:@yaks/graph@0.2.43",
             "npm:@yaks/model@0.2.43",
+            "npm:@yaks/node@0.2.43",
             "npm:@yaks/query@0.2.43",
             "npm:@yaks/ram@0.2.43",
             "npm:@yaks/render@0.2.43",

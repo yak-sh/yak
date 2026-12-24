@@ -15,7 +15,7 @@ import {
 } from './run.ts'
 import { connect } from './socket.ts'
 import { store } from './store.ts'
-import * as disk from 'node:fs/promises'
+import { fsp as disk } from '#platform'
 
 /** A child's socket took no connection, so nothing of a request was sent. */
 export class Unreached extends Error {}

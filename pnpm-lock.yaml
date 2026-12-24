@@ -5000,6 +5000,9 @@ importers:
       '@yaks/sql':
         specifier: 0.2.43
         version: link:../sql
+      undici:
+        specifier: ^7.28.0
+        version: 7.30.1
 
   packages/notify:
     dependencies:
@@ -6104,12 +6107,18 @@ importers:
       '@yaks/api':
         specifier: 0.2.43
         version: link:../api
+      '@yaks/bun':
+        specifier: 0.2.43
+        version: link:../bun
       '@yaks/fp':
         specifier: 0.2.43
         version: link:../fp
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph
+      '@yaks/node':
+        specifier: 0.2.43
+        version: link:../node
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
@@ -6119,9 +6128,6 @@ importers:
       '@yaks/vocab':
         specifier: 0.2.43
         version: link:../vocab
-      undici:
-        specifier: ^7.28.0
-        version: 7.28.0
     devDependencies:
       '@std/assert':
         specifier: npm:@jsr/std__assert@^1.0.0
@@ -6147,6 +6153,9 @@ importers:
       '@yaks/wake':
         specifier: 0.2.43
         version: link:../wake
+      undici:
+        specifier: ^7.28.0
+        version: 7.28.0
 
   packages/project:
     dependencies:

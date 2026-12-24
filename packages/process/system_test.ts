@@ -41,7 +41,14 @@ addEventListener('unhandledrejection', (e) => {
 ${body}`,
     )
     let out = await new Deno.Command(Deno.execPath(), {
-      args: ['run', '-q', '--no-config', `${dir}/main.ts`],
+      // As `yak` starts: `#platform` is answered through the workspace's config.
+      args: [
+        'run',
+        '-q',
+        '--config',
+        new URL('../../deno.json', import.meta.url).pathname,
+        `${dir}/main.ts`,
+      ],
       stdout: 'piped',
     }).output()
     return new TextDecoder().decode(out.stdout).trim().split('\n')

@@ -1,6 +1,5 @@
 // A byte connection. Callers own framing and deadlines; the boundary owns I/O.
-import { createConnection } from 'node:net'
-import { Readable } from 'node:stream'
+import { createConnection, Readable } from '#platform'
 
 export type Connection = {
   read: (buffer: Uint8Array) => Promise<number | null>

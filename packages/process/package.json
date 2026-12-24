@@ -21,6 +21,28 @@
     "./clock": "./clock.ts",
     "./trash": "./trash.ts"
   },
+  "imports": {
+    "#platform": {
+      "workerd": "@yaks/node/workerd-process",
+      "bun": "@yaks/bun/process",
+      "node": "@yaks/node/process"
+    },
+    "#platform/env": {
+      "workerd": "@yaks/node/env",
+      "bun": "@yaks/bun/env",
+      "node": "@yaks/node/env"
+    },
+    "#platform/http": {
+      "workerd": "@yaks/node/workerd-http",
+      "bun": "@yaks/bun/http",
+      "node": "@yaks/node/http"
+    },
+    "#platform/timers": {
+      "workerd": "@yaks/node/timers",
+      "bun": "@yaks/bun/timers",
+      "node": "@yaks/node/timers"
+    }
+  },
   "runs": {
     ".": [
       "node"
@@ -51,12 +73,13 @@
   "description": "Starts, adopts and supervises operating-system processes, recording each one as a graph entity with its pid and exit code.",
   "dependencies": {
     "@yaks/api": "0.2.43",
+    "@yaks/bun": "0.2.43",
     "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",
+    "@yaks/node": "0.2.43",
     "@yaks/query": "0.2.43",
     "@yaks/render": "0.2.43",
-    "@yaks/vocab": "0.2.43",
-    "undici": "^7.28.0"
+    "@yaks/vocab": "0.2.43"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
@@ -66,6 +89,7 @@
     "@yaks/session": "0.2.43",
     "@yaks/testing": "0.2.43",
     "@yaks/tools": "0.2.43",
-    "@yaks/wake": "0.2.43"
+    "@yaks/wake": "0.2.43",
+    "undici": "^7.28.0"
   }
 }

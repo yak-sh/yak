@@ -1,10 +1,9 @@
 // Recoverable filesystem removal at the host boundary. Each record keeps its
 // original path and bytes; callers decide when data enters trash, never when
 // time alone destroys it. Temporary source directories use durable trash too.
-import * as fs from 'node:fs/promises'
-import { constants } from 'node:fs'
-import { homedir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { fs as sync, fsp as fs, homedir, path as paths } from '#platform'
+
+let { dirname, join, resolve } = paths
 
 let missing = (error: unknown) =>
   (error as NodeJS.ErrnoException).code == 'ENOENT'
@@ -54,7 +53,7 @@ let recover = async (from: string, to: string) => {
       verbatimSymlinks: true,
       errorOnExist: true,
       force: false,
-      mode: constants.COPYFILE_EXCL,
+      mode: sync.constants.COPYFILE_EXCL,
     })
   } else await copy(from, to, info.mode)
   await fs.rm(from, { recursive: true })

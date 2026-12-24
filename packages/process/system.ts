@@ -1,11 +1,19 @@
 // This program's operating-system boundary. Callers do not depend on its runtime.
-import process from 'node:process'
-import { cpus, hostname as host, loadavg, release, uptime } from 'node:os'
-import { format, inspect } from 'node:util'
-import { readSync, writeSync } from 'node:fs'
-import { Readable, Writable } from 'node:stream'
-import { pathToFileURL } from 'node:url'
-import { constants } from 'node:os'
+import {
+  constants,
+  cpus,
+  format,
+  fs,
+  hostname as host,
+  inspect,
+  loadavg,
+  pathToFileURL,
+  process,
+  Readable,
+  release,
+  uptime,
+  Writable,
+} from '#platform'
 export { type Env, env } from './env.ts'
 export { build, os } from './platform.ts'
 
@@ -15,7 +23,7 @@ export {
   clearTimeout,
   setInterval,
   setTimeout,
-} from 'node:timers'
+} from '#platform/timers'
 export type Signal = NodeJS.Signals
 export type {
   ChildProcess,
@@ -216,14 +224,14 @@ export let stdin: Input = {
     return count
   },
   readSync: (buffer: Uint8Array) =>
-    readSync(0, buffer, 0, buffer.length, null) || null,
+    fs.readSync(0, buffer, 0, buffer.length, null) || null,
 }
 let output = (
   stream: () => typeof process.stdout | typeof process.stderr,
   fd: number,
 ): Output => ({
   isTerminal: () => !!stream().isTTY,
-  writeSync: (buffer: Uint8Array) => writeSync(fd, buffer),
+  writeSync: (buffer: Uint8Array) => fs.writeSync(fd, buffer),
   write: (buffer: Uint8Array): Promise<number> =>
     new Promise((resolve, reject) => {
       stream().write(

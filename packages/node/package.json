@@ -5,7 +5,13 @@
   "exports": {
     "./sqlite": "./sqlite.ts",
     "./file": "./file.ts",
-    "./workerd-file": "./workerd-file.ts"
+    "./workerd-file": "./workerd-file.ts",
+    "./env": "./env.ts",
+    "./process": "./process.ts",
+    "./workerd-process": "./workerd-process.ts",
+    "./http": "./http.ts",
+    "./workerd-http": "./workerd-http.ts",
+    "./timers": "./timers.ts"
   },
   "runs": {
     "./sqlite": [
@@ -13,11 +19,24 @@
     ],
     "./file": [
       "node"
+    ],
+    "./env": [
+      "node"
+    ],
+    "./process": [
+      "node"
+    ],
+    "./http": [
+      "node"
+    ],
+    "./timers": [
+      "node"
     ]
   },
   "license": "Apache-2.0",
   "description": "What the packages ask of Node: the platform side of each door that has no web API, starting with SQLite through node:sqlite.",
   "dependencies": {
-    "@yaks/sql": "0.2.43"
+    "@yaks/sql": "0.2.43",
+    "undici": "^7.28.0"
   }
 }

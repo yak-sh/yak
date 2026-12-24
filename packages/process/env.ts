@@ -1,5 +1,5 @@
 // Environment access without loading operating-system or terminal operations.
-import process from 'node:process'
+import { process } from '#platform/env'
 
 export type Env = {
   get: (name: string) => string | undefined

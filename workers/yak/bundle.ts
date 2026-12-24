@@ -62,8 +62,14 @@ let operatorRead = (meta: Metafile) => {
 
 // The node modules workerd lacks under wrangler.toml's compatibility_date
 // and flags: at 2025-05-08 with nodejs_compat, workerd 1.20261104 has no
-// node:fs, node:os or node:child_process (node:fs/promises it has).
-let ABSENT = new Set(['node:fs', 'node:os', 'node:child_process'])
+// node:fs, node:os, node:child_process or node:worker_threads (node:fs/promises
+// it has).
+let ABSENT = new Set([
+  'node:fs',
+  'node:os',
+  'node:child_process',
+  'node:worker_threads',
+])
 
 /** Each chunk that imports a node module the Worker lacks, with those modules
  * and the source files importing them. A door whose chunk imports one fails
