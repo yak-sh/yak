@@ -4,7 +4,7 @@ import type { Actor, Bundle, Comp } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
 import { flag, integerIn, refuse, text } from '@yaks/tools/arguments'
-import { CallError } from '@yaks/tools/errors'
+import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import { slug } from './address-arguments.ts'
 import type { Answer } from './app-tools.ts'
 import { vouched } from './caller.ts'
@@ -152,7 +152,11 @@ let ratable = async (directory: GalleryWork['directory'], args: Comp) => {
   if (!at) {
     throw refuse(
       'missing',
-      `nothing is published as ${name} — app_published lists what is on offer`,
+      refusalWords(
+        `nothing is published as ${name} — `,
+        commandRef('app_published'),
+        ` lists what is on offer`,
+      ),
     )
   }
   let { shared: what, eid, maker } = at

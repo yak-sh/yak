@@ -64,6 +64,7 @@ import {
 import { storePost, storeSkills } from './build-door.ts'
 import { admin, type Args, type Ctx, inSpace, type Out, owns } from './tool.ts'
 import { refuse, str, text } from '@yaks/tools/arguments'
+import { commandRef, refusalWords } from '@yaks/tools/errors'
 import type { Who } from './session.ts'
 
 /** A skill the space keeps, as its Operator reads it back. */
@@ -168,8 +169,12 @@ export let publishSkill = async (
   if (kept.installed?.of) {
     throw refuse(
       'conflict',
-      `${kept.title} is a copy of a skill another space published — it is ` +
-        'theirs to offer; app_update keeps it at their newest version',
+      refusalWords(
+        `${kept.title} is a copy of a skill another space published — it is ` +
+          'theirs to offer; ',
+        commandRef('app_update'),
+        ' keeps it at their newest version',
+      ),
     )
   }
   let prev = await ctx.dir.skillOffered({ eid: kept.eid })
@@ -550,8 +555,11 @@ export let updated = async (ctx: Ctx, args: Args): Promise<Out> => {
   if (!of) {
     throw refuse(
       'conflict',
-      `${kept.title} is this space's own skill, not a copy — app_publish ` +
-        'offers it, and there is nothing to update it from',
+      refusalWords(
+        `${kept.title} is this space's own skill, not a copy — `,
+        commandRef('app_publish'),
+        ' offers it, and there is nothing to update it from',
+      ),
     )
   }
   let at = await ctx.dir.skillOffered({ eid: of })

@@ -9,7 +9,7 @@
 
 import type { Bundle, Graph } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
-import { Refused } from '@yaks/graph/errors'
+import { Arguments, Refused } from '@yaks/graph/errors'
 import type { Runs } from '@yaks/graph/tools'
 import { link, unlink } from '@yaks/edge'
 import { compile, gather } from './context.ts'
@@ -44,9 +44,9 @@ export let runs = (): Runs => ({
     let args = argsOf(call)
     let title = str(args.name).trim().replace(/\s+/g, ' ')
     let body = str(args.body).trim()
-    if (!title) throw new Refused('a topic needs a name')
+    if (!title) throw new Arguments('a topic needs a name')
     if (!body) {
-      throw new Refused('a topic needs a brief saying what belongs under it')
+      throw new Arguments('a topic needs a brief saying what belongs under it')
     }
     // Every topic, by name: they are few and broad, and a word longer than
     // theirs ("markets" for "market design") no prefix search finds.
@@ -98,8 +98,7 @@ export let runs = (): Runs => ({
     let [held] = await graph.get([topic])
     if (!held || held.tombstone || !held[TOPIC]) {
       throw new Refused(
-        `${topic} is not a topic: find one with topic_find, or make one ` +
-          'with topic_new',
+        `${topic} is not a topic: find one by its words, or make a new one`,
       )
     }
     if (ids.includes(topic)) throw new Refused('a topic never holds itself')

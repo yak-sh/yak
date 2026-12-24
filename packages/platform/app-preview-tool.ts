@@ -19,7 +19,7 @@ import { PREVIEW_PATH_HELP, within } from './preview.ts'
 import { vouched, type Who } from './caller.ts'
 import { type Clock } from '@yaks/workerd/timing'
 import { integerIn, refuse } from '@yaks/tools/arguments'
-import { CallError } from '@yaks/tools/errors'
+import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import { digest } from '@yaks/graph/sha256'
 import { type AppDraft, drafting, draftsOf, ownBy } from './written.ts'
 import {
@@ -514,11 +514,12 @@ let released = async (
     throw new CallError(
       error.code,
       error.summary,
-      [
-        error.detail,
-        `Live release at the start of this call: ${space.slug}/${app.slug} v${app.version}. ` +
-        'If you are checking a new release, wait for app_deploy to report success before retrying.',
-      ].filter(Boolean).join('\n'),
+      refusalWords(
+        ...(error.detail ? [error.detail, '\n'] : []),
+        `Live release at the start of this call: ${space.slug}/${app.slug} v${app.version}. If you are checking a new release, wait for `,
+        commandRef('app_deploy'),
+        ' to report success before retrying.',
+      ),
     )
   })
   let slow = slowScroll(shot.diagnostics.scroll, {

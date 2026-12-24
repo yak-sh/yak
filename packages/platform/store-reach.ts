@@ -12,7 +12,12 @@ import { UNREAD } from '@yaks/api/headers'
 import { durable, INTENT, Pending, said as told } from '@yaks/api/log'
 import { FILED } from '@yaks/api/refuse'
 import { misfit, Refused, STATUS } from '@yaks/graph/errors'
-import { CallError, claimConflict } from '@yaks/tools/errors'
+import {
+  CallError,
+  claimConflict,
+  commandRef,
+  refusalWords,
+} from '@yaks/tools/errors'
 import type { App, Space } from './directory-types.ts'
 import { vouched, type Who } from './caller.ts'
 import { edits, mode } from '@yaks/member'
@@ -99,9 +104,11 @@ let rejectedBy = async (response: Response, address: string, write = false) => {
     : eid
     ? refuse(
       'conflict',
-      `${address}: ${no.message}\nRe-read with graph_query ${
-        JSON.stringify({ q: `id=${eid}&.in=${address}` })
-      }, then merge your edit and retry with the current token.`,
+      refusalWords(
+        `${address}: ${no.message}\nRe-read with `,
+        commandRef('graph_query', { q: `id=${eid}&.in=${address}` }),
+        ', then merge your edit and retry with the current token.',
+      ),
     )
     : rejected(response.status, `${address}: ${no.message}`)
   if (misfit(no)) Object.assign(error, { misfit: true })

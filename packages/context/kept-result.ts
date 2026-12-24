@@ -6,6 +6,7 @@ import { structured, texts } from '@yaks/tools/result'
 import { imagesIn, valueIn } from '@yaks/tools/value'
 import type { CallError } from '@yaks/tools/errors'
 import { refuse } from '@yaks/tools/arguments'
+import { commandRef, refusalWords } from '@yaks/tools/errors'
 import { RESULT_MAX, type ResultSummary, resultSummary } from './result.ts'
 
 /** A snapshot names its call and reader; the graph holding it scopes its space. */
@@ -49,7 +50,7 @@ export let keepResult = async (
  * missingResult('the space acme', null).message
  * // 'That kept result is not in the space acme, nor in any other space of yours. Run the call that made it again for a new result.'
  * missingResult('the space acme', { space: 'work', id: 'r1', query: '.' }).message
- * // 'That kept result is not in the space acme: it is kept in the space work. Call result_query with {"space":"work","id":"r1","query":"."}.'
+ * // 'That kept result is not in the space acme: it is kept in the space work. Call result_query(space: "work", id: "r1", query: ".").'
  * ```
  */
 export let missingResult = (
@@ -59,15 +60,20 @@ export let missingResult = (
   refuse(
     'missing',
     found
-      ? `That kept result is not in ${where}: it is kept in the space ` +
-        `${found.space}. Call result_query with ${JSON.stringify(found)}.`
+      ? refusalWords(
+        `That kept result is not in ${where}: it is kept in the space ${found.space}. Call `,
+        commandRef('result_query', found),
+        '.',
+      )
       : found === null
       ? `That kept result is not in ${where}, nor in any other space of ` +
         'yours. Run the call that made it again for a new result.'
-      : `That kept result is not in ${where}. A result is kept where the ` +
-        'call that made it ran: call result_query with the space and app its ' +
-        'summary names (or scope: "catalogue" for a public directory ' +
-        "tool's), or run that call again.",
+      : refusalWords(
+        `That kept result is not in ${where}. A result is kept where the call that made it ran: call `,
+        commandRef('result_query'),
+        ' with the space and app its summary names (or scope: "catalogue" for a public directory ' +
+          "tool's), or run that call again.",
+      ),
   )
 
 /** A miss inside an Operator, whose reads take no other scope: its own store is

@@ -142,7 +142,7 @@ import { vouched } from '@yaks/platform/caller'
 import { clock } from '@yaks/workerd/timing'
 import { headed } from '@yaks/workerd/upgrade'
 import { refuse, rejected } from '@yaks/tools/arguments'
-import { CallError } from '@yaks/tools/errors'
+import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import { misfit, unheard } from '@yaks/graph/errors'
 import { addressed, LOCK, type Version } from '@yaks/platform/versions'
 import { digest } from '@yaks/graph/sha256'
@@ -445,13 +445,18 @@ let built = async (
   if (bound.length) {
     throw refuse(
       'arguments',
-      `A draft preview runs on the app's graph store alone, and this ` +
-        `draft's wrangler config binds ${bound.join(', ')}, which only a ` +
-        'release runs with. Release the draft with app_deploy, then call ' +
-        `app_preview with ${
+      refusalWords(
+        `A draft preview runs on the app's graph store alone, and this ` +
+          `draft's wrangler config binds ${bound.join(', ')}, which only a ` +
+          'release runs with. Release the draft with ',
+        commandRef('app_deploy'),
+        ', then call ',
+        commandRef('app_preview'),
+        ` with ${
           JSON.stringify({ space: space.slug, app: app.slug, released: true })
         }; or take ${bound.join(', ')} out of the draft's wrangler config ` +
-        'to preview it as a draft.',
+          'to preview it as a draft.',
+      ),
     )
   }
   let keys = Object.keys(start)
@@ -1202,14 +1207,15 @@ export let preparedDraft = async (
       if (attempt == RESELECT) {
         throw refuse(
           e.code,
-          `${e.message} When writes settle, retry app_preview ${
-            JSON.stringify({
+          refusalWords(
+            `${e.message} When writes settle, retry `,
+            commandRef('app_preview', {
               ...args,
               space: space.slug,
               app: app.slug,
               draft: of.eid,
-            })
-          }`,
+            }),
+          ),
         )
       }
     }

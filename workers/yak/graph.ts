@@ -782,8 +782,7 @@ let listingDoor = (request: Request, url: URL, kernel: boolean): boolean =>
 let unheld = (seq: number, done: 'dry-run' | 'retried') =>
   new Refused(
     `write ${seq} is not held for review: only an interrupted, unreviewed ` +
-      `or failed write can be ${done}, never an applied one. store_writes ` +
-      `lists the held writes with their seq` +
+      `or failed write can be ${done}, never an applied one. The list of held writes gives each seq` +
       (done == 'dry-run' ? '; omit seq to inspect the store’s size' : ''),
   )
 
@@ -7070,7 +7069,7 @@ export class Store extends Durable {
                 awake
                   ? 'the store has no graph tables or write to dry-run'
                   : 'a dry run needs the app running; omit seq for physical inspection, ' +
-                    'or app_restore with the trash eid from app_list before a dry run',
+                    'or restore the app from the trash before a dry run',
               ),
             )
         }

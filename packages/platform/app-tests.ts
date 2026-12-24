@@ -3,7 +3,7 @@
 // the whole suite over doors the host supplies (a compiler, a branch of the
 // app's store, an evaluator). app_test and every deploy run the same suite.
 import { refuse } from '@yaks/tools/arguments'
-import { CallError } from '@yaks/tools/errors'
+import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import { past } from '@yaks/benchmark/ratchet'
 import { own } from './versions.ts'
 
@@ -370,9 +370,12 @@ export let gated = async (
     if (!(error instanceof CallError)) throw error
     throw refuse(
       error.code,
-      `v${version} was not released: its tests could not run (` +
-        `${error.message}), and this app's tests gate its deploys. ` +
-        'app_deploy skip_gate: true releases it without them, for a hotfix.',
+      refusalWords(
+        `v${version} was not released: its tests could not run (` +
+          `${error.message}), and this app's tests gate its deploys. `,
+        commandRef('app_deploy', { skip_gate: true }),
+        ' releases it without them, for a hotfix.',
+      ),
     )
   }
   if (run.failed) throw refuse('conflict', gateSaid(version, run))

@@ -65,6 +65,7 @@ import type { Env } from './env.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import { type Ctx } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
+import { commandRef, refusalWords } from '@yaks/tools/errors'
 import { ctxOf, ownConnection } from './connections.ts'
 import { pageOf } from '@yaks/platform/connection-reads'
 import { apex } from '@yaks/platform/host'
@@ -544,7 +545,11 @@ export let phoneSend = (
     if (!from) {
       throw refuse(
         'missing',
-        'They have not chosen which of their numbers to text from. Ask them, then set it with phone_numbers.',
+        refusalWords(
+          'They have not chosen which of their numbers to text from. Ask them, then set it with ',
+          commandRef('phone_numbers'),
+          '.',
+        ),
       )
     }
     let { textStopped } = await import('./operator-signup.ts')

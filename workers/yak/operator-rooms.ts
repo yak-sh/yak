@@ -54,6 +54,7 @@ import { caught } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
 import type { OperatorStore } from '@yaks/platform/operator-store'
 import { refuse } from '@yaks/tools/arguments'
+import { commandRef, refusalWords } from '@yaks/tools/errors'
 import { whoseOf } from '@yaks/platform/operator-root'
 import { inputOf } from '@yaks/session/intake'
 
@@ -858,13 +859,24 @@ export let roomApi = async (
   if (method != 'GET') {
     throw refuse(
       'arguments',
-      'A chat platform is only read here, with GET. Write in a room with chat_send.',
+      refusalWords(
+        'A chat platform is only read here, with GET. Write in a room with ',
+        commandRef('chat_send'),
+        '.',
+      ),
     )
   }
   let rooms = session ? await roomsOf(store, PLATFORMS, session) : []
   let at = roomAt(rooms, args.room)
   if (!at.connection || !at.server) {
-    throw refuse('arguments', 'Use chat_read to read a direct message.')
+    throw refuse(
+      'arguments',
+      refusalWords(
+        'Use ',
+        commandRef('chat_read'),
+        ' to read a direct message.',
+      ),
+    )
   }
   let { status, body } = await apiRead(env, at.via, {
     connection: at.connection,

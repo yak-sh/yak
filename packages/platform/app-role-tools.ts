@@ -4,6 +4,7 @@ import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
 import { abilityQuery, builtIn, LEVELS } from '@yaks/member'
 import { refuse, text } from '@yaks/tools/arguments'
+import { commandRef, refusalWords } from '@yaks/tools/errors'
 import { saying } from '@yaks/tools/value'
 import type { Vocab } from '@yaks/vocab'
 import {
@@ -182,7 +183,11 @@ export let runs = (
     if (!person) {
       throw refuse(
         'missing',
-        `No account for ${email}. Use member_add to send an invitation.`,
+        refusalWords(
+          `No account for ${email}. Use `,
+          commandRef('member_add'),
+          ` to send an invitation.`,
+        ),
       )
     }
     let held = await grants(person)

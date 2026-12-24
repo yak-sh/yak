@@ -126,6 +126,7 @@ import { unlike } from '@yaks/people'
 import { type Reload } from '@yaks/platform'
 import { CallError } from '@yaks/tools'
 import { refuse, rejected } from '@yaks/tools/arguments'
+import { commandRef, refusalWords } from '@yaks/tools/errors'
 import { TOOLS_EXAMPLE, viewsOf } from '@yaks/tools/declared'
 import { type PropSchema, type VocabDoc } from '@yaks/vocab'
 import { background, caught } from '@yaks/workerd/defects'
@@ -694,9 +695,12 @@ let published = async (
   if (dir && !keys.some((k) => k.startsWith(`${dir}/`))) {
     throw refuse(
       'arguments',
-      `wrangler's assets.directory is ${dir}, and ${dir} holds no files: ` +
-        `ship the build into it (sandbox_ship with into: "${dir}") or name ` +
-        'the folder it is in',
+      refusalWords(
+        `wrangler's assets.directory is ${dir}, and ${dir} holds no files: ` +
+          `ship the build into it (`,
+        commandRef('sandbox_ship', { into: dir }),
+        ') or name the folder it is in',
+      ),
     )
   }
   // A new release is read for what its pages load, beside the compile: an
@@ -1240,9 +1244,9 @@ let published = async (
       progress({ state: 'failed' }, {
         kept: closing ? `Draft ${closing.eid} was kept.` : undefined,
         pending: '',
-        failed: `app_deploy did not activate this release. ${
+        failed: `This release was not activated. ${
           deployed.lines.join('; ')
-        } Retry app_deploy after resolving the worker issue.`,
+        } Deploy again after resolving the worker issue.`,
       }).message,
     )
   }

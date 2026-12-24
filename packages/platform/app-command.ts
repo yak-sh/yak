@@ -3,7 +3,7 @@
 // and its stores each lend the acts, and the answer is the same words and
 // value for all of them.
 import { invoke, mayCall, type ToolDef, type Tools } from '@yaks/tools/declared'
-import { CallError } from '@yaks/tools/errors'
+import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import { display } from '@yaks/tools/display'
 import { legacyOptions } from '@yaks/vocab/tools'
 import { unlisted } from '@yaks/graph/trash'
@@ -112,8 +112,12 @@ let givenOf = (v: unknown, k: string): Given => {
   if (!/^[0-9a-f]{64}$/.test(id)) {
     throw new CallError(
       'arguments',
-      `${k} is a file: an attachment id, as a conversation or browser_act's ` +
-        'download names it, or {attachment, name}',
+      refusalWords(
+        `${k} is a file: an attachment id, as a conversation or `,
+        commandRef('browser_act'),
+        `'s ` +
+          'download names it, or {attachment, name}',
+      ),
     )
   }
   let name = typeof o.name == 'string' ? o.name.trim() : ''

@@ -150,6 +150,7 @@
       "destructive": false,
       "noun": "task",
       "verb": "new",
+      "example": "'Fix the login page' 'The button does nothing on a phone'",
       "title": "Create a task",
       "step": {
         "doing": "Adding to its to-do list…",
@@ -414,6 +415,7 @@
       "destructive": true,
       "noun": "task",
       "verb": "update",
+      "example": "T-12 --status=done",
       "title": "Update a task",
       "step": {
         "doing": "Updating this task…",

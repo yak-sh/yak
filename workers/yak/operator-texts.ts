@@ -26,6 +26,7 @@ import { mobile } from '@yaks/phone/mobile'
 import { writes } from '@yaks/member'
 import { type Ctx } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
+import { commandRef, refusalWords } from '@yaks/tools/errors'
 import type { Tool } from '@yaks/session'
 import type { Env } from './env.ts'
 import { type Directory, directoryOf } from './directory.ts'
@@ -488,7 +489,11 @@ export let textSend = (
     if (!texting) {
       throw refuse(
         'missing',
-        'This person has not agreed to texts. Use contact_add with the mobile number they gave to show the inline consent form.',
+        refusalWords(
+          'This person has not agreed to texts. Use ',
+          commandRef('contact_add'),
+          ' with the mobile number they gave to show the inline consent form.',
+        ),
       )
     }
     let me = await ctx.dir.known(ctx.person)

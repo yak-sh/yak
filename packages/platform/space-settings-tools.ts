@@ -1,5 +1,6 @@
 import type { Comp } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
+import { commandRef, refusalWords } from '@yaks/tools/errors'
 import type { Runs } from '@yaks/graph/tools'
 import { saying } from '@yaks/tools/value'
 import type { SpaceReach } from './space-mutations-tools.ts'
@@ -61,7 +62,11 @@ let create = async (reach: SpaceReach, args: Comp) => {
     throw refuse(
       'conflict',
       mine
-        ? `${s} is in the trash — space_restore(space: '${s}') brings it back whole`
+        ? refusalWords(
+          `${s} is in the trash — `,
+          commandRef('space_restore', { space: s }),
+          ' brings it back whole',
+        )
         : `space ${s} is taken`,
     )
   }

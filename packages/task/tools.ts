@@ -21,7 +21,7 @@ import { argsOf } from '@yaks/graph/call'
 import { reduced } from '@yaks/graph/read'
 import { answer, check, type Choice, shows } from './decision.ts'
 import { type Edit, edited, type Runs, type TextEdit } from '@yaks/graph/tools'
-import { Refused } from '@yaks/graph/errors'
+import { Arguments } from '@yaks/graph/errors'
 import { conjoin, type Line, line, parse, whole } from '@yaks/query'
 import { taskText } from './text.ts'
 import { linking } from '@yaks/edge'
@@ -126,7 +126,7 @@ type Args = Record<string, unknown>
 let reasoned = (args: Args): Record<string, Comp> => {
   if (!Object.hasOwn(args, 'reason')) return {}
   if (!args.status) {
-    throw new Refused(
+    throw new Arguments(
       'A reason is why a task is cancelled: pass status cancelled with it',
     )
   }
@@ -198,7 +198,7 @@ let chain = (
 let chained = (args: Args): Args => {
   let steps = args.steps as Step[] | undefined
   if (!steps) return args
-  if (args.tasks) throw new Refused('Pass steps or tasks, not both')
+  if (args.tasks) throw new Arguments('Pass steps or tasks, not both')
   let { steps: _, ...rest } = args
   if (typeof args.title != 'string') {
     return {
@@ -223,7 +223,7 @@ let plans = (args: Args): Bundle[] => {
   let named = rows.flatMap((item) => item.id ? [String(item.id)] : [])
   let used = new Set(named)
   if (used.size != named.length) {
-    throw new Refused('Each task id must be distinct')
+    throw new Arguments('Each task id must be distinct')
   }
   let fresh = (name: string): string => {
     while (used.has(name)) name += '-'
@@ -236,11 +236,11 @@ let plans = (args: Args): Bundle[] => {
   return rows.flatMap((item, i) => {
     let task = tasks ? { ...args, ...item } : item
     if (typeof task.title != 'string') {
-      throw new Refused('Supply title, or tasks with a title each')
+      throw new Arguments('Supply title, or tasks with a title each')
     }
     let eid = ids[i]
     if (!eid.startsWith('$')) {
-      throw new Refused('A new task id must start with $')
+      throw new Arguments('A new task id must start with $')
     }
     let links = [
       ...(task.parent
@@ -293,7 +293,7 @@ let updates = async (args: Args, graph: Graph): Promise<Bundle[]> => {
   let rows = (items ?? [args]).map((item) => {
     let task = items ? { ...args, ...item } : item
     if (typeof task.task != 'string') {
-      throw new Refused('Supply task, or updates with a task each')
+      throw new Arguments('Supply task, or updates with a task each')
     }
     return task
   })

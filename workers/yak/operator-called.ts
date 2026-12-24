@@ -6,6 +6,7 @@ import type { Calling } from '@yaks/platform/operator-calling'
 import { conversant, owns } from '@yaks/platform/operator-access'
 import { writes } from '@yaks/member'
 import { refuse } from '@yaks/tools/arguments'
+import { commandRef, refusalWords } from '@yaks/tools/errors'
 import type { Bundle } from '@yaks/graph'
 import type { Held } from './build-door.ts'
 import type { Operator } from './operator.ts'
@@ -28,10 +29,14 @@ let chatting = async ({ store, work, chat }: Host, held: Held, args: Args) => {
   if (args.task && !await owns(store, String(args.task), held)) {
     throw refuse(
       'missing',
-      'That conversation is missing.\nCall operator_read with no task to ' +
-        'list your recent tasks and conversations in this space, and pass ' +
-        'one of their ids. A conversation started in another space is read ' +
-        'there.',
+      refusalWords(
+        'That conversation is missing.\nCall ',
+        commandRef('operator_read'),
+        ' with no task to ' +
+          'list your recent tasks and conversations in this space, and pass ' +
+          'one of their ids. A conversation started in another space is read ' +
+          'there.',
+      ),
     )
   }
   return chat(await work(), args)

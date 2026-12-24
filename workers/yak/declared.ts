@@ -58,6 +58,7 @@ import type { Ctx, Out } from './tools.ts'
 import { uiMeta, VIEW_MIME } from '@yaks/tools/app-view'
 import { asCaller } from '@yaks/platform/caller'
 import { refuse } from '@yaks/tools/arguments'
+import { commandRef, refusalWords } from '@yaks/tools/errors'
 import { mode, reads } from '@yaks/member'
 import type { Reach } from './reach.ts'
 import { r2Objects } from '@yaks/platform/bucket'
@@ -529,9 +530,13 @@ export let commandReach = (ctx: PoolCtx): CommandReach<Reached> => ({
       if (ctx.app && !(await grants(ctx, ctx.app)).includes(at)) {
         throw refuse(
           'access',
-          `${at} is not granted to this app: send the person using it to ./api/allow?at=${
-            encodeURIComponent(at)
-          }, where they allow it, or connect it to this app in its space (connection_attach)`,
+          refusalWords(
+            `${at} is not granted to this app: send the person using it to ./api/allow?at=${
+              encodeURIComponent(at)
+            }, where they allow it, or connect it to this app in its space (`,
+            commandRef('connection_attach'),
+            `)`,
+          ),
         )
       }
       return SOURCES[source.kind].run(ctx, at, name, args)

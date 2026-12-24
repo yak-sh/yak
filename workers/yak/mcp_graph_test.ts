@@ -27,6 +27,7 @@ import { minted } from './mcp-probe.ts'
 import { type Bundle, type Comp, token } from '@yaks/graph'
 import { short } from '@yaks/id'
 import { toolEid } from '@yaks/tools'
+import { commandRef } from '@yaks/tools/errors'
 import { Ajv } from 'ajv'
 import type { Hit } from '@yaks/graph/hit'
 import { declarationOf, keepDeclaration } from './declaration.ts'
@@ -511,8 +512,8 @@ test('result_query carries the kept result refusal through the connector', async
   await assertRejects(
     () => caller.tool('result_query', { id, query: '.count' }),
     Error,
-    `it is kept in the space ${space}. Call result_query with ${
-      JSON.stringify({ space, id, query: '.count' })
+    `it is kept in the space ${space}. Call ${
+      commandRef('result_query', { space, id, query: '.count' }).text
     }.`,
   )
   await assertRejects(
@@ -2325,11 +2326,11 @@ test(
     )
     assertStringIncludes(conflict.message, 'current: "day 2"')
     let retry = conflict.message.match(
-      /Re-read with graph_query (\{[^\n]+\})/,
+      /Re-read with graph_query\(q: ("[^\n]+")\), then/,
     )
     assert(retry)
     let [row] = JSON.parse(
-      await agent.tool('graph_query', JSON.parse(retry[1])),
+      await agent.tool('graph_query', { q: JSON.parse(retry[1]) }),
     ) as { player: { gold: number; claimed: string } }[]
     assertEquals(row.player, { gold: 50, claimed: 'day 2' })
   },

@@ -26,6 +26,7 @@ import { helperFamily, usingFamily } from './operator-model.ts'
 import { appRecap } from './operator-replies.ts'
 import type { OperatorStore } from './operator-store.ts'
 import { refuse } from '@yaks/tools/arguments'
+import { commandRef, refusalWords } from '@yaks/tools/errors'
 import type { Space } from './directory-types.ts'
 
 /** What the host's Operator gives a helper it starts: its store, the model
@@ -78,7 +79,11 @@ export let helperParent = async (
   if (!row?.session || !link?.notice || link.quiet == null) {
     throw refuse(
       'arguments',
-      'Name the task or session returned by operator_chat.',
+      refusalWords(
+        'Name the task or session returned by ',
+        commandRef('operator_chat'),
+        '.',
+      ),
     )
   }
   return row.entity.eid

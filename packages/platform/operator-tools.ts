@@ -6,7 +6,7 @@ import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
 import { writes } from '@yaks/member'
 import { refuse, rejected } from '@yaks/tools/arguments'
-import { CallError } from '@yaks/tools/errors'
+import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import { saying } from '@yaks/tools/value'
 import type { Who } from './caller.ts'
 import type { Directory } from './directory.ts'
@@ -158,11 +158,14 @@ let conversationProject = async (host: Operating, project: unknown) => {
     let slugs = (await conversationSpaces(host)).map((s) => s.slug).sort()
     throw refuse(
       'arguments',
-      `${project} is a numbered project ID. Pass a space UUID from ` +
-        'conversation_projects as project' +
-        (slugs.length
-          ? `, or use one of your space slugs (${slugs.join(', ')}).`
-          : '.'),
+      refusalWords(
+        `${project} is a numbered project ID. Pass a space UUID from `,
+        commandRef('conversation_projects'),
+        ' as project' +
+          (slugs.length
+            ? `, or use one of your space slugs (${slugs.join(', ')}).`
+            : '.'),
+      ),
     )
   }
   return project
@@ -217,11 +220,15 @@ export let runs = (
       if (args.since != null && !args.task) {
         throw refuse(
           'arguments',
-          'since reads one task or conversation: name it in task, by its ' +
-            "task id or its conversation's session id, for example " +
-            JSON.stringify({ task: 'T-12', since: args.since }) +
-            '. Call operator_read without since to list the most recent ' +
-            'tasks and conversations.',
+          refusalWords(
+            'since reads one task or conversation: name it in task, by its ' +
+              "task id or its conversation's session id, for example " +
+              JSON.stringify({ task: 'T-12', since: args.since }) +
+              '. Call ',
+            commandRef('operator_read'),
+            ' without since to list the most recent ' +
+              'tasks and conversations.',
+          ),
         )
       }
       let word = (k: string) =>

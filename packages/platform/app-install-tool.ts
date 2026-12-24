@@ -52,8 +52,12 @@ export let installed = async (
   ) {
     throw refuse(
       'missing',
-      `nothing is published as ${name} — app_published lists what is on ` +
-        'offer',
+      refusalWords(
+        `nothing is published as ${name} — `,
+        commandRef('app_published'),
+        ` lists what is on ` +
+          'offer',
+      ),
     )
   }
   // The store this browser was given at the published app
@@ -71,8 +75,11 @@ export let installed = async (
   if (visiting && !kept) {
     throw refuse(
       'missing',
-      `this account has no visit to keep at ${name} in this browser — app_install ` +
-        'without visit gets a copy of its own',
+      refusalWords(
+        `this account has no visit to keep at ${name} in this browser — `,
+        commandRef('app_install'),
+        ' without visit gets a copy of its own',
+      ),
     )
   }
   if (kept?.adopted) {

@@ -89,6 +89,7 @@
       "destructive": false,
       "noun": "topic",
       "verb": "new",
+      "example": "Billing --body='Invoices, refunds and plans'",
       "title": "Make a topic",
       "description": "Create a topic with a short cover; overlapping names return the existing topic in a refusal. Projects are topics; topic_add nests subtopics. Returns applied bundles.",
       "input": {
@@ -142,6 +143,7 @@
       "idempotent": true,
       "noun": "topic",
       "verb": "add",
+      "example": "Billing T-12 M-34",
       "title": "Add to a topic",
       "description": "Add contains edges from a topic/project to entities; drop removes them. Idempotent; entities may have several topics. Returns applied bundles.",
       "input": {

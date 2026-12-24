@@ -210,7 +210,7 @@ export let load = async (
   let run = file.plan?.cases.find((k) => qualities.has(k))
   if (run) {
     throw new Refused(
-      `${run} is a qualitative case: trial_contest matches its result against its best, and no plan runs it`,
+      `${run} is a qualitative case: a contest matches its result against its best, and no plan runs it`,
     )
   }
   let apply = (bundles: Bundle[]) =>

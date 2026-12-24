@@ -11,7 +11,7 @@ import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
 import { line } from '@yaks/query'
 import { refuse } from '@yaks/tools/arguments'
-import { CallError } from '@yaks/tools/errors'
+import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import { saying } from '@yaks/tools/value'
 import { comp } from './connection-reads.ts'
 import type { Directory } from './directory.ts'
@@ -295,7 +295,11 @@ export let runs = (_host: unknown, { reach }: { reach: Lent }): Runs => ({
     if (args.extension != null && !machine) {
       throw refuse(
         'unavailable',
-        'Loading an extension needs a browser machine registered to the space. Register one with machine_register, or start without extension.',
+        refusalWords(
+          'Loading an extension needs a browser machine registered to the space. Register one with ',
+          commandRef('machine_register'),
+          ', or start without extension.',
+        ),
       )
     }
     let restore = args.restore === true
@@ -345,7 +349,13 @@ export let runs = (_host: unknown, { reach }: { reach: Lent }): Runs => ({
     if (!action || !browserId(run)) {
       throw refuse(
         'arguments',
-        'Action refused. Use the run reference from browser_start and one of the documented browser_act actions.',
+        refusalWords(
+          'Action refused. Use the run reference from ',
+          commandRef('browser_start'),
+          ' and one of the documented ',
+          commandRef('browser_act'),
+          ' actions.',
+        ),
       )
     }
     let advice = recovery(host.site, space, connection, run)

@@ -142,6 +142,7 @@ import { listsOf } from './operator-lists.ts'
 import { ledger } from './ledger.ts'
 import { admin, type Ctx, inSpace } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
+import { commandRef, refusalWords } from '@yaks/tools/errors'
 import { transferEmail } from '@yaks/platform/app-transfer-tool'
 import { platformFault } from './unseen.ts'
 import type { Env } from './env.ts'
@@ -1451,7 +1452,11 @@ export let platformBug = (ctx: Ctx, space: Space): Tool => ({
     if (word && !about) {
       throw refuse(
         'missing',
-        `no error ${word} in ${space.slug}; give an id app_errors lists, or none`,
+        refusalWords(
+          `no error ${word} in ${space.slug}; give an id `,
+          commandRef('app_errors'),
+          ` lists, or none`,
+        ),
       )
     }
     let feedback = await import('./feedback.ts')

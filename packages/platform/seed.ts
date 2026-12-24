@@ -37,7 +37,7 @@
 // one is written a part per batch, each whole or not at all.
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
-import { CallError } from '@yaks/tools/errors'
+import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import { read } from '@yaks/yaml'
 import { type Sheet, sheet, type Sown } from './csv.ts'
 import { refuse } from '@yaks/tools/arguments'
@@ -303,9 +303,12 @@ export let sow = async (files: Text[], apply: Applying): Promise<Sown[]> => {
   if (more) {
     throw refuse(
       'limit',
-      `the seed holds ${all.length} entities, more than one write carries ` +
-        `(${CARRIES}) — keep the seed to what a new copy of the app opens ` +
-        'with, and put the rest in a data folder for store_load',
+      refusalWords(
+        `the seed holds ${all.length} entities, more than one write carries ` +
+          `(${CARRIES}) — keep the seed to what a new copy of the app opens ` +
+          'with, and put the rest in a data folder for ',
+        commandRef('store_load'),
+      ),
     )
   }
   return await load(all, apply)

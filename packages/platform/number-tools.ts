@@ -36,7 +36,7 @@ import {
 } from '@yaks/phone'
 import type { Phone } from '@yaks/phone/plugin'
 import { refuse, text } from '@yaks/tools/arguments'
-import { CallError } from '@yaks/tools/errors'
+import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import { saying } from '@yaks/tools/value'
 import { next } from '@yaks/wake'
 import { caught } from '@yaks/workerd/defects'
@@ -207,17 +207,27 @@ let heldBy = async (
   if (!line) {
     let choices = lines.filter((l) => trash || !l.trashed && !l.ordering)
       .map((l) => l.number).sort()
-    let status = `number_status ${JSON.stringify({ space: space.slug })}`
+    let status = commandRef('number_status', { space: space.slug })
     throw new CallError(
       'missing',
       `${space.slug} holds no number ${number}.`,
       choices.length
-        ? `Set number to one of ${
-          choices.join(', ')
-        }. ${status} lists their status.`
+        ? refusalWords(
+          `Set number to one of ${choices.join(', ')}. `,
+          status,
+          ' lists their status.',
+        )
         : lines.length
-        ? `No held number is ready for this call. Call ${status} to check their status.`
-        : `This space holds no numbers. Use number_find with space: "${space.slug}" to see what is on offer.`,
+        ? refusalWords(
+          'No held number is ready for this call. Call ',
+          status,
+          ' to check their status.',
+        )
+        : refusalWords(
+          'This space holds no numbers. Use ',
+          commandRef('number_find', { space: space.slug }),
+          ' to see what is on offer.',
+        ),
     )
   }
   if (line.trashed && !trash) {
@@ -462,12 +472,17 @@ let buying = async (
       : []
     throw refuse(
       'missing',
-      `${number} is not on offer any longer` +
-        (near.length
-          ? `. On offer in ${area}: ` +
-            near.map(priceOf).map((o) => `${o.number} (${priced(o)})`)
-              .join(', ')
-          : '; number_find lists what is'),
+      refusalWords(
+        `${number} is not on offer any longer`,
+        ...(near.length
+          ? [
+            `. On offer in ${area}: ` +
+            near.map(priceOf).map((o) => `${o.number} (${priced(o)})`).join(
+              ', ',
+            ),
+          ]
+          : ['; ', commandRef('number_find'), ' lists what is']),
+      ),
     )
   }
   if (offer.currency != 'USD') {

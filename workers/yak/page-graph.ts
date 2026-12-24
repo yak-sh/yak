@@ -23,6 +23,7 @@ import { metaOf } from '@yaks/platform/meta'
 import { type Who } from './session.ts'
 import { vouched } from '@yaks/platform/caller'
 import { EID, refuse } from '@yaks/tools/arguments'
+import { commandRef, refusalWords } from '@yaks/tools/errors'
 
 /** A page's query of its app's store, as `who` with `headers` beside. The
  * page wrote `line` whole, so it is read as written. */
@@ -110,7 +111,11 @@ export let inviteFriend = async (
   ) {
     throw refuse(
       'arguments',
-      'Send one friend_invite with a UUID, a friend and an optional path.',
+      refusalWords(
+        'Send one ',
+        commandRef('friend_invite'),
+        ' with a UUID, a friend and an optional path.',
+      ),
     )
   }
   let { to, path } = sent as FriendInvite

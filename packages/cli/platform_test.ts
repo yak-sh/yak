@@ -13,6 +13,8 @@ import { kernelDoc, kernelKeywords } from '@yaks/kernel/vocab'
 import { mcp } from '@yaks/mcp'
 import { ram } from '@yaks/ram'
 import { taskDoc } from '@yaks/task'
+import { runs as taskRuns } from '@yaks/task/tools'
+import { toolsIn } from '@yaks/vocab/tools'
 import { toolsDoc } from '@yaks/tools'
 import { registryOf } from '@yaks/tools/registry'
 import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
@@ -282,6 +284,37 @@ test('MCP and CLI spell suggested commands without rewriting the query', async (
   )
   assert(cliText.includes('Usage: yak query graph'), cliText)
   assert(cliText.includes('Example: yak query graph --q .task'), cliText)
+})
+
+test('a task command missing its title shows its usage and example', async () => {
+  let run = taskRuns()
+  let registry = registryOf(
+    toolsIn(taskDoc).filter((t) => t.name == 'task_new')
+      .map((t) => ({ ...t, run: run[t.name!]! })),
+  )
+  let door = mcp({
+    graph: graph({ storage: ram(vocab), vocab }),
+    registry,
+    authenticate: () => null,
+  })
+  let ask = rpc({ url: doorUrl('tasks.test'), fetch: (r) => door(r) })
+  let roster = await ask('tools/list') as {
+    tools: Parameters<typeof commands>[0]['tools']
+  }
+  let notes: string[] = []
+  let exit = await cli(commands(roster), {
+    argv: ['task', 'new'],
+    host: 'tasks.test',
+    ask,
+    env: () => undefined,
+    note: (line) => notes.push(line),
+  })
+  let said = notes.join('\n')
+  assertEquals(exit, 1)
+  assert(said.startsWith('yak task new: Supply title'), said)
+  assert(said.includes('Usage: yak task new [title]'), said)
+  assert(said.includes("Example: yak task new 'Fix the login page'"), said)
+  assert(!said.includes('task_new'), said)
 })
 
 test('an unknown remote command suggests CLI commands without MCP syntax', async () => {
