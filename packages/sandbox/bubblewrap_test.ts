@@ -1,6 +1,6 @@
 // A lent connection over a stand-in supervisor: a socket that answers each
 // request with `value`, so no bubblewrap or systemd scope is started.
-import { equal, ok, test, throws } from '@yaks/testing'
+import { clock, equal, ok, test, throws } from '@yaks/testing'
 import { CallError } from '@yaks/tools/errors'
 import * as io from '@yaks/file/io'
 import { layersUsed, sandboxProvider } from './bubblewrap.ts'
@@ -71,6 +71,56 @@ test('the layers in use are those of the sandboxes not yet released', async () =
     await io.writeTextFile(`${dir}/.gone.released`, '')
     equal(await layersUsed(dir), ['/l/live.tree/files', '/l/live.git'])
   } finally {
+    await io.remove(dir, { recursive: true })
+  }
+})
+
+test('a file operation outlasts the control deadline, and an unanswered request says it timed out', async () => {
+  let dir = await io.makeTempDir({ prefix: 'sbx' })
+  let control = `${dir}/w/control`
+  await io.mkdir(control, { recursive: true })
+  await io.writeTextFile(
+    `${control}/config.json`,
+    JSON.stringify({ limits, network: false, from: null, bwrap: [] }),
+  )
+  await io.writeTextFile(`${control}/ready`, '')
+  let server = Deno.listen({
+    transport: 'unix',
+    path: `${control}/control.sock`,
+  })
+  let answer = async (conn: Deno.Conn, value: unknown) => {
+    await conn.write(new TextEncoder().encode(JSON.stringify({ value })))
+    conn.close()
+  }
+  // The next request, once the supervisor holds it.
+  let taken = async () => {
+    let conn = await server.accept()
+    await conn.read(new Uint8Array(65536))
+    return conn
+  }
+  let time = clock()
+  try {
+    let connecting = sandboxProvider({ dir, limits, birth: 1000, clock: time })
+      .connect({ id: 'w' })
+    await answer(await taken(), null)
+    let { workspace } = await connecting
+
+    let reading = workspace.read('a.txt')
+    let slow = await taken()
+    await time.advance(5000)
+    await answer(slow, btoa('hello'))
+    equal(await reading, 'hello')
+
+    let looking = throws(
+      () => workspace.look('p'),
+      'w did not answer look in 1 s',
+    )
+    let hung = await taken()
+    await time.advance(1000)
+    await looking
+    hung.close()
+  } finally {
+    server.close()
     await io.remove(dir, { recursive: true })
   }
 })

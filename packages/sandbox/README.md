@@ -294,12 +294,14 @@ bytes including the sandbox id and `/control/control.sock`). Control files are
 private to the host and separate from the workspace. Their receipts are local
 backend state, not graph rows or shell-visible files. A filesystem lock
 serializes lifecycle operations across hosts; command receipt creation is
-serialized by the supervisor. A durable call is never launched again, even when
-its launch was interrupted and its outcome is unknown. Output and exit status
-survive the requesting host's exit; `look`, `tail` and `kill` reach the same
-supervisor from a replacement host. Termination targets the command's process
-group and PID namespace; dispose stops the entire scope while retaining the
-workspace and receipts. Restore it before exporting files.
+serialized by the supervisor. File operations run beside the control requests, a
+few at a time, so a slow read never holds up `look`, `kill` or `connect`. One
+that runs past a minute is ended and fails, saying so. A durable call is never
+launched again, even when its launch was interrupted and its outcome is unknown.
+Output and exit status survive the requesting host's exit; `look`, `tail` and
+`kill` reach the same supervisor from a replacement host. Termination targets
+the command's process group and PID namespace; dispose stops the entire scope
+while retaining the workspace and receipts. Restore it before exporting files.
 
 `request` optionally calls idempotent `prepare(from, machine, '/workspace')` to
 populate a graph commit. A failed preparation is retried by `request`; `connect`

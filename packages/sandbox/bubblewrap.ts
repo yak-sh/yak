@@ -6,6 +6,7 @@ import { command as processCommand } from '@yaks/process/command'
 // Only workspace is writable and visible to commands; durable control files
 // stay outside that mount. The supervisor outlives the host that requested it.
 import { resolve } from 'node:path/posix'
+import { type Clock, system as runtime } from '@yaks/fp'
 import { derivedEid } from '@yaks/graph/identity'
 import { CallError } from '@yaks/tools/errors'
 import { type Proc, type Stat, tooBig, type Workspace } from '@yaks/machine'
@@ -16,7 +17,7 @@ import type {
 } from './provider.ts'
 import { SandboxReleased } from './provider.ts'
 import { transfer } from './archive.ts'
-import { sandboxRunner } from './sandbox-runner.ts'
+import { FILE_SECONDS, fileOps, sandboxRunner } from './sandbox-runner.ts'
 
 /** Limits for the whole sandbox, including its supervisor and all commands.
  * cpuQuota is a percentage of one CPU; memoryMax is bytes; tasksMax counts
@@ -56,7 +57,11 @@ export type SandboxProviderOpts = {
   layers?: (from: string) => Promise<Layer[]>
   env?: (session?: string) => Record<string, string>
   prepare?: (from: string, workspace: Workspace, cwd: string) => Promise<void>
+  /** Milliseconds a supervisor has to start, and to answer anything but a file
+   * operation (10 seconds by default) */
   birth?: number
+  /** The clock those waits are kept by */
+  clock?: Clock
 }
 
 type Hello = {
@@ -66,6 +71,9 @@ type Hello = {
   tasks: string
 }
 let quote = (s: string) => `'${s.replaceAll("'", "'\\''")}'`
+// The supervisor ends a file operation itself; this wait also covers its turn
+// behind others, and a supervisor that has stopped answering.
+let FILE_WAIT = FILE_SECONDS * 2000
 let delay = () => new Promise((go) => setTimeout(go, 10))
 let exists = async (path: string) => {
   try {
@@ -169,7 +177,7 @@ export let sandboxProvider = (
   // before either, says why.
   let rpc = async <T>(
     ref: SandboxRef,
-    request: Record<string, unknown>,
+    request: { op: string } & Record<string, unknown>,
   ): Promise<T> => {
     try {
       return await ask<T>(ref, request)
@@ -180,15 +188,16 @@ export let sandboxProvider = (
   }
   let ask = async <T>(
     ref: SandboxRef,
-    request: Record<string, unknown>,
+    request: { op: string } & Record<string, unknown>,
   ): Promise<T> => {
     let { socket } = location(ref)
     let conn = await connect({ transport: 'unix', path: socket })
-    let timeout = setTimeout(() => {
-      try {
-        conn.close()
-      } catch { /* already closed */ }
-    }, o.birth ?? 10000)
+    let wait = fileOps.includes(request.op) ? FILE_WAIT : o.birth ?? 10000
+    let late = false
+    let cancel = (o.clock ?? runtime).after(wait, () => {
+      late = true
+      conn.close()
+    })
     try {
       let bytes = new TextEncoder().encode(JSON.stringify(request) + '\n')
       for (let offset = 0; offset < bytes.length;) {
@@ -213,11 +222,15 @@ export let sandboxProvider = (
       if (result.refused) throw new CallError(result.refused, result.error)
       if (result.error != null) throw new Error(`sandbox: ${result.error}`)
       return result.value as T
+    } catch (e) {
+      if (!late) throw e
+      throw new Error(
+        `sandbox: ${ref.id} did not answer ${request.op} in ${wait / 1000} s`,
+        { cause: e },
+      )
     } finally {
-      clearTimeout(timeout)
-      try {
-        conn.close()
-      } catch { /* timed out */ }
+      cancel()
+      conn.close()
     }
   }
   let stop = async (ref: SandboxRef) => {

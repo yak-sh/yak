@@ -1,8 +1,17 @@
 // The sandbox's detached supervisor. Its socket, receipts and output live on
 // the host, outside the bind mount commands see. Every child remains in this
 // supervisor's limited scope; it cannot reach the user manager to escape it.
+
+/** The operations that start a guest process to touch a file. They take as long
+ * as the box makes them; every other one answers from the supervisor's memory
+ * and its own small files. */
+export let fileOps = ['read', 'export', 'stat', 'write']
+
+/** How long the supervisor lets one file operation run, in seconds. */
+export let FILE_SECONDS = 60
+
 export let sandboxRunner = String.raw`
-import base64, json, os, signal, socketserver, subprocess, sys, tempfile, threading, time
+import base64, json, os, queue, signal, socket, subprocess, sys, tempfile, threading, time
 
 root = sys.argv[1]
 with open(root + '/config.json') as f:
@@ -80,9 +89,9 @@ def argv(args, cwd='/workspace', env=None):
 # actually execute. Never fall back to an unrestricted host command.
 subprocess.run(argv(['/bin/bash', '-c', 'true']), check=True)
 
-# One pre-existing reaper and one sequential control server keep look/kill
-# available even when guest forks fill TasksMax. No per-request thread is
-# needed to recover from task pressure.
+# One reaper, one sequential control server and a few file threads, all started
+# before any guest: look/kill stay available when guest forks fill TasksMax, and
+# while file operations are slow.
 def reap():
     while True:
         with lock:
@@ -110,8 +119,12 @@ def run_file(code, path, data=None):
               '\nexcept Exception as e:\n    print(f"{type(e).__name__}: {e}", file=sys.stderr)'
               '\n    sys.exit(3 if getattr(e, "errno", None) in (errno.ENOENT, errno.EACCES,'
               ' errno.ENOTDIR, errno.EISDIR, errno.EROFS) else 1)')
-    result = subprocess.run(argv(['/usr/bin/python3', '-I', '-S', '-c', script, path]),
-                            input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        result = subprocess.run(argv(['/usr/bin/python3', '-I', '-S', '-c', script, path]),
+                                input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                timeout=${FILE_SECONDS})
+    except subprocess.TimeoutExpired:
+        raise RuntimeError('file operation still running after ${FILE_SECONDS} s: ' + path) from None
     said = result.stderr.decode(errors='replace').strip()
     if result.returncode == 3:
         raise PathFault(said)
@@ -219,25 +232,52 @@ def handle(request):
         return None
     raise ValueError('unknown sandbox operation')
 
-class Handler(socketserver.StreamRequestHandler):
-    def handle(self):
+def answer(conn, request):
+    try:
+        response = {'value': handle(request)}
+    except PathFault as e:
+        response = {'error': str(e), 'refused': 'path'}
+    except Exception as e:
+        response = {'error': str(e)}
+    with conn:
         try:
-            response = {'value': handle(json.loads(self.rfile.readline()))}
-        except PathFault as e:
-            response = {'error': str(e), 'refused': 'path'}
-        except Exception as e:
-            response = {'error': str(e)}
-        self.wfile.write((json.dumps(response) + '\n').encode())
+            conn.sendall((json.dumps(response) + '\n').encode())
+        except OSError:
+            pass # the caller stopped waiting
 
-class Server(socketserver.UnixStreamServer):
-    pass
+# These threads live as long as the supervisor: --die-with-parent kills a guest
+# when the thread that started it ends.
+files = queue.SimpleQueue()
+
+def work():
+    while True:
+        answer(*files.get())
+
+for _ in range(4):
+    threading.Thread(target=work, daemon=True).start()
 
 sock = root + '/control.sock'
 try:
     os.unlink(sock)
 except FileNotFoundError:
     pass
-with Server(sock, Handler) as server:
+with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as server:
+    server.bind(sock)
     os.chmod(sock, 0o600)
-    server.serve_forever()
+    server.listen(128)
+    while True:
+        conn, _ = server.accept()
+        # A caller that stalls while sending is dropped, so others get their turn.
+        conn.settimeout(10)
+        try:
+            with conn.makefile('rb') as f:
+                request = json.loads(f.readline())
+            conn.settimeout(None)
+        except (OSError, ValueError):
+            conn.close()
+            continue
+        if request.get('op') in ${JSON.stringify(fileOps)}:
+            files.put((conn, request))
+        else:
+            answer(conn, request)
 `
