@@ -12,7 +12,16 @@ import { inMemory, memos, useMemos } from './memos.ts'
 import { chunk } from './chunks.ts'
 import { seedDesigns } from './designs_fixture.ts'
 import { streets } from './streets.ts'
-import { flat, refreshTerrain, vale, waysNear } from './terrain.ts'
+import {
+  builtOf,
+  flat,
+  keepIn,
+  refreshTerrain,
+  roadsToLay,
+  vale,
+  wallsNear,
+  waysNear,
+} from './terrain.ts'
 import type { Road } from './ways.ts'
 import { course } from '@yaks/game'
 
@@ -207,7 +216,10 @@ test('a new thread lays only roads it asked the page for', () => {
       // Nothing worked out yet, as in a thread just started.
       refreshTerrain(undefined, true)
       laid = []
-      let asked = new Set(waysNear(v, ci, ck).road)
+      let asked = new Set([
+        ...waysNear(v, ci, ck).road,
+        ...roadsToLay(v, ci, ck),
+      ])
       chunk(v, ci, ck, true)
       assertEquals(laid.length > 0, true)
       assertEquals(laid.filter((key) => !asked.has(key)), [])
@@ -215,5 +227,31 @@ test('a new thread lays only roads it asked the page for', () => {
   } finally {
     useMemos(was)
     refreshTerrain(undefined, true)
+  }
+})
+
+test('what levels build, villages furnish and walkers bump into are rows', () => {
+  seedDesigns()
+  let { c } = page(), v = vale(2)
+  refreshTerrain(undefined, true)
+  let built = builtOf('mossvale')
+  let at = built.find((p) => p.kind == 'cottage.plaster')!
+  let walls = wallsNear(v, at.x, at.z)
+  try {
+    keepIn(shelves(c))
+    assertEquals(builtOf('mossvale'), built)
+    assertEquals(wallsNear(v, at.x, at.z), walls)
+    // Read again, each is the row's one value.
+    assertEquals(builtOf('mossvale') === builtOf('mossvale'), true)
+    for (let word of ['structures', 'furnishings', 'walls']) {
+      assertEquals(c.read(`.${word}`).length > 0, true, word)
+    }
+    refreshTerrain(undefined, true)
+    for (let word of ['structures', 'furnishings', 'walls']) {
+      assertEquals(c.read(`.${word}`).length, 0, word)
+    }
+  } finally {
+    keepIn()
+    c.close()
   }
 })

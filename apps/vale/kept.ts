@@ -11,7 +11,14 @@ import { derivedEid } from '@yaks/graph/identity'
 import { type Built, line } from '@yaks/query'
 import { type Memo, type Memos, MOST } from './memos.ts'
 import { streetOf } from './streets.ts'
-import { PATCHES, PLANTED, type Prop, type Shelves } from './terrain.ts'
+import {
+  PATCHES,
+  PLANTED,
+  type Prop,
+  type Shelves,
+  type Wall,
+  WALLS,
+} from './terrain.ts'
 
 let groundEid = (voxel: number, ci: number, ck: number): Eid =>
   derivedEid(`ground|${voxel}|${ci}|${ck}`)
@@ -80,7 +87,7 @@ let patch = (g: Comp): Patch => {
   }
 }
 
-type Word = 'ground' | 'planted' | keyof Memos
+type Word = 'ground' | 'walls' | 'planted' | keyof Memos
 
 // Deriving an eid costs a hash, and the walker asks for its chunk's ground
 // several times a frame.
@@ -237,6 +244,19 @@ let FORMS: { [W in keyof Memos]: Form<Kept<W>> } = {
       })
     },
   },
+  structures: {
+    key: (c) => c.level as string,
+    pack: (props, level) => ({ level, props }),
+    open: ({ props }) => props as Prop[],
+  },
+  furnishings: {
+    key: (c) => `${c.voxel}/${c.level}`,
+    pack: (props, key) => {
+      let [voxel, level] = halves(key)
+      return { level, voxel: Number(voxel), props }
+    },
+    open: ({ props }) => props as Prop[],
+  },
   profile: {
     key: (c) => c.look as string,
     pack: ({ room, planes }, look) => ({ look, room, planes }),
@@ -300,8 +320,9 @@ export let shelves = (
   page: Client,
   most: Partial<Record<Word, number>> = {},
 ): Shelves => {
-  let { ground, planted, ...rest } = {
+  let { ground, walls, planted, ...rest } = {
     ground: PATCHES,
+    walls: WALLS,
     planted: PLANTED,
     ...MOST,
     ...most,
@@ -320,6 +341,19 @@ export let shelves = (
         (ci, ck) => groundEid(voxel, ci, ck),
         (_ci, _ck, p) => packed(p),
       ),
+    walls: (voxel) =>
+      shelfOf(
+        table<Wall[]>(
+          page,
+          'walls',
+          line`.walls.voxel=${voxel}`,
+          (seq) => line`.walls.voxel=${voxel}&.walls.seq<${seq}`,
+          walls,
+          (comp) => comp.walls as Wall[],
+        ),
+        (ci, ck) => derivedEid(`walls|${voxel}|${ci}|${ck}`),
+        (ci, ck, walls) => ({ voxel, ci, ck, walls }),
+      ),
     planted: shelfOf(
       table<Prop[]>(
         page,
@@ -335,6 +369,8 @@ export let shelves = (
     memos: {
       road: memoOf(page, 'road', rest.road),
       street: memoOf(page, 'street', rest.street),
+      structures: memoOf(page, 'structures', rest.structures),
+      furnishings: memoOf(page, 'furnishings', rest.furnishings),
       profile: memoOf(page, 'profile', rest.profile),
       route: memoOf(page, 'route', rest.route),
       forage: memoOf(page, 'forage', rest.forage),
@@ -345,7 +381,13 @@ export let shelves = (
 
 /** The memos a world worker borrows from the page, and hands back what it had
  * to make of. */
-export let SHARED = ['road', 'street', 'profile'] as const
+export let SHARED = [
+  'road',
+  'street',
+  'structures',
+  'furnishings',
+  'profile',
+] as const
 export type Shared = typeof SHARED[number]
 /** Values of the shared memos as rows hold them, to cross between threads. */
 export type Rows = Partial<Record<Shared, Comp[]>>

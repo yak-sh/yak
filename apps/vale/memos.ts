@@ -1,11 +1,13 @@
-// What the generator works out once and reads again: roads, village streets,
-// models' face planes, walking routes, and what each level grows and houses.
+// What the generator works out once and reads again: roads, village streets and
+// what stands beside them, what each level builds, models' face planes, walking
+// routes, and what each level grows and houses.
 // In memory unless `useMemos` says: the page's are rows of its own graph
 // (kept.ts), and a world worker borrows those it needs (grow.ts).
 import type { Profile, Vec } from '@yaks/voxel/mesh'
 import type { Node } from './gather.ts'
 import type { Wildlife } from './homes.ts'
 import type { Street } from './streets.ts'
+import type { Prop } from './terrain.ts'
 import type { Road } from './ways.ts'
 
 /** Values kept by key, the oldest let go first. */
@@ -23,6 +25,8 @@ export type Memo<T> = {
 export type Memos = {
   road: Memo<Road>
   street: Memo<Street>
+  structures: Memo<Prop[]>
+  furnishings: Memo<Prop[]>
   profile: Memo<Profile>
   route: Memo<Vec[]>
   forage: Memo<Node[]>
@@ -33,6 +37,8 @@ export type Memos = {
 export let MOST: Record<keyof Memos, number> = {
   road: 256,
   street: 64,
+  structures: 128,
+  furnishings: 64,
   profile: 2000,
   route: 2000,
   forage: 64,
@@ -71,6 +77,8 @@ export let memo = <T>(most: number): Memo<T> => {
 export let inMemory = (): Memos => ({
   road: memo(MOST.road),
   street: memo(MOST.street),
+  structures: memo(MOST.structures),
+  furnishings: memo(MOST.furnishings),
   profile: memo(MOST.profile),
   route: memo(MOST.route),
   forage: memo(MOST.forage),

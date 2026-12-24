@@ -13,16 +13,19 @@ beside it:
   a component's state (M-39550).
 - A chunk's grown ground is `ground{voxel, ci, ck, n, layers, …}` and what
   stands in it `planted{ci, ck, props}` (ground-vocab.json), on eids derived
-  from the chunk (kept.ts). The world workers read that ground from the page's
-  graph (@yaks/threads) and keep none between asks; terrain.ts knows only the
-  shelves it is given (`keepIn`).
+  from the chunk (kept.ts), as is `walls{voxel, ci, ck, walls}`, what a walker
+  bumps into there. The world workers read that ground from the page's graph
+  (@yaks/threads) and keep none between asks; terrain.ts knows only the shelves
+  it is given (`keepIn`).
 - What the generator works out once is rows there too (memos.ts, kept.ts):
   `road{from, to, xs, zs, bed, river, signs}`,
   `street{level, voxel, at, cells, heights, doors, entries}`,
+  `structures{level, props}`, `furnishings{level, voxel, props}`,
   `profile{look, room, planes}`, `route{ground, ends, path}`,
   `forage{level, nodes}` and `wildlife{level, dens, homes}`. A world worker
-  borrows the roads, streets and profiles near its chunk and hands back those it
-  had to make. A design change drops the rows it reaches.
+  borrows the roads, streets, structures, furnishings and profiles near its
+  chunk and hands back those it had to make. A design change drops the rows it
+  reaches.
 - Each thread still keeps what costs as much to send as to make, or is read at
   every metre of ground: region and border samples, the indexes over roads and
   lanes, raised buildings and model triangles.

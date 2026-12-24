@@ -72,6 +72,38 @@
         }
       }
     },
+    "walls": {
+      "component": true,
+      "type": "object",
+      "sync": "none",
+      "durable": "connection",
+      "description": "What a walker bumps into in a chunk grown at one voxel size, on the entity its voxel edge and coordinates derive.",
+      "properties": {
+        "voxel": {
+          "type": "number",
+          "description": "The voxel edge it was grown at, in metres."
+        },
+        "ci": {
+          "type": "integer",
+          "description": "Chunks east of the origin."
+        },
+        "ck": {
+          "type": "integer",
+          "description": "Chunks south of the origin."
+        },
+        "walls": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "Each solid circle's middle, radius and top in metres, and the natural prop it is of, read whole."
+        },
+        "seq": {
+          "type": "integer",
+          "description": "The order it was kept in: the oldest is let go first."
+        }
+      }
+    },
     "planted": {
       "component": true,
       "type": "object",
@@ -193,6 +225,58 @@
             "type": "array"
           },
           "description": "Where it meets each outer way, metres east and south."
+        },
+        "seq": {
+          "type": "integer",
+          "description": "The order it was kept in: the oldest is let go first."
+        }
+      }
+    },
+    "structures": {
+      "component": true,
+      "type": "object",
+      "sync": "none",
+      "durable": "connection",
+      "description": "What a level builds, its signposts included, on the entity the level derives.",
+      "properties": {
+        "level": {
+          "type": "string",
+          "description": "The level it stands in."
+        },
+        "props": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "Each prop's kind, place in metres, seed and turn, read whole."
+        },
+        "seq": {
+          "type": "integer",
+          "description": "The order it was kept in: the oldest is let go first."
+        }
+      }
+    },
+    "furnishings": {
+      "component": true,
+      "type": "object",
+      "sync": "none",
+      "durable": "connection",
+      "description": "The gardens, stalls and retaining walls beside a village's streets as laid at one voxel size, on the entity its level and voxel edge derive.",
+      "properties": {
+        "level": {
+          "type": "string",
+          "description": "The level whose village it is."
+        },
+        "voxel": {
+          "type": "number",
+          "description": "The voxel edge its buildings stand at, in metres."
+        },
+        "props": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "Each prop's kind, place in metres, seed and turn, read whole."
         },
         "seq": {
           "type": "integer",

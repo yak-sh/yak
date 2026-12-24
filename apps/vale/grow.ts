@@ -21,6 +21,7 @@ import {
   forget,
   installBuildingDesigns,
   installThemeDesigns,
+  roadsToLay,
   vale,
   waysNear,
 } from './terrain.ts'
@@ -86,6 +87,8 @@ let noted = <W extends Shared>(word: W) => {
 made = {
   road: noted('road'),
   street: noted('street'),
+  structures: noted('structures'),
+  furnishings: noted('furnishings'),
   profile: noted('profile'),
 } as unknown as typeof made
 useMemos({ ...own, ...made })
@@ -112,6 +115,16 @@ let lend = async (
     ),
   )
   if (at == designs) fillMemos(own, rows)
+}
+
+// What the page holds that chunks (ci, ck) to (cj, cl) read, then the roads for
+// laying out what it does not hold.
+let lendWays = async (
+  from: Remote,
+  ...near: Parameters<typeof waysNear>
+): Promise<void> => {
+  await lend(from, waysNear(...near))
+  await lend(from, { road: roadsToLay(...near) })
 }
 
 // Work that reads what the page holds first.
@@ -147,7 +160,7 @@ let drawLent = async (from: Remote, a: Extract<Ask, { ci: number }>) => {
   let v = vale(a.voxel), at = designs
   let [held] = await Promise.all([
     borrow(from, a.voxel, a.ci, a.ck),
-    lend(from, waysNear(v, a.ci, a.ck)),
+    lendWays(from, v, a.ci, a.ck),
   ])
   // The models near enough to be spaced from the chunk's own.
   let looks = new Set<string>()
@@ -170,15 +183,13 @@ let paint = (a: Extract<Ask, { m: number }>): Reply<Answer> => {
 
 let paintLent = async (from: Remote, a: Extract<Ask, { m: number }>) => {
   let [x, z, size] = a.chart
-  await lend(
+  await lendWays(
     from,
-    waysNear(
-      vale(a.m),
-      chunkOf(x),
-      chunkOf(z),
-      chunkOf(x + size),
-      chunkOf(z + size),
-    ),
+    vale(a.m),
+    chunkOf(x),
+    chunkOf(z),
+    chunkOf(x + size),
+    chunkOf(z + size),
   )
   return paint(a)
 }

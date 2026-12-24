@@ -160,16 +160,19 @@ export type Wall = {
   prop?: Prop
 }
 
-/** Where what is grown is kept: the ground at each voxel size, and what
- * stands in each chunk at any of them. */
+/** Where what is grown is kept: the ground and the walls at each voxel size,
+ * and what stands in each chunk at any of them. */
 export type Shelves = {
   ground: (voxel: number) => Shelf<Patch>
+  walls: (voxel: number) => Shelf<Wall[]>
   planted: Shelf<Prop[]>
   memos: Memos
 }
 
-// How many chunks' ground a vale keeps, and of how many what stands there.
+// How many chunks' ground a vale keeps, of how many their walls, and of how
+// many what stands there.
 export let PATCHES = 200
+export let WALLS = 200
 export let PLANTED = 400
 
 /** The world's ground as a page or a worker grows it, at one voxel size: how
@@ -181,10 +184,14 @@ export type Vale = Field & {
   rise: (x: number, z: number) => number
   plant: (ci: number, ck: number) => Prop[]
   bump: (ci: number, ck: number) => Wall[]
+  /** the walls worked out so far */
+  walls: Shelf<Wall[]>
   /** the buildings whose ground comes within `r` metres of (x, z) */
   buildings: (x: number, z: number, r: number) => Building[]
   /** its villages' streets, by level */
   streets: Memo<Street>
+  /** what stands beside those streets, by level */
+  furnishings: Memo<Prop[]>
   /** the walks found on it (walk.ts), by their ends */
   routes: Memo<Vec[]>
 }
@@ -502,15 +509,14 @@ export let hearthOf = (id: string): Spot | null => villageOf(id)?.at ?? null
 // outer ways and earlier builds clear; a signpost stands by each road out.
 // The ground a build takes is an axis-aligned box: its turned span, trunk or
 // row, or foot.
-let raised = new Map<string, Prop[]>()
 let plans = PLANS
 let builtReach = -1
 let refreshBuildings = (force = false) => {
   if (!force && plans == PLANS) return
-  raised.clear()
+  memos.structures.drop()
   memos.street.drop()
+  memos.furnishings.drop()
   raising = new WeakMap()
-  details = new WeakMap()
   builtReach = -1
   plans = PLANS
 }
@@ -527,7 +533,7 @@ let half = (p: Prop): [number, number] => {
  * middles, and the signpost beside each road out. */
 export let builtOf = (id: string): Prop[] => {
   refreshBuildings()
-  let got = raised.get(id)
+  let got = memos.structures.get(id)
   if (got) return got
   let built: Prop[] = []
   let places = placesOf(id)
@@ -581,9 +587,7 @@ export let builtOf = (id: string): Prop[] => {
       true,
     ))
   }
-  if (raised.size >= 128) raised.delete(raised.keys().next().value!)
-  raised.set(id, built)
-  return built
+  return memos.structures.put(id, built)
 }
 
 // How far a build can reach from its place's middle, including its span and
@@ -665,15 +669,11 @@ export let streetsOf = (v: Vale, village: Village): Street => {
   )
 }
 
-let details = new WeakMap<Vale, Map<string, Prop[]>>()
-
 // Gardens and stalls use the land's materials and stand beside, never on, a
 // street. Fieldstone walls face the lower side of a sloping building plot.
 let detailsOf = (v: Vale, village: Village): Prop[] => {
-  let got = details.get(v)
-  if (!got) details.set(v, got = new Map())
-  let placed = got.get(village.level)
-  if (placed) return placed
+  let got = v.furnishings.get(village.level)
+  if (got) return got
   let [cx, cz] = village.at, street = streetsOf(v, village)
   let props = builtOf(village.level)
   let buildings = props.flatMap((p) => {
@@ -786,8 +786,7 @@ let detailsOf = (v: Vale, village: Village): Prop[] => {
       wall(b, e + lip, z, 1)
     }
   }
-  got.set(village.level, out)
-  return out
+  return v.furnishings.put(village.level, out)
 }
 
 // The smooth height of the ground across a box, and the lists of what may
@@ -1129,8 +1128,9 @@ export let lay = (
   return { h, path: false }
 }
 
-// Each vale's buildings, raised the first time each is asked for.
-let raising = new WeakMap<Vale, WeakMap<Prop, Building | null>>()
+// Each vale's buildings, raised the first time each is asked for, by what each
+// is and where it stands: a prop read again from a row is a new object.
+let raising = new WeakMap<Vale, Memo<Building | null>>()
 
 /** The building prop `p` is in vale `v`, raised on the ground at its middle
  * as rounded to the vale's voxels; null for any other prop. */
@@ -1138,15 +1138,15 @@ export let buildingOf = (v: Vale, p: Prop): Building | null => {
   refreshBuildings()
   if (!KINDS[p.kind].raise) return null
   let got = raising.get(v)
-  if (!got) raising.set(v, got = new WeakMap())
-  let b = got.get(p)
+  if (!got) raising.set(v, got = memo(1000))
+  let key = `${p.kind}/${p.seed}/${p.turn ?? 0}/${p.x}/${p.z}`
+  let b = got.get(key)
   if (b !== undefined) return b
   let V = v.voxel, mid = (m: number) => (Math.floor(m / V) + 0.5) * V
   let base = Math.round(v.rise(mid(p.x), mid(p.z)) / V) * V
   let r = raisedOf(p.kind, p.seed)
   b = r && placed(p.kind, r, [p.x, base, p.z], p.turn ?? 0)
-  got.set(p, b)
-  return b
+  return got.put(key, b)
 }
 
 // The ground the buildings need (`lay`), laid into chunk (ci, ck)'s surface
@@ -1259,10 +1259,15 @@ let bumping = (v: Vale) => (ci: number, ck: number): Wall[] => {
     for (let i = ci - 1; i <= ci + 1; i++) {
       for (let p of v.plant(i, k)) {
         let kind = KINDS[p.kind], y: number | undefined
-        let prop = p.natural ? p : undefined
         let add = (x: number, z: number, r: number, tall: number) => {
           if (reaches(x, z, r)) {
-            walls.push({ x, z, r, top: (y ??= standAt(v, p)) + tall, prop })
+            walls.push({
+              x,
+              z,
+              r,
+              top: (y ??= standAt(v, p)) + tall,
+              ...p.natural && { prop: p },
+            })
           }
         }
         if (kind.solid) {
@@ -1296,18 +1301,23 @@ let vales = new Map<number, Vale>()
  * `keepIn` says. */
 let inMemory = (): Shelves => ({
   ground: () => shelf(PATCHES),
+  walls: () => shelf(WALLS),
   planted: shelf(PLANTED),
   memos: memosInMemory(),
 })
 let shelves = inMemory()
 let planted = shelves.planted
 
-/** Keep what the world grows on these shelves from now on. */
-export let keepIn = (next: Shelves): void => {
+/** Keep what the world grows on these shelves from now on: in memory when
+ * none are given. */
+export let keepIn = (next: Shelves = inMemory()): void => {
   shelves = next
   planted = next.planted
   useMemos(next.memos)
-  for (let v of vales.values()) v.patches = next.ground(v.voxel)
+  for (let v of vales.values()) {
+    v.patches = next.ground(v.voxel)
+    v.walls = next.walls(v.voxel)
+  }
 }
 
 /** Forget the ground and props kept: what a worker does between asks, as the
@@ -1317,42 +1327,82 @@ export let forget = (v: Vale): void => {
   planted.drop(() => true)
 }
 
-/** The names of the roads and streets that chunks (ci, ck) to (cj, cl) may
- * read as they are grown and drawn, with the props two chunks round them that
- * theirs are spaced from. Props are sown at the usual voxel size, so its
- * streets are read too. A level this thread has not built yet reads every road
- * in its cell as it is laid out (`builtOf`). */
+// The metres that chunks (ci, ck) to (cj, cl) read as they are grown and
+// drawn, with the props two chunks round them that theirs are spaced from.
+let readBy = (ci: number, ck: number, cj: number, cl: number) => {
+  let m = 3 * CHUNK
+  return {
+    x0: ci * CHUNK - m,
+    z0: ck * CHUNK - m,
+    x1: (cj + 1) * CHUNK + m,
+    z1: (cl + 1) * CHUNK + m,
+  }
+}
+
+// The cells whose levels are laid out for a box. The buildings near a point
+// are found a whole cell at a time (`housing`), so the levels round that cell
+// are laid out too.
+let cellsRead = ({ x0, z0, x1, z1 }: ReturnType<typeof readBy>) => {
+  let reach = CHUNK + builtBound()
+  let cell = (at: number) => Math.floor(at / SIZE)
+  let first = (at: number) => cell(cell(at) * SIZE - reach)
+  let final = (at: number) => cell((cell(at) + 1) * SIZE + reach)
+  let out: { x: number; z: number; level: string }[] = []
+  for (let gz = first(z0); gz <= final(z1); gz++) {
+    for (let gx = first(x0); gx <= final(x1); gx++) {
+      out.push({ x: gx * SIZE, z: gz * SIZE, level: levelAt(gx, gz).id })
+    }
+  }
+  return out
+}
+
+/** The names of what chunks (ci, ck) to (cj, cl) may read as they are grown
+ * and drawn: roads, what levels build, and villages' streets and furnishings.
+ * Props are sown at the usual voxel size, so its streets are read too. */
 export let waysNear = (
   v: Vale,
   ci: number,
   ck: number,
   cj = ci,
   cl = ck,
-): { road: string[]; street: string[] } => {
-  let m = 3 * CHUNK
-  let x0 = ci * CHUNK - m, z0 = ck * CHUNK - m
-  let x1 = (cj + 1) * CHUNK + m, z1 = (cl + 1) * CHUNK + m
+): Record<'road' | 'structures' | 'street' | 'furnishings', string[]> => {
+  let box = readBy(ci, ck, cj, cl), { x0, z0, x1, z1 } = box
   let sizes = [...new Set([v.voxel, VOXEL])]
-  let road = new Set(roadNames(x0, z0, x1, z1))
-  // The buildings near a point are found a whole cell at a time (`housing`), so
-  // the levels round that cell are laid out too.
-  let reach = CHUNK + builtBound()
-  let cell = (at: number) => Math.floor(at / SIZE)
-  let first = (at: number) => cell(cell(at) * SIZE - reach)
-  let final = (at: number) => cell((cell(at) + 1) * SIZE + reach)
-  for (let gz = first(z0); gz <= final(z1); gz++) {
-    for (let gx = first(x0); gx <= final(x1); gx++) {
-      if (raised.has(levelAt(gx, gz).id)) continue
-      let x = gx * SIZE, z = gz * SIZE
-      for (let name of roadNames(x, z, x + SIZE, z + SIZE)) road.add(name)
-    }
-  }
+  let villages = VILLAGES.filter(({ at: [x, z] }) =>
+    x > x0 - EDGE && x < x1 + EDGE && z > z0 - EDGE && z < z1 + EDGE
+  ).flatMap(({ level }) => sizes.map((size) => `${size}/${level}`))
   return {
-    road: [...road],
-    street: VILLAGES.filter(({ at: [x, z] }) =>
-      x > x0 - EDGE && x < x1 + EDGE && z > z0 - EDGE && z < z1 + EDGE
-    ).flatMap(({ level }) => sizes.map((size) => `${size}/${level}`)),
+    road: roadNames(x0, z0, x1, z1),
+    structures: [...new Set(cellsRead(box).map((c) => c.level))],
+    street: villages,
+    furnishings: villages,
   }
+}
+
+/** The names of the further roads those chunks read where this thread holds
+ * no row of what a level builds, or of its village: laying a level out reads
+ * every road in its cell. */
+export let roadsToLay = (
+  v: Vale,
+  ci: number,
+  ck: number,
+  cj = ci,
+  cl = ck,
+): string[] => {
+  let names = waysNear(v, ci, ck, cj, cl)
+  let level = (key: string) => key.slice(key.indexOf('/') + 1)
+  let lacking = new Set([
+    ...names.structures.filter((id) => !memos.structures.get(id)),
+    ...names.street.filter((key) => !memos.street.get(key)).map(level),
+    ...names.furnishings.filter((key) => !memos.furnishings.get(key))
+      .map(level),
+  ])
+  let road = new Set<string>()
+  for (let { x, z, level } of cellsRead(readBy(ci, ck, cj, cl))) {
+    if (!lacking.has(level)) continue
+    for (let name of roadNames(x, z, x + SIZE, z + SIZE)) road.add(name)
+  }
+  return [...road]
 }
 
 /** A design's old and new reach over chunks; the optional region list is a
@@ -1416,7 +1466,7 @@ export let refreshTerrain = (affects: Affects = any, frontier = false) => {
   for (let v of vales.values()) {
     v.patches.drop((ci, ck, p) => affects(ci, ck, usedRegions(p)))
     v.buildings = housing(v, builtIn)
-    v.bump = kept(200, bumping(v))
+    v.walls.drop(() => true)
   }
 }
 
@@ -1493,13 +1543,15 @@ export let vale = (voxel = VOXEL): Vale => {
     rise,
     grow: (ci, ck) => grow(ci, ck),
     plant: propsIn,
-    bump: (ci, ck) => bumps(ci, ck),
+    bump: (ci, ck) => v.walls.get(ci, ck) ?? v.walls.put(ci, ck, bumps(ci, ck)),
+    walls: shelves.walls(voxel),
     buildings: (x, z, r) => houses(x, z, r),
     patches: shelves.ground(voxel),
     streets: under('street', `${voxel}/`),
+    furnishings: under('furnishings', `${voxel}/`),
     routes: under('route', `${voxel}/`),
   }
-  let grow = growing(v), bumps = kept(200, bumping(v))
+  let grow = growing(v), bumps = bumping(v)
   let houses = housing(v, builtIn)
   vales.set(voxel, v)
   return v
@@ -1566,9 +1618,11 @@ export let flat = (
     },
     plant: within(props, 0),
     bump: within(walls, 8),
+    walls: shelf(WALLS),
     buildings: (x, z, r) => houses(x, z, r),
     patches: shelf(PATCHES),
     streets: memo(MOST.street),
+    furnishings: memo(MOST.furnishings),
     routes: memo(MOST.route),
   }
   let houses = housing(
