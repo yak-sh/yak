@@ -2,8 +2,15 @@
 // with an error once their timeout and its slack have passed.
 import { assertRejects } from '@std/assert'
 import { equal, test } from '@yaks/testing'
+import { type Graph, graph, mint } from '@yaks/graph'
+import { kernelDoc } from '@yaks/kernel'
+import { processDoc } from '@yaks/process'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
 import type { Machine } from './mod.ts'
-import { machineTools } from './tools.ts'
+import { recordedWorkspace } from './recorded.ts'
+import { machineOperations, machineTools } from './tools.ts'
+import { machineDoc } from './vocab.ts'
 
 let silent = (started: string[]): Machine => ({
   start: (command) => {
@@ -51,5 +58,57 @@ test('a machine that answers in time is unchanged', async () => {
   equal(
     await tool(m, 'shell').run({ command: 'true', timeout: 10 }),
     'process p2 exited 0\ndone',
+  )
+})
+
+// A recorded workspace writes to the graph around what it asks the machine
+// (bug 0d31e6ed): the error names whichever of the two was late.
+let vocab = loadVocab([kernelDoc, machineDoc, processDoc])
+let g = graph({ storage: ram(vocab), vocab })
+let workspace = mint()
+await g.apply([{ entity: { eid: workspace }, workspace: { root: '/repo' } }])
+
+// The graph, its writes answered until `after` of them have been.
+let stuck = (after: number): Graph => ({
+  ...g,
+  apply:
+    ((...args: Parameters<Graph['apply']>) =>
+      after-- > 0 ? g.apply(...args) : new Promise(() => {})) as Graph['apply'],
+})
+let answering: Machine = {
+  ...silent([]),
+  start: () => Promise.resolve('handle'),
+  look: () => Promise.resolve({ exit: { code: 0 } }),
+}
+let shellOn = (on: Graph, m: Machine) =>
+  machineOperations(recordedWorkspace(on, workspace, m), {
+    slack: 20,
+    call: mint(),
+  }).shell({ command: 'true', timeout: 10 })
+
+test('a shell call held up by the graph names the graph work', async () => {
+  let started: string[] = []
+  for (
+    let [after, m, words] of [
+      [0, silent(started), 'recording it before the machine was asked'],
+      [1, answering, 'recording the id the machine gave it'],
+      [2, answering, 'recording what the machine said of it'],
+    ] as [number, Machine, string][]
+  ) {
+    let error = await assertRejects(
+      () => shellOn(stuck(after), m),
+      Error,
+      words,
+    )
+    equal(error.message.startsWith('The graph stopped answering'), true)
+  }
+  equal(started, [])
+})
+
+test('a recorded machine that never answers is still the one named', async () => {
+  await assertRejects(
+    () => shellOn(g, silent([])),
+    Error,
+    'The machine stopped answering',
   )
 })

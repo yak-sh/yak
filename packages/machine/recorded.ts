@@ -11,8 +11,27 @@ export let recordedWorkspace = (
   port: Workspace,
 ): Workspace => {
   let idOf = (call: Eid) => derivedEid(`workspace process|${workspace}|${call}`)
-  let record = async (eid: Eid) => {
-    let [row] = await g.get([eid], ['process', 'exit'])
+  // The graph work each call or process is waiting for, so a caller that gives
+  // up can tell a slow graph from a machine that stopped answering.
+  let waits = new Map<string, string>()
+  let during = async <T>(
+    id: string,
+    words: string,
+    work: () => T | Promise<T>,
+  ): Promise<T> => {
+    waits.set(id, words)
+    try {
+      return await work()
+    } finally {
+      waits.delete(id)
+    }
+  }
+  let record = async (eid: Eid, asked: string = eid) => {
+    let [row] = await during(
+      asked,
+      'reading its process record',
+      () => g.get([eid], ['process', 'exit']),
+    )
     return (row?.process as Comp | undefined)?.workspace == workspace
       ? row
       : undefined
@@ -33,30 +52,49 @@ export let recordedWorkspace = (
     if (!seen) return null
     let pid = seen.pid != null && seen.pid != old.pid ? seen.pid : undefined
     if (pid != null || seen.exit) {
-      await g.apply([{
-        entity: { eid },
-        ...pid == null ? {} : { process: { pid } },
-        ...seen.exit ? { exit: seen.exit.code == null ? {} : seen.exit } : {},
-      }], { trusted: true })
+      await during(
+        eid,
+        'recording what the machine said of it',
+        () =>
+          g.apply([{
+            entity: { eid },
+            ...pid == null ? {} : { process: { pid } },
+            ...seen.exit
+              ? { exit: seen.exit.code == null ? {} : seen.exit }
+              : {},
+          }], { trusted: true }),
+      )
     }
     return seen
   }
   return {
     ...port,
+    recording: (id) => waits.get(id),
     start: async (command, cwd, call, session) => {
       let eid = call ? idOf(call) : mint()
-      let prior = await record(eid)
+      let asked = call ?? eid
+      let prior = await record(eid, asked)
       if (prior) return eid
-      await g.apply([{
-        entity: { eid },
-        process: { workspace, command, cwd },
-        $was: { process: { workspace: null } },
-      }], { trusted: true })
+      await during(
+        asked,
+        'recording it before the machine was asked',
+        () =>
+          g.apply([{
+            entity: { eid },
+            process: { workspace, command, cwd },
+            $was: { process: { workspace: null } },
+          }], { trusted: true }),
+      )
       let remote = await port.start(command, cwd, eid, session)
       if (remote != eid) {
-        await g.apply([{ entity: { eid }, process: { handle: remote } }], {
-          trusted: true,
-        })
+        await during(
+          asked,
+          'recording the id the machine gave it',
+          () =>
+            g.apply([{ entity: { eid }, process: { handle: remote } }], {
+              trusted: true,
+            }),
+        )
       }
       return eid
     },

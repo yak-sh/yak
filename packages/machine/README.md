@@ -270,6 +270,10 @@ equal([row.process?.command, row.process?.handle], ['make', 'remote-1'])
 equal((await recorded.look(id))?.exit, { code: 0 })
 ```
 
+Its `recording(id)` says what graph work a call or process is waiting for. A
+`shell` or `wait` that gives up during that work says the graph stopped
+answering, and names the work, rather than blaming the machine.
+
 ## Workspace tools and session defaults
 
 `@yaks/machine/tools` supplies `workspaceTools(graph, workspaces)`: `shell`,

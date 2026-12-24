@@ -48,8 +48,9 @@ export type MachineOpts = {
   /** how long `stop` gives SIGTERM before SIGKILL (ms, default 2000) */
   grace?: number
   /** how long past its timeout a `shell` or `wait` call still waits for the
-   * machine itself to answer before it ends with an error (ms, default
-   * 60000): a container that stops answering never holds a call open */
+   * machine, or the graph that records it, to answer before it ends with an
+   * error (ms, default 60000): neither one, once it stops answering, holds a
+   * call open */
   slack?: number
   /** how many lines of output an answer carries (default all) */
   lines?: number
@@ -82,11 +83,21 @@ let within = async <T>(
 }
 
 // Worded without "timeout" so the runner reports it (@yaks/tools `actionable`):
-// a machine that stops answering is a defect, not a transient.
-let unanswered = (what: string, ms: number, slack: number) =>
-  `The machine stopped answering: ${what} was given ${ms}ms and nothing ` +
-  `came back ${slack}ms after that. It may still be running; inspect it ` +
-  'with wait or stop before repeating it.'
+// a machine that stops answering is a defect, not a transient. So is a graph
+// that does, and `recording` says what the call was waiting on it for.
+let unanswered = (
+  what: string,
+  ms: number,
+  slack: number,
+  recording?: string,
+) =>
+  recording
+    ? `The graph stopped answering: ${what} was given ${ms}ms and was still ` +
+      `waiting ${slack}ms after that on ${recording}. The command may still ` +
+      'start, or have run; inspect it before repeating it.'
+    : `The machine stopped answering: ${what} was given ${ms}ms and nothing ` +
+      `came back ${slack}ms after that. It may still be running; inspect it ` +
+      'with wait or stop before repeating it.'
 
 /** Whether a path names its own root.
  *
@@ -312,6 +323,7 @@ export let machineOperations = (
             id ? `process ${id}` : `the command${call ? ` (${call})` : ''}`,
             ms,
             slack,
+            m.recording?.(id ?? call ?? ''),
           ),
       )
     },
@@ -334,7 +346,13 @@ export let machineOperations = (
           )
         })(),
         ms + slack,
-        () => unanswered(`the wait on process ${id}`, ms, slack),
+        () =>
+          unanswered(
+            `the wait on process ${id}`,
+            ms,
+            slack,
+            m.recording?.(id),
+          ),
       )
     },
     stop: async (args) => {

@@ -34,6 +34,9 @@ export type Workspace = {
   /** replaces what the path held, making its directory where it has none */
   write(path: string, content: string): Promise<void>
   writeBytes?: (path: string, bytes: Uint8Array) => Promise<void>
+  /** the graph work a durable call or a process is held up by now, in words;
+   * undefined while it waits on the machine itself, or on nothing */
+  recording?: (id: string) => string | undefined
   /** how soon a waiting call first looks again (ms, default 100); later
    * looks come further apart, see `settle` */
   poll?: number
