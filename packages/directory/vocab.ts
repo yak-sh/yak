@@ -1,7 +1,17 @@
-// The `@yaks/directory/vocab` facet: the words of the store that keeps the
-// directory, the edge purges it owes and the delivery a trash mark owes.
+// The `@yaks/directory/vocab` facet: the delivery a trash mark owes, and by name
+// the words of the store that keeps the directory and the edge purges it owes.
 import type { VocabDoc } from '@yaks/vocab'
 import { docs as directory } from './directory-vocab.ts'
 import { docs as pages } from './pages-vocab.ts'
 import trashJson from './vocab/trash.vocab.json' with { type: 'json' }
-export let docs: VocabDoc[] = [...directory, ...pages, trashJson as VocabDoc]
+
+/** Every document this package declares to whoever lists it. */
+export let docs: VocabDoc[] = [trashJson as VocabDoc]
+
+/** The words of the store that keeps the directory, taken by name: `member`,
+ * `email`, `home` and others are other packages' words anywhere else. */
+export let named: VocabDoc[] = [...directory, ...pages]
+
+/** Every word here, as the directory's config names them. */
+export let words: string[] = [...docs, ...named]
+  .flatMap((d) => Object.keys(d.$defs ?? {}))

@@ -3,6 +3,7 @@
 import type { Config, Plug } from '@yaks/host/config'
 import { connectionsDoc } from '@yaks/connections/vocab'
 import { memoryDoc } from '@yaks/memory/vocab'
+import { words as directoryWords } from './vocab.ts'
 import {
   behind,
   links,
@@ -242,7 +243,7 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
         'unsubscribed',
       ],
     },
-    '@yaks/directory',
+    { use: '@yaks/directory', words: directoryWords },
     { use: '@yaks/billing', with: { paidStatus: 'active' } },
     // Page views of yaks.app's own pages recorded for replay, one row a
     // view and a click, forgotten 90 days on by the daily `yak-replays` wake.

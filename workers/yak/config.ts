@@ -13,6 +13,7 @@ import {
 import { beside } from '@yaks/platform/facets'
 import type { Lends } from '@yaks/model/machine'
 import { directoryConfigWith } from '@yaks/directory/directory-config'
+import { words as operatorWords } from '@yaks/operator/vocab'
 import { spawnDoc } from '@yaks/spawn/vocab'
 import { toolsIn } from '@yaks/vocab/tools'
 import { bindingOptions } from '@yaks/workers-ai/bindings'
@@ -111,7 +112,7 @@ export let operatorConfig: Config = {
     },
     // Its own words, and the `owner{person}` a person's reads are screened
     // by (@yaks/operator/vocab, @yaks/operator/graph).
-    '@yaks/operator',
+    { use: '@yaks/operator', words: operatorWords },
     // A skill installed from another space keeps where it came from and the
     // version it took, and one someone outside yaks.app wrote keeps its
     // source and licence notice (shared-skill.ts).

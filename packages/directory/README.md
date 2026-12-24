@@ -55,6 +55,9 @@ equal(await directory.count(line`.space`), 0)
 - `directory-door` serves requests and seeds the directory before its first
   write. `space-mutations-tools` implements space settings, selling and trash.
   The host lends each tool the actions the caller can perform.
+- `vocab` declares only `notify_trash` to a config that lists the package whole.
+  The directory's own words are `named`, taken by name (`words` lists them),
+  since `member`, `email` and others are other packages' words elsewhere.
 - `pages-graph`, `pages-effects` and `pages-vocab` are the edge purge a
   directory write owes (`page_purge`, `purge_pages`), through the purger the
   host lends (`Lent.directory.purger`).
