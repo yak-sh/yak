@@ -2749,6 +2749,10 @@ export let react = async (
   let media: Map<Eid, Item[]> | undefined
   let dynamic: Item[]
   let moment: Item[]
+  // What of it is about the task, which changes mid-turn (a helper closes its
+  // own): sent last, since before the newest words it would unsettle the cached
+  // prefix of everything since them.
+  let standing: Item[]
   // The meter line (./meter.ts) always travels beside the transcript, never
   // in it: it changes every request, and the conversation stays cached.
   let gauge: Item
@@ -2818,9 +2822,10 @@ export let react = async (
     dynamic = deps.requestInstructions
       ? request ?? []
       : await listing(g, request ?? [], holding)
-    moment = [...own ?? [], ...task].map((item) =>
+    let told = (item: Item & { from?: string }) =>
       message(item, item.from ?? 'the system')
-    )
+    standing = task.map(told)
+    moment = [...(own ?? []).map(told), ...standing]
     sentMeter = meter
     gauge = message({ kind: 'instruction', text: meter }, 'the system')
   } catch (error) {
@@ -2932,9 +2937,12 @@ export let react = async (
       : {
         items: closed([
           ...dynamic.map((item) => message(item, item.from ?? 'the system')),
-          ...beforeNewest(transcriptItems, moment),
+          ...beforeNewest(
+            transcriptItems,
+            moment.filter((i) => !standing.includes(i)),
+          ),
         ]),
-        turnContext: [gauge],
+        turnContext: [...standing, gauge],
       },
     tools: declared,
     anchor: anchorId,

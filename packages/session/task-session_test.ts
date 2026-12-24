@@ -195,11 +195,10 @@ test('a resumed session leaves its task to the session that holds it, and is tol
   let [req] = passed.asked
   let [next] = await passed.g.get(['next'])
   let told = `now held by session ${human(vocab)(next)},`
-  ok(
-    [...req.items, ...req.turnContext ?? []].some((i) =>
-      'text' in i && i.text.includes(told)
-    ),
-  )
+  let says = (items: typeof req.items = []) =>
+    items.some((i) => 'text' in i && i.text.includes(told))
+  // After the transcript, whose cached prefix it leaves as it was.
+  equal([says(req.items), says(req.turnContext)], [false, true])
 })
 
 let finished = await resume({ completed: {} })
