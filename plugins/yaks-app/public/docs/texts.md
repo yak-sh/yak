@@ -64,7 +64,12 @@ files. `number_status(space)` lists what each number the space holds is approved
 for. Until then the number texts people who know it, and a text a carrier
 refuses is bounced with the carrier's reason. The page can ask `GET ./api/line`
 for `{number, campaign}` (either may be null) and warn its owner before a send
-to many people.
+to many people. Where the number is on a phone account the owner connected,
+`GET ./api/line?sent` answers `{number, sent}` to an owner or editor: every text
+that account sent in the last 24 hours as `{id, at}`, texts sent outside the app
+included. An `id` is the `text.message_id` of a text the app sent. `sent` is
+null for any other number. The provider can take ten seconds to answer, and a
+503 means it could not say, so show the rest of the page without waiting.
 
 What a number costs, and what it is approved to text, is on
 [Phone Numbers](https://yaks.app/docs/numbers.md).

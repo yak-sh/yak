@@ -30,6 +30,7 @@ import {
   resendBundles,
   unschedule,
   unsend,
+  usedToday,
 } from './model.js'
 
 let FILES = [
@@ -86,6 +87,8 @@ let ten = (n: string) => n.slice(2)
 let asked: { method: string; did: string; dst: string; message: string }[] = []
 let faults: Record<string, string> = {}
 let allowed = Infinity
+let lastId = 9000
+let listing: 'down' | Record<string, string>[] = []
 let voipms = (url: URL) => {
   let q = url.searchParams
   let method = q.get('method')!
@@ -97,6 +100,10 @@ let voipms = (url: URL) => {
       status: 'success',
       dids: [{ did: ten(LINE), description: 'Texting', sms_enabled: '1' }],
     })
+  }
+  if (method == 'getSMS' && q.get('all_messages')) {
+    if (listing == 'down') return new Response('', { status: 503 })
+    return Response.json({ status: 'success', sms: listing })
   }
   if (!method.startsWith('send')) {
     return Response.json({ status: 'success', media: [] })
@@ -111,7 +118,10 @@ let voipms = (url: URL) => {
   if (fault == 'down') return new Response('', { status: 503 })
   if (fault) return Response.json({ status: fault })
   if (asked.length > allowed) return Response.json({ status: 'limit_reached' })
-  return Response.json({ status: 'success', sms: 9000 + asked.length })
+  return Response.json({
+    status: 'success',
+    [method == 'sendMMS' ? 'mms' : 'sms']: ++lastId,
+  })
 }
 
 test('Messages texts a list from the church’s voip.ms line, hears the replies, and says what went wrong', async () => {
@@ -296,6 +306,28 @@ test('Messages texts a list from the church’s voip.ms line, hears the replies,
     assertEquals(asked.length, 2)
     assertEquals(reach(m, broadcast.eid).bounced, [])
     assertEquals(reach(m, broadcast.eid).delivered.length, 4)
+
+    // The account's list counts a text sent outside the app once, beside the
+    // app's own, which it lists too; a carrier that is down says so.
+    let count = async (headers = office.headers) => {
+      let r = await k.at(host, '/messages/api/line?sent', { headers })
+      return { status: r.status, body: await r.json() }
+    }
+    let stamp = (ago: number) =>
+      new Date(Date.now() - ago).toISOString().slice(0, 19).replace('T', ' ')
+    let mine = m.texts.filter((t: { state: string }) => t.state == 'delivered')
+    listing = [
+      ...mine.map((t: { id: string }) => ({ id: t.id, date: stamp(1000) })),
+      { id: 'operator', date: stamp(60_000) },
+      { id: 'old', date: stamp(25 * 3_600_000) },
+    ]
+    let before = usedToday(m, new Date())
+    let { body: { number, sent } } = await count()
+    assertEquals([number, sent.length], [LINE, mine.length + 1])
+    assertEquals(usedToday(m, new Date(), sent), before + 1)
+    listing = 'down'
+    assertEquals((await count()).status, 503)
+    assertEquals((await count({})).status, 401)
 
     // A text for later stays here until then, and canceling it sends nothing.
     asked.length = 0

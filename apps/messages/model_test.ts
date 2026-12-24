@@ -295,6 +295,26 @@ test('the day’s room counts the last 24 hours of texts the line took, not thos
   assertEquals(room(store(), 5, now), { used: 0, go: 5, over: 0 })
 })
 
+test('the day’s room counts every text the line’s account lists, and this app’s own once', () => {
+  let now = new Date('2026-11-04T12:00:00Z')
+  let at = '2026-11-04T10:00:00.000Z'
+  let mine = (id: string) =>
+    sent(id, 'ana', { text: { message_id: id }, delivered: { at } })
+  let m = store(
+    mine('1'),
+    mine('2'),
+    sent('waiting', 'bo', { created: { at } }),
+  )
+  let listed = [
+    { id: '1', at },
+    ...Array.from({ length: 95 }, (_, i) => ({ id: `other${i}`, at })),
+    { id: 'yesterday', at: '2026-11-03T11:00:00.000Z' },
+  ]
+  assertEquals(room(m, 5, now, listed), { used: 98, go: 2, over: 3 })
+  let tomorrow = new Date('2026-11-05T11:00:00Z')
+  assertEquals(room(m, 5, tomorrow, listed).used, 0)
+})
+
 test('the platform’s answer to STOP is an outgoing text in the thread, not a conversation of its own', () => {
   let m = store(
     arrived('t1', '+12695550143', 'STOP', '2026-11-03T00:00:00Z'),

@@ -362,6 +362,26 @@ test('missing registration information leaves the message and send control avail
   )
 })
 
+test('the review counts texts sent outside the app, and says when it could not', () => {
+  let ui = { confirm: 'prayer', body: 'Pray.' }
+  let sent = Array.from(
+    { length: 100 },
+    (_, i) => ({ id: `o${i}`, at: '2026-11-04T08:00:00Z' }),
+  )
+  let status = (d: Document) => !!d.querySelector('.confirm #sent-status')
+  let full = at('send', office, { ...ui, sent })
+  assertStringIncludes(text(full, '.confirm .bad')[0], 'only 0 of these')
+  assertEquals(status(full), false)
+  for (let sentStatus of ['checking', 'unavailable']) {
+    let d = at('send', office, { ...ui, sentStatus })
+    assertEquals(status(d), true)
+    assertEquals(
+      d.querySelector('[data-act=send]')?.hasAttribute('disabled'),
+      false,
+    )
+  }
+})
+
 test('a send for later says when it goes, and its receipt offers to cancel it', () => {
   let when = '2026-11-05T12:00:00Z'
   let review = at('send', office, {

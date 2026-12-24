@@ -101,6 +101,20 @@ had reached another of our numbers two seconds after it was sent. Bouncing a
 text on it would offer to send again what the person already has, so nothing
 here reads it.
 
+`sent(since)` lists every text the account sent since then, SMS and MMS, from
+any of its numbers and by any program, each as `{id, at}` with the id its
+receipt gave. voip.ms often takes five to ten seconds to answer.
+
+voip.ms allows 100 texts a day through its API by default, SMS and MMS alike,
+raises that on request, and does not cap texts sent by hand in its portal. This
+is from a web search's extracts of its wiki
+([SMS-MMS](https://wiki.voip.ms/article/SMS-MMS),
+[API Overview](https://wiki.voip.ms/article/API_Overview)) on 2026-12-24; the
+SMS-MMS page answered our own fetch with 403. The extracts do not say whether
+the 100 is for each number or the whole account, whether SMS and MMS share it,
+or when the day starts. The list does not say how a text was sent, so a count
+from it may be higher than voip.ms's own.
+
 ## Numbers
 
 `numbers({ user, key })` sells local US numbers from our own account
@@ -212,12 +226,13 @@ kept in (`username`, `password`), their `Account`, the callback's query and
 makes sub-accounts, and only the config's own credentials open it.
 `connected(options)` is a person's own account's client, the `own.account` a
 host opens with their credentials: an `Account` (`lines`, `from`, `point`,
-`media`, `send`) whose requests ask for only the `methods` the integration lists
-(@yaks/connections `voipms.json`: reading numbers, texts and the pictures texted
-to them, and `setSMS`), and none when it lists none. It holds no way to cancel,
-release or reroute a number, so a number a person connected from their own
-account is never cancelled by yaks.app. Ending yaks.app's use of it puts back
-its SMS URL callback and asks voip.ms nothing else.
+`media`, `send`, `sent`) whose requests ask for only the `methods` the
+integration lists (@yaks/connections `voipms.json`: reading numbers, texts and
+the pictures texted to them, and `setSMS`), and none when it lists none. It
+holds no way to cancel, release or reroute a number, so a number a person
+connected from their own account is never cancelled by yaks.app. Ending
+yaks.app's use of it puts back its SMS URL callback and asks voip.ms nothing
+else.
 
 ```ts
 import { connected } from '@yaks/voipms'
@@ -230,6 +245,7 @@ equal(Object.keys(line).sort(), [
   'media',
   'point',
   'send',
+  'sent',
   'went',
 ])
 ```

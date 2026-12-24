@@ -117,21 +117,35 @@ export let size = (text) => {
 
 const DAY = 86400000
 /** How many texts the line has taken in the 24 hours before `now`, which may
- * be a time to come: those it accepted, those waiting or scheduled to go, and its automatic answers. A text it refused
- * does not count. The line's other uses (the Operator's) are not seen here. */
-export let usedToday = (m, now = new Date()) =>
-  m.texts.filter((t) =>
-    t.out && !['bounced', 'withdrawn', 'stopped'].includes(t.state) &&
-    now - new Date(t.at) < DAY &&
-    new Date(t.at) <= now
-  ).length
+ * be a time to come: every text its account lists as `sent` (`{id, at}`, from
+ * `./api/line?sent`), whoever sent it, and this app's own that are not listed:
+ * those just accepted, and those waiting or scheduled to go. A text it refused
+ * does not count. Without `sent`, only this app's own are counted.
+ * @param {any} m
+ * @param {Date} [now]
+ * @param {{ id: string, at: string }[] | null} [sent] */
+export let usedToday = (m, now = new Date(), sent = null) => {
+  let listed = new Set((sent ?? []).map((t) => t.id))
+  return [
+    ...sent ?? [],
+    ...m.texts.filter((t) =>
+      t.out && !['bounced', 'withdrawn', 'stopped'].includes(t.state) &&
+      !listed.has(t.id)
+    ),
+  ].filter((t) => now - new Date(t.at) < DAY && new Date(t.at) <= now).length
+}
 
 /** What sending `count` texts now does against the day: how many there is room
- * for, and how many would be left over for another day. */
-export let room = (m, count, now = new Date()) => {
-  let left = Math.max(0, LINE.day - usedToday(m, now))
+ * for, and how many would be left over for another day.
+ * @param {any} m
+ * @param {number} count
+ * @param {Date} [now]
+ * @param {{ id: string, at: string }[] | null} [sent] */
+export let room = (m, count, now = new Date(), sent = null) => {
+  let used = usedToday(m, now, sent)
+  let left = Math.max(0, LINE.day - used)
   return {
-    used: usedToday(m, now),
+    used,
     go: Math.min(count, left),
     over: Math.max(0, count - left),
   }
@@ -259,6 +273,8 @@ let textOf = (r, now) => {
   let out = state != 'in'
   return {
     eid: eidOf(r),
+    // the carrier's id for it, once it left
+    id: r.text.message_id || null,
     out,
     body: r.doc?.body || '',
     // A text that arrived says where it came from; one sent says where it

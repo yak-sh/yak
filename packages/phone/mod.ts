@@ -63,6 +63,7 @@ export {
   type Own,
   type Provider,
   sender,
+  type Sent,
   verified,
 } from './provider.ts'
 export {

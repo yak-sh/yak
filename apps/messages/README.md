@@ -47,6 +47,14 @@ number has a 10DLC campaign, US carriers block its group texts: the page asks
 `./api/line` for the number and the campaign recorded beside it, and the Send
 dialog says so before a message goes, without stopping it.
 
+The day's count is every text the church's voip.ms account sent in the last 24
+hours, the Operator's included, from `./api/line?sent`, and this app's own texts
+it does not list yet, matched by `text.message_id`. We found no statement of
+whether voip.ms's 100 is for each number or the whole account, or of when its
+day starts, so the whole account's last 24 hours are counted, which may warn
+sooner than voip.ms refuses. While voip.ms has not answered, the count is this
+app's own and the Send dialog says so.
+
 `model.js` holds all of it as pure functions over the store's rows, `views.js`
 the screens, and `app.js` the page that wires them to `./api/client.js`. Run
 `deno task test apps/messages`. Git is the app's source:

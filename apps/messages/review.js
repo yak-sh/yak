@@ -52,6 +52,20 @@ let limit = ({ used, go, over }, count, at) =>
     `
     : ''
 
+// Whether the texts sent from the line outside this app are in that count.
+let counting = (status) =>
+  status == 'checking'
+    ? html`
+      <p class="muted"
+        id="sent-status">Checking how many texts the church’s line has sent today…</p>
+    `
+    : status == 'unavailable'
+    ? html`
+      <p class="muted"
+        id="sent-status">We couldn’t check for texts sent from the church’s line outside Messages. If there were any, fewer of these texts may go today.</p>
+    `
+    : ''
+
 // What carriers do to a group text from a line not yet registered for them.
 // A warning, never a refusal: a reply to one person goes the same way.
 let carriers = (line) =>
@@ -77,7 +91,7 @@ export let confirm = (
   m,
   group,
   body,
-  { now, line, lineUnavailable, numbers, sending, at },
+  { now, line, lineUnavailable, numbers, sending, at, sent, sentStatus },
 ) => {
   let g = m.groups.get(group)
   let review = group == NUMBERS || g?.numbers
@@ -137,10 +151,11 @@ export let confirm = (
           `
           : carriers(line)}
         ${limit(
-          room(m, to.length, at ? new Date(at) : now),
+          room(m, to.length, at ? new Date(at) : now, sent),
           to.length,
           at,
         )}
+        ${counting(sentStatus)}
         ${long
           ? html`<p class="bad">This message is too long to send. Shorten it.</p>`
           : ''}

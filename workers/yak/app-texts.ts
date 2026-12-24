@@ -31,6 +31,7 @@ import {
   type Arrival,
   Blocked,
   confirmation,
+  Denied,
   hasStopped,
   kept,
   keyword,
@@ -47,6 +48,9 @@ import { charged, costOf, unpaid } from './text-spend.ts'
 import { Undeliverable, Unsent } from '@yaks/host/senders'
 import { paid as paidFor } from '@yaks/platform/plans'
 import { pooled } from './text-pool.ts'
+import { writes } from '@yaks/member'
+
+let DAY = 86_400_000
 
 /** Why a text from an app of a free space without a number of its own did
  * not go. */
@@ -135,15 +139,36 @@ export let appTexter = (
  * it, and the 10DLC campaign recorded beside it (operator-line.ts
  * `campaignOf`); null for either it has none of. Anyone who reads the app
  * may ask.
+ *
+ * `GET ./api/line?sent`: `{number, sent}`, every text the account holding that
+ * number sent in the last 24 hours, each `{id, at}` as its provider lists it,
+ * whichever program sent it; `sent` is null where no connected account holds
+ * the number. Only someone who writes in the app may ask: it calls the
+ * provider with the owner's key, and may take it ten seconds.
  */
 export let lineAnswer: Answer = async (
-  { req, env, path, app, who, refuse, json },
+  { req, env, path, space, app, who, refuse, json },
 ) => {
   if (path != '/line') return null
   if (req.method != 'GET') return json(405, 'method_not_allowed')
   if (!appReads(app.access, who)) return await refuse('not_a_reader')
   let number = app.phone || null
-  let { campaignOf } = await import('./operator-line.ts')
+  let { accountFor, campaignOf } = await import('./operator-line.ts')
+  if (new URL(req.url).searchParams.has('sent')) {
+    if (!writes(who.role)) return await refuse()
+    let account = number ? await accountFor(env, number, space) : null
+    let since = (env.CLOCK?.now() ?? Date.now()) - DAY
+    try {
+      return Response.json({
+        number,
+        sent: await account?.sent(new Date(since).toISOString()) ?? null,
+      })
+    } catch (error) {
+      // A slow provider, or a key it refuses, is no fault of ours.
+      if (!(error instanceof Unsent || error instanceof Denied)) throw error
+      return json(503, 'line_unavailable', error.message)
+    }
+  }
   return Response.json({
     number,
     campaign: number ? await campaignOf(env, number) : null,

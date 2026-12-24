@@ -19,6 +19,7 @@ import {
   type Provider,
   type Receipt,
   type Sender,
+  type Sent,
   type Text,
 } from '@yaks/phone'
 
@@ -123,6 +124,35 @@ let mediaOf = async (call: Call, id: string): Promise<Arrival['media']> => {
   )
 }
 
+// The texts voip.ms lists as sent from `since` to `now`, by whole UTC days,
+// each under `sms` whichever method lists it; none is a failure to voip.ms.
+let listing = async (
+  call: Call,
+  method: 'getSMS' | 'getMMS',
+  since: number,
+  now: number,
+  params: Params,
+): Promise<(Sent & { message: string })[]> => {
+  let day = (t: number) => new Date(t).toISOString().slice(0, 10)
+  let said: Said = await call(method, {
+    from: day(since),
+    to: day(now),
+    type: '0',
+    timezone: '0',
+    ...params,
+  }).catch((error) => {
+    if (/no_(sms|mms)\b/.test(String(error))) return {}
+    throw error
+  })
+  return ((said.sms ?? []) as Record<string, unknown>[])
+    .map((t) => ({
+      id: String(t.id),
+      at: new Date(`${String(t.date).replace(' ', 'T')}Z`).toISOString(),
+      message: String(t.message),
+    }))
+    .filter((t) => Date.parse(t.at) >= since)
+}
+
 /**
  * The id voip.ms gives a text `did` sent `dst` in exactly these words since
  * `since`, as its sent texts list them (`getSMS`, or `getMMS` for a long one,
@@ -136,25 +166,14 @@ let sentSince = async (
   since: number,
   now: number,
 ): Promise<string | null> => {
-  let day = (t: number) => new Date(t).toISOString().slice(0, 10)
-  let said: Record<string, unknown> = await call(sms ? 'getSMS' : 'getMMS', {
-    from: day(since - 60_000),
-    to: day(now),
-    did,
-    contact: dst,
-    type: '0',
-    timezone: '0',
-    limit: '50',
-  }).catch((error) => {
-    if (/no_(sms|mms)\b/.test(String(error))) return {}
-    throw error
-  })
-  let list = (said.sms ?? []) as Record<string, unknown>[]
-  let hit = list.find((t) =>
-    String(t.message) == message &&
-    Date.parse(String(t.date).replace(' ', 'T') + 'Z') >= since - 60_000
+  let list = await listing(
+    call,
+    sms ? 'getSMS' : 'getMMS',
+    since - 60_000,
+    now,
+    { did, contact: dst, limit: '50' },
   )
-  return hit ? String(hit.id) : null
+  return list.find((t) => t.message == message)?.id ?? null
 }
 
 /**
@@ -228,6 +247,12 @@ export let voipms = (
   return {
     lines,
     from,
+    // `all_messages` lists SMS and MMS together, from every number held.
+    sent: async (since) =>
+      (await listing(call, 'getSMS', Date.parse(since), time.now(), {
+        all_messages: '1',
+        limit: '1000',
+      })).map(({ id, at }) => ({ id, at })),
     point: (at, url, before) => point(call, at, url, before),
     media: (id) => mediaOf(call, id),
     send: async ({ to, text, from: given }: Text): Promise<Receipt> => {
@@ -616,7 +641,7 @@ let opened = (
  * import { equal, ok } from '@yaks/testing'
  * import { connected } from '@yaks/voipms'
  * let line = connected({ via: 'voipms', user: 'u', key: 'k', methods: [] })
- * equal(Object.keys(line).sort(), ['from', 'lines', 'media', 'point', 'send', 'went'])
+ * equal(Object.keys(line).sort(), ['from', 'lines', 'media', 'point', 'send', 'sent', 'went'])
  * ok(!('release' in line))
  * ```
  */

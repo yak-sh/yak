@@ -471,6 +471,22 @@ test('a text voip.ms answers late is delivered when it lists it as sent, looked 
   assertEquals(mms.asked, ['sendMMS', 'getMMS'])
 })
 
+test('an account lists every text it sent since a time, SMS and MMS, and none as none', async () => {
+  let { line, asked } = account(answering({
+    status: 'success',
+    sms: [
+      { id: 7, date: '2026-11-26 09:00:01', message: 'Hi' },
+      { id: 6, date: '2026-11-26 08:59:59', message: 'Early' },
+    ],
+  }))
+  assertEquals(await line.sent('2026-11-26T09:00:00Z'), [
+    { id: '7', at: '2026-11-26T09:00:01.000Z' },
+  ])
+  assertEquals([asked[0].get('all_messages'), asked[0].get('did')], ['1', null])
+  let none = account(answering({ status: 'no_sms' }))
+  assertEquals(await none.line.sent('2026-11-26T09:00:00Z'), [])
+})
+
 test("pointing a number's texts where they already go asks voip.ms nothing more", async () => {
   let asked: string[] = []
   let shop = numbers({
@@ -695,6 +711,7 @@ test("a person's own account asks voip.ms for only its integration's methods, an
     'media',
     'point',
     'send',
+    'sent',
     'went',
   ])
   await line.point('+12695550100', 'https://yaks.app/voipms/t')

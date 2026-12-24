@@ -28,12 +28,22 @@ export type Held = {
   callback?: string
 }
 
+/** A text an account sent, as its provider lists it. */
+export type Sent = {
+  /** the provider's id for it, as its receipt gave it */
+  id: string
+  /** when it was sent, an ISO time */
+  at: string
+}
+
 /** A person's own account at a provider: a {@link Sender}, the numbers it
- * holds, and `point`, which sends a number's texts to a URL, or to none when
+ * holds, every text it sent since an ISO time, whoever sent it and from
+ * whichever of its numbers (`sent`), and `point`, which sends a number's texts to a URL, or to none when
  * `url` is absent, and leaves every other way they reach the person as it
  * was. If `before` is given, change only a callback still at that URL. */
 export type Account = Sender & {
   lines: () => Promise<Held[]>
+  sent: (since: string) => Promise<Sent[]>
   point: (number: string, url?: string, before?: string) => Promise<void>
 }
 

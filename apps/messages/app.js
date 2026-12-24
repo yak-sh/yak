@@ -403,6 +403,7 @@ let forms = {
       numbersStatus: '',
       numbers: numbers?.value,
     }
+    askSent()
     draw()
   },
   reply: (control, form) => reply(control, form.dataset.id, form.body.value),
@@ -489,8 +490,40 @@ routes.start(({ path }) => {
     drop: null,
     numbersStatus: '',
   }
+  if (current == 'send') askSent()
   draw(true)
 })
+
+// Every text the church's line sent in the last day, the Operator's included,
+// asked when someone comes to send. The carrier can take ten seconds, so the
+// page never waits for it, and an answer a minute old still stands.
+let askedSent = 0
+let askSent = () => {
+  if (
+    !who.writes || ui.sentStatus == 'checking' ||
+    Date.now() - askedSent < 60_000
+  ) return
+  askedSent = Date.now()
+  ui = { ...ui, sentStatus: 'checking' }
+  fetch(new URL('api/line?sent', base))
+    .then((r) => {
+      if (r.ok) return r.json()
+      throw Object.assign(
+        new Error(`Counting the line's texts failed (${r.status})`),
+        { status: r.status },
+      )
+    })
+    .then(({ sent }) => {
+      ui = { ...ui, sent, sentStatus: '' }
+    })
+    .catch((error) => {
+      // A 503 is the carrier not answering, which the review says.
+      if (error.status != 503) report(error)
+      askedSent = 0
+      ui = { ...ui, sentStatus: 'unavailable' }
+    })
+    .finally(() => draw())
+}
 
 // The church's number, and whether it is registered for group texts yet.
 fetch(new URL('api/line', base))
@@ -516,5 +549,6 @@ for (let [k, filter] of Object.entries(FILTERS)) {
 }
 me().then((got) => {
   who = got
+  if (current == 'send') askSent()
   refresh()
 })
