@@ -1080,11 +1080,10 @@ that draws them and a `-browser` module that runs it in the browser.
   `giving-browser`.
 - Account pages: `account-rows`, `account-browser`, `person-lines`,
   `profile-view`, `profile-browser`, `account-view`, `customer-view`,
-  `shared-view`, `shared-browser`, `friends-view`, `friends-browser`, `agents`,
-  `agent-guide`, `agents-view`, `agents-browser`, `invite-view`,
-  `invite-binding`, `invite-browser`, `settings-drafts`,
-  `settings-drafts-browser`, `credential-drafts`, `credential-draft-move`,
-  `passkeys`, `passkey-browser`, `consent`.
+  `shared-view`, `shared-browser`, `agents`, `agent-guide`, `agents-view`,
+  `agents-browser`, `invite-view`, `invite-binding`, `invite-browser`,
+  `settings-drafts`, `settings-drafts-browser`, `credential-drafts`,
+  `credential-draft-move`, `passkeys`, `passkey-browser`, `consent`.
 - Administration: `admin-nav` (the admin's page addresses and what a page is
   drawn as), `admin-funnel-view`, `admin-visits`, `admin-visits-view`,
   `admin-visits-page`, `directory-row`, `directory-view`, `stamps`. The
@@ -1095,10 +1094,8 @@ that draws them and a `-browser` module that runs it in the browser.
   read and answered across their spaces, through a `Desk` the host hands in),
   `updates-day`, `update-rows`, `update-waiting`.
 - Sidebar and the panes beside an app: `side-rows`, `side-parts`, `side-tree`,
-  `side-browser`, `sidecar-view`, `app-window-view`, `edit-mode`,
-  `feedback-corner`, `presence`, `friends-corner`, `friends-dock-view`,
-  `friends-dock-browser`, `friends-pane`, `friends-pane-view`,
-  `friends-pane-browser`.
+  `side-browser`, `app-window-view`, `edit-mode`. The friends dock and sidecar
+  are in [@yaks/friends](../friends/README.md).
 - Conversations from elsewhere: `connected-activity`, `connected-activity-wire`,
   `connected-activity-view`, `connected-activity-browser`, `connected-work`,
   `person-said`, `wire`.
@@ -1130,9 +1127,9 @@ that draws them and a `-browser` module that runs it in the browser.
   `agent-consent`, `app-guide`, `guide-door`, `app-patch`, `app-worker`,
   `app-outbound`, `app-models`, `app-roles`, `app-role-tools`, `app-role-vocab`,
   `app-proposal`, `app-recovery`, `app-referral`, `app-transfer`, `app-tile`,
-  `app-link`, `app-friends`, `app-starter`, `app-style-guide`, `passes`,
-  `toolkit`, `platform-credentials`, `provider-credits`, `mcp-repl`,
-  `mcp-repl-browser` (the page at `/repl` for calling the MCP tools by hand).
+  `app-link`, `app-starter`, `app-style-guide`, `passes`, `toolkit`,
+  `platform-credentials`, `provider-credits`, `mcp-repl`, `mcp-repl-browser`
+  (the page at `/repl` for calling the MCP tools by hand).
 - Managed browser: `managed-browser`, `managed-browser-wire`,
   `managed-browser-pilot`, `managed-browser-sites`, `browser-visit`,
   `browser-viewer`, `browser-mockup`, `browser-wire`.

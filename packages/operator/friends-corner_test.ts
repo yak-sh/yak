@@ -4,8 +4,8 @@ import { equal, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { sidecar } from '@yaks/ux/sidecar'
 import { appSidecarLook } from './app-sidecar-view.ts'
-import { friendsCorner } from '@yaks/platform/friends-corner'
-import { FRIENDS_MESSAGE } from '@yaks/platform/friends-pane'
+import { friendsCorner } from '@yaks/friends/friends-corner'
+import { FRIENDS_MESSAGE } from '@yaks/friends/friends-pane'
 
 let PLATFORM = 'https://yaks.app'
 

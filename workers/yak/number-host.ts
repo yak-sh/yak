@@ -1,5 +1,5 @@
 // What the number tools (@yaks/platform/number-tools) are lent for one caller.
-import { near, placesOf } from '@yaks/platform/located'
+import { near, placesOf } from '@yaks/friends/located'
 import type { Numbering } from '@yaks/platform/number-tools'
 import { requested } from './confirm.ts'
 import { reserved } from './model-spend.ts'

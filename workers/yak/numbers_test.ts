@@ -48,7 +48,7 @@ import { restoredNumber } from './number-trash.ts'
 import { GRACE, stamp } from './directory.ts'
 import { finishRelease } from './number-release.ts'
 import { usage } from '@yaks/platform/numbers'
-import { locatedEid } from '@yaks/platform/located'
+import { locatedEid } from '@yaks/friends/located'
 import type { Env } from './env.ts'
 
 let FREE = '+18335550100'

@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { pageDestinations } from './jump-pages.ts'
 import { page as agents, viewAt } from './agents_fixture_test.ts'
 import { page as connections } from './connections_fixture_test.ts'
-import { friendsView } from './friends-view.ts'
+import { friendsView } from '@yaks/friends/friends-view'
 import {
   page as payment,
   paymentRows,

@@ -102,7 +102,7 @@ import {
   watched,
 } from '@yaks/tools'
 import { ranked, seatsAs } from '@yaks/platform/space-people'
-import { friendsOf } from '@yaks/platform/friend-reads'
+import { friendsOf } from '@yaks/friends/friend-reads'
 import { withSelection } from '@yaks/operator/operator-selection'
 import { asked as showArgs } from '@yaks/graph/tools'
 import type { Options as Trials } from '@yaks/trial/tools'
@@ -223,7 +223,7 @@ import { textStatus } from '@yaks/operator/operator-sent'
 import { operatorTexts, textPerson, textSend } from './operator-texts.ts'
 import { kept as kernelDir, whereaboutsShow } from './whereabouts.ts'
 import { updatesList } from './operator-glance.ts'
-import { placeSet } from '@yaks/platform/located'
+import { placeSet } from '@yaks/friends/located'
 import { nameSet } from '@yaks/platform/named'
 import {
   acquainted,

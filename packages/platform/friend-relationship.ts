@@ -100,7 +100,7 @@ export let othersOf = (person: string, rows: Bundle[]): string[] => [
  *
  * ```ts
  * import { equal } from '@yaks/testing'
- * import { friendSide, othersOf, seenSides } from './friends.ts'
+ * import { friendSide, othersOf, seenSides } from './friend-relationship.ts'
  * let rows = [
  *   { entity: { eid: 'probe' }, doc: { title: 'Probe' } },
  *   { entity: { eid: 'bo' }, doc: { title: 'Bo' } },
@@ -168,7 +168,7 @@ export let ownerFriend = (
   read: (q: Line) => Bundle[] | Promise<Bundle[]>,
   space: string,
   person: string,
-) => {
+): boolean | Promise<boolean> => {
   let owners = line`.member.space=${space}&.member.role=owner`
   let sides =
     line`.relationship.role=${FRIEND}&.decided.verdict=approved&(.edge.from=${person}|.edge.to=${person})`
@@ -185,7 +185,10 @@ export let ownerFriend = (
 }
 
 /** The confirmed friends of people whose presence changed. */
-export let confirmedFriends = (read: ReadTx['read'], people: string[]) =>
+export let confirmedFriends = (
+  read: ReadTx['read'],
+  people: string[],
+): Set<string> | Promise<Set<string>> =>
   after(
     read(
       line`.relationship.role=${FRIEND}&.decided.verdict=approved&(.edge.from=${people}|.edge.to=${people})&.fields=edge,relationship,decided`,
@@ -199,7 +202,10 @@ export let confirmedFriends = (read: ReadTx['read'], people: string[]) =>
   )
 
 /** Apply a person's answer toward another person the directory holds. */
-export let decide = (tx: Tx, { person, other, verdict }: Request) => {
+export let decide = (
+  tx: Tx,
+  { person, other, verdict }: Request,
+): Bundle[] | Promise<Bundle[]> => {
   let mine = side(person, other), theirs = side(other, person)
   return after(tx.get([other, mine, theirs]), (rows): Bundle[] => {
     let row = rows.find((r) => r.entity.eid == other)

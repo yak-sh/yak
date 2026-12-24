@@ -6,7 +6,7 @@
 // them a link, `?party=<hero>`, which opens the game with that hero's
 // invitation waiting for whichever hero they play.
 import type { Body } from '@yaks/voxel/walker'
-import type { Friends, FriendsAt } from '@yaks/platform/friends-at'
+import type { Friends, FriendsAt } from '@yaks/friends/friends-at'
 import { comp, num, str } from './bundle.ts'
 import { writer } from './chat.ts'
 import { LEVELS } from './levels.ts'

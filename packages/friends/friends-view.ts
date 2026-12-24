@@ -8,48 +8,25 @@
  *
  * @module
  */
-import { createElement as h } from 'react'
+import { createElement as h, type ReactElement } from 'react'
 import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
-import { Select } from '@yaks/ui/Select'
 import { Form } from '@yaks/ui/Form'
-import type { Account } from './account-rows.ts'
-import { fieldsOf, labeled, option, saving, section } from './page-parts.ts'
-import { managePath } from './routes.ts'
+import type { Account } from '@yaks/platform/account-rows'
+import { fieldsOf, saving } from '@yaks/platform/page-parts'
+import { managePath } from '@yaks/platform/routes'
 
-export let presenceSection = section(
-  'presence-friends',
-  'Show when I’m online',
-  'status presence privacy',
-)
+import { showing } from '@yaks/platform/person-presence-view'
+export { presenceSection, showing } from '@yaks/platform/person-presence-view'
 
 /** What the Friends page says about itself beside the rows: whose it is. */
 export type FriendsView = { person: string }
-
-// "Show when I'm online": the person's `presence{hidden}`, the same one
-// choice Profile has, saved as it changes.
-export let showing = (hidden: boolean, page: 'friends' | 'profile') => {
-  let id = page == 'friends' ? presenceSection.id : 'presence-profile'
-  return labeled(
-    id,
-    presenceSection.title,
-    h(
-      Select,
-      { id, name: 'presence' },
-      option('shown', 'Yes', !hidden),
-      option('hidden', 'No', hidden),
-    ),
-    hidden
-      ? 'Your friends don’t see when you’re on yaks.app, and you don’t see when they are.'
-      : 'Your friends see when you’re on yaks.app or when you last were, and which of your apps they could open themselves. Nobody else does.',
-  )
-}
 
 /** Friends (Your account): where friends are, and "Show when I'm online". */
 export let friendsView = (
   _view: FriendsView,
   account: Pick<Account, 'hidden'>,
-) => [
+): ReactElement[] => [
   h(
     Card,
     { title: 'Friends' },

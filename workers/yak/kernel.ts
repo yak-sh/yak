@@ -84,7 +84,7 @@
 //                             that path: the space's apps own the first path
 //                             segment, the front page answers what is left
 import type { HostStage } from '@yaks/platform/directory-row'
-import { FRIENDS_PANE } from '@yaks/platform/friends-pane'
+import { FRIENDS_PANE } from '@yaks/friends/friends-pane'
 import { PILOT_ROOT } from '@yaks/platform/managed-browser-pilot'
 import { compose, type WorkerFacet } from '@yaks/workerd/compose'
 import { headed } from '@yaks/workerd/upgrade'

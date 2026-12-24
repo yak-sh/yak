@@ -26,7 +26,7 @@ import { caught, defect } from '@yaks/workerd/defects'
 import { reached } from '@yaks/workerd/hops'
 import type { Role, Space } from '@yaks/platform/directory-types'
 import { clockItem } from '@yaks/platform/local-time'
-import type { locatedItem as Located } from '@yaks/platform/located'
+import type { locatedItem as Located } from '@yaks/friends/located'
 import { budget, visiting } from '@yaks/platform/meter'
 import { seenBy } from './operator-access.ts'
 import { channelAt, requestAt, unseated, workingOf } from './operator-acting.ts'
@@ -350,7 +350,7 @@ export let tellingOf = <W extends Work>({
       }])
     }
     let [{ locatedItem }, { nameItem }] = await Promise.all([
-      import('@yaks/platform/located'),
+      import('@yaks/friends/located'),
       import('@yaks/platform/named'),
     ])
     let member = async () => {

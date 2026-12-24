@@ -30,7 +30,7 @@ import { spaceLine } from './space-pages.ts'
 import { draftedApp } from './names.ts'
 import { GRANTS } from './agents.ts'
 import { movedSpace } from './connections-page.ts'
-import { confirmedFriends } from './friends.ts'
+import { confirmedFriends } from './friend-relationship.ts'
 import { suggestedSpace, workSpace } from './dashboard.ts'
 import { blockersSpace } from './blockers.ts'
 

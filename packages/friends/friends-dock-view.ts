@@ -16,7 +16,12 @@
  *
  * @module
  */
-import { createElement as h, Fragment, type ReactNode } from 'react'
+import {
+  createElement as h,
+  Fragment,
+  type ReactElement,
+  type ReactNode,
+} from 'react'
 import { datedRows } from '@yaks/ux/conversation'
 import {
   ActionMenu,
@@ -45,12 +50,12 @@ import ChevronLeft from 'lucide/dist/esm/icons/chevron-left.mjs'
 import UserPlus from 'lucide/dist/esm/icons/user-plus.mjs'
 // @ts-types="@yaks/ui/lucide"
 import Users from 'lucide/dist/esm/icons/users.mjs'
-import type { Befriended, FriendMessage } from './account-rows.ts'
-import { appTile } from './app-tile.ts'
+import type { Befriended, FriendMessage } from '@yaks/platform/account-rows'
+import { appTile } from '@yaks/platform/app-tile'
 import { FACE, FRIENDS_TAB } from './friends-pane.ts'
-import { empty, said } from './page-parts.ts'
-import { managePath } from './routes.ts'
-import { INVITE_PANE } from './invite-view.ts'
+import { empty, said } from '@yaks/platform/page-parts'
+import { managePath } from '@yaks/platform/routes'
+import { INVITE_PANE } from '@yaks/platform/invite-view'
 import { activityOf, online, seenWords } from './presence.ts'
 import { possessive } from '@yaks/text'
 
@@ -73,7 +78,7 @@ export type Held = FriendMessage & { eid: string }
 export { FACE, FRIENDS_TAB }
 
 /** The dock's element, its pane of the side-car. */
-export let DOCK = pane(FRIENDS_TAB)
+export let DOCK: string = pane(FRIENDS_TAB)
 
 /** The mark on the side-car's toasts, which the dock draws into. */
 export let TOASTS = 'data-dock-toasts'
@@ -146,7 +151,7 @@ export let dockTab = (
 }
 
 /** The friends tab as a page draws it before its rows are in. */
-export let friendsTab = () =>
+export let friendsTab = (): ReactElement =>
   h(
     Sidecar.Item,
     {
@@ -312,41 +317,8 @@ let list = (
   ]
 }
 
-/** One message: mine at the right, theirs at the left, with its author if
- * an Operator wrote it. Updates draws a friend's unread ones with it
- * (./updates-view.ts). */
-export let messageLine = (
-  m: Held,
-  me: string,
-  name: string,
-  divider?: ReactNode,
-) => {
-  let mine = m.from == me
-  return h(
-    Transcript.Row,
-    { key: m.eid, 'data-key': m.eid },
-    divider,
-    h(
-      Transcript.Entry,
-      { mod: mine ? 'theirs' : 'other' },
-      h(
-        Transcript.Bubble,
-        null,
-        m.words,
-        m.invite
-          ? [' ', h('a', { href: m.invite, rel: 'noreferrer' }, 'Join game')]
-          : null,
-      ),
-      m.operator
-        ? h(
-          Transcript.Meta,
-          null,
-          `${mine ? 'Your' : possessive(name)} Operator`,
-        )
-        : null,
-    ),
-  )
-}
+import { messageLine } from '@yaks/platform/friend-message-view'
+export { messageLine } from '@yaks/platform/friend-message-view'
 
 // A friend's conversation in place of the list: back to it, who they are and
 // where, what they shared, what was said, and a box to say more.
@@ -462,7 +434,7 @@ export let dockView = (
   messages: Held[],
   at: DockAt = {},
   now: number = Date.now(),
-) => {
+): { label: string; on: string; pane: ReactNode[]; toast: ReactNode } => {
   let current = at.friend &&
     friends?.find((f) => f.person == at.friend && !f.asking)
   let open = current ||
@@ -495,7 +467,7 @@ export let dockView = (
 }
 
 /** The friends pane. It starts closed while its rows are loading. */
-export let dock = (view: DockView, friends?: Befriended[]) =>
+export let dock = (view: DockView, friends?: Befriended[]): ReactElement =>
   h(
     Sidecar.Pane,
     {
@@ -510,4 +482,4 @@ export let dock = (view: DockView, friends?: Befriended[]) =>
   )
 
 /** Where a toast about a message that just came stands, beside the tabs. */
-export let dockToasts = () => h(Sidecar.Toasts, { [TOASTS]: '' })
+export let dockToasts = (): ReactElement => h(Sidecar.Toasts, { [TOASTS]: '' })

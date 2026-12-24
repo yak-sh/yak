@@ -7,7 +7,7 @@ import { personalSpace, retainedCredentials } from './credential-trash.ts'
 import { type Built, line, sub } from '@yaks/query'
 import { GMAIL } from '@yaks/mail/gmail'
 import { gmailMailboxOf, mailboxQuery, mailboxReady } from './gmail-mailbox.ts'
-import { friendPermissions } from './app-friends.ts'
+import { friendPermissions } from './app-friend-permissions.ts'
 import {
   bindingProgress,
   type Borrowed,

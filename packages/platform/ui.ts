@@ -4,8 +4,6 @@ import { cloneElement, createElement as h, type ReactElement } from 'react'
 import type { Kit } from '@yaks/ui'
 import { beside } from '@yaks/ui/parts'
 import { Sidecar } from '@yaks/ui/Sidecar'
-import type { Befriended } from './account-rows.ts'
-import { dock } from './friends-dock-view.ts'
 import { invitePane } from './invite-view.ts'
 import { card, UpdateCard } from '@yaks/dashboard/updates-view'
 import type { Update } from './update-rows.ts'
@@ -22,23 +20,7 @@ let shown = (
     h(Sidecar.Panes, null, id ? cloneElement(pane, { id }) : pane),
   )
 
-let view = { person: 'me', apex: 'yaks.app' }
 let link = 'https://yaks.app/i/k7q2m'
-let friends: Befriended[] = [
-  {
-    person: 'ada',
-    name: 'Ada Lovelace',
-    shared: [],
-    seen: { state: 'online', activity: 'active', spaces: [], apps: [] },
-  },
-  {
-    person: 'bo',
-    name: 'Bo Peterson',
-    shared: [],
-    seen: { state: 'away', activity: 'away', spaces: [], apps: [] },
-  },
-  { person: 'di', name: 'Di Okafor', shared: [], asking: true },
-]
 
 // One of yaks.app's own cards, in a space of its own.
 let offered = (eid: string, more: Partial<Update>) =>
@@ -120,18 +102,6 @@ export let kits: Record<string, Kit> = {
               canPublish: true,
             },
           }),
-        ],
-      ],
-    },
-    Friends: {
-      Component: dock,
-      css: here('./Friends.css'),
-      description: 'Search friends, open a conversation or invite a friend.',
-      sheet: () => ({}),
-      specimens: () => [
-        [
-          'Friends, search, add and close',
-          shown(dock(view, friends), 'guide-friends'),
         ],
       ],
     },

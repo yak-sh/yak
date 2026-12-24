@@ -24,7 +24,7 @@ import {
 } from '@yaks/platform/side-rows'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
-import { friendSide } from '@yaks/platform/friends'
+import { friendSide } from '@yaks/friends/friends'
 import {
   ACCOUNT,
   accountEid,
@@ -74,7 +74,7 @@ import {
 } from '@yaks/platform/payment-rows'
 import type { AppsView } from '@yaks/platform/space-apps-view'
 import { chatPath, managePath, talkPath } from '@yaks/platform/routes'
-import { paneUrl } from '@yaks/platform/friends-pane'
+import { paneUrl } from '@yaks/friends/friends-pane'
 import { pageSheet, sidecarScript } from '@yaks/platform/skins'
 import {
   binnedOf,

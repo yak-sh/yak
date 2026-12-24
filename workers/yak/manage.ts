@@ -34,7 +34,7 @@ import {
   connectionsAsked,
   connectionsRow,
 } from './connections.ts'
-import { reachableSpaces } from '@yaks/platform/friend-reads'
+import { reachableSpaces } from '@yaks/friends/friend-reads'
 import { invoiceProgress, paymentRead } from './payment-reads.ts'
 import { allowancesLine, type Part } from '@yaks/platform/payment-rows'
 import { monthOf } from '@yaks/platform/meter'
@@ -91,7 +91,7 @@ import { foreseen, noting, prepared, storeQuery, woken } from './build-door.ts'
 import { DAYS } from '@yaks/cloudflare/view-queries'
 import { admin } from './tool.ts'
 import { reachOf } from '@yaks/operator/operator-beyond'
-import { friendsOf as standingWith } from '@yaks/platform/friend-reads'
+import { friendsOf as standingWith } from '@yaks/friends/friend-reads'
 import { json } from '@yaks/platform/refused'
 import { moved, redirect, shelf } from './apps.ts'
 import {
@@ -479,7 +479,7 @@ export let manage = async (
     ) {
       let [{ INVITE_TAB }, { paneAddress }, own] = await Promise.all([
         import('@yaks/platform/invite-view'),
-        import('@yaks/platform/friends-pane'),
+        import('@yaks/friends/friends-pane'),
         opens(dir, person),
       ])
       return redirect(

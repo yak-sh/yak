@@ -12,7 +12,7 @@ import {
   friendUpdates,
   messagesOf,
   messageUpdates,
-} from '@yaks/platform/friend-acts'
+} from '@yaks/friends/friend-acts'
 
 let vocab = platformVocab()
 let id = (kind: number, i: number) =>

@@ -5,8 +5,8 @@ import type { Runs } from '@yaks/graph/tools'
 import { flag, refuse, text } from '@yaks/tools/arguments'
 import { saying } from '@yaks/tools/value'
 import { caught } from '@yaks/workerd/defects'
-import type { Invitation } from './account-rows.ts'
-import type { Who } from './caller.ts'
+import type { Invitation } from '@yaks/platform/account-rows'
+import type { Who } from '@yaks/platform/caller'
 import {
   answer,
   type Friendly,
@@ -17,8 +17,8 @@ import {
   sent,
 } from './friend-acts.ts'
 import { friendsOf } from './friend-reads.ts'
-import type { Verdict } from './friends.ts'
-import { codeIn } from './referral.ts'
+import type { Verdict } from '@yaks/platform/friends'
+import { codeIn } from '@yaks/platform/referral'
 
 /** What a host lends these tools, as their `reach` option. */
 export type Befriending = {

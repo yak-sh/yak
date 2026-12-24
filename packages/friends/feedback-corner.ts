@@ -9,7 +9,7 @@ export let feedbackCorner = (
   car: HTMLElement,
   api = '',
   options?: Parameters<typeof feedbackSidecar>[2],
-) => {
+): () => void => {
   let load = () => {
     let path = api ? api + 'api/_feedback.js' : '/_feedback.js'
     return import(new URL(path, car.ownerDocument.location.href).href)
@@ -26,4 +26,5 @@ export let feedbackCorner = (
 /** The sidecar for a visitor without editing tools. */
 export let appSidecar = (
   { root, api }: { root: ShadowRoot; api: string },
-) => feedbackCorner(root.querySelector<HTMLElement>('.Sidecar')!, api)
+): () => void =>
+  feedbackCorner(root.querySelector<HTMLElement>('.Sidecar')!, api)

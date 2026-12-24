@@ -3,7 +3,7 @@ import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import { line } from '@yaks/query'
 import type { Tool } from '@yaks/session'
-import type { Dir } from './located.ts'
+import type { Dir } from './person-location.ts'
 
 /** How the directory learned the title on a person's row. */
 export let NAME_SOURCES = [

@@ -3,7 +3,7 @@ import { parseHTML } from 'linkedom'
 import { feedbackSidecar } from '@yaks/feedback/sidecar'
 import { sidecar } from '@yaks/ux/sidecar'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { sidecarView } from '@yaks/platform/sidecar-view'
+import { sidecarView } from '@yaks/friends/sidecar-view'
 import { editCorner } from './app-sidecar.ts'
 import { appSidecarLook } from './app-sidecar-view.ts'
 

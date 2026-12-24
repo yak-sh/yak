@@ -7,7 +7,7 @@ import {
   friendPermissionPatch,
   friendPermissions,
   FRIENDS_ACCESS,
-} from './app-friends.ts'
+} from './app-friend-permissions.ts'
 import { writes } from '@yaks/member'
 import { manageAt } from './routes.ts'
 import {

@@ -6,12 +6,16 @@ import { parseHTML } from 'linkedom'
 import { client } from '@yaks/client'
 import { loadVocab } from '@yaks/vocab'
 import { sidecar } from '@yaks/ux/sidecar'
-import { accountWords, friendRows, messageRows } from './account-rows.ts'
-import { bindDock } from './friends-dock-browser.ts'
-import { DOCK } from './friends-dock-view.ts'
-import { FRIENDS_MESSAGE } from './friends-pane.ts'
-import { relay } from './friends-pane-browser.ts'
-import { friendsPaneView } from './friends-pane-view.ts'
+import {
+  accountWords,
+  friendRows,
+  messageRows,
+} from '@yaks/platform/account-rows'
+import { bindDock } from '@yaks/friends/friends-dock-browser'
+import { DOCK } from '@yaks/friends/friends-dock-view'
+import { FRIENDS_MESSAGE } from '@yaks/friends/friends-pane'
+import { relay } from '@yaks/friends/friends-pane-browser'
+import { friendsPaneView } from '@yaks/friends/friends-pane-view'
 
 let ME = 'person-ada'
 let APP = 'https://acme.yaks.app'

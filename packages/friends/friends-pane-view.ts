@@ -8,17 +8,20 @@
  *
  * @module
  */
-import { createElement as h } from 'react'
+import { createElement as h, type ReactElement } from 'react'
 import { Sidecar } from '@yaks/ui/Sidecar'
 import { dock, type DockView, friendsTab } from './friends-dock-view.ts'
-import { invitePane, inviteTab } from './invite-view.ts'
+import { invitePane, inviteTab } from '@yaks/platform/invite-view'
 
 /** The class the page's body wears. */
 export let FRIENDS_PANE_LAYOUT = 'FriendsPane'
 
 /** The page's markup for `view`'s person, or the ask to sign in at `login`
  * for nobody. */
-export let friendsPaneView = (view: DockView | null, login: string) =>
+export let friendsPaneView = (
+  view: DockView | null,
+  login: string,
+): ReactElement<{ className: string }> | ReactElement =>
   view
     ? h(
       Sidecar,

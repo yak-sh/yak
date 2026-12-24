@@ -9,7 +9,7 @@
  *
  * @module
  */
-import { createElement as h } from 'react'
+import { createElement as h, type ReactElement } from 'react'
 import { feedbackPane, feedbackTab } from '@yaks/feedback/sidecar-view'
 import { Sidecar, yak } from '@yaks/ui/Sidecar'
 import { FIRST_PAINT } from '@yaks/ui/navigate'
@@ -18,16 +18,16 @@ import {
   sidecarFoldAttrs,
   sidecarFoldScript,
 } from '@yaks/ux/sidecar-fold'
-import { setupPane, setupTab } from './blockers-view.ts'
+import { setupPane, setupTab } from '@yaks/platform/blockers-view'
 import {
   dock,
   dockToasts,
   type DockView,
   friendsTab,
 } from './friends-dock-view.ts'
-import { invitePane, inviteTab } from './invite-view.ts'
-import { ACCOUNT_SIDECAR_FOLD } from './names.ts'
-import { SIDECAR } from './names.ts'
+import { invitePane, inviteTab } from '@yaks/platform/invite-view'
+import { ACCOUNT_SIDECAR_FOLD } from '@yaks/platform/names'
+import { SIDECAR } from '@yaks/platform/names'
 
 /** The yak, as yaks.app serves it. */
 export let YAK = '/yak.webp'
@@ -37,7 +37,7 @@ export let YAK = '/yak.webp'
 export let sidecarView = (
   friends: DockView,
   fold: SidecarFold = { tucked: false },
-) =>
+): ReactElement =>
   h(
     Sidecar,
     {

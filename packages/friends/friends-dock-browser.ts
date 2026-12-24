@@ -45,8 +45,8 @@ import {
   FRIENDS,
   friendsOf,
   messagesOf,
-} from './account-rows.ts'
-import { refusal, tell } from './account-browser.ts'
+} from '@yaks/platform/account-rows'
+import { refusal, tell } from '@yaks/platform/account-browser'
 import {
   DOCK,
   type DockAt,
@@ -60,12 +60,12 @@ import {
   unread,
 } from './friends-dock-view.ts'
 import { PANE, paneValue } from './friends-pane.ts'
-import { INVITE_PANE } from './invite-view.ts'
-import { openInvite } from './open-invite.ts'
-import { managePath } from './routes.ts'
-import { bindInvitePane } from './invite-binding.ts'
-import { pageGraph } from './page-graph.ts'
-import { settingsDrafts } from './settings-drafts-browser.ts'
+import { INVITE_PANE } from '@yaks/platform/invite-view'
+import { openInvite } from '@yaks/platform/open-invite'
+import { managePath } from '@yaks/platform/routes'
+import { bindInvitePane } from '@yaks/platform/invite-binding'
+import { pageGraph } from '@yaks/platform/page-graph'
+import { settingsDrafts } from '@yaks/platform/settings-drafts-browser'
 
 /** How long a toast stays. */
 export let TOAST = 6_000
@@ -427,7 +427,7 @@ let onPage = (): (person: string) => Docking => {
 export let start = (
   doc: Document = document,
   docking: (person: string) => Docking = onPage(),
-) => {
+): void => {
   tips(doc)
   searchLists(doc)
   let held: { root: Element; stop: () => void } | undefined

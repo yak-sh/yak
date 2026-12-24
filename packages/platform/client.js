@@ -19,7 +19,7 @@ import {
   ownerOf,
   WRITE_OWNER,
 } from './write-owner.ts'
-import { friendsOver } from './friends-at.ts'
+import { friendsOver } from './app-friends-api.ts'
 import { lineOf } from './page-query.ts'
 import { wordsOf } from './client-words.ts'
 import {

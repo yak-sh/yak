@@ -17,7 +17,7 @@ import {
   friendUpdates,
   messageUpdates,
   replyFriend,
-} from '@yaks/platform/friend-acts'
+} from '@yaks/friends/friend-acts'
 import { bound, type Env } from './env.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Who } from './session.ts'

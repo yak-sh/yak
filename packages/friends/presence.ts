@@ -4,7 +4,7 @@
  * friends first.
  *
  * ```ts
- * import { ordered, seenWords } from '@yaks/platform/presence'
+ * import { ordered, seenWords } from '@yaks/friends/presence'
  * import { equal } from '@yaks/testing'
  *
  * let now = Date.parse('2026-11-24T12:00:00Z')
@@ -25,7 +25,7 @@
  */
 
 import { said } from '@yaks/ui/relative'
-import type { Seen as FriendSeen } from './account-rows.ts'
+import type { Seen as FriendSeen } from '@yaks/platform/account-rows'
 
 /** Where one friend is, as a reader may see it. */
 export type Seen = Partial<Pick<FriendSeen, 'activity' | 'state' | 'last'>>

@@ -69,7 +69,7 @@ import type {
   Trashed,
 } from './directory-types.ts'
 import { MODES } from '@yaks/member'
-import { ownerFriend } from './friends.ts'
+import { ownerFriend } from './friend-relationship.ts'
 import { appStanding } from './app-authority.ts'
 import { offerBlock } from './offer.ts'
 import {

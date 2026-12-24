@@ -44,7 +44,7 @@ import {
   decide as decideDomainTransfer,
   type Request as DomainTransfer,
 } from './domain-transfer.ts'
-import { friendsPlugin } from './friends.ts'
+import { friendsPlugin } from './friend-relationship.ts'
 import { countBuild, dayOf, NEWCOMER_BUILD } from './newcomer-builds.ts'
 import { directorySeed, SEED_DIRECTORY } from './directory-seed.ts'
 import { idOf } from './listing.ts'

@@ -12,7 +12,7 @@
  * country, time zone and area code are kept: never a street or coordinates.
  *
  * ```ts
- * import { near, placed } from '@yaks/platform/located'
+ * import { near, placed } from '@yaks/platform/person-location'
  * import { equal } from '@yaks/testing'
  *
  * let now = Date.parse('2026-11-23T12:00:00Z')
@@ -90,7 +90,10 @@ let order = (kind: string) => {
  * weaker source fills in what a stronger one left out and never contradicts
  * it. Home, work and current come first, then the places they named.
  */
-export let placed = (readings: Reading[], now = Date.now()): Place[] => {
+export let placed = (
+  readings: Reading[],
+  now: number = Date.now(),
+): Place[] => {
   let kinds = groupBy(readings, (r) => r.kind)
   return [...kinds].map(([kind, rows]) => {
     let place: Place = { kind }
@@ -181,7 +184,7 @@ let SAID: Record<Source, string> = {
  * with its parts and where each came from, and how long ago.
  *
  * ```ts
- * import { placesLine } from '@yaks/platform/located'
+ * import { placesLine } from '@yaks/platform/person-location'
  * import { equal } from '@yaks/testing'
  *
  * let now = Date.parse('2026-11-23T12:00:00Z')
@@ -195,7 +198,7 @@ let SAID: Record<Source, string> = {
  * )
  * ```
  */
-export let placesLine = (places: Place[], now = Date.now()): string =>
+export let placesLine = (places: Place[], now: number = Date.now()): string =>
   places.map((p) => {
     let by = groupBy(PARTS.filter((k) => p[k]), (k) => p[k]!.source)
     let said = [...by].map(([source, parts]) => {
@@ -278,8 +281,11 @@ export type Dir = {
 }
 
 /** The row of one source's reading of one of a person's places. */
-export let locatedEid = (person: string, kind: string, source: Source) =>
-  identityEid('located', [person, kind, source])
+export let locatedEid = (
+  person: string,
+  kind: string,
+  source: Source,
+): string => identityEid('located', [person, kind, source])
 
 let same = (was: Area, area: Area) => PARTS.every((k) => was[k] == area[k])
 
@@ -292,7 +298,7 @@ export let noted = (
   was: Reading | undefined,
   person: string,
   reading: Reading,
-  now = Date.now(),
+  now: number = Date.now(),
 ): Bundle | undefined => {
   let { kind, source, at: _, ...area } = reading
   if (!Object.keys(area).length) return
@@ -320,7 +326,10 @@ let readingOf = (b: Bundle): Reading => {
 let browserZoneOf = (row?: Bundle) =>
   (row?.browser_clock as { zone?: string } | undefined)?.zone
 
-let locationOf = async (dir: Dir, person: string) => {
+let locationOf = async (
+  dir: Dir,
+  person: string,
+): Promise<{ browser: string | undefined; readings: Reading[] }> => {
   let [rows, [me]] = await Promise.all([
     dir.read(line`.located.person=${person}&*`),
     dir.read(
@@ -336,20 +345,23 @@ let locationOf = async (dir: Dir, person: string) => {
 }
 
 /** A person's readings: their `located` rows and their phone's. */
-export let readingsOf = async (dir: Dir, person: string) =>
+export let readingsOf = async (dir: Dir, person: string): Promise<Reading[]> =>
   (await locationOf(dir, person)).readings
 
 /** A person's places, as their directory rows say them. */
-export let placesOf = async (dir: Dir, person: string, now = Date.now()) =>
-  placed(await readingsOf(dir, person), now)
+export let placesOf = async (
+  dir: Dir,
+  person: string,
+  now: number = Date.now(),
+): Promise<Place[]> => placed(await readingsOf(dir, person), now)
 
 /** Keep a reading of a person's place, if it is news. */
 export let note = async (
   dir: Dir,
   person: string,
   reading: Reading,
-  now = Date.now(),
-) => {
+  now: number = Date.now(),
+): Promise<void> => {
   let eid = locatedEid(person, reading.kind, reading.source)
   let [row] = await dir.read(line`.entity.eid=${eid}&.located&*`)
   let next = noted(row && readingOf(row), person, reading, now)
@@ -394,7 +406,7 @@ let localZone = (places: Place[], browser?: string) =>
 export let zoneOf = async (
   dir: Dir,
   person: string,
-  now = Date.now(),
+  now: number = Date.now(),
 ): Promise<string | undefined> => {
   let { browser, readings } = await locationOf(dir, person)
   return localZone(placed(readings, now), browser)
@@ -405,7 +417,7 @@ export let zoneOf = async (
 export let locatedItem = async (
   dir: Dir,
   person: string,
-  now = Date.now(),
+  now: number = Date.now(),
   said?: string,
 ): Promise<string> => {
   let { browser, readings } = await locationOf(dir, person)

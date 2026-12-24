@@ -66,8 +66,8 @@ import {
 import { skin } from '@yaks/platform/skins'
 import { invitation } from './referral.ts'
 import { passkeysOf } from '@yaks/platform/passkeys'
-import { friendList, messagesOf } from '@yaks/platform/friend-acts'
-import { friendsOf } from '@yaks/platform/friend-reads'
+import { friendList, messagesOf } from '@yaks/friends/friend-acts'
+import { friendsOf } from '@yaks/friends/friend-reads'
 import {
   admittedRows,
   admittedSpace,

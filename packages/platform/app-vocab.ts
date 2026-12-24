@@ -2,7 +2,10 @@
 import type { VocabDoc } from '@yaks/vocab'
 import { archetypeDoc } from '@yaks/archetype/vocab'
 import { noticesDoc } from './notices-vocab.ts'
-import { appFriendsWords } from './app-friends.ts'
+import appFriendsJson from './vocab/app-friend-access.vocab.json' with {
+  type: 'json',
+}
+export let appFriendsWords: VocabDoc = appFriendsJson as VocabDoc
 import exceptionJson from './vocab/exception.vocab.json' with { type: 'json' }
 import referencedJson from './vocab/referenced.vocab.json' with { type: 'json' }
 import kernelJson from './vocab/kernel.vocab.json' with { type: 'json' }

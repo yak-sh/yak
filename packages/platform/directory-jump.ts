@@ -1,6 +1,6 @@
 /** Search destinations drawn from the directory as the person sees it. @module */
 import type { Destination } from '@yaks/ux/jump'
-import { FRIENDS_TAB, paneAddress } from './friends-pane.ts'
+import { FRIENDS_TAB, paneAddress } from './sidecar-address.ts'
 import { appActions } from './app-actions.ts'
 import {
   type Connections,

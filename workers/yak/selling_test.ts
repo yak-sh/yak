@@ -5,7 +5,7 @@ import { meta } from './speaks.ts'
 // Selling through the platform in memory: the shop example, checkout inputs,
 // a seller's signed events, account removal and the platform fee.
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
-import { friendSide } from '@yaks/platform/friends'
+import { friendSide } from '@yaks/friends/friends'
 import { test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { stub } from '@std/testing/mock'

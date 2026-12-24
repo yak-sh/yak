@@ -56,7 +56,7 @@ import {
   MoreMenu,
 } from '@yaks/ux/context-menu'
 import { type Host, spaceHost } from './host.ts'
-import { FRIENDS_ACCESS } from './app-friends.ts'
+import { FRIENDS_ACCESS } from './app-friend-permissions.ts'
 import { enabling, integrationLogo, managePath } from './routes.ts'
 import { count } from '@yaks/text/money'
 import { aiUse, connectionsFull } from './standing.ts'

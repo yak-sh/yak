@@ -133,7 +133,10 @@ export let facets: Record<string, Specifiers> = {
     vocab: '@yaks/operator/screen-tools-vocab',
     tools: '@yaks/operator/screen-tools',
   },
-  'yak/friends': { vocab: at('friend-tools-vocab'), tools: at('friend-tools') },
+  'yak/friends': {
+    vocab: '@yaks/friends/friend-tools-vocab',
+    tools: '@yaks/friends/friend-tools',
+  },
   'yak/numbers': { vocab: at('number-tools-vocab'), tools: at('number-tools') },
   'yak/operator-tools': {
     vocab: '@yaks/operator/operator-tools-vocab',

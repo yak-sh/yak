@@ -22,7 +22,7 @@ import { kit, stylesheet } from '@yaks/ui'
 import { kitAssets, productSkin } from '@yaks/platform/skin-assets'
 import { translationNote } from '@yaks/platform/edit-note'
 import { CHAT } from './operator-corner.ts'
-import { DOCK, FRIENDS_TAB, friendsTab } from '@yaks/platform/friends-dock-view'
+import { DOCK, FRIENDS_TAB, friendsTab } from '@yaks/friends/friends-dock-view'
 import { INVITE_TAB, inviteTab } from '@yaks/platform/invite-view'
 import { EDIT } from './app-sidecar.ts'
 

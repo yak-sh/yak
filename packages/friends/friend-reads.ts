@@ -1,34 +1,14 @@
 // The directory reads behind an app's friends and their shared whereabouts.
-import {
-  othersOf,
-  seenSides,
-  sidesOf,
-  type Stand,
-  type Standing,
-  standings,
-} from './friends.ts'
+import { type Stand, type Standing, standings } from '@yaks/platform/friends'
 import type { Row } from '@yaks/notify/whereabouts'
-import { logoPath } from './routes.ts'
-import type { SpaceChoice } from './space-pick.ts'
-import type { Directory } from './directory.ts'
-import type { Seat } from './directory-decisions.ts'
-import { nameOf } from './named.ts'
+import { logoPath } from '@yaks/platform/routes'
+import type { SpaceChoice } from '@yaks/platform/space-pick'
+import type { Directory } from '@yaks/platform/directory'
+import type { Seat } from '@yaks/platform/directory-decisions'
+import { nameOf } from '@yaks/platform/named'
 
-// Every friend side `person` is at either end of, and the people at their
-// ends, in one read, as `person` sees them (`seenSides`).
-let sidesRead = async (dir: Directory, person: string) => {
-  let rows = await dir.read(sidesOf(person))
-  let others = othersOf(person, rows)
-  if (!others.length) return rows
-  return seenSides(person, rows, await dir.bots([person, ...others]))
-}
-
-/** Where everyone stands with `person`, unnamed. */
-export let standingsOf = async (
-  dir: Directory,
-  person: string,
-): Promise<Map<string, Stand>> =>
-  standings(person, await sidesRead(dir, person))
+import { sidesRead } from '@yaks/platform/friend-standing'
+export { standingsOf } from '@yaks/platform/friend-standing'
 
 /** Another person, where they stand with the reader, and since when. */
 export type Friend = Stand & { person: string; name: string }

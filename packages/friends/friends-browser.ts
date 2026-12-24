@@ -13,10 +13,10 @@ import { inPage } from '@yaks/ui/in-page'
 import { fragment } from '@yaks/html/dom'
 import type { Client } from '@yaks/client'
 import { leaving, morph, PAGE } from '@yaks/ui/navigate'
-import { ACCOUNT, accountOf, accountWords } from './account-rows.ts'
-import { savesAccount } from './account-browser.ts'
+import { ACCOUNT, accountOf, accountWords } from '@yaks/platform/account-rows'
+import { savesAccount } from '@yaks/platform/account-browser'
 import { type FriendsView, friendsView } from './friends-view.ts'
-import { pageGraph } from './page-graph.ts'
+import { pageGraph } from '@yaks/platform/page-graph'
 
 /** The Friends view. */
 export let VIEW = '[data-view="friends"]'

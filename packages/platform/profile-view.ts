@@ -22,7 +22,7 @@ import { Rows } from '@yaks/ui/Rows'
 import { Select } from '@yaks/ui/Select'
 import { Time } from '@yaks/ui/Time'
 import type { Account, ChatLink, OwnPasskey, SignedIn } from './account-rows.ts'
-import { showing } from './friends-view.ts'
+import { showing } from './person-presence-view.ts'
 import {
   fieldsOf,
   heading,

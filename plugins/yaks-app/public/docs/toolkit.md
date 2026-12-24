@@ -141,6 +141,7 @@ To inspect an app's store, a space owner calls `store_inspect`.
   the door a page’s form is shown and sent at.
 - **@yaks/fp**: Small functions for composition, object copies, lists,
   comparison and waits, with no dependencies.
+- **@yaks/friends**: Friends, presence and conversations on yaks.app.
 - **@yaks/game**: Game rules, browser controls, HUD parts and live rooms over
   values, without a game world.
 - **@yaks/git**: Builds Git trees and commits from a file manifest, stores the

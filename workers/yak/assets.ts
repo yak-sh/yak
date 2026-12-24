@@ -164,9 +164,7 @@ export let ASSETS: Asset[] = [
       let code = await make({
         name: name ? sidecarScript(name) : FEEDBACK_PILL,
         bundle: of(
-          name
-            ? '@yaks/operator/app-sidecar'
-            : '@yaks/platform/feedback-corner',
+          name ? '@yaks/operator/app-sidecar' : '@yaks/friends/feedback-corner',
         ),
       }, signal)
       let { appSidecarLook } = await import('@yaks/operator/app-sidecar-view')
@@ -233,7 +231,7 @@ export let ASSETS: Asset[] = [
   // The Friends page kept current (@yaks/platform/friends-browser).
   {
     name: '_friends.js',
-    bundle: of('@yaks/platform/friends-browser'),
+    bundle: of('@yaks/friends/friends-browser'),
     ...paged,
     named: true,
   },
@@ -248,7 +246,7 @@ export let ASSETS: Asset[] = [
   // Friends over every signed-in page (@yaks/platform/friends-dock-browser).
   {
     name: '_dock.js',
-    bundle: of('@yaks/platform/friends-dock-browser'),
+    bundle: of('@yaks/friends/friends-dock-browser'),
     ...operator,
     named: true,
   },
@@ -256,7 +254,7 @@ export let ASSETS: Asset[] = [
   // (@yaks/platform/friends-pane-browser).
   {
     name: '_friends-pane.js',
-    bundle: of('@yaks/platform/friends-pane-browser'),
+    bundle: of('@yaks/friends/friends-pane-browser'),
     ...operator,
     named: true,
   },

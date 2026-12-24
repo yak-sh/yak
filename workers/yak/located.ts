@@ -15,7 +15,7 @@ import {
   heard,
   note,
   noteConnection,
-} from '@yaks/platform/located'
+} from '@yaks/friends/located'
 import { BROWSER_ZONE } from '@yaks/platform/local-time'
 import type { Env } from './env.ts'
 import { kept } from './whereabouts.ts'

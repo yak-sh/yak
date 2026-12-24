@@ -52,7 +52,7 @@ import {
   type AppsView,
   appsView,
 } from '@yaks/platform/space-apps-view'
-import { type FriendsView, friendsView } from '@yaks/platform/friends-view'
+import { type FriendsView, friendsView } from '@yaks/friends/friends-view'
 import {
   botTabs,
   visitsSearch,

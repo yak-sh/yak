@@ -16,7 +16,7 @@ import {
 } from './serving-data-probe.ts'
 import { servingCopy } from './serving-probe.ts'
 import { grantEid } from '@yaks/platform/app-writes'
-import { friendSide } from '@yaks/platform/friends'
+import { friendSide } from '@yaks/friends/friends'
 import { storeName } from './directory.ts'
 
 let BOB = 'b0000000-0000-4000-8000-0000000000b0'

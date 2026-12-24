@@ -4,14 +4,14 @@ import { parseHTML } from 'linkedom'
 import { client, WriteRefused } from '@yaks/client'
 import type { Bundle } from '@yaks/graph'
 import { loadVocab } from '@yaks/vocab'
-import { graph as fixture } from './page-graph_fixture_test.ts'
-import { bindDock, start, type Typed } from './friends-dock-browser.ts'
-import { DOCK } from './friends-dock-view.ts'
-import { paneAddress } from './friends-pane.ts'
+import { graph as fixture } from '../platform/page-graph_fixture_test.ts'
+import { bindDock, start, type Typed } from '@yaks/friends/friends-dock-browser'
+import { DOCK } from '@yaks/friends/friends-dock-view'
+import { paneAddress } from '@yaks/friends/friends-pane'
 import { LEAVE, PAGE } from '@yaks/ui/navigate'
-import { INVITE_PANE } from './invite-view.ts'
-import { sidecarView } from './sidecar-view.ts'
-import { SIDECAR } from './names.ts'
+import { INVITE_PANE } from '@yaks/platform/invite-view'
+import { sidecarView } from '@yaks/friends/sidecar-view'
+import { SIDECAR } from '@yaks/platform/names'
 import { sidecar } from '@yaks/ux/sidecar'
 import {
   accountWords,
@@ -21,7 +21,7 @@ import {
   FRIENDS,
   messageRows,
   messagesOf,
-} from './account-rows.ts'
+} from '@yaks/platform/account-rows'
 
 let ME = 'person-ada'
 let online = {

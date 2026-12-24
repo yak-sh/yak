@@ -22,8 +22,8 @@ import { draftFrameOf, frameCamera } from '@yaks/platform/draft-frame-browser'
 import { selected } from './operator-page-context.ts'
 import { OMIT, visibleText } from '@yaks/ux/screen'
 import { redacted } from '@yaks/tracker/report'
-import { friendsCorner } from '@yaks/platform/friends-corner'
-import { FRIENDS_TAB } from '@yaks/platform/friends-pane'
+import { friendsCorner } from '@yaks/friends/friends-corner'
+import { FRIENDS_TAB } from '@yaks/friends/friends-pane'
 import type { PageContext } from './operator-panel.ts'
 
 /** The tab that turns edit mode on and off. */

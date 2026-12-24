@@ -21,6 +21,7 @@
     "@yaks/query": "platform",
     "@yaks/render": "platform",
     "@yaks/ui": "platform",
-    "@yaks/game": "platform"
+    "@yaks/game": "platform",
+    "@yaks/friends": "platform"
   }
 }

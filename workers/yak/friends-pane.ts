@@ -3,12 +3,12 @@
 // sign in, framed by the app's hostname and by the platform canvas that
 // may hold the app.
 import { apex, url } from '@yaks/platform/host'
-import { FRIENDS_PANE, paneParent } from '@yaks/platform/friends-pane'
+import { FRIENDS_PANE, paneParent } from '@yaks/friends/friends-pane'
 import {
   FRIENDS_PANE_LAYOUT,
   friendsPaneCss,
   friendsPaneView,
-} from '@yaks/platform/friends-pane-view'
+} from '@yaks/friends/friends-pane-view'
 import { directoryAt } from './directory.ts'
 import type { Env } from './env.ts'
 import { asset } from './sheets.ts'

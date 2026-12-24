@@ -26,7 +26,7 @@ import {
 } from './blockers-view.ts'
 import { createElement as h } from 'react'
 import { sidecar } from '@yaks/ux/sidecar'
-import { sidecarView } from './sidecar-view.ts'
+import { sidecarView } from '@yaks/friends/sidecar-view'
 import { SIDECAR } from './names.ts'
 import { bindBlockers } from './blockers-browser.ts'
 import { connectionsDoc } from '@yaks/connections/vocab'

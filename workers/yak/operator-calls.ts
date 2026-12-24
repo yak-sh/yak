@@ -1686,7 +1686,7 @@ export let calling = async (
   let localZone = ticket.room ? undefined : async () => {
     let [{ kept }, { zoneOf }] = await Promise.all([
       import('./whereabouts.ts'),
-      import('@yaks/platform/located'),
+      import('@yaks/friends/located'),
     ])
     return zoneOf(await kept(env), ticket.person)
   }

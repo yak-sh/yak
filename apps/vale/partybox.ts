@@ -14,7 +14,7 @@ import { split } from './ui/split.ts'
 import { ITEMS } from './items.ts'
 import { SLOT_NAMES, SLOTS } from './arms.ts'
 import type { Member } from './party-state.ts'
-import type { Friend } from '@yaks/platform/friends-at'
+import type { Friend } from '@yaks/friends/friends-at'
 import { head, hint, part, picture } from './tile.ts'
 
 // How a member fares, and what they wear, as far as is known.

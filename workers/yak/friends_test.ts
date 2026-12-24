@@ -9,7 +9,7 @@ import { bindPeople, VIEW } from '@yaks/platform/people-browser'
 import type { Bundle } from '@yaks/graph'
 import { test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
-import { suggestion } from '@yaks/platform/friends'
+import { suggestion } from '@yaks/friends/friends'
 import {
   FRIEND_MESSAGES,
   FRIENDS,
@@ -27,9 +27,9 @@ import {
 } from './probe.ts'
 import { managePath, talkPath } from '@yaks/platform/routes'
 import { REACH, TAB_PERSON } from '@yaks/platform/page-graph'
-import { APP_FRIEND, APP_FRIENDS } from '@yaks/platform/app-friends'
+import { APP_FRIEND, APP_FRIENDS } from '@yaks/friends/app-friends'
 import { DAY, type Day } from '@yaks/platform/updates-day'
-import { paneUrl } from '@yaks/platform/friends-pane'
+import { paneUrl } from '@yaks/friends/friends-pane'
 
 let k = await kernel()
 let [ann, bo, cy, dee, eve, fay] = await Promise.all(
