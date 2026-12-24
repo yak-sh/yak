@@ -38,6 +38,9 @@ export type Observation = {
   dialog: boolean
   image?: string
   file?: Download
+  /** The address the site sent the person back to, which the browser did not
+   * open (Site `returns`): an OAuth sign-in's callback with its code. */
+  returned?: string
 }
 
 export type BrowserNext = 'connection' | 'verify' | 'status' | 'restart'

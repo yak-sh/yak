@@ -29,8 +29,10 @@ import {
   listed,
   readable,
   requestAllowed,
+  returning,
   SignInState,
   Site,
+  written,
 } from './site.ts'
 
 export type ManagedOptions = {
@@ -66,6 +68,8 @@ type Tab = {
   page: Page
   dialog?: Dialog
   navigation?: Promise<unknown>
+  /** Where the site sent the person back to, until an observation says it. */
+  returned?: string
 }
 
 let intercept = (
@@ -75,6 +79,7 @@ let intercept = (
   signingIn: () => boolean,
   submitting: () => boolean,
   own: (url: string) => boolean,
+  returned: (url: string) => void,
 ) =>
 (request: HTTPRequest) => {
   let navigation = request.isNavigationRequest()
@@ -92,7 +97,16 @@ let intercept = (
     )
     return
   }
-  let allow = (!top || signingIn() || readable(site, request.url())) &&
+  if (top && request.method() == 'GET' && returning(site, request.url())) {
+    returned(request.url())
+    // An aborted navigation leaves the page that asked for it showing.
+    void request.abort('aborted').catch((error) =>
+      report('applying a site request policy', error)
+    )
+    return
+  }
+  let allow = (!top || signingIn() || readable(site, request.url()) ||
+    written(site, request.url(), request.method())) &&
     requestAllowed(
       site,
       request.url(),
@@ -165,15 +179,23 @@ let stateOf = async (page: Page, site: Site): Promise<SignInState> => {
   let cookies = await kept(page, site)
   let names = site.signedIn.storage
   if (!names?.length) return { cookies }
-  let storage = await page.evaluate(
-    (keys) =>
-      Object.fromEntries(keys.flatMap((key) => {
-        let value = localStorage.getItem(key)
-        return value && value.length <= 65_536 ? [[key, value]] : []
-      })),
-    names,
-  )
-  return { cookies, storage }
+  // Read through DevTools, since a page can remove its own localStorage.
+  let cdp = await page.createCDPSession()
+  try {
+    let { entries } = await cdp.send('DOMStorage.getDOMStorageItems', {
+      storageId: { securityOrigin: site.origin, isLocalStorage: true },
+    })
+    let storage = Object.fromEntries(
+      entries.flatMap(([key, value]: string[]) =>
+        names.includes(key) && value && value.length <= 65_536
+          ? [[key, value]]
+          : []
+      ),
+    )
+    return { cookies, storage }
+  } finally {
+    await cdp.detach()
+  }
 }
 
 let stateIn = async (page: Page, site: Site, state: SignInState) => {
@@ -429,6 +451,7 @@ let from = async (
               !!site.challenge && at(page, site, site.challenge.path)
             ),
         own,
+        (url) => item.returned = url,
       ),
     )
     await Promise.all([
@@ -449,7 +472,7 @@ let from = async (
     page.on('request', (req) => {
       if (
         req.method() == 'GET' && req.isNavigationRequest() &&
-        req.frame() === page.mainFrame()
+        req.frame() === page.mainFrame() && !returning(site, req.url())
       ) {
         let moving = page.waitForNavigation({
           waitUntil: 'domcontentloaded',
@@ -639,7 +662,15 @@ let from = async (
       encoding: 'base64',
     })
     if (!shown(page.url())) throw new BrowserPaused()
-    return { ...seen, image, tabs: tabsSeen, dialog: false }
+    let { returned } = current
+    current.returned = undefined
+    return {
+      ...seen,
+      image,
+      tabs: tabsSeen,
+      dialog: false,
+      ...returned ? { returned } : {},
+    }
   }
   if (checkpoint?.tabs.length) {
     // A redirect from an expired sign-in is private even during recovery.

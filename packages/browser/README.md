@@ -25,6 +25,21 @@ the page and session cookies that show it is signed in (`*` keeps every secure
 cookie of its host or a parent domain). `requestAllowed` decides each request
 the browser makes.
 
+A site is only read, apart from its sign-in, unless it names more. The policy
+holds while a person has control too:
+
+- `writes` are the requests that change something, `METHOD https://host/path`.
+- `dependencies` are the other origins its pages load from. A WebSocket is held
+  to these hosts alone, by the browser session, and not to `writes`.
+- `frames` are the origins it may show in a frame, such as a captcha's.
+- `returns` are addresses it sends a person back to, such as an OAuth client's
+  callback. The browser doesn't open one; the next observation's `returned` is
+  its full address.
+- A page ending in `?*` opens with any query.
+
+`credentialHosts` lists the hosts the sign-in sends the credential to, which a
+host compares with those the credential may go to.
+
 ```ts
 import { equal, throws } from '@yaks/testing'
 import { listed, requestAllowed, siteOf } from '@yaks/browser/site'
@@ -38,6 +53,14 @@ equal(listed(site, '/orders/17'), true)
 let get = (url: string) => requestAllowed(site, url, 'GET', true, true)
 equal(get('https://shop.example/orders/17'), true)
 equal(get('https://elsewhere.example/orders'), false)
+
+let cancel = 'https://shop.example/api/orders/17/cancel'
+equal(requestAllowed(site, cancel, 'POST', false, false), false)
+let acting = siteOf({
+  ...site,
+  writes: ['POST https://shop.example/api/orders/*/cancel'],
+})
+equal(requestAllowed(acting, cancel, 'POST', false, false), true)
 
 await throws(() => siteOf({ origin: 'http://shop.example' }))
 ```

@@ -15,15 +15,17 @@ import { type Found, type Reach, saying } from './reach.ts'
 import { publishService } from './services.ts'
 
 /** A browser sign-in an owner enrolls on their integration, read as the
- * hosted browser follows it (@yaks/browser `siteOf`): every host it reaches
- * among the integration's, which keeps a username and a password. An empty
+ * hosted browser follows it (@yaks/browser `siteOf`): every host it sends the
+ * credential to among the integration's, which keeps a username and a password. An empty
  * one clears it. */
 let enrolling = async (read: Read, name: string, given: unknown) => {
   if (
     given && typeof given == 'object' && !Array.isArray(given) &&
     !Object.keys(given).length
   ) return null
-  let { siteHosts, siteOf, SiteRefused } = await import('@yaks/browser/site')
+  let { credentialHosts, siteOf, SiteRefused } = await import(
+    '@yaks/browser/site'
+  )
   let site
   try {
     site = siteOf(given)
@@ -34,7 +36,7 @@ let enrolling = async (read: Read, name: string, given: unknown) => {
     throw e
   }
   let i = await known(read, name)
-  let outside = siteHosts(site).filter((host) => !i?.hosts.includes(host))
+  let outside = credentialHosts(site).filter((host) => !i?.hosts.includes(host))
   if (outside.length) {
     throw refuse(
       'arguments',

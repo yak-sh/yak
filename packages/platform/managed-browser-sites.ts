@@ -1,4 +1,4 @@
-import { type Site, siteHosts, siteOf } from '@yaks/browser/site'
+import { credentialHosts, type Site, siteOf } from '@yaks/browser/site'
 import { PILOT_ID, pilotSite } from './managed-browser-pilot.ts'
 
 let ARKIVDIGITAL: Site = {
@@ -49,14 +49,14 @@ export let browserSiteTitle = (name: string, title?: string): string =>
   title || SITES.get(name)?.title || name
 
 /** A site a person enrolled on their integration (@yaks/connections
- * `browser`), where every host it reaches may receive the integration's
- * credential; none where any is outside them. */
+ * `browser`), where every host its sign-in sends the credential to is one
+ * of the integration's; none where any is outside them. */
 export let enrolledSite = (
   integration?: { browser?: unknown; hosts: readonly string[] },
 ): Site | undefined => {
   if (!integration?.browser) return
   let site = siteOf(integration.browser)
-  return siteHosts(site).every((host) => integration.hosts.includes(host))
+  return credentialHosts(site).every((host) => integration.hosts.includes(host))
     ? site
     : undefined
 }

@@ -29,9 +29,11 @@ let approved = (
           !button.matches(
             ':disabled, [formaction], [formmethod], [formtarget]',
           ) &&
-          (login.endpoint
-            ? !root.getAttribute('action') && root.method == 'get'
-            : root.action == submit && root.method == 'post') &&
+          // A scripted form may declare the native POST it replaces, which the
+          // request policy refuses while an endpoint is enrolled.
+          (root.action == submit && root.method == 'post' ||
+            !!login.endpoint && !root.getAttribute('action') &&
+              root.method == 'get') &&
           (!root.target || root.target == '_self'))
       ) return false
       if (!focus) return true

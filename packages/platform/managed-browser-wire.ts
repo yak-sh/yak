@@ -84,7 +84,7 @@ export let command = (data: unknown): Command | undefined => {
     case 'closeTab':
       return { kind }
     case 'navigate':
-      return typed(path, 256) ? { kind, path } : undefined
+      return typed(path, 4_096) ? { kind, path } : undefined
     case 'download':
       return target == null
         ? { kind }

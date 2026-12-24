@@ -421,7 +421,7 @@
         "browser": {
           "$id": "urn:uuid:de3f92dd-5f0c-45de-b24c-f464f434dd59",
           "type": "object",
-          "description": "how the space's hosted browser signs in to the service's website with this integration's username and password (@yaks/browser Site): its origin, the pages a run may open (a * stands for one path segment), its login form's selectors, a challenge step for an emailed or texted code, and what shows it is signed in. Its owner enrolls it with integration_set; its origin and sign-in addresses are among its hosts"
+          "description": "how the space's hosted browser signs in to the service's website with this integration's username and password (@yaks/browser Site): its origin, the pages a run may open (a * stands for one path segment), its login form's selectors, a challenge step for an emailed or texted code, what shows it is signed in, and the writes, other origins, frames and return addresses a run may use. Its owner enrolls it with integration_set; its origin and sign-in addresses are among its hosts"
         },
         "check": {
           "$id": "urn:uuid:d354be3c-48d4-4400-8c1a-177bbb4800d7",

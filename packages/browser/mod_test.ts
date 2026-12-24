@@ -6,7 +6,14 @@ import {
   type Frame,
   type Viewer,
 } from './mod.ts'
-import { requestAllowed, type Site } from './site.ts'
+import {
+  credentialHosts,
+  readable,
+  requestAllowed,
+  returning,
+  type Site,
+  siteOf,
+} from './site.ts'
 
 let site = {
   origin: 'https://test.example',
@@ -106,6 +113,62 @@ test('a scripted sign-in can submit only to its enrolled endpoints while filling
     false,
     false,
   ])
+})
+
+test('a site allows only the writes, frames, queries and returns it names', async () => {
+  let captcha = 'https://captcha.example'
+  let named = siteOf({
+    ...site,
+    dependencies: [captcha],
+    pages: ['/', '/authorize?*', '/login?*'],
+    writes: [
+      'POST https://test.example/api/servers',
+      `POST ${captcha}/check/*`,
+      'POST https://test.example/consent',
+    ],
+    frames: [captcha],
+    returns: ['https://client.example/callback'],
+  })
+  let ask = (url: string, method: string, top = false, navigation = false) =>
+    requestAllowed(named, url, method, top, navigation)
+  let own = 'https://test.example'
+  equal([
+    ask(own + '/api/servers', 'POST'),
+    ask(own + '/api/servers?v=1', 'OPTIONS'),
+    ask(captcha + '/check/7', 'POST'),
+    ask(captcha + '/frame', 'GET', false, true),
+    ask(own + '/consent', 'POST', true, true),
+    ask(own + '/authorize?client_id=7', 'GET', true, true),
+  ], Array(6).fill(true))
+  equal([
+    ask(own + '/api/servers', 'DELETE'),
+    ask(own + '/api/servers/7', 'POST'),
+    ask('https://evil.example/api/servers', 'POST'),
+    ask('https://user@test.example/api/servers', 'POST'),
+    ask('https://evil.example/frame', 'GET', false, true),
+    ask(captcha + '/check/7', 'POST', true, true),
+    ask(own + '/?client_id=7', 'GET', true, true),
+    ask('https://client.example/callback?code=1', 'GET', true, true),
+  ], Array(8).fill(false))
+  equal(
+    ['/authorize?client_id=7', '/login?next=1'].map((p) =>
+      readable(named, own + p)
+    ),
+    [true, false],
+  )
+  equal(
+    [
+      'https://client.example/callback?code=1',
+      'https://client.example/other?code=1',
+      'https://client.example.evil/callback',
+    ].map((url) => returning(named, url)),
+    [true, false, false],
+  )
+  equal(credentialHosts(named), ['test.example'])
+  await throws(() =>
+    siteOf({ ...site, writes: ['POST https://evil.example/api'] })
+  )
+  await throws(() => siteOf({ ...site, writes: ['GET https://test.example/'] }))
 })
 
 let observed = { text: 'Welcome back', targets: [], tabs: [], dialog: false }

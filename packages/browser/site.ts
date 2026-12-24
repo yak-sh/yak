@@ -17,11 +17,20 @@ export type Login = {
  * does not expose credentialed pages as observations or accept agent actions
  * on them. A site without `login` has nothing to sign in to: a run opens on
  * its first page. A page may hold `*` for one path segment of its own:
- * `/orders/*` is each order's page. */
+ * `/orders/*` is each order's page. One ending in `?*` opens with any query. */
 export type Site = {
   origin: string
   dependencies?: readonly string[]
   pages: readonly string[]
+  /** The requests that change something, `METHOD https://host/path` with `*`
+   * for one path segment, sent with any query. A site with none is only read,
+   * but for its sign-in. */
+  writes?: readonly string[]
+  /** The origins a page may show in a frame, such as a captcha's. */
+  frames?: readonly string[]
+  /** Addresses the site sends a person back to, such as an OAuth client's
+   * callback. The browser never opens one: the run answers its full address. */
+  returns?: readonly string[]
   login?: Login
   challenge?: {
     path: string
@@ -101,12 +110,21 @@ export let hostCookie = (site: Site, domain: string): boolean => {
  *   ),
  *   [true, true, false, false],
  * )
+ * let consent = { ...site, pages: ['/authorize?*'] }
+ * assertEquals(listed(consent, '/authorize?client_id=7'), true)
+ * assertEquals(listed(site, '/orders?client_id=7'), false)
  * ``` */
-export let listed = (site: Site, path: string): boolean =>
-  site.pages.some((page) =>
-    page == path ||
-    page.includes('*') && segments(page, path)
-  )
+export let listed = (site: Site, path: string): boolean => {
+  let query = path.indexOf('?')
+  let bare = query < 0 ? path : path.slice(0, query)
+  return site.pages.some((page) => {
+    let any = page.endsWith(QUERY)
+    return (any || query < 0) &&
+      segments(any ? page.slice(0, -QUERY.length) : page, bare)
+  })
+}
+
+let QUERY = '?*'
 
 let segments = (page: string, path: string) => {
   let want = page.split('/'), got = path.split('/')
@@ -128,14 +146,48 @@ export let allowedHosts = (site: Site): string[] => [
   ),
 ]
 
-/** The exact HTTPS origin and path matter even with a hostname guardrail. */
+/** Whether a request is one of the site's writes, or the preflight a browser
+ * sends before one.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let site = { origin: 'https://shop.example', pages: ['/'],
+ *   writes: ['POST https://shop.example/api/orders/*'],
+ *   signedIn: { path: '/', marker: 'nav', cookies: [] } }
+ * let asks = (method: string, path: string) =>
+ *   written(site, 'https://shop.example' + path, method)
+ * assertEquals(asks('POST', '/api/orders/7?draft=1'), true)
+ * assertEquals(asks('DELETE', '/api/orders/7'), false)
+ * assertEquals(asks('POST', '/api/account'), false)
+ * ``` */
+export let written = (site: Site, url: string, method: string): boolean => {
+  let to = URL.parse(url)
+  return !!to && !to.username && !to.password &&
+    (site.writes ?? []).some((write) => {
+      let [verb, address] = write.split(' ')
+      let want = new URL(address)
+      return (method == verb || method == 'OPTIONS') &&
+        to.origin == want.origin && segments(want.pathname, to.pathname)
+    })
+}
+
+/** Whether an address is one the site returns a person to, whatever its
+ * query. */
+export let returning = (site: Site, url: string): boolean => {
+  let to = URL.parse(url)
+  return !!to && !to.username && !to.password &&
+    (site.returns ?? []).includes(to.origin + to.pathname)
+}
+
+/** The path and query of an address on the site's own origin. The exact HTTPS
+ * origin and path matter even with a hostname guardrail. */
 export let destination = (site: Site, url: string): string | undefined => {
   try {
     let to = new URL(url)
     if (
       to.protocol == 'https:' && to.origin == site.origin &&
-      !to.username && !to.password && !to.search && !to.hash
-    ) return to.pathname
+      !to.username && !to.password && !to.hash
+    ) return to.pathname + to.search
   } catch {
     return
   }
@@ -155,13 +207,17 @@ export let requestAllowed = (
       return path != null &&
         ((!!site.login && !site.login.endpoint &&
           path == site.login.submit) ||
-          path == site.challenge?.submit)
+          path == site.challenge?.submit || written(site, url, method))
     }
     return method == 'GET' && path != null &&
       (listed(site, path) || path == site.login?.path ||
         path == site.challenge?.path || path == site.signedIn.path)
   }
-  if (navigation) return false
+  if (navigation) {
+    return method == 'GET' &&
+      (site.frames ?? []).includes(URL.parse(url)?.origin ?? '')
+  }
+  if (written(site, url, method)) return true
   if (submitting) {
     let { endpoint, follow } = site.login ?? {}
     if (url == endpoint && (method == 'POST' || method == 'OPTIONS')) {
@@ -187,9 +243,11 @@ export let requestAllowed = (
 
 export let readable = (site: Site, url: string): boolean => {
   let path = destination(site, url)
+  // A sign-in page stays private whatever its query.
+  let bare = path?.split('?')[0]
   return path != null &&
     (listed(site, path) || path == site.signedIn.path) &&
-    path != site.login?.path && path != site.challenge?.path
+    bare != site.login?.path && bare != site.challenge?.path
 }
 
 /** Why a site given as data cannot be enrolled. */
@@ -215,6 +273,29 @@ let path = (v: unknown, at: string): string => {
     throw new SiteRefused(`${at} is a path beginning with /, not ${p}`)
   }
   return p
+}
+let page = (v: unknown, at: string): string => {
+  let p = said(v, at, 256)
+  return p.endsWith(QUERY)
+    ? path(p.slice(0, -QUERY.length), at) + QUERY
+    : path(p, at)
+}
+let address = (v: unknown, at: string): string => {
+  let u = endpoint(v, at), to = new URL(u)
+  if (to.username || to.password || /[?#]/.test(u)) {
+    throw new SiteRefused(`${at} has no sign-in, query or fragment`)
+  }
+  return to.origin + to.pathname
+}
+let write = (v: unknown, at: string): string => {
+  let [method, to, ...more] = said(v, at).trim().split(/\s+/)
+  if (!/^(POST|PUT|PATCH|DELETE)$/.test(method) || !to || more.length) {
+    throw new SiteRefused(
+      `${at} is POST, PUT, PATCH or DELETE and an https address, such as ` +
+        'POST https://www.example.com/api/orders/*',
+    )
+  }
+  return `${method} ${address(to, at)}`
 }
 let origin = (v: unknown, at: string): string => {
   let o = said(v, at, 256)
@@ -294,14 +375,33 @@ export let siteOf = (data: unknown): Site => {
     }
   })
   let s = record(d.signedIn, 'signedIn')
-  let pages = list(d.pages, 'pages', path)
+  let pages = list(d.pages, 'pages', page)
   if (!pages.length) throw new SiteRefused('pages names at least one page')
+  let own = origin(d.origin, 'origin')
+  let dependencies = maybe(
+    d.dependencies,
+    (v) => list(v, 'dependencies', origin, 20),
+  )
+  let writes = maybe(d.writes, (v) => list(v, 'writes', write))
+  let frames = maybe(d.frames, (v) => list(v, 'frames', origin, 10))
+  let returns = maybe(d.returns, (v) => list(v, 'returns', address, 10))
+  let reached = [own, ...dependencies ?? []]
+  let beyond = [
+    ...(writes ?? []).map((w) => new URL(w.split(' ')[1]).origin),
+    ...frames ?? [],
+  ].find((o) => !reached.includes(o))
+  if (beyond) {
+    throw new SiteRefused(
+      `writes and frames stay on the site's origin and dependencies, and ${beyond} is neither`,
+    )
+  }
   return {
-    origin: origin(d.origin, 'origin'),
-    ...d.dependencies == null
-      ? {}
-      : { dependencies: list(d.dependencies, 'dependencies', origin, 10) },
+    origin: own,
+    ...dependencies ? { dependencies } : {},
     pages,
+    ...writes ? { writes } : {},
+    ...frames ? { frames } : {},
+    ...returns ? { returns } : {},
     ...login ? { login } : {},
     ...challenge ? { challenge } : {},
     signedIn: {
@@ -327,10 +427,12 @@ let endpoint = (v: unknown, at: string): string => {
   return u
 }
 
-/** Every host a site reaches: its own, its dependencies' and its sign-in's. */
-export let siteHosts = (site: Site): string[] => [
+/** The hosts a site's sign-in sends the credential to: its own and its
+ * sign-in endpoints'. The other hosts its pages load from are its
+ * dependencies, which the driver never types a credential into. */
+export let credentialHosts = (site: Site): string[] => [
   ...new Set([
-    ...allowedHosts(site),
+    new URL(site.origin).hostname,
     ...[site.login?.endpoint, site.login?.follow?.url].flatMap((u) =>
       u ? [new URL(u).hostname] : []
     ),

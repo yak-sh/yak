@@ -399,6 +399,10 @@ export let runs = (_host: unknown, { reach }: { reach: Lent }): Runs => ({
       ? `Under human control. ${advice.status.text}`
       : state.mode == 'signing-in'
       ? `Signing in. ${advice.status.text}`
+      : typeof state.returned == 'string'
+      ? `The website sent the person back to ${state.returned}. The browser did not open it.\n\n${
+        state.text ?? ''
+      }`
       : typeof state.text == 'string' && state.text
       ? state.text
       : `Browser: ${state.mode}.`
