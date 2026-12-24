@@ -272,11 +272,12 @@ test('a villager is told the jobs on the board, and no longer once one is taken'
     let rows = p.folk.to('Any work?')?.(line) ?? []
     return String(comp(rows.at(-1), 'sending').instructions)
   }
-  let pinned = `a job from ${GIVERS.find((g) => g.id == 'pip')!.name}, Bring 3`
+  let pip = GIVERS.find((g) => g.id == 'pip')!.name
+  let pinned = new RegExp(`a job from ${pip}, Bring 3 .*handed in to ${pip}`)
   try {
-    await until(() => told().includes(pinned), { label: 'on the board' })
+    await until(() => pinned.test(told()), { label: 'on the board' })
     p.deal.agree('pip', job)
-    await until(() => !told().includes(pinned), { label: 'off the board' })
+    await until(() => !pinned.test(told()), { label: 'off the board' })
   } finally {
     p.close()
   }

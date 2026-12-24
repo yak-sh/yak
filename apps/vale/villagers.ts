@@ -404,7 +404,8 @@ let work = (land: string, on: Pinned[]): string[] => [
   `On the notice board of ${land} for this hero now: ${
     on.map((n) =>
       n.job
-        ? `a job from ${n.from}, ${n.says} for ${n.gives}`
+        ? `a job from ${n.from}, ${n.says} for ${n.gives}, handed in to ` +
+          `${n.from}, who gives the reward`
         : `"${n.title}", asked by ${n.from}`
     ).join('; ') || 'nothing'
   }.`,
