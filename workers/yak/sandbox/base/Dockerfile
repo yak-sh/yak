@@ -229,4 +229,8 @@ fi
 exec /container-server/sandbox "$@"
 ENTRYPOINT
 SETUP
+# A GitHub transfer that carries nothing for 30 seconds fails: git by itself
+# waits for as long as the connection stays open.
+RUN git config --system http.https://github.com/.lowSpeedLimit 1 \
+ && git config --system http.https://github.com/.lowSpeedTime 30
 ENTRYPOINT ["/usr/local/bin/yak-sandbox"]
