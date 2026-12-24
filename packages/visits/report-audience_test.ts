@@ -1,7 +1,7 @@
 import { equal, test } from '@yaks/testing'
 import { door } from '@yaks/tracker/report'
 import { reportAudience } from '@yaks/platform/report-audience'
-import { CHECK } from '@yaks/platform/bots'
+import { CHECK } from '@yaks/browser/checking'
 import { GRANT } from '@yaks/platform/routes'
 import { classed } from './visitor.ts'
 

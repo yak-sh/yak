@@ -3,7 +3,7 @@
 // in this Worker's script: every isolate compiles that, a page view's included.
 import { type Clock, sleep, system } from '@yaks/fp'
 import { CallError } from '@yaks/tools/errors'
-import type { Fetcher } from './door.ts'
+import type { Bound as Fetcher } from '@yaks/workerd/fetch'
 import { type Bucket, patient } from '@yaks/blob/object'
 import { background, caught } from '@yaks/workerd/defects'
 import type { Checked } from './preview-audit.ts'
@@ -20,7 +20,7 @@ import {
   type Reply,
   type Result,
   type Visit,
-} from './browser-visit.ts'
+} from './visit.ts'
 
 import {
   BROWSE_ID,
@@ -31,7 +31,7 @@ import {
   packet,
   PROGRESS,
   WIRE,
-} from './browser-wire.ts'
+} from './visit-wire.ts'
 
 type Env = { BROWSER?: Fetcher; CLOCK?: Clock; BLOBS: Pick<Bucket, 'put'> }
 

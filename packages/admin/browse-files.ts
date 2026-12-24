@@ -7,8 +7,8 @@ import {
   type MockupFile,
   mockupPath,
   mockupTooLarge,
-} from '@yaks/platform/browser-mockup'
-import { HTML_BYTES, streamed } from '@yaks/platform/browser-wire'
+} from '@yaks/browser/mockup'
+import { HTML_BYTES, streamed } from '@yaks/browser/visit-wire'
 import { CallError } from '@yaks/tools/errors'
 import type { BrowseFile } from './api.ts'
 

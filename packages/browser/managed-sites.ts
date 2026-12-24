@@ -1,5 +1,5 @@
 import { credentialHosts, type Site, siteOf } from '@yaks/browser/site'
-import { PILOT_ID, pilotSite } from './managed-browser-pilot.ts'
+import { PILOT_ID, pilotSite } from './managed-pilot.ts'
 
 let ARKIVDIGITAL: Site = {
   origin: 'https://app.arkivdigital.se',

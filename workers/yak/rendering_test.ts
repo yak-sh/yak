@@ -33,10 +33,10 @@ import {
   type Session,
   STEP,
   type Step,
-} from '@yaks/platform/browser-visit'
-import { render, seen } from '@yaks/platform/browser-render'
-import { actions } from '@yaks/platform/browser-testing'
-import { type Audit, report } from '@yaks/platform/preview-audit'
+} from '@yaks/browser/visit'
+import { render, seen } from '@yaks/browser/render'
+import { actions } from '@yaks/browser/testing'
+import { type Audit, report } from '@yaks/browser/preview-audit'
 import { within } from '@yaks/workerd/defects'
 import type { Bundle } from '@yaks/graph'
 import { parseHTML } from 'linkedom'
@@ -84,7 +84,7 @@ let devtools = (
   }
   return cdp
 }
-// A page that reaches past a phone's window, as @yaks/platform/preview-fit
+// A page that reaches past a phone's window, as @yaks/browser/preview-fit
 // measures it.
 let WIDE = { page: 470, window: 390, past: ['div.today (470 px)'] }
 let axe = (expression: string) =>

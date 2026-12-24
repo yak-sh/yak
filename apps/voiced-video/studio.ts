@@ -12,7 +12,7 @@
 //
 //   deno run -A apps/voiced-video/studio.ts jeff/voiced-video [--once]
 
-import { frameAt } from '@yaks/platform/browser-visit'
+import { frameAt } from '@yaks/browser/visit'
 
 type Row = Record<string, Record<string, unknown>> & { entity: { eid: string } }
 type Comp = Record<string, unknown>

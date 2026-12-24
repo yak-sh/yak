@@ -86,7 +86,7 @@ import {
   spaceDoor,
   timedOut,
 } from '@yaks/platform/routes'
-import { BROWSE_ID, relayBrowseBody, WIRE } from '@yaks/platform/browser-wire'
+import { BROWSE_ID, relayBrowseBody, WIRE } from '@yaks/browser/visit-wire'
 import { type Clock, within } from '@yaks/fp'
 import { VERSION } from '@yaks/workerd/worker'
 import {

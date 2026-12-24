@@ -15,10 +15,10 @@ import {
   PREVIEW_STEPS,
   PREVIEW_WAIT,
   type Visit,
-} from '@yaks/platform/browser-visit'
-import { FIT } from '@yaks/platform/preview-fit'
-import { checking } from '@yaks/platform/bots'
-import { actions } from '@yaks/platform/browser-testing'
+} from '@yaks/browser/visit'
+import { FIT } from '@yaks/browser/preview-fit'
+import { checking } from '@yaks/browser/checking'
+import { actions } from '@yaks/browser/testing'
 import { connector, fresh, type Kernel, seed } from './probe.ts'
 import { verify } from '@yaks/identity/token'
 
@@ -265,7 +265,7 @@ test('a page drawing its own controls is told the kit parts that draw them, at r
   assertStringIncludes(String((await opened('open')).text), kit)
 })
 
-// Which scroll is over budget, and what it files, is browser-scroll.ts
+// Which scroll is over budget, and what it files, is @yaks/browser/scroll
 // `slowScroll`'s (browser-scroll_test.ts); here, that the check files it.
 test('the released page check files an over-budget scroll', async () => {
   let bugs = () =>

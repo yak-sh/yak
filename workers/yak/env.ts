@@ -368,7 +368,7 @@ export type Env = AdSettings & AiBindings & {
   // machine whose space asks for it.
   CODER?: Sandboxes
   // yak-browser, which renders a draft for app_preview in Cloudflare's
-  // browser (@yaks/platform/browser-render), including under local dev. Absent in a test run and
+  // browser (@yaks/browser/render), including under local dev. Absent in a test run and
   // the workerd probes.
   BROWSER?: Fetcher
   // yak-browser's `Session`: Cloudflare's browser as it is, lent to a script

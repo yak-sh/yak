@@ -1,7 +1,7 @@
 import { mimeOf } from '@yaks/blob'
 import { holding } from '@yaks/blob/stream'
 import { CallError } from '@yaks/tools/errors'
-import type { Page } from './browser-visit.ts'
+import type { Page } from './visit.ts'
 
 export let MOCKUP_ORIGIN = 'https://browse-mockup.invalid'
 export let MOCKUP_BYTES = 32 * 1024 * 1024
@@ -10,7 +10,7 @@ export let MOCKUP_FILES = 2048
 export type MockupFile = { path: string; size: number }
 export type MockupAssets = Map<string, Uint8Array>
 
-export let assetPath = (path: string) =>
+export let assetPath = (path: string): boolean =>
   path.startsWith('/') &&
   path.slice(1).split('/').every((part) =>
     part && !part.startsWith('.') && !/[\\\0]/.test(part)
@@ -33,7 +33,7 @@ export let mockupPath = (address: string): string | null => {
   }
 }
 
-export let mockupTooLarge = () =>
+export let mockupTooLarge = (): CallError =>
   new CallError(
     'mockup_too_large',
     `A mockup directory must fit in ${
@@ -84,7 +84,7 @@ export let serveMockup = (
   page: Page,
   files: MockupAssets,
   error: (e: unknown) => void,
-) => {
+): Promise<unknown> => {
   page.on('request', (asked) => {
     let address = asked.url()
     let went

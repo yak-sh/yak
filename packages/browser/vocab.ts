@@ -1,5 +1,5 @@
 import type { VocabDoc } from '@yaks/vocab'
-import browsers from './vocab/managed-browser-tools.vocab.json' with {
+import browsers from './vocab.json' with {
   type: 'json',
 }
 

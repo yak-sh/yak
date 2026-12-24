@@ -1,8 +1,8 @@
 import { memoryBucket } from '@yaks/blob/memory'
 import { clock, equal, test } from '@yaks/testing'
 import { within } from '@yaks/workerd/defects'
-import { browseStream, keptKey } from './browser-render.ts'
-import { streamBrowse } from './browser-stream.ts'
+import { browseStream, keptKey } from './render.ts'
+import { streamBrowse } from './stream.ts'
 
 test('a browse reply is kept when the bucket fails at first', async () => {
   let time = clock()

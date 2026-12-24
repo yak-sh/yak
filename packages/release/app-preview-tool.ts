@@ -4,8 +4,8 @@
 import { kitSaid } from '@yaks/connector/kit-advice'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { background, caught, defect } from '@yaks/workerd/defects'
-import { report } from '@yaks/platform/preview-audit'
-import { fitted } from '@yaks/platform/preview-fit'
+import { report } from '@yaks/browser/preview-audit'
+import { fitted } from '@yaks/browser/preview-fit'
 import { BROWSED, WAITED } from '@yaks/platform/stages'
 import { firstPreview, toolDraft } from './draft-choice.ts'
 import { mode, reads, writes } from '@yaks/member'
@@ -34,7 +34,7 @@ import {
   type Step,
   type View,
   type Visit,
-} from '@yaks/platform/browser-visit'
+} from '@yaks/browser/visit'
 import { browserDollars } from '@yaks/billing/meter'
 import { waiting } from '@yaks/workerd/waits'
 import { apart } from '@yaks/workerd/hops'
@@ -42,7 +42,7 @@ import type { Comp } from '@yaks/graph'
 import type { Answer, AppWork } from './app-tools.ts'
 import type { Releasing } from './app-release.ts'
 import { blobPrefix } from '@yaks/platform/blob-prefix'
-import type { render as renders } from '@yaks/platform/browser-render'
+import type { render as renders } from '@yaks/browser/render'
 import type { Directory } from '@yaks/directory/directory'
 
 /** What a host lends the preview tool beside its drafts and releases. */
@@ -277,7 +277,7 @@ let oddSaid = (odd: Odd[]) =>
     : "A cold reader, shown only the words the app's pages show, found no line of this page odd.\n"
 
 // A page as yak-browser rendered it, held on the space's budget for the most
-// browser time a load and its check can take (@yaks/platform/browser-visit;
+// browser time a load and its check can take (@yaks/browser/visit;
 // a page that draws WebGL is visited again, charged past the hold),
 // refused there in the directory's own transaction, and charged
 // the time it took, failing or not (model-spend.ts `onHold`). Opening a page
@@ -293,7 +293,7 @@ let rendering = async (
   beside?: Reads,
 ) => {
   ctx.doing?.('the browser is opening and checking the page')
-  let { render } = await import('@yaks/platform/browser-render')
+  let { render } = await import('@yaks/browser/render')
   // The budget's hold before the browser and its settlement after, each a
   // directory write, are stages of their own beside it.
   let holding = ctx.clock?.since()

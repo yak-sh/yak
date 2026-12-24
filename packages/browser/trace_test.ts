@@ -1,6 +1,6 @@
 import { assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
-import { tasks, type TraceEvent } from './browser-trace.ts'
+import { tasks, type TraceEvent } from './trace.ts'
 
 // A main thread's events, each [name, start ms, length ms, url?].
 let thread = (...said: [string, number, number, string?][]): TraceEvent[] => [

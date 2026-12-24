@@ -661,7 +661,7 @@ equal(Object.keys(doc.$defs ?? {}), ['recipe'])
 throws(() => manifest('[]'), 'vocab.json is an object')
 ```
 
-## Edge gateway, drawing and browser rendering
+## Edge gateway and drawing
 
 Each runs in a small Worker of its own, whose entry in workers/yak only hands it
 the runtime's bindings and compiled WebAssembly.
@@ -689,9 +689,6 @@ the runtime's bindings and compiled WebAssembly.
 - `./compiler-shelf`: `shelf(sql)` keeps what the compiler's container fetched
   and built in a Durable Object's SQLite, and `shelving(keeper)` is the door the
   container reaches it by.
-- `./browser-render`: `render`, `seen` and `browseStream` ask the browser Worker
-  behind the `BROWSER` binding for a page (`./browser-visit` is that Worker's
-  side). `./browser-testing` has the page actions a test's fake browser needs.
 
 ## Site pages and serving
 
@@ -742,10 +739,10 @@ that draws them and a `-browser` module that runs it in the browser.
 - Releases, drafts and routing: `file-root`, `bucket`, `release-files`,
   `release-record`, `written`, `app-bindings`, `app-birth`, `ship`, `raster`,
   `release-index`, `release-seed`, `release-reads`, `asset-bytes`,
-  `fingerprint`, `preview-audit`, `preview-fit`, `draft-choice`, `app-release`,
-  `draft-files`, `draft-merge`, `copy-files`, `declaration`, `manifest-words`,
-  `store-words`, `draft-frame`, `directory-copy`, `route-memory`, `reseed`,
-  `store-merge`, `parts`, `object-hosts`, `directory-route`.
+  `fingerprint`, `draft-choice`, `app-release`, `draft-files`, `draft-merge`,
+  `copy-files`, `declaration`, `manifest-words`, `store-words`, `draft-frame`,
+  `directory-copy`, `route-memory`, `reseed`, `store-merge`, `parts`,
+  `object-hosts`, `directory-route`.
 - Files and media: `blob-routes`, `blob-images`, `blob-posters`,
   `poster-backfill`, `stream-posters`, `face-input`, `uploads`, `upload-erase`,
   `connector-upload`, `reference-read`. Document OCR is in
@@ -755,9 +752,6 @@ that draws them and a `-browser` module that runs it in the browser.
   `app-recovery`, `app-referral`, `app-transfer`, `app-tile`, `app-link`,
   `app-starter`, `passes`, `toolkit`, `platform-credentials`,
   `provider-credits`.
-- Managed browser: `managed-browser`, `managed-browser-wire`,
-  `managed-browser-pilot`, `managed-browser-sites`, `browser-visit`,
-  `browser-viewer`, `browser-mockup`, `browser-wire`.
 - Requests and visitors: `bots`, `local-time`, `located`, `report-audience`,
   `interaction`, `interaction-browser`, `interaction-report`, `query-refusal`,
   `write-owner`, `eid-keeper`.
@@ -836,96 +830,6 @@ let answer = await searchResponse(new URLSearchParams({ source: 'pages' }), {
 })
 ok(answer.ok)
 equal((await answer.json())[0].href, '/docs')
-```
-
-### Managed browser
-
-`managedBrowser` (`./managed-browser`) runs one hosted browser for an agent's
-conversation. Its host lends it the browser, storage, the person's access and
-the spend ledger. It reserves spend a minute at a time, closes after five idle
-minutes and bills the time used. `./managed-browser-wire` validates what a page
-or an agent sends it. Here the browser and the ledger are stand-ins:
-
-```ts
-import { managedBrowser } from '@yaks/platform/managed-browser'
-import { extensionSite } from '@yaks/platform/managed-browser-sites'
-import { command, type Usage } from '@yaks/platform/managed-browser-wire'
-import type { Driver } from '@yaks/browser'
-import { clock, equal } from '@yaks/testing'
-
-equal(command({ kind: 'click', target: 3 }), { kind: 'click', target: 3 })
-equal(command({ kind: 'click', target: 'menu' }), undefined)
-
-let time = clock()
-let kept = new Map<string, unknown>()
-let spent: Usage[] = []
-let done = () => Promise.resolve()
-let driver: Driver = {
-  act: () =>
-    Promise.resolve({ text: 'Ready', targets: [], tabs: [], dialog: false }),
-  signIn: () => Promise.resolve('signed-in'),
-  verify: () => Promise.resolve('signed-in'),
-  restore: () => Promise.resolve(false),
-  clean: () => Promise.resolve(undefined),
-  input: done,
-  watch: () => Promise.resolve(done),
-  close: done,
-}
-let browser = managedBrowser({
-  time,
-  hold: () => {},
-  storage: {
-    get: <T>(key: string) => Promise.resolve(kept.get(key) as T | undefined),
-    put: (key, value) => {
-      kept.set(key, structuredClone(value))
-      return done()
-    },
-    delete: (key) => Promise.resolve(kept.delete(key)),
-    setAlarm: done,
-    deleteAlarm: done,
-  },
-  allows: () => Promise.resolve(true),
-  credential: () => Promise.resolve(undefined),
-  remembered: () => Promise.resolve(undefined),
-  remember: () => Promise.resolve(undefined),
-  forget: done,
-  reserve: done,
-  settle: () => Promise.resolve(true),
-  finish: (_, usage) => {
-    spent.push(usage)
-    return done()
-  },
-  checkpoint: () => Promise.resolve(undefined),
-  saveCheckpoint: done,
-  open: async (_, { opened }) => {
-    await opened?.('remote-1', time.now())
-    return driver
-  },
-  release: done,
-  viewer: () => {
-    throw new Error('nobody watches this run')
-  },
-  report: (_, stage, error) => {
-    throw new Error(stage, { cause: error })
-  },
-})
-
-let lease = {
-  id: 'run-1',
-  connection: 'c1',
-  revision: 'r1',
-  call: 'call-1',
-  person: 'p1',
-  space: 's1',
-  agent: 'a1',
-  conversation: 'talk-1',
-}
-await browser.start(lease, extensionSite('example.com'), false)
-let seen = await browser.act(lease, 'run-1', { kind: 'observe' })
-equal(seen.text, 'Ready')
-await time.advance(15_000)
-await browser.act(lease, 'run-1', { kind: 'close' })
-equal(spent[0].browserMs, 15_000)
 ```
 
 ## Limits

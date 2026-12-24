@@ -1,7 +1,7 @@
 import { lentStore } from './machine.ts'
 import { gitLoan } from '@yaks/directory/directory-git'
 import { connectorPath } from '@yaks/connector/listings'
-import { MANAGED_BROWSER } from '@yaks/platform/managed-browser-wire'
+import { MANAGED_BROWSER } from '@yaks/browser/managed-wire'
 import { AGENT_APPROVAL } from '@yaks/connector/agent-token'
 import { toolsOf } from './declaration.ts'
 import { CONTRACTS } from '@yaks/selling/support-contract'

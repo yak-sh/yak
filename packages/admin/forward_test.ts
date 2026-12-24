@@ -6,7 +6,7 @@ import {
   readAsk,
   streamed,
   WIRE,
-} from '@yaks/platform/browser-wire'
+} from '@yaks/browser/visit-wire'
 import { account } from './account.ts'
 import { equal, test } from '@yaks/testing'
 import { forward, FORWARDED, forwarded } from './forward.ts'

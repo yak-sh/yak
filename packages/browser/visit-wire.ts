@@ -11,7 +11,7 @@ export let BROWSE_IDLE = 4 * BROWSE_BEAT
 export let HTML_LIMIT = 4_000_000
 export let HTML_BYTES = HTML_LIMIT * 3
 
-export let browsePage = (url: string) => {
+export let browsePage = (url: string): string => {
   if (!URL.canParse(url)) return '(invalid address)'
   let { origin, pathname } = new URL(url)
   let path = pathname.replace(/\/(?:~[^/]+|_preview\/[^/]+).*$/, '/<preview>')
@@ -32,7 +32,7 @@ export let header = (head: object, size = 0): Uint8Array<ArrayBuffer> => {
 }
 
 // A string past `most` characters, cut to them with a note of what is left.
-export let clip = (text: string, most: number) =>
+export let clip = (text: string, most: number): string =>
   text.length > most
     ? `${text.slice(0, most)}… ${text.length - most} characters left out`
     : text

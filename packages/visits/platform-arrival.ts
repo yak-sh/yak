@@ -24,7 +24,7 @@
 import type { Arrived, Door } from '@yaks/platform/directory-row'
 import { classed, isPerson } from './visitor.ts'
 import { lookingAhead } from '@yaks/ui/ahead'
-import { CHECK } from '@yaks/platform/bots'
+import { CHECK } from '@yaks/browser/checking'
 import { shown, VARIANTS } from '@yaks/platform/variant'
 import { cookieValue } from '@yaks/platform/cookie'
 import {
@@ -263,7 +263,7 @@ export let campaign = (came: Came | null): string => {
 }
 
 /** Whether an arrival is an agent's check of a live page: its link names the
- * fleet's checks as its source (@yaks/platform/bots `CHECK`), whatever
+ * fleet's checks as its source (@yaks/browser/checking `CHECK`), whatever
  * browser, or script saying it is one, took it.
  *
  * ```ts

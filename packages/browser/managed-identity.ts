@@ -1,9 +1,8 @@
 // The ids a managed browser run is kept under, each derived from who runs it.
 import type { Site } from '@yaks/browser/site'
 import { identityEid } from '@yaks/graph'
-import { apex, type Host } from './host.ts'
-import { EXTENSION_ID, extensionSite } from './managed-browser-sites.ts'
-import type { Lease } from './managed-browser-wire.ts'
+import { EXTENSION_ID, extensionSite } from './managed-sites.ts'
+import type { Lease } from './managed-wire.ts'
 
 type Member = Pick<Lease, 'space' | 'person'>
 
@@ -20,7 +19,7 @@ export let browserRevision = (connection: string, who: Member): string =>
 export let extensionRun = (who: Member): string =>
   identityEid('browser_extension', [who.space, who.person])
 
-export let extensionLogin = (env: Host, who: Member): {
+export let extensionLogin = (apex: string, who: Member): {
   connection: string
   row: undefined
   site: Site
@@ -28,6 +27,6 @@ export let extensionLogin = (env: Host, who: Member): {
 } => ({
   connection: extensionRun(who),
   row: undefined,
-  site: extensionSite(apex(env)),
+  site: extensionSite(apex),
   name: EXTENSION_ID,
 })

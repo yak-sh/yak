@@ -2,7 +2,9 @@
 
 `@yaks/browser` controls an isolated browser through a narrow action interface,
 under a policy for one website. The host supplies the browser, the credentials
-and a clock.
+and a clock. It also visits a page and answers what it showed
+([Visits](#visits)) and runs a browser signed in for a space
+([Managed browser](#managed-browser)).
 
 ## Terms
 
@@ -198,6 +200,121 @@ Space Settings lists registered machines and their browser capability. The same
 `browser_start` and `browser_act` tools use the registered backend and the same
 vault sign-in, site policy and private takeover. Machine runs use the guest's
 resources without drawing on the space's browser budget.
+
+## Visits
+
+A visit is one page opened in a hosted browser, its steps run and what it showed
+answered: what `app_preview` renders a draft with and what an agent checks a
+live page with.
+
+- `./render`: `render`, `seen` and `browseStream` ask the browser Worker behind
+  the `BROWSER` binding for a page. `./visit` is that Worker's side, and what a
+  visit and its steps are.
+- `./visit-wire` frames a visit's answer between the two, `./mockup` serves a
+  directory of files as the page under check, and `./testing` has the page
+  actions a test's fake browser needs.
+- `./preview-audit` checks the page's accessibility with the axe-core bundle the
+  Worker lends, and `./preview-fit` whether it fits its window.
+- `./checking` tags the address an agent's check opens (`checking`), so what the
+  page reports counts apart from a person's visit.
+- `./price`: what a browser kept open costs.
+
+## Managed browser
+
+`managedBrowser` (`./managed-browser`) runs one hosted browser for an agent's
+conversation. Its host lends it the browser, storage, the person's access and
+the spend ledger. It reserves spend a minute at a time, closes after five idle
+minutes and bills the time used. `./managed-wire` validates what a page or an
+agent sends it. Here the browser and the ledger are stand-ins:
+
+```ts
+import { managedBrowser } from '@yaks/browser/managed'
+import { extensionSite } from '@yaks/browser/managed-sites'
+import { command, type Usage } from '@yaks/browser/managed-wire'
+import type { Driver } from '@yaks/browser'
+import { clock, equal } from '@yaks/testing'
+
+equal(command({ kind: 'click', target: 3 }), { kind: 'click', target: 3 })
+equal(command({ kind: 'click', target: 'menu' }), undefined)
+
+let time = clock()
+let kept = new Map<string, unknown>()
+let spent: Usage[] = []
+let done = () => Promise.resolve()
+let driver: Driver = {
+  act: () =>
+    Promise.resolve({ text: 'Ready', targets: [], tabs: [], dialog: false }),
+  signIn: () => Promise.resolve('signed-in'),
+  verify: () => Promise.resolve('signed-in'),
+  restore: () => Promise.resolve(false),
+  clean: () => Promise.resolve(undefined),
+  input: done,
+  watch: () => Promise.resolve(done),
+  close: done,
+}
+let browser = managedBrowser({
+  time,
+  hold: () => {},
+  storage: {
+    get: <T>(key: string) => Promise.resolve(kept.get(key) as T | undefined),
+    put: (key, value) => {
+      kept.set(key, structuredClone(value))
+      return done()
+    },
+    delete: (key) => Promise.resolve(kept.delete(key)),
+    setAlarm: done,
+    deleteAlarm: done,
+  },
+  allows: () => Promise.resolve(true),
+  credential: () => Promise.resolve(undefined),
+  remembered: () => Promise.resolve(undefined),
+  remember: () => Promise.resolve(undefined),
+  forget: done,
+  reserve: done,
+  settle: () => Promise.resolve(true),
+  finish: (_, usage) => {
+    spent.push(usage)
+    return done()
+  },
+  checkpoint: () => Promise.resolve(undefined),
+  saveCheckpoint: done,
+  open: async (_, { opened }) => {
+    await opened?.('remote-1', time.now())
+    return driver
+  },
+  release: done,
+  viewer: () => {
+    throw new Error('nobody watches this run')
+  },
+  report: (_, stage, error) => {
+    throw new Error(stage, { cause: error })
+  },
+})
+
+let lease = {
+  id: 'run-1',
+  connection: 'c1',
+  revision: 'r1',
+  call: 'call-1',
+  person: 'p1',
+  space: 's1',
+  agent: 'a1',
+  conversation: 'talk-1',
+}
+await browser.start(lease, extensionSite('example.com'), false)
+let seen = await browser.act(lease, 'run-1', { kind: 'observe' })
+equal(seen.text, 'Ready')
+await time.advance(15_000)
+await browser.act(lease, 'run-1', { kind: 'close' })
+equal(spent[0].browserMs, 15_000)
+```
+
+`./tools` and `./vocab` are the `browser_*` tools that open and drive a run
+signed in for a space. The host lends them one caller's `Browsing`: the space's
+enrolled connections and pages, its sign-ins, its browsers and where a download
+is kept. `./managed-sites` and `./managed-pilot` say which sites a run may sign
+in to, `./managed-identity` the ids a run is kept under, and `./viewer` mounts a
+person's view of a run.
 
 ## Limits
 

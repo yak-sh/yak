@@ -109,8 +109,8 @@ grouped approximately by function, **not** by dependency order.
   address's parts, and `./graph`'s rule that matches a sign-up to them or adds a
   guest and their relatives.
 
-- **[@yaks/browser](./browser)** runs guarded browser sessions and hands control
-  between an agent and a person.
+- **[@yaks/browser](./browser)** visits a page and answers what it showed, runs
+  guarded browser sessions, and hands control between an agent and a person.
 
 - **[@yaks/code-mode](./code-mode)** — Typed tool objects from a scoped registry
   and bounded short JS/TS executions through an isolated evaluator.

@@ -11,9 +11,6 @@ import type { Space } from './directory-types.ts'
 
 export let monthOf = (at: Date): string => at.toISOString().slice(0, 7)
 
-/** What Browser Rendering charges for a browser kept open `ms`. */
-export let browserDollars = (ms: number): number => ms / 1000 * 0.09 / 3600
-
 /** How long a model call can run in the isolate that asked it: a hold still
  * open past it outlived its caller, and the hourly sweep releases it
  * (model-spend.ts `expired`). */

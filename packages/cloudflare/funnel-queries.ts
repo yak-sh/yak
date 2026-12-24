@@ -92,7 +92,7 @@ let doubted = (sorted: string) =>
   ))
 
 // Who took a step: the client it was written with, or `test` for one whose
-// arrival names an agent's check as its source (@yaks/platform/bots `CHECK`),
+// arrival names an agent's check as its source (@yaks/browser/checking `CHECK`),
 // though a browser, or a script saying it is one, took it, and for one in
 // MISCOUNTED. A person's step is one a browser took, or one taken away from
 // any request; a crawler's, an agent's or a test account's is counted apart

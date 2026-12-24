@@ -17,8 +17,8 @@ import {
   type Principal,
   type Usage,
   viewerMessage,
-} from './managed-browser-wire.ts'
-import { browserDollars } from './spending.ts'
+} from './managed-wire.ts'
+import { browserDollars } from './price.ts'
 
 export let BROWSER_INCREMENT: number = 60_000
 export let BROWSER_IDLE: number = 5 * 60_000

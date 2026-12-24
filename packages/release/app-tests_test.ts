@@ -3,7 +3,7 @@ import { ENTRY, failedSaid, ranSaid, runSuite } from './app-tests.ts'
 
 test('a failed suite compile reports one cause and keeps all diagnostics for app_test', async () => {
   let files = ['a_test.ts', 'b_test.ts']
-  let imports = ['@yaks/platform/browser-visit', '@yaks/testing']
+  let imports = ['@yaks/browser/visit', '@yaks/testing']
   let errors = imports.map((name) =>
     `${ENTRY} imports ${name}, which is unavailable to apps.`
   )
@@ -27,7 +27,7 @@ test('a failed suite compile reports one cause and keeps all diagnostics for app
   equal(dropped, files.length)
   equal([run.passed, run.failed], [0, 1])
   let report = failedSaid(run)
-  match(report, /could not compile.*@yaks\/platform\/browser-visit/)
+  match(report, /could not compile.*@yaks\/browser\/visit/)
   equal(report.includes(ENTRY) || report.includes('\n'), false)
   let detail = ranSaid(run)
   for (let name of imports) equal(detail.split(name).length, 2, detail)

@@ -3,13 +3,13 @@
 // agent checking yaks.app live drives a browser through, since the box it runs
 // on has none (T-1637). It answers what the browser visit renders: the
 // screenshots, the page's text, console, errors and status. Each page it
-// opens is tagged as an agent's check (@yaks/platform/browser-visit
+// opens is tagged as an agent's check (@yaks/browser/visit
 // `asCheck`), so what the page reports breaking files no bug: this visit's
 // answer lists it.
 //
 // Test accounts browse with their session cookie, or with none, to see a page
 // as a stranger does. A visit may bring the page's document as a checkout
-// renders it, to see a change before it deploys (browser-visit.ts `html`).
+// renders it, to see a change before it deploys (@yaks/browser/visit `html`).
 // The private admin door accepts the admin bot's OAuth
 // grant and issues a short-lived directory credential for the browser.
 //
@@ -56,19 +56,14 @@ import {
   type Step,
   type View,
   waiting,
-} from '@yaks/platform/browser-visit'
+} from '@yaks/browser/visit'
 import {
   MOCKUP_BYTES,
   type MockupFile,
   mockupPath,
   mockupTooLarge,
-} from '@yaks/platform/browser-mockup'
-import {
-  browseStream,
-  keptKey,
-  seen,
-  timedOut,
-} from '@yaks/platform/browser-render'
+} from '@yaks/browser/mockup'
+import { browseStream, keptKey, seen, timedOut } from '@yaks/browser/render'
 import {
   BROWSE_ID,
   browsePage,
@@ -77,7 +72,7 @@ import {
   PROGRESS,
   readAsk,
   WIRE,
-} from '@yaks/platform/browser-wire'
+} from '@yaks/browser/visit-wire'
 
 export let PATH = BROWSE
 export let ADMIN_PATH = ADMIN_BROWSE
@@ -273,7 +268,7 @@ let lookOf = async (env: Env, path: string, person: string) => {
 }
 
 // A reply whose stream was lost on its way to the caller, asked for again by
-// its visit's id once the visit has ended (@yaks/platform/browser-render `keptKey`). Only the
+// its visit's id once the visit has ended (@yaks/browser/render `keptKey`). Only the
 // caller who asked for the visit gets it.
 let keptReply = async (req: Request, env: Env, path: string, id: string) => {
   let caller = await callerOf(req, env, path, () => {})
@@ -389,7 +384,7 @@ let prepared = async (
     return json(403, 'admin_page', `choose an ${ADMIN} page on ${apex(env)}`)
   }
   // Every page of ours the visit opens is an agent's check
-  // (@yaks/platform/browser-visit `asCheck`), so its page's report door files
+  // (@yaks/browser/visit `asCheck`), so its page's report door files
   // no bug for what the visit's own answer lists, only a server failure, and
   // the funnel counts it apart from a person's. A mockup is no page of ours,
   // and is opened as named.

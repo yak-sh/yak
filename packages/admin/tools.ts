@@ -100,7 +100,7 @@ import {
 import { documentAt, mockupAt } from './browse-files.ts'
 import { visit } from './browse.ts'
 import { receiveScreenshot } from './screenshot.ts'
-import { frameAt, type Timing } from '@yaks/platform/browser-visit'
+import { frameAt, type Timing } from '@yaks/browser/visit'
 import {
   deploymentReport,
   deploys,
@@ -265,7 +265,7 @@ let website = async (at: Account, rejected?: string): Promise<string> => {
 }
 
 // One load or move on the page, as a line: how long, where, and where the
-// time went (@yaks/platform/browser-visit `Timing`).
+// time went (@yaks/browser/visit `Timing`).
 let timed = (t: Timing) => {
   let parts = Object.entries(t.parts).map(([k, v]) => `${k} ${v}`)
   let server = Object.entries(t.server).map(([k, v]) => `${k} ${v}`)

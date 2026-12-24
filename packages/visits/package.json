@@ -39,6 +39,7 @@
   "license": "Apache-2.0",
   "description": "Who came to a site: visitors and bots, where a visit came from, the funnel, visit counts and telling ad networks of conversions.",
   "dependencies": {
+    "@yaks/browser": "0.2.43",
     "@yaks/client": "0.2.43",
     "@yaks/cloudflare": "0.2.43",
     "@yaks/edge": "0.2.43",

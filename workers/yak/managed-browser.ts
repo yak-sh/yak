@@ -3,26 +3,26 @@ import {
   browserRevision,
   extensionLogin,
   extensionRun,
-} from '@yaks/platform/managed-browser-identity'
+} from '@yaks/browser/managed-identity'
 import {
   BROWSER_INCREMENT,
   BROWSER_RECEIPT_WAIT,
   managedBrowser,
   managedBrowserDollars,
-} from '@yaks/platform/managed-browser'
+} from '@yaks/browser/managed'
 import {
   BROWSER_VIEW,
   type Lease,
   MANAGED_BROWSER,
-} from '@yaks/platform/managed-browser-wire'
+} from '@yaks/browser/managed-wire'
 import {
   browserPilot,
   PILOT_ID,
   pilotIn,
   type PilotProof,
   pilotSite,
-} from '@yaks/platform/managed-browser-pilot'
-import { browserSite, EXTENSION_ID } from '@yaks/platform/managed-browser-sites'
+} from '@yaks/browser/managed-pilot'
+import { browserSite, EXTENSION_ID } from '@yaks/browser/managed-sites'
 import {
   holds,
   type Integration,
@@ -191,7 +191,7 @@ let authorized = async (env: Env, lease: Lease) => {
     lease.integration != EXTENSION_ID
       ? browserLogin(env, lease.connection, lease)
       : lease.extension && lease.connection == extensionRun(lease)
-      ? extensionLogin(env, lease)
+      ? extensionLogin(apex(env), lease)
       : undefined,
     seatFor(env, lease.person, lease.space),
     callerStands(env, lease),

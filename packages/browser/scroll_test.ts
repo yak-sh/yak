@@ -1,10 +1,5 @@
 import { equal, test } from '@yaks/testing'
-import {
-  type Scroll,
-  SCROLL_TIMING,
-  slowScroll,
-  steady,
-} from './browser-scroll.ts'
+import { type Scroll, SCROLL_TIMING, slowScroll, steady } from './scroll.ts'
 
 let scrollTiming = (0, eval)(SCROLL_TIMING)
 

@@ -52,10 +52,10 @@ import {
   packet,
   PROGRESS,
   WIRE,
-} from '@yaks/platform/browser-wire'
-import type { Result, Step } from '@yaks/platform/browser-visit'
-import type { MockupFile } from '@yaks/platform/browser-mockup'
-export type { Step } from '@yaks/platform/browser-visit'
+} from '@yaks/browser/visit-wire'
+import type { Result, Step } from '@yaks/browser/visit'
+import type { MockupFile } from '@yaks/browser/mockup'
+export type { Step } from '@yaks/browser/visit'
 export { BROWSE } from '@yaks/platform/routes'
 
 // The zone this client points at, so a probe can aim somewhere else.

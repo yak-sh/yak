@@ -1,8 +1,8 @@
 // A visit whose result outgrows the wire's header still answers.
 import { clock, equal, ok, test } from '@yaks/testing'
-import type { BrowseFrame, Result } from './browser-visit.ts'
-import { streamBrowse } from './browser-stream.ts'
-import { fitted, frames } from './browser-wire.ts'
+import type { BrowseFrame, Result } from './visit.ts'
+import { streamBrowse } from './stream.ts'
+import { fitted, frames } from './visit-wire.ts'
 
 let rendered = (evaluated: string[]): Result => ({
   text: 'page',

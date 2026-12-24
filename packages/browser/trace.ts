@@ -6,7 +6,7 @@
 // collector, and why its style and layout were redone: Chrome's
 // invalidation tracking says, for each, what changed on which element.
 
-import type { Session } from './browser-visit.ts'
+import type { Session } from './visit.ts'
 
 /** A task worth a line: one that held the main thread this long, in ms. */
 export let LONG = 30

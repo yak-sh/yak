@@ -1,6 +1,6 @@
 import { assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
-import { frameAt, frameName, recording } from './browser-record.ts'
+import { frameAt, frameName, recording } from './record.ts'
 
 // A CDP session that answers every command, and sends the frames a test
 // shows it, each [base64, Chrome's timestamp in s].

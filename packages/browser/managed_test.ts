@@ -5,10 +5,10 @@ import {
   BROWSER_INCREMENT,
   managedBrowser,
   managedBrowserDollars,
-} from './managed-browser.ts'
-import { pilotSite } from './managed-browser-pilot.ts'
-import { extensionSite } from './managed-browser-sites.ts'
-import { command, type Lease, type Usage } from './managed-browser-wire.ts'
+} from './managed.ts'
+import { pilotSite } from './managed-pilot.ts'
+import { extensionSite } from './managed-sites.ts'
+import { command, type Lease, type Usage } from './managed-wire.ts'
 
 let fixture = (
   savedFor?: number,

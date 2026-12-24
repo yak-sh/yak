@@ -5,7 +5,7 @@
 // `rec-000000.jpg`, `rec-000412.jpg`. A frame lasts until the next one, and
 // the last until the recording's `ms`.
 
-import type { Session } from './browser-visit.ts'
+import type { Session } from './visit.ts'
 
 /** A recorded frame: its name and its JPEG, base64. */
 export type Frame = { name: string; image: string }

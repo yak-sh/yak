@@ -8,7 +8,7 @@ import {
   packet,
   readAsk,
   WIRE,
-} from '@yaks/platform/browser-wire'
+} from '@yaks/browser/visit-wire'
 import { COOKIE } from '@yaks/platform/cookie'
 import {
   ADMIN_BROWSE,

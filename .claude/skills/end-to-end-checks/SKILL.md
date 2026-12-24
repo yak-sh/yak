@@ -344,7 +344,7 @@ it as one document (@yaks/serving/still): the site's files built as the
 deploy builds them, each stylesheet and what it imports written in, scripts
 dropped, and the kernel's own addresses made relative. `--html <file>` then
 opens the live address, and the browser answers the page's first load with
-that file (packages/platform/browser-visit.ts `html`); its fonts, images and
+that file (packages/browser/visit.ts `html`); its fonts, images and
 everything a step goes on to come from yaks.app.
 
 ```ts

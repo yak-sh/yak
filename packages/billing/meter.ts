@@ -28,7 +28,8 @@ import {
   meterOf,
   trialRow,
 } from '@yaks/platform/space-row'
-import { browserDollars, monthOf } from '@yaks/platform/spending'
+import { browserDollars } from '@yaks/browser/price'
+import { monthOf } from '@yaks/platform/spending'
 
 export {
   billable,

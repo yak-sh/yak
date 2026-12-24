@@ -1,6 +1,6 @@
 // Browser reports count under their sender, not the owner of the page.
 import type { Filing } from '@yaks/tracker/report'
-import { CHECK } from './bots.ts'
+import { CHECK } from '@yaks/browser/checking'
 import { bearing } from './routes.ts'
 
 // Shipped iOS shells don't set a UA themselves. The system HTTP client
@@ -13,7 +13,7 @@ let apple = /\bCFNetwork\/[\d.]+\s+Darwin\/[\d.]+\b/
  * reporting through `env.APP` bears its worker grant (routes.ts `bearing`),
  * which the kernel opened before this door: its break is the app's server
  * failing, never a crawler's, whatever user agent its fetch carried. What a
- * page one of our own checks opened (bots.ts `CHECK`) says broke counts as
+ * page one of our own checks opened (@yaks/browser/checking `CHECK`) says broke counts as
  * `check`, whatever browser it names: the run driving that browser reads its
  * errors in its own output. A server failure it met, a 5xx answer or the trail
  * for one the server filed, is still a bug.

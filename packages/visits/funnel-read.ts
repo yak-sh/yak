@@ -9,7 +9,7 @@ import { type Engine, KEPT_DAYS, ran } from '@yaks/cloudflare/analytics-engine'
 import { PER, PER_CAMPAIGN, queries } from '@yaks/cloudflare/funnel-queries'
 import { DATASET, whole } from '@yaks/cloudflare/view-queries'
 import { elapsed } from '@yaks/workerd/hops'
-import { CHECK } from '@yaks/platform/bots'
+import { CHECK } from '@yaks/browser/checking'
 import {
   CTAS,
   type Funnel,

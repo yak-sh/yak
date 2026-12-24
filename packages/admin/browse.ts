@@ -7,7 +7,7 @@ import {
   type BrowseFrame,
   browseReply,
   checkBrowseWaits,
-} from '@yaks/platform/browser-visit'
+} from '@yaks/browser/visit'
 import {
   BROWSE_BEAT,
   BROWSE_IDLE,
@@ -16,7 +16,7 @@ import {
   IncompleteBrowse,
   PROGRESS,
   WIRE,
-} from '@yaks/platform/browser-wire'
+} from '@yaks/browser/visit-wire'
 import {
   type Browse,
   browse,
@@ -118,7 +118,7 @@ let waitFor = (asked: Browse) =>
   })
 
 // The kernel keeps a visit's whole reply once the visit ends
-// (@yaks/platform/browser-render `keptKey`), so a stream lost on its way here is
+// (@yaks/browser/render `keptKey`), so a stream lost on its way here is
 // asked for again by its id until the reply deadline. Not kept yet is a 404;
 // another refusal, such as a kernel that keeps no replies, ends the search.
 let keptReply = async (

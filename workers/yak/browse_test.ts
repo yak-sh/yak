@@ -10,8 +10,8 @@ import {
   type Browsing,
   type PageRequest,
   type Visit,
-} from '@yaks/platform/browser-visit'
-import { MOCKUP_ORIGIN } from '@yaks/platform/browser-mockup'
+} from '@yaks/browser/visit'
+import { MOCKUP_ORIGIN } from '@yaks/browser/mockup'
 import {
   BROWSE_ID,
   frames,
@@ -20,8 +20,8 @@ import {
   readAsk,
   streamed,
   WIRE,
-} from '@yaks/platform/browser-wire'
-import { actions } from '@yaks/platform/browser-testing'
+} from '@yaks/browser/visit-wire'
+import { actions } from '@yaks/browser/testing'
 import { fetch as visitDoor } from './browse.ts'
 import { bearerFor, fresh, type Kernel, owned, signIn } from './probe.ts'
 import { vaulted } from './testing.ts'

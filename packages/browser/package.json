@@ -2,26 +2,57 @@
   "name": "@yaks/browser",
   "version": "0.2.43",
   "type": "module",
-  "description": "Managed browser sessions with site policies and private handoff.",
+  "description": "Managed browser sessions with site policies and private handoff, and browser visits that render and check a page.",
   "license": "Apache-2.0",
   "exports": {
     ".": "./mod.ts",
-    "./site": "./site.ts",
+    "./checking": "./checking.ts",
     "./cloudflare": "./cloudflare.ts",
     "./driver": "./driver.ts",
     "./machine": "./machine.ts",
     "./machine-relay": "./machine-relay.ts",
     "./machine-wire": "./machine-wire.ts",
+    "./managed": "./managed.ts",
+    "./managed-identity": "./managed-identity.ts",
+    "./managed-pilot": "./managed-pilot.ts",
+    "./managed-sites": "./managed-sites.ts",
+    "./managed-wire": "./managed-wire.ts",
+    "./mockup": "./mockup.ts",
+    "./preview-audit": "./preview-audit.ts",
+    "./preview-fit": "./preview-fit.ts",
+    "./price": "./price.ts",
+    "./render": "./render.ts",
     "./script": "./script.ts",
     "./session": "./session.ts",
-    "./time": "./time.ts"
+    "./site": "./site.ts",
+    "./testing": "./testing.ts",
+    "./time": "./time.ts",
+    "./tools": "./tools.ts",
+    "./viewer": "./viewer.ts",
+    "./visit": "./visit.ts",
+    "./visit-wire": "./visit-wire.ts",
+    "./vocab": "./vocab.ts"
   },
   "dependencies": {
     "@cloudflare/puppeteer": "1.4.0",
-    "@yaks/fp": "0.2.43"
+    "@yaks/api": "0.2.43",
+    "@yaks/blob": "0.2.43",
+    "@yaks/fp": "0.2.43",
+    "@yaks/graph": "0.2.43",
+    "@yaks/html": "0.2.43",
+    "@yaks/tools": "0.2.43",
+    "@yaks/trace": "0.2.43",
+    "@yaks/ui": "0.2.43",
+    "@yaks/vocab": "0.2.43",
+    "@yaks/workerd": "0.2.43",
+    "react": "19.3.0"
   },
   "devDependencies": {
+    "@std/assert": "npm:@jsr/std__assert@^1.0.0",
     "@yaks/testing": "0.2.43",
     "fflate": "0.8.3"
+  },
+  "peerDependencies": {
+    "react": "^18.3.0 || ^19.0.0"
   }
 }

@@ -30,7 +30,7 @@ export type Fit = {
  *
  * ```ts
  * import { equal } from '@yaks/testing'
- * import { FIT } from '@yaks/platform/preview-fit'
+ * import { FIT } from '@yaks/browser/preview-fit'
  * type Box = { left: number; top: number; right: number; bottom: number }
  * let at = (left: number, top: number, right: number, bottom: number) =>
  *   ({ left, top, right, bottom, width: right - left, height: bottom - top })
@@ -167,7 +167,7 @@ export let FIT = `((doc, view) => {
  *
  * ```ts
  * import { equal } from '@yaks/testing'
- * import { fitted } from '@yaks/platform/preview-fit'
+ * import { fitted } from '@yaks/browser/preview-fit'
  * let fits = { page: 390, window: 390, past: [], spilled: [] }
  * equal(fitted(fits), 'Layout: the page fits the 390 px window.')
  * equal(

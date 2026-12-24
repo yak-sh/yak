@@ -3340,7 +3340,7 @@ let talk = mountTalk({
 })
 mount?.remove()
 // The page can be used from here: its box takes words and its lines follow.
-// A load's timings read this mark (@yaks/platform/browser-visit).
+// A load's timings read this mark (@yaks/browser/visit).
 if (!performance.getEntriesByName('yak-usable').length) performance.mark('yak-usable')
 window[Symbol.for('yaks.open')]?.ready()
 let heading = document.querySelector('[data-title]')

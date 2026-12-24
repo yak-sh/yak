@@ -9,7 +9,7 @@ import {
   DASHBOARD_WARM_VERSION,
   dashboardPath,
 } from '@yaks/platform/routes'
-import { checking } from '@yaks/platform/bots'
+import { checking } from '@yaks/browser/checking'
 import { toolkits } from '@yaks/esbuild/plan'
 import { NAVIGATE } from '@yaks/ui/navigate'
 import { FRESH } from '@yaks/web/picture'

@@ -1,7 +1,7 @@
 import * as fs from '@yaks/file/io'
 import { streamingFetch } from '@yaks/process/http'
-import { type BrowseFrame, browseReply } from '@yaks/platform/browser-visit'
-import { mockupAssets, mockupPath } from '@yaks/platform/browser-mockup'
+import { type BrowseFrame, browseReply } from '@yaks/browser/visit'
+import { mockupAssets, mockupPath } from '@yaks/browser/mockup'
 import {
   BROWSE_BEAT,
   BROWSE_ID,
@@ -11,7 +11,7 @@ import {
   readAsk,
   streamed,
   WIRE,
-} from '@yaks/platform/browser-wire'
+} from '@yaks/browser/visit-wire'
 import { clock, equal, test } from '@yaks/testing'
 import type { Browse } from './api.ts'
 import { documentAt, mockupAt } from './browse-files.ts'

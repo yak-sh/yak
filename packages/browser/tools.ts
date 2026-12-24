@@ -4,12 +4,9 @@
 import type { BrowserNext, Download } from '@yaks/browser'
 import { extensionAddress } from '@yaks/browser/machine-wire'
 import type { Site } from '@yaks/browser/site'
-import { known, knownAll, knownIn } from '@yaks/connections'
-import type { Reach as Connecting } from '@yaks/connections/reach'
 import { type Bundle, type Comp, mint } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
-import { line } from '@yaks/query'
 import { refuse } from '@yaks/tools/arguments'
 import {
   CallError,
@@ -18,28 +15,21 @@ import {
   refusalWords,
 } from '@yaks/tools/errors'
 import { saying } from '@yaks/tools/value'
-import { comp } from './connection-reads.ts'
-import type { Directory } from './directory-client.ts'
-import type { Space } from './directory-types.ts'
-import { apex, type Host, url } from './host.ts'
 import {
   browserId,
   browserRevision,
   extensionLogin,
   extensionRun,
-} from './managed-browser-identity.ts'
-import { PILOT_ID } from './managed-browser-pilot.ts'
-import { browserSite, browserSiteTitle } from './managed-browser-sites.ts'
+} from './managed-identity.ts'
+import { PILOT_ID } from './managed-pilot.ts'
+import { browserSite, browserSiteTitle } from './managed-sites.ts'
 import {
   type BrowserMachine,
   type Command,
   command,
   type Lease,
   type Principal,
-} from './managed-browser-wire.ts'
-import { attachmentId, type KeptFile as File } from './space-file.ts'
-import { chatPath, manageAt } from './routes.ts'
-import type { Reach } from './tool-reach.ts'
+} from './managed-wire.ts'
 
 /** A saved sign-in a browser can open with. */
 export type BrowserLogin = {
@@ -57,17 +47,46 @@ export type BrowserAnswer = {
   next?: BrowserNext
 }
 
+/** What these tools read of the space a browser opens in; a host's own row
+ * for it carries more. */
+export type Space = { eid: string; slug: string; trashed?: unknown }
+
+/** A connection of a space, with what is known of the service it reaches
+ * (@yaks/connections). */
+export type Enrolled = {
+  connection: string
+  /** its integration's name */
+  name: string
+  integration?: {
+    title?: string
+    browser?: unknown
+    hosts: readonly string[]
+  }
+}
+
+/** A file kept as an attachment of the caller's. */
+export type Kept = {
+  attachment: string
+  name: string
+  type: string
+  size?: number
+}
+
 /** What a host lends these tools for one caller. */
-export type Browsing = {
+export type Browsing<S extends Space = Space> = {
   person: string
-  site: Host
-  directory: Pick<Directory, 'read'>
+  /** the hostname the platform answers at */
+  apex: string
+  /** the space's connections, to say which sites can be signed in to */
+  enrolled: (space: S) => Promise<Enrolled[]>
+  /** the pages of the space a refusal sends a person to, as addresses */
+  pages: (space: S) => { connections: string; operator: string }
   /** whether this host runs browsers at all */
   available: boolean
   /** the invocation a run is recorded under */
   call?: string
   /** the agent calling in this space, null where it may open no browser */
-  agent: (space: Space) => string | null
+  agent: (space: S) => string | null
   /** the conversation the agent is calling from, empty where unknown */
   conversation: string
   /** bring a space's older sign-ins up to date before they are read */
@@ -78,7 +97,7 @@ export type Browsing = {
   ) => Promise<BrowserLogin | undefined>
   logins: (who: Principal) => Promise<BrowserLogin[]>
   /** a browser machine registered to the space */
-  machine: (space: Space) => Promise<BrowserMachine | undefined>
+  machine: (space: S) => Promise<BrowserMachine | undefined>
   start: (
     lease: Lease,
     site: Site,
@@ -95,42 +114,33 @@ export type Browsing = {
   /** show the run in the caller's own conversation */
   watched: (lease: Lease) => Promise<unknown>
   /** keep a file a page offered as an attachment of the caller's */
-  keep: (space: Space, file: Download) => Promise<File>
+  keep: (space: S, file: Download) => Promise<Kept>
 }
 
 /** What a host lends, as the tools' `reach` option. */
-export type Browsed = { browsers: Browsing }
+export type Browsed<S extends Space = Space> = { browsers: Browsing<S> }
 
-type Lent = Pick<Reach, 'space'> & Pick<Connecting, 'connections'> & Browsed
+type Lent<S extends Space = Space> = Browsed<S> & {
+  /** the space the arguments name, refused where the caller may not enter */
+  space: (args: Comp) => Promise<{ space: S }>
+}
 
-let signInAdvice = async (
-  { browsers: host, connections }: Lent,
-  space: Space,
+let signInAdvice = async <S extends Space>(
+  { browsers: host }: Lent<S>,
+  space: S,
   requested?: unknown,
 ) => {
-  let { read } = connections.ctx.graph
-  let page = manageAt(space.slug, 'connections', host.site)
-  let rows = await host.directory.read(
-    line`.connection.owner=${space.eid}&.fields=connection.integration`,
+  let page = host.pages(space).connections
+  let sites = (await host.enrolled(space)).filter((at) =>
+    at.name != PILOT_ID && browserSite(at.name, host.apex, at.integration)
   )
-  let named = (row: Bundle) => String(comp(row, 'connection').integration ?? '')
-  let integrations = await knownAll(
-    read,
-    [...new Set(rows.map(named))].filter(Boolean),
-  )
-  let sites = rows.flatMap((row) => {
-    let name = named(row)
-    return name != PILOT_ID &&
-        browserSite(name, apex(host.site), knownIn(integrations, name))
-      ? [{ name, eid: row.entity.eid }]
-      : []
-  })
-  let exact = sites.find(({ eid }) => eid == requested)
+  let exact = sites.find(({ connection }) => connection == requested)
   let shown = exact ? [exact] : sites
-  let choices = await Promise.all(shown.map(async ({ name, eid }) => {
-    let title = browserSiteTitle(name, (await known(read, name))?.title)
-    return `${title} (${page}?detail=${encodeURIComponent(eid)})`
-  }))
+  let choices = shown.map(({ name, connection, integration }) =>
+    `${browserSiteTitle(name, integration?.title)} (${page}?detail=${
+      encodeURIComponent(connection)
+    })`
+  )
   let directions = choices.length
     ? `Ask an owner to open ${
       choices.join(' or ')
@@ -138,7 +148,10 @@ let signInAdvice = async (
     : `Ask an owner to open Connections (${page}) and save the site’s sign-in details.`
   let [one] = shown
   let retry = shown.length == 1
-    ? commandRef('browser_start', { space: space.slug, connection: one.eid })
+    ? commandRef('browser_start', {
+      space: space.slug,
+      connection: one.connection,
+    })
     : refusalWords(
       commandRef('browser_connections', { space: space.slug }),
       ' and pass the returned connection and the same space to ',
@@ -147,7 +160,10 @@ let signInAdvice = async (
   return refusalWords(`${directions} Then call `, retry, '.')
 }
 
-let browserOn = async ({ space: enter, browsers: host }: Lent, args: Comp) => {
+let browserOn = async <S extends Space>(
+  { space: enter, browsers: host }: Lent<S>,
+  args: Comp,
+) => {
   let { space } = await enter(args)
   if (space.trashed) {
     throw refuse(
@@ -177,7 +193,11 @@ let browserOn = async ({ space: enter, browsers: host }: Lent, args: Comp) => {
   return { principal, space, call: host.call }
 }
 
-let browserFor = async (reach: Lent, args: Comp, start = false) => {
+let browserFor = async <S extends Space>(
+  reach: Lent<S>,
+  args: Comp,
+  start = false,
+) => {
   let host = reach.browsers
   let at = await browserOn(reach, args)
   let { principal, space } = at
@@ -188,7 +208,7 @@ let browserFor = async (reach: Lent, args: Comp, start = false) => {
       ? args.connection == null && args.extension != null
       : args.connection == extensionRun(principal)
   ) {
-    let login: BrowserLogin = extensionLogin(host.site, principal)
+    let login: BrowserLogin = extensionLogin(host.apex, principal)
     return { ...at, login }
   }
   if (start) await host.migrate(space.eid)
@@ -208,7 +228,7 @@ let browserFor = async (reach: Lent, args: Comp, start = false) => {
 }
 
 let recovery = (
-  site: Host,
+  pages: { connections: string; operator: string },
   space: Space,
   connection: string,
   run: string,
@@ -227,8 +247,7 @@ let recovery = (
       ? { space: space.slug, extension }
       : { ...target, ...restore ? { restore } : {} },
   )
-  let connections = manageAt(space.slug, 'connections', site)
-  let operator = url(site, chatPath(space.slug))
+  let { connections, operator } = pages
   return {
     connection: refusalWords(
       `Ask an owner to open Connections (${connections}?detail=${
@@ -271,21 +290,11 @@ let valid = async (
   )
 }
 
-// A file a page offered, kept as an Operator attachment of the person who
-// asked: what the conversation, library_add and an app command taking a file
-// read it by.
-let keptDownload = async (host: Browsing, space: Space, file: unknown) => {
-  let kept = await host.keep(space, file as Download)
-  return {
-    attachment: attachmentId(kept),
-    name: kept.name,
-    type: kept.mime,
-    size: kept.size,
-  }
-}
-
 /** The managed browser tools. */
-export let runs = (_host: unknown, { reach }: { reach: Lent }): Runs => ({
+export let runs = <S extends Space>(
+  _host: unknown,
+  { reach }: { reach: Lent<S> },
+): Runs => ({
   browser_connections: async (asked) => {
     let host = reach.browsers
     let { space, principal } = await browserOn(reach, argsOf(asked))
@@ -335,7 +344,7 @@ export let runs = (_host: unknown, { reach }: { reach: Lent }): Runs => ({
       ...args.extension ? { extension: String(args.extension) } : {},
     }
     let advice = recovery(
-      host.site,
+      host.pages(space),
       space,
       connection,
       lease.id,
@@ -380,7 +389,7 @@ export let runs = (_host: unknown, { reach }: { reach: Lent }): Runs => ({
         ),
       )
     }
-    let advice = recovery(host.site, space, connection, run)
+    let advice = recovery(host.pages(space), space, connection, run)
     let { image, file, ...state } = await valid(
       host.act(
         connection,
@@ -391,7 +400,10 @@ export let runs = (_host: unknown, { reach }: { reach: Lent }): Runs => ({
       ),
       advice,
     )
-    let kept = file ? await keptDownload(host, space, file) : undefined
+    // A file the page offered is kept as an attachment of the person who
+    // asked: what the conversation, library_add and an app command taking a
+    // file read it by.
+    let kept = file ? await host.keep(space, file as Download) : undefined
     let value = { ...state, ...kept ? { file: kept } : {} }
     let text = kept
       ? `Downloaded ${kept.name} (${kept.type}, ${kept.size} bytes) as attachment ${kept.attachment}. library_add, sandbox_write and an app command taking a file read it by that id.`

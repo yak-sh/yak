@@ -5,7 +5,8 @@ import type { Supporting } from '@yaks/connector/support-tools'
 import { NARROW } from '../../plugins/yaks-app/guide.ts'
 import { publics, servedGuideText, what } from './preauth.ts'
 import { faultFeedback } from './feedback.ts'
-import type { Browsed } from '@yaks/platform/managed-browser-tools'
+import type { Browsed } from '@yaks/browser/tools'
+import type { Space } from '@yaks/platform/directory-types'
 import { browserHost } from './managed-browser-tools.ts'
 import type { Mailboxing } from '@yaks/platform/gmail-mailbox-tool'
 import type { Operated } from '@yaks/operator/operator-tools'
@@ -187,7 +188,7 @@ type Reaches =
   & Numbered
   & Operated
   & Supporting
-  & Browsed
+  & Browsed<Space>
   & Mailboxing
   & Screening
   & { guide: (uri: string) => Promise<string>; guideSite: Ctx['env'] }

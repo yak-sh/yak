@@ -1,6 +1,6 @@
 import { interactions, type Settle } from '@yaks/timing/interaction-browser'
 import { type Batch, phases, type Point } from '@yaks/timing/interaction'
-import { CHECK } from './bots.ts'
+import { CHECK } from '@yaks/browser/checking'
 import { loginForm, pageKind, reloadTarget, targetKind } from './interaction.ts'
 
 type Browser = Window & typeof globalThis

@@ -1,5 +1,5 @@
 import type { Input, Status } from '@yaks/browser'
-import { BROWSER_VIEW } from './managed-browser-wire.ts'
+import { BROWSER_VIEW } from './managed-wire.ts'
 
 let words = (status: Status) => {
   switch (status.mode) {

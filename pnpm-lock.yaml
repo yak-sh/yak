@@ -449,6 +449,9 @@ importers:
       '@yaks/blob':
         specifier: 0.2.43
         version: link:../blob
+      '@yaks/browser':
+        specifier: 0.2.43
+        version: link:../browser
       '@yaks/cli':
         specifier: 0.2.43
         version: link:../cli
@@ -740,6 +743,9 @@ importers:
 
   packages/billing:
     dependencies:
+      '@yaks/browser':
+        specifier: 0.2.43
+        version: link:../browser
       '@yaks/domains':
         specifier: 0.2.43
         version: link:../domains
@@ -1091,10 +1097,43 @@ importers:
       '@cloudflare/puppeteer':
         specifier: 1.4.0
         version: 1.4.0(patch_hash=2f5547bad838b182f3ec3197f15badc7929d079a0d5f26c6b218b83a345dfbbf)(bare-buffer@3.7.1)(supports-color@10.2.2)
+      '@yaks/api':
+        specifier: 0.2.43
+        version: link:../api
+      '@yaks/blob':
+        specifier: 0.2.43
+        version: link:../blob
       '@yaks/fp':
         specifier: 0.2.43
         version: link:../fp
+      '@yaks/graph':
+        specifier: 0.2.43
+        version: link:../graph
+      '@yaks/html':
+        specifier: 0.2.43
+        version: link:../html
+      '@yaks/tools':
+        specifier: 0.2.43
+        version: link:../tools
+      '@yaks/trace':
+        specifier: 0.2.43
+        version: link:../trace
+      '@yaks/ui':
+        specifier: 0.2.43
+        version: link:../ui
+      '@yaks/vocab':
+        specifier: 0.2.43
+        version: link:../vocab
+      '@yaks/workerd':
+        specifier: 0.2.43
+        version: link:../workerd
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
     devDependencies:
+      '@std/assert':
+        specifier: npm:@jsr/std__assert@^1.0.0
+        version: '@jsr/std__assert@1.0.19'
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing
@@ -1788,6 +1827,9 @@ importers:
       '@yaks/blob':
         specifier: 0.2.43
         version: link:../blob
+      '@yaks/browser':
+        specifier: 0.2.43
+        version: link:../browser
       '@yaks/client':
         specifier: 0.2.43
         version: link:../client
@@ -5127,6 +5169,9 @@ importers:
       '@yaks/blob':
         specifier: 0.2.43
         version: link:../blob
+      '@yaks/browser':
+        specifier: 0.2.43
+        version: link:../browser
       '@yaks/builders':
         specifier: 0.2.43
         version: link:../builders
@@ -6394,6 +6439,9 @@ importers:
       '@yaks/blob':
         specifier: 0.2.43
         version: link:../blob
+      '@yaks/browser':
+        specifier: 0.2.43
+        version: link:../browser
       '@yaks/builders':
         specifier: 0.2.43
         version: link:../builders
@@ -6879,6 +6927,9 @@ importers:
       '@yaks/blob':
         specifier: 0.2.43
         version: link:../blob
+      '@yaks/browser':
+        specifier: 0.2.43
+        version: link:../browser
       '@yaks/client':
         specifier: 0.2.43
         version: link:../client
@@ -8688,6 +8739,9 @@ importers:
 
   packages/visits:
     dependencies:
+      '@yaks/browser':
+        specifier: 0.2.43
+        version: link:../browser
       '@yaks/client':
         specifier: 0.2.43
         version: link:../client

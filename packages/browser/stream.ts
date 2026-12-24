@@ -1,6 +1,6 @@
 import type { Clock } from '@yaks/fp'
-import type { BrowseFrame, Result } from './browser-visit.ts'
-import { BROWSE_BEAT, fitted, header, PROGRESS, WIRE } from './browser-wire.ts'
+import type { BrowseFrame, Result } from './visit.ts'
+import { BROWSE_BEAT, fitted, header, PROGRESS, WIRE } from './visit-wire.ts'
 
 export type Screens = {
   progress: (stage: string) => void

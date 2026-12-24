@@ -85,7 +85,7 @@
 //                             segment, the front page answers what is left
 import type { HostStage } from '@yaks/platform/directory-row'
 import { FRIENDS_PANE } from '@yaks/friends/friends-pane'
-import { PILOT_ROOT } from '@yaks/platform/managed-browser-pilot'
+import { PILOT_ROOT } from '@yaks/browser/managed-pilot'
 import { compose, type WorkerFacet } from '@yaks/workerd/compose'
 import { headed } from '@yaks/workerd/upgrade'
 import { background, caught, defect } from '@yaks/workerd/defects'

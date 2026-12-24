@@ -1,7 +1,14 @@
-// What the managed browser tools (@yaks/platform/managed-browser-tools) are
+// What the managed browser tools (@yaks/browser/tools) are
 // lent for one caller: this Worker's sign-ins, browsers and attachments.
-import type { Browsing } from '@yaks/platform/managed-browser-tools'
+import type { Browsing } from '@yaks/browser/tools'
+import { knownAll, knownIn } from '@yaks/connections'
 import { fromBase64 } from '@yaks/fp'
+import { line } from '@yaks/query'
+import { comp } from '@yaks/platform/connection-reads'
+import type { Space } from '@yaks/platform/directory-types'
+import { apex, url } from '@yaks/platform/host'
+import { chatPath, manageAt } from '@yaks/platform/routes'
+import { attachmentId } from '@yaks/platform/space-file'
 import { caught } from '@yaks/workerd/defects'
 import { browserMachine } from './browser-machines.ts'
 import {
@@ -11,18 +18,37 @@ import {
   migrateBrowserSignIns,
   viewerRef,
 } from './managed-browser.ts'
+import { ctxOf } from './connections.ts'
 import { activityViewer } from './stream.ts'
 import type { Ctx } from './tool.ts'
 
-export let browserHost = (ctx: Ctx): Browsing => {
+export let browserHost = (ctx: Ctx): Browsing<Space> => {
   let { env, who, activity } = ctx
   return {
     person: ctx.person,
-    site: env,
-    // A getter, since reacquiring a target replaces the caller's directory.
-    get directory() {
-      return ctx.dir
+    apex: apex(env),
+    // Read as asked, since reacquiring a target replaces the caller's directory.
+    enrolled: async (space) => {
+      let rows = await ctx.dir.read(
+        line`.connection.owner=${space.eid}&.fields=connection.integration`,
+      )
+      let named = rows.map((row) => ({
+        connection: row.entity.eid,
+        name: String(comp(row, 'connection').integration ?? ''),
+      }))
+      let integrations = await knownAll(
+        ctxOf(env).graph.read,
+        [...new Set(named.map(({ name }) => name))].filter(Boolean),
+      )
+      return named.map((at) => ({
+        ...at,
+        integration: knownIn(integrations, at.name),
+      }))
     },
+    pages: (space) => ({
+      connections: manageAt(space.slug, 'connections', env),
+      operator: url(env, chatPath(space.slug)),
+    }),
     available: !!env.MANAGED_BROWSER && !!env.SESSION_SECRET,
     call: ctx.call,
     agent: (space) =>
@@ -76,7 +102,12 @@ export let browserHost = (ctx: Ctx): Browsing => {
         file,
         source: ctx.call,
       })
-      return file
+      return {
+        attachment: attachmentId(file),
+        name: file.name,
+        type: file.mime,
+        size: file.size,
+      }
     },
   }
 }

@@ -47,13 +47,20 @@ export type Scrolled = {
  *
  * ```ts
  * import { equal } from '@yaks/testing'
- * import { slowScroll } from './browser-scroll.ts'
+ * import { slowScroll } from './scroll.ts'
  * let at = { app: 'a/b', eid: 'e', version: 1, page: '/b/', viewport: 390 }
  * let scroll = { distance: 500, tasks: 2, longest: 60, blocking: 100 }
  * equal(slowScroll(scroll, at), null)
  * ```
  */
-export let slowScroll = (scroll: Scroll | undefined, at: Scrolled) => {
+export let slowScroll = (
+  scroll: Scroll | undefined,
+  at: Scrolled,
+): {
+  error: { name: string; message: string }
+  tags: Record<string, string>
+  fault: string
+} | null => {
   if (!scroll || scroll.blocking <= SCROLL_BUDGET) return null
   let page = at.page.slice(0, 250)
   return {

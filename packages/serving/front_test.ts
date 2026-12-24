@@ -20,7 +20,7 @@ import {
   DASHBOARD_WARM_VERSION,
   previewWait,
 } from '@yaks/platform/routes'
-import { BROWSE_ID, WIRE } from '@yaks/platform/browser-wire'
+import { BROWSE_ID, WIRE } from '@yaks/browser/visit-wire'
 import { routes, VERSION } from '@yaks/workerd/worker'
 import { TIME_LEFT } from '@yaks/workerd/fetch'
 import { SITE_CHECKED } from './kept-page.ts'
