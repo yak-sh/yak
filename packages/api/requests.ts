@@ -293,10 +293,12 @@ export let requests = (handler: Handler) => {
       })
       return Promise.race([answered, gone.promise])
     },
-    cancel: () => {
-      cut.abort()
+    /** Cut what may be cut, for `reason`: what a cut read rejects with, so
+     * whoever catches it can tell whose doing it was. */
+    cancel: (reason?: unknown) => {
+      cut.abort(reason)
       for (let [request, quiet] of outputs) {
-        if (!producing(request)) quiet.abort()
+        if (!producing(request)) quiet.abort(reason)
       }
     },
     drain: async () => {

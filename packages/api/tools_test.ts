@@ -4,6 +4,7 @@ import { assertRejects } from '@std/assert'
 import type { Bundle, Graph } from '@yaks/graph'
 import { entering, runs, type Serving } from './tools.ts'
 import { denoUpgrade, type Incoming, type Listen } from './deno.ts'
+import { cutOf, reads } from './requests.ts'
 
 test('a host that composed no handler has nothing to serve', async () => {
   await assertRejects(
@@ -197,6 +198,45 @@ test('an idle listener closing leaves another listener time to finish its reply'
     drained.resolve()
     await work
   }
+})
+
+// A host's reporter knows its own reason for stopping and files nothing for it,
+// so a cut read has to reject with that reason wherever it is caught.
+test("a call cut at the end of the grace is given the host's reason for stopping", async () => {
+  let stopping = new AbortController()
+  let finished = Promise.withResolvers<void>()
+  let bound = Promise.withResolvers<Incoming>()
+  let cut: AbortSignal | undefined
+  let host = {
+    config: {},
+    stopping: stopping.signal,
+    duties: () => Promise.resolve(),
+    handler: (request: Request) => {
+      reads(request)
+      cut = cutOf(request)
+      return new Promise<Response>(() => {})
+    },
+  } as unknown as Serving
+  let listen: Listen = (_opts, handle) => {
+    bound.resolve(handle)
+    return {
+      finished: finished.promise,
+      shutdown: () => Promise.resolve(finished.resolve()),
+    }
+  }
+  let work = runs(host, {}, listen).serve(
+    { entity: { eid: 'serve' }, call: { to: 'serve', args: { grace: 0 } } },
+    {} as Graph,
+  )
+  let answer = (await bound.promise)(
+    new Request('http://box/mcp', { method: 'POST' }),
+    { remoteAddr: { hostname: '127.0.0.1', port: 1 } },
+  )
+  await tick()
+  stopping.abort()
+  equal((await answer).status, 503)
+  await work
+  equal(cut?.reason === stopping.signal.reason, true)
 })
 
 test("a listener's marked request still upgrades to a socket that answers", async () => {

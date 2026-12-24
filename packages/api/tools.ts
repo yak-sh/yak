@@ -272,6 +272,8 @@ export let runs = (
     // still running with where its answer will be kept (@yaks/tools
     // `Invocation.call`). Either held the drain past systemd's stop timeout.
     // Admitted writes finish before the listener and graph close.
+    // The cut gives the host's own reason for stopping, which its reporter
+    // knows is no failure wherever a cut read is caught.
     let cut = false
     let timer: ReturnType<typeof setTimeout> | undefined
     let graced = new Promise<void>((done) => {
@@ -282,7 +284,7 @@ export let runs = (
         timer = setTimeout(() => {
           cut = true
           console.error('serve drain —', JSON.stringify(active.open()))
-          active.cancel()
+          active.cancel(host.stopping.reason)
           done()
         }, grace)
       }
@@ -312,7 +314,7 @@ export let runs = (
       // since a shutdown settles only once every request has.
       void server.shutdown()
       clearTimeout(timer)
-      active.cancel()
+      active.cancel(host.stopping.reason)
       let phase = 'request cleanup'
       let waiting = setTimeout(() =>
         console.error(
