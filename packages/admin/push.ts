@@ -247,7 +247,22 @@ export let repoTest = (f: File): boolean =>
 /** Whether a file in an app's directory is the repository's and no part of the
  * app: a test of the repository's suite (`repoTest`), or the `deno.json`
  * holding the settings Deno formats and lints the directory with. */
-export let repoFile = (f: File): boolean => f.path == 'deno.json' || repoTest(f)
+export let repoFile = (f: File): boolean => f.path == SETTINGS || repoTest(f)
+
+let SETTINGS = 'deno.json'
+
+// What a link in an app's directory points at. A directory copied without its
+// neighbors keeps links to nothing: the settings link is no part of the app,
+// and any other is the caller's to correct.
+let linked = async (dir: string, path: string) => {
+  try {
+    return await fs.stat(`${dir}/${path}`)
+  } catch (e) {
+    if (!fs.isNotFound(e)) throw e
+    if (path == SETTINGS) return
+    throw new CallError('dir', `${path} in ${dir} links to a missing file.`)
+  }
+}
 
 /** Every file under `dir`, paths relative to it, dotfiles left out, sorted.
  * A link to a file is that file's bytes, so an app can serve a file kept in a
@@ -261,7 +276,7 @@ export let read = async (dir: string): Promise<File[]> => {
       let path = rel ? `${rel}/${e.name}` : e.name
       if (e.isDirectory) await walk(path)
       else if (
-        e.isFile || e.isSymlink && (await fs.stat(`${dir}/${path}`)).isFile
+        e.isFile || e.isSymlink && (await linked(dir, path))?.isFile
       ) {
         files.push(fileOf(path, await fs.readFile(`${dir}/${path}`)))
       }

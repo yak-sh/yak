@@ -1463,12 +1463,16 @@ export let runs = (
         )
       }
       let dir = String(a.dir).replace(/\/+$/, '')
+      let real = await fs.realPath(dir).catch((e) => {
+        throw fs.isNotFound(e)
+          ? new CallError('dir', `No directory at ${dir}`)
+          : e
+      })
       let run = (args: string[], cwd: string) => git(cwd, args, host.stopping)
       let source = await workingSource(dir, run)
       // An app this repository keeps goes to the app and space it is released
       // to, never to whichever space the account would pick on its own.
-      let folder = source &&
-        (relative(source.root, await fs.realPath(dir)) || '.')
+      let folder = source && (relative(source.root, real) || '.')
       let kept = folder ? registered(folder, word(a, 'app')) : undefined
       let check = source && folder
         ? checkMain(run, source.root, [
@@ -1488,7 +1492,7 @@ export let runs = (
         JSON.stringify([
           zone(),
           at.address,
-          await fs.realPath(dir),
+          real,
           to.space,
           to.app,
         ]),

@@ -920,7 +920,10 @@ await Deno.writeFile(`${dir}/icon.png`, new Uint8Array([0x89, 0x50, 0xff]))
 await Deno.writeTextFile(`${dir}/.DS_Store`, 'x')
 await Deno.symlink('js/app.js', `${dir}/linked.js`)
 await Deno.symlink('js', `${dir}/api`)
+await Deno.symlink('../deno.shared.json', `${dir}/deno.json`)
 let directoryFiles = await read(dir)
+await Deno.symlink('../gone.css', `${dir}/gone.css`)
+let brokenLink = await read(dir).catch((e) => e)
 await Deno.remove(dir, { recursive: true })
 test('a directory reads as text, bytes that are not UTF-8 as base64, linked files as theirs, and no dotfiles or linked directories', () => {
   assertEquals(directoryFiles, [
@@ -929,6 +932,11 @@ test('a directory reads as text, bytes that are not UTF-8 as base64, linked file
     { path: 'js/app.js', content: 'let a = 1' },
     { path: 'linked.js', content: 'let a = 1' },
   ])
+})
+
+test('a link to a missing file is refused by name, unless it is the settings a push leaves out', () => {
+  assert(brokenLink instanceof CallError)
+  assert(brokenLink.message.includes('gone.css'))
 })
 
 test('fileOf keeps UTF-8 as text', () => {
