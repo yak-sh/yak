@@ -1051,6 +1051,7 @@ test('a command an app lacks names the commands it has', async () => {
   ])
 })
 
+let run = () => 0
 let placed = (place: string | undefined, flat = false): Command => ({
   ...(flat ? { name: 'task_list' } : { noun: 'task', verb: 'list' }),
   description: 'List tasks',
@@ -1090,6 +1091,25 @@ test('a help page says the box it runs on, and how to reach the host’s', async
   let page = printed.join('\n').split('\n')
   assertEquals(page[1], 'Runs on this box (~/yak.json)')
   assertEquals(page[2], '')
+})
+
+test('the help command answers for a command only the host has', async () => {
+  let opts: Opts = {
+    env: home,
+    more: () => [placed('/home/a/yak.json')],
+    elsewhere: () =>
+      Promise.resolve([
+        { name: 'mcp_connect', description: 'Connect a server', run: () => 0 },
+        { name: 'app_list', noun: 'app', verb: 'list', description: '', run },
+      ]),
+  }
+  let help = (...words: string[]) =>
+    ran([helpTool(opts)], ['help', ...words], opts)
+  assertEquals(await help('mcp_connect'), 0)
+  assertEquals(printed.join('\n').split('\n')[1], 'Runs on yaks.test')
+  // A group only the host has lists its verbs.
+  assertEquals(await help('app'), 0)
+  assert(printed.join('\n').includes('yak app <verb> --help'))
 })
 
 test('a help page says the host and account it runs as, and the box’s twin', async () => {

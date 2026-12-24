@@ -1197,16 +1197,31 @@ export let helpTool = (opts: Opts = {}): Command => ({
       c.out(await helpFor(found.verb, opts, c, opts.env ?? own))
       return 0
     }
+    // A word this place lacks may be the host's, as `yak <word> --help`
+    // finds: its list already in hand answers, so no request is made for it.
+    let there = await opts.elsewhere?.(c).catch(() => undefined) ?? []
+    let theirs = commandFor(there, words)
+    if (theirs) {
+      let verb = { ...theirs.verb, place: c.host }
+      c.out(await helpFor(verb, opts, c, opts.env ?? own))
+      return 0
+    }
     // `yak help graph` is the same question `yak graph` asks: the verbs that
     // word holds.
     let all = await c.all()
-    let page = nounUsage(all, words[0], {
-      columns: c.tty?.columns,
-      name: opts.name,
-      nouns: (await c.nouns?.()) ?? {},
-    })
+    let groups = (await c.nouns?.()) ?? {}
+    let under = (list: Command[]) =>
+      nounUsage(list, words[0], {
+        columns: c.tty?.columns,
+        name: opts.name,
+        nouns: groups,
+      })
+    let list = under(all) ? all : there
+    let page = under(list)
     if (!page) throw new Usage(noCommand(words[0], all, opts.name))
-    if (words.length > 1) throw new Usage(noVerb(words[0], words[1], all, page))
+    if (words.length > 1) {
+      throw new Usage(noVerb(words[0], words[1], list, page))
+    }
     c.out(page)
     return 0
   },
