@@ -205,6 +205,7 @@ let setup = (
     lines: () => [],
     who: () => null,
     to: () => null,
+    ready: () => true,
     spent: () => null,
   } as unknown as Village
   let marks = {
@@ -768,10 +769,11 @@ test('a guest talks to a villager they are in conversation with, and nobody else
   try {
     await h.ready()
     let heard: unknown[] = [], near: string | null = null
-    let spent: string | null = null
+    let spent: string | null = null, ready = false
     Object.assign(h.folk, {
       near: () => near,
       spent: () => spent,
+      ready: () => ready,
       to: () =>
         near && ((line: { entity: object }) => {
           heard.push(line)
@@ -797,7 +799,15 @@ test('a guest talks to a villager they are in conversation with, and nobody else
     h.chat.converse()
     assertEquals(h.focused, true)
     h.type('Any work?')
-    h.event(h.form, 'submit')
+    // Said before the villagers have loaded, it waits, and goes once.
+    for (let _ of [1, 2]) {
+      h.event(h.form, 'submit')
+      await tick()
+      h.draw()
+    }
+    assertEquals(heard, [])
+    assertEquals(h.input.value, 'Any work?')
+    ready = true
     await until(() => h.draw().includes('Any work?') && heard.length == 1, {
       label: 'said to the villager',
     })

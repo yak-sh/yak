@@ -239,6 +239,9 @@ export let chatbox = (
   let send = () => {
     let t = performance.now()
     if (!outbox.length || t - went < GAP) return
+    // A line for a villager waits until the page has them, and stays in the
+    // field meanwhile.
+    if (outbox[0].to && !folk.ready()) return
     let l = outbox.shift()!
     went = t
     waiting.push(l)
@@ -366,6 +369,8 @@ export let chatbox = (
     if (!folk.near()) hide()
     let hero = net.hero
     if (!text || !hero || !level) return
+    // Entered again while it waits to go.
+    if (outbox.some((l) => l.text == text)) return
     let to = folk.to(text)
     if (!speaks() && !to) return invite()
     outbox.push({

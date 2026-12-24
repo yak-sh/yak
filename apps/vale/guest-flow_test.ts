@@ -84,8 +84,6 @@ let page = async (actor: Actor) => {
     connect: () => socket.client,
     timer: () => {},
   })
-  socket.server.emit('open')
-  socket.client.emit('open')
   let net = opened.world()
   net.choose(hero)
   let talk = conversations(net), deal = deals(net, talk)
@@ -105,10 +103,15 @@ let page = async (actor: Actor) => {
     folk.tick(frame)
     notes.push(...deal.tick(wren.level).map((n) => n.text))
   }
-  await until(() => (tick(), folk.engage('wren'), !!folk.near()), {
-    label: 'in conversation',
-  })
-  await until(() => (tick(), talk.ready()), { label: 'conversations' })
+  // A villager is spoken to before the store has answered; the line waits.
+  tick()
+  folk.engage('wren')
+  assertEquals(folk.ready(), false)
+  assertEquals(folk.near(), wren.name)
+  assert(folk.to('Hello'))
+  socket.server.emit('open')
+  socket.client.emit('open')
+  await until(() => (tick(), folk.ready()), { label: 'villagers' })
   return { net, talk, deal, folk, notes, tick, close: opened.close }
 }
 

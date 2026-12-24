@@ -174,6 +174,10 @@ export let village = (net: Net, deal: Deals, talk: Conversations) => {
   let held = (id: string) =>
     !!rows?.value.some((b) => b.entity.eid == eidOf(id))
 
+  // The level's villagers reach the page a while after the hero does. Until
+  // they have, one the hero stands beside is taken to be there.
+  let coming = () => !!rows && !rows.ready
+
   let people = (): Map<string, Person> => {
     let byId = new Map(rows?.value.map((b) => [b.entity.eid, b]) ?? [])
     return new Map(
@@ -239,17 +243,21 @@ export let village = (net: Net, deal: Deals, talk: Conversations) => {
     },
     near: (): string | null => {
       let g = engaged && byId.get(engaged)
-      return g && held(g.id) && heeded() ? g.name : null
+      return g && heeded() && (held(g.id) || coming()) ? g.name : null
     },
+    /** whether the villagers and the talk with them have reached the page,
+     * which a line said to one waits for */
+    ready: (): boolean => !!rows?.ready && talk.ready(),
     /** Address the engaged villager, or a nearby villager whose actual name
      * was said aloud: what to write for a chat line so that they hear it, or
      * null where no villager does, which means no model call. A line said to
      * one is theirs and the speaker's; a line that only names one stays in
      * the chat, and their copy of it is the speaker's. A visitor's line is
-     * heard only in conversation, and never joins the chat. */
+     * heard only in conversation, and never joins the chat. What it answers
+     * is called once `ready`. */
     to: (words: string): ((line: Bundle) => Bundle[]) | null => {
       let f = last
-      if (!f || !heeded() || !talk.ready()) return null
+      if (!f || !heeded()) return null
       let guest = !me?.person
       let heard = listener(
         engaged && f.talk?.id == engaged ? engaged : null,
@@ -257,57 +265,58 @@ export let village = (net: Net, deal: Deals, talk: Conversations) => {
         words,
       )
       let g = heard && byId.get(heard.id)
-      if (!g || !held(g.id)) return null
+      if (!g || !held(g.id) && !coming()) return null
       if (guest && heard!.heard != 'addressed') return null
-      let has = wares(g.level), bag = new Map<string, number>()
-      for (let h of f.sheet.bag) {
-        if (has.has(h.kind)) bag.set(h.kind, (bag.get(h.kind) ?? 0) + h.n)
-      }
-      let instructions = persona(g, {
-        hero: { eid: net.hero ?? '', name: f.sheet.name, lvl: f.sheet.lvl },
-        talk: talk.of,
-        people: people(),
-        heard: heard!.heard,
-        guest,
-        holds: deal.holds(g.id),
-        bag,
-        dealt: deal.standing(f.sheet, g.id).map((v) => ({
-          give: v.give,
-          take: v.take,
-          taken: v.state == 'taken',
-          steps: v.steps,
-        })),
-        board: deal.board(g.id),
-        quests: f.sheet.quests.filter((q) => q.quest.giver == g.id),
-        deeds: deeds(falls(f), net.now() - LATELY),
-        here: f.others.map((o) => o.name),
-        mood: told().moods.get(g.id),
-        goings: goings(g, told().plans, net.now() - LATELY),
-        welcomeDone: g.id == 'pip' && welcome.get(net.hero ?? '') == true,
-      })
-      let ask = {
-        entry: { session: talk.of(g.id) },
-        content: { body: said(f.sheet.name, words) },
-        // By name: a page holds no model rows, so the store places it.
-        using: { model: CHAT, effort: 'low' },
-        sending: {
-          instructions,
-          window: WINDOW,
-          tokens: TOKENS,
-          ...guest ? { tools: GUEST_TOOLS } : {},
-        },
-      }
-      // Their neighbours' conversations too, so that `tell` has somewhere to
-      // go.
-      let open = talks([g.id, ...neighbours(g).map((n) => n.id)], talk.of)
-      if (guest) return ({ entity }) => [...open, { entity, ...ask }]
-      return heard!.heard == 'addressed'
-        ? (line) => [...open, { ...line, ...ask }]
-        : (line) => [
+      return (line) => {
+        if (!guest && !held(g.id)) return [line]
+        let has = wares(g.level), bag = new Map<string, number>()
+        for (let h of f.sheet.bag) {
+          if (has.has(h.kind)) bag.set(h.kind, (bag.get(h.kind) ?? 0) + h.n)
+        }
+        let instructions = persona(g, {
+          hero: { eid: net.hero ?? '', name: f.sheet.name, lvl: f.sheet.lvl },
+          talk: talk.of,
+          people: people(),
+          heard: heard!.heard,
+          guest,
+          holds: deal.holds(g.id),
+          bag,
+          dealt: deal.standing(f.sheet, g.id).map((v) => ({
+            give: v.give,
+            take: v.take,
+            taken: v.state == 'taken',
+            steps: v.steps,
+          })),
+          board: deal.board(g.id),
+          quests: f.sheet.quests.filter((q) => q.quest.giver == g.id),
+          deeds: deeds(falls(f), net.now() - LATELY),
+          here: f.others.map((o) => o.name),
+          mood: told().moods.get(g.id),
+          goings: goings(g, told().plans, net.now() - LATELY),
+          welcomeDone: g.id == 'pip' && welcome.get(net.hero ?? '') == true,
+        })
+        let ask = {
+          entry: { session: talk.of(g.id) },
+          content: { body: said(f.sheet.name, words) },
+          // By name: a page holds no model rows, so the store places it.
+          using: { model: CHAT, effort: 'low' },
+          sending: {
+            instructions,
+            window: WINDOW,
+            tokens: TOKENS,
+            ...guest ? { tools: GUEST_TOOLS } : {},
+          },
+        }
+        // Their neighbours' conversations too, so that `tell` has somewhere to
+        // go.
+        let open = talks([g.id, ...neighbours(g).map((n) => n.id)], talk.of)
+        if (guest) return [...open, { entity: line.entity, ...ask }]
+        return heard!.heard == 'addressed' ? [...open, { ...line, ...ask }] : [
           ...open,
           line,
           { entity: { eid: crypto.randomUUID() }, ...ask },
         ]
+      }
     },
     /** a villager hears news without answering it: a quest handed in */
     news: (id: string, text: string) => {
