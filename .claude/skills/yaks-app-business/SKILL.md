@@ -165,7 +165,7 @@ Jeff, verbatim (T-4840):
 > "The Plus plan: $12 a month" "Stripe: 2.9% + 30¢ a payment" i believe you mean *per* month and *per* payment
 
 Use “per” wherever a price or rate names its unit, including “$120 per year”
-and “$8 of AI use per month.” Computed prices use `@yaks/platform/price`.
+and “$8 of AI use per month.” Computed prices use `@yaks/selling/price`.
 
 A flat price per space, with every member free, says _for a person, their team
 and the things they run_. yaks.app sells three plans, and @yaks/platform/plans
@@ -318,7 +318,7 @@ Jeff's: a reading writes nothing in Meta.
   `overage{cap, spent, billed}` beside it. Checkout, the billing portal and
   what a subscription changing does to the plan are in
   @yaks/platform/plan-billing; the provider's webhook doors are @yaks/stripe's,
-  served by @yaks/platform/payment-doors. workers/yak only binds them. How metering and
+  served by @yaks/selling/payment-doors. workers/yak only binds them. How metering and
   refusals work is `yaks-app`.
 - **The site.** The files named here are where today's pages are; a new page
   is a component in the package that owns what it shows (`ui-building`,

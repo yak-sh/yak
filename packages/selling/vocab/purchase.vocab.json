@@ -71,7 +71,7 @@
           "description": "the release on offer when it was bought, which the buyer can still install after the offer is withdrawn"
         }
       },
-      "$comment": "@yaks/platform/purchases, D-464"
+      "$comment": "@yaks/selling/purchases, D-464"
     }
   }
 }

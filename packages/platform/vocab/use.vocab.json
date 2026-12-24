@@ -139,7 +139,7 @@
           "stamped": true
         }
       },
-      "$comment": "@yaks/platform/customers, T-6779. The app's store stays closed and each command checks its own caller, so this only says which apps to list in a person's connector."
+      "$comment": "@yaks/selling/customers, T-6779. The app's store stays closed and each command checks its own caller, so this only says which apps to list in a person's connector."
     }
   }
 }
