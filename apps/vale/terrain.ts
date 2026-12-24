@@ -63,6 +63,7 @@ import {
   LEVELS,
   SIZE,
   type Spot,
+  themeRows,
   useThemes,
 } from './levels.ts'
 import { bulk, halfOf, KINDS, raisedOf, useBuildingKinds } from './props.ts'
@@ -1408,7 +1409,6 @@ export let roadsToLay = (
 /** A design's old and new reach over chunks; the optional region list is a
  * chunk's grown cover, which makes the common theme check exact. */
 export type Affects = (ci: number, ck: number, regions?: string[]) => boolean
-let themeRows: Bundle[] | null = null
 let buildingRows: Bundle[] | null = null
 let any: Affects = () => true
 
@@ -1472,13 +1472,13 @@ export let refreshTerrain = (affects: Affects = any, frontier = false) => {
 
 /** Install a watched theme change and name the chunks it can change. */
 export let installThemeDesigns = (rows: Bundle[]): Affects => {
-  if (rows == themeRows) return () => false
-  let lands = changed(themeRows ?? [], rows, 'theme_design', 'land')
-  if (themeRows && !lands.size) return () => false
+  let had = themeRows
+  if (rows == had) return () => false
+  let lands = changed(had ?? [], rows, 'theme_design', 'land')
+  if (had && !lands.size) return () => false
   let frontier = useThemes(rows)
   if (frontier) refreshRegions()
-  let affects = themeRows ? themeAffects(lands, frontier) : any
-  themeRows = rows
+  let affects = had ? themeAffects(lands, frontier) : any
   if (lands.size || frontier) refreshTerrain(affects, frontier)
   return affects
 }
