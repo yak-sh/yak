@@ -25,6 +25,14 @@
 //         and no backlink (`.refs`). Deleting an entity outside such an answer
 //         cannot move it.
 //
+//   links the references (`entry.session`) far components are read through: a
+//         write to an entity none of them names moves only that entity's own
+//         place in the answer.
+//   open  far components read some other way (a computed property, a reverse
+//         association, a ranking), so a write to one may move any member.
+//   linked `links` and `open` account for every far read: the query has no
+//         walk, backlink, cursor or computed component.
+//
 //   unseen the query reads a computed component, whose entities are in no
 //         commit's bundles: the journal's `_change` gains rows with every
 //         commit, beside what it applied. Every commit reads it again, whole.
@@ -51,6 +59,9 @@ export type Interest = {
   refs?: { eid: string; props: [string, string][] }
   whole: boolean
   alone: boolean
+  links: Set<string>
+  open: Set<string>
+  linked: boolean
   unseen: boolean
 }
 
@@ -126,6 +137,11 @@ export let interest = (
   let via = new Map<string, string>()
   let whole = false
   let alone = true
+  let linked = true
+  let links = new Set<string>(), open = new Set<string>()
+  let stored = new Set(v.refProps().map(([comp, prop]) => `${comp}.${prop}`))
+  // Whether what is being walked is read through no stored reference.
+  let unnamed = false
   let unseen = false
   let path = (p: string[], facet: boolean, into: Set<string>) => {
     let assoc = v.assoc(p[0])
@@ -135,11 +151,16 @@ export let interest = (
     hops.forEach((h, i) => {
       if (v.comp(h.comp)?.computed) unseen = true
       ;(i || assoc ? far : into).add(h.comp)
+      let from = i && !assoc ? `${hops[i - 1].comp}.${hops[i - 1].prop}` : ''
+      if (stored.has(from)) links.add(from)
+      let loose = unnamed || !!assoc || !!from && !stored.has(from)
+      if (loose) open.add(h.comp)
       // A status ladder reads marks on this same entity. They can change
       // membership without a patch to the component whose status is queried.
       if (h.prop == 'status') {
         for (let rung of v.comp(h.comp)?.ladder?.rungs ?? []) {
           ;(i || assoc ? far : into).add(rung.comp)
+          if (loose) open.add(rung.comp)
         }
       }
       let d = v.prop(h.comp, h.prop)
@@ -155,13 +176,17 @@ export let interest = (
           v.prop(comp, prop)?.ref == h.comp &&
           (!via.has(comp) || via.get(comp) == prop)
         ) via.set(comp, prop)
-        else far.add(comp)
+        else {
+          far.add(comp)
+          open.add(comp)
+        }
       }
     })
   }
   // The components a walk steps through (@yaks/match `stepOf`): each hop of a
   // chain of reference properties, or the edges of a relation.
   let steps = (p: string[]) => {
+    linked = false
     let hops = chain(v, p)
     if (!hops && p.length == 1 && v.comp('edge')) return far.add('edge')
     if (!hops) throw new Opaque()
@@ -183,14 +208,27 @@ export let interest = (
           continue
         }
         path(c.path, bare(c), into)
-        if (c.where) walk([c.where], far)
+        if (c.where) {
+          let was = unnamed
+          let last = v.assoc(c.path[0])
+            ? undefined
+            : v.aim(c.path.join('.'), bare(c)).at(-1)
+          let name = last ? `${last.comp}.${last.prop}` : ''
+          if (stored.has(name)) links.add(name)
+          else unnamed = true
+          walk([c.where], far)
+          unnamed = was
+        }
       } else if (c.kind == 'order') {
         whole = true
         let name = c.value.replace(/^-/, '')
         let ranked = v.ranking(name)
         if (ranked) {
           for (let comp of ranked.reads) into.add(comp)
-          for (let comp of ranked.across ?? []) far.add(comp)
+          for (let comp of ranked.across ?? []) {
+            far.add(comp)
+            open.add(comp)
+          }
         } else path(name.split('.'), false, into)
       } else if (c.kind == 'tally' || c.kind == 'distinct') {
         whole = true
@@ -200,13 +238,13 @@ export let interest = (
       } else if (c.kind == 'walk') {
         steps(c.path)
       } else if (c.kind == 'refs' && c.op == '=' && c.value) {
-        alone = false
+        alone = linked = false
         for (let [comp] of v.refProps()) into.add(comp)
       } else if (c.kind == 'count' || c.kind == 'limit') {
         whole = true
       } else if (c.kind == 'after') {
         whole = true
-        alone = false
+        alone = linked = false
       } else if (!QUIET.has(c.kind)) throw new Opaque()
     }
   }
@@ -222,6 +260,9 @@ export let interest = (
         v.assoc(c.path[0])
       ) return []
       let [hop, ...more] = v.aim(c.path.join('.'))
+      if (hop.comp == 'entity' && hop.prop == 'eid') {
+        return minted(c.value.raw) ? [{ ...hop, value: c.value.raw }] : []
+      }
       return !more.length && worn(hop.comp, hop.prop) &&
           v.prop(hop.comp, hop.prop)?.category == 'ref'
         ? [{ ...hop, value: c.value.raw }]
@@ -234,7 +275,21 @@ export let interest = (
     )
     let refs = backlink && { eid: backlink.value, props: v.refProps() }
     alone &&= !far.size && !via.size && !unseen
-    return { own, near, far, via, fixed, refs, whole, alone, unseen }
+    linked &&= !unseen
+    return {
+      own,
+      near,
+      far,
+      via,
+      fixed,
+      refs,
+      whole,
+      alone,
+      links,
+      open,
+      linked,
+      unseen,
+    }
   } catch {
     return null
   }
@@ -253,9 +308,9 @@ export let refers = (i: Interest, b: Bundle | undefined): boolean =>
   )
 
 /**
- * Whether a change to one entity can move the answer: `named` are the
+ * Whether a change to one entity can move its own place in the answer: `named` are the
  * components the change wrote or removed, `worn` the ones the entity wears
- * now. A member, or an entity storage no longer holds, is always asked about
+ * now. What other entities read of it (`far`) is the caller's to ask. A member, or an entity storage no longer holds, is always asked about
  * by the caller; this decides the rest.
  */
 export let cares = (
@@ -263,7 +318,6 @@ export let cares = (
   named: Set<string>,
   worn: Set<string>,
 ): boolean =>
-  any(i.far, named) || any(i.far, worn) ||
-  (i.own.length
+  i.own.length
     ? i.own.every((c) => worn.has(c))
-    : any(i.near, named) || any(i.near, worn))
+    : any(i.near, named) || any(i.near, worn)

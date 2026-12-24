@@ -23,7 +23,6 @@ export {
   sorts,
   tallied,
   visibleBacked,
-  visibleDerived,
   walks,
 } from './bind.ts'
 
@@ -33,4 +32,4 @@ export type Compiled = Raw & {
   answer?: Row[]
 }
 
-export { compile, sourceScreen } from './kept.ts'
+export { compile, sourceScreen, visibleDerived } from './kept.ts'

@@ -49,6 +49,7 @@ import { sha256 } from '@yaks/graph/sha256'
 import { after, groupBy, isPromise, over } from '@yaks/fp'
 import { during, link, parent, peek, scope, unlink } from '@yaks/trace'
 import type { TransientFrame } from '@yaks/graph'
+import { hook } from '@yaks/graph/plugin'
 import { coalesced, composed, dead, formed } from '@yaks/graph/bundle'
 import { transient } from '@yaks/graph/read'
 import type {
@@ -80,8 +81,10 @@ import {
   whole as said,
   windowOf,
 } from '@yaks/query'
+import { and, limit as atMost, or, refs as refersTo } from '@yaks/query/core'
 import { paceOf, saveOf, syncOf } from '@yaks/vocab'
 import { stringify } from '@yaks/vocab/wire'
+import { blank, type Notes, own, release, settling } from './notes.ts'
 import { published } from './publish.ts'
 import { cares, type Interest, interest, refers } from './interest.ts'
 import { peerPlan, peerTargets } from './peer_query.ts'
@@ -301,11 +304,11 @@ type Sub = {
   /** who opened it, whom its reads after a commit answer too */
   asker?: Asker
   send: (frame: Frame) => void | Promise<void>
-  /** the entities currently in the set */
-  members: Set<Eid>
-  fields: Map<Eid, ReadonlySet<string>>
-  /** the entities each member's sent row references */
-  targets: Map<Eid, readonly Eid[]>
+  /** each entity alone says whether the query, before its reader's policy,
+   * selects it */
+  alone?: boolean
+  /** the entities in the set and what each sent row held (./notes.ts) */
+  notes: Notes
   /** true when the registry's network decides membership, false when this
    * subscription runs its query again instead */
   routed: boolean
@@ -429,6 +432,10 @@ type Touch = Map<Eid, {
   named: Set<string>
   props: Set<string>
   worn: Set<string> | null
+  /** the references naming it, or none known (`naming`) */
+  by?: Named
+  /** what it wore before it was deleted, where known (`wore`) */
+  wore?: Worn
   bundle?: Bundle
   born: boolean
 }>
@@ -440,6 +447,34 @@ type Touch = Map<Eid, {
 let keeps = (sub: Sub) =>
   !!sub.reads?.alone && !sub.agg && !sub.deferred && !sub.peer && !sub.view
 
+// The rows standing beside a commit that name the entity a write is to, and
+// the references (`entry.session`) they name it by (`referrers`). A write not
+// here may be named by any.
+type Named = { links: ReadonlySet<string>; rows: ReadonlySet<Eid> }
+let naming = new WeakMap<Bundle, Named>()
+
+// Whether a write of a far component can move what a query reads of it from
+// another entity.
+let tells = (i: Interest, by: Named | undefined, comp: string) =>
+  !i.linked || !by || i.open.has(comp) ||
+  [...i.links].some((l) => by.links.has(l))
+
+// The components a deleted entity wore as its commit found it. A deletion not
+// here, such as a cascade's, may have taken any.
+type Worn = ReadonlySet<string>
+let wore = new WeakMap<Bundle, Worn>()
+
+// Whether a deletion can move only the deleted entity's own place: no
+// reference the query follows names it, and it wore nothing the query reads
+// from afar some other way.
+let buried = (sub: Sub, by: Named | undefined, worn: Worn | undefined) => {
+  let i = sub.reads
+  return !!i?.linked && !!by &&
+    ![...i.links].some((l) => by.links.has(l)) &&
+    ![...i.open, ...i.via.keys()].some((c) => !worn || worn.has(c)) &&
+    !sub.agg && !sub.deferred && !sub.view
+}
+
 // A write matters when it changes what the query tests or sends. A whole-row
 // projection also observes every component of an entity already in its set.
 // A deletion matters unless the subscription keeps its members and the entity
@@ -447,16 +482,20 @@ let keeps = (sub: Sub) =>
 // A deletion the caller asked for says `$delete`; one the graph made, such as
 // a cascade's, says `tombstone` (@yaks/graph `dead` reads both).
 let notices = (sub: Sub, b: Bundle): boolean => {
-  if (dead(b)) return !keeps(sub) || sub.members.has(b.entity.eid)
+  if (dead(b)) {
+    return !(keeps(sub) || buried(sub, naming.get(b), wore.get(b))) ||
+      sub.notes.members.has(b.entity.eid)
+  }
   if (
     !sub.reads || sub.reads.unseen || (sub.deferred && sub.want === null)
   ) return true
-  if (sub.want === null && sub.members.has(b.entity.eid)) return true
+  if (sub.want === null && sub.notes.members.has(b.entity.eid)) return true
   let i = sub.reads
   if (b.created && !i.own.length) return true
+  let by = naming.get(b)
   return Object.keys(b).some((c) =>
     c != 'entity' &&
-    (i.near.has(c) || i.far.has(c) || i.via.has(c))
+    (i.near.has(c) || i.far.has(c) && tells(i, by, c) || i.via.has(c))
   )
 }
 
@@ -487,6 +526,7 @@ let touches = (applied: Bundle[], now: Bundle[]): Touch => {
       born: false,
     })
   }
+  let known = new Map<Eid, Named | undefined>()
   for (let b of applied) {
     let t = out.get(b.entity.eid) ?? {
       named: new Set<string>(),
@@ -495,7 +535,16 @@ let touches = (applied: Bundle[], now: Bundle[]): Touch => {
       born: false,
     }
     out.set(b.entity.eid, t)
-    if (dead(b)) t.worn = null
+    let by = naming.get(b), had = known.get(b.entity.eid)
+    t.by = !known.has(b.entity.eid) ? by : by && had && {
+      links: new Set([...by.links, ...had.links]),
+      rows: new Set([...by.rows, ...had.rows]),
+    }
+    known.set(b.entity.eid, t.by)
+    if (dead(b)) {
+      t.worn = null
+      t.wore = wore.get(b)
+    }
     if (b.created) t.born = true
     for (let k of Object.keys(b)) {
       if (k == 'entity' || k[0] == '$') continue
@@ -516,6 +565,7 @@ let affected = (
   sub: Sub,
   touch: Touch,
   relevant: Set<Eid>,
+  relayed: (comp: string) => boolean,
 ): Set<Eid> | null | undefined => {
   let i = sub.reads
   if (!i || i.unseen) return null
@@ -525,15 +575,20 @@ let affected = (
     // A deleted entity moves only its own place in an answer each entity alone
     // decides; any other answer may have read it from elsewhere.
     if (!t.worn) {
-      if (!keeps(sub)) return null
-      if (sub.members.has(eid)) ids.add(eid)
+      if (!keeps(sub) && !buried(sub, t.by, t.wore)) return null
+      if (sub.notes.members.has(eid)) ids.add(eid)
       continue
     }
-    if ([...i.far].some((c) => t.named.has(c) || t.worn!.has(c))) {
-      return null
-    }
+    // What another entity's answer reads here moved only if this write named
+    // it. A peer query reads a relayed component from its holder, never from
+    // the stored row, so storing one moves no answer that follows it.
     if (
-      sub.members.has(eid) ||
+      [...i.far].some((c) =>
+        t.named.has(c) && tells(i, t.by, c) && !(sub.peer && relayed(c))
+      )
+    ) return null
+    if (
+      sub.notes.members.has(eid) ||
       refers(i, t.bundle) && (
           (t.born && !i.own.length) ||
           (cares(i, t.named, t.worn) &&
@@ -772,12 +827,24 @@ export let subscriptions = (graph: Graph, opts: {
   // its members (a view, a projection's peers, relayed values).
   let shows = (sub: Sub, eid: Eid) =>
     sub.loading || !!sub.view || !!sub.plan?.reaches.length || sub.peer ||
-    [...sub.targets.values()].some((to) => to.includes(eid))
+    [...sub.notes.targets.values()].some((to) => to.includes(eid))
   // Reference values depend on their targets' visibility, even when the
   // unchanged referring entity remains in a routed or retained answer. A
   // deleted target can only hide the references to it, so it moves only an
   // answer that shows one; a write to what the policy reads may also reveal
   // a reference the answer hides.
+  // A write to an entity moves no reference a page is shown when no row
+  // naming it is in the page's answer, such as the store's own queued work,
+  // and the policy reads through none of the references that do.
+  let unshown = (sub: Sub, b: Bundle) => {
+    let by = naming.get(b), policy = sub.policy
+    return !!by && !!policy?.linked && !policy.open.size && !policy.via.size &&
+      !sub.loading && !sub.deferred && !sub.view &&
+      ![...policy.links].some((l) => by.links.has(l)) &&
+      ![...by.rows].some((eid) =>
+        sub.notes.members.has(eid) || sub.riders.has(eid)
+      )
+  }
   let policyMoved = (sub: Sub, applied: Bundle[]) =>
     !!sub.policyDependencies?.length &&
       applied.some((b) =>
@@ -785,13 +852,94 @@ export let subscriptions = (graph: Graph, opts: {
       ) || sub.policyRefs && sub.policy !== undefined &&
       (!sub.policy ||
         applied.some((b) =>
-          dead(b)
+          !unshown(sub, b) &&
+          (dead(b)
             ? shows(sub, b.entity.eid)
             : comps(b).some(([name]) =>
               sub.policy!.near.has(name) || sub.policy!.far.has(name) ||
               sub.policy!.via.has(name)
-            )
+            ))
         ))
+  // A crowd's every watch reads who may see an entity through its references,
+  // and every create stamps what that reads. One read of what names the
+  // entities a commit made, deleted or restamped spares each watch its own.
+  // It only narrows the pass: without an answer every watch is asked.
+  const ASKED = 64, NAMING = 16
+  let refProps = graph.vocab.refProps()
+  let referrers = (applied: Bundle[]): void | Promise<void> => {
+    let names = new Set<string>()
+    for (let mine of held.values()) {
+      for (let { reads, policy } of mine.values()) {
+        for (let c of reads?.far ?? []) names.add(c)
+        for (let c of policy?.near ?? []) names.add(c)
+        for (let c of policy?.far ?? []) names.add(c)
+      }
+    }
+    if (!names.size) return
+    let eids = [
+      ...new Set(
+        applied.filter((b) => dead(b) || comps(b).some(([c]) => names.has(c)))
+          .map((b) => b.entity.eid),
+      ),
+    ]
+    if (!eids.length || eids.length > ASKED) return
+    // A row born in this commit reaches each watch by its own write.
+    let born = new Set(
+      applied.filter((b) => b.created).map((b) => b.entity.eid),
+    )
+    let most = born.size + NAMING
+    let found = graph.read(
+      and(
+        or(...eids.map((eid) => refersTo(eid))),
+        ...parse('.fields=entity.eid').clauses,
+        atMost(most),
+      ),
+      { durable: true, native: true, unordered: true },
+    )
+    return after(found, (found) => {
+      if (found.length >= most) return
+      let ids = found.map((b) => b.entity.eid).filter((eid) => !born.has(eid))
+      let rows = ids.length
+        ? graph.get(ids, [...new Set(refProps.map(([comp]) => comp))], {
+          native: true,
+        })
+        : []
+      return after(rows, (rows) => {
+        let by = new Map(
+          eids.map((
+            eid,
+          ) => [eid, { links: new Set<string>(), rows: new Set<Eid>() }]),
+        )
+        let placed = new Set<Eid>()
+        for (let [comp, prop] of refProps) {
+          for (let row of rows) {
+            let value = (row[comp] as Record<string, unknown> | undefined)
+              ?.[prop]
+            for (let to of [value].flat()) {
+              let names = by.get(to as Eid)
+              if (!names) continue
+              names.links.add(`${comp}.${prop}`)
+              names.rows.add(row.entity.eid)
+              placed.add(row.entity.eid)
+            }
+          }
+          if (!peerComp(comp)) continue
+          for (let eid of eids) {
+            for (let row of peers.referencing(comp, prop, [eid])) {
+              by.get(eid)!.links.add(`${comp}.${prop}`)
+              by.get(eid)!.rows.add(row.entity.eid)
+            }
+          }
+        }
+        // A row naming one in a way no property here shows.
+        if (ids.some((eid) => !placed.has(eid))) return
+        for (let b of applied) {
+          let names = by.get(b.entity.eid)
+          if (names) naming.set(b, names)
+        }
+      })
+    })
+  }
   // Policies read dependencies without changing what the caller selected or
   // requiring their private components on otherwise public members.
   let dependencies = (reads: Interest | null, readOpts?: ReadOpts) => {
@@ -811,10 +959,12 @@ export let subscriptions = (graph: Graph, opts: {
     )
     if (!policy) return null
     let via = new Map(reads.via), far = new Set([...reads.far, ...policy.far])
+    let open = new Set([...reads.open, ...policy.open])
     for (let [comp, prop] of policy.via) {
       if (via.has(comp) && via.get(comp) != prop) {
         via.delete(comp)
         far.add(comp)
+        open.add(comp)
       } else if (!far.has(comp)) via.set(comp, prop)
     }
     return {
@@ -822,6 +972,9 @@ export let subscriptions = (graph: Graph, opts: {
       near: new Set([...reads.near, ...policy.near]),
       far,
       via,
+      links: new Set([...reads.links, ...policy.links]),
+      open,
+      linked: reads.linked && policy.linked,
       whole: reads.whole || policy.whole,
       alone: reads.alone && policy.alone,
       unseen: reads.unseen || policy.unseen,
@@ -939,7 +1092,7 @@ export let subscriptions = (graph: Graph, opts: {
     if (!sub) return
     sub.abort?.abort()
     sub.abort = undefined
-    if (!sub.routed) return
+    if (!sub.routed) return release(sub)
     let share = sub.shared
     share?.users.delete(sub)
     if (share && !share.users.size) {
@@ -956,6 +1109,7 @@ export let subscriptions = (graph: Graph, opts: {
       return
     }
     dropNetwork(sub)
+    release(sub)
   }
 
   // A subscription whose query is refused is closed, not kept: a query the
@@ -1182,8 +1336,15 @@ export let subscriptions = (graph: Graph, opts: {
   // Watches over the same rows note the same things of them: one copy each.
   let fieldsAlike = pool<ReadonlySet<string>>()
   let targetsAlike = pool<readonly Eid[]>()
-  const rememberFields = (sub: Sub, bundles: Bundle[]) => {
+  let openedAlike = pool<Bundle>()
+  let settle = settling()
+  const rememberFields = (sub: Sub, bundles: Bundle[], gone: Eid[] = []) => {
     let vocab = sub.view?.vocab ?? graph.vocab
+    let notes = bundles.length || gone.length ? own(sub) : sub.notes
+    for (let eid of gone) {
+      notes.fields.delete(eid)
+      notes.targets.delete(eid)
+    }
     for (const b of bundles) {
       let to: Eid[] = []
       let fields = new Set<string>()
@@ -1199,14 +1360,15 @@ export let subscriptions = (graph: Graph, opts: {
         }
       }
       let { eid } = b.entity
-      if (to.length) sub.targets.set(eid, targetsAlike(eid, to))
-      else sub.targets.delete(eid)
-      sub.fields.set(eid, fieldsAlike([...fields].join(), fields))
+      if (to.length) notes.targets.set(eid, targetsAlike(eid, to))
+      else notes.targets.delete(eid)
+      notes.fields.set(eid, fieldsAlike([...fields].join(), fields))
     }
+    settle(sub)
   }
   const visible = (sub: Sub, f: TransientFrame) =>
-    sub.members.has(f.entity) &&
-    sub.fields.get(f.entity)?.has(f.component + '.' + f.property)
+    sub.notes.members.has(f.entity) &&
+    sub.notes.fields.get(f.entity)?.has(f.component + '.' + f.property)
 
   let reading = (sub: Sub, signal = sub.abort?.signal) => ({
     ...sub.opts,
@@ -1335,6 +1497,14 @@ export let subscriptions = (graph: Graph, opts: {
   // Settled answers are kept up to OPENED rows between them. A registry that
   // learns of commits from the store's token may not have heard of one yet,
   // so it keeps none past its read.
+  // Each reader's answer is its own, but the rows readers see alike are one
+  // copy between them: a crowd of guests opens the same world.
+  let alike = (answer: Projected): Projected => ({
+    ...answer,
+    found: answer.found.map((b) =>
+      openedAlike(b.entity.eid + ' ' + Object.keys(b).join(), b)
+    ),
+  })
   let opening = (sub: Sub, read: (signal: AbortSignal) => Answer): Answer => {
     let key = keyOf(sub)
     let held = opened.get(key)
@@ -1342,7 +1512,7 @@ export let subscriptions = (graph: Graph, opts: {
       opened.delete(key)
       opened.set(key, held)
     } else {
-      let joint = jointly(read)
+      let joint = jointly((signal) => after(read(signal), alike))
       let entry = held = { joint, rows: 0 }
       opened.set(key, entry)
       let release = () => {
@@ -1461,9 +1631,7 @@ export let subscriptions = (graph: Graph, opts: {
       opts: options,
       asker: asker(),
       send: delivery(sink, id, readOpts, query === true),
-      members: new Set(),
-      fields: new Map(),
-      targets: new Map(),
+      notes: blank(),
       routed: false,
       peer: false,
       cut: whole,
@@ -1506,7 +1674,7 @@ export let subscriptions = (graph: Graph, opts: {
           )
           return after(loaded, (answer) =>
             initial(sub, answer, (answer) => {
-              for (let b of answer.found) sub.members.add(b.entity.eid)
+              for (let b of answer.found) own(sub).members.add(b.entity.eid)
               rememberFields(sub, answer.found)
               return sub.send({
                 id,
@@ -1525,10 +1693,9 @@ export let subscriptions = (graph: Graph, opts: {
             let ast = typeof q == 'string' ? parsed : q
             if (typeof q != 'string') sub.ast = ast
             sub.window = windowed(ast)
-            sub.reads = dependencies(
-              interest(ast, graph.vocab, graph.worn),
-              readOpts,
-            )
+            let asks = interest(ast, graph.vocab, graph.worn)
+            sub.alone = !!asks?.alone && !asks.whole
+            sub.reads = dependencies(asks, readOpts)
             let plan = peerPlan(ast, graph.vocab)
             sub.peer = plan.peers
             sub.durable = plan.durable
@@ -1564,7 +1731,7 @@ export let subscriptions = (graph: Graph, opts: {
             return after(loaded, (answer) =>
               initial(sub, answer, (answer) => {
                 let bundles = answer.found
-                for (let b of bundles) sub.members.add(b.entity.eid)
+                for (let b of bundles) own(sub).members.add(b.entity.eid)
                 // A query over a computed component is never routed: the entities it
                 // selects move without a bundle that names them (./interest.ts). Nor
                 // is a projection that reaches: what it reaches moves without the
@@ -1572,7 +1739,7 @@ export let subscriptions = (graph: Graph, opts: {
                 if (
                   held.get(sink)?.get(id) === sub && routable(sub)
                 ) {
-                  routeOn(sub, ast, sub.members)
+                  routeOn(sub, ast, sub.notes.members)
                   if (sub.routed) join(sub, ast, bundles)
                 }
                 rememberFields(sub, bundles)
@@ -1582,7 +1749,10 @@ export let subscriptions = (graph: Graph, opts: {
                 // The relayed values other connections already hold for this set, so
                 // a subscriber that arrives late still sees the cursors that were
                 // there before it.
-                let now = peers.snapshot(sink, (eid) => sub.members.has(eid))
+                let now = peers.snapshot(
+                  sink,
+                  (eid) => sub.notes.members.has(eid),
+                )
                 return sub.send({
                   id,
                   ...framed(sub, bundles, answer, true),
@@ -1660,11 +1830,7 @@ export let subscriptions = (graph: Graph, opts: {
       if (share.rows.size > HELD) unshare(share)
     }
     if (sub.kept) return
-    rememberFields(sub, bundles)
-    for (const eid of gone) {
-      sub.fields.delete(eid)
-      sub.targets.delete(eid)
-    }
+    rememberFields(sub, bundles, gone)
     if (bundles.length || gone.length) {
       sub.whole = undefined
       return sub.send({
@@ -1723,27 +1889,23 @@ export let subscriptions = (graph: Graph, opts: {
     return after(loaded, (answer) => {
       let set = answer.found
       let ids = new Set(set.map((b) => b.entity.eid))
-      let gone = [...(scope ?? sub.members)].filter((e) =>
-        sub.members.has(e) && !ids.has(e)
+      let gone = [...(scope ?? sub.notes.members)].filter((e) =>
+        sub.notes.members.has(e) && !ids.has(e)
       )
       // An entity can join without being touched: a hop or a computed
       // property moved it from the far side.
-      let joined = [...ids].filter((e) => !sub.members.has(e))
+      let joined = [...ids].filter((e) => !sub.notes.members.has(e))
       if (scope) {
-        for (let e of gone) sub.members.delete(e)
-        for (let e of ids) sub.members.add(e)
-      } else sub.members = ids
-      if (sub.routed) network(sub).add(sub, queryOf(sub), sub.members)
+        for (let e of gone) own(sub).members.delete(e)
+        for (let e of ids) own(sub).members.add(e)
+      } else own(sub).members = ids
+      if (sub.routed) network(sub).add(sub, queryOf(sub), sub.notes.members)
       // A far peer movement changes membership, not stored answer rows.
       // Existing members need no second copy of their unchanged row.
       let changed = joinsOnly
         ? set.filter((b) => joined.includes(b.entity.eid))
         : set
-      rememberFields(sub, changed)
-      for (let e of gone) {
-        sub.fields.delete(e)
-        sub.targets.delete(e)
-      }
+      rememberFields(sub, changed, gone)
       let frame = framed(sub, changed, answer)
       if (changed.length || gone.length || frame.peerGone) {
         if (scope || joinsOnly) sub.whole = undefined
@@ -1814,16 +1976,15 @@ export let subscriptions = (graph: Graph, opts: {
       s.deferred = false
       let set = answer.found
       let ids = new Set(set.map((b) => b.entity.eid))
-      let gone = [...s.members].filter((id) => !ids.has(id))
-      let joined = [...ids].filter((id) => !s.members.has(id))
-      s.members = ids
-      for (let e of gone) s.targets.delete(e)
+      let gone = [...s.notes.members].filter((id) => !ids.has(id))
+      let joined = [...ids].filter((id) => !s.notes.members.has(id))
+      own(s).members = ids
       if (
         reset && routable(s)
       ) routeOn(s, queryOf(s), ids)
       else if (s.routed) network(s).add(s, queryOf(s), ids)
       if (s.routed) join(s, s.ast ?? parse(s.query), set)
-      rememberFields(s, set)
+      rememberFields(s, set, gone)
       let frame = framed(s, set, answer)
       if (unmoved(s, frame, gone) && !reset) return
       return s.send({
@@ -1946,6 +2107,23 @@ export let subscriptions = (graph: Graph, opts: {
       // Only an answer the network could not route asks what each patch named.
       let touching: Touch | undefined
       let touch = () => touching ??= touches(applied, now)
+      // The touched entities a query selects before any reader's policy, found
+      // once for every reader asking it. `undefined` is a query only storage
+      // can answer.
+      let picks = new Map<string, Set<Eid> | undefined>()
+      let picked = (s: Sub) => {
+        if (!s.alone || s.peer || s.view || s.opts?.now != null) return
+        if (!picks.has(s.query)) {
+          let ids: Set<Eid> | undefined
+          try {
+            ids = new Set(
+              matcher(queryOf(s), graph.vocab)(now).map((b) => b.entity.eid),
+            )
+          } catch { /* storage answers it */ }
+          picks.set(s.query, ids)
+        }
+        return picks.get(s.query)
+      }
       return after(routeAll(() => now, touched, false), (durable) =>
         after(
           routeAll(
@@ -1982,20 +2160,23 @@ export let subscriptions = (graph: Graph, opts: {
                     s.reads && !s.reads.unseen && !s.reads.far.size &&
                     !s.reads.via.size && s.reads.own.length &&
                     !ast.clauses.some((c) => c.kind == 'after') &&
-                    (s.members.size < limit.n ||
-                      ![...noticedBy.get(s)!].some((id) => s.members.has(id)))
+                    (s.notes.members.size < limit.n ||
+                      ![...noticedBy.get(s)!].some((id) =>
+                        s.notes.members.has(id)
+                      ))
                   ) {
                     let local = affected(
                       { ...s, reads: { ...s.reads, whole: false } },
                       touch(),
                       noticedBy.get(s)!,
+                      peerComp,
                     )
                     if (local === undefined) return
                     if (local) {
                       if (
-                        s.members.size < limit.n &&
+                        s.notes.members.size < limit.n &&
                         local.size == 1 &&
-                        [...s.members].every((id) => local.has(id)) &&
+                        [...s.notes.members].every((id) => local.has(id)) &&
                         !s.plan?.reaches.length
                       ) {
                         // Commit facts can answer the whole window when only
@@ -2014,7 +2195,9 @@ export let subscriptions = (graph: Graph, opts: {
                               )),
                         )
                       }
-                      let candidates = [...new Set([...s.members, ...local])]
+                      let candidates = [
+                        ...new Set([...s.notes.members, ...local]),
+                      ]
                       if (
                         candidates.some((id) => !/^[a-zA-Z0-9_-]+$/.test(id))
                       ) return push(s, undefined, load)
@@ -2022,20 +2205,28 @@ export let subscriptions = (graph: Graph, opts: {
                       let loaded = load(s, q)
                       return after(loaded, (answer) => {
                         return push(s, undefined, () =>
-                          s.members.size >= limit.n &&
+                          s.notes.members.size >= limit.n &&
                             answer.found.length < limit.n
                             ? load(s, s.query)
                             : answer)
                       })
                     }
                   }
-                  let scope = affected(s, touch(), noticedBy.get(s)!)
-                  if (scope === undefined) {
+                  let scope = affected(s, touch(), noticedBy.get(s)!, peerComp)
+                  if (scope === undefined) return
+                  let among = scope && picked(s)
+                  if (
+                    scope && among &&
+                    ![...scope].some((id) =>
+                      among.has(id) || s.notes.members.has(id)
+                    )
+                  ) {
                     return
                   }
                   return push(s, scope ?? undefined, load)
                 })),
-              () => undefined,
+              () =>
+                undefined,
             )
           },
         ))
@@ -2048,6 +2239,15 @@ export let subscriptions = (graph: Graph, opts: {
     if (ending.signal.aborted || !txs.length) return
     advance()
     let applied = txs.flat()
+    // A store that answers later, or fails to, leaves this pass the wider one.
+    for (let tx of txs) {
+      try {
+        let asked = referrers(tx)
+        if (isPromise(asked)) asked.catch((e) => fault(e, 'commit referrers'))
+      } catch (e) {
+        fault(e, 'commit referrers')
+      }
+    }
     for (let mine of held.values()) {
       for (let sub of mine.values()) {
         if (
@@ -2135,13 +2335,13 @@ export let subscriptions = (graph: Graph, opts: {
       seen.add(eid)
       let { into, out: left } = routing.move(b)
       for (let s of left) {
-        s.members.delete(eid)
+        own(s).members.delete(eid)
         of(s).gone.push(eid)
       }
       for (let s of into) {
-        let joined = !s.members.has(eid)
+        let joined = !s.notes.members.has(eid)
         if (joined) of(s).joined.push(eid)
-        s.members.add(eid)
+        own(s).members.add(eid)
         // Peer relays change routing but not stored data. Existing members
         // already heard the patch from cast(); only new members need a
         // full stored bundle and the held relay from hail().
@@ -2154,7 +2354,7 @@ export let subscriptions = (graph: Graph, opts: {
     for (let eid of touched) {
       if (seen.has(eid)) continue
       for (let s of routing.forget(eid)) {
-        s.members.delete(eid)
+        own(s).members.delete(eid)
         of(s).gone.push(eid)
       }
     }
@@ -2172,7 +2372,7 @@ export let subscriptions = (graph: Graph, opts: {
         if (sub.view) continue
         let seen = sub.raw
           ? bundles
-          : bundles.filter((b) => sub.members.has(b.entity.eid))
+          : bundles.filter((b) => sub.notes.members.has(b.entity.eid))
         if (seen.length) sub.send({ id: sub.id, relay: seen })
       }
     }
@@ -2264,7 +2464,7 @@ export let subscriptions = (graph: Graph, opts: {
           interest(sub.durable, graph.vocab, graph.worn),
           sub.opts,
         ),
-        members: new Set(),
+        notes: blank(),
         want: null,
       },
       rows: [],
@@ -2275,11 +2475,11 @@ export let subscriptions = (graph: Graph, opts: {
     }
     try {
       held.rows = after(read(), (rows) => {
-        held.sub.members = new Set(rows.map((b) => b.entity.eid))
+        own(held.sub).members = new Set(rows.map((b) => b.entity.eid))
         if (rows.length > HELD) release()
         let n = 0
         for (let [key, entry] of [...durableCandidates].reverse()) {
-          n += entry.sub.members.size
+          n += entry.sub.notes.members.size
           if (n > KEPT) durableCandidates.delete(key)
         }
         return rows
@@ -2448,9 +2648,7 @@ export let subscriptions = (graph: Graph, opts: {
       query: typeof line == 'string' ? line : '',
       ast: typeof line == 'string' ? undefined : line,
       opts: { ...readOpts, native: nested || readOpts.native },
-      members: new Set(),
-      fields: new Map(),
-      targets: new Map(),
+      notes: blank(),
       routed: false,
       peer: true,
       durable: plan.durable,
@@ -2486,12 +2684,18 @@ export let subscriptions = (graph: Graph, opts: {
             ) return open(s.sink, s.id, s.query, s.opts)
             for (
               let row of matcher(queryOf(s), graph.vocab, s.opts)(candidates)
-            ) s.members.add(row.entity.eid)
+            ) own(s).members.add(row.entity.eid)
           }),
           () => {},
         ),
     )
   }
+  // Whether a relayed value can move only its own entity's place in a peer
+  // answer: the query reads no relayed value through a reference, and keeps
+  // no order, limit or count over the set.
+  let local = (sub: Sub) =>
+    !!sub.reads && !sub.reads.unseen && !sub.reads.whole && !sub.reads.refs &&
+    ![...sub.reads.far, ...sub.reads.via.keys()].some(peerComp)
   let peerChange = (
     bundles: Bundle[],
     except?: Sink,
@@ -2548,6 +2752,15 @@ export let subscriptions = (graph: Graph, opts: {
                   () => {
                     if (s.view) return push(s)
                     if (s.routed) return send(s, routing.get(s))
+                    if (local(s)) {
+                      return push(
+                        s,
+                        new Set(touched),
+                        undefined,
+                        undefined,
+                        true,
+                      )
+                    }
                     if (!s.ref || s.window) return push(s)
                     let roots = new Set(
                       bundles.filter((b) => s.ref!.comp in b)
@@ -2623,6 +2836,9 @@ export let subscriptions = (graph: Graph, opts: {
     }
   })
 
+  // What the entities a transaction deletes stood as when it began.
+  let standing = new WeakMap<object, Map<Eid, Bundle>>()
+
   // The writer is answered at its commit, and the pass it starts goes on
   // without it. A pass that fails is said here, where nobody waits on it.
   graph.use({
@@ -2630,9 +2846,34 @@ export let subscriptions = (graph: Graph, opts: {
     // This hook follows its registry's reading. A namespace view supplies
     // that namespace at registration.
     namespace: null,
+    // Its precondition only reads, and notes what it read under a transaction
+    // nobody keeps.
+    admission: () => true,
     hooks: {
+      precondition: hook(
+        ['$delete', 'tombstone'],
+        (bundles, tx, _err, context) => {
+          let at = context?.transaction
+          if (!at || !held.size) return bundles
+          let eids = [
+            ...new Set(bundles.filter(dead).map((b) => b.entity.eid)),
+          ]
+          if (!eids.length) return bundles
+          return after(tx.get(eids), (rows) => {
+            standing.set(at, new Map(rows.map((b) => [b.entity.eid, b])))
+            return bundles
+          })
+        },
+      ),
       effect: (bundles, _tx, _err, context) => {
         if (ending.signal.aborted) return bundles
+        let stood = context?.transaction && standing.get(context.transaction)
+        for (let b of stood ? bundles.filter(dead) : []) {
+          let row = stood!.get(b.entity.eid)
+          if (!row) continue
+          let relayed = peers.values([b.entity.eid])
+          wore.set(b, new Set([row, ...relayed].flatMap(Object.keys)))
+        }
         let target = opts.activity ?? base
         if (context?.parent && peek(target)) {
           link(target, bundles, context.parent)

@@ -70,11 +70,12 @@ import {
   screening,
   sorts,
   sourceScreen as unkept,
+  visibleDerived as unkeptDerived,
   walks,
 } from './bind.ts'
 import type { ArchetypeSet } from './archetype.ts'
 import { original, type Schema, schemaOf } from './absent.ts'
-import { idOf } from './derived.ts'
+import { type Derived, idOf } from './derived.ts'
 import { type Extension, ranking, type Site } from './extend.ts'
 import { render as renderIn } from './render.ts'
 import { empty } from './empty.ts'
@@ -898,6 +899,12 @@ export let sourceScreen = (
         (ast, o, heard) => screening(ast, vocab, o, d, heard),
       ),
   )
+
+/** Derived properties as a scope lets them be read (./bind.ts
+ * `visibleDerived`), over kept screens: every scoped get asks for them, and
+ * compiling a reader's screens anew took a quarter of a join (T-10440). */
+export let visibleDerived = (vocab: Vocab, opts: BindOpts): Derived =>
+  unkeptDerived(vocab, opts, sourceScreen)
 
 // The statement `begin` lowers for this call, from the shelf while its shape's
 // proof and every answer it heard stand. `kind` names how it begins, so two

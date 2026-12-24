@@ -1591,6 +1591,34 @@ test('a whole answer that did not move is not sent again', () => {
   assertEquals(ids(take()[0]), ['r4'])
 })
 
+let removals = (() => {
+  let g = rated()
+  g.apply([
+    { entity: { eid: 'b1' }, book: { price: 12 } },
+    { entity: { eid: 'r1' }, review: { book: 'b1', stars: 5 } },
+    { entity: { eid: 'note' }, doc: { title: 'aside' } },
+  ])
+  let asked: string[] = []
+  let subs = subscriptions({
+    ...g,
+    read: (q, o) => (asked.push(JSON.stringify(q)), g.read(q, o)),
+  })
+  let { to, take } = ear()
+  subs.open(to, 'books', '.book&.fields=book.reviewed')
+  take()
+  let remove = (eid: string) => {
+    asked.length = 0
+    g.apply([{ entity: { eid }, $delete: true }])
+    return asked.filter((q) => q.includes('reviewed')).length
+  }
+  return { aside: remove('note'), review: remove('r1'), heard: take() }
+})()
+test('a deletion reads a computed answer again only for what it is computed from', () => {
+  assertEquals(removals.aside, 0)
+  assertEquals(removals.review, 1)
+  assertEquals(removals.heard.map(ids), [['b1']])
+})
+
 test('a declared ranking says what an ordered query reads', () => {
   let job = { component: true, properties: {} }
   let ranked = loadVocab({

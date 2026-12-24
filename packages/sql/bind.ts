@@ -7872,16 +7872,20 @@ let scopedDerived = new WeakMap<
 
 /** Derived expressions read relations of their own. Scope those sources even
  * when a storage gather runs outside a query's scoped CTEs. */
-export let visibleDerived = (vocab: Vocab, opts: BindOpts): Derived => {
+export let visibleDerived = (
+  vocab: Vocab,
+  opts: BindOpts,
+  screenOf: typeof sourceScreen = sourceScreen,
+): Derived => {
   let derived = derivedOf(vocab, opts.derived)
   if (!Object.keys(derived).length) return derived
   // Compile permissions with this read's inputs before sharing a gather plan.
   // The rendered screens include time bounds and resolved references, so a
   // changed scope or compilation option cannot reuse another caller's plan.
-  let entity = sourceScreen(vocab, opts)
+  let entity = screenOf(vocab, opts)
   let screens = new Map(
     Object.keys(opts.visibility?.components ?? {}).sort().map((name) =>
-      [name, sourceScreen(vocab, opts, [name])] as const
+      [name, screenOf(vocab, opts, [name])] as const
     ),
   )
   let key = JSON.stringify([

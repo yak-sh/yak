@@ -16,9 +16,11 @@ let ROOM = 1024
  * carry: read apart, equal rows are a copy apiece, 3.8 MB a player on
  * Mossvale's store (T-9210). The pool holds its values weakly, so it keeps
  * nothing a watch has let go of. A pooled value is shared, so nobody changes
- * one.
+ * one. `alike` compares what plain data can't say.
  */
-export let pool = <T extends object>(): (key: string, value: T) => T => {
+export let pool = <T extends object>(
+  alike: (a: T, b: T) => boolean = same,
+): (key: string, value: T) => T => {
   let held = new Map<string, WeakRef<T>>(), room = ROOM
   let sweep = () => {
     for (let [key, ref] of held) if (!ref.deref()) held.delete(key)
@@ -26,7 +28,7 @@ export let pool = <T extends object>(): (key: string, value: T) => T => {
   }
   return (key, value) => {
     let was = held.get(key)?.deref()
-    if (was && same(was, value)) return was
+    if (was && alike(was, value)) return was
     if (held.size >= room) sweep()
     held.set(key, new WeakRef(value))
     return value
