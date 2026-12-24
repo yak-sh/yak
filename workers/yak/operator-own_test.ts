@@ -92,11 +92,75 @@ test("an Operator turn's own tools answer nothing of another person's", async ()
   ok(theirs.some((a) => a.includes('the space shares')), 'the space keeps')
 })
 
-test("a turn is offered none of @yaks/session's composed tools by its roster", async () => {
+let composed = toolsIn([sessionDoc]).map((d) => d.name!)
+
+test("a turn is offered @yaks/session's general tools, none that waits, shows dollars or needs a machine", async () => {
   let ctx = await operatorContext(env, { person: ada }, space, () => dir)
   let offered = (await operatorRoster(ctx, store, { space: eid }))
-    .map((t) => t.name)
-  let composed = toolsIn([sessionDoc]).map((d) => d.name!)
-  ok(composed.includes('claim_take'))
-  equal(offered.filter((name) => composed.includes(name)), [])
+    .map((t) => t.name).filter((name) => composed.includes(name))
+  equal(offered.sort(), [
+    'claim_release',
+    'claim_take',
+    'session_list',
+    'session_peek',
+  ])
+})
+
+test("someone who doesn't write in the space is offered none of them", async () => {
+  let ctx = await operatorContext(env, { person: bea }, space, () => dir)
+  let offered = await operatorRoster(ctx, store, { space: eid, member: false })
+  equal(offered.filter((t) => composed.includes(t.name)), [])
+})
+
+test('a turn follows and claims only what its person may see', async () => {
+  let [shared, theirs, beas] = [mint(), mint(), mint()]
+  await store.g.apply([
+    { entity: { eid: shared }, task: {}, doc: { title: 'Shared work' } },
+    {
+      entity: { eid: theirs },
+      task: {},
+      operator_request: { person: ada, space: eid, channel: 'chat' },
+      claim: { session: conversation },
+    },
+    {
+      entity: { eid: beas },
+      session: {},
+      operator_session: { person: bea, space: eid },
+    },
+  ], { trusted: true })
+  let as = async (person: string, session: string) => {
+    let ctx = await operatorContext(env, { person }, space, () => dir)
+    let tools = await operatorRoster(ctx, store, { space: eid })
+    return (name: string, args: Record<string, unknown>) => {
+      let call = { entity: { eid: mint() }, call: { to: toolEid(name), args } }
+      return Promise.resolve().then(() =>
+        tools.find((t) => t.name == name)!.run(args, {
+          session,
+          call,
+          entries: () => Promise.resolve([]),
+        })
+      ).then(wordsOf, String)
+    }
+  }
+  let holder = async (task: string) =>
+    ((await store.g.get([task], ['claim']))[0].claim as
+      | { session?: string }
+      | undefined)?.session
+  let [a, b] = [await as(ada, conversation), await as(bea, beas)]
+  ok((await a('session_peek', { session: conversation })).includes(secret))
+  ok(!(await b('session_peek', { session: conversation })).includes(secret))
+  let listed = await b('session_list', { query: '.session' })
+  ok(!listed.includes(conversation) && !listed.includes(secret), listed)
+  ok(!/dollars|"cost"/.test(await a('session_list', {})))
+  // Another person's own work can be neither claimed nor let go.
+  await b('claim_release', { target: theirs })
+  await b('claim_take', { target: theirs })
+  equal(await holder(theirs), conversation)
+  // Shared work is claimed as the turn's own session, and held against others.
+  await b('claim_take', { target: shared })
+  equal(await holder(shared), beas)
+  await a('claim_take', { target: shared })
+  equal(await holder(shared), beas)
+  await b('claim_release', { target: shared })
+  equal(await holder(shared), undefined)
 })

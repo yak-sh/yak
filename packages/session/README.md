@@ -391,6 +391,11 @@ A host's options set `poll`, a default `timeout` such as `45m`, and `lines`.
 `holds: false` is for a host whose calls can't stay open: a wait there answers
 at once with where the run stands.
 
+`general({holds, dollars})` (`@yaks/session/general`) names the tools any host
+can offer an agent: these three, `session_alert`, `claim_take` and
+`claim_release`. It leaves out `session_wait` where a call can't stay open, and
+`session_alert` where people are never shown dollars, as on yaks.app.
+
 ### Tools
 
 `sending.tools` names the tools a turn is offered: exactly those, found among
@@ -3415,6 +3420,7 @@ The entry points:
 | `/tail`, `/files`, `/parts`                                      | the importer, the transcript files each CLI keeps, and what each request carried                                                           |
 | `/transcript`                                                    | `transcript()` alone, for a reader that runs no session                                                                                    |
 | `/status`, `/wait`, `/admission`, `/deferred`, `/told`, `/ended` | session status, waiting on commits, the bound on children, tools loaded on demand, the instructions an ask sent, and marking sessions over |
+| `/general`                                                       | which of the tools a host offers an agent                                                                                                  |
 | `/over`, `/outcome`                                              | whether a session's run is over, and waiting for how it ended                                                                              |
 | `/escalate`                                                      | raising something with the people who may answer it, and the answer coming back                                                            |
 | `/intake`, `/turn`, `/connected-work`                            | words given from outside, whose turn it is, and connected work                                                                             |

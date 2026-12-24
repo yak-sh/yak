@@ -67,9 +67,9 @@ export let operatorConfig: Config = {
     { use: '@yaks/goal', facets: ['vocab', 'tools'] },
     '@yaks/project',
     { use: '@yaks/persona', facets: ['vocab'] },
-    // Of its tools a turn holds `session_send` alone, lent whom it may reach
-    // (@yaks/operator/operator-own `sending`).
-    { use: '@yaks/session', facets: ['vocab', 'graph', 'tools'] },
+    // Of its tools a turn holds the general ones, and `session_send` lent whom
+    // it may reach (@yaks/operator/operator-own).
+    '@yaks/session',
     // The sessions a developer's own machine takes and runs for the space
     // (@yaks/spawn/machines): the machine, and each run's process and how it
     // ended.

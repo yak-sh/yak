@@ -8,6 +8,7 @@ import type { Comp, Graph, NamedTool } from '@yaks/graph'
 import { textSearch } from '@yaks/graph/tools'
 import type { Host, View } from '@yaks/host'
 import type { Tool } from '@yaks/session'
+import { general, type Serving } from '@yaks/session/general'
 import type { Reach } from '@yaks/session/send'
 import { resolveReferences, unreferenced } from '@yaks/tools'
 import type { Requesting } from '@yaks/task/tools'
@@ -41,12 +42,17 @@ let CONNECTOR = ['@yaks/spawn']
 // Composed for the platform's admin alone (`administering`).
 let ADMIN = ['yak/tracker', 'yak/admin']
 
-// Composed for `session_send` alone, which a turn is given lent whom it may
-// reach (`sending`). The rest claim work and set a session's limits as the
-// box's agents do, and no turn is offered them.
+let apart = new Set([...CONNECTOR, ...ADMIN])
+
+// Of @yaks/session's tools a turn holds the general ones, and `session_send`
+// lent whom it may reach (`sending`).
 let SESSIONS = '@yaks/session'
 
-let apart = new Set([...CONNECTOR, ...ADMIN, SESSIONS])
+/** What a call to a space's Operator can do: a Worker answers at once, and
+ * yaks.app's people are never shown dollars. */
+export let SERVING: Serving = { holds: false, dollars: false }
+
+let sessions = new Set(general(SERVING))
 
 /** Whose words a task's `request` is (@yaks/task/tools): the person's, and
  * private to them where they are saved, as any memory of theirs is. */
@@ -77,7 +83,8 @@ export let own = (
   return {
     graph,
     tools: made.list().filter((t) =>
-      t.name != 'decision_answer' && !apart.has(from(t.name) ?? '')
+      t.name != 'decision_answer' && !apart.has(from(t.name) ?? '') &&
+      (from(t.name) != SESSIONS || sessions.has(t.name))
     ).map((t) =>
       t.name == 'memory_save' ? memoryAudience(t, reader.person) : t
     ),
