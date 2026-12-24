@@ -46,42 +46,9 @@ let holdfast = {
   ),
 }
 
-/** The games the page's phone plays, a turn for each of `GAME_FEATURES`. */
+/** The games the page's phone plays, a turn for each of `GAME_FEATURES`:
+ * first the one a stranger can play without an invitation. */
 export const GAME_DEMOS: Demo[] = [
-  {
-    slug: 'holdfast',
-    name: 'Tower defense',
-    turn: [
-      [
-        you(
-          'Make a 3D tower defense game for me and three friends, where we build towers together and share one purse of gold',
-        ),
-        built('Here’s your game.', holdfast),
-      ],
-      [
-        you('add flying bats in wave 5 that only arrows can hit'),
-        them('Done. Bats fly over the walls in wave 5.'),
-      ],
-      [
-        you('let my friends join the same game from a link'),
-        them('Invited 3 friends. They sign in with a code by email.'),
-      ],
-      [
-        you('add a scout who tells players which tower to build'),
-        them('Done. Ask the scout about the next wave.'),
-      ],
-      [
-        you('where are the wave rules?'),
-        them('In rules.ts. Change them yourself, or ask me.'),
-      ],
-      [
-        you('put the game at holdthefort.example'),
-        buyDomain,
-        you('I bought it and chose the game'),
-        live('holdthefort.example'),
-      ],
-    ],
-  },
   {
     slug: 'vale',
     name: 'Fantasy world',
@@ -113,6 +80,40 @@ export const GAME_DEMOS: Demo[] = [
         buyDomain,
         you('I bought it and chose the world'),
         live('ourvale.example'),
+      ],
+    ],
+  },
+  {
+    slug: 'holdfast',
+    name: 'Tower defense',
+    turn: [
+      [
+        you(
+          'Make a 3D tower defense game for me and three friends, where we build towers together and share one purse of gold',
+        ),
+        built('Here’s your game.', holdfast),
+      ],
+      [
+        you('add flying bats in wave 5 that only arrows can hit'),
+        them('Done. Bats fly over the walls in wave 5.'),
+      ],
+      [
+        you('let my friends join the same game from a link'),
+        them('Invited 3 friends. They sign in with a code by email.'),
+      ],
+      [
+        you('add a scout who tells players which tower to build'),
+        them('Done. Ask the scout about the next wave.'),
+      ],
+      [
+        you('where are the wave rules?'),
+        them('In rules.ts. Change them yourself, or ask me.'),
+      ],
+      [
+        you('put the game at holdthefort.example'),
+        buyDomain,
+        you('I bought it and chose the game'),
+        live('holdthefort.example'),
       ],
     ],
   },
