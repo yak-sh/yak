@@ -2,8 +2,8 @@
 
 What a hosting platform keeps about the apps it serves: spaces, apps, deploys,
 hostnames, plans and meters. The package declares those as graph components, and
-holds the code yaks.app serves them with: rules the platform and its clients
-share, plugins for an app's store, and the site's pages.
+holds what serves them: rules a platform and its clients share, plugins for an
+app's store, and the site's pages.
 [`yak release serve`](../release/README.md#local-release-server) serves one
 app's release on this machine.
 

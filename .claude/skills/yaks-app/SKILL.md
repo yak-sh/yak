@@ -4,7 +4,7 @@ description: >
   Use for yaks.app platform code (its packages and workers/yak), kernel Workers,
   stores, app vocab/rows, platform words, connector tools/prompts/guides, space
   spending, or building and fixing yaks apps. For changes to a hosted app, start
-  its space's Operator on the box. Shapes are vocabulary; migrations are
+  its space's Operator. Shapes are vocabulary; migrations are
   data-migration; pricing is yaks-app-business.
 ---
 
@@ -19,7 +19,7 @@ supply and lets the rest of the page load. Show what survived, the dependency
 and the next action from the saved records (`ui-building`). Test a dependency
 going away, reopening the page and resuming without repeating a delivery.
 
-For a task changing a hosted yaks app, use its space's Operator on the box:
+For a task changing a hosted yaks app, use its space's Operator:
 
 ```sh
 yak operator_chat --space <space> --as <tunnel-owner> --provider machine-only --say @<task-brief>
@@ -119,8 +119,8 @@ has a door in the package:
   deploys, analytics).
 - **The hosting platform** (the directory, serving a release, platform tools,
   budgets and plans) is @yaks/platform's.
-- **The Operator** has no package of its own: it is a persona and the session a
-  person opened wearing it. Its conversation is @yaks/session's, its schedules
+- **The Operator** is a persona and the session a person opened wearing it.
+  @yaks/operator holds what is only a space's Operator's; its conversation is @yaks/session's, its schedules
   @yaks/wake's, its channels @yaks/mail's, @yaks/phone's and @yaks/notify's, its
   page's parts @yaks/ux's and each owner's `./ui`.
 

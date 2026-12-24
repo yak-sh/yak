@@ -142,8 +142,9 @@ To inspect an app's store, a space owner calls `store_inspect`.
   which work satisfied it.
 - **@yaks/graph**: The entity-component data model, the bundle write format, and
   the phased, pluggable transaction pipeline the yaks packages share.
-- **@yaks/harness**: Runs an agent on this machine over a yak graph: the machine
-  the session runner is lent, the machine and graph tools, and the terminal app.
+- **@yaks/harness**: Runs agent sessions over a yak graph: what the session
+  runner is lent (models, tools, skills and a machine, where the host has one),
+  the conversation tools and the terminal app.
 - **@yaks/heal**: Follows tracker bugs to file tasks and request fixers.
 - **@yaks/hook**: An event another system delivered, kept as it arrived: the
   payload, the route it came in on, and whether it was signed.
@@ -201,9 +202,9 @@ To inspect an app's store, a space owner calls `store_inspect`.
 - **@yaks/openrouter**: Implements the model interface over OpenRouter's
   streaming Responses API, reusing the portable transport from @yaks/openai
   without its credentials or native tools.
-- **@yaks/operator**: What yaks.app adds to a space's Operator: the channels
-  words reach it by, whose authority they carry, its tools, its settings and the
-  chat beside an app.
+- **@yaks/operator**: A space's Operator, the agent that answers its people: the
+  channels words reach it by, whose authority they carry, its tools, its
+  settings and the chat beside an app.
 - **@yaks/page**: Records a web page as it was seen: its canonical address
   becomes its entity id, and its bytes are stored as one self-contained
   document.

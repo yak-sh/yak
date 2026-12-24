@@ -10,11 +10,14 @@ description: >
 # Packages and plugins
 
 The repo is one library cut into many `@yaks/*` packages under `packages/`, plus
-`workers/yak` (the yaks.app platform) and `apps/`. Every package is also a
-plugin: the parts a running graph needs are its subpath exports, called facets,
-and a config decides which packages a process loads. Nothing else wires the
-platform together. `yak` reads the config and composes what it lists; even
-`yak serve` is a plugin's tool (@yaks/api). packages/README.md indexes the
+`workers/yak` (the entry that starts yaks.app's stack on Cloudflare) and
+`apps/`. Every package is also a plugin: the parts a running graph needs are its
+subpath exports, called facets, and a config decides which packages a process
+loads. Nothing else wires the platform together. yaks.app and this box are two
+such configs over the same plugins; they differ in which are listed and in the
+ones that supply the machine underneath (M-672). Code that still belongs to one
+side alone moves into a plugin both list (T-10533). `yak` reads the config and composes what it lists;
+even `yak serve` is a plugin's tool (@yaks/api). packages/README.md indexes the
 packages, and packages/cli/README.md ("A plugin is a package, and each part of
 it is a subpath export") is the reference for facets and `compose()`, which
 lives in packages/cli/host.ts.
@@ -49,7 +52,8 @@ What the walls are made of:
 - **One home per idea.** A move deletes the old copy and moves every caller in
   the same change (M-17871). A domain component with two consumers gets a
   package of its own rather than a room inside one of them (M-39550).
-- **New yaks.app code goes in a @yaks/* package (M-17), effects and all.**
+- **New code goes in a @yaks/* package any stack can list (M-17), effects and
+  all.**
   workers/yak is a config and an entry; its other files are code moving out
   (D-456). A feature's routes, tools, store hooks and binding calls are its
   package's `./worker`, `./tools`, `./effects` and `./graph` facets, given
@@ -141,10 +145,11 @@ bound, read its anatomy: `visualize_anatomy` with group facets
 
 ## Turning a plugin on
 
-`~/.yak/yak.json` is the box's spine, and the box serves other configs beside it
-(`~/.yak/tracker.json` is the tracker's). A plugin runs in a config once its
-`plugins` list names it, as `"@yaks/x"` or `{"use": "@yaks/x", "with": {…}}`,
-and the server restarts. Its tables need no step: the first process that opens
+`~/.yak/yak.json` is this box's stack, and `~/.yak/tracker.json` the tracker's.
+yaks.app's are packages/platform/config.ts,
+packages/directory/directory-config.ts and workers/yak/config.ts, deployed
+rather than restarted. A plugin runs in a config once its `plugins` list names
+it, as `"@yaks/x"` or `{"use": "@yaks/x", "with": {…}}`, and the server restarts. Its tables need no step: the first process that opens
 the graph to write with the plugin in its config adds them
 (packages/cli/README.md, "The schema follows the vocabulary"). Every `yak`
 command composes from yak.json, so an entry that fails to compose takes all of

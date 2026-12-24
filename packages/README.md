@@ -403,8 +403,8 @@ grouped approximately by function, **not** by dependency order.
   @yaks/cloudflare/registrar is one.
 - **[@yaks/dashboard](./dashboard)** — the signed-in app around a person's work:
   the places an app offers in its sidebar, and the Updates that wait on them.
-- **[@yaks/operator](./operator)** — what yaks.app adds to a space's Operator:
-  its channels, authority, tools, settings and chat beside an app.
+- **[@yaks/operator](./operator)** — a space's Operator, the agent that answers
+  its people: its channels, authority, tools, settings and chat beside an app.
 - **[@yaks/documents](./documents)** — an upload read as cited pages:
   conversion, extraction, search over the pages, and the library tools.
 - **[@yaks/draft](./draft)** — what a person has typed and not yet sent:
@@ -780,13 +780,14 @@ grouped approximately by function, **not** by dependency order.
   catch-up that builds a main head Workers Builds left undeployed, and the
   platform admin's reads of every space. Unpublished.
 
-- **[@yaks/harness](./harness)** — A local agent application combining SQLite,
-  model execution, shell tools, graph tools and a terminal interface. As a `yak`
-  plugin, its verbs are tools (`session new`, `session send`, `model list`) and
-  its terminal app is how `--tui` draws a session (`./tui`). The TUI backend
-  runs in a Web Worker. Blob text is stored in SQLite; artifacts, private
-  authorization state and draft recovery files also use the filesystem. It
-  starts no HTTP server by default and does not require synchronization.
+- **[@yaks/harness](./harness)** — runs agent sessions over a graph: what the
+  session runner is lent (models, tools, skills and a machine, where the host
+  has one), the conversation tools and the terminal app. As a `yak` plugin, its
+  verbs are tools (`session new`, `session send`, `model list`) and its terminal
+  app is how `--tui` draws a session (`./tui`). The TUI backend runs in a Web
+  Worker. Blob text is stored in SQLite; artifacts, private authorization state
+  and draft recovery files also use the filesystem. It starts no HTTP server by
+  default and does not require synchronization.
 
 - **[@yaks/workerd](./workerd)** — a Cloudflare Worker made from a plugin config
   (`compose`, each plugin's `./worker` facet: routes, letters, queue batches,

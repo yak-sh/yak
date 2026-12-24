@@ -181,7 +181,7 @@
     ]
   },
   "license": "Apache-2.0",
-  "description": "What yaks.app adds to a space's Operator: the channels words reach it by, whose authority they carry, its tools, its settings and the chat beside an app.",
+  "description": "A space's Operator, the agent that answers its people: the channels words reach it by, whose authority they carry, its tools, its settings and the chat beside an app.",
   "dependencies": {
     "@yaks/api": "0.2.43",
     "@yaks/blob": "0.2.43",

@@ -3,8 +3,8 @@ name: search-and-embeddings
 description: >
   Use for full-text search, .near, embeddings, vectors, similarity, neighbours,
   recall, ranking, search/embed vocabulary flags, embedder configuration and
-  re-embedding, or missing/slow results. Covers @yaks/fts and @yaks/embedding
-  locally and on yaks.app. Query syntax is query-grammar.
+  re-embedding, or missing/slow results. Covers @yaks/fts and @yaks/embedding.
+  Query syntax is query-grammar.
 ---
 
 # Search

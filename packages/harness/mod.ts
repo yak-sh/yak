@@ -1,12 +1,10 @@
 /**
- * @yaks/harness — an agent runner over a graph, and the host that runs it on
- * this machine.
+ * @yaks/harness — an agent runner over a graph, and what a host lends it.
  *
- * A session in the fleet is a transcript in the live graph, run by whichever
- * process works its effects. The harness is the same session with the server
- * removed: the {@link agent} loop over any graph, written in bundles and read
- * in queries, so the same rows run on a box, in a Cloudflare Worker, or move
- * into the fleet's graph with no export step. It composes existing packages
+ * A session is a transcript in a graph, run by whichever process works its
+ * effects. The {@link agent} loop runs over any graph, written in bundles and
+ * read in queries, so the same rows run on Linux or in a Cloudflare Worker. It
+ * composes existing packages
  * rather than adding machinery —
  *
  * ```

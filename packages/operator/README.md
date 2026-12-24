@@ -1,10 +1,10 @@
 # @yaks/operator
 
-What yaks.app adds to a space's Operator: how a person's words reach it and
-answers return over each channel, whose authority an action carries, its tools,
-settings and the chat beside an app. A host lends the stores, channels and
-platform capabilities; the package supplies the Operator's graph, tools, views
-and browser code.
+A space's Operator, the agent that answers its people: how a person's words
+reach it and answers return over each channel, whose authority an action
+carries, its tools, settings and the chat beside an app. A host lends the
+stores, channels and platform capabilities; the package supplies the Operator's
+graph, tools, views and browser code.
 
 ## The Operator store
 

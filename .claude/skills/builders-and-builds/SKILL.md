@@ -3,8 +3,8 @@ name: builders-and-builds
 description: >
   Use for builder definitions, prompts, output slots, model/tool generation per
   query match, builder_build, build/built reads, or builders that rebuild,
-  stall, cost too much or lose outputs. Covers @yaks/builders locally and on
-  yaks.app. Query syntax is query-grammar; other effects are effects-and-rules.
+  stall, cost too much or lose outputs. Covers @yaks/builders.
+  Query syntax is query-grammar; other effects are effects-and-rules.
 ---
 
 # Builders and builds

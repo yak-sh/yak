@@ -1,11 +1,12 @@
 # @yaks/harness
 
-Runs an agent on this machine over a yak graph: the machine the session runner
-is lent, the machine and graph tools, and the terminal app. It is a plugin for
-`yak` ([@yaks/cli](../cli/README.md)): `yak session new` and `yak session send`
-run sessions, and `yak session tui` opens the terminal app. The harness opens no
-graph of its own. The `yak` config says which packages a graph is made of, and
-its host supplies the storage, blob stores and credential storage.
+Runs agent sessions over a yak graph: what the session runner is lent (models,
+tools, skills and a machine, where the host has one), the conversation tools and
+the terminal app. It is a plugin for `yak` ([@yaks/cli](../cli/README.md)):
+`yak session new` and `yak session send` run sessions, and `yak session tui`
+opens the terminal app. The harness opens no graph of its own. The `yak` config
+says which packages a graph is made of, and its host supplies the storage, blob
+stores and credential storage.
 
 ## Terms
 
@@ -746,15 +747,14 @@ await h.close()
 
 A native session receives skill titles and descriptions before each model ask,
 only when its exact tool offer includes `skill_read`. A session working in a
-repository is offered that repository's skills; one with none, as every session
-on yaks.app, is offered every skill its store keeps. The checkout its home names
-says which repository that is, whatever project its task is filed under; without
-a checkout, its work or persona says. `@yaks/harness/skills` reads only the
-graph, so a space's Operator takes the same `skillItems` and `skillRead` as the
-box, which adapts the loader through `skillTools`. The single read-only loader
-accepts `{skill: '<title>'}` and returns the exact instructions plus the
-supporting-file base path through the attributed graph runner. It does not
-execute scripts or start a fork from metadata.
+repository is offered that repository's skills; one with none is offered every
+skill its store keeps. The checkout its home names says which repository that
+is, whatever project its task is filed under; without a checkout, its work or
+persona says. `@yaks/harness/skills` reads only the graph, so every host takes
+the same `skillItems` and `skillRead`; `skillTools` adapts the loader for a tool
+list. The single read-only loader accepts `{skill: '<title>'}` and returns the
+exact instructions plus the supporting-file base path through the attributed
+graph runner. It does not execute scripts or start a fork from metadata.
 
 ```ts
 import { skillItems } from '@yaks/harness/skills'

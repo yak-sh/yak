@@ -3,7 +3,7 @@ name: data-migration
 description: >
   Use for changes to stored component/property shapes or defaults,
   backfills, row repair or deletion, derived-id changes, and re-keying links
-  or tokens, locally or on yaks.app. Includes one-time data scripts. New
+  or tokens, in any stack's stores. Includes one-time data scripts. New
   shapes are vocabulary; individual reads/writes are graph-reads-and-writes.
 ---
 

@@ -10,9 +10,11 @@ description: >
 
 # Native sessions
 
-A native session is a transcript in the graph that @yaks/harness runs: our own
-agent loop. `yak session new` writes the session and its first input, then only
-waits; the runner works the transcript wherever the effects role is served
+A native session is a transcript in the graph, run by our own agent loop
+(@yaks/session `running`, lent its models and tools by @yaks/harness). A space's
+Operator on yaks.app runs on the same loop. `yak session new` writes the
+session and its first input, then only waits; the runner works the transcript
+wherever the effects role is served
 (packages/harness/runs.ts and effects.ts). Every model turn and tool call lands
 as an entry, so the graph is the record of everything it did, and killing the
 CLI that started it stops nothing.
