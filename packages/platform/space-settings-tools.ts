@@ -110,6 +110,7 @@ let set = async (reach: SpaceReach, args: Comp) => {
   let share = args.visitors == null ? null : Number(args.visitors)
   let calls = args.visitor_calls == null ? null : Number(args.visitor_calls)
   let welcoming = share != null || calls != null
+  let publicName = args.public_name == null ? null : !!args.public_name
   let byline = args.byline == null ? null : !!args.byline
   let badge = args.badge == null ? null : !!args.badge
   let extra = args.files_extra == null ? null : Number(args.files_extra)
@@ -124,12 +125,13 @@ let set = async (reach: SpaceReach, args: Comp) => {
   }
   if (
     to == null && title == null && drop == null && !welcoming &&
-    logo === undefined && byline == null && badge == null && extra == null
+    logo === undefined && publicName == null && byline == null &&
+    badge == null && extra == null
   ) {
     throw refuse(
       'arguments',
       'nothing to change: pass slug, title, forget, visitors, ' +
-        'visitor_calls, logo, byline, badge, or files_extra',
+        'visitor_calls, logo, public_name, byline, badge, or files_extra',
     )
   }
   let moving = to != null && to != space.slug
@@ -161,6 +163,9 @@ let set = async (reach: SpaceReach, args: Comp) => {
       { slug: to, title, forget: drop },
       vouched(who),
     )
+  if (publicName != null && publicName != !!now.publicName) {
+    now = await reach.dir.showSpaceName(now, publicName, vouched(who))
+  }
   if (byline != null && byline != !!now.byline) {
     now = await reach.dir.byline(now, byline, vouched(who))
   }
@@ -203,6 +208,11 @@ let set = async (reach: SpaceReach, args: Comp) => {
         ? ' — it wears the logo now, beside its name and as the icon of ' +
           'each of its apps with none of its own'
         : ' — its logo is off, and its first letter stands in its place') +
+      (publicName == null
+        ? ''
+        : publicName
+        ? ' — the space name is visible even without publicly listed apps'
+        : ' — the space name is hidden when no apps are publicly listed') +
       (byline == null
         ? ''
         : !byline

@@ -98,6 +98,9 @@ let settingsFrom = (body: FormData): SettingsWrite => ({
     ? { slug: String(body.get('space')).trim().toLowerCase() }
     : {},
   ...body.has('home') ? { home: String(body.get('home')) } : {},
+  ...body.has('publicName')
+    ? { publicName: body.getAll('publicName').includes('on') }
+    : {},
   ...body.has('byline') ? { byline: body.getAll('byline').includes('on') } : {},
   ...body.has('badge') ? { badge: body.getAll('badge').includes('on') } : {},
   ...body.has('faceRecognition')

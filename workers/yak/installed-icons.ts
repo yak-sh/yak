@@ -147,13 +147,14 @@ export let installOut = async (
   let url = new URL(req.url)
   let at = shownRoot(req, mount)
   let version = installVersion(app)
-  let cache =
-    file != MANIFEST && url.searchParams.get('v') == version && app.source
-      ? immutable['cache-control']
-      : 'public, no-cache'
+  let publicApp = reads(mode(app.access), null)
+  let cache = !publicApp && mayRead
+    ? 'private, no-store'
+    : file != MANIFEST && url.searchParams.get('v') == version && app.source
+    ? immutable['cache-control']
+    : 'public, no-cache'
   try {
     if (file == MANIFEST) {
-      let publicApp = reads(mode(app.access), null)
       let details = publicApp || mayRead
       let shown = details ? app : { slug: app.slug }
       let { icons: _, ...defaults } = manifesting(
@@ -178,7 +179,7 @@ export let installOut = async (
         },
       })
     }
-    let png = head || !env.RASTER && !env.IMAGES
+    let png = !publicApp && !mayRead || head || !env.RASTER && !env.IMAGES
       ? null
       : await installIcon(file, {
         ...await installRead(env, space, app, at),

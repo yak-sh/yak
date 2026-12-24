@@ -998,9 +998,9 @@ The complete list of reserved names:
     session_result session_resume session_run sessions_ended sfu shared
     shell shell_job sign_up signed_in signed_up signin signin_miss
     signin_page signup_source skill sms_consent snoozed space space_logo
-    speech speech_hear spend staged standing_link started starter step
-    step_due step_fire step_run stop stream_item submitted subscribed
-    subscription supersedes supervises support support_contract
+    space_name_public speech speech_hear spend staged standing_link started
+    starter step step_due step_fire step_run stop stream_item submitted
+    subscribed subscription supersedes supervises support support_contract
     support_contract_billing support_contract_pending support_contract_time
     sweep sweep_live_domains sweep_waiting_domains switched task test text
     text_post theme told tool tool_refusal topic trashed tree_entry trend

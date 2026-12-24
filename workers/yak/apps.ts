@@ -63,7 +63,11 @@ import {
   releaseIndex,
 } from '@yaks/platform/bucket'
 import { generatedIconKey } from '@yaks/platform/app-icon'
-import { installFile, isInstallPath } from '@yaks/platform/install-icons'
+import {
+  iconPath,
+  installFile,
+  isInstallPath,
+} from '@yaks/platform/install-icons'
 import { installOut, installVersion } from './installed-icons.ts'
 import { splashAsked, splashPrefix } from '@yaks/platform/splash'
 import { monogram } from '@yaks/platform/monogram'
@@ -241,6 +245,7 @@ import {
   door,
   indexes,
   kernels,
+  last,
   rung,
   webPath,
 } from '@yaks/platform/ladder'
@@ -1631,6 +1636,7 @@ let appDoor = async (
     }
     let decoded = fence.decoded(fingerprint.path)
     if (!decoded || fence.inside(decoded)) return json(404, 'no_such_file')
+    if (!mayUse && iconPath(decoded)) return refuse('not_a_reader')
     let name = decoded.slice(1)
     let raw = r2RawObjects(env.BLOBS)
     let sha = fingerprint.sha
@@ -1701,6 +1707,9 @@ let appDoor = async (
   }
   let versioned = assetPath(path)
   if (versioned) {
+    if (!mayUse && iconPath(fence.decoded(versioned.path) ?? '')) {
+      return refuse('not_a_reader')
+    }
     if (req.method != 'GET' && req.method != 'HEAD') {
       return json(405, 'method_not_allowed')
     }
@@ -1776,11 +1785,10 @@ let appDoor = async (
     )
   }
   // An image of the app's splash (@yaks/platform/splash), named by its set's
-  // key, which is what it was drawn from: kept for good. It is the app's icon
-  // on its background and nothing else, so it is anyone's who holds its
-  // address, as a storefront's visitor installing a private app must.
+  // key it was drawn from. It carries the app's icon and uses its access.
   let splash = splashAsked(path)
   if (splash) {
+    if (!mayUse) return refuse('not_a_reader')
     if (req.method != 'GET' && req.method != 'HEAD') {
       return json(405, 'method_not_allowed')
     }
@@ -1790,7 +1798,9 @@ let appDoor = async (
     if (!object) return json(404, 'no_such_file')
     return rangedOpen(object, req, {
       'content-type': 'image/png',
-      'cache-control': immutable['cache-control'],
+      'cache-control': sharedFiles(app)
+        ? immutable['cache-control']
+        : browserImmutable,
       etag: etagOf(splash.key),
     })
   }
@@ -2989,7 +2999,8 @@ export let index = async (
   if (who.person && !who.role && apps.some((app) => app.access == 'friends')) {
     who = { ...who, friend: await dir?.friendOfOwner(space.eid, who.person) }
   }
-  let { all, mine } = shelf(apps, who)
+  let { mine } = shelf(apps, who)
+  let unlisted = !shelf(apps, nobody).mine.length
   let warming = warmable(mine).filter((app) => app.worker !== '')
   if (req.method == 'GET') {
     for (let app of warming) {
@@ -2999,7 +3010,8 @@ export let index = async (
   let alone = aloneOf(who)
   let page = spaceIndex({
     space: space.slug,
-    title: space.title,
+    title: !unlisted || who.role || space.publicName ? space.title : 'Sign in',
+    unlisted,
     // What the pill says about the gallery (gallery.ts, T-34476): listed,
     // said to anybody, since it is a public page. Waiting is news for its
     // owner alone, who is sent to the Dashboard.
@@ -3011,7 +3023,6 @@ export let index = async (
       access: a.access,
       gallery: standing(a) == 'listed' ? pilled(standing(a)) : '',
     })),
-    hidden: all.length - mine.length,
     warm: warming.map((app) => appWarmAt(`/${app.slug}`)),
     role: who.role,
     person: !!who.person,
@@ -3037,12 +3048,14 @@ let crawlerFile = async (
     new Response(req.method == 'HEAD' ? null : body, {
       headers: { 'content-type': `${type}; charset=utf-8` },
     })
+  let visible = shelf(roster ?? [], nobody).mine
   if (word == 'robots') {
     let { spaceRobots } = await import('./seo.ts')
-    return reply(spaceRobots(root.origin), 'text/plain')
+    return reply(spaceRobots(root.origin, !!visible.length), 'text/plain')
   }
   // Use the same public releases as the signed-out space directory.
-  let urls = shelf(roster ?? [], nobody).mine.flatMap((app) => {
+  if (!visible.length) return nothingAt(new URL(req.url).pathname, env)
+  let urls = visible.flatMap((app) => {
     let href = new URL(new URL(urlOf(space, app, env)).pathname, root).href
     return app.version ? [href, href + MARKDOWN_GUIDE] : [href]
   })
@@ -3393,7 +3406,10 @@ let routeApp = (
             app,
             person,
             false,
-            undefined,
+            app && !req.headers.has(MOUNT) &&
+              (url.pathname == '/robots.txt' || url.pathname == '/sitemap.xml')
+              ? 'live'
+              : undefined,
             views,
             remember
               ? (page) => {
@@ -4030,10 +4046,15 @@ let served = async (
       : nothingHere(env)
   }
   if (step.to == 'favicon') return edge ? passed() : platformIcon(env)
-  if (step.to == 'robots' || step.to == 'sitemap') {
-    return edge
-      ? passed()
-      : await crawlerFile(req, step.to, env, space, routing)
+  let crawler = last(url.pathname)
+  if (
+    step.to == 'robots' || step.to == 'sitemap' ||
+    step.to == 'app' && !req.headers.has(MOUNT) &&
+      (crawler == 'robots' || crawler == 'sitemap') &&
+      !shelf(routing.roster ?? [], nobody).mine.length
+  ) {
+    let word = step.to == 'app' ? crawler as 'robots' | 'sitemap' : step.to
+    return edge ? passed() : await crawlerFile(req, word, env, space, routing)
   }
   if (step.to == 'index') {
     // Site keeps the stranger's view. Signed-in visitors go through the
@@ -4111,8 +4132,7 @@ let served = async (
   // walls a signed-out visitor meets and of the app's files and worker.
   if (path == SIGNIN_PAGE) {
     if (edge) return passed()
-    // Its icon is the app's install icon, which a stranger kept from the app
-    // may still draw.
+    // Sign-in uses the platform icon, not private release artwork.
     if (url.searchParams.has('icon')) {
       return installOut(req, env, space, app, bare, 'icon-192.png')
     }
@@ -4142,13 +4162,8 @@ let served = async (
       edge && (install == MANIFEST ||
         url.searchParams.get('v') != installVersion(app))
     ) return passed()
-    let { role } = await appRoleStanding(
-      env,
-      space,
-      app,
-      routing.role,
-      person ? routing.grants?.get(app.eid) : undefined,
-    )
+    let access = restricted ?? (sharedFiles(app) ? null : await accessFor())
+    if (access instanceof Response) return access
     let answer = await installOut(
       req,
       env,
@@ -4156,7 +4171,7 @@ let served = async (
       app,
       bare,
       install,
-      !!restricted || reads(mode(app.access), role),
+      access ? appReads(app.access, access.who) : sharedFiles(app),
     )
     return edge && answer.headers.get('cache-control')?.includes('immutable')
       ? marked(keep(answer, space, app))
@@ -4203,7 +4218,8 @@ let served = async (
   // its row straight from the directory, so a walk over many addresses
   // leaves its serving copy alone. The file's own row is read fresh. Only
   // HTML varies by sign-in, for its badge and feedback pill.
-  let open = walls || !app.publishing?.length || !!agentPage(req, path)
+  let open = walls || !app.publishing?.length || !!agentPage(req, path) ||
+      (!sharedFiles(app) && iconPath(fence.decoded(path) ?? ''))
     ? null
     : await c.time('public', () =>
       publicFile(
@@ -4570,6 +4586,10 @@ let served = async (
     if (found) return json(found, 'not_found')
   }
   let mayRead = to.seen == 'page'
+  if (!mayRead && iconPath(fence.decoded(path) ?? '')) {
+    if (path == '/favicon.ico') return platformIcon(env)
+    return nothingAt(path, env)
+  }
   // A compiled module or a page's pack, named by its content (`?v=`), is the
   // same bytes at every app's address (@yaks/platform/kept `moduleAt`), so
   // neither the app's access nor its worker has anything to decide about it:
@@ -4711,17 +4731,19 @@ let served = async (
       own.headers.set(MOVED, '1')
     }
   }
-  // A visitor who can open the storefront can install it. Give them its
-  // icon and a generated manifest while the app's own files stay private.
-  let start = !mayRead && own?.status == 404 ? installStart(req, path) : null
+  // A visitor who can open the storefront can install it with a generated
+  // manifest. Its artwork still needs app access.
+  let start = !mayRead && own?.status == 404 && path == `/${MANIFEST}`
+    ? installStart(req, path)
+    : null
   if (start && await storefront(start, env, space, app, who)) {
-    let install = path == `/${MANIFEST}`
-      ? await unwritten(req, env, space, app, path, bare, false, true)
-      : await asset(req, env, space, app, who, path, at, c, null, bare)
-    if (install) {
-      await own?.body?.cancel()
-      return wall(reporting(install, req, at, app))
-    }
+    await own?.body?.cancel()
+    return wall(reporting(
+      await installOut(req, env, space, app, bare, MANIFEST),
+      req,
+      at,
+      app,
+    ))
   }
   // The worker's 404 is its pass, and the files answer behind it.
   let answering = await behind({
@@ -4731,15 +4753,18 @@ let served = async (
   })
   if (answering == 'sign-in' || answering == 'shut') {
     await own?.body?.cancel()
+    if (
+      front && url.pathname == '/' && !req.headers.has(MOUNT) && !who.role &&
+      routing.roster
+    ) {
+      return (await index(req, env, space, routing.roster, seatOf, dir)).page
+    }
     // A browser asks for /favicon.ico whether or not the app is open to it,
     // and a sign-in page is no icon: the platform's icon answers (T-4422).
     if (url.pathname == '/favicon.ico') return platformIcon(env)
     if (!itself && (req.method == 'GET' || req.method == 'HEAD')) {
       if (path == `/${MANIFEST}`) {
         return installOut(req, env, space, app, bare, MANIFEST)
-      }
-      if (path == '/icon.png' && !url.searchParams.has('display')) {
-        return installOut(req, env, space, app, bare, 'icon-512.png')
       }
     }
     if (answering == 'sign-in') {
@@ -4784,6 +4809,10 @@ let served = async (
       path,
       page,
     )
+  }
+  if (worker && iconPath(fence.decoded(path) ?? '') && !sharedFiles(app)) {
+    page = new Response(page.body, page)
+    page.headers.set('cache-control', 'private, no-store')
   }
   if (worker) {
     if (fence.sitemapPath(path)) {

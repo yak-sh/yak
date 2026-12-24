@@ -162,7 +162,6 @@ test('pages: staging space management and connector forms keep their host', asyn
       space: 'ada',
       title: 'Ada',
       apps: [],
-      hidden: 0,
       role: null,
       person: false,
       signIn: 'https://yaks.fyi/login',

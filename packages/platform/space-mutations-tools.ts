@@ -31,6 +31,7 @@ export type SpaceReach = {
     | 'emailAt'
     | 'formerly'
     | 'hideBadge'
+    | 'showSpaceName'
     | 'hosts'
     | 'lines'
     | 'members'

@@ -2556,6 +2556,19 @@ export let directoryRows = (rows: {
       }, headers)
       return (await self.at(space.eid))!
     },
+    showSpaceName: async (
+      space: Space,
+      on: boolean,
+      headers: Record<string, string>,
+    ): Promise<Space> => {
+      await self.apply({
+        entities: [{
+          entity: { eid: space.eid },
+          space_name_public: on ? {} : null,
+        }],
+      }, headers)
+      return (await self.at(space.eid))!
+    },
     hideBadge: async (
       space: Space,
       hidden: boolean,

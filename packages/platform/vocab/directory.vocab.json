@@ -1105,6 +1105,13 @@
       },
       "$comment": "pages.ts `choice`. The bytes are in the bucket under the space's handle (apps.ts `LOGO`)."
     },
+    "space_name_public": {
+      "$id": "urn:uuid:d64ad04a-f4d5-491e-a74d-baa0265b987a",
+      "component": true,
+      "type": "object",
+      "description": "The owner allows the space name on the landing page even when no apps are publicly listed.",
+      "properties": {}
+    },
     "byline": {
       "$id": "urn:uuid:0c794cc7-19ba-43f0-a241-94050114ce66",
       "component": true,

@@ -93,6 +93,7 @@ export let meteredSpaceOf = (r: Row): MeteredSpace => ({
 export let spaceOf = (r: Row): Space => ({
   ...meteredSpaceOf(r),
   title: r.doc?.title || r.space!.slug,
+  ...(r.space_name_public ? { publicName: true } : {}),
   voice: r.operator?.voice ?? null,
   voice_speed: r.operator?.voice_speed ?? null,
   voice_model: r.operator?.voice_model ?? null,

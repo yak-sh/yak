@@ -355,6 +355,18 @@ let settingsPage = (view: SpaceView, rows: SpaceRows) => {
               '.',
             ],
           ),
+          h(
+            Check,
+            null,
+            h(Form.Hidden, { name: 'publicName', value: '' }),
+            h(Check.Input, {
+              type: 'checkbox',
+              name: 'publicName',
+              value: 'on',
+              checked: s.publicName,
+            }),
+            'Show the space name when no apps are publicly listed.',
+          ),
           s.paying ? badgeCheck(s) : null,
           s.paying ? bylineCheck(s) : null,
         ),

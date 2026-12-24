@@ -76,6 +76,7 @@ export type Space = Metered & {
   // slug, which is where its bytes already were (925e91572).
   store: string
   title: string
+  publicName?: boolean
   // What its Operator is called (names.ts `calledOf`).
   operator: string
   // The voice its Operator speaks in on a call (speech.ts `VOICES`), or none

@@ -55,6 +55,7 @@ let world = await (async () => {
     reached: unique('reached'),
     whose: unique('whose'),
     crawled: unique('crawled'),
+    quiet: unique('quiet'),
   }
   let them = await seed(k, [
     { slug: at.shown, apps: ['recipes', 'garden'] },
@@ -65,6 +66,7 @@ let world = await (async () => {
     { slug: at.reached, apps: [] },
     { slug: at.whose, apps: [] },
     { slug: at.crawled, apps: ['site'] },
+    { slug: at.quiet, apps: ['site'] },
   ])
   let agent = connector(k, them.cookie)
   // The listed space shows a stranger an app once it is released: before, it
@@ -104,7 +106,7 @@ test('a space with no front page lists what you may open', async () => {
   let cold = await out.text()
   assertStringIncludes(cold, 'href="/recipes/"')
   assert(!cold.includes('garden'), cold)
-  assertStringIncludes(cold, 'private')
+  assert(!cold.includes('Ask a space owner for access'), cold)
   assertStringIncludes(cold, 'https://yaks.app/login?return=')
   assertStringIncludes(cold, 'What is yaks.app?')
   // Nothing about choosing a front page: the choice is not a stranger's.
@@ -128,14 +130,18 @@ test('a space with no front page lists what you may open', async () => {
   let guest = await (await at(ann.cookie)).text()
   assertStringIncludes(guest, 'href="/recipes/"')
   assert(!guest.includes('garden'), guest)
-  assertStringIncludes(guest, 'private')
+  assert(!guest.includes('Ask a space owner for access'), guest)
   assert(!guest.includes('What is yaks.app?'), guest)
 
   // A space with nothing in it is still a space, and still a 200: the
-  // owner is told they can build here, a stranger is told nothing is open.
+  // owner is sent to the dashboard and the public landing is neutral.
   let empty = await k.at(`${bare21Space}.yaks.app`, '/')
   assertEquals(empty.status, 200)
-  assertStringIncludes(await empty.text(), 'No apps are open to visitors')
+  assertEquals(empty.headers.get('x-robots-tag'), 'noindex')
+  assertEquals(
+    parseHTML(await empty.text()).document.title,
+    'Sign in · yaks.app',
+  )
   let ready = await k.at(`${bare21Space}.yaks.app`, '/', {
     headers: { cookie: them.cookie },
     redirect: 'manual',
@@ -496,7 +502,6 @@ test('a space offers its public releases to crawlers on its own host', async () 
     let xml = await response.text()
     return [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1])
   }
-  assertEquals(await locations(at.bare), [`https://${at.bare}.yaks.app/`])
   assertEquals(await locations(at.shown, { cookie: them.cookie }), [
     `https://${at.shown}.yaks.app/`,
     `https://${at.shown}.yaks.app/recipes/`,
@@ -518,6 +523,36 @@ test('a space offers its public releases to crawlers on its own host', async () 
     (await k.at(`${at.crawled}.yaks.app`, '/nothing.txt')).status,
     404,
   )
+})
+
+test('a private-only space hides its name and apps from crawlers by default', async () => {
+  let { k, at: { quiet: slug }, agent } = world
+  let host = `${slug}.yaks.app`
+  let title = 'Private space title'
+  await agent.tool('app_deploy', { space: slug, app: 'site' })
+  await agent.tool('space_set', { space: slug, title })
+  await agent.tool('app_set', { space: slug, app: 'site', access: 'private' })
+  for (let home of [false, true]) {
+    await agent.tool('app_set', { space: slug, app: 'site', home })
+    let open = () => k.at(host, '/')
+    let page = await open()
+    assertEquals(page.status, 200)
+    assertEquals(page.headers.get('x-robots-tag'), 'noindex')
+    let body = await page.text()
+    assert(!body.includes(title))
+    assert(!body.includes('href="/site/"'))
+    assert(!body.includes('Ask a space owner for access'))
+    assertEquals((await k.at(host, '/sitemap.xml')).status, 404)
+    assert(
+      !(await (await k.at(host, '/robots.txt')).text()).includes('Sitemap:'),
+    )
+    await agent.tool('space_set', { space: slug, public_name: true })
+    let named = await open()
+    assertEquals(named.headers.get('x-robots-tag'), 'noindex')
+    assertStringIncludes(await named.text(), title)
+    assertEquals((await k.at(host, '/sitemap.xml')).status, 404)
+    await agent.tool('space_set', { space: slug, public_name: false })
+  }
 })
 
 test('the Operator landing sends its editor while the Builder is still reading the conversation', async () => {

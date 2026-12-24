@@ -111,6 +111,7 @@ let pageRows = async (
       slug: space.slug,
       title: space.title,
       home: apps.find((a) => a.home && !a.trashed)?.slug ?? '',
+      publicName: !!space.publicName,
       byline: !!space.byline,
       badge: !space.badgeHidden,
       faceRecognition: await accepted(dir, space),
@@ -279,12 +280,17 @@ let settle = async (
   let badged = set.badge !== undefined && set.badge != !space.badgeHidden
     ? { badge: set.badge }
     : {}
-  if (Object.keys({ ...named, ...lined, ...badged }).length) {
+  let visibility =
+    set.publicName !== undefined && set.publicName != !!space.publicName
+      ? { public_name: set.publicName }
+      : {}
+  if (Object.keys({ ...named, ...lined, ...badged, ...visibility }).length) {
     await call('space_set', {
       space: space.slug,
       ...named,
       ...lined,
       ...badged,
+      ...visibility,
     })
   }
   if (

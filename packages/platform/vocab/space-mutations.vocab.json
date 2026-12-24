@@ -83,6 +83,10 @@
           "type": "string",
           "description": "the logo's bytes, base64-encoded, in place of an attachment: a picture read from a file"
         },
+        "public_name": {
+          "type": "boolean",
+          "description": "Show the space name on the landing page even when no apps are publicly listed. Off by default; does not list private apps or enable indexing."
+        },
         "byline": {
           "type": "boolean",
           "description": "on a paid plan, true to show \"Website by yaks.app\" at the foot of every page of the space's apps, linking to yaks.app's page for organizations. False to take it off. Off unless turned on"

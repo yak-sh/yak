@@ -105,6 +105,13 @@ export const ICON_NAMES = [
   'icon.gif',
   'icon.avif',
 ]
+/** Release paths reserved for app artwork, including browser icon aliases. */
+export let iconPath = (path: string): boolean => {
+  let name = path.slice(path.lastIndexOf('/') + 1).toLowerCase()
+  return ICON_NAMES.includes(name) ||
+    /^(?:favicon|apple-touch-icon)(?:[-.].*)?$/.test(name)
+}
+
 const ART_LIMIT = 20_000_000
 const PAGE_LIMIT = 256 * 1024
 const MANIFEST_LIMIT = 64 * 1024

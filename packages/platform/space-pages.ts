@@ -50,6 +50,7 @@ export type SpaceSettings = {
   title: string
   /** The slug of the app its address opens, or '' for the dashboard. */
   home: string
+  publicName?: boolean
   byline: boolean
   badge?: boolean
   faceRecognition?: boolean
@@ -64,7 +65,13 @@ export type SettingsWrite =
   & Partial<
     Pick<
       SpaceSettings,
-      'slug' | 'title' | 'home' | 'byline' | 'badge' | 'faceRecognition'
+      | 'slug'
+      | 'title'
+      | 'home'
+      | 'byline'
+      | 'badge'
+      | 'faceRecognition'
+      | 'publicName'
     >
   >
   & { logo?: null }

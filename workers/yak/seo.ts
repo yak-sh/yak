@@ -196,14 +196,14 @@ export let robots = (env: Host = {}) =>
 
 // A space's hostname, or a custom domain on one, where none of its apps has a
 // robots file of its own. The sitemap belongs to that hostname.
-export let spaceRobots = (origin: string) =>
+export let spaceRobots = (origin: string, sitemap = true) =>
   [
     'User-agent: *',
     'Allow: /',
     'Disallow: /api/',
     'Disallow: /*/api/',
     '',
-    `Sitemap: ${origin}${SITEMAP}`,
+    ...(sitemap ? [`Sitemap: ${origin}${SITEMAP}`] : []),
     '',
   ].join('\n')
 

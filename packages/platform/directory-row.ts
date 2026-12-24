@@ -251,6 +251,7 @@ export type Row = MeteredRow & {
   }
   fee?: { bps?: number | null }
   space_logo?: { sha?: string | null; type?: string | null }
+  space_name_public?: Record<string, never>
   byline?: Record<string, never>
   badge_hidden?: Record<string, never>
   platform_news?: { body?: string | null } | null

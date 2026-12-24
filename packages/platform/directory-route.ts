@@ -71,6 +71,7 @@ export let SPACE_PARTS: string[] = [
   'preview',
   'featured',
   'byline',
+  'space_name_public',
   'badge_hidden',
   'face_recognition',
   'mail_domain',

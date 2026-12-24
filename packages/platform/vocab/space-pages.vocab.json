@@ -22,6 +22,10 @@
           "$id": "urn:uuid:6e9c79a9-fa2b-46d4-8543-1d55243db978",
           "type": "string"
         },
+        "publicName": {
+          "$id": "urn:uuid:c493d394-4d76-474d-9659-89910ecd5d20",
+          "type": "boolean"
+        },
         "byline": {
           "$id": "urn:uuid:b4f19456-ba47-4f6c-8a37-6e4de04bc6f8",
           "type": "boolean"

@@ -628,7 +628,7 @@ test('app favicons resize the largest release artwork and leave the raster as tr
   assertEquals(await response.bytes(), truecolor)
 })
 
-test('a private app exposes every install icon without opening the page', async () => {
+test('a private app serves its artwork only to readers', async () => {
   await using scenario = platform()
   let { env, files } = scenario
   await seeded(env, 'private', scenario.dir)
@@ -641,6 +641,15 @@ test('a private app exposes every install icon without opening the page', async 
         '</head><body>hi',
     ),
   )
+  let png = new Uint8Array([137, 80, 78, 71])
+  env.RASTER = { fetch: () => Promise.resolve(new Response(png)) }
+  files.held.set(
+    'ada/cookbook/icon.svg',
+    new TextEncoder().encode('<svg viewBox="0 0 1 1"/>'),
+  )
+  let cookie = await as(ADA)
+  let member = (path: string) =>
+    apps.fetch(visit(path, { headers: { cookie } }), env)
   let stranger = (path: string) => apps.fetch(visit(path), env)
   assertEquals((await stranger('/cookbook/')).status, 303)
   let page = await apps.fetch(
@@ -681,6 +690,18 @@ test('a private app exposes every install icon without opening the page', async 
       'image/png',
     ])
     assertEquals(sizeOf(await image.bytes()), { w: size, h: size })
+    let yours = await member(path)
+    assertEquals(yours.headers.get('cache-control'), 'private, no-store')
+    assertEquals(await yours.bytes(), png)
+  }
+  for (
+    let path of [
+      '/cookbook/icon.png?display',
+      '/cookbook/icon.svg',
+      '/cookbook/icon.png?v=old',
+    ]
+  ) {
+    assertEquals((await stranger(path)).status, 404)
   }
   // The page named its own theme-color, so the kernel defers rather than
   // injecting a second one — but it still gives the app the two Apple words,
@@ -2817,22 +2838,13 @@ test('a worker storefront can install without opening its private files', async 
     assertEquals(manifest.theme_color, '#345678')
     assertEquals(manifest.start_url, '/')
     assertEquals(manifest.icons[2].purpose, 'maskable')
-    for (
-      let image of [touch, '/icon.png?display', splash, manifest.icons[0].src]
-    ) {
+    for (let image of [touch, manifest.icons[0].src]) {
       let got = await get(image)
-      assertEquals([got.status, got.headers.get('content-type')], [
-        200,
-        'image/png',
-      ])
-      assertEquals(await got.bytes(), png)
+      assertEquals(got.status, 200)
+      assert((await got.bytes()).length > png.length)
     }
-    let head = await get(touch, { method: 'HEAD' })
-    assertEquals([head.status, head.headers.get('content-type')], [
-      200,
-      'image/png',
-    ])
-    await head.body?.cancel()
+    assertEquals((await get('/icon.png?display')).status, 404)
+    assertEquals((await get(splash)).status, 401)
     let manifestHead = await get(live, { method: 'HEAD' })
     assertEquals(
       [manifestHead.status, manifestHead.headers.get('content-type')],

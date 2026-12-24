@@ -682,7 +682,7 @@ export type SpacePage = {
   title: string
   apps: Listed[]
   warm?: string[]
-  hidden: number
+  unlisted?: boolean
   role: string | null
   person: boolean
   build?: string
@@ -855,15 +855,6 @@ export let spaceIndex = (at: SpacePage, env: Host = {}) => {
       ),
     )
     : null
-  let ask = at.hidden
-    ? h(
-      'p',
-      { className: 'Note' },
-      `${
-        at.hidden == 1 ? 'One app is' : `${at.hidden} apps are`
-      } private. Ask a space owner for access.`,
-    )
-    : null
   let pitch = at.person ? home(env) : [
     h('p', null, h(Button, { mod: 'go', href: at.signIn }, 'Sign in')),
     h(
@@ -880,15 +871,13 @@ export let spaceIndex = (at: SpacePage, env: Host = {}) => {
     env,
     {
       title: at.title || at.space,
+      headers: at.unlisted ? { 'x-robots-tag': 'noindex' } : undefined,
       // A kept listing still gives its linked workers a head start.
       head: at.warm?.map((href) => `<link rel="prefetch" href="${esc(href)}">`)
         .join(''),
-      lead: at.apps.length
-        ? 'Apps you can open'
-        : 'No apps are open to visitors.',
+      lead: at.apps.length ? 'Apps you can open' : undefined,
     },
     mine,
-    ask,
     pitch,
   )
 }
