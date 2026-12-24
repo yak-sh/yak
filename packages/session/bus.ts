@@ -323,11 +323,13 @@ export let due = async (g: Graph, at: Scope = scope(true)): Promise<Due[]> => {
 }
 
 /** The input entry that says an item to a native session: one entry per
- * session and item, so saying it again writes nothing new. */
+ * session and item, so saying it again writes nothing new. Its empty `source`
+ * says the body holds the words alone, so a host's channel framing is read
+ * before them. */
 export let input = (session: Eid, item: Eid, body: string): Bundle => ({
   entity: { eid: derivedEid(`session bus ${session} ${item}`) },
   entry: { session },
-  intake: { item },
+  intake: { item, source: '' },
   content: { body },
 })
 
