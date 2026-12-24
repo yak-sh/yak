@@ -1843,16 +1843,44 @@ export let logoSizes = {
 
 export type LogoSize = keyof typeof logoSizes
 
-// Each listing's path, and the outputs calls to it may start no model for.
-// Claude's directory takes no connector that generates images, video or audio
-// (https://claude.com/docs/connectors/building/review-criteria).
-export let LISTINGS = new Map<string, Withholds>([
+/** What a directory's rules leave out of the connector at its address. */
+export type Listing = {
+  /** the outputs its calls may start no model for */
+  withholds?: Withholds
+  /** the tools it neither lists nor runs */
+  omits?: RegExp
+  /** what its instructions say of them */
+  note?: string
+}
+
+// Each listing's path and its limits. Claude's directory takes no connector
+// that generates images, video or audio
+// (https://claude.com/docs/connectors/building/review-criteria). OpenAI's takes
+// no generic executor that reaches tools it was not shown, no keys, tokens,
+// sign-in codes or government identifiers, no biometrics without consent, and
+// no sale of anything digital
+// (https://developers.openai.com/plugins/plugin-guidelines 4.2, 5.1, 6.2). A
+// sandbox's shell is such an executor: its `yak` is signed in at `/mcp`.
+export let LISTINGS = new Map<string, Listing>([
   ['/mcp/claude', {
-    outputs: ['image', 'video', 'audio'],
-    why:
-      'Images, video and audio cannot be generated through this connector. ' +
-      'The person can do it on yaks.app, in their app or by asking their ' +
-      'Operator there.',
+    withholds: {
+      outputs: ['image', 'video', 'audio'],
+      why:
+        'Images, video and audio cannot be generated through this connector. ' +
+        'The person can do it on yaks.app, in their app or by asking their ' +
+        'Operator there.',
+    },
+  }],
+  ['/mcp/chatgpt', {
+    omits:
+      /^(commands?|code_mode|sandbox_(shell|exec)|(app_)?secret_set|platform_connection_import|grant|browser_(start|act)|face_.+|space_sell|domain_search|number_(find|buy|verify))$/,
+    note:
+      'This address leaves out some tools the text below may name: commands, ' +
+      'command, code_mode, sandbox_shell, secret_set, browser_start, the face ' +
+      'tools, space_sell, domain_search and number_buy. Read and change what ' +
+      'an app holds with graph_query and graph_apply. A key goes in through ' +
+      'connection_need, whose page the person fills in themselves. For the ' +
+      'rest, the person works on yaks.app.',
   }],
 ])
 
@@ -1860,7 +1888,7 @@ export let LISTINGS = new Map<string, Withholds>([
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
- * assertEquals(['/mcp', '/mcp/claude', '/mcp/other'].map(connectorPath), [true, true, false])
+ * assertEquals(['/mcp', '/mcp/chatgpt', '/mcp/other'].map(connectorPath), [true, true, false])
  * ```
  */
 export let connectorPath = (path: string): boolean =>

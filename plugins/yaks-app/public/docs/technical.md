@@ -88,7 +88,11 @@ same behavior. For clients that support mixed authentication,
 gallery and public app reads. Protected calls still require sign-in. An existing
 bearer token works at every one of these URLs. Claude's connector directory
 lists `https://yaks.app/mcp/claude`, which requires sign-in and starts no image,
-video or audio model.
+video or audio model. `https://yaks.app/mcp/chatgpt`, for OpenAI's plugin
+directory, leaves out the tools that directory's rules bar: `commands`,
+`command`, `code_mode`, the sandbox's shell, the browser tools, face
+recognition, tools that take a key or hand out a token, and tools that sell or
+buy.
 
 Authentication uses OAuth with dynamic client registration and Client ID
 Metadata Documents (CIMD). Accounts have no password; yaks.app emails or texts a

@@ -1124,16 +1124,18 @@ or hyphens, beginning with a letter or digit.
 `listings` holds the MCP addresses: `/mcp`, which any MCP client connects to,
 and one for each directory listing whose rules limit what its calls may do.
 `connectorPath(path)` says whether the connector answers there, and
-`withholdsOf(path)` which outputs calls to it may start no model for:
+`withholdsOf(path)` which outputs calls to it may start no model for.
+`listingOf(path)` holds all its limits, the tools it `omits` among them:
 
 ```ts
-import { connectorPath, withholdsOf } from '@yaks/platform/listings'
+import { connectorPath, listingOf, withholdsOf } from '@yaks/platform/listings'
 import { equal } from '@yaks/testing'
 
 equal(connectorPath('/mcp/claude'), true)
 equal(connectorPath('/mcp/other'), false)
 equal(withholdsOf('/mcp'), undefined)
 equal(withholdsOf('/mcp/claude')?.outputs, ['image', 'video', 'audio'])
+equal(listingOf('/mcp/chatgpt').omits?.test('code_mode'), true)
 ```
 
 ## Site pages and serving

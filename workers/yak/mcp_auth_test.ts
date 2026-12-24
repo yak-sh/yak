@@ -1,4 +1,5 @@
 // The connector through the whole kernel (probe.ts `kernel`), by subject.
+import { listingOf } from '@yaks/platform/listings'
 import { test } from '@yaks/testing'
 import { FEEDBACK } from './mail-config.ts'
 import {
@@ -822,6 +823,39 @@ test('discovery requires sign-in unless auth=mixed', async () => {
     assertEquals(strict, await tools('/mcp'))
     assertEquals(strict, await tools('/mcp?auth=mixed'))
     assertEquals(strict, await tools('/mcp/claude'))
+    // OpenAI's listing leaves out what its rules bar, and runs none of it,
+    // called by name or through `command`.
+    let { omits } = listingOf('/mcp/chatgpt')
+    let chatgpt = await tools('/mcp/chatgpt')
+    assertEquals(chatgpt, strict.filter((name) => !omits!.test(name)))
+    assert(strict.includes('code_mode') && !chatgpt.includes('code_mode'))
+    for (
+      let params of [
+        { name: 'grant', arguments: {} },
+        {
+          name: 'command',
+          arguments: { app: 'yaks.app', name: 'grant', args: {} },
+        },
+      ]
+    ) {
+      let r = await k.at('yaks.app', '/mcp/chatgpt', {
+        method: 'POST',
+        headers: {
+          cookie: jeff.cookie,
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 3,
+          method: 'tools/call',
+          params,
+        }),
+      })
+      let said = await r.json()
+      assert(said.error || said.result.isError, JSON.stringify(said))
+      assert(!JSON.stringify(said).includes('yak login'))
+    }
     assert(strict.includes('app_new'), 'the whole list, not the public one')
     assert(strict.length > 1)
   } finally {

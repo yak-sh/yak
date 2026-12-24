@@ -64,6 +64,8 @@ export let coded = <T extends Options>(
     own?: { tools: NamedTool[]; graph: Graph; calls: Graph }
     /** The tools a script may not call, though a direct call may. */
     unscripted?: Set<string>
+    /** The tools this door neither lists nor runs. */
+    omits?: RegExp
     scriptRun?: ScriptRun
     /** The caller's reach as this request already read it (an Operator's
      * step reads it once): a script naming an app it holds is admitted from
@@ -382,9 +384,11 @@ export let coded = <T extends Options>(
       { name: 'mcp', tools: remoteTools },
       { name: 'code', tools: [code] },
     ])
+  let kept = (all: Tool[]) =>
+    opts.omits ? all.filter((t) => !opts.omits!.test(toolName(t))) : all
   let catalog = registry([
-    { name: 'yaks', tools },
-    { name: 'code', tools: [code] },
+    { name: 'yaks', tools: kept(tools) },
+    { name: 'code', tools: kept([code]) },
   ])
   let run = runner(opts.calls ?? opts.graph, {
     tools: catalog,

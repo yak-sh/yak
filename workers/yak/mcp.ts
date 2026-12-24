@@ -87,7 +87,8 @@ import { copyOf } from '@yaks/platform/directory-copy'
 //
 // `/mcp/claude` is the address Claude's directory lists, the same door with
 // its own resource metadata, whose calls start no image, video or audio model
-// (@yaks/platform/listings).
+// (@yaks/platform/listings). `/mcp/chatgpt` is OpenAI's, which leaves out the
+// tools its rules bar.
 import {
   door,
   erred,
@@ -112,7 +113,7 @@ import { instructions, pageFor } from '../../plugins/yaks-app/guide.ts'
 import { asking, type Caller, unauthorized } from './asking.ts'
 import { narrowed } from './grants.ts'
 import { carried, CARRIER } from '@yaks/platform/tool-by-name'
-import { connectorPath, withholdsOf } from '@yaks/platform/listings'
+import { connectorPath, listingOf, withholdsOf } from '@yaks/platform/listings'
 import { inReach, listViews, readView } from './declared.ts'
 import { answer, docs, guideText, SIGNIN } from './preauth.ts'
 import type { Reach } from './reach.ts'
@@ -230,6 +231,7 @@ let serving = async (
   rpc: Rpc,
   observation?: ReturnType<typeof observing>,
   asked?: string,
+  { omits, note }: ReturnType<typeof listingOf> = {},
 ) => {
   // Each read made before any tool runs is a named stage on the call's
   // `Server-Timing` (@yaks/workerd/timing): this runs on every call, so what it costs is
@@ -286,13 +288,13 @@ let serving = async (
     // `instructed`).
     instructions: async () => {
       let apps = await stood.text()
-      return apps
-        ? `${instructions(ctx.env)}\n\n---\n\n${apps}`
-        : instructions(ctx.env)
+      return [note, instructions(ctx.env), apps].filter(Boolean)
+        .join('\n\n---\n\n')
     },
     // What a row here is, `kind` beside its components (agent.ts `ROWS`), so
     // a client checking an answer against its tool's listing finds it fits.
     answer: ROWS,
+    omits,
     // What this connector needs: a token (preauth.ts SIGNIN). A tool that
     // works either way declares that itself and keeps it (tools.ts
     // `security: EITHER`) — which is every tool a stranger may call except the
@@ -619,7 +621,8 @@ let served = async (
   let url = new URL(req.url)
   // A tool this client has not listed, called through `command`, is that
   // tool's call from here on, answered as `command` is listed.
-  let through = carried(rpc)
+  let limits = listingOf(url.pathname)
+  let through = limits.omits?.test(CARRIER) ? undefined : carried(rpc)
   if (through) rpc = through
   let knockRecipient = knockLane(auth, req.headers.get(VIA) ?? '')
   // A prompt picked with nothing filled in is a prompt with no arguments, not
@@ -725,6 +728,7 @@ let served = async (
             rpc,
             observation,
             through && CARRIER,
+            limits,
           ),
       )
     } catch (error) {

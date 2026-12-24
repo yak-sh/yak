@@ -7,7 +7,7 @@
  *
  * @module
  */
-import { LISTINGS } from './routes.ts'
+import { type Listing, LISTINGS } from './routes.ts'
 import type { Withholds } from '@yaks/model'
 
 /** The outputs a call to the connector at `path` may start no model for. The
@@ -20,6 +20,18 @@ import type { Withholds } from '@yaks/model'
  * ```
  */
 export let withholdsOf = (path: string): Withholds | undefined =>
-  LISTINGS.get(path)
+  LISTINGS.get(path)?.withholds
+
+/** The limits of the listing at `path`: the tools it omits, and what its
+ * instructions say of them. `/mcp` has none.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let omits = (name: string) => listingOf('/mcp/chatgpt').omits?.test(name)
+ * assertEquals(['code_mode', 'face_match', 'app_deploy'].map(omits), [true, true, false])
+ * assertEquals(listingOf('/mcp'), {})
+ * ```
+ */
+export let listingOf = (path: string): Listing => LISTINGS.get(path) ?? {}
 
 export { connectorPath } from './routes.ts'
