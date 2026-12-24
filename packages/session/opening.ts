@@ -157,7 +157,7 @@ export let holding = (g: Graph, task: Bundle): Promise<string> => {
   let name = human(g.vocab)(task)
   return spelled(
     g,
-    `Your task is ${name}, and it is yours: you hold its claim. Keep what you find or decide on it, as a comment or in its body. If it is already done or no longer wanted, close it and say why; if only a person can decide something it needs, ask with a decision and stop. Comments others write on it reach you as they come. Before you finish, check each outcome asked for against the result. When its work is complete, mark it done by setting its \`completed\` component to {} (its status is computed from that); otherwise leave it open and say what is left. Your final reply is kept as its report.`,
+    `Your task is ${name}, and it is yours: you hold its claim. Keep what you find or decide on it, as a comment or in its body. If it is already done or no longer wanted, close it and say why; if only a person can decide something it needs, ask with a decision and stop. Comments others write on it reach you as they come. Before you finish, check each outcome asked for against the result. When its work is complete, mark it done with graph_apply \`{"bundles":[{"entity":{"eid":"${name}"},"completed":{}}]}\` (its status is computed from that); otherwise leave it open and say what is left. Your final reply is kept as its report.`,
   )
 }
 

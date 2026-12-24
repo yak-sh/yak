@@ -1201,12 +1201,13 @@ admit.
 A child of a session working in a Git checkout works in a checkout of its own,
 unless given `workspace` or a separate `sandbox: {provider?, from?, image?}`
 request. One holding a task is cut as above; a fork or prompt child is cut from
-its parent's last commit, so uncommitted files stay with the parent, and a fork
-is told its new path. Where the parent works outside Git, the child shares its
-workspace. User-created tasks delegated to a child request a separate sandbox by
-default, which starts from the host's configured origin as it stands then, on
-the branch `session-<id>`. An explicit `workspace` selects existing files;
-`from` is provenance for initial sandbox creation, not a backup of later edits.
+its parent's last commit, so uncommitted files stay with the parent. Each is
+told the path of its checkout. Where the parent works outside Git, the child
+shares its workspace. User-created tasks delegated to a child request a separate
+sandbox by default, which starts from the host's configured origin as it stands
+then, on the branch `session-<id>`. An explicit `workspace` selects existing
+files; `from` is provenance for initial sandbox creation, not a backup of later
+edits.
 
 Changing `home.workspace` neither moves files nor stops commands. Each process
 keeps its original launch workspace for recovery. Stopping a session or

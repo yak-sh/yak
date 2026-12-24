@@ -273,6 +273,14 @@ test('a fork is told once which checkout is its own', () => {
   equal(body.includes('/trees/boss-tree'), true)
 })
 
+let told = await family.read('.entry.session=one&.prompt&*')
+test('a child that is no fork is told once where it works, and nothing of its parent', () => {
+  equal(told.length, 1)
+  let body = String((told[0].content as { body: string }).body)
+  equal(body.includes('/trees/one-tree'), true)
+  equal(body.includes('/trees/boss-tree'), false)
+})
+
 let shared = await prepare('away')
 test("a child outside words started is given no checkout of the host's", () => {
   equal(cuts.includes('away'), false)

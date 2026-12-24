@@ -184,19 +184,22 @@ export let machines = (
         }
         at.cwd = moved(resolve(base ?? '/', args.cwd))
       }
-      // A fork's history names its parent's checkout throughout.
-      if (
-        own && root && from != root &&
-        (await g.get([child], ['fork']))[0]?.fork
-      ) {
+      // A child is told which checkout is its own: a provider may show it
+      // another working directory, and a fork's history names its parent's.
+      if (own && root && from != root) {
+        let forked = !!(await g.get([child], ['fork']))[0]?.fork
         let note = promptEntry(
           child,
           undefined,
-          `You work in a checkout of your own, ${root}, cut from your parent's last commit. ` +
-            (from
-              ? `${from} is your parent's: edit, commit and land only in yours, and use your path wherever the conversation above names that one. `
-              : '') +
-            "Your parent's uncommitted files are not in yours.",
+          forked
+            ? `You work in a checkout of your own, ${root}, cut from your parent's last commit. ` +
+              (from
+                ? `${from} is your parent's: edit, commit and land only in yours, and use your path wherever the conversation above names that one. `
+                : '') +
+              "Your parent's uncommitted files are not in yours."
+            : `You work in a checkout of your own, ${root}. Your commands start in ${
+              at.cwd ?? root
+            }, whatever other working directory you are shown.`,
           'harness:checkout',
           'local',
         )
