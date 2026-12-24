@@ -1584,7 +1584,7 @@ export let runs = (
     }),
 
     // The directory's graves, a page of its tombstones at a time, each with
-    // what still tells of it (@yaks/platform/graves). The platform's act,
+    // what still tells of it (@yaks/admin/graves). The platform's act,
     // with authorization checked by the server.
     admin_graves: verb(async (call) => {
       let a = argsOf(call)

@@ -7,11 +7,15 @@ import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
 import { said } from '@yaks/tools'
 import { refuse } from '@yaks/tools/arguments'
-import { budgetLines, freeBudgetLine } from './budget.ts'
-import { type BudgetDirectory, freePlan, standing } from './budget-door.ts'
-import { rate } from './fee.ts'
-import { perUnit } from './price.ts'
-import { feeOf } from './sell.ts'
+import { budgetLines, freeBudgetLine } from '@yaks/platform/budget'
+import {
+  type BudgetDirectory,
+  freePlan,
+  standing,
+} from '@yaks/platform/budget-door'
+import { rate } from '@yaks/platform/fee'
+import { perUnit } from '@yaks/platform/price'
+import { feeOf } from '@yaks/platform/sell'
 
 /** What the host lends: the directory an admin's view reads. */
 export type AdminOptions = { directory?: BudgetDirectory }

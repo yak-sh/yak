@@ -1,8 +1,9 @@
 # @yaks/admin
 
 Platform operations on yaks.app as a selected connection: sign-in links, fee,
-stores, deploys, logs, rollback and revert. It is unpublished: a plugin of this
-box's own `yak`, whose commands are `yak admin …`. Sign-ins belong to
+stores, deploys, logs, rollback and revert, and the platform admin's reads of
+every space. It is unpublished: a plugin of this box's own `yak`, whose commands
+are `yak admin …`. Sign-ins belong to
 [@yaks/connections](../connections/README.md), not to admin.
 
 ## Terms
@@ -158,6 +159,26 @@ yak admin query yak/platform \
 With `app_list`, take `apps` only from entries whose `trashed` field is null in
 `value.spaces`. Keep each file call's errors. If a space goes into the trash
 while a migration is running, skip its remaining apps.
+
+## The platform admin's reads
+
+What yaks.app's admin pages, sweeps and Operator read of every space. The kernel
+imports each as `@yaks/admin/<name>`, and @yaks/platform imports none of them.
+
+- `census`: the directory rows an admin page draws and what each person, space
+  and app uses, read by key through whatever answers the directory's queries
+- `admin-directory-view`, `admin-spending`, `admin-letters-view`,
+  `admin-replays-view`: the People, Spaces and Apps lists, Spending, Letters and
+  Replays pages
+- `admin-vocab`, `admin-tools`: the `yak/admin` vocab and tools facets, reads of
+  a space's budget and fee over the `directory` the host lends
+- `idle-spaces`: which test spaces and accounts have gone unused long enough to
+  erase
+- `graves`: a page of the directory's tombstones laid in a window, each with
+  what still tells of it: its death's transaction, last journaled components and
+  retained trash copy
+- `mover`: what the store mover answers: a store a sweep asks, a rule's name,
+  and where a rule stands in a store
 
 ## Records of privileged requests
 

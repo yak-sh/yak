@@ -86,7 +86,7 @@ let planBudget = async (
 }
 
 /** A space's budget as it stands: the door's answer, and what the platform
- * admin's Operator reads (./admin-tools.ts). */
+ * admin's Operator reads (@yaks/admin/admin-tools). */
 export let standing = async (
   dir: BudgetDirectory,
   space: Space,

@@ -1,7 +1,7 @@
 // Object ids keep usage with one deployment even when another deployment
 // holds the same app handle. Both analytics datasets must make that join.
 import { type Row } from '@yaks/platform/directory-row'
-import { TILES } from '@yaks/platform/census'
+import { TILES } from '@yaks/admin/census'
 import { test } from '@yaks/testing'
 import {
   accountOf,

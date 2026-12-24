@@ -38,7 +38,7 @@ import {
   REACH,
   SLUG,
 } from '@yaks/platform/names'
-import type { Swept } from '@yaks/platform/mover'
+import type { Swept } from '@yaks/admin/mover'
 import type { Asked } from './move.ts'
 import { COOKIE } from '@yaks/platform/cookie'
 import { BROWSE, SPEECH_SETUP } from '@yaks/platform/routes'
@@ -786,7 +786,7 @@ export let refund = (
 export type { Funnel } from '@yaks/platform/funnel'
 import type { Funnel } from '@yaks/platform/funnel'
 import { type Directory, firstAppRows } from '@yaks/platform/firsts'
-import type { Graves, Window } from '@yaks/platform/graves'
+import type { Graves, Window } from '@yaks/admin/graves'
 
 export let FUNNEL = '/api/funnel'
 

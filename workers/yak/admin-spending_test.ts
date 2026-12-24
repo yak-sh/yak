@@ -1,4 +1,4 @@
-// The admin's Spending page (@yaks/platform/admin-spending, @yaks/spend/ui):
+// The admin's Spending page (@yaks/admin/admin-spending, @yaks/spend/ui):
 // each day's dollars by source and by who covered them, as the directory's
 // spend rule keeps them, and each conversation and piece of a request as the
 // space's Operator recorded them; for the admin alone.

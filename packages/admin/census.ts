@@ -7,10 +7,10 @@ import { prepare } from '@yaks/fts/terms'
 import type { Bundle } from '@yaks/graph'
 import { type Built, joined, line, sub } from '@yaks/query'
 import { type ByDay, series } from '@yaks/ui/chart'
-import { isList, type List } from './admin-nav.ts'
-import { testIs } from './bots.ts'
-import { split, type Unmeasured, unmeasured } from './budget.ts'
-import type { Row } from './directory-row.ts'
+import { isList, type List } from '@yaks/platform/admin-nav'
+import { testIs } from '@yaks/platform/bots'
+import { split, type Unmeasured, unmeasured } from '@yaks/platform/budget'
+import type { Row } from '@yaks/platform/directory-row'
 import {
   appSpace,
   byEid,
@@ -18,24 +18,21 @@ import {
   type CensusKind,
   keyed,
   type Reads,
-} from './directory-types.ts'
-import type { Uses } from './directory-view.ts'
-import { idOf } from './listing.ts'
+} from '@yaks/platform/directory-types'
+import type { Uses } from '@yaks/platform/directory-view'
+import { idOf } from '@yaks/platform/listing'
 import {
   budget,
   byPerson,
   meteredOf,
   monthOf,
   type WorkSpend,
-} from './meter.ts'
-import { PLATFORM_SPACE, platformSpace } from './names.ts'
-import { personName, stampOf } from './stamps.ts'
+} from '@yaks/platform/meter'
+import { PLATFORM_SPACE, platformSpace } from '@yaks/platform/names'
+import { personName, stampOf } from '@yaks/platform/stamps'
 
 /** How many days a row's charts of spending and requests cover. */
 let DAYS = 30
-
-export { appSpace, byEid, keyed }
-export type { CensusFields, CensusKind, Reads }
 
 /** Each kind the admin's census reads, as rows. */
 export type Census = Record<CensusKind, Row[]>
@@ -135,7 +132,7 @@ let APP_TILES: CensusFields = {
  *
  * ```ts
  * import { equal } from '@yaks/testing'
- * import { fieldsOf } from '@yaks/platform/census'
+ * import { fieldsOf } from '@yaks/admin/census'
  *
  * equal(
  *   fieldsOf({ spaces: ['trend.spend', 'meter'] }, { spaces: ['trend'] }),

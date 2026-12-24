@@ -1,6 +1,6 @@
 // The admin's door (admin.ts `answer`): who it is drawn for, and what a list's
 // search and a row's page find, read from the directory as it keeps them.
-import { PAGE } from '@yaks/platform/census'
+import { PAGE } from '@yaks/admin/census'
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'

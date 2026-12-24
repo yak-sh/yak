@@ -1,5 +1,5 @@
 import { assertEquals } from '@std/assert'
-import { rehearsal } from '@yaks/platform/mover'
+import { rehearsal } from '@yaks/admin/mover'
 import { DIRECT_CAP, messageEid, type Said } from '@yaks/chat'
 import { clock, test } from '@yaks/testing'
 import { line } from '@yaks/query'

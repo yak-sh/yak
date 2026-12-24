@@ -9,7 +9,7 @@
 // while the store serves and handed on in a short hold, the directory naming
 // the new object. Every entity the store held is read again through the new
 // object before the sweep goes on, and one missing stops it.
-import type { Swept } from '@yaks/platform/mover'
+import type { Swept } from '@yaks/admin/mover'
 
 /** The colos the kernel runs in (its `[placement]` is aws:us-east-2), where a
  * store answers it soonest. Measured from the kernel, 2026-11-07, a warm read's

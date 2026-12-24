@@ -1,7 +1,7 @@
 // The platform admin's directory (admin.ts): what each row uses, counted over
 // the whole directory, and the door that draws it for the admin alone.
 import { type Row } from '@yaks/platform/directory-row'
-import { type Census, gather, TILES, uses } from '@yaks/platform/census'
+import { type Census, gather, TILES, uses } from '@yaks/admin/census'
 import { ownedBy } from './directory-fixture.ts'
 import { test } from '@yaks/testing'
 import { searchLists } from '@yaks/ux/search'

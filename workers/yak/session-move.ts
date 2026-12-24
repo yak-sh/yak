@@ -2,7 +2,7 @@
 // `using` properties is rewritten into `sending` by the bridge
 // (@yaks/platform/lenses `sessionBridge`).
 import type { Bundle, Comp } from '@yaks/graph'
-import type { Mark } from '@yaks/platform/mover'
+import type { Mark } from '@yaks/admin/mover'
 import { sessionBridge, sessionSource } from '@yaks/platform/lenses'
 import type { Rule } from './mover.ts'
 

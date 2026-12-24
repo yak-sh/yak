@@ -28,7 +28,7 @@ import { IDEMPOTENCY } from '@yaks/durable-object/door'
 import type { Checkpoint } from '../../packages/durable-object/testing.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { PAGE_PRESENCE } from '@yaks/platform/person-lines'
-import type { Rehearsal } from '@yaks/platform/mover'
+import type { Rehearsal } from '@yaks/admin/mover'
 import { installPair } from '../../packages/workerd/testing.ts'
 import {
   COPY,

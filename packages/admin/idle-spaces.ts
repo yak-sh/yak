@@ -2,10 +2,8 @@
 // and monthly bills describe platform work too; neither is a use clock.
 // Creation gives a new record its grace period, and used survives bookkeeping.
 import { type Line, line, sub } from '@yaks/query'
-import { isTestAddress } from './bots.ts'
-import { PROTECTED, protectedSpace } from './names.ts'
-
-export { PROTECTED, protectedSpace }
+import { isTestAddress } from '@yaks/platform/bots'
+import { PROTECTED, protectedSpace } from '@yaks/platform/names'
 
 export let IDLE: number = 7 * 86_400_000
 

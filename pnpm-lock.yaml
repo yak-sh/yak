@@ -440,6 +440,9 @@ importers:
       '@yaks/api':
         specifier: 0.2.43
         version: link:../api
+      '@yaks/blob':
+        specifier: 0.2.43
+        version: link:../blob
       '@yaks/cli':
         specifier: 0.2.43
         version: link:../cli
@@ -464,6 +467,9 @@ importers:
       '@yaks/fp':
         specifier: 0.2.43
         version: link:../fp
+      '@yaks/fts':
+        specifier: 0.2.43
+        version: link:../fts
       '@yaks/git':
         specifier: 0.2.43
         version: link:../git
@@ -473,6 +479,9 @@ importers:
       '@yaks/host':
         specifier: 0.2.43
         version: link:../host
+      '@yaks/html':
+        specifier: 0.2.43
+        version: link:../html
       '@yaks/id':
         specifier: 0.2.43
         version: link:../id
@@ -488,12 +497,24 @@ importers:
       '@yaks/process':
         specifier: 0.2.43
         version: link:../process
+      '@yaks/query':
+        specifier: 0.2.43
+        version: link:../query
+      '@yaks/render':
+        specifier: 0.2.43
+        version: link:../render
+      '@yaks/replay':
+        specifier: 0.2.0
+        version: link:../replay
       '@yaks/secrets':
         specifier: 0.2.43
         version: link:../secrets
       '@yaks/speech':
         specifier: 0.2.43
         version: link:../speech
+      '@yaks/spend':
+        specifier: 0.2.43
+        version: link:../spend
       '@yaks/sql':
         specifier: 0.2.43
         version: link:../sql
@@ -503,12 +524,18 @@ importers:
       '@yaks/sync':
         specifier: 0.2.43
         version: link:../sync
+      '@yaks/text':
+        specifier: 0.2.43
+        version: link:../text
       '@yaks/tools':
         specifier: 0.2.43
         version: link:../tools
       '@yaks/tracker':
         specifier: 0.2.43
         version: link:../tracker
+      '@yaks/ui':
+        specifier: 0.2.43
+        version: link:../ui
       '@yaks/vocab':
         specifier: 0.2.43
         version: link:../vocab
@@ -518,6 +545,9 @@ importers:
       node-diff3:
         specifier: 4.0.0
         version: 4.0.0
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
     devDependencies:
       '@std/assert':
         specifier: npm:@jsr/std__assert@^1.0.0
@@ -534,15 +564,15 @@ importers:
       '@yaks/provenance':
         specifier: 0.2.43
         version: link:../provenance
-      '@yaks/query':
-        specifier: 0.2.43
-        version: link:../query
       '@yaks/ram':
         specifier: 0.2.43
         version: link:../ram
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing
+      linkedom:
+        specifier: ^0.18.12
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
 
   packages/alias:
     dependencies:

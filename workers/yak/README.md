@@ -1119,9 +1119,9 @@ leaving the box's current account as it was; `--as` names it on each command
 after. `yak admin link` prints the URL, its password, the id that revokes both,
 and when they die (30 days by asking for nothing, a year at most). Build the
 account out — an app or two — before handing the link over, since a reviewer is
-asked to walk a working account. Add its name to `PROTECTED` (idle-spaces.ts)
-first: the sweep and `yak admin erase` keep what's named there however long it
-sits idle, and a `space_delete` of it asks by letter.
+asked to walk a working account. Add its name to `PROTECTED`
+(@yaks/platform/names) first: the sweep and `yak admin erase` keep what's named
+there however long it sits idle, and a `space_delete` of it asks by letter.
 
 ## Support contract invoicing
 

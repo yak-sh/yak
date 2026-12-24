@@ -11,12 +11,12 @@ import { dollars } from '@yaks/text/money'
 import { Card, Group, More, Search } from '@yaks/ui/parts'
 import { day } from '@yaks/ui/relative'
 import { rowsSearch } from './admin-directory-view.ts'
-import { type AdminView, adminView } from './admin-nav.ts'
-import { byEid, keyed } from './census.ts'
-import type { Directory } from './directory.ts'
-import type { Row } from './directory-row.ts'
-import { empty, facts, linkedRow, listCard } from './page-parts.ts'
-import { ADMIN } from './routes.ts'
+import { type AdminView, adminView } from '@yaks/platform/admin-nav'
+import { byEid, keyed } from '@yaks/platform/directory-types'
+import type { Directory } from '@yaks/platform/directory'
+import type { Row } from '@yaks/platform/directory-row'
+import { empty, facts, linkedRow, listCard } from '@yaks/platform/page-parts'
+import { ADMIN } from '@yaks/platform/routes'
 
 let date = (at: string) => day(at, 'UTC')
 // Outreach trials (@yaks/platform/outreach-trial): what every space's

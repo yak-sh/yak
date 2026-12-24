@@ -29,7 +29,7 @@ import { door as confirmationDoor } from './confirm.ts'
 //   POST /api/store-copy?store=<name>       a page of that store
 //   GET  /api/graves?since=<t>&until=<t>    a page of the directory's
 //                                           tombstones, each with what still
-//                                           tells of it (@yaks/platform/graves);
+//                                           tells of it (@yaks/admin/graves);
 //                                           `after` continues
 //   GET  /api/uses?app=<space>/<app>        the words that app borrows, each
 //                                           to the slug of its home, with
@@ -49,7 +49,7 @@ import { mode } from '@yaks/member'
 import { GIT_STORE } from '@yaks/platform/door'
 import { storeOf } from './speaks.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
-import { rehearsal, type Swept } from '@yaks/platform/mover'
+import { rehearsal, type Swept } from '@yaks/admin/mover'
 import { bound, type Env } from './env.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
@@ -62,7 +62,7 @@ import { ledgerOf } from './visit.ts'
 import { builderOf } from './build-door.ts'
 import { type Asked, COPY } from './store-copy.ts'
 import { GRAPH, type Graphed } from './operator-graph.ts'
-import { graves } from '@yaks/platform/graves'
+import { graves } from '@yaks/admin/graves'
 import { inspect } from '@yaks/platform/store-inspect'
 import { ICONS } from '@yaks/platform/app-icon'
 import { backfill, VIDEO_POSTERS } from '@yaks/platform/poster-backfill'
@@ -376,7 +376,7 @@ let storeCopying = async (req: Request, env: Env): Promise<Response> => {
   }, KERNEL)
 }
 
-// The directory's graves laid in a window (@yaks/platform/graves), a page of
+// The directory's graves laid in a window (@yaks/admin/graves), a page of
 // its tombstones at a time. A window that is not one is the caller's to fix.
 let buried = async (req: Request, env: Env, who: Who): Promise<Response> => {
   if (req.method != 'GET') {

@@ -1,6 +1,6 @@
 // The spaces an outreach trial writes to: people's, pilots included, never the
 // platform's own accounts' or test accounts'.
-import { type Census } from '@yaks/platform/census'
+import { type Census } from '@yaks/admin/census'
 import { equal, test } from '@yaks/testing'
 import { factsOf } from './outreach.ts'
 

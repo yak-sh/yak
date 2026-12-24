@@ -9,7 +9,7 @@ import { storage } from '@yaks/sqlite'
 import { graph } from '@yaks/graph'
 import { loadVocab } from '@yaks/vocab'
 import { line } from '@yaks/query'
-import type { Stamp } from '@yaks/platform/mover'
+import type { Stamp } from '@yaks/admin/mover'
 import { type Moving, type Rule, step } from './mover.ts'
 
 let vocab = loadVocab([{

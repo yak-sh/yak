@@ -26,7 +26,7 @@ export {
   went,
 } from '@yaks/platform/erase'
 import { type Row as DirRow } from '@yaks/platform/directory-row'
-import { platformSpace } from '@yaks/platform/names'
+import { platformSpace, protectedSpace } from '@yaks/platform/names'
 import { declarationsPrefix, releasesPrefix } from '@yaks/platform/file-root'
 import { ownedPrefix } from '@yaks/platform/file-root'
 import { handed, rehome } from '@yaks/platform/manifest'
@@ -48,9 +48,8 @@ import {
   expendable,
   idleSpaces,
   inactive,
-  protectedSpace,
   type Row,
-} from './idle-spaces.ts'
+} from '@yaks/admin/idle-spaces'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { MORE } from './wake.ts'

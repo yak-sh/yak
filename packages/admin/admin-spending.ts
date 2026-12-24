@@ -18,32 +18,24 @@ import {
 import { ELEVENLABS } from '@yaks/speech'
 import { series } from '@yaks/ui/chart'
 import { caught } from '@yaks/workerd/defects'
-import { type AdminView, adminView } from './admin-nav.ts'
-import { split, unmeasured } from './budget.ts'
-import {
-  byEid,
-  fieldsOf,
-  keyed,
-  legacyWork,
-  type Reads,
-  spendingSince,
-  TILES,
-  workOf,
-} from './census.ts'
-import { SPACE_PARTS } from './directory-route.ts'
-import type { Row } from './directory-row.ts'
-import { spaceOf } from './directory-space.ts'
-import type { Space } from './directory-types.ts'
-import { budget, byPerson, monthOf, SOURCES } from './meter.ts'
-import { receiptEid } from './model-spend.ts'
-import { NAMES as PLANS, paid, planTier } from './plans.ts'
+import { type AdminView, adminView } from '@yaks/platform/admin-nav'
+import { split, unmeasured } from '@yaks/platform/budget'
+import { fieldsOf, legacyWork, spendingSince, TILES, workOf } from './census.ts'
+import { byEid, keyed, type Reads } from '@yaks/platform/directory-types'
+import { SPACE_PARTS } from '@yaks/platform/directory-route'
+import type { Row } from '@yaks/platform/directory-row'
+import { spaceOf } from '@yaks/platform/directory-space'
+import type { Space } from '@yaks/platform/directory-types'
+import { budget, byPerson, monthOf, SOURCES } from '@yaks/platform/meter'
+import { receiptEid } from '@yaks/platform/model-spend'
+import { NAMES as PLANS, paid, planTier } from '@yaks/platform/plans'
 import {
   creditFacts,
   creditPools,
   subscriptionCredits,
-} from './provider-credits.ts'
-import { ADMIN } from './routes.ts'
-import { personName } from './stamps.ts'
+} from '@yaks/platform/provider-credits'
+import { ADMIN } from '@yaks/platform/routes'
+import { personName } from '@yaks/platform/stamps'
 
 // The days the page covers.
 let DAYS = 30

@@ -434,13 +434,6 @@ equal(allowance('emails', 'plus') > allowance('emails', null), true)
   directory's rows and the Operator sessions `asking` names, `cameFrom`, where
   each came from, and `weekly` and `firstsLines`, that count by week with its
   sources
-- `graves`: `graves`, a page of the directory's tombstones laid in a window,
-  each with what still tells of it: its death's transaction and last journaled
-  components (`heldBefore`) and its retained trash copy; `Grave`, `Graves` and
-  `Reads`, what its admin route answers and reads
-- `mover`: what the store mover answers: `Swept`, a store a sweep asks; `Mark`,
-  a rule's name; `Stamp`, `Standing` and `Rehearsal`, where a rule stands in a
-  store and what a rehearsal found
 - `launcher`: the `yak` a sandbox runs: `LAUNCHER` and its `LAUNCHER_PATH`;
   `INSTALL`, the one command that installs it as a container starts; `WARM`,
   what fetches the CLI ahead of the first command
@@ -815,9 +808,6 @@ its callers use. Three documents only point at another package's words:
   every owner is written); and the `yak/operator` graph facet, the rule
   (`owning`) that keeps each owner in the commit that changes what it is read
   from
-- `admin-vocab`, `admin-tools`: the `yak/admin` vocab and tools facets, the
-  platform admin's reads of a space's budget and fee over the `directory` its
-  host lends; `operator-own` `administering` offers them to an admin's turn
 - `operator-root`, `operator-access`, `oracle-move`: where a person's
   conversation with a space's Operator is (`rootOf`, `rootAt`) and the space a
   store is for (`spaceOf`, `spacedAt`); whose an Operator's session, request or
@@ -1205,10 +1195,11 @@ module that draws them and a `-browser` module that runs it in the browser.
   `invite-binding`, `invite-browser`, `settings-drafts`,
   `settings-drafts-browser`, `credential-drafts`, `credential-draft-move`,
   `passkeys`, `passkey-browser`, `consent`.
-- Administration: `admin-nav`, `admin-directory-view`, `admin-funnel-view`,
-  `admin-letters-view`, `admin-replays-view`, `admin-visits`,
-  `admin-visits-view`, `admin-visits-page`, `admin-spending`, `directory-row`,
-  `census`, `directory-view`, `stamps`, `operator-name`.
+- Administration: `admin-nav` (the admin's page addresses and what a page is
+  drawn as), `admin-funnel-view`, `admin-visits`, `admin-visits-view`,
+  `admin-visits-page`, `directory-row`, `directory-view`, `stamps`,
+  `operator-name`. The directory census, spending, letters and replays pages are
+  [@yaks/admin's](../admin/README.md#the-platform-admins-reads).
 - Updates and tasks: `update-cards` (yaks.app's own cards and where cards lead,
   over `@yaks/dashboard/updates-view`), `updates-across` (a person's Updates
   read and answered across their spaces, through a `Desk` the host hands in),

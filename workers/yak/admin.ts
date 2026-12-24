@@ -12,7 +12,7 @@ import {
   refOf,
   rowsSearch,
   slugOf,
-} from '@yaks/platform/admin-directory-view'
+} from '@yaks/admin/admin-directory-view'
 import { operatorTimingView } from '@yaks/platform/operator-timing-view'
 import { bound as trackerAt } from '@yaks/tracker/remote'
 import { timings } from '@yaks/tracker/timings'
@@ -99,7 +99,6 @@ import { recorded } from '@yaks/admin/action'
 import { drawn } from './render/mod.ts'
 import {
   activeSpaces,
-  appSpace,
   type Counts,
   countsOf,
   type Figures,
@@ -111,7 +110,8 @@ import {
   seatSpace,
   shownAt,
   uses,
-} from '@yaks/platform/census'
+} from '@yaks/admin/census'
+import { appSpace } from '@yaks/platform/directory-types'
 import { personName, writers } from '@yaks/platform/stamps'
 import {
   createElement as h,
@@ -143,13 +143,9 @@ import {
   funnelDoor as funnelAnswer,
   funnelOf,
 } from '@yaks/platform/admin-funnel'
-import { lettersAt } from '@yaks/platform/admin-letters-view'
-import { replayEvents, replaysAt } from '@yaks/platform/admin-replays-view'
-import {
-  OPERATORS,
-  receipted,
-  spendingPage,
-} from '@yaks/platform/admin-spending'
+import { lettersAt } from '@yaks/admin/admin-letters-view'
+import { replayEvents, replaysAt } from '@yaks/admin/admin-replays-view'
+import { OPERATORS, receipted, spendingPage } from '@yaks/admin/admin-spending'
 import { visitsPage } from '@yaks/platform/admin-visits-page'
 import { GRAPH } from './operator-graph.ts'
 import { caught } from '@yaks/workerd/defects'

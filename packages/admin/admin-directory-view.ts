@@ -17,9 +17,8 @@ import { dollars } from '@yaks/text/money'
 import { Group } from '@yaks/ui/Group'
 import { Search } from '@yaks/ui/Search'
 import { Stack } from '@yaks/ui/Stack'
-import { split } from './budget.ts'
+import { split } from '@yaks/platform/budget'
 import {
-  appSpace,
   type Census,
   type Counts,
   group,
@@ -27,16 +26,17 @@ import {
   seatSpace,
   sum,
 } from './census.ts'
-import { newcomerIs, type Row } from './directory-row.ts'
-import type { Space } from './directory-types.ts'
-import type { Ref, Uses } from './directory-view.ts'
-import { type Host, spaceHost } from './host.ts'
-import { idOf } from './listing.ts'
-import { budget, starterOf } from './meter.ts'
-import { DAILY, PER_BUILD, PER_SOURCE } from './newcomer-builds.ts'
-import { empty, facts, listCard } from './page-parts.ts'
-import { ADMIN } from './routes.ts'
-import { personName, type Writers } from './stamps.ts'
+import { appSpace } from '@yaks/platform/directory-types'
+import { newcomerIs, type Row } from '@yaks/platform/directory-row'
+import type { Space } from '@yaks/platform/directory-types'
+import type { Ref, Uses } from '@yaks/platform/directory-view'
+import { type Host, spaceHost } from '@yaks/platform/host'
+import { idOf } from '@yaks/platform/listing'
+import { budget, starterOf } from '@yaks/platform/meter'
+import { DAILY, PER_BUILD, PER_SOURCE } from '@yaks/platform/newcomer-builds'
+import { empty, facts, listCard } from '@yaks/platform/page-parts'
+import { ADMIN } from '@yaks/platform/routes'
+import { personName, type Writers } from '@yaks/platform/stamps'
 
 /** One page's reading of the directory: the rows it draws and those their
  * figures are counted from (`gather`), what each row uses, the names a row

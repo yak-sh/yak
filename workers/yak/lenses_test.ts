@@ -11,7 +11,7 @@ import { Store } from './graph.ts'
 import { doorOf } from '@yaks/platform/door'
 import { IDEMPOTENCY } from '@yaks/durable-object/door'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
-import { rehearsal } from '@yaks/platform/mover'
+import { rehearsal } from '@yaks/admin/mover'
 import { state } from './testing.ts'
 import { socketDirectory } from './socket-fixture.ts'
 import {

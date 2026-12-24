@@ -6,7 +6,7 @@ import { mint } from '@yaks/graph'
 import { markup } from '@yaks/html'
 import { parseHTML } from 'linkedom'
 import { lettersAt } from './admin-letters-view.ts'
-import type { AdminView } from './admin-nav.ts'
+import type { AdminView } from '@yaks/platform/admin-nav'
 import { replayEvents, replaysAt } from './admin-replays-view.ts'
 
 let drawn = (view: AdminView) =>

@@ -18,7 +18,7 @@ import { storeName } from './directory.ts'
 import type { Objects } from '@yaks/blob'
 import { pins } from '@yaks/platform/versions'
 import type { Rule } from './mover.ts'
-import type { Mark } from '@yaks/platform/mover'
+import type { Mark } from '@yaks/admin/mover'
 
 // Only lens apps reach this lookup. A deploy's vocabulary bytes are immutable,
 // so repeated API calls from the same page never re-read the directory or R2.

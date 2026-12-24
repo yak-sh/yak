@@ -11,7 +11,7 @@ import type { Bundle } from '@yaks/graph'
 import { declarationsOf, type Personal, privacy } from '@yaks/member'
 import { given, used } from '@yaks/host/config'
 import type { Vocab } from '@yaks/vocab'
-import type { Mark } from '@yaks/platform/mover'
+import type { Mark } from '@yaks/admin/mover'
 import { appConfig } from '@yaks/platform/config'
 import type { Rule } from './mover.ts'
 
