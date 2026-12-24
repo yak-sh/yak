@@ -90,7 +90,13 @@ export let opened = async (text: string, identity: string): Promise<Export> => {
     // What the decoder throws can quote the identity.
     throw new Error('that is not an age identity (AGE-SECRET-KEY-…)')
   }
-  return JSON.parse(await by.decrypt(armor.decode(text), 'text'))
+  let said = await by.decrypt(armor.decode(text), 'text')
+  try {
+    return JSON.parse(said)
+  } catch {
+    // What the parser throws can quote what was decrypted.
+    throw new Error('it opens, but is not an export of a vault')
+  }
 }
 
 let sealAll = async (vault: Vault, entries: [Eid, Sealed][]) => {

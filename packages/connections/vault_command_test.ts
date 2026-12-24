@@ -134,6 +134,16 @@ test('vault restore leaves a vault in use alone unless told to replace', async (
   equal(await reveal(used.host.vault, 'PLAIN'), 'sk-plain')
 })
 
+let rotated = await open()
+test('vault restore leaves a key changed since the export alone unless told to replace', async () => {
+  equal((await run(rotated.host, 'restore')).code, 0)
+  await rotated.host.graph.apply([sealed('PLAIN', 'sk-rotated')])
+  let { code, words } = await run(rotated.host, 'restore')
+  equal(code, undefined)
+  match(words, /1 key changed since/)
+  equal(await reveal(rotated.host.vault, 'PLAIN'), 'sk-rotated')
+})
+
 let shared = await open()
 await shared.host.graph.apply([sealed('OTHER', 'other')])
 test('vault restore adds an export without a salt to a vault in use, and names the Worker secrets it leaves out', async () => {

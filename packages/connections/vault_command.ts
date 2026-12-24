@@ -116,6 +116,22 @@ export let restore: Run = async (args, host, context) => {
   // what the export holds.
   let ours = new Set(whole.secrets.map(([eid]) => eid))
   let others = keysIn(had).filter((k) => !ours.has(k.eid)).length
+  // A key kept since the export was made, rotated or replaced, would go back
+  // to the value the export holds.
+  let theirs = new Map(whole.secrets)
+  let newer = had.filter(([eid, s]) => {
+    let t = theirs.get(eid)
+    return t && (t.handle != s.handle || t.value != s.value)
+  }).length
+  if (newer && !args.replace) {
+    throw new Refused(
+      `${called} keeps ${newer} ${
+        newer == 1 ? 'key' : 'keys'
+      } changed since this export was made. ` +
+        'Restoring would put back the values the export holds. Restore into ' +
+        'an empty vault, or say --replace.',
+    )
+  }
   if (whole.salt && others && !args.replace) {
     throw new Refused(
       `${called} already keeps ${others} ${
