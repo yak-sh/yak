@@ -52,6 +52,7 @@ import {
   type Field,
   type Index,
   indexes,
+  ownOf,
   tableOf,
   trim,
   worded,
@@ -65,7 +66,8 @@ import {
   term,
   wordings,
 } from './term.ts'
-import { cut } from './snippet.ts'
+import { cut, finder, holds } from './snippet.ts'
+import { textsOf, windowsOf } from './texts.ts'
 
 // One search hit: the entity, its rank, and a snippet marking the matches.
 export type Hit = {
@@ -208,11 +210,8 @@ export let carries = (db: Driver, ix: Index, ids: readonly number[]): boolean =>
 // word. The words are ANDed terms (./term.ts) and bm25 orders the results, so
 // a search behaves as a set of words rather than as one phrase.
 //
-// The ranking is `best`; a snippet is read last, and only for the rows
-// returned. FTS5 reads a row's text back to cut one, and a search over
-// transcripts matches thousands of rows, some of them megabytes of command
-// output: cutting a snippet for every match before choosing twenty took
-// seconds where ranking alone takes milliseconds.
+// The ranking is `best`; a snippet is cut last, and only for the rows
+// returned, from their text read by key (./texts.ts, ./snippet.ts).
 let alternatives = (forms: string[]): string =>
   forms.length == 1 ? forms[0] : forms.map((f) => `(${f})`).join(' OR ')
 
@@ -251,21 +250,14 @@ export let hits = (
   let ranking = [...every, ...most(db, fields, text, every, opts)]
   if (!ranking.length) return []
   let context = opts.context ?? 10
-  // Rank uses the full match; the excerpt leaves common terms unmarked, so
-  // FTS5 does less work cutting large matching texts. Its words are
-  // alternatives, so a row holding only some of them is marked too.
+  // Rank uses the full match; the excerpt leaves common terms unmarked. Its
+  // words are alternatives, so a row holding only some of them is marked too.
   let marked = alternatives(forms.map(excerpt))
-  let ids = (rows: Candidate[]) => rows.map((r) => lit(r.owner))
-  // FTS5 takes a rowid list beside a match as one seek an id, and each seek
-  // merges again every token a prefix term begins: the forty hits of
-  // `yaks.app test space probe live operator our own space` in the box's
-  // transcripts merged `test*`, `own*` and the rest forty times, 14.6 s where
-  // one pass takes 0.4 s. A CPU sort has already read every match to rank it,
-  // so it reads them once more and keeps the ranked ones: `rowid + 0` is no
-  // constraint FTS5 is offered. Index-order pages seek, for billed rows.
-  let kept = opts.plan == 'sort'
-    ? (fts: string) => op('+', col('rowid', fts), lit(0))
-    : (fts: string) => col('rowid', fts)
+  let find = finder(marked)
+  // Where a text too long to match whole is excerpted: the longest phrase is
+  // the likeliest to stand where the search meant.
+  let needles = [...marked.matchAll(/"([^"]+)"/g)].map((m) => m[1])
+    .sort((a, b) => b.length - a.length)
   // Each eid is read by id, a seek a row: asked as a set, SQLite may walk
   // `entity` whole however few the ids, whatever its statistics say.
   let o = at('__owner'), e = at('entity')
@@ -283,7 +275,7 @@ export let hits = (
         ),
       ],
       from: from(
-        { t: 'values', rows: ids(ranking).map((id) => [id]) },
+        { t: 'values', rows: ranking.map((r) => [lit(r.owner)]) },
         '__owner',
       ),
     })).map((r) => [Number(r.id), String(r.eid)]),
@@ -292,22 +284,15 @@ export let hits = (
   indexes(worded(fields), db.stored?.v).forEach((ix, i) => {
     let mine = ranking.filter((r) => r.arm == i)
     if (!mine.length) return
-    let fts = tableOf(ix)
-    let cuts = db.query(select({
-      cols: [
-        as(col('rowid', fts), 'owner'),
-        as(
-          cut(fts, columnsOf(ix), marked, context, opts.content?.[ix.name]),
-          'snippet',
-        ),
-      ],
-      from: table(fts),
-      where: and(
-        op('match', col(fts), val(marked)),
-        among(kept(fts), ids(mine)),
-      ),
-    }))
-    for (let r of cuts) snippets.set(`${i} ${r.owner}`, String(r.snippet ?? ''))
+    let content = opts.content?.[ix.name]
+    for (
+      let [owner, texts] of textsOf(db, ix, mine.map((r) => r.owner), content)
+    ) {
+      if (texts.some((t) => t.more)) {
+        texts = windowsOf(db, ix, owner, needles, content)
+      }
+      snippets.set(`${i} ${owner}`, cut(texts, find, context))
+    }
   })
   return ranking.flatMap((r) => {
     let entity = eids.get(r.owner)
@@ -355,7 +340,7 @@ let most = (
     name: undefined,
     limit: every.length + room * WIDE,
   }) ?? []).filter((c) => !seen.has(c.owner))
-  let held = holding(db, fields, terms, pool)
+  let held = holding(db, fields, terms, pool, opts.content)
   return pool
     .sort((a, b) =>
       (held.get(b.owner) ?? 0) - (held.get(a.owner) ?? 0) ||
@@ -400,18 +385,29 @@ let rare = (db: Driver, fields: Field[], t: string): boolean => {
   return true
 }
 
-// How many of `terms` each candidate holds in the index it ranked in: one
-// read a term an index, of only the candidates' rows.
+// How many of `terms` each candidate holds in the index it ranked in, counted
+// in its text. The index is asked, a read a term, only of the candidates whose
+// text is too long to match whole: asked of them all, a 113-word message made
+// 126 reads and 2.7 s of 107 texts holding 198 KB between them.
 let holding = (
   db: Driver,
   fields: Field[],
   terms: string[],
   pool: Candidate[],
+  content?: Record<string, string>,
 ): Map<number, number> => {
   let held = new Map<number, number>()
   if (terms.length < 2) return held
+  let find = finder(terms.join(' OR '))
   indexes(worded(fields), db.stored?.v).forEach((ix, i) => {
     let ids = pool.filter((c) => c.arm == i).map((c) => c.owner)
+    let texts = textsOf(db, ix, ids, content?.[ix.name])
+    ids = ids.filter((id) => {
+      let own = texts.get(id)
+      if (!own || own.some((t) => t.more)) return true
+      held.set(id, holds(own, find))
+      return false
+    })
     if (!ids.length) return
     let fts = tableOf(ix)
     let owner = col('rowid', fts)
@@ -623,7 +619,7 @@ let page = (
           : [],
       ]
       : page
-    let names = opts.name
+    let names = opts.name && ownOf(arm).length
       ? ask(exactly(arm, t, opts.name, lit(limit), admitted), i, 1, owners)
       : []
     return [...placed, ...names]
@@ -671,8 +667,9 @@ let newest = (
 // index of one column every such row says the same words in the same length,
 // so all rank alike and the best are the newest: the scan stops at `limit`.
 // In an index of several, the rest of a row moves its rank, so every name is
-// ranked. A property kept elsewhere is compared as stored: a body @yaks/blob
-// holds is its address, never its words.
+// ranked. Only the columns holding their own text are asked (`ownOf`): the
+// value of one kept elsewhere is its address, which no name is, and comparing
+// each of the box's transcript entries that begin with `the` took 8 s.
 let exactly = (
   ix: Index,
   t: string,
@@ -680,7 +677,8 @@ let exactly = (
   limit: Expr,
   admitted: Admitted,
 ): Select => {
-  let { comp, props } = ix, fts = tableOf(ix)
+  let { comp } = ix, own = ownOf(ix), fts = tableOf(ix)
+  let columns = own.map((p) => columnsOf(ix)[ix.props.indexOf(p)])
   let n = at('__named')
   let same = (p: string) =>
     eq(fn('lower', fn('trim', n(field(p)))), fn('lower', val(name)))
@@ -696,17 +694,22 @@ let exactly = (
     cols: [as(col('rowid'), 'owner'), as(rank, 'rank')],
     from: table(fts),
     where: and(
-      admitted(ix, `^"${name.replaceAll('"', '')}"`),
+      admitted(
+        ix,
+        `{${columns.map((c) => `"${c}"`).join(' ')}} : ^"${
+          name.replaceAll('"', '')
+        }"`,
+      ),
       exists(select({
         cols: [lit(1)],
         from: table(comp, '__named'),
         where: and(
           eq(n('entity'), col('rowid', fts)),
-          or(...props.map(same)),
+          or(...own.map(same)),
         ),
       })),
     ),
-    order: [...props.length > 1 ? [col('rank')] : [], desc(col('rowid'))],
+    order: [...ix.props.length > 1 ? [col('rank')] : [], desc(col('rowid'))],
     limit,
   })
 }

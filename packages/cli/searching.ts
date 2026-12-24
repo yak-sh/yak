@@ -4,8 +4,9 @@
 // the rows they rank are read and said where they are read: text a line
 // never shows is never copied out, nor its read token hashed.
 
-import type { Bundle } from '@yaks/graph'
+import type { Bundle, Graph } from '@yaks/graph'
 import type { Search } from '@yaks/graph/tools'
+import { and, eq, fields, list, present } from '@yaks/query'
 import type { Hit } from '@yaks/fts'
 import { meaningWords } from '@yaks/fts/term'
 import type { MeaningHit } from '@yaks/host'
@@ -51,4 +52,40 @@ async (words, opts) => {
     await find(words, wide(limit), meaningWords(words)),
     limit,
   )
+}
+
+/** The rows a search says lines of: every component they hold, except that
+ * one with a computed property is only marked as held (`{}`). A line needs it
+ * to say what kind a row is, never what it computes: `session.status` over
+ * 128,000 entries took half a second of each search that found that session.
+ * A searched or titled component is read whole all the same. */
+export let lined = async (
+  graph: Pick<Graph, 'vocab' | 'get' | 'read'>,
+  eids: string[],
+): Promise<Bundle[]> => {
+  if (!eids.length) return []
+  let { vocab } = graph
+  let marked = vocab.all.filter((comp) => {
+    let props = vocab.props(comp).map((p) => vocab.prop(comp, p)!)
+    return props.some((p) => p.computed) &&
+      !vocab.comp(comp)?.search?.length &&
+      !props.some((p) => p.search || p.prop == 'title')
+  })
+  let [rows, ...worn] = await Promise.all([
+    graph.get(eids, vocab.all.filter((comp) => !marked.includes(comp))),
+    ...marked.map((comp) =>
+      graph.read(and(
+        eq('entity.eid', list(...eids)),
+        present(comp),
+        fields('entity.eid'),
+      ))
+    ),
+  ])
+  let wearing = worn.map((held) => new Set(held.map((b) => b.entity.eid)))
+  return rows.map((b) => ({
+    ...b,
+    ...Object.fromEntries(
+      marked.filter((_, i) => wearing[i].has(b.entity.eid)).map((c) => [c, {}]),
+    ),
+  }))
 }

@@ -50,7 +50,7 @@ test('search reads whole rows only for the hits it answers', async () => {
   let { get } = host.graph
   let whole: string[] = []
   host.graph.get = (eids, comps, opts) => {
-    if (!comps) whole.push(...eids)
+    if (!comps || comps.includes('doc')) whole.push(...eids)
     return get(eids, comps, opts)
   }
   try {
@@ -60,6 +60,31 @@ test('search reads whole rows only for the hits it answers', async () => {
     }, host.graph)
     equal(rows.length, 2)
     equal(whole.toSorted(), rows.map((r) => r.entity.eid).toSorted())
+  } finally {
+    host.graph.get = get
+  }
+})
+
+// A session's status is read off its whole transcript, and its line says none
+// of it.
+test('search names a session without computing its status', async () => {
+  let { get } = host.graph
+  let asked: (string[] | undefined)[] = []
+  host.graph.get = (eids, comps, opts) => {
+    asked.push(comps)
+    return get(eids, comps, opts)
+  }
+  try {
+    let rows = await search.run({
+      entity: { eid: mint() },
+      call: { args: { words: 'telnyx', limit: 2 } },
+    }, host.graph)
+    // The titled one reads as the doc it also is.
+    equal(rows.map((r) => (r.hit as { kind: string }).kind), [
+      'doc',
+      'session',
+    ])
+    equal(asked.filter((comps) => !comps || comps.includes('session')), [])
   } finally {
     host.graph.get = get
   }

@@ -1,10 +1,11 @@
 // Excerpts stay bounded even when an indexed row is a transcript or raw artifact.
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
-import { insert } from '@yaks/sql'
+import { as, col, fn, insert, lit, op, select, table, val } from '@yaks/sql'
 import { find } from './search.ts'
 import { fields } from './fields.ts'
-import { CLOSE, OPEN } from './term.ts'
+import { cut, finder } from './snippet.ts'
+import { CLOSE, excerpt, OPEN } from './term.ts'
 import { entity, shelf, shop, stashed } from './testing.ts'
 
 let db = shelf(), text = fields(shop)
@@ -37,7 +38,7 @@ test('a large hit keeps its rank and a bounded term-centered marked excerpt', ()
     'namespace docs check README type check doc-only fails Deno',
   )
   assertEquals(hit.entity, 'book-5')
-  assert(hit.snippet.includes(`${OPEN}namespace${CLOSE}`))
+  assert(hit.snippet.includes(`${OPEN}Namespace${CLOSE} ${OPEN}docs${CLOSE}`))
   assert(hit.snippet.length < 200)
 })
 test('supplementary characters do not split the highlighted phrase', () => {
@@ -63,6 +64,59 @@ test('both ranking plans preserve rank, ties, names and excerpts', () => {
       assertEquals(
         find(db, text, words, { limit, plan: 'sort' }),
         find(db, text, words, { limit, plan: 'index' }),
+      )
+    }
+  }
+})
+
+// The excerpt read in memory is the one FTS5 cuts from its index.
+let peer = shelf()
+let prosed = [
+  'A dragon slept. The burglar met dragons there, and the dragon woke.',
+  'One. Two: burglar three four five six seven eight nine ten eleven twelve.',
+  'dragon '.repeat(12) + 'then at last a burglar, a cook and a dragon',
+  'Error: a burglar-dragon got slower: burglar by dragon beside many more words',
+  'Café burglar, CAFE dragon; the café at 5.5 and beyond it all the same again',
+]
+prosed.forEach((blurb, i) => {
+  entity(peer, 20 + i, `book-${20 + i}`)
+  peer.query(insert('book', { entity: 20 + i, title: 'T', blurb, price: 1 }))
+})
+test('an excerpt is the one FTS5 snippet() cuts', () => {
+  for (
+    let words of ['burglar dragon', 'dragon', 'cafe burglar', '"the dragon"']
+  ) {
+    let match = excerpt(words)
+    for (let size of [4, 10]) {
+      let rows = peer.query(select({
+        cols: [
+          as(col('rowid'), 'id'),
+          as(
+            fn(
+              'snippet',
+              col('book_fts'),
+              lit(-1),
+              lit(OPEN),
+              lit(CLOSE),
+              lit('…'),
+              lit(size),
+            ),
+            'said',
+          ),
+        ],
+        from: table('book_fts'),
+        where: op('match', col('book_fts'), val(match)),
+      })).filter((r) => Number(r.id) >= 20)
+      assert(rows.length)
+      assertEquals(
+        rows.map((r) =>
+          cut(
+            [{ text: 'T' }, { text: prosed[Number(r.id) - 20] }],
+            finder(match),
+            size,
+          )
+        ),
+        rows.map((r) => String(r.said)),
       )
     }
   }

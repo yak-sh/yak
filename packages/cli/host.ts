@@ -81,7 +81,7 @@ import { requirements, requires } from '@yaks/sqlite/meta'
 import { filler, SCHEMA_DUTY, tend } from '@yaks/sqlite/owe'
 import { survey } from '@yaks/sqlite/survey'
 import type { Opened } from '@yaks/sqlite/db'
-import { type Found, searching, wide } from './searching.ts'
+import { type Found, lined, searching, wide } from './searching.ts'
 import { peopleSearch } from './people-search.ts'
 import {
   adopt,
@@ -1147,7 +1147,7 @@ let composed = async (
           return gathered(
             vocab,
             answers,
-            await built.graph.get([
+            await lined(built.graph, [
               ...new Set(answers.flatMap((a) => [a.eid, ...a.parts])),
             ]),
             (b) => {

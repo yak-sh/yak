@@ -162,21 +162,30 @@ export let indexes = (fields: Field[], v?: Vocab): Index[] => {
         physical = {
           owner: owner + suffix,
           columns: [],
+          own: [],
         },
       )
     }
     physical.columns.push(stored == prop ? field(prop) : stored)
+    if (!layout?.prop(comp, prop)?.keywords.store) physical.own.push(prop)
     by.set(key, ix)
   }
   return [...by.values()]
 }
 
-let names = new WeakMap<Index, { owner: string; columns: string[] }>()
+let names = new WeakMap<
+  Index,
+  { owner: string; columns: string[]; own: string[] }
+>()
 let ownerOf = (ix: Index) => names.get(ix)?.owner ?? ix.name
 
 /** The columns handled by FTS, in the order the index declares them. */
 export let columnsOf = (ix: Index): string[] =>
   names.get(ix)?.columns ?? ix.props.map(field)
+
+/** The properties whose stored value is their text itself, rather than where
+ * it is kept (one declaring `store`, as @yaks/blob's do). */
+export let ownOf = (ix: Index): string[] => names.get(ix)?.own ?? ix.props
 
 // The name of an index: `book` → `book_fts`.
 export let indexName = (name: string): string => `${name}_fts`
