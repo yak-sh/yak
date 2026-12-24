@@ -2,10 +2,8 @@
 // caller's refusal; failures elsewhere keep their original error identity.
 import { Refused } from '@yaks/graph/errors'
 
-// The runtime's words for a body nobody waits for any more: its caller hung
-// up, or the request was answered while its handler still ran, as a deadline
-// answers a request that outlasts it (@yaks/workerd/waits `watching`), which
-// files that stall where it answers.
+// Deno can surface a disconnected request body as BadResource instead of an
+// AbortError. Its request streams throw that error when their socket is gone.
 let GONE = [
   "Can't read from request stream because client disconnected.",
   "Can't read from request stream after response has been sent.",
@@ -22,7 +20,8 @@ export let receiveBody = async <T>(
     if (
       request.signal.aborted ||
       error instanceof Error && error.name == 'AbortError' ||
-      error instanceof TypeError && GONE.includes(error.message)
+      error instanceof TypeError && GONE.includes(error.message) ||
+      error instanceof Error && error.name == 'BadResource'
     ) throw new Refused('request body was interrupted')
     throw error
   }

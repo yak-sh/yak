@@ -77,6 +77,13 @@ test('a body read after its request was answered is refused, not a failure', asy
   }
 })
 
+test('Deno BadResource while receiving a request body is an interruption', async () => {
+  let stream = new ReadableStream({
+    start: (c) => c.error(new DOMException('resource closed', 'BadResource')),
+  })
+  await assertRejects(() => readBody(post(stream)), Refused)
+})
+
 test('bracketed field names nest, and malformed ones stay whole', () => {
   let fields = new URLSearchParams()
   fields.append('account[people_attributes][0][first_name]', 'Alex')
