@@ -67,9 +67,7 @@ test('staging repeats the kernel bindings without production resources', () => {
     ]
   ) {
     let live = config[key] as Record<string, string>[]
-    // Staging proves yak-letters before production binds it (T-10795).
-    let isolated = (staging[key] as Record<string, string>[])
-      .filter((r) => r.binding != 'LETTERS')
+    let isolated = staging[key] as Record<string, string>[]
     assertEquals(isolated.map((r) => r.binding), live.map((r) => r.binding))
     for (let row of isolated) {
       if (key == 'services' && row.binding == 'TRACKER') continue
