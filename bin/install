@@ -30,6 +30,11 @@ rm -rf "$bin/.yak"
 # checkout is still the snapshot's, and anything but success means it printed
 # nothing.
 #
+# Two V8 flags suit a process this short. It keeps the snapshot's hash seed, so
+# no table is hashed again as the heap is restored: the seed guards a server
+# from keys chosen to collide, and this reads its owner's graph and exits. And
+# a regular expression is compiled once, not interpreted first.
+#
 # Otherwise a line is handed to the `yak serve` running over its graph
 # (packages/cli/line.ts), which answers most of them: that client loads no
 # config and no module, so it is over before the CLI would have started. Its
@@ -62,7 +67,8 @@ if [ -z "\$YAK_AT\$YAK_BRANCH" ] && [ -r "\$kept" ]; then
       unset \${!GIT_@}
       exec git --no-optional-locks -C '$root' status --porcelain=v2 --branch \\
         --untracked-files=no
-    ) 2>/dev/null | NODE_OPTIONS= node --snapshot-blob "\$blob" yak "\$@" \\
+    ) 2>/dev/null | NODE_OPTIONS= node --no-rehash-snapshot \\
+      --no-regexp-tier-up --snapshot-blob "\$blob" yak "\$@" \\
       3>&2 2>/dev/null && exit
   fi
 fi
