@@ -52,7 +52,7 @@ export let storage = (
     trash: (eids, page) =>
       unit(
         driver,
-        () => trashed(driver, vocab, base.derived, eids, page),
+        () => trashed(driver, vocab, base.derived, eids, page, base.kept),
         'read',
       ),
     // Listed here; made and dropped by a writer.
@@ -64,6 +64,7 @@ export let storage = (
       atomic: (body) => unit(driver, body, 'read'),
       archetypes: true,
       versions: base.versions,
+      kept: base.kept,
     },
     checks: checks(driver),
     writes: writeLog(driver),

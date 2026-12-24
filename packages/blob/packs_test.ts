@@ -4,7 +4,7 @@ import { restoreTrash } from '@yaks/graph/trash'
 import { storage } from '@yaks/sqlite'
 import { KEPT, retainedBodies, rewriteRetained } from '@yaks/sqlite/trash'
 import { pack } from './pack.ts'
-import { keptInPacks, packedText, packSchema, recordPack } from './packs.ts'
+import { packedText, packSchema, recordPack } from './packs.ts'
 import { blobs } from './plugin.ts'
 import { blobRead, blobSchema, sqliteBlobs } from './sqlite.ts'
 import { address } from './store.ts'
@@ -32,11 +32,8 @@ test('a missing pack or text fails the read rather than reading as empty', async
 
 let db = mem()
 let store = storage(db, blog, {
-  derived: keptInPacks(
-    blog,
-    blobRead(blog),
-    packedText(db, (object) => files.get(object)),
-  ),
+  derived: blobRead(blog),
+  kept: packedText(db, (object) => files.get(object)),
 })
 for (let s of [...store.ddl(), ...blobSchema(), ...packSchema()]) db.query(s)
 let g = graph({

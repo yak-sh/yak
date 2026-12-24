@@ -105,7 +105,7 @@ import { faults } from '@yaks/api/refuse'
 import { type Backend, backend } from '@yaks/blob/backend'
 import { artifactsAt, fileBlobs } from '@yaks/file/blobs'
 import { blobSchema, sqliteBlobs } from '@yaks/blob/sqlite'
-import { keptInPacks, packedText, packSchema } from '@yaks/blob/packs'
+import { packedText, packSchema } from '@yaks/blob/packs'
 import type { Blobs } from '@yaks/blob'
 import { type Config, dbOf, given, implied, used } from './config.ts'
 import { ALIAS, aliasEid } from '@yaks/alias'
@@ -697,9 +697,11 @@ let composed = async (
       : { store: artifactsAt(path) }
     let artifacts = selected.store
     if (!artifacts) throw new Error(`@yaks/blob: ${selected.waiting}`)
-    if (sql.file && artifacts.now) {
-      derived = keptInPacks(vocab, derived, packedText(sql, artifacts.now))
-    }
+    // This file's own, never part of `derived`: every graph of a vocabulary
+    // shares that one, and with it each statement compiled through it.
+    let kept = sql.file && artifacts.now
+      ? packedText(sql, artifacts.now)
+      : undefined
     let store: Store | undefined
     // What the file keeps beside the store's own schema over its component
     // tables, the search indexes among them, made with a component's table by
@@ -790,7 +792,6 @@ let composed = async (
     }
     let unforked = () => Promise.all([...forks.keys()].map(unfork))
     let built = plan.bind({
-      derived,
       operations: platformOperations,
       options: (plugin, options) => {
         let lent = opts.options?.(plugin, options) ?? options
@@ -926,6 +927,7 @@ let composed = async (
         let o = {
           derived,
           backed,
+          kept,
           extend,
           number: numbering(vocab, config.numbers),
           // A number given out before and kept as a name (@yaks/alias) is

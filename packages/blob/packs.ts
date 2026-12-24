@@ -7,10 +7,8 @@
 // history and undo (@yaks/sql `kept`). Live rows, and the triggers and indexes
 // over them, always find their text in the table.
 
-import type { Vocab } from '@yaks/vocab'
-import type { Derived, Driver } from '@yaks/sql'
+import type { ArchivedText, Driver } from '@yaks/sql'
 import { sha256 } from '@yaks/graph/sha256'
-import { bodies } from './props.ts'
 import { pack, unpack } from './pack.ts'
 import { objectOf, repointed, stalePack } from './packed.ts'
 import type { Blobs } from './store.ts'
@@ -49,32 +47,18 @@ export let unpacking = (
   }
 }
 
-/** The text packed under an address, or undefined where none is. */
+/** The text packed under an address, or undefined where none is: the archive a
+ * store is opened with (@yaks/sql `ArchivedText`). */
 export let packedText = (
   driver: Pick<Driver, 'query'>,
   read: ReadObject,
-): (sha: string) => string | undefined => {
+): ArchivedText => {
   let text = unpacking(read)
   return (sha) => {
     let object = objectOf(driver, sha)
     return object && text(object, sha)
   }
 }
-
-/** These reads, each body's `kept` finding a text the blob table let go of. */
-export let keptInPacks = (
-  vocab: Vocab,
-  derived: Derived,
-  kept: (sha: string) => string | undefined,
-): Derived => ({
-  ...derived,
-  ...Object.fromEntries(
-    bodies(vocab).flatMap(({ comp, prop }) => {
-      let path = `${comp}.${prop}`, read = derived[path]
-      return read ? [[path, { ...read, kept }]] : []
-    }),
-  ),
-})
 
 /** Put these texts in a pack and read it back. Answers the pack's address once
  * the store holds every text exactly. */

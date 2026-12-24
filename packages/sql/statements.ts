@@ -43,7 +43,16 @@ export type Statements = {
   mode?: Mode
   /** The versions the store keeps, where it keeps history. */
   versions?: Versions
+  /** The archive outside the database this store reads, where it has one. */
+  kept?: ArchivedText
 }
+
+/** The text an archive outside the database holds under an address, once it
+ * has left the tables a property's text reads (./derived.ts). What resolves
+ * the values history or trash recorded asks it where text answers nothing.
+ * It belongs to one store, and so stands beside the read overrides, which
+ * every store of a vocabulary shares: what is compiled is kept by them. */
+export type ArchivedText = (address: string) => string | undefined
 
 /** What a store keeps history with, as statements its history plugin hands
  * it (@yaks/journal over @yaks/sqlite): `clock` takes the id of the

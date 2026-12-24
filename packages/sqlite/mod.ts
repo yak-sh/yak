@@ -927,6 +927,7 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
       let {
         derived: _d,
         backed: _b,
+        kept: _k,
         tags: _t,
         extend: _e,
         archetypes: _a,
@@ -1678,12 +1679,14 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
       ? Object.assign(statements(driver), {
         archetypes: true,
         versions: base.versions,
+        kept: base.kept,
       })
       : base.mode
       ? {
         ...statements(driver),
         archetypes: false,
         versions: base.versions,
+        kept: base.kept,
         // A mode's driver is bound to another mode under the store
         // (./mode.ts).
         get mode() {
@@ -1788,7 +1791,7 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
     trash: (eids, page) =>
       unit(
         driver,
-        () => trashed(driver, vocab, base.derived, eids, page),
+        () => trashed(driver, vocab, base.derived, eids, page, base.kept),
         'read',
       ),
     tx: <R>(

@@ -85,6 +85,7 @@ export let logFor = (host: Bound): Log => {
         vocab: host.vocab,
         derived: host.derived,
         versions: () => host.storage.statements?.versions,
+        kept: () => host.storage.statements?.kept,
       }),
     )
   }

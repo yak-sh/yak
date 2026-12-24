@@ -11,7 +11,6 @@ import {
 } from '@yaks/blob'
 import { blobRead } from '@yaks/blob/sqlite'
 import {
-  keptInPacks,
   packedAmong,
   packedText,
   packSchema,
@@ -35,12 +34,11 @@ let shared = 'What a live row still says too. '.repeat(5)
 // Two deleted rows, one sharing its text with a row that lives.
 let make = async (store: Blobs = memoryBlobs()) => {
   let driver = mem()
-  let derived = keptInPacks(
-    blog,
-    blobRead(blog),
-    packedText(driver, store.now!),
-  )
-  let db = storage(driver, blog, { derived })
+  let derived = blobRead(blog)
+  let db = storage(driver, blog, {
+    derived,
+    kept: packedText(driver, store.now!),
+  })
   for (
     let s of [
       ...db.ddl(),
@@ -159,9 +157,9 @@ test('a confirmed purge erases a packed row, and its text with the last row nami
 })
 
 let old = mem(), files = memoryBlobs()
-let words = keptInPacks(blog, blobRead(blog), packedText(old, files.now!))
 let past = storage(old, blog, {
-  derived: words,
+  derived: blobRead(blog),
+  kept: packedText(old, files.now!),
   history: history({ versions: true }),
 })
 past.install()

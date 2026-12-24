@@ -342,6 +342,24 @@ test("a keyed write at a box's door keeps its receipt in the file's write log, a
   }
 })
 
+// Each statement compiled is kept by the registry it was compiled through, so
+// a registry of its own would have every graph compile everything again.
+test('two files of one vocabulary share its read overrides', async () => {
+  let dir = await Deno.makeTempDir()
+  let load = only({ shop })
+  let at = (name: string) =>
+    compose({ db: `${dir}/${name}.db`, plugins: ['shop'] }, load)
+  let one = await at('one'), two = await at('two')
+  try {
+    assert(one.vocab === two.vocab)
+    assert(one.derived === two.derived)
+  } finally {
+    await one.close()
+    await two.close()
+    await Deno.remove(dir, { recursive: true })
+  }
+})
+
 test('a numbered host reads an eid in prose as the id it holds', async () => {
   let host = await compose(
     { db: ':memory:', plugins: ['shop'], numbers: true },

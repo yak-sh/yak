@@ -25,7 +25,7 @@ import {
   answering as operationHandler,
   type Operation,
 } from '@yaks/effects/invocation'
-import type { Derived, Extension, History, Stmt } from '@yaks/sql'
+import type { Extension, History, Stmt } from '@yaks/sql'
 import { gather } from '@yaks/ui/contributions'
 import type {
   Arrived,
@@ -78,9 +78,6 @@ type Built =
 /** Storage and runtime capabilities; the assembly owns neither their IO nor lifetime. */
 export type Binding = {
   host: Omit<Host, Built>
-  /** The words' read overrides as this host's connection answers them, where
-   * it adds a read of its own (@yaks/blob `keptInPacks`). */
-  derived?: Derived
   storage: (
     host: Host,
     extend: Extension[],
@@ -473,7 +470,7 @@ export let assemble = (
         get vocab() {
           return g?.vocab ?? vocab
         },
-        derived: binding.derived ?? derived,
+        derived,
         anatomy: () => {
           if (makeTools) host.tools
           return observed.read()

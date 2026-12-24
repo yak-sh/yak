@@ -44,6 +44,7 @@ import type { Vocab } from '@yaks/vocab'
 import {
   among,
   and,
+  type ArchivedText,
   array,
   as,
   call,
@@ -148,6 +149,9 @@ export type LogOpts = {
   /** the versions the store keeps, asked at each read. A log given them reads
    * every value there (./told.ts), and none from `journal_field`. */
   versions?: () => Versions | undefined
+  /** the archive the store reads (@yaks/sql `ArchivedText`), asked at each read for a
+   * recorded value its property's `text` no longer finds */
+  kept?: () => ArchivedText | undefined
   /** who this log writes as: the one host (a graph opened by one process or
    * thread) whose transactions it records, so history can tell one host's
    * from another's. Default: a fresh id, one per log. */
@@ -488,10 +492,10 @@ export let log = (opts: LogOpts): Log => {
   // form is read back through that property's `text`, and one it cannot read
   // back stays as recorded.
   let read = (comp: string, prop: string, stored: unknown): unknown => {
-    let { text, kept } = derived[`${comp}.${prop}`] ?? {}
+    let { text } = derived[`${comp}.${prop}`] ?? {}
     if (!text || typeof stored != 'string') return stored
     return one(select({ cols: [as(text(val(stored)), 'v')] }))?.v ??
-      kept?.(stored) ?? stored
+      opts.kept?.()?.(stored) ?? stored
   }
 
   let rebuild = (found: Row[]): Patch[] => {

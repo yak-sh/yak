@@ -172,7 +172,7 @@ import {
   tagIn,
   type Tags,
 } from './derived.ts'
-import type { Versions } from './statements.ts'
+import type { ArchivedText, Versions } from './statements.ts'
 import {
   claimed,
   type Extension,
@@ -234,6 +234,9 @@ export type BindOpts = {
   tags?: Tags
   /** the versions the store keeps, which a backing's rows are filled from */
   versions?: Versions
+  /** the text an archive outside the database holds under an address
+   * (./statements.ts `ArchivedText`), which no statement reads */
+  kept?: ArchivedText
   extend?: Extension[]
   now?: number
   /** Unordered windows use physical owner order, not entity numbers. */

@@ -1631,7 +1631,7 @@ as that address, in the snapshot's `$text`: `{"content.body": "<sha>"}`. Reading
 trash puts the text back, and a text that can't be found fails the read. So
 whatever deletes from the blob table either counts the addresses trash names as
 holders (`store.retained(values)` finds them) or first puts those texts in an
-archive the store reads (@yaks/sql `kept`, @yaks/blob `keptInPacks`). A whole
+archive the store reads (its `kept` option, @yaks/blob `packedText`). A whole
 snapshot can go there too, leaving `{"$kept": "<sha>"}` in its row.
 
 #### Archive

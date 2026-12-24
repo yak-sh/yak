@@ -3,6 +3,7 @@
 import {
   among,
   and,
+  type ArchivedText,
   array,
   as,
   col,
@@ -240,14 +241,6 @@ export let trashSql = (eids?: string[], page: TrashPage = {}): Select => {
 
 type Ask = (s: Stmt) => Row[] | Promise<Row[]>
 
-// What an archive outside the database holds under an address (@yaks/sql
-// `kept`). It is content-addressed, so any property's read answers for all.
-let archived = (
-  derived: Derived | undefined,
-  address: Address,
-): string | undefined =>
-  Object.values(derived ?? {}).find((d) => d.kept)?.kept?.(String(address))
-
 /** The key of a saved row whose whole body went to the archive, naming it
  * there by its address: `{"$kept": "<sha>"}`. */
 export let KEPT = '$kept'
@@ -255,12 +248,12 @@ export let KEPT = '$kept'
 /** A saved row's body as it was written, read back from the archive where it
  * went there. One the archive does not hold fails the read. */
 export let savedBody = (
-  derived: Derived | undefined,
+  kept: ArchivedText | undefined,
   body: string,
 ): Bundle => {
   let saved = JSON.parse(body)
   if (typeof saved[KEPT] != 'string') return saved
-  let text = archived(derived, saved[KEPT])
+  let text = kept?.(saved[KEPT])
   if (text == null) {
     throw new Error(`trash names a row not in the archive: ${saved[KEPT]}`)
   }
@@ -276,6 +269,7 @@ let textsOf = (
   derived: Derived | undefined,
   saved: Bundle[],
   ask: Ask,
+  kept?: ArchivedText,
 ): Texts | Promise<Texts> => {
   let wanted = new Map<string, Set<Address>>()
   for (let row of saved) {
@@ -309,7 +303,7 @@ let textsOf = (
           }
           for (let a of addresses) {
             if (texts.has(a)) continue
-            let text = archived(derived, a)
+            let text = kept?.(String(a))
             if (text != null) texts.set(a, text)
           }
           return found
@@ -330,15 +324,17 @@ let textsOf = (
 }
 
 /** Decode retained transactions, preserving binary properties and reading
- * each text kept by address through `ask`. */
+ * each text kept by address through `ask`, or from the archive the store
+ * reads (@yaks/sql `ArchivedText`) once it went there. */
 export let trashRows = (
   vocab: Vocab,
   derived: Derived | undefined,
   rows: Row[],
   ask: Ask,
+  kept?: ArchivedText,
 ): Trash[] | Promise<Trash[]> => {
-  let saved = rows.map((row) => savedBody(derived, String(row.body)))
-  return after(textsOf(vocab, derived, saved, ask), (texts) => {
+  let saved = rows.map((row) => savedBody(kept, String(row.body)))
+  return after(textsOf(vocab, derived, saved, ask, kept), (texts) => {
     let found = new Map<string, Trash>()
     rows.forEach((row, i) => {
       let id = String(row.batch)
@@ -366,6 +362,7 @@ export let trashed = (
   derived: Derived | undefined,
   eids?: string[],
   page?: TrashPage,
+  kept?: ArchivedText,
 ): Trash[] =>
   eids?.length === 0
     ? []
@@ -375,6 +372,7 @@ export let trashed = (
       derived,
       driver.query(trashSql(eids, page)),
       (s) => driver.query(s),
+      kept,
     ) as Trash[]
 
 /** Erase one retained transaction, called only for a deliberate trash purge. */

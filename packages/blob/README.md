@@ -316,9 +316,9 @@ each under its address, gzipped together as one object in a byte store.
 address (`packedText`) and rewrites a pack after a purge (`repack`). Two tables,
 `blob_pack` and `blob_packed` (`packSchema`), say which pack holds which text.
 
-`keptInPacks` adds the lookup to a store's read overrides, for what resolves
-text outside SQL: trash, history and undo. A live row's text is never only in a
-pack. @yaks/sqlite's [archive](../sqlite/README.md#archive) decides what goes.
+A store opened with `kept: packedText(…)` asks there for what resolves text
+outside SQL: trash, history and undo. A live row's text is never only in a pack.
+@yaks/sqlite's [archive](../sqlite/README.md#archive) decides what goes.
 
 ## Streaming files
 
