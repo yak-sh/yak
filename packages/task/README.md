@@ -616,6 +616,19 @@ import { equal } from '@yaks/testing'
 equal(answerPlace('d1'), 'd1.decision.answer')
 ```
 
+## The Tasks page
+
+`@yaks/task/page` draws a person's Tasks page: what needs them, the goals, the
+open tasks under what they are filed in, a search over those lists, and one
+task's detail. `TaskPaths` says where its links lead. `@yaks/task/rows` reads a
+row as a line of that page.
+
+`tasksAt(request, url, host)` from `@yaks/task/door` answers the page's address:
+the lists, one entity at `?item=<eid>`, that entity alone with `&popup`, and the
+form that adds a task. The host says who is asking, reads and adds for them, and
+puts what is drawn in its frame. What a person may open is the host's to decide:
+it answers `detail` with null for the rest.
+
 ## Limits
 
 This package has no storage and no transport. A query naming an unknown property
@@ -639,3 +652,6 @@ it runs on Deno, Node, browsers and Cloudflare Workers.
 | `@yaks/task/text`  | `taskText()`.                                                                                                                                                                                                                                                                                                                                                                |
 | `@yaks/task/form`  | `DecisionForm`, `answerPlace`.                                                                                                                                                                                                                                                                                                                                               |
 | `@yaks/task/views` | `views`, `inspectViews()`.                                                                                                                                                                                                                                                                                                                                                   |
+| `@yaks/task/page`  | `tasksView`, `taskDetail`, `tasksSearch`, `taskActions`, `TaskPaths`, `TaskDetail`, `TaskDraft`.                                                                                                                                                                                                                                                                             |
+| `@yaks/task/rows`  | `taskItem`, `grouped`, `taskPart`, `taskWord`, `TaskItem`, `TaskGroup`.                                                                                                                                                                                                                                                                                                      |
+| `@yaks/task/door`  | `tasksAt`, `PRIVATE`, `TasksHost`, `TasksDrawn`.                                                                                                                                                                                                                                                                                                                             |
