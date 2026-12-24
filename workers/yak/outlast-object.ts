@@ -96,6 +96,7 @@ let ran = async (
     beforeEffect: options.beforeEffect,
     clock: c,
     ...asked.who ? { who: asked.who } : {},
+    ...asked.talk ? { talk: asked.talk } : {},
   }
   // Followed here, where the tool enters its app: the door that took the call
   // never does.

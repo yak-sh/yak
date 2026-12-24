@@ -27,6 +27,7 @@ import { CallError } from '@yaks/tools/errors'
 import { WAITED } from '@yaks/platform/stages'
 import type { PreparedPreview, PreviewWork } from '@yaks/release/preview'
 import type { Caller } from './session.ts'
+import type { Outside } from '@yaks/connector/person-said'
 import { reported } from '@yaks/workerd/defects'
 import { opened, seal } from '@yaks/platform/token'
 import { left } from '@yaks/workerd/waits'
@@ -49,6 +50,8 @@ export type Asked = {
   mcpSession?: string
   /** the agent's conversation it is work for (app-following.ts) */
   work?: AppWork
+  /** the conversation outside yaks.app it came from (tool.ts `Ctx.talk`) */
+  talk?: Outside
   operator?: OperatorScope
   patience?: number
   /** Read this run's answer without starting any work. */

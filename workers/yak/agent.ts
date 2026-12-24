@@ -202,6 +202,7 @@ export let { answered, running, sugared } = callsOf<Ctx>({
             ...(ctx.who ? { who: ctx.who } : {}),
             ...(session ? { mcpSession: session } : {}),
             ...(ctx.appWork ? { work: ctx.appWork } : {}),
+            ...(ctx.talk ? { talk: ctx.talk } : {}),
             ...(ctx.receipt ? { receipt: ctx.receipt } : {}),
             ...operator ? { operator } : {},
           },

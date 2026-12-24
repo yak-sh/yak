@@ -331,6 +331,7 @@ export let coded = <T extends Options>(
             args,
             person: ctx.person,
             who: ctx.who,
+            ...(ctx.talk ? { talk: ctx.talk } : {}),
           },
           'The script is still running.',
           ctx.env.SESSION_SECRET,
