@@ -46,7 +46,7 @@ RULES = [
     ('esbuild', r'^(app-compiler|compiler-|hashed|packs|package-files|shared-files|text-modules|toolkit)'),
     ('model', r'^(shown|model-|models-|app-model|inference|private-model|face-input|speech-setup|raster\.|raster-draw|app-icon|vocab/models-install)'),
     ('tracker', r'^(unseen|defects|app-errors|refused|early-report|report-audience|interaction|_client-error|vocab/(exception|refusals)|refusals-vocab)'),
-    ('visits', r'^(visit|visits|visitor\.|visitor-location|arrival|platform-arrival|funnel|firsts|facebook|meta-ads|ads|conversions|view-point|bots|admin-visits|admin-funnel|stats-tools|place|fingerprint|vocab/(visits|stats-tools))'),
+    ('visits', r'^(own-network|visit|visits|visitor\.|visitor-location|arrival|platform-arrival|funnel|firsts|facebook|meta-ads|ads|conversions|view-point|bots|admin-visits|admin-funnel|stats-tools|place|fingerprint|vocab/(visits|stats-tools))'),
     ('gallery', r'^(gallery|listing\.|shelf|installs|install-|app-install|app-publish|app-update-tool|app-copies|upstream|uptake|vocab/builder-install)'),
     ('admin', r'^(admin-|census|idle-spaces|mover|graves|vocab/admin)'),
     ('dashboard', r'^(side-|page-parts|page-graph|page-presentation|site-header|site-nav|updates|update-|dashboard|views\.|ui\.|blockers|stamps|dates|icons|escape|toast|monogram|qr|space-pick|space-apps|space-pages|app-tile|app-actions|app-window-view|version-view|jump|directory-jump|confirm-kind|opening|app-link|vocab/(dashboard|side|space-apps|space-pages|update|waiting|blockers))'),
