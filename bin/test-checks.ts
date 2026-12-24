@@ -57,6 +57,12 @@ export let checks = (changed: string[]): Check[] => {
         args: ['run', '-A', 'bin/slow-types.ts', ...members],
       }]
       : [],
+    ...changed.some((path) => path.endsWith('package.json'))
+      ? [{
+        name: 'package loops',
+        args: ['run', '--no-lock', '--allow-read', 'bin/package-loops.ts'],
+      }]
+      : [],
   ]
 }
 

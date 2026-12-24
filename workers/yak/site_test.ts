@@ -48,7 +48,6 @@ import { DEEPGRAM } from '@yaks/speech'
 import * as townships from './site/townships.tsx'
 import { sheeted } from './sheets.ts'
 import { top } from './shell.ts'
-import { kitSheets, WORN } from './sheet-assets.ts'
 import { CAP } from './invite.ts'
 import { CODE_NOTE } from '@yaks/platform/signin'
 import { START } from './newcomer.ts'
@@ -304,28 +303,16 @@ test('every jump names a section on its own page', () => {
   }
 })
 
-// Every part the pages wear (sheet-assets.ts WORN) has an example in the
-// style guide, in every element and variant the Clover skin draws it in (the
-// kit's own where Clover leaves it alone), and so has every component of the
-// site's own stylesheet. The guide shows the kit's parts by their own
-// specimens (@yaks/ui `Worn`), so a variant Clover draws and no specimen
-// shows is the kit's to add.
+// Every component of the site's own stylesheet has an example in the style
+// guide. The kit's parts are held to theirs beside the kit
+// (packages/ui/specimens_test.ts).
 let classes = (css: string) =>
   [...css.matchAll(/\.([A-Z][\w-]*)/g)].map((m) => m[1])
 
-let drawn = async () =>
-  (await kitSheets()).flatMap(([name, css]) =>
-    name != 'base' && WORN.includes(name)
-      ? classes(css).filter((c) =>
-        c == name || c.startsWith(`${name}_`) || c.startsWith(`${name}-`)
-      )
-      : []
-  )
-
-test('the style guide demonstrates every shared component', async () => {
+test('the style guide demonstrates every component of the site', () => {
   let own = read('_layout.css').replace(/\/\*[\s\S]*?\*\//g, '')
     .split('@layer components {')[1].split('@layer sections {')[0]
-  let components = new Set([...classes(own), ...await drawn()])
+  let components = new Set(classes(own))
   let examples = new Set(
     [...read('style-guide.html').matchAll(/class="([^"]+)"/g)]
       .flatMap((m) => m[1].split(/\s+/)),

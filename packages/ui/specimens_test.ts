@@ -7,7 +7,9 @@ import { assert } from '@std/assert'
 import { test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { renderToStaticMarkup as draw } from 'react-dom/server'
-import { kit } from './kit.ts'
+import { clover, cloverSkin } from './clover.ts'
+import { composition, kit, sheets } from './kit.ts'
+import { pencil } from './pencil.ts'
 
 let painted = /var\(--[\w-]*fill|var\(--(texture|grain)\b/
 
@@ -21,4 +23,44 @@ test('no specimen in the kit paints a fill or the texture in an inline style', (
       }
     }
   }
+})
+
+// The guide is drawn from specimens, so a class a part's sheet styles, in the
+// kit or under a skin, is seen there only when a specimen wears it.
+let looks = {
+  kit: composition,
+  clover: { ...composition, theme: clover, skin: cloverSkin },
+  pencil: { ...composition, skin: pencil },
+}
+let styled = Object.fromEntries(
+  await Promise.all(
+    Object.entries(looks).map(async ([look, c]) => [look, await sheets(c)]),
+  ),
+) as Record<string, [string, string][]>
+
+test('every class a part is styled by is worn by a specimen', () => {
+  let worn = new Set(
+    Object.values(kit).flatMap(({ specimens }) =>
+      (specimens?.() ?? []).flatMap(([, node]) =>
+        [...draw(node).matchAll(/class="([^"]+)"/g)]
+          .flatMap((m) => m[1].split(/\s+/))
+      )
+    ),
+  )
+  let missing = Object.entries(styled).flatMap(([look, parts]) =>
+    parts.filter(([part]) => part != 'base' && Object.hasOwn(kit, part))
+      .flatMap(([part, css]) =>
+        [
+          ...css.replace(/\/\*[\s\S]*?\*\//g, '')
+            .matchAll(/\.([A-Z][\w-]*)/g),
+        ].map((m) => m[1])
+          .filter((c) => c.split(/[_-]/)[0] == part && !worn.has(c)).map((c) =>
+            `${look}: .${c}`
+          )
+      )
+  )
+  assert(
+    !missing.length,
+    `no specimen wears ${[...new Set(missing)].join(', ')}`,
+  )
 })

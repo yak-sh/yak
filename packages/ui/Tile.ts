@@ -171,4 +171,22 @@ export let specimens = (): Specimen[] => [
       h(Sub, {}, 'Task · open'),
     ),
   ],
+  ...(['active', 'negative', 'special'] as const).map((tone): Specimen => [
+    `Tile, Icon-${tone}`,
+    h(
+      Tile,
+      {},
+      h(Icon, { mod: tone }, h(Dot, { mod: tone })),
+      h(Title, {}, 'Mend the fence'),
+    ),
+  ]),
+  [
+    'Tile-detail, End-negative',
+    h(
+      Tile,
+      { mod: 'detail' },
+      h(Title, {}, 'Oak planks'),
+      h(End, { mod: 'negative' }, '2 / 6'),
+    ),
+  ],
 ]

@@ -95,4 +95,17 @@ export let specimens = (): Specimen[] => [
       ),
     ),
   ],
+  [
+    'Panes, Pane-main, Pane-side',
+    h(
+      Panes,
+      { style: { height: '12rem', width: '40rem', maxWidth: '100%' } },
+      h(
+        Pane,
+        { mod: 'main' },
+        h(Body, {}, words('A persona', 'What it is told.')),
+      ),
+      h(Pane, { mod: 'side' }, h(Body, {}, words('Try it'))),
+    ),
+  ],
 ]

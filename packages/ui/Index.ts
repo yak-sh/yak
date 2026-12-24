@@ -40,14 +40,14 @@ let { Group, Head, Item, Row } = Index
 /** Two groups, one entry where you are and one under the pointer. */
 export let specimens = (): Specimen[] => [
   [
-    'Index, Group, Head, Item, Row, Item-on, Item-hover',
+    'Index, Group, Head, Item, Row, Head-on, Item-on, Item-hover',
     h(
       Index,
       {},
       h(
         Group,
         {},
-        h(Head, { href: '#task' }, '@yaks/task'),
+        h(Head, { href: '#task', mod: 'on' }, '@yaks/task'),
         h(Item, { href: '#blocked' }, 'blocked'),
         h(Item, { href: '#task', mod: 'on' }, 'task'),
       ),

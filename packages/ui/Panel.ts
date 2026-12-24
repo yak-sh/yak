@@ -131,4 +131,18 @@ export let specimens = (): Specimen[] => [
       ),
     ),
   ],
+  [
+    'Panel_Subtitle',
+    h(
+      Panel,
+      { style: place, 'aria-label': 'Guide' },
+      h(
+        Panel.Sheet,
+        null,
+        h(Panel.Head, null, h(Panel.Title, null, 'Guide'), close()),
+        h(Panel.Title, { className: 'Panel_Subtitle' }, 'Weather and seasons'),
+        body('Rain fills the wells.'),
+      ),
+    ),
+  ],
 ]

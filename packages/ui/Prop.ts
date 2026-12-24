@@ -88,4 +88,12 @@ export let specimens = (): Specimen[] => [
       h(Row, {}, 'T-9 — Draw the map'),
     ),
   ],
+  [
+    'Prop, Hand-empty',
+    h(Prop, { mod: 'live' }, h(Hand, { type: 'button', mod: 'empty' }, '▾')),
+  ],
+  [
+    'Prop_Query',
+    h(Prop.Query, {}, h(Field, { placeholder: '.task.status=open' })),
+  ],
 ]

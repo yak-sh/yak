@@ -41,4 +41,31 @@ export let specimens = (): Specimen[] => [
       h(Palette.Message, {}, 'Type to search'),
     ),
   ],
+  [
+    'Palette, Page, Head-demoted',
+    h(
+      Palette,
+      { style: { position: 'relative' } },
+      h(
+        Palette.Box,
+        {},
+        h(
+          Palette.Line,
+          {},
+          h(Field, { placeholder: 'Search…' }),
+          h(Palette.Page, { href: '#results' }, 'Open as a page'),
+        ),
+        h(Palette.Head, { mod: 'demoted' }, 'Mail'),
+        h(Palette.Hit, {}, h(Value, {}, 'A letter')),
+      ),
+    ),
+  ],
+  [
+    'Palette-drag',
+    h(
+      Palette,
+      { mod: 'drag', style: { position: 'relative' } },
+      h(Palette.Box, {}, h(Palette.Head, {}, 'Projects')),
+    ),
+  ],
 ]

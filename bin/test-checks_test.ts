@@ -53,6 +53,13 @@ test('a change has the public types of each package it is in read', () => {
   equal(published(['bin/a.ts', 'deno.json']), undefined)
 })
 
+test('a changed manifest has the packages checked for a dependency loop', () => {
+  let looped = (path: string) =>
+    checks([path]).some((c) => c.name == 'package loops')
+  equal(looped('packages/a/package.json'), true)
+  equal(looped('packages/a/a.ts'), false)
+})
+
 let file = Deno.makeTempFileSync({ suffix: '.ts' })
 let called: Check[] = []
 let files = await format([file, `${file}.deleted`], (c) => {

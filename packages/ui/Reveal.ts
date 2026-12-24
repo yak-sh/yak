@@ -33,4 +33,16 @@ export let specimens = (): Specimen[] => [[
       h(Button, { type: 'button', mod: 'quiet' }, 'Edit'),
     ),
   ),
+], [
+  'Reveal_Control-held',
+  h(
+    Reveal,
+    {},
+    h(Reveal.Subject, {}, 'Recipe box'),
+    h(
+      Reveal.Control,
+      { mod: 'held' },
+      h(Button, { type: 'button', mod: 'quiet' }, 'Edit'),
+    ),
+  ),
 ]]

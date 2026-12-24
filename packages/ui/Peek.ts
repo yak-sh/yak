@@ -79,4 +79,16 @@ export let specimens = (): Specimen[] => [
       h(Peek.Grip, {}),
     ),
   ],
+  [
+    'Peek-sized',
+    h(
+      Peek,
+      {
+        mod: 'sized',
+        style: { position: 'static', width: '20rem', height: '10rem' },
+      },
+      h(Peek.Body, {}, h('p', null, 'Kept at the size it was given.')),
+      h(Peek.Grip, {}),
+    ),
+  ],
 ]
