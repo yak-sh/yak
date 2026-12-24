@@ -2552,7 +2552,7 @@ export let react = async (
   if (!bodies) await withProse(g, window)
   if (checkpoint) {
     let tasks = snapshot(held)
-    let changed = changes(admitted(entries, checkpoint), tasks)
+    let changed = changes(admitted(entries, checkpoint, session), tasks)
     if (changed) {
       return append([line({
         task_context: { checkpoint: checkpoint.entity.eid, tasks },

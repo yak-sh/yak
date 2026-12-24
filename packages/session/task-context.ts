@@ -3,7 +3,6 @@
 
 import type { Bundle, Comp } from '@yaks/graph'
 import { type Item, message } from '@yaks/model'
-import { seqOf } from './state.ts'
 
 export type Tasks = Record<string, { title?: string; body?: string }>
 
@@ -31,14 +30,22 @@ export let items = (tasks: Tasks): Item[] =>
     }, 'the system (claimed task specification)')
   )
 
-/** The newest admitted task set since this checkpoint, not live graph rows. */
-export let admitted = (entries: Bundle[], checkpoint: Bundle): Tasks => {
+/** The task set this session was last told it holds: its own newest notice
+ * since the checkpoint, else the checkpoint's set when this session wrote it.
+ * A notice another session wrote says what that session held, never this one. */
+export let admitted = (
+  entries: Bundle[],
+  checkpoint: Bundle,
+  session: string,
+): Tasks => {
+  let mine = (b: Bundle) => (b.entry as Comp | undefined)?.session == session
   let later = entries.filter((b) =>
-    seqOf(b) > seqOf(checkpoint) &&
+    mine(b) &&
     (b.task_context as Comp | undefined)?.checkpoint == checkpoint.entity.eid
   ).at(-1)
-  return ((later?.task_context ?? checkpoint.checkpoint) as Comp)
-    .tasks as Tasks ?? {}
+  let told = later?.task_context ??
+    (mine(checkpoint) ? checkpoint.checkpoint : undefined)
+  return ((told ?? {}) as Comp).tasks as Tasks ?? {}
 }
 
 /** New or edited specs in full, releases as explicit context corrections. */
