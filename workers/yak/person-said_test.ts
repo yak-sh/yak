@@ -4,7 +4,10 @@
 // space's Operator store, read by them alone, starting no turn, kept once
 // however often it is passed, and recalled when they next talk to their
 // Operator about it.
-import { CONVERSATION_META } from '@yaks/connector/connected-activity'
+import {
+  CLIENT_META,
+  CONVERSATION_META,
+} from '@yaks/connector/connected-activity'
 import { equal, test, until } from '@yaks/testing'
 import type { Bundle, Comp } from '@yaks/graph'
 import { bearerFor, connector, fresh, signIn } from './probe.ts'
@@ -76,4 +79,23 @@ test('the Operator recalls them when the person next asks', async () => {
   let prompt = JSON.stringify(asked.input)
   equal(prompt.includes('Earlier words from the same person'), true)
   equal(prompt.includes(WORDS), true)
+})
+
+test('a request the yak CLI passes on with a task is kept once', async () => {
+  let words = 'Please label every shelf in the pantry.'
+  await agent.call('tools/call', {
+    name: 'task_new',
+    arguments: { space: space.slug, title: 'Label shelves', request: words },
+    _meta: { [CONVERSATION_META]: 'pantry-chat', [CLIENT_META]: 'yak' },
+  })
+  await k.settled()
+  let said = await read(
+    owner.person,
+    '.channel.name=connector ?content ?task_request',
+  )
+  equal(
+    said.filter((b) => (b.content as Comp).body == words)
+      .map((b) => !!b.task_request),
+    [true],
+  )
 })

@@ -27,7 +27,7 @@ import type { Who } from '@yaks/platform/caller'
 import type { Directory } from '@yaks/platform/directory-client'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { appUrl, type Host } from '@yaks/platform/host'
-import { keeping } from './person-said.ts'
+import { keeping, type Outside } from './person-said.ts'
 import type { Doc } from './preauth.ts'
 import type { Asked } from './wire.ts'
 
@@ -44,6 +44,9 @@ export type Served = {
     instrument?: string | null
   }
   mcpSession?: string
+  /** the conversation outside yaks.app this call came from, where the host has
+   * named it */
+  talk?: Outside
 }
 
 /** An app in reach, as a listing names it. */
@@ -416,17 +419,22 @@ export let servingOf = <C extends Served, E>(
   let hears = (ctx: C, rpc: Rpc) => {
     let who = ctx.who
     let meta = rpc.params?._meta as Record<string, unknown> | undefined
-    let agent = activityAgent(who?.agent ?? '')
-    let heard = keeping<At>({
-      person: ctx.person,
-      agent,
-      // The outside conversation, as Connected activity groups its calls.
+    // The conversation the host named for the call, so words a task already
+    // keeps there are not kept again under another; else as Connected activity
+    // groups its calls.
+    let { agent, conversation } = ctx.talk ?? {
+      agent: activityAgent(who?.agent ?? ''),
       conversation: binding(
         ctx.person,
         who?.connection ?? who?.grant ?? who?.agent ?? who?.via ?? '',
         conversationIn(meta),
         ctx.mcpSession,
       ).group,
+    }
+    let heard = keeping<At>({
+      person: ctx.person,
+      agent,
+      conversation,
       space: (args) => actsIn(ctx, args),
       keep: (at, said) => host.keep(ctx, at, said),
       // The yak CLI runs on the machine itself, whose own transcripts already
