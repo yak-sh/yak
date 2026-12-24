@@ -10,9 +10,8 @@
 // (`operator_machine_stop`), each as an effect of the `stop` written here.
 import { line } from '@yaks/query'
 import type { Actor, Bundle, Comp, Eid, Graph } from '@yaks/graph'
-import { addressed } from '@yaks/graph/call'
+import { addressed, referenced } from '@yaks/graph/call'
 import { Refused } from '@yaks/graph/errors'
-import { referenced } from '@yaks/graph/tool'
 import { human } from '@yaks/id'
 import { CallError } from '@yaks/tools/errors'
 import { CLAIM } from './comp.ts'

@@ -92,7 +92,7 @@ test('a session stops what it started and all under it, and its receipt starts n
   assertEquals(told.notice, { child: 'mid' })
   assertEquals(
     await stopping(mid, 'mid'),
-    'mid was not working, so there was nothing to stop',
+    '#mid was not working, so there was nothing to stop',
   )
 })
 

@@ -4,6 +4,7 @@ import { test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
 import { type Bundle, type Comp, graph } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
+import { docDoc } from '@yaks/doc'
 import { edgeDoc, edgeKeywords } from '@yaks/edge'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel'
 import { modelDoc } from '@yaks/model/vocab'
@@ -22,6 +23,7 @@ import { stopOn, stopSaid } from './stop.ts'
 let vocab = loadVocab([
   kernelDoc,
   provenanceDoc,
+  docDoc,
   edgeDoc,
   taskDoc,
   sessionDoc,
@@ -112,4 +114,14 @@ await stopOn(unstarted, 'cold', { by: 'ann' })
 test('a run stopped before its process starts reads as stopped', async () => {
   assertEquals(!!(await unstarted.get(['cold'], ['stop']))[0].stop, true)
   assertEquals(await entryStatus(unstarted, 'cold'), 'stopped')
+})
+
+let doc = { title: 'Check the draft' }
+let named = await store(
+  { entity: { eid: 'run' }, doc },
+  { entity: { eid: 'other' }, task: {}, doc },
+)
+let byTitle = await stopOn(named, doc.title, { by: 'ann' })
+test('a title a session shares with a task names the session', () => {
+  assertEquals(byTitle, { session: 'run', stopped: true })
 })
