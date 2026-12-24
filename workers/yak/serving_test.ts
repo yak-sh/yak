@@ -1327,7 +1327,7 @@ test('a store tells the directory its size within the storage allowance step', a
     doc: { title: 'Lemon cake', body: 'lemons '.repeat(4_000) },
   }])
   // Nobody asked the store: it said so itself, after the write committed
-  // (graph.ts `#tell`). Sub-MiB movement is below the allowance step.
+  // (@yaks/directory/weigh). Sub-MiB movement is below the allowance step.
   let held = () => states.get(storeName(space, app))!.storage.sql.databaseSize
   let told = await until(async () =>
     (await dir.app(space, 'cookbook'))!.meter?.bytes

@@ -230,7 +230,7 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
       ],
     },
     'yak/directory',
-    'yak/trash',
+    '@yaks/directory',
     { use: '@yaks/billing', with: { paidStatus: 'active' } },
     'yak/refusals',
     // Page views of yaks.app's own pages recorded for replay, one row a

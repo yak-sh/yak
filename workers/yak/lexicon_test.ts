@@ -5,7 +5,7 @@ import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { until } from '@yaks/testing'
 import { connector, fresh, seed, unique } from './probe.ts'
-import { type Entry, type Lexicon, lexicon, LIMIT } from './lexicon.ts'
+import { type Entry, type Lexicon, lexicon, LIMIT } from '@yaks/fts/lexicons'
 import type { Hit } from '@yaks/graph/hit'
 
 let memory = () => {

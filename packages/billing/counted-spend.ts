@@ -39,7 +39,7 @@ export let counted = (
 //
 // What an app's store holds is its own to say: Cloudflare's storage analytics
 // have no per-object figure, and the store is the one place the number exists.
-// It says it when a committed write moved it (graph.ts `#tell`), so a store
+// It says it when a committed write moved it (@yaks/directory/weigh), so a store
 // nobody writes to is never asked and never tells. Not a month's figure: the
 // sweep leaves it where the store put it and adds up a space's from it.
 

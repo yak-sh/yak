@@ -1,4 +1,4 @@
-import { lentStore } from './machine.ts'
+import { childrenOf, lentStore } from './machine.ts'
 import { held } from '@yaks/platform/git-objects'
 import {
   type Doomed,
@@ -107,7 +107,7 @@ import {
 import { refuse } from '@yaks/tools/arguments'
 import { returnNumber, returnWork } from './number-release.ts'
 import { caught } from '@yaks/workerd/defects'
-import { delivered, type Rows } from './trash.ts'
+import { delivered, type Rows } from '@yaks/directory/trash'
 import { eraseAppGit, heldInGit } from '@yaks/platform/git-objects'
 import { SHA } from '@yaks/blob/pin'
 import {
@@ -435,12 +435,12 @@ export let rostered = async (
 }
 
 // The word on, or off. `trashed: {}` is the ask, and the store dates it and
-// signs it (trash.ts, the `trashed` rule) the way it dates a birth — so a
-// caller never carries a clock. `trashed: null` drops the whole component,
-// which is the whole of a restore — every other word the row wears was never
-// touched, and that is what makes a restore exact rather than a rebuild.
-// A person's delete also says when its thing goes (`until`). A restore holds
-// only while no erasure has begun, so nothing comes back half erased.
+// signs it (@yaks/directory/trash-graph, the `trashed` rule) the way it dates a
+// birth — so a caller never carries a clock. `trashed: null` drops the whole
+// component, which is the whole of a restore — every other word the row wears
+// was never touched, and that is what makes a restore exact rather than a
+// rebuild. A person's delete also says when its thing goes (`until`). A restore
+// holds only while no erasure has begun, so nothing comes back half erased.
 let mark = (
   dir: Directory,
   eid: string,
@@ -714,11 +714,11 @@ export let sharedWords = async (
 }
 
 // A restore answers once its stores are awake. The mark alone leaves each one
-// asleep until the directory's effect delivers it (trash.ts `delivered`), and
-// meanwhile the directory names the app while its store answers a page or a
-// letter that it is in the trash. The effect still runs, and stays the
-// delivery that cannot be lost: one that fails here is reported and left to
-// it.
+// asleep until the directory's effect delivers it (@yaks/directory/trash
+// `delivered`), and meanwhile the directory names the app while its store
+// answers a page or a letter that it is in the trash. The effect still runs,
+// and stays the delivery that cannot be lost: one that fails here is reported
+// and left to it.
 let woken = async (env: Env, apps: App[]) => {
   let rows: Rows = {
     get: (eids) =>
@@ -731,7 +731,7 @@ let woken = async (env: Env, apps: App[]) => {
       ),
   }
   for (let app of apps) {
-    await delivered(env.STORE, rows, app.eid)
+    await delivered(childrenOf(env.STORE), rows, app.eid)
       .catch((why) => caught(why, { request: 'wake a restored store' }))
   }
 }
@@ -819,7 +819,7 @@ export let erased = async (
 }
 
 // Kept at this public seam for callers that describe the trash schedule.
-export { DAILY } from './trash.ts'
+export { DAILY } from '@yaks/directory/trash'
 
 // Whoever an expired thing is erased for: the owner who deleted it, or the
 // space's first owner where an agent did it for them.

@@ -79,6 +79,7 @@ import {
   analyzed,
   anyStanding,
   built,
+  bytesOf,
   emptied,
   fit,
   grown,
@@ -254,6 +255,7 @@ export {
 export {
   analyzed,
   built,
+  bytesOf,
   FIT,
   fit,
   fitting,
@@ -404,6 +406,8 @@ export type Store = {
    * `comp` (./watch.ts). Only a store over a file has one. Answers a stop. */
   watch?: (comp: string, heard: () => void) => () => void
   statements: Statements
+  /** the bytes its database stores, reading no rows */
+  size: () => number
   /** the write log beside the graph, on its connection (./writes.ts) */
   writes: WriteLog
   migrations: MigrationControl
@@ -1694,6 +1698,7 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
         },
       }
       : statements(driver),
+    size: () => bytesOf(driver),
     checks: diagnostics(driver),
     writes: writeLog(driver),
     migrations: migrations(driver),

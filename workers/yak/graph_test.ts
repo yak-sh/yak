@@ -2319,12 +2319,7 @@ test('a Store anatomy supplier observes its own conditional composition without 
   assertEquals(app.skills, [])
   assertEquals(app.views, [])
   assertEquals(app.routes, [])
-  assert(
-    app.rules.some((r) =>
-      r.name == 'yak/trash' || r.name == '@yaks/billing/meter'
-    ),
-  )
-  assert(app.rules.some((r) => r.name == 'yak/weigh'))
+  assert(app.rules.some((r) => r.name == '@yaks/directory/weigh'))
   assert(!app.packages.some((p) => p.name == '@yaks/visualize'))
   let meta = new Store(state(PLATFORM_STORE))
   await meta.fetch(
@@ -2333,11 +2328,9 @@ test('a Store anatomy supplier observes its own conditional composition without 
     }),
   )
   let directory = meta.anatomy()
-  assert(!directory.rules.some((r) => r.name == 'yak/weigh'))
+  assert(!directory.rules.some((r) => r.name == '@yaks/directory/weigh'))
   assert(
-    directory.rules.some((r) =>
-      r.name == 'yak/trash' || r.name == '@yaks/billing/meter'
-    ),
+    directory.rules.some((r) => r.name == '@yaks/directory/trash'),
   )
   assertEquals(app.comps.length, store.anatomy().comps.length)
 })

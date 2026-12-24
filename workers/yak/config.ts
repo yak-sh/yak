@@ -41,8 +41,6 @@ export let gitConfig: Config = {
     '@yaks/git',
     { use: '@yaks/tools', facets: ['vocab'], words: ['exception'] },
     { use: 'yak/app', words: ['archetype', 'retired'] },
-    { use: 'yak/trash', words: [] },
-    { use: '@yaks/billing', words: [] },
     ...behind,
   ]),
 }
@@ -656,7 +654,6 @@ export let domains = beside({
   'yak/directory': {
     effects: './facets/directory-effects.ts',
   },
-  'yak/trash': { effects: './facets/trash-effects.ts' },
   'yak/refusals': { effects: './facets/refusals-effects.ts' },
   'yak/replays': { effects: './facets/replay-effects.ts' },
   'yak/outreach': { effects: './facets/outreach-effects.ts' },

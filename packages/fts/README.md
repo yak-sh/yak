@@ -501,15 +501,19 @@ search (`snapshotSearch`), the substring tail index (`pieces`), and their
 supporting types, including `Field`, `Hit` and `SearchOpts`. The `Driver` it
 runs on is `@yaks/sql`'s.
 
-`fields`, `lexicon`, `terms` and `term` are also subpaths (`@yaks/fts/lexicon`),
-which load no SQL.
+`fields`, `lexicon`, `lexicons`, `telling`, `terms` and `term` are also subpaths
+(`@yaks/fts/lexicon`), which load no SQL.
 
 ## Matching without an index
 
 A **lexicon** is the first four letters of each word a store's text holds,
 enough to say that a store cannot match some words without asking it.
-`prepare(query)` from `@yaks/fts/terms` ranks text already in memory: 0 for the
-phrase, 1 for every word, 2 for some and 3 for none.
+`lexicon(storage)` from `@yaks/fts/lexicons` keeps the lexicons of many stores,
+and `telling` from `@yaks/fts/telling` tells it one store's. The
+`@yaks/fts/graph` facet tells it the words of each committed write, in a stack
+whose host lends a `kernel` with `words`. `prepare(query)` from
+`@yaks/fts/terms` ranks text already in memory: 0 for the phrase, 1 for every
+word, 2 for some and 3 for none.
 
 ```ts
 import { admits, joined, lexemes } from '@yaks/fts/lexicon'

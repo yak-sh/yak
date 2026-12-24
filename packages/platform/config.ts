@@ -138,204 +138,206 @@ export let appLending: Record<string, { use: string; words: string[] }[]> = {
   ],
 }
 
-export let appConfig: Config = {
-  plugins: storePlugins([
-    ...ahead,
-    {
-      use: '@yaks/kernel',
-      facets: ['vocab'],
-      words: [
-        ...spine,
-        ...relations,
-        ...marks,
-        'comment',
-        'completed',
-        'cancelled',
-        'favorite',
-        'decided',
-      ],
+// An app store's plugins but for those that work once a write commits.
+let appStack: Plug[] = storePlugins([
+  ...ahead,
+  {
+    use: '@yaks/kernel',
+    facets: ['vocab'],
+    words: [
+      ...spine,
+      ...relations,
+      ...marks,
+      'comment',
+      'completed',
+      'cancelled',
+      'favorite',
+      'decided',
+    ],
+  },
+  provenance,
+  ...machine(),
+  {
+    use: '@yaks/machine',
+    facets: ['vocab'],
+    words: ['workspace', 'shell', 'wait', 'stop', 'read', 'write'],
+  },
+  { use: '@yaks/egress', facets: ['vocab'], words: ['fetch'] },
+  {
+    use: '@yaks/process',
+    facets: ['vocab'],
+    words: ['process', 'exit', 'runtime'],
+  },
+  // Apps have no numbers, but every store accepts human ids on input.
+  { use: '@yaks/id', words: [] },
+  ...addressed,
+  '@yaks/doc',
+  '@yaks/forms',
+  // Only the rule a sign-up's people settle by: an app names @yaks/people
+  // for its words (vocab.ts `lent`), or declares them itself the same way.
+  { use: '@yaks/people', facets: ['graph'] },
+  '@yaks/events',
+  '@yaks/draft',
+  { use: '@yaks/member', with: { through: THROUGH } },
+  {
+    use: '@yaks/task',
+    facets: ['vocab'],
+    words: ['contains', 'requires', 'task', 'decision'],
+  },
+  { use: '@yaks/project', facets: ['vocab'], words: ['filed', 'project'] },
+  ...links,
+  { use: '@yaks/notify', facets: ['vocab'], words: ['subscription'] },
+  {
+    use: '@yaks/mail',
+    facets: toolFacets,
+    with: { sender: { via: 'worker' } },
+  },
+  // An app's texts: the people it texts and their agreement, the texts it
+  // sends from its number and those that arrive at it (app-texts.ts).
+  {
+    use: '@yaks/phone',
+    facets: ['vocab', 'effects'],
+    words: ['phone', 'sms_consent', 'text', 'text_post'],
+    with: { sender: { via: 'worker' } },
+  },
+  // What is said on the chat connections the app uses, and what it says
+  // there: each message heard lands as a row, and a row it writes to a
+  // room is posted by the connection's bot (workers/yak chat.ts).
+  { use: '@yaks/chat', facets: ['vocab', 'effects'] },
+  {
+    use: '@yaks/tools',
+    words: [
+      'call',
+      'result',
+      'content',
+      'output',
+      'refusal',
+      'execution',
+      'returned',
+      'tool',
+      'call_ready',
+      'call_woken',
+      'finding',
+      'exception',
+    ],
+  },
+  '@yaks/hook',
+  {
+    use: '@yaks/session',
+    words: [
+      'session',
+      'entry',
+      'ask',
+      'using',
+      'sending',
+      'offer',
+      'told',
+      'notice',
+      'stop',
+      'attempt',
+      'cancel',
+      'dispatch',
+      'session_input',
+      'session_run',
+      'session_resume',
+      'session_result',
+    ],
+  },
+  {
+    use: '@yaks/model',
+    words: [
+      'model',
+      'submitted',
+      'usage',
+      'cost',
+      'questions',
+      'answer',
+      'inference',
+      'model_result',
+      'stream_item',
+      'withholds',
+    ],
+  },
+  { use: '@yaks/blob', words: ['artifact', 'representation'] },
+  { use: '@yaks/face', facets: toolFacets },
+  '@yaks/openai',
+  '@yaks/openrouter',
+  { use: '@yaks/anthropic', facets: ['vocab'] },
+  {
+    use: '@yaks/builders',
+    facets: toolFacets,
+    with: {
+      modelSelectors: modelFamilies,
+      modelOutputs,
+      image: SANDBOX_IMAGE,
     },
-    provenance,
-    ...machine(),
-    {
-      use: '@yaks/machine',
-      facets: ['vocab'],
-      words: ['workspace', 'shell', 'wait', 'stop', 'read', 'write'],
-    },
-    { use: '@yaks/egress', facets: ['vocab'], words: ['fetch'] },
-    {
-      use: '@yaks/process',
-      facets: ['vocab'],
-      words: ['process', 'exit', 'runtime'],
-    },
-    // Apps have no numbers, but every store accepts human ids on input.
-    { use: '@yaks/id', words: [] },
-    ...addressed,
-    '@yaks/doc',
-    '@yaks/forms',
-    // Only the rule a sign-up's people settle by: an app names @yaks/people
-    // for its words (vocab.ts `lent`), or declares them itself the same way.
-    { use: '@yaks/people', facets: ['graph'] },
-    '@yaks/events',
-    '@yaks/draft',
-    { use: '@yaks/member', with: { through: THROUGH } },
-    {
-      use: '@yaks/task',
-      facets: ['vocab'],
-      words: ['contains', 'requires', 'task', 'decision'],
-    },
-    { use: '@yaks/project', facets: ['vocab'], words: ['filed', 'project'] },
-    ...links,
-    { use: '@yaks/notify', facets: ['vocab'], words: ['subscription'] },
-    {
-      use: '@yaks/mail',
-      facets: toolFacets,
-      with: { sender: { via: 'worker' } },
-    },
-    // An app's texts: the people it texts and their agreement, the texts it
-    // sends from its number and those that arrive at it (app-texts.ts).
-    {
-      use: '@yaks/phone',
-      facets: ['vocab', 'effects'],
-      words: ['phone', 'sms_consent', 'text', 'text_post'],
-      with: { sender: { via: 'worker' } },
-    },
-    // What is said on the chat connections the app uses, and what it says
-    // there: each message heard lands as a row, and a row it writes to a
-    // room is posted by the connection's bot (workers/yak chat.ts).
-    { use: '@yaks/chat', facets: ['vocab', 'effects'] },
-    {
-      use: '@yaks/tools',
-      words: [
-        'call',
-        'result',
-        'content',
-        'output',
-        'refusal',
-        'execution',
-        'returned',
-        'tool',
-        'call_ready',
-        'call_woken',
-        'finding',
-        'exception',
-      ],
-    },
-    '@yaks/hook',
-    {
-      use: '@yaks/session',
-      words: [
-        'session',
-        'entry',
-        'ask',
-        'using',
-        'sending',
-        'offer',
-        'told',
-        'notice',
-        'stop',
-        'attempt',
-        'cancel',
-        'dispatch',
-        'session_input',
-        'session_run',
-        'session_resume',
-        'session_result',
-      ],
-    },
-    {
-      use: '@yaks/model',
-      words: [
-        'model',
-        'submitted',
-        'usage',
-        'cost',
-        'questions',
-        'answer',
-        'inference',
-        'model_result',
-        'stream_item',
-        'withholds',
-      ],
-    },
-    { use: '@yaks/blob', words: ['artifact', 'representation'] },
-    { use: '@yaks/face', facets: toolFacets },
-    '@yaks/openai',
-    '@yaks/openrouter',
-    { use: '@yaks/anthropic', facets: ['vocab'] },
-    {
-      use: '@yaks/builders',
-      facets: toolFacets,
-      with: {
-        modelSelectors: modelFamilies,
-        modelOutputs,
-        image: SANDBOX_IMAGE,
-      },
-      words: [
-        'builder',
-        'staged',
-        'builder_dep',
-        'build',
-        'build_of',
-        'built',
-        'chosen',
-        'output_of',
-        'builder_open',
-        'builder_edit',
-        'builder_ring',
-        'builder_answer',
-        'builder_model_answer',
-        'builder_build',
-        'builder_supply',
-        'builder_choose',
-        'builder_model',
-        // A step the person's own agent takes (@yaks/builders/agent).
-        'builder_agent',
-        // A command run in the app's sandbox (@yaks/builders/shell).
-        'shell_job',
-        'builder_shell',
-        'builder_shell_cut',
-        'agent_step',
-        'step_list',
-        'step_answer',
-      ],
-    },
-    // Steps stored as rows (D-483): run in a write, after it commits through
-    // the effect pool, or when a step's wake fires.
-    {
-      use: '@yaks/workflow',
-      words: [
-        'step',
-        'workflow',
-        'workflow_case',
-        'made',
-        'step_due',
-        'step_run',
-        'step_fire',
-        'work_review_send',
-      ],
-    },
-    { use: '@yaks/effects', words: ['provisional', 'effect', 'lease'] },
-    '@yaks/rtc',
-    'yak/app',
-    // Fundraising's words, which an app's store holds.
-    { use: '@yaks/selling', facets: ['vocab'] },
-    { use: 'yak/documents', facets: ['graph', 'effects'] },
-    { use: 'yak/trash', words: [] },
-    { use: '@yaks/billing', words: [] },
-    { use: 'yak/models', with: {} },
-    {
-      use: '@yaks/identity',
-      facets: ['vocab', 'effects'],
-      words: ['register_writes'],
-    },
-    // What the app holds, told to the directory (weigh-graph.ts), and
-    // the words a write brought, told to the Lexicon.
-    { use: 'yak/weigh', facets: ['graph'] },
-    { use: 'yak/lexicon', facets: ['graph'] },
-    ...behind,
-  ]),
-}
+    words: [
+      'builder',
+      'staged',
+      'builder_dep',
+      'build',
+      'build_of',
+      'built',
+      'chosen',
+      'output_of',
+      'builder_open',
+      'builder_edit',
+      'builder_ring',
+      'builder_answer',
+      'builder_model_answer',
+      'builder_build',
+      'builder_supply',
+      'builder_choose',
+      'builder_model',
+      // A step the person's own agent takes (@yaks/builders/agent).
+      'builder_agent',
+      // A command run in the app's sandbox (@yaks/builders/shell).
+      'shell_job',
+      'builder_shell',
+      'builder_shell_cut',
+      'agent_step',
+      'step_list',
+      'step_answer',
+    ],
+  },
+  // Steps stored as rows (D-483): run in a write, after it commits through
+  // the effect pool, or when a step's wake fires.
+  {
+    use: '@yaks/workflow',
+    words: [
+      'step',
+      'workflow',
+      'workflow_case',
+      'made',
+      'step_due',
+      'step_run',
+      'step_fire',
+      'work_review_send',
+    ],
+  },
+  { use: '@yaks/effects', words: ['provisional', 'effect', 'lease'] },
+  '@yaks/rtc',
+  'yak/app',
+  // Fundraising's words, which an app's store holds.
+  { use: '@yaks/selling', facets: ['vocab'] },
+  { use: 'yak/documents', facets: ['graph', 'effects'] },
+  { use: 'yak/models', with: {} },
+  {
+    use: '@yaks/identity',
+    facets: ['vocab', 'effects'],
+    words: ['register_writes'],
+  },
+])
+
+// What an app store does once a write commits: it tells its kernel what it
+// holds and the words the write brought, then what every store does.
+let appBehind: Plug[] = storePlugins([
+  { use: '@yaks/directory', facets: ['graph'] },
+  { use: '@yaks/fts', facets: ['graph'] },
+  ...behind,
+])
+
+export let appConfig: Config = { plugins: [...appStack, ...appBehind] }
 
 /** What an app store composes once it keeps versions: the journal, its
  * versions on and its attribution off, since every row carries its own
@@ -351,9 +353,5 @@ export let versions = {
 /** An app store that keeps versions: {@link appConfig} and {@link versions},
  * ahead of the hooks that run once a write commits. */
 export let appVersionsConfig: Config = {
-  plugins: appConfig.plugins!.flatMap((plug) =>
-    typeof plug != 'string' && plug.use == 'yak/weigh'
-      ? [versions, plug]
-      : [plug]
-  ),
+  plugins: [...appStack, versions, ...appBehind],
 }

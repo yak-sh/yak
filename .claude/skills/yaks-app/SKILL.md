@@ -599,7 +599,8 @@ use of those apps, and adds no activity hop to those reads.
   driver of its own (@yaks/sqlite `moded`), running no effect. The versions sit
   in the store's file, so the bytes it tells the directory count them.
 - **A trashed store sleeps.** Trashing or restoring an app or its space commits
-  a `notify_trash` effect in the directory beside the mark (`trash.ts`). It
+  a `notify_trash` effect in the directory beside the mark
+  (@yaks/directory/effects). It
   tells every affected store, retries until acknowledged, and reads the present
   state so an older retry can't undo a restore. A directory restart reconciles
   standing marks through its effect sweep; app wakes never ask the directory

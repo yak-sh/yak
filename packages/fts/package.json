@@ -7,7 +7,10 @@
     "./fields": "./fields.ts",
     "./lexicon": "./lexicon.ts",
     "./terms": "./terms.ts",
-    "./term": "./term.ts"
+    "./term": "./term.ts",
+    "./graph": "./graph.ts",
+    "./lexicons": "./lexicons.ts",
+    "./telling": "./telling.ts"
   },
   "license": "Apache-2.0",
   "description": "Indexes a graph's text properties with SQLite FTS5 and adds ranked full-text search to queries.",

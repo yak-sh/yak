@@ -38,6 +38,12 @@ equal(await directory.count(line`.space`), 0)
 - `directory-vocab` and `directory-graph` provide the `yak/directory` facets.
   The host supplies post-commit delivery for directory changes, including the
   payment, support, and sweep effects it uses.
+- `vocab`, `graph` and `effects` are the `@yaks/directory` facets. In the stack
+  that keeps the directory they date trash marks, fire the trash sweep and
+  deliver each mark (`notify_trash`) to the child stacks it puts to sleep or
+  wakes, through the children the host lends (`Lent.directory.children`). In a
+  child stack lent its `kernel`, `graph` reports the bytes the child holds
+  (`weigh`), read from its storage's `size()`, and that its data changed.
 - `directory-door` serves requests and seeds the directory before its first
   write. `space-mutations-tools` implements space settings, selling and trash.
   The host lends each tool the actions the caller can perform.

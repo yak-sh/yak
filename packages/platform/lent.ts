@@ -6,7 +6,9 @@ import type { Host as Running } from '@yaks/host'
 // graph.ts `Stored`); another host lends what it has.
 import type { Blobs, Loaded } from '@yaks/blob'
 import type { Handler } from '@yaks/effects'
+import type { Telling } from '@yaks/fts/telling'
 import type { Bound, Bundle, Comp, Graph, Tx } from '@yaks/graph'
+import type { Children } from '@yaks/host/children'
 import type { VocabDoc } from '@yaks/vocab'
 import type { PdfMetadata } from './pdf-metadata.ts'
 import type { Hashed } from './hashed.ts'
@@ -16,6 +18,27 @@ import type { LocalWorker } from './local-worker-type.ts'
 import type { AppModels } from './model-effects.ts'
 import type { Asked as ModelRequest } from './model-routes.ts'
 
+/** What a child stack tells the kernel that runs it, once a write has
+ * committed. */
+export type Kernel = {
+  /** whether the kernel keeps an entity for this store; it is told nothing
+   * before */
+  known: () => boolean
+  /** the bytes the store holds (@yaks/directory/weigh) */
+  held: (bytes: number) => Promise<unknown>
+  /** the bytes it last told, kept beside the graph */
+  mark: { get: () => string | null; put: (bytes: string) => void }
+  /** someone's data in the store changed */
+  changed: () => void
+  /** the words the store holds, where its kernel searches across stores
+   * (@yaks/fts/telling) */
+  words?: Telling
+  /** keep the store up for work behind a write's answer */
+  wait: (work: Promise<void>) => void
+  /** hear a report that failed */
+  failed: (error: unknown, request: string) => void
+}
+
 export type Lent = {
   /** the store's name: an app's address, or the platform's own store */
   name: string
@@ -23,6 +46,10 @@ export type Lent = {
   /** Deployment addresses and post-commit delivery for the directory. */
   directory?: {
     host?: Host
+    /** the child stacks the directory keeps, by kind and name */
+    children?: Children
+    /** wake what a space restored from the trash runs for itself */
+    revived?: (space: string) => Promise<void>
     chat?: {
       user: (via: string) => string | undefined
       admit: (
@@ -36,11 +63,8 @@ export type Lent = {
     ownersLeft?: (space: string, seats: string[]) => Promise<void>
     reseated?: (space: string) => Promise<void>
   }
-  /** what an app holds, told to whoever meters it once a write has committed */
-  weigh: (bundles: Bundle[]) => Bundle[]
-  /** the words a committed write brought, told to the Lexicon, in a store
-   * that keeps one */
-  tell?: (bundles: Bundle[]) => Bundle[]
+  /** the kernel this store reports to, lent to a child stack that has one */
+  kernel?: Kernel
   /** the app's manifest, its `vocab.json`, as deployed now */
   manifest: () => VocabDoc
   /** the platform's own job a rule's row asks for by name (a sweep its wake
@@ -83,21 +107,18 @@ export type Lent = {
 export type Options = { store: Lent }
 
 /** What a host lends a store it keeps no ledger beside: the store's name and
- * its app's manifest, and nothing owed once a write commits. No meter weighs
- * it, nothing embeds its texts, and the write log
- * is the host's own (@yaks/api's graph facet keeps a keyed write's answer). */
+ * its app's manifest, and nothing owed once a write commits. It has no kernel
+ * to tell, nothing embeds its texts, and the write log is the host's own (@yaks/api's graph facet keeps a keyed write's answer). */
 /// bare('recipes', {}).name -> 'recipes'
 /// bare('recipes', { $defs: {} }).manifest() -> { $defs: {} }
-/// bare('recipes', {}).weigh([]) -> []
 export let bare = (name: string, manifest: VocabDoc): Lent => ({
   name,
-  weigh: (bundles) => bundles,
   manifest: () => manifest,
 })
 
 /** What each plugin of a store is bound with: its configured options, and the
  * store. An option of its own named `store` stands (@yaks/openai's). */
-/// lends(bare('a', {}))('yak/weigh', {}).store.name -> 'a'
+/// lends(bare('a', {}))('@yaks/directory', {}).store.name -> 'a'
 /// lends(bare('a', {}))('@yaks/doc', {}).store.name -> 'a'
 /// lends(bare('a', {}))('@yaks/openai', { store: false }) -> { store: false }
 export let lends = (store: Lent): Lend => (_plugin, options) => ({

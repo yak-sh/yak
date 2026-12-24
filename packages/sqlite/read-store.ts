@@ -5,7 +5,7 @@ import { type BindOpts, type Driver, revision, worn } from '@yaks/sql'
 import type { Vocab } from '@yaks/vocab'
 import { Refused } from '@yaks/graph/errors'
 import type { Store } from './mod.ts'
-import { grown, indexed, standing, tabled } from './ddl.ts'
+import { bytesOf, grown, indexed, standing, tabled } from './ddl.ts'
 import { checks } from './check.ts'
 import { migrations } from './migration.ts'
 import { statements } from './statements.ts'
@@ -66,6 +66,7 @@ export let storage = (
       versions: base.versions,
       kept: base.kept,
     },
+    size: () => bytesOf(driver),
     checks: checks(driver),
     writes: writeLog(driver),
     migrations: migrations(driver),

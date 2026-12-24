@@ -17,7 +17,7 @@ import type { Options } from './store.ts'
 import { seeded, type Wake } from '../wake.ts'
 import { DAILY as GIT } from '../git.ts'
 import { EVERY as KILLS } from '../kills.ts'
-import { DAILY as TRASH } from '../trash.ts'
+import { DAILY as TRASH } from '@yaks/directory/trash'
 import { DAILY as WRAP, forward, ROW } from '../rewrap.ts'
 import { CLEAR_FACE_TEMPLATES } from '@yaks/platform/space-pages'
 import { appStore, directoryRows, idOf } from '../directory.ts'
@@ -324,7 +324,7 @@ export let effects = (_host: unknown, options: Options): Handlers => {
         { entity, tombstone: {} },
       ])
     },
-    // Carried until every place it goes took it, as trash is (trash-effects.ts):
+    // Carried until every place it goes took it, as trash is (@yaks/directory/effects):
     // a reply nobody hears is the one thing a support thread is for.
     ...(at.env.BUILDER && at.env.WIRE
       ? {

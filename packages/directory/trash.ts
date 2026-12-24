@@ -1,15 +1,17 @@
 // Current trash state and its acknowledged dormancy delivery.
 import type { ReadTx } from '@yaks/graph'
-import { storeOf } from './speaks.ts'
-import { KERNEL } from '@yaks/platform/meta'
-import { appAbout, spaceOf, storeName } from './directory.ts'
-import type { Namespace } from '@yaks/durable-object/door'
+import type { Children } from '@yaks/host/children'
+import { storeOf } from '@yaks/platform/door'
+import { spaceOf } from '@yaks/platform/directory-space'
+import { storeName } from '@yaks/platform/names'
+import { KERNEL } from '@yaks/platform/store-waking'
+import { appAbout } from './directory.ts'
 
 /** The trash's calendar cadence; Cron Triggers only supply its heartbeat. */
-export let DAILY = '20 4 * * *'
+export let DAILY: string = '20 4 * * *'
 
 /** Where the present is read from: the effect's transaction, or the
- * directory over its door (erase.ts `untrash`). */
+ * directory over its door (workers/yak erase.ts `woken`). */
 export type Rows = Pick<ReadTx, 'get'>
 
 // Read the present on every attempt, including a restore that overtook a
@@ -27,14 +29,20 @@ let stateOf = async (tx: Rows, eid: string) => {
   }
 }
 
-export let delivered = async (ns: Namespace, tx: Rows, eid: string) => {
+/** Tell an app's store whether it is in the trash, until what it was told is
+ * still so. */
+export let delivered = async (
+  children: Children,
+  tx: Rows,
+  eid: string,
+): Promise<void> => {
   // A concurrent restore/trash can commit while the external call is in
   // flight. Before settling, deliver any newer state too. If this process
   // dies between delivery and settlement, the durable run reads it afresh.
   for (;;) {
     let state = await stateOf(tx, eid)
     if (!state) return
-    let door = storeOf(ns, state.name)
+    let door = storeOf(children, state.name)
     let response = await door(
       state.asleep ? '/dormant' : '/revive',
       { method: 'POST' },

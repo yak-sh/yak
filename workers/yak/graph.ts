@@ -53,9 +53,10 @@ import {
   subscriptionPages,
 } from '@yaks/platform/app-read'
 import { plainRead, storeListing } from '@yaks/platform/store-listing'
-import { type Lend, lends, type Lent } from '@yaks/platform/lent'
+import { type Kernel, type Lend, lends, type Lent } from '@yaks/platform/lent'
 import { shellLend } from '@yaks/platform/shell'
-import { eraseStore, weighing } from '@yaks/platform/app-storage'
+import { eraseStore } from '@yaks/platform/app-storage'
+import { weighing } from '@yaks/directory/weigh'
 import { reviveStore, suspendStore } from './app-dormancy.ts'
 import {
   candidate,
@@ -111,7 +112,7 @@ import {
 } from '@yaks/session/lens'
 import { sessionMove } from './session-move.ts'
 import { job } from './jobs.ts'
-import { statements } from '@yaks/sqlite'
+import { bytesOf, statements } from '@yaks/sqlite'
 import {
   CREDENTIAL_DRAFT_MOVE,
   type CredentialDraftMove,
@@ -297,7 +298,6 @@ import {
 import { type Effects, effects } from '@yaks/effects'
 import { settling } from '@yaks/effects/tools'
 import {
-  type Field,
   fields,
   find,
   indexedText,
@@ -305,8 +305,9 @@ import {
   snapshotSearch,
   worded,
 } from '@yaks/fts'
-import { lexemes } from '@yaks/fts/lexicon'
-import { fieldsSaid, lexiconOf, LIMIT } from './lexicon.ts'
+import { fieldsSaid } from '@yaks/fts/lexicons'
+import { type Telling, telling } from '@yaks/fts/telling'
+import { lexiconOf } from './lexicon.ts'
 import {
   type Field as Text,
   hasImages,
@@ -801,7 +802,7 @@ let wordsOf = (shape: Shape): Words => {
  * this object for them and no app ever does. `databaseSize` is how many bytes
  * it holds — the only per-app storage figure that exists, since Cloudflare's
  * storage dataset has no per-object dimension (the store tells the directory,
- * `#tell`). `deleteAll` is the one way to empty an object: dropping the tables
+ * `#weigh`). `deleteAll` is the one way to empty an object: dropping the tables
  * leaves metadata behind, and an object whose storage is empty ceases to exist.
  */
 export type State = Held & {
@@ -1020,11 +1021,11 @@ type Word =
   // How far each rule of the mover got here (mover.ts), under its mark.
   | Mark
   | typeof CREDENTIAL_DRAFT_MOVE
-  // The bytes it last told the directory it holds (`#tell`).
+  // The bytes it last told the directory it holds (`#weigh`).
   | 'weighed'
   // The embedding outage its drains are riding out (`#vectors`).
   | 'embedding-outage'
-  // The searchable fields its whole lexicon was last read under (`#lexing`).
+  // The searchable fields its whole lexicon was last read under (`#lexicon`).
   | 'lexicon'
   // The lines its query door answered under the words it holds (answered.ts).
   | 'answered'
@@ -1366,16 +1367,9 @@ export class Store extends Durable {
     fields: Text[]
     screen: (line: string, opts?: ReadOpts) => Selection | null
   }
-  // What this app store's lexicon is read under and off (lexicon.ts): its
-  // searchable fields, as fields and as one word, the text each index is
-  // kept from, and the entries this incarnation has told the Lexicon. None
-  // where there is no Lexicon, or the store is not an app's.
-  #lexis: {
-    searchable: Field[]
-    fields: string
-    texts: () => Iterable<string[]>
-    told: Set<string>
-  } | null = null
+  // This app store's lexicon (@yaks/fts/telling). None where there is no
+  // Lexicon, or the store is not an app's.
+  #lexicon: Telling | null = null
   // The planner statistics a deployment pass owed (@yaks/sqlite `analyze`),
   // a table at a time, answering how many stay owed; and whether any do, once
   // asked this incarnation (`#analyzing`).
@@ -1790,7 +1784,7 @@ export class Store extends Durable {
         .catch((e) => defect(e, { request: 'owed alarm', store: this.#name() }))
       this.#ctx.waitUntil?.(owed)
       // A lexicon not yet read is the alarm's to read, never this request's.
-      if (this.#unread()) await this.#arm(this.#soon(), 'lexicon')
+      if (this.#lexicon?.unread()) await this.#arm(this.#soon(), 'lexicon')
     }
   }
 
@@ -2035,17 +2029,35 @@ export class Store extends Durable {
     let shape = this.#shape()
     let { vocab, own, derived, searchable } = shape
     let fencing = fences(vocab)
-    let said = fieldsSaid(worded(searchable))
-    this.#lexis = this.#bind.LEXICON && !own && this.kind == 'app' &&
+    this.#lexicon = this.#bind.LEXICON && !own && this.kind == 'app' &&
         !name.startsWith('preview/')
-      ? {
+      ? telling({
+        store: () => this.#name() ?? '',
+        lexicon: () => lexiconOf(this.#bind.LEXICON!),
         searchable: worded(searchable),
-        fields: said,
         // Only the indexes standing: a component's is made by its first
         // write (@yaks/sqlite).
         texts: () => indexedText(this.#sql, searchable, blobRead(vocab)),
-        told: this.#lexis?.fields == said ? this.#lexis.told : new Set(),
-      }
+        mark: {
+          get: () => this.#get('lexicon'),
+          put: (fields) => this.#put('lexicon', fields),
+        },
+        owe: () =>
+          this.#arm(this.#soon(), 'lexicon').then(() => {}, (e) =>
+            defect(e, { request: 'lexicon arm', store: this.#name() })),
+        wait: (work) =>
+          this.#ctx.waitUntil?.(work),
+        asleep: () => !!this.#dormant,
+        // A call refused as too deep beside a request (`looped`) is made
+        // again from the next alarm, at the store's own depth.
+        failed: (e, request) => {
+          if (request == 'lexicon read' && stopped(e)) throw e
+          if (looped(e)) return true
+          defect(e, { request, store: this.#name() })
+          return false
+        },
+        before: this.#lexicon,
+      })
       : null
     this.#lensMove = lensRule(name, declaration, (path) => {
       let [comp, prop] = path.split('.')
@@ -2347,7 +2359,7 @@ export class Store extends Durable {
     let forks = this.#forks = new Map<number, Graph>()
     this.#branchDoors = new Map()
     let onBranch: Stored = Object.assign(Object.create(at) as Stored, {
-      tell: undefined,
+      kernel: at.kernel && { ...at.kernel, words: undefined },
       log: { name: '@yaks/api/log', hooks: {} },
     })
     // A branch a draft gave words of its own (`#branchWords`) speaks them,
@@ -4170,8 +4182,9 @@ export class Store extends Durable {
     broke: (what, error) => void this.#broke(what, error),
     now: () => this.#now(),
     name: this.#get('name') ?? '',
-    weigh: this.#weigh,
-    ...(this.#lexis ? { tell: this.#telling } : {}),
+    ...(this.kind == 'app'
+      ? { kernel: { ...this.#kernel, words: this.#lexicon ?? undefined } }
+      : {}),
     log: this.#log.plugin,
   })
 
@@ -4747,9 +4760,9 @@ export class Store extends Durable {
    *
    * An app in the trash fires nothing and arms nothing: its wakes stay owed
    * where they stood, and a restore brings the object back for them (`/revive`,
-   * trash.ts `notify_trash`), when the stretch it sat out is one firing, as any
-   * stretch nobody was there for is. Dormancy is delivered durably by the
-   * directory; this store never polls it.
+   * @yaks/directory/effects `notify_trash`), when the stretch it sat out is one
+   * firing, as any stretch nobody was there for is. Dormancy is delivered
+   * durably by the directory; this store never polls it.
    */
   async tick(now = this.#now()): Promise<Ticked> {
     if (!await this.#awake()) return { fired: [], refused: [] }
@@ -5132,7 +5145,7 @@ export class Store extends Durable {
     moves: this.#own(() => this.#moving(), () => true),
     credentialDrafts: this.#own(this.#migrateCredentialDrafts),
     lexicon: this.#own(async () => {
-      await this.#lexing()
+      if (!this.#refused) await this.#lexicon?.read()
       return null
     }),
     statistics: this.#own(() => this.#analyzing()),
@@ -5210,7 +5223,7 @@ export class Store extends Durable {
     await this.#maintenance(() => this.#installDeployment(startup))
     if (this.#owing().length) await this.#arm(this.#soon(), 'mover')
     if (this.#credentialDraftsOwed()) await this.#arm(this.#soon())
-    if (this.#unread()) await this.#arm(this.#soon(), 'lexicon')
+    if (this.#lexicon?.unread()) await this.#arm(this.#soon(), 'lexicon')
     if (this.#analyze(0)) await this.#arm(this.#soon(), 'statistics')
   }
 
@@ -5335,7 +5348,7 @@ export class Store extends Durable {
         else break
       }
     }
-    this.#tell()
+    this.#weigh()
     if (!seeding(this.#sql)) return null
     if (asked) return this.#now()
     return wait && Number.isFinite(wait) ? this.#now() + wait : this.#soon()
@@ -6151,120 +6164,39 @@ export class Store extends Durable {
     soon: () => this.#soon(),
   })
 
-  // ---- its lexicon (lexicon.ts, T-133890) ----------------------------------
+  // ---- what it tells its kernel (@yaks/platform/lent `Kernel`) -------------
   //
-  // The first letters of every word this store indexes, kept in the Lexicon
-  // so a search across many stores asks only the ones that could match. The
-  // alarm reads the whole of it, once for the fields this store indexes
-  // (`#lexing`); each write after that tells the Lexicon the words it
-  // brought that this incarnation has not told it already (`#telling`). A
-  // failure is reported and the whole is read again. Until it is read, a
-  // search asks this store, as it asks a store with no lexicon at all.
-
-  // Whether the whole lexicon is owed: never read, or read under other fields.
-  #unread = () => !!this.#lexis && this.#get('lexicon') != this.#lexis.fields
-
-  // The whole is owed again, and the alarm reads it.
-  #reread = async (store: string | null) => {
-    this.#put('lexicon', '')
-    await this.#arm(this.#soon(), 'lexicon').catch((e) =>
-      defect(e, { request: 'lexicon arm', store })
-    )
-  }
-
-  #telling = (bundles: Bundle[]): Bundle[] => {
-    let lexis = this.#lexis
-    if (!lexis || this.#dormant) return bundles
-    let words = new Set<string>()
-    for (let b of bundles) {
-      for (let f of lexis.searchable) {
-        let value = (b[f.comp] as Comp | null | undefined)?.[f.prop]
-        if (typeof value != 'string') continue
-        for (let w of lexemes(value)) if (!lexis.told.has(w)) words.add(w)
+  // The bytes it holds and that its data changed go to the directory, for the
+  // meter and the admin's list (@yaks/directory/graph), and the words it holds
+  // to the Lexicon (`#lexicon`, @yaks/fts/graph). A draft's store tells none.
+  #kernel: Kernel = {
+    known: () =>
+      !!this.#get('app') && !!this.#bind.STORE &&
+      !this.#name()?.startsWith('preview/'),
+    held: (bytes) =>
+      weighed({ STORE: this.#bind.STORE! }, this.#get('app')!, bytes),
+    mark: {
+      get: () => this.#get('weighed'),
+      put: (bytes) => this.#put('weighed', bytes),
+    },
+    // At most a receipt an hour (used.ts). An install or a schema move
+    // changes no one's data.
+    changed: () => {
+      if (!this.#kernel.known() || this.#useScope.getStore()?.maintenance) {
+        return
       }
-    }
-    if (!words.size) return bundles
-    for (let w of words) lexis.told.add(w)
-    let store = this.#name() ?? ''
-    let read = !this.#unread()
-    this.#ctx.waitUntil?.(
-      lexiconOf(this.#bind.LEXICON!).grow(store, lexis.fields, [...words])
-        .then(
-          // A Lexicon that no longer holds what this store read (a restore
-          // forgot it) is given the whole again.
-          (whole) => read && !whole ? this.#reread(store) : undefined,
-          // One refused as too deep (`looped`) is read whole by the alarm,
-          // at the store's own depth.
-          (e) => {
-            for (let w of words) lexis.told.delete(w)
-            if (!looped(e)) defect(e, { request: 'lexicon grow', store })
-            return this.#reread(store)
-          },
-        ),
-    )
-    return bundles
-  }
-
-  // The whole read stops once it holds more than the Lexicon keeps, which
-  // then admits every word. A failure is reported and read again at the
-  // next wake, so a Lexicon that is down wakes no store that sleeps.
-  #lexing = async (): Promise<void> => {
-    let lexis = this.#lexis
-    if (!lexis || !this.#unread() || this.#refused || this.#dormant) return
-    let store = this.#name() ?? ''
-    try {
-      let words = new Set<string>()
-      for (let row of lexis.texts()) {
-        for (let v of row) for (let w of lexemes(v)) words.add(w)
-        if (words.size > LIMIT) break
-      }
-      await lexiconOf(this.#bind.LEXICON!).put(store, lexis.fields, [...words])
-      for (let w of words) lexis.told.add(w)
-      this.#put('lexicon', lexis.fields)
-    } catch (e) {
-      if (stopped(e)) throw e
-      // Refused as too deep beside a request (`looped`), it is read again
-      // from the next alarm.
-      if (looped(e)) return void await this.#arm(this.#soon(), 'lexicon')
-      defect(e, { request: 'lexicon read', store })
-    }
-  }
-
-  // ---- the bytes it holds (meter.ts `weighed`) -----------------------------
-  //
-  // Nothing outside this object can see how much it holds. Tell the directory
-  // on the first write, then only after a MiB of movement: 0.1% of the free
-  // space's 1 GiB allowance (at most 0.5% across its five apps), and 0.01%
-  // of the Plus plan's 10 GiB. No timer or alarm is owed by an idle store.
-  // One report per turn, with no catch-up loop: writes arriving while it is
-  // in flight are folded into the next qualifying write. A failed report
-  // likewise waits for a write, never retries on its own.
-  #weigh = (bundles: Bundle[]): Bundle[] => {
-    if (this.#name()?.startsWith('preview/')) return bundles
-    this.#tell()
-    this.#wrote(bundles)
-    return bundles
-  }
-
-  // A committed write to this app's own rows, for the admin's list: at most a
-  // receipt an hour (used.ts). An install or a schema move changes no one's
-  // data, and `_` rows are the store's own bookkeeping.
-  #wrote(bundles: Bundle[]): void {
-    let ns = this.#bind.STORE, app = this.#get('app')
-    if (
-      !ns || !app || this.kind != 'app' ||
-      this.#useScope.getStore()?.maintenance ||
-      !bundles.some((b) =>
-        deleted(b) || comps(b).some(([name]) => !name.startsWith('_'))
+      scheduleMark(
+        this.#bind,
+        this.#get('app')!,
+        'changed',
+        (work) => this.#ctx.waitUntil?.(work),
       )
-    ) return
-    scheduleMark(
-      this.#bind,
-      app,
-      'changed',
-      (work) => this.#ctx.waitUntil?.(work),
-    )
+    },
+    wait: (work) => this.#ctx.waitUntil?.(work),
+    failed: (error, request) => defect(error, { request, store: this.#name() }),
   }
+  // Its size told outside a write: its own upkeep grows the file too.
+  #weigh = weighing(this.#kernel, () => bytesOf(this.#sql))
 
   // Which eids this app's store may hold (@yaks/platform/eid-keeper), told to the
   // directory so a read across a reach asks this store only for an eid it
@@ -6315,22 +6247,6 @@ export class Store extends Durable {
       defect(error, { request: 'eid filter', store: this.#name() })
     }
   }
-
-  #tell = weighing({
-    read: () =>
-      this.#get('app') && this.#bind.STORE
-        ? {
-          bytes: this.#ctx.storage.sql.databaseSize,
-          told: this.#get('weighed'),
-        }
-        : null,
-    tell: (bytes) =>
-      weighed({ STORE: this.#bind.STORE! }, this.#get('app')!, bytes),
-    remember: (bytes) => this.#put('weighed', String(bytes)),
-    failed: (error) =>
-      defect(error, { request: 'meter bytes', store: this.#name() }),
-    wait: (work) => this.#ctx.waitUntil?.(work),
-  })
 
   // A failure of the Store's own work belongs to the platform tracker,
   // tagged by its catch and store, rather than written into the app's rows.
@@ -9098,7 +9014,7 @@ export class Store extends Durable {
   // word is what says which vocabulary it speaks.
   async #erase(): Promise<Response> {
     await this.#forgetAppCopy()
-    if (this.#lexis) {
+    if (this.#lexicon) {
       let store = this.#name() ?? ''
       await lexiconOf(this.#bind.LEXICON!).forget(store).catch((e) =>
         defect(e, { request: 'lexicon forget', store })
@@ -9129,7 +9045,7 @@ export class Store extends Durable {
   // (bookmarks.ts): never the directory's through the app door, and the
   // lexicon forgotten first, since the rows a restore brings back may hold
   // words it never had, so the store is asked until its next write finds it
-  // gone (`#telling`).
+  // gone (`#lexicon`).
   async #recovery(request: Request): Promise<Response> {
     if (request.method != 'GET' && this.kind == 'directory') {
       return refuse(
@@ -9165,7 +9081,7 @@ export class Store extends Durable {
   }
 
   async #forgetLexicon() {
-    if (this.#lexis) {
+    if (this.#lexicon) {
       await lexiconOf(this.#bind.LEXICON!).forget(this.#name() ?? '')
     }
   }

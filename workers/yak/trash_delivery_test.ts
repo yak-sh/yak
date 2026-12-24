@@ -4,9 +4,10 @@ import { type Bundle, type Comp, graph, type Storage } from '@yaks/graph'
 import { effects } from '@yaks/effects'
 import { ram } from '@yaks/ram'
 import { platformVocab } from './vocab.ts'
-import { effects as trashEffects } from './facets/trash-effects.ts'
+import { effects as trashEffects } from '@yaks/directory/effects'
+import { bare } from '@yaks/platform/lent'
+import { childrenOf } from './machine.ts'
 import type { Namespace } from '@yaks/durable-object/door'
-import type { Stored } from './graph.ts'
 
 // Persistent directory rows, fresh effect registry each incarnation, and a
 // controllable delivery door/clock. No production namespace or wall-clock wait.
@@ -43,7 +44,10 @@ let fixture = () => {
     let g = graph({ vocab, storage: held, plugins: [fx] })
     fx.handle(
       trashEffects({}, {
-        store: { meta: true, env: { STORE }, graph: g } as Stored,
+        store: {
+          ...bare('yak/platform', {}),
+          directory: { children: childrenOf(STORE) },
+        },
       }),
     )
     return {

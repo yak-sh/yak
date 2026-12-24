@@ -1179,15 +1179,20 @@ export let analyzed = (
   unchanged = false,
 ): Statistics | undefined => {
   if (!driver.statistics) return
-  if (typeof driver.statistics == 'object') {
-    return owing(driver, driver.statistics.bytes(), previous, unchanged)
+  if (typeof driver.statistics == 'object' || driver.file) {
+    return owing(driver, bytesOf(driver), previous, unchanged)
   }
-  if (driver.file) return owing(driver, size(driver), previous, unchanged)
   sample(driver)
   driver.query({ t: 'pragma', name: 'optimize', value: 0x10002 })
 }
 
-// The bytes a file stores, as its pages say, reading no rows.
+/** The bytes a database stores, as its engine or its pages say, reading no
+ * rows. */
+export let bytesOf = (driver: Driver): number =>
+  typeof driver.statistics == 'object'
+    ? driver.statistics.bytes()
+    : size(driver)
+
 let size = (driver: Driver) => {
   let first = (name: string) =>
     Number(Object.values(driver.query({ t: 'pragma', name })[0] ?? {})[0] ?? 0)

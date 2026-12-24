@@ -508,9 +508,8 @@ its callers use. Three documents only point at another package's words:
 `classificationDoc` (app-vocab.ts) and the providers in models-vocab.ts are
 @yaks/archetype's and @yaks/model's words kept off the wire.
 
-- `app-vocab`, `trash-vocab`, `models-vocab`, `refusals-vocab`: the `docs` of
-  the `yak/app`, `yak/trash`, `yak/models` and `yak/refusals` plugins' vocab
-  facets
+- `app-vocab`, `models-vocab`, `refusals-vocab`: the `docs` of the `yak/app`,
+  `yak/models` and `yak/refusals` plugins' vocab facets
 - `directory-row`, `directory-space`, `directory-decisions`: the directory's
   read model, space projection, and seat and landing decisions. `inside(tx)`
   uses the write's transaction and stays synchronous with synchronous storage.
@@ -545,20 +544,20 @@ its callers use. Three documents only point at another package's words:
   `noticeEffects`, the effects an app that keeps them runs
 - `schema`: the scalar and ownership property shapes a retired declaration is
   written with (workers/yak seller-move.ts)
-- `lent`, `weigh-graph`, `lexicon-graph`: `Lent`, what a host lends an app
-  store's own graph facets (its name, `weigh`, `tell`, the app's `manifest`, the
-  `graph` its own effects write through, and in the store that keeps the
-  platform's schedules the `job` a rule's row asks for); `maintenance(run)`,
-  which marks a handler as the store's upkeep and not anyone's use;
-  `bare(name, manifest)`, what a host that keeps no ledger beside the store
-  lends; `lends(store)`, the options that give each of a store's plugins the
-  store; and the `yak/weigh` and `yak/lexicon` graph facets
+- `lent`: `Lent`, what a host lends an app store's own graph facets (its name,
+  the `kernel` a child stack reports to, the app's `manifest`, the `graph` its
+  own effects write through, and in the store that keeps the platform's
+  schedules the `job` a rule's row asks for); `maintenance(run)`, which marks a
+  handler as the store's upkeep and not anyone's use; `bare(name, manifest)`,
+  what a host that keeps no ledger beside the store lends; `lends(store)`, the
+  options that give each of a store's plugins the store. `Kernel` is what a
+  child tells it: the bytes it holds and that its data changed
+  (@yaks/directory/graph), and the words it holds (@yaks/fts/graph)
 - `lenses`: the lens versions a hosted page speaks, its app's own and the
   session's (`ownSpeaks`, `latestSpeaks`), and the header a store is told them
   in (`spoken`); the lenses themselves are @yaks/lens's and @yaks/session/lens's
-- `trash-graph`, `kills-graph`, `plan-trial-graph`, `wrap-graph`,
-  `remake-graph`: the `yak/trash` graph facet (a fresh trash mark stamped) and
-  the directory's sweeps: each fired wake row asks the host for the job its kind
+- `kills-graph`, `plan-trial-graph`, `wrap-graph`, `remake-graph`: the
+  directory's sweeps: each fired wake row asks the host for the job its kind
   names (`Lent.job`)
 - `hashed`: a release's scripts as modules of their own, whichever host makes
   it: `hashedModules(modules, files, read, previous)`, each script compiled
@@ -618,7 +617,7 @@ its callers use. Three documents only point at another package's words:
   answers
 - `app-subs`: `kinded` and `naming`, a page's subscriptions in the same rows as
   its query route
-- `app-storage`: `weighing`, a committed write's measured size, and `eraseStore`
+- `app-storage`: `eraseStore`, an app's storage cleared and planted again
 - `listing`: what a listing carries: `STAMPS`, `KERNEL`, `PLATFORM`, `asking`,
   `listed`, `named`, `listing`; `Id` and `idOf`, a reference as a read hands it
   back and the eid it holds

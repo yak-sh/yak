@@ -13,12 +13,18 @@ import { r2Objects } from '@yaks/platform/bucket'
 import { blobPrefix } from './blob-key.ts'
 import { publicPrefix } from './public-files.ts'
 import { holding } from '@yaks/billing/space-held'
-import { effects } from './facets/trash-effects.ts'
-import type { Stored } from './graph.ts'
+import { effects } from '@yaks/directory/effects'
+import { bare } from '@yaks/platform/lent'
+import { directoryDelivery } from './directory-delivery.ts'
 
 let backed = platform('trash-address-backed', { BUILDER: operators }, {
-  handlers: (env, graph) =>
-    effects(undefined, { store: { meta: true, env, graph } as Stored }),
+  handlers: (env) =>
+    effects(undefined, {
+      store: {
+        ...bare('yak/platform', {}),
+        directory: directoryDelivery(env),
+      },
+    }),
 })
 let addresses = isolated('trash-address')
 let NOTE = {

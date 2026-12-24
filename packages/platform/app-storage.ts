@@ -1,35 +1,6 @@
-// App storage's two host effects: a committed write reports its measured
-// size, and erasure clears the storage before planting a fresh graph.
+// Erasing an app's storage: it is cleared before a fresh graph is planted.
 import { Refused } from '@yaks/graph/errors'
 import { PLATFORM_STORE } from '@yaks/platform/names'
-
-/** One report in flight; sub-MiB movement waits for a later committed write. */
-export let weighing = (host: {
-  read: () => { bytes: number; told: string | null } | null
-  tell: (bytes: number) => Promise<unknown>
-  remember: (bytes: number) => void
-  failed: (error: unknown) => void
-  wait: (work: Promise<void>) => void
-}): () => void => {
-  let pending: Promise<void> | null = null
-  let report = async () => {
-    try {
-      let held = host.read()
-      if (!held) return
-      let { bytes, told } = held
-      if (told != null && Math.abs(bytes - Number(told)) < 1024 ** 2) return
-      await host.tell(bytes)
-      host.remember(bytes)
-    } catch (error) {
-      host.failed(error)
-    }
-  }
-  return () => {
-    if (pending) return
-    pending = report().finally(() => pending = null)
-    host.wait(pending)
-  }
-}
 
 type Page = { close?(code: number, reason: string): void }
 

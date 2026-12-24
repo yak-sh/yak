@@ -126,6 +126,8 @@ export interface Host {
   vocab: Vocab
   storage: Storage & {
     statements?: Statements
+    /** the bytes this graph's database stores, on a machine that can say */
+    size?: () => number
     /** the write log beside the graph (@yaks/sqlite `writes`) */
     writes?: WriteLog
     /** a filter line → a statement selecting the ids of the entities it

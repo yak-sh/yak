@@ -113,6 +113,8 @@ To inspect an app's store, a space owner calls `store_inspect`.
 - **@yaks/diagram**: Draws the entities a query selects, and the references
   between them, as SVG: a pure layout that keeps each entity's place as the
   graph changes, the markup, and a mount that follows a graph.
+- **@yaks/directory**: The directory store for spaces, apps and their shared
+  state: storage configuration, reads, writes and tools.
 - **@yaks/doc**: A shared doc component for an entity's title and Markdown body,
   with portable views for displaying both.
 - **@yaks/draft**: What a person has typed and not yet sent, kept in the graph

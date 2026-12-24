@@ -159,7 +159,7 @@ test('meter queries distinguish the same handle in two deployments', async () =>
     ],
   }, { 'x-yak-role': 'owner' })
   // What the app's own store told the directory after a write (graph.ts
-  // `#tell`): the sweep keeps it and adds the space's up from it.
+  // `#weigh`): the sweep keeps it and adds the space's up from it.
   let recipes = (await dir.app((await dir.space('ada'))!, 'recipes'))!
   await weighed(env, recipes.eid, 4096)
   let was = globalThis.fetch

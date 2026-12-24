@@ -1,11 +1,11 @@
 // The trash: a fresh trash or restore mark stamped with the write's own clock
 // and vouched actor, and the directory's trash sweep, fired by its wake row:
-// the platform's job `trash` (./lent.ts `job`).
+// the platform's job `trash` (@yaks/platform/lent `job`).
 import type { Plugin } from '@yaks/graph'
-import type { Options } from './lent.ts'
+import type { Options } from '@yaks/platform/lent'
 
 export let plugins = (_host: unknown, { store }: Options): Plugin[] => [{
-  name: 'yak/trash',
+  name: '@yaks/directory/trash',
   admission: () => true,
   // An already dated mark is left intact, including a migration's byline.
   rules: [{

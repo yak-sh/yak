@@ -28,9 +28,11 @@
     "./directory-seed": "./directory-seed.ts",
     "./directory-view": "./directory-view.ts",
     "./directory-vocab": "./directory-vocab.ts",
+    "./effects": "./effects.ts",
     "./eid-keeper": "./eid-keeper.ts",
     "./erase": "./erase.ts",
     "./fence": "./fence.ts",
+    "./graph": "./graph.ts",
     "./kills-graph": "./kills-graph.ts",
     "./named": "./named.ts",
     "./object-hosts": "./object-hosts.ts",
@@ -42,9 +44,17 @@
     "./space-mutations-vocab": "./space-mutations-vocab.ts",
     "./store-wake": "./store-wake.ts",
     "./sweep-vocab": "./sweep-vocab.ts",
+    "./trash": "./trash.ts",
+    "./trash-graph": "./trash-graph.ts",
+    "./vocab": "./vocab.ts",
+    "./weigh": "./weigh.ts",
     "./wrap-graph": "./wrap-graph.ts"
   },
-  "runs": {},
+  "runs": {
+    "./vocab": [
+      "browser"
+    ]
+  },
   "dependencies": {
     "@yaks/api": "0.2.43",
     "@yaks/billing": "0.2.43",
