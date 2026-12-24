@@ -472,6 +472,7 @@
     "@yaks/sqlite": "0.2.43",
     "@yaks/sync": "0.2.43",
     "@yaks/task": "0.2.43",
+    "@yaks/testing": "0.2.43",
     "@yaks/text": "0.2.43",
     "@yaks/timing": "0.2.43",
     "@yaks/tools": "0.2.43",
@@ -501,7 +502,6 @@
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
     "@yaks/ram": "0.2.43",
-    "@yaks/testing": "0.2.43",
     "linkedom": "^0.18.12",
     "react": "19.3.0"
   },

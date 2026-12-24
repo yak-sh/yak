@@ -1,5 +1,5 @@
 import { equal, test } from '@yaks/testing'
-import { serialized, sources } from '@yaks/platform/cli-assets'
+import { named, serialized, sources } from '@yaks/platform/cli-assets'
 
 test('sandbox CLI workspace keeps runtime source and every member config', () => {
   equal(
@@ -44,4 +44,35 @@ test('sandbox CLI workspace identity follows content independent of file order',
     first == serialized({ 'deno.json': '{}', 'packages/cli/yak.ts': 'two' }),
     false,
   )
+})
+
+test("sandbox CLI workspace says where each package's # names are, with no node_modules", () => {
+  let files = {
+    'packages/node/package.json': JSON.stringify({
+      name: '@test/node',
+      exports: { './file': './file.ts' },
+    }),
+    'packages/file/package.json': JSON.stringify({
+      name: '@test/file',
+      imports: { '#platform': { workerd: './w.ts', node: '@test/node/file' } },
+    }),
+    'packages/file/deno.json': '{"publish":{}}',
+    'packages/sqlite/package.json': JSON.stringify({
+      name: '@test/sqlite',
+      imports: { '#platform': { deno: './ffi.ts', node: '@test/node/file' } },
+    }),
+  }
+  let out = named(files, [
+    './packages/node',
+    'packages/file',
+    'packages/sqlite',
+  ])
+  equal(JSON.parse(out['packages/file/deno.json']), {
+    publish: {},
+    imports: { '#platform': '../../packages/node/file.ts' },
+  })
+  equal(JSON.parse(out['packages/sqlite/deno.json']), {
+    imports: { '#platform': './ffi.ts' },
+  })
+  equal(out['packages/node/deno.json'], undefined)
 })

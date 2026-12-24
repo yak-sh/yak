@@ -14,7 +14,8 @@
     "./names": "./names.ts",
     "./offline": "./offline.ts",
     "./own": "./own.ts",
-    "./reads": "./reads.ts"
+    "./reads": "./reads.ts",
+    "./resolves": "./resolves.ts"
   },
   "license": "Apache-2.0",
   "description": "Declare tests, check their results, and run test modules and examples in one runtime. The runner skips files whose dependencies have not changed since they passed.",

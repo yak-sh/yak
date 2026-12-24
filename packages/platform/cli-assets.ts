@@ -7,6 +7,7 @@ import * as system from '@yaks/process/system'
 import { command as spawnCommand } from '@yaks/process/command'
 import { join, resolve } from 'node:path'
 import { members } from '@yaks/cli/dependencies'
+import { exported, internal } from '@yaks/testing/resolves'
 
 export type Workspace = { files: Record<string, string> }
 export type Release = { hash: string; url: string }
@@ -33,6 +34,31 @@ export let sources = (paths: string[], members: string[]): string[] => {
   }).sort()
 }
 
+/** The workspace with each member's `#` names (package.json `imports`) in its
+ * deno.json too. A sandbox has no node_modules, where Deno looks for a target
+ * that names another package, so each is the path of the file it means. */
+export let named = (
+  files: Record<string, string>,
+  members: string[],
+): Record<string, string> => {
+  let base = 'file:///'
+  let packages = members.map((path) => path.replace(/^\.\//, ''))
+    .filter((dir) => files[`${dir}/package.json`])
+    .map((dir) => ({ dir, pkg: JSON.parse(files[`${dir}/package.json`]) }))
+  let at = packages.flatMap(({ dir, pkg }) => exported(pkg, `${base}${dir}/`))
+  let own = packages.filter(({ pkg }) => pkg.imports).map(({ dir, pkg }) => {
+    let up = '../'.repeat(dir.split('/').length)
+    let to = Object.fromEntries(
+      at.map(([name, url]) => [name, up + url.slice(base.length)]),
+    )
+    let path = `${dir}/deno.json`
+    let config = JSON.parse(files[path] ?? '{}')
+    let imports = { ...internal(pkg.imports, to), ...config.imports }
+    return [path, JSON.stringify({ ...config, imports }, null, 2) + '\n']
+  })
+  return { ...files, ...Object.fromEntries(own) }
+}
+
 /** Stable bytes give equal workspaces the same URL across unrelated commits. */
 export let serialized = (files: Record<string, string>): string =>
   JSON.stringify({
@@ -57,15 +83,16 @@ export let assets = async (
   if (!listed.success) {
     throw new Error(new TextDecoder().decode(listed.stderr))
   }
+  let within = members(root)
   let paths = sources(
     new TextDecoder().decode(listed.stdout).split('\0').filter(Boolean),
-    members(root),
+    within,
   )
   let files: Record<string, string> = {}
   for (let path of paths) {
     files[path] = await io.readTextFile(join(root, path))
   }
-  let body = new TextEncoder().encode(serialized(files))
+  let body = new TextEncoder().encode(serialized(named(files, within)))
   let hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', body))]
     .map((byte) => byte.toString(16).padStart(2, '0')).join('')
   let compressed = new Uint8Array(
