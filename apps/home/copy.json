@@ -34,7 +34,7 @@
       "kicker": "Build, host and share web apps",
       "title": "Build your ideas by asking.",
       "hint": "Type what you need, like “Make me a menu for my farmer’s market bakery”",
-      "go": "Build my app",
+      "go": "Build my game",
       "first": "Or %{signup} first",
       "signup": "sign up",
       "invite": {
@@ -249,7 +249,10 @@
           "name": "Owner",
           "note": "Manage your app and who can open it."
         },
-        "editor": { "name": "Editor", "note": "Change what your app keeps." },
+        "editor": {
+          "name": "Editor",
+          "note": "Change what your app keeps."
+        },
         "viewer": {
           "name": "Viewer",
           "note": "Open your app and see what’s shared."
@@ -820,7 +823,7 @@
     "description": "Describe a game, and yaks.app builds it and puts it online. Send your friends the link and play together in the browser.",
     "hello": {
       "kicker": "Make games by asking",
-      "title": "Make a game to play with your friends.",
+      "title": "Make games to play with your friends.",
       "hint": "Type your game, like “Make a 3D tower defense game for me and three friends”"
     },
     "yak": {
