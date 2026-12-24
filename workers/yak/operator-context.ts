@@ -5,7 +5,7 @@ import type { Reach, Role, Space } from '@yaks/platform/directory-types'
 import { copyOf } from '@yaks/platform/directory-copy'
 import { bound, type Env } from './env.ts'
 import { narrowed } from './grants.ts'
-import { reachOf } from './operator-reach.ts'
+import { reachOf } from '@yaks/platform/operator-beyond'
 import { recording, toolCalled, toolStaged } from './operator-timing.ts'
 import type { Caller } from './session.ts'
 import type { Ctx } from './tool.ts'
@@ -29,7 +29,7 @@ export let localReach = (reach: ReturnType<typeof reachOf>) =>
   reach.then(({ role }) => ({ role, pa: false, beyond: [] }))
 
 // Each space has its own Operator, working on that space and the spaces that
-// let it in (operator-reach.ts), the PA's among them. Its context comes in
+// let it in (operator-beyond.ts), the PA's among them. Its context comes in
 // two parts: `here` reads what needs only its person and its space's eid at
 // once, its directory waiting for the reach only to look past the space
 // (grants.ts `narrowed`), and `ctx` is the whole context, with the person's

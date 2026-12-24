@@ -56,7 +56,7 @@ import {
 } from './directory.ts'
 import type { App, Panes, Space } from '@yaks/platform/directory-types'
 import { chatRows } from './connections.ts'
-import { reachOf } from './operator-reach.ts'
+import { reachOf } from '@yaks/platform/operator-beyond'
 import { background, caught } from '@yaks/workerd/defects'
 import { attachedOf, type File as Kept } from '@yaks/platform/operator-files'
 import { reached } from '@yaks/workerd/hops'

@@ -167,6 +167,7 @@
     "./connections-view": "./connections-view.ts",
     "./connections-browser": "./connections-browser.ts",
     "./operator-reach": "./operator-reach.ts",
+    "./operator-beyond": "./operator-beyond.ts",
     "./operator-settings-view": "./operator-settings-view.ts",
     "./operator-settings-browser": "./operator-settings-browser.ts",
     "./operator-machine": "./operator-machine.ts",

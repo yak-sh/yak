@@ -123,7 +123,7 @@ import { type Directory, directoryOf } from './directory.ts'
 import { expiring } from '@yaks/fp'
 import { sharing } from '@yaks/workerd/shared'
 import type { Role, Space } from '@yaks/platform/directory-types'
-import { readingReach } from './operator-reach.ts'
+import { readingReach } from '@yaks/platform/operator-beyond'
 import {
   localReach,
   openOperatorContext,

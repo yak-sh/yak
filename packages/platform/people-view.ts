@@ -829,7 +829,7 @@ let OperatorRow = memo(({ at, ...o }: Admitted & { at: PeopleView }) =>
   )
 )
 
-// The Operators of other spaces working here (operator-reach.ts): each with
+// The Operators of other spaces working here (operator-beyond.ts): each with
 // what it may do and a Remove, then the owner's other spaces whose Operator
 // they may let in.
 let operating = (at: PeopleView, rows: PeopleRows) => {

@@ -1,6 +1,6 @@
 // The person's own Operator as chief of staff over their other spaces'
 // Operators (T-2226). From the space that is theirs (`member.own`, the PA of
-// operator-reach.ts), `operator_spaces` asks each space they own for what its
+// operator-beyond.ts), `operator_spaces` asks each space they own for what its
 // Operator is doing for them: the newest of its conversation with them, the
 // work it has going, what waits on them in its Updates, the handoffs it is
 // waiting on, and what it spent. Each space answers from its own store at the

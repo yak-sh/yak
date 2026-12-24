@@ -10,10 +10,17 @@
 // let it into is for whoever writes at home, and someone with no seat here
 // reaches none of it.
 import { writes } from '@yaks/member'
-import { platformSpace } from '@yaks/platform/names'
+import { platformSpace } from './names.ts'
 import type { Directory, Walk } from './directory.ts'
-import type { Reach, Role, Space } from '@yaks/platform/directory-types'
+import type { Reach, Role, Space } from './directory-types.ts'
 import { refuse } from '@yaks/tools/arguments'
+
+/** Where a person stands in the Operator's own space, and whether it is
+ * their PA. */
+export type Home = { role: Role | null; pa: boolean }
+
+/** Where they stand, and the spaces beyond it their Operator reaches. */
+export type Reached = Home & { beyond: Reach[] }
 
 let RANK: Role[] = ['viewer', 'editor', 'owner']
 
@@ -30,7 +37,7 @@ export let readingReach = (
   space: Pick<Space, 'eid'> | Walk,
   person: string,
   over = false,
-) => {
+): { standing: Promise<Home>; reach: Promise<Reached> } => {
   let seats = person ? dir.seated(person) : Promise.resolve([])
   let granted = dir.reaches('path' in space ? space : space.eid)
   // Billing needs the person's seat at home, not grants to other spaces.
@@ -73,20 +80,21 @@ export let readingReach = (
   return { standing, reach }
 }
 
+/** All of {@link readingReach}, read whole. */
 export let reachOf = async (
   ...args: Parameters<typeof readingReach>
-) => await readingReach(...args).reach
+): Promise<Reached> => await readingReach(...args).reach
 
 /** Lets `operator`'s Operator into `space` with `role`, or changes the role
  * of one already in. */
 export let letIn = async (
-  dir: Directory,
+  dir: Pick<Directory, 'admits' | 'stamp'>,
   space: Space,
   operator: Space,
   role: Role,
   by: string,
   headers: Record<string, string>,
-) => {
+): Promise<void> => {
   if (operator.eid == space.eid) {
     throw refuse('arguments', `${space.slug}'s Operator already works here`)
   }
@@ -107,11 +115,11 @@ export let letIn = async (
 
 /** Takes `operator`'s Operator back out of `space`. */
 export let letOut = async (
-  dir: Directory,
+  dir: Pick<Directory, 'admits' | 'apply'>,
   space: Space,
   operator: string,
   headers: Record<string, string>,
-) => {
+): Promise<void> => {
   let had = (await dir.admits(space.eid))
     .find((r) => r.space.eid == operator)
   if (!had) {
@@ -129,7 +137,7 @@ export let letOut = async (
  * space only they write in, since that Operator works for them alone. Answers
  * the spaces whose Operators were taken out. */
 export let leftWith = async (
-  dir: Directory,
+  dir: Pick<Directory, 'admits' | 'apply' | 'people'>,
   space: Space,
   person: string,
   now: Role | null,

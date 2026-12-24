@@ -1,6 +1,6 @@
 // A space's owner lets another space's Operator work there from the People
 // page, and that Operator then reaches it with the role given, for whoever may
-// ask it at home (operator-reach.ts, T-136179).
+// ask it at home (operator-beyond.ts, T-136179).
 import { test } from '@yaks/testing'
 import { possessive } from '@yaks/text'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
@@ -11,7 +11,7 @@ import { platform } from './deploy-probe.ts'
 import { as, SECRET } from './serving-data-probe.ts'
 import { directory, fetch as directoryFetch } from './directory.ts'
 import { operatorContext } from './operator.ts'
-import { letIn as admit } from './operator-reach.ts'
+import { letIn as admit } from '@yaks/platform/operator-beyond'
 import { call, TOOLS } from './tools.ts'
 import { tallying } from '@yaks/workerd/hops'
 

@@ -12,7 +12,7 @@ import type { Directory } from './directory.ts'
 import type { Role } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { again } from './invite.ts'
-import { letIn, letOut } from './operator-reach.ts'
+import { letIn, letOut } from '@yaks/platform/operator-beyond'
 import { sentence } from './pages.ts'
 import { type Who } from './session.ts'
 import { vouched } from '@yaks/platform/caller'
@@ -22,7 +22,7 @@ import { TOOLS } from './tools.ts'
 type Said = Record<string, string | undefined> & { space: string }
 
 // A seat lowered or removed takes out the Operators it let in
-// (operator-reach.ts `leftWith`), which the owner never named: the answer
+// (operator-beyond.ts `leftWith`), which the owner never named: the answer
 // says which, in the tool's own words, rather than a bare "Saved."
 let told = (out: { text: string; value?: unknown }, done: string) =>
   (out.value as { unreached?: string[] } | undefined)?.unreached?.length

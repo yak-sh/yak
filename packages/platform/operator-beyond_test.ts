@@ -1,9 +1,9 @@
 import { assertEquals, assertRejects } from '@std/assert'
 import { test } from '@yaks/testing'
-import { PLATFORM_SPACE } from '@yaks/platform/names'
+import { PLATFORM_SPACE } from './names.ts'
 import type { Seat } from './directory.ts'
-import type { Reach } from '@yaks/platform/directory-types'
-import { readingReach } from './operator-reach.ts'
+import type { Reach } from './directory-types.ts'
+import { readingReach } from './operator-beyond.ts'
 
 let home = { eid: 'home' } as Seat['space']
 let away = { eid: 'away' } as Seat['space']

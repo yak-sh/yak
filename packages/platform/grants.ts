@@ -351,7 +351,7 @@ let administrative = async (
 // `beyond` is each other space its holder was let into, with the role it was
 // given there, which stands in for the caller's membership in it: a space's
 // Operator is narrowed to its own space and the spaces that let it in
-// (operator-reach.ts). It may still be on its way: what is asked of the
+// (operator-beyond.ts). It may still be on its way: what is asked of the
 // narrowed space alone is answered without it, so a step's reads that need
 // only its person and space are asked beside the reach (operator.ts
 // `working`), and only what reaches past the space waits for it. Named by
@@ -512,7 +512,7 @@ export let narrowed = (
       ...(await also(role)).map(seat)
         .filter((s) => spaces.includes(s.space.eid)),
     ],
-    // The narrowed space is never one it was let into (operator-reach.ts
+    // The narrowed space is never one it was let into (operator-beyond.ts
     // `reachOf` leaves it out), so its role is read without the rest. Asked
     // by eid, a space narrowed by its slug is read to say whether it is the
     // one.
