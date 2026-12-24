@@ -1,6 +1,6 @@
 import { equal, test } from '@yaks/testing'
 import { others } from './restart.ts'
-import { reportUnit, unitFailure } from './unit_failure.ts'
+import { reportUnit, sentExit, unitFailure } from './unit_failure.ts'
 
 // What `yak-web@a.service` stopping cleanly leaves: user systemd lists the
 // `active` units, of which `ready` hold their ready file, while the manager
@@ -212,4 +212,38 @@ test('worker reports keep the exit status and known cause across unit replacemen
     await fault('three', '1', 'yak work shutdown did not drain within 55s'),
     drain,
   )
+})
+
+test('an exit another machine sent reports its machine, output and cause', async () => {
+  let failed = async (machine: string, said: string) => {
+    let sent = sentExit(
+      'bake.service',
+      machine,
+      `SERVICE_RESULT=exit-code\nEXIT_CODE=exited\nEXIT_STATUS=1\n\n${said}`,
+    )
+    let seen: [Error & { fault?: string }, Record<string, string>][] = []
+    await reportUnit(sent.exit, (error, tags) => {
+      seen.push([error, tags])
+      return Promise.resolve()
+    }, () => Promise.resolve(sent.output))
+    return seen[0]
+  }
+  let [error, tags] = await failed(
+    'docker',
+    'step one\n\nmktemp: No space left on device\n',
+  )
+  equal(
+    error.message,
+    'systemd unit bake.service on docker failed: exit-code (exited 1)',
+  )
+  equal(tags.machine, 'docker')
+  equal(tags.stderr, 'step one\n\nmktemp: No space left on device')
+  let [smoke] = await failed('docker', 'smoke check failed')
+  let [elsewhere] = await failed('other', 'smoke check failed')
+  equal(new Set([error.fault, smoke.fault, elsewhere.fault]).size, 3)
+})
+
+test('a success another machine sent reports nothing', () => {
+  let { exit } = sentExit('bake.service', 'docker', 'SERVICE_RESULT=success\n')
+  equal(unitFailure(exit), undefined)
 })

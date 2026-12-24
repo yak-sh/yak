@@ -1913,3 +1913,11 @@ invocation as the `stderr` report tag. These units merge stdout and stderr in
 the journal, so this includes both. If the user's journal has no output, it
 tries `sudo -n journalctl` with the same unit, invocation and uid filters;
 unavailable journal access never suppresses the exit metadata report.
+
+A unit on a machine without yak sends its exit here instead:
+`yak unit failure
+<unit> --machine <name> --exit -` reads the hook's
+`SERVICE_RESULT`, `EXIT_CODE`, `EXIT_STATUS` and `INVOCATION_ID` from stdin as
+`NAME=value` lines, then a blank line and the output. The Docker VM's image
+publisher sends its failures this way
+([workers/machine](../../workers/machine/README.md)).

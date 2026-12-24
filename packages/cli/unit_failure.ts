@@ -23,6 +23,8 @@ export type UnitExit = {
   /** how many other instances of the unit's template are ready, when asked
    * (`others`) */
   others?: number
+  /** the machine the unit ran on, when it was not this one */
+  machine?: string
 }
 
 export let unitFailure = (exit: UnitExit): Error | undefined => {
@@ -40,9 +42,11 @@ export let unitFailure = (exit: UnitExit): Error | undefined => {
   if (!exit.result || exit.result == 'success') return
   return Object.assign(
     new Error(
-      `systemd unit ${exit.unit} failed: ${exit.result} (${
-        exit.code ?? 'unknown'
-      } ${exit.status ?? 'unknown'})`,
+      `systemd unit ${exit.unit}${
+        exit.machine ? ` on ${exit.machine}` : ''
+      } failed: ${exit.result} (${exit.code ?? 'unknown'} ${
+        exit.status ?? 'unknown'
+      })`,
     ),
     { name: 'SystemdUnitFailure' },
   )
@@ -57,6 +61,7 @@ let diagnostics = [
   ['shutdown-deadline', /yak work shutdown did not drain/i],
   ['inspector-address-in-use', /Failed to start inspector server/i],
   ['dependency-resolution', /Deno expects the node_modules\/ directory/i],
+  ['disk-full', /No space left on device/i],
   ['duplicate-component', /component '.+' is declared twice, by /i],
 ] as const
 
@@ -70,6 +75,7 @@ let failureKey = (exit: UnitExit, stderr: string) => {
     exit.code,
     exit.status,
     diagnosis,
+    ...exit.machine ? [exit.machine] : [],
   ])
 }
 
@@ -86,6 +92,51 @@ let execute: Run = async (command, args) => {
     stdin: 'null',
   }).output()
   return { code: output.code, stdout: new TextDecoder().decode(output.stdout) }
+}
+
+// The last 8192 characters, without the ANSI styling journald keeps.
+let bounded = (text: string) =>
+  // deno-lint-ignore no-control-regex -- remove journald's ANSI styling
+  text.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '').slice(-8192).trim()
+
+/** An exit another machine sent: the hook's variables as systemd names them,
+ * one `NAME=value` a line, then a blank line and the invocation's output.
+ *
+ * ```ts
+ * import { sentExit } from './unit_failure.ts'
+ * import { equal } from '@yaks/testing'
+ *
+ * let sent = 'SERVICE_RESULT=exit-code\nEXIT_STATUS=1\n\nbuild failed\n'
+ * let { exit, output } = sentExit('bake.service', 'docker', sent)
+ * equal([exit.result, exit.status, output], ['exit-code', '1', 'build failed'])
+ * ```
+ */
+export let sentExit = (
+  unit: string,
+  machine: string,
+  text: string,
+): { exit: UnitExit; output: string } => {
+  let [head, ...rest] = text.split('\n\n')
+  let said = new Map(
+    head.split('\n').map((line) => {
+      let at = line.indexOf('=')
+      return [line.slice(0, at), line.slice(at + 1).trim()] as const
+    }),
+  )
+  if (!said.get('SERVICE_RESULT')) {
+    throw new Error(`${unit} on ${machine} sent an exit with no SERVICE_RESULT`)
+  }
+  return {
+    exit: {
+      unit,
+      machine,
+      result: said.get('SERVICE_RESULT'),
+      code: said.get('EXIT_CODE'),
+      status: said.get('EXIT_STATUS'),
+      invocation: said.get('INVOCATION_ID'),
+    },
+    output: bounded(rest.join('\n\n')),
+  }
 }
 
 /** Read only this invocation, never a previous restart's output. Journald
@@ -115,9 +166,7 @@ export let unitOutput = async (
     try {
       let output = await run(command, [...prefix, ...args])
       if (output.code == 0 && output.stdout.trim()) {
-        // deno-lint-ignore no-control-regex -- remove journald's ANSI styling
-        return output.stdout.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '')
-          .slice(-8192).trim()
+        return bounded(output.stdout)
       }
     } catch { /* A missing journal must not silence the failure report. */ }
   }
@@ -162,10 +211,24 @@ export let unitFailureCommand: Command = {
     required: ['unit'],
     properties: {
       unit: { type: 'string', description: 'the unit that ended (%n)' },
+      machine: {
+        type: 'string',
+        description: 'the machine that sent `exit`, when the unit ran there',
+      },
+      exit: {
+        type: 'string',
+        description:
+          'what that machine sent (`-` reads stdin): the ExecStopPost variables as NAME=value lines, a blank line, then the output',
+      },
     },
   },
   run: async (args, context) => {
-    let exit: UnitExit = {
+    let sent = args.machine == null ? undefined : sentExit(
+      String(args.unit),
+      String(args.machine),
+      String(args.exit ?? ''),
+    )
+    let exit: UnitExit = sent?.exit ?? {
       unit: String(args.unit),
       result: system.env.get('SERVICE_RESULT'),
       code: system.env.get('EXIT_CODE'),
@@ -173,7 +236,7 @@ export let unitFailureCommand: Command = {
       invocation: system.env.get('INVOCATION_ID'),
     }
     let runtimeDir = system.env.get('XDG_RUNTIME_DIR')
-    if (exit.result == 'success' && runtimeDir) {
+    if (!sent && exit.result == 'success' && runtimeDir) {
       let { others } = await import('./restart.ts')
       exit.others = await others(exit.unit, runtimeDir)
     }
@@ -186,7 +249,11 @@ export let unitFailureCommand: Command = {
       command: 'systemd unit',
       source: 'systemd',
     })
-    await reportUnit(exit, (error, tags) => report(error, { tags }))
+    await reportUnit(
+      exit,
+      (error, tags) => report(error, { tags }),
+      sent && (() => Promise.resolve(sent.output)),
+    )
     await report.close()
     return 0
   },

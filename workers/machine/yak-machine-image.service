@@ -8,3 +8,4 @@ Requires=docker.service
 Type=oneshot
 StateDirectory=yak-machine-image
 ExecStart=/usr/local/libexec/yak-machine-publish /var/lib/yak-machine-image
+ExecStopPost=/usr/local/libexec/yak-machine-failed

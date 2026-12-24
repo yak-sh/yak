@@ -26,6 +26,7 @@ install the publisher and its systemd units from this directory:
 
 ```sh
 install -D -m 0755 publish.sh /usr/local/libexec/yak-machine-publish
+install -D -m 0755 failed.sh /usr/local/libexec/yak-machine-failed
 install -m 0644 yak-machine-image.{service,timer} /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now yak-machine-image.timer
@@ -38,6 +39,17 @@ publication. When they differ, it builds the selected main commit, runs the
 smoke check without networking, pushes the commit tag, and advances `:main`. A
 failure leaves the comparison state unchanged so the next check retries. Read
 `journalctl -u yak-machine-image.service` for build output.
+
+A failed run also reaches the tracker. The unit's `ExecStopPost` (`failed.sh`)
+sends the exit and its last 40 journal lines to the box over SSH, where they
+become one bug per cause; a retry that fails the same way adds a hit. The VM's
+key is `/etc/yak-machine-image/report`, made there with `ssh-keygen -t ed25519`,
+and `known_hosts` beside it pins the box's host key. The box's
+`~/.ssh/authorized_keys` lets that key do one thing:
+
+```text
+restrict,from="10.10.10.101",command="PATH=$HOME/.deno/bin:$PATH yak unit failure yak-machine-image.service --machine docker --exit - --config $HOME/.yak/yak.json" ssh-ed25519 …
+```
 
 Only the Dockerfile and CLI shim enter the build context. The build fetches the
 public checkout at the full `REPO_COMMIT`; it does not copy host files,
