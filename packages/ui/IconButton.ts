@@ -9,6 +9,7 @@ import { Button } from './Button.ts'
 import { classes, el, type Props } from './el.ts'
 import { tips } from './float.ts'
 import { Icon, type IconProps } from './Icon.ts'
+import { closeIcon, closeLabel } from './modal-head.ts'
 import type { Colors, Specimen } from './theme.ts'
 // @ts-types="./lucide.d.ts"
 import plus from 'lucide/dist/esm/icons/plus.mjs'
@@ -40,7 +41,7 @@ export let IconButton: FunctionComponent<
   return h(
     Button,
     {
-      type: 'button',
+      ...props.href ? {} : { type: 'button' },
       ...props,
       className: classes(
         'IconButton',
@@ -56,12 +57,23 @@ export let IconButton: FunctionComponent<
   )
 }
 
+/** The X that closes a dialog, a pane or a menu, the same everywhere. The
+ * caller says how it acts: an `href`, an `onClick`, or a script's attribute. */
+export let Close: FunctionComponent<Props> = (props) =>
+  h(IconButton, {
+    ...props,
+    ...closeLabel,
+    of: closeIcon,
+    label: closeLabel['aria-label'],
+  })
+
 export let description = 'An icon button with a label and tooltip.'
 
 export let sheet = (_c: Colors): Sheet => ({})
 
 export let specimens = (): Specimen[] => [
   ['IconButton', h(IconButton, { of: plus, label: 'Add item' })],
+  ['Close', h(Close, {})],
   [
     'Primary',
     h(IconButton, { of: plus, label: 'Add item', mod: 'go' }),

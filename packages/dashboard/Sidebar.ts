@@ -6,14 +6,11 @@
  * @module
  */
 import { createElement as h, type ReactNode } from 'react'
-import type { IconNode } from 'lucide'
 // @ts-types="@yaks/ui/lucide"
 import PanelLeftClose from 'lucide/dist/esm/icons/panel-left-close.mjs'
 // @ts-types="@yaks/ui/lucide"
 import PanelLeftOpen from 'lucide/dist/esm/icons/panel-left-open.mjs'
-// @ts-types="@yaks/ui/lucide"
-import X from 'lucide/dist/esm/icons/x.mjs'
-import { Button, Form, Icon, IconButton, layer, SideNav } from '@yaks/ui/parts'
+import { Close, Form, IconButton, layer, SideNav } from '@yaks/ui/parts'
 import { FIRST_PAINT, HOLD } from '@yaks/ui/navigate'
 import { fitScript } from '@yaks/ux/fit-list'
 import { sidebarScript } from '@yaks/ux/sidebar'
@@ -44,7 +41,6 @@ export type Sidebar = {
 }
 
 let worded = (words: string) => h('span', { className: 'Sidebar_Label' }, words)
-let glyph = (of: IconNode) => h(Icon, { of })
 
 let fold = (at: NonNullable<Sidebar['fold']>, id: string) => {
   let said = at.collapsed ? 'Expand the sidebar' : 'Collapse the sidebar'
@@ -123,12 +119,7 @@ export let Sidebar = (at: Sidebar): ReactNode => {
             worded(at.brand.name),
           ),
           at.fold ? fold(at.fold, id) : null,
-          h(
-            Button,
-            { className: 'Sidebar_Close', href: '#', 'data-pane': '' },
-            glyph(X),
-            'Close',
-          ),
+          h(Close, { className: 'Sidebar_Close', href: '#', 'data-pane': '' }),
         ),
         at.personal ? draw(at.personal) : null,
         at.space

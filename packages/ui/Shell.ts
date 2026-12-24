@@ -38,6 +38,7 @@ import { Surface } from './Surface.ts'
 import { block, type Part } from './el.ts'
 import { withContents } from './container.ts'
 import { Button } from './Button.ts'
+import { Close } from './IconButton.ts'
 import { Check } from './Check.ts'
 import { Field } from './Field.ts'
 import { layer } from './Layer.ts'
@@ -242,7 +243,7 @@ export let specimens = (): Specimen[] => [
             { as: Button, href: '#shell-example-aside' },
             'Details',
           ),
-          h(Shell.AsideClose, { as: Button, href: '#shell-example' }, 'Close'),
+          h(Shell.AsideClose, { as: Close, href: '#shell-example' }),
         ),
         h(Body, padded, 'Messages'),
       ),
@@ -250,11 +251,7 @@ export let specimens = (): Specimen[] => [
         Shell.Aside,
         { id: 'shell-example-aside' },
         h('p', padded, 'Message details'),
-        h(
-          Shell.AsideClose,
-          { as: Button, href: '#shell-example' },
-          'Close details',
-        ),
+        h(Shell.AsideClose, { as: Close, href: '#shell-example' }),
       ),
       h(Shell.Pane, padded, 'Preview'),
     ),

@@ -34,9 +34,8 @@ import { Dock } from './Dock.ts'
 import { Dot } from './Dot.ts'
 import { Field } from './Field.ts'
 import { Icon } from './Icon.ts'
-import { IconButton } from './IconButton.ts'
+import { Close } from './IconButton.ts'
 import { Modal } from './Modal.ts'
-import { closeIcon } from './modal-head.ts'
 import { Identity } from './Identity.ts'
 import { Surface, tagged } from './Surface.ts'
 import type { Colors, Specimen } from './theme.ts'
@@ -78,11 +77,7 @@ let Head = (
       Fragment,
       null,
       actions,
-      h(IconButton, {
-        label: 'Close',
-        of: closeIcon,
-        'data-panel-close': '',
-      }),
+      h(Close, { 'data-panel-close': '' }),
     ),
   })
 

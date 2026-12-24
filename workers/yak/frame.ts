@@ -31,6 +31,7 @@ import {
 } from 'react'
 import {
   Button,
+  Close,
   el,
   Form,
   Head,
@@ -241,19 +242,13 @@ let asideTools = (at: Aside) =>
       'aria-controls': ASIDE,
       'aria-expanded': 'false',
     }),
-    h(
-      Shell.AsideClose,
-      {
-        as: Button,
-        href: '#',
-        className: 'Frame_AsideClose',
-        'data-pane': '',
-        'aria-controls': ASIDE,
-        'aria-expanded': 'true',
-      },
-      h(Icon, { of: icons.x }),
-      'Close',
-    ),
+    h(Shell.AsideClose, {
+      as: Close,
+      href: '#',
+      className: 'Frame_AsideClose',
+      'data-pane': '',
+      'aria-controls': ASIDE,
+    }),
     toggle(at),
   )
 

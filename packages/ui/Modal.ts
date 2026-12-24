@@ -9,10 +9,9 @@ import {
 import { block, type Part, type Props } from './el.ts'
 import { Card } from './Card.ts'
 import { Button } from './Button.ts'
-import { IconButton } from './IconButton.ts'
+import { Close } from './IconButton.ts'
 import { layer } from './Layer.ts'
 import { Surface, tagged } from './Surface.ts'
-import { closeIcon, closeLabel } from './modal-head.ts'
 import type { Colors, Specimen } from './theme.ts'
 
 /** A dialog's frame, its card, and the backdrop that closes it. Under the
@@ -53,14 +52,7 @@ let Head = (
     close?: Props
   } & Omit<Props, 'title'>,
 ): ReactElement => {
-  let closing = close && h(IconButton, {
-    as: Frame.Close,
-    ...close.href ? {} : { type: 'button' },
-    ...close,
-    ...closeLabel,
-    of: closeIcon,
-    label: closeLabel['aria-label'],
-  })
+  let closing = close && h(Close, { as: Frame.Close, ...close })
   return h(Card.TitleBar, {
     ...at,
     className: ['Modal_Head', at.className].filter(Boolean).join(' '),
