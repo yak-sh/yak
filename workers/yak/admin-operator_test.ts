@@ -330,7 +330,7 @@ test("operator_read reads any person's conversation for the admin, a request no 
     ['Add a calendar.'],
   )
   assertEquals(nothing.status, 404)
-  assertStringIncludes(nothing.value.detail, 'operator_read with no task')
+  assertStringIncludes(nothing.value.detail, 'with no task')
 })
 test('operator_read given any line of a conversation reads that conversation', () => {
   assertEquals(byLine.status, 200)

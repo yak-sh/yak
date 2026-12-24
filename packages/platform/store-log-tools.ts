@@ -6,7 +6,12 @@ import type { Comp } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
 import { refuse, rejected } from '@yaks/tools/arguments'
-import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
+import {
+  CallError,
+  commandRef,
+  type RefusalText,
+  refusalWords,
+} from '@yaks/tools/errors'
 import { KERNEL } from './meta.ts'
 import { inspect as inspectStore } from './store-inspect.ts'
 import { type AppAt, owner, type Reach, saying } from './tool-reach.ts'
@@ -40,9 +45,9 @@ let inspected = async (reach: Reached, args: Comp) => {
 let owned = async (reach: Reached, args: Comp) =>
   owner(await reach.app(args, true))
 
-let asAdmin = async (reach: Reached, advice: string) => {
+let asAdmin = async (reach: Reached, advice: RefusalText) => {
   if (await reach.admin()) return
-  throw refuse('access', `platform admin required. ${advice}`)
+  throw refuse('access', refusalWords('platform admin required. ', advice))
 }
 
 let inspection = async ({ store }: AppAt, args: Comp) =>
@@ -88,7 +93,11 @@ export let logRuns = (reach: Reached): Runs => ({
     let args = argsOf(call)
     await asAdmin(
       reach,
-      'Connect with a platform-admin account and retry store_trace.',
+      refusalWords(
+        'Connect with a platform-admin account and retry ',
+        commandRef('store_trace'),
+        '.',
+      ),
     )
     return saying('', await traced(await reach.app(args, true, true), args))
   },
@@ -102,7 +111,11 @@ export let logRuns = (reach: Reached): Runs => ({
     let args = argsOf(call)
     await asAdmin(
       reach,
-      'Space owners can call store_inspect with the same arguments.',
+      refusalWords(
+        'Space owners can call ',
+        commandRef('store_inspect'),
+        ' with the same arguments.',
+      ),
     )
     return await inspection(await reach.retained(args, true), args)
   },

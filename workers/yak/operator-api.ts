@@ -697,7 +697,7 @@ export let operatorApi = (
       if (!mine) {
         return {
           missing:
-            'One or more IDs are unavailable in this space. Call operator_read with this space and no task: it lists your tasks, conversations, wake-ups and subscriptions here, and reading one of them with operator_read lists its lines. Pass only those IDs as ids.',
+            'One or more IDs are unavailable in this space. Read this space with no task: it lists your tasks, conversations, wake-ups and subscriptions here, and reading one of them lists its lines. Pass only those IDs as ids.',
         }
       }
       let { remove } = await import('@yaks/platform/operator-remove')
@@ -717,7 +717,7 @@ export let operatorApi = (
         ? {
           missing: `${
             unknown.join(', ')
-          } names nothing waiting in this space that you may settle. Call operator_settle with this space and no ids to list those that are.`,
+          } names nothing waiting in this space that you may settle. Settle with this space and no ids to list those that are.`,
         }
         : { rows: settled.map((o) => openRow(who.space, o)) }
     }
@@ -832,7 +832,7 @@ export let operatorApi = (
     if (open) {
       let row = await stopped(store, who, open, administrative)
       return row ? Response.json([row]) : missing(
-        'That conversation is missing.\nCall operator_read with no ' +
+        'That conversation is missing.\nRead with no ' +
           'task to list your recent tasks and conversations in this space, ' +
           'and pass one of their ids.',
       )

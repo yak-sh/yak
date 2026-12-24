@@ -4409,7 +4409,7 @@ export class Store extends Durable {
     }
     if (!reads(access, role)) {
       let denied = new Denied(person, appId, 'viewer', 'read')
-      if (person) denied.message += ' (member_add naming the app)'
+      if (person) denied.message += ' (invite them, naming the app)'
       throw denied
     }
     if (person) {
@@ -9293,7 +9293,7 @@ export class Store extends Durable {
       ? `\nProviders available to this seed: ${providers.join(', ')}.`
       : '\nNo providers are available to this seed.'
     error.message += ' To use a provider this space has not connected, first ' +
-      'find it with integration_list and add it with connection_need.'
+      'find it in the list of integrations and ask for its connection.'
     return error
   }
 

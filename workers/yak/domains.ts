@@ -35,7 +35,12 @@ import type { Space } from '@yaks/platform/directory-types'
 import { unveiled } from './newcomer.ts'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
-import { CallError } from '@yaks/tools/errors'
+import {
+  CallError,
+  commandRef,
+  type RefusalText,
+  refusalWords,
+} from '@yaks/tools/errors'
 import { current, registry, renewalQuote } from '@yaks/cloudflare/registrar'
 import {
   covered,
@@ -99,7 +104,10 @@ export let NEEDS_ZONE = 'Custom domains are not available on this platform yet.'
 // Each variable is reported once per process: every request that asks again
 // finds it unset, and the tracker needs one bug for it, not one per request.
 let reported = new Set<string>()
-export let unsetSetting = (variable: string, plain: string): CallError => {
+export let unsetSetting = (
+  variable: string,
+  plain: string | RefusalText,
+): CallError => {
   if (!reported.has(variable)) {
     reported.add(variable)
     caught(new Error(`${variable} is not set on this platform`), {
@@ -512,9 +520,11 @@ export let refresh = async (
 
 // ── Domains a person buys (@yaks/domains) ─────────────────────────────────
 
-export let NEEDS_REGISTRAR =
-  'Buying a domain is not available on this platform yet. domain_attach ' +
-  'still serves a domain the person already owns.'
+export let NEEDS_REGISTRAR: RefusalText = refusalWords(
+  'Buying a domain is not available on this platform yet. ',
+  commandRef('domain_attach'),
+  ' still serves a domain the person already owns.',
+)
 
 /** The platform's registry: Cloudflare Registrar on its account, or one
  * whose every call refuses, saying which credential is missing. */

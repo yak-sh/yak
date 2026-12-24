@@ -2,6 +2,8 @@
 // sent once, each draft's own laid over them, all over what the call's own
 // draft held.
 import { equal, ok, test, throws } from '@yaks/testing'
+import { commandRef } from '@yaks/tools/errors'
+import { suggested } from './probe.ts'
 import { ADA, ADA_OWNS, SECRET, seeded } from './serving-data-probe.ts'
 import { platform } from './directory-probe.ts'
 import { type Ctx, TOOLS } from './tools.ts'
@@ -206,8 +208,10 @@ let choices = async (
 }
 
 let recovery = (message: string, tool: string) =>
-  JSON.parse(message.split('\n').find((line) => line.startsWith(`${tool} `))!
-    .slice(tool.length + 1)) as Record<string, unknown>
+  suggested(
+    message.split('\n').find((line) => line.startsWith(`${tool}(`))!,
+    tool,
+  )
 
 let SHARED = { 'copy.json': '{"hero":"Welcome"}', 'seed.json': '[]' }
 let OWN: Record<string, string>[] = [
@@ -277,15 +281,13 @@ test("an app with a live version keeps what live holds in every draft, and each 
     ok(line.includes(`author session ${instrument} · base v1`), message)
     ok(
       message.includes(
-        `app_deploy ${
-          JSON.stringify({
-            space: space.slug,
-            app,
-            draft,
-            base: 1,
-            message: 'Release the chosen draft changes.',
-          })
-        }`,
+        commandRef('app_deploy', {
+          space: space.slug,
+          app,
+          draft,
+          base: 1,
+          message: 'Release the chosen draft changes.',
+        }).text,
       ),
       message,
     )
@@ -398,12 +400,12 @@ test('an implicit file read picks the latest edit among the caller’s drafts', 
   let second = draft(crypto.randomUUID(), 'caller', '02')
   let other = draft(crypto.randomUUID(), 'other', '04')
   let pick = toolDraft(
-    String,
+    (draft) => commandRef('app_files', { draft }),
     undefined,
     undefined,
     undefined,
     (d) => d.via == 'caller',
-    { latestOwn: true, retry: 'read live' },
+    { latestOwn: true, retry: commandRef('app_files') },
   )
   equal(
     await pick(
@@ -690,13 +692,9 @@ test('a plain write answers as it did, in the one draft it opened', async () => 
   )
   let missing = await throws(
     () => run('app_files', { app, op: 'read', path: 'NOTES.md' }),
-    'To create it, call app_files with',
+    'To create it, call app_files(',
   )
-  let create = JSON.parse(
-    (missing as Error).message.match(
-      /To create it, call app_files with (\{.*\})/,
-    )![1],
-  )
+  let create = suggested((missing as Error).message, 'app_files')
   equal([create.app, create.draft, create.op, create.path], [
     app,
     out.value!.draft,
@@ -810,9 +808,7 @@ test('a new draft points to an existing page or explains the first write', async
     () => run('app_files', args),
     'A write opens the new draft and saves its first file.',
   ) as Error
-  let create = JSON.parse(
-    message.match(/To create it, call app_files with (\{.*\})/)![1],
-  )
+  let create = suggested(message, 'app_files')
   let written = await run('app_files', {
     ...create,
     path: 'studio.html',

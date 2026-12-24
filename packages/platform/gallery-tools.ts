@@ -216,14 +216,23 @@ let offered = async (
     if (!one) {
       let names = await gallery.skills.closest(name)
       let detail = names.length
-        ? 'Closest skills: ' + names.map((name) =>
-          `app_published ${JSON.stringify({ name })}`
-        ).join(', ') + '.'
-        : 'List published offers with app_published {}.'
+        ? refusalWords(
+          'Closest skills: ',
+          ...names.flatMap((
+            name,
+            i,
+          ) => [i ? ', ' : '', commandRef('app_published', { name })]),
+          '.',
+        )
+        : refusalWords(
+          'List published offers with ',
+          commandRef('app_published'),
+          '.',
+        )
       throw new CallError(
         'missing',
         'No skill has that published name.',
-        `${JSON.stringify(name)}. ${detail}`,
+        refusalWords(`${JSON.stringify(name)}. `, detail),
       )
     }
     // A published skill's instructions are its maker's words (T-1883).

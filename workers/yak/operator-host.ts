@@ -3008,7 +3008,7 @@ export let caughtUp = async (store: Store): Promise<void> => {
 
 let noConversation = () => {
   let summary = 'That conversation is missing.'
-  let detail = 'Call operator_read with no task to list your recent ' +
+  let detail = 'Read with no task to list your recent ' +
     'tasks and conversations in this space, and pass one of their ids. ' +
     'A conversation started in another space is read there.'
   return Response.json(
@@ -3177,7 +3177,7 @@ export let historyIn = async (
   let { tasks, conversations } = await operatorListing(store, held)
   let choices = [...tasks.slice(0, 3), ...conversations.slice(0, 3)]
     .map((r) => r.entity.eid)
-  let detail = `Call operator_read with no task using ${
+  let detail = `Read again with no task, using ${
     JSON.stringify({ space: held.space })
   }. Set task to the matching row's entity.eid from tasks or conversations. `
   detail += choices.length

@@ -1,4 +1,5 @@
 import { digest } from '@yaks/graph/sha256'
+import { type RefusalText, refusalWords } from '@yaks/tools/errors'
 import { type Row } from './directory-row.ts'
 import { releasesPrefix } from './file-root.ts'
 // What an app's files hold between deploys, and what each path has held
@@ -403,15 +404,17 @@ export let releasing = (
   app: App,
   drafts: AppDraft[],
   who: Who,
-  retry: (draft: string) => string,
+  retry: (draft: string) => RefusalText,
   asked?: string | null,
   clock: Clock = system,
 ): AppDraft | null => {
   let multiple = () =>
     refuse(
       'arguments',
-      `${app.slug} has ${drafts.length} open drafts. Choose a draft to release.\n` +
+      refusalWords(
+        `${app.slug} has ${drafts.length} open drafts. Choose a draft to release.\n`,
         draftOptions(drafts.map((draft) => ({ draft })), retry, clock.now()),
+      ),
     )
   let mine = chosen(app, drafts, who, asked == NEW ? null : asked, multiple)
   if (mine || asked) return mine

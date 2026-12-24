@@ -1,4 +1,5 @@
 import type { Comp } from '@yaks/graph'
+import { commandRef, type RefusalText, refusalWords } from '@yaks/tools/errors'
 import { text } from '@yaks/tools/arguments'
 // Writing an app's files into a draft: what may land, the pictures and icon
 // checked first, the bytes kept, and the draft that names them.
@@ -95,21 +96,24 @@ let pictured = async (files: { path: string; bytes: Uint8Array }[]) => {
     if (why) {
       throw refuse(
         'arguments',
-        `${path} does not decode: ${why}. ${instead(path)}`,
+        refusalWords(`${path} does not decode: ${why}. `, instead(path)),
       )
     }
   }
 }
 
 // What to send in place of a picture that does not decode.
-let instead = (path: string) =>
+let instead = (path: string): string | RefusalText =>
   path == 'icon.png'
     ? `Write the icon as ${ICON_SVG} instead. Send its markup as content ` +
       'and the platform will draw each install size.'
     : mimeOf(path) == 'image/svg+xml'
     ? "Send the SVG's markup as content"
-    : "Send the picture's own bytes (op: 'fetch' from its https URL, or " +
-      'sandbox_ship from the sandbox), or draw it as an SVG sent as content'
+    : refusalWords(
+      "Send the picture's own bytes (op: 'fetch' from its https URL, or ",
+      commandRef('sandbox_ship'),
+      ' from the sandbox), or draw it as an SVG sent as content',
+    )
 
 // An icon.svg is drawn at the write too, since the app's icon is drawn from it
 // (@yaks/platform/raster), and one that cannot be is refused now rather than drawing

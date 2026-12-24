@@ -11,6 +11,7 @@ import {
   wroteAt,
   wrotePinned,
 } from './draft-files.ts'
+import { commandRef, refusalWords } from '@yaks/tools/errors'
 import { releaseFiles, type Releasing, rowCount, them } from './app-release.ts'
 import { fileInputs } from './app-tools-vocab.ts'
 import { digest, token } from '@yaks/graph/sha256'
@@ -134,7 +135,9 @@ let CONTENTISH = ['contents', 'text', 'body', 'code', 'source', 'html', 'data']
 // out has often guessed a name too (`contents` for `content`).
 let opless = (args: Comp) => {
   let stray = Object.keys(args).filter((k) => !Object.hasOwn(fileInputs, k))
-  let unused = stray.length ? ` app_files takes no ${stray.join(', ')}.` : ''
+  let unused = stray.length
+    ? [' ', commandRef('app_files'), ` takes no ${stray.join(', ')}.`]
+    : []
   let meant = args.edits != null || args.find != null || args.replace != null
     ? 'patch'
     : args.url != null
@@ -149,12 +152,17 @@ let opless = (args: Comp) => {
   }
   let named = stray.find((k) => CONTENTISH.includes(k))
   if (named) {
-    return `Send the file's text as content, not ${named}: a write takes ` +
-      `${TAKES.write}, and may leave op out.${unused}`
+    return refusalWords(
+      `Send the file's text as content, not ${named}: a write takes ` +
+        `${TAKES.write}, and may leave op out.`,
+      ...unused,
+    )
   }
-  return DEFAULT_OP + ' The available operations are ' +
-    OPS.map((op) => `${op} (${TAKES[op]})`).join('; ') +
-    `.${unused}`
+  return refusalWords(
+    DEFAULT_OP + ' The available operations are ' +
+      OPS.map((op) => `${op} (${TAKES[op]})`).join('; ') + '.',
+    ...unused,
+  )
 }
 
 // Give a terse argument refusal the shape its op takes (T-1031).
@@ -172,8 +180,7 @@ let fileReadAdvice = async (
     }
     let { space, app, draft, path, paths, encoding, offset } = args
     let at = { space, app, draft }
-    let call = (input: Comp) =>
-      'app_files ' + JSON.stringify({ ...at, ...input })
+    let call = (input: Comp) => commandRef('app_files', { ...at, ...input })
     let asked = typeof path == 'string'
       ? path
       : Array.isArray(paths)
@@ -181,16 +188,28 @@ let fileReadAdvice = async (
       : undefined
     let same = call({ op: args.op, path, paths, encoding, offset })
     let detail = op == 'read' && paths == null && path != null
-      ? `Retry when the Store's other reads finish with ${same}.`
+      ? refusalWords(
+        "Retry when the Store's other reads finish with ",
+        same,
+        '.',
+      )
       : op == 'read' && asked
-      ? `Read one path at a time, starting with ${
-        call({ op: 'read', path: asked })
-      }.`
+      ? refusalWords(
+        'Read one path at a time, starting with ',
+        call({ op: 'read', path: asked }),
+        '.',
+      )
       : op == 'list'
-      ? `Retry the listing when the Store's other reads finish with ${same}.`
-      : `List the paths with ${
-        call({ op: 'list' })
-      }, then pass one path per read.`
+      ? refusalWords(
+        "Retry the listing when the Store's other reads finish with ",
+        same,
+        '.',
+      )
+      : refusalWords(
+        'List the paths with ',
+        call({ op: 'list' }),
+        ', then pass one path per read.',
+      )
     throw new CallError(
       'Refused',
       'Query page exceeds the Store read budget.',
@@ -602,29 +621,33 @@ let operated = async (
   // again after it was cut off lands in it (written.ts `anew`).
   let id = draftArg(args)
   let retry = (draft: string) =>
-    `app_files ${
-      JSON.stringify({
-        space: space.slug,
-        app: app.slug,
-        op: write ? 'list' : op,
-        ...op == 'read' || op == 'history' ? { path: args.path } : {},
-        ...op == 'read'
-          ? {
-            paths: args.paths,
-            encoding: args.encoding,
-            offset: args.offset,
-          }
-          : {},
-        draft,
-      })
-    }`
+    commandRef('app_files', {
+      space: space.slug,
+      app: app.slug,
+      op: write ? 'list' : op,
+      ...op == 'read' || op == 'history' ? { path: args.path } : {},
+      ...op == 'read'
+        ? {
+          paths: args.paths,
+          encoding: args.encoding,
+          offset: args.offset,
+        }
+        : {},
+      draft,
+    })
   let choose = (id?: string | null) =>
     toolDraft(
       retry,
       id,
       making.clock,
       write
-        ? `Inspect a draft with app_files op: "list" below. To apply your change, retry your original app_files call with op: "${op}" and add the chosen draft id as "draft", keeping its other arguments. To start separate work from live, use "draft": "new".`
+        ? refusalWords(
+          'Inspect a draft with ',
+          commandRef('app_files'),
+          ' op: "list" below. To apply your change, retry your original ',
+          commandRef('app_files'),
+          ` call with op: "${op}" and add the chosen draft id as "draft", keeping its other arguments. To start separate work from live, use "draft": "new".`,
+        )
         : undefined,
       ownBy(who),
       !write
@@ -936,19 +959,21 @@ let operated = async (
         : []
       let guide = styleGuideRead('GET', `/${path}`)
       let next = guide
-        ? 'This call opens the app’s style guide, which can be generated from its styles.\napp_preview ' +
-          JSON.stringify({
+        ? refusalWords(
+          'This call opens the app’s style guide, which can be generated from its styles.\n',
+          commandRef('app_preview', {
             space: space.slug,
             app: app.slug,
             path: 'style-guide/',
-            draft: d.of?.eid ?? null,
+            ...d.of ? { draft: d.of.eid } : { released: true },
             screenshot: false,
-          }) + '\n'
+          }),
+        )
         : pages.length
-        ? `Read ${pages.slice(0, 5).join(', ')} for an existing page.\n`
+        ? `Read ${pages.slice(0, 5).join(', ')} for an existing page.`
         : draft == NEW && !paths.length
-        ? 'A write opens the new draft and saves its first file.\n'
-        : ''
+        ? 'A write opens the new draft and saves its first file.'
+        : undefined
       let create = {
         space: space.slug,
         app: app.slug,
@@ -960,13 +985,13 @@ let operated = async (
       throw new CallError(
         'missing',
         missing(d, path, undefined, create),
-        next.trimEnd() || undefined,
+        next,
       )
     }
     if (opened) {
       let offset = args.offset as number | undefined
       let retry = (offset: number) =>
-        'app_files ' + JSON.stringify({
+        commandRef('app_files', {
           space: space.slug,
           app: app.slug,
           draft: selectedDraft(d) ?? NEW,
@@ -979,18 +1004,21 @@ let operated = async (
         new CallError(
           'limit',
           'A base64 read can hold at most 1 MiB.',
-          `${path} is ${opened.size} bytes. Read its first byte range with ${
-            retry(0)
-          }. ` +
-            'Continue with each returned next_offset and join the decoded bytes.',
+          refusalWords(
+            `${path} is ${opened.size} bytes. Read its first byte range with `,
+            retry(0),
+            '. Continue with each returned next_offset and join the decoded bytes.',
+          ),
         )
       if (offset == null && opened.size > FILE_BYTES) throw tooLarge()
       if (offset != null && offset >= opened.size) {
         throw refuse(
           'arguments',
-          `Offset ${offset} is outside ${path} (${opened.size} bytes). Start with ${
-            retry(0)
-          }.`,
+          refusalWords(
+            `Offset ${offset} is outside ${path} (${opened.size} bytes). Start with `,
+            retry(0),
+            '.',
+          ),
         )
       }
       let end = Math.min(opened.size, (offset ?? 0) + FILE_BYTES)
@@ -1007,7 +1035,7 @@ let operated = async (
       return {
         text: `Read ${path} as base64 (${size(data.byteLength)}).` +
           (offset != null && end < opened.size
-            ? ` Continue with ${retry(end)}.`
+            ? ` Continue with ${retry(end).text}.`
             : ''),
         space,
         value: {

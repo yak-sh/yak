@@ -29,7 +29,7 @@ let seller = (ready: boolean) =>
   on({ seller: sellerOf({ account: 'acct_ada', ready, submitted: true }) })
 let stored = async () => (await dir.app(space, 'cookbook'))!.published!.price
 let listed = async () => (await call(ctx, 'app_published', {})).text
-let sell = "space_sell(space: 'ada')"
+let sell = 'space_sell(space: "ada")'
 
 test('a price is refused from a space that cannot sell, naming all it lacks', async () => {
   await on({ plan: null, seller: null })

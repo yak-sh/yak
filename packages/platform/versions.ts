@@ -22,6 +22,7 @@
 // (release-record.ts `record`).
 import { UUID } from './routes.ts'
 import type { Blobs, Objects } from '@yaks/blob'
+import { commandRef, type RefusalText, refusalWords } from '@yaks/tools/errors'
 import { addressed } from '@yaks/blob/pin'
 export { addressed, SHA } from '@yaks/blob/pin'
 import { score } from '@yaks/names'
@@ -145,10 +146,10 @@ let namedFiles = (path: string, there: string[]) => {
  * import { assertEquals } from '@std/assert'
  * import { noFile } from '@yaks/platform/versions'
  * assertEquals(
- *   noFile('NOTES.md', ['index.html'], 'live v6', { space: 'ada', app: 'trip' }, undefined, { op: 'write', path: 'NOTES.md' }),
- *   'no file NOTES.md in live v6. To create it, call app_files with {"op":"write","path":"NOTES.md"}.\n' +
+ *   noFile('NOTES.md', ['index.html'], 'live v6', { space: 'ada', app: 'trip' }, undefined, { op: 'write', path: 'NOTES.md' }).text,
+ *   'no file NOTES.md in live v6. To create it, call app_files(op: "write", path: "NOTES.md").\n' +
  *     'It holds index.html. No vocab.json or vocab.yml manifest here. This call lists the files.\n' +
- *     'app_files {"space":"ada","app":"trip","op":"list"}',
+ *     'app_files(space: "ada", app: "trip", op: "list")',
  * )
  * ```
  */
@@ -159,23 +160,32 @@ export let noFile = (
   listing?: { space: string; app: string; draft?: string },
   where = path,
   create?: Record<string, unknown>,
-) => {
+): RefusalText => {
   let missed = `no file ${where}${tree ? ` in ${tree}` : ''}`
   let held = namedFiles(path, there)
   let found = create
-    ? `${missed}. To create it, call app_files with ${
-      JSON.stringify(create)
-    }.\nIt ${held}. `
-    : `${missed}; it ${held}. `
-  if (!listing) return found + "app_files(op: 'list') lists the files."
+    ? refusalWords(
+      `${missed}. To create it, call `,
+      commandRef('app_files', create),
+      `.\nIt ${held}. `,
+    )
+    : refusalWords(`${missed}; it ${held}. `)
+  if (!listing) {
+    return refusalWords(
+      found,
+      commandRef('app_files', { op: 'list' }),
+      ' lists the files.',
+    )
+  }
   let manifest = VOCABS.find((file) => there.includes(file))
   let declared = manifest
     ? `The app manifest is ${manifest}. `
     : 'No vocab.json or vocab.yml manifest here. '
-  return found + declared +
-    `This call lists the files.\napp_files ${
-      JSON.stringify({ ...listing, op: 'list' })
-    }`
+  return refusalWords(
+    found,
+    declared + 'This call lists the files.\n',
+    commandRef('app_files', { ...listing, op: 'list' }),
+  )
 }
 
 let ASSET = new RegExp(`^/assets/(${UUID})/(.+)$`)

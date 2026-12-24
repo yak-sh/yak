@@ -126,7 +126,7 @@ import { unlike } from '@yaks/people'
 import { type Reload } from './release.ts'
 import { CallError } from '@yaks/tools'
 import { refuse, rejected } from '@yaks/tools/arguments'
-import { commandRef, refusalWords } from '@yaks/tools/errors'
+import { commandRef, type RefusalText, refusalWords } from '@yaks/tools/errors'
 import { TOOLS_EXAMPLE, viewsOf } from '@yaks/tools/declared'
 import { type PropSchema, type VocabDoc } from '@yaks/vocab'
 import { background, caught } from '@yaks/workerd/defects'
@@ -492,7 +492,7 @@ let releaseRefusal = async (
   app: App,
   closing: AppDraft | null,
   missing: Unfound[],
-): Promise<string> => {
+): Promise<RefusalText> => {
   let blobs = host.raw
   let [live, drafts] = await Promise.all([
     served(blobs, app, host.git),
@@ -513,17 +513,20 @@ export let deployDraftCall = (
   space: Space,
   app: App,
   options: Record<string, unknown>,
-): (draft: string) => string =>
+): (draft: string) => RefusalText =>
 (draft) =>
-  `app_deploy ${
-    JSON.stringify({ space: space.slug, app: app.slug, draft, ...options })
-  }`
+  commandRef('app_deploy', {
+    space: space.slug,
+    app: app.slug,
+    draft,
+    ...options,
+  })
 
 export let closedDeployDraft = async (
   dir: Directory,
   app: App,
   draft: string,
-  retry: (draft: string) => string,
+  retry: (draft: string) => RefusalText,
   drafts?: AppDraft[],
 ): Promise<CallError> => {
   let [open, release] = await Promise.all([

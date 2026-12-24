@@ -9,6 +9,7 @@ import type { Comp } from '@yaks/graph'
 import {
   CallError,
   commandRef as call,
+  refusalWords,
   refusalWords as words,
 } from '@yaks/tools/errors'
 import { type Directory, type Page, trashAdvice } from './directory.ts'
@@ -239,7 +240,7 @@ export let noApp = async (
     if (recover.length) {
       return new CallError(
         'conflict',
-        recover.join('\n'),
+        refusalWords(...recover.flatMap((r, i) => [i ? '\n' : '', r])),
         build?.fileTarget
           ? fileTrashNext({ space: space.slug, app: String(slug) })
           : undefined,

@@ -184,16 +184,14 @@ export let shownDraft = async (
     throw refuse('arguments', "draft: the id of one of the app's drafts")
   }
   let retry = (draft: string | null) =>
-    `app_preview ${
-      JSON.stringify({
-        ...options,
-        space: space.slug,
-        app: app.slug,
-        released: draft == null,
-        draft,
-        ...(draft == null ? { steps: undefined } : {}),
-      })
-    }`
+    commandRef('app_preview', {
+      ...options,
+      space: space.slug,
+      app: app.slug,
+      released: draft == null,
+      draft: draft ?? undefined,
+      ...(draft == null ? { steps: undefined } : {}),
+    })
   return await toolDraft(
     retry,
     asked,

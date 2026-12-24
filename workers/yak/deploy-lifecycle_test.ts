@@ -15,6 +15,7 @@ import { declarationOf } from './declaration.ts'
 import { driver } from '@yaks/durable-object'
 import { slotsOf } from './store-schema.ts'
 import { platform } from './deploy-probe.ts'
+import { suggested } from './probe.ts'
 import { operators } from './operator-service-probe.ts'
 import { platform as hosted } from './directory-probe.ts'
 import { recompileRelease } from '@yaks/platform/app-rerelease'
@@ -143,10 +144,7 @@ test('a draft that disappears at the fenced read names the deploy that can proce
     'The current draft',
   )
   assertEquals(refused.code, 'missing')
-  let line = refused.message.split('\n').find((line) =>
-    line.startsWith('app_deploy ')
-  )
-  let next = JSON.parse(line!.slice('app_deploy '.length))
+  let next = suggested(refused.message, 'app_deploy')
   assertEquals(next.draft, replacement)
   assertEquals(next.reload, 'required')
   let deployed = await call(f.ctx, 'app_deploy', next)

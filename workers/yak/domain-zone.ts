@@ -8,7 +8,12 @@ import { afresh, type Recall } from '@yaks/api/recall'
 import type { Bundle } from '@yaks/graph'
 import { line, sub } from '@yaks/query'
 import { pause } from '@yaks/fp'
-import { CallError } from '@yaks/tools/errors'
+import {
+  CallError,
+  commandRef,
+  type RefusalText,
+  refusalWords,
+} from '@yaks/tools/errors'
 import { provider } from '@yaks/cloudflare/zones'
 import { provisionAccount, type Tenant } from '@yaks/cloudflare/tenant'
 import { derivedEid } from '@yaks/graph/identity'
@@ -50,10 +55,13 @@ import { domainMail } from './mail-domains.ts'
 
 type Graph = SettlePorts['graph']
 
-export let NEEDS_ZONES =
+export let NEEDS_ZONES: RefusalText = refusalWords(
   'Connecting a domain by its nameservers is not available on this platform ' +
-  'yet. domain_attach still serves a name below a domain, such as its www, ' +
-  'for an owner who adds its records.'
+    'yet. ',
+  commandRef('domain_attach'),
+  ' still serves a name below a domain, such as its www, ' +
+    'for an owner who adds its records.',
+)
 
 let tenantOf = (env: Env): Tenant | undefined =>
   env.CF_TENANT_UNIT && env.CF_TENANT_TOKEN

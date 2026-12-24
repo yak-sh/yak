@@ -3,6 +3,7 @@
 // the bucket holds actual bytes. Connector wording and access live with the
 // app_files tests in mcp_deploy_test.ts and files_read_test.ts.
 import { clock, test, until } from '@yaks/testing'
+import { commandRef } from '@yaks/tools/errors'
 import { assert, assertEquals, assertRejects, assertThrows } from '@std/assert'
 import { gathered, type Objects } from '@yaks/blob'
 import { guard } from '@yaks/graph/guard'
@@ -778,13 +779,13 @@ test('a release takes the draft named, else the conversation’s own, else the p
     mine('ben', BEN, null),
     mine('old', null, null),
   ]
-  let retry = (id: string) => `name draft ${id}`
+  let retry = (id: string) => commandRef('app_deploy', { draft: id })
   assertEquals(releasing(APPROW, drafts, ONE, retry)?.eid, 'one')
   assertEquals(releasing(APPROW, drafts, ONE, retry, 'ben')?.eid, 'ben')
   assertThrows(
     () => releasing(APPROW, drafts, TWO, retry),
     Error,
-    'name draft old',
+    commandRef('app_deploy', { draft: 'old' }).text,
   )
   assertEquals(releasing(APPROW, drafts.slice(0, 2), TWO, retry)?.eid, 'one')
   assertEquals(releasing(APPROW, [drafts[1]], TWO, retry), null)

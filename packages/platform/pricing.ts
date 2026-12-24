@@ -4,6 +4,7 @@
 // ready to take money. A price is the offer's, stored on `published`
 // (@yaks/platform/price), so a new one reaches new buyers only.
 import { type Interval, INTERVALS, type Price } from './price.ts'
+import { commandRef, refusalWords } from '@yaks/tools/errors'
 import { type Host, url } from './host.ts'
 import type { Space } from './directory-types.ts'
 import { refusedSell, selling } from './sell.ts'
@@ -75,16 +76,19 @@ export let refusedPrice = (
       ? `${name} to finish setting up the account it connected`
       : '',
   ].filter(Boolean)
-  let sell = `space_sell(space: '${space.slug}')`
+  let sell = commandRef('space_sell', { space: space.slug })
   return refuse(
     plan ? 'limit' : 'conflict',
-    `${space.slug} cannot charge for an app yet: it needs ` +
-      `${lacks.join(' and ')}. ` +
-      (stands == 'none'
-        ? `${sell} connects one${plan ? ' once it has the plan' : ''}. `
+    refusalWords(
+      `${space.slug} cannot charge for an app yet: it needs ${
+        lacks.join(' and ')
+      }. `,
+      ...(stands == 'none'
+        ? [sell, ` connects one${plan ? ' once it has the plan' : ''}. `]
         : stands == 'setup'
-        ? `${sell} answers a fresh link to finish. `
-        : '') +
+        ? [sell, ' answers a fresh link to finish. ']
+        : []),
       'free: true publishes it without a price.',
+    ),
   )
 }

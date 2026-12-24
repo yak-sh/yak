@@ -15,6 +15,7 @@ import {
   meta,
   reviewed,
   seed,
+  suggested,
   txt,
   unique,
   vocabFile,
@@ -76,12 +77,10 @@ test('deploying a closed draft names its replacement and keeps it open for retry
   assertStringIncludes(replaced.message, `The current draft is ${draft}`)
   let live = await k.at(`${space}.yaks.app`, '/notes/')
   assertStringIncludes(await live.text(), '<h1>First</h1>')
-  let retry = replaced.message.split('\n').find((line) =>
-    line.startsWith('app_deploy ')
-  )!
+
   let deployed = await agent.answer(
     'app_deploy',
-    JSON.parse(retry.slice('app_deploy '.length)),
+    suggested(replaced.message.split('To release it, call:')[1], 'app_deploy'),
   )
   assertEquals(deployed.value?.version, 2)
   assertEquals(deployed.value?.draft, draft)

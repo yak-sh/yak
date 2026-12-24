@@ -1941,3 +1941,19 @@ let unTimed = (rows: Bundle[], driven: boolean): Bundle[] => {
     !stalls.includes(row) && !cited.has(row.entity.eid)
   )
 }
+
+/** The flat arguments of a call as a refusal suggests it over MCP:
+ * `app_files(space: "ada", op: "list")`. */
+export let suggested = (
+  message: string,
+  tool: string,
+): Record<string, unknown> => {
+  let at = message.indexOf(`${tool}(`)
+  if (at < 0) throw new Error(`no ${tool} call in: ${message}`)
+  let args = /^(?:\w+: (?:"(?:[^"\\]|\\.)*"|[^",)]+)(?:, )?)*/
+    .exec(message.slice(at + tool.length + 1))![0]
+  return Object.fromEntries(
+    [...args.matchAll(/(\w+): ("(?:[^"\\]|\\.)*"|[^",)]+)/g)]
+      .map(([, name, value]) => [name, JSON.parse(value)]),
+  )
+}

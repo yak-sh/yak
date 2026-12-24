@@ -1,12 +1,12 @@
 import { equal, test, throws } from '@yaks/testing'
+import { commandRef } from '@yaks/tools/errors'
 import { deployDraftRefusal, memberRelease } from './draft-choice.ts'
 
 let app: { slug: string; version: number | null } = {
   slug: 'notes',
   version: 1,
 }
-let retry = (draft: string) =>
-  'app_deploy ' + JSON.stringify({ app: 'notes', draft })
+let retry = (draft: string) => commandRef('app_deploy', { app: 'notes', draft })
 // What a deploy naming `asked` is told, given the app's open drafts and the
 // version that released `asked`, if one did.
 let refused = (
@@ -52,12 +52,12 @@ test('a deploy naming the draft the live version released says its change is liv
 test('a deploy naming a closed draft names its replacement and the call that releases it', () => {
   equal(
     refused('d1', ['d2'], 1)[1],
-    'The current draft is d2. To release it, call:\n' + retry('d2'),
+    'The current draft is d2. To release it, call:\n' + retry('d2').text,
   )
   equal(
     refused('d1', ['d2', 'd3'], 1)[1],
     'Choose which open draft to release and send its call:\n' +
-      `${retry('d2')}\n${retry('d3')}`,
+      `${retry('d2').text}\n${retry('d3').text}`,
   )
 })
 

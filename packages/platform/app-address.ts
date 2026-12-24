@@ -1,5 +1,6 @@
 // Who an app is open to, and the address it takes in its space.
 import type { Bundle } from '@yaks/graph'
+import { commandRef, refusalWords } from '@yaks/tools/errors'
 import { refuse, text } from '@yaks/tools/arguments'
 import type { CallError } from '@yaks/tools/errors'
 import type { Trash } from './app-trash-tools.ts'
@@ -51,14 +52,26 @@ let vacancy = (work: Addressing, space: Space, slug: string) =>
 // What a caller asking for an address an app holds is answered: that app,
 // and where to build instead. Nothing was made, and the app stays.
 let occupied = (work: Addressing, space: Space, app: App, free: string) =>
-  `app ${app.slug} exists in ${space.slug}: ${app.title} (${app.eid}), ` +
-  `${appUrl(space, app, work.site)}. Nothing was made or changed. Build at ` +
-  `${free}, which is free; an app is never deleted, moved or replaced to ` +
-  `take its slug. To change ${app.slug}, ` +
-  (app.installed
-    ? `use app_update(app: '${app.slug}') to take its publisher's release, `
-    : '') +
-  `write files with app_files and release them with app_deploy(app: '${app.slug}').`
+  refusalWords(
+    `app ${app.slug} exists in ${space.slug}: ${app.title} (${app.eid}), ` +
+      `${
+        appUrl(space, app, work.site)
+      }. Nothing was made or changed. Build at ` +
+      `${free}, which is free; an app is never deleted, moved or replaced to ` +
+      `take its slug. To change ${app.slug}, `,
+    ...(app.installed
+      ? [
+        'use ',
+        commandRef('app_update', { app: app.slug }),
+        " to take its publisher's release, ",
+      ]
+      : []),
+    'write files with ',
+    commandRef('app_files'),
+    ' and release them with ',
+    commandRef('app_deploy', { app: app.slug }),
+    '.',
+  )
 
 export let occupiedAt = async (
   work: Addressing,

@@ -8,6 +8,7 @@ import {
   type Pack,
   type Packing,
 } from './fingerprint.ts'
+import { commandRef, type RefusalText, refusalWords } from '@yaks/tools/errors'
 import { esc } from './escape.ts'
 import { installFile } from './install-icons.ts'
 import type { LinkRewriter } from './page-links.ts'
@@ -819,7 +820,7 @@ export let unfoundSaid = (
   live: Record<string, string>,
   siblings: (readonly [string, Record<string, string>])[],
   draft?: string,
-): string => {
+): RefusalText => {
   let lines = missing.slice(0, 20).map((m) => {
     let elsewhere = siblings.filter(([, files]) =>
       Object.hasOwn(files, m.missing)
@@ -841,12 +842,12 @@ export let unfoundSaid = (
       `no ${m.missing} in the release candidate. ${serving} ${other}`
   })
   if (missing.length > 20) lines.push(`and ${missing.length - 20} more`)
-  let into = draft ? ` (draft: '${draft}')` : ''
-  return 'nothing went live: this release is missing files its pages ' +
-    `load:\n${
-      lines.join('\n')
-    }\nWrite each one with app_files${into}, or change ` +
-    'the reference, then app_deploy again.'
+  return refusalWords(
+    'nothing went live: this release is missing files its pages ' +
+      `load:\n${lines.join('\n')}\nWrite each one with `,
+    commandRef('app_files', draft ? { draft } : undefined),
+    ', or change the reference, then deploy again.',
+  )
 }
 
 let TAG = /<(img|audio|video|source|link|script)\b([^>]*)>/gi

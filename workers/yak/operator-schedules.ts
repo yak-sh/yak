@@ -267,7 +267,7 @@ export let wakeTools = (store: Store, steers: Steers): Tool[] => [
 // rows (an outside API, a listing it builds), so nothing commits to tell it
 // of a change, and it is never polled instead.
 export let UNSUBSCRIBABLE = (name: string) =>
-  `${name} is not subscribable: its answer is not a store query's rows, so no commit tells you it changed, and it is never re-asked on a clock. Subscribe to a tool whose description says Subscribable, or to graph_query over what it reads`
+  `${name} is not subscribable: its answer is not a store query's rows, so no commit tells you it changed, and it is never re-asked on a clock. Subscribe to a tool whose description says Subscribable, or to a query over what it reads`
 
 // What a subscription watches: a query as given, or the one a reading tool
 // declares for its arguments (session Tool `watch`).

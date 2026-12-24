@@ -3,6 +3,7 @@
 // (operator-channels.ts `keepFile`). That digest is its attachment id: what
 // the conversation calls it, and what library_add and sandbox_write read it by.
 import { artifactBytes, type Blobs, prefixed } from '@yaks/blob'
+import { commandRef, refusalWords } from '@yaks/tools/errors'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { r2Objects } from '@yaks/platform/bucket'
@@ -70,11 +71,14 @@ let present = <T>(space: Space, id: string, value: T | null): T => {
   if (value == null) {
     throw refuse(
       'missing',
-      `${space.slug} keeps no attachment ${id}. Use the attachment id from ` +
-        'the conversation or list your attachments in this space and use ' +
-        `their attachment.artifact values.\ngraph_query ${
-          JSON.stringify({ space: space.slug, self: true, q: '.attachment&*' })
-        }`,
+      refusalWords(
+        `${space.slug} keeps no attachment ${id}. Use the attachment id from the conversation or list your attachments in this space and use their attachment.artifact values.\n`,
+        commandRef('graph_query', {
+          space: space.slug,
+          self: true,
+          q: '.attachment&*',
+        }),
+      ),
     )
   }
   return value

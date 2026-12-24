@@ -4,7 +4,12 @@
 // app's store, an evaluator). app_test and every deploy run the same suite.
 import type { OnFail } from './directory-types.ts'
 import { refuse } from '@yaks/tools/arguments'
-import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
+import {
+  CallError,
+  commandRef,
+  type RefusalText,
+  refusalWords,
+} from '@yaks/tools/errors'
 import { past } from '@yaks/benchmark/ratchet'
 import { own } from './versions.ts'
 
@@ -314,12 +319,14 @@ export let failedSaid = ({ tests, failed }: Pick<Run, 'tests' | 'failed'>) => {
 }
 
 /** The refusal of a release whose tests gate it and failed. */
-export let gateSaid = (version: number, run: Run): string =>
-  `v${version} was not released: its tests failed, and this app's tests ` +
-  'gate its deploys (app_set tests: gate). The draft is unchanged.\n' +
-  ranSaid(run) + '\nFix the code or the tests and app_deploy again; ' +
-  'app_deploy skip_gate: true releases it without waiting on them, for a ' +
-  'hotfix.'
+export let gateSaid = (version: number, run: Run): RefusalText =>
+  refusalWords(
+    `v${version} was not released: its tests failed, and this app's tests ` +
+      'gate its deploys (its tests setting is gate). The draft is unchanged.\n' +
+      ranSaid(run) + '\nFix the code or the tests and deploy again; ',
+    commandRef('app_deploy', { skip_gate: true }),
+    ' releases it without waiting on them, for a hotfix.',
+  )
 
 /** A test past its best, as an app error says it. */
 export let slowerSaid = (

@@ -32,8 +32,8 @@ chores.apply([{
 }])
 
 let argsOf = (said: string) =>
-  [...said.matchAll(/graph_query (\{"q":"[^"]+"\})/g)]
-    .map(([, json]) => JSON.parse(json).q as string)
+  [...said.matchAll(/graph_query\(q: ("(?:[^"\\]|\\.)*")\)/g)]
+    .map(([, json]) => JSON.parse(json) as string)
 
 // A store answers words and `.near` from its indexes; the vocabulary check
 // compiles them too, so it confirms the word the store refused beside them.
@@ -50,7 +50,7 @@ test('a line of words and .near over known words is readable', () => {
 })
 
 test('an app-only query suggests a bounded read of the same app', async () => {
-  let [retry] = argsOf(unasked('chores'))
+  let [retry] = argsOf(unasked('chores').text)
   let selection = scope(retry)
   assertEquals(selection.said, 'chores')
   assertEquals(

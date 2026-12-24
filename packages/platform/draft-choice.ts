@@ -2,7 +2,12 @@ import { derivedEid } from '@yaks/graph/identity'
 import { relative } from '@yaks/ui/relative'
 import { type Clock, system } from '@yaks/fp'
 import { hexOf, SHORT } from '@yaks/id'
-import { CallError } from '@yaks/tools/errors'
+import {
+  CallError,
+  commandRef,
+  type RefusalText,
+  refusalWords,
+} from '@yaks/tools/errors'
 import type { Version } from './versions.ts'
 
 /** An open draft, including a legacy draft still named by the app row. */
@@ -146,7 +151,7 @@ let pick = <D extends AppDraft>(
   return mine.length == 1 ? mine[0] : open.length == 1 ? open[0] : undefined
 }
 
-type Retry = (draft: string) => string
+type Retry = (draft: string) => RefusalText
 
 /** What an editor can choose, with a call naming each draft. */
 export let draftOptions = (
@@ -154,8 +159,8 @@ export let draftOptions = (
   retry: Retry,
   now: number,
   authors?: ReadonlyMap<string, string>,
-) =>
-  drafts.map(({ draft, writes, own }) => {
+): RefusalText =>
+  refusalWords(...drafts.flatMap(({ draft, writes, own }, i) => {
     let first = writes?.reduce<string | null>(
       (at, w) => w.at && (!at || w.at < at) ? w.at : at,
       null,
@@ -170,20 +175,28 @@ export let draftOptions = (
     let changed = writes &&
       (draftWords(writes).join(', ') || 'no files changed')
     return [
-      `- ${draft.eid} · ${age} · ${author} · ${base}` +
+      (i ? '\n' : '') + `- ${draft.eid} · ${age} · ${author} · ${base}` +
       (own ? ' · yours' : '') +
       (draft.behind ? ' · left behind by a release' : '') +
-      (changed ? ` · ${changed}` : ''),
+      (changed ? ` · ${changed}` : '') + '\n',
       retry(draft.eid),
-    ].join('\n')
-  }).join('\n')
+    ]
+  }))
 
-export let WRITE_DRAFT = 'An app_files write without draft opens a new draft.'
+export let WRITE_DRAFT: RefusalText = refusalWords(
+  'An ',
+  commandRef('app_files'),
+  ' write without draft opens a new draft.',
+)
 
 /** How a change after a release reaches the app: a new draft. */
-let REDRAFT = 'To change the app again, write the change with app_files ' +
-  'first, without draft: its answer names the new draft, and app_deploy ' +
-  'with that id releases it.'
+let REDRAFT = refusalWords(
+  'To change the app again, write the change with ',
+  commandRef('app_files'),
+  ' first, without draft: its answer names the new draft, and ',
+  commandRef('app_deploy'),
+  ' with that id releases it.',
+)
 
 /** Recovery when a named draft has closed. Older releases may lack its id. */
 let closed = (
@@ -212,14 +225,15 @@ type App = { slug: string; version: number | null }
  *
  * ```ts
  * import { assertStringIncludes } from '@std/assert'
+ * import { commandRef } from '@yaks/tools/errors'
  * import { deployDraftRefusal } from '@yaks/platform/draft-choice'
  * let app = { slug: 'site', version: 10 }
  * let old = { eid: 'd2', at: null, behind: true as const }
- * let retry = (draft: string) => 'app_deploy ' + JSON.stringify({ app: app.slug, draft })
+ * let retry = (draft: string) => commandRef('app_deploy', { app: app.slug, draft })
  * let { message } = deployDraftRefusal(app, 'd1', [old], 10, retry)
  * assertStringIncludes(message, 'A release closes its draft')
  * assertStringIncludes(message, 'write the change with app_files first')
- * assertStringIncludes(message, retry(old.eid))
+ * assertStringIncludes(message, retry(old.eid).text)
  * ```
  */
 export let deployDraftRefusal = (
@@ -240,17 +254,28 @@ export let deployDraftRefusal = (
     )
   }
   let open = current(drafts)
-  let calls = (ds: Draft[]) => ds.map((d) => retry(d.eid)).join('\n')
+  let calls = (ds: Draft[]) =>
+    refusalWords(...ds.flatMap((d, i) => [i ? '\n' : '', retry(d.eid)]))
   let next = open.length == 1
-    ? `The current draft is ${open[0].eid}. To release it, call:\n${
-      calls(open)
-    }`
+    ? refusalWords(
+      `The current draft is ${open[0].eid}. To release it, call:\n`,
+      calls(open),
+    )
     : open.length
-    ? `Choose which open draft to release and send its call:\n${calls(open)}`
+    ? refusalWords(
+      'Choose which open draft to release and send its call:\n',
+      calls(open),
+    )
     : drafts.length
-    ? `${REDRAFT} Drafts a release left behind stay open. To release one, ` +
-      `send its call:\n${calls(drafts)}`
-    : `There are no open drafts, so nothing waits to release. ${REDRAFT}`
+    ? refusalWords(
+      REDRAFT,
+      ' Drafts a release left behind stay open. To release one, send its call:\n',
+      calls(drafts),
+    )
+    : refusalWords(
+      'There are no open drafts, so nothing waits to release. ',
+      REDRAFT,
+    )
   return new CallError(
     'missing',
     closed(app.slug, asked, app.version, released),
@@ -259,29 +284,49 @@ export let deployDraftRefusal = (
 }
 
 /** Recovery for a requested live preview before the first release. */
-export let firstPreview = (app: string, drafts: Draft[] | null): string =>
-  `${app} has no release yet. ` +
-  (drafts == null
-    ? 'An editor can preview its draft with app_preview and released: false.'
-    : drafts.length
-    ? `Preview ${
-      drafts.length == 1 ? 'the private draft' : 'a private draft'
-    } with app_preview. Use released: false and set draft to ` +
-      drafts.map((d) => `'${d.eid}'`).join(' or ') +
-      '. Call app_deploy with that draft when it is ready for its first release.'
-    : 'Use app_files to write a draft, then call app_preview with released: false.')
+export let firstPreview = (app: string, drafts: Draft[] | null): RefusalText =>
+  refusalWords(
+    `${app} has no release yet. `,
+    ...(drafts == null
+      ? [
+        'An editor can preview its draft with ',
+        commandRef('app_preview'),
+        ' and released: false.',
+      ]
+      : drafts.length
+      ? [
+        `Preview ${
+          drafts.length == 1 ? 'the private draft' : 'a private draft'
+        } with `,
+        commandRef('app_preview'),
+        '. Use released: false and set draft to ' + drafts.map((d) =>
+          `'${d.eid}'`
+        ).join(' or ') + '. Call ',
+        commandRef('app_deploy'),
+        ' with that draft when it is ready for its first release.',
+      ]
+      : [
+        'Use ',
+        commandRef('app_files'),
+        ' to write a draft, then call ',
+        commandRef('app_preview'),
+        ' with released: false.',
+      ]),
+  )
 
 /** How to recover an app in the trash that still holds open drafts. */
 export let restoreDrafts = (
   space: string,
   app: App & { eid: string },
   ids: string[],
-) =>
-  `${space}/${app.slug} is in the trash${
-    app.version ? '' : ' and has no live version'
-  }. It still has open drafts ${ids.join(', ')}. ` +
-  'An editor can restore it with this call.\n' +
-  `app_restore ${JSON.stringify({ space, app: app.eid })}`
+): RefusalText =>
+  refusalWords(
+    `${space}/${app.slug} is in the trash${
+      app.version ? '' : ' and has no live version'
+    }. It still has open drafts ${ids.join(', ')}. ` +
+      'An editor can restore it with this call.\n',
+    commandRef('app_restore', { space, app: app.eid }),
+  )
 
 type History<A> = {
   draftRelease: (app: A, draft: string) => Promise<number | null>
@@ -295,9 +340,9 @@ export let toolDraft = (
   retry: Retry,
   asked?: string | null,
   clock: Clock = system,
-  hint = 'Choose a draft by calling:',
+  hint: string | RefusalText = 'Choose a draft by calling:',
   owns?: (draft: AppDraft) => boolean,
-  live?: { onAmbiguity?: boolean; latestOwn?: boolean; retry: string },
+  live?: { onAmbiguity?: boolean; latestOwn?: boolean; retry: RefusalText },
 ) =>
 async <A extends App, D extends AppDraft>(
   history: History<A>,
@@ -341,12 +386,20 @@ async <A extends App, D extends AppDraft>(
   ])
   let replacement = released != null && pick(drafts, undefined, owns)
   let choices = options.length
-    ? (replacement ? `Current draft: ${replacement.eid}.\n` : '') +
-      `${hint}\n${draftOptions(options, retry, clock.now(), authors)}`
-    : 'There are no open drafts. Omit draft to read live files with app_files. ' +
-      WRITE_DRAFT
+    ? refusalWords(
+      replacement ? `Current draft: ${replacement.eid}.\n` : '',
+      hint,
+      '\n',
+      draftOptions(options, retry, clock.now(), authors),
+    )
+    : refusalWords(
+      'There are no open drafts. Omit draft to read live files with ',
+      commandRef('app_files'),
+      '. ',
+      WRITE_DRAFT,
+    )
   let next = app.version && live?.retry
-    ? `${choices}\nTo see the current release, send:\n${live.retry}`
+    ? refusalWords(choices, '\nTo see the current release, send:\n', live.retry)
     : choices
   if (asked) {
     throw new CallError(

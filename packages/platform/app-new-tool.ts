@@ -1,4 +1,5 @@
 import { fresh, titled } from './address-arguments.ts'
+import { commandRef } from '@yaks/tools/errors'
 import { access, occupiedAt, taking, told } from './app-address.ts'
 import { born, paused } from './app-birth.ts'
 import { appStarter } from './app-starter.ts'
@@ -114,9 +115,12 @@ export let made = async (
     host.clock,
     toolDraft(
       (draft) =>
-        `app_files ${
-          JSON.stringify({ space: space.slug, app: s, op: 'list', draft })
-        }`,
+        commandRef('app_files', {
+          space: space.slug,
+          app: s,
+          op: 'list',
+          draft,
+        }),
       null,
       making.clock,
     ),

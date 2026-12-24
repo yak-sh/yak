@@ -11,7 +11,12 @@ import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
 import { line } from '@yaks/query'
 import { refuse } from '@yaks/tools/arguments'
-import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
+import {
+  CallError,
+  commandRef,
+  type RefusalText,
+  refusalWords,
+} from '@yaks/tools/errors'
 import { saying } from '@yaks/tools/value'
 import { comp } from './connection-reads.ts'
 import type { Directory } from './directory.ts'
@@ -133,13 +138,13 @@ let signInAdvice = async (
     : `Ask an owner to open Connections (${page}) and save the site’s sign-in details.`
   let [one] = shown
   let retry = shown.length == 1
-    ? `browser_start ${
-      JSON.stringify({ space: space.slug, connection: one.eid })
-    }`
-    : `browser_connections ${
-      JSON.stringify({ space: space.slug })
-    } and pass the returned connection and the same space to browser_start`
-  return `${directions} Then call ${retry}.`
+    ? commandRef('browser_start', { space: space.slug, connection: one.eid })
+    : refusalWords(
+      commandRef('browser_connections', { space: space.slug }),
+      ' and pass the returned connection and the same space to ',
+      commandRef('browser_start'),
+    )
+  return refusalWords(`${directions} Then call `, retry, '.')
 }
 
 let browserOn = async ({ space: enter, browsers: host }: Lent, args: Comp) => {
@@ -211,33 +216,48 @@ let recovery = (
   extension?: string,
 ) => {
   let target = { space: space.slug, connection }
-  let status = `browser_act ${
-    JSON.stringify({ ...target, run, action: { kind: 'status' } })
-  }`
-  let start = `browser_start ${
-    JSON.stringify(
-      extension
-        ? { space: space.slug, extension }
-        : { ...target, ...restore ? { restore } : {} },
-    )
-  }`
+  let status = commandRef('browser_act', {
+    ...target,
+    run,
+    action: { kind: 'status' },
+  })
+  let start = commandRef(
+    'browser_start',
+    extension
+      ? { space: space.slug, extension }
+      : { ...target, ...restore ? { restore } : {} },
+  )
   let connections = manageAt(space.slug, 'connections', site)
   let operator = url(site, chatPath(space.slug))
   return {
-    connection: `Ask an owner to open Connections (${connections}?detail=${
-      encodeURIComponent(connection)
-    }), check and save the sign-in details, then retry with ${start}.`,
-    verify:
-      `Ask the person to open the Operator (${operator}), find this run in Connected agents, select Take over, finish signing in or verifying on the site, and select Hand back. Then call ${status} and continue when mode is agent.`,
-    status: `Wait for the browser to be ready, then call ${status}.`,
-    restart:
-      `If you still need the browser, call ${start} and use its new run reference.`,
-  } satisfies Record<BrowserNext, string>
+    connection: refusalWords(
+      `Ask an owner to open Connections (${connections}?detail=${
+        encodeURIComponent(connection)
+      }), check and save the sign-in details, then retry with `,
+      start,
+      '.',
+    ),
+    verify: refusalWords(
+      `Ask the person to open the Operator (${operator}), find this run in Connected agents, select Take over, finish signing in or verifying on the site, and select Hand back. Then call `,
+      status,
+      ' and continue when mode is agent.',
+    ),
+    status: refusalWords(
+      'Wait for the browser to be ready, then call ',
+      status,
+      '.',
+    ),
+    restart: refusalWords(
+      'If you still need the browser, call ',
+      start,
+      ' and use its new run reference.',
+    ),
+  } satisfies Record<BrowserNext, RefusalText>
 }
 
 let valid = async (
   work: Promise<BrowserAnswer>,
-  advice: Record<BrowserNext, string>,
+  advice: Record<BrowserNext, RefusalText>,
 ) => {
   let { value, refusal, next } = await work
   if (value) return value
@@ -277,7 +297,7 @@ export let runs = (_host: unknown, { reach }: { reach: Lent }): Runs => ({
       connections.length
         ? connections.map(({ site, connection }) => `${site} · ${connection}`)
           .join('\n')
-        : await signInAdvice(reach, space),
+        : refusalWords(await signInAdvice(reach, space)).text,
       { ...connections[0], connections },
     )
   },
@@ -326,7 +346,7 @@ export let runs = (_host: unknown, { reach }: { reach: Lent }): Runs => ({
     await host.watched(lease)
     return saying(
       run.mode == 'challenge'
-        ? `Waiting for sign-in or verification. ${advice.verify}`
+        ? `Waiting for sign-in or verification. ${advice.verify.text}`
         : login.row
         ? 'Browser opened and signed in.'
         : 'Browser opened with the extension loaded. Open its side panel with browser_act {kind:"extension"}.',
@@ -374,11 +394,11 @@ export let runs = (_host: unknown, { reach }: { reach: Lent }): Runs => ({
     let text = kept
       ? `Downloaded ${kept.name} (${kept.type}, ${kept.size} bytes) as attachment ${kept.attachment}. library_add, sandbox_write and an app command taking a file read it by that id.`
       : state.mode == 'challenge'
-      ? `Waiting for sign-in or verification. ${advice.verify}`
+      ? `Waiting for sign-in or verification. ${advice.verify.text}`
       : state.mode == 'person'
-      ? `Under human control. ${advice.status}`
+      ? `Under human control. ${advice.status.text}`
       : state.mode == 'signing-in'
-      ? `Signing in. ${advice.status}`
+      ? `Signing in. ${advice.status.text}`
       : typeof state.text == 'string' && state.text
       ? state.text
       : `Browser: ${state.mode}.`

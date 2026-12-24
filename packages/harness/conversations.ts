@@ -4,6 +4,8 @@ import type { Actor, Bundle, Comp, Graph } from '@yaks/graph'
 import { type Built, joined, line, sub } from '@yaks/query'
 import { argsOf, who } from '@yaks/graph/call'
 import { Refused } from '@yaks/graph/errors'
+import { refuse } from '@yaks/tools/arguments'
+import { commandRef, refusalWords } from '@yaks/tools/errors'
 import type { Runs } from '@yaks/graph/tools'
 import type { Host } from '@yaks/host'
 import { owed } from '@yaks/persona'
@@ -109,15 +111,23 @@ let sessionAt = async (
     line`.entity.eid=${id} ${sub(conversation(owner, project, theirs))}`,
   )
   if (!s) {
-    throw new Refused(NOT_FOUND)
+    throw notFound()
   }
   return s
 }
 // A conversation this owner has none of in this project, and where to find
 // the ones there are.
-let NOT_FOUND = 'Conversation not found for this owner and project — ' +
-  'conversation_recent lists the ones there are, by session id, and ' +
-  'conversation_start begins one'
+let notFound = () =>
+  refuse(
+    'missing',
+    refusalWords(
+      'Conversation not found for this owner and project — ',
+      commandRef('conversation_recent'),
+      ' lists the ones there are, by session id, and ',
+      commandRef('conversation_start'),
+      ' begins one',
+    ),
+  )
 
 // What a read may open: a conversation, a task, or a line of either, which
 // reads as the conversation it is in.
@@ -504,7 +514,7 @@ export let conversations = (host: Conversing = {}): Runs => {
       let p = (await projectOf(g, args)).entity.eid
       let row = await openAt(g, args)
       if (!row || !await reads(g, row, owner, p)) {
-        throw new Refused(NOT_FOUND)
+        throw notFound()
       }
       if (row.task && args.lines !== true) {
         let { entries, ...history } = await taskHistory(g, row)

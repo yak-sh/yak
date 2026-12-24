@@ -14,7 +14,12 @@ import {
 import { projection } from '@yaks/graph/read'
 import { compile, type Extension, lit, Unsupported } from '@yaks/sql'
 import { Unknown, type Vocab } from '@yaks/vocab'
-import { CallError } from '@yaks/tools/errors'
+import {
+  CallError,
+  commandRef,
+  type RefusalText,
+  refusalWords,
+} from '@yaks/tools/errors'
 import { refuse } from '@yaks/tools/arguments'
 import type { Bundle } from '@yaks/graph'
 import type { Refusal } from '@yaks/api'
@@ -110,7 +115,7 @@ export let confirmedRefusal = (
   }
 }
 
-let queryCall = (q: string) => `graph_query ${JSON.stringify({ q })}`
+let queryCall = (q: string) => commandRef('graph_query', { q })
 
 /** Recover the first page of an oversized tool read without changing its
  * selection. If a single row is too wide, return IDs for the same query. */
@@ -161,7 +166,7 @@ export let firstQueryPage = async (
         let rows = await read(query(size, compact))
         let last = rows.at(-1)?.entity.eid
         let next = last && rows.length == size
-          ? ` Continue with ${queryCall(query(size, compact, last))}.`
+          ? ` Continue with ${queryCall(query(size, compact, last)).text}.`
           : ''
         return {
           rows,
@@ -176,7 +181,11 @@ export let firstQueryPage = async (
           throw new CallError(
             'Refused',
             budget.message,
-            `Read fewer fields, for example ${queryCall(query(1, true))}.`,
+            refusalWords(
+              'Read fewer fields, for example ',
+              queryCall(query(1, true)),
+              '.',
+            ),
           )
         }
         if (size == 1) compact = true
@@ -190,6 +199,9 @@ export let firstQueryPage = async (
 
 // The app selector only names the store. Start with a bounded sample of its
 // own rows, even when it has no declared components yet.
-export let unasked = (said: string): string =>
-  `'.in=${said}' chooses the app. Read its first page with ` +
-  `${queryCall(`.in=${said}&.limit=5`)}.`
+export let unasked = (said: string): RefusalText =>
+  refusalWords(
+    `'.in=${said}' chooses the app. Read its first page with `,
+    queryCall(`.in=${said}&.limit=5`),
+    '.',
+  )

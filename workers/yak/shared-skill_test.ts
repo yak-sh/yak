@@ -176,7 +176,7 @@ test('a published skill is installable only once yaks.app has reviewed it', asyn
     taker,
     'app_published',
     { name: 'pitch-cop' },
-    'app_published {"name":"pitch-copy"}',
+    'app_published(name: "pitch-copy")',
   )
   let letter = (await letterTo(replyTo(env)))!
   assertStringIncludes(letter.body, 'An agent reviewed it: approve.')

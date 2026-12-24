@@ -29,7 +29,7 @@ export let naming = async (g: Graph): Promise<string> => {
   let some = [...roots].slice(0, 5).map(([root, eid]) => `${eid} (${root})`)
   return "workspace takes a workspace entity's eid" +
     (some.length ? `, such as ${some.join(', ')}` : '; this graph has none') +
-    ". graph_query '.workspace.root=<directory>' finds the one at a directory"
+    ". The query '.workspace.root=<directory>' finds the one at a directory"
 }
 
 /** The refusal for a call left to a default sandbox the host does not lend. */

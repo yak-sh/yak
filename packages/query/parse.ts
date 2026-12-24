@@ -679,7 +679,7 @@ export let parseDot = (
       throw new SyntaxIssue(
         'A semicolon separates the bundles of a batch: write a space after ' +
           'it and open each bundle with a clause, as in ' +
-          '$t .task; .comment.target=$t. A query and graph_query answer a ' +
+          '$t .task; .comment.target=$t. A query answers a ' +
           'batch; a subscription or a saved query is one bundle.',
       )
     }

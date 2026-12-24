@@ -2,7 +2,7 @@
 // lends the runner, which gives them a private branch of the app's store.
 import type { Comp } from '@yaks/graph'
 import { refuse } from '@yaks/tools/arguments'
-import { CallError } from '@yaks/tools/errors'
+import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import { clock } from '@yaks/workerd/timing'
 import { ranSaid, testPaths } from './app-tests.ts'
 import type { Answer, AppWork } from './app-tools.ts'
@@ -42,18 +42,18 @@ export let tested = async (
   let suite = testPaths(paths, asked)
   let missing = asked?.filter((path) => !suite.includes(path))
   let list = () =>
-    `app_files ${
-      JSON.stringify({
-        space: space.slug,
-        app: app.slug,
-        op: 'list',
-        draft: draft.of?.eid ?? NEW,
-      })
-    }`
+    commandRef('app_files', {
+      space: space.slug,
+      app: app.slug,
+      op: 'list',
+      draft: draft.of?.eid ?? NEW,
+    })
   let empty = () =>
-    'The selected files contain no app tests. ' +
-    `List the app files with ${list()}. Tests kept only in a source ` +
-    'repository run there, not here.'
+    refusalWords(
+      'The selected files contain no app tests. List the app files with ',
+      list(),
+      '. Tests kept only in a source repository run there, not here.',
+    )
   if (missing?.length) {
     let available = testPaths(paths)
     let [shown, more] = [available.slice(0, 12), available.length - 12]
@@ -61,15 +61,17 @@ export let tested = async (
       'missing',
       `No test file at ${missing.join(', ')}`,
       available.length
-        ? `Available test paths: ${shown.join(', ')}${
-          more > 0 ? ` (and ${more} more; list with ${list()})` : ''
-        }. Omit paths to run them all, or pass only the files you want.`
+        ? refusalWords(
+          `Available test paths: ${shown.join(', ')}`,
+          ...(more > 0 ? [` (and ${more} more; list with `, list(), ')'] : []),
+          '. Omit paths to run them all, or pass only the files you want.',
+        )
         : empty(),
     )
   }
   if (!suite.length) {
     return {
-      text: `No tests ran. ${empty()}`,
+      text: `No tests ran. ${empty().text}`,
       value: { tests: [], passed: 0, failed: 0 },
       space,
     }

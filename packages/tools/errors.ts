@@ -22,6 +22,10 @@ export let commandRef = (
   name: string,
   args?: Record<string, unknown>,
 ): RefusalText => {
+  // An argument left undefined is one the call leaves out.
+  args &&= Object.fromEntries(
+    Object.entries(args).filter(([, value]) => value !== undefined),
+  )
   let text = args === undefined ? name : `${name}(${
     Object.entries(args).map(
       ([key, value]) => `${key}: ${JSON.stringify(value)}`,

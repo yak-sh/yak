@@ -215,7 +215,7 @@ test('a release missing a file says where else the file is', () => {
     version: number | null,
     live: Record<string, string>,
     siblings: [string, Record<string, string>][],
-  ) => unfoundSaid([queue], version, live, siblings, 'd1').split('\n')[1]
+  ) => unfoundSaid([queue], version, live, siblings, 'd1').text.split('\n')[1]
   let held = { 'admin/queue.js': 'sha' }
   let lacks = 'admin/admin.js imports ./queue.js, and there is no ' +
     'admin/queue.js in the release candidate.'
@@ -236,7 +236,7 @@ test('a release missing a file says where else the file is', () => {
     `${lacks} There is no live release. Absent from every other open draft.`,
   )
   let many = Array.from({ length: 22 }, (_, i) => ({ ...queue, ref: `${i}` }))
-  let lines = unfoundSaid(many, 1, {}, [], 'd1').split('\n')
+  let lines = unfoundSaid(many, 1, {}, [], 'd1').text.split('\n')
   equal(
     lines[0],
     'nothing went live: this release is missing files its pages load:',
@@ -244,8 +244,8 @@ test('a release missing a file says where else the file is', () => {
   equal(lines.at(-2), 'and 2 more')
   equal(
     lines.at(-1),
-    "Write each one with app_files (draft: 'd1'), or change the reference, " +
-      'then app_deploy again.',
+    'Write each one with app_files(draft: "d1"), or change the reference, ' +
+      'then deploy again.',
   )
 })
 

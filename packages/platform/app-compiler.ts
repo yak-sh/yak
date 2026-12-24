@@ -300,9 +300,9 @@ let named = (ask: Ask) =>
     ...ask.pages,
   ].join(', ')
 
-let UNREACHED = "app_deploy could not reach the compiler for this app's " +
+let UNREACHED = "The deploy could not reach the compiler for this app's " +
   'TypeScript and npm imports; the draft remains private and the last ' +
-  'release still serves — app_deploy again'
+  'release still serves — deploy again'
 
 let unsent = (why: string, e: unknown) =>
   new Unsent(`${UNREACHED} (${why}${e instanceof Error ? e.message : e})`)

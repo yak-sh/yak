@@ -293,7 +293,7 @@ test('the Operator and member agents can start a browser with the space’s stor
   )
   assertStringIncludes(
     retry.message,
-    `browser_start {"space":"peterson","connection":"${eid}"}`,
+    `browser_start(space: "peterson", connection: "${eid}")`,
   )
   let verify = await assertRejects(
     () =>
@@ -309,7 +309,7 @@ test('the Operator and member agents can start a browser with the space’s stor
   assertStringIncludes(verify.message, 'select Hand back')
   assertStringIncludes(
     verify.message,
-    `"run":"${run}","action":{"kind":"status"}`,
+    `run: "${run}", action: {"kind":"status"}`,
   )
   equal(await dir.read(line`.browser_login.space=${peterson}`), [])
   for (let { lease, site } of started) {

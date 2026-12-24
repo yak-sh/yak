@@ -89,7 +89,7 @@ test('a break starts one Operator run that fixes the app', async () => {
       'T-999999 names nothing',
     )
     assertStringIncludes(unknown.message, tasks[0].entity.eid)
-    let retry = /Call operator_read with no task using (\{[^}]+\})\./.exec(
+    let retry = /Read again with no task, using (\{[^}]+\})\./.exec(
       unknown.message,
     )
     let recent = JSON.parse(

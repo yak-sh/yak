@@ -1,6 +1,6 @@
 import { receive } from '@yaks/platform/operator-receive'
 import { clock, equal, match, ok, test, throws } from '@yaks/testing'
-import { connector, endpoint, fresh, meta, seed } from './probe.ts'
+import { connector, endpoint, fresh, meta, seed, suggested } from './probe.ts'
 import { evaluate, evaluating, repl } from '../../packages/code-mode/testing.ts'
 import {
   catalog,
@@ -889,11 +889,7 @@ test('source text reads refuse absent, foreign, malformed and non-text attachmen
     equal(out.isError, true)
     ok(JSON.stringify(out).includes(reason), JSON.stringify(out))
     if (reason != 'keeps no attachment') continue
-    let advice = out.content[0].text.split('\n').find((line: string) =>
-      line.startsWith('graph_query ')
-    )
-    ok(advice, out.content[0].text)
-    let listing = JSON.parse(advice.slice('graph_query '.length))
+    let listing = suggested(out.content[0].text, 'graph_query')
     equal(
       listing.space,
       client == agent ? sourceSpace.slug : 'code-mode-person',

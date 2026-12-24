@@ -4,6 +4,7 @@
 // ./plans.ts's; each line ends at the page that describes the plans.
 import type { Ceiling } from './directory-types.ts'
 import { count, dollars } from '@yaks/text/money'
+import { commandRef, type RefusalText, refusalWords } from '@yaks/tools/errors'
 import { size } from '@yaks/fp'
 import type { Host } from './host.ts'
 import { planSettings } from './routes.ts'
@@ -918,23 +919,26 @@ export let tooManySpaces = (
   held: Metered[],
   env: Host = {},
   allowed: number = SPACES,
-): string => {
+): RefusalText => {
   let gets = allowed == 1 ? 'one free space' : `${allowed} free spaces`
   let extra = held.length - allowed + 1
-  return `${
-    allowed == SPACES ? 'one person gets' : 'you get'
-  } ${gets}, and you own ${count(held.length)} ` +
-    `(${held.map((s) => s.slug).join(', ')}) — put ${
-      extra == 1 ? 'one' : extra
-    } on ${planName('plus')} or delete ${
-      extra == 1 ? 'one' : 'them'
-    } (space_delete) to make another. A space on a paid plan does not ` +
-    `count, and neither does a space somebody else invited you into. ` +
-    `To use an existing space, call app_list ${
-      JSON.stringify({ space: held[0].slug })
-    } ` +
-    `and pass space: "${held[0].slug}" to app_new. ` +
-    `Compare paid plans in its settings: ${planSettings(held[0].slug, env)}`
+  return refusalWords(
+    `${
+      allowed == SPACES ? 'one person gets' : 'you get'
+    } ${gets}, and you own ${count(held.length)} ` +
+      `(${held.map((s) => s.slug).join(', ')}) — put ${
+        extra == 1 ? 'one' : extra
+      } on ${planName('plus')} or delete ${extra == 1 ? 'one' : 'them'} (`,
+    commandRef('space_delete'),
+    `) to make another. A space on a paid plan does not ` +
+      `count, and neither does a space somebody else invited you into. `,
+    'To use an existing space, call ',
+    commandRef('app_list', { space: held[0].slug }),
+    ` and pass space: "${held[0].slug}" to `,
+    commandRef('app_new'),
+    '. ' +
+      `Compare paid plans in its settings: ${planSettings(held[0].slug, env)}`,
+  )
 }
 
 export type { Ceiling } from './directory-types.ts'

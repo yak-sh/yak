@@ -1,4 +1,5 @@
 import { mint } from '@yaks/graph'
+import { commandRef } from '@yaks/tools/errors'
 import { equal, match, test } from '@yaks/testing'
 import { line } from '@yaks/query'
 import { testing } from './app-tests-probe.ts'
@@ -63,7 +64,7 @@ test('app_test distinguishes an empty suite from a missing requested file', asyn
       blank: true,
     })
     let list = (draft: string) =>
-      'app_files ' + JSON.stringify({ space, app, op: 'list', draft })
+      commandRef('app_files', { space, app, op: 'list', draft }).text
     let out = await agent.answer('app_test', { space, app })
     match(out.text, /No tests ran/)
     equal(out.text.includes(list('new')), true)
