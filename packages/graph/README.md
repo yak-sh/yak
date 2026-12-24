@@ -908,7 +908,8 @@ transaction.
 The write pipeline separates the work done before anything is written, the
 writes themselves, and the observers that run after the commit. In particular:
 
-- `normalize` can rewrite incoming data.
+- `normalize` can rewrite incoming data. A reference written as the entity it
+  names, `{eid}`, is stored as that eid.
 - `prepare` finishes idempotent external work after admission and minting,
   before opening the transaction. Prepared content can remain after a refusal or
   dry run; graph preconditions still check current data inside the transaction.
@@ -1582,7 +1583,8 @@ equal([row.entity.num, row.doc.title], [1, 'Dune!']) // the store's own number
 `admitSchema(vocab)` adds full JSON Schema checks for properties with
 `validate: true`, required values on affected components, tree constraints, and
 numeric constraints. Register it after any other `beforeWrite` plugins that
-could rewrite checked values.
+could rewrite checked values. A graph composed from a config
+([@yaks/host](../host/README.md)) has it already, last.
 
 `graph.admit(bundles, opts)` checks a value through the ordinary write pipeline
 without retaining it. It normalizes and addresses the submitted patches, checks

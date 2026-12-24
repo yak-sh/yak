@@ -20,7 +20,6 @@ import {
 export let directoryConfigWith = (audit?: Plug): Config => ({
   numbers: true,
   plugins: storePlugins([
-    { use: 'yak/lower', facets: ['graph'] },
     {
       use: '@yaks/kernel',
       facets: ['vocab'],

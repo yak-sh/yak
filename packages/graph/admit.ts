@@ -156,6 +156,25 @@ let admitComp = (
   return derived ? { ...cut, ...derived } : cut
 }
 
+/** A reference written as the entity it names, `{eid}`, as the eid the
+ * vocabulary stores. */
+export let lowered = (bundles: Bundle[], vocab: Vocab): Bundle[] =>
+  bundles.map((b) => {
+    let out: Bundle | undefined
+    for (let [name, comp] of comps(b)) {
+      if (!comp) continue
+      for (let [prop, v] of Object.entries(comp)) {
+        let eid = (v as { eid?: unknown } | null)?.eid
+        if (
+          typeof eid != 'string' || vocab.prop(name, prop)?.category != 'ref'
+        ) continue
+        out ??= { ...b }
+        out[name] = { ...(out[name] as Comp), [prop]: eid }
+      }
+    }
+    return out ?? b
+  })
+
 /**
  * A replica's copy of rows another graph already admitted, with the components
  * this vocabulary does not declare left out (@yaks/graph `ApplyOpts.replica`):
@@ -208,7 +227,7 @@ export let admit = (
     )
   }
   if (!trusted) unstamped(bundles, vocab, restored)
-  return bundles.flatMap((b) => {
+  return lowered(bundles, vocab).flatMap((b) => {
     // The identity's stamps are the store's, and arrive only with an
     // identity copied from a read. Trusted code may state one, except the
     // archetype: the store derives it from the components, so one copied from

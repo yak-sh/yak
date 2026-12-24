@@ -44,7 +44,6 @@ export let gitConfig: Config = {
     { use: 'yak/app', words: ['archetype', 'retired'] },
     { use: 'yak/trash', words: [] },
     { use: 'yak/meter', words: [] },
-    { use: 'yak/lower', facets: ['graph'] },
     ...behind,
   ]),
 }

@@ -1,13 +1,10 @@
-// Write normalization and the kernel's vouched person, inside the graph's
-// transaction. These plugins depend on vocabulary and authority, never on a
-// Durable Object or its storage.
+// The kernel's vouched person, mirrored inside the graph's transaction. This
+// depends on authority, never on a Durable Object or its storage.
 import { after } from '@yaks/fp'
 import type { Actor, Bundle, Plugin } from '@yaks/graph'
-import { comps } from '@yaks/graph/bundle'
 import { actorOf as writerOf } from '@yaks/graph/provenance'
 import { sha256 } from '@yaks/graph/sha256'
 import { actorOf } from '@yaks/member'
-import type { Vocab } from '@yaks/vocab'
 import type { Vouch } from './app-authority.ts'
 
 /** One mirrored grant for each app and person, however often vouched. */
@@ -28,33 +25,6 @@ export let staleGrant = (
     row.entity.eid == grantEid(app, person) &&
     (held(person)?.level === null || !!held(person)?.roles?.length)
 }
-
-/** Lower named references to the eid the vocabulary stores. */
-export let lowering = (vocab: () => Vocab): Plugin => ({
-  name: 'yak/lower',
-  hooks: {
-    normalize: (bundles) =>
-      bundles.map((b) => {
-        let out: Record<string, unknown> | null = null
-        for (let [name, comp] of comps(b)) {
-          if (!comp) continue
-          for (let [prop, v] of Object.entries(comp)) {
-            let eid = (v as { eid?: unknown } | null)?.eid
-            if (
-              typeof eid != 'string' ||
-              vocab().prop(name, prop)?.category != 'ref'
-            ) continue
-            out ??= { ...b }
-            out[name] = {
-              ...(out[name] as Record<string, unknown>),
-              [prop]: eid,
-            }
-          }
-        }
-        return (out ?? b) as Bundle
-      }),
-  },
-})
 
 /** Mirror vouched authority before guards run; refusal rolls it back. */
 export let vouching = ({ app, authority }: {

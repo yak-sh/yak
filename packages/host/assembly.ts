@@ -13,6 +13,7 @@ import type {
 import { type graph, namesBetween, toolIn, transactionIn } from '@yaks/graph'
 import { after, type Clock, groupBy, id } from '@yaks/fp'
 import { toolName } from '@yaks/graph/call'
+import { admitSchema } from '@yaks/graph/schema'
 import { loadTools, type Search, tier } from '@yaks/graph/tools'
 import type { Reply, Runner, runner } from '@yaks/tools'
 import { type Registry, registry } from '@yaks/tools/registry'
@@ -647,6 +648,7 @@ export let assemble = (
         return made
       })
       let effectPlugin = onGraph(fx)
+      let schemas = admitSchema(vocab)
       observed.graph('@yaks/effects', [effectPlugin])
       // A numbered entity is printed as an id a person types back (`T-7`), and a
       // graph that reads none back takes `T-7` for an eid and mints an entity of
@@ -670,7 +672,13 @@ export let assemble = (
         // stored attributed to this process.
         ...(self ? { actor: self } : {}),
         ...clock ? { clock } : {},
-        plugins: [...contributed, effectPlugin],
+        // The schemas and numeric bounds the words opt into are checked last,
+        // so no write hook rewrites a checked value.
+        plugins: [
+          ...contributed,
+          effectPlugin,
+          ...readOnly ? [] : [schemas],
+        ],
         ...lent.reader ? { reader: lent.reader } : {},
         ...branching ? { branches: branching } : {},
       })

@@ -110,11 +110,10 @@ export let links: Plug[] = [
 ]
 
 // The store's own plugins that run ahead of every package's: an app's lenses
-// name each component as it is now, its references are lowered to eids, and
-// its schema pages are derived from its words when read.
+// name each component as it is now, and its schema pages are derived from its
+// words when read.
 export let ahead: Plug[] = [
   { use: 'yak/lenses', facets: ['graph'] },
-  { use: 'yak/lower', facets: ['graph'] },
   { use: 'yak/describe', facets: ['graph'] },
 ]
 // What every store does once a write commits: rouse the wakes it made hold,
@@ -328,8 +327,6 @@ export let appConfig: Config = {
     { use: 'yak/weigh', facets: ['graph'] },
     { use: 'yak/lexicon', facets: ['graph'] },
     ...behind,
-    // Last, so no write hook rewrites a value it checked.
-    { use: 'yak/admit', facets: ['graph'] },
   ]),
 }
 
