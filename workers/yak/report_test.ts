@@ -36,7 +36,6 @@ let club60 = unique('club60')
 let jeff61 = unique('jeff61')
 let jeff64 = unique('jeff64')
 let jeff62 = unique('jeff62')
-let jeff63 = unique('jeff63')
 let acme64 = unique('acme64')
 
 test('a page reports its own breaks, and the agent hears', async () => {
@@ -178,6 +177,7 @@ test('a page reports its own breaks, and the agent hears', async () => {
 
 // A refusal the door answered on purpose is the platform working, so it files
 // nothing; a page that threw still lands (C-32652 item 3, T-32655).
+// Which answers are refusals is @yaks/tracker's (unseen_test.ts).
 test('a refusal the door meant is not a break', async () => {
   let k = await kernel()
   try {
@@ -223,42 +223,6 @@ test('a refusal the door meant is not a break', async () => {
       })).status,
       204,
     )
-    // The same no, left uncaught by the page: the rejection carries the
-    // status client.js threw it with, and is the same no.
-    assertEquals(
-      (await report({
-        message: 'unhandled rejection: sign in to change this app',
-        url: `https://${club60}.yaks.app/runs/`,
-        status: 401,
-      })).status,
-      204,
-    )
-
-    // And the same rule for a no the app answered (C-32869 item 5, T-32874):
-    // the app's worker asked an outside service with a key its owner
-    // mistyped, was told 401, and answered the page a sentence in its own
-    // words. That is the app working; an outside service does not spell its
-    // no the way our doors spell theirs, so the rule reads the status.
-    assertEquals(
-      (await report({
-        message: '401 /runs/weather: the weather service refused our key',
-        url: `https://${club60}.yaks.app/runs/`,
-        status: 401,
-        answer: 'the weather service refused our key',
-      })).status,
-      204,
-    )
-    // A 5xx the app answered is nobody's choice, and still lands.
-    assertEquals(
-      (await report({
-        message: '500 /runs/weather: undefined is not an object',
-        url: `https://${club60}.yaks.app/runs/`,
-        status: 500,
-        answer: 'undefined is not an object',
-      })).status,
-      204,
-    )
-
     // A page can catch and show a query error. Its 400 is an app bug, even
     // though an access denial at the same door is an expected refusal.
     let query = await k.at(`${club60}.yaks.app`, '/runs/api/query?.book', {
@@ -291,20 +255,17 @@ test('a refusal the door meant is not a break', async () => {
 
     let told = await agent.tool('app_errors', app)
     assert(!told.includes('not_a_writer'), 'the refusal filed nothing')
-    assert(!told.includes('unhandled rejection'), 'nor its uncaught throw')
-    assert(!told.includes('refused our key'), "the app's own no filed nothing")
     assert(!told.includes('is written'), 'malformed filters filed nothing')
     assert(!told.includes('needs a query'), 'a missing query filed nothing')
     assertMatch(told, /boom is not a function/)
-    assertMatch(told, /undefined is not an object/)
     assertStringIncludes(
       told,
       'GET /runs/api/query?.book — unknown prop: .book',
     )
     assertEquals(
       told.split('\n').filter((l) => l.startsWith('- ')).length,
-      3,
-      'the query failure and both page breaks',
+      2,
+      'the query failure and the page break',
     )
   } finally {
     await k.stop()
@@ -557,10 +518,8 @@ let browser = (code: string, page: string, version = 1) => {
   // stops waiting hears why.
   let gone = new Set<string>()
   let win = {
-    fetch: (url?: string, init?: RequestInit) =>
-      init?.signal?.aborted
-        ? Promise.reject(init.signal.reason)
-        : gone.has(String(url))
+    fetch: (url?: string) =>
+      gone.has(String(url))
         ? Promise.resolve(new Response(null, { status: 404 }))
         : Promise.reject(new TypeError('Load failed')),
   }
@@ -586,15 +545,6 @@ let browser = (code: string, page: string, version = 1) => {
         if (capture) hear({ target: { tagName, src, type } })
       }
     },
-    // The page asks and gives up waiting for the answer.
-    late: (url: string) =>
-      win.fetch(url, {
-        signal: AbortSignal.abort(
-          new DOMException('timed out', 'TimeoutError'),
-        ),
-      }),
-    // The person leaves the page, which says whatever the reporter held.
-    leave: () => ears.pagehide?.forEach(({ hear }) => hear({})),
     filed,
     reported: async () => {
       await until(() => beacons.length > 0, { label: 'the report beacon' })
@@ -603,79 +553,6 @@ let browser = (code: string, page: string, version = 1) => {
     drawn,
   }
 }
-
-test("the platform's own scripts are never the app's break", async () => {
-  let k = await kernel()
-  try {
-    let { cookie } = await seed(k, [{ slug: jeff63, apps: ['weather'] }])
-    let agent = connector(k, cookie)
-    let app = { space: jeff63, app: 'weather' }
-    let page = `https://${jeff63}.yaks.app/weather/`
-    let code = await Deno.readTextFile(
-      new URL('./public/report.js', import.meta.url),
-    )
-
-    // The beacon the edge injected, blocked in the visitor's browser. It is
-    // on nobody's origin but Cloudflare's, so it is not the app's file: the
-    // reporter says nothing, and draws nothing over a page that is fine.
-    let noise = browser(code, page)
-    noise.blocked(
-      'SCRIPT',
-      'https://static.cloudflareinsights.com/beacon.min.js/v1',
-    )
-    assertEquals(await noise.filed(), [], 'the platform filed nothing')
-    assertEquals(noise.drawn.length, 0, 'and drew no sorry over the page')
-
-    // The app's own module, on the app's own origin: filed exactly as it was,
-    // and the page that died for the want of it says so (T-32909).
-    let own = browser(code, page)
-    own.blocked('SCRIPT', `${page}app.js`)
-    let filed = await own.reported()
-    assertEquals(filed.length, 1, "the app's own break, filed")
-    assertStringIncludes(
-      filed[0].message,
-      `failed to load script https://${jeff63}.yaks.app/weather/app.js`,
-    )
-
-    // A query the page gave up on includes the filter that stalled, without
-    // exposing query strings from other API doors in the exception store. It
-    // is held while the page may ask again, and said as the page is left.
-    let query = browser(code, page)
-    await query.late(`${page}api/query?.player&.created.by=ada`).catch(() => {})
-    assertEquals(await query.filed(), [], 'held while the page may ask again')
-    query.leave()
-    let failures = await query.filed()
-    assertEquals(failures.length, 1, 'and said as the page is left')
-    assertStringIncludes(
-      failures[0].message,
-      '/weather/api/query?.player&.created.by=ada',
-    )
-    await until(() => own.drawn.length, { label: 'the soft state' })
-    assertEquals(own.drawn.length, 1, 'and the soft state over the shell')
-
-    // And what the door makes of everything the two pages sent: one break.
-    for (let body of [...await noise.filed(), ...filed]) {
-      await (await k.at(`${jeff63}.yaks.app`, '/weather/api/report', {
-        method: 'POST',
-        headers: {
-          'user-agent': BROWSER_UA,
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify(body),
-      })).body?.cancel()
-    }
-    let told = await agent.tool('app_errors', app)
-    assertEquals(
-      told.split('\n').filter((l) => l.startsWith('- ')).length,
-      1,
-      "one break, and it is the app's",
-    )
-    assertStringIncludes(told, '/weather/app.js')
-    assert(!told.includes('cloudflareinsights'), 'the beacon filed nothing')
-  } finally {
-    await k.stop()
-  }
-})
 
 // Whose break it is (T-33234). Jeff, 2026-09-03: "That's not just noise;
 // it's a bug".

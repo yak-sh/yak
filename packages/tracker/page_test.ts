@@ -340,6 +340,14 @@ let link = { tagName: 'LINK', href: file }
 test('a stylesheet whose file answers was dropped, not missing', async () =>
   equal(await load(link, { [file]: 200 }), { asked: [file], said: [] }))
 
+test("a script another origin refuses is not the page's to report", async () => {
+  let src = 'https://static.cloudflareinsights.com/beacon.min.js/v1'
+  equal(await load({ tagName: 'SCRIPT', src }, { [src]: 404 }), {
+    asked: [],
+    said: [],
+  })
+})
+
 test('a stylesheet the server refuses is reported', async () =>
   equal(await load(link, { [file]: 404 }), {
     asked: [file],
@@ -664,6 +672,18 @@ test('a fetch the page gave up waiting for is reported', async () => {
     heard: 'timed out',
     said: ['/cookbook/api/release: timed out'],
   })
+})
+
+test('a query the page gave up on names its filter, and another door keeps its search to itself', async () => {
+  let gone = () =>
+    AbortSignal.abort(new DOMException('timed out', 'TimeoutError'))
+  let said = async (url: string) => (await call(url, {}, gone())).said
+  equal(await said(`${at}api/query?.player&.created.by=ada`), [
+    '/cookbook/api/query?.player&.created.by=ada: timed out',
+  ])
+  equal(await said(`${at}api/release?token=secret`), [
+    '/cookbook/api/release: timed out',
+  ])
 })
 
 test('a fetch the page aborted is not a report', async () =>
