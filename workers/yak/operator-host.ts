@@ -77,7 +77,7 @@ import {
   placed,
   seenBy,
 } from '@yaks/platform/operator-access'
-import { type Held, WALKED, WALKTHROUGH } from './build-door.ts'
+import type { Held } from './build-door.ts'
 import type { Operator } from './operator.ts'
 import { scheduledText, SYSTEM_CHANNELS } from '@yaks/platform/operator-source'
 import type { Request } from '@yaks/platform/operator-receive'
@@ -103,7 +103,6 @@ import {
   intakeRuns,
   type OperatorStore,
 } from '@yaks/platform/operator-store'
-import type { Walked, Walkthrough } from './walkthrough.ts'
 import { transcript } from '@yaks/session/transcript'
 import { once } from '@yaks/vocab/wire'
 import { toldOf } from '@yaks/session/told'
@@ -123,7 +122,6 @@ import {
 import {
   type Place,
   standingIn,
-  talk,
   turnOf,
   type Worked,
 } from '@yaks/platform/operator-view'
@@ -135,7 +133,6 @@ import {
   type Asked,
   type Helper,
   type Lines,
-  lines as drawnLines,
   type OpenedFold,
   transcriptWords,
   WORDS,
@@ -1476,68 +1473,6 @@ let NOTHING: { lines: Bundle[]; waiting: Bundle[] } = {
   waiting: [],
 }
 
-/** What was said in the walkthrough of `app` marked in this store through
- * its step numbered `step` (from 0), the tools it called by name, and the
- * version of the app as that step left it (walkthrough.ts `stepsOf`). None
- * for a step it does not have. */
-export let walkedOf = async (
-  store: Store,
-  app: string,
-  step: number,
-): Promise<Walked | null> => {
-  let steps = (await markedOf(store, app))?.steps.slice(0, step + 1) ?? []
-  if (steps.length <= step) return null
-  return {
-    lines: steps.flatMap((s) => s.lines),
-    called: [...new Set(steps.flatMap((s) => s.called))],
-    version: steps[step].version,
-  }
-}
-
-// The newest conversation marked the walkthrough of `app` in this store, and
-// its steps as they leave it (walkthrough.ts `stepsOf`).
-let markedOf = async (store: Store, app: string) => {
-  let [row] = await store.g.read(
-    q`.walkthrough.app=${app}&?session&.order=-created.at&.limit=1&.fields=entity.eid`,
-  )
-  if (!row) return null
-  let session = row.entity.eid
-  let { stepsOf } = await import('./walkthrough.ts')
-  return {
-    session,
-    steps: stepsOf(await transcript(store.g, session), app, session),
-  }
-}
-
-/** The walkthrough of `app` marked in this store (walkthrough.ts), what was
- * said in each step drawn as the chat page draws a conversation's; none
- * while no conversation is marked one. The newest marked wins. */
-export let walkthroughOf = async (
-  store: Store,
-  app: string,
-): Promise<Walkthrough | null> => {
-  let marked = await markedOf(store, app)
-  if (!marked) return null
-  let { session, steps } = marked
-  let lines = steps.flatMap((s) => s.lines)
-  // A walkthrough's page has no script to fetch a fold as it opens.
-  let seen = { ...await namingOf(store, lines, nameless), whole: true }
-  let names = namer(seen)
-  return {
-    session,
-    steps: steps.map(({ lines, version }, i) => ({
-      version,
-      html: talk(
-        { entity: { eid: `${session}-${i + 1}` } } as Bundle,
-        lines,
-        names,
-        seen,
-        { drawn: drawnLines(lines, names, seen) },
-      ),
-    })),
-  }
-}
-
 // Static pages and readers that draw all their lines need whole chats.
 // An opened fold first asks the current renderer which entries its row
 // uses; only those notices can turn into a whole chat for that fold.
@@ -2709,17 +2644,6 @@ export let operatorReply = async (
   let { store } = operator
   let proposal = await proposalIntake(operator, space, path, args, armed)
   if (proposal) return proposal
-  // A walkthrough the home page shows (walkthrough.ts).
-  if (path == WALKTHROUGH) {
-    return Response.json({
-      walkthrough: await walkthroughOf(store, String(args.app ?? '')),
-    })
-  }
-  if (path == WALKED) {
-    return Response.json({
-      walked: await walkedOf(store, String(args.app ?? ''), Number(args.step)),
-    })
-  }
   if (path == '/operator/inbound') {
     let { chosen } = await import('./operator-line.ts')
     let lines = await chosen(store.g, args.line as Bundle)

@@ -104,13 +104,6 @@ import { browserOf } from './session.ts'
 import { caught } from '@yaks/workerd/defects'
 import { DEMO } from './gallery-demo.ts'
 import { DEMOS } from './demos.ts'
-import type { Version } from '@yaks/platform/versions'
-import {
-  type Shown as Walked,
-  walkedInto,
-  walking,
-  walkthroughAt,
-} from './walkthrough.ts'
 import { PICTURES } from '@yaks/platform/routes'
 import { DEMOED } from '@yaks/platform/home/demos'
 import type { Args, Ctx, Out } from './tool.ts'
@@ -276,14 +269,6 @@ export let CARD = 'card'
  * alone. */
 export let shotOf = (space: Space, app: App, env: Host = {}) =>
   screenshot(space, app, env) || siteUrl(env, `${IMAGE}${app.eid}/${CARD}`)
-
-/** The address of the picture kept of one release of an app
- * (deploy{screenshot}, app_preview `keep`), which `image` serves while the app
- * is shown as its chosen screenshot is. */
-export let shotAt = (app: App, version: Version, env: Host = {}) =>
-  version.screenshot
-    ? siteUrl(env, `${IMAGE}${app.eid}/${version.screenshot}`)
-    : ''
 
 /** The listings, each with its picture's address. */
 export let pictures = (all: Shown[], env: Host = {}): Shown[] =>
@@ -988,57 +973,20 @@ export let showcase = (file: string, all: Shown[]) => {
     : file
 }
 
-/** The walkthroughs of the demo space's apps at these addresses
- * (walkthrough.ts), each step with the picture of its release, for each
- * published app whose conversation is marked; none for the rest. */
-export let walks = async (env: Env, dir: Directory, slugs: string[]) => {
-  let space = slugs.length ? await dir.space(DEMO) : null
-  if (!space) return {}
-  let apps = await dir.apps(space)
-  let each = await Promise.all(slugs.map(async (slug) => {
-    let app = apps.find((a) => a.slug == slug && !a.trashed)
-    if (!app?.published) return []
-    let [walk, versions] = await Promise.all([
-      walkthroughAt(env, space.eid, slug),
-      dir.deploys(app),
-    ])
-    if (!walk) return []
-    let at = (n: number | null) => versions.find((v) => v.version == n)
-    return [
-      [
-        slug,
-        walk.steps.map(({ html, version }) => {
-          let v = at(version)
-          return { html, shot: v ? shotAt(app, v, env) : '' }
-        }),
-      ] as const,
-    ]
-  }))
-  return Object.fromEntries(each.flat()) as Record<string, Walked[]>
-}
-
 /** One of the site's own pages as another deployment serves it: its
  * addresses that deployment's, but for the demos', which only production
  * holds. */
 export let hostedPage = (text: string, env: Host) => hosted(text, env, DEMOED)
 
-// A home page as served: every app it walks through whose conversation is
-// recorded is beside it (`walks`), and every demo its file names that is not
-// walked through is its app's card, with the app's chosen screenshot. The file
-// remains the fallback when the directory or the demo space's Operator does
-// not answer, and a page with neither is served as its file.
+// A home page as served: every demo its file names is its app's card, with the
+// app's chosen screenshot. The file remains the fallback when the directory
+// does not answer.
 export let made = async (env: Env, dir: Directory, file: Response) => {
   let failed = false
-  let { body: served, preload } = sheeted(
+  let { body: html, preload } = sheeted(
     hostedPage(await file.text(), env),
     env,
   )
-  let walked = await walks(env, dir, walking(served)).catch((e) => {
-    failed = true
-    caught(e, { request: 'home walkthrough' })
-    return {}
-  })
-  let html = walkedInto(served, walked)
   let slugs = named(html)
   let shown = await Promise.resolve(
     slugs.length ? examples(dir, env, slugs) : [],

@@ -14,7 +14,6 @@ import { withheld } from '@yaks/model'
 import type { Reads } from '@yaks/persona'
 import { type Built, line } from '@yaks/query'
 import {
-  grafted,
   inputOf,
   type Intake,
   recall,
@@ -132,17 +131,6 @@ export type Listens = {
       | 'seat'
     >,
   ) => Promise<Listening>
-  /** `held`'s one conversation in `space` (operator-root.ts `rootAt`)
-   * begun with another transcript's lines (@yaks/session `grafted`): a
-   * home-page demo's through the step they stepped in at (stepping.ts
-   * `walkedTo`), so the words they give next follow them. A conversation
-   * that has begun is left as it is, nothing grafted into it. Answers
-   * whether the lines began it. */
-  begunWith: (
-    held: Asker,
-    space: Space,
-    lines: Bundle[],
-  ) => Promise<boolean>
   /** Where words worked on as a task go, as {@link Listens.listening} for a
    * conversation: the task's newest session, or `session` begun on it, with
    * the task made where there is none. */
@@ -716,20 +704,6 @@ export let listeningOf = ({
     retain(rows.then(() => {}))
   }
 
-  // The person's one conversation begun with another transcript's lines,
-  // where it has not begun: one that has is theirs, and keeps what it holds.
-  let begunWith: Listens['begunWith'] = async (held, space, lines) => {
-    await readying(held, space)
-    let session = await rootAt(store, space.eid, held.person)
-    if (await conversed(store, session)) return false
-    await started(session, held.person, space)
-    await g.apply([
-      await carrying(session, held, space, { channel: 'chat' }, true),
-      ...grafted(lines, session),
-    ], { trusted: true })
-    return true
-  }
-
   let tasking: Listens['tasking'] = async (held, space, o) => {
     let { task } = o
     let [old] = await g.get([task])
@@ -1013,7 +987,6 @@ export let listeningOf = ({
   }
   return {
     listening,
-    begunWith,
     tasking,
     conversing,
     note,

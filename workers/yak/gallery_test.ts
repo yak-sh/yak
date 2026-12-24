@@ -34,7 +34,6 @@ import {
   screenshot,
   searched,
   settled,
-  shotAt,
   showcase,
   type Shown,
   ticket,
@@ -44,7 +43,6 @@ import { said } from '@yaks/platform/gallery-listings'
 import { token } from '@yaks/graph'
 import { reputed, standing } from './gallery-row.ts'
 import { DEMOS } from './demos.ts'
-import type { Version } from '@yaks/platform/versions'
 import type { Env } from './env.ts'
 import { markup } from './html.ts'
 import { app, cards, space } from './testing.ts'
@@ -199,10 +197,6 @@ test("a release's kept picture is shown while its app is, and no other sha", asy
   let objects = { read: () => Promise.resolve(bytes) }
   let status = (sha: string) =>
     image(dir, objects, `${IMAGE}${current.eid}/${sha}`).then((r) => r.status)
-  assertEquals(
-    shotAt(current, { version: 1, screenshot: 'first' } as Version),
-    `https://yaks.app${IMAGE}${current.eid}/first`,
-  )
   assertEquals(await status('first'), 200)
   assertEquals(await status('second'), 200)
   assertEquals(await status('other'), 404)

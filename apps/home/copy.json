@@ -57,45 +57,6 @@
       "typing-type": "Make me an app that ",
       "flag": "Finish your app description, then choose Build my app."
     },
-    "walk": {
-      "title": "Watch an app get built, one request at a time",
-      "note": "Below is one conversation someone had with the assistant on yaks.app, and the app it made. Scroll to follow it. Yours starts with whatever you need.",
-      "names": "Examples",
-      "ask": {
-        "label": "Ask for your own change",
-        "hint": "Like “add a guest list”",
-        "go": "Ask"
-      },
-      "open": "Open the %{app} %{arrow}",
-      "next": "Next example: %{app} %{arrow}",
-      "apps": {
-        "guestbook": {
-          "name": "Birthday Guestbook",
-          "steps": {
-            "1": {
-              "title": "Ask for what you need, in plain words",
-              "body": "“A guestbook for Mom’s 70th that anyone with the link can sign.” The assistant made this page and put it online at its own web address, ready to send to the family.",
-              "go": "Ask for your own"
-            },
-            "2": {
-              "title": "Ask for changes to the app",
-              "body": "“Let guests add a photo.” Now each message can carry a picture, and the guestbook keeps them all.",
-              "go": "Ask for your own"
-            },
-            "3": {
-              "title": "It can text you",
-              "body": "“Text me when someone signs.” The assistant sets an alert for each new message, and asks for your mobile number before it texts you. You confirm the number with a code, and from then on each message reaches your phone, so there is nothing to keep checking. Guests are never texted. Each text comes out of your space’s monthly AI budget, which every plan includes.",
-              "go": "Ask for your own"
-            },
-            "4": {
-              "title": "It can send email for you",
-              "body": "“After the party, email everyone who signed a thank-you.” The guestbook now asks each guest for an email address, which they can leave blank. The note goes out once, when you ask, to the guests who left one. Only you and the people you invite to edit the guestbook can see the addresses. Each note counts toward your plan’s emails for the month.",
-              "go": "Ask for your own"
-            }
-          }
-        }
-      }
-    },
     "examples": {
       "title": "Apps made with yaks.app",
       "previous": "Previous app",

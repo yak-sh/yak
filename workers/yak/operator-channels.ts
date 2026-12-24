@@ -106,7 +106,6 @@ import {
   onPage,
 } from '@yaks/platform/operator-view'
 import { REBUILDING } from './newcomer.ts'
-import { STEPPING } from './walkthrough.ts'
 import { inputOf, type Intake } from '@yaks/session/intake'
 import { refusedSpend } from '@yaks/platform/standing'
 import { channelOf } from '@yaks/platform/operator-view'
@@ -1286,7 +1285,6 @@ let LETTER_GREETING =
 let inChat = (request: Request) => {
   let { hint, context } = besideScreen(request.context)
   return hint + (request.rebuild ? REBUILDING + '\n\n' : '') +
-    (request.stepped ? STEPPING(request.stepped) : '') +
     (request.task && request.task == request.about
       ? `From the Tasks page. The person already filed task ${request.task}. Work from this task, update its status as the work moves, and reply here. If it is for a specific app, use the app's slug as the task's domain. `
       : request.new_app
@@ -2193,7 +2191,7 @@ export let handleChannels = (
                 person == request.person &&
                 (request.signup ||
                   ['chat', 'email', 'text'].includes(request.channel)) &&
-                !request.app && !request.stepped && !request.rebuild
+                !request.app && !request.rebuild
               ? { onboarding: { email: access.email ?? null } }
               : {},
             ...request.resume &&

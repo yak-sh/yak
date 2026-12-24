@@ -416,7 +416,7 @@ let signedIn = async (
 // A render of the live release kept as its picture (deploy{screenshot}):
 // the bytes among the app's uploads, as a chosen screenshot is (tools.ts
 // `app_set`), and their sha on the release's row, so a picture of each
-// version stays when the app moves on (gallery.ts `shotAt`). Choosing what
+// version stays when the app moves on (gallery.ts `image`). Choosing what
 // stands for the app is its space owner's, as its screenshot is.
 let kept = async (
   ctx: Showing,

@@ -78,8 +78,6 @@ import {
   SEATED,
   seatOf,
   SPACE,
-  WALKED,
-  WALKTHROUGH,
 } from './build-door.ts'
 import { keyed, keysOn } from './platform-keys.ts'
 
@@ -511,9 +509,7 @@ export class Builder extends Durable {
           url.pathname == '/operator/press' ||
           url.pathname == '/operator/handoff' ||
           url.pathname == '/operator/approval' ||
-          url.pathname == '/operator/whole' ||
-          url.pathname == WALKTHROUGH ||
-          url.pathname == WALKED
+          url.pathname == '/operator/whole'
         ) {
           let space = request.headers.get(SPACE)
           if (request.headers.get('x-yak-kernel') != '1' || !space) {
@@ -934,11 +930,6 @@ export class Builder extends Durable {
                 return {}
               }
               let operator = await this.#work()
-              if (joining.act == 'stepped') {
-                return {
-                  begun: await operator.begunWith(held, space, joining.lines),
-                }
-              }
               let [{ linkedTo }, { giving }] = await Promise.all([
                 import('@yaks/platform/operator-escalate'),
                 import('./operator-channels.ts'),

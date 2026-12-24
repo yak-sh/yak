@@ -9,8 +9,6 @@ import {
   storeInspect,
   storeReading,
   storeSend,
-  WALKED,
-  WALKTHROUGH,
   wiped,
 } from './build-door.ts'
 import type { Space } from '@yaks/platform/directory-types'
@@ -27,7 +25,6 @@ import {
 } from '@yaks/sandbox/cloudflare'
 import { backoff, evicted, retried } from '@yaks/durable-object'
 import { listen, rostered, said, told } from './stream.ts'
-import { asked } from './walkthrough.ts'
 import { fetchOf } from '@yaks/platform/door'
 import { namespace } from '../../packages/durable-object/testing.ts'
 
@@ -275,32 +272,6 @@ test('a tool called in the Operator is sent once, even after a remote reset', as
     'newer deploy',
   )
   assertEquals(ns.sent.length, 1)
-})
-
-test('walkthrough POST reads receive their whole answer across a deploy reset', async () => {
-  for (let path of [WALKTHROUGH, WALKED]) {
-    for (
-      let failure of [
-        deployed(),
-        interrupted(),
-        Response.json({
-          message: deployed().message,
-        }, { status: 500 }),
-      ]
-    ) {
-      let ns = namespace([failure, Response.json({ kept: true })])
-      let { env } = platform('test', { CLOCK: time, BUILDER: ns })
-      assertEquals(
-        await settled(asked(env, space.eid, path, { app: 'club', step: 0 })),
-        { kept: true },
-      )
-      assertEquals(ns.sent.map((s) => s.body), [
-        '{"app":"club","step":0}',
-        '{"app":"club","step":0}',
-      ])
-      assertEquals(ns.gets.length, 2)
-    }
-  }
 })
 
 test('a POST without replay permission hands its interrupted answer on once', async () => {

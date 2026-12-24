@@ -51,7 +51,7 @@
     "walkthrough": {
       "$id": "urn:uuid:225e46a9-003f-4cfa-b63d-61bb14510f3b",
       "component": true,
-      "description": "Marks a conversation as the recorded walkthrough of one of the space's apps: each of the person's requests in it is a step, ending in the release its last app_deploy of that app made. yaks.app's home page shows the demo space's walkthroughs beside the apps they built.",
+      "description": "Retired: marked a conversation as the recorded walkthrough of one of the space's apps: each of the person's requests in it is a step, ending in the release its last app_deploy of that app made. yaks.app's home page shows the demo space's walkthroughs beside the apps they built.",
       "properties": {
         "app": {
           "$id": "urn:uuid:040083a2-9200-4a2b-95ca-0f02abbbe773",
@@ -549,7 +549,7 @@
         "stepped": {
           "$id": "urn:uuid:9b610350-e76d-4130-8556-e2772d8e5c5e",
           "type": "object",
-          "description": "Begun from a step of a walkthrough on yaks.app's home page, on the chat channel: the conversation holds the demo's transcript through that step, and the words are the visitor's first.",
+          "description": "Retired: begun from a step of a walkthrough on yaks.app's home page, on the chat channel: the conversation holds the demo's transcript through that step, and the words are the visitor's first.",
           "properties": {
             "demo": {
               "type": "string",
@@ -817,7 +817,7 @@
         "stepped": {
           "$id": "urn:uuid:9554630f-af87-4145-ac49-ecdd388603b7",
           "type": "object",
-          "description": "Begun from a step of a walkthrough on yaks.app's home page, on the chat channel: the conversation holds the demo's transcript through that step, and the words are the visitor's first.",
+          "description": "Retired: begun from a step of a walkthrough on yaks.app's home page, on the chat channel: the conversation holds the demo's transcript through that step, and the words are the visitor's first.",
           "properties": {
             "demo": {
               "type": "string",

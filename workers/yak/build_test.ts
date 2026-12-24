@@ -2,8 +2,6 @@
 // A space's Operator's object (build.ts), on the stand-in: its doors, its
 // wake and its wipe, and the old builder door that forwards a line into the
 // person's conversation.
-import { asked as kernelAsked } from './walkthrough.ts'
-import { WALKED, WALKTHROUGH } from './build-door.ts'
 import { operatorCalling } from '@yaks/platform/operator-calling'
 import { operatorHistory } from '@yaks/platform/operator-history'
 import { operatorSettle } from '@yaks/platform/operator-open'
@@ -1551,17 +1549,6 @@ test('words sent with a file are taken in once from the kernel, and never from a
   assertEquals(none?.operator_arrival, undefined)
 })
 
-// Both are asked by the kernel with no person named: the home page's visitor is
-// nobody in the demo space.
-test('the kernel reads a walkthrough, and one through a step, for a visitor nobody knows', async () => {
-  let o = await seeded()
-  o.bound()
-  let ask = (path: string) =>
-    kernelAsked(o.env, o.space.eid, path, { app: 'club', step: 0 })
-  assertEquals(await ask(WALKTHROUGH), { walkthrough: null })
-  assertEquals(await ask(WALKED), { walked: null })
-})
-
 test("a page's turn timing is recorded for its person's own words alone", async () => {
   let o = await seeded()
   o.bound()
@@ -1668,8 +1655,8 @@ test('a viewer searches a space through its store, and asks nothing else of it',
   )
 })
 
-// Each names what somebody else had, or carries whole lines, so a browser's
-// own write of one is refused whatever headers it sets.
+// Each names what somebody else had, so a browser's own write of one is
+// refused whatever headers it sets.
 test('what a person brings as they come to a space is taken from the kernel alone', async () => {
   let o = await seeded()
   o.bound()
@@ -1711,20 +1698,6 @@ test('what a person brings as they come to a space is taken from the kernel alon
     }),
     {},
   )
-  let session = crypto.randomUUID()
-  let stepped = {
-    act: 'stepped' as const,
-    lines: [{
-      entity: { eid: crypto.randomUUID() },
-      entry: { session, seq: 1 },
-      content: { body: 'Make me a recipe box' },
-    }],
-  }
-  let begun = []
-  for (let _ of [1, 2]) {
-    begun.push((await storeJoin(o.env, o.space, o.held, stepped)).begun)
-  }
-  assertEquals(begun, [true, false])
 })
 
 test('a viewer reads the Tasks page and adds a task once through the store, and writes nothing beside it', async () => {

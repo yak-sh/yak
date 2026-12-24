@@ -1,8 +1,7 @@
 // The Operator's store through @yaks/api (operator-api.ts), as two people who
 // share a space read and write it: each reads, and hears on a socket, only
-// what is theirs or nobody's, and writes only their drafts, the archive
-// marks on their own lines and the walkthrough marks on their own
-// conversations. A socket stands by the seat its handshake read, and the
+// what is theirs or nobody's, and writes only their drafts and the archive
+// marks on their own lines. A socket stands by the seat its handshake read, and the
 // directory saying a seat moved is what reads it again.
 import { spaceUpdates } from '@yaks/platform/update-rows'
 import { clock, equal, test, until } from '@yaks/testing'
@@ -108,20 +107,6 @@ test('a person writes their own drafts and the archive marks on their own lines,
   let [line] = await store.g.get([beas.line], ['archived'])
   equal([!!line.archived, await read(bea, '.draft')], [false, []])
   equal((await store.g.get([shared], ['doc']))[0].doc, { title: 'Ours' })
-})
-
-test('a person marks their own conversation a walkthrough, and nobody else’s', async () => {
-  let mark = (eid: string, app: string | null = 'guestbook', rest = {}) => ({
-    entity: { eid },
-    walkthrough: app && { app },
-    ...rest,
-  })
-  equal(await apply(ada, [mark(adas.root)]), 200)
-  equal(await apply(ada, [mark(adas.root, null)]), 200)
-  equal(await apply(bea, [mark(adas.root)]), 403)
-  equal(await apply(ada, [mark(adas.line)]), 403)
-  equal(await apply(ada, [mark(adas.root, 'guestbook', { doc: {} })]), 403)
-  equal((await store.g.get([adas.root]))[0].walkthrough, undefined)
 })
 
 // A hibernatable socket as the runtime hands one over, subscribed to `q`:

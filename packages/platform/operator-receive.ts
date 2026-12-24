@@ -11,19 +11,6 @@ import { attachedOf, type File } from './operator-files.ts'
 import { spacedAt, type Store } from './operator-root.ts'
 import { replyMark } from './operator-source.ts'
 
-/** A step of a home-page demo somebody stepped into (identity.ts
- * `steppedIn`): the demo app's published name, the step's title, the copy
- * of the app in their space, the tools the demo called that reach outside
- * the app, and whether their conversation began with the demo's lines
- * (./operator-listening.ts `begunWith`) or is one they already had. */
-export type Stepped = {
-  demo: string
-  step: string
-  app: string
-  outside?: string[]
-  begun: boolean
-}
-
 /** Words for the Operator: whose they are, how they came and from where. */
 export type Request = {
   space: string
@@ -70,10 +57,6 @@ export type Request = {
   // Begun from a box given the web address of a site, on the `chat`
   // channel: its words carry what to do with it (newcomer.ts `REBUILDING`).
   rebuild?: boolean
-  // From a step of a home-page demo, on the `chat` channel: the conversation
-  // holds the demo's lines through it where it began with them (`begun`),
-  // and either way the space a copy of its app (walkthrough.ts `STEPPING`).
-  stepped?: Stepped
   // In a group text, everyone else in it besides its sender (`address`) and
   // the number it reached (`reply_to`), who all read the answer; `person`
   // is the guest who stands for the group, whose one conversation is the

@@ -85,7 +85,6 @@ let SCREEN = [
   'author',
   'new_app',
   'rebuild',
-  'stepped',
 ]
 
 let SPOKEN = ['via', 'call', 'attested', 'linked', 'model']

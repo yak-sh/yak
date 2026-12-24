@@ -469,7 +469,6 @@ export let ASSETS: Asset[] = [
     'visit.js',
     'township-dues.js',
     'carousel.js',
-    'walk.js',
     'wander.js',
     'favicon-32.png',
     'apple-touch-icon.png',

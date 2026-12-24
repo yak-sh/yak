@@ -460,8 +460,6 @@ export let CTAS = [
   { name: 'start', say: 'Start free, the code or Build it, in the hero' },
   { name: 'signup', say: "Or sign up first, under the hero's box" },
   { name: 'examples', say: 'See examples' },
-  { name: 'walk', say: "Start free, beside a demo's walkthrough" },
-  { name: 'walk-ask', say: "Ask for your own change to a demo's step" },
   { name: 'yak', say: 'Start Free, on the sign the yak holds up' },
   { name: 'tabs', say: "Build my app, beside a narrow page's feature tabs" },
   { name: 'free', say: "The Free plan's Start Free" },

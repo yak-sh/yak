@@ -136,10 +136,6 @@ export let paged = (attached: unknown): boolean =>
  * own name is that eid, and this is how it learns it. */
 export let SPACE = 'x-space-eid'
 
-/** Where the kernel asks for a walkthrough and where a visitor steps in. */
-export let WALKTHROUGH = '/operator/walkthrough'
-export let WALKED = '/operator/walked'
-
 export let READY = '/operator/ready'
 
 export let operatorReady = async (
@@ -721,8 +717,7 @@ export let storeSend = (
   ) as Promise<Bundle[]>
 
 /** What `who` brings as they come to the space, done in its Operator's store.
- * Said again across a reset it changes nothing more, but a beginning repeated
- * would answer that it had begun already, so that one is sent once. */
+ * Said again across a reset it changes nothing more. */
 export let storeJoin = async (
   env: Env,
   space: Space,
@@ -736,7 +731,7 @@ export let storeJoin = async (
       who,
       'apply',
       [operatorJoin(space.eid, joining)],
-      { replayable: joining.act != 'stepped' },
+      { replayable: true },
       { [KEPT]: '1' },
     ) as Bundle[],
   )
