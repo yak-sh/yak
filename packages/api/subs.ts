@@ -213,7 +213,8 @@ export type Subs = {
   hear: (news: News) => void | Promise<void>
   /** Reconcile query answers when the store's revision changed outside this
    * registry. The host decides when to check; opening also checks before
-   * reusing a retained answer. */
+   * reusing a retained answer. A registry nothing has been asked of reads no
+   * revision. */
   check: () => void | Promise<void>
   /**
    * `sync: peers` components from one sink: forwarded to everyone else
@@ -629,15 +630,29 @@ export let subscriptions = (graph: Graph, opts: {
     opened.clear()
     aims.clear()
   }
-  let revision = opts.revision?.()
-  let knownRevision = after(revision, (value) => {
-    revision = value
-  })
-  if (isPromise(knownRevision)) {
-    knownRevision = knownRevision.catch((error) => {
-      revision = undefined
-      fault(error, 'store revision')
+  // The store's own token, first read when something is asked of this
+  // registry ({@link baseline}). A host may build one and ask it nothing, as a
+  // command does for an upload, and a read begun then is still running when
+  // that host closes.
+  let revision: unknown
+  let based: { done: unknown } | undefined
+  // A read its registry's stop cut off is no failure.
+  let cutOff = (error: unknown) => {
+    if (!ending.signal.aborted) throw error
+  }
+  let baseline = () => {
+    if (based || !opts.revision) return
+    let done = after(opts.revision(), (value) => {
+      revision = value
     })
+    based = {
+      done: isPromise(done)
+        ? done.catch(cutOff).catch((error) => {
+          revision = undefined
+          fault(error, 'store revision')
+        })
+        : done,
+    }
   }
   let held = new Map<Sink, Map<string, Sub>>()
   let all = () =>
@@ -2654,6 +2669,7 @@ export let subscriptions = (graph: Graph, opts: {
   }
   let enqueue = (sink: Sink, bundles: Bundle[], writer?: PeerWriter) => {
     bundles = formed(bundles)
+    baseline()
     let stage = (accepted: Bundle[]) => {
       if (ending.signal.aborted) return
       let rows = peers.write(sink, accepted)
@@ -2761,13 +2777,17 @@ export let subscriptions = (graph: Graph, opts: {
   // and neither have commits a feed missed, so every query gets an
   // authoritative reset and retained answers let go.
   let check = (): void | Promise<void> => {
-    if (ending.signal.aborted || !opts.revision) return
-    return after(knownRevision, () =>
-      after(opts.revision!(), (next) => {
-        if (Object.is(next, revision)) return
-        revision = next
-        return resync()
-      }))
+    if (ending.signal.aborted || !based) return
+    let out = after(
+      based.done,
+      () =>
+        ending.signal.aborted ? undefined : after(opts.revision!(), (next) => {
+          if (Object.is(next, revision)) return
+          revision = next
+          return resync()
+        }),
+    )
+    return isPromise(out) ? out.catch(cutOff) : out
   }
   let resync = (): void | Promise<void> => {
     if (ending.signal.aborted) return
@@ -2833,6 +2853,7 @@ export let subscriptions = (graph: Graph, opts: {
   })
 
   let checking = () => {
+    if (!based) return baseline()
     let out = check()
     if (isPromise(out)) out.catch((err) => fault(err, 'subscription revision'))
   }
@@ -2951,6 +2972,7 @@ export let subscriptions = (graph: Graph, opts: {
     },
     relay: (sink, bundles, writer) => {
       bundles = formed(bundles)
+      baseline()
       flushPeers()
       // Admit before queueing, so even a patch superseded while waiting still
       // gets the same refusal as one sent without a backlog.
@@ -3003,6 +3025,7 @@ export let subscriptions = (graph: Graph, opts: {
     relaying: (sink) => peers.holds(sink),
     relayed: (sink, keys) =>
       ordered(() => {
+        baseline()
         let before = new Set(peers.holds(sink))
         peers.adopt(sink, keys)
         let restored = peers.holds(sink).filter((key) => {

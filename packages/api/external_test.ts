@@ -7,6 +7,7 @@ import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
 import { type Frame, subscriptions } from './subs.ts'
 import { handler } from './routes.ts'
+import { faults } from './refuse.ts'
 
 let vocab = loadVocab({
   $defs: {
@@ -102,7 +103,7 @@ test('news that missed commits resets the active query to what the store holds',
 let polling = (() => {
   let time = clock(), stopping = new AbortController()
   let reads = 0
-  handler({
+  let serve = handler({
     graph: graph({
       vocab,
       storage: { ...ram(vocab), revision: () => ++reads },
@@ -111,9 +112,13 @@ let polling = (() => {
     who: () => null,
     routes: [],
   }, { timer: (fn, ms) => time.after(ms, fn), every: 5 })
-  return { time, stopping, reads: () => reads }
+  return { time, stopping, serve, reads: () => reads }
 })()
 test('a host without a commit feed checks store revisions until it stops', async () => {
+  // Nothing has asked the registry anything, so there is nothing to check.
+  await polling.time.advance(5)
+  equal(polling.reads(), 0)
+  await polling.serve(new Request('http://graph/query?live=1&q=.job'))
   let before = polling.reads()
   await polling.time.advance(5)
   equal(polling.reads(), before + 1)
@@ -168,4 +173,24 @@ test('subscription revisions await their values before comparing and refreshing'
   equal(asynchronous.first.take()[0].bundles?.[0].resolved, {})
   await asynchronous.subs.check()
   equal(asynchronous.first.take(), [])
+})
+
+test('a revision read cut off by its registry stopping is not reported', async () => {
+  let heard: unknown[] = []
+  let off = faults((error) => void heard.push(error))
+  // The first read is the registry's baseline, the next a check's own.
+  for (let answered of [0, 1]) {
+    let cut = Promise.withResolvers<number>()
+    let reads = 0
+    let subs = subscriptions(graph({ vocab, storage: ram(vocab) }), {
+      revision: () => reads++ < answered ? 0 : cut.promise,
+    })
+    subs.open(ear().sink, 'jobs', query)
+    let checked = subs.check()
+    subs.stop()
+    cut.reject(new Error('the reader closed'))
+    await checked
+  }
+  off()
+  equal(heard, [])
 })
