@@ -1933,12 +1933,12 @@ one-word `sonnet` turns of about 71,000 input tokens:
    size accounts for much of it.
 
 Each step had sent the transcript as one string, which missed the prompt cache
-whole. Since @yaks/claude sends it one item per block, a step reads all but its
-newest items from the cache: in that conversation, consecutive steps read 70,189
-of 70,717 tokens, where they had read 68,544 of 70,922. Its transcript is short,
-so first text barely moved: 2.7 and 3.5 s from the words, after 3.2 and 4.5 s
-before, within the model's own variance. The saving grows with a conversation's
-length.
+whole. Since @yaks/claude sends it as blocks the next step repeats, a step reads
+all but its newest items from the cache: in that conversation, consecutive steps
+read 70,189 of 70,717 tokens, where they had read 68,544 of 70,922. Its
+transcript is short, so first text barely moved: 2.7 and 3.5 s from the words,
+after 3.2 and 4.5 s before, within the model's own variance. The saving grows
+with a conversation's length.
 
 The Worker's own share, measured again the same evening on warm one-word turns
 in the same conversation, fell from 0.8–1.3 s to 0.36–0.53 s. Each step's "yak

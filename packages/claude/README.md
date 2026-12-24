@@ -203,6 +203,15 @@ progress ends the child process and reports a retryable `stalled` model error.
 The default is five minutes, and `provider{stall_timeout}` sets the provider's
 own limit in seconds.
 
+## What the cache can find again
+
+A step's message begins with the last step's blocks, so the cache finds them
+from the mark that step left. It looks back 20 blocks from a mark, and the CLI
+sends all four marks a request may hold. A reply's calls therefore share one
+block, a JSON line each, and so do their results: a step of many parallel calls
+stays within reach. A change to an earlier block, or 20 or more new ones, sends
+the whole transcript again at the write price.
+
 ## When the cache goes cold
 
 The CLI chooses how long the prompt cache keeps a prefix, and a reply names no

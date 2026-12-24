@@ -94,6 +94,26 @@ test("the cache keeps a step's transcript without the turn context after it", ()
   assertEquals(marks(req), [undefined])
 })
 
+test('a step of many parallel calls adds few enough blocks for the cache to look back over', () => {
+  let ids = Array.from({ length: 30 }, (_, i) => `c${i}`)
+  let calls = ids.map((id) => ({
+    kind: 'call' as const,
+    id,
+    name: 'graph_query',
+    args: '{}',
+  }))
+  let results = ids.map((id) => ({ kind: 'result' as const, id, output: id }))
+  let sent = [...req.items, ...calls, ...results]
+  let blocks = JSON.parse(input({ ...req, items: sent })).message.content
+  assertEquals(blocks.length, 3)
+  assertEquals(
+    blocks.flatMap((b: { text: string }) =>
+      b.text.split('\n').map((line) => JSON.parse(line))
+    ),
+    sent,
+  )
+})
+
 test('a call names its tool bare or as the CLI lists it, and an unoffered one goes to the harness as asked', () => {
   let called = (name: string) =>
     items({ content: [{ type: 'tool_use', name, id: 'x', input: {} }] })

@@ -68,8 +68,8 @@ let reaching = (seqs: number[], seq: number) => {
 }
 
 /**
- * Each reply moved to just after the line its ask was sent through
- * (`ask.through`), asks taken oldest first; a reply whose boundary is not
+ * Each reply moved to just after the lines its ask sent, those up to
+ * `ask.through`, asks taken oldest first; a reply whose boundary is not
  * among `lines` stays where it is. A reply is its entries in their order in
  * `lines`. The list is linked by index, so every move costs the reply's own
  * length.
@@ -99,6 +99,7 @@ export let replied = (
     next[i] = (i + 1) % (n + 1)
     prev[i] = (i + n) % (n + 1)
   }
+  let moved = new Uint8Array(n)
   let at = new Map<Eid, number>()
   let replies = new Map<string, number[]>()
   lines.forEach((b, i) => {
@@ -117,8 +118,16 @@ export let replied = (
       next[prev[i]] = next[i]
       prev[next[i]] = prev[i]
     }
+    // The boundary may itself have moved, a Pending going with its call's
+    // reply: what the ask also sent then stands after it, and stays ahead.
     let cursor = boundary
+    for (
+      let i = next[boundary];
+      i != n && (i < boundary || moved[i]);
+      i = next[i]
+    ) if (i < boundary) cursor = i
     for (let i of reply) {
+      moved[i] = 1
       next[i] = next[cursor]
       prev[i] = cursor
       prev[next[cursor]] = i

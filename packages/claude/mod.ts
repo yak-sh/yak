@@ -71,11 +71,17 @@ export let listing = (): Listed[] =>
   }))
 
 /** Full graph history is data in one stream-json user message, not --resume:
- * one text block per item, oldest first. The CLI marks the message's last
+ * its items as JSON text, oldest first. The CLI marks the message's last
  * block for the prompt cache, and the next step's message begins with the same
  * blocks, so the cache finds this step's prefix there and only the items since
  * are read anew. One string of the whole transcript differs from the last
  * step's at its end, and the cache found none of it.
+ *
+ * The cache looks back 20 blocks from a mark for what an earlier step wrote,
+ * and the CLI already sends the four marks a request may hold. So a reply's
+ * calls share one block, a line each, and so do their answers: a step of many
+ * parallel calls stays within reach. Both runs are whole in the first request
+ * that sends them, so a block never changes once sent.
  *
  * The turn's context (its meter line, what it may load) follows the
  * transcript and changes every step, so the CLI's mark on the message's last
@@ -85,7 +91,9 @@ export let listing = (): Listed[] =>
  * is started with ({@link CACHE_ENV}): a block kept an hour may not follow
  * one kept five minutes. */
 export let input = (req: Request): string => {
-  let items = req.items.map(blocks)
+  let items = runs(req.items).map((run) =>
+    run.length > 1 ? [together(run)] : blocks(run[0])
+  )
   let after = (req.turnContext ?? []).flatMap(blocks)
   let last = items.at(-1)?.at(-1)
   if (last && after.length) last.cache_control = HOUR
@@ -107,6 +115,24 @@ type Block =
     }
   )
   & { cache_control?: typeof HOUR }
+
+// Items in order, each run of calls or of results as one.
+let runs = (items: Item[]): Item[][] => {
+  let out: Item[][] = []
+  for (let item of items) {
+    let run = out.at(-1)
+    if (
+      run?.[0].kind == item.kind &&
+      (item.kind == 'call' || item.kind == 'result')
+    ) run.push(item)
+    else out.push([item])
+  }
+  return out
+}
+let together = (run: Item[]): Block => ({
+  type: 'text',
+  text: run.map((item) => JSON.stringify(item)).join('\n'),
+})
 
 /** An item's blocks: its JSON as text, or an image or document as itself
  * after the text naming it, as the Messages API takes them (@yaks/anthropic),
@@ -496,7 +522,7 @@ export let opening = (req: Request, web = false): string =>
     request: {
       subtype: 'initialize',
       systemPrompt: [[
-        'You are the model of a graph-native harness. The user message contains the authoritative transcript, one JSON item per block, oldest first.',
+        'You are the model of a graph-native harness. The user message contains the authoritative transcript, one JSON item per line, oldest first.',
         'Continue that transcript, responding to its latest user or tool result. Prior assistant/call/result items are history, not new requests.',
         (web
           ? 'Use only the offered harness MCP tools, and WebSearch and WebFetch to read the web.'
