@@ -293,16 +293,21 @@ let identified = () =>
 test('a print made before any file is opened is the one an opened file has', () => {
   let words = identified(), derived = {}
   let layout = bindStorage(preparedDriver(snapshot(words)), words)
-  assertEquals(filePrint(words, derived), printFor(layout, derived, true))
+  let labels = labelStored(words)
+  let made = filePrint(words, derived)
+  assertEquals(made.identities, printFor(layout, derived, true))
+  assertEquals(made.labels, printFor(labels, derived, true))
+  assertEquals(made.identities == made.labels, false)
 })
 
-test('a lent print answers for its own layout and no other', () => {
+test('a file is lent the print of its own layout', () => {
   let words = identified(), derived = {}
-  let layout = bindStorage(preparedDriver(snapshot(words)), words)
-  lendPrint(words, layout, derived, 'lent')
+  let made = { identities: 'by identity', labels: 'by label' }
+  let named = bindStorage(preparedDriver(snapshot(words)), words)
   let labels = labelStored(words)
-  lendPrint(words, labels, derived, 'lent')
-  assertEquals(printFor(layout, derived, true), 'lent')
-  assertEquals(printFor(layout, {}, true) == 'lent', false)
-  assertEquals(printFor(labels, derived, true) == 'lent', false)
+  lendPrint(words, named, derived, made)
+  lendPrint(words, labels, derived, made)
+  assertEquals(printFor(named, derived, true), 'by identity')
+  assertEquals(printFor(labels, derived, true), 'by label')
+  assertEquals(printFor(named, {}, true) == 'by identity', false)
 })

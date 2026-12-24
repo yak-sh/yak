@@ -1,5 +1,6 @@
 // Command declarations are data. The memo keeps neither a vocabulary runtime
 // nor any closures; the chosen command loads its implementation by role.
+import type { FilePrint } from '@yaks/sqlite/follow'
 import { type Config, located, used } from './config.ts'
 import { chosen, facetsOf } from '@yaks/host/config'
 import type { Declared } from './words.ts'
@@ -26,8 +27,8 @@ export type Declarations = {
   owners: Record<string, string>
   nouns: Record<string, string>
   pooled: boolean
-  /** the print of a store file over these words (@yaks/sqlite `filePrint`) */
-  print: string
+  /** the prints of a store file over these words (@yaks/sqlite `filePrint`) */
+  print: FilePrint
 }
 let held = new Map<string, Promise<Declarations>>()
 

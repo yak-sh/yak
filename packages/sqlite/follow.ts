@@ -32,7 +32,7 @@ import {
   select,
   tagOf,
 } from '@yaks/sql'
-import type { Vocab } from '@yaks/vocab'
+import { labelStored, type Vocab } from '@yaks/vocab'
 import { sha256 } from '@yaks/graph/sha256'
 import {
   analyzedAt,
@@ -47,7 +47,7 @@ import {
 import { unit } from './unit.ts'
 import { build, holds as rowed } from './owe.ts'
 import { lend, plan, planned, printed as printedOf } from './plan.ts'
-import { historyLayout } from './shape.ts'
+import { historyLayout, identified } from './shape.ts'
 import { behind, declares, exact } from './ddl.ts'
 import { tables } from './layout.ts'
 import { recorded, unraised } from './raise.ts'
@@ -73,21 +73,36 @@ export let printFor = (
   file = false,
 ): string => printedOf(vocab, derived, file)
 
-/** The print of a store kept in a file, before any file is opened: what a
+/** The print of a store kept in a file, for each way a file may be laid out
+ * (./shape.ts): by its words' identities, or by their labels. */
+export type FilePrint = { identities: string; labels: string }
+
+/** The prints of a store kept in a file, before any file is opened: what a
  * host keeps between processes and lends each ({@link lendPrint}). */
-export let filePrint = (vocab: Vocab, derived: Derived): string =>
-  printFor(historyLayout(vocab), derived, true)
+export let filePrint = (vocab: Vocab, derived: Derived): FilePrint => {
+  let identities = printFor(historyLayout(vocab), derived, true)
+  return {
+    identities,
+    labels: identified(vocab)
+      ? printFor(labelStored(vocab), derived, true)
+      : identities,
+  }
+}
 
 /** Lend a store the print {@link filePrint} made of the same words and code,
  * so opening it renders no schema. `layout` is what `bindStorage` bound the
- * file to: one still laid out by label has another print, and keeps its own. */
+ * file to, which says which of the two is its own. */
 export let lendPrint = (
   vocab: Vocab,
   layout: Vocab,
   derived: Derived,
-  print: string,
+  print: FilePrint,
 ): void => {
-  if (historyLayout(vocab) == layout) lend(layout, derived, true, print)
+  if (layout == historyLayout(vocab)) {
+    lend(layout, derived, true, print.identities)
+  } else if (layout == labelStored(vocab)) {
+    lend(layout, derived, true, print.labels)
+  }
 }
 
 /** {@link printFor}, digested by the platform: a host that can wait before it
