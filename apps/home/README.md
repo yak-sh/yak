@@ -7,7 +7,7 @@ custom domain's root, so they wear the platform's scripts and the words of this
 release's `copy.json`.
 
 The pages are drawn from packages/site/pages/*.tsx with @yaks/ui's parts.
-`deno task content` writes them here (workers/yak/site/mod.ts `written`); commit
+`deno task content` writes them here (workers/yak/site/mod.ts `drawn`); commit
 them with the change that drew them. `copy.json` is their words, edited on the
 page or here, and never written by that step.
 

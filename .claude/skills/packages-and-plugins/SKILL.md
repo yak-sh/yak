@@ -83,8 +83,9 @@ packages/draft is a good small one to copy:
   Build. `deno task publish` writes them in from package.json for its run.
 - **Workspace membership** comes from its place: `packages/*` in the root
   package.json's `workspaces` and pnpm-workspace.yaml takes in every directory
-  there with a package.json. Run `pnpm install` after adding one, and commit
-  pnpm-lock.yaml.
+  there with a package.json. After adding one, run `pnpm install` and
+  `deno install --frozen=false` (`deno task check:types` refuses a stale
+  deno.lock), and commit pnpm-lock.yaml and deno.lock.
 - **README.md**, written the way `writing-documentation` describes.
 - **vocab.json and vocab.ts** if it declares words (`vocabulary`).
 - **Browser and Worker type programs.** `deno task check:types` checks the
