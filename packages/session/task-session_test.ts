@@ -124,6 +124,22 @@ test('a completed spawn sends the task status to its last request and closes aft
   equal(await work.ended(), false)
 })
 
+let onward = await setup({ completed: {} })
+await onward.g.apply([
+  { entity: { eid: 'bug' }, task: {}, claim: { session: 'run' } },
+  { entity: { eid: 'fixed' }, task: {}, completed: {} },
+], { trusted: true })
+
+test('a session whose assigned task is done is told of the open task it still holds', async () => {
+  await onward.run()
+  let [bug, fixed] = await onward.g.get(['bug', 'fixed'])
+  let told = (onward.asked[0].turnContext ?? [])
+    .flatMap((i) => 'text' in i ? [i.text] : [])
+    .find((text) => /assigned task .* is done/.test(text)) ?? ''
+  let names = (b: Bundle) => told.includes(human(vocab)(b))
+  equal([names(bug), names(fixed)], [true, false])
+})
+
 let family = await setup({ completed: {} })
 await family.g.apply([
   reply('parent first reply'),

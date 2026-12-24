@@ -76,19 +76,42 @@ let yielding = async (
   }]
 }
 
+// The open tasks a session holds besides the one it was started for: a bug its
+// landing raised, or a task it took up on the way.
+let alsoHeld = async (
+  g: Graph,
+  session: Eid,
+  task: Eid,
+): Promise<Bundle[]> =>
+  await g.read(
+    line`.task&.claim.session=${session}&!completed&!cancelled&!blocked&.entity.eid!=${task}&.fields=entity`,
+  )
+
+/** Where the task a session was started for stands, sent beside each request
+ * and never kept as an entry. It arrives again with every request, so it says
+ * so, and it states what is so rather than ordering an end: read as an order,
+ * it had sessions drop the bug they had just been sent (T-10668). */
 export let taskContext = async (g: Graph, session: Eid): Promise<Item[]> => {
   let task = await assignment(g, session)
   if (!task) return []
   let [row] = await g.get([task], statusComps(g.vocab))
   let status = row && statusOf(g.vocab, row)
   if (!settled(status)) return await yielding(g, session, row)
+  let id = human(g.vocab)
   let ready = status == 'cancelled' || await done(g, task)
+  let held = (await alsoHeld(g, session, task)).map(id)
   return [{
     kind: 'instruction',
-    text: `Your assigned task ${human(g.vocab)(row)} is ${status}. ` +
-      (ready
-        ? 'Finish any outstanding child reports, give your final report, and end this task session.'
-        : 'It still has open dependencies. Finish or report those before closing this session.'),
+    text: 'Task status, repeated with every request and not a new message: ' +
+      `your assigned task ${id(row)} is ${status}. ` +
+      (ready ? '' : 'It still has open dependencies to finish or report. ') +
+      (held.length
+        ? `You also hold ${
+          held.join(', ')
+        }, still open: carry on with that work. `
+        : '') +
+      'This does not ask you to stop: work a later message gave you is still yours to finish. ' +
+      'Once nothing is left, give your final report, and the session closes by itself.',
   }]
 }
 
