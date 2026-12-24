@@ -16,7 +16,7 @@
 // @yaks/mail/mailboxes, over @yaks/platform/host `mailNaming`.
 import { toBase64url } from '@yaks/fp'
 import { post, type Sender } from '@yaks/mail'
-import { AwaitingSender, type Built } from '@yaks/host/senders'
+import { AwaitingSender, type Built, type Message } from '@yaks/host/senders'
 import { BOT } from '@yaks/platform/bots'
 import { apex } from '@yaks/platform/host'
 import type { Env } from './env.ts'
@@ -128,8 +128,8 @@ export let outgoing = (
   env: Delivery,
   tags: Record<string, string> = {},
   kind: Post = posts.apps,
-): Sender => ({
-  send: async (m) => {
+): Sender => {
+  let chosen = async (m: Message): Promise<Built> => {
     let custom = kind == posts.apps ? customFrom(env, m.from) : undefined
     let via = custom && env.STORE
       ? await mailVia(
@@ -138,11 +138,17 @@ export let outgoing = (
       )
       : undefined
     let domain = via && via != 'resend' || vaulted(env) ? custom : undefined
-    let { sender, waiting } = await transport(env, kind, tags, domain, via)
-    if (!sender) throw new AwaitingSender(waiting!)
-    return sender.send(m)
-  },
-})
+    return transport(env, kind, tags, domain, via)
+  }
+  return {
+    send: async (m) => {
+      let { sender, waiting } = await chosen(m)
+      if (!sender) throw new AwaitingSender(waiting!)
+      return sender.send(m)
+    },
+    once: async (m) => !!await (await chosen(m)).sender?.once?.(m),
+  }
+}
 
 /** The sender the directory's own letters leave through: the platform's
  * post, and the apps' post for a letter from an address at the apex (a
@@ -151,11 +157,11 @@ export let outgoing = (
 export let platformPost = (env: Delivery): Sender => {
   let platform = outgoing(env, {}, posts.platform), apps = outgoing(env)
   let at = '@' + apex(env)
+  let by = (m: Message) => m.from.toLowerCase().endsWith(at) ? apps : platform
   return {
+    once: (m) => !m.connection && by(m).once!(m),
     send: async (m) => {
-      if (!m.connection) {
-        return (m.from.toLowerCase().endsWith(at) ? apps : platform).send(m)
-      }
+      if (!m.connection) return by(m).send(m)
       let [{ gmailPost }, { ctxOf }] = await Promise.all([
         import('@yaks/platform/gmail-outbox'),
         import('./connections.ts'),

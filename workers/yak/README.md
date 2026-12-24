@@ -65,9 +65,17 @@ browser or a crawler asks. The first response goes to the visitor, and Site can
 finish a cache fill behind a kernel response. No other Site hop holds a request
 longer than 2 s before the kernel answers it.
 
-`yak-query` deploys after the kernel and `yak-front` deploys last. The pinned
-Wrangler bundles once, including node compatibility code and source maps; the
-upload reads those generated modules without bundling again.
+`yak-letters` (`letters/`) sends the directory's letters, sign-in codes among
+them (@yaks/directory/letters). Where the kernel's `LETTERS` binding names it,
+the directory's Store rings it and runs no `mail_post` of its own; it claims
+each letter through the Store's door and hands it to the kernel's `Mail`
+entrypoint, so it holds no key. Without the binding the directory sends its
+letters itself, so removing the binding is the way back: letters still owed are
+rows, and the Store's own pool takes them.
+
+`yak-query` and `yak-letters` deploy after the kernel and `yak-front` deploys
+last. The pinned Wrangler bundles once, including node compatibility code and
+source maps; the upload reads those generated modules without bundling again.
 
 The front can route a canary host to `yak-site` through `PUBLIC_SITE_HOST`. To
 route traffic back to the kernel, remove `PUBLIC_SITE` from the front and

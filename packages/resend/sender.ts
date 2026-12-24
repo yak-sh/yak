@@ -1,7 +1,7 @@
 // Resend at the same Sender boundary as the other transports. A sending-only
 // key suffices: no account management or read credential leaves with a letter.
 // The API's `id` is not the RFC Message-ID, so it never becomes a thread id.
-import { mailHeaders, Undeliverable, Unsent } from '@yaks/host/senders'
+import { mailHeaders, Undeliverable, Unsent, Unsure } from '@yaks/host/senders'
 import type { Message, Sender } from '@yaks/host/senders'
 import { toBase64 } from '@yaks/fp'
 import { type Fetch, root, said as error } from './api.ts'
@@ -51,16 +51,20 @@ let naming = (message: string, m: Message) =>
  * recipient is {@link Undeliverable};
  * an uncertain response never causes another send or another provider to send.
  * Resend exposes the RFC Message-ID through webhooks and retrieval, rather
- * than its send response. An accepted letter therefore has an empty receipt. */
+ * than its send response. An accepted letter therefore has an empty receipt.
+ * A message's `key` goes as Resend's `Idempotency-Key`, which it keeps for 24
+ * hours (https://resend.com/docs/dashboard/emails/idempotency-keys). */
 export let resend = (
   { token, base, fetch: call, tags = {} }: Resend,
 ): Sender => ({
+  once: () => true,
   send: async (m) => {
     let response = await (call ?? fetch)(`${root(base)}/emails`, {
       method: 'POST',
       headers: {
         authorization: `Bearer ${token}`,
         'content-type': 'application/json',
+        ...m.key ? { 'idempotency-key': m.key } : {},
       },
       body: JSON.stringify(payload(m, tags)),
     }).catch((error) => {
@@ -78,6 +82,12 @@ export let resend = (
       )
     }
     let said = await error(response)
+    if (said.name == 'concurrent_idempotent_requests') {
+      throw new Unsure('The mail service is still taking this letter.', 5000)
+    }
+    if (said.name == 'invalid_idempotent_request') {
+      throw new Error('The letter may have left: its words changed since.')
+    }
     // A refused key (401, 403: unknown, revoked, or not allowed this from
     // domain) is refused before the letter is taken, and a repaired key
     // cures it, so the letter waits rather than bounces. Its answer speaks

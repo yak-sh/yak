@@ -193,6 +193,15 @@ export let classes: Record<string, Deferred> = {
         },
       })),
   },
+  // What yak-letters (letters/) hands each of the directory's letters to: the
+  // keys and connections that send one stay in this Worker.
+  Mail: entered(WorkerEntrypoint, ['send', 'once'], async (_ctx, env) => {
+    let [{ handing }, { platformPost }] = await Promise.all([
+      import('@yaks/mail/handed'),
+      import('../post.ts'),
+    ])
+    return handing(platformPost(env))
+  }),
   GitPacks: entered(WorkerEntrypoint, ['refresh'], async (_ctx, env) => {
     let { refreshSpacePack } = await import('@yaks/git/app-source')
     let { held, gitLoan } = await import('@yaks/directory/directory-git')

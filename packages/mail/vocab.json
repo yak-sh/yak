@@ -179,7 +179,13 @@
           "type": "string",
           "format": "date-time",
           "stamped": true,
-          "description": "when the letter was handed to the sender — one with this and no outcome may have left, so it is never handed over again"
+          "description": "when the letter was handed to the sender. One with this and no outcome may have left, so only the run that handed it over does so again, and only to a sender that delivers one key once"
+        },
+        "run": {
+          "$id": "urn:uuid:a9c9e43e-bc7f-473b-a0bb-83e703053059",
+          "type": "string",
+          "stamped": true,
+          "description": "the effect run that handed the letter to the sender at `tried`"
         },
         "withdrawn": {
           "$id": "urn:uuid:953c0c3a-7303-4019-aa21-32e62bf8d84c",

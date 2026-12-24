@@ -1,0 +1,86 @@
+# yak-letters sends the directory's letters (@yaks/directory/letters). The
+# directory's Store rings it through its LETTERS binding, and it claims each
+# letter through that Store's door. It has no public address and no secret:
+# the kernel's `Mail` entrypoint sends what it composes, so it deploys after
+# the kernel (../wrangler.ts `after`).
+name = "yak-letters"
+main = "index.ts"
+account_id = "0f9613dfd3f0451df0bd0f12a1372ea3"
+compatibility_date = "2025-05-08"
+compatibility_flags = [
+  "nodejs_compat",
+  "global_fetch_strictly_public",
+  "enable_nodejs_process_v2",
+]
+workers_dev = false
+preview_urls = false
+minify = true
+
+[observability]
+redact_query_string = true
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+
+[observability.traces]
+enabled = true
+
+[version_metadata]
+binding = "CF_VERSION_METADATA"
+
+[vars]
+APEX = "yaks.app"
+WORKER_NAME = "yak-letters"
+ENVIRONMENT = "production"
+
+[[services]]
+binding = "MAIL"
+service = "yak"
+entrypoint = "Mail"
+
+[[durable_objects.bindings]]
+name = "STORE"
+class_name = "Store"
+script_name = "yak"
+
+[[queues.producers]]
+binding = "ERRORS"
+queue = "yak-errors"
+
+[env.staging]
+name = "yak-letters-staging"
+workers_dev = false
+preview_urls = false
+
+[env.staging.observability]
+redact_query_string = true
+
+[env.staging.observability.logs]
+enabled = true
+invocation_logs = true
+
+[env.staging.observability.traces]
+enabled = true
+
+[env.staging.version_metadata]
+binding = "CF_VERSION_METADATA"
+
+[env.staging.vars]
+APEX = "yaks.fyi"
+WORKER_NAME = "yak-letters-staging"
+ENVIRONMENT = "staging"
+
+[[env.staging.services]]
+binding = "MAIL"
+service = "yak-staging"
+entrypoint = "Mail"
+
+[[env.staging.durable_objects.bindings]]
+name = "STORE"
+class_name = "Store"
+script_name = "yak-staging"
+
+[[env.staging.queues.producers]]
+binding = "ERRORS"
+queue = "yak-errors"

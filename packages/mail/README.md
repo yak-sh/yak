@@ -97,13 +97,16 @@ so receiving one never sends it back out. The sending handler runs when either
 skips a letter that already has `delivered`, `bounced` or `deliver.tried`; to
 try such a letter again, write a new one.
 
-Sending is at most once. The handler stamps `deliver.tried` before the sender
-gets the message, so a crash between the send and its outcome leaves a letter
-with `tried` and no outcome, which is never handed over again. A sender that
-knows the message never left rejects with `Unsent` (`@yaks/host/senders`): the
-handler gives the claim back, writes the reason to `deliver.waiting` and fails
-the run, so the pool hands it over again after `retry.after` (six tries). The
-provider senders reject that way for a failed connection and a 429.
+A letter is delivered at most once. The handler stamps `deliver.tried` before
+the sender gets the message, so a crash between the send and its outcome leaves
+a letter with `tried` and no outcome. Its own run (`deliver.run`), tried again,
+hands it over a second time only to a sender that delivers one key once
+(`Sender.once`), under the key of the first handover and within 23 hours of it;
+`resend` is one. Any other sender is never handed it again. A sender that knows
+the message never left rejects with `Unsent` (`@yaks/host/senders`): the handler
+gives the claim back, writes the reason to `deliver.waiting` and fails the run,
+so the pool hands it over again after `retry.after` (six tries). The provider
+senders reject that way for a failed connection and a 429.
 
 The handler records the outcome through a second `graph.apply()` call, trusted,
 since `delivered` and `bounced` are server-owned, so a failed send does not roll

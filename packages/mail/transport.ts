@@ -44,6 +44,9 @@ export let post = (
   let of = (from: string) =>
     routes.get(parts(from)?.[1].toLowerCase() ?? '') ?? said.via
   return {
-    sender: { send: (m) => afresh(() => named(of(m.from), host)).send(m) },
+    sender: {
+      send: (m) => afresh(() => named(of(m.from), host)).send(m),
+      once: async (m) => !!await named(of(m.from), host).sender?.once?.(m),
+    },
   }
 }

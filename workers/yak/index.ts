@@ -34,6 +34,7 @@ export let {
   ReleaseAssets,
   AppDispatch,
   GitPacks,
+  Mail,
   Wire,
   Builder,
   PageGraph,

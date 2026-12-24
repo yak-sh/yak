@@ -447,7 +447,7 @@ import { type Assembling, lent, planned } from '@yaks/durable-object/compose'
 import { type Host as PluginHost, type Load } from '@yaks/host'
 import type { Words } from '@yaks/host/words'
 import { meet, overlaid } from '@yaks/host/config'
-import { worker } from './config.ts'
+import { letteredConfig, worker } from './config.ts'
 import { appVersionsConfig, versions } from '@yaks/platform/config'
 import { privacyRules } from './privacy-move.ts'
 import { COPY as READ_OUT, copying } from './store-copy.ts'
@@ -774,8 +774,12 @@ let kindNamed = (name: string): StoreKind =>
 type PlanKind = StoreKind | 'versions'
 let planKind = (kind: StoreKind, versioned: boolean): PlanKind =>
   kind == 'app' && versioned ? 'versions' : kind
-let configOf = (kind: PlanKind) =>
-  kind == 'versions' ? appVersionsConfig : worker.stacks[kind]
+let configOf = (kind: PlanKind, bind: Partial<Env>) =>
+  kind == 'versions'
+    ? appVersionsConfig
+    : kind == 'directory' && bind.LETTERS
+    ? letteredConfig
+    : worker.stacks[kind]
 // Whether a composition meets what a store's data requires (@yaks/host `meet`).
 let composes = (config: Parameters<typeof meet>[0], held: string[]) => {
   try {
@@ -1707,7 +1711,7 @@ export class Store extends Durable {
   #prepare(): Promise<void> {
     let kind = planKind(this.kind, this.#versioned)
     if (this.#plans.has(kind)) return Promise.resolve()
-    return planned(configOf(kind), this.#load)().then((plan) =>
+    return planned(configOf(kind, this.#bind), this.#load)().then((plan) =>
       void this.#plans.set(kind, plan)
     )
   }
@@ -2190,7 +2194,8 @@ export class Store extends Durable {
     // Where the directory keeps a connection's credential (vault.ts). A key
     // comes out of a write before anything else reads it, and is sealed once
     // the write commits, by the same plugin; an app's store keeps none.
-    let kind = planKind(this.kind, this.#versioned), config = configOf(kind)
+    let kind = planKind(this.kind, this.#versioned),
+      config = configOf(kind, this.#bind)
     let observed = workerAnatomy(config)
     let host!: PluginHost
     // Keep one env for the directory's key cache. The local door is ready
@@ -2300,6 +2305,9 @@ export class Store extends Durable {
             : {},
         }
         if (plugin == '@yaks/api') return { ...options, log: stored.log }
+        if (plugin == '@yaks/durable-object') {
+          return { ...options, workers: { letters: this.#bind.LETTERS! } }
+        }
         if (plugin == '@yaks/mail') {
           return {
             ...options,
@@ -6839,7 +6847,10 @@ export class Store extends Durable {
       ? null
       : !this.#unmoved(fitted)
       ? 'schema moved'
-      : !composes(configOf(planKind(this.kind, this.#versioned)), held)
+      : !composes(
+          configOf(planKind(this.kind, this.#versioned), this.#bind),
+          held,
+        )
       ? 'plugins'
       : null
     why ??= shape.vocab.comp('_tx')

@@ -20,6 +20,7 @@
     "./chat-accounts": "./chat-accounts.ts",
     "./directory": "./directory.ts",
     "./directory-config": "./directory-config.ts",
+    "./letters": "./letters.ts",
     "./directory-copy": "./directory-copy.ts",
     "./directory-derived": "./directory-derived.ts",
     "./directory-door": "./directory-door.ts",

@@ -25,7 +25,7 @@ import { club, committed, noon } from './testing.ts'
 import { type Sender, sending } from './send.ts'
 import { stash } from './stash.ts'
 import type { Host } from '@yaks/host'
-import { Undeliverable } from '@yaks/host/senders'
+import { Undeliverable, Unsent } from '@yaks/host/senders'
 
 // A sender lent before its credentials are set.
 let unarmed: Transport = { via: 'unarmed' }
@@ -490,4 +490,109 @@ test("a host's report hears a refused letter's provider words, and the letter ke
     heard.map((e) => (e as Error).message),
     ['the provider refused ana@books.example'],
   )
+})
+
+// A run cut off after the sender took its letter: `tried` landed before the
+// call, and the answer that carries the outcome never did.
+for (let once of [true, false]) {
+  test(
+    `a letter cut off after its handover ${
+      once ? 'goes again under its first key' : 'is not handed over again'
+    } where the sender ${once ? 'delivers' : 'does not deliver'} a key once`,
+    async () => {
+      let keys: (string | undefined)[] = []
+      let code = sending({
+        sender: {
+          send: (m) => (keys.push(m.key), Promise.resolve({})),
+          ...once ? { once: () => true } : {},
+        },
+      })
+      let eid = `cut-off-${once}`
+      lent.tx.patch([letter(eid)])
+      let event = {
+        kind: 'created',
+        name: 'deliver',
+        entity: { eid },
+        run: `run-${eid}`,
+      } as const
+      let attempt = {
+        land: async (b: Bundle[]) => await lent.write(b),
+        last: () => false,
+        progressed: () => Promise.resolve(),
+      }
+      let row = async () => (await lent.tx.get([eid]))[0]
+      await code(event, lent.tx, (b) => b, attempt)
+      let cut = await row()
+      assert((cut.deliver as Comp).tried)
+      assertEquals(cut.delivered, undefined)
+      await code(event, lent.tx, lent.write, attempt)
+      assertEquals(!!(await row()).delivered, once)
+      assertEquals(keys, once ? [keys[0], keys[0]] : [keys[0]])
+      assert(keys[0])
+    },
+  )
+}
+
+test('a repeat the sender could not take keeps its key for the next', async () => {
+  let keys: (string | undefined)[] = []
+  let code = sending({
+    sender: {
+      once: () => true,
+      send: (m) => {
+        keys.push(m.key)
+        return keys.length == 2
+          ? Promise.reject(new Unsent('busy'))
+          : Promise.resolve({})
+      },
+    },
+  })
+  let eid = 'repeat-busy'
+  lent.tx.patch([letter(eid)])
+  let event = {
+    kind: 'created',
+    name: 'deliver',
+    entity: { eid },
+    run: `run-${eid}`,
+  } as const
+  let attempt = {
+    land: async (b: Bundle[]) => await lent.write(b),
+    last: () => false,
+    progressed: () => Promise.resolve(),
+  }
+  await code(event, lent.tx, (b) => b, attempt)
+  let refused = await Promise.resolve(code(event, lent.tx, lent.write, attempt))
+    .catch((e) => e)
+  assert(refused instanceof Unsent)
+  await code(event, lent.tx, lent.write, attempt)
+  assertEquals(keys, [keys[0], keys[0], keys[0]])
+  assert((await lent.tx.get([eid]))[0].delivered)
+})
+
+test('a letter one run is sending is not handed over by its other run', async () => {
+  let gate = Promise.withResolvers<void>()
+  let sent = 0
+  let code = sending({
+    sender: {
+      once: () => true,
+      send: async () => {
+        sent++
+        await gate.promise
+        return {}
+      },
+    },
+  })
+  let eid = 'two-runs'
+  lent.tx.patch([letter(eid)])
+  let by = (name: string) =>
+    code(
+      { kind: 'created', name, entity: { eid }, run: `run-${name}` },
+      lent.tx,
+      lent.write,
+    )
+  let first = by('mail')
+  while (!sent) await Promise.resolve()
+  let second = by('deliver')
+  gate.resolve()
+  await Promise.all([first, second])
+  assertEquals(sent, 1)
 })

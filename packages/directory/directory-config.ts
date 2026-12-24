@@ -4,6 +4,7 @@ import type { Config, Plug } from '@yaks/host/config'
 import { connectionsDoc } from '@yaks/connections/vocab'
 import { memoryDoc } from '@yaks/memory/vocab'
 import { words as directoryWords } from './vocab.ts'
+import { mail } from './letters.ts'
 import {
   behind,
   links,
@@ -85,19 +86,7 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
     // through the platform's own sender (graph.ts `senders`) so a mail outage
     // keeps the letter waiting rather than losing it.
     { use: '@yaks/inbox', facets: ['vocab'], words: ['conversation'] },
-    {
-      use: '@yaks/mail',
-      facets: storeFacets,
-      words: [
-        'notified',
-        'mail',
-        'deliver',
-        'delivered',
-        'bounced',
-        'mail_post',
-      ],
-      with: { sender: { via: 'platform' } },
-    },
+    mail,
     // A person's mobile number beside their address, the words they agreed
     // to before being texted, and the numbers their own connected phone
     // account holds (operator-line.ts), with the words each answers carrier

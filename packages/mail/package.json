@@ -17,6 +17,7 @@
     "./listed-vocab": "./listed-vocab.ts",
     "./listed-tools": "./listed-tools.ts",
     "./delivery": "./delivery.ts",
+    "./handed": "./handed.ts",
     "./sent": "./sent.ts",
     "./effects": "./effects.ts",
     "./routes": "./routes.ts",

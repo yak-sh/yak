@@ -33,7 +33,7 @@ import {
   unclaimed,
 } from './delivery.ts'
 import { after } from '@yaks/fp'
-import type { Handler } from '@yaks/effects'
+import type { Handler, Write } from '@yaks/effects'
 import { BODY, DOC, TITLE } from '@yaks/doc'
 import { at, within } from './addr.ts'
 import { human } from '@yaks/id'
@@ -41,7 +41,7 @@ import { eids, escape, html, type Names, text } from './md.ts'
 import { BOUNCED, DELIVER, DELIVERED, EMAIL, MAIL } from './comp.ts'
 import type { Files } from './files.ts'
 import type { MailSource, Message, Sender } from '@yaks/host/senders'
-import { Undeliverable, Unsent } from '@yaks/host/senders'
+import { Undeliverable, Unsent, Unsure } from '@yaks/host/senders'
 export type { Message, Receipt, Sender } from '@yaks/host/senders'
 export { Undeliverable, Unsent }
 
@@ -102,6 +102,28 @@ export let owed = (letter: Bundle | undefined): boolean =>
   // A text asks to go by the same `deliver` and is sent by @yaks/phone; the
   // `mail` an app's rows may wear does not make it a letter.
   !comp(letter, 'text')
+
+// How long after a handover it may be repeated under its key: a sender keeps
+// one for a day (`Sender.once`), less an hour for clocks that disagree.
+let REPEATS = 23 * 3_600_000
+
+// When this run handed a letter over, where nothing says what came of it: it
+// was cut off between the sender's call and its outcome. A letter can owe two
+// runs, and one the other handed over may be on its way now.
+let handed = (
+  letter: Bundle | undefined,
+  run: string | undefined,
+  now: number,
+): string | undefined => {
+  let ask = comp(letter, DELIVER)
+  let tried = str(ask, 'tried')
+  return tried && run && str(ask, 'run') == run &&
+      now - Date.parse(tried) < REPEATS && comp(letter, MAIL) &&
+      !comp(letter, 'text') && !comp(letter, DELIVERED) &&
+      !comp(letter, BOUNCED)
+    ? tried
+    : undefined
+}
 
 /** What a letter calls each entity its body names: the entity's id (`T-453`),
  * and its page at `mentions`, read from the store at send. One the store does
@@ -232,8 +254,10 @@ export let blind = (
  * it, and it is idempotent: only a
  * letter still {@link owed} a send is touched, and `deliver.tried` is written
  * before the letter reaches the transport, so a crash between the send and its
- * outcome leaves a letter that is never handed over twice. The one exception
- * is a sender's `Unsent` rejection, which knows the letter never left: the
+ * outcome leaves a letter that is handed over again only by its own run
+ * (`deliver.run`), to a sender that
+ * delivers one key once (`Sender.once`), under the key of the first handover.
+ * A sender's `Unsent` rejection knows the letter never left: the
  * claim is given back and the run fails to be tried again, so a dropped
  * connection is a wait, not a bounce. A sender's `Undeliverable` rejection is
  * a bounce and nothing more: the provider refused an address on the letter,
@@ -259,14 +283,18 @@ export let sending = (
 ): Handler =>
 (event, tx, write, attempt) =>
   after(letterOf(tx, event.entity), (letter) => {
-    // Not a letter, not a request to send one, or one already handed over.
-    if (!owed(letter)) return
     let time = Date.parse(now())
+    let before = handed(letter, event.run, time)
+    // Not a letter, not a request to send one, or one already settled.
+    if (!owed(letter) && !before) return
     if (scheduled(letter, time)) {
       return early(letter, attempt, time).then(() => {})
     }
     let mail = comp(letter, MAIL)!
     let deliver = comp(letter, DELIVER)!
+    // What must stand before the provider is called, or be refused by a race,
+    // is written now: a worker's `write` waits for its answer.
+    let landing: Write = attempt?.land ?? write
     let settle = (out: Comp, name: string) =>
       record(
         write,
@@ -300,7 +328,7 @@ export let sending = (
       // way a sent one is — a later address-book edit must never rewrite
       // where this letter went.
       if (local && at(local)(to)) {
-        return claim(write, deliver, {
+        return claim(landing, deliver, {
           entity: event.entity,
           [MAIL]: { to },
           [DELIVER]: { waiting: null, stopped: null },
@@ -308,11 +336,16 @@ export let sending = (
         })
       }
       let answered = mail.reply_to == null ? '' : String(mail.reply_to)
-      let stamp = now()
+      let stamp = before ?? now()
       let tried = () =>
-        claim(write, deliver, {
+        claim(landing, deliver, {
           entity: event.entity,
-          [DELIVER]: { tried: stamp, waiting: null, stopped: null },
+          [DELIVER]: {
+            tried: stamp,
+            run: event.run ?? null,
+            waiting: null,
+            stopped: null,
+          },
         })
       let body = str(comp(letter, DOC), BODY)
       return after(
@@ -336,16 +369,28 @@ export let sending = (
             throw err
           }
           if (attachments.length) outgoing = { ...outgoing, attachments }
-          if (!await tried()) return
+          if (before ? !await sender.once?.(outgoing) : !await tried()) return
           let receipt
           try {
-            receipt = await sender.send({ ...outgoing, id: event.entity.eid })
+            receipt = await sender.send({
+              ...outgoing,
+              id: event.entity.eid,
+              key: `${event.entity.eid}:${Date.parse(stamp)}`,
+            })
           } catch (err) {
+            // An earlier handover may have left, so the letter keeps `tried`,
+            // and with it the key the next attempt repeats.
+            if (err instanceof Unsure || before && err instanceof Unsent) {
+              if (attempt && !attempt.last() && await sender.once?.(outgoing)) {
+                throw err
+              }
+              return fail(NOT_SENT, err)
+            }
             if (err instanceof Unsent) {
               let lost = err.detail
                 ? await told(new Error(err.detail, { cause: err }))
                 : undefined
-              await release(write, letter!, stamp, err, attempt)
+              await release(landing, letter!, stamp, err, attempt)
               if (lost) throw lost
               return
             }

@@ -13,6 +13,7 @@ import {
 import { beside } from '@yaks/platform/facets'
 import type { Lends } from '@yaks/model/machine'
 import { directoryConfigWith } from '@yaks/directory/directory-config'
+import { lettered } from '@yaks/directory/letters'
 import { words as operatorWords } from '@yaks/operator/vocab'
 import { bindingOptions } from '@yaks/workers-ai/bindings'
 import { NANO_BANANA, PROVIDER as VERTEX } from '@yaks/vertex-ai'
@@ -22,6 +23,9 @@ export let directoryConfig: Config = directoryConfigWith({
   facets: ['vocab'],
   words: ['admin_action'],
 })
+
+/** The directory where the deploy binds yak-letters. */
+export let letteredConfig: Config = lettered(directoryConfig)
 
 export let gitConfig: Config = {
   numbers: true,

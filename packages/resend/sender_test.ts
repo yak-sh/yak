@@ -1,6 +1,6 @@
 // Provider requests and the distinction between an API receipt and a thread id.
 import { equal, test, throws } from '@yaks/testing'
-import { type Message, Undeliverable, Unsent } from '@yaks/host/senders'
+import { type Message, Undeliverable, Unsent, Unsure } from '@yaks/host/senders'
 import { resend } from './sender.ts'
 import { senders } from './graph.ts'
 
@@ -200,4 +200,25 @@ test("Resend takes a letter's files as base64 with their names and types", async
   equal(body.attachments, [
     { filename: 'form.pdf', content_type: 'application/pdf', content: 'aGk=' },
   ])
+})
+
+test('a letter carries its key, and one still being taken under it is unsure', async () => {
+  let keys: (string | null)[] = []
+  let sender = resend({
+    token: 'sending-only',
+    fetch: (_url, init) => {
+      keys.push(new Headers(init.headers).get('idempotency-key'))
+      return Promise.resolve(
+        keys.length == 1
+          ? Response.json({ id: 'api-id' })
+          : Response.json({ name: 'concurrent_idempotent_requests' }, {
+            status: 409,
+          }),
+      )
+    },
+  })
+  await sender.send({ ...message, key: 'letter:1' })
+  let error = await sender.send({ ...message, key: 'letter:1' }).catch((e) => e)
+  equal(error instanceof Unsure, true)
+  equal(keys, ['letter:1', 'letter:1'])
 })

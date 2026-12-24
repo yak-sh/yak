@@ -5,6 +5,9 @@
 export type Message = {
   /** the caller's letter UUID, for asynchronous delivery receipts */
   id?: string
+  /** names this handover: a sender that is {@link Sender.once} delivers what
+   * it is handed under one key a single time */
+  key?: string
   /** the address it is from */
   from: string
   /** a connection the host selected for this letter */
@@ -62,6 +65,9 @@ export type Receipt = {
  * {@link Unsent}: then the letter is tried again. */
 export type Sender = {
   send: (message: Message) => Promise<Receipt>
+  /** Whether this message, handed over again under the same `key` within a
+   * day, is delivered once. Absent, a second handover may deliver it twice. */
+  once?: (message: Message) => boolean | Promise<boolean>
   /** Why it cannot send yet, such as a credential not set; asked before each
    * letter, so the letter waits instead. Absent or empty, it can send. */
   waiting?: () => string | undefined
@@ -97,6 +103,7 @@ export let afresh = (build: () => Built): Sender => ({
       ? sender.send(message)
       : Promise.reject(new AwaitingSender(waiting ?? 'waiting for a sender'))
   },
+  once: async (message) => !!await build().sender?.once?.(message),
   waiting: () => build().waiting,
 })
 
