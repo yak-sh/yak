@@ -28,7 +28,7 @@ export type SignIns = {
     owner: Eid,
     integration: string,
     redirect?: string,
-  ) => Promise<{ url: string; redirectUrl: string }>
+  ) => Promise<{ url: string; redirectUrl: string; state?: string }>
   complete: (
     owner: Eid,
     integration: string,
@@ -74,7 +74,7 @@ export const signins = (h: {
           .find((b) => b[CONNECTION])!.entity.eid
       const { url, attempt } = await begin(ctx(redirect), eid)
       pending.set(slot(owner, integration), { eid, attempt, redirect })
-      return { url, redirectUrl: redirect }
+      return { url, redirectUrl: redirect, state: attempt?.state }
     },
     complete: async (
       owner: Eid,

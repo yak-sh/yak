@@ -27,7 +27,6 @@
   "dependencies": {
     "@yaks/api": "0.2.43",
     "@yaks/cli": "0.2.43",
-    "@yaks/connections": "0.2.43",
     "@yaks/file": "0.2.43",
     "@yaks/graph": "0.2.43",
     "@yaks/host": "0.2.43",
@@ -36,7 +35,6 @@
     "@yaks/process": "0.2.43",
     "@yaks/query": "0.2.43",
     "@yaks/render": "0.2.43",
-    "@yaks/secrets": "0.2.43",
     "@yaks/tracker": "0.2.43",
     "@yaks/ui": "0.2.43",
     "@yaks/vocab": "0.2.43"

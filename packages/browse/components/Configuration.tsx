@@ -98,6 +98,7 @@ let Authorization = () => {
       names: [] as string[],
       name: '',
       url: '',
+      returns: false,
       callback: '',
     }), [])
   let progress = useProgress('authorization')
@@ -110,6 +111,7 @@ let Authorization = () => {
         callback: '',
         ...reply.servers ? { names: reply.servers } : {},
         url: reply.url ?? '',
+        returns: !!reply.returns,
       }
       return reply.message ?? ''
     })
@@ -119,7 +121,13 @@ let Authorization = () => {
     return () => {
       let { name, url } = privateState.value
       if (url) void signIn('cancel', name).catch(() => {})
-      privateState.value = { names: [], name: '', url: '', callback: '' }
+      privateState.value = {
+        names: [],
+        name: '',
+        url: '',
+        returns: false,
+        callback: '',
+      }
     }
   }, [])
   let state = useObserved(privateState)
@@ -145,10 +153,18 @@ let Authorization = () => {
       {state.url && (
         <>
           <p>
-            <a href={state.url} target='_blank' rel='noreferrer'>
+            <a
+              href={state.url}
+              target={state.returns ? '_self' : '_blank'}
+              rel='noreferrer'
+            >
               Open sign-in page
             </a>
           </p>
+        </>
+      )}
+      {state.url && !state.returns && (
+        <>
           <Section.Sub>
             After signing in, paste the complete return URL below.
           </Section.Sub>

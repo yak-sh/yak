@@ -52,8 +52,7 @@ read-only: `/web/owner` answers no owner and `/web/apply` refuses. The generic
 With secrets and connections configured, Browse's sidebar opens Configuration at
 `/config`: replace a secret with a masked value, or sign in to an integration.
 Credential writes go directly to `/web/apply`, never through an offline outbox.
-`POST /web/authorize` uses @yaks/connections' authorization and keeps return
-URLs outside the graph.
+Signing in goes through @yaks/connections' own routes.
 
 A one-segment alias such as `/lemon-cake` answers the page when it names an
 entity, and the same page with status 404 otherwise. Other plugins keep their

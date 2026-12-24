@@ -11,9 +11,7 @@
 //
 // A webhook lands as a `hook` (@yaks/hook) in the store of an app that uses
 // the connection, at `/_yaks/hooks/<app>/<connection>` on the space's own
-// address. Where the integration names a signature scheme, the connection's
-// key is the secret it is checked against, and a request that fails is
-// refused rather than kept.
+// address, checked and kept by @yaks/connections/webhook.
 import { decodedPath } from './routes.ts'
 import { domainOf } from './routes.ts'
 import { accessOf, whyOf } from '@yaks/connections/why'
@@ -34,9 +32,8 @@ import {
   using,
 } from '@yaks/connections'
 import { edgeEid } from '@yaks/edge'
-import { hooked, refusal } from '@yaks/hook'
+import { webhook } from '@yaks/connections/webhook'
 import { givenOf } from '@yaks/connections/form'
-import { reveal, SECRET } from '@yaks/secrets'
 import type { Space } from './directory-types.ts'
 import { comp } from './connection-reads.ts'
 import { faceOf, strs } from './connections-rows.ts'
@@ -61,9 +58,6 @@ import type { App } from './directory-types.ts'
 
 /** Where a service's webhooks for one app and connection arrive. */
 export let HOOKS: string = `${OURS}/hooks/`
-
-// The biggest webhook body kept, as a store keeps it: one blob.
-let HOOK_ROOM = 1_000_000
 
 // Where an app sends a person to connect their own account, within its
 // `/api/`.
@@ -227,57 +221,31 @@ export let connectionDoors = <E extends ActsEnv>({
   // A webhook, kept in the app's store as the request it was.
   let hook: Door<E> = async ({ env, req, path, space: slug }) => {
     if (slug == null || !path.startsWith(HOOKS)) return null
-    let lost = () => new Response('not found', { status: 404 })
-    if (req.method != 'POST') {
-      return new Response('webhooks are POSTed', { status: 405 })
-    }
     let [name, eid, ...rest] = path.slice(HOOKS.length).split('/')
-    let dir = directory(env)
-    // A hook keeps arriving at the address it was registered with after the
-    // space or the app moves, and its sender follows no redirect, so it is
-    // served where it lands (directory.ts `answering`, D-131924).
-    let space = rest.length ? null : await dir.answering(slug)
-    let app = space && name ? await dir.answeringApp(space, name) : null
-    let b = space && app && !app.trashed
-      ? await usedBy(env, space.eid, app.eid, eid)
-      : null
-    if (!space || !app || !b) return lost()
-    let body = await req.text()
-    if (body.length > HOOK_ROOM) {
-      return new Response('too large', { status: 413 })
-    }
-    let i = await known(readOf(env), String(comp(b, CONNECTION).integration))
-    let verified: boolean | undefined
-    if (i?.signature) {
-      let key = keyed(i)
-        ? await reveal(vaultOf(env), String(comp(b, SECRET).name), {
-          env: () => undefined,
-        })
-        : undefined
-      let why = key
-        ? await refusal(i.signature, key, body, req.headers)
-        : 'no key is kept to check it with'
-      if (why) return new Response(why, { status: 401 })
-      verified = true
-    }
-    let headers = Object.fromEntries(
-      [...req.headers].filter(([k]) => k != 'cookie'),
-    )
-    let id = req.headers.get('webhook-id') ??
-      req.headers.get('x-github-delivery') ?? crypto.randomUUID()
-    await metaOf(appStore(env, space, app)).apply(
-      hooked({
-        id,
-        source: String(comp(b, CONNECTION).integration),
-        method: req.method,
-        path,
-        headers: JSON.stringify(headers),
-        body,
-        ...(verified == null ? {} : { verified }),
-      }),
-      KERNEL,
-    )
-    return new Response(null, { status: 204 })
+    return await webhook({
+      request: req,
+      path,
+      read: readOf(env),
+      vault: vaultOf(env),
+      find: async () => {
+        let dir = directory(env)
+        // A hook keeps arriving at the address it was registered with after the
+        // space or the app moves, and its sender follows no redirect, so it is
+        // served where it lands (directory.ts `answering`, D-131924).
+        let space = rest.length ? null : await dir.answering(slug)
+        let app = space && name ? await dir.answeringApp(space, name) : null
+        let connection = space && app && !app.trashed
+          ? await usedBy(env, space.eid, app.eid, eid)
+          : null
+        return space && app && connection
+          ? {
+            connection,
+            keep: (hook) =>
+              metaOf(appStore(env, space, app)).apply(hook, KERNEL),
+          }
+          : null
+      },
+    })
   }
 
   return { own, hook }

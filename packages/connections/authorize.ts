@@ -5,7 +5,8 @@ import { allowMinting, bounded } from './minting.ts'
 import type { Bundle, Eid, Graph } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import type { Vault } from '@yaks/secrets'
-import { install, type Integration } from './integrations.ts'
+import { install, type Integration, known } from './integrations.ts'
+import { clientOf } from './clients.ts'
 import { REDIRECT, signins } from './signin.ts'
 
 export type AuthAction = 'list' | 'begin' | 'complete' | 'cancel'
@@ -15,6 +16,8 @@ export type AuthReply = {
   message?: string
   url?: string
   redirectUrl?: string
+  /** the return finishes by itself at the host's own door, with no paste */
+  returns?: boolean
 }
 export type Authorization = {
   run: (
@@ -22,7 +25,11 @@ export type Authorization = {
     name?: string,
     callback?: string | Callback,
     as?: string,
+    at?: { returns: string },
   ) => Promise<AuthReply>
+  /** Finish the sign-in a return at the host's own door names by its `state`
+   * → whether one was waiting. */
+  arrived?: (back: URLSearchParams) => Promise<boolean>
   returned?: (name: string) => boolean
   close: () => Promise<void>
 }
@@ -49,10 +56,12 @@ export type AuthOptions = {
 export let authorize = (
   h: { graph: Graph; vault: Vault; owner?: Eid },
   options: AuthOptions = {},
-): Authorization & { returned: (name: string) => boolean } => {
+): Authorization & Required<Pick<Authorization, 'arrived' | 'returned'>> => {
   let signin = signins({ g: h.graph, vault: h.vault, fetch: options.fetch })
   let targets = new Map<string, AuthTarget>()
   let replies = new Map<string, Callback>()
+  // The sign-ins returning to the host's own door, by their attempt's `state`.
+  let awaited = new Map<string, { name: string; redirect: string }>()
   let seed = async () => {
     let batch = await install(h.graph.read)
     if (batch.length) await h.graph.apply(batch, { trusted: true })
@@ -62,6 +71,7 @@ export let authorize = (
     name?: string,
     callback?: string | Callback,
     as?: string,
+    at?: { returns: string },
   ): Promise<AuthReply> => {
     await seed()
     let integrations = (await h.graph.read('.integration')).map((b) =>
@@ -86,9 +96,16 @@ export let authorize = (
         if (found) target = { integration: found.name }
       }
       if (!target) throw new Refused('Unknown integration')
+      // A service sends a person back only where its client is registered to,
+      // which is the loopback address unless the client says otherwise.
+      let i = await known(h.graph.read, target.integration)
+      let client = i && await clientOf(h.vault, h.graph.read, i)
+      let elsewhere = target.redirect || i?.client_id ||
+        client && client.redirect != at?.returns
+      let door = elsewhere ? undefined : at?.returns
       target = {
         ...target,
-        redirect: target.redirect ??
+        redirect: target.redirect ?? door ??
           (target.integration == 'openai'
             ? 'http://127.0.0.1:1455/auth/callback'
             : REDIRECT),
@@ -100,19 +117,23 @@ export let authorize = (
         if (options.calls) callable(options.calls, i.hosts)
       }
       targets.set(name, target)
-      let begun = await signin.begin(
+      let { state, ...begun } = await signin.begin(
         h.owner,
         target.integration,
         target.redirect,
       )
       let automatic = await options.callback?.(target, begun.url, as)
       if (automatic) replies.set(name, automatic)
-      return begun
+      if (!door || !state) return begun
+      for (let [s, was] of awaited) if (was.name == name) awaited.delete(s)
+      awaited.set(state, { name, redirect: door })
+      return { ...begun, returns: true }
     }
     if (action == 'cancel') {
       signin.cancel(h.owner)
       targets.clear()
       replies.clear()
+      awaited.clear()
       return { message: 'Authorization cancelled' }
     }
     if (!target) {
@@ -145,14 +166,24 @@ export let authorize = (
       } connected.`,
     }
   }
+  let arrived = async (back: URLSearchParams) => {
+    let state = back.get('state') ?? ''
+    let was = awaited.get(state)
+    if (!was) return false
+    awaited.delete(state)
+    await run('complete', was.name, `${was.redirect}?${back}`)
+    return true
+  }
   return {
     run,
+    arrived,
     /** A bot callback is already held privately and needs no terminal paste. */
     returned: (name: string) => replies.has(name),
     close: () => {
       signin.cancel()
       targets.clear()
       replies.clear()
+      awaited.clear()
       return Promise.resolve()
     },
   }

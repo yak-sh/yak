@@ -19,6 +19,8 @@
     "./space-vocab": "./space-vocab.ts",
     "./graph": "./graph.ts",
     "./effects": "./effects.ts",
+    "./routes": "./routes.ts",
+    "./webhook": "./webhook.ts",
     "./cli": "./cli.ts",
     "./authorize-cli": "./authorize_cli.ts",
     "./views": "./views.ts",
@@ -51,6 +53,7 @@
   "license": "Apache-2.0",
   "description": "Integrations and connections: the outside services a space can reach, the link between a space or a person and one, and the credential behind it, kept as a secret.",
   "dependencies": {
+    "@yaks/api": "0.2.43",
     "@yaks/browser": "0.2.43",
     "@yaks/cli": "0.2.43",
     "@yaks/cloudflare": "0.2.43",

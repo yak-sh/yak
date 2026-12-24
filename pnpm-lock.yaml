@@ -1667,6 +1667,9 @@ importers:
 
   packages/connections:
     dependencies:
+      '@yaks/api':
+        specifier: 0.2.43
+        version: link:../api
       '@yaks/browser':
         specifier: 0.2.43
         version: link:../browser
@@ -8707,9 +8710,6 @@ importers:
       '@yaks/cli':
         specifier: 0.2.43
         version: link:../cli
-      '@yaks/connections':
-        specifier: 0.2.43
-        version: link:../connections
       '@yaks/file':
         specifier: 0.2.43
         version: link:../file
@@ -8734,9 +8734,6 @@ importers:
       '@yaks/render':
         specifier: 0.2.43
         version: link:../render
-      '@yaks/secrets':
-        specifier: 0.2.43
-        version: link:../secrets
       '@yaks/tracker':
         specifier: 0.2.43
         version: link:../tracker

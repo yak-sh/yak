@@ -320,7 +320,9 @@ signal to give it a row instead.
   yaks.app application` in the `Yak Shaving LLC` vault; registering them is in
   packages/slack/README.md (`--as admin@bot.yak.sh`).
 - **On the box**, the harness's sign-ins (OpenAI, OpenRouter, MCP servers) are
-  connections in the box's vault; `yak auth` lists them and signs in. Nothing on
+  connections in the box's vault; `yak auth` lists them and signs in, as does
+  Configuration at `/config`. Any `yak serve` answers a sign-in's return and a
+  connection's webhooks (packages/connections/routes.ts). Nothing on
   the box swaps a sentinel for an agent's own fetch yet (T-39537).
 - **An agent's own pictures** draw through `image_draw` (@yaks/draw), on the
   box's `OPENAI_DRAW_KEY`, held to the session's budget with each drawing's

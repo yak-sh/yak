@@ -1212,6 +1212,33 @@ equal(await reply(host)(call, [connection]), about)
 await host.close()
 ```
 
+### A server's own doors
+
+`@yaks/connections/routes` is what a server composing this package answers for
+its configured person. It needs a vault.
+
+- `POST /connections/authorize` begins a sign-in from a page on the same host.
+  Browse's Configuration page uses it.
+- `GET /connections/callback` is where the service sends the person back. It
+  finishes the sign-in and returns them to `/config`. For a client of your own,
+  register `https://<your host>/connections/callback` with the service and keep
+  that address as the client's `redirect`
+  (`registration(name, {id, redirect})`). A client without one, or one the
+  integration carries (`client_id`, as OpenAI's does), returns to the loopback
+  address, and its return URL is pasted by hand. A sign-in under way is kept in
+  memory, and a restart forgets it.
+- `POST /connections/hooks/<connection>` keeps a webhook as a `hook` in this
+  graph, where @yaks/hook is composed too. An integration that names a
+  `signature` has each request checked against the connection's key, and one
+  that fails is refused.
+
+A service has to reach the server to deliver a webhook, so one behind
+@yaks/tunnel opens `/connections/hooks/*` in the tunnel's `routes`.
+
+`webhook(options)` (`@yaks/connections/webhook`) is the check and the write
+alone, for a host with addresses of its own. yaks.app calls it for
+`/_yaks/hooks/<app>/<connection>`, and keeps each hook in the app's store.
+
 ### Tools across a person's spaces
 
 `@yaks/connections/space-vocab` declares the tools that find their space from

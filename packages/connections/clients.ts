@@ -23,6 +23,9 @@ import {
  * platform (Discord's), for an integration that `chat`s. */
 export type Registered = {
   id: string
+  /** The return address it was registered with, where that is a server's own
+   * (./routes.ts `CALLBACK`) rather than the loopback one. */
+  redirect?: string
   secret?: string
   bot?: string
   /** The signing secret for events sent by the application's chat provider. */
@@ -57,7 +60,8 @@ export let registered = async (
   if (!text) return undefined
   let c = JSON.parse(text)
   if (
-    typeof c?.id != 'string' || !optional(c.secret) || !optional(c.bot) ||
+    typeof c?.id != 'string' || !optional(c.redirect) || !optional(c.secret) ||
+    !optional(c.bot) ||
     !optional(c.signing) || !keyed(c.key)
   ) throw new Error(`${name} is not an OAuth client`)
   return c
