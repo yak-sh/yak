@@ -2,7 +2,7 @@
 // Compiler-owned toolkit sources, seeded as npm-shaped packages. Only declared
 // toolkit roots and their catalog dependency closure enter a build; their source
 // digests describe what was compiled, never a version to ask the registry for.
-import { gt, intersects, minVersion, Range } from 'semver'
+import { gt, intersects, minVersion, Range, subset } from 'semver'
 import { resolve } from 'resolve.exports'
 import { packageOf, script } from './graph.ts'
 import { dependencies, Unplanned } from './dependencies.ts'
@@ -162,12 +162,22 @@ export let together = (
   if (a == b) return a
   try {
     if (intersects(a, b)) {
-      let choices = new Range(a).set.flatMap((left) =>
-        new Range(b).set.map((right) =>
-          [...left, ...right].map((c) => c.value).filter(Boolean).join(' ')
+      // Only pairs some version meets, each once and the narrower alone where
+      // one holds the other: every toolkit asks for the same few React
+      // majors, and keeping every pair doubles the range with each of them.
+      let [lefts, rights] = [a, b].map((range) =>
+        new Range(range).set.map((all) => all.map((c) => c.value).join(' '))
+      )
+      let choices = lefts.flatMap((left) =>
+        rights.filter((right) => intersects(left, right)).map((right) =>
+          subset(left, right)
+            ? left
+            : subset(right, left)
+            ? right
+            : `${left} ${right}`
         )
       )
-      return choices.join(' || ')
+      return [...new Set(choices)].join(' || ')
     }
     let [low, high] = [least(a), least(b)]
     if (low && high && intersects(`^${low}`, `^${high}`)) {

@@ -167,10 +167,21 @@ test('toolkit dependencies can supply the renderer of an existing app', () => {
   assertEquals(react.dependencies.react, '^19')
 })
 
+test('a range many toolkits ask for stays the size of one ask', () => {
+  let ask = '^18.3.0 || ^19.0.0'
+  let one = together('react', ask, `${ask} || ^18.3.0`)
+  let range = one
+  for (let i = 0; i < 20; i++) range = together('react', range, ask)
+  assertEquals(range, one)
+})
+
 test('together finds one version for two asks, or refuses', () => {
   let cases: [string, string, string | null][] = [
     ['18.2.0', '18.2.0', '18.2.0'],
-    ['^10', '^10.20.0', '>=10.0.0 <11.0.0-0 >=10.20.0 <11.0.0-0'],
+    ['^10', '^10.20.0', '>=10.20.0 <11.0.0-0'],
+    ['^18.3.0 || ^19.0.0', '^19.3.0', '>=19.3.0 <20.0.0-0'],
+    ['>=1.2.0', '<3.0.0', '>=1.2.0 <3.0.0'],
+    ['*', '^2.0.0', '>=2.0.0 <3.0.0-0'],
     ['18.0.6', '18.2.0', '18.2.0'],
     ['18.2.0', '18.0.6', '18.2.0'],
     ['~18.0.6', '^18.2.0', '^18.2.0'],
