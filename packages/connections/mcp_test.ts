@@ -1121,3 +1121,23 @@ test('a graph write to a server’s row switches no tool on', async () => {
     assertEquals(await remote.list(), [])
   }
 })
+
+test('while the vault cannot be read a server offers no tool, and listing the rest goes on', async () => {
+  let { host, person, failures } = await setup()
+  let f = fixture()
+  let made = await remoteCommands(person, host, { fetch: f.fetcher })
+    .configure({ url: 'https://one.test/mcp' })
+  let down = () => Promise.reject(new Error('the vault is away'))
+  let remote = remoteCommands(person, {
+    ...host,
+    vault: { ...host.vault, read: down, readMany: down },
+  }, { fetch: f.fetcher })
+  let { commands } = await remote.catalogue()
+  assertEquals(commands.map((c) => c.name).includes('publish_mockup'), false)
+  assertEquals(failures.length > 0, true)
+  await assertRejects(
+    () => remote.call(`mcp:${made.server}`, 'publish_mockup', {}),
+    Error,
+    'the vault is away',
+  )
+})

@@ -677,9 +677,20 @@ export let remoteCommands = (
     let fetch = await host.machine?.(s.server.machine)
     return fetch ? { ...s, fetch } : null
   }
+  // A roster is read for every reply, so a vault that cannot answer leaves
+  // these servers offering no tool rather than ending the reply. A change to a
+  // server, and a call of one, still fails there.
+  let offerable = (rows: Bundle[]): Promise<Bundle[]> =>
+    enforced(host.vault, rows).catch((e) => {
+      host.report(e)
+      return rows.map((r) => ({
+        ...r,
+        mcp_server: { ...comp(r, 'mcp_server'), allow: '[]' },
+      }))
+    })
   let servers = async () => {
     let all = (await Promise.all(
-      (await enforced(host.vault, await reachable())).map(serverOf)
+      (await offerable(await reachable())).map(serverOf)
         .filter((s) => s != null).map(reached),
     )).filter((s) => s != null)
     checkNamespaces(all.map((s) => s.server))
