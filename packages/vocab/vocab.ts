@@ -1233,7 +1233,14 @@ export let unknownProps = (
   let stamp = props.includes('at') && !own.includes('at')
     ? ["Try `.created.at` or `.updated.at` for a row's time"]
     : []
-  let closest = exact.length || stamp.length
+  // Likewise its writer. An `author` some unrelated component declares is
+  // another thing, so the row's writer is named ahead of those.
+  let writer =
+    props.some((p) => ['author', 'by'].includes(p)) && !near.length &&
+      !named.length && !reached.length && !through.length && !joins.length
+      ? ['Try `.created.by` or `.updated.by` for who wrote a row']
+      : []
+  let closest = exact.length || stamp.length || writer.length
     ? []
     : near.length
     ? near
@@ -1257,9 +1264,9 @@ export let unknownProps = (
       ? `a component is no property of another, so an entity wearing both ` +
         `is ${worn.join(' or ')}; `
       : ''
-  }${exact.map((hint) => `${hint}; `).join('')}${
-    stamp.map((hint) => `${hint}; `).join('')
-  }${told(v, comp, about)}`
+  }${writer.map((hint) => `${hint}; `).join('')}${
+    exact.map((hint) => `${hint}; `).join('')
+  }${stamp.map((hint) => `${hint}; `).join('')}${told(v, comp, about)}`
 }
 
 /**

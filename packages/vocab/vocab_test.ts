@@ -1483,6 +1483,11 @@ test('an unknown property is refused with what its component holds', () => {
     "Try `.created.at` or `.updated.at` for a row's time",
   )
   assert(!unknownProps(w, 'book', ['at']).includes('closest declared'))
+  // and its `author` to the row's writer
+  assertStringIncludes(
+    unknownProps(w, 'book', ['author']),
+    'Try `.created.by` or `.updated.by` for who wrote a row',
+  )
   // a component named as a property is worn beside it
   assertStringIncludes(
     unknownProps(w, 'alias', ['book']),
