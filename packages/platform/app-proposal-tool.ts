@@ -6,6 +6,7 @@ import { sha256 } from '@yaks/graph/sha256'
 import { builtIn, roleLevel, writes } from '@yaks/member'
 import { joined, line } from '@yaks/query'
 import { refuse, text } from '@yaks/tools/arguments'
+import { commandRef, refusalWords } from '@yaks/tools/errors'
 import { caught } from '@yaks/workerd/defects'
 import type { appStanding } from './app-authority.ts'
 import { paused } from './app-birth.ts'
@@ -136,7 +137,16 @@ export let reviewProposal = async (
   submitted?: unknown,
 ): Promise<Reviewed> => {
   let [p] = await proposalRows(host.directory, space, app, id)
-  if (!p) throw refuse('missing', 'That app proposal is unavailable.')
+  if (!p) {
+    throw refuse(
+      'missing',
+      refusalWords(
+        'That app proposal is unavailable. Use a proposal id from ',
+        commandRef('app_proposals'),
+        ', which lists those you wrote or may review.',
+      ),
+    )
+  }
   let [standing, reviewer] = await Promise.all([
     host.standing(space, app, host.person),
     reviewerOf(host, space, app, p.role),

@@ -98,7 +98,11 @@ export let merged = (reach: Reach): Runs[string] => async (call) => {
     true,
   )
   if (target.app.eid == source.app.eid) {
-    throw refuse('conflict', 'An app already holds its own rows')
+    throw refuse(
+      'conflict',
+      'from and into name the same app, which already holds its own rows. ' +
+        'Set into to the app that takes them.',
+    )
   }
   let { objects, prefix } = target.kept()
   let ends = {

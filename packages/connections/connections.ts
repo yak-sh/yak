@@ -61,7 +61,7 @@
 // refreshing a token), and act on the graph and vault they are given.
 
 import { type Built, line, sub } from '@yaks/query'
-import { CallError } from '@yaks/tools/errors'
+import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import type { Bundle, Comp, Eid } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { identityEid } from '@yaks/graph/identity'
@@ -898,6 +898,21 @@ export let carry = async (
   return made.flat()
 }
 
+// Why `lend` found no one connection: the app shares none through the
+// integration, or the binding has to say which.
+let unlent = async (read: Read, a: Use) => {
+  let bindings = (await appUses(read, a))
+    .map((u) => comp(u.link, USES).binding).filter(Boolean).sort()
+  return bindings.length
+    ? `Set binding to one this app reads a shared ${a.integration} ` +
+      `connection by: ${bindings.join(', ')}`
+    : refusalWords(
+      `This app has no shared ${a.integration} connection to lend. `,
+      commandRef('connection_list'),
+      ' shows what each app uses.',
+    )
+}
+
 /** Lend the connection an app uses through an integration to every copy
  * installed from it, from then on: each copy borrows it at install (`carry`)
  * under a cap of `cap` calls per month, and a new cap moves every copy already
@@ -920,10 +935,7 @@ export let lend = async (
   }
   let used = await usingLink(read, a)
   if (!used) {
-    throw new CallError(
-      'integration',
-      `Choose a shared ${a.integration} connection by binding to lend it`,
-    )
+    throw new CallError('integration', await unlent(read, a))
   }
   let eid = used.link.entity.eid
   let u = comp(used.link, USES)

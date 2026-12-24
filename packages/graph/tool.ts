@@ -128,9 +128,10 @@ export let addressed = async (
  * ```
  */
 export let takes = (field: string, kind: string, refusal: string): string =>
-  `${field} takes ${
-    kind == 'entity' ? 'an entity' : `a ${kind}`
-  }'s id or name: ${refusal}`
+  `${field} takes ${one(kind)}'s id or name: ${refusal}`
+
+// A kind with its article: `a task`, `an agent_step`.
+let one = (kind: string) => `${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind}`
 
 /**
  * Resolve a reference through registered addresses, then an exact title of
@@ -224,7 +225,7 @@ export let referenced = (
  */
 export let namedBy = (vocab: Vocab, kind: string): string => {
   let letter = prefixOf(vocab)(kind)
-  return `a ${kind} is named by ${
+  return `${one(kind)} is named by ${
     letter ? `its id (${letter}-12), ` : ''
   }a #… handle, its eid or its exact title`
 }
