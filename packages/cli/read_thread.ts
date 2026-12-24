@@ -86,7 +86,8 @@ type Call =
   }
 
 export type Said =
-  | { start: string; activity: SharedArrayBuffer }
+  /** `keyed`: this worker answers only keyed reads, so it preloads nothing */
+  | { start: string; activity: SharedArrayBuffer; keyed?: boolean }
   | (Call & { id: number; observed?: boolean })
   | { close: true }
 
@@ -120,13 +121,21 @@ let asked = (call: Call): string =>
     ? call.op
     : mask(described(call.query)).slice(0, 512)
 
+// A read that seeks what it names and scans nothing, so it is short whatever
+// the store holds.
+let KEYED = ['get', 'rawGet', 'revision', 'newest']
+let keyed = (call: Call): boolean => KEYED.includes(call.op)
+
 // A read refused at shutdown says which read it was and who asked it, so the
 // reader that outlived its host is named in the report.
 let shut = (said: string, call: Call, by = asker()): string =>
   `${said}: ${asked(call)}${by ? ` (asked by ${by.door})` : ''}`
 
 /** Independent reads share at most two workers, started when needed or by
- * `ready`, and kept for the reader's life. Each worker owns one read at a time. A read
+ * `ready`, and kept for the reader's life. A third takes only keyed reads
+ * (`get`, `revision`, `newest`), so one of a millisecond never waits for the
+ * long queries holding the other two: a finished tool call once waited 9 s to
+ * read its own answer (T-10218). Each worker owns one read at a time. A read
  * cancelled while it runs is rejected at once and its answer dropped when it
  * comes; only one still running `grace` ms after its caller left and its
  * worker began it (a runaway query) ends its worker, so it cannot hold a lane for good.
@@ -222,6 +231,8 @@ export let readThread = (
     thread?: string
     activity: ReturnType<typeof readActivity>
     key: string
+    /** it takes only keyed reads */
+    keyed: boolean
   }
   let told: Overrun = () => {}
   let lanes = new Set<Lane>()
@@ -272,13 +283,13 @@ export let readThread = (
     }
     drain()
   }
-  let start = () => {
+  let start = (keyed = false) => {
     let worker = new Worker(new URL('./read_worker.ts', import.meta.url), {
       type: 'module',
     })
     let activity = readActivity(undefined, now)
     activity.say('waiting for the worker to receive its configuration')
-    let lane: Lane = { worker, activity, key: crypto.randomUUID() }
+    let lane: Lane = { worker, activity, key: crypto.randomUUID(), keyed }
     lanes.add(lane)
     worker.onmessage = ({ data }: MessageEvent<Heard>) => finish(lane, data)
     worker.onerror = (event) => {
@@ -292,7 +303,7 @@ export let readThread = (
       drain()
     }
     worker.postMessage(
-      { start: config, activity: activity.buffer } satisfies Said,
+      { start: config, activity: activity.buffer, keyed } satisfies Said,
     )
     return lane
   }
@@ -419,19 +430,41 @@ export let readThread = (
     lane.long = timer(check(lane, job, job.sent + slow), slow)
     if (job.dropped) overdue(lane, job)
   }
+  // The lane a read may take now. A keyed read leaves the shared lanes to the
+  // queries where it can.
+  let laneFor = (call: Call): Lane | undefined => {
+    let free = (own: boolean) =>
+      [...lanes].find((l) => !l.job && l.keyed == own)
+    let shared = () =>
+      free(false) ??
+        ([...lanes].filter((l) => !l.keyed).length < 2 ? start() : undefined)
+    if (!keyed(call)) return shared()
+    return free(true) ?? shared() ??
+      ([...lanes].some((l) => l.keyed) ? undefined : start(true))
+  }
+  let give = (lane: Lane, job: Job) => {
+    lane.job = job
+    if (lane.started) begin(lane, job)
+    lane.worker.postMessage({
+      ...job.call,
+      id: job.id,
+      observed: !!job.trace,
+    })
+  }
+  // Only two reads can be next: the first waiting, and, where that one has no
+  // lane, the first keyed one.
+  let upcoming = (): { lane: Lane; job: Job } | undefined => {
+    for (let job of [waiting[0], waiting.find((j) => keyed(j.call))]) {
+      let lane = job && laneFor(job.call)
+      if (job && lane) return { lane, job }
+    }
+  }
   let drain = () => {
-    while (waiting.length && !closed) {
-      let lane = [...lanes].find((l) => !l.job)
-      if (!lane && lanes.size < 2) lane = start()
-      if (!lane) return
-      let job = waiting.shift()!
-      lane.job = job
-      if (lane.started) begin(lane, job)
-      lane.worker.postMessage({
-        ...job.call,
-        id: job.id,
-        observed: !!job.trace,
-      })
+    while (!closed) {
+      let next = upcoming()
+      if (!next) return
+      waiting.splice(waiting.indexOf(next.job), 1)
+      give(next.lane, next.job)
     }
   }
   let ask = (call: Call, ahead = false): Promise<unknown> => {
@@ -566,12 +599,13 @@ export let readThread = (
       ask({ op: 'meaning', words, opts }).then((value) =>
         value as MeaningHit[]
       ),
-    // Both lanes, so no read waits on a worker starting: one started once the
+    // Every lane, so no read waits on a worker starting: one started once the
     // web's stack sampler runs waits in its inspector before it hears anything.
     ready: () =>
-      Promise.all(
-        [1, 2].map(() => ask({ op: 'read', query: parse('.limit=1') })),
-      ).then(() => {}),
+      Promise.all([
+        ...[1, 2].map(() => ask({ op: 'read', query: parse('.limit=1') })),
+        ask({ op: 'revision' }),
+      ]).then(() => {}),
     overrun: (tell) => void (told = tell),
     ending: () => {
       grace = Math.min(grace, brief)

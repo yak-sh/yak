@@ -51,13 +51,14 @@ self.onmessage = ({ data }: MessageEvent<Said>) => {
         // A worker answers reads for the server's life, so what its plugins
         // hold in memory is read now, before its first read waits on the
         // disk. One that fails is reported, and reads go to the disk as before.
-        activity?.say('preloading what reads hold in memory')
+        // Only a search reads what is held, so a keyed lane holds none of it.
+        let load = data.keyed ? undefined : host.preload
+        if (load) activity?.say('preloading what reads hold in memory')
         let failed = (error: unknown) =>
           host.report?.(error, { tags: { step: 'preload' } })
-        await host.preload?.().catch(failed)
+        await load?.().catch(failed)
         // And kept current, so a lane no search has asked in a while does
         // not read it all again for the next one (./refresh.ts).
-        let load = host.preload
         if (load) {
           unrefresh = refreshing(async () => {
             if (!reading) activity?.say('refreshing what reads hold in memory')

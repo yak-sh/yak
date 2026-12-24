@@ -54,7 +54,7 @@ test('closing a busy web reader terminates it and rejects its waiting reads', as
 })
 
 // Readiness must exercise the reader's query path, not an empty identity seek.
-test('reader readiness waits for a bounded read on both workers and propagates a refusal', async () => {
+test('reader readiness waits for a read on every worker and propagates a refusal', async () => {
   let Original = globalThis.Worker
   let answers: ((failed: boolean) => void)[] = []
   let answer = (failed: boolean) => answers.splice(0).forEach((a) => a(failed))
@@ -94,7 +94,7 @@ test('reader readiness waits for a bounded read on both workers and propagates a
     await Promise.resolve()
     await Promise.resolve()
     assertEquals(settled, false)
-    assertEquals(answers.length, 2)
+    assertEquals(answers.length, 3)
     answer(false)
     await waiting
     assertEquals(settled, true)
@@ -598,10 +598,10 @@ test('raw storage reads keep their arguments and connection-local revisions dist
     assertEquals(await second, token)
     let busy = reader.read('.busy')
     let next = reader.storage.revision!()
+    reply(workers[2], 1)
+    assertEquals((await next) === token, false)
     reply(workers[1], [])
     await occupied
-    reply(workers[1], 1)
-    assertEquals((await next) === token, false)
     reply(workers[0], [])
     await busy
   } finally {
@@ -638,6 +638,33 @@ test('a reader says what its lanes are reading and what waits', async () => {
   }
 })
 
+// A finished tool call waited 9 s to read its own answer by key, behind the
+// long queries holding both lanes (T-10218).
+test('a keyed read never waits behind long queries', async () => {
+  let { workers, restore } = fakes()
+  let reader = readThread('unused.json')
+  try {
+    let long = [reader.read('.a'), reader.read('.b')]
+    let queued = reader.read('.c')
+    let gets = [reader.get(['x']), reader.storage.get(['y'])]
+    assertEquals(workers.length, 3)
+    workers[2].answer()
+    assertEquals(await gets[0], [])
+    workers[2].answer()
+    assertEquals(await gets[1], [])
+    // Its lane, free again, is kept for the next keyed read.
+    assertEquals(workers[2].jobs.map((j) => j.op), ['get', 'rawGet'])
+    workers[0].answer()
+    assertEquals(workers[0].jobs.at(-1)?.query, '.c')
+    workers[0].answer()
+    workers[1].answer()
+    await Promise.all([...long, queued])
+  } finally {
+    await reader.close()
+    restore()
+  }
+})
+
 // The journal feed's statements must keep up with what the feed keeps: one
 // asked first takes the next free lane ahead of reads already waiting.
 test('a statement asked first goes ahead of the reads waiting', async () => {
@@ -668,7 +695,7 @@ test('a statement asked first goes ahead of the reads waiting', async () => {
 })
 
 // A prompt's recall has 700 ms, and waited behind eight other callers' reads.
-test('a read, a get and a search asked first go ahead of the reads waiting', async () => {
+test('a read and a search asked first go ahead of the reads waiting', async () => {
   let { workers, restore } = fakes()
   let reader = readThread('unused.json')
   try {
@@ -677,11 +704,10 @@ test('a read, a get and a search asked first go ahead of the reads waiting', asy
       reader.read('.b'),
       reader.read('.c'),
       reader.meaning('words', { limit: 2, first: true }),
-      reader.get(['x'], ['doc'], { first: true }),
       reader.read('.d', { first: true }),
     ]
     let ran: (string | undefined)[] = []
-    for (let _ of [1, 2, 3, 4]) {
+    for (let _ of [1, 2, 3]) {
       workers[0].answer()
       await Promise.resolve()
       let job = workers[0].jobs.at(-1)!
@@ -689,7 +715,7 @@ test('a read, a get and a search asked first go ahead of the reads waiting', asy
       // The turn is the queue's: the worker's read never sees it.
       assertEquals('first' in (job.opts ?? {}), false)
     }
-    assertEquals(ran, ['meaning', 'get', '.d', '.c'])
+    assertEquals(ran, ['meaning', '.d', '.c'])
     workers[0].answer()
     workers[1].answer()
     await Promise.all(all)
