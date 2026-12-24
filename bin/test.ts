@@ -97,9 +97,10 @@ let { changes, edits, editsApart, listed, member } = await import(
   './test-changes.ts'
 )
 let { check, format } = await import('./test-checks.ts')
-let { excluded, sourceSurvey, warm } = await import(
-  './check-types.ts'
-)
+let { decides, excluded, sourceSurvey, unfinished: unchecked, warm } =
+  await import(
+    './check-types.ts'
+  )
 let { discover, PAGES, tested } = await import('@yaks/testing/find')
 let { FACTS, LOADS, survey, took } = await import('@yaks/testing/deps')
 let { own } = await import('@yaks/testing/own')
@@ -692,6 +693,7 @@ export let prepare = async (
       snapshot?: Promise<Survey | undefined>,
       bodiesOnly?: boolean,
       until?: number,
+      left?: Set<string>,
     ) => ReturnType<typeof check>
   } = {
     changes,
@@ -705,7 +707,9 @@ export let prepare = async (
       snapshot?: Promise<Survey | undefined>,
       bodiesOnly = false,
       until?: number,
-    ) => check(changed, undefined, undefined, snapshot, bodiesOnly, until),
+      left?: Set<string>,
+    ) =>
+      check(changed, undefined, undefined, snapshot, bodiesOnly, until, left),
   },
   resolve = sourceSurvey,
   until?: number,
@@ -747,6 +751,8 @@ export let prepare = async (
     snapshot.resolve(work)
     return work
   }
+  // The modules whose types the deadline left, known once `ok` settles.
+  let untyped = new Set<string>()
   let ok = all
     ? Promise.resolve(true)
     : Promise.resolve(edited).then((compared) =>
@@ -755,6 +761,7 @@ export let prepare = async (
         snapshot.promise,
         changedPaths.every((path) => compared?.[path]?.bodies),
         until,
+        untyped,
       )
     ).catch((e) => (console.error(e), false))
   try {
@@ -817,7 +824,19 @@ export let prepare = async (
       until,
     )
     if (!inspected) snapshot.resolve(undefined)
-    return { flags, paths, tags, files, changed, keys, run, beyond, cases, ok }
+    return {
+      flags,
+      paths,
+      tags,
+      files,
+      changed,
+      keys,
+      run,
+      beyond,
+      cases,
+      ok,
+      untyped,
+    }
   } catch (error) {
     snapshot.reject(error)
     await ok
@@ -1179,8 +1198,19 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
   let from = Deno.args.find((a) => a.startsWith('--from='))?.slice(7)
   if (from) Deno.exit(await say(b, await read(from), Deno.args))
   let until = owns(Deno.args) ? began + OWN_MS : undefined
-  let { flags, paths, tags, files, changed, keys, run, beyond, cases, ok } =
-    await prepare(Deno.args, sqlite, undefined, undefined, until)
+  let {
+    flags,
+    paths,
+    tags,
+    files,
+    changed,
+    keys,
+    run,
+    beyond,
+    cases,
+    ok,
+    untyped,
+  } = await prepare(Deno.args, sqlite, undefined, undefined, until)
   let whole = !paths.length && !tags.length && flags.includes('--all')
   let long = whole ? undefined : ahead(run, expected(b.tests, took()), paths)
   if (long) console.error(long)
@@ -1238,7 +1268,12 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
   }
   await ok
   let code = await say(b, { ...measured, left, beyond }, Deno.args)
+  // Importers left to CI are said; a changed module left is no pass.
+  let types = unchecked([...untyped], (changed ?? []).filter(decides))
+  let own = changed?.some((path) => untyped.has(path))
+  if (types && !own) console.error(types)
   if (unfinished) console.error(`INCOMPLETE | ${unfinished}`)
+  if (types && own) console.error(`INCOMPLETE | ${types}`)
   // The tests' line closes on their own verdict; a failed source check says
   // its own last, so the run's last line is the run's verdict.
   if (!await ok) console.error('FAILED | the source checks above failed')

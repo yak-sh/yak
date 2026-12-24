@@ -55,8 +55,9 @@ a changed fixture, then farther ones, declaration matches and changed packages
 first. The command also checks the changed files. It has a deadline and ends
 within ten seconds: what it did not reach, tests and type checks alike, it
 counts and leaves to CI. A last line of
-`INCOMPLETE` means it had no time for one of the change's own test files, or for
-any test (one Worker test file can take seconds to load on a busy box). Its exit
+`INCOMPLETE` means it had no time for one of the change's own test files, for the
+types of one of its own modules, or for any test (one Worker test file can take
+seconds to load on a busy box). Its exit
 code is still 0, so read that line and run the files it names. A package-only run can miss
 a consumer outside that package. Main's CI runs every test the push
 reaches after the push, with no budget (`deno task test --reached`), and the
@@ -157,11 +158,12 @@ Beside the tests it checks the types of source and doc comments the
 change reaches: each changed module first, then direct importers (including
 type-only imports) and transitive importers within its package, stopping at a
 module composing a whole platform. It takes on the changed modules and up to 40
-in all, and says how many it left to CI. When every edit is inside a function body with
+in all, and names those it left to CI. When every edit is inside a function body with
 an explicit return type, the changed modules and host entries still get
 checked and their callers keep the same types. `deno task check:types` runs
-the source checks alone, and
-`deno task check:types <files>` checks what those files reach. That is the one
+the source checks alone: it exits 1 for a type error, and 2 with an `INCOMPLETE`
+line naming the modules it did not reach, which is not a pass.
+`deno task check:types <files>` has no deadline and checks all those files reach. That is the one
 type check: never run `deno check`, or `deno test` and `deno bench` without
 `--no-check`. Those run Deno's own checker, which took 115 s and 2.2 GB for six
 Worker files in a fresh worktree, where `check:types` took 13 s and 0.8 GB at

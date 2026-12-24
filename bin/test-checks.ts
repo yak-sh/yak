@@ -110,7 +110,8 @@ export let format = async (
 
 /** Lint the change, read its packages' public types and check the types of
  * what it reaches, after formatting; what is not done by `until` (epoch
- * milliseconds) is left to CI. */
+ * milliseconds) is left to CI, the modules whose types were not checked
+ * added to `left`. */
 export let check = async (
   changed: string[],
   run: typeof command = command,
@@ -119,6 +120,7 @@ export let check = async (
     snapshot?: Promise<Survey | undefined>,
     bodiesOnly = false,
     until?: number,
+    left?: Set<string>,
   ) =>
     types(
       changed,
@@ -126,14 +128,16 @@ export let check = async (
       snapshot,
       bodiesOnly,
       until,
+      left,
     ),
   snapshot?: Promise<Survey | undefined>,
   bodiesOnly = false,
   until?: number,
+  left?: Set<string>,
 ) =>
   (await Promise.all([
     ...checks(changed).filter((c) => c.name != 'format').map((c) =>
       run(c, until)
     ),
-    typed(changed, snapshot, bodiesOnly, until),
+    typed(changed, snapshot, bodiesOnly, until, left),
   ])).every(Boolean)

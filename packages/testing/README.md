@@ -49,12 +49,12 @@ checks the public API of each changed package for slow types, and checks the
 types of the modules a change reaches, those changed, those importing one, and
 those of their package importing one however far, with their doc comment
 examples (`deno task
-check:types` alone). The changed modules come first, and
-the run says how many of the others it left to main's CI. Paths and tags narrow
-a run while iterating; the finished change uses the no-path command to include
-its consumers. Tests run in process; page behavior uses linkedom, and terminal
-behavior uses @yaks/tui's `lay`. There are no browser tests or slow platform
-tier.
+check:types` alone, which exits 2 when its deadline left
+any unchecked). The changed modules come first, and the run names the others it
+left to main's CI. Paths and tags narrow a run while iterating; the finished
+change uses the no-path command to include its consumers. Tests run in process;
+page behavior uses linkedom, and terminal behavior uses @yaks/tui's `lay`. There
+are no browser tests or slow platform tier.
 
 ## Exports
 

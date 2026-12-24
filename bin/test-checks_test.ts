@@ -96,3 +96,20 @@ test('the types of what the change reaches are checked, and their failure fails 
   equal(typed, [[file], ['a.ts']])
   equal(untyped, false)
 })
+
+test('the modules a deadline left untyped reach whoever asked for the check', async () => {
+  let left = new Set<string>()
+  let passed = await check(
+    ['a.ts'],
+    () => Promise.resolve(true),
+    (changed, _snapshot, _bodiesOnly, _until, left) => {
+      for (let path of changed) left?.add(path)
+      return Promise.resolve(true)
+    },
+    undefined,
+    false,
+    0,
+    left,
+  )
+  equal([passed, [...left]], [true, ['a.ts']])
+})
