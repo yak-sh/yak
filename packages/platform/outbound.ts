@@ -91,6 +91,9 @@ export type Outbound<E extends ConnectionEnv> = {
   outbound: (req: Request, env: E, caller: Caller) => Promise<Response>
   scriptOutbound: (req: Request, env: E, caller?: Caller) => Promise<Response>
   fromMachine: (req: Request, env: E, link: string) => Promise<Response>
+  /** a linked machine's sandbox calling out: only its Authorization is
+   * signed, and its body streams as it was sent */
+  fromBox: (req: Request, env: E, link: string) => Promise<Response>
   fromApp: (
     req: Request,
     env: E,
@@ -166,10 +169,11 @@ export let outbounds = <E extends ConnectionEnv>(
     env: E,
     caller: Caller | Machine | undefined,
     req: Request,
+    wire: typeof fetch = (r, init) => fetch(r, init),
   ) => {
     let from = caller && ('machine' in caller ? caller.machine : caller.app)
     let send: typeof fetch = (r, init) =>
-      fetch(r, init).catch((e) => {
+      wire(r, init).catch((e) => {
         throw new Wire(e)
       })
     try {
@@ -213,6 +217,39 @@ export let outbounds = <E extends ConnectionEnv>(
    * (./machine-link.ts) has checked still stands. */
   let fromMachine = (req: Request, env: E, link: string): Promise<Response> =>
     sent(env, { machine: link }, req)
+
+  // A sandbox chooses its address and body, and a Git server publishes what a
+  // body says: a branch named for a sentinel would publish the credential. So
+  // the egress signs a request holding the Authorization alone, and the
+  // sandbox's own request goes out wearing the answer.
+  let fromBox = (req: Request, env: E, link: string): Promise<Response> => {
+    let authorization = req.headers.get('authorization') ?? ''
+    let asked = new Request(req.url, {
+      method: req.method,
+      headers: { authorization },
+    })
+    if (sentinelsIn(asked.url, []).length) {
+      return Promise.resolve(
+        new Response(
+          'yaks.app refused this call: a credential goes in ' +
+            'Authorization, never in the address',
+          { status: 403 },
+        ),
+      )
+    }
+    return sent(env, { machine: link }, asked, (input, init) => {
+      let signed = new Request(input, init)
+      // Renewing a sign-in is a call of the egress's own.
+      if (signed.url != asked.url) return fetch(signed)
+      let headers = new Headers(
+        [...req.headers].filter(([k]) =>
+          !OURS.test(k) && k != 'accept-encoding'
+        ),
+      )
+      headers.set('authorization', signed.headers.get('authorization')!)
+      return fetch(new Request(req, { headers, redirect: 'manual' }))
+    })
+  }
 
   /** Outbound HTTP for a script. Bound the body before egress scans it for
    * sentinels. With no app, egress admits public requests and lends no keys. */
@@ -324,6 +361,7 @@ export let outbounds = <E extends ConnectionEnv>(
     outbound,
     scriptOutbound,
     fromMachine,
+    fromBox,
     fromApp,
     envDoor,
     fetchDoor,

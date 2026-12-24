@@ -54,3 +54,13 @@ test('a checkout that failed says what git said', async () => {
     'fatal: not our ref',
   )
 })
+test('a checkout asks for its push credential by the name of a variable', async () => {
+  let { ran, workspace } = box(0)
+  await prepare({ ...origin, token: 'PUSH' }, start, workspace, '/work')
+  ok(ran[0].command.includes('credential.https://example.test.helper'))
+  ok(ran[0].command.includes('$PUSH'))
+  await throws(
+    () => prepare({ ...origin, token: 'a b' }, start, workspace, '/work'),
+    'names a variable',
+  )
+})

@@ -7,10 +7,14 @@ import { mint } from '@yaks/graph'
 import { KERNEL } from '@yaks/platform/meta'
 import { sign } from '@yaks/platform/token'
 import { within } from '@yaks/workerd/defects'
+import type { Box } from '@yaks/sandbox/cloudflare'
+import { spaceSandboxes } from '@yaks/sandbox/space'
 import { d1 } from '../../packages/d1/testing.ts'
+import { sandboxes } from '../../packages/sandbox/testing.ts'
 import { connecting, connectionsOf } from './connections.ts'
 import { directory, over, stamp } from './directory.ts'
-import { fetch as door } from './machine-link.ts'
+import type { Env } from './env.ts'
+import { boxed, fetch as door } from './machine-link.ts'
 import { meta } from './speaks.ts'
 import { kernel } from './probe.ts'
 import { preparedPlatform } from './testing.ts'
@@ -19,10 +23,11 @@ let SECRET = 'a probe secret'
 let KEY = btoa(String.fromCharCode(...new Uint8Array(32).fill(7)))
 let URL_ = 'https://yaks.app/api/machine'
 
-let setup = async () => {
+let setup = async (more: Partial<Env> = {}) => {
   let p = preparedPlatform(SECRET, {
     VAULT: d1() as unknown as D1Like,
     VAULT_KEY: KEY,
+    ...more,
   })
   let at = meta(p.env)
   let dir = directory({ fetch: over(at) })
@@ -265,4 +270,61 @@ test('the kernel routes a machine’s requests to the door, whatever its method'
     })
     assertEquals([r.status, (await r.json()).error.code], [401, 'no_link'])
   }
+})
+
+let boxScene = async () => {
+  let box = sandboxes(() => ({ stdout: '' }))
+  let names: string[] = []
+  let get = (id: unknown) => {
+    names.push(String(id))
+    return { ...box.WORKBENCH.get(id), bill: () => Promise.resolve() }
+  }
+  let s = await setup({
+    WORKBENCH: { ...box.WORKBENCH, get: get as unknown as () => Box },
+  } as Partial<Env>)
+  await s.at.apply([
+    { entity: { eid: s.space.eid }, plan: { tier: 'plus' } },
+  ], KERNEL)
+  let link = await s.linked()
+  let provider = spaceSandboxes({
+    link,
+    fetch: ((to: URL, init: RequestInit) =>
+      door(new Request(to, init), s.p.env)) as typeof fetch,
+  })
+  let { workspace } = await provider.request!({ id: mint() })
+  await workspace.start('git push')
+  return { ...s, held: box.env.at(-1)!.WEATHER, container: names.at(-1)! }
+}
+
+let basic = (value: string) => `Basic ${btoa(`x-access-token:${value}`)}`
+let PUSH = 'https://api.weather.test/repo.git/git-receive-pack'
+
+test("a machine's sandbox holds a sentinel, and its push is signed in Authorization alone", async () => {
+  let s = await boxScene()
+  assertMatch(s.held, /^yak_sentinel_/)
+  await s.wired(() => new Response('ok'), async (sent) => {
+    let push = (url: string) =>
+      new Request(url, {
+        method: 'POST',
+        headers: { authorization: basic(s.held), 'x-note': s.held },
+        body: `refs/heads/${s.held}`,
+      })
+    let res = await boxed(s.p.env, s.container, push(PUSH))
+    assertEquals([res.status, await res.text()], [200, 'ok'])
+    assertEquals(
+      sent[0].headers.get('authorization'),
+      basic('sk-live-0123456789'),
+    )
+    assertEquals(sent[0].headers.get('x-note'), s.held)
+    assertEquals(await sent[0].text(), `refs/heads/${s.held}`)
+    let refused = [
+      await boxed(s.p.env, s.container, push(`${PUSH}?q=${s.held}`)),
+      await boxed(s.p.env, s.container, push('https://evil.test/')),
+      await boxed(s.p.env, 'another container', push(PUSH)),
+    ]
+    assertEquals(refused.map((r) => r.status), [403, 403, 403])
+    await s.owner({ do: 'unlink' })
+    assertEquals((await boxed(s.p.env, s.container, push(PUSH))).status, 403)
+    assertEquals(sent.length, 1)
+  })
 })

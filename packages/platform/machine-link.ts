@@ -38,7 +38,7 @@ import { edgeEid, link as linked } from '@yaks/edge'
 import { type Bundle, mint } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
-import { usable } from '@yaks/egress'
+import { sentinelsIn, usable } from '@yaks/egress'
 import { evicted } from '@yaks/durable-object/resets'
 import { POOL_BUSY } from '@yaks/sandbox/cloudflare'
 import { asks, DOOR, LINK } from '@yaks/sandbox/space'
@@ -102,6 +102,41 @@ let STATUSES: Record<string, number> = {
   released: 410,
   unavailable: 503,
 }
+
+/** What a host lends the calls a linked machine's sandboxes make. */
+export type BoxCalls<E extends LinkEnv> =
+  & Pick<Linking<E>, 'ctxOf' | 'send'>
+  & {
+    directory: (env: E) => Pick<Directory, 'at'>
+    /** the link and space of the container calling */
+    linked: (
+      env: E,
+      container: string,
+    ) => Promise<{ link: string; space: string } | undefined>
+  }
+
+/** A call out of a linked machine's sandbox, signed through a connection its
+ * machine is given while the link stands. One whose Authorization carries no
+ * sentinel goes out as it is. */
+export let boxCalls =
+  <E extends LinkEnv>(host: BoxCalls<E>) =>
+  async (env: E, container: string, req: Request): Promise<Response> => {
+    let auth = req.headers.get('authorization') ?? ''
+    if (!sentinelsIn('', [['authorization', auth]]).length) {
+      return await fetch(new Request(req, { redirect: 'manual' }))
+    }
+    let at = await host.linked(env, container)
+    let space = at && await host.directory(env).at(at.space)
+    let tunnel = space && standing(space)
+    let [row] = at && tunnel && linkOf(at.space, tunnel.id) == at.link
+      ? await host.ctxOf(env).graph.read(
+        line`.entity.eid=${at.link}&.${MACHINE_LINK}`,
+      )
+      : []
+    return row
+      ? await host.send(env, at!.link, req)
+      : no(403, 'no_link', "this sandbox's machine is not linked")
+  }
 
 /** The door (above), over what `host` lends. */
 export let machineDoor = <E extends LinkEnv>(host: Linking<E>) => {
@@ -212,8 +247,22 @@ export let machineDoor = <E extends LinkEnv>(host: Linking<E>) => {
     if (!Array.isArray(args)) {
       return no(400, 'bad_call', 'the body is a JSON list of arguments')
     }
+    // Its commands hold what the machine holds: a sentinel for each
+    // connection it is given, which only {@link boxCalls} swaps.
+    if (ask == 'startProcess' || ask == 'exec') {
+      let held = await handed(env, eid)
+      let [command, opts] = args as [unknown, { env?: object } | null]
+      if (Object.keys(held).length) {
+        args = [command, { ...opts, env: { ...held, ...opts?.env } }]
+      }
+    }
     try {
-      let value = await host.sandbox(env, space, { link: eid, id, ask, args })
+      let value = await host.sandbox(env, space, {
+        link: eid,
+        id,
+        ask,
+        args: args as unknown[],
+      })
       return Response.json({ value: value ?? null })
     } catch (e) {
       if (e instanceof CallError) {

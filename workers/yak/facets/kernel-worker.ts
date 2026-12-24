@@ -400,8 +400,15 @@ export let classes: Record<string, Deferred> = {
     async (_ctx, env) => {
       let { swapped } = await import('../sandbox.ts')
       let { caught } = await import('@yaks/workerd/defects')
-      let send = (req: Request, container: string) =>
-        swapped(env, container, req)
+      let { apex } = await import('@yaks/platform/host')
+      let send = async (req: Request, container: string) => {
+        let { hostname } = new URL(req.url), at = apex(env)
+        if (hostname == at || hostname.endsWith('.' + at)) {
+          return await swapped(env, container, req)
+        }
+        let { boxed } = await import('../machine-link.ts')
+        return await boxed(env, container, req)
+      }
       return {
         send,
         fetch: (req: Request) => incoming(req, send),

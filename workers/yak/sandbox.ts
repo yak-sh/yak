@@ -18,6 +18,7 @@ export let {
   purgedAll,
   storeWorkspace,
   machineSandbox,
+  linkedBox,
 } = workbenches({
   directory: (env) =>
     dir.directory(bound(env.DIRECTORY, dir.fetch, env as Env)),

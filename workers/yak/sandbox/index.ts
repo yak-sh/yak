@@ -18,7 +18,7 @@ export let Workbench = workbenchObject(
 export let Coder = workbenchObject(
   sdk.Sandbox as unknown as Sdk,
   env as unknown as Env,
-  { name: 'Coder', start: 'yak-coder-start' },
+  { name: 'Coder', start: 'yak-coder-start', signs: ['github.com'] },
 )
 export let ContainerProxy = sdk.ContainerProxy
 

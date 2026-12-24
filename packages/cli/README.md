@@ -694,6 +694,11 @@ at when it is asked for, on a branch named for its session. Git in the sandbox
 fetches it with the sandbox's own credential. With no origin, a sandbox starts
 empty.
 
+`origin.token` names the environment variable the sandbox's commands hold the
+push credential in. Git reads it when origin asks for a password; the checkout
+keeps only the name. With `@yaks/sandbox/space` that variable is the binding of
+a connection the machine's link is given, and its value is a sentinel.
+
 With no default, a request that names no provider is refused:
 
 ```ts

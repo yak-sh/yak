@@ -249,6 +249,16 @@ export let lending = async (
   within: string,
 ): Promise<Lent[]> => (await store.read(`.lent.within=${within}`)).map(lentOf)
 
+/** Every linked machine's sandbox awake now, whichever group's, read past any
+ * cache: which machine a container's own call is made for. */
+export let linkedAwake = async (
+  store: Lending,
+  now: number = Date.now(),
+): Promise<Lent[]> =>
+  (await awakeAt(store, Math.floor(now / 1000), true)).filter((l) =>
+    l.link && !l.disposed
+  )
+
 /** How many of the group's sandboxes are awake at second `now` beside `to`'s. */
 export let awakeBeside = (lent: Lent[], to: string, now: number): number =>
   lent.filter((l) => l.to != to && l.until > now).length

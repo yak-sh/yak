@@ -81,6 +81,7 @@ import {
   type Lending,
   lending,
   lentTo,
+  linkedAwake,
   linkedTo,
   named,
   NAP,
@@ -414,6 +415,11 @@ export type Workbenches = {
     space: Space,
     call: LinkedCall,
   ) => Promise<unknown>
+  /** the link and space a linked machine's awake container belongs to */
+  linkedBox: (
+    env: Bound,
+    container: string,
+  ) => Promise<{ link: string; space: string } | undefined>
 }
 
 /** Sandboxes (above) over the directory `host` lends. */
@@ -841,6 +847,22 @@ export let workbenches = (host: WorkbenchHost): Workbenches => {
     return await answered(box, ask, timed(ask, args, own?.command))
   }
 
+  let linkedBox = async (env: Bound, container: string) => {
+    let store = lendingOf(env)
+    if (!store) return
+    for (
+      let { within, to, link, coder } of await linkedAwake(
+        store,
+        env.CLOCK?.now(),
+      )
+    ) {
+      let ns = coder ? env.CODER : env.WORKBENCH
+      if (ns && idOf(ns, named(within!, to)) == container) {
+        return { link: link!, space: within! }
+      }
+    }
+  }
+
   return {
     awake,
     signed,
@@ -853,5 +875,6 @@ export let workbenches = (host: WorkbenchHost): Workbenches => {
     purgedAll,
     storeWorkspace,
     machineSandbox,
+    linkedBox,
   }
 }

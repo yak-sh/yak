@@ -52,8 +52,9 @@ export type Config = {
   sandboxes?: import('@yaks/sandbox/lifecycle').Configuration & {
     defaultProvider?: string
     /** The Git repository a sandbox's checkout comes from, and the branch
-     * (`main` by default) whose tip a new one starts at. */
-    origin?: { url: string; branch?: string }
+     * (`main` by default) whose tip a new one starts at. `token` names the
+     * variable a sandbox's commands hold its push credential in. */
+    origin?: { url: string; branch?: string; token?: string }
   }
   /** the SQLite file, or `:memory:` for a graph that lasts as long as the
    * process. Required — a host never guesses a database. */

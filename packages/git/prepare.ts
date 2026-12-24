@@ -6,8 +6,9 @@ import { quote } from '@yaks/machine/connectors'
 import { type Run, run } from './land.ts'
 
 /** The repository a checkout is fetched from and pushed to, and the branch
- * work on it starts from. */
-export type Origin = { url: string; branch?: string }
+ * work on it starts from. `token` names the variable the workspace's commands
+ * hold the push credential in, or what stands for it. */
+export type Origin = { url: string; branch?: string; token?: string }
 
 /** The commit to start from, and the branch to put it on. */
 export type Start = { from: string; branch: string }
@@ -36,15 +37,32 @@ export let tip = async (origin: Origin, git: Run = run): Promise<string> => {
 // gets that one commit. The base branch moves too, because what a branch
 // changed is measured from there. The workspace keeps its own receipts in .yak,
 // which Git is told to ignore.
-let script = ({ url, branch: base = 'main' }: Origin, start: Start) =>
-  `set -eu
+// Git asks this for a password once origin refuses it, and reads the variable
+// then, so nothing of the credential is kept in the checkout.
+let helper = ({ url, token }: Origin) => {
+  if (!token) return ''
+  if (!/^[A-Za-z_]\w*$/.test(token)) {
+    throw new Error(`origin.token names a variable, not ${token}`)
+  }
+  let say = `!f() { test "$1" = get && test -n "$${token}" && ` +
+    `printf 'username=x-access-token\\npassword=%s\\n' "$${token}"; }; f`
+  return `git config --local ${
+    quote(`credential.${new URL(url).origin}.helper`)
+  } ${quote(say)}\n`
+}
+
+let script = (origin: Origin, start: Start) => {
+  let { url, branch: base = 'main' } = origin
+  return `set -eu
 export GIT_TERMINAL_PROMPT=0
 from=${quote(start.from)} branch=${quote(start.branch)} base=${quote(base)}
 url=${quote(url)}
 test -e .git || git init -q .
 exec 9<.git
 flock 9
-if test "$(git config --local yak.start)" = "$from $branch"; then exit 0; fi
+${
+    helper(origin)
+  }if test "$(git config --local yak.start)" = "$from $branch"; then exit 0; fi
 rm -f .git/index.lock
 mkdir -p .git/info
 grep -qxF /.yak/ .git/info/exclude 2>/dev/null || echo /.yak/ >> .git/info/exclude
@@ -57,6 +75,7 @@ git update-ref "refs/remotes/origin/$base" "$from"
 git update-ref "refs/heads/$base" "$from"
 ${patient} checkout -q --force --no-track -B "$branch" "$from"
 git config --local yak.start "$from $branch"`
+}
 
 /** Put commit `from` of origin in the workspace's `root`, on `branch`. Running
  * it again finishes an interrupted attempt and leaves a finished one, and the

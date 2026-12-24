@@ -249,6 +249,12 @@ out through the config's `sandboxes.origin`; an `image` is refused, since the
 space's containers run one. Files last through idle sleep and disposal, and
 processes end with either.
 
+Each command's environment has a sentinel for every connection the machine's
+link is given, under its binding. A coder container's calls to `github.com` that
+carry one in `Authorization` are signed by the platform on the way out, so
+`git push` works and the container never holds the credential. A sentinel in the
+address is refused, and one in the body is sent as it is.
+
 The space needs a paid plan. The container's object counts the seconds it is
 awake (`awakeMeter`) to the space, a command left running included. These
 sandboxes are `lent` rows with a `link`, held by `holdLinked`: the space's plan

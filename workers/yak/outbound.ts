@@ -11,6 +11,7 @@ export let {
   outbound,
   scriptOutbound,
   fromMachine,
+  fromBox,
   fromApp,
   envDoor,
   fetchDoor,

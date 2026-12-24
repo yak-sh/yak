@@ -113,13 +113,16 @@ export type Kind = {
   /** a command of the image's own, run at each start once the kept files are
    * back, in place of installing the platform's `yak` */
   start?: string
+  /** outside hosts whose signed calls go through the kernel, which swaps a
+   * linked machine's sentinel for its credential */
+  signs?: string[]
 }
 
 /** The container's class, whose hosts are the deployment's (`env.APEX`). */
 export let workbenchObject = (
   Base: Sdk,
   env: Env,
-  { name = 'Workbench', start }: Kind = {},
+  { name = 'Workbench', start, signs = [] }: Kind = {},
 ): Sdk => {
   class Workbench extends Base {
     override interceptHttps = true
@@ -321,11 +324,16 @@ export let workbenchObject = (
     outgoing(req, out.containerId, env.KERNEL).then(rehandshake)
   let restore = (req: Request, env: Env, out: { containerId: string }) =>
     snapshot(env.BLOBS, out.containerId, req)
+  let signed = (req: Request, env: Env, out: { containerId: string }) =>
+    req.headers.has('authorization')
+      ? platform(req, env, out)
+      : fetch(new Request(req, { redirect: 'manual' }))
   let at = apex(env)
   Workbench.outboundByHost = {
     [at]: platform,
     [`*.${at}`]: platform,
     [RECOVERY_HOST]: restore,
+    ...Object.fromEntries(signs.map((host) => [host, signed])),
   }
   return Workbench
 }

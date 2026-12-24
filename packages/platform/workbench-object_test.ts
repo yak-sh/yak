@@ -163,3 +163,19 @@ test('a failed command keeps its exit and logs without breaking the next command
     stderr: '',
   })
 })
+
+test('a signed call to a host the class signs goes to the kernel', async () => {
+  let Coder = workbenchObject(Base as unknown as Sdk, env, {
+    name: 'Coder',
+    signs: ['git.test'],
+  })
+  let res = await Coder.outboundByHost!['git.test'](
+    new Request('https://git.test/r', {
+      headers: { authorization: 'Basic x' },
+    }),
+    env,
+    { containerId: 'one' },
+  )
+  equal(await res.text(), 'kernel https://git.test/r')
+  equal(Workbench.outboundByHost!['git.test'], undefined)
+})

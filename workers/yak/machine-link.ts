@@ -1,12 +1,12 @@
 // `/api/machine`, the door a machine linked to a space calls out through
 // (@yaks/platform/machine-link), over this Worker's directory and egress.
-import { machineDoor } from '@yaks/platform/machine-link'
+import { boxCalls, machineDoor } from '@yaks/platform/machine-link'
 import { adminWho } from './asking.ts'
 import { ctxOf, dirOf } from './connections.ts'
 import { stamp } from './directory.ts'
 import type { Env } from './env.ts'
-import { fromMachine } from './outbound.ts'
-import { machineSandbox } from './sandbox.ts'
+import { fromBox, fromMachine } from './outbound.ts'
+import { linkedBox, machineSandbox } from './sandbox.ts'
 
 export let fetch = machineDoor<Env>({
   ctxOf,
@@ -18,4 +18,12 @@ export let fetch = machineDoor<Env>({
     }),
   send: (env, link, req) => fromMachine(req, env, link),
   sandbox: machineSandbox,
+})
+
+/** A linked machine's sandbox calling an outside service. */
+export let boxed = boxCalls<Env>({
+  ctxOf,
+  directory: dirOf,
+  linked: linkedBox,
+  send: (env, link, req) => fromBox(req, env, link),
 })
