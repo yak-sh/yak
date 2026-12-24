@@ -1,0 +1,432 @@
+// The store's side of a worker that opens no graph (./work.ts). A worker asks
+// for runs its code can take, keeps its claim alive, and answers each with
+// what to write. The store judges every claim, by its own clock and from its
+// own rows.
+//
+// A claim through this door always writes and checks the lease, whatever the
+// store's own pool does. A `singleOwner` pool writes none and ignores them, so
+// it and the workers share a store by having no handler in common: that pool
+// skips the runs it has no code for. A resource's slots are counted from the
+// rows too, so its handlers belong all to workers or all to such a pool.
+import type { Access, Below, Bundle, Comp, Eid } from '@yaks/graph'
+import { backoff, groupBy, system } from '@yaks/fp'
+import { Refused, Stale } from '@yaks/graph/errors'
+import { token as tokenOf } from '@yaks/graph/sha256'
+import { limit as window } from '@yaks/query'
+import { decode, stringify } from '@yaks/vocab/wire'
+import { type Failure, retryOf } from './perform.ts'
+import { capacity } from './capacity.ts'
+import { except, firstPending, ready } from './ready.ts'
+import { eventOf, final, FREED, judged, missed, said, stamp } from './run.ts'
+import { type PoolOpts, TRIES } from './pool.ts'
+import type { Report, Slot } from './registry.ts'
+import { marked } from './write.ts'
+
+/** What a worker asks for: runs of these handlers, at most `n`. */
+export type Ask = {
+  handlers: string[]
+  /** how many it has room for (default 1) */
+  n?: number
+  /** the worker, which its claims name */
+  owner: Eid
+  /** the code it runs: a run cut off under other code goes again as the same
+   * attempt (`PoolOpts.version`) */
+  version?: string
+  /** by handler, the dependency it still lacks: runs deferred for that reason
+   * stay in the queue */
+  waiting?: Record<string, string>
+}
+
+/** A run a worker holds. */
+export type Claimed = {
+  run: Eid
+  /** what the worker's renewals and its answer prove the claim with */
+  token: string
+  /** how long the claim stands from now, in ms: renew before then */
+  hold: number
+  /** the most attempts this run gets */
+  tries: number
+  /** the run's row as claimed */
+  effect: Comp
+  /** its target as the store holds it; absent where it has gone */
+  target?: Bundle
+}
+
+/** How a run ended: its writes, and a failure or a deferral where it has
+ * either. With neither, the run is done. */
+export type Answer = {
+  bundles?: Bundle[]
+  failure?: { error: string; stack?: string; retry?: Failure }
+  /** try again no sooner than this many ms from now, as the same attempt */
+  defer?: { ms: number; reason?: string }
+}
+
+/** What an answered run came to. */
+export type Ended = 'done' | 'pending' | 'failed'
+
+/** The verbs a store serves its workers. Each past `claim` throws `Stale` on
+ * the run's `effect.lease_token` once the claim is no longer the caller's,
+ * and then writes nothing. */
+export type Door = {
+  claim: (ask: Ask) => Promise<Claimed[]>
+  /** Hold the claim longer. `progressed` also counts the next failure as the
+   * run's first (`Attempt.progressed`). */
+  renew: (run: Eid, token: string, progressed?: boolean) => Promise<void>
+  /** Write before the run ends, and keep the claim: what must be on record
+   * before the handler reaches outside. */
+  land: (run: Eid, token: string, bundles: Bundle[]) => Promise<Bundle[]>
+  /** Write what the run answered and settle it, in one apply. Writes the
+   * graph refuses are this attempt's failure. */
+  answer: (run: Eid, token: string, answer: Answer) => Promise<Ended>
+}
+
+/** Whether `err` says a worker's claim on `run` is no longer its own. */
+export let lapsed = (err: unknown, run: Eid): boolean =>
+  err instanceof Stale && err.eid == run && err.comp == 'effect'
+
+// The most runs one claim looks at, past those it takes: settling a backlog
+// of spent ones is several claims' work.
+let PAGE = 32
+
+type Opts = Partial<PoolOpts> & { slots: () => Slot[]; report: Report }
+
+/** The door over one graph, whose declared effects `slots` lists. */
+export let door = (g: Access, opts: Opts): Door => {
+  let clock = () => (opts.clock ?? system).now()
+  let hold = opts.lease ?? 60_000
+  let wait = opts.backoff ?? backoff
+  let mint = opts.mint ?? (() => crypto.randomUUID() as Eid)
+  let freely = opts.free ?? (<T>(write: () => Promise<T>) => write())
+  let slotOf = (name: unknown) =>
+    opts.slots().find((s) => s.effect && s.id == name)
+  let limit = (s?: Slot) => s?.effect?.tries ?? opts.tries ?? TRIES
+  let tell = (err: unknown, run: Eid, row: Comp) =>
+    opts.report(err, {
+      handler: String(row.handler),
+      event: eventOf(run, row),
+      slot: slotOf(row.handler),
+    })
+
+  // A patch, or the erasure, of a run under its claim: whether it landed.
+  let swap = async (
+    run: Eid,
+    was: Comp,
+    write: Partial<Bundle>,
+    below?: Below,
+  ) => {
+    let $was = {
+      effect: Object.fromEntries(
+        Object.entries(was).map(([k, v]) => [k, tokenOf(v ?? null)]),
+      ),
+    }
+    try {
+      let done = await g.book(
+        [{ ...write, entity: { eid: run }, $was }],
+        undefined,
+        below,
+      )
+      return done.includes(run)
+    } catch (err) {
+      if (err instanceof Stale) return false
+      throw err
+    }
+  }
+
+  // The run as its holder left it, or `Stale` where the claim has moved on.
+  let mine = async (run: Eid, token: string): Promise<Comp> => {
+    let [found] = await g.outside.get([run], ['effect'])
+    let row = found?.effect as Comp | undefined
+    if (!token || row?.state != 'pending' || row.lease_token != token) {
+      throw new Stale(run, 'effect', 'lease_token', row?.lease_token ?? null)
+    }
+    return row
+  }
+  // An apply under the claim. A guard on a deleted entity's component is
+  // passed over (@yaks/graph guard.ts), so it also says the run still stands.
+  let under = async (
+    run: Eid,
+    token: string,
+    row: Comp,
+    bundles: Bundle[],
+    settle: Partial<Bundle> = {},
+  ): Promise<Bundle[]> => {
+    let held: Bundle = {
+      ...settle,
+      entity: { eid: run },
+      $was: {
+        effect: { lease_token: tokenOf(token) },
+        tombstone: { '': tokenOf(null) },
+      },
+    }
+    let batch = marked([held, ...bundles], Number(row.generation ?? 0) + 1)
+    try {
+      let applied = await g.apply(batch, { trusted: true })
+      return applied.filter((b) => b.entity.eid != run)
+    } catch (err) {
+      // Erased since it was read, the run is refused as naming nothing.
+      if ((err as { eid?: Eid } | null)?.eid == run) {
+        throw new Stale(run, 'effect', 'lease_token', null)
+      }
+      throw err
+    }
+  }
+
+  // The writes, then how the run stands: one apply, or the run's own write
+  // through storage alone where there are none (`Graph.book`).
+  let settle = async (
+    run: Eid,
+    token: string,
+    row: Comp,
+    bundles: Bundle[],
+    write: Partial<Bundle>,
+  ) => {
+    if (bundles.length) return void await under(run, token, row, bundles, write)
+    if (!await swap(run, { lease_token: token }, write)) {
+      throw new Stale(run, 'effect', 'lease_token', null)
+    }
+  }
+  let fail = async (
+    run: Eid,
+    token: string,
+    row: Comp,
+    bundles: Bundle[],
+    err: unknown,
+  ): Promise<Ended> => {
+    let hint = retryOf(err)
+    let { last, attempts, patch } = missed({
+      tries: Number(row.attempts),
+      limit: limit(slotOf(row.handler)),
+      error: said(err),
+      hint,
+      now: clock(),
+      wait,
+    })
+    await settle(run, token, row, bundles, {
+      effect: { ...patch, attempts, ...FREED },
+    })
+    // One that asks to be tried again is expected until nothing will.
+    if (last || !hint) tell(last ? final(err) : err, run, row)
+    return last ? 'failed' : 'pending'
+  }
+
+  // One ready run, claimed for this worker, or what stops it written down.
+  let take = async (
+    b: Bundle,
+    ask: Ask,
+    room?: { key: string; left: number; below?: Below },
+  ): Promise<Claimed | undefined> => {
+    let run = b.entity.eid, row = b.effect as Comp
+    // A due time on a held claim is a deliberate handoff, good once its
+    // process has gone.
+    if (
+      row.next && row.lease_owner && opts.gone &&
+      !await opts.gone(String(row.lease_owner))
+    ) return
+    let s = slotOf(row.handler)
+    let verdict = judged(row, {
+      limit: limit(s),
+      safe: s?.effect?.idempotent != false,
+      version: ask.version,
+      now: clock(),
+      wait,
+    })
+    let was = {
+      lease_token: row.lease_token,
+      lease_expiry: row.lease_expiry,
+      attempts: row.attempts,
+    }
+    if ('failed' in verdict) {
+      let error = verdict.failed
+      let effect = { state: 'failed', error, next: null, ...FREED }
+      if (await swap(run, was, { effect })) {
+        tell(new Error(`${row.handler}: ${error}`), run, row)
+      }
+      return
+    }
+    if ('next' in verdict) {
+      await swap(run, was, { effect: { ...verdict, ...FREED } })
+      return
+    }
+    let token = mint()
+    let held = {
+      ...verdict,
+      ...row.next ? { next: null } : {},
+      ...row.resource || room ? { resource: room?.key ?? null } : {},
+      ...ask.version ? { version: ask.version } : {},
+      lease_owner: ask.owner,
+      lease_token: token,
+      lease_expiry: stamp(clock() + hold),
+    }
+    if (!await swap(run, was, { effect: held }, room?.below)) return
+    let effect: Comp = { ...row, ...held }
+    try {
+      let tx = g.outside
+      let eid = String(row.target)
+      let match = (row.invocation as { match?: string } | undefined)?.match
+      let chosen = match
+        ? opts.slots().find((x) => x.id == s?.id && x.declaration == match)
+        : s
+      if (!chosen || chosen.eligible && !await chosen.eligible(eid, tx)) {
+        await swap(run, { lease_token: token }, { $delete: true })
+        return
+      }
+      let [target] = await tx.get([eid])
+      return { run, token, hold, tries: limit(s), effect, target }
+    } catch (err) {
+      await fail(run, token, effect, [], err)
+    }
+  }
+
+  return {
+    claim: async (ask) => {
+      let left = ask.n ?? 1, looks = left + PAGE
+      let slots = [...new Set(ask.handlers)].flatMap((name) =>
+        opts.disabled?.includes(name) ? [] : slotOf(name) ?? []
+      )
+      let rooms = slots.some((s) => s.effect?.resource)
+        ? await capacity(g, slots, clock())
+        : undefined
+      let waiting = new Map(Object.entries(ask.waiting ?? {}))
+      let seen: Eid[] = []
+      let out: Claimed[] = []
+      let ahead = async ({ id, effect }: Slot): Promise<Bundle[]> => {
+        if ((rooms?.get(id)?.left ?? 1) <= 0) return []
+        let now = clock()
+        let q = ready([id], { waiting })
+        if (!effect?.fifo) {
+          return await g.read(
+            except({ ...q, clauses: [...q.clauses, window(left)] }, seen),
+            { unordered: true, now },
+          )
+        }
+        // A fifo queue's oldest run is its only candidate, ready or not.
+        let head = await firstPending(g, id)
+        return head && !seen.includes(head.entity.eid)
+          ? await g.read(q, { eids: [head.entity.eid], now })
+          : []
+      }
+      let levels = groupBy(slots, (s) => s.effect?.priority ?? 0)
+      for (let [, peers] of [...levels].sort(([a], [b]) => a - b)) {
+        // Another worker may take what this one read, so it reads again until
+        // it is full or nothing is ready.
+        while (left > 0 && looks > 0) {
+          let queues: Bundle[][] = []
+          for (let s of peers) queues.push(await ahead(s))
+          if (!queues.some((q) => q.length)) break
+          // A run from each handler in turn, so no backlog starves another.
+          while (left > 0 && looks > 0 && queues.some((q) => q.length)) {
+            for (let [i, q] of queues.entries()) {
+              let room = rooms?.get(peers[i].id)
+              if (left <= 0 || looks <= 0) break
+              if (room && room.left <= 0) q.length = 0
+              let b = q.shift()
+              if (!b) continue
+              looks--
+              seen.push(b.entity.eid)
+              let run = await take(b, ask, room)
+              if (!run) continue
+              left--
+              if (room) room.left--
+              out.push(run)
+            }
+          }
+        }
+      }
+      return out
+    },
+    renew: async (run, token, progressed) => {
+      let row = await mine(run, token)
+      // Once a resource claim lapses another run can take its slot, even
+      // when nobody took this one.
+      let over = row.resource &&
+        !(Date.parse(String(row.lease_expiry)) > clock())
+      let effect = {
+        lease_expiry: stamp(clock() + hold),
+        ...progressed ? { attempts: 1 } : {},
+      }
+      let was = { lease_token: token, lease_expiry: row.lease_expiry }
+      if (over || !await swap(run, was, { effect })) {
+        throw new Stale(run, 'effect', 'lease_token', null)
+      }
+    },
+    land: async (run, token, bundles) =>
+      await under(run, token, await mine(run, token), bundles),
+    answer: (run, token, answer) =>
+      freely(async () => {
+        let row = await mine(run, token)
+        let { bundles = [], failure, defer } = answer
+        try {
+          if (failure) {
+            let err = Object.assign(new Error(failure.error), {
+              ...failure.stack ? { stack: failure.stack } : {},
+              ...failure.retry ? { retry: failure.retry } : {},
+            })
+            return await fail(run, token, row, bundles, err)
+          }
+          if (defer) {
+            if (!(defer.ms > 0 && Number.isFinite(defer.ms))) {
+              throw new Refused('an effect deferral needs a positive delay')
+            }
+            await settle(run, token, row, bundles, {
+              effect: {
+                state: 'pending',
+                next: stamp(clock() + defer.ms),
+                waiting: defer.reason ?? null,
+                attempts: Math.max(0, Number(row.attempts) - 1),
+                ...FREED,
+              },
+            })
+            return 'pending'
+          }
+          await settle(run, token, row, bundles, { $delete: true })
+          return 'done'
+        } catch (err) {
+          if (lapsed(err, run) || !bundles.length) throw err
+          return await fail(run, token, row, [], err)
+        }
+      }),
+  }
+}
+
+/** Where a store serves its {@link Door}, each verb a POST. */
+export let PATHS = {
+  claim: '/effects/claim',
+  renew: '/effects/renew',
+  land: '/effects/land',
+  answer: '/effects/answer',
+}
+
+type Said = {
+  run: Eid
+  token: string
+  progressed?: boolean
+  bundles: Bundle[]
+  answer: Answer
+}
+
+/** The door's paths, for a host to serve to requests it trusts and to nobody
+ * else (@yaks/api `Options.trusted`): an answer's writes are the store's own.
+ * What a verb throws is the host's to answer. */
+export let doors = (
+  fx: () => { door: (g: Access) => Door },
+): Record<string, (request: Request, graph: Access) => Promise<Response>> => {
+  let serve =
+    (run: (door: Door, said: Said & Ask) => Promise<unknown>) =>
+    async (request: Request, graph: Access) => {
+      let said = await request.json() as Said & Ask
+      if (said.bundles) said.bundles = decode(graph.vocab, said.bundles)
+      if (said.answer?.bundles) {
+        said.answer.bundles = decode(graph.vocab, said.answer.bundles)
+      }
+      return new Response(
+        stringify(await run(fx().door(graph), said) ?? null),
+        { headers: { 'content-type': 'application/json' } },
+      )
+    }
+  return {
+    [PATHS.claim]: serve((d, ask) => d.claim(ask)),
+    [PATHS.renew]: serve((d, s) => d.renew(s.run, s.token, s.progressed)),
+    [PATHS.land]: serve((d, s) => d.land(s.run, s.token, s.bundles)),
+    [PATHS.answer]: serve((d, s) => d.answer(s.run, s.token, s.answer)),
+  }
+}

@@ -978,6 +978,12 @@ try {
 }
 ```
 
+### Doors for trusted callers
+
+`trusted` adds POST doors at exact paths, each answered over the graph `trust`
+gives the request. A caller the host does not trust gets a 404 there. A store
+serves its effect workers this way (@yaks/effects `doors`).
+
 ## Limits
 
 This package creates no database. [Storage](../graph/README.md#data-model)

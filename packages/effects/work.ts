@@ -1,0 +1,286 @@
+// The worker's side: declared effects' handlers, run by a process that opens
+// no graph. It claims runs through a store's door (./door.ts), and a handler
+// is called as the pool calls it. What it writes is collected and lands with
+// the run's answer, in one apply, so a run answered late writes nothing at
+// all. What must be on record before the handler reaches outside, or is read
+// back by it, is landed first (`Attempt.land`).
+import type { Bundle, Eid, ReadTx } from '@yaks/graph'
+import { backoff, type Clock, system } from '@yaks/fp'
+import { Stale } from '@yaks/graph/errors'
+import {
+  and,
+  eq,
+  every,
+  fields,
+  list,
+  stringify as text,
+  want,
+} from '@yaks/query'
+import type { Vocab } from '@yaks/vocab'
+import { decode, stringify } from '@yaks/vocab/wire'
+import { type Answer, type Claimed, type Door, lapsed, PATHS } from './door.ts'
+import { perform, retryOf } from './perform.ts'
+import type { Attempt } from './pool.ts'
+import type { Handlers, Report } from './registry.ts'
+import { eventOf, said } from './run.ts'
+import type { Write } from './write.ts'
+
+/** A store as a worker reaches it: its door, and its committed rows. */
+export type Remote = Door & { tx: ReadTx }
+
+// What a door refused, thrown as the error it was there.
+let answered = async (response: Response): Promise<unknown> => {
+  if (response.ok) return response.json()
+  let body = await response.text()
+  let told: Record<string, unknown> = {}
+  try {
+    told = JSON.parse(body) ?? {}
+  } catch { /* not a refusal's JSON: said as it came */ }
+  let { error, message, ...rest } = told
+  if (error == 'Stale') {
+    throw new Stale(
+      String(rest.eid),
+      String(rest.comp),
+      String(rest.prop),
+      rest.current,
+    )
+  }
+  throw Object.assign(new Error(String(message ?? body)), rest, {
+    name: String(error ?? 'Error'),
+    status: response.status,
+  })
+}
+
+/** A store reached over HTTP. `go` carries a request to it with whatever makes
+ * the store trust this worker, and `query` is where that reads committed rows
+ * whole (default `/query`). `vocab` decodes binary properties. */
+export let remote = (
+  go: (path: string, init?: RequestInit) => Promise<Response>,
+  opts: { query?: string; vocab?: Pick<Vocab, 'def'> } = {},
+): Remote => {
+  let rows = <T>(found: T): T => opts.vocab ? decode(opts.vocab, found) : found
+  let post = async <T>(path: string, body: unknown): Promise<T> =>
+    await answered(
+      await go(path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: stringify(body),
+      }),
+    ) as T
+  let ask = async (q: string): Promise<Bundle[]> => {
+    let path = opts.query ?? '/query'
+    let by = path.includes('?') ? '&' : '?'
+    let found = await go(`${path}${by}q=${encodeURIComponent(q)}`)
+    return rows(await answered(found) as Bundle[])
+  }
+  let among = (eids: readonly Eid[]) => eq('entity.eid', list(...eids))
+  return {
+    claim: async (asked) =>
+      (await post<Claimed[]>(PATHS.claim, asked)).map((c) => ({
+        ...c,
+        ...c.target ? { target: rows([c.target])[0] } : {},
+      })),
+    renew: (run, token, progressed) =>
+      post(PATHS.renew, { run, token, progressed }),
+    land: async (run, token, bundles) =>
+      rows(await post<Bundle[]>(PATHS.land, { run, token, bundles })),
+    answer: (run, token, answer) => post(PATHS.answer, { run, token, answer }),
+    tx: {
+      read: (async (q, o, comps) => {
+        if (o?.eids && !o.eids.length) return []
+        let line = typeof q == 'string' ? q : text(q)
+        let more = [
+          ...o?.eids ? [among(o.eids)] : [],
+          ...comps ? [fields(...comps)] : [],
+        ]
+        return await ask(more.length ? `${line}&${text(and(...more))}` : line)
+      }) as ReadTx['read'],
+      get: async (eids, comps) =>
+        eids.length
+          ? await ask(
+            text(and(among(eids), ...comps ? comps.map(want) : [every()])),
+          )
+          : [],
+    },
+  }
+}
+
+export type WorkerOpts = {
+  /** who this worker is, which its claims name (default: a fresh id) */
+  owner?: Eid
+  /** the code it runs (`PoolOpts.version`) */
+  version?: string
+  /** how many runs it takes at once (default 8) */
+  max?: number
+  clock?: Clock
+  /** What this worker could not say through the store: an answer that never
+   * reached it, a renewal that failed. A run's own failure is the store's to
+   * report. */
+  report?: Report
+}
+
+export type Worker = {
+  /** Take ready runs until there are none, and settle once every run taken
+   * has been answered; how many it took. An aborted signal takes no more. */
+  work: (signal?: AbortSignal) => Promise<number>
+}
+
+/** A worker over `store`, for the effects `handlers` has the code of. */
+export let worker = (
+  store: Remote,
+  handlers: Handlers,
+  opts: WorkerOpts = {},
+): Worker => {
+  let time = opts.clock ?? system
+  let owner = opts.owner ?? crypto.randomUUID()
+  let max = opts.max ?? 8
+  let report = opts.report ??
+    ((err, { handler }) => console.warn(`effect ${handler} —`, err))
+  let pause = (ms: number) =>
+    new Promise<void>((done) => void time.after(ms, done))
+
+  let run = async (c: Claimed, signal?: AbortSignal): Promise<void> => {
+    let event = eventOf(c.run, c.effect, c.target)
+    let handler = String(c.effect.handler)
+    let tell = (err: unknown) => report(err, { handler, event })
+    let lost = new AbortController()
+    let leaving = signal ? AbortSignal.any([signal, lost.signal]) : lost.signal
+    // Each claim call settles before the next begins, so the answer never
+    // crosses a renewal.
+    let over = false
+    let cancel = () => {}
+    let renewing: Promise<void> = Promise.resolve()
+    let beat = () => {
+      if (over || lost.signal.aborted) return
+      cancel = time.after(Math.max(1, Math.floor(c.hold / 3)), () => {
+        renewing = store.renew(c.run, c.token).catch((err) => {
+          if (lapsed(err, c.run)) lost.abort(err)
+          else tell(err)
+        }).then(beat)
+      })
+    }
+    beat()
+
+    let tries = Number(c.effect.attempts)
+    let kept: Bundle[] = []
+    let due: number | undefined, reason: string | undefined
+    let defer = (at: number) => due = Math.max(due ?? 0, at)
+    let write: Write = (bundles, expand) => {
+      if (expand) {
+        throw new Error('a worker collects its writes: it cannot expand one')
+      }
+      kept.push(...bundles)
+      return bundles
+    }
+    // What was collected before it goes with it, so writes keep their order.
+    let land = async (bundles: Bundle[]) => {
+      let batch = [...kept, ...bundles]
+      let applied = await store.land(c.run, c.token, batch)
+      kept = []
+      return applied
+    }
+    let attempt: Attempt = {
+      leaving,
+      last: () => tries >= c.tries,
+      land,
+      defer: (delay, why) => {
+        if (!Number.isFinite(delay) || delay <= 0) {
+          throw new RangeError('an effect deferral needs a positive delay')
+        }
+        defer(time.now() + delay)
+        reason = why
+        return Promise.resolve()
+      },
+      progressed: async () => {
+        tries = 1
+        await store.renew(c.run, c.token, true)
+      },
+      perform: perform({
+        clock: time,
+        leaving,
+        wait: backoff,
+        tries: c.tries,
+        report: tell,
+        defer,
+        save: async (patch) => {
+          await land([{ ...patch, entity: event.entity }])
+        },
+      }),
+    }
+    let answer: Answer
+    try {
+      await handlers[handler](event, store.tx, write, attempt)
+      answer = {
+        bundles: kept,
+        ...due != null
+          ? { defer: { ms: Math.max(1, due - time.now()), reason } }
+          : {},
+      }
+    } catch (err) {
+      let retry = retryOf(err)
+      answer = {
+        bundles: kept,
+        failure: {
+          error: said(err),
+          ...err instanceof Error && err.stack ? { stack: err.stack } : {},
+          ...retry ? { retry } : {},
+        },
+      }
+    }
+    // The claim is kept while the answer is on its way. One the store took
+    // but could not say so is refused the second time, and written once.
+    try {
+      for (let n = 1; !lost.signal.aborted; n++) {
+        try {
+          await store.answer(c.run, c.token, answer)
+          return
+        } catch (err) {
+          if (lapsed(err, c.run)) return
+          if (n == 5) return tell(err)
+          await pause(backoff(n))
+        }
+      }
+    } finally {
+      over = true
+      cancel()
+      await renewing
+    }
+  }
+
+  return {
+    work: async (signal) => {
+      let going = new Set<Promise<void>>()
+      let took = 0
+      try {
+        while (!signal?.aborted) {
+          let n = max - going.size
+          let waiting: Record<string, string> = {}
+          for (let [name, handler] of Object.entries(handlers)) {
+            let why = handler.waiting?.()
+            if (why) waiting[name] = why
+          }
+          let runs = n > 0
+            ? await store.claim({
+              handlers: Object.keys(handlers),
+              n,
+              owner,
+              version: opts.version,
+              waiting,
+            })
+            : []
+          took += runs.length
+          for (let c of runs) {
+            let one: Promise<void> = run(c, signal)
+              .finally(() => going.delete(one))
+            going.add(one)
+          }
+          if (!going.size) break
+          await Promise.race(going)
+        }
+      } finally {
+        await Promise.all(going)
+      }
+      return took
+    },
+  }
+}

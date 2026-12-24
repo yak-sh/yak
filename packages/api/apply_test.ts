@@ -133,3 +133,25 @@ test("a failure the door reports carries its host's tags", async () => {
   assertEquals(await failed(api, post('/apply', book)), said)
   assertEquals(await failed((o) => applier(o).apply, ndjson()), said)
 })
+
+test('a trusted door answers over the trusted graph, and is no route to anyone else', async () => {
+  let caller = shopGraph(), kernel = shopGraph()
+  let over: Graph[] = []
+  let handle = api({
+    graph: caller,
+    trust: (r) =>
+      r.headers.has('x-trusted') ? { graph: kernel, actor: null } : undefined,
+    trusted: {
+      '/work': (_request, graph) => {
+        over.push(graph)
+        return new Response('worked')
+      },
+    },
+  })
+  let send = async (headers = {}) =>
+    (await handle(
+      new Request('http://shop/work', { method: 'POST', headers }),
+    )).status
+  assertEquals([await send(), over.length], [404, 0])
+  assertEquals([await send(TRUSTED), over[0] === kernel], [200, true])
+})

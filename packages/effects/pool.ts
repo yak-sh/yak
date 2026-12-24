@@ -110,7 +110,6 @@
 
 import type {
   Access,
-  Actor,
   Below,
   Bundle,
   Comp,
@@ -129,9 +128,8 @@ import {
   unlink,
 } from '@yaks/trace'
 import { comps } from '@yaks/graph/bundle'
-import { Stale, status } from '@yaks/graph/errors'
+import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
-import { CallError } from '@yaks/tools/errors'
 import {
   type And,
   and,
@@ -152,6 +150,7 @@ import type { Event, Kind } from './trace.ts'
 import type { Write } from './write.ts'
 import { HOLD, LEASE, leaseEid, sleep, take } from './lease.ts'
 import { asked, type Perform, perform, retryOf } from './perform.ts'
+import { eventOf, final, FREED, judged, missed, said, stamp } from './run.ts'
 import { callRun } from './invocation.ts'
 import { capacity } from './capacity.ts'
 import { finishedRun } from './cleanup.ts'
@@ -217,6 +216,10 @@ export type Attempt = {
   /** Perform a cancellable operation with its own policy, recording its
    * outcome on the target under this claim. */
   perform?: Perform
+  /** Write now, under this run's claim, and keep running: what must be on
+   * record before the handler reaches outside. Refused (`Stale`) once the
+   * claim is lost. In a worker (./work.ts), `write` waits for the answer. */
+  land?: (bundles: Bundle[]) => Promise<Bundle[]>
   /** Whether this attempt is the run's last: if it fails now, it is left
    * failed, so what the handler records about the failure is what stands. */
   last: () => boolean
@@ -450,24 +453,6 @@ export let working = async (
   return false
 }
 
-// What is reported when a run gives up. A reporter drops a refusal and counts a
-// service's silence as a warning (@yaks/tracker/report `refused`), since some
-// caller hears the answer. Nobody hears a run's, so one that ends it is
-// reported as the plain failure it is, caused by what was thrown.
-let final = (err: unknown): unknown => {
-  let own = (err as { status?: unknown } | null)?.status
-  let answer = err instanceof CallError || status(err) != 500 ||
-    typeof own == 'number' && own >= 400 && own < 500
-  if (!answer) return err
-  let e = new Error(said(err), { cause: err })
-  if (err instanceof Error && err.stack) e.stack = err.stack
-  return e
-}
-
-// What a handler threw, as the row can keep it.
-let said = (err: unknown): string =>
-  err instanceof Error ? err.message : String(err)
-
 // Whether `p` is still going after `ms`: true when the wait ran out first.
 let still = (
   p: Promise<unknown>,
@@ -531,7 +516,6 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
   let wait = opts.backoff ?? backoff
   let max = opts.max ?? Infinity
   let disabled = new Set(opts.disabled)
-  let stamp = (ms: number) => new Date(ms).toISOString()
   let limit = (s?: Slot) => s?.effect?.tries ?? opts.tries ?? TRIES
   let safe = (s?: Slot) => s?.effect?.idempotent != false
   // The declared effects this process can run, by name.
@@ -618,12 +602,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
   let freely = opts.free ?? (<T>(write: () => Promise<T>) => write())
   // Shared workers release their claims on every ending. A single-owner
   // store never writes claim fields, even when draining a legacy row.
-  let free = opts.singleOwner ? {} : {
-    lease_owner: null,
-    lease_token: null,
-    lease_expiry: null,
-    resource: null,
-  }
+  let free = opts.singleOwner ? {} : FREED
 
   // Compare and set: the patch lands only if the row's claim and attempt count
   // are still the ones read — the graph's own precondition, riding on the
@@ -772,35 +751,25 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
         [String(row.target)],
         kind == 'started' ? [] : name ? [name] : undefined,
       )
-      let entity = found?.entity ?? { eid: String(row.target) }
-      let before = row.before as Comp | undefined
-      let event: Event = {
-        at: String(row.at),
-        run: eid,
-        invocation: row.invocation as Event['invocation'],
-        kind,
-        entity,
-        name,
-        touched: row.touched as string[] | undefined,
-        ...row.actor ? { actor: row.actor as Actor } : {},
-        ...(kind != 'removed'
-          ? { comp: found?.[name] as Comp }
-          : before
-          ? { before: { ...before, entity } }
-          : {}),
-      }
+      let event = eventOf(eid, row, found)
+      let { entity } = event
       // An attempt that failed with `err`, written down: tried again after
       // its wait, or failed once nothing will.
       let failed = (err: unknown) => {
         errors++
-        // A deferral gives its attempt back and is due after its wait.
         let hint = retryOf(err)
-        let waits = hint?.defer === true
-        if (waits) tries = Math.max(0, tries - 1)
+        let { last, attempts, patch } = missed({
+          tries,
+          limit: limit(s),
+          error: said(err),
+          hint,
+          now: clock(),
+          wait,
+        })
+        tries = attempts
         // An error that asks to be tried again is the handler waiting on
         // something outside, expected and kept on the row; it is reported
         // only once nothing will try it again.
-        let last = !waits && attempt.last()
         if (last || !hint) {
           ctx.report(last ? final(err) : err, {
             handler: String(row.handler),
@@ -808,23 +777,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
             slot: s,
           })
         }
-        let due = waits ? asked(hint) : Math.max(wait(tries), asked(hint))
-        let patch = last
-          ? {
-            state: 'failed',
-            error: said(err),
-            next: null,
-            waiting: null,
-            ...free,
-          }
-          : {
-            state: 'pending',
-            error: said(err),
-            next: stamp(clock() + due),
-            waiting: null,
-            ...free,
-          }
-        return () => settle(patch)
+        return () => settle({ ...patch, ...free })
       }
       // How the run ended, for its row.
       let ended: (() => unknown) | undefined
@@ -843,6 +796,12 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
             Number(row.generation ?? 0),
             span && peek(g) ? { graph: g, parent: span.id } : undefined,
           )
+          let land = async (bundles: Bundle[]) =>
+            (await write([
+              ...kept ? [guarded(eid, claimNow())] : [],
+              ...bundles,
+            ])).filter((b) => b.entity.eid != eid)
+          attempt.land = land
           attempt.perform = perform({
             clock: time,
             leaving: attempt.leaving,
@@ -852,8 +811,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
               ctx.report(err, { handler: chosen.id, event, slot: chosen }),
             defer: (at) => deferred = Math.max(deferred ?? 0, at),
             save: async (patch) => {
-              let guard = kept ? [guarded(eid, claimNow())] : []
-              await write([...guard, { ...patch, entity }])
+              await land([{ ...patch, entity }])
             },
           })
           await chosen.run!(event, tx, write, attempt)
@@ -1069,12 +1027,13 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
         row.next && row.lease_owner && opts.gone &&
         !await opts.gone(String(row.lease_owner))
       ) return
-      let attempts = Number(row.attempts ?? 0)
-      // Claimed and no `next`: interrupted, not reported, so how far it got
-      // is unknown — and a second run is not the same as a first. Started
-      // under other code, a deploy cut it off; under this code, it crashed.
-      let interrupted = attempts > 0 && !row.next
-      let cut = interrupted && !!opts.version && row.version != opts.version
+      let verdict = judged(row, {
+        limit: limit(s),
+        safe: safe(s),
+        version: opts.version,
+        now,
+        wait,
+      })
       // A run left failed here is a failure no handler threw, so the pool
       // reports it itself.
       let abandon = async (error: string) => {
@@ -1087,34 +1046,10 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
           slot: s,
         })
       }
-      if (interrupted && !safe(s)) {
-        return abandon(`interrupted, and ${row.handler} is not idempotent`)
-      }
-      // Every attempt spent: left failed, with the last error beside it. A
-      // deploy's cut spent none: it runs again as the same attempt rather
-      // than leaving the run failed by however many deploys it met.
-      if (!cut && attempts >= limit(s)) {
-        if (interrupted) {
-          return abandon(`its process ended under it in attempt ${attempts}`)
-        }
-        // Its last attempt may have been reported as one of several, or not at
-        // all, where the limit has dropped since: giving up is said here.
-        return abandon(String(row.error ?? `spent its ${attempts} attempts`))
-      }
-      // An interruption under the code this host names is a crash of that
-      // code, and that attempt's failure, so it waits its backoff as a thrown
-      // one does. Taken again at once, a burst of restarts during one long
-      // run spends every attempt in seconds (bug b18f146c: eight in forty).
-      // Where the host names no version, the interruption may be a deploy,
-      // and it runs again at once.
-      if (interrupted && !cut && opts.version) {
-        let error = `its process ended under it in attempt ${attempts}`
-        let next = stamp(now + wait(attempts))
-        if (
-          await swap(g, eid, row, { state: 'pending', error, next, ...free })
-        ) {
-          progressed = true
-        }
+      if ('failed' in verdict) return abandon(verdict.failed)
+      if ('next' in verdict) {
+        let patch = { state: 'pending', ...verdict, ...free }
+        if (await swap(g, eid, row, patch)) progressed = true
         return
       }
       // Reads and owner checks can yield to a writer that fills a slot.
@@ -1123,7 +1058,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       // `next` keys three of the run's indexes, so a claim clears it only
       // where a backoff set it.
       let mine = {
-        attempts: cut ? attempts : attempts + 1,
+        ...verdict,
         ...row.next ? { next: null } : {},
         ...row.resource ? { resource: null } : {},
         ...claim(),

@@ -1,0 +1,333 @@
+// Workers that open no graph, over one store: who gets a run, what an answer
+// writes, and what a lost claim may no longer do.
+import { type Bundle, type Comp, graph, type Storage } from '@yaks/graph'
+import { Refused, Stale } from '@yaks/graph/errors'
+import { ram } from '@yaks/ram'
+import { storage } from '@yaks/sqlite'
+import { open } from '@yaks/sqlite/db'
+import { clock, equal, ok, test } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+import { stringify } from '@yaks/vocab/wire'
+import { type Claimed, doors } from './door.ts'
+import { effects, type Handlers, type Opts } from './registry.ts'
+import { pooledBlog } from './testing.ts'
+import { remote, worker, type WorkerOpts } from './work.ts'
+
+let vocab = loadVocab([...pooledBlog.docs, {
+  $defs: {
+    order: { component: true, properties: { paid: { type: 'boolean' } } },
+    print: {
+      effect: true,
+      created: ['order'],
+      resource: { key: 'printer', slots: 1 },
+    },
+    queued: { component: true },
+    queue_next: { effect: true, created: ['queued'], fifo: true },
+  },
+}])
+let post = { entity: { eid: 'p1' }, post: { title: 'Hello' } }
+
+// A store, and the wire a worker reaches it over.
+let making =
+  (kept: () => Storage) => (opts: Opts = {}, handlers: Handlers = {}) => {
+    let time = clock(1_000_000)
+    let errors: unknown[] = []
+    let fx = effects(vocab, {
+      owes: 'declared',
+      singleOwner: true,
+      defer: true,
+      clock: time,
+      write: (b) => g.apply(b, { trusted: true }),
+      report: (e) => void errors.push(e),
+      ...opts,
+    }).handle(handlers)
+    let g = graph({ storage: kept(), vocab, plugins: [fx] })
+    let served = doors(() => fx)
+    let go = async (path: string, init?: RequestInit) => {
+      let request = new Request(`http://store${path}`, init)
+      let url = new URL(request.url)
+      try {
+        if (url.pathname == '/query') {
+          return new Response(
+            stringify(await g.read(url.searchParams.get('q')! as '.post')),
+          )
+        }
+        return await served[url.pathname](request, g)
+      } catch (e) {
+        let { name, message, ...rest } = e as Error
+        return new Response(
+          JSON.stringify({ ...e as Error, ...rest, error: name, message }),
+          { status: e instanceof Stale ? 409 : 500 },
+        )
+      }
+    }
+    let store = remote(go, { vocab })
+    let hire = (handlers: Handlers, o: WorkerOpts = {}) =>
+      worker(store, handlers, {
+        clock: time,
+        report: (e) => void errors.push(e),
+        ...o,
+      })
+    let runs = (handler: string) =>
+      g.read(`.effect.handler=${handler}` as '.post')
+    let get = async (eid: string) => (await g.get([eid]))[0]
+    return { g, fx, time, store, hire, runs, get, errors }
+  }
+let ask = (owner: string, more = {}) => ({
+  handlers: ['post_note'],
+  owner,
+  ...more,
+})
+let one = (runs: Claimed[]) => {
+  equal(runs.length, 1)
+  return runs[0]
+}
+let stale = async (work: Promise<unknown>) => {
+  let err = await work.then(() => undefined, (e) => e)
+  ok(err instanceof Stale, `expected Stale, got ${err}`)
+}
+let title = (b?: Bundle) => (b?.post as Comp | undefined)?.title
+
+let stores: Record<string, () => Storage> = {
+  ram: () => ram(vocab),
+  sqlite: () => {
+    let s = storage(open(':memory:'), vocab)
+    s.install()
+    return s
+  },
+}
+for (let [kind, kept] of Object.entries(stores)) {
+  let made = making(kept)
+
+  test(`two workers claim one run and one gets it (${kind})`, async () => {
+    let { g, store } = made()
+    await g.apply([post])
+    let [a, b] = await Promise.all([
+      store.claim(ask('a')),
+      store.claim(ask('b')),
+    ])
+    let held = one([...a, ...b])
+    equal(title(held.target), 'Hello')
+    equal(held.effect.attempts, 1)
+    ok(held.token)
+  })
+
+  test(`an answer writes its bundles and erases the run, once (${kind})`, async () => {
+    let { g, store, runs, get } = made()
+    await g.apply([post])
+    let { run, token } = one(await store.claim(ask('a')))
+    let bundles = [{ entity: { eid: 'p1' }, post: { body: 'noted' } }]
+    equal(await store.answer(run, token, { bundles }), 'done')
+    equal(((await get('p1')).post as Comp).body, 'noted')
+    equal(await runs('post_note'), [])
+    await stale(store.answer(run, token, {
+      bundles: [{ entity: { eid: 'p1' }, post: { body: 'again' } }],
+    }))
+    equal(((await get('p1')).post as Comp).body, 'noted')
+  })
+
+  test(`a claim retaken after it lapsed refuses the first holder whole (${kind})`, async () => {
+    let { g, store, time, get } = made()
+    await g.apply([post])
+    let first = one(await store.claim(ask('a', { version: 'v1' })))
+    await time.advance(first.hold - 1)
+    equal(await store.claim(ask('b', { version: 'v2' })), [])
+    await time.advance(1)
+    let second = one(await store.claim(ask('b', { version: 'v2' })))
+    equal([second.run, second.effect.attempts], [first.run, 1])
+    let bundles = [{ entity: { eid: 'p1' }, post: { title: 'late' } }]
+    await stale(store.answer(first.run, first.token, { bundles }))
+    await stale(store.land(first.run, first.token, bundles))
+    await stale(store.renew(first.run, first.token))
+    equal(title(await get('p1')), 'Hello')
+    equal(await store.answer(second.run, second.token, { bundles }), 'done')
+    equal(title(await get('p1')), 'late')
+  })
+
+  test(`a renewed claim outlasts its first expiry (${kind})`, async () => {
+    let { g, store, time } = made()
+    await g.apply([post])
+    let { run, token, hold } = one(await store.claim(ask('a')))
+    await time.advance(hold / 2)
+    await store.renew(run, token)
+    await time.advance(hold / 2 + 1)
+    equal(await store.claim(ask('b')), [])
+  })
+
+  test(`a run whose worker died under the same version spends the attempt and waits (${kind})`, async () => {
+    let { g, store, time, runs, errors } = made()
+    await g.apply([post])
+    let { hold } = one(await store.claim(ask('a', { version: 'v1' })))
+    await time.advance(hold)
+    equal(await store.claim(ask('b', { version: 'v1' })), [])
+    let row = (await runs('post_note'))[0].effect as Comp
+    equal([row.state, row.attempts, row.lease_token ?? null], [
+      'pending',
+      1,
+      null,
+    ])
+    await time.advance(1000)
+    equal(
+      one(await store.claim(ask('b', { version: 'v1' }))).effect.attempts,
+      2,
+    )
+    await time.advance(hold)
+    equal(await store.claim(ask('c', { version: 'v1' })), [])
+    equal(((await runs('post_note'))[0].effect as Comp).state, 'failed')
+    equal(errors.length, 1)
+  })
+
+  test(`a write landed before its worker died is read by the next claim (${kind})`, async () => {
+    let { g, store, time } = made()
+    await g.apply([post])
+    let first = one(await store.claim(ask('a', { version: 'v1' })))
+    await store.land(first.run, first.token, [
+      { entity: { eid: 'p1' }, post: { body: 'tried' } },
+    ])
+    equal(await store.claim(ask('b')), [])
+    await time.advance(first.hold)
+    let second = one(await store.claim(ask('b', { version: 'v2' })))
+    equal((second.target?.post as Comp).body, 'tried')
+  })
+
+  test(`the store’s own pool leaves a worker’s run alone (${kind})`, async () => {
+    let swept: string[] = []
+    let { g, fx, store, runs, time } = made({}, {
+      post_swept: (e) => void swept.push(e.entity.eid),
+    })
+    await g.apply([post])
+    let { run, token, hold } = one(await store.claim(ask('a')))
+    await fx.work(g, undefined, 1)
+    equal(swept, ['p1'])
+    let held = async () => (await runs('post_note'))[0].effect as Comp
+    equal([(await held()).lease_token, (await held()).attempts], [token, 1])
+    await time.advance(hold)
+    await fx.work(g, undefined, 1)
+    equal((await held()).lease_token, token)
+    equal(await store.answer(run, token, {}), 'done')
+  })
+
+  test(`a resource’s slots are counted from the rows (${kind})`, async () => {
+    let { g, store } = made()
+    await g.apply(
+      ['o1', 'o2'].map((eid) => ({ entity: { eid }, order: { paid: true } })),
+    )
+    let want = { handlers: ['print'], n: 2 }
+    let { run, token } = one(await store.claim({ ...want, owner: 'a' }))
+    equal(await store.claim({ ...want, owner: 'b' }), [])
+    await store.answer(run, token, {})
+    one(await store.claim({ ...want, owner: 'b' }))
+  })
+
+  test(`a fifo queue hands out its oldest run and no other (${kind})`, async () => {
+    let { g, store, time } = made()
+    await g.apply([{ entity: { eid: 'q1' }, queued: {} }])
+    await time.advance(5)
+    await g.apply([{ entity: { eid: 'q2' }, queued: {} }])
+    let want = { handlers: ['queue_next'], n: 2 }
+    let head = one(await store.claim({ ...want, owner: 'a' }))
+    equal(await store.claim({ ...want, owner: 'b' }), [])
+    await store.answer(head.run, head.token, {})
+    one(await store.claim({ ...want, owner: 'b' }))
+  })
+
+  test(`an answer the graph refuses is that attempt’s failure (${kind})`, async () => {
+    let { g, store, runs, errors } = made()
+    await g.apply([post])
+    let { run, token } = one(await store.claim(ask('a')))
+    equal(
+      await store.answer(run, token, {
+        bundles: [{ entity: { eid: 'p1' }, nonsense: {} }],
+      }),
+      'pending',
+    )
+    let row = (await runs('post_note'))[0].effect as Comp
+    equal([row.attempts, !!row.error, !!row.next], [1, true, true])
+    ok(errors[0] instanceof Refused)
+  })
+
+  test(`a handler reads through the door and its writes land with its answer (${kind})`, async () => {
+    let { g, hire, runs, get, errors } = made()
+    await g.apply([post])
+    let seen: unknown[] = []
+    let took = await hire({
+      post_note: async (e, tx, write, attempt) => {
+        let [read] = await tx.get([e.entity.eid], ['post'])
+        let [found] = await tx.read('.post.title=Hello' as '.post')
+        seen.push(e.kind, e.comp?.title, title(read), found.entity.eid)
+        await write([{ entity: { eid: 'p1' }, post: { body: 'one' } }])
+        seen.push(((await get('p1')).post as Comp).body ?? null)
+        await attempt!.land!([{ entity: { eid: 'p2' }, subscriber: {} }])
+        seen.push(((await get('p1')).post as Comp).body)
+        await write([{ entity: { eid: 'p1' }, post: { body: 'two' } }])
+      },
+    }).work()
+    equal(seen, ['created', 'Hello', 'Hello', 'p1', null, 'one'])
+    equal(((await get('p1')).post as Comp).body, 'two')
+    equal([took, await runs('post_note'), errors], [1, [], []])
+  })
+
+  test(`a handler that throws is tried again, then left failed and reported (${kind})`, async () => {
+    let { g, hire, runs, time, errors } = made()
+    await g.apply([post])
+    let last: boolean[] = []
+    let w = hire({
+      post_note: (_e, _tx, _write, attempt) => {
+        last.push(attempt!.last())
+        throw new Error('no answer')
+      },
+    })
+    await w.work()
+    let row = async () => (await runs('post_note'))[0].effect as Comp
+    equal([(await row()).state, (await row()).error], ['pending', 'no answer'])
+    await time.advance(1000)
+    await w.work()
+    equal([(await row()).state, last], ['failed', [false, true]])
+    equal(errors.length, 2)
+  })
+
+  test(`a deferred run waits without spending an attempt (${kind})`, async () => {
+    let { g, hire, runs, time } = made()
+    await g.apply([post])
+    let calls = 0
+    let w = hire({
+      post_note: async (_e, _tx, _write, attempt) => {
+        if (!calls++) await attempt!.defer!(5000, 'the bank')
+      },
+    })
+    await w.work()
+    let row = (await runs('post_note'))[0].effect as Comp
+    equal([row.state, row.attempts, row.waiting], ['pending', 0, 'the bank'])
+    await time.advance(4999)
+    equal(await w.work(), 0)
+    await time.advance(1)
+    equal(await w.work(), 1)
+    equal([calls, await runs('post_note')], [2, []])
+  })
+
+  test(`a worker renews what it is running, and hears when it has lost it (${kind})`, async () => {
+    let { g, hire, store, time, errors } = made()
+    await g.apply([post])
+    let begun = Promise.withResolvers<void>()
+    let leaving = Promise.withResolvers<void>()
+    let working = hire({
+      post_note: async (_e, _tx, _write, attempt) => {
+        attempt!.leaving!.addEventListener('abort', () => leaving.resolve())
+        begun.resolve()
+        await leaving.promise
+      },
+    }, { version: 'v1' }).work()
+    await begun.promise
+    for (let i = 0; i < 5; i++) await time.advance(20_000)
+    equal(await store.claim(ask('b', { version: 'v2' })), [])
+    // The box stalls past the whole lease, and another worker takes the run.
+    let [held] = await g.read('.effect.handler=post_note' as '.post')
+    let lapsed = { ...held.effect as Comp, lease_token: 'another' }
+    await g.apply([{ entity: held.entity, effect: lapsed }], { trusted: true })
+    await time.advance(20_000)
+    await leaving.promise
+    await working
+    equal(errors, [])
+    equal((await g.read('.effect.lease_token=another' as '.post')).length, 1)
+  })
+}

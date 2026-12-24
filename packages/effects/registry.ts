@@ -94,6 +94,7 @@ import {
 import { generation, marked, ORIGIN, unmark, type Write } from './write.ts'
 import { settleStale } from './cleanup.ts'
 import { owing } from './enqueue.ts'
+import { type Door, door } from './door.ts'
 import {
   describe,
   type Description,
@@ -301,6 +302,10 @@ export type Effects = Plugin & {
   /** On forced exit, leave unfinished claims due for the next worker at
    * `at`. The retiring worker must exit before they become due. */
   handoff: (at: number) => Promise<void>
+  /** What a worker that opens no graph works this one through (./door.ts):
+   * claims, renewals and answers, judged as this registry's pool judges
+   * them. `g` admits its writes as the store's own. */
+  door: (g: Access) => Door
   /** The runs going in this process, oldest first: what a process winding
    * down is waiting on. */
   running: () => Run[]
@@ -1254,6 +1259,7 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
     idle: () => pooled?.idle() ?? Promise.resolve(),
     stop: () => pooled?.stop() ?? Promise.resolve(),
     handoff: (at) => pooled?.handoff(at) ?? Promise.resolve(),
+    door: (g) => door(g, { ...opts, slots: () => slots, report }),
     running: () => pooled?.running() ?? [],
     next: (g, now) => pooled?.next(g, now) ?? Promise.resolve(null),
   }

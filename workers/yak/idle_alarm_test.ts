@@ -453,6 +453,28 @@ test('a failed effect run the kernel retries is worked again', async () => {
   assertEquals(await read.json(), [])
 })
 
+test('a store hands its runs to a worker through the kernel and no one else', async () => {
+  await using p = platform('worker-door')
+  let ctx = state()
+  let store = p.register('ada/idle', ctx, () => new Store(ctx, {}))
+  assertEquals((await kernel(store, [])).status, 200)
+  await p.settled()
+  let claim = (more: Record<string, string>) =>
+    store.fetch(
+      new Request('http://store/effects/claim', {
+        method: 'POST',
+        headers: { ...headers, ...more },
+        body: JSON.stringify({
+          handlers: ['delete_upload'],
+          owner: crypto.randomUUID(),
+        }),
+      }),
+    )
+  assertEquals((await claim({})).status, 404)
+  let answer = await claim({ 'x-yak-kernel': '1' })
+  assertEquals([answer.status, await answer.json()], [200, []])
+})
+
 test('a run open across a pool replacement holds up no other effect', async () => {
   let held = Promise.withResolvers<void>()
   let extracted = 0, deleted = false

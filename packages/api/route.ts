@@ -7,7 +7,7 @@
 // sees it. `upgrade` is the only step no web standard covers, so a runtime
 // other than Deno supplies its own.
 
-import type { Actor, ReadOpts } from '@yaks/graph'
+import type { Actor, Graph, ReadOpts } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { whole } from '@yaks/query'
 import { type Authenticate } from './actor.ts'
@@ -82,6 +82,13 @@ export type Options = Applying & {
   /** a path the doors answer under as well as at the root (`/api`, where a
    * page's `./api/` client finds its store) */
   under?: string
+  /** More doors, each a POST at an exact path, answered over the graph
+   * `trust` gives a request: for a caller it does not trust, there is no such
+   * route. What a store serves its own workers (@yaks/effects `doors`). */
+  trusted?: Record<
+    string,
+    (request: Request, graph: Graph) => Response | Promise<Response>
+  >
 }
 
 let nobody: Authenticate = () => null
@@ -159,6 +166,13 @@ export let api = (opts: Options): Handler => {
     if (path == '/apply' && request.method == 'POST') {
       return await apply.apply(request)
     }
+    let own = opts.trusted?.[path]
+    if (own && request.method == 'POST') {
+      let trusted = opts.trust?.(request)
+      return trusted
+        ? await own(request, trusted.graph)
+        : no(`no route for ${path}`, 404)
+    }
     let who = await authenticate(request)
     if (path == '/apply') return no('/apply takes POST', 405)
     let context = opts.read && (path == '/query' || path == '/ws')
@@ -222,7 +236,7 @@ export let api = (opts: Options): Handler => {
     tags: opts.tags,
     route: (request) => {
       let path = pathOf(request, opts.under)
-      return DOORS.includes(path) ? path : undefined
+      return DOORS.includes(path) || opts.trusted?.[path] ? path : undefined
     },
   })
 }

@@ -83,6 +83,14 @@ export * from './write.ts'
 export * from './registry.ts'
 export * from './pool.ts'
 export type { Action, Backoff, Failure, Outcome, Perform } from './perform.ts'
+export {
+  type Answer,
+  type Ask,
+  type Claimed,
+  type Door,
+  doors,
+  type Ended,
+} from './door.ts'
 export * from './lease.ts'
 export * from './provisional.ts'
 export { type Listed, WORKER, type Worker } from './worker.ts'

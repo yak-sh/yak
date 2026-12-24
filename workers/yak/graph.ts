@@ -296,7 +296,7 @@ import {
   type Spec,
   type State as Held,
 } from '@yaks/durable-object/object'
-import { crew, type Effects, effects } from '@yaks/effects'
+import { crew, doors, type Effects, effects } from '@yaks/effects'
 import { settling } from '@yaks/effects/tools'
 import {
   fields,
@@ -3297,6 +3297,9 @@ export class Store extends Durable {
       ...applying,
       graph: g,
       subs,
+      // What this store's workers claim its runs through. The kernel's alone,
+      // since `trust` answers for no one else, and main's: a branch owes none.
+      ...branch == null ? { trusted: doors(() => this.#effects) } : {},
       list: appListing({
         vocab: g.vocab,
         read,

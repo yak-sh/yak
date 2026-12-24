@@ -540,6 +540,52 @@ equal(prepared, 2)
 equal(sent, 1)
 ```
 
+### Workers that open no graph
+
+A worker can run handlers without opening the store: it claims runs through the
+store's **door** and answers each with what to write. The store serves the door
+to requests it trusts, over a graph that admits its own writes, and judges every
+claim by its own clock and rows.
+
+- `claim({handlers, n, owner, version, waiting})` answers up to `n` ready runs,
+  each with its row, its target as the store holds it, a `token` and how long
+  the claim stands (`hold`).
+- `renew(run, token)` holds the claim longer.
+- `land(run, token, bundles)` writes before the run ends and keeps the claim.
+- `answer(run, token, {bundles, failure, defer})` writes what the run came to
+  and settles it, in one apply. Writes the graph refuses are that attempt's
+  failure.
+
+Once a claim has lapsed and been retaken, or its run has been answered, every
+verb but `claim` throws `Stale` and writes nothing. A run is therefore delivered
+at least once and answered once.
+
+`doors(() => fx)` gives those verbs as POST handlers by path, for @yaks/api's
+`trusted` option. `remote(go)` from `@yaks/effects/work` reaches them over HTTP,
+and `worker(store, handlers).work()` takes runs until none is ready:
+
+```ts ignore
+// The store
+api({ graph, trust, trusted: doors(() => fx) })
+
+// The worker
+import { remote, worker } from '@yaks/effects/work'
+await worker(remote(go), { send_receipt }).work()
+```
+
+A handler keeps its signature. `tx` reads committed rows through the store's
+query door (`get` and `read` only), and `write` collects until the answer, so a
+handler does not read back what it wrote. What must be on record before it
+reaches outside goes through `attempt.land(bundles)`, which commits at once
+under the claim; the in-process pool offers it too. `attempt.perform` lands its
+outcome the same way. A worker has no `attempt.retry`, and its `write` takes no
+expansion.
+
+A claim through the door always writes the lease, even where the store's own
+pool is `singleOwner`. That pool ignores leases, so give it and the workers no
+handler in common, and no shared `resource`: it skips the runs it has no code
+for.
+
 ### Progress for a page
 
 Use `progress` from `@yaks/effects/progress` to describe a saved operation. Pass
