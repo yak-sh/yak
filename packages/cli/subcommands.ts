@@ -96,6 +96,7 @@ export let commands = async (c: Ctx): Promise<Command[]> => {
               await reporter(config, undefined, revision())(
                 new Error(`yak ${name} took over one second`),
                 {
+                  level: 'warning',
                   silent: true,
                   fault: `yak-slow:${name}`,
                   tags: { ...measurements, command: name, ms },
