@@ -3,16 +3,21 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
-    "./sqlite": "./sqlite.ts"
+    "./sqlite": "./sqlite.ts",
+    "./file": "./file.ts"
   },
   "runs": {
     "./sqlite": [
+      "node"
+    ],
+    "./file": [
       "node"
     ]
   },
   "license": "Apache-2.0",
   "description": "What the packages ask of Bun: the platform side of each door that has no web API, starting with SQLite through bun:sqlite.",
   "dependencies": {
+    "@yaks/node": "0.2.43",
     "@yaks/sql": "0.2.43"
   }
 }

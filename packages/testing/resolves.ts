@@ -21,6 +21,26 @@ export let exported = (
         : []
     )
 
+/// internal({ '#p': { bun: '@y/bun/a', node: '@y/node/a' } }, { '@y/node/a': 'file:///n/a.ts' }) -> { '#p': 'file:///n/a.ts' }
+/// internal({ '#p': { deno: './a.ts', node: '@y/node/a' } }) -> { '#p': './a.ts' }
+/** A package.json's `imports` as Deno resolves them, for an import map where
+ * there is no node_modules to find another package's target in. `to` says
+ * where each such name is. */
+export let internal = (
+  own: Record<string, string | Record<string, string>> = {},
+  to: Record<string, string> = {},
+): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(own).flatMap(([name, target]) => {
+      let hit = typeof target == 'string'
+        ? target
+        : Object.entries(target).find(([condition]) =>
+          ['deno', 'node', 'import', 'default'].includes(condition)
+        )?.[1]
+      return hit ? [[name, to[hit] ?? hit]] : []
+    }),
+  )
+
 /// member(['packages/*', 'raycast'], 'packages/a') -> true
 /// member(['packages/*'], 'packages/a/b') -> false
 /// member(['raycast'], 'raycast') -> true

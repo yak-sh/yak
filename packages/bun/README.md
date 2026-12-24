@@ -11,6 +11,7 @@ modules.
 | export     | what it is                                                         |
 | ---------- | ------------------------------------------------------------------ |
 | `./sqlite` | `engine`: `bun:sqlite` as @yaks/sqlite's engine (@yaks/sql/engine) |
+| `./file`   | @yaks/node's `./file`: Bun's own `node:` modules are enough        |
 
 `bun:sqlite` loads only under Bun, so this example does not run with the tests:
 

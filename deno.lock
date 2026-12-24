@@ -3995,6 +3995,7 @@
       "packages/bun": {
         "packageJson": {
           "dependencies": [
+            "npm:@yaks/node@0.2.43",
             "npm:@yaks/sql@0.2.43"
           ]
         }
@@ -4769,10 +4770,12 @@
         "packageJson": {
           "dependencies": [
             "npm:@yaks/blob@0.2.43",
+            "npm:@yaks/bun@0.2.43",
             "npm:@yaks/fp@0.2.43",
             "npm:@yaks/graph@0.2.43",
             "npm:@yaks/inspect@0.2.43",
             "npm:@yaks/machine@0.2.43",
+            "npm:@yaks/node@0.2.43",
             "npm:@yaks/process@0.2.43",
             "npm:@yaks/query@0.2.43",
             "npm:@yaks/ram@0.2.43",

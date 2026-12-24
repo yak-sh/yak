@@ -262,6 +262,9 @@ export let project = (
       let url = d.type?.specifier ?? d.code?.specifier
       let tos = url ? candidates(at(url)) : []
       if (!tos.length) continue
+      // Each package's own `imports` answers its `#` names, so tsc reads them
+      // there (`customConditions`): `paths` has one answer for every importer.
+      if (d.specifier.startsWith('#')) continue
       if (!/^\.\.?\//.test(d.specifier)) {
         if (
           url?.includes('/node_modules/') && !d.specifier.startsWith('npm:') &&
@@ -307,6 +310,7 @@ export let project = (
         target: 'esnext',
         module: 'esnext',
         moduleResolution: 'bundler',
+        customConditions: [...hosted ? ['workerd'] : [], 'deno', 'node'],
         moduleDetection: 'force',
         allowJs: true,
         allowImportingTsExtensions: true,

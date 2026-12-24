@@ -3,10 +3,15 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
-    "./sqlite": "./sqlite.ts"
+    "./sqlite": "./sqlite.ts",
+    "./file": "./file.ts",
+    "./workerd-file": "./workerd-file.ts"
   },
   "runs": {
     "./sqlite": [
+      "node"
+    ],
+    "./file": [
       "node"
     ]
   },

@@ -96,3 +96,29 @@ test('a browser project never opts into ambient Node types when resolution finds
   assertEquals(compiler(true).types, ['node'])
   assertEquals(compiler(false).types, [])
 })
+
+test('two packages that import the same # name each keep their own', () => {
+  let packages = ['a', 'b']
+  let { paths } = project(
+    {
+      redirects: {},
+      npmPackages: {},
+      modules: packages.flatMap((p) => [
+        {
+          specifier: `file:///app/${p}/mod.ts`,
+          dependencies: [{
+            specifier: '#platform',
+            code: { specifier: `file:///app/${p}/node.ts` },
+          }],
+        },
+        { specifier: `file:///app/${p}/node.ts` },
+      ]),
+    },
+    '/app',
+    '/app/.types',
+    packages.map((p) => `${p}/mod.ts`),
+    {},
+  ).config.compilerOptions as { paths: Record<string, string[]> }
+  // One shared answer would give one package the other's module.
+  assertEquals(paths['#platform'], undefined)
+})

@@ -1,22 +1,27 @@
 /** The host filesystem, shared by packages without exposing its runtime. */
-import * as fs from 'node:fs'
-import * as fsp from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-export { homedir } from 'node:os'
-import { join, sep } from 'node:path'
-import process from 'node:process'
+import {
+  type Dirent,
+  fileURLToPath,
+  fs,
+  fsp,
+  homedir,
+  path as paths,
+  pathToFileURL,
+  process,
+  type Stats,
+  tmpdir,
+} from '#platform'
 import type { TextTail } from './mod.ts'
-export {
-  basename,
-  dirname,
-  extname,
-  isAbsolute,
-  join,
-  relative,
-  resolve,
-} from 'node:path'
-import { fileURLToPath } from 'node:url'
-export { fileURLToPath, pathToFileURL } from 'node:url'
+export { fileURLToPath, homedir, pathToFileURL }
+
+let { sep } = paths
+export let basename: typeof paths.basename = paths.basename
+export let dirname: typeof paths.dirname = paths.dirname
+export let extname: typeof paths.extname = paths.extname
+export let isAbsolute: typeof paths.isAbsolute = paths.isAbsolute
+export let join: typeof paths.join = paths.join
+export let relative: typeof paths.relative = paths.relative
+export let resolve: typeof paths.resolve = paths.resolve
 
 export type Path = string | URL
 export type MkdirOptions = { recursive?: boolean; mode?: number }
@@ -44,7 +49,7 @@ export type DirEntry = {
 }
 export type FileInfo =
   & Pick<
-    fs.Stats,
+    Stats,
     | 'dev'
     | 'ino'
     | 'mode'
@@ -112,7 +117,7 @@ let reading = <T extends Path>(path: T): T => {
   for (let read of readers) read(path)
   return path
 }
-let info = (s: fs.Stats): FileInfo => ({
+let info = (s: Stats): FileInfo => ({
   ...s,
   atime: s.atime,
   mtime: s.mtime,
@@ -122,7 +127,7 @@ let info = (s: fs.Stats): FileInfo => ({
   isDirectory: s.isDirectory(),
   isSymlink: s.isSymbolicLink(),
 })
-let entry = (e: fs.Dirent): DirEntry => ({
+let entry = (e: Dirent): DirEntry => ({
   name: e.name,
   isFile: e.isFile(),
   isDirectory: e.isDirectory(),
@@ -536,7 +541,7 @@ let opened = (fd: number): FsFile => {
     },
     seek: (offset, mode) => Promise.resolve(seek(offset, mode)),
     seekSync: seek,
-    stat: async () => info(await call<fs.Stats>((done) => fs.fstat(fd, done))),
+    stat: async () => info(await call<Stats>((done) => fs.fstat(fd, done))),
     statSync: () => info(fs.fstatSync(fd)),
     truncate: (size = 0) => call<void>((done) => fs.ftruncate(fd, size, done)),
     truncateSync: (size = 0) => fs.ftruncateSync(fd, size),

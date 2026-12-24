@@ -8,9 +8,11 @@ modules.
 
 ## Exports
 
-| export     | what it is                                                          |
-| ---------- | ------------------------------------------------------------------- |
-| `./sqlite` | `engine`: `node:sqlite` as @yaks/sqlite's engine (@yaks/sql/engine) |
+| export           | what it is                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------ |
+| `./sqlite`       | `engine`: `node:sqlite` as @yaks/sqlite's engine (@yaks/sql/engine)                  |
+| `./file`         | the disk, paths, URLs and process @yaks/file's `./io` is written on                  |
+| `./workerd-file` | the same for workerd, which has no disk: each use of a file is refused with `Absent` |
 
 ```ts
 import { engine } from '@yaks/node/sqlite'
@@ -41,6 +43,10 @@ Applications open a database through `@yaks/sqlite/db`, never through this.
 
 `node:sqlite` has no file control, so a file on Node grows a page at a time (no
 `chunk`).
+
+The variant for workerd sits here because @yaks/workerd depends on @yaks/file,
+and a package cannot depend on one that depends on it. A Worker can load a
+module that names a file operation; only running that operation fails.
 
 ## License
 

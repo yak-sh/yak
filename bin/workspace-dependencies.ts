@@ -16,7 +16,7 @@ import {
   installedFrom,
   wanted,
 } from '../packages/cli/lockfile.ts'
-import { exported } from '../packages/testing/resolves.ts'
+import { exported, internal } from '../packages/testing/resolves.ts'
 let root = new URL('../', import.meta.url)
 let read = (url: URL) => JSON.parse(Deno.readTextFileSync(url))
 let text = (path: string) => {
@@ -28,26 +28,45 @@ let text = (path: string) => {
   }
 }
 
-export let imports = (root: URL): Record<string, string> => {
+// Each workspace member's manifest, with its directory's URL.
+let manifests = (root: URL) => {
   let { workspaces = [] } = read(new URL('package.json', root))
-  let members = workspaces.flatMap((pattern: string) => {
+  let members: string[] = workspaces.flatMap((pattern: string) => {
     if (!pattern.endsWith('/*')) return [pattern]
     let parent = pattern.slice(0, -2)
     return [...Deno.readDirSync(new URL(`${parent}/`, root))]
       .filter((entry) => entry.isDirectory)
       .map((entry) => `${parent}/${entry.name}`)
   })
-  return Object.fromEntries(members.flatMap((member: string) => {
-    let url = new URL(`${member}/package.json`, root)
-    let pkg
+  return members.flatMap((member) => {
+    let dir = new URL(`${member}/`, root).href
     try {
-      pkg = read(url)
+      return [{ dir, pkg: read(new URL('package.json', dir)) }]
     } catch (error) {
       if (error instanceof Deno.errors.NotFound) return []
       throw error
     }
-    return exported(pkg, url.href)
-  }))
+  })
+}
+
+export let imports = (root: URL): Record<string, string> =>
+  Object.fromEntries(
+    manifests(root).flatMap(({ dir, pkg }) => exported(pkg, dir)),
+  )
+
+/** What each package's own `#` names are, by its directory: two packages may
+ * give one name different modules. */
+export let scopes = (root: URL): Record<string, Record<string, string>> => {
+  let to = imports(root)
+  return Object.fromEntries(
+    manifests(root).filter(({ pkg }) => pkg.imports).map(({ dir, pkg }) => [
+      dir,
+      Object.fromEntries(
+        Object.entries(internal(pkg.imports, to))
+          .map(([name, target]) => [name, new URL(target, dir).href]),
+      ),
+    ]),
+  )
 }
 
 let at = fileURLToPath(root).replace(/\/$/, '')
@@ -75,14 +94,19 @@ if (import.meta.main && agreed && installed !== undefined) {
 if (!agreed) {
   let config = await Deno.makeTempFile({ suffix: '.json' })
   try {
-    await Deno.writeTextFile(config, JSON.stringify({ imports: imports(root) }))
+    await Deno.writeTextFile(
+      config,
+      JSON.stringify({ imports: imports(root), scopes: scopes(root) }),
+    )
     let { code } = await new Deno.Command(Deno.execPath(), {
       args: [
         'run',
         '-q',
         '-A',
-        '--config',
-        fileURLToPath(new URL('deno.json', root)),
+        // With the workspace's config, Deno answers a member's `#` names from
+        // its package.json before the import map's scopes, and finds no
+        // node_modules to follow them into.
+        '--no-config',
         '--import-map',
         config,
         fileURLToPath(new URL('packages/cli/dependencies.ts', root)),

@@ -1180,6 +1180,9 @@ importers:
 
   packages/bun:
     dependencies:
+      '@yaks/node':
+        specifier: 0.2.43
+        version: link:../node
       '@yaks/sql':
         specifier: 0.2.43
         version: link:../sql
@@ -2940,6 +2943,9 @@ importers:
       '@yaks/blob':
         specifier: 0.2.43
         version: link:../blob
+      '@yaks/bun':
+        specifier: 0.2.43
+        version: link:../bun
       '@yaks/fp':
         specifier: 0.2.43
         version: link:../fp
@@ -2949,6 +2955,9 @@ importers:
       '@yaks/inspect':
         specifier: 0.2.43
         version: link:../inspect
+      '@yaks/node':
+        specifier: 0.2.43
+        version: link:../node
       '@yaks/process':
         specifier: 0.2.43
         version: link:../process

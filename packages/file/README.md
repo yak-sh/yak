@@ -220,7 +220,10 @@ only the rows; opening it measures nothing.
 This package records paths and measures disks. Reading a repository's trees and
 commits is [@yaks/git](../git/README.md)'s, and running commands on a machine is
 [@yaks/machine](../machine/README.md)'s. `@yaks/file/io` is the host filesystem
-other packages read and write through, so that they import no runtime's own.
+other packages read and write through, so that they import no runtime's own. It
+takes the disk from `#platform`: [@yaks/node](../node/README.md), or
+[@yaks/bun](../bun/README.md) on Bun. In a Worker it loads and refuses each use
+of a file.
 
 ## License
 

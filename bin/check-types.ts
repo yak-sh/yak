@@ -866,7 +866,7 @@ let program = async (
           ]
           : [],
         graph,
-      ])
+      ], on.hosted ? { DENO_CONDITIONS: 'workerd' } : undefined)
       if (!info.success) throw new Error(info.err)
       return JSON.parse(info.out) as Info
     }
@@ -874,7 +874,8 @@ let program = async (
     // that configuration, as Deno's is by the checkout's, and a new checkout
     // starts from what any checkout said under the same one (`shared`).
     let settings = on.config ?? on.importMap
-    let own = settings && shared(on.name, settings)
+    let own = settings &&
+      shared(on.hosted ? `${on.name}-workerd` : on.name, settings)
     let [found, globals] = await Promise.all([
       own
         ? remembered(resolve, ...own)(roots, snapshot?.said)

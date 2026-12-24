@@ -12,6 +12,13 @@
     "./io": "./io.ts",
     "./blobs": "./blobs.ts"
   },
+  "imports": {
+    "#platform": {
+      "workerd": "@yaks/node/workerd-file",
+      "bun": "@yaks/bun/file",
+      "node": "@yaks/node/file"
+    }
+  },
   "runs": {
     ".": [
       "browser"
@@ -42,9 +49,11 @@
   "description": "Files as entities: a path read in a root (a repository's tree, or a volume a machine mounts), the lines of a file an entity sits at, and what fills each volume of a machine, day by day.",
   "dependencies": {
     "@yaks/blob": "0.2.43",
+    "@yaks/bun": "0.2.43",
     "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",
     "@yaks/inspect": "0.2.43",
+    "@yaks/node": "0.2.43",
     "@yaks/process": "0.2.43",
     "@yaks/query": "0.2.43",
     "@yaks/ui": "0.2.43",

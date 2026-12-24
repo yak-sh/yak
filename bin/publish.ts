@@ -23,6 +23,7 @@
 // @yaks/cli's `exports.json`, the subpaths every member publishes, so a CLI
 // from JSR loads a config's facets as one module graph (@yaks/cli/release
 // `shipped`).
+import { internal } from '../packages/testing/resolves.ts'
 import { matchesGlob } from 'node:path'
 import { cp } from 'node:fs/promises'
 import pinned from '../packages/cli/release.json' with { type: 'json' }
@@ -170,6 +171,7 @@ export let project = async <T>(
       ['package.json', 'deno.lock', '.gitignore', ...dirs].map(copy),
     )
     let packages: Config[] = []
+    let writes: (() => Promise<void>)[] = []
     for (let dir of dirs) {
       let manifest = `${target}/${dir}/package.json`
       let pkg = JSON.parse(await Deno.readTextFile(manifest))
@@ -200,20 +202,28 @@ export let project = async <T>(
           file,
         ]),
       )
-      await Deno.writeTextFile(
-        path,
-        JSON.stringify({
-          ...config,
-          imports: { ...config.imports, ...own },
-        }),
+      writes.push(() =>
+        Deno.writeTextFile(
+          path,
+          JSON.stringify({
+            ...config,
+            imports: {
+              ...internal(pkg.imports, published),
+              ...config.imports,
+              ...own,
+            },
+          }),
+        )
       )
     }
+    let published = imports(packages)
+    await Promise.all(writes.map((write) => write()))
     let config = JSON.parse(await Deno.readTextFile(`${source}/deno.json`))
     await Deno.writeTextFile(
       `${target}/deno.json`,
       JSON.stringify({
         ...config,
-        imports: { ...config.imports, ...imports(packages) },
+        imports: { ...config.imports, ...published },
         lock: { frozen: false },
         nodeModulesDir: 'none',
         workspace: dirs.map((dir) => `./${dir}`),
