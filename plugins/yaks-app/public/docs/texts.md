@@ -109,6 +109,10 @@ once, when they give it. Every later text is only the third row.
 Each text goes to one person. A reminder to forty hosts is forty texts, one row
 each, so "who was texted, and when" is a query afterwards.
 
+To send a text later, add the time to its request: `deliver{to, at}`
+([Sending later](./mail.md#sending-later-deliverto-at)). Consent is checked when
+it goes, so someone who replies STOP in the meantime is not texted.
+
 ## Consent comes first
 
 Nobody is texted who has not agreed. A text to a person with no `sms_consent` is
