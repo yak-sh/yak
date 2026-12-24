@@ -19,7 +19,7 @@
 // handed over again.
 
 import type { Bundle, Comp, Entity, ReadTx } from '@yaks/graph'
-import { claim, record, release, unclaimed } from '@yaks/mail/delivery'
+import { claim, early, record, release, unclaimed } from '@yaks/mail/delivery'
 import { line } from '@yaks/query'
 import type { Attempt, Handler } from '@yaks/effects'
 import { Undeliverable, Unsent, Unsure } from '@yaks/host/senders'
@@ -165,6 +165,7 @@ async (event, tx, write, attempt) => {
     throw new Error(`text ${entity.eid}: ${why}`)
   }
   if (!owed(text)) return
+  if (await early(text, attempt, Date.parse(now()))) return
   let person = String(deliver.to ?? '')
   let recipient = agreed || control ? undefined : await get(tx, person)
   let path = said.reply_to == deliver.to ? returnPath(recipient) : undefined

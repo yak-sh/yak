@@ -334,10 +334,22 @@ Two rules:
   the `deliver` next week, and it is sent next week: the send reads the whole
   entity, not only the patch that triggered it.
 
+### Sending later: `deliver{to, at}`
+
+An `at` on `deliver` holds an email or a text until that instant:
+
+    deliver: { to: '$ana', at: '2026-12-27T23:00:00Z' }
+
+No page has to be open. The recipient's address and their agreement to texts are
+checked when it goes, so a text to someone who opted out in the meantime is not
+sent. Until it goes it can be withdrawn like any queued message. The time is
+read when `deliver` is first written; to change it, withdraw the message and
+write another.
+
 ### Delivery progress and Unsend
 
 Subscribe to the whole outgoing row, including
-`deliver{to, waiting, tried,
+`deliver{to, at, waiting, tried,
 stopped, withdrawn}`. With
 `"@yaks/mail": "platform"` in the app's `package.json`, use the shared helper
 for either an email or a text.

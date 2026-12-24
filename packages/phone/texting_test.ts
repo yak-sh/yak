@@ -136,6 +136,75 @@ let unsure = async () => {
   }
 }
 
+// A text to go two days on, run by hand at a clock the test moves; each run
+// answers how long it was put off, or nothing.
+let held = async () => {
+  let at = Date.parse('2026-12-24T12:00:00Z')
+  let vocab = loadVocab([docDoc, mailDoc, phoneDoc])
+  let g = graph({ storage: ram(vocab), vocab, plugins: [docs()] })
+  let eid = crypto.randomUUID()
+  let texts = stash()
+  await g.apply([...person, {
+    ...outbound(eid),
+    deliver: { to: ana, at: new Date(at + 2 * 86_400_000).toISOString() },
+  }])
+  let post = sending({ sender: texts, now: () => new Date(at).toISOString() })
+  let run = async () => {
+    let wait: number | undefined
+    await post(
+      { entity: { eid } } as never,
+      g as never,
+      (b) => g.apply(b, { trusted: true }),
+      {
+        last: () => false,
+        progressed: () => Promise.resolve(),
+        defer: (ms) => (wait = ms, Promise.resolve()),
+      },
+    )
+    return wait
+  }
+  return { g, eid, texts, run, pass: (ms: number) => void (at += ms) }
+}
+let waits = await held(), leaves = await held(), dropped = await held()
+
+test('a text with a time to go waits for it, a day at most at once, then goes once', async () => {
+  let { g, eid, texts, run, pass } = waits
+  assertEquals(await run(), 86_400_000)
+  pass(86_400_000 + 3_600_000)
+  assertEquals(await run(), 82_800_000)
+  assertEquals([texts.sent.length, (await one(g, eid))?.deliver?.tried], [
+    0,
+    undefined,
+  ])
+  pass(82_800_000)
+  assertEquals(await run(), undefined)
+  await run()
+  assertEquals(texts.sent.length, 1)
+})
+
+test('someone who opts out while a text waits for its time is not texted', async () => {
+  let { g, eid, texts, run, pass } = leaves
+  await run()
+  await g.apply([{ entity: { eid: consentEid(ana) }, sms_consent: null }], {
+    trusted: true,
+  })
+  pass(2 * 86_400_000)
+  await run()
+  assertEquals(texts.sent, [])
+  assertEquals(
+    (await one(g, eid))?.bounced?.reason,
+    'This number has not agreed to texts.',
+  )
+})
+
+test('a text withdrawn while it waits for its time never goes', async () => {
+  let { g, eid, texts, run, pass } = dropped
+  await g.apply([withdraw((await g.get([eid]))[0])!])
+  pass(2 * 86_400_000)
+  await run()
+  assertEquals(texts.sent, [])
+})
+
 test('a text its sender is unsure of is looked for until listed, then delivered, and never handed over again', async () => {
   let text = await unsure()
   assertEquals(await text.run(), true)

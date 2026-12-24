@@ -16,6 +16,7 @@ import {
   recipients,
   retryRecipients,
   shown,
+  timed,
   when,
 } from './model.js'
 
@@ -334,6 +335,12 @@ export let send = (m, who, ui) => {
         readonly: !!ui.confirm,
       })}
       <p class="hint" id="broadcast-count">${count(m, ui.body)}</p>
+      <label for="broadcast-at" class="label">Send later (optional)</label>
+      <input class="Field send-at" type="datetime-local" id="broadcast-at" name="at"
+        aria-describedby="at-hint at-status" ${ui.confirm ? 'disabled' : ''}>
+      <p class="hint" id="at-hint">Leave empty to send right away.</p>
+      <p class="Notice Notice-negative" id="at-status" role="status">${ui
+        .atStatus}</p>
       ${button(
         {
           mod: 'go',
@@ -369,6 +376,8 @@ let summary = (r) =>
   [
     r.delivered.length && `${r.delivered.length} sent`,
     r.bounced.length && `${r.bounced.length} not sent`,
+    r.scheduled.length &&
+    `${r.scheduled.length} scheduled for ${timed(r.scheduled[0].text.at)}`,
     r.sending.length && `${r.sending.length} sending`,
     r.stopped.length && `${r.stopped.length} stopped`,
     r.unconfirmed.length && `${r.unconfirmed.length} unconfirmed`,
@@ -457,6 +466,20 @@ export let sent = (m, eid, who, ui) => {
                 )
               }</p>`
               : ''}
+          `
+          : ''}
+        ${r.scheduled.length
+          ? html`
+            <h3>Scheduled for ${timed(r.scheduled[0].text.at)}</h3>
+            ${who.writes
+              ? html`<p>${
+                button(
+                  { type: 'button', 'data-act': 'unschedule', 'data-id': eid },
+                  'Cancel send',
+                )
+              }</p>`
+              : ''}
+            <ul class="people">${r.scheduled.map(person)}</ul>
           `
           : ''}
         ${Object.entries({

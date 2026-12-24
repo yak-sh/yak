@@ -1,7 +1,7 @@
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
-import { gather, NUMBERS } from './model.js'
+import { gather, NUMBERS, timed } from './model.js'
 import { frame, screen } from './views.js'
 
 let rows = [
@@ -360,4 +360,59 @@ test('missing registration information leaves the message and send control avail
     d.querySelector('[data-act=send]')?.hasAttribute('disabled'),
     false,
   )
+})
+
+test('a send for later says when it goes, and its receipt offers to cancel it', () => {
+  let when = '2026-11-05T12:00:00Z'
+  let review = at('send', office, {
+    group: 'prayer',
+    confirm: 'prayer',
+    body: 'Pray.',
+    at: when,
+  })
+  assertStringIncludes(text(review, '#send-time')[0], timed(when))
+  assertEquals(text(review, '[data-act=send]'), ['Schedule'])
+  let later = {
+    entity: { eid: 'later' },
+    text: { to: '+12695550142' },
+    doc: { body: 'Pray.' },
+    deliver: { to: 'ana', at: when },
+    copy: { broadcast: 'b2' },
+  }
+  let b2 = {
+    entity: { eid: 'b2' },
+    broadcast: { group: 'prayer' },
+    doc: { body: 'Pray.' },
+  }
+  let church = gather([...rows, b2, later], now)
+  let d = page(church, 'sent/b2', office, {})
+  assertStringIncludes(text(d, '.tally')[0], '1 scheduled')
+  assertEquals(d.querySelectorAll('[data-act=unschedule]').length, 1)
+  assertEquals(
+    page(church, 'sent/b2', member, {}).querySelector('[data-act=unschedule]'),
+    null,
+  )
+})
+
+test('the review counts the day a scheduled send goes on, scheduled texts included', () => {
+  let when = '2026-11-05T12:00:00Z'
+  let booked = Array.from({ length: 100 }, (_, i) => ({
+    entity: { eid: `u${i}` },
+    text: {},
+    doc: { body: 'x' },
+    deliver: { to: 'bo', at: when },
+  }))
+  let church = gather([...rows, ...booked], now)
+  let review = (ui: object) =>
+    page(church, 'send', office, {
+      group: 'prayer',
+      confirm: 'prayer',
+      body: 'Pray.',
+      ...ui,
+    })
+  assertStringIncludes(
+    text(review({ at: when }), '.confirm .bad')[0],
+    'only 0 of these 1 can go',
+  )
+  assertEquals(review({}).querySelector('.confirm .bad'), null)
 })

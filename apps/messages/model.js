@@ -3,7 +3,7 @@
 // received, and what each broadcast reached. Nothing here touches the page or
 // the store, so it is all tested in model_test.ts.
 
-import { deliveryProgress, withdraw } from '@yaks/mail/delivery'
+import { deliveryProgress, scheduled, withdraw } from '@yaks/mail/delivery'
 import { OPTED_OUT, parseNumbers, resolveNumbers } from './recipients.js'
 
 /** @typedef {Record<string, any>} Bundle */
@@ -116,8 +116,8 @@ export let size = (text) => {
 }
 
 const DAY = 86400000
-/** How many texts the line has taken in the 24 hours before `now`: those it
- * accepted, those waiting to go, and its automatic answers. A text it refused
+/** How many texts the line has taken in the 24 hours before `now`, which may
+ * be a time to come: those it accepted, those waiting or scheduled to go, and its automatic answers. A text it refused
  * does not count. The line's other uses (the Operator's) are not seen here. */
 export let usedToday = (m, now = new Date()) =>
   m.texts.filter((t) =>
@@ -149,9 +149,9 @@ export let unregistered = (line) =>
  * The page's picture of the store. `rows` are the answers of the page's
  * subscriptions, together: the directory's `individual` and `congregation`
  * rows, and this app's lists, memberships, numbers, consents, broadcasts and
- * texts.
+ * texts. `now` tells a text waiting for its time from one on its way.
  */
-export let gather = (rows) => {
+export let gather = (rows, now = new Date()) => {
   let m = {
     church: /** @type {Bundle | null} */ (null),
     people: new Map(),
@@ -206,7 +206,7 @@ export let gather = (rows) => {
         copies: [],
       })
     }
-    if (r.text) m.texts.push(textOf(r))
+    if (r.text) m.texts.push(textOf(r, now))
   }
   for (let p of m.people.values()) {
     if (p.mobile && !p.deceased && !m.byNumber.has(p.mobile)) {
@@ -240,20 +240,22 @@ export let gather = (rows) => {
 
 // A carrier that didn't answer may have accepted the text. Even when the
 // search for a receipt ends, it is not a candidate for Send again.
-let outcome = ({ deliver, delivered, bounced }) => {
+let outcome = (row, now) => {
+  let { deliver, delivered, bounced } = row
   if (delivered) return 'delivered'
   if (deliver?.withdrawn) return 'withdrawn'
   if (deliver?.unsure && (bounced || deliver.stopped)) return 'unconfirmed'
   if (bounced) return 'bounced'
   if (deliver?.stopped) return 'stopped'
+  if (scheduled(row, +now)) return 'scheduled'
   return deliver ? 'sending' : 'in'
 }
 
 // One text, sent or received, as the page reads it.
-let textOf = (r) => {
+let textOf = (r, now) => {
   // The platform's own answers (STOP, HELP) carry no `deliver`, only how
   // they went.
-  let state = outcome(r)
+  let state = outcome(r, now)
   let out = state != 'in'
   return {
     eid: eidOf(r),
@@ -263,9 +265,13 @@ let textOf = (r) => {
     // went once it left, and until then is the number of `deliver.to`.
     number: out ? r.text.to || null : r.text.from || null,
     to: out ? ref(r.deliver?.to) : null,
-    at: (out ? r.delivered?.at : r.text.at) || r.created?.at || '',
+    at:
+      (out
+        ? r.delivered?.at || (state == 'withdrawn' ? '' : r.deliver?.at)
+        : r.text.at) ||
+      r.created?.at || '',
     state,
-    delivery: out ? deliveryProgress(r, 'the texting service') : null,
+    delivery: out ? deliveryProgress(r, 'the texting service', +now) : null,
     row: r,
     // Why it was not sent, or why it waits to be tried again.
     reason: r.bounced?.reason || r.deliver?.waiting || '',
@@ -277,6 +283,11 @@ let textOf = (r) => {
 
 export let unsend = (text) =>
   text?.delivery?.canWithdraw ? withdraw(text.row) : undefined
+
+/** The bundles that stop every text of a broadcast still waiting for its
+ * time. */
+export let unschedule = (m, broadcast) =>
+  reach(m, broadcast).scheduled.flatMap(({ text }) => unsend(text) ?? [])
 
 /** Who said STOP and has not said START since, by number, with when. */
 export let stopped = (texts) => {
@@ -329,7 +340,8 @@ export let recipientCount = (m, pick) =>
 
 /**
  * The bundles that send `body` to everyone a list reaches: the broadcast,
- * each person's number as the directory has it now, and one text each.
+ * each person's number as the directory has it now, and one text each. With
+ * `at`, the texts wait until then.
  */
 export let broadcastBundles = (
   m,
@@ -337,6 +349,7 @@ export let broadcastBundles = (
   body,
   eid = '$broadcast',
   typed = '',
+  at = '',
 ) => {
   let text = signed(m.church?.name, body)
   if (group == NUMBERS || m.groups.get(group)?.numbers) {
@@ -349,29 +362,29 @@ export let broadcastBundles = (
       entity: { eid },
       broadcast: { ...(group == NUMBERS ? {} : { group }), numbers, skipped },
       doc: { body: text },
-    }, ...numberCopies(to, text, eid)]
+    }, ...numberCopies(to, text, eid, at)]
   }
   return [{
     entity: { eid },
     broadcast: { group },
     doc: { body: text },
-  }, ...copyBundles(m, recipients(m, group).to, text, eid)]
+  }, ...copyBundles(m, recipients(m, group).to, text, eid, at)]
 }
 
 // The recorded consent holder and the exact number reviewed both travel with
 // the send. Unlike an address-book edit, a pasted send never sets either.
-let numberCopies = (entries, text, broadcast) =>
+let numberCopies = (entries, text, broadcast, at = '') =>
   entries.map(({ number, to }) => ({
     entity: { eid: `$text-${to}` },
     text: { to: number },
     doc: { body: text },
-    deliver: { to },
+    deliver: { to, ...at ? { at } : {} },
     copy: { broadcast },
   }))
 
 // One text of `text` to each of `people`, each a copy of the broadcast, with
 // the number the directory has for them now.
-let copyBundles = (m, people, text, broadcast) =>
+let copyBundles = (m, people, text, broadcast, at = '') =>
   people.flatMap((p) => [
     ...m.numbers.get(p.eid) != p.mobile
       ? [{ entity: { eid: p.eid }, phone: { number: p.mobile } }]
@@ -380,7 +393,7 @@ let copyBundles = (m, people, text, broadcast) =>
       entity: { eid: `$text-${p.eid}` },
       text: {},
       doc: { body: text },
-      deliver: { to: p.eid },
+      deliver: { to: p.eid, ...at ? { at } : {} },
       copy: { broadcast },
     },
   ])
@@ -443,10 +456,11 @@ export let saveGroup = (m, broadcast, title) => {
 /** What a broadcast reached. Only confirmed bounces enter bulk retries. */
 export let reach = (m, broadcast) => {
   let b = m.broadcasts.get(broadcast)
-  /** @type {Record<'delivered' | 'bounced' | 'sending' | 'stopped' | 'unconfirmed' | 'withdrawn', Bundle[]>} */
+  /** @type {Record<'delivered' | 'bounced' | 'scheduled' | 'sending' | 'stopped' | 'unconfirmed' | 'withdrawn', Bundle[]>} */
   let out = {
     delivered: [],
     bounced: [],
+    scheduled: [],
     sending: [],
     stopped: [],
     unconfirmed: [],
@@ -510,12 +524,12 @@ export let joinBundles = (m, group, people, at = new Date().toISOString()) => {
  * Every conversation someone started or answered: one per number that has
  * texted the church, with every text to and from it, the directory person it
  * belongs to, and whether anything they sent still waits for an answer.
- * Newest first.
+ * Newest first. A text waiting for its time is not in one yet.
  */
 export let conversations = (m) => {
   let threads = new Map()
   for (let t of m.texts) {
-    if (!t.number) continue
+    if (!t.number || t.state == 'scheduled') continue
     let c = threads.get(t.number) ??
       threads.set(t.number, { number: t.number, texts: [], heard: false })
         .get(t.number)
@@ -607,6 +621,23 @@ export let when = (iso, now = new Date()) => {
     day: 'numeric',
     ...(d.getFullYear() == now.getFullYear() ? {} : { year: 'numeric' }),
   })
+}
+
+/** A time to come as staff read it: "Sat, Dec 26, 7:00 PM". */
+export let timed = (iso) =>
+  new Date(iso).toLocaleString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  })
+
+/** The instant a date and time field names on this device's clock, or '' for
+ * an empty field. */
+export let instant = (local) => {
+  let d = new Date(local || NaN)
+  return isNaN(+d) ? '' : d.toISOString()
 }
 
 export let plural = (n, one, many = one + 's') => `${n} ${n == 1 ? one : many}`

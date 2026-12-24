@@ -21,6 +21,7 @@ import {
   FILTERS,
   gather,
   helpBundles,
+  instant,
   joinBundles,
   NUMBERS,
   recipientChoice,
@@ -29,6 +30,7 @@ import {
   saveGroup,
   signed,
   size,
+  unschedule,
   unsend,
 } from './model.js'
 import { theme } from './theme.js'
@@ -122,6 +124,7 @@ let go = (to) => routes.go(to)
 let places = {
   'broadcast-text': () => 'broadcast',
   'broadcast-numbers': () => 'broadcast:numbers',
+  'broadcast-at': () => 'broadcast:at',
   'reply-text': () => `reply:${path().split('/')[1]}`,
   'saved-group-name': () => `saved-group:${path().split('/')[1]}`,
 }
@@ -216,7 +219,14 @@ let send = act(async () => {
     size(signed(m.church?.name, ui.body)).kind == 'long'
   ) return
   let eid = crypto.randomUUID()
-  let bundles = broadcastBundles(m, ui.confirm, ui.body, eid, ui.numbers)
+  let bundles = broadcastBundles(
+    m,
+    ui.confirm,
+    ui.body,
+    eid,
+    ui.numbers,
+    ui.at,
+  )
   if (!bundles.length) return draw()
   ui.sending = true
   draw()
@@ -224,7 +234,8 @@ let send = act(async () => {
     if (!await spend('broadcast', bundles)) {
       return 'The message is kept. Try sending again in a moment.'
     }
-    ui = { ...ui, confirm: null, body: '' }
+    ui = { ...ui, confirm: null, body: '', at: '' }
+    desk.type('broadcast:at', '')
     go(`sent/${eid}`)
   } finally {
     ui.sending = false
@@ -264,6 +275,28 @@ let acts = {
       announce('Text unsent and kept as a draft.')
     },
     'We couldn’t confirm Unsend. Check this text’s delivery status before sending another.',
+  ),
+  unschedule: act(
+    async (eid) => {
+      let patches = unschedule(m, eid)
+      if (!patches.length) return 'This message is no longer waiting to send.'
+      let b = m.broadcasts.get(eid)
+      await apply(patches, { server: true })
+      await desk.ready
+      // The words go back to be edited, unless another message is being written.
+      if (desk.text('broadcast')) {
+        return announce('Send canceled. The message is kept here.')
+      }
+      desk.type('broadcast', b.body)
+      if (b.group) ui.group = b.group
+      else if (b.numbers) {
+        ui.group = NUMBERS
+        desk.type('broadcast:numbers', b.numbers.join('\n'))
+      }
+      go('send')
+      announce('Send canceled. The message is back on Send.')
+    },
+    'We couldn’t confirm the cancellation. Check Sent for each text’s status.',
   ),
   use: act(async (eid) => {
     let text = m.texts.find((t) => t.eid == eid)
@@ -341,17 +374,30 @@ let numbersStatus = (field, words = '') => {
   document.getElementById('numbers-status').textContent = words
 }
 
+let timeStatus = (field, words = '') => {
+  ui.atStatus = words
+  field.setAttribute('aria-invalid', String(!!words))
+  document.getElementById('at-status').textContent = words
+}
+
 let forms = {
   broadcast: (_, form) => {
-    let { body, numbers } = form.elements
+    let { body, numbers, at: later } = form.elements
+    let at = instant(later.value)
     let choice = recipientChoice(m, ui.group)
     if (ui.confirm || !body.value.trim()) return
     if (choice == NUMBERS && !numbers.value.trim()) {
       numbersStatus(numbers, 'Paste or type at least one phone number.')
       return numbers.focus()
     }
+    if (at && Date.parse(at) <= Date.now()) {
+      timeStatus(later, 'Choose a time that hasn’t passed, or clear it.')
+      return later.focus()
+    }
     ui = {
       ...ui,
+      at,
+      atStatus: '',
       body: body.value,
       confirm: choice,
       numbersStatus: '',
@@ -411,6 +457,7 @@ document.addEventListener('input', (e) => {
       numbersStatus(e.target)
     }
   }
+  if (e.target.id == 'broadcast-at' && ui.atStatus) timeStatus(e.target)
   if (e.target.id == 'broadcast-text') {
     document.getElementById('broadcast-count').textContent = count(
       m,

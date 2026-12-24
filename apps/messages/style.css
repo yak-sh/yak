@@ -543,7 +543,8 @@ textarea.Field {
   font-size: var(--small);
   margin: 7px 0 12px;
 }
-#numbers-status:empty {
+#numbers-status:empty,
+#at-status:empty {
   display: none;
 }
 .note {

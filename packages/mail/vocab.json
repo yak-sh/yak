@@ -162,6 +162,12 @@
           "death": "keep",
           "description": "the recipient — their address is looked up when the letter goes out"
         },
+        "at": {
+          "$id": "urn:uuid:ccf68da2-e104-4a66-ae49-abe5124e21c3",
+          "type": "string",
+          "format": "date-time",
+          "description": "when it is to go; absent, it goes as soon as it is written. Everything a send checks (the recipient's address, their consent) is checked then"
+        },
         "waiting": {
           "$id": "urn:uuid:6880c202-c715-4b46-b7d9-dd155e357c00",
           "type": "string",

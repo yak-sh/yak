@@ -9,6 +9,7 @@ import {
   shown,
   signed,
   size,
+  timed,
   unregistered,
 } from './model.js'
 
@@ -32,8 +33,16 @@ export let count = (m, body) => {
 }
 
 // What a send does against the line's 100 texts a day, said before it goes.
-let limit = ({ used, go, over }, count) =>
-  over
+let limit = ({ used, go, over }, count, at) =>
+  over && at
+    ? html`
+      <p
+        class="bad">The church’s line sends 100 texts a day, and ${plural(
+          used,
+          'text',
+        )} will already have gone in the day before then, so only ${go} of these ${count} can go. The other ${over} will show as not sent, and you can send them the next day from the Sent page.</p>
+    `
+    : over
     ? html`
       <p
         class="bad">The church’s line sends 100 texts a day, and ${plural(
@@ -68,7 +77,7 @@ export let confirm = (
   m,
   group,
   body,
-  { now, line, lineUnavailable, numbers, sending },
+  { now, line, lineUnavailable, numbers, sending, at },
 ) => {
   let g = m.groups.get(group)
   let review = group == NUMBERS || g?.numbers
@@ -87,6 +96,14 @@ export let confirm = (
     <div class="confirm" id="broadcast-review">
         <h3 id="confirm-title">${title}</h3>
         <blockquote>${signed(m.church?.name, body)}</blockquote>
+        ${at
+          ? html`
+            <p
+              id="send-time">Goes out <b>${timed(
+                at,
+              )}</b>, to the people listed now. Anyone who opts out before then is skipped.</p>
+          `
+          : ''}
         ${review
           ? html`
             <p class="muted">${plural(
@@ -119,7 +136,11 @@ export let confirm = (
               class="bad">We couldn’t check the church’s texting registration. Carriers may block group texts. Refresh to check again, or send now.</p>
           `
           : carriers(line)}
-        ${limit(room(m, to.length, now), to.length)}
+        ${limit(
+          room(m, to.length, at ? new Date(at) : now),
+          to.length,
+          at,
+        )}
         ${long
           ? html`<p class="bad">This message is too long to send. Shorten it.</p>`
           : ''}
@@ -129,12 +150,19 @@ export let confirm = (
             'data-act': 'cancel',
             disabled: !!sending,
           }, 'Back to message')}
-          ${button({
-            mod: 'go',
-            type: 'button',
-            'data-act': 'send',
-            disabled: !to.length || long || sending,
-          }, sending ? 'Sending…' : 'Send now')}
+          ${button(
+            {
+              mod: 'go',
+              type: 'button',
+              'data-act': 'send',
+              disabled: !to.length || long || sending,
+            },
+            sending
+              ? at ? 'Scheduling…' : 'Sending…'
+              : at
+              ? 'Schedule'
+              : 'Send now',
+          )}
         </div>
       </div>
   `

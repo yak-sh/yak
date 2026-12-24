@@ -28,6 +28,7 @@ import {
   recipients,
   replyBundles,
   resendBundles,
+  unschedule,
   unsend,
 } from './model.js'
 
@@ -258,6 +259,7 @@ test('Messages texts a list from the church’s voip.ms line, hears the replies,
     assertEquals(outcome(first), {
       delivered: [ana, bo].sort(),
       bounced: [dee],
+      scheduled: [],
       sending: [eve],
       stopped: [],
       unconfirmed: [],
@@ -294,6 +296,27 @@ test('Messages texts a list from the church’s voip.ms line, hears the replies,
     assertEquals(asked.length, 2)
     assertEquals(reach(m, broadcast.eid).bounced, [])
     assertEquals(reach(m, broadcast.eid).delivered.length, 4)
+
+    // A text for later stays here until then, and canceling it sends nothing.
+    asked.length = 0
+    let later = crypto.randomUUID()
+    await office.applied({
+      entities: broadcastBundles(
+        m,
+        general,
+        'Carols at 7.',
+        later,
+        '',
+        new Date(Date.now() + 86_400_000).toISOString(),
+      ),
+    })
+    await k.settled()
+    m = await picture()
+    assertEquals([asked.length, reach(m, later).scheduled.length], [0, 4])
+    await office.applied({ entities: unschedule(m, later) })
+    await k.settled()
+    m = await picture()
+    assertEquals([asked.length, reach(m, later).withdrawn.length], [0, 4])
 
     // A failure nobody expected is said in words (the pool reports it).
     faults[ten(ANA)] = 'sms_failed'

@@ -23,7 +23,8 @@ and keeps none of its own copy. What this app keeps sits on the same eids:
 - `broadcast{group}` with `doc{body}` is one message to a list, and each of its
   texts carries `copy{broadcast}`.
 - A text is `text{}` with `doc{body}` and `deliver{to}`; the platform writes
-  `delivered{at}` or `bounced{at, reason}` on it. A text that arrives is
+  `delivered{at}` or `bounced{at, reason}` on it. With `deliver{to, at}` it
+  waits until then, and consent is checked when it goes. A text that arrives is
   `text{from, to, at}` with `doc{body}` and no author; answering a conversation
   marks its texts `archived`, and a new one brings it back.
 

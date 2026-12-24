@@ -24,7 +24,14 @@
 // whole entity, which is what the effect reads anyway.
 
 import type { Bundle, Comp, Entity, ReadTx } from '@yaks/graph'
-import { claim, record, release, unclaimed } from './delivery.ts'
+import {
+  claim,
+  early,
+  record,
+  release,
+  scheduled,
+  unclaimed,
+} from './delivery.ts'
 import { after } from '@yaks/fp'
 import type { Handler } from '@yaks/effects'
 import { BODY, DOC, TITLE } from '@yaks/doc'
@@ -254,6 +261,10 @@ export let sending = (
   after(letterOf(tx, event.entity), (letter) => {
     // Not a letter, not a request to send one, or one already handed over.
     if (!owed(letter)) return
+    let time = Date.parse(now())
+    if (scheduled(letter, time)) {
+      return early(letter, attempt, time).then(() => {})
+    }
     let mail = comp(letter, MAIL)!
     let deliver = comp(letter, DELIVER)!
     let settle = (out: Comp, name: string) =>

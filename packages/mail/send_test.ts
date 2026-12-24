@@ -521,6 +521,35 @@ test('a lost receipt write retries without handing over twice, and an old Unsend
   assert((await tx.get([letter]))[0].delivered)
 })
 
+test('a letter with a time to go waits for it, then goes once', async () => {
+  let entity = { eid: letter }
+  let { tx, write } = committed([{
+    entity,
+    doc: { body: 'Remember me' },
+    mail: { from: 'hello@example.org' },
+    deliver: { to: ana, at: '2026-12-24T13:00:00Z' },
+  }, { entity: { eid: ana }, email: { address: 'ana@example.org' } }])
+  let now = '2026-12-24T12:00:00Z', delays: number[] = []
+  let post = stash()
+  let run = () =>
+    sending({ sender: post, now: () => now })(
+      { kind: 'created' as const, name: MAIL, entity },
+      tx,
+      write,
+      {
+        last: () => false,
+        progressed: () => Promise.resolve(),
+        defer: (ms) => (delays.push(ms), Promise.resolve()),
+      },
+    )
+  await run()
+  assertEquals([delays, post.sent.length], [[3_600_000], 0])
+  now = '2026-12-24T13:00:00Z'
+  await run()
+  await run()
+  assertEquals([delays.length, post.sent.length], [1, 1])
+})
+
 test('a missing connection defers even on the last attempt and sends once after reconnect', async () => {
   let entity = { eid: letter }
   let row = {

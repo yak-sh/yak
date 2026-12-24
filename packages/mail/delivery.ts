@@ -5,7 +5,7 @@ import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import type { Attempt, Write } from '@yaks/effects'
 import { type Progress, progress } from '@yaks/effects/progress'
-import { AwaitingSender, type Unsent } from '@yaks/host/senders'
+import { AwaitingSender, Unsent } from '@yaks/host/senders'
 
 let retractable = (row: Bundle) =>
   unclaimed(row) && !(row.text as Comp | undefined)?.confirmation
@@ -16,6 +16,28 @@ export let unclaimed = (row?: Bundle): boolean => {
   let ask = request(row)
   return !!ask && !ask.tried && !ask.withdrawn && !row?.delivered &&
     !row?.bounced
+}
+
+/** Whether a message still waits for the time its writer chose
+ * (`deliver.at`). */
+export let scheduled = (row?: Bundle, now: number = Date.now()): boolean =>
+  unclaimed(row) && Date.parse(String(request(row)!.at ?? '')) > now
+
+// The longest a run is put off at once: a timer holds at most 24 days.
+let DAY = 86_400_000
+
+/** Put off a message whose time has not come, keeping its run and spending no
+ * attempt; false when it may go now. */
+export let early = async (
+  row: Bundle | undefined,
+  attempt?: Attempt,
+  now: number = Date.now(),
+): Promise<boolean> => {
+  if (!scheduled(row, now)) return false
+  let wait = Math.min(Date.parse(String(request(row)!.at)) - now, DAY)
+  if (!attempt?.defer) throw new Unsent('waiting for its time', wait)
+  await attempt.defer(wait, 'waiting for its time')
+  return true
 }
 
 let open = (ask: Comp) => ({
@@ -50,6 +72,7 @@ export let withdraw = (
 export let deliveryProgress = (
   row: Bundle,
   service: string,
+  now: number = Date.now(),
 ): Progress & { canWithdraw: boolean } => {
   let ask = request(row)
   let what = row.text ? 'text' : 'email'
@@ -66,6 +89,8 @@ export let deliveryProgress = (
       kept: `Your ${what} is saved.`,
       pending: ask?.tried
         ? `Waiting for confirmation from ${service}. Don’t send it again.`
+        : scheduled(row, now)
+        ? `Scheduled to go through ${service}.`
         : `Queued for ${service}.`,
       waiting: checking
         ? `We’re checking with ${service} to see if it went through. We won’t send it twice.`
@@ -151,6 +176,7 @@ export let waitForSender = async (
   reason: string,
   attempt?: Attempt,
 ): Promise<void> => {
+  if (await early(row, attempt)) return
   let ask = request(row)!
   if (ask.waiting != reason || ask.stopped) {
     let kept = await claim(write, ask, {
