@@ -97,6 +97,66 @@ test('what a helper is told anew adds no line to the conversation that started i
   )
 })
 
+// The conversation moves on past the step that started its helpers, by more
+// lines than a page draws: one still at work, one that just ended, one that
+// ended days ago, and an old one at work again.
+let busy = crypto.randomUUID()
+let ago = new Date(Date.now() - 3 * 86_400_000).toISOString()
+let started = (title: string, at?: string, ended?: boolean) => {
+  let eid = crypto.randomUUID(), call = crypto.randomUUID()
+  let created = at ? { created: { at } } : {}
+  let entry = (b: object) => ({
+    entity: { eid: crypto.randomUUID() },
+    entry: { session: eid },
+    ...created,
+    ...b,
+  })
+  return [
+    {
+      entity: { eid: call },
+      entry: { session: busy },
+      call: { to: crypto.randomUUID(), args: {} },
+    },
+    {
+      entity: { eid },
+      session: {},
+      doc: { title },
+      spawned: { parent: busy, call },
+      ...created,
+    },
+    entry({ content: { body: title }, using: {} }),
+    ...ended ? [entry({ output: {}, content: { body: 'Done.' } })] : [],
+  ]
+}
+await store.g.apply([
+  { entity: { eid: busy }, session: {}, operator_session: { space, person } },
+  ...started('At work'),
+  ...started('Just ended', undefined, true),
+  ...started('Ended days ago', ago, true),
+  ...started('At work again', ago),
+  ...Array.from({ length: TAKE + 20 }, (_, i) => ({
+    entity: { eid: crypto.randomUUID() },
+    entry: { session: busy },
+    content: { body: `Reply ${i}` },
+    output: {},
+  })),
+], { trusted: true })
+let moved = await conversationOf(store, '/operator', busy)
+let stands = await standingAt(store, busy, { person, space })
+
+test('the aside keeps its helpers when the conversation moves on past the step that started them', () => {
+  equal(
+    moved.aside?.helpers.map((h) => [h.title, h.standing]).toSorted(),
+    [
+      ['At work again', 'running'],
+      ['At work', 'running'],
+      ['Just ended', 'done'],
+    ],
+  )
+  equal(moved.html.includes('At work'), false, 'no row among the lines')
+  equal(moved.standing, stands)
+})
+
 // A page that hears a step while it reads reads once more only when what
 // the read answered does not hold the step (operator-talk.ts `rereading`):
 // each step says where its session stands after it, and a read where its

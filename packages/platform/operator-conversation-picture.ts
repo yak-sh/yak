@@ -31,6 +31,8 @@ export type ConversationPicture = {
   arriving?: Bundle[]
   waiting?: Bundle[]
   seen: SeenPicture
+  /** the helpers only the aside lists: no drawn line started them */
+  beside?: HelperPicture[]
   self?: HelperPicture | null
   debug?: { checkpoints: Bundle[]; asks: Bundle[]; models: Bundle[] }
   page: { take?: number; more?: boolean; from?: number; all?: boolean }
@@ -85,7 +87,10 @@ let pageOf = (
   let aside: Aside = {
     turn: self === undefined ? turnOf(working, names) : null,
     helpers: ordered(
-      (seen.helpers ?? []).flatMap((h) => h.line ? [h.line] : []),
+      [
+        ...(seen.helpers ?? []).flatMap((h) => h.line ? [h.line] : []),
+        ...(picture.beside ?? []).map((h) => drawHelper(h, names)),
+      ],
       undefined,
       at,
     ),

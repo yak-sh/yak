@@ -128,6 +128,7 @@ import {
   turnOf,
   type Worked,
 } from '@yaks/platform/operator-view'
+import { KEPT } from '@yaks/platform/operator-aside'
 import { going, type Standing } from '@yaks/platform/work-standing'
 import { type Spending, spent } from '@yaks/spend/ledger'
 import { TAKE } from '@yaks/ux/conversation'
@@ -333,6 +334,16 @@ let childrenOf = async (
       )
     ),
   )).flat()
+}
+
+// The helpers a session's aside lists beside those its drawn lines started
+// (`calls`): at work, or begun within the day the aside keeps one (`KEPT`),
+// however many lines the conversation has moved on since.
+let besideOf = async (store: Store, session: string, calls: Set<string>) => {
+  let since = new Date(Date.now() - KEPT).toISOString()
+  return (await store.g.read(
+    q`.spawned.parent=${session}&!spawned.quiet&(.session.status=pending,running,queued|.created.at>${since})&.order=-created.at&.fields=spawned.call,created.at`,
+  )).filter((b) => !calls.has(String(comp(b, 'spawned')?.call)))
 }
 
 // The calls among a session's newest lines, `most` of them.
@@ -1358,13 +1369,16 @@ export let standingAt = async (
     : []
   // The helpers drawn with them: in one session, those its shown lines
   // started, as conversationOf draws them.
-  let helpers = (await childrenOf(
-    store,
-    sessions,
-    found.session
-      ? await callsOf(store, found.session.entity.eid, TAKE)
-      : undefined,
-  )).filter((b) => comp(b, 'spawned')?.quiet == null)
+  let calls = found.session
+    ? await callsOf(store, found.session.entity.eid, TAKE)
+    : undefined
+  let helpers = [
+    ...(await childrenOf(store, sessions, calls))
+      .filter((b) => comp(b, 'spawned')?.quiet == null),
+    ...found.session && calls
+      ? await besideOf(store, found.session.entity.eid, calls)
+      : [],
+  ]
   let drawn = [...sessions, ...helpers].map((b) => b.entity.eid)
   let [newest, archived] = await Promise.all([
     Promise.all(drawn.map((eid) =>
@@ -1634,10 +1648,16 @@ let conversationPicture = async (
         Math.min(60, Math.max(12, take ?? 0)),
       )
     }
-    let helped = await seenOf(store, [row], entries, callsIn(entries))
+    let calls = callsIn(entries)
+    let [helped, beside] = await Promise.all([
+      seenOf(store, [row], entries, calls),
+      earlier
+        ? []
+        : besideOf(store, eid, calls).then((rows) => helpedBy(store, rows)),
+    ])
     let naming = await namingOf(
       store,
-      withHelpers(entries, helped.helpers),
+      withHelpers(entries, [...helped.helpers, ...beside]),
       named,
     )
     let arrived = helper || earlier
@@ -1697,6 +1717,8 @@ let conversationPicture = async (
         arriving: arrived.lines,
         waiting,
         seen,
+        beside: (await pictured(store, beside, opens))
+          .flatMap((h) => 'picture' in h && h.picture ? [h.picture] : []),
         self,
         debug: everyone ? await metadataOf(store, entries) : undefined,
         // A subsequent read, or of earlier lines, holds every line it read.
@@ -1705,7 +1727,10 @@ let conversationPicture = async (
         ...readingLines(wanted),
       },
       waiting: [],
-      standing: await standingOf(store, [row], entries, helped.helpers),
+      standing: await standingOf(store, [row], entries, [
+        ...helped.helpers,
+        ...beside,
+      ]),
     }
   }
   if (found.waiting) {

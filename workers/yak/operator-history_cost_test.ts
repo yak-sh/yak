@@ -2,6 +2,7 @@
 // lines cost, however many came before them.
 import { ok, test } from '@yaks/testing'
 import { storage } from '@yaks/sqlite'
+import { sessionDerived } from '@yaks/session/status'
 import { TAKE } from '@yaks/ux/conversation'
 import { stepping } from '../../packages/sqlite/testing.ts'
 import { conversationOf, frameOf } from './operator-host.ts'
@@ -11,6 +12,7 @@ import { operatorMemory } from './operator-testing.ts'
 let { driver, steps } = stepping()
 let sqlite = storage(driver, operatorVocab, {
   number: NUMBERS,
+  derived: sessionDerived(operatorVocab),
 })
 sqlite.install()
 let store = operatorMemory(sqlite)

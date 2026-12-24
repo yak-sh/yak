@@ -229,8 +229,16 @@ export let DOTS = 3
  *     turn: null,
  *     helpers: (['waiting', 'waiting', 'running'] as const)
  *       .map(helper),
- *   }).dots,
- *   ['active', 'caution', 'caution'],
+ *   }),
+ *   {
+ *     dots: ['active', 'caution', 'caution'],
+ *     more: 0,
+ *     label: 'Helpers: 2 waiting, 1 running',
+ *   },
+ * )
+ * equal(
+ *   glanceOf({ turn: null, helpers: [helper('done')] }).label,
+ *   'Nothing running; helpers: 1 done',
  * )
  * ```
  */
@@ -248,13 +256,22 @@ export let glanceOf = ({ turn, helpers, self }: Aside) => {
     counts.set(x.standing, (counts.get(x.standing) ?? 0) + 1)
   }
   let counted = [...counts].map(([standing, n]) => `${n} ${standing}`)
+    .join(', ')
+  let own = self
+    ? word(self.standing)
+    : turn
+    ? 'Working'
+    : helpers.some(going)
+    ? ''
+    : 'Nothing running'
   return {
     dots: dots.slice(0, drawn),
     more: dots.length - drawn,
-    label: [
-      self ? word(self.standing) : turn ? 'Working' : 'Nothing running',
-      ...counted.length ? [`helpers: ${counted.join(', ')}`] : [],
-    ].join('; '),
+    label: !own
+      ? `Helpers: ${counted}`
+      : counted
+      ? `${own}; helpers: ${counted}`
+      : own,
   }
 }
 
