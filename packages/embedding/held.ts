@@ -73,6 +73,7 @@ import {
   val,
 } from '@yaks/sql'
 import { BUILD, CODE, DIRTY, JOURNAL, TABLE } from './ddl.ts'
+import { scores, simd } from './scan.ts'
 import { admitted, current, few, only } from './native.ts'
 import { complete } from './coded.ts'
 import type { Near } from './near.ts'
@@ -117,42 +118,6 @@ export type Held = {
   scales: Float32Array
   codes: Int8Array
   slot: Map<number, number>
-}
-
-// The first `size` coded vectors' scores against `query`: each one's codes'
-// dot product, term after term, times its scale. Four vectors share a pass
-// over the query, which V8 runs nearly twice as fast as one at a time, and
-// each one's sum is still its own terms in order, so a vector scores the same
-// to the last bit however many are scored beside it.
-let scores = (
-  query: Float32Array,
-  codes: Int8Array,
-  scales: Float32Array,
-  size: number,
-): Float64Array => {
-  let out = new Float64Array(size)
-  let dim = query.length, i = 0
-  for (; i + 4 <= size; i += 4) {
-    let a = 0, b = 0, c = 0, d = 0
-    let p = i * dim, q = p + dim, r = q + dim, s = r + dim
-    for (let j = 0; j < dim; j++) {
-      let x = query[j]
-      a += x * codes[p + j]
-      b += x * codes[q + j]
-      c += x * codes[r + j]
-      d += x * codes[s + j]
-    }
-    out[i] = scales[i] * a
-    out[i + 1] = scales[i + 1] * b
-    out[i + 2] = scales[i + 2] * c
-    out[i + 3] = scales[i + 3] * d
-  }
-  for (; i < size; i++) {
-    let a = 0, p = i * dim
-    for (let j = 0; j < dim; j++) a += query[j] * codes[p + j]
-    out[i] = scales[i] * a
-  }
-  return out
 }
 
 // Each driver's copy, gone with the driver. The copies are also listed, least
@@ -681,8 +646,10 @@ export let ranked = (
     })
   let size = slots ? slots.length : h.size
   let { codes, scales } = slots ? picked(h, slots) : h
+  // Shared storage is never in a Worker, which may not compile the faster scan.
+  let scan = h.shared ? simd : scores
   let all = query.length == h.dim
-    ? scores(query, codes, scales, size)
+    ? scan(query, codes, scales, size)
     : new Float64Array(size)
   let owners = new Int32Array(size + fresh.size)
   let sims = new Float64Array(size + fresh.size)
