@@ -140,18 +140,20 @@ these are the words for it:
   store itself is `yaks-app`'s.
 - A sleeping host's drains are @yaks/embedding `sleeper` (sleeper.ts): an
   app's store (graph.ts `#vectors`) and the Operator's own store
-  (operator-store.ts `Vectors`, lent by operator-vectors.ts) run the same one,
-  and each lends its host the ranking as `host.meaning`. The Operator's recall
-  before each turn passes it to @yaks/session `recall`, as the box does, with
-  the floors workers/yak/embedding.json gives Qwen3 (memories .60, words .50,
+  (operator-store.ts `Vectors`, lent by operator-vectors.ts) run the same one.
+  Each composes @yaks/embedding's graph facet, as the box does, and lends it
+  the `sleeper` and an embedder by name; the facet hooks the commit and offers
+  `host.meaning`. Both set `reply: false`, since neighbours are read with no
+  reader's scope. The Operator's recall before each turn passes it to
+  @yaks/session `recall`, as the box does, with the floors workers/yak/embedding.json gives Qwen3 (memories .60, words .50,
   where @yaks/memory's own `FLOOR` .75 and `QUOTED` .65 are granite's).
 
 ## Words ranked by meaning
 
 A host ranks words by meaning through `host.meaning` (@yaks/host): words and
 a filter line in, the entities nearest them among what the line admits out. On
-the box @yaks/embedding's graph facet offers it; a yaks.app store lends its
-own over Workers AI (workers/yak/graph.ts). Memory recall is its consumer
+every stack @yaks/embedding's graph facet offers it, over the embedder the host
+lends (Workers AI in a yaks.app store) or its config names. Memory recall is its consumer
 (@yaks/memory `memory_recall`): `said` ranks a space's memories by meaning,
 and the store then reads the ones it names, so the ranking never decides what
 a caller may read. The `search` tool merges it with full-text hits.

@@ -44,7 +44,6 @@ export let gitConfig: Config = {
     { use: 'yak/app', words: ['archetype', 'retired'] },
     { use: 'yak/trash', words: [] },
     { use: 'yak/meter', words: [] },
-    { use: 'yak/lower', facets: ['graph'] },
     ...behind,
   ]),
 }
@@ -106,6 +105,8 @@ export let operatorConfig: Config = {
     { use: '@yaks/context', facets: ['vocab'] },
     { use: '@yaks/effects', facets: ['vocab'] },
     { use: '@yaks/edge', facets: ['vocab'] },
+    // The releases a task shipped (@yaks/session/changes).
+    { use: '@yaks/git', facets: ['vocab'], words: ['commit'] },
     // The letters its Operator writes, sent by @yaks/mail's `mail_post`
     // through the sender the store lends as `operator` (metered.ts
     // `operatorPost`).
@@ -169,6 +170,9 @@ export let operatorConfig: Config = {
     { use: 'yak/admin', facets: ['vocab', 'tools'] },
     // Bodies kept once by their address, in the store's own file.
     { use: '@yaks/blob', facets: ['vocab', 'graph'] },
+    // What was said, embedded and ranked by meaning. Its readers see different
+    // rows, so a write is not answered with neighbours.
+    { use: '@yaks/embedding', facets: ['graph'], with: { reply: false } },
   ],
 }
 

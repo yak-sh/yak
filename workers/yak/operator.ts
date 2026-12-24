@@ -1,3 +1,4 @@
+import { operatorFollowed } from './app-following.ts'
 import { consultingOf } from '@yaks/operator/operator-helpers'
 import { offeringOf, recorded } from '@yaks/operator/operator-offering'
 import { tellingOf } from '@yaks/operator/operator-telling'
@@ -191,6 +192,7 @@ import {
   speaker,
   speakersOf,
   TAKING,
+  tellAnswer,
 } from './operator-channels.ts'
 import {
   HEARSAY,
@@ -945,6 +947,9 @@ export let operatorRoster = async (
 ): Promise<Tool[]> => {
   ctx.dir = ctx.reopen!()
   ctx.surface = 'operator'
+  let following = session
+    ? operatorFollowed(ctx, work.g, space, session)
+    : undefined
   // A server on the person's own machine (tunnel.ts `machine`) is offered only
   // to the Operator of the space whose tunnel reaches it, and is told that
   // their Operator asks, and which conversation: the one this session works
@@ -1098,6 +1103,22 @@ export let operatorRoster = async (
     let text = worded(said, Infinity) || JSON.stringify(said)
     if (images.length) {
       text += await shownImages(ctx, space, work, context!, images)
+    }
+    // A change is kept as its session's work, and its answer ends with what
+    // the task it is for still lacks.
+    if (!refusal && !t.readOnly && following) {
+      if (from == 'own' && context!.session) {
+        let home = { eid: space } as Parameters<typeof following.tasked>[0]
+        await following.tasked(
+          home,
+          { person: ctx.person, role: null },
+          t.name ?? '',
+          args,
+          out,
+        )
+      }
+      let lacks = await following.settled(t.name ?? '')
+      if (lacks) text += `\n${lacks}`
     }
     // Applied tools already wrote through their own store; generic writes
     // return patches and use the same graph application as the connector.
@@ -2752,6 +2773,7 @@ export let operating = (
       selectUsing,
       withholds: async (session) => (await workFor(session)).held.withholds,
       worksFor: (session) => worksFor(g, session),
+      answered: (decision) => tellAnswer(give, decision),
       resolveModel: async (using, row, prior) => {
         let selected = await family(using, row, prior)
         if (!selected) return runner.resolveModel!(using, row)

@@ -7,6 +7,8 @@
 // The carrier is asked even when the answer was written through it: a session
 // recording what a person told it has the same work to file. A decision
 // recorded already answered (decision_record) asked nobody, so it has none.
+// Neither has an answer that cites the message it was given in (@yaks/task
+// `answerAs`): the turn that read that message is at work on it.
 
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { human } from '@yaks/id'
@@ -23,15 +25,30 @@ let str = (v: unknown): string => typeof v == 'string' ? v : ''
 
 // Whether a person gave the answer: it is by them, or it came through the
 // conversation they hold with their assistant in another store, whose door
-// signs as the assistant (./who.ts `attributing`).
+// signs as the assistant (./who.ts `attributing`). Whom it was assigned to is
+// one unless the graph knows them for an agent: a store may ask someone it
+// keeps no `person` row of yet.
 let personal = async (g: G, task: Bundle): Promise<boolean> => {
   let { by, via } = comp(task, 'decided')
   let ids = [str(by), str(via)].filter(Boolean)
   if (!ids.length || !g.vocab.comp('person')) return false
-  return (await g.get(ids, ['person', SESSION])).some((b) =>
-    b.entity.eid == by && b.person ||
-    b.entity.eid == via && comp(b, SESSION).person
-  )
+  let agents = ['persona', 'project'].filter((c) => g.vocab.comp(c))
+  let rows = await g.get(ids, ['person', SESSION, ...agents])
+  let who = rows.find((b) => b.entity.eid == by)
+  return !!who?.person ||
+    !!by && by == comp(task, 'filed').assignee &&
+      ![SESSION, ...agents].some((c) => who?.[c]) ||
+    rows.some((b) => b.entity.eid == via && !!comp(b, SESSION).person)
+}
+
+// Whether the answer cites the message it was given in, in the write that
+// recorded it. A message the question itself cites is not its answer's.
+let quoted = async (g: G, task: Bundle): Promise<boolean> => {
+  if (!['edge', 'cites', 'entry'].every((c) => g.vocab.comp(c))) return false
+  let { at, via } = comp(task, 'decided')
+  return (await g.read(
+    line`.cites&.edge.from=${task.entity.eid}&.edge.to.entry&*`,
+  )).some((b) => comp(b, 'created').at == at && comp(b, 'created').via == via)
 }
 
 // Whether one write both recorded the decision and answered it, which stamps
@@ -42,6 +59,11 @@ let recorded = (task: Bundle): boolean =>
     comp(task, 'created')[p] == comp(task, 'decided')[p]
   )
 
+/** Whether `task` is a decision a person answered whose asker is yet to hear. */
+export let answered = async (g: G, task: Bundle): Promise<boolean> =>
+  !!task.decision && !!comp(task, 'decided').choice && !recorded(task) &&
+  await personal(g, task) && !await quoted(g, task)
+
 /** The session or project asked to carry out a person's answer to `task`;
  * none where no person answered it, or `muting` holds everyone it could be. */
 export let carrier = async (
@@ -49,10 +71,8 @@ export let carrier = async (
   task: Bundle,
   muting: Set<Eid>,
 ): Promise<Eid | undefined> => {
-  let made = comp(task, 'created')
-  if (!task.decision || recorded(task)) return
-  if (!await personal(g, task)) return
-  let asker = str(made.via)
+  if (!await answered(g, task)) return
+  let asker = str(comp(task, 'created').via)
   let [session] = asker ? await g.get([asker], [SESSION]) : []
   // A session behind a door is a person's conversation, which does no work here.
   if (

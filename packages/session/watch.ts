@@ -49,6 +49,7 @@
 //
 // A person's answer to a decision also asks one session to carry it out
 // (./carry.ts): its knock says so, and it is knocked whoever wrote the answer.
+// Where the graph has no knocks, its host tells whoever asked (`Runner.answered`).
 //
 // A mark that keeps a tracker's time (`completed.resolved`,
 // `cancelled.archived`) records an act in another store: @yaks/heal closes a
@@ -72,7 +73,7 @@ import { addressed, argsOf } from '@yaks/graph/call'
 import { Refused } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
 import { human } from '@yaks/id'
-import { carrier, carrying } from './carry.ts'
+import { answered as personal, carrier, carrying } from './carry.ts'
 import { CLAIM, SESSION } from './comp.ts'
 import {
   above,
@@ -699,12 +700,20 @@ let actorName = async (g: G, who: Bundle): Promise<string> => {
 }
 
 /** The code behind `session_watch`: knock the watchers of the task `eid` is,
- * or that the comment `eid` is on, for what `moved`. */
+ * or that the comment `eid` is on, for what `moved`. A graph with no knocks
+ * hands a person's answer to `tell`, which its host lends. */
 export let watch = async (
   g: Addressing,
   eid: Eid,
   moved?: Moved,
+  tell?: (decision: Bundle) => Promise<void>,
 ): Promise<void> => {
+  if (!g.vocab.comp('knock')) {
+    if (!tell || moved?.name != 'decided') return
+    let [task] = await g.get([eid])
+    if (task && await personal(g, task)) await tell(task)
+    return
+  }
   let owed = await knocks(g, eid, moved)
   if (owed.length) await g.apply(owed, { trusted: true })
 }

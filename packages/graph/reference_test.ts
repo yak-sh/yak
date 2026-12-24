@@ -174,6 +174,15 @@ await graphTests(async ({ test, store, adapter }) => {
     equal((out.created as Comp).by, target)
   })
 
+  test('a reference written as the entity it names stores its eid', async () => {
+    let g = await make()
+    await g.apply([
+      { entity: { eid: target }, doc: { title: 'Ada' } },
+      { entity: { eid: 'note' }, link: { to: { eid: target } } },
+    ])
+    equal((await g.get(['note']))[0].link, { to: target })
+  })
+
   test('stamps follow numeric timestamp declarations', async () => {
     let vocab = loadVocab({
       $defs: {

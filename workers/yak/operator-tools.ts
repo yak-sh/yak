@@ -25,7 +25,13 @@ export let operatorsHost = (
     },
     space: (args, write) => inSpace(ctx, args, write, true),
     remote: ctx.remote,
-    call: (space, who, to, args) => storeCall(ctx.env, space, who, to, args),
+    call: async (space, who, to, args) => {
+      let out = await storeCall(ctx.env, space, who, to, args)
+      if (to == 'task_new' || to == 'task_update') {
+        await ctx.following?.tasked(space, who, to, args, out as Bundle[])
+      }
+      return out
+    },
     apply: (space, who, rows) => storeApply(ctx.env, space, who, rows),
     read: (space, who, asked) => storeHistory(ctx.env, space, who, asked),
     remove: (space, who, ids) => storeRemove(ctx.env, space, who, ids),

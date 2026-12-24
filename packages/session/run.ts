@@ -101,6 +101,10 @@ export type Runner = Deps & ChildLimits & {
    * what the reply answers goes back now, read as `ended`'s is (./answer.ts
    * `answerOf`), and the newer words are the next reply's */
   replied?: (session: Eid) => Promise<void>
+  /** a person answered `decision`: tell whoever asked. Only for a graph whose
+   * vocabulary has no `knock`, where `session_watch` can knock nobody. Told
+   * again when a run is tried again, so what it does is idempotent. */
+  answered?: (decision: Bundle) => Promise<void>
   /** a session that is over (ended, stopped or failed), or gone from the
    * graph: end what it left running. Told by `session_release`, again on each
    * later event of that session, so what it does is idempotent. */
@@ -1116,7 +1120,12 @@ export let running = (
       ? { session_wake: (e: Event) => woken(g, e) }
       : {},
     ...declared(g, 'session_watch')
-      ? { session_watch: (e: Event) => watch(g, e.entity.eid, e) }
+      ? {
+        session_watch: (e: Event) =>
+          watch(g, e.entity.eid, e, async (decision) => {
+            await (await ready).answered?.(decision)
+          }),
+      }
       : {},
     ...declared(g, 'session_texted')
       ? { session_texted: (e: Event) => text(g, e.entity.eid) }

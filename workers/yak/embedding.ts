@@ -31,7 +31,7 @@ import type { Taken } from '@yaks/host/words'
 import { embedding } from './config.ts'
 import { lenderFacets } from './load.ts'
 
-export { DIM, FLOORS, MODEL, SPACE } from './embedding-model.ts'
+export { DIM, EMBEDDER, FLOORS, MODEL, SPACE } from './embedding-model.ts'
 
 /** The embedder a store runs, made by the provider embedding.json names
  * from what config.ts `embedding` lends over `bind`, its options read from it,
@@ -61,4 +61,4 @@ type Runs = {
   run(model: string, input: unknown, options?: unknown): Promise<unknown>
 }
 
-export { ranking, texts } from './embedding-read.ts'
+export { texts } from './embedding-read.ts'

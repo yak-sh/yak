@@ -30,6 +30,8 @@ export type Prop = {
   /** true = this text is full-text indexed, so tab completion asks the
    * index */
   search?: boolean
+  /** true = still taken from a caller that sends it, and offered nowhere */
+  deprecated?: boolean
 }
 
 /** A tool's input schema — an object schema, or nothing when it takes no

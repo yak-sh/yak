@@ -110,20 +110,20 @@ export let links: Plug[] = [
 ]
 
 // The store's own plugins that run ahead of every package's: an app's lenses
-// name each component as it is now, its references are lowered to eids, and
-// its schema pages are derived from its words when read.
+// name each component as it is now, and its schema pages are derived from its
+// words when read.
 export let ahead: Plug[] = [
   { use: 'yak/lenses', facets: ['graph'] },
-  { use: 'yak/lower', facets: ['graph'] },
   { use: 'yak/describe', facets: ['graph'] },
 ]
 // What every store does once a write commits: rouse the wakes it made hold,
 // embed the texts it changed, and keep a keyed write's answer, last of the
-// commit hooks (log-graph.ts).
+// commit hooks (@yaks/api/graph).
 export let behind: Plug[] = [
   { use: 'yak/rouse', facets: ['graph'] },
-  { use: 'yak/embed', facets: ['graph'] },
-  { use: 'yak/log', facets: ['graph'] },
+  // Its readers see different rows, so a write is not answered with neighbours.
+  { use: '@yaks/embedding', facets: ['graph'], with: { reply: false } },
+  { use: '@yaks/api', facets: ['graph'] },
 ]
 
 /** Shared words that come with a platform dependency's app feature. */
@@ -328,8 +328,6 @@ export let appConfig: Config = {
     { use: 'yak/weigh', facets: ['graph'] },
     { use: 'yak/lexicon', facets: ['graph'] },
     ...behind,
-    // Last, so no write hook rewrites a value it checked.
-    { use: 'yak/admit', facets: ['graph'] },
   ]),
 }
 

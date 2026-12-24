@@ -286,6 +286,31 @@ test('published input schemas omit short flags without changing declarations', (
   )
 })
 
+test('a deprecated argument is still taken, and offered nowhere', () => {
+  let schema = {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      task: { type: 'string' },
+      brief: { type: 'string', deprecated: true },
+    },
+  }
+  let sent = { task: 't', brief: 'Look here.' }
+  assertEquals(validateToolInput({ inputSchema: schema }, sent), sent)
+  let published = publicToolSchema(schema)
+  assertEquals(published, {
+    type: 'object',
+    properties: { task: { type: 'string' } },
+  })
+  // A caller checked against what was published is let through too.
+  assertEquals(validateToolInput({ inputSchema: published }, sent), sent)
+  assertThrows(
+    () => validateToolInput({ inputSchema: schema }, { nope: 1 }),
+    Error,
+    'nope: not one of task',
+  )
+})
+
 // A schema shaped like graph_apply's and graph_schema's arguments together.
 const apply = {
   type: 'object',

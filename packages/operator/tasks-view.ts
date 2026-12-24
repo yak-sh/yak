@@ -4,6 +4,7 @@ import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
 import { Field } from '@yaks/ui/Field'
 import { Form } from '@yaks/ui/Form'
+import { Quote } from '@yaks/ui/parts'
 import { Rows } from '@yaks/ui/Rows'
 import { State } from '@yaks/ui/State'
 import { entityLink } from '@yaks/ux/entity-popup'
@@ -11,6 +12,8 @@ import { type Actions, menuOf, MoreMenu } from '@yaks/ux/context-menu'
 import { markdown } from '@yaks/ui/prose'
 import type { Bundle } from '@yaks/graph'
 import type { Choice } from '@yaks/task'
+import { ago } from '@yaks/session/changes'
+import type { TaskDetail } from './operator-tasks-page.ts'
 import { chatPath, talkPath, taskEntityPath } from '@yaks/platform/routes'
 import { updateAnchor } from '@yaks/dashboard/update-rows'
 import {
@@ -150,12 +153,38 @@ export let tasksView = (
   ]
 }
 
+let listed = (
+  title: string,
+  lines: { name: string; status?: string }[],
+): ReactNode =>
+  lines.length
+    ? h(
+      Card,
+      { key: title, title },
+      h(
+        Rows,
+        { as: 'ul' },
+        lines.map(({ name, status }, i) =>
+          h(
+            Rows.Item,
+            { key: i, as: 'li' },
+            h(Rows.Main, null, h(Rows.Name, null, name)),
+            status ? h(Rows.Status, null, status) : null,
+          )
+        ),
+      ),
+    )
+    : null
+
 /** The same detail appears in a popup and when opened at its own address. */
 export let taskDetail = (
   space: string,
   row: Bundle,
   item: TaskItem,
-  conversation?: { request: string; answer?: string },
+  { conversation, requests = [], agents = [], releases = [] }: Omit<
+    TaskDetail,
+    'row'
+  > = {},
   canChat = true,
 ): ReactNode[] => {
   let decision = part(row, 'decision')
@@ -169,6 +198,20 @@ export let taskDetail = (
     item.state ? h(State, null, item.state) : null,
     question && question != item.title ? markdown(question) : null,
     body && body != item.title ? markdown(body) : null,
+    ...requests.map((words, i) =>
+      h(Quote, { key: `request-${i}` }, h(Quote.Text, null, words))
+    ),
+    listed(
+      'Agents',
+      agents.map(({ agent, now, at }) => ({
+        name: agent,
+        status: now ? 'Working now' : ago(Date.now() - Date.parse(at)),
+      })),
+    ),
+    listed(
+      'Releases',
+      releases.map((r) => ({ name: r.trim().split('\n', 1)[0] })),
+    ),
     choices.length
       ? h(
         'ul',

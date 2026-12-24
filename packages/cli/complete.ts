@@ -114,7 +114,7 @@ export let complete = async (
     return head.length == 1 ? kept(seconds(tools, head[0]), partial) : []
   }
   let t = found.verb
-  let names = Object.keys(props(t))
+  let names = Object.keys(props(t)).filter((n) => !props(t)[n]?.deprecated)
   let clearing = clearable(t)
   if (clearing.length) names.push('clear')
   let state

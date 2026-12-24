@@ -31,7 +31,7 @@ test('conversation bindings are scoped and expose neither the reference nor the 
   equal(chosen.group == binding(person, mint(), ref, session).group, false)
   equal(chosen.group == binding(mint(), connection, ref, session).group, false)
   equal(
-    binding(person, connection, 'https://example.com/thread', session).kind,
+    binding(person, connection, 'two\nlines', session).kind,
     'session',
   )
   equal(binding(person, connection, undefined).kind, 'unavailable')

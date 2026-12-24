@@ -59,13 +59,13 @@ export type View = {
 /** An embedder a plugin lends by name, made from what a config names: its
  * `model` and `dim`. The embedder's `model` names its vector space, and
  * making one loads nothing until its first embed, so asking for the space is
- * free. */
+ * free. Null where the lender has none to give yet; it is asked again. */
 export type Embedding = (
   said: { model: string; dim?: number; context?: number; count?: number },
 ) => {
   model: string
   embed: (text: string) => Float32Array | Promise<Float32Array>
-}
+} | null
 export type Feed = (each: (news: News) => void | Promise<void>) => () => void
 /** Cooperative storage-change observation. The adapter owns any migration. */
 export type MigrationMonitor = {

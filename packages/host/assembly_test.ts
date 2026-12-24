@@ -964,3 +964,31 @@ test('tools made over a view read, rank and are lent only what the view gives', 
   equal(names({ graph }).includes('search'), false)
   equal(host.tools.some((t) => t.name == 'search'), true)
 })
+
+let bounded = (await assembly(config, ['graph'], (_, name) =>
+  Promise.resolve(
+    ({
+      vocab: {
+        docs: [{
+          $defs: {
+            book: {
+              component: true,
+              type: 'object',
+              properties: {
+                title: { type: 'string', validate: true, maxLength: 5 },
+              },
+            },
+          },
+        }],
+      },
+      graph: facets.graph,
+    } as Partial<Facets>)[name] ?? null,
+  ))).bind(binding()).host
+test('a composed graph checks the schema of a value as its plugins leave it', async () => {
+  let write = (title: string) =>
+    bounded.graph.apply([{ entity: { eid: 'b' }, book: { title } }])
+  await write('Dune')
+  // Five letters fit until the plugin adds its mark.
+  await throws(() => write('Dunes'))
+  equal((await bounded.graph.get(['b']))[0].book, { title: 'Dune!' })
+})

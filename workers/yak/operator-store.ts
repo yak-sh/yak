@@ -51,7 +51,9 @@ import {
   watch as watchEmbedding,
 } from '@yaks/embedding'
 import type { Meaning } from '@yaks/host'
-import { ranking, texts } from './embedding-read.ts'
+import { meaning } from '@yaks/embedding/graph'
+import { texts } from './embedding-read.ts'
+import { EMBEDDER } from './embedding-model.ts'
 import { type Reader, sight } from '@yaks/operator/operator-access'
 import { operatorConfig } from './config.ts'
 import {
@@ -142,11 +144,14 @@ let plan = (config: Config) => async (): Promise<Assembly> =>
 export let operatorPlan = plan(operatorConfig)
 
 /** The same composition over rows in memory, where a body stays the text it
- * was written as: nothing there reads an address back as its text. */
+ * was written as: nothing there reads an address back as its text, and no SQL
+ * keeps a vector. */
 export let memoryPlan = plan({
-  plugins: operatorConfig.plugins!.map((plug) =>
-    used(plug) == '@yaks/blob' ? { use: used(plug), facets: ['vocab'] } : plug
-  ),
+  plugins: operatorConfig.plugins!
+    .filter((plug) => used(plug) != '@yaks/embedding')
+    .map((plug) =>
+      used(plug) == '@yaks/blob' ? { use: used(plug), facets: ['vocab'] } : plug
+    ),
 })
 
 /** What the object lends its store's vectors: the embedder, and how it holds
@@ -200,18 +205,16 @@ export let operatorStore = async (
       caught(error, { request: 'operator embedding', ...context }),
     log: (line, ...detail) => console.warn(`yak operator ${line}`, ...detail),
   })
-  let rank = vectors &&
-    ((opts?: ReadOpts, share?: (model: Embedder) => Embedder) =>
-      ranking(() => {
-        let model = vectors.model()
-        return model && share ? share(model) : model
-      }, {
-        ...held(),
-        screen: (line) => store.screen(line, opts),
-      }))
+  // The embedder @yaks/embedding asks for by name, made as it is asked.
+  let embedders = (share?: (model: Embedder) => Embedder) => ({
+    [EMBEDDER.provider]: () => {
+      let model = vectors?.model() ?? null
+      return model && share ? share(model) : model
+    },
+  })
   let graphed = operatorGraph(plan, {
-    vectors: swept,
-    meaning: rank?.(),
+    embedding: { embedder: EMBEDDER, sleeper: swept },
+    embedders: embedders(),
     blobs: sqliteBlobs(statements(sql)),
     storage: (extend) =>
       store = storage(durable, operatorVocab, {
@@ -288,10 +291,20 @@ export let operatorStore = async (
   return {
     ...graphed,
     ...swept ? { vectors: swept } : {},
-    meaningFor: rank && ((reader: Reader, share): Meaning => {
-      let meaning = rank(sight({ g: graphed.g, marks }, reader), share)
+    meaningFor: vectors && ((reader: Reader, share): Meaning => {
+      let seen: ReadOpts = sight({ g: graphed.g, marks }, reader)
+      let find = meaning({
+        storage: {
+          statements: store.statements,
+          screen: (line) => store.screen(line, seen),
+        },
+        vocab: operatorVocab,
+        derived,
+        graph: graphed.g,
+        embedders: embedders(share),
+      }, { embedder: EMBEDDER })
       return (words, opts) =>
-        meaning(words, { ...opts, within: opts?.within || '*' })
+        find(words, { ...opts, within: opts?.within || '*' })
     }),
     marks,
     upkeep: store.upkeep,

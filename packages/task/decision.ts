@@ -1,6 +1,7 @@
 /** Questions and answers: pure values, checked at the graph's write boundary. */
 import { after } from '@yaks/fp'
-import type { Bundle, Comp, Hook } from '@yaks/graph'
+import type { Actor, Bundle, Comp, Hook } from '@yaks/graph'
+import { link } from '@yaks/edge'
 import { Refused } from '@yaks/graph/errors'
 import { type Built, line } from '@yaks/query'
 
@@ -98,6 +99,37 @@ export let answer = (eid: string, choice: string, by?: string): Bundle[] => [{
   decided: { choice },
   ...(by ? { $decider: by } : {}),
 }]
+
+/**
+ * An answer the system writes for whoever gave it (`actor`), once it has
+ * checked the words are theirs. The first answer holds: one to a decision
+ * already answered or cancelled is `Stale`. `cites` is the message the answer
+ * came in, which it keeps as its source.
+ *
+ * ```ts
+ * import { link } from '@yaks/edge'
+ * import { answerAs } from '@yaks/task'
+ * import { equal } from '@yaks/testing'
+ *
+ * let [mark, source] = answerAs('d1', 'Bus', { by: 'ada' }, 'm1')
+ * equal(mark.decided, { choice: 'Bus' })
+ * equal(mark.$actor, { by: 'ada' })
+ * equal(source, { ...link('d1', 'cites', 'm1'), $actor: { by: 'ada' } })
+ * ```
+ */
+export let answerAs = (
+  eid: string,
+  choice: string,
+  actor: Actor,
+  cites?: string,
+): Bundle[] =>
+  [
+    ...answer(eid, choice).map((b) => ({
+      ...b,
+      $was: { decided: { '': null }, cancelled: { '': null } },
+    })),
+    ...(cites ? [link(eid, 'cites', cites)] : []),
+  ].map((b) => ({ ...b, $actor: actor }))
 
 /** A stale answer attempt can read the decision's settled state. */
 export let DECISION_SETTLED = 'This decision is already answered or cancelled'

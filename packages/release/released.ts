@@ -136,7 +136,12 @@ export let releaseConfig = (
     'yak/blob',
     'yak/client',
     // A page's client finds its store's doors beside itself, at `./api/`.
-    { use: '@yaks/api', with: { under: '/api' } },
+    // The store's own plugins already bring its graph facet.
+    {
+      use: '@yaks/api',
+      facets: ['vocab', 'tools', 'routes'],
+      with: { under: '/api' },
+    },
   ],
 })
 

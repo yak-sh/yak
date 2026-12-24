@@ -5517,6 +5517,9 @@ importers:
       '@yaks/egress':
         specifier: 0.2.43
         version: link:../egress
+      '@yaks/embedding':
+        specifier: 0.2.43
+        version: link:../embedding
       '@yaks/esbuild':
         specifier: 0.2.43
         version: link:../esbuild

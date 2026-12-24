@@ -301,7 +301,8 @@ export const errorsText = (
       if (failed.has(next)) continue
       let parent = at(schema, e.keywordLocation.replace(/\/[^/]*$/, ''))
       let props = isNode(parent) && isNode(parent.properties)
-        ? Object.keys(parent.properties)
+        ? Object.entries(parent.properties).filter(([, p]) => !retired(p))
+          .map(([name]) => name)
         : []
       let words = props.length
         ? `not one of ${props.join(', ')}`
@@ -880,16 +881,28 @@ export let toolsIn = (input: VocabDoc | VocabDoc[]): ToolDefinition[] =>
     return definition
   })
 
-/** The schema a transport publishes, with command-line hints removed. */
+// An argument a tool still takes and no longer offers (`deprecated`).
+let retired = (prop: unknown): boolean =>
+  isNode(prop) && prop.deprecated === true
+
+/** The schema a transport publishes, with command-line hints removed. A
+ * `deprecated` argument is left out: the tool still takes it from a caller that
+ * learned it earlier, so the schema is published open, and a check against what
+ * was published passes it too. */
 export let publicToolSchema = (
   schema: Record<string, unknown>,
 ): Record<string, unknown> => {
   let props = schema.properties as Record<string, unknown> | undefined
   if (!props) return schema
+  let offered = Object.entries(props).filter(([, prop]) => !retired(prop))
+  let { additionalProperties, ...open } = schema
   return {
-    ...schema,
+    ...offered.length < Object.keys(props).length &&
+        additionalProperties === false
+      ? open
+      : schema,
     properties: Object.fromEntries(
-      Object.entries(props).map(([name, prop]) => {
+      offered.map(([name, prop]) => {
         if (!prop || typeof prop != 'object' || Array.isArray(prop)) {
           return [name, prop]
         }

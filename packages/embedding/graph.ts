@@ -26,21 +26,39 @@ import { semantic } from './compile.ts'
 import { type Statements, statements, type Stmt } from '@yaks/sql'
 import { schema as tables } from './ddl.ts'
 import { resolved } from './fields.ts'
-import { chosen, type Lent, type Options, ready, spaceOf } from './options.ts'
+import {
+  chosen,
+  type Lent,
+  named,
+  type Options,
+  ready,
+  spaceOf,
+} from './options.ts'
+export type { Options } from './options.ts'
 import { type Hit, meaning as search, type MeaningOpts } from './search.ts'
 import { type Host, neighbours } from './neighbours.ts'
 import { hold } from './held.ts'
 import { context, during, peek, scope } from '@yaks/trace'
 
 /** The vector tables, which a writing host adds with the
- * rest of its composed schema. It contributes no rule to `apply()`: nothing a
- * client writes is a vector, and what keeps the vectors in step with the text
- * is the sweep (`./service`), off the write path. */
+ * rest of its composed schema. */
 export let schema = (host?: { storage: { statements?: Statements } }): Stmt[] =>
   tables(host ? statements(host.storage).ownership : undefined)
 
-/** Binding the index does not create or migrate its tables. */
-export let plugins = (): Plugin[] => []
+/** The hook that embeds the text a write changed, once it has committed, on a
+ * host that lends its drains (`sleeper`, ./sleeper.ts). A host that stays up
+ * lends none: its `./service` reads the queue. It contributes no rule to
+ * `apply()`: nothing a client writes is a vector, and the vectors are kept in
+ * step with the text off the write path. */
+export let plugins = (_host?: unknown, options: Options = {}): Plugin[] => {
+  let sleeper = options.sleeper
+  return sleeper
+    ? [{
+      name: '@yaks/embedding',
+      hooks: { effect: (bundles) => sleeper.wrote(bundles) },
+    }]
+    : []
+}
 
 /** The `.near` and `.order=similar` compiler, over the vectors this server
  * stores. One extension serves every query: it is told when a new one begins
@@ -52,7 +70,7 @@ export let plugins = (): Plugin[] => []
  * a server still waiting for a key can still answer `.near` over whatever is
  * stored. Only a config that names no embedder at all has no space to rank in;
  * that one contributes no extension, and `.near` gets the compiler's own
- * refusal. */
+ * refusal, unless the host lends an image index, which `.near` then ranks. */
 export let extend = (
   host: {
     storage: { statements?: Statements }
@@ -63,7 +81,14 @@ export let extend = (
   options: Options = {},
 ): Extension[] => {
   let db = statements(host.storage)
-  let model = spaceOf(options.embedder, host.embedders)
+  // Read as a query is compiled, since a lent embedder may arrive after.
+  let space = named(options.embedder)
+    ? {
+      get model() {
+        return spaceOf(options.embedder, host.embedders)!
+      },
+    }
+    : null
   let text
   try {
     text = host.vocab
@@ -73,9 +98,10 @@ export let extend = (
     // An invalid text configuration waits, like the sweep's ready() result.
     return []
   }
-  return model
-    ? [semantic(db, { model }, {
+  return space || options.image
+    ? [semantic(db, space, {
       fields: text,
+      image: options.image,
       limit: options.neighbours,
       floor: options.floor,
     })]
@@ -195,6 +221,9 @@ export let preload = (
 
 /** What a direct tool call's answer carries beside the tool's own: for each
  * entity the call created, its nearest few of the same kind (./neighbours.ts),
- * so a twin is seen while it is being written. */
+ * so a twin is seen while it is being written. Nothing where the config says
+ * `reply: false`. */
 export let reply = (host: Host, options: Options = {}): Reply =>
-  neighbours(host, options)
+  options.reply === false
+    ? () => Promise.resolve([])
+    : neighbours(host, options)

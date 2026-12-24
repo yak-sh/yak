@@ -3,8 +3,12 @@ import configured from './embedding.json' with { type: 'json' }
 
 /** The model every store's vectors are made by. Changing it, or cutting its
  * width, is a new vector space, and each store's sweep re-embeds its text
- * once, in slices behind its own traffic (graph.ts `#embedding`). */
+ * once, in slices behind its own traffic (graph.ts `#vectors`). */
 export let MODEL = configured.model
+
+/** That model as @yaks/embedding's config names it, from the provider each
+ * store lends. */
+export let EMBEDDER = { provider: configured.provider, model: MODEL }
 
 /** The width Workers AI answers it at, every coordinate kept. */
 export let DIM = configured.dimensions

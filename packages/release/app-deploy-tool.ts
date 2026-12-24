@@ -6,6 +6,7 @@ import {
   mergedSaid,
   previewRecovery,
   released,
+  type Releasing,
   rowCount,
   them,
 } from './app-release.ts'
@@ -20,6 +21,7 @@ import { type Reload } from '@yaks/platform/versions'
 import { pageLinks } from '@yaks/serving/page-links'
 import { latest, releaseMessage, TURN, unheld } from './release-record.ts'
 import { type Reach } from '@yaks/platform/tool-reach'
+import type { Who } from '@yaks/platform/caller'
 import { addressed, own } from '@yaks/platform/versions'
 import { draftsOf, hashed, NEW, releasing, served } from './written.ts'
 import { part } from '@yaks/effects/progress'
@@ -330,6 +332,15 @@ export let deploy = async (
     return releasing(app, drafts, who, retry, named, work.making.clock)
   })
   draft.catch(() => {})
+  // A release belongs to a task that says what it is for, as a commit has its
+  // message: the one given, the draft's, or the task's own name.
+  let { task } = work.making
+  if (task) {
+    let about = message ?? (await draft)?.message ?? undefined
+    let { lacks, title } = await task.ready({ space, app, who }, about)
+    if (lacks) throw refuse('arguments', lacks)
+    if (!about) message = title
+  }
   let { version, said, serves, review } = await released(
     host,
     space,
@@ -366,6 +377,7 @@ export let deploy = async (
       value: { deployed: false, ...review },
     }
   }
+  await onTask(work, host, { space, app, who }, version, message)
   if (version == 1) {
     await part(
       () => work.deploying.first(),
@@ -385,6 +397,29 @@ export let deploy = async (
     (await draft)?.eid,
     said,
     serves,
+  )
+}
+
+// The release's commit, kept on the task it was for. The release stands
+// whether or not this lands.
+let onTask = async (
+  work: AppWork,
+  host: Releasing,
+  at: { space: Space; app: App; who: Who },
+  version: number,
+  message?: string,
+) => {
+  let { task } = work.making
+  if (!task) return
+  await part(
+    async () => {
+      let made = await host.directory.deployAt(at.app, version)
+      await task.released(at, {
+        commit: made?.appCommit ?? undefined,
+        message: message ?? made?.message ?? undefined,
+      })
+    },
+    (e) => caught(e, { tool: 'app_deploy', request: 'release task' }),
   )
 }
 
@@ -421,6 +456,7 @@ export let recovered = async (
       value: { deployed: false, live, interrupted: true },
     }
   }
+  await onTask(work, host, { space, app, who }, release.version)
   let preview = release.draft && await part(
     () => host.directory.draftRows(app, release.draft!),
     (error) =>

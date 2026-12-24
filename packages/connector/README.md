@@ -89,14 +89,17 @@ connector observed to the person's sessions.
 
 An authenticated MCP client with a durable conversation reference can put its
 opaque identifier in `tools/call` metadata at
-`params._meta["app.yaks/conversation"]`. Use 1–160 ASCII letters, digits,
-underscores or hyphens. Send the same reference for each call in that
-conversation. yaks.app scopes it to the person and the connection and keeps only
-the derived grouping key. A client without a reference can keep its connector
-session by returning the `Mcp-Session-Id` header from initialization. Clients
-can send a machine name in `params._meta["app.yaks/machine"]` to label their
-calls in the account's private feed. Use up to 48 ASCII letters, digits, periods
-or hyphens, beginning with a letter or digit.
+`params._meta["app.yaks/conversation"]`. Use 1–160 printable ASCII characters.
+Send the same reference for each call in that conversation. Without it,
+`conversationIn` reads the key the client already sends: `openai/session`
+(ChatGPT), `com.anthropic/session` (Claude), `gen_ai.conversation.id` (Cursor),
+`vscode.conversationId` (VS Code) or `sessionId` (Codex). yaks.app scopes it to
+the person and the connection and keeps only the derived grouping key. A client
+without a reference can keep its connector session by returning the
+`Mcp-Session-Id` header from initialization. Clients can send a machine name in
+`params._meta["app.yaks/machine"]` to label their calls in the account's private
+feed. Use up to 48 ASCII letters, digits, periods or hyphens, beginning with a
+letter or digit.
 
 `listings` holds the MCP addresses: `/mcp`, which any MCP client connects to,
 and one for each directory listing whose rules limit what its calls may do.

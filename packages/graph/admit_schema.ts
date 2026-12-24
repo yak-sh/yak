@@ -5,7 +5,7 @@
 import { numberOf, type NumericConstraint } from '@yaks/vocab/constraints'
 import { errorsText, toolCheck } from '@yaks/vocab/tools'
 import type { Vocab } from '@yaks/vocab'
-import { after } from '@yaks/fp'
+import { after, toBase64 } from '@yaks/fp'
 import { Refused } from './errors.ts'
 import { type Bundle, type Comp, comps, dead } from './bundle.ts'
 import { merged } from './gather.ts'
@@ -156,7 +156,7 @@ export let admitSchema = (
             // caller's bytes remain untouched.
             let input = vocab.prop(comp, prop)?.scalar == 'binary' &&
                 propValue instanceof Uint8Array
-              ? propValue.toBase64()
+              ? toBase64(propValue)
               : propValue
             let errors = verify(input)
             if (errors.length) {

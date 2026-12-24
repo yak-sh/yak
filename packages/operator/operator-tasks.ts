@@ -67,7 +67,30 @@ export let openTasks = async (
   ])
   let hidden = conversationTasks(links)
   for (let link of repairs) hidden.add(String((link.edge as Comp).from))
-  return tasks.filter((task) => !hidden.has(task.entity.eid))
+  let shown = tasks.filter((task) => !hidden.has(task.entity.eid))
+  // Work an agent has under way names what it changes, so it is listed there.
+  let going = shown.filter((b) => (b.task as Comp).status == 'wip')
+    .map((b) => b.entity.eid)
+  if (!going.length) return shown
+  let changes = await store.read(
+    line`.session_change.task=${going}&.fields=session_change.task,session_change.target,session_change.session .order=session_change.at`,
+  )
+  if (!changes.length) return shown
+  let sessions = await store.read(
+    line`.entity.eid=${
+      changes.map((b) => String((b.session_change as Comp).session))
+    }&.relayed&.fields=relayed.agent`,
+  )
+  let agents = new Map(sessions.map((b) => [b.entity.eid, b.relayed]))
+  let by = new Map(
+    changes.map((b) => [(b.session_change as Comp).task, b.session_change]),
+  )
+  return shown.map((b) => {
+    let change = by.get(b.entity.eid) as Comp | undefined
+    if (!change) return b
+    let relayed = agents.get(String(change.session))
+    return { ...b, session_change: change, ...relayed ? { relayed } : {} }
+  })
 }
 
 let ready = (b: Bundle) =>
@@ -201,6 +224,62 @@ export type Opener = {
   administrative?: boolean
 }
 
+// What agents did for a task: the request it cites, who changed something for
+// it, and what they released. An agent's name is read past its conversation's
+// owner, since whoever opens the task may know who is on it.
+let workOf = async (
+  store: OperatorStore,
+  graph: Pick<Graph, 'read' | 'get'>,
+  item: string,
+  now: number,
+): Promise<Pick<TaskDetail, 'requests' | 'agents' | 'releases'>> => {
+  let [cited, changes, commits, [task]] = await Promise.all([
+    graph.read(line`.cites&.edge.from=${item}&.fields=edge.to`),
+    store.g.read(
+      line`.session_change.task=${item} .order=-session_change.at .limit=20`,
+    ),
+    graph.read(line`.commit.target=${item}&?commit&?created .limit=20`),
+    graph.get([item], ['claim']),
+  ])
+  let of = (b: Bundle | undefined, name: string) =>
+    (b?.[name] ?? {}) as Record<string, string | undefined>
+  let [words, sessions] = await Promise.all([
+    graph.get(cited.map((b) => of(b, 'edge').to!), [
+      'task_request',
+      'content',
+      'created',
+    ]),
+    store.g.get(changes.map((b) => of(b, 'session_change').session!), [
+      'relayed',
+    ]),
+  ])
+  let byDate = (a: Bundle, b: Bundle) =>
+    (of(a, 'created').at ?? '').localeCompare(of(b, 'created').at ?? '')
+  let names = new Map(
+    sessions.map((b) => [b.entity.eid, of(b, 'relayed').agent]),
+  )
+  let claim = of(task, 'claim')
+  return {
+    requests: words.filter((b) => b.task_request).sort(byDate)
+      .flatMap((b) => of(b, 'content').body ?? []),
+    // Latest first, so each session's first row is its latest change.
+    agents: [
+      ...Map.groupBy(changes, (b) => of(b, 'session_change').session).values(),
+    ].map(([b]) => {
+      let { session = '', did = '', at = '' } = of(b, 'session_change')
+      return {
+        agent: names.get(session) ?? 'Operator',
+        did,
+        at,
+        now: claim.session == session &&
+          (!claim.until || Date.parse(claim.until) > now),
+      }
+    }),
+    releases: commits.sort(byDate).reverse()
+      .flatMap((b) => of(b, 'commit').message ?? []),
+  }
+}
+
 let detailOf = async (
   store: OperatorStore,
   who: Opener,
@@ -246,8 +325,14 @@ let detailOf = async (
       line`.operator_answer.request=${request.entity.eid}&.fields=operator_answer.text&.order=-created.at&.limit=1`,
     )
     : []
+  let work = await workOf(store, graph, item, Date.now())
+  let agent = work.agents?.[0]?.agent
   return {
-    row: (await store.readable([row]))[0],
+    row: {
+      ...(await store.readable([row]))[0],
+      ...agent ? { relayed: { agent } } : {},
+    },
+    ...work,
     conversation: request && {
       request: request.entity.eid,
       answer: (answer?.operator_answer as { text?: string } | undefined)?.text,

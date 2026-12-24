@@ -155,6 +155,7 @@ export let Help = () => (
         photos: says('help.ask.says.photos'),
       })}
       {para('ask.undo')}
+      {para('ask.together')}
     </Section>
     <Section id='where'>
       {para('where.lead', { recipes: at('/recipes'), yours: at() })}

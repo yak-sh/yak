@@ -176,6 +176,14 @@
           "description": "Full request and details as Markdown. Filing from a person's message, link their words with from rather than pasting them here.",
           "short": "b"
         },
+        "status": {
+          "type": "string",
+          "enum": [
+            "open",
+            "wip"
+          ],
+          "description": "wip when you are starting on it now, open (the default) when it is for later"
+        },
         "project": {
           "type": "string",
           "ref": "project",

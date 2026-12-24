@@ -48,6 +48,8 @@ export type Admitting = Parameters<typeof asCaller>[0] & {
   buildApp?: 'member' | 'transfer'
   /** hears the app a call was admitted to */
   activityApp?: (app: App) => void
+  /** hears the app a call was let in to change */
+  changing?: (at: { space: Space; app: App; who: Who }) => void
   /** hears that a caller who writes has entered a space */
   ahead?: (space: Space, who: Who) => void
   /** where the call was admitted, as one snapshot read it */
@@ -1039,6 +1041,8 @@ export let admissionOf = <C extends Admitting>(
         // the call writes again (agent.ts `answered`), which reads it no more.
         admitted(ctx, space, who)
         if (app) ctx.activityApp?.(app)
+        // An app the call just made is entered here first.
+        if (app && write && !who.guest) ctx.changing?.({ space, app, who })
         return {
           space,
           app,
@@ -1285,7 +1289,10 @@ export let admissionOf = <C extends Admitting>(
         await awake(scope, space, who, trash ? undefined : app)
         admitted(ctx, space, who, who.guest ? [app] : page?.roster)
         ctx.activityApp?.(app)
-        if (write && !who.guest) ctx.ahead?.(space, who)
+        if (write && !who.guest) {
+          ctx.ahead?.(space, who)
+          if (!files?.preview) ctx.changing?.({ space, app, who })
+        }
         return {
           space,
           app,

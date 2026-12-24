@@ -1117,7 +1117,8 @@
         "newest": "Put the newest ones first.",
         "note": "Let Ana leave a note on each one.",
         "photos": "Make the photos bigger."
-      }
+      },
+      "together": "Several assistants can work on one app at the same time. Each one sees what the others are doing. To see it yourself, open Tasks in your space: a task shows your request, the assistant working on it and what it released."
     },
     "where": {
       "title": "Where are my apps and data?",

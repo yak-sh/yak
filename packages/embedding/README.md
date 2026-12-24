@@ -175,8 +175,15 @@ Options:
 | `floor`      | Minimum similarity for `.near`, default 0                                              |
 | `after`      | How long an empty queue waits before the next look, in milliseconds, default 3000      |
 | `batch`      | Queued entities one sweep takes, default 64                                            |
+| `reply`      | Whether a call that made something is answered with its neighbours, default true       |
+| `sleeper`    | The drains a sleeping host lends, started by each committed write                      |
+| `image`      | The private image index a host lends to a read that may use it                         |
 
 The `batch` option bounds one sweep; it does not mean a graph transaction.
+
+Neighbours are read with no reader's scope, so a store whose readers see
+different rows sets `reply: false`. `sleeper` and `image` are values a host
+passes when it binds the plugin, not JSON a config holds.
 
 Missing embedder configuration, a missing configured key, or a provider or model
 row not written yet does not prevent startup. `vector_check` reports what is
@@ -475,7 +482,11 @@ equal(down(outage, OVERDUE).report instanceof Overdue, true)
 
 A sweeping host that sleeps between requests is a `sleeper`: `wrote(bundles)`
 starts a drain where a committed write queued a text, `arm` sets the host's
-alarm for the rest of a long one or for its retry, and `run()` takes it up.
+alarm for the rest of a long one or for its retry, and `run()` takes it up. Such
+a host passes it to the plugin as the `sleeper` option, and
+`@yaks/embedding/graph` calls `wrote` after each commit. Its model is an
+embedder it lends by name; a lender that answers null has none yet and is asked
+again.
 
 `sources()`, `put()`, `watch()`, `moves()`, `owe()`, `due()` and `paid()` expose
 the individual operations. Embedding can run asynchronously; source reads,
@@ -906,13 +917,13 @@ the vectors held in memory (`absorb`, `HELD`, `SHARED`, `FOLLOW`, `RESCORE`),
 supporting types such as `Rank`. The `Statements` capability it runs on is
 `@yaks/sql`'s.
 
-| Sub-module export            | Purpose                                                                                                                                                                                        |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@yaks/embedding/vocab`      | `embeddingDoc` and `docs`, declaring `vector_check`                                                                                                                                            |
-| `@yaks/embedding/graph`      | `plugins(host)` creates SQL objects; `extend(host, options)` creates the compiler extension; `meaning(host, options)` searches words; `reply(host, options)` answers a new entity's neighbours |
-| `@yaks/embedding/service`    | `service(host, options, signal)` sweeps the queue until the signal aborts                                                                                                                      |
-| `@yaks/embedding/neighbours` | `neighbours(host, options)`, the reply without the SQL factories                                                                                                                               |
-| `@yaks/embedding/tools`      | `runs(host, options)` implements `vector_check`; exports the options type                                                                                                                      |
+| Sub-module export            | Purpose                                                                                                                                                                                                                                                                 |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@yaks/embedding/vocab`      | `embeddingDoc` and `docs`, declaring `vector_check`                                                                                                                                                                                                                     |
+| `@yaks/embedding/graph`      | `schema(host)` creates the vector tables; `plugins(host, options)` starts a lent `sleeper` after each commit; `extend(host, options)` creates the compiler extension; `meaning(host, options)` searches words; `reply(host, options)` answers a new entity's neighbours |
+| `@yaks/embedding/service`    | `service(host, options, signal)` sweeps the queue until the signal aborts                                                                                                                                                                                               |
+| `@yaks/embedding/neighbours` | `neighbours(host, options)`, the reply without the SQL factories                                                                                                                                                                                                        |
+| `@yaks/embedding/tools`      | `runs(host, options)` implements `vector_check`; exports the options type                                                                                                                                                                                               |
 
 ## Compatibility
 

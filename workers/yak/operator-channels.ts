@@ -735,6 +735,34 @@ async (
   return true
 }
 
+// Decisions whose answer an effect of their own carries on: an approval's
+// outcome is told once its act has run, what a stranger's conversation raised
+// starts their conversation, and an app's goes back to its row.
+const CARRIED = [
+  'operator_approval',
+  'approval_ask',
+  'escalation',
+  'operator_escalation',
+  'app_decision',
+]
+
+/** Give a person's answer to the conversation that asked, as @yaks/session's
+ * `session_watch` hands it over (`Runner.answered`). */
+export let tellAnswer = async (
+  give: ReturnType<typeof giving>,
+  row: Bundle,
+): Promise<void> => {
+  let person = part<Comp | undefined>(row, 'filed')?.assignee
+  let { by, choice } = part<Comp>(row, 'decided')
+  if (!person || by != person || CARRIED.some((c) => row[c])) return
+  let about = row.entity.eid
+  await give(
+    { person: String(person), channel: 'decision', about },
+    String(choice),
+    { entity: { eid: decisionWords(about) } },
+  )
+}
+
 /** What was said where words came, leading up to them (`lead`,
  * operator-rooms.ts `leading`): an entry of its own just before the words,
  * never inside them. It starts no turn (`notice`). With anyone else's words
@@ -2313,25 +2341,6 @@ export let handleChannels = (
       if (!line?.connection) return
       let { pointed } = await import('./operator-line.ts')
       await pointed(env, g, line.connection, row ? undefined : line.number)
-    },
-    operator_decision_answer: async (event) => {
-      let [row] = await g.get([event.entity.eid])
-      let person = part<Comp>(row, 'filed')?.assignee
-      let answer = part<Comp>(row, 'decided')
-      if (!row?.decision || !person || answer?.by != person || !answer.choice) {
-        return
-      }
-      // A reply that the Operator relayed from chat is already in a turn.
-      let [cited] = await g.read(
-        line`.cites .edge.from=${row.entity.eid} .limit=1`,
-      )
-      if (cited) return
-      let about = row.entity.eid
-      await give(
-        { person: String(person), channel: 'decision', about },
-        String(answer.choice),
-        { entity: { eid: decisionWords(about) } },
-      )
     },
     // What came of an approval, said where it was asked
     // (operator-approvals.ts `outcome`).

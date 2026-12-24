@@ -590,18 +590,15 @@ its callers use. Three documents only point at another package's words:
   `noticeEffects`, the effects an app that keeps them runs
 - `schema`: the scalar and ownership property shapes a retired declaration is
   written with (workers/yak seller-move.ts)
-- `lent`, `admit-graph`, `describe-graph`, `embed-graph`, `weigh-graph`,
-  `log-graph`, `lexicon-graph`, `rouse-graph`: `Lent`, what a host lends an app
-  store's own graph facets (its name, `weigh`, `rouse`, `embed`, `tell`, the
-  write log, the app's `manifest`, the `graph` its own effects write through,
-  and in the store that keeps the platform's schedules the `job` a rule's row
-  asks for); `maintenance(run)`, which marks a handler as the store's upkeep and
-  not anyone's use; `bare(name, manifest)`, what a host that keeps no ledger
-  beside the store lends; `lends(store)`, the options that give the store's own
-  plugins their store; and the `yak/admit`, `yak/describe`, `yak/embed`,
-  `yak/weigh`, `yak/log`, `yak/lexicon` and `yak/rouse` graph facets
-- `lower-graph`: the `yak/lower` graph facet: named references lowered to the
-  eid the vocabulary stores
+- `lent`, `describe-graph`, `weigh-graph`, `lexicon-graph`, `rouse-graph`:
+  `Lent`, what a host lends an app store's own graph facets (its name, `weigh`,
+  `rouse`, `tell`, the app's `manifest`, the `graph` its own effects write
+  through, and in the store that keeps the platform's schedules the `job` a
+  rule's row asks for); `maintenance(run)`, which marks a handler as the store's
+  upkeep and not anyone's use; `bare(name, manifest)`, what a host that keeps no
+  ledger beside the store lends; `lends(store)`, the options that give the
+  store's own plugins their store; and the `yak/describe`, `yak/weigh`,
+  `yak/lexicon` and `yak/rouse` graph facets
 - `lenses`, `lenses-graph`: an app's lenses as pure functions of its
   declarations (`lensDocAt`, `ownSpeaks`, `latestSpeaks`, `retainedLenses`,
   `contractedLenses`) and the hosted session lens (`sessionLens`,
@@ -667,8 +664,8 @@ its callers use. Three documents only point at another package's words:
 - `app-authority`: `Vouch` and `vouchOf`, who the kernel vouches a request for;
   `authenticating`; `FLOORS` and `floorsOf`, the level each write needs;
   `appGuard`
-- `app-writes`: `lowering` and `vouching`, the graph plugins a write passes
-  through; `grantEid` and `staleGrant`
+- `app-writes`: `vouching`, the graph plugin that mirrors a vouched person;
+  `grantEid` and `staleGrant`
 - `app-read`: `appRead`, an app's query route: listings, aggregates and ranked
   answers
 - `app-subs`: `kinded` and `naming`, a page's subscriptions in the same rows as

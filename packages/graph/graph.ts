@@ -129,7 +129,14 @@ import type {
 import { type Derive, isAlias, resolve, substitute } from './alias.ts'
 import { deriving, identified } from './identity.ts'
 import { mint as fresh, minted } from './mint.ts'
-import { admit, formed, known, type Teach, unstamped } from './admit.ts'
+import {
+  admit,
+  formed,
+  known,
+  lowered,
+  type Teach,
+  unstamped,
+} from './admit.ts'
 import { knownOptions, Refused, type Where } from './errors.ts'
 import { requested } from './request.ts'
 import { composed } from './compose.ts'
@@ -1834,6 +1841,9 @@ export let graph = (opts: Options): Graph => {
         // an untrusted caller explicitly asked to write one.
         (b: Bundle[]) => o.trusted ? b : unstamped(b, vocab, restored?.matches),
         actors,
+        // A reference written `{eid}` is that eid before any hook reads it.
+        // Admission lowers again, for a component a hook renamed.
+        (b: Bundle[]) => lowered(b, vocab),
         // Every id the batch names — a bundle's own, a reference's —
         // resolved the way a read and a tool's arguments resolve theirs, so a
         // name or a `T-7` lands on the entity it names and one that names

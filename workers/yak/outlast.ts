@@ -15,6 +15,7 @@
 // is doing, where the tool has said (tool.ts `Ctx.doing`). The next
 // call with the same key joins a run still going, or is handed the answer of
 // one nobody heard, once, in place of running again.
+import type { AppWork } from './app-following.ts'
 import type { ScriptAttempt } from '@yaks/code-mode/worker-loader'
 import type { Bundle } from '@yaks/graph'
 import { mint } from '@yaks/graph'
@@ -46,6 +47,8 @@ export type Asked = {
   person: string
   who?: Caller
   mcpSession?: string
+  /** the agent's conversation it is work for (app-following.ts) */
+  work?: AppWork
   operator?: OperatorScope
   patience?: number
   /** Read this run's answer without starting any work. */

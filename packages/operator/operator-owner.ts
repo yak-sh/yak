@@ -193,6 +193,7 @@ let BEARING = [
   ...MADE,
   ...HUNG.map(([name]) => name),
   'created',
+  'task_request',
 ]
 // What an entity's part in another's owner is read from.
 let PART = [...NAMING, 'spawned']
@@ -228,11 +229,12 @@ let takenBy = (e: Bundle, at: (eid?: string) => Bundle | undefined) => {
 
 /** Everyone named as an entity's owner: by it, by what it hangs on, and for
  * an item, by the session that took its words, read through `at`; null where
- * something names nobody. */
+ * something names nobody. The request a task cites is shared as the task is. */
 export let owners = (
   e: Bundle,
   at: (eid?: string) => Bundle | undefined,
 ): (string | null)[] => {
+  if (e.task_request) return []
   let session = at(
     ref(e, 'entry', 'session') ?? ref(takenBy(e, at), 'entry', 'session'),
   )

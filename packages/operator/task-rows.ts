@@ -48,10 +48,12 @@ export let taskItem = (row: Bundle, person: string): TaskItem | undefined => {
   }
   if (!row.task) return
   let status = taskPart(row, 'task')?.status
+  // Work an agent has not named yet is told apart by whose it is.
+  let agent = taskWord(taskPart(row, 'relayed')?.agent)
   let needs = filed?.assignee == person && (status == 'open' || status == 'wip')
   return {
     eid,
-    title: title || 'Task',
+    title: title || (agent ? `Unnamed work by ${agent}` : 'Task'),
     kind: 'task',
     state: row.blocked && (status == 'open' || status == 'wip')
       ? 'Blocked'
@@ -62,7 +64,11 @@ export let taskItem = (row: Bundle, person: string): TaskItem | undefined => {
       : status == 'cancelled'
       ? 'Cancelled'
       : 'Open',
-    domains: [filed?.domain, filed?.project].flatMap((v) => taskWord(v) ?? []),
+    domains: [
+      filed?.domain,
+      taskPart(row, 'session_change')?.target,
+      filed?.project,
+    ].flatMap((v) => taskWord(v) ?? []),
     needs,
   }
 }
