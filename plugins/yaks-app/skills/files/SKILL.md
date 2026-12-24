@@ -716,8 +716,9 @@ receipt delivery status, and `app_restore` restores an app that was deleted.
 Give the app one square image beside `index.html`, such as `icon.svg`,
 `icon.png`, `icon.jpg` or `icon.webp`. yaks.app serves a favicon, a 180×180
 Apple touch icon, and 192×192 and 512×512 PNG manifest icons, including a padded
-maskable icon, from that image. The links and images are available without
-sign-in. The app uses the yaks.app mark until it has an icon.
+maskable icon, from that image. For a private app, only readers can access its
+artwork. Signed-out visitors receive generic install icons. The app uses the
+yaks.app mark until it has an icon.
 
 Use `app_files` with `op: 'fetch'` to save a picture from a URL. When writing an
 SVG, give it the SVG namespace and a viewBox, and draw any lettering as paths so
