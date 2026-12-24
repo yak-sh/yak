@@ -876,9 +876,17 @@ equal(heard.includes('id: 2'), true)
 
 `mark` names the release: a session resuming on another hears that all three
 lists moved. `Remote.roster` answers the line an `Options.roster` callback
-passes on, and `Remote.said` forgets it once a result has carried it. The host
-settles who is asking before any of this; a session ID only picks a stream
-within that person's log.
+passes on, and `Remote.said` forgets it once a result has carried it. When the
+tool names changed since the client listed them, `roster` also sends
+`notifications/tools/list_changed` down the client's open stream, once for each
+list. With `init` it records the list a client just fetched. A client is known
+by its session ID, or by its `agent` name when it sends none, as clients of
+revision `2026-07-28` do. The host settles who is asking before any of this; a
+session ID only picks a stream within that person's log.
+
+A client of that revision holds `subscriptions/listen` instead of a `GET`.
+`Log.follow` hears a client's notifications for a stream held elsewhere, and the
+HTTP handler's `news` option publishes them on it.
 
 ## The `person_said` argument
 

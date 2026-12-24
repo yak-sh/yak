@@ -338,10 +338,12 @@ Schema.
 A deploy does not change any caller's tool list, and neither does joining a
 space or trashing an app. Only a platform release changes the tool list, and
 then an MCP client that has already listed the tools is told to list them again
-(`notifications/tools/list_changed`, and a line on its next reply, which names
-the new tools and says to call them through `command`). A deploy can change the
-view pages that commands' answers are rendered in; those are MCP resources, and
-`notifications/resources/list_changed` announces the change.
+(`notifications/tools/list_changed` on the `subscriptions/listen` or `GET`
+stream it holds open, and a line on its next reply, which names the new tools
+and says to call them through `command`). A client that holds no stream has only
+that line. A deploy can change the view pages that commands' answers are
+rendered in; those are MCP resources, and `notifications/resources/list_changed`
+announces the change.
 
 ## Entry keys
 

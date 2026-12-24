@@ -965,6 +965,56 @@ test('a modern request without its standard headers is answered from its body', 
   assertEquals(reported, [broke])
 })
 
+test('a listen stream publishes the host’s news the client asked for, until it hangs up', async () => {
+  let publish: (method: string) => void = () => {}
+  let stopped = 0
+  let door = mcp({
+    graph: shopGraph(),
+    authenticate: () => ada,
+    news: (to) => {
+      publish = to
+      return () => stopped++
+    },
+  })
+  let response = await door(
+    new Request('http://shop.test/mcp', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 7,
+        method: 'subscriptions/listen',
+        params: {
+          notifications: { toolsListChanged: true },
+          _meta: {
+            'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+            'io.modelcontextprotocol/clientCapabilities': {},
+          },
+        },
+      }),
+    }),
+  )
+  let reader = response.body!.getReader()
+  let read = async () => {
+    let text = new TextDecoder().decode((await reader.read()).value)
+    return JSON.parse(text.split('data: ')[1])
+  }
+  assertEquals(
+    (await read()).method,
+    'notifications/subscriptions/acknowledged',
+  )
+  publish('notifications/resources/list_changed')
+  publish('notifications/tools/list_changed')
+  assertEquals(await read(), {
+    jsonrpc: '2.0',
+    method: 'notifications/tools/list_changed',
+    params: { _meta: { 'io.modelcontextprotocol/subscriptionId': 7 } },
+  })
+  await reader.cancel()
+  assertEquals(stopped, 1)
+  publish('notifications/tools/list_changed')
+})
+
 test('a modern resource read is answered in JSON, refused in its own words, and ends when the client cancels', async () => {
   let { Client, StreamableHTTPClientTransport } = await import(
     '@modelcontextprotocol/client'

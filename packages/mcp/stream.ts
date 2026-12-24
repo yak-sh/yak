@@ -40,12 +40,19 @@ export type Roster = { version: string; names: string[] }
 
 /** What one call asks of its session: the roster the server lists now, and
  * the agent calling ('' or absent for one that named none). `init` records the
- * list a client just cached and compares nothing. */
+ * list a client just cached, as it connected or listed its tools again, and
+ * compares nothing. */
 export type Asked = Roster & { session: string; init?: boolean; agent?: string }
 
 /** The line one result would carry, and the notices and replies in it, which
  * the result that carried them hands back ({@link Log.said}). */
-export type Heard = { line?: string; notices?: string[]; replies?: string[] }
+export type Heard = {
+  line?: string
+  notices?: string[]
+  replies?: string[]
+  /** the tools moved since this client listed them */
+  moved?: boolean
+}
 
 /** What a result carried. */
 export type Said = Asked & { notices?: string[]; replies?: string[] }
@@ -170,6 +177,17 @@ let newest = <T>(all: Record<string, T>, key: string, value: T) => {
 
 type Held = { session: string; send: (frame: string) => void; end: () => void }
 
+// A list a client cached, and the version its streams were last told of.
+type Listed = Roster & { told?: string }
+
+let TOOLS = 'notifications/tools/list_changed'
+
+/** Whose list a call is compared with: its session's, or, for a client that
+ * names none (every one since revision 2026-07-28), its agent's. */
+export let holder = (
+  { session, agent }: { session: string; agent?: string },
+): string => session || (agent ? `agent:${agent}` : '')
+
 /** How a {@link log} is built. */
 export type LogOptions = {
   /** where it is kept */
@@ -192,8 +210,13 @@ export type Log = {
   /** Keep a notification and send it to each open session once. Answers its
    * event id. */
   tell(news: News, key?: string): Promise<number>
-  /** The line this session's next result would carry. Asking forgets nothing. */
+  /** The line this session's next result would carry. Asking forgets nothing.
+   * The client's open streams, and those that {@link Log.follow} it, are also
+   * sent `tools/list_changed`, once for each list its tools moved to. */
   roster(asked: Asked): Promise<Heard>
+  /** Hear the method of each notification meant for one client, by its
+   * {@link holder}: for a stream held elsewhere. Answers what stops it. */
+  follow(who: string, hear: (method: string) => void): () => void
   /** A result carried it: forget what it said. */
   said(said: Said): Promise<void>
   /** Hold a line for one agent's next result. */
@@ -212,6 +235,7 @@ export type Log = {
 export let log = ({ keys, mark, how, clock = system }: LogOptions): Log => {
   // Only the open streams, oldest first, are lost with the process.
   let streams = new Set<Held>()
+  let followers = new Set<{ who: string; hear: (method: string) => void }>()
   let kept: Kept | undefined
   let cool: (() => void) | undefined
   let lock = locks()
@@ -219,7 +243,7 @@ export let log = ({ keys, mark, how, clock = system }: LogOptions): Log => {
   let read = async () =>
     kept ??= await keys.get<Kept>('news') ?? { seq: 0, lines: [] }
   let listed = async () =>
-    await keys.get<Record<string, Roster>>('listed') ?? {}
+    await keys.get<Record<string, Listed>>('listed') ?? {}
   let pending = async () => await keys.get<string[]>('pending') ?? []
   let replies = async () => await keys.get<Reply[]>('replies') ?? []
 
@@ -321,6 +345,7 @@ export let log = ({ keys, mark, how, clock = system }: LogOptions): Log => {
           sent.add(held.session)
           held.send(next.lines.at(-1)!.frame)
         }
+        for (let { hear } of followers) hear(news.method)
         return id
       })
     },
@@ -329,15 +354,35 @@ export let log = ({ keys, mark, how, clock = system }: LogOptions): Log => {
       let { session, version, names, init } = asked
       // A session not recorded either just listed or names no session, and is
       // recorded silently. So is a release that moved the version alone.
-      let line = await lock('listed', async () => {
+      let who = holder(asked)
+      let { line, tell } = await lock('listed', async () => {
         let all = await listed()
-        let was = all[session]
-        let moved = was && !init ? stale(was, asked, how) : undefined
-        if (init || !moved && was?.version != version) {
-          await keys.put('listed', newest(all, session, { version, names }))
+        let was = all[who]
+        let line = was && stale(was, asked, how)
+        // Told only once somebody hears: a stream between two connections is
+        // told by the call after it is back.
+        let tell = !!line && was.told != version &&
+          ([...streams].some((held) => held.session == session) ||
+            [...followers].some((each) => each.who == who))
+        if (line ? init || tell : was?.version != version) {
+          let next = line && !init
+            ? { ...was, told: version }
+            : { version, names }
+          await keys.put('listed', newest(all, who, next))
         }
-        return moved
+        return { line, tell }
       })
+      // A client listing again tells the others that share its name. The
+      // stream is its session's newest, as `tell` has it, and hears it with no
+      // id, so no cursor moves. Streams naming no session cannot be told
+      // apart, so each hears.
+      if (tell) {
+        let open = [...streams].filter((held) => held.session == session)
+        for (let held of session ? open.slice(-1) : open) {
+          held.send(frame({ method: TOOLS }))
+        }
+        for (let each of followers) if (each.who == who) each.hear(TOOLS)
+      }
       if (init) return {}
       let notices = await pending()
       let mine = owed(await replies(), asked.agent ?? '')
@@ -348,8 +393,15 @@ export let log = ({ keys, mark, how, clock = system }: LogOptions): Log => {
           line: said,
           ...notices.length ? { notices } : {},
           ...mine.length ? { replies: mine.map((r) => r.id) } : {},
+          ...line ? { moved: true } : {},
         }
         : {}
+    },
+
+    follow: (who, hear) => {
+      let mine = { who, hear }
+      followers.add(mine)
+      return () => void followers.delete(mine)
     },
 
     said: async ({ session, version, names, agent, notices, replies }) => {
@@ -363,8 +415,9 @@ export let log = ({ keys, mark, how, clock = system }: LogOptions): Log => {
       if (replies?.length) await self.pay(agent ?? '', replies)
       await lock('listed', async () => {
         let all = await listed()
-        if (all[session]?.version == version) return
-        await keys.put('listed', newest(all, session, { version, names }))
+        let who = holder({ session, agent })
+        if (all[who]?.version == version) return
+        await keys.put('listed', newest(all, who, { version, names }))
       })
     },
 

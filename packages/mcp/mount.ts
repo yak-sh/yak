@@ -91,6 +91,10 @@ export type MountOptions = Omit<Options, 'actor' | 'only' | 'command'> & {
    * the way it arrived says so (@yaks/api `Told`): a tunnel's caller is told
    * the text of the persona it writes as. Asked only for `initialize`. */
   told?: Told
+  /** Follow what a `subscriptions/listen` stream is to hear: `publish` sends
+   * one `list_changed` notification, by its method, to a client that asked for
+   * it. Answers what stops it, called as the stream ends. */
+  news?: (publish: (method: string) => void) => () => void
   /** Legacy one-shot call timeout in ms; modern exchanges use client cancellation. */
   timeout?: number
   /** The clock the handler keeps time by: the legacy `timeout`, and its
@@ -484,12 +488,18 @@ let isJson = (type: string | null) =>
 //
 // The one modern request answered with a stream: the subscription
 // acknowledged, then held open with a comment every 15 seconds until the
-// caller hangs up. What it may hear is what the server says it announces;
-// nothing is published on it here, since a host with news has a stream of
-// its own (the yaks.app kernel's GET /mcp).
+// caller hangs up. What it may hear is what the server says it announces, and
+// what it does hear is what the host has to tell (`MountOptions.news`).
 
 let KEEPALIVE = 15_000
 let LIMIT = 1024
+
+// The filter's word for each notification a host may publish.
+let ANNOUNCED: Record<string, string> = {
+  'notifications/tools/list_changed': 'toolsListChanged',
+  'notifications/prompts/list_changed': 'promptsListChanged',
+  'notifications/resources/list_changed': 'resourcesListChanged',
+}
 
 let honored = (
   asked: Record<string, unknown>,
@@ -544,6 +554,7 @@ let listening = (open: Set<() => void>) =>
   signal: AbortSignal,
   caps: Record<string, unknown>,
   info: unknown,
+  news?: (publish: (method: string) => void) => () => void,
 ): Response => {
   let id = message.id
   let say = (code: number, text: string) =>
@@ -585,9 +596,11 @@ let listening = (open: Set<() => void>) =>
         KEEPALIVE,
       )
       let ended = false
+      let unfollow = () => {}
       stop = () => {
         if (ended) return
         ended = true
+        unfollow()
         clearInterval(beat)
         open.delete(stop)
         signal.removeEventListener('abort', stop)
@@ -596,8 +609,16 @@ let listening = (open: Set<() => void>) =>
         } catch { /* already closed */ }
       }
       open.add(stop)
-      if (signal.aborted) stop()
-      else signal.addEventListener('abort', stop, { once: true })
+      if (signal.aborted) return stop()
+      signal.addEventListener('abort', stop, { once: true })
+      unfollow = news?.((method) => {
+        if (ended || !notifications[ANNOUNCED[method]]) return
+        out.enqueue(frame({
+          jsonrpc: '2.0',
+          method,
+          params: { _meta: { [SUBSCRIPTION]: id } },
+        }))
+      }) ?? unfollow
     },
     cancel: () => stop(),
   })
@@ -787,7 +808,13 @@ export let mcp = (opts: MountOptions): Mount => {
     }
     if (!asking) return new Response(null, { status: 202 })
     if (asking.method == 'subscriptions/listen') {
-      return listen(asking, request.signal, mcp.capabilities(), mcp.info)
+      return listen(
+        asking,
+        request.signal,
+        mcp.capabilities(),
+        mcp.info,
+        opts.news,
+      )
     }
     let { reply, early } = await mcp.answer(asking, 'modern', request.signal)
     let code = (reply.error as { code?: number } | undefined)?.code

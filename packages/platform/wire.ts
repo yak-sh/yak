@@ -16,6 +16,7 @@ import {
   ACTIVITY_LINE,
   ACTIVITY_WS,
 } from './connected-activity.ts'
+import { newsIn } from './connector-news.ts'
 import { activityWire } from './connected-activity-wire.ts'
 import { type Attempt, refusalWire } from './refusal-loop.ts'
 import { VERSION } from './running.ts'
@@ -69,6 +70,8 @@ export class Wire extends Durable {
         subs: watched({
           watch: (line, sink) => {
             if (line == ACTIVITY_LINE) return this.activity.watch(sink)
+            let news = newsIn(this.log, line, sink)
+            if (news) return news
             sink({ bundles: [], reset: true })
             return () => {}
           },

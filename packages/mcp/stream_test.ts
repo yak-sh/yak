@@ -2,7 +2,7 @@
 // through its door. A second log over the same storage is the process or
 // object that replaced the first.
 import { clock, equal, test, throws } from '@yaks/testing'
-import { type Keys, log, remote, resumable } from './stream.ts'
+import { holder, type Keys, log, remote, resumable } from './stream.ts'
 
 let storage = (seed: Record<string, unknown> = {}): Keys => {
   let held = new Map(Object.entries(seed))
@@ -124,11 +124,70 @@ test('a session is told which tools moved until a result carries it', async () =
   let moved = listed(['about', 'mail_send'])
   let { line } = await far.roster(moved)
   equal(line?.includes('new: mail_send; gone: vocab'), true)
-  equal(await far.roster(moved), { line })
+  equal(await far.roster(moved), { line, moved: true })
   await far.said(moved)
   equal(await far.roster(moved), {})
   equal(await far.roster({ ...moved, version: 'later' }), {})
   equal(await far.roster({ ...moved, session: 'unseen' }), {})
+})
+
+test('a stream open across a change of tools hears it once, until it lists again', async () => {
+  let k = started()
+  let ask = (session: string, version: string, names: string[]) => ({
+    session,
+    version,
+    names,
+  })
+  let old = ['about'], now = ['about', 'mail_send'], last = ['about', 'search']
+  for (let s of ['a', 'b']) {
+    await k.far.roster({ ...ask(s, '1', old), init: true })
+  }
+  let mine = await ear(k, 'a'), other = await ear(k, 'b')
+  await k.far.roster(ask('a', 'names stood still', old))
+  equal(!!(await k.far.roster(ask('a', '2', now))).line, true)
+  equal(!!(await k.far.roster(ask('a', '2', now))).line, true)
+  await k.far.tell({ method: 'news' })
+  equal(await mine.read(), lists[0])
+  equal(await mine.read(), sent('news', 1), 'told once')
+  equal(await other.read(), sent('news', 1), 'and nobody else was')
+  await k.far.roster({ ...ask('a', '2', now), init: true })
+  equal(await k.far.roster(ask('a', '2', now)), {}, 'it listed again')
+  await k.far.roster(ask('a', '3', last))
+  equal(await mine.read(), lists[0], 'the next change is news')
+  k.own.close()
+})
+
+test('a client with no session is known by its agent, and followed by name', async () => {
+  let k = started()
+  let ask = (agent: string, version: string, names: string[]) => ({
+    session: '',
+    agent,
+    version,
+    names,
+  })
+  let old = ['about'], now = ['about', 'mail_send']
+  for (let agent of ['claude', 'cursor']) {
+    await k.far.roster({ ...ask(agent, '1', old), init: true })
+  }
+  // Nobody hears yet, so the news waits for a call made once somebody does.
+  equal((await k.far.roster(ask('claude', '2', now))).moved, true)
+  let heard: string[] = []
+  let stop = k.own.follow(
+    holder(ask('claude', '', [])),
+    (method) => heard.push(method),
+  )
+  await k.far.roster(ask('cursor', '2', now))
+  equal(heard, [], 'another agent’s news')
+  await k.far.roster(ask('claude', '2', now))
+  await k.far.roster(ask('claude', '2', now))
+  equal(heard, ['notifications/tools/list_changed'])
+  await k.far.tell({ method: 'news' })
+  equal(heard.at(-1), 'news')
+  await k.far.roster({ ...ask('claude', '2', now), init: true })
+  equal(await k.far.roster(ask('claude', '2', now)), {})
+  stop()
+  await k.far.tell({ method: 'later' })
+  equal(heard.length, 2)
 })
 
 test('news of a new tool says how to call it before it is listed', async () => {

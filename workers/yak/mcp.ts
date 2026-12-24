@@ -25,7 +25,10 @@ import { copyOf } from '@yaks/platform/directory-copy'
 // nothing between calls except a stream a client is holding open: `GET /mcp`
 // is that stream (stream.ts), and what is sent down it is
 // `notifications/resources/list_changed` when the pages an app's commands draw
-// in move (T-33004), and the three lists when the platform is released.
+// in move (T-33004), the three lists when it resumes on another release, and
+// the tool list when a call finds it is not the one the client cached. A client
+// of revision 2026-07-28 holds `subscriptions/listen` instead, and hears the
+// same down that (@yaks/platform/connector-news).
 //
 // The protocol is the package's (T-33812). @yaks/mcp implements all of it —
 // initialize, ping, tools, resources, prompts — over the graph and the
@@ -127,7 +130,11 @@ import {
   repeatedRefusal,
   rostered,
   said,
+  wireOf,
 } from './stream.ts'
+import { doorOf } from '@yaks/durable-object/door'
+import { newsOf } from '@yaks/platform/connector-news'
+import { UNNAMED } from '@yaks/platform/instrument'
 import { type Clock, clock, timed } from '@yaks/workerd/timing'
 import { background, caught, failing } from '@yaks/workerd/defects'
 import { admitted, hearing } from './refusals.ts'
@@ -346,6 +353,21 @@ let serving = async (
           ...observation ? { activity: observation.start(invocation) } : {},
         }, c),
       awaitNotice: true,
+      news: ctx.env.WIRE && ((publish) => {
+        let ask = wireOf(ctx.env, ctx.person!)
+        return newsOf({
+          wire: doorOf((req) => ask(() => req)),
+          asked: {
+            session,
+            ...listed,
+            agent: ctx.knockRecipient ?? ctx.who?.agent ?? '',
+          },
+          rostered: (asked) => rostered(ctx.env, ctx.person!, asked),
+          // A credential for one space hears nothing of the account's others.
+        }, (method) => {
+          if (!ctx.who?.space || method.includes('/tools/')) publish(method)
+        })
+      }),
       // A call asking `timing: true` is told this request's Server-Timing
       // as it stands when the tool answers (@yaks/mcp `Options.timing`).
       timing: () => c.header(),
@@ -725,15 +747,26 @@ let served = async (
   )
   if (rpc.method == 'tools/call' && auth.person) scheduleUse(env, auth.person)
   if (env.OUTLAST) out.headers.set(DEPLOY_RECEIPTS, '1')
-  if (rpc.method != 'initialize') return out
+  let hello = rpc.method == 'initialize'
+  // A list asked for by nobody in particular is not recorded: it would call
+  // every other nameless client's list current.
+  let known = session || knockRecipient || agent && agent != UNNAMED
+  if (!hello && !(rpc.method == 'tools/list' && known)) return out
   // The list this client is about to cache, remembered for the session it is
-  // caching it under: every later reply is compared against this. Nothing
+  // caching it under: every later reply is compared against this, so a client
+  // that listed again on hearing its tools moved is told no more. Nothing
   // here waits for it — a call that overtakes it finds the session unrecorded,
   // which the Wire records silently against the same list.
   background(
-    rostered(env, auth.person, { session, ...built.listed, init: true })
+    rostered(env, auth.person, {
+      session,
+      agent: knockRecipient ?? agent ?? '',
+      ...built.listed,
+      init: true,
+    })
       .then(() => {}, (e) => caught(e, { request: 'POST /mcp roster' })),
   )
+  if (!hello) return out
   let named = new Response(out.body, out)
   named.headers.set('mcp-session-id', session)
   return named
