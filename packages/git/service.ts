@@ -68,6 +68,15 @@ let rooted = (common: string, roots: string[]): Promise<string[]> =>
     return io.realPath(path).catch(() => path)
   }))
 
+/// from(['a', 'b', 'c'], 0) -> ['a', 'b', 'c']
+/// from(['a', 'b', 'c'], 0.5) -> ['b', 'c', 'a']
+/// from([], 0.5) -> []
+/** The whole list, starting `at` this fraction of the way through it. */
+export let from = <T>(list: T[], at: number): T[] => {
+  let i = Math.floor(at * list.length)
+  return [...list.slice(i), ...list.slice(0, i)]
+}
+
 let there = (path: string) => io.stat(path).then(() => true, () => false)
 
 /** Take back every idle worktree of the repository at `common` that holds
@@ -91,7 +100,10 @@ export let collect = async (
   await reconcile(g, common, repository)
   let own = await rooted(common, roots)
   let kept: Record<string, Held | Error> = {}
-  for (let path of await linked(common)) {
+  // A worker is replaced more often than a pass over many checkouts takes, and
+  // each pass begins anew. Begun at a random one, passes cut short still reach
+  // them all between them (T-5390).
+  for (let path of from(await linked(common), Math.random())) {
     if (signal?.aborted) break
     let quiet = await idleFor(path, now)
     if (quiet < idle) continue
