@@ -16,7 +16,6 @@ import { seenBy } from '@yaks/operator/operator-access'
 import { pageTasks } from '@yaks/operator/operator-tasks'
 import { working } from '@yaks/operator/operator-work'
 import { conversationTask } from '@yaks/operator/task-rows'
-import { taskTextBackfill } from '@yaks/operator/operator-task-text'
 import { handedOf, registeredMachines } from '@yaks/spawn/machines'
 import { MEMORY_OWNERS } from '@yaks/operator/operator-memory'
 import { OWNERS } from '@yaks/operator/operator-owner'
@@ -79,33 +78,6 @@ test('Tasks leaves conversation anchors in their chats and keeps shared work', a
   equal(await read(person, repair), null)
   equal(await read(other, anchor), null)
   equal(!!await read(person, anchor), true)
-})
-
-test('existing task paragraphs move into the body with all their details', async () => {
-  let { g } = operatorMemory()
-  let mark = new Map<string, string>()
-  let [first, second] = [crypto.randomUUID(), crypto.randomUUID()]
-  let long = 'Print the recipes. ' + 'Use one sheet. '.repeat(20).trimEnd()
-  let details = 'The paper is in the office.'
-  await g.apply([
-    { entity: { eid: first }, task: {}, doc: { title: long } },
-    { entity: { eid: second }, task: {}, doc: { title: long, body: details } },
-  ])
-  let pass = () =>
-    taskTextBackfill({
-      g,
-      marks: {
-        get: (key) => mark.get(key),
-        set: (key, value) => {
-          mark.set(key, value)
-        },
-      },
-    })
-  equal(await pass(), false)
-  let [a, b] = await g.get([first, second])
-  equal(a.doc, { title: 'Print the recipes.', body: long })
-  equal(b.doc, { title: 'Print the recipes.', body: long + '\n\n' + details })
-  equal(await pass(), false)
 })
 
 let [task] = await work('task_new', { title: 'Order the hymnals' })

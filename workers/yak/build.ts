@@ -1505,12 +1505,6 @@ export class Builder extends Durable {
               giving(operator, this.#env),
             )
           },
-          taskText: async () => {
-            let { taskTextBackfill } = await import(
-              '@yaks/operator/operator-task-text'
-            )
-            return backfill(taskTextBackfill(store))
-          },
           // Each person's share of what the Operator spent before spends
           // named a person (spend-move.ts).
           spentPeople: async () => {

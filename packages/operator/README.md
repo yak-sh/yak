@@ -77,16 +77,15 @@ Each name below is an export of `@yaks/operator`.
   `operator-replies`, `operator-safety`, `operator-odd`, `operator-route`,
   `operator-rooms`, `operator-escalate`, `operator-sent`, `operator-settle`,
   `operator-wait`, `operator-watches`, `operator-given`, `operator-tasks`,
-  `operator-work`, `operator-task-text`, `operator-update-title`,
-  `operator-file-marks`, `operator-machine`, `operator-machine-helper`,
-  `operator-answering`, `operator-listening`, `operator-models`,
-  `operator-offering`, `operator-reads`, `operator-telling`, `operator-receive`,
-  `operator-trust`, `operator-acting`, `operator-chat-fork`,
-  `operator-chat-close`, `operator-chat-move`, `operator-helpers`,
-  `operator-skills`, `operator-skill-copy`, `operator-decisions`,
-  `operator-alerts`, `operator-push`, `operator-schedule-move`,
-  `operator-escalation-move`. The shared build queue is
-  `@yaks/platform/build-queue`.
+  `operator-work`, `operator-update-title`, `operator-file-marks`,
+  `operator-machine`, `operator-machine-helper`, `operator-answering`,
+  `operator-listening`, `operator-models`, `operator-offering`,
+  `operator-reads`, `operator-telling`, `operator-receive`, `operator-trust`,
+  `operator-acting`, `operator-chat-fork`, `operator-chat-close`,
+  `operator-chat-move`, `operator-helpers`, `operator-skills`,
+  `operator-skill-copy`, `operator-decisions`, `operator-alerts`,
+  `operator-push`, `operator-schedule-move`, `operator-escalation-move`. The
+  shared build queue is `@yaks/platform/build-queue`.
 
 ## Operator screen tools
 
