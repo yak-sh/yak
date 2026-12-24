@@ -56,12 +56,7 @@ export {
   trashAdvice,
   walkTo,
 } from '@yaks/platform/platform-helpers'
-import {
-  type HostStage,
-  newcomerIs,
-  type Rec,
-  type Row,
-} from '@yaks/platform/directory-row'
+import { newcomerIs, type Row } from '@yaks/platform/directory-row'
 import {
   addresses,
   META_STORE,
@@ -84,11 +79,7 @@ import {
   spaceOf,
   trashedOf,
 } from '@yaks/platform/directory-space'
-export {
-  type HostStage,
-  newcomerIs,
-  type Row,
-} from '@yaks/platform/directory-row'
+export { newcomerIs, type Row } from '@yaks/platform/directory-row'
 export {
   addresses,
   handle,
@@ -131,7 +122,6 @@ import type {
   App,
   AppInfo,
   Gallery,
-  MailDomain,
   Offer,
   Panes,
   Reach,
@@ -190,7 +180,6 @@ import { type Restored, trashSearch } from '@yaks/platform/trash-wire'
 import {
   FREE_BUDGET_QUERY,
   freeBudgetOf,
-  type Unmeasured,
   unmeasuredBy,
   unmeasuredRows,
 } from '@yaks/platform/budget'
@@ -212,7 +201,7 @@ import { priceOf } from '@yaks/platform/price'
 import { token } from '@yaks/graph/sha256'
 import type { Release, Uses } from '@yaks/platform/dashboard'
 import type { Host as HostEnv } from '@yaks/platform/host'
-import { type Upstream, upstreamOf } from '@yaks/platform/upstream'
+import { upstreamOf } from '@yaks/platform/upstream'
 import type { Bundle } from '@yaks/graph'
 import {
   type Catalog,

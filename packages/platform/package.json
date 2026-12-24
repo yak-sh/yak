@@ -554,7 +554,8 @@
     "./space-selling-tools": "./space-selling-tools.ts",
     "./store-waking": "./store-waking.ts",
     "./vocab/mcp-retirement.vocab.json": "./vocab/mcp-retirement.vocab.json",
-    "./route-memory": "./route-memory.ts"
+    "./route-memory": "./route-memory.ts",
+    "./running": "./running.ts"
   },
   "yaksMoved": {
     "./operator-chat": "@yaks/operator/operator-chat"

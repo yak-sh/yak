@@ -3,7 +3,7 @@ import type { Id } from './listing.ts'
 // The directory operations a host lends to platform tools and routes.
 import type { Bundle } from '@yaks/graph'
 import type { Trash, TrashPage } from '@yaks/graph/trash'
-import type { Asked, Built, Line } from '@yaks/query'
+import type { Asked, Built } from '@yaks/query'
 import type { Row as WhereaboutsRow } from '@yaks/notify/whereabouts'
 import type { Alerting } from '@yaks/notify/alerts'
 import type { Gone, Target } from '@yaks/push'
@@ -282,7 +282,7 @@ export type Directory = {
   hasPerson: (eid: string) => Promise<boolean>
   stamp: (mutation: {
     entities: Bundle[]
-  }, headers?: {}) => Promise<Bundle[]>
+  }, headers?: Record<string, string>) => Promise<Bundle[]>
   space: (slug: string) => Promise<Space | null>
   platform: () => Promise<Space | null>
   freeBudget: () => Promise<number | null>
@@ -569,9 +569,13 @@ export type Directory = {
     space: string,
     stars: number,
     why: string | undefined,
-    headers?: {},
+    headers?: Record<string, string>,
   ) => Promise<Bundle[]>
-  install: (of: string, space: string, headers?: {}) => Promise<Bundle[]>
+  install: (
+    of: string,
+    space: string,
+    headers?: Record<string, string>,
+  ) => Promise<Bundle[]>
   offers: () => Promise<OnOffer[]>
   galleryListings: () => Promise<Listings>
   offer: (eid: string) => Promise<OnOffer | null>
