@@ -14,11 +14,16 @@ test('search finds people by name, related person and hosted account', async () 
     ],
   }, ['graph'])
   try {
-    let owner = mint(), sibling = mint(), friend = mint()
+    let owner = mint(), sibling = mint(), friend = mint(), accented = mint()
     await host.graph.apply([
       { entity: { eid: owner }, person: {}, doc: { title: 'Cameron' } },
       { entity: { eid: sibling }, person: {}, doc: { title: 'Avery Rao' } },
       { entity: { eid: friend }, person: {}, doc: { title: 'Alex Diaz' } },
+      { entity: { eid: accented }, person: {}, doc: { title: 'Élodie Roy' } },
+      {
+        entity: { eid: mint() },
+        doc: { title: 'élodie', body: 'élodie élodie' },
+      },
       {
         entity: { eid: '$sibling' },
         edge: { from: sibling, to: owner },
@@ -55,6 +60,8 @@ test('search finds people by name, related person and hosted account', async () 
     for (
       let words of [
         'Avery',
+        'avery',
+        'AVERY RAO',
         'Avery Rao',
         "Cameron's sister",
         'Avery sister',
@@ -65,6 +72,8 @@ test('search finds people by name, related person and hosted account', async () 
     ) {
       equal(await first(words), sibling)
     }
+    equal(await first('Élodie'), accented)
+    equal(await first('élodie'), accented)
     equal(await first('Avery’s friend'), friend)
     equal(await first('Avery’s friend yaks.app space') == friend, false)
     await host.graph.apply([{ entity: { eid: sibling }, quarantined: {} }])

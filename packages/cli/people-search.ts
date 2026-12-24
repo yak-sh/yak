@@ -3,12 +3,13 @@ import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import {
   absent,
   and,
+  contains,
   eq,
   fields,
   limit,
   list,
+  or,
   present,
-  text,
 } from '@yaks/query'
 
 type Directory = Pick<Graph, 'vocab' | 'read' | 'get'>
@@ -23,6 +24,9 @@ let named = (title: string, words: string) =>
   same(title, words) ||
   title.toLowerCase().startsWith(`${words.toLowerCase()} `)
 
+// People and accounts are few and their names short, so a name is tested where
+// it stands. Asked of the word index, `who owns the domain` ranked every text
+// holding those words to find no person, 0.9 s where this takes 7 ms.
 let people = async (
   graph: Directory,
   words: string,
@@ -31,7 +35,7 @@ let people = async (
 ) =>
   (await graph.read(and(
     present('person'),
-    text(words),
+    contains('doc.title', words),
     fields('doc.title'),
     limit(n),
     ...hidden.map(absent),
@@ -87,7 +91,10 @@ let accounts = async (
   if (!graph.vocab.comp('yaks_account')) return []
   let rows = await graph.read(and(
     present('yaks_account'),
-    text(words),
+    or(
+      contains('yaks_account.name', words),
+      contains('yaks_account.handle', words),
+    ),
     fields('yaks_account'),
     limit(n),
     ...hidden.map(absent),
