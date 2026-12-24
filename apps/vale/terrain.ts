@@ -1318,8 +1318,10 @@ export let forget = (v: Vale): void => {
 }
 
 /** The names of the roads and streets that chunks (ci, ck) to (cj, cl) may
- * read as they are grown and drawn. Props are sown at the usual voxel size, so
- * its streets are read too. */
+ * read as they are grown and drawn, with the props two chunks round them that
+ * theirs are spaced from. Props are sown at the usual voxel size, so its
+ * streets are read too. A level this thread has not built yet reads every road
+ * in its cell as it is laid out (`builtOf`). */
 export let waysNear = (
   v: Vale,
   ci: number,
@@ -1327,12 +1329,26 @@ export let waysNear = (
   cj = ci,
   cl = ck,
 ): { road: string[]; street: string[] } => {
-  let m = 2 * CHUNK
+  let m = 3 * CHUNK
   let x0 = ci * CHUNK - m, z0 = ck * CHUNK - m
   let x1 = (cj + 1) * CHUNK + m, z1 = (cl + 1) * CHUNK + m
   let sizes = [...new Set([v.voxel, VOXEL])]
+  let road = new Set(roadNames(x0, z0, x1, z1))
+  // The buildings near a point are found a whole cell at a time (`housing`), so
+  // the levels round that cell are laid out too.
+  let reach = CHUNK + builtBound()
+  let cell = (at: number) => Math.floor(at / SIZE)
+  let first = (at: number) => cell(cell(at) * SIZE - reach)
+  let final = (at: number) => cell((cell(at) + 1) * SIZE + reach)
+  for (let gz = first(z0); gz <= final(z1); gz++) {
+    for (let gx = first(x0); gx <= final(x1); gx++) {
+      if (raised.has(levelAt(gx, gz).id)) continue
+      let x = gx * SIZE, z = gz * SIZE
+      for (let name of roadNames(x, z, x + SIZE, z + SIZE)) road.add(name)
+    }
+  }
   return {
-    road: roadNames(x0, z0, x1, z1),
+    road: [...road],
     street: VILLAGES.filter(({ at: [x, z] }) =>
       x > x0 - EDGE && x < x1 + EDGE && z > z0 - EDGE && z < z1 + EDGE
     ).flatMap(({ level }) => sizes.map((size) => `${size}/${level}`)),

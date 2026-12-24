@@ -151,8 +151,8 @@ let drawLent = async (from: Remote, a: Extract<Ask, { ci: number }>) => {
   ])
   // The models near enough to be spaced from the chunk's own.
   let looks = new Set<string>()
-  for (let i = a.ci - 1; i <= a.ci + 1; i++) {
-    for (let k = a.ck - 1; k <= a.ck + 1; k++) {
+  for (let i = a.ci - 2; i <= a.ci + 2; i++) {
+    for (let k = a.ck - 2; k <= a.ck + 2; k++) {
       for (let p of v.plant(i, k)) {
         looks.add(modelKey(p.kind, p.seed, p.turn, true, v.voxel))
       }

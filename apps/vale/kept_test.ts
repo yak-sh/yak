@@ -12,8 +12,8 @@ import { inMemory, memos, useMemos } from './memos.ts'
 import { chunk } from './chunks.ts'
 import { seedDesigns } from './designs_fixture.ts'
 import { streets } from './streets.ts'
-import { flat, forget, vale, waysNear } from './terrain.ts'
-import { forgetWays, type Road } from './ways.ts'
+import { flat, refreshTerrain, vale, waysNear } from './terrain.ts'
+import type { Road } from './ways.ts'
 import { course } from '@yaks/game'
 
 let page = () => {
@@ -189,16 +189,9 @@ test('a thread borrows what the page worked out and hands back its own', async (
   }
 })
 
-test('a chunk drawn with the roads borrowed for it lays no others', () => {
+test('a new thread lays only roads it asked the page for', () => {
   seedDesigns()
   let was = memos, v = vale(2), own = inMemory(), laid: string[] = []
-  let draw = () => {
-    laid = []
-    forget(v)
-    forgetWays()
-    chunk(v, 60, 40, true)
-    return laid
-  }
   useMemos({
     ...own,
     road: {
@@ -210,13 +203,17 @@ test('a chunk drawn with the roads borrowed for it lays no others', () => {
     },
   })
   try {
-    assertEquals(draw().length > 0, true)
-    let borrowed = new Set(waysNear(v, 60, 40).road)
-    own.road.drop((key) => !borrowed.has(key))
-    assertEquals(draw(), [])
+    for (let [ci, ck] of [[20, 8], [60, 40]]) {
+      // Nothing worked out yet, as in a thread just started.
+      refreshTerrain(undefined, true)
+      laid = []
+      let asked = new Set(waysNear(v, ci, ck).road)
+      chunk(v, ci, ck, true)
+      assertEquals(laid.length > 0, true)
+      assertEquals(laid.filter((key) => !asked.has(key)), [])
+    }
   } finally {
     useMemos(was)
-    forget(v)
-    forgetWays()
+    refreshTerrain(undefined, true)
   }
 })
