@@ -459,6 +459,7 @@ let begin = async (
   eid: string,
   stored: Place | null = null,
   welcome = '',
+  made = false,
 ) => {
   if (starting) return
   starting = true
@@ -468,7 +469,9 @@ let begin = async (
     await net.settle()
     if (stored) g.resume(stored)
     stage.prepare(eid, lookOf(eid), g.sheet())
-    await renderer.compileAsync(w.scene, camera)
+    // The gate has drawn a hero just made here, so their shaders are ready.
+    // Another hero may wear gear it never drew.
+    if (!made) await renderer.compileAsync(w.scene, camera)
     if (preview) w.scene.remove(preview.root)
     preview = null
     playing = true
@@ -501,7 +504,7 @@ let make = (who: Me, back: (() => void) | null) => {
       if (starting) return
       look.name ||= anyName()
       typing = false
-      begin(net.create(look), null, `Welcome to Mossvale, ${look.name}.`)
+      begin(net.create(look), null, `Welcome to Mossvale, ${look.name}.`, true)
     },
     back,
   })
