@@ -207,6 +207,12 @@ a caller may read. The `search` tool merges it with full-text hits.
   every instance of every word in rows of 20k tokens (median). No word is in
   half the rows, so every one moves the order: ranking by the distinctive
   words alone kept 4 of the top 21 (T-134349). Cut elsewhere, not the rank.
+- **Rank first, then ask which rows are live.** Testing every match against the
+  box's 4M tombstones and its quarantine took longer than ranking them. An
+  unscreened CPU sort ranks two rows for each place and tests only those,
+  reading every match when too few are live: `session` went from 1,227 to 516
+  ms of CPU with the same hits (T-33757). Ranking only the newest matches is no
+  substitute: 30,000 of them kept 14 of that word's top 60.
 - **A `.near` read is three reads.** The anchor's vector, the ranking among
   the screen, and the statement over the few owners it named; any of them can
   be the slow one. Time each statement on a `bin/copy-db` copy before choosing.
