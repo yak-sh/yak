@@ -58,6 +58,16 @@ test('a copy lands at its own slug, else its name, numbered', async () => {
   assertEquals(await at(['chores'], 'mine'), 'mine')
 })
 
+test('a numbered copy of the longest name still fits an address', async () => {
+  let name = 'chore-chart'.padEnd(63, 'x')
+  let at = await landing(
+    'chores',
+    name,
+    (s) => Promise.resolve(!['chores', name].includes(s)),
+  )
+  assertEquals(at, `${name.slice(0, 61)}-2`)
+})
+
 test('a copy is pinned to its version, and to its sample where it kept one', () => {
   let now = new Date('2026-11-15T00:00:00Z')
   let at = now.toISOString()

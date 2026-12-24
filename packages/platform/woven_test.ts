@@ -125,6 +125,11 @@ test('a page with no head at all still gets its tags', () => {
   assert(based('/', out).startsWith('<!doctype html><base href="/">'), out)
 })
 
+test('a page naming its own base keeps it, and is given no second one', () => {
+  let own = page('<base href="/elsewhere/">')
+  assertEquals(based('/sisters/', own), own)
+})
+
 test("the app's own theme colour is what the injected meta and the manifest both wear", () => {
   let mine = app('Cookbook', { themeColor: '#1b3a2f', backgroundColor: '#fff' })
   let out = pinned('/cookbook/', page('<title>x</title>'), mine)

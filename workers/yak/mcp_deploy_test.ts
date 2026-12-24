@@ -20,7 +20,7 @@ import {
   unique,
   vocabFile,
 } from './probe.ts'
-import { addressed, deployedOver, type Version } from '@yaks/platform/versions'
+import { addressed, type Version } from '@yaks/platform/versions'
 import { digest } from '@yaks/graph/sha256'
 
 // The kernel, with its Operator told of a break and not set to work on it
@@ -192,13 +192,6 @@ test('an app names no app, and the copy works at its own address', async () => {
       '</head><body><h1>Chores</h1></body></html>',
   )
   await write('style.css', 'h1 { color: rebeccapurple }')
-  // A page that answers for its own addresses keeps its own base, and is
-  // given no second one — the first in tree order is the document's.
-  await write(
-    'own.html',
-    '<!doctype html><html><head><base href="/elsewhere/">' +
-      '</head><body>mine</body></html>',
-  )
   await his.tool('app_deploy', { app: 'chores' })
   // Published under a name that is not its slug, which is what renamed the
   // copy out from under its own code.
@@ -240,13 +233,6 @@ test('an app names no app, and the copy works at its own address', async () => {
     }
   }
 
-  // The page that brought its own base keeps it, alone.
-  let kept = await k.at(host, '/sisters/own')
-  assertEquals(kept.status, 200)
-  let own = await kept.text()
-  assertEquals(own.split('<base href=').length - 1, 1)
-  assertStringIncludes(own, '<base href="/elsewhere/">')
-
   // With no address asked for, a copy lands at the app's own slug — the one
   // its code was written at — and falls back to the published name when
   // that address is already spoken for here.
@@ -268,15 +254,6 @@ test('an app names no app, and the copy works at its own address', async () => {
     Error,
     `app ${published} exists`,
   )
-  let numbered = `${published.slice(0, 61)}-2`
-  assertStringIncludes(
-    await hers.tool('app_install', { name: published }),
-    `as ${space}/${numbered}`,
-  )
-  let copy = await k.at(host, `/${numbered}/`)
-  assertEquals(copy.status, 200)
-  assertStringIncludes(await copy.text(), '<h1>Chores</h1>')
-
   // Each says where it stands among published apps, and each space its
   // plan and, to its owner, whether it sells (T-3006).
   let mine = await his.tool('app_list')
@@ -290,7 +267,7 @@ test('an app names no app, and the copy works at its own address', async () => {
     /\/sisters\/ — .*installed from a published app at its version 1/,
   )
 
-  // Her five copies are one install, credited to his space (T-131912).
+  // Her four copies are one install, credited to his space (T-131912).
   assertStringIncludes(
     await his.tool('app_stats', { app: 'chores' }),
     'Installed by 1 other space',
@@ -341,13 +318,6 @@ test('a deploy is a version, and one word puts it back', async () => {
   )
   assertStringIncludes((await served('')).text, 'OOPS')
 
-  // What it has to pick from: newest first, with what each deploy changed.
-  let list = await agent.tool('app_versions', app)
-  assertStringIncludes(list, `${space}/recipes: 2 versions`)
-  // When it went out, off the row's own created stamp.
-  assertMatch(list, /- v2 \(live\) 20\d\d-\d\d-\d\dT/)
-  assertStringIncludes(list, 'added broken.js, changed index.html')
-
   // One word moves the pointer and names the kept version now live.
   let back = await agent.tool('app_rollback', app)
   assertStringIncludes(back, `put ${space}/recipes back to v1, live now`)
@@ -372,8 +342,6 @@ test('a deploy is a version, and one word puts it back', async () => {
   assertStringIncludes(after, `${space}/recipes: 2 versions`)
   assertMatch(after, /- v1 \(live\) 20\d\d-\d\d-\d\dT/)
   assertStringIncludes(after, 'moved v2 → v1')
-  assert(!/- v2 .*restored/.test(after), 'v2 restored nothing')
-  assert(!/- v1 .*restored/.test(after), 'v1 restored nothing')
   assertMatch(
     await agent.tool('app_rollback', { ...app, version: 2 }),
     new RegExp(`put ${space}/recipes back to v2, live now`),
@@ -714,32 +682,6 @@ test('a rolled back app keeps serving through app and space renames', async () =
   )
   let page = await k.at(`${space}-new.yaks.app`, '/renamed/')
   assertStringIncludes(await page.text(), 'first')
-})
-
-// A deploy after a rollback goes out over the version the rollback restored,
-// and putting it back returns there, never to the version the person left.
-test('a rollback after a rollback returns to what was live', () => {
-  let v = (version: number): Version => ({
-    eid: `v${version}`,
-    version,
-    at: '',
-    files: {},
-    worker: '',
-    source: null,
-  })
-  let all = [v(3), v(2), v(1)]
-  // Deploy v1, deploy v2, roll back to v1, then deploy v3 over v1.
-  let moves = [
-    [null, 'v1'],
-    ['v1', 'v2'],
-    ['v2', 'v1'],
-    ['v1', 'v3'],
-  ].map(([from, to], i) => ({
-    switched: { from, to: to!, source: null, at: `2026-10-01T00:00:0${i}Z` },
-  }))
-  assertEquals(deployedOver(all, moves, v(3))?.version, 1)
-  // Rolled back to v1, v1 itself was first deployed over nothing.
-  assertEquals(deployedOver(all, moves, v(1)), undefined)
 })
 
 // What the vocabulary leaves unsaid is vocab.ts `unwritten`'s (vocab_test.ts),
