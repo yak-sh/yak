@@ -58,7 +58,9 @@ export let directoryIndexMove: IndexMove & { finish: () => Bundle[] } = {
 
 // Every space the index has not counted since it began keeping `holds`: the
 // same untouched-listing seed, so the write tracker counts it from its rows.
-export let directoryHoldsMove: IndexMove = {
+export let directoryHoldsMove: Omit<IndexMove, 'move'> & {
+  move: (row: Bundle) => Bundle[]
+} = {
   mark: 'yak/store/directory-holds/1' as const,
   find: line`.space&!holds&.fields=directory_order.kind`,
   move: (row: Bundle): Bundle[] => [{
