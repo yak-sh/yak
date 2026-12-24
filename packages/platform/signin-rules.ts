@@ -8,7 +8,7 @@ import {
   type NameSource,
   type PersonName,
   personNamePatch,
-} from './named.ts'
+} from './person-naming.ts'
 import type { SessionSeed } from './browser-session-rows.ts'
 import type { Arrived as SignupArrival } from './platform-arrival.ts'
 

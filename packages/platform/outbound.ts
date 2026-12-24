@@ -51,7 +51,7 @@ import type { Who } from './caller.ts'
 import { manageAt } from './routes.ts'
 import { apex } from './host.ts'
 import { appRequest, callerLeft, lagging } from './app-outbound.ts'
-import { running } from './running.ts'
+import { running } from './worker-version.ts'
 import type { Calling } from './door.ts'
 
 // The outside service's own failure, carried past the catch below unchanged.

@@ -1,7 +1,12 @@
 // Names and former addresses accepted by the app and space tools.
 import { refuse, text } from '@yaks/tools/arguments'
-import { folded, RESERVED, TITLE, unspaced } from './directory.ts'
-import { SLUG } from './names.ts'
+import {
+  ADDRESS_RESERVED as RESERVED,
+  folded,
+  SLUG,
+  TITLE,
+  unspaced,
+} from './names.ts'
 
 export let slug = (v: unknown, what: string) => {
   let s = text(v, what)

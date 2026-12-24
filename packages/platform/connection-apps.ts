@@ -23,7 +23,7 @@ import {
   integrationOf,
   pageOf,
 } from './connection-reads.ts'
-import { scriptOf } from './directory.ts'
+import { scriptOf } from './platform-helpers.ts'
 import type { App, Space } from './directory-types.ts'
 import { apex } from './host.ts'
 import { vaulted } from './vault.ts'

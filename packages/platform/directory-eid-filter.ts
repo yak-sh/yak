@@ -8,7 +8,8 @@ import { sha256, token } from '@yaks/graph/sha256'
 export let filterKey = (digest: string) => `eids/${digest}`
 
 /** Small filters travel with their digest in the directory's answer. */
-export type Published = { filter: string; inline?: string }
+export type { Published } from './eid-filter-types.ts'
+import type { Published } from './eid-filter-types.ts'
 // An inline value of "" says the bucket copy was checked and did not fit.
 // It is never used as a filter. Keep both the row and reply sizes bounded.
 export let INLINE = 64 << 10

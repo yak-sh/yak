@@ -13,7 +13,7 @@ import {
   stalledOn,
   STORE_TIMEOUT,
 } from './door.ts'
-import { learn, restarting } from './running.ts'
+import { learn, restarting } from './worker-version.ts'
 import { type Own, replaced, vacating } from '@yaks/durable-object/resets'
 import { bounded, type Report } from '@yaks/durable-object/ceiling'
 import { running } from '@yaks/durable-object/object'

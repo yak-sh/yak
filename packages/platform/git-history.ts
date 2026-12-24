@@ -15,7 +15,7 @@ import {
 import type { Bundle, Eid } from '@yaks/graph/bundle'
 import { token } from '@yaks/graph/sha256'
 import { type Built, line, sub } from '@yaks/query'
-import { directoryPages } from './directory-pages.ts'
+import { directoryPages } from './paged-reads.ts'
 
 let idOf = (value: unknown): string =>
   typeof value == 'string'

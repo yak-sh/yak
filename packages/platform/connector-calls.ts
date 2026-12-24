@@ -14,7 +14,7 @@ import { caught } from '@yaks/workerd/defects'
 import type { Answer } from './app-answer.ts'
 import type { Who } from './caller.ts'
 import type { Directory } from './directory.ts'
-import { META_STORE } from './directory-names.ts'
+import { PLATFORM_STORE as META_STORE } from './names.ts'
 import type { App, Space } from './directory-types.ts'
 import { apex, type Host, hosted } from './host.ts'
 

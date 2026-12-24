@@ -46,7 +46,7 @@ import { minted } from './page-wire.ts'
 import { secretKey } from '@yaks/secrets/signed'
 
 import { network } from '@yaks/workerd/rate'
-import { type NameSource, nameVersion } from './named.ts'
+import { type NameSource, nameVersion } from './person-naming.ts'
 import { type Host, signupAddress } from './host.ts'
 import type { Letter } from './directory-letter.ts'
 import type { SessionSeed } from './browser-session-rows.ts'

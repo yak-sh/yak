@@ -1,34 +1,20 @@
 // Names and address histories shared by the directory's readers and writers.
-import {
-  PLATFORM_SPACE,
-  PLATFORM_STORE,
-  RESERVED as KEPT,
-  ROOT,
-  SLUG,
-} from './names.ts'
+import { PLATFORM_SPACE, SLUG } from './names.ts'
 import type { Row } from './directory-row.ts'
 import type { Space } from './directory-types.ts'
 
-/** The payment provider's route prefix. */
-export let PAYMENT_PREFIX: string = 'stripe'
-
-// The slugs no space or app may take (@yaks/platform/names `RESERVED`), and
-// the payment provider's name beside them: its doors' prefix (config.ts
-// `payments`, payment-doors.ts), so a space by that name would read as the
-// provider.
-export let RESERVED: Set<string> = new Set([PAYMENT_PREFIX, ...KEPT])
-/** Whether no space may be named `slug`: a name no space or app takes, or one
- * the apex serves a page at, where a space's own address would stand
- * (@yaks/platform/names `ROOT`). */
-export let unspaced = (slug: string): boolean =>
-  RESERVED.has(slug) || ROOT.has(slug)
+export {
+  ADDRESS_RESERVED as RESERVED,
+  PAYMENT_PREFIX,
+  unspaced,
+} from './names.ts'
 
 export let META: { space: string; app: string } = {
   space: PLATFORM_SPACE,
   app: 'platform',
 }
 // The directory's immutable app handle (door.ts).
-export let META_STORE: string = PLATFORM_STORE
+export { PLATFORM_STORE as META_STORE } from './names.ts'
 
 /** Every address an app answered at: the slug it wears now, then the ones a
  * rename left behind (`former.slugs`, space-separated). */

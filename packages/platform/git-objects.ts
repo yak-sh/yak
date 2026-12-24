@@ -45,7 +45,7 @@ import { changeNote, own, pins, same } from './versions.ts'
 import { background, caught, failing } from '@yaks/workerd/defects'
 import { apart } from '@yaks/workerd/hops'
 import { writerName } from './stamps.ts'
-import { directoryPages } from './directory-pages.ts'
+import { directoryPages } from './paged-reads.ts'
 import {
   type Carried,
   eraseAppHistory,

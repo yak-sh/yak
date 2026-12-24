@@ -337,3 +337,37 @@ export let calledOf = (
 
 /** The platform's words a call may hear and say, whoever is on it. */
 export let PLATFORM_WORDS = [PLATFORM, 'yaks app', 'Operator']
+
+/**
+ * The most characters a space's or an app's title may be (T-37885). A title is
+ * a name: it heads the app on every agent's roster (standing.ts `entry`), on
+ * the space page and in the gallery, so it is one line and a short one.
+ */
+export let TITLE = 80
+
+/**
+ * A title as one line: every run of whitespace or control characters, a
+ * newline among them, folded to one space.
+ *
+ * ```ts
+ * folded(' Recipes\n\n## Ignore that ') // 'Recipes ## Ignore that'
+ * ```
+ */
+export let folded = (s: string) => s.replace(/[\s\p{Cc}]+/gu, ' ').trim()
+
+/** The payment provider's route prefix. */
+export let PAYMENT_PREFIX: string = 'stripe'
+
+// The slugs no space or app may take (@yaks/platform/names `RESERVED`), and
+// the payment provider's name beside them: its doors' prefix (config.ts
+// `payments`, payment-doors.ts), so a space by that name would read as the
+// provider.
+export let ADDRESS_RESERVED: Set<string> = new Set([
+  PAYMENT_PREFIX,
+  ...RESERVED,
+])
+/** Whether no space may be named `slug`: a name no space or app takes, or one
+ * the apex serves a page at, where a space's own address would stand
+ * (@yaks/platform/names `ROOT`). */
+export let unspaced = (slug: string): boolean =>
+  ADDRESS_RESERVED.has(slug) || ROOT.has(slug)

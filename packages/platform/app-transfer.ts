@@ -7,16 +7,8 @@ import { line } from '@yaks/query'
 import { ceilings } from './plans.ts'
 import { meteredOf, type MeteredRow } from './meter.ts'
 
-export type Offer = {
-  app: string
-  from: string
-  to: string
-  giver: string
-  recipient: string
-  editor: boolean
-}
-
-export type Answer = 'accept' | 'accept-with-editor' | 'decline'
+import type { Answer, Offer } from './transfer-types.ts'
+export type { Answer, Offer } from './transfer-types.ts'
 export type Transfer = Bundle & { app_transfer: Offer }
 export type Request =
   & {

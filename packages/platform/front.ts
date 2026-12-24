@@ -98,7 +98,7 @@ import { dispatchRetryWindow, workerWaits } from './app-worker.ts'
 import { gzipped } from '@yaks/workerd/gzip'
 import { ANSWERS, pageKind } from './interaction.ts'
 import { releaseFile, releaseScript } from '@yaks/web/release-assets'
-import { wakeStore } from './store-wake.ts'
+import { wakeStore } from './store-waking.ts'
 import { visitorLocation } from './visitor-location.ts'
 import type { Namespace } from '@yaks/durable-object/door'
 import {

@@ -21,7 +21,7 @@ import { connectedOutbox } from './connected-outbox.ts'
 import type { Delivery, DeliveryResult } from './connected-work.ts'
 import { activityWire } from './connected-activity-wire.ts'
 import { type Attempt, refusalWire } from './refusal-loop.ts'
-import { VERSION } from './running.ts'
+import { VERSION } from './worker-version.ts'
 
 type Meta = { id?: string; timestamp?: string }
 type Deliver = (

@@ -1,3 +1,12 @@
+import { mailbox, releaseOf, trashAdvice } from './platform-helpers.ts'
+export {
+  mailbox,
+  ranked,
+  releaseOf,
+  scriptOf,
+  trashAdvice,
+  walkTo,
+} from './platform-helpers.ts'
 import {
   type HostStage,
   newcomerIs,
@@ -155,10 +164,9 @@ import {
   writing,
   wrote,
 } from '@yaks/workerd/hops'
-import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
+import { CallError } from '@yaks/tools/errors'
 import { answered, KERNEL, restored, written } from './meta.ts'
 import { background, caught } from '@yaks/workerd/defects'
-import { mailFrom } from './host.ts'
 
 import { firstOf } from './routes.ts'
 import { nameOf } from './named.ts'
@@ -226,17 +234,6 @@ export type SkillOffer = Shared & {
  * keeps its own for its pages and rows, and it ranks ahead of every app born
  * after it came back.
  */
-export let ranked = <T>(
-  items: T[],
-  app = (t: T) => t as Pick<AppInfo, 'untrashed' | 'born'>,
-) => {
-  let since = (t: T) => {
-    let a = app(t)
-    return a.untrashed?.at || a.born || ''
-  }
-  return items.toSorted((a, b) => since(a).localeCompare(since(b)))
-}
-
 // Legacy date arithmetic; only daysLeft remains in old view payloads. No
 // purge consumes these functions. Recovery lasts until the owner's purge.
 export let GRACE = 30 * 24 * 60 * 60_000
@@ -433,11 +430,6 @@ let chain = (all: readonly Built[], by: keyof typeof BY = ''): Built =>
  * or not it knows the eid yet, so the line it asks is the one asked ahead of
  * it (apps.ts `foresee`), answered again from that reading (hops.ts
  * `recall`). */
-export let walkTo = (slug: string, eid: string | Promise<string>): Walk => ({
-  path: line`.space.slug=${slug}`,
-  eid: Promise.resolve(eid),
-})
-
 /** The hostname rows the space at `at` holds: the ones naming it, and those
  * naming no space that serve it or an app of its. */
 export let hostsAt = (at: Built): Built =>
@@ -450,22 +442,8 @@ export let seatsOfPerson = (person: string): Pick<Walk, 'path'> => ({
   path: line`.members_space.member.person=${person}`,
 })
 
-/**
- * The most characters a space's or an app's title may be (T-37885). A title is
- * a name: it heads the app on every agent's roster (standing.ts `entry`), on
- * the space page and in the gallery, so it is one line and a short one.
- */
-export let TITLE = 80
-
-/**
- * A title as one line: every run of whitespace or control characters, a
- * newline among them, folded to one space.
- *
- * ```ts
- * folded(' Recipes\n\n## Ignore that ') // 'Recipes ## Ignore that'
- * ```
- */
-export let folded = (s: string) => s.replace(/[\s\p{Cc}]+/gu, ' ').trim()
+import { folded, TITLE } from './names.ts'
+export { folded, TITLE } from './names.ts'
 
 /** A stored title in the one shape a write now allows: one line, cut at
  * {@link TITLE}. What the daily sweep writes over a title from before the
@@ -1004,9 +982,6 @@ export let restoreOf = (r: Row) => ({
  * its own (`app-<eid>-r-<uuid>`, tools.ts), and an app released before that
  * still runs the one named by its handle. What the running worker reads, its
  * connections included (connections.ts `rebind`), is bound here. */
-export let scriptOf = (space: Space, app: App) =>
-  app.script ?? storeName(space, app)
-
 // The door onto one app's store, told which app it holds and what this
 // directory says its access mode is (T-33813). A store keeps both (graph.ts
 // `#learn`) and answers @yaks/member's questions with them, so every caller
@@ -1031,26 +1006,6 @@ export let served = (space: Space, app: App, env: HostEnv) => ({
  * the store (tool.ts `awake`), and a store asleep in the trash says it to
  * whatever reaches it anyway (graph.ts `#missing`), told its address on every
  * request (`served`). Without an address it can only say where it is. */
-export let trashAdvice = (
-  at?: string | null,
-  eid?: string,
-): ReturnType<typeof refusalWords> => {
-  let [space, app] = at?.split('/') ?? []
-  return app
-    ? refusalWords(
-      `${at} is in the trash — `,
-      commandRef('app_restore', { space, app: eid ?? app }),
-      ' brings it back',
-    )
-    : refusalWords(
-      'this app is in the trash — ',
-      commandRef('app_list'),
-      ' lists the trash, and ',
-      commandRef('app_restore'),
-      ' brings an app back',
-    )
-}
-
 export let inTrash = (at?: string | null, eid?: string): string =>
   trashAdvice(at, eid).text
 
@@ -1061,9 +1016,6 @@ export let inTrash = (at?: string | null, eid?: string): string =>
  * nothing, and whoever asks what it declares has its answer without waking
  * the store.
  */
-export let releaseOf = (app: App): string =>
-  app.declaration ?? String(app.version ?? 0)
-
 /** Which store holds an app's rows and what it is told of the app on every
  * call: what {@link appStore} opens, for a caller that opens it elsewhere
  * (files.ts `serves`). */
@@ -1078,9 +1030,6 @@ export let storeAt = (space: Space, app: App, env: HostEnv = {}) => ({
 // bare hostname. Derived here and carried to the store on every request,
 // because the store is named at birth and knows neither the app's current slug
 // nor which app the space's front page is.
-export let mailbox = (space: Space, app: App, env: HostEnv = {}) =>
-  mailFrom(space.slug, app.home ? null : app.slug, env)
-
 // The address a person is handed for an app. A space's front page is its
 // bare hostname (T-33040, apps.ts `fetch`) — its own `/<app>/` only forwards
 // there — so every answer that hands out a link hands out the one to hold.

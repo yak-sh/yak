@@ -94,7 +94,7 @@ import { answered, type Ask } from '@yaks/sandbox/space'
 import { granted, Refused } from '@yaks/egress'
 import { DOORS } from '@yaks/git/address'
 import { sentinel } from '@yaks/secrets'
-import { META_STORE } from './directory.ts'
+import { PLATFORM_STORE as META_STORE } from './names.ts'
 import type { Space } from './directory-types.ts'
 import type { Fetcher } from './door.ts'
 import {

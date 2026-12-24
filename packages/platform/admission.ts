@@ -12,7 +12,8 @@ import {
   refusalWords,
   refusalWords as words,
 } from '@yaks/tools/errors'
-import { type Directory, type Page, trashAdvice } from './directory.ts'
+import { type Directory, type Page } from './directory.ts'
+import { trashAdvice } from './platform-helpers.ts'
 import { EID, refuse, text } from '@yaks/tools/arguments'
 import { Refused } from '@yaks/graph/errors'
 import { nearest } from '@yaks/vocab'
@@ -31,7 +32,7 @@ import { routed } from '@yaks/workerd/hops'
 import { allows, type Need } from './directory-types.ts'
 import type { Door } from '@yaks/durable-object/door'
 import type { Seat } from './directory-decisions.ts'
-import { META_STORE } from './directory-names.ts'
+import { PLATFORM_STORE as META_STORE } from './names.ts'
 
 /** What admission reads of a call, and marks on it. */
 export type Admitting = Parameters<typeof asCaller>[0] & {

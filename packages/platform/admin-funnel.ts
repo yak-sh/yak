@@ -11,7 +11,7 @@ import { arrivals } from './arrivals.ts'
 import type { Who } from './caller.ts'
 import { byEid, keyed } from './directory-types.ts'
 import type { Directory } from './directory.ts'
-import type { Row } from './directory-row.ts'
+import type { Row } from './platform-row.ts'
 import type { Role } from './directory-types.ts'
 import { firstAppRows, signupSourceCounts } from './firsts.ts'
 import {

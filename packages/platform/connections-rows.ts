@@ -73,7 +73,7 @@ import { MACHINE_LINK } from './machine-link.ts'
 import { drawn } from './theirs.ts'
 import { type Who } from './caller.ts'
 import type { Directory } from './directory.ts'
-import { walkTo } from './directory.ts'
+import { walkTo } from './platform-helpers.ts'
 import {
   BROKER,
   type CatalogEnv,

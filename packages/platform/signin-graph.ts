@@ -26,7 +26,7 @@
 // `$was` like any caller's.
 import { type Line, line } from '@yaks/query'
 import { instrumentEid } from './instrument.ts'
-import { suppliedName } from './named.ts'
+import { suppliedName } from './person-naming.ts'
 import type { Bundle, Plugin, Tx } from '@yaks/graph'
 import { hook } from '@yaks/graph/plugin'
 import { Refused } from '@yaks/graph/errors'
@@ -54,7 +54,7 @@ import { texts } from './consent-rows.ts'
 import { consentEid } from '@yaks/phone'
 import { idOf } from './listing.ts'
 import { inside } from './directory-decisions.ts'
-import { newcomerIs, type Row } from './directory-row.ts'
+import { newcomerIs, type Row } from './platform-row.ts'
 import { ended, sessionRow, type SessionSeed } from './browser-session-rows.ts'
 
 type Guess = {
