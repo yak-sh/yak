@@ -211,3 +211,47 @@ test('a visitor talks, takes the job offered, and keeps both when they sign in',
     globalThis.fetch = fetchBefore
   }
 })
+
+// Two heroes nowhere near took all of a villager's tonics an hour ago.
+let ago = { trusted: true, now: new Date(Date.now() - 3_600_000).toISOString() }
+let soon = {
+  trusted: true,
+  now: new Date(Date.now() - 3_590_000).toISOString(),
+}
+for (let _ of [1, 2]) {
+  let far = crypto.randomUUID(), deal = crypto.randomUUID()
+  let via = crypto.randomUUID(), villager = eidOf('wren')
+  store.apply(signed([{ entity: { eid: far }, player: {} }], { via }), ago)
+  store.apply(
+    signed([{
+      entity: { eid: deal },
+      deal: {
+        villager,
+        player: far,
+        give: '1 tonic',
+        take: '10 tusk',
+        speaker: villager,
+      },
+    }], { via: crypto.randomUUID() }),
+    ago,
+  )
+  store.apply(
+    signed([{
+      entity: { eid: crypto.randomUUID() },
+      agreed: { deal, villager, player: far },
+    }], { via }),
+    soon,
+  )
+}
+
+test('what a villager holds counts the deals of heroes this page has not met', async () => {
+  let p = await page({ via: browser })
+  try {
+    await until(() => (p.tick(), p.deal.holds('wren').get('coin')), {
+      label: 'stock',
+    })
+    assertEquals(p.deal.holds('wren').get('tonic'), undefined)
+  } finally {
+    p.close()
+  }
+})

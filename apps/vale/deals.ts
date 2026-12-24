@@ -144,8 +144,17 @@ export let deals = (net: Net, talk: Conversations) => {
   let agreed: Watch | null = null
   let handed: Watch | null = null
   let declined: Watch | null = null
+  // The heroes the replies name, wherever they are: a reply counts only from
+  // whoever made its hero, so a page that knew only the heroes near it would
+  // reach another answer than the rest.
+  let heroes: Watch | null = null
+  let named = ''
   let follow = (lv: string) => {
-    for (let w of [rows, agreed, handed, declined]) w?.close()
+    for (let w of [rows, agreed, handed, declined, heroes]) w?.close()
+    heroes = null
+    named = ''
+    kept = []
+    books = new Map()
     level = lv
     let eids = GIVERS.filter((g) => g.level == lv).map((g) => eidOf(g.id))
     let of = (name: string) =>
@@ -176,11 +185,36 @@ export let deals = (net: Net, talk: Conversations) => {
   type Kept = { g: Giver; deals: Deal[]; book: Book }
   let kept: unknown[] = []
   let books = new Map<string, Kept>()
+  // Whether everything the answer rests on has reached the page.
+  let settled = () => {
+    if ([rows, agreed, handed, declined].some((w) => w && !w.ready)) {
+      return false
+    }
+    let ids = [
+      ...new Set(
+        ([['agreed', agreed], ['handed', handed], ['declined', declined]] as [
+          string,
+          Watch | null,
+        ][]).flatMap(([did, w]) =>
+          (w?.value ?? []).map((b) => str(comp(b, did).player))
+        ),
+      ),
+    ].filter(Boolean).sort()
+    if (ids.join(',') != named) {
+      named = ids.join(',')
+      // The new watch opens first, so the heroes both name are never let go.
+      let was = heroes
+      heroes = named ? watch(`.entity.eid=${named}&.player&?created`) : null
+      was?.close()
+    }
+    return !heroes || heroes.ready || ids.every((id) => owner(id))
+  }
   let read = () => {
     let r = rows?.value ?? [], a = agreed?.value ?? []
     let h = handed?.value ?? [], x = declined?.value ?? []
     let t = Math.floor(net.now() / 1000)
     if ([r, a, h, x, t].every((k, i) => k === kept[i])) return books
+    if (!settled()) return books
     kept = [r, a, h, x, t]
     let land = new Map(
       GIVERS.filter((g) => g.level == level).map((g) => [eidOf(g.id), g]),
