@@ -20,13 +20,13 @@ import { attachedOf, type File } from '@yaks/platform/operator-files'
 import { attachmentRows } from '@yaks/blob/attachment'
 import { type Args } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
+import type { Asker } from '@yaks/platform/operator-working'
 import type { Operator } from './operator.ts'
 
 /** Who the Operator's replies name: yaks.app, where it failed, and itself. */
 export let NAMING = { host: 'yaks.app', name: 'the Operator' }
 
 type Chatting = Pick<Operator, 'store' | 'chats' | 'choose'>
-type Asker = Parameters<Operator['chats']>[0]
 
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined

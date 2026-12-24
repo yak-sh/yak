@@ -6,7 +6,7 @@
 // one). Either way it is a child session of the chat, so its report reaches
 // the chat as every helper's does (@yaks/session `deliverChild`). On a
 // machine nothing here runs it (./operator-machine-helper.ts).
-import { workingAt } from './operator-working.ts'
+import { type Asker, workingAt } from './operator-working.ts'
 import { line } from '@yaks/query'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
@@ -26,15 +26,7 @@ import { helperFamily, usingFamily } from './operator-model.ts'
 import { appRecap } from './operator-replies.ts'
 import type { OperatorStore } from './operator-store.ts'
 import { refuse } from '@yaks/tools/arguments'
-import type { Withholds } from '@yaks/model'
 import type { Space } from './directory-types.ts'
-
-/** Who asks for a helper, and what their agent withholds. */
-export type Asker = {
-  person: string
-  administrative?: boolean
-  withholds?: Withholds
-}
 
 /** What the host's Operator gives a helper it starts: its store, the model
  * for a name (refused where no provider lists it), the design route, the

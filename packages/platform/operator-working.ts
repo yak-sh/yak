@@ -29,6 +29,19 @@ export type Working = {
   visitor?: string
 }
 
+/** Whom a turn acts for, and what the agent asking for them withholds. */
+export type Asker = {
+  person: string
+  administrative?: boolean
+  /** the outside agent whose words they are, where not the person's own */
+  actor?: string
+  withholds?: Withholds
+}
+
+/** Whom work with no words of its own is for, such as a scheduled run: the
+ * space, and the person it runs as. */
+export type Ask = Asker & { space: string }
+
 const AUTHORITY = ['channel', 'confirm', 'administrative'] as const
 const SCOPE = [
   'signup',

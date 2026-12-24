@@ -3,11 +3,8 @@ import { offeringOf, recorded } from '@yaks/platform/operator-offering'
 import { tellingOf } from '@yaks/platform/operator-telling'
 import { naming, proven } from '@yaks/platform/operator-trust'
 import { answeringOf } from '@yaks/platform/operator-answering'
-import {
-  type Asker,
-  listeningOf,
-  type Listens,
-} from '@yaks/platform/operator-listening'
+import type { Asker } from '@yaks/platform/operator-working'
+import { listeningOf, type Listens } from '@yaks/platform/operator-listening'
 import {
   actorOf,
   channelAt,

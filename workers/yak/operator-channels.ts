@@ -1195,14 +1195,6 @@ export let replyRows = async (
     })
     : []
 
-/** Whom a scheduled run is for: the space, and the person it runs as. */
-export type Ask = {
-  space: string
-  person: string
-  administrative?: boolean
-  withholds?: Withholds
-}
-
 /**
  * A wake that fired (@yaks/wake), given to the Operator for the
  * person it is set for (`wake.for`, `wake.note`), on the channel that says

@@ -11,11 +11,9 @@ import { refuse } from '@yaks/tools/arguments'
 import { caught } from '@yaks/workerd/defects'
 import type { Directory } from './directory.ts'
 import type { Space } from './directory-types.ts'
-import { type Asker, type Listens, usingOf } from './operator-listening.ts'
+import { type Listens, usingOf } from './operator-listening.ts'
+import type { Ask, Asker } from './operator-working.ts'
 import type { OperatorStore } from './operator-store.ts'
-
-/** Whom a scheduled run is for: the space, and the person it runs as. */
-export type Ask = Asker & { space: string }
 
 /** An Operator's tools as others run them. */
 export type Offers = {

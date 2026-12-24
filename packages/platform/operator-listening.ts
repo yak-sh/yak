@@ -10,7 +10,7 @@ import type { Clock } from '@yaks/fp'
 import { begin } from '@yaks/harness'
 import type { Conversing } from '@yaks/harness/conversations'
 import { writes } from '@yaks/member'
-import { withheld, type Withholds } from '@yaks/model'
+import { withheld } from '@yaks/model'
 import type { Reads } from '@yaks/persona'
 import { type Built, line } from '@yaks/query'
 import {
@@ -52,7 +52,7 @@ import type { Turn } from './operator-timing.ts'
 import { strictness, UNPROVEN } from './operator-trust.ts'
 import { CALLED, channelOf, HEARD, NOTED } from './operator-view.ts'
 import { BROWSER_VOICE } from './operator-voice.ts'
-import { workingRow } from './operator-working.ts'
+import { type Asker, workingRow } from './operator-working.ts'
 import { chatPath, YAK_SH } from './routes.ts'
 import { conversationTask } from './task-rows.ts'
 
@@ -104,14 +104,6 @@ export type Asking = {
   // How much that model reasons before it answers (@yaks/model
   // `Request.effort`); its provider's default where absent.
   effort?: string
-}
-/** Who the words are for, and what the agent asking for them withholds. */
-export type Asker = {
-  person: string
-  administrative?: boolean
-  /** the outside agent whose words they are, where not the person's own */
-  actor?: string
-  withholds?: Withholds
 }
 /** The doors words reach an Operator's conversations by. */
 export type Listens = {
