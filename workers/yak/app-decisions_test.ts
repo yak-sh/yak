@@ -5,7 +5,8 @@ import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import type { Comp } from '@yaks/graph'
 import { line } from '@yaks/query'
-import { askAppDecision } from '@yaks/operator/app-decision'
+import { askAppDecision, keepAppAnswer } from '@yaks/operator/app-decision'
+import { answerAs } from '@yaks/task'
 import { operatorStore } from './operator-store.ts'
 import { durable } from '../../packages/durable-object/testing.ts'
 
@@ -41,4 +42,24 @@ test('a question is asked of the person its step names or its Operator session s
   assertEquals(await asked(space, session), ada)
   assertEquals(await asked(bo, crypto.randomUUID()), bo)
   assertEquals(await asked(space), space)
+})
+
+test("an app's own answer takes the place of one given here at the same time", async () => {
+  let app = crypto.randomUUID(), row = crypto.randomUUID()
+  await askAppDecision(g, {
+    to: ada,
+    app,
+    row,
+    title: 'Which voice?',
+    decision: { question: 'Which voice?', choices: [] },
+  })
+  let copy = async () => (await g.read(line`.app_decision.row=${row}&*`))[0]
+  await g.apply(
+    answerAs((await copy()).entity.eid, 'Low', { by: ada }),
+    { trusted: true },
+  )
+  let decided = { choice: 'High', by: ada, at: '2026-12-24T12:00:00.000Z' }
+  await keepAppAnswer(g, { app, row, decided })
+  let { choice, by, at } = (await copy()).decided as Comp
+  assertEquals({ choice, by, at }, decided)
 })

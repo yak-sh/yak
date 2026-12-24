@@ -63,7 +63,7 @@ export let operatorConfig: Config = {
     // Its tasks and the questions it asks, and the space's goals and the work
     // that serves them, with their tools, which the Operator holds over the
     // store as its person reads it (@yaks/operator/operator-own).
-    { use: '@yaks/task', facets: ['vocab', 'tools'] },
+    '@yaks/task',
     { use: '@yaks/goal', facets: ['vocab', 'tools'] },
     { use: '@yaks/project', facets: ['vocab'] },
     { use: '@yaks/persona', facets: ['vocab'] },

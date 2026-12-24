@@ -889,6 +889,7 @@ test("only its people answer an approval: no caller's write answers, spends, mov
   await store.g.apply([{
     entity: { eid: raised },
     escalation: { raised, from: session },
+    task: {},
     decision: { question: 'Take it up?' },
     filed: { assignee: person, project: space },
   }], { trusted: true })

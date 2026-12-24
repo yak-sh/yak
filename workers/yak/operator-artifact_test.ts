@@ -82,6 +82,7 @@ let shown = edgeEid(ask, 'shows', art)
 await pictures.g.apply([
   {
     entity: { eid: ask },
+    task: {},
     decision: {
       question: 'Which cover?',
       choices: [{ label: 'One', description: 'A cover' }, {
