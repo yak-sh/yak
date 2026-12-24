@@ -16,6 +16,8 @@ import { directoryOf, META, stamp } from './directory.ts'
 import type { Env } from './env.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
 import { rootAt } from '@yaks/operator/operator-root'
+import { sending } from '@yaks/operator/operator-own'
+import { reaches, sendReach } from './operator-send.ts'
 import { call, type Ctx } from './tools.ts'
 import { builderOf, SPACE } from './build-door.ts'
 
@@ -149,6 +151,26 @@ await g.apply([{
   $actor: { by: eid, via: parent },
 }], { trusted: true })
 await service.drain()
+// A note the chat sends its helper.
+let at = (await dir.at(eid))!
+let reach = { handoff: false, member: true }
+await sending(service.store, { person: jeff, member: true }, {
+  reach: sendReach(
+    env,
+    service.store,
+    at,
+    jeff,
+    reach,
+    () => Promise.resolve(true),
+  ),
+  by: eid,
+  also: reaches(reach),
+}).run({ session: helper, say: 'Skip the docs.' }, {
+  session: parent,
+  call: { entity: { eid: mint() } },
+  entries: () => Promise.resolve([]),
+})
+await service.drain()
 // Another member's comment on it.
 let aside = mint()
 await g.apply([{
@@ -279,4 +301,12 @@ test("an agent's comment on the task reaches the machine once, said as an agent'
     .filter((text) => text.includes('The parser moved.'))
   assertEquals(said.length, 1)
   assertStringIncludes(said[0], 'An agent working for the same person')
+})
+
+test("a session_send to the helper reaches its run on the machine once, as a session's words", () => {
+  let said = words.map((w) => w.body as { session: string; text: string })
+    .filter((w) => w.text.includes('Skip the docs.'))
+  assertEquals(said.length, 1)
+  assertEquals(said[0].session, BOX.session)
+  assertStringIncludes(said[0].text, 'From your session')
 })
