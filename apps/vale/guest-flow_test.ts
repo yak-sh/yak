@@ -156,11 +156,13 @@ test('a visitor talks, takes the job offered, and keeps both when they sign in',
       }], { via: session }),
       { trusted: true },
     )
+    // A deal counts from the next whole second, which can turn between a tick
+    // and a look at what stands, so the wait is for what the tick says.
     await until(
-      () => (guest.tick(), guest.deal.standing(sheet, 'wren').length == 1),
+      () => (guest.tick(), guest.notes.join().includes('offers you')),
       { label: 'offered' },
     )
-    assertStringIncludes(guest.notes.join(), 'offers you')
+    assertEquals(guest.deal.standing(sheet, 'wren').length, 1)
     assertStringIncludes(guest.deal.agree('wren', offer)!, 'You agreed')
     let taken = (p: typeof guest) => () => (
       p.tick(), p.deal.standing(sheet, 'wren')[0]?.state == 'taken'
