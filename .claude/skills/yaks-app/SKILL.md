@@ -30,7 +30,9 @@ is `jeff`. The default agent account is for checks. The selected account needs
 access to the app's space as well as ownership of the tunnel. Name the app and
 give the task's words and feedback. Follow the returned task with
 `operator_read` in the same space and under the same account. Keep
-`--provider machine-only` when sending follow-ups.
+`--provider machine-only` when sending follow-ups. The tunnel does not serve the
+`checks` account, so for a fixture in `checks` use `--space checks --as checks`
+with no `--provider`; its Operator answers on the hosted model.
 
 Send a space platform news only when your brief asks for it; each item starts
 that space's Operator, which spends the space's budget. To send it, once the
