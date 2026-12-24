@@ -283,11 +283,11 @@ export let storesOf = ({ stacks, facets }: StoreHost): StoreWords => {
   ): ReturnType<typeof adviceWords> | undefined => {
     if (!directoryOnly().has(word)) return
     let where = `.${word} is a word of yaks.app's own directory`
-    if (word == 'deploy') {
+    if (word == 'deploy' || word == 'commit') {
       return adviceWords(
         `${where}, not of an app's store. Use `,
         call('app_versions', { app: '<space>/<app>' }),
-        ' to see the live version and release history. Call ',
+        ' to see the live version, and the release history with each Git commit. Call ',
         call('app_list', {}),
         ' if you need the app slug.',
       )

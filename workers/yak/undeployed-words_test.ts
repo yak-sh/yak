@@ -52,6 +52,10 @@ test('a word of an app never deployed is installed by app_deploy, and one it doe
       ) ||
       !deployed.message.includes('app_versions(app: "<space>/<app>")')
     ) throw deployed
+    let committed = await assertRejects(() => read('.commit'), Error)
+    if (!committed.message.includes('app_versions(app: "<space>/<app>")')) {
+      throw committed
+    }
     let write = (comp: string) =>
       agent.tool('graph_apply', {
         app: 'guestbook',
