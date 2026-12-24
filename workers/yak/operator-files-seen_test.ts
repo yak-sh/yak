@@ -1,10 +1,10 @@
 // What a person sees of the attachments in their Operator's store
-// (@yaks/platform/operator-attachments): their own, by the request or
+// (@yaks/operator/operator-attachments): their own, by the request or
 // conversation each came with, and never the messages themselves.
 import { equal, test } from '@yaks/testing'
 import { attachmentRows } from '@yaks/blob/attachment'
 import { asking, operatorMemory } from './operator-testing.ts'
-import { attachmentsOf } from '@yaks/platform/operator-attachments'
+import { attachmentsOf } from '@yaks/operator/operator-attachments'
 
 let store = operatorMemory()
 let space = crypto.randomUUID(),

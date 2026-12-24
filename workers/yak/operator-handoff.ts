@@ -1,4 +1,4 @@
-import { receive } from '@yaks/platform/operator-receive'
+import { receive } from '@yaks/operator/operator-receive'
 import { possessive } from '@yaks/text'
 import {
   HANDOFF,
@@ -7,7 +7,7 @@ import {
   handoffTask,
   publishHandoffReport,
   type SentHandoff,
-} from '@yaks/platform/operator-handoff'
+} from '@yaks/operator/operator-handoff'
 import { chatPath } from '@yaks/platform/routes'
 import type { Bundle } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
@@ -20,11 +20,11 @@ import { directoryOf } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { answered } from '@yaks/platform/meta'
-import { owns } from '@yaks/platform/operator-access'
-import type { Request } from '@yaks/platform/operator-receive'
-import { rootAt, spaceOf, withholdsIn } from '@yaks/platform/operator-root'
+import { owns } from '@yaks/operator/operator-access'
+import type { Request } from '@yaks/operator/operator-receive'
+import { rootAt, spaceOf, withholdsIn } from '@yaks/operator/operator-root'
 import type { Withholds } from '@yaks/model'
-import type { OperatorStore } from '@yaks/platform/operator-store'
+import type { OperatorStore } from '@yaks/operator/operator-store'
 import { refuse, rejected } from '@yaks/tools/arguments'
 
 /** Ask another space's Builder at the handoff door: a request or a report

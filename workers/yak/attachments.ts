@@ -8,7 +8,7 @@ import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { r2Objects } from '@yaks/platform/bucket'
 import { refuse } from '@yaks/tools/arguments'
-import { holdsAttachment } from '@yaks/platform/operator-attachments'
+import { holdsAttachment } from '@yaks/operator/operator-attachments'
 import { storeQuery } from './build-door.ts'
 import type { Who } from './session.ts'
 

@@ -210,7 +210,7 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
     },
     { use: '@yaks/git', words: ['ref', 'repository', 'commit'] },
     '@yaks/platform',
-    // The model every Operator runs on (@yaks/platform/operator-model): the
+    // The model every Operator runs on (@yaks/operator/operator-model): the
     // base persona's `using`, naming a model row that carries its price, and
     // its `drops`: what an Operator has replied past leaves its context.
     {

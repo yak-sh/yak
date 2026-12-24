@@ -5,7 +5,7 @@ import {
   channelBackfill,
   channeled,
   CHANNELS,
-} from '@yaks/platform/channel-move'
+} from '@yaks/operator/channel-move'
 import { operatorMemory } from './operator-testing.ts'
 
 let session = crypto.randomUUID()

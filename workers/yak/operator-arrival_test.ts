@@ -1,12 +1,12 @@
 // Words sent from a screen of yaks.app are saved as their person's item, with
 // no request, and an effect gives them to their conversation.
-import { receive, type Request } from '@yaks/platform/operator-receive'
+import { receive, type Request } from '@yaks/operator/operator-receive'
 import { equal, test } from '@yaks/testing'
 import { line } from '@yaks/query'
 import type { Comp } from '@yaks/graph'
 import { attachedTo } from '@yaks/blob/attachment'
 import { inputOf } from '@yaks/session/intake'
-import { seenBy } from '@yaks/platform/operator-access'
+import { seenBy } from '@yaks/operator/operator-access'
 import { platform } from './directory-rows-probe.ts'
 import { owned } from './directory-fixture.ts'
 import { directoryOf } from './directory.ts'

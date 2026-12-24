@@ -1,8 +1,8 @@
 // One conversation as its space's Operator store answers it, kept current as
 // the web page keeps it: read through the store's `/query`
-// (@yaks/platform/operator-reading), then followed in the person's page graph
+// (@yaks/operator/operator-reading), then followed in the person's page graph
 // (graph.ts), where the Operator answers the conversation's line with one row
-// (@yaks/platform/operator-talk). What the row asks of whoever hears it is
+// (@yaks/operator/operator-talk). What the row asks of whoever hears it is
 // `heed`'s to say, as it is the web page's: read again when a reopened watch
 // says the conversation moved or a step was skipped, or take the step. The
 // reply as it is written rides on `typing`. The socket's opening again is the
@@ -10,20 +10,20 @@
 // the app comes back. The reads and the graph are given.
 import type { Client } from '@yaks/client'
 import type { Bundle } from '@yaks/graph'
-import type { Stepped, TalkRead } from '@yaks/platform/operator-conversation'
+import type { Stepped, TalkRead } from '@yaks/operator/operator-conversation'
 import {
   operatorReading,
   type Read,
   type Reading,
   readingOf,
-} from '@yaks/platform/operator-reading'
+} from '@yaks/operator/operator-reading'
 import {
   heed,
   type Heeded,
   operatorTalk,
   rereading,
   type Told,
-} from '@yaks/platform/operator-talk'
+} from '@yaks/operator/operator-talk'
 
 /** The conversation read: its lines, whose it is, and where their draft for it
  * is kept. */

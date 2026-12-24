@@ -10,7 +10,7 @@ import type { Env } from './env.ts'
 import { sharing } from '@yaks/workerd/shared'
 import { keyed, keysOn } from './platform-keys.ts'
 import { spanned } from '@yaks/workerd/hops'
-import { CARRIER } from '@yaks/platform/operator-timing'
+import { CARRIER } from '@yaks/operator/operator-timing'
 
 // One lending per environment. Its options read the environment as they are
 // used, so a secret put after the first text is used by the next.
@@ -133,7 +133,7 @@ let guarded = (
       throw new Blocked('This phone number is no longer assigned.')
     }
     // The provider's own time, traced so a tool that texts is timed apart
-    // from it (@yaks/platform/operator-timing `CARRIER`).
+    // from it (@yaks/operator/operator-timing `CARRIER`).
     return await spanned(CARRIER, () => phone.send(text))
   },
 })

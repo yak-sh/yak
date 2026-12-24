@@ -2,10 +2,10 @@
 // A write to the Operator's own graph names the deleted rows its person reads,
 // and counts the rest.
 
-import { SUMMARIES } from '@yaks/platform/operator-summary-move'
+import { SUMMARIES } from '@yaks/operator/operator-summary-move'
 import { assertEquals } from '@std/assert'
 import type { Bundle, Comp } from '@yaks/graph'
-import { seenBy } from '@yaks/platform/operator-access'
+import { seenBy } from '@yaks/operator/operator-access'
 import { test } from '@yaks/testing'
 import { operatorMemory } from './operator-testing.ts'
 

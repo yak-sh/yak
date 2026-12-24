@@ -1,4 +1,4 @@
-import { receive } from '@yaks/platform/operator-receive'
+import { receive } from '@yaks/operator/operator-receive'
 import { equal, ok, test } from '@yaks/testing'
 import type { Bundle, Comp } from '@yaks/graph'
 import type { Model } from '@yaks/model'

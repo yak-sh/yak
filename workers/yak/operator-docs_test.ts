@@ -1,5 +1,5 @@
 // What an Operator makes off the chat is a doc of its own
-// (@yaks/platform/operator-docs): a phone call's notes are the caller's, found
+// (@yaks/operator/operator-docs): a phone call's notes are the caller's, found
 // by their search, and their Update points to them; notes kept before only
 // in an Update are moved into a doc once.
 import { equal, test } from '@yaks/testing'
@@ -11,7 +11,7 @@ import {
   madeOf,
   POINTED,
   toldOf,
-} from '@yaks/platform/operator-docs'
+} from '@yaks/operator/operator-docs'
 import { platform } from './directory-rows-probe.ts'
 import { directoryOf } from './directory.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
@@ -19,9 +19,9 @@ import { drain } from './operator-store.ts'
 import { operating } from './operator.ts'
 import { handleChannels } from './operator-channels.ts'
 import { notesOf } from './operator-calls.ts'
-import { notification } from '@yaks/platform/operator-updates'
-import { seenBy } from '@yaks/platform/operator-access'
-import { rootOf } from '@yaks/platform/operator-root'
+import { notification } from '@yaks/operator/operator-updates'
+import { seenBy } from '@yaks/operator/operator-access'
+import { rootOf } from '@yaks/operator/operator-root'
 import { conversationOf } from './operator-host.ts'
 import { parseHTML } from 'linkedom'
 import { line } from '@yaks/query'

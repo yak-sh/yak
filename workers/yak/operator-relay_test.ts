@@ -10,7 +10,7 @@ import { type Bundle, type Comp, mint } from '@yaks/graph'
 import { toolEid } from '@yaks/tools'
 import { machineOf } from './machine-testing.ts'
 import { operatorContext, operatorRoster } from './operator.ts'
-import { sourceReference } from '@yaks/platform/operator-source'
+import { sourceReference } from '@yaks/operator/operator-source'
 import { operatorMemory } from './operator-testing.ts'
 
 let { box, env, dir, space, ada, bob, person, persona } = await machineOf(

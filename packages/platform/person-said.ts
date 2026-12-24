@@ -25,7 +25,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import { refuse } from '@yaks/tools/arguments'
 
 /** The channel the words came by, as the Operator's page marks it
- * (./operator-draw.ts `VIA`). */
+ * (@yaks/operator/operator-draw `VIA`). */
 export let CONNECTOR = 'connector'
 
 /** Where on the person's machine the words go (@yaks/session/said). */

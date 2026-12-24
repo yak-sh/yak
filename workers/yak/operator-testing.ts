@@ -1,6 +1,6 @@
 import type { Who } from './session.ts'
-import { type Calling, operatorCalling } from '@yaks/platform/operator-calling'
-import type { HistoryAsked } from '@yaks/platform/operator-history'
+import { type Calling, operatorCalling } from '@yaks/operator/operator-calling'
+import type { HistoryAsked } from '@yaks/operator/operator-history'
 import { type Clock, system as runtimeClock } from '@yaks/fp'
 import type { Graph, Storage } from '@yaks/graph'
 import { ram } from '@yaks/ram'
@@ -12,9 +12,9 @@ import {
   type Bound,
   operatorGraph,
   type OperatorStore,
-} from '@yaks/platform/operator-store'
+} from '@yaks/operator/operator-store'
 import type { Listed, Model, Price, Request as Ask } from '@yaks/model'
-import { choosing } from '@yaks/platform/operator-model'
+import { choosing } from '@yaks/operator/operator-model'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { assertEquals } from '@std/assert'
@@ -29,11 +29,11 @@ import {
   seated,
   seatOf,
 } from './build-door.ts'
-import type { Sending } from '@yaks/platform/operator-send'
-import type { Inspecting } from '@yaks/platform/operator-inspect'
-import { activeRepairs } from '@yaks/platform/operator-wait'
+import type { Sending } from '@yaks/operator/operator-send'
+import type { Inspecting } from '@yaks/operator/operator-inspect'
+import { activeRepairs } from '@yaks/operator/operator-wait'
 import type { Acting } from '@yaks/platform/updates-act'
-import { pageTasks } from '@yaks/platform/operator-tasks'
+import { pageTasks } from '@yaks/operator/operator-tasks'
 import { acting as updateActing } from './operator-updates.ts'
 import { type Asker, operatorApi } from './operator-api.ts'
 import { managePath } from '@yaks/platform/routes'
@@ -54,9 +54,9 @@ import {
   sentIn,
 } from './operator-host.ts'
 import type { Frame } from '@yaks/api'
-import { SYSTEM_CHANNELS } from '@yaks/platform/operator-source'
-import { attachedOf, type File } from '@yaks/platform/operator-files'
-import { operatorTalk, type Told } from '@yaks/platform/operator-talk'
+import { SYSTEM_CHANNELS } from '@yaks/operator/operator-source'
+import { attachedOf, type File } from '@yaks/operator/operator-files'
+import { operatorTalk, type Told } from '@yaks/operator/operator-talk'
 import {
   attachmentTools,
   handleChannels,
@@ -69,8 +69,8 @@ import { markup as renderToString } from '@yaks/html'
 import { Host } from '@yaks/markdown'
 import { Folds } from '@yaks/ux/conversation'
 import { opening } from '@yaks/session/conversation'
-import { drawLines, type Lines } from '@yaks/platform/operator-draw'
-import type { Row } from '@yaks/platform/operator-view'
+import { drawLines, type Lines } from '@yaks/operator/operator-draw'
+import type { Row } from '@yaks/operator/operator-view'
 
 /** What an ask could call: the tools it was sent, and the ones `tool_load`
  * lists for it to load (@yaks/session `tool_load`). */
@@ -260,7 +260,7 @@ export let storeApi = (store: OperatorStore) =>
   operatorApi(store, state(), { seat: () => Promise.resolve('owner') })
 
 /** The store's `/query` as `held` asks it, for what reads through that door
- * (@yaks/platform/operator-attachments `Ask`). */
+ * (@yaks/operator/operator-attachments `Ask`). */
 export let asking = (
   store: OperatorStore,
   held: Asker,

@@ -3,8 +3,8 @@ import { mint } from '@yaks/graph'
 import { equal, test } from '@yaks/testing'
 import { durable } from '../../packages/durable-object/testing.ts'
 import { operatorStore } from './operator-store.ts'
-import { operatorJump } from '@yaks/platform/operator-jump'
-import { conversationTask } from '@yaks/platform/task-rows'
+import { operatorJump } from '@yaks/operator/operator-jump'
+import { conversationTask } from '@yaks/operator/task-rows'
 import { chatPath, taskEntityPath } from '@yaks/platform/routes'
 
 let store = await operatorStore(durable())

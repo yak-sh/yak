@@ -4,12 +4,12 @@
 import { equal, test } from '@yaks/testing'
 import { line } from '@yaks/query'
 import type { Bundle, Graph } from '@yaks/graph'
-import { seenBy } from '@yaks/platform/operator-access'
+import { seenBy } from '@yaks/operator/operator-access'
 import {
   SUMMARIES,
   summaryBackfill,
   worksFor,
-} from '@yaks/platform/operator-summary-move'
+} from '@yaks/operator/operator-summary-move'
 import { compactAsk, summarizing } from '../../packages/session/compact_ask.ts'
 import { durable } from '../../packages/durable-object/testing.ts'
 import { operatorMemory } from './operator-testing.ts'

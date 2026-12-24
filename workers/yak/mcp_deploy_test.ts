@@ -1,5 +1,5 @@
 // The connector through the whole kernel (probe.ts `fresh`), by subject.
-import { sendAsked } from '@yaks/platform/operator-send'
+import { sendAsked } from '@yaks/operator/operator-send'
 import { BROWSER_UA } from './report-testing.ts'
 import { test } from '@yaks/testing'
 import {

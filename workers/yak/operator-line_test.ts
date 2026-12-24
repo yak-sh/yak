@@ -1,6 +1,6 @@
-import { receive } from '@yaks/platform/operator-receive'
+import { receive } from '@yaks/operator/operator-receive'
 import { line, line as ql } from '@yaks/query'
-import { textStatus } from '@yaks/platform/operator-sent'
+import { textStatus } from '@yaks/operator/operator-sent'
 import { markOf } from '@yaks/mail/sent'
 import { afterAll, ok, test } from '@yaks/testing'
 import { identityEid } from '@yaks/graph'
@@ -26,11 +26,11 @@ import {
   operatorService,
 } from './operator-testing.ts'
 import { signupTools, textControl } from './operator-signup.ts'
-import { rootOf } from '@yaks/platform/operator-root'
+import { rootOf } from '@yaks/operator/operator-root'
 import { lineBackfill, LINES } from './line-move.ts'
 import { conversationOf, workOf } from './operator-host.ts'
-import { listed as listing } from '@yaks/platform/operator-view'
-import { updatesOf } from '@yaks/platform/operator-updates'
+import { listed as listing } from '@yaks/operator/operator-view'
+import { updatesOf } from '@yaks/operator/operator-updates'
 import { parseHTML } from 'linkedom'
 import {
   answerText,
@@ -304,7 +304,7 @@ await service.drain()
 // voip.ms's callback names no pictures, which their own account is asked for.
 let pictured = of('getMediaMMS').map((q) => q.get('id'))
 // A text as the Operator sends it: shown what Dr Alvarez was sent, then
-// sent with the seen mark (@yaks/platform/operator-sent).
+// sent with the seen mark (@yaks/operator/operator-sent).
 let send = async (call = crypto.randomUUID()) => {
   let tool = phoneSend(env, ctx, space, store)
   let args = {

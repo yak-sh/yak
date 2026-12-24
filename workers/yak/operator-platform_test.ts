@@ -1,4 +1,4 @@
-import { receive } from '@yaks/platform/operator-receive'
+import { receive } from '@yaks/operator/operator-receive'
 import { test } from '@yaks/testing'
 import { assertEquals, assertMatch } from '@std/assert'
 import type { Item, Request } from '@yaks/model'

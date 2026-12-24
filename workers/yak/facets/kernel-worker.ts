@@ -158,7 +158,7 @@ export let classes: Record<string, Deferred> = {
   ObjectAssets: entered(WorkerEntrypoint, ['fetch'], (_ctx, env) => ({
     fetch: async (req: Request) => {
       if (req.method == 'POST') {
-        let { operatorRender } = await import('@yaks/platform/operator-render')
+        let { operatorRender } = await import('@yaks/operator/operator-render')
         let drawn = operatorRender(req)
         if (drawn) return drawn
         let { guideDoor } = await import('@yaks/platform/guide-door')

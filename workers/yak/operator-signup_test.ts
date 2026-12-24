@@ -21,7 +21,7 @@ import {
   textStopped,
 } from './operator-signup.ts'
 import { drain } from './operator-store.ts'
-import { rootOf } from '@yaks/platform/operator-root'
+import { rootOf } from '@yaks/operator/operator-root'
 import { declared } from './directory-fixture.ts'
 import { appStore, url } from './directory.ts'
 import type { Env } from './env.ts'

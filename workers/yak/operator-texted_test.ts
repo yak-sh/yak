@@ -4,8 +4,8 @@
 // it asks for waits for a tap on a link texted to that number, where in chat
 // it runs at their word (T-3155). RCS stays as
 // it was: reads and their own alerts.
-import { receive } from '@yaks/platform/operator-receive'
-import { approvalPress, pressedOf } from '@yaks/platform/operator-press'
+import { receive } from '@yaks/operator/operator-receive'
+import { approvalPress, pressedOf } from '@yaks/operator/operator-press'
 import { operatorApi } from './operator-api.ts'
 import { state } from './testing.ts'
 import { equal, test } from '@yaks/testing'
@@ -28,7 +28,7 @@ import { endpoints } from './endpoints.ts'
 import { opened } from '@yaks/platform/token'
 import { line } from '@yaks/query'
 import { inputOf } from '@yaks/session/intake'
-import { type Approval, digestOf } from '@yaks/platform/operator-approval-card'
+import { type Approval, digestOf } from '@yaks/operator/operator-approval-card'
 import type { Ctx } from './tools.ts'
 
 let store = operatorMemory()
@@ -82,7 +82,7 @@ let operator = operating(
     let said = req.items[at]
     let words = said?.kind == 'user' ? said.text : ''
     // The turn's own words come last: before them, a turn by text or email
-    // reads what its writer was sent and said (@yaks/platform/operator-sent).
+    // reads what its writer was sent and said (@yaks/operator/operator-sent).
     let channel = [...words.matchAll(/by (\w+)$/gm)].at(-1)?.[1] ?? ''
     let own = words.split(/by \w+$/m).at(-2) ?? ''
     let calls = [...own.matchAll(/Call (\w+) (\{.*\})/g)]

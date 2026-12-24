@@ -19,8 +19,8 @@ import { failurePage, OPENING, openingShell } from '@yaks/web/opening'
 import { opening } from '@yaks/platform/opening'
 import { OPEN_PATH } from '@yaks/timing/interaction'
 import { openScript, plainAddress } from '@yaks/platform/open-script'
-import { keptDraftScript } from '@yaks/platform/operator-early-draft'
-import { keptLiftScript } from '@yaks/platform/operator-box-lift'
+import { keptDraftScript } from '@yaks/operator/operator-early-draft'
+import { keptLiftScript } from '@yaks/operator/operator-box-lift'
 import { ADMIN, framed, LOGOUT } from '@yaks/platform/routes'
 
 // @yaks/platform's page report door (workers/yak/page-report.ts `PATH`).

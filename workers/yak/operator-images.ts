@@ -1,6 +1,6 @@
-import { imageNew as tool } from '@yaks/platform/operator-images'
+import { imageNew as tool } from '@yaks/operator/operator-images'
 import type { Space } from '@yaks/platform/directory-types'
-import type { OperatorStore } from '@yaks/platform/operator-store'
+import type { OperatorStore } from '@yaks/operator/operator-store'
 import type { Tool } from '@yaks/session'
 import { images, providing } from './config.ts'
 import type { Env } from './env.ts'

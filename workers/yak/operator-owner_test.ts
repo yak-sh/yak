@@ -1,9 +1,9 @@
 // Whose each entity of the Operator's store is, kept by its rule
-// (@yaks/platform/operator-owner): through creation and every change along the paths an
+// (@yaks/operator/operator-owner): through creation and every change along the paths an
 // owner is named on, the kept owner admits for each person what the paths
 // themselves admit, and a person's whole `.session` read answers under
 // workerd's SQLite.
-import { SUMMARIES } from '@yaks/platform/operator-summary-move'
+import { SUMMARIES } from '@yaks/operator/operator-summary-move'
 import { line, sub } from '@yaks/query'
 import { equal, test } from '@yaks/testing'
 import { type Bundle, graph, signed } from '@yaks/graph'
@@ -17,18 +17,18 @@ import { col, select, table } from '@yaks/sql'
 import { reclassify } from '@yaks/sqlite'
 import { unit } from '@yaks/sqlite/unit'
 import { snapshot } from '../../packages/sqlite/testing.ts'
-import { seenBy } from '@yaks/platform/operator-access'
-import { HUNG_OWNERS, OWNERS } from '@yaks/platform/operator-owner'
+import { seenBy } from '@yaks/operator/operator-access'
+import { HUNG_OWNERS, OWNERS } from '@yaks/operator/operator-owner'
 import {
   MEMORY_OWNERS,
   memoryOwnerBackfill,
-} from '@yaks/platform/operator-memory'
+} from '@yaks/operator/operator-memory'
 import { ownerBackfill } from './owner-move.ts'
 import { attachmentRows } from '@yaks/blob/attachment'
 import { link } from '@yaks/edge'
-import { ORACLES } from '@yaks/platform/oracle-move'
+import { ORACLES } from '@yaks/operator/oracle-move'
 import { inputOf } from '@yaks/session/intake'
-import { standingBrief } from '@yaks/platform/operator-brief'
+import { standingBrief } from '@yaks/operator/operator-brief'
 
 let [space, ada, bea] = Array.from({ length: 3 }, () => crypto.randomUUID())
 let id = () => crypto.randomUUID()

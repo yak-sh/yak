@@ -1,7 +1,7 @@
 // Upgrade customer callbacks kept before their tickets named the receiving
 // number. One connection per alarm pass, through the same reconciliation as
 // a line-setting write; a failed provider call leaves its cursor unchanged.
-import { spaceOf } from '@yaks/platform/operator-root'
+import { spaceOf } from '@yaks/operator/operator-root'
 import { line, sub } from '@yaks/query'
 import type { Comp, Graph } from '@yaks/graph'
 import type { Meta } from '@yaks/sqlite'

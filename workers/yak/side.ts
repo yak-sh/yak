@@ -14,7 +14,7 @@ import {
   alertingRow,
   type Channel,
   textingRows,
-} from '@yaks/platform/operator-settings'
+} from '@yaks/operator/operator-settings'
 import { ALERTING, TEXTING } from '@yaks/platform/names'
 import { routeOf } from '@yaks/notify/alerts'
 import { targetEid } from '@yaks/push'
@@ -94,7 +94,7 @@ import {
 } from '@yaks/platform/payment-rows'
 import { donationAccountsFor, invoiceProgress } from './payment-reads.ts'
 import { provider } from './payments.ts'
-import { draftedRow } from '@yaks/platform/app-canvas'
+import { draftedRow } from '@yaks/operator/app-canvas'
 import { draftedApp } from '@yaks/platform/names'
 import { withLegacy } from '@yaks/platform/draft-choice'
 import { movedRow, movedSpace, pageOf } from '@yaks/platform/connections-page'

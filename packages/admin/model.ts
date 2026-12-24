@@ -1,5 +1,5 @@
 // The model every yaks.app Operator runs on, set from the box
-// (@yaks/platform/operator-model): this graph's `O-` row of the model, its
+// (@yaks/operator/operator-model): this graph's `O-` row of the model, its
 // price beside it, is written whole to the directory, whose base persona then
 // names it. The box's row is the one source: a model it holds no price or
 // label for takes its list price and label there first.
@@ -7,7 +7,7 @@ import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { type Listed, listLabel, listPrice } from '@yaks/model'
 import { CallError } from '@yaks/tools/errors'
-import { choosing } from '@yaks/platform/operator-model'
+import { choosing } from '@yaks/operator/operator-model'
 import {
   BASE,
   type Choice,

@@ -11,12 +11,12 @@
 // is corrected only where it still names the conversation's person, so a
 // second run writes nothing, and `stamp: false` keeps each row's place in
 // what it was ordered by.
-import { workingFrom, WORKS } from '@yaks/platform/operator-working'
+import { workingFrom, WORKS } from '@yaks/operator/operator-working'
 import { line, sub } from '@yaks/query'
 import { type Bundle, type Comp, type Graph, token } from '@yaks/graph'
 import type { Meta } from '@yaks/sqlite'
 import { agentEid, UNNAMED } from '@yaks/platform/instrument'
-import { conversationTask } from '@yaks/platform/task-rows'
+import { conversationTask } from '@yaks/operator/task-rows'
 import { SPEAKERS } from './operator-store.ts'
 
 /** How many words one batch reads. */

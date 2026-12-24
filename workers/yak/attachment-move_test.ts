@@ -4,8 +4,8 @@ import { asking, operatorMemory } from './operator-testing.ts'
 import { operatorVocab } from './operator-store.ts'
 import { ram } from '@yaks/ram'
 import { attachmentBackfill, ATTACHMENTS } from './attachment-move.ts'
-import { attachmentsOf } from '@yaks/platform/operator-attachments'
-import { sourceReference } from '@yaks/platform/operator-source'
+import { attachmentsOf } from '@yaks/operator/operator-attachments'
+import { sourceReference } from '@yaks/operator/operator-source'
 
 let p = platform('attachment-move')
 let person = crypto.randomUUID()

@@ -8,7 +8,7 @@
 // is theirs. A room the space hears in full (`chat_hears`) needs neither:
 // all of it is already in its conversation.
 
-import { workingFrom, WORKS } from '@yaks/platform/operator-working'
+import { workingFrom, WORKS } from '@yaks/operator/operator-working'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { line } from '@yaks/query'
 import {
@@ -32,7 +32,7 @@ import {
   rowsAt,
   spaceRooms,
   type Where,
-} from '@yaks/platform/operator-rooms'
+} from '@yaks/operator/operator-rooms'
 import type { Tool } from '@yaks/session'
 import {
   apiRead,
@@ -49,13 +49,13 @@ import { ctxOf } from './connections.ts'
 import { addingAt } from '@yaks/platform/connection-reads'
 import { directoryOf } from './directory.ts'
 import { type Space } from '@yaks/platform/directory-types'
-import type { Room } from '@yaks/platform/operator-draw'
+import type { Room } from '@yaks/operator/operator-draw'
 import { caught } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
-import type { OperatorStore } from '@yaks/platform/operator-store'
+import type { OperatorStore } from '@yaks/operator/operator-store'
 import { refuse } from '@yaks/tools/arguments'
 import { commandRef, refusalWords } from '@yaks/tools/errors'
-import { whoseOf } from '@yaks/platform/operator-root'
+import { whoseOf } from '@yaks/operator/operator-root'
 import { inputOf } from '@yaks/session/intake'
 
 /** How many of a room's messages lead up to words said to the Operator

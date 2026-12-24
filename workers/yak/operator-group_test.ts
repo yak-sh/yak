@@ -4,8 +4,8 @@
 // answer of PASS sends nothing. The answer goes to the whole group only when
 // everyone in it agreed to texts and none replied STOP to the number; any
 // other group is answered to its sender alone (T-1854).
-import { type Request } from '@yaks/platform/operator-receive'
-import { askedOf } from '@yaks/platform/operator-arrival'
+import { type Request } from '@yaks/operator/operator-receive'
+import { askedOf } from '@yaks/operator/operator-arrival'
 import { equal, ok, test } from '@yaks/testing'
 import type { Item, Request as ModelRequest } from '@yaks/model'
 import type { Arrival } from '@yaks/phone'

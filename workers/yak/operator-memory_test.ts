@@ -9,9 +9,9 @@ import { loadTools } from '@yaks/graph/tools'
 import { line } from '@yaks/query'
 import { memoryDoc } from '@yaks/memory/vocab'
 import { runs } from '@yaks/memory/tools'
-import { memoryAudience } from '@yaks/platform/operator-memory'
+import { memoryAudience } from '@yaks/operator/operator-memory'
 import { operatorMemory } from './operator-testing.ts'
-import { seenBy } from '@yaks/platform/operator-access'
+import { seenBy } from '@yaks/operator/operator-access'
 
 let [ada, bea] = [crypto.randomUUID(), crypto.randomUUID()]
 let store = operatorMemory()

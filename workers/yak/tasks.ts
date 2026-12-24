@@ -6,8 +6,8 @@ import { type Bundle, mint, minted } from '@yaks/graph'
 import { writes } from '@yaks/member'
 import { Head } from '@yaks/ui/parts'
 import { EntityDetail } from '@yaks/ux/entity-popup'
-import { taskItem } from '@yaks/platform/task-rows'
-import { taskDetail, tasksSearch, tasksView } from '@yaks/platform/tasks-view'
+import { taskItem } from '@yaks/operator/task-rows'
+import { taskDetail, tasksSearch, tasksView } from '@yaks/operator/tasks-view'
 import { chatPath, talkPath, taskEntityPath } from '@yaks/platform/routes'
 import { apex, url } from '@yaks/platform/host'
 import {
@@ -16,7 +16,7 @@ import {
   operatorTasks,
   taskAdd,
   tasksOf,
-} from '@yaks/platform/operator-tasks-page'
+} from '@yaks/operator/operator-tasks-page'
 import { storeApply, storeQuery } from './build-door.ts'
 import { deskFrame } from './desk-pages.ts'
 import type { Space } from '@yaks/platform/directory-types'

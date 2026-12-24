@@ -35,12 +35,12 @@
 // is said, the line and what was heard every CHARGED and as the call ends,
 // so an object restarted under a call loses at most that much of its charge,
 // and the stream opened again charges only its own.
-import { receive } from '@yaks/platform/operator-receive'
+import { receive } from '@yaks/operator/operator-receive'
 import { type Clock, system } from '@yaks/fp'
 import { mint } from '@yaks/graph'
 import { PLATFORM, SLUG } from '@yaks/platform/names'
 import { browserLanguages } from '@yaks/copy'
-import type { VoiceLine } from '@yaks/platform/operator-talk'
+import type { VoiceLine } from '@yaks/operator/operator-talk'
 import { refusedSpend } from '@yaks/platform/standing'
 import {
   BROWSER_VOICE,
@@ -50,9 +50,9 @@ import {
   callWords,
   pageWords,
   type VoiceState,
-} from '@yaks/platform/operator-voice'
-import { voiceFeedback } from '@yaks/platform/operator-voice-feedback'
-import type { PageContext } from '@yaks/platform/operator-panel'
+} from '@yaks/operator/operator-voice'
+import { voiceFeedback } from '@yaks/operator/operator-voice-feedback'
+import type { PageContext } from '@yaks/operator/operator-panel'
 import { headed } from '@yaks/workerd/upgrade'
 import { PROTOCOL, protocolled } from './protocol.ts'
 import type { Bundle, Comp } from '@yaks/graph'
@@ -90,7 +90,7 @@ import { defect } from '@yaks/workerd/defects'
 import { opened, seal } from '@yaks/platform/token'
 import { apex } from '@yaks/platform/host'
 import { clockItem, timePolicy } from '@yaks/platform/local-time'
-import { safetyStance } from '@yaks/platform/operator-safety'
+import { safetyStance } from '@yaks/operator/operator-safety'
 import { countedSpend } from './meter.ts'
 import { phoneAt, platformAt } from './phones.ts'
 import {
@@ -107,7 +107,7 @@ import {
   upgrading,
 } from './speech.ts'
 import type { Operator } from './operator.ts'
-import { ownerOf } from '@yaks/platform/operator-access'
+import { ownerOf } from '@yaks/operator/operator-access'
 import { NOTES, requestId } from './operator-channels.ts'
 import { type Look, looks, recentText } from './operator-glance.ts'
 import { settingsAt, SPACE } from './build-door.ts'
@@ -463,7 +463,7 @@ export type Talk = Around & {
 }
 
 /** The Operator's own tools, as another model working for the caller calls
- * them (@yaks/platform/operator-offering `tools`). */
+ * them (@yaks/operator/operator-offering `tools`). */
 export type Tools = Awaited<ReturnType<Operator['tools']>>
 
 /** A call a model hears and speaks itself, asking the Operator. */
@@ -1899,7 +1899,7 @@ export let transcriptOf = (rows: Bundle[], name: string) =>
  * `voice_notes`), or `always`: the call's lines go to the Operator in that
  * conversation on the `notes` channel, about the line where the call began,
  * whose answer is kept as a doc their conversation names
- * (operator-channels.ts, @yaks/platform/operator-docs). Lines written into notes once are not
+ * (operator-channels.ts, @yaks/operator/operator-docs). Lines written into notes once are not
  * again: the request is named by the call and how many lines it had. Answers
  * whether a request was written.
  */

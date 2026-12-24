@@ -126,7 +126,7 @@ export type Env = AdSettings & AiBindings & {
   // In-process build fixtures can exercise the same queue at a shorter pace.
   BUILD_START_INTERVAL_MS?: number
   // How long gathered news waits for the rest of its burst, where not
-  // @yaks/platform/operator-event's GATHER.
+  // @yaks/operator/operator-event's GATHER.
   OPERATOR_GATHER_MS?: number
   STORE: Namespace
   UPLOAD_PERMISSIONS?: Namespace
@@ -356,7 +356,7 @@ export type Env = AdSettings & AiBindings & {
   OPENAI_API?: string
   // Claude for the Operator and builders (providers.ts): the platform's
   // Anthropic key, for product use only. Which model the Operator runs on is
-  // a row in the directory (@yaks/platform/operator-model), not a secret.
+  // a row in the directory (@yaks/operator/operator-model), not a secret.
   ANTHROPIC_API_KEY?: string
   // The workbench (sandbox.ts, T-34264): the Cloudflare Container a person's
   // sandbox runs in, bound as yak-sandbox's Durable Object namespace

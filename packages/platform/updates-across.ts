@@ -1,6 +1,6 @@
 /**
  * A person's Updates, read and answered across the spaces they stand in:
- * @yaks/inbox in each space's Operator store (./operator-updates.ts), with
+ * @yaks/inbox in each space's Operator store (@yaks/operator/operator-updates), with
  * what the platform holds for them beside it (offers, friend requests and
  * messages, proposed app changes), and a card's action taken. The host hands
  * in how each is reached (`Desk`); nothing here knows a binding.

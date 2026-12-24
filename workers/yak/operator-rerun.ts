@@ -17,16 +17,16 @@
  * else's words steered the stopped turn, the rerun is marked `heard` too
  * (operator-approvals.ts `steering`).
  */
-import { workingAt } from '@yaks/platform/operator-working'
+import { workingAt } from '@yaks/operator/operator-working'
 import { line as q } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { steered, topOf, transcript } from '@yaks/session'
 import type { Explanation } from '@yaks/tracker/resolution'
-import type { OperatorStore } from '@yaks/platform/operator-store'
+import type { OperatorStore } from '@yaks/operator/operator-store'
 import type { Env } from './env.ts'
-import type { Request } from '@yaks/platform/operator-receive'
-import { lastAsked } from '@yaks/platform/operator-arrival'
+import type { Request } from '@yaks/operator/operator-receive'
+import { lastAsked } from '@yaks/operator/operator-arrival'
 
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
@@ -42,7 +42,7 @@ export let rerun = async (
   space: string,
   { faults, bug, said }: Rerun,
 ): Promise<string[]> => {
-  let { receive } = await import('@yaks/platform/operator-receive')
+  let { receive } = await import('@yaks/operator/operator-receive')
   let named = new Set(faults)
   // A store holds few stalled conversations, each until its bug is fixed.
   let stalled = (await store.g.read(q`.stalled .fields=stalled.fault`))

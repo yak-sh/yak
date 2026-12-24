@@ -22,9 +22,9 @@ import { directoryOf } from './directory.ts'
 import { embeds, platform } from './testing.ts'
 import { calls, operatorService } from './operator-testing.ts'
 import { chatPage, operatorAnswer } from './operator-page.ts'
-import { onPage } from '@yaks/platform/operator-view'
+import { onPage } from '@yaks/operator/operator-view'
 import { browserDrafts } from '@yaks/draft/browser'
-import { mountAsk } from '@yaks/platform/operator-box-browser'
+import { mountAsk } from '@yaks/operator/operator-box-browser'
 
 let p = platform('operator-files')
 let person = crypto.randomUUID(), eid = crypto.randomUUID()

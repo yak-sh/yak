@@ -1,4 +1,4 @@
-import { workingFrom } from '@yaks/platform/operator-working'
+import { workingFrom } from '@yaks/operator/operator-working'
 import { askOperator } from './operator-testing.ts'
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
@@ -11,7 +11,7 @@ import { platform } from './directory-rows-probe.ts'
 import { operating } from './operator.ts'
 import { chatted, operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
-import { CHAT_QUIET, chatFork } from '@yaks/platform/operator-chat-fork'
+import { CHAT_QUIET, chatFork } from '@yaks/operator/operator-chat-fork'
 
 let person = crypto.randomUUID()
 let { env } = platform('outside-chat')

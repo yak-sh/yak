@@ -4,7 +4,7 @@
 // person its conversation works for. Once, from the Builder's alarm beside
 // the store's other passes, over the days the trend still holds and that no
 // spend has named a person on yet, so no day is counted twice.
-import { workingFrom } from '@yaks/platform/operator-working'
+import { workingFrom } from '@yaks/operator/operator-working'
 import { line } from '@yaks/query'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import type { Meta } from '@yaks/sqlite'
@@ -13,8 +13,8 @@ import { token } from '@yaks/graph/sha256'
 import type { ByDay } from '@yaks/ui/chart'
 import type { WorkSpend } from '@yaks/platform/meter'
 import { workRow } from '@yaks/platform/meter-graph'
-import { investigatorOf } from '@yaks/platform/operator-odd'
-import { spaceOf } from '@yaks/platform/operator-root'
+import { investigatorOf } from '@yaks/operator/operator-odd'
+import { spaceOf } from '@yaks/operator/operator-root'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import type { Env } from './env.ts'
@@ -71,7 +71,7 @@ export let attributed = (
 // The person each session works for: its own `operator_session`, else, for an
 // exchange a session has on its own behalf (a compaction's summary, sourced
 // by a call from an entry of the one it compacts), that session's
-// (@yaks/platform/operator-root `payerOf`). An investigation is no person's.
+// (@yaks/operator/operator-root `payerOf`). An investigation is no person's.
 let personOf = async (g: Graph, space: string, session: string) => {
   for (
     let eid: string | undefined = session, hops = 0;

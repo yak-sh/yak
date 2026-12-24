@@ -1,7 +1,7 @@
 import { derivedEid } from '@yaks/graph/identity'
 import type { Tool as ModelTool } from '@yaks/session'
 import type { App, Space } from '@yaks/platform/directory-types'
-import { PROPOSAL_REVIEW } from '@yaks/platform/operator-arrival'
+import { PROPOSAL_REVIEW } from '@yaks/operator/operator-arrival'
 import { decoded } from '@yaks/platform/files'
 import { refuse } from '@yaks/tools/arguments'
 import { builderOf, SPACE } from './build-door.ts'
@@ -60,7 +60,7 @@ export let proposalIntake = async (
   ) {
     throw new Error('The proposal review intake is missing its target.')
   }
-  let { receive } = await import('@yaks/platform/operator-receive')
+  let { receive } = await import('@yaks/operator/operator-receive')
   let request = await receive(
     store,
     {

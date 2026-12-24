@@ -1,5 +1,5 @@
 // The tab a person lends their Operator from the yaks.app extension's side
-// panel (@yaks/platform/operator-browser), as this Worker keeps what it says:
+// panel (@yaks/operator/operator-browser), as this Worker keeps what it says:
 // the page's words are the call's result, and a screenshot an Operator file
 // the result carries, so the model is shown it beside the call that took it
 // (operator.ts `shown`).
@@ -7,12 +7,12 @@ import {
   type BrowsersLent,
   browserTools as lentTools,
   type Said,
-} from '@yaks/platform/operator-browser'
+} from '@yaks/operator/operator-browser'
 import type { Told, Tool, ToolContext } from '@yaks/session'
 import { fromBase64 } from '@yaks/fp'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
-import type { OperatorStore } from '@yaks/platform/operator-store'
+import type { OperatorStore } from '@yaks/operator/operator-store'
 
 export type { BrowsersLent }
 

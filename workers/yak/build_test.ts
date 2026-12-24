@@ -2,22 +2,22 @@
 // A space's Operator's object (build.ts), on the stand-in: its doors, its
 // wake and its wipe, and the old builder door that forwards a line into the
 // person's conversation.
-import { operatorCalling } from '@yaks/platform/operator-calling'
-import { operatorHistory } from '@yaks/platform/operator-history'
-import { operatorSettle } from '@yaks/platform/operator-open'
-import { operatorRemove } from '@yaks/platform/operator-removing'
+import { operatorCalling } from '@yaks/operator/operator-calling'
+import { operatorHistory } from '@yaks/operator/operator-history'
+import { operatorSettle } from '@yaks/operator/operator-open'
+import { operatorRemove } from '@yaks/operator/operator-removing'
 import { requestAsk } from '@yaks/platform/support-contract'
 import { updatesFound, updatesRead } from '@yaks/platform/updates-read'
-import { operatorInspect } from '@yaks/platform/operator-inspect'
-import { confirmedOf, contactConfirm } from '@yaks/platform/operator-consent'
+import { operatorInspect } from '@yaks/operator/operator-inspect'
+import { confirmedOf, contactConfirm } from '@yaks/operator/operator-consent'
 import {
   operatorReading,
   type Reading,
   readingOf,
-} from '@yaks/platform/operator-reading'
-import { foundOf, operatorSearch } from '@yaks/platform/operator-search'
-import { operatorJoin } from '@yaks/platform/operator-join'
-import { operatorSend } from '@yaks/platform/operator-send'
+} from '@yaks/operator/operator-reading'
+import { foundOf, operatorSearch } from '@yaks/operator/operator-search'
+import { operatorJoin } from '@yaks/operator/operator-join'
+import { operatorSend } from '@yaks/operator/operator-send'
 import { personSaid } from '@yaks/platform/person-said'
 import {
   addedOf,
@@ -25,7 +25,7 @@ import {
   operatorTasks,
   taskAdd,
   tasksOf,
-} from '@yaks/platform/operator-tasks-page'
+} from '@yaks/operator/operator-tasks-page'
 import { asked } from '../../packages/durable-object/testing.ts'
 import { Pair } from '../../packages/workerd/testing.ts'
 import { running } from '@yaks/durable-object/object'
@@ -80,7 +80,7 @@ import {
   type Turn,
   vaulted,
 } from './testing.ts'
-import { rootOf } from '@yaks/platform/operator-root'
+import { rootOf } from '@yaks/operator/operator-root'
 import { clock, test, until } from '@yaks/testing'
 import { servingCopy } from './serving-probe.ts'
 import { line } from '@yaks/query'

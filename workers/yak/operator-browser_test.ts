@@ -13,7 +13,7 @@
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { test, until } from '@yaks/testing'
 import { answer, callOf, LENDS } from '@yaks/extension/wire'
-import { PANEL } from '@yaks/platform/operator-panel'
+import { PANEL } from '@yaks/operator/operator-panel'
 import { protocols } from '@yaks/platform/socket-bearer'
 import { asking } from './asking.ts'
 import { ledger, mint } from './grants.ts'

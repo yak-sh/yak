@@ -1,6 +1,6 @@
 // A person's Updates in their space's Operator store, as its `/query` and
 // `/apply` answer them (operator-api.ts): the reads are
-// @yaks/platform/operator-updates'; a press, which answers an approval or
+// @yaks/operator/operator-updates'; a press, which answers an approval or
 // takes words into the conversation, reaches this Worker's approvals and
 // channels.
 import { markAttention, onSubscription } from '@yaks/notify/attention'
@@ -9,8 +9,8 @@ import { refuse } from '@yaks/tools/arguments'
 import { CallError } from '@yaks/tools/errors'
 import type { Acted, Acting } from '@yaks/platform/updates-act'
 import type { Role } from '@yaks/platform/directory-types'
-import { rootAt } from '@yaks/platform/operator-root'
-import type { OperatorStore as Store } from '@yaks/platform/operator-store'
+import { rootAt } from '@yaks/operator/operator-root'
+import type { OperatorStore as Store } from '@yaks/operator/operator-store'
 import { SHOWN, type UpdateFilter } from '@yaks/dashboard/update-rows'
 import {
   opening,
@@ -19,7 +19,7 @@ import {
   updateCounts,
   updatesOf,
   waitingOf,
-} from '@yaks/platform/operator-updates'
+} from '@yaks/operator/operator-updates'
 
 /** A person's Updates in the space, as `filter` narrows them. */
 export let filtered = (
@@ -197,7 +197,7 @@ export let updating = async (
   let raised = !!row?.escalation
   if (str('choose') || raised) {
     // Their own press, signed in as themselves: the system writes it, as
-    // only it answers what waits on a person (@yaks/platform/operator-graph
+    // only it answers what waits on a person (@yaks/operator/operator-graph
     // `answering`).
     await store.g.apply([
       ...opened,
@@ -211,7 +211,7 @@ export let updating = async (
     return { answered: about }
   }
   // The channels load with the words a person sends, not with every read.
-  let { receive } = await import('@yaks/platform/operator-receive')
+  let { receive } = await import('@yaks/operator/operator-receive')
   let request = await receive(
     store,
     {

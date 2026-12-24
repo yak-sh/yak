@@ -15,7 +15,7 @@ import { records } from '@yaks/secrets'
 import { background, invocationKey } from '@yaks/workerd/defects'
 import { blobPrefix, receiptPrefix } from '@yaks/platform/blob-prefix'
 import type { AppModels } from '@yaks/platform/model-effects'
-import { chatTools } from '@yaks/platform/visitor-chat'
+import { chatTools } from '@yaks/operator/visitor-chat'
 import {
   type Access,
   modelAccess as access,

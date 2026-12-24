@@ -17,8 +17,8 @@
 // this store hearing its own (`ownCommits`), so it looks a beat later and
 // rests until the next. The tools are the Operator's published ones; their
 // names and schemas are kept (M-37853).
-import { workingFrom, workingRow } from '@yaks/platform/operator-working'
-import { spaceOf } from '@yaks/platform/operator-root'
+import { workingFrom, workingRow } from '@yaks/operator/operator-working'
+import { spaceOf } from '@yaks/operator/operator-root'
 import { line } from '@yaks/query'
 import { type Bundle, derivedEid } from '@yaks/graph'
 import { short } from '@yaks/id'
@@ -41,13 +41,13 @@ import { run } from '@yaks/wake/run'
 import { type Runner, toolEid } from '@yaks/tools'
 import { defect } from '@yaks/workerd/defects'
 import { fire } from './operator-channels.ts'
-import type { Ask } from '@yaks/platform/operator-working'
-import type { Give } from '@yaks/platform/operator-given'
+import type { Ask } from '@yaks/operator/operator-working'
+import type { Give } from '@yaks/operator/operator-given'
 import { inputOf } from '@yaks/session/intake'
-import type { OperatorStore } from '@yaks/platform/operator-store'
-import { whoseOf, withholdsIn } from '@yaks/platform/operator-root'
+import type { OperatorStore } from '@yaks/operator/operator-store'
+import { whoseOf, withholdsIn } from '@yaks/operator/operator-root'
 import type { Withholds } from '@yaks/model'
-import { titledWatch, watchTitle } from '@yaks/platform/operator-watches'
+import { titledWatch, watchTitle } from '@yaks/operator/operator-watches'
 import { refuse } from '@yaks/tools/arguments'
 
 type Store = Pick<OperatorStore, 'g'>

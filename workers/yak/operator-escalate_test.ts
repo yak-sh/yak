@@ -1,5 +1,5 @@
-import { receive } from '@yaks/platform/operator-receive'
-import { workingFrom } from '@yaks/platform/operator-working'
+import { receive } from '@yaks/operator/operator-receive'
+import { workingFrom } from '@yaks/operator/operator-working'
 import { line as q } from '@yaks/query'
 import { markOf } from '@yaks/mail/sent'
 import { derivedEid } from '@yaks/graph/identity'
@@ -23,30 +23,30 @@ import {
   escalate,
   escalationAnswer,
   linkedTo,
-} from '@yaks/platform/operator-escalate'
+} from '@yaks/operator/operator-escalate'
 import { PLATFORMS } from './chat.ts'
 import { giving } from './operator-channels.ts'
 import {
   investigatorOf,
   ODD_REPORTS,
   oddReport,
-} from '@yaks/platform/operator-odd'
-import { arrivalOf } from '@yaks/platform/operator-arrival'
+} from '@yaks/operator/operator-odd'
+import { arrivalOf } from '@yaks/operator/operator-arrival'
 import { copyOf, ESCALATION } from '@yaks/session/escalate'
 import {
   escalationBackfill,
   ESCALATIONS,
-} from '@yaks/platform/operator-escalation-move'
+} from '@yaks/operator/operator-escalation-move'
 import { short } from '@yaks/id'
 import { needed } from './tools.ts'
 import { meta } from './speaks.ts'
-import { rootOf } from '@yaks/platform/operator-root'
-import { settle, waitingFor } from '@yaks/platform/operator-settle'
+import { rootOf } from '@yaks/operator/operator-root'
+import { settle, waitingFor } from '@yaks/operator/operator-settle'
 import { askOf, waiting } from './operator-approvals.ts'
 import { conversationOf } from './operator-host.ts'
 import { mailFrom } from '@yaks/platform/host'
 import { arrived, reading } from './inbox.ts'
-import { updatesOf } from '@yaks/platform/operator-updates'
+import { updatesOf } from '@yaks/operator/operator-updates'
 import { updating } from './operator-updates.ts'
 import type { Inbound } from './env.ts'
 import { intake } from '@yaks/session/intake'
@@ -134,7 +134,7 @@ let turn = (r: Request) => {
   return { words, since }
 }
 // A writer shown what its recipient was sent sends again with the seen mark
-// (@yaks/platform/operator-sent).
+// (@yaks/operator/operator-sent).
 let resent = (r: Request) => {
   let [made, result] = r.items.slice(-2) as {
     kind: string

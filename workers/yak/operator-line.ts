@@ -72,7 +72,7 @@ import { apex } from '@yaks/platform/host'
 import { isTestNumber } from '@yaks/platform/bots'
 import { opened, seal } from '@yaks/platform/token'
 import { meta } from './speaks.ts'
-import type { OperatorStore } from '@yaks/platform/operator-store'
+import type { OperatorStore } from '@yaks/operator/operator-store'
 import {
   introduced,
   lineSender,
@@ -80,8 +80,8 @@ import {
   senderFor,
   textOutbox,
   unread,
-} from '@yaks/platform/operator-sent'
-import type { Routed } from '@yaks/platform/operator-route'
+} from '@yaks/operator/operator-sent'
+import type { Routed } from '@yaks/operator/operator-route'
 
 export { ownPhones as owned } from './phones.ts'
 

@@ -1,5 +1,5 @@
 // How a space's Operator tells its person something away from the page. What
-// it tells them is a notification in their Updates (@yaks/platform/operator-updates
+// it tells them is a notification in their Updates (@yaks/operator/operator-updates
 // `notification`), and each one the Operator writes a person is also told to
 // them the way they chose (`operator_alerts{channel}`, on their directory
 // row): a notification on each browser they allowed (@yaks/push); a text to
@@ -50,29 +50,29 @@ import {
 import { pushAddress } from '@yaks/platform/open-script'
 import { resolve } from '@yaks/render'
 import { createElement as h } from 'react'
-import { pushViews, type Telling } from '@yaks/platform/operator-push'
+import { pushViews, type Telling } from '@yaks/operator/operator-push'
 import type { Tool } from '@yaks/session'
 import {
   answerPage,
   notificationSend as told,
   type NotifyingFor,
   updatesDismiss as dismissing,
-} from '@yaks/platform/operator-alerts'
+} from '@yaks/operator/operator-alerts'
 import { writes } from '@yaks/member'
 import { type Directory, directoryOf, url as appUrl } from './directory.ts'
 import { type Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { url } from '@yaks/platform/host'
 import { alerted, signed } from '@yaks/platform/letters'
-import { chatShowing } from '@yaks/platform/operator-panel'
+import { chatShowing } from '@yaks/operator/operator-panel'
 import { chatPath, logoPath, managePath, talkPath } from '@yaks/platform/routes'
 import { listsOf, needCount, updateAnchor } from './operator-lists.ts'
 import { caught } from '@yaks/workerd/defects'
 import { type Ctx } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
 import type { Direct } from './chat.ts'
-import type { OperatorStore } from '@yaks/platform/operator-store'
-import { rootAt, spaceOf } from '@yaks/platform/operator-root'
+import type { OperatorStore } from '@yaks/operator/operator-store'
+import { rootAt, spaceOf } from '@yaks/operator/operator-root'
 import { KERNEL } from '@yaks/platform/meta'
 import { letterRows as platformLetter } from './mail.ts'
 
@@ -297,7 +297,7 @@ let waitingOn = async (
   space: string,
 ) => {
   try {
-    let { alertUpdatesOf } = await import('@yaks/platform/operator-updates')
+    let { alertUpdatesOf } = await import('@yaks/operator/operator-updates')
     let [listed, read] = await Promise.all([
       listsOf(env, person, space),
       alertUpdatesOf(store, person, space),
@@ -361,7 +361,7 @@ let replyAt = async (
 ) => {
   let to = part(row, 'reply')?.to
   if (!to) return undefined
-  let { placed } = await import('@yaks/platform/operator-updates')
+  let { placed } = await import('@yaks/operator/operator-updates')
   let { chatAt } = await import('@yaks/platform/update-cards')
   let [words] = await store.g.get([String(to)])
   let from = await placed(store, words)
@@ -622,7 +622,7 @@ export let unalert = async (
 // Whom a question was put to.
 let assignee = (row: Bundle) => String(part(row, 'filed')?.assignee ?? '')
 
-/** The Operator's `notification_send` (@yaks/platform/operator-alerts):
+/** The Operator's `notification_send` (@yaks/operator/operator-alerts):
  * words for the person it works for, in their Updates and told to them the
  * way they chose (`alert`). */
 export let notificationSend = (
@@ -634,7 +634,7 @@ export let notificationSend = (
   told(async ({ words, subject, about: named, via, from, key }) => {
     // Told from an app's chat, it is about that app, which its link opens.
     let about = ctx.contentApp ?? named
-    let { notification } = await import('@yaks/platform/operator-updates')
+    let { notification } = await import('@yaks/operator/operator-updates')
     let row = notification({
       to: ctx.person,
       words,
@@ -675,13 +675,13 @@ export let notificationSend = (
     return { notification: row.entity.eid, reaches: route?.by ?? 'updates' }
   }, only)
 
-/** The Operator's `updates_dismiss` (@yaks/platform/operator-alerts): the
+/** The Operator's `updates_dismiss` (@yaks/operator/operator-alerts): the
  * archive mark the person's own Dismiss writes (operator-updates.ts
  * `updating`), written as the space's. A question is left to its answer. */
 export let updatesDismiss = (ctx: Ctx, space: Space, store: Store): Tool =>
   dismissing(async (eids) => {
     let [{ theirs }, { markAttention }] = await Promise.all([
-      import('@yaks/platform/operator-updates'),
+      import('@yaks/operator/operator-updates'),
       import('@yaks/notify/attention'),
     ])
     let person = ctx.person!

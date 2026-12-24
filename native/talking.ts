@@ -1,5 +1,5 @@
 // What the phone holds of one conversation: the web page's own model of it
-// (@yaks/platform/operator-conversation), over entries kept in memory. The
+// (@yaks/operator/operator-conversation), over entries kept in memory. The
 // drawing (operator.tsx) draws it with the page's `Talk`.
 import type { Bundle } from '@yaks/graph'
 import { conversed, conversingOf, TAKE } from '@yaks/ux/conversation'
@@ -13,9 +13,9 @@ import {
   type Stepped,
   stepped,
   type TalkRead,
-} from '@yaks/platform/operator-conversation'
-import { type Lines, standsFor } from '@yaks/platform/operator-draw'
-import type { Read, Reading } from '@yaks/platform/operator-reading'
+} from '@yaks/operator/operator-conversation'
+import { type Lines, standsFor } from '@yaks/operator/operator-draw'
+import type { Read, Reading } from '@yaks/operator/operator-reading'
 import type { Node } from '@yaks/native/paint'
 
 export let talking = () => {

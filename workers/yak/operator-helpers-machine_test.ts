@@ -3,7 +3,7 @@
 // on the brief as the Operator in the person's conversation, the machine's
 // word about that run's task is the helper's report in its chat, and
 // operator_stop on the helper stops the run there.
-import { workingFrom } from '@yaks/platform/operator-working'
+import { workingFrom } from '@yaks/operator/operator-working'
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import type { Comp } from '@yaks/graph'
@@ -15,7 +15,7 @@ import { platform } from './directory-probe.ts'
 import { directoryOf, META, stamp } from './directory.ts'
 import type { Env } from './env.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
-import { rootAt } from '@yaks/platform/operator-root'
+import { rootAt } from '@yaks/operator/operator-root'
 import { call, type Ctx } from './tools.ts'
 import { builderOf, SPACE } from './build-door.ts'
 

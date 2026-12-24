@@ -1258,7 +1258,7 @@ let toApps = async (
  * conversation of a guest who stands for the room, the words kept as their
  * writer's. A turn there acts for a member whose linked account wrote the
  * newest words, with that member's tools, and for anyone else has only what
- * the space lets anyone do (@yaks/platform/operator-acting `actorOf`). Elsewhere, one addressed to the bot, or
+ * the space lets anyone do (@yaks/operator/operator-acting `actorOf`). Elsewhere, one addressed to the bot, or
  * naming its Operator in words as a group text does (`calledBy`), goes to its
  * writer's own conversation with that Operator; a direct one to yaks.app's
  * own, from someone linked here, to their own space's. Anything else is not

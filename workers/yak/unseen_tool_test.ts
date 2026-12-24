@@ -1,6 +1,6 @@
 // The app_errors command reads an app's exception rows, including fields a
 // stored report left empty.
-import { sendAsked } from '@yaks/platform/operator-send'
+import { sendAsked } from '@yaks/operator/operator-send'
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { appStore } from './directory.ts'
@@ -19,7 +19,7 @@ import { repairStatus } from './app-errors.ts'
 import type { Send } from '@yaks/platform/app-errors'
 import { FIXED, FIXING } from '@yaks/platform/app-recovery'
 import { parked } from '@yaks/api/log'
-import { repairingAsked, repairingRow } from '@yaks/platform/operator-repairs'
+import { repairingAsked, repairingRow } from '@yaks/operator/operator-repairs'
 
 test('app_errors lists a break whose stored stack is null', async () => {
   await using p = platform('unseen-secret')

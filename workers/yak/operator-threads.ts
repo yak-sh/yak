@@ -4,7 +4,7 @@
 // answered them, and what it promised to tell them. Each turn is given a line
 // per other thread in the rooms its conversation was addressed in
 // (`threadsItem`), sent after the conversation and never kept in it, as the
-// whereabouts line is (@yaks/platform/operator-telling `turnItems`); and every room message read
+// whereabouts line is (@yaks/operator/operator-telling `turnItems`); and every room message read
 // back is marked with the thread it belongs to (operator-rooms.ts `marksOf`), so a turn tells
 // its own thread from another's.
 //
@@ -17,11 +17,11 @@
 import { line } from '@yaks/query'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { topOf } from '@yaks/session'
-import { briefly } from '@yaks/platform/operator-root'
-import { roomsOf } from '@yaks/platform/operator-rooms'
+import { briefly } from '@yaks/operator/operator-root'
+import { roomsOf } from '@yaks/operator/operator-rooms'
 import { PLATFORMS } from './chat.ts'
 import { namesOf, SAID, takenBy } from './operator-rooms.ts'
-import type { OperatorStore } from '@yaks/platform/operator-store'
+import type { OperatorStore } from '@yaks/operator/operator-store'
 
 type Store = Pick<OperatorStore, 'g'>
 

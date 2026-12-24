@@ -2,8 +2,8 @@
 // however many finished before them.
 import { ok, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
-import { seenBy } from '@yaks/platform/operator-access'
-import { standingBrief } from '@yaks/platform/operator-brief'
+import { seenBy } from '@yaks/operator/operator-access'
+import { standingBrief } from '@yaks/operator/operator-brief'
 import { sessionDerived } from '@yaks/session/status'
 import { storage } from '@yaks/sqlite'
 import { stepping } from '../../packages/sqlite/testing.ts'

@@ -4,22 +4,22 @@ import {
   calledOf,
   type Calling,
   operatorCalling,
-} from '@yaks/platform/operator-calling'
+} from '@yaks/operator/operator-calling'
 import {
   type HistoryAsked,
   historyOf,
   operatorHistory,
   type OperatorRead,
-} from '@yaks/platform/operator-history'
+} from '@yaks/operator/operator-history'
 import {
   opensOf,
   operatorOpen,
   operatorSettle,
-} from '@yaks/platform/operator-open'
-import type { Open } from '@yaks/platform/operator-settle'
-import { operatorRemove } from '@yaks/platform/operator-removing'
-import { copiedOf, operatorSkillCopy } from '@yaks/platform/operator-skill-copy'
-import type { Copy } from '@yaks/platform/operator-skills'
+} from '@yaks/operator/operator-open'
+import type { Open } from '@yaks/operator/operator-settle'
+import { operatorRemove } from '@yaks/operator/operator-removing'
+import { copiedOf, operatorSkillCopy } from '@yaks/operator/operator-skill-copy'
+import type { Copy } from '@yaks/operator/operator-skills'
 import { audit } from '@yaks/admin/action'
 import { appStore, type Directory, directoryOf, stamping } from './directory.ts'
 import type { Asking, Merges } from '@yaks/platform/draft-merge'
@@ -35,7 +35,7 @@ import {
 } from '@yaks/platform/door'
 import { apart } from '@yaks/workerd/hops'
 import { background, caught } from '@yaks/workerd/defects'
-import { operatorSend, type Sending } from '@yaks/platform/operator-send'
+import { operatorSend, type Sending } from '@yaks/operator/operator-send'
 import type { Withholds } from '@yaks/model'
 import {
   type Kept,
@@ -43,19 +43,19 @@ import {
   personSaid,
   type Said,
 } from '@yaks/platform/person-said'
-import { operatorRepairs, underwayOf } from '@yaks/platform/operator-repairs'
+import { operatorRepairs, underwayOf } from '@yaks/operator/operator-repairs'
 import {
   type Inspected,
   inspectedOf,
   type Inspecting,
   operatorInspect,
-} from '@yaks/platform/operator-inspect'
+} from '@yaks/operator/operator-inspect'
 import {
   type Joined,
   joinedOf,
   type Joining,
   operatorJoin,
-} from '@yaks/platform/operator-join'
+} from '@yaks/operator/operator-join'
 import type { Bundle, Graph } from '@yaks/graph'
 import {
   and,
@@ -71,7 +71,7 @@ import {
   type Read,
   type Reading,
   readingOf,
-} from '@yaks/platform/operator-reading'
+} from '@yaks/operator/operator-reading'
 import type { Space } from '@yaks/platform/directory-types'
 import { type Settings, worn } from './operator-settings.ts'
 import type { Env } from './env.ts'
@@ -551,7 +551,7 @@ export let storeSkills = async (
   )
 
 /** Which of the repairs `ids` the space's Operator is working on, whoever
- * they run for (@yaks/platform/operator-repairs). */
+ * they run for (@yaks/operator/operator-repairs). */
 export let storeRepairs = async (
   env: Env,
   space: Space,
@@ -610,7 +610,7 @@ export let storeHistory = async (
 }
 
 /** What the platform's admin inspects of the space's Operator, whoever's it is
- * (@yaks/platform/operator-inspect). Listing everyone's work is audited. */
+ * (@yaks/operator/operator-inspect). Listing everyone's work is audited. */
 export let storeInspect = async <K extends Inspecting['read']>(
   env: Env,
   space: Space,
@@ -641,7 +641,7 @@ export let storeInspect = async <K extends Inspecting['read']>(
 }
 
 /** The space's Operator store as `who` reads it, for a read written over a
- * graph (@yaks/platform/operator-record `recordStatuses`): each of its reads
+ * graph (@yaks/operator/operator-record `recordStatuses`): each of its reads
  * is a query of the store's. */
 export let storeReads = (
   env: Env,
@@ -661,7 +661,7 @@ export let storeReads = (
 }
 
 /** A conversation with the space's Operator, as a page of `who`'s opens on it
- * (@yaks/platform/operator-reading): nothing where it is missing or not
+ * (@yaks/operator/operator-reading): nothing where it is missing or not
  * theirs. A read by the platform's administrator is audited. */
 export let storeReading = async (
   env: Env,
@@ -906,7 +906,7 @@ export let resultDoor = async (
 }
 
 /** Tell a space's Operator what happened there, as input for the people it
- * concerns (@yaks/platform/operator-event): the kernel's to bring (build.ts
+ * concerns (@yaks/operator/operator-event): the kernel's to bring (build.ts
  * `/operator/tell`). A failure is reported, and never fails what it tells
  * of. */
 export let tell = async (

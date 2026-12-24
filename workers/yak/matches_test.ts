@@ -12,11 +12,11 @@ import { platform } from './directory-probe.ts'
 import { operators } from './operator-service-probe.ts'
 import { type Ctx, TOOLS } from './tools.ts'
 import { operatorMemory } from './operator-testing.ts'
-import { seeing } from '@yaks/platform/operator-trials'
+import { seeing } from '@yaks/operator/operator-trials'
 import { r2RawObjects } from '@yaks/platform/bucket'
 import { pick, rounds, type Tapping, tapping } from '@yaks/trial/pick'
 import { directoryOf } from './directory.ts'
-import { matchesView } from '@yaks/platform/operator-matches-view'
+import { matchesView } from '@yaks/operator/operator-matches-view'
 
 let runtime = platform(SECRET, { BUILDER: operators })
 let { env } = runtime

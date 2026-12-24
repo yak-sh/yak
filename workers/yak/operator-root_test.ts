@@ -1,9 +1,9 @@
 import {
   receive,
   type Request as Intake,
-} from '@yaks/platform/operator-receive'
+} from '@yaks/operator/operator-receive'
 import { line } from '@yaks/query'
-import { appRecap } from '@yaks/platform/operator-replies'
+import { appRecap } from '@yaks/operator/operator-replies'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
@@ -18,7 +18,7 @@ import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
 import { operating } from './operator.ts'
 import { handleChannels } from './operator-channels.ts'
-import { rootOf } from '@yaks/platform/operator-root'
+import { rootOf } from '@yaks/operator/operator-root'
 import { conversationOf, frameOf, workOf } from './operator-host.ts'
 
 // A person's messages reach their one conversation with the Operator, which

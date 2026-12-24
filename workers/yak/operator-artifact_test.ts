@@ -1,6 +1,6 @@
 import { attachmentRows } from '@yaks/blob/attachment'
 import { edgeEid, link } from '@yaks/edge'
-import { seenBy } from '@yaks/platform/operator-access'
+import { seenBy } from '@yaks/operator/operator-access'
 import { line } from '@yaks/query'
 import { equal, test } from '@yaks/testing'
 import { driver } from '@yaks/durable-object/sql'

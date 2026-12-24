@@ -13,7 +13,7 @@
 // Updates cards and drafts in a space (@yaks/platform/update-rows,
 // operator-drafts) are the space's Operator store's, live on its
 // `/api/waiting/ws`, and a write of drafts goes to that store. Their
-// conversation with that Operator (@yaks/platform/operator-talk) is its
+// conversation with that Operator (@yaks/operator/operator-talk) is its
 // store's too, and the tab's whereabouts are said on to it. A space's
 // visits (@yaks/platform/visit-counts) are in no store: they are read from
 // Cloudflare's analytics here, again each time the space's apps move.
@@ -33,7 +33,7 @@
 // directory says the space's row moved. Its owner's acts on them are done
 // here as them.
 //
-// What an app beside the chat is made of (@yaks/platform/app-canvas) is no
+// What an app beside the chat is made of (@yaks/operator/app-canvas) is no
 // store's: it is read here (canvas-read.ts), and read again as the rows it is
 // read from move.
 //
@@ -58,8 +58,8 @@ import { PLATFORM_STORE } from '@yaks/platform/names'
 import { PAGE_PRESENCE, personLine } from '@yaks/platform/person-lines'
 import { FRIENDS } from '@yaks/platform/account-rows'
 import { cardsSpace } from '@yaks/dashboard/update-rows'
-import { draftsSpace, operatorWrite } from '@yaks/platform/operator-drafts'
-import { talkAsked, warmTalk } from '@yaks/platform/operator-talk'
+import { draftsSpace, operatorWrite } from '@yaks/operator/operator-drafts'
+import { talkAsked, warmTalk } from '@yaks/operator/operator-talk'
 import {
   ACTIVITY_LINE,
   ACTIVITY_LINK,
@@ -73,8 +73,8 @@ import {
   settingsRow,
   settingsSpace,
   settingsWrite,
-} from '@yaks/platform/operator-settings'
-import { matchesAsked, pickOf } from '@yaks/platform/operator-matches'
+} from '@yaks/operator/operator-settings'
+import { matchesAsked, pickOf } from '@yaks/operator/operator-matches'
 import { dismissing, fixesSpace } from '@yaks/platform/dashboard'
 import { repairRows, repairsSpace } from '@yaks/platform/space-apps'
 import { repairStatus } from './app-errors.ts'
@@ -84,7 +84,7 @@ import { paymentPart, paymentWrite } from '@yaks/platform/payment-rows'
 import { ownedSpace, paymentApply, paymentRead } from './payment-reads.ts'
 import { needDo, needWrite } from '@yaks/platform/blockers'
 import { shareDonationAccount } from './payments.ts'
-import { makingApp } from '@yaks/platform/app-canvas'
+import { makingApp } from '@yaks/operator/app-canvas'
 import { making, watchMaking } from './canvas-read.ts'
 import {
   actedRow,
@@ -110,7 +110,7 @@ import {
   spaceRows,
   suggestedRows,
 } from './space-pages.ts'
-import { listRows, listsSpace } from '@yaks/platform/operator-lists'
+import { listRows, listsSpace } from '@yaks/operator/operator-lists'
 import { REACH, TAB_PERSON } from '@yaks/platform/page-graph'
 import { whole } from '@yaks/query'
 import { CallError, refused as toolRefused } from '@yaks/tools/errors'

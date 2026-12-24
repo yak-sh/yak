@@ -1,4 +1,4 @@
-import { receive } from '@yaks/platform/operator-receive'
+import { receive } from '@yaks/operator/operator-receive'
 import { test } from '@yaks/testing'
 import { assertEquals, assertMatch, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
@@ -11,7 +11,7 @@ import { directoryOf, stamp } from './directory.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
 import { operatorContext } from './operator.ts'
 import { letterFor, textSigned } from './operator-channels.ts'
-import { notification, updatesOf } from '@yaks/platform/operator-updates'
+import { notification, updatesOf } from '@yaks/operator/operator-updates'
 import { updating } from './operator-updates.ts'
 import {
   notificationSend,
@@ -23,7 +23,7 @@ import {
 } from './operator-alerts.ts'
 import { alertsRow, pushRow, routeFor } from '@yaks/notify/alerts'
 import { consentEid, sending, type Text } from '@yaks/phone'
-import { rootAt } from '@yaks/platform/operator-root'
+import { rootAt } from '@yaks/operator/operator-root'
 import { chatPage, operatorAnswer, operatorBody } from './operator-page.ts'
 import { reachedApply } from './reached-writes.ts'
 import { endpoints } from './endpoints.ts'

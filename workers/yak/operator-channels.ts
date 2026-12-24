@@ -1,31 +1,31 @@
-import { type Request } from '@yaks/platform/operator-receive'
+import { type Request } from '@yaks/operator/operator-receive'
 import type { Withholds } from '@yaks/model'
-import { intakeProgress } from '@yaks/platform/operator-replies'
+import { intakeProgress } from '@yaks/operator/operator-replies'
 import { answerTextEid } from './text-whole.ts'
 import {
   replyContext,
   SYSTEM_CHANNELS,
   UNASKED,
-} from '@yaks/platform/operator-source'
+} from '@yaks/operator/operator-source'
 import { recordTurn, timed, turnAt, turnEnded } from './operator-timing.ts'
 import { possessive } from '@yaks/text'
-import { BROWSER_VOICE } from '@yaks/platform/operator-voice'
+import { BROWSER_VOICE } from '@yaks/operator/operator-voice'
 import { line } from '@yaks/query'
-import { HANDOFF, handoffTask } from '@yaks/platform/operator-handoff'
+import { HANDOFF, handoffTask } from '@yaks/operator/operator-handoff'
 import { addressed, type Bundle, type Comp, type Graph } from '@yaks/graph'
 import { short } from '@yaks/id'
-import { decisionWords } from '@yaks/platform/operator-decisions'
+import { decisionWords } from '@yaks/operator/operator-decisions'
 import { copyOf } from '@yaks/session/escalate'
-import type { Give } from '@yaks/platform/operator-given'
-import { tellWatch } from '@yaks/platform/operator-watches'
+import type { Give } from '@yaks/operator/operator-given'
+import { tellWatch } from '@yaks/operator/operator-watches'
 import { topOf } from '@yaks/session'
-import { owns } from '@yaks/platform/operator-access'
-import { CONTENT_CHAT } from '@yaks/platform/operator-panel'
+import { owns } from '@yaks/operator/operator-access'
+import { CONTENT_CHAT } from '@yaks/operator/operator-panel'
 import {
   askedOf,
   PROPOSAL_REVIEW,
   TEXTED,
-} from '@yaks/platform/operator-arrival'
+} from '@yaks/operator/operator-arrival'
 import { attachedTo } from '@yaks/blob/attachment'
 import type { Choice } from '@yaks/task'
 import {
@@ -36,8 +36,8 @@ import {
   SUPPORT_CHANNEL,
   THREAD,
   unverifiedOf,
-} from '@yaks/platform/operator-trust'
-import { breakTask } from '@yaks/platform/task-rows'
+} from '@yaks/operator/operator-trust'
+import { breakTask } from '@yaks/operator/task-rows'
 import { cancel } from '@yaks/wake'
 import { toBase64 } from '@yaks/fp'
 import { derivedEid } from '@yaks/graph/identity'
@@ -64,7 +64,7 @@ import {
   type File,
   type FileSource,
   keptOf,
-} from '@yaks/platform/operator-files'
+} from '@yaks/operator/operator-files'
 import { type Ctx, inApp } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
 import {
@@ -80,7 +80,7 @@ import {
   introduced,
   SEEN,
   unread,
-} from '@yaks/platform/operator-sent'
+} from '@yaks/operator/operator-sent'
 import type { Source } from '@yaks/mail/sent'
 import { Blocked, Denied } from '@yaks/phone'
 import { appStore } from './directory.ts'
@@ -94,24 +94,24 @@ import { CallError } from '@yaks/tools/errors'
 import { fullFiles } from './usage.ts'
 import type { Operator } from './operator.ts'
 import { counted, reached } from '@yaks/workerd/hops'
-import { phoneTexts } from '@yaks/platform/phone-move'
+import { phoneTexts } from '@yaks/operator/phone-move'
 import {
   intakeFailure,
   type OperatorStore,
-} from '@yaks/platform/operator-store'
+} from '@yaks/operator/operator-store'
 import {
   besideScreen,
   fromApp,
   NEW_APP,
   onPage,
-} from '@yaks/platform/operator-view'
+} from '@yaks/operator/operator-view'
 import { REBUILDING } from './newcomer.ts'
 import { inputOf, type Intake } from '@yaks/session/intake'
 import { refusedSpend } from '@yaks/platform/standing'
-import { channelOf } from '@yaks/platform/operator-view'
+import { channelOf } from '@yaks/operator/operator-view'
 import { handover, naming } from './handover.ts'
-import { rootAt, rootOf, spaceOf } from '@yaks/platform/operator-root'
-import { kindOf } from '@yaks/platform/operator-escalate'
+import { rootAt, rootOf, spaceOf } from '@yaks/operator/operator-root'
+import { kindOf } from '@yaks/operator/operator-escalate'
 import { posting } from '@yaks/chat'
 import { linked, PLATFORMS } from './chat.ts'
 import {
@@ -132,8 +132,8 @@ import {
   showing,
 } from '@yaks/chat'
 import { cue, passes } from '@yaks/session/turn'
-import type { Routed } from '@yaks/platform/operator-route'
-import { reportSafety } from '@yaks/platform/operator-safety'
+import type { Routed } from '@yaks/operator/operator-route'
+import { reportSafety } from '@yaks/operator/operator-safety'
 import { toPlatform } from './mail-config.ts'
 import { CHANNEL as PLATFORM, SPEAKS } from '@yaks/platform/platform-news'
 import {
@@ -141,7 +141,7 @@ import {
   happened,
   NEEDS,
   tellEvent,
-} from '@yaks/platform/operator-event'
+} from '@yaks/operator/operator-event'
 import { type Happened } from '@yaks/platform/directory-types'
 import type { Attempt } from '@yaks/effects'
 
@@ -306,7 +306,7 @@ async (person: string) => {
 }
 
 /** What happened in `space`, told to its Operator (build.ts `/operator/tell`,
- * @yaks/platform/operator-event): a line that waits in the conversation of
+ * @yaks/operator/operator-event): a line that waits in the conversation of
  * whoever it concerns, or, where it may need them, an event whose turn
  * decides whether they hear of it. `work` is the Operator, asked for only to
  * begin a conversation. */
@@ -330,7 +330,7 @@ export let told = (
  * ({@link hear}): email, a letter from someone who does not write in the
  * space, each chat platform (chat.ts), and what the person's machine and
  * yaks.app itself tell. The platform's other words are given where they arise
- * ({@link giving}); the rest are saved first (@yaks/platform/operator-receive `receive`), for the
+ * ({@link giving}); the rest are saved first (@yaks/operator/operator-receive `receive`), for the
  * `operator_arrive` effect to take in. */
 export let TAKING = new Set([
   'email',
@@ -390,7 +390,7 @@ export let ANSWERED =
 /** The channel notes of a call are written on: its lines, given once it
  * ends when someone asked for notes (operator-calls.ts `notesOf`), about
  * the line where the call began, and the answer kept as a doc a line in
- * the conversation names (@yaks/platform/operator-docs). */
+ * the conversation names (@yaks/operator/operator-docs). */
 export let NOTES = 'notes'
 
 /** Who wrote words that came by a channel, where not the person they are
@@ -971,7 +971,7 @@ export let itemOf = (
  * letter is kept as it arrived (@yaks/mail `inbound`), titled by its
  * subject. A machine's word says it is there for work that waits for it, and
  * one about the task a helper runs as there is that helper's report
- * (@yaks/platform/operator-machine-helper). */
+ * (@yaks/operator/operator-machine-helper). */
 export let heardAt = async (
   operator: Pick<Operator, 'store' | 'listening'>,
   env: Env,
@@ -991,7 +991,7 @@ export let heardAt = async (
   let machine = request.channel == 'machine'
   let ready = async () => {
     if (!machine) return
-    let { resumeWaiting } = await import('@yaks/platform/operator-wait')
+    let { resumeWaiting } = await import('@yaks/operator/operator-wait')
     await resumeWaiting(operator.store.g, 'machine', { person: held.person })
       .catch((error) =>
         caught(error, {
@@ -1002,7 +1002,7 @@ export let heardAt = async (
   }
   if (machine && request.about && o.id) {
     let { machineReport } = await import(
-      '@yaks/platform/operator-machine-helper'
+      '@yaks/operator/operator-machine-helper'
     )
     let helper = await machineReport(operator.store, {
       person: held.person,
@@ -1502,7 +1502,7 @@ let STRANGER =
   ONCE
 // Someone who does not write in the space, writing to its own address or
 // number, answering nothing it sent: the guest helper answers them
-// (@yaks/platform/operator-telling `outside`).
+// (@yaks/operator/operator-telling `outside`).
 let GUEST =
   "They wrote to the space itself: answer from what the space shows anyone and what your tools find, and say which of the space's people to ask for anything more. " +
   ONCE
@@ -1608,7 +1608,7 @@ export let channels = (env: Env, g: Source): Record<string, Channel> => {
     error: () => Promise.resolve({}),
     // A wake-up's stays in its chat: the run tells the person what it means
     // them to read with notification_send, and one that could not finish
-    // leaves a line there for the Operator (@yaks/platform/operator-answering `answered`).
+    // leaves a line there for the Operator (@yaks/operator/operator-answering `answered`).
     tasks: () => Promise.resolve({}),
     wake: () => Promise.resolve({}),
     subscription: () => Promise.resolve({}),
@@ -2364,7 +2364,7 @@ export let handleChannels = (
     // What a stranger's conversation raised, answered in their Updates:
     // taken up in their conversation, or let go (operator-escalate.ts).
     operator_escalation_take: async (event) => {
-      let { taken } = await import('@yaks/platform/operator-escalate')
+      let { taken } = await import('@yaks/operator/operator-escalate')
       await taken(
         operator.store,
         directoryOf(env.STORE),
@@ -2514,12 +2514,12 @@ export let handleChannels = (
         )
         return
       }
-      // A call's notes are a doc of their own (@yaks/platform/operator-docs),
+      // A call's notes are a doc of their own (@yaks/operator/operator-docs),
       // the caller's for a phone call's, everyone's in the space for a voice
       // room's, named by a line that waits in the conversation of whoever
       // they are for.
       if (request.channel == NOTES) {
-        let { madeDoc } = await import('@yaks/platform/operator-docs')
+        let { madeDoc } = await import('@yaks/operator/operator-docs')
         let room = roomOf(request)
         let title = room
           ? `Notes of the ${room.title} call`

@@ -3,7 +3,7 @@
 // two spaces that may not be deleted at all — then what the act takes with it
 // outside the graph over SQLite and Builder fixtures (T-34371). The whole act,
 // through the kernel, is erase_kernel_test.ts's.
-import { operatorReading } from '@yaks/platform/operator-reading'
+import { operatorReading } from '@yaks/operator/operator-reading'
 import { asked } from '../../packages/durable-object/testing.ts'
 import { col, select, table } from '@yaks/sql'
 import { cleanup, test } from '@yaks/testing'

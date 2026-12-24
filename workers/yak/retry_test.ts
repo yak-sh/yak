@@ -1,9 +1,9 @@
 // Retry the public callers, not just the helper: stubs consume POST bodies
 // before failing, and each new stub permits only one call.
-import { operatorReading } from '@yaks/platform/operator-reading'
+import { operatorReading } from '@yaks/operator/operator-reading'
 import { clock, test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStrictEquals } from '@std/assert'
-import { operatorInspect } from '@yaks/platform/operator-inspect'
+import { operatorInspect } from '@yaks/operator/operator-inspect'
 import {
   storeCall,
   storeInspect,

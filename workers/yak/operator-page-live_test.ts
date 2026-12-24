@@ -5,7 +5,7 @@ import {
   operatorReading,
   readingAsked,
   readingOf,
-} from '@yaks/platform/operator-reading'
+} from '@yaks/operator/operator-reading'
 import { test, tick, until } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'

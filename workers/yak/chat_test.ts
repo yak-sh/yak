@@ -43,7 +43,7 @@ import {
   sayDirect,
   type Server,
 } from './chat.ts'
-import { chatCard } from '@yaks/platform/operator-settings-view'
+import { chatCard } from '@yaks/operator/operator-settings-view'
 import { chatRows } from './connections.ts'
 import { personRows } from './side.ts'
 import { CHAT_LINKS, chatLinksOf } from '@yaks/platform/account-rows'

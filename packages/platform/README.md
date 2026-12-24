@@ -1074,7 +1074,7 @@ app panel uses its existing socket and forwards calls to its parent. The socket
 answers for one screen and one signed-in person. If that screen closes, the call
 fails without switching to another tab.
 
-`@yaks/platform/operator-browser` declares the three tools (`screenTools`), and
+`@yaks/operator/operator-browser` declares the three tools (`screenTools`), and
 `browsers` sends a call down the socket of the page that sent the message. Here
 that page is a stand-in that answers as soon as it is asked:
 
@@ -1083,7 +1083,7 @@ import {
   browsers,
   screenTools,
   type Socket,
-} from '@yaks/platform/operator-browser'
+} from '@yaks/operator/operator-browser'
 import { answer, callOf } from '@yaks/extension/wire'
 import { equal } from '@yaks/testing'
 
@@ -1340,7 +1340,7 @@ visitor's conversation with the space's Operator. Rendered without a browser, it
 is the loading card:
 
 ```ts
-import { OperatorChat } from '@yaks/platform/operator-chat'
+import { OperatorChat } from '@yaks/operator/operator-chat'
 import { ok } from '@yaks/testing'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -1353,8 +1353,8 @@ A member's chat page watches the line `operatorTalk` makes (`./operator-talk`),
 and the Operator offers places to go on its reply (`./operator-go`):
 
 ```ts
-import { operatorTalk, talkAsked } from '@yaks/platform/operator-talk'
-import { destination, goPath } from '@yaks/platform/operator-go'
+import { operatorTalk, talkAsked } from '@yaks/operator/operator-talk'
+import { destination, goPath } from '@yaks/operator/operator-go'
 import { equal } from '@yaks/testing'
 
 let line = operatorTalk('s1', 't1')

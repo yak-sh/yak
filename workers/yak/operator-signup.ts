@@ -12,7 +12,7 @@ import { refuse } from '@yaks/tools/arguments'
 import { builderOf, SPACE } from './build-door.ts'
 import { requestId } from './operator-channels.ts'
 import { phonedIn, textedOperator } from './operator-texts.ts'
-import { reachOf } from '@yaks/platform/operator-beyond'
+import { reachOf } from '@yaks/operator/operator-beyond'
 import { writes } from '@yaks/member'
 import { background, caught } from '@yaks/workerd/defects'
 import { wake } from './used.ts'
@@ -262,7 +262,7 @@ export let controlText = async (
  * operator-line.ts `lineSender`) and may be its owner, a stranger's text is
  * told to the space's owners (`told`). Anyone else, a viewer or a stranger,
  * is answered by the space's guest helper in their own conversation, with
- * only their permissions (`guest`, @yaks/platform/operator-telling `outside`), the sign-up tools
+ * only their permissions (`guest`, @yaks/operator/operator-telling `outside`), the sign-up tools
  * beside it where the space holds a form (operator.ts `roster`).
  */
 export let textRoute = (

@@ -1,5 +1,5 @@
 // Both connector names enter the same Operator door with the caller's seat.
-import { calledRow, callingAsked } from '@yaks/platform/operator-calling'
+import { calledRow, callingAsked } from '@yaks/operator/operator-calling'
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { CallError } from '@yaks/tools/errors'

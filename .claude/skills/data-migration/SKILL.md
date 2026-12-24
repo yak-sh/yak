@@ -196,7 +196,7 @@ alarm once it serves, fifty rows to a transaction. workers/yak/README.md,
   copy it again and compare before opening the rest.
 - A write through `g.apply` owes the effects its components trigger, with `stamp:
   false` too. A pass that must start nothing patches inside `g.storage.tx`
-  (@yaks/platform/operator-request-move), which also skips the graph's rules, so
+  (@yaks/operator/operator-request-move), which also skips the graph's rules, so
   what a rule keeps, such as `owner`, is compared before and after.
 - `store_restore` puts an Operator store back to any moment in the last 30 days,
   old rows included. So a retired word's declaration, readers and pass stay until

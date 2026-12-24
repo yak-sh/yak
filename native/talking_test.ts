@@ -6,8 +6,8 @@ import {
   drawnFrom,
   Talk,
   type TalkRead,
-} from '@yaks/platform/operator-conversation'
-import type { Lines } from '@yaks/platform/operator-draw'
+} from '@yaks/operator/operator-conversation'
+import type { Lines } from '@yaks/operator/operator-draw'
 import { filling, rowsOf, talking } from './talking.ts'
 
 let beside = {

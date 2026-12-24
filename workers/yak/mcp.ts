@@ -308,11 +308,11 @@ let serving = async (
     security: SIGNIN,
     extend: (server: Server, exchange?: Exchange) =>
       c.time('extend', () => extend(ctx, stood)(server, exchange)),
-    // The skills each space the person writes in keeps (@yaks/platform/operator-skills),
+    // The skills each space the person writes in keeps (@yaks/operator/operator-skills),
     // listed beside the guide's pages.
     skills: async (server: Server, exchange?: Exchange) => {
       let { attachSkills } = await import('@yaks/mcp/skills')
-      let { spaceSkills } = await import('@yaks/platform/operator-skills')
+      let { spaceSkills } = await import('@yaks/operator/operator-skills')
       let { storeSkills } = await import('./build-door.ts')
       await attachSkills(server, async () =>
         spaceSkills(

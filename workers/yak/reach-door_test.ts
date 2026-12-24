@@ -44,16 +44,16 @@ import {
 import { updateCards } from '@yaks/dashboard/update-rows'
 import { spaceUpdates, updateOffers } from '@yaks/platform/update-rows'
 import type { UpdatesView } from '@yaks/dashboard/updates-view'
-import { draftRows } from '@yaks/platform/operator-drafts'
+import { draftRows } from '@yaks/operator/operator-drafts'
 import {
   alertingEid,
   alertingOf,
   operatorSettings,
   settingsEid,
   settingsOf,
-} from '@yaks/platform/operator-settings'
+} from '@yaks/operator/operator-settings'
 import { ALERTING } from '@yaks/platform/names'
-import { appCanvasWords, appMaking, makingOf } from '@yaks/platform/app-canvas'
+import { appCanvasWords, appMaking, makingOf } from '@yaks/operator/app-canvas'
 import { TOOLS } from './tools.ts'
 import { draftEid } from '@yaks/draft'
 import {
@@ -99,7 +99,7 @@ import {
   matchesOf,
   matchesPage,
   matchesRow,
-} from '@yaks/platform/operator-matches'
+} from '@yaks/operator/operator-matches'
 import { ALL } from '@yaks/platform/updates-across'
 import { sessionRow } from './browser-sessions.ts'
 import { referralEid } from '@yaks/platform/referral'

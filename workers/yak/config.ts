@@ -63,7 +63,7 @@ export let operatorConfig: Config = {
     { use: '@yaks/doc', facets: ['vocab'] },
     // Its tasks and the questions it asks, and the space's goals and the work
     // that serves them, with their tools, which the Operator holds over the
-    // store as its person reads it (@yaks/platform/operator-own).
+    // store as its person reads it (@yaks/operator/operator-own).
     { use: '@yaks/task', facets: ['vocab', 'tools'] },
     { use: '@yaks/goal', facets: ['vocab', 'tools'] },
     { use: '@yaks/project', facets: ['vocab'] },
@@ -79,7 +79,7 @@ export let operatorConfig: Config = {
     },
     { use: '@yaks/process', facets: ['vocab'], words: ['process', 'exit'] },
     // The tools those sessions are asked for and run by, called through the
-    // connector (@yaks/platform/operator-work). Its effects start a run on the host's own
+    // connector (@yaks/operator/operator-work). Its effects start a run on the host's own
     // machine, which this store has none of.
     {
       use: '@yaks/spawn',
@@ -115,7 +115,7 @@ export let operatorConfig: Config = {
       with: { sender: { via: 'operator' } },
     },
     // Its own words, and the `owner{person}` a person's reads are screened
-    // by (@yaks/platform/operator-vocab, operator-graph).
+    // by (@yaks/operator/operator-vocab, operator-graph).
     { use: 'yak/operator', facets: ['vocab', 'graph'] },
     // A skill installed from another space keeps where it came from and the
     // version it took, and one someone outside yaks.app wrote keeps its
@@ -125,7 +125,7 @@ export let operatorConfig: Config = {
       facets: ['vocab'],
       words: ['installed', 'upstream', 'build_slot'],
     },
-    // The rounds a skill is compared and improved in (@yaks/platform/operator-trials),
+    // The rounds a skill is compared and improved in (@yaks/operator/operator-trials),
     // which its public page shows (skill-page.ts), and the names a round's
     // file finds its rows again by.
     { use: '@yaks/trial', facets: ['vocab', 'tools'] },
@@ -139,7 +139,7 @@ export let operatorConfig: Config = {
     // (chat.ts): each answer a row @yaks/chat's `chat_post` posts through the
     // chatter the store lends for its platform.
     { use: '@yaks/chat', facets: ['vocab', 'effects'] },
-    // A person's Updates from the Operator (@yaks/platform/operator-updates): what it
+    // A person's Updates from the Operator (@yaks/operator/operator-updates): what it
     // tells them, which of it answers what they wrote, and what each has
     // read.
     {
@@ -164,7 +164,7 @@ export let operatorConfig: Config = {
     { use: '@yaks/topic', facets: ['vocab', 'graph'] },
     // What the platform's admin reads of the platform: every tracker's bugs,
     // and any space's budget and fee. Only an admin's turn is offered them,
-    // lent what they read (@yaks/platform/operator-own `administering`).
+    // lent what they read (@yaks/operator/operator-own `administering`).
     { use: 'yak/tracker', facets: ['vocab', 'tools'] },
     { use: 'yak/admin', facets: ['vocab', 'tools'] },
     // Bodies kept once by their address, in the store's own file.
@@ -398,7 +398,7 @@ export let operatorSocketProviders: Config = supplied(
  * `providing` (the Operator's, `operatorProviders`) names: the Operator's
  * choices, the first taken whose provider the Worker holds every credential
  * of. The model the directory's base persona names
- * (@yaks/platform/operator-model) comes first, and these answer where it names
+ * (@yaks/operator/operator-model) comes first, and these answer where it names
  * none. `machine` is what the Operator of someone whose own machine serves it
  * asks that machine for instead. */
 export let agents: {

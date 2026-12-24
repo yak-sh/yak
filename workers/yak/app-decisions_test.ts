@@ -5,7 +5,7 @@ import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import type { Comp } from '@yaks/graph'
 import { line } from '@yaks/query'
-import { askAppDecision } from '@yaks/platform/app-decision'
+import { askAppDecision } from '@yaks/operator/app-decision'
 import { operatorStore } from './operator-store.ts'
 import { durable } from '../../packages/durable-object/testing.ts'
 

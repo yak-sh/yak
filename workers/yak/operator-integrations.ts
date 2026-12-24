@@ -41,7 +41,7 @@ import { ctxOf, ownConnections } from './connections.ts'
 import { pageOf } from '@yaks/platform/connection-reads'
 import { recall } from '@yaks/workerd/hops'
 import { roomApi, roomApis } from './operator-rooms.ts'
-import type { OperatorStore } from '@yaks/platform/operator-store'
+import type { OperatorStore } from '@yaks/operator/operator-store'
 
 /** A connected service the Operator may call, and its integration. */
 export type Held = { held: Bundle; i: Integration }

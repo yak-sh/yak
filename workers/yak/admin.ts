@@ -13,7 +13,7 @@ import {
   rowsSearch,
   slugOf,
 } from '@yaks/admin/admin-directory-view'
-import { operatorTimingView } from '@yaks/platform/operator-timing-view'
+import { operatorTimingView } from '@yaks/operator/operator-timing-view'
 import { bound as trackerAt } from '@yaks/tracker/remote'
 import { timings } from '@yaks/tracker/timings'
 import { minted } from '@yaks/graph'
@@ -151,8 +151,8 @@ import { GRAPH } from './operator-graph.ts'
 import { caught } from '@yaks/workerd/defects'
 import { keyed as withPlatformKeys } from './platform-keys.ts'
 import { builderOf, storeInspect } from './build-door.ts'
-import { type Listed, listed } from '@yaks/platform/operator-view'
-import type { Inspecting } from '@yaks/platform/operator-inspect'
+import { type Listed, listed } from '@yaks/operator/operator-view'
+import type { Inspecting } from '@yaks/operator/operator-inspect'
 import {
   ADMIN,
   ADMIN_CONNECTIONS,

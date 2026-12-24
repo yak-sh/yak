@@ -22,8 +22,8 @@
 //     session answers or closes it, Shep hears it.
 //
 // A thread said signed out has nobody to carry it to.
-import { SUPPORT_CHANNEL } from '@yaks/platform/operator-trust'
-import { workingAt } from '@yaks/platform/operator-working'
+import { SUPPORT_CHANNEL } from '@yaks/operator/operator-trust'
+import { workingAt } from '@yaks/operator/operator-working'
 import { type Row } from '@yaks/platform/directory-row'
 import { line } from '@yaks/query'
 import { forApp, notice } from '@yaks/feedback/routing'
@@ -43,10 +43,10 @@ import {
   relayed,
   type Thread,
 } from './support.ts'
-import type { OperatorStore } from '@yaks/platform/operator-store'
+import type { OperatorStore } from '@yaks/operator/operator-store'
 import type { Operator } from './operator.ts'
 import { topOf } from '@yaks/session'
-import { rootAt } from '@yaks/platform/operator-root'
+import { rootAt } from '@yaks/operator/operator-root'
 
 type Store = OperatorStore
 

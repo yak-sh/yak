@@ -6,17 +6,17 @@
 import { spaceUpdates } from '@yaks/platform/update-rows'
 import { clock, equal, test, until } from '@yaks/testing'
 import { updateCards } from '@yaks/dashboard/update-rows'
-import { operatorDrafts } from '@yaks/platform/operator-drafts'
+import { operatorDrafts } from '@yaks/operator/operator-drafts'
 import { appRepairs } from '@yaks/platform/space-apps'
-import { operatorSettings } from '@yaks/platform/operator-settings'
-import { operatorTalk, stand, type Told } from '@yaks/platform/operator-talk'
+import { operatorSettings } from '@yaks/operator/operator-settings'
+import { operatorTalk, stand, type Told } from '@yaks/operator/operator-talk'
 import { toolEid } from '@yaks/tools/result'
-import { personaFor } from '@yaks/platform/operator-model'
+import { personaFor } from '@yaks/operator/operator-model'
 import {
   matchesOf,
   matchesPage,
   type Tapping,
-} from '@yaks/platform/operator-matches'
+} from '@yaks/operator/operator-matches'
 import { matched } from '@yaks/trial/match'
 import { pick as picked } from '@yaks/trial/pick'
 import type { Level } from '@yaks/member'
@@ -27,7 +27,7 @@ import type { Wire } from '@yaks/durable-object'
 import { operatorMemory } from './operator-testing.ts'
 import { type Asker, FRESH, LAPSE, operatorApi } from './operator-api.ts'
 import { operatorFrames } from './operator-host.ts'
-import type { Lines } from '@yaks/platform/operator-draw'
+import type { Lines } from '@yaks/operator/operator-draw'
 import { state } from './testing.ts'
 
 let id = () => crypto.randomUUID()

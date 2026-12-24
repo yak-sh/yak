@@ -3314,7 +3314,7 @@ components an entry wears, so it selects the same under any vocabulary.
 `draw(registry, entry, beside)` draws an entry by the most specific kind, and a
 kind that returns `undefined` passes the entry to the next best. A host with
 rows of its own puts its kinds ahead of `kinds` in its own registry; the chat on
-yaks.app does (packages/platform/operator-draw.ts).
+yaks.app does (packages/operator/operator-draw.ts).
 
 <a id="what-is-deliberately-not-here"></a>
 <a id="compatibility"></a>

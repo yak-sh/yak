@@ -1,8 +1,8 @@
 // What a space's Operator holds, read and written in its Builder's store as the
 // platform's admin does (operator-graph.ts `GRAPH`).
 import type { Bundle, Comp } from '@yaks/graph'
-import { rootOf } from '@yaks/platform/operator-root'
-import { notification } from '@yaks/platform/operator-updates'
+import { rootOf } from '@yaks/operator/operator-root'
+import { notification } from '@yaks/operator/operator-updates'
 import { type Telling } from '@yaks/platform/directory-types'
 import { SPACE } from './build-door.ts'
 import { GRAPH, type Graphed } from './operator-graph.ts'

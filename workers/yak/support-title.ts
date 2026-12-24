@@ -6,7 +6,7 @@
 // cannot be written is tried again, and after the last try the letter goes
 // under the first sentence.
 import { listPrice } from '@yaks/model'
-import { summarizeAsk } from '@yaks/platform/operator-update-title'
+import { summarizeAsk } from '@yaks/operator/operator-update-title'
 import { KERNEL, type Meta } from '@yaks/platform/meta'
 import { line } from '@yaks/query'
 import { caught } from '@yaks/workerd/defects'

@@ -1,7 +1,7 @@
 // A space keeps skills in its Operator's store: its Operator is offered them
 // by title and loads one with skill_read, and a person's connected Claude is
 // offered those of each space they write in.
-import { receive } from '@yaks/platform/operator-receive'
+import { receive } from '@yaks/operator/operator-receive'
 import { equal, test } from '@yaks/testing'
 import { assert } from '@std/assert'
 import type { Item, Request as Ask } from '@yaks/model'
@@ -12,7 +12,7 @@ import { directoryOf } from './directory.ts'
 import { asking, operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
 import { operating } from './operator.ts'
-import { spaceSkills } from '@yaks/platform/operator-skills'
+import { spaceSkills } from '@yaks/operator/operator-skills'
 import { SPACE, storeSkills } from './build-door.ts'
 import { handleChannels } from './operator-channels.ts'
 import type { Ctx } from './tools.ts'

@@ -29,9 +29,9 @@ import { nameOf } from '@yaks/mcp-client'
 import { kindOf, textOf, type Tool } from '@yaks/session'
 import type { Calling } from '@yaks/tunnel/hosted'
 import { runConnectedCommand } from './connected-mcp.ts'
-import type { Listed } from '@yaks/platform/operator-lists'
-import { spoken } from '@yaks/platform/operator-draw'
-import type { OperatorStore } from '@yaks/platform/operator-store'
+import type { Listed } from '@yaks/operator/operator-lists'
+import { spoken } from '@yaks/operator/operator-draw'
+import type { OperatorStore } from '@yaks/operator/operator-store'
 import { type Ctx } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
 
@@ -462,7 +462,7 @@ export let decisionRelay = (
     // Their answer to an approval is their tap: its act runs on Approve
     // (operator-approvals.ts `answered`), so only words that prove them
     // answer it, and the system writes it, as it writes their press
-    // (@yaks/platform/operator-graph `answering`).
+    // (@yaks/operator/operator-graph `answering`).
     let approval = !!(row.operator_approval || row.approval_ask)
     if (approval) {
       let { checkApproval, vouching } = await import('./operator-approvals.ts')

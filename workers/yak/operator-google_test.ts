@@ -1,4 +1,4 @@
-import { receive } from '@yaks/platform/operator-receive'
+import { receive } from '@yaks/operator/operator-receive'
 import { afterAll, test } from '@yaks/testing'
 import { line } from '@yaks/query'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'

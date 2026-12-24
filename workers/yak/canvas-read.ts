@@ -1,11 +1,11 @@
-// What an app beside the chat is made of (@yaks/platform/app-canvas
+// What an app beside the chat is made of (@yaks/operator/app-canvas
 // `appMaking`), as the page graph's door reads it for the person (reach-door.ts):
 // what its draft declares and the pages it holds, read from the draft as it
 // stands (written.ts `drafting`), its workflow in its live store, and its
 // draft's preview link and when it was last written. No store holds this, so
 // it is read whole, and read again whenever what it is read from moves: where
 // its drafts stand, which the directory answers as a read of the person
-// (@yaks/platform/app-canvas `appDrafted`), and its builders and their edges in its own store.
+// (@yaks/operator/app-canvas `appDrafted`), and its builders and their edges in its own store.
 import type { Bundle } from '@yaks/graph'
 import { digest } from '@yaks/graph/sha256'
 import { type Built, line } from '@yaks/query'
@@ -15,7 +15,7 @@ import {
   type Making,
   makingRow,
   shownDrafts,
-} from '@yaks/platform/app-canvas'
+} from '@yaks/operator/app-canvas'
 import { appDrafted } from '@yaks/platform/names'
 import { editedAt } from '@yaks/platform/draft-choice'
 import { madeOf, pagesOf } from '@yaks/platform/app-made'

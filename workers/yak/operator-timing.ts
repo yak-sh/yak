@@ -3,7 +3,7 @@ import {
   stagesOf,
   type Turn,
   turnRows,
-} from '@yaks/platform/operator-timing'
+} from '@yaks/operator/operator-timing'
 import { minted } from '@yaks/graph/identity'
 import { inputOf } from '@yaks/session/intake'
 import type { Bundle, Comp } from '@yaks/graph'

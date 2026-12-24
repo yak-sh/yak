@@ -1,7 +1,7 @@
 import {
   receive,
   type Request as Intake,
-} from '@yaks/platform/operator-receive'
+} from '@yaks/operator/operator-receive'
 import { line as q } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
@@ -12,9 +12,9 @@ import { directoryOf } from './directory.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
 import { operating } from './operator.ts'
-import { personaFor } from '@yaks/platform/operator-model'
+import { personaFor } from '@yaks/operator/operator-model'
 import { handleChannels } from './operator-channels.ts'
-import { rootOf } from '@yaks/platform/operator-root'
+import { rootOf } from '@yaks/operator/operator-root'
 
 // The Operator finds what it was told after it has left its context: its own
 // conversations, forks and memories are in its own store, read with the same

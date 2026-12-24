@@ -1,6 +1,6 @@
 /**
  * The day's lines of a space's Updates shown in place of the chat
- * (./talk-views.ts), drawn in the browser (./updates-day.ts): the last day's
+ * (@yaks/operator/talk-views), drawn in the browser (./updates-day.ts): the last day's
  * visits to the person's apps, from the page graph's `dayVisits` and the
  * side's apps, and, in their own space, the friends on yaks.app now, from
  * their friends' rows. Each is read once the view holding it shows, or, while

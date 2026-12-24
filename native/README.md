@@ -41,7 +41,7 @@ as their web pages in a web view holding the same session (D-148409).
   conversation is read from its space's Operator store, kept on the phone so the
   next launch draws it at once, and followed in the phone's page graph
   (`live.ts`). It is drawn by the web page's own conversation
-  (packages/platform/operator-conversation.ts `Talk`, @yaks/ux's `Conversation`)
+  (packages/operator/operator-conversation.ts `Talk`, @yaks/ux's `Conversation`)
   and painted by @yaks/native in the person's skin, one row of a list at a time,
   the newest forty lines first and more as the person scrolls up. The box is
   iOS's own text view, outside the drawing, so a keystroke redraws nothing else,
@@ -60,8 +60,8 @@ as their web pages in a web view holding the same session (D-148409).
   while its conversation is on screen with the app in front, so the Operator
   pushes a reply only when they are not.
 - `live.ts`: one conversation kept current: read through the store's `/query`
-  (@yaks/platform/operator-reading), then each step from its row
-  (@yaks/platform/operator-talk), read again when a reopened watch says it moved
+  (@yaks/operator/operator-reading), then each step from its row
+  (@yaks/operator/operator-talk), read again when a reopened watch says it moved
   or a step was skipped.
 - `talking.ts`: what the phone holds of a conversation, by the web page's own
   functions: its lines and entries, which folds are open, and what is still to

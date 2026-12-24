@@ -1,6 +1,6 @@
 import { equal, test } from '@yaks/testing'
 import type { Bundle, Comp } from '@yaks/graph'
-import { noteBackfill, NOTES } from '@yaks/platform/operator-notes'
+import { noteBackfill, NOTES } from '@yaks/operator/operator-notes'
 import { operatorMemory } from './operator-testing.ts'
 
 let session = crypto.randomUUID()

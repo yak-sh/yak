@@ -1,11 +1,11 @@
 // A visitor's chat on an app's page: the Operator can alert the person in it,
 // and the alert opens the app with that chat.
-import { receive } from '@yaks/platform/operator-receive'
+import { receive } from '@yaks/operator/operator-receive'
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import type { Binding } from '@yaks/cloudflare-mail'
 import type { Item, Request } from '@yaks/model'
-import { CONTENT_CHAT } from '@yaks/platform/operator-panel'
+import { CONTENT_CHAT } from '@yaks/operator/operator-panel'
 import { platform } from './directory-rows-probe.ts'
 import { directoryOf } from './directory.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'

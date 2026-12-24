@@ -32,7 +32,7 @@ import { APP_CULTURE } from '../../plugins/yaks-app/content.ts'
 import { PERSONA } from './content.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import { type Settings, worn } from './operator-settings.ts'
-import type { Settings as PageSettings } from '@yaks/platform/operator-settings'
+import type { Settings as PageSettings } from '@yaks/operator/operator-settings'
 import type { Env } from './env.ts'
 import { FREE, LETTERS } from '@yaks/platform/plans'
 import { planPrice } from '@yaks/platform/price'
@@ -42,7 +42,7 @@ import { type Host, hosted, url } from '@yaks/platform/host'
 import { chatPath, managePath } from '@yaks/platform/routes'
 import { choices, paceOf, type Speaking, voiceOf } from './speech.ts'
 import { speechFrom } from '@yaks/speech'
-import { personaFor } from '@yaks/platform/operator-model'
+import { personaFor } from '@yaks/operator/operator-model'
 import { BASE } from '@yaks/platform/app-models'
 import { timePolicy } from '@yaks/platform/local-time'
 import { type Clock, expiring, type Kept, system } from '@yaks/fp'
@@ -50,7 +50,7 @@ import { refreshing } from '@yaks/workerd/shared'
 
 /** The persona every Operator is worn on, kept in the directory: the file
  * plugins/yaks-app/persona/base.md, as each doc's eid is its file's name, and
- * the model every Operator runs on (@yaks/platform/operator-model). */
+ * the model every Operator runs on (@yaks/operator/operator-model). */
 export { BASE }
 
 /** The directory, read as a persona's bases are (@yaks/persona `wear`). */
@@ -185,7 +185,7 @@ export let checked = (set: Settings): Settings => {
 }
 
 /** The settings the persona of the space `space` holds, as its settings
- * page draws them (@yaks/platform/operator-settings), read without moving
+ * page draws them (@yaks/operator/operator-settings), read without moving
  * it: a page reads them live once the page drawn from them has settled it. */
 export let settingsIn = async (
   g: Reads,

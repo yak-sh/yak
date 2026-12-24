@@ -2,10 +2,9 @@ import { equal, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import type { Bundle } from '@yaks/graph'
 import { bindDay } from './updates-day-browser.ts'
-import { show } from './talk-views-browser.ts'
 import { DAY, type Day, dayCards, type Said } from './updates-day.ts'
 import { fragment } from '@yaks/html/dom'
-import { VIEW } from './names.ts'
+import { VIEW, VIEWED } from './names.ts'
 import { appRows, sideApps } from './side-rows.ts'
 import { dayRows, dayVisits } from './visit-counts.ts'
 import { friendRows, FRIENDS } from './account-rows.ts'
@@ -35,7 +34,10 @@ let page = (friends: boolean, drew: Said = {}) => {
     g,
     said,
     cards,
-    updates: () => show(doc, views, views[1]),
+    updates: () => {
+      views[1].hidden = false
+      views[1].dispatchEvent(new (doc.defaultView ?? globalThis).Event(VIEWED))
+    },
     idle: () => idle.splice(0).forEach((run) => run()),
   }
 }

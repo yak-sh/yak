@@ -1,7 +1,7 @@
 // Compose search with the same reads used to draw the destinations.
 import { searchChoices, searchResponse } from '@yaks/platform/jump'
 import { publicPages } from '@yaks/platform/jump-docs'
-import { foundOf, operatorSearch } from '@yaks/platform/operator-search'
+import { foundOf, operatorSearch } from '@yaks/operator/operator-search'
 import type { Bundle } from '@yaks/graph'
 import { caught } from '@yaks/workerd/defects'
 import { type Directory, type Seat } from './directory.ts'

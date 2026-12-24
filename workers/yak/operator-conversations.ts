@@ -16,11 +16,11 @@ import {
 } from '@yaks/session'
 import { changes, type Heard } from '@yaks/session/wait'
 import type { Space } from '@yaks/platform/directory-types'
-import { attachedOf, type File } from '@yaks/platform/operator-files'
+import { attachedOf, type File } from '@yaks/operator/operator-files'
 import { attachmentRows } from '@yaks/blob/attachment'
 import { type Args } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
-import type { Asker } from '@yaks/platform/operator-working'
+import type { Asker } from '@yaks/operator/operator-working'
 import type { Operator } from './operator.ts'
 
 /** Who the Operator's replies name: yaks.app, where it failed, and itself. */

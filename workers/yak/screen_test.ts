@@ -7,7 +7,7 @@ import { platform } from './directory-probe.ts'
 import { operators } from './operator-service-probe.ts'
 import { type Ctx, TOOLS } from './tools.ts'
 import { LIFE } from '@yaks/platform/signin'
-import { code, LENGTH, LETTERS, shown, typed } from '@yaks/platform/screen-pair'
+import { code, LENGTH, LETTERS, shown, typed } from '@yaks/operator/screen-pair'
 import { screens, standing } from './screen.ts'
 
 let runtime = platform(SECRET, { BUILDER: operators })

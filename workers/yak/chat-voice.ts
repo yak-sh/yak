@@ -32,8 +32,8 @@ import { callOf, notesOf, type Ticket } from './operator-calls.ts'
 import type { Operator } from './operator.ts'
 import { spaceNow } from './model-spend.ts'
 import { refusedSpend } from '@yaks/platform/standing'
-import { roomAt, roomsOf } from '@yaks/platform/operator-rooms'
-import type { OperatorStore } from '@yaks/platform/operator-store'
+import { roomAt, roomsOf } from '@yaks/operator/operator-rooms'
+import type { OperatorStore } from '@yaks/operator/operator-store'
 import { refuse } from '@yaks/tools/arguments'
 
 /** How long the Operator stays in a voice room at most, in minutes. */

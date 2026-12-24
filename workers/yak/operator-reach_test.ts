@@ -11,7 +11,7 @@ import { platform } from './deploy-probe.ts'
 import { as, SECRET } from './serving-data-probe.ts'
 import { directory, fetch as directoryFetch } from './directory.ts'
 import { operatorContext } from './operator.ts'
-import { letIn as admit } from '@yaks/platform/operator-beyond'
+import { letIn as admit } from '@yaks/operator/operator-beyond'
 import { call, TOOLS } from './tools.ts'
 import { tallying } from '@yaks/workerd/hops'
 

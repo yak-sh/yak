@@ -1,7 +1,7 @@
 // A burst of news is given together, so it costs one turn.
 import { equal, ok, test } from '@yaks/testing'
 import { system } from '@yaks/fp'
-import { GATHER } from '@yaks/platform/operator-event'
+import { GATHER } from '@yaks/operator/operator-event'
 import { directoryOf } from './directory.ts'
 import { told } from './operator-channels.ts'
 import {

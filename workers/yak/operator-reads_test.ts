@@ -9,7 +9,7 @@ import {
   readNoteParts,
   SIGNING_UP,
   warmReads,
-} from '@yaks/platform/operator-reads'
+} from '@yaks/operator/operator-reads'
 
 // Each text a point on the axes of the words it holds.
 let AXES = ['voice', 'icon', 'text', 'app']

@@ -1,4 +1,4 @@
-import { repairingAsked, repairingRow } from '@yaks/platform/operator-repairs'
+import { repairingAsked, repairingRow } from '@yaks/operator/operator-repairs'
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { managePath } from '@yaks/platform/routes'

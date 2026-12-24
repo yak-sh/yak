@@ -2,7 +2,7 @@
 // App serving and the page wire: requests through the app router, with the
 // directory's decisions over RAM rows. Storage's size and erasure use private
 // SQLite through the same host seams as Store; the Operator is a service door.
-import { sendAsked } from '@yaks/platform/operator-send'
+import { sendAsked } from '@yaks/operator/operator-send'
 import { draftHost } from './draft-files.ts'
 import { type Row } from '@yaks/platform/directory-row'
 import { BROWSER_UA } from './report-testing.ts'

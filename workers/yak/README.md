@@ -1589,7 +1589,7 @@ The lists never hold the conversation back: the page waits on the directory for
 which lists there are (operator-lists.ts `listingOf`), and those whose servers
 have not answered when the conversation is in are drawn as a place the browser
 fills from the page graph's `operatorList` rows, which also bring the bar's
-count (@yaks/platform/operator-lists-browser).
+count (@yaks/operator/operator-lists-browser).
 
 That `operator_wait` was the Builder drawing the conversation, on CPU. On
 2026-11-10 the `checks` page was 4.07 MB, 3.4 MB of it in 12 folds of outside
@@ -1616,7 +1616,7 @@ KB (125 KB gzipped) against 190 KB (72 KB), and the store's words beside it,
 the server drew.
 
 A page reads its conversation again, and its earlier lines, as data
-(@yaks/platform/operator-reading, asked of the Operator store's `/query`): each
+(@yaks/operator/operator-reading, asked of the Operator store's `/query`): each
 line with the entries it is drawn from. A line that draws what a model was sent,
 its instructions and tools, comes as drawn with its fold closed, and opening the
 fold fetches them. On a copy of the `checks` store on 2026-12-23, the data of
@@ -1755,9 +1755,9 @@ The space's tasks and goals are kept in its Operator's store. An Operator holds
 never finished; `satisfied_by` links the work that serves it), and
 `decision_new`, its question to the person it works for, who answers it in
 Updates. The connector lists the same task and goal declarations
-(@yaks/platform/operator-work `shared`), each taking `space`, for a member who
+(@yaks/operator/operator-work `shared`), each taking `space`, for a member who
 writes there. A call is written to the space's Operator store through its
-`/apply` (@yaks/platform/operator-calling) and runs there as the caller.
+`/apply` (@yaks/operator/operator-calling) and runs there as the caller.
 
 The fork inherits the main conversation's completed context. Each caller input
 and reply stays in the fork. Five minutes without another input closes a settled
@@ -1767,7 +1767,7 @@ or failing closes it immediately. The notice starts no model turn. The quiet
 interval is recorded as `spawned.quiet` in milliseconds; the object's alarm
 reconstructs its deadline from the newest input's timestamp after a reset.
 Closing marks the chat `completed{}` so later alarms skip it, and settles its
-task in the same commit (@yaks/platform/operator-chat-close): done, or cancelled
+task in the same commit (@yaks/operator/operator-chat-close): done, or cancelled
 with the reason when the chat failed or was stopped. A new input clears those
 marks; closing again updates its existing notice. Each turn uses the caller's
 current permissions.
@@ -1786,7 +1786,7 @@ completions start no model turn in either thread.
 With `machine` (a space the caller owns whose tunnel goes to their own machine,
 as `mcp_server.machine` names one), the helper runs on that machine instead of
 in the sandbox, for the space's Operator alone and only where the machine
-already answers its steps (@yaks/platform/operator-machine `machineFor`). The
+already answers its steps (@yaks/operator/operator-machine `machineFor`). The
 machine is asked once, `POST /session/spawn` through the tunnel
 (@yaks/spawn/routes), with the brief, title and model; it files the brief as a
 task and starts an agent on it through its own spawn path and providers,
@@ -1796,11 +1796,11 @@ brief and `operator_machine{space, task,
 session, names}`, and nothing here runs
 it. The run's report knocks that standing session, the machine tells it back on
 the `machine` channel naming the task (`about`), and those words are the
-helper's answer (@yaks/platform/operator-machine-helper `machineReport`),
+helper's answer (@yaks/operator/operator-machine-helper `machineReport`),
 reaching the chat as any helper's report does. A stop of the helper here
 (`operator_stop` on it or the chat above it) asks the machine to stop the run,
 `POST /session/stop` with its session there, as an effect of the helper's stop
-entry (`operator_machine_stop`, @yaks/platform/operator-machine-helper
+entry (`operator_machine_stop`, @yaks/operator/operator-machine-helper
 `stopOnMachine`). The machine opens both paths to the Operator by listing them
 under its tunnel's `callers.operator.routes`.
 
@@ -1822,7 +1822,7 @@ their Updates for them.
 The Operator's model is a row, changed live with no deploy. The directory's base
 persona (operator-persona.ts `BASE`) names it by `using{provider, model}`,
 pointing at the model's own row, `model{name, context, …}` with its
-`price{input, output, …}` beside it (@yaks/platform/operator-model).
+`price{input, output, …}` beside it (@yaks/operator/operator-model).
 `yak admin
 model <name or O- id> [--provider <name>] --as admin@bot.yak.sh`
 copies the box's `O-` row of the model there whole, its price included, and
@@ -1855,7 +1855,7 @@ work. Interrupted requests remain in the graph and can be continued explicitly;
 they do not resume automatically.
 
 A platform admin who owns a space with a tunnel can choose to be answered by
-their own machine instead (@yaks/platform/operator-machine `machineFor`, the one
+their own machine instead (@yaks/operator/operator-machine `machineFor`, the one
 place that says admins only). The choice is the space persona's
 `using{provider, model}` naming the provider `machine`; no persona names it
 unless its owner sets it, so by default their Operator runs on the hosted model
@@ -1889,7 +1889,7 @@ again, which marks it `completed`.
 Only the owner's own words, and words that tell him something failed (a break to
 fix, what another conversation raised), fall that far. A turn bringing routine
 news nobody asked for at that moment (a knock from his machine, a wake-up, a
-subscription: the channels @yaks/platform/operator-source `UNASKED` names, and
+subscription: the channels @yaks/operator/operator-source `UNASKED` names, and
 scheduled work's helper) has no hosted leg, so the space never pays for it. Its
 ask is left owed (`provisional`) as a wait (`retry.defer`), which spends none of
 its run's tries and files nothing, however many days the machine is away. The

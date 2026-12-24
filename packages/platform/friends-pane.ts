@@ -1,5 +1,5 @@
 /**
- * Friends in an app's side-car (./app-sidecar.ts): an app at
+ * Friends in an app's side-car (@yaks/operator/app-sidecar): an app at
  * `<space>.yaks.app/<app>/` cannot reach the person's friends, presence and
  * messages, which live in yaks.app's page graph, so its friends pane frames
  * a yaks.app page that holds the friends dock (./friends-dock-view.ts) and

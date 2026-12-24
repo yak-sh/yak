@@ -8,13 +8,13 @@ import { directoryOf } from './directory.ts'
 import { compiler } from '../../packages/esbuild/testing.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
 import { fired, wakeTools } from './operator-schedules.ts'
-import { helperInput } from '@yaks/platform/operator-offering'
-import { seenBy } from '@yaks/platform/operator-access'
+import { helperInput } from '@yaks/operator/operator-offering'
+import { seenBy } from '@yaks/operator/operator-access'
 import { within } from '@yaks/workerd/defects'
 import { occurrenceOf } from '@yaks/wake'
 import { runner, toolEid } from '@yaks/tools'
 import { short } from '@yaks/id'
-import { remove } from '@yaks/platform/operator-remove'
+import { remove } from '@yaks/operator/operator-remove'
 
 let { env } = platform('operator-work', {
   CODE_MODE: evaluate,

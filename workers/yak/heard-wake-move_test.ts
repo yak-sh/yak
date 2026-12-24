@@ -1,4 +1,4 @@
-import { receive } from '@yaks/platform/operator-receive'
+import { receive } from '@yaks/operator/operator-receive'
 import { line } from '@yaks/query'
 import { toolEid } from '@yaks/tools'
 import type { Bundle } from '@yaks/graph'

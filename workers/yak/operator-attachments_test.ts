@@ -1,5 +1,5 @@
 // A person's files through their Operator store's `/query`
-// (@yaks/platform/operator-attachments), under workerd's SQLite: their own and
+// (@yaks/operator/operator-attachments), under workerd's SQLite: their own and
 // nobody else's, whether or not the store's owners are all written yet.
 import type { Bundle } from '@yaks/graph'
 import { equal, test } from '@yaks/testing'
@@ -9,10 +9,10 @@ import {
   attachmentAt,
   attachmentsOf,
   holdsAttachment,
-} from '@yaks/platform/operator-attachments'
+} from '@yaks/operator/operator-attachments'
 import { inputOf } from '@yaks/session/intake'
-import { CONTENT_CHAT, contentThread } from '@yaks/platform/operator-panel'
-import { HUNG_OWNERS, OWNERS } from '@yaks/platform/operator-owner'
+import { CONTENT_CHAT, contentThread } from '@yaks/operator/operator-panel'
+import { HUNG_OWNERS, OWNERS } from '@yaks/operator/operator-owner'
 import { among, col, oneOf, select, table } from '@yaks/sql'
 import { reclassify } from '@yaks/sqlite'
 import { unit } from '@yaks/sqlite/unit'

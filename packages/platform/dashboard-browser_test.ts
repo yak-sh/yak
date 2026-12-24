@@ -8,8 +8,7 @@ import {
   dashboardLines,
   drawDashboard,
 } from './dashboard-browser.ts'
-import { show } from './talk-views-browser.ts'
-import { VIEW as TALK_VIEW } from './names.ts'
+import { VIEW as TALK_VIEW, VIEWED } from './names.ts'
 import {
   agentWork,
   dismissal,
@@ -399,7 +398,10 @@ let beside = () => {
   return {
     root,
     reads: () => g.open.length,
-    shown: () => show(doc, views, views[1]),
+    shown: () => {
+      views[1].hidden = false
+      views[1].dispatchEvent(new (doc.defaultView ?? globalThis).Event(VIEWED))
+    },
     idle: () => waiting.splice(0).forEach((run) => run()),
   }
 }

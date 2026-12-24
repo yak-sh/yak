@@ -19,7 +19,7 @@ import {
 } from '@yaks/platform/app-tests'
 import { caught } from '@yaks/workerd/defects'
 import { noted } from './unseen.ts'
-import { RAN } from '@yaks/platform/operator-timing'
+import { RAN } from '@yaks/operator/operator-timing'
 import { CallError } from '@yaks/tools/errors'
 import { appStore } from './directory.ts'
 import { compileEntry } from './esbuild.ts'

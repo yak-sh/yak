@@ -1,7 +1,7 @@
 // The Operator chat app's own script, run over linkedom with its fetches answered
 // by operatorAnswer, loaded again and again over one localStorage.
 
-import { readingAsked } from '@yaks/platform/operator-reading'
+import { readingAsked } from '@yaks/operator/operator-reading'
 import { cleanup, tick, until } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import * as yaml from 'yaml'
@@ -16,7 +16,7 @@ import {
 } from './operator-page.ts'
 import { type StoreDoor } from '@yaks/platform/routes'
 import { REACH } from '@yaks/platform/page-graph'
-import { talkAsked, talkRow, type Told } from '@yaks/platform/operator-talk'
+import { talkAsked, talkRow, type Told } from '@yaks/operator/operator-talk'
 import {
   installPair,
   made as pairs,
@@ -185,10 +185,10 @@ export let operatorPages = async (name: string) => {
     '/follow.js': new URL('./public/follow.js', import.meta.url),
     '/frames.js': new URL('./public/frames.js', import.meta.url),
     '/voice.js': new URL(
-      '../../packages/platform/operator-voice-browser.ts',
+      '../../packages/operator/operator-voice-browser.ts',
       import.meta.url,
     ),
-    '/_talk.js': new URL(import.meta.resolve('@yaks/platform/operator-rows')),
+    '/_talk.js': new URL(import.meta.resolve('@yaks/operator/operator-rows')),
     '/_words.js': { default: pageDocs(operatorVocab.docs) },
   })
 

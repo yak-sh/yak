@@ -1,7 +1,7 @@
 import {
   receive,
   type Request as Intake,
-} from '@yaks/platform/operator-receive'
+} from '@yaks/operator/operator-receive'
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import type { Item, Request } from '@yaks/model'

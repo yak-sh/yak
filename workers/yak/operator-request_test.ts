@@ -3,7 +3,7 @@
 // and the rest by a line each until a turn loads them (@yaks/session
 // `tool_load`), so a tool the platform gains costs every ask a line, not a
 // schema.
-import { receive } from '@yaks/platform/operator-receive'
+import { receive } from '@yaks/operator/operator-receive'
 import { askOperator } from './operator-testing.ts'
 import { equal, ok, test } from '@yaks/testing'
 import { line } from '@yaks/query'

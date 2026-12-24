@@ -95,7 +95,7 @@ let asking =
     let model = await host.model(space, visitor)
     try {
       // The model's time, which a deploy's budget leaves out
-      // (@yaks/platform/operator-timing `TRANSLATED`).
+      // (@yaks/operator/operator-timing `TRANSLATED`).
       let result = await spanned(TRANSLATED, () => model.run(MODEL, input))
       if (
         result == null || typeof result != 'object' ||

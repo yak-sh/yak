@@ -5,7 +5,7 @@
  *
  * An admin writes `outreach_trial{changelog}` in the directory. `write` sends
  * its batch to the model the Operator answers with: the one the trial names,
- * else the one the Operator's base persona names (./operator-model.ts), else
+ * else the one the Operator's base persona names (@yaks/operator/operator-model), else
  * the host's. Each space's letter is kept as it is asked for, with its stage
  * and what its Operator was told of it, and the trial keeps the prefix every
  * request shared. Each firing of the trial's wake runs `collect`: until the

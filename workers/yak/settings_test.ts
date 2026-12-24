@@ -7,7 +7,7 @@ import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { desk } from './desk-pages.ts'
 import { createElement as h } from 'react'
 import { spacePageView } from '@yaks/platform/space-pages-view'
-import { operatorSettingsView } from '@yaks/platform/operator-settings-view'
+import { operatorSettingsView } from '@yaks/operator/operator-settings-view'
 import { offered } from './speech.ts'
 import { KEY } from '@yaks/connections'
 

@@ -6,7 +6,7 @@ import {
   screenAt,
   screenOf,
   shown,
-} from '@yaks/platform/screen-pair'
+} from '@yaks/operator/screen-pair'
 // A TV paired with a person (D-136180, T-136193): the device-code flow of
 // RFC 8628. The TV opens yaks.app/tv and shows a short code; the person,
 // signed in on their phone, types it at yaks.app/tv/pair; from then on the TV

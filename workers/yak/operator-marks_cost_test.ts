@@ -2,7 +2,7 @@
 // many inputs the conversation held before.
 import { equal, ok, test } from '@yaks/testing'
 import { storage } from '@yaks/sqlite'
-import { chatMarks } from '@yaks/platform/operator-replies'
+import { chatMarks } from '@yaks/operator/operator-replies'
 import { stepping } from '../../packages/sqlite/testing.ts'
 import { NUMBERS, operatorVocab } from './operator-store.ts'
 import { operatorMemory } from './operator-testing.ts'

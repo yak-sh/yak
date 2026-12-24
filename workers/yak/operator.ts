@@ -1,10 +1,10 @@
-import { consultingOf } from '@yaks/platform/operator-helpers'
-import { offeringOf, recorded } from '@yaks/platform/operator-offering'
-import { tellingOf } from '@yaks/platform/operator-telling'
-import { naming, proven } from '@yaks/platform/operator-trust'
-import { answeringOf } from '@yaks/platform/operator-answering'
-import type { Asker } from '@yaks/platform/operator-working'
-import { listeningOf, type Listens } from '@yaks/platform/operator-listening'
+import { consultingOf } from '@yaks/operator/operator-helpers'
+import { offeringOf, recorded } from '@yaks/operator/operator-offering'
+import { tellingOf } from '@yaks/operator/operator-telling'
+import { naming, proven } from '@yaks/operator/operator-trust'
+import { answeringOf } from '@yaks/operator/operator-answering'
+import type { Asker } from '@yaks/operator/operator-working'
+import { listeningOf, type Listens } from '@yaks/operator/operator-listening'
 import {
   actorOf,
   channelAt,
@@ -12,10 +12,10 @@ import {
   requestAt,
   taskOf,
   workingOf,
-} from '@yaks/platform/operator-acting'
-import { modelsOf } from '@yaks/platform/operator-models'
-import { worksFor } from '@yaks/platform/operator-summary-move'
-import { goTo } from '@yaks/platform/operator-go-tool'
+} from '@yaks/operator/operator-acting'
+import { modelsOf } from '@yaks/operator/operator-models'
+import { worksFor } from '@yaks/operator/operator-summary-move'
+import { goTo } from '@yaks/operator/operator-go-tool'
 import {
   calledFor,
   measuredModel,
@@ -34,8 +34,8 @@ import { shareCodeOf, shareLink } from '@yaks/platform/referral'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { familyChoice } from '@yaks/platform/app-models'
 import { line as q, whole as wholeLine } from '@yaks/query'
-import { inputBody, inputSource, UNASKED } from '@yaks/platform/operator-source'
-import { questionNotice } from '@yaks/platform/operator-helpers'
+import { inputBody, inputSource, UNASKED } from '@yaks/operator/operator-source'
+import { questionNotice } from '@yaks/operator/operator-helpers'
 import {
   type Bundle,
   type Comp,
@@ -63,9 +63,9 @@ import {
   topOf,
   usingOf as usingIn,
 } from '@yaks/session'
-import type { VoiceLine } from '@yaks/platform/operator-talk'
+import type { VoiceLine } from '@yaks/operator/operator-talk'
 import { bugEid, faultOf } from '@yaks/tracker/report'
-import { cameBy } from '@yaks/platform/operator-draw'
+import { cameBy } from '@yaks/operator/operator-draw'
 import { fetchable } from './newcomer.ts'
 import { listing } from '@yaks/mcp'
 import {
@@ -80,8 +80,8 @@ import {
   machineFor,
   machinesOf,
   machineSteps,
-} from '@yaks/platform/operator-machine'
-import { activitySource } from '@yaks/platform/operator-activity'
+} from '@yaks/operator/operator-machine'
+import { activitySource } from '@yaks/operator/operator-activity'
 import type { Calling } from '@yaks/tunnel/hosted'
 import { platform, ready, served } from './providers.ts'
 import { advertised } from './provider-names.ts'
@@ -103,16 +103,16 @@ import {
 } from '@yaks/tools'
 import { ranked, seatsAs } from '@yaks/platform/space-people'
 import { friendsOf } from '@yaks/platform/friend-reads'
-import { withSelection } from '@yaks/platform/operator-selection'
+import { withSelection } from '@yaks/operator/operator-selection'
 import { asked as showArgs } from '@yaks/graph/tools'
 import type { Options as Trials } from '@yaks/trial/tools'
 import {
   administering,
   GENERIC,
   own as ownOf,
-} from '@yaks/platform/operator-own'
+} from '@yaks/operator/operator-own'
 import { bound as trackerAt } from '@yaks/tracker/remote'
-import { workNames } from '@yaks/platform/operator-work'
+import { workNames } from '@yaks/operator/operator-work'
 import { worded } from '@yaks/tools'
 import { resultValue } from '@yaks/context/kept-result'
 import type { Handlers } from '@yaks/effects'
@@ -120,14 +120,14 @@ import { type Directory, directoryOf } from './directory.ts'
 import { expiring } from '@yaks/fp'
 import { sharing } from '@yaks/workerd/shared'
 import type { Role, Space } from '@yaks/platform/directory-types'
-import { readingReach } from '@yaks/platform/operator-beyond'
+import { readingReach } from '@yaks/operator/operator-beyond'
 import {
   localReach,
   openOperatorContext,
   operatorContext,
   operatorDirectory,
 } from './operator-context.ts'
-import { seenBy } from '@yaks/platform/operator-access'
+import { seenBy } from '@yaks/operator/operator-access'
 import { NAMING } from './operator-conversations.ts'
 import { writes } from '@yaks/member'
 import { inReach } from './declared.ts'
@@ -171,11 +171,11 @@ import {
   tallying,
   traced,
 } from '@yaks/workerd/hops'
-import type { OperatorStore } from '@yaks/platform/operator-store'
+import type { OperatorStore } from '@yaks/operator/operator-store'
 import { embedder, FLOORS, withheld } from './embedding.ts'
 import { type Embedder, sharingText, Withheld } from '@yaks/embedding'
 import { embeddings } from './metered.ts'
-import { warmReads } from '@yaks/platform/operator-reads'
+import { warmReads } from '@yaks/operator/operator-reads'
 import {
   beginning,
   fromWhom,
@@ -198,10 +198,10 @@ import {
   SMS,
   UNPROVEN,
   UNTOLD,
-} from '@yaks/platform/operator-trust'
+} from '@yaks/operator/operator-trust'
 import { type Image, imagesIn } from '@yaks/tools/value'
 import { fromBase64 } from '@yaks/fp'
-import { HANDOFF } from '@yaks/platform/operator-handoff'
+import { HANDOFF } from '@yaks/operator/operator-handoff'
 import { handoffsTool } from './operator-handoff.ts'
 import { sessionSend } from './operator-send.ts'
 import { spacesTool } from './operator-staff.ts'
@@ -209,17 +209,17 @@ import {
   filesForCall,
   type FileSource,
   keptOf,
-} from '@yaks/platform/operator-files'
+} from '@yaks/operator/operator-files'
 import { itemAt } from '@yaks/session/intake'
 import {
   answeringAt,
   escalate,
   escalationAnswer,
-} from '@yaks/platform/operator-escalate'
-import { investigatorOf, oddReport } from '@yaks/platform/operator-odd'
-import { rootAt, spaceOf } from '@yaks/platform/operator-root'
+} from '@yaks/operator/operator-escalate'
+import { investigatorOf, oddReport } from '@yaks/operator/operator-odd'
+import { rootAt, spaceOf } from '@yaks/operator/operator-root'
 import { reviewerTools, reviewInstructions } from './operator-proposal.ts'
-import { textStatus } from '@yaks/platform/operator-sent'
+import { textStatus } from '@yaks/operator/operator-sent'
 import { operatorTexts, textPerson, textSend } from './operator-texts.ts'
 import { kept as kernelDir, whereaboutsShow } from './whereabouts.ts'
 import { updatesList } from './operator-glance.ts'
@@ -250,14 +250,14 @@ import {
   type Reader as RoomReader,
   readerOf,
 } from './operator-rooms.ts'
-import { privateIn, roomsOf, spaceRooms } from '@yaks/platform/operator-rooms'
+import { privateIn, roomsOf, spaceRooms } from '@yaks/operator/operator-rooms'
 import { PLATFORMS } from './chat.ts'
 import { phoneNumbers, phoneSend } from './operator-line.ts'
 import { imageNew } from './operator-images.ts'
 import { voiceTools } from './operator-voices.ts'
 import { googleAccounts, googleTold, googleTools } from './operator-google.ts'
 import { apiCall, integrationsTold } from './operator-integrations.ts'
-import { spaceTrials } from '@yaks/platform/operator-trials'
+import { spaceTrials } from '@yaks/operator/operator-trials'
 import {
   finished as workFinished,
   fired,
@@ -267,13 +267,13 @@ import {
   type Watching,
 } from './operator-schedules.ts'
 import { type BrowsersLent, browserTools, PICTURE } from './operator-browser.ts'
-import { screenOf } from '@yaks/platform/operator-panel'
+import { screenOf } from '@yaks/operator/operator-panel'
 import { based, bases, heldBases, spaced } from './operator-persona.ts'
 import {
   DESIGN_PROVIDER,
   designModelSet,
   personaFor,
-} from '@yaks/platform/operator-model'
+} from '@yaks/operator/operator-model'
 import { BASE } from '@yaks/platform/app-models'
 import {
   oracleContext,
@@ -284,7 +284,7 @@ import {
 } from './operator-oracles.ts'
 import { attachmentKey } from '@yaks/platform/space-file'
 import { appConnections } from './connection-tools.ts'
-import { lastTexted } from '@yaks/platform/operator-arrival'
+import { lastTexted } from '@yaks/operator/operator-arrival'
 
 export { operatorContext } from './operator-context.ts'
 
@@ -358,7 +358,7 @@ let ON_TASK =
   ' This session carries on that task: its conversation and tools are recorded on it. Set status done on it only when the requested work is finished; leave it open when asking a question, reporting a limit, or explaining unfinished work.'
 
 // What every session is told where it is given the tool that asks the person
-// it works for to choose (@yaks/platform/operator-updates).
+// it works for to choose (@yaks/operator/operator-updates).
 let ASKING =
   ' Ask the person you work for: the question reaches them in their Updates under Needs you, with a button for each choice, and what they choose comes back to you in your conversation with them. It is shown alone there, read later and apart from this conversation, so its question says in plain words, to them, what it is about and what choosing does. It is also told to them the way they chose to be alerted, so it reaches them away from this conversation; send no notification_send about it. Use it for a choice that is theirs to make (spending money, sending to people, deleting, or between options of an app), not to confirm routine work or to ask which way to build something. A choice can show what it means beside it, by an id in its shows: an image’s attachment id (from image_new, or a file sent in the conversation), a doc’s id for prose, or a draft’s id (from app_files) to show that draft of an app as it stands, each on its own preview, so options can be chosen between; an app’s eid shows their own draft of it.'
 
@@ -366,7 +366,7 @@ let ASKING =
 // operator-reach), empty when its numbers cannot be read.
 let reachOf = async (env: Env, space: Space) => {
   let [{ reachTold }, { spaceNumbers }] = await Promise.all([
-    import('@yaks/platform/operator-reach'),
+    import('@yaks/operator/operator-reach'),
     import('./phones.ts'),
   ])
   let numbers = await spaceNumbers(env, space).catch((e) => {
@@ -425,7 +425,7 @@ let READS = [skillRead.name, 'read_open']
 // The connector's tools the Operator holds as its own: memory_save and
 // memory_recall are its own memories (the space's are store_memory_save and
 // store_memory_recall), the tasks and goals are its own store's
-// (@yaks/platform/operator-own), mail_send is its own letter for the person
+// (@yaks/operator/operator-own), mail_send is its own letter for the person
 // it works for (an app's is store_mail_send), and operator_chat,
 // operator_read and the conversation tools reach the Operator itself, whose
 // fork, spawn and reads with self are its own of them: held through the
@@ -442,7 +442,7 @@ let connectorConversations = [
   'conversation_recent',
 ]
 // What the apps' listing never offers it, beside the tools its own store
-// holds under the same names (@yaks/platform/operator-own).
+// holds under the same names (@yaks/operator/operator-own).
 let elsewhere = [
   ...READS,
   ...workNames,
@@ -497,7 +497,7 @@ let OUTSIDE =
   'Tell the person what you would change instead (notification_send); ' +
   'their own next message gives back every tool.'
 
-// Why a member's turn on RCS (@yaks/platform/operator-trust `UNPROVEN`) holds only
+// Why a member's turn on RCS (@yaks/operator/operator-trust `UNPROVEN`) holds only
 // some of the Operator's tools.
 let TEXTED =
   'this turn answers an RCS message, whose sender number can be faked, so it ' +
@@ -1525,7 +1525,7 @@ export let platformBug = (ctx: Ctx, space: Space): Tool => ({
 })
 
 /** What the Operator runs on where the directory names nothing
- * (@yaks/platform/operator-model): the first of config.ts `agents` whose
+ * (@yaks/operator/operator-model): the first of config.ts `agents` whose
  * provider the Worker holds every credential of, by default GPT-6.2 Sol on
  * the Operator's OpenAI key; without that key Opus on the platform's
  * Anthropic key; and without either GLM on Workers AI. */
@@ -1841,7 +1841,7 @@ export let operating = (
   let available = (from: string) =>
     !!options.providers?.[from] ||
     advertised(env, operatorSocketProviders, from)
-  // The models its steps are asked of (@yaks/platform/operator-models).
+  // The models its steps are asked of (@yaks/operator/operator-models).
   let {
     models,
     reads,
@@ -1964,7 +1964,7 @@ export let operating = (
     )
     return fromWhom(who, 'Through an outside agent signed in as them: ')
   }
-  // How words reach its conversations (@yaks/platform/operator-listening).
+  // How words reach its conversations (@yaks/operator/operator-listening).
   let listens = listeningOf({
     store,
     dir,
@@ -1999,7 +1999,7 @@ export let operating = (
   })
   let { listening, conversing, note, arriving } = listens
 
-  // How a turn's answer goes back (@yaks/platform/operator-answering).
+  // How a turn's answer goes back (@yaks/operator/operator-answering).
   let answered = answeringOf({
     store,
     dir,
@@ -2504,7 +2504,7 @@ export let operating = (
   // The platform's own words for a person, given their conversation.
   let give: ReturnType<typeof giving> = (...said) =>
     giving({ store, listening }, env)(...said)
-  // Its tools run apart from a turn (@yaks/platform/operator-offering).
+  // Its tools run apart from a turn (@yaks/operator/operator-offering).
   let offering = offeringOf({
     store,
     dir,
@@ -2526,7 +2526,7 @@ export let operating = (
       helper: offering.helper,
     })
   }
-  // What a turn is told (@yaks/platform/operator-telling).
+  // What a turn is told (@yaks/operator/operator-telling).
   let telling = tellingOf({
     store,
     dir,
@@ -2824,12 +2824,12 @@ export let operating = (
     options.timed,
   ))
   // A helper on its person's machine stopped here is stopped there
-  // (@yaks/platform/operator-machine-helper `stopOnMachine`).
+  // (@yaks/operator/operator-machine-helper `stopOnMachine`).
   fx.handle({
     text_post: operatorTexts(env, store, dir),
     operator_machine_stop: async (event) => {
       let { stopOnMachine } = await import(
-        '@yaks/platform/operator-machine-helper'
+        '@yaks/operator/operator-machine-helper'
       )
       await stopOnMachine(store, machines.at, event.entity.eid)
     },

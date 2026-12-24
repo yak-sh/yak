@@ -1,7 +1,7 @@
 import type { Bundle } from '@yaks/graph'
 import { equal, test } from '@yaks/testing'
 import { toolEid } from '@yaks/tools/result'
-import { goSteps } from '@yaks/platform/operator-go-step'
+import { goSteps } from '@yaks/operator/operator-go-step'
 import { withDrafts } from './operator-host.ts'
 import { operatorMemory } from './operator-testing.ts'
 

@@ -1,7 +1,7 @@
 // A member who writes to their space's Operator is answered by a letter with
 // the turn's answer, never a line it said on the way (T-7587); and their
 // emailed yes to an approval it asked them is their tap, where a text is not.
-import { receive } from '@yaks/platform/operator-receive'
+import { receive } from '@yaks/operator/operator-receive'
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import type { Binding } from '@yaks/cloudflare-mail'

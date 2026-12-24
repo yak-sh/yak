@@ -60,7 +60,7 @@ such as `gpt-6-luna`. A turn with tools can use several model calls.
 In a [kit app](./kits.md), declare `"@yaks/platform": "platform"` in
 `package.json` dependencies. Import the component in the page module.
 
-    import { OperatorChat } from '@yaks/platform/operator-chat'
+    import { OperatorChat } from '@yaks/operator/operator-chat'
 
 Render `<OperatorChat />` in the app’s skin. The optional props are `agent`,
 `instructions`, `share`, `placeholder` and `className`.

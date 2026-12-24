@@ -1,4 +1,4 @@
-import { receive, type Request } from '@yaks/platform/operator-receive'
+import { receive, type Request } from '@yaks/operator/operator-receive'
 import { line } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
 import { test } from '@yaks/testing'

@@ -190,7 +190,7 @@ export type Listed = {
   standing: ReturnType<typeof standingOf>
   // The caller's own machine answers their Operator turns here: the space's
   // tunnel reaches it and they are the admin who owns it
-  // (@yaks/platform/operator-machine `machineFor`), so a client can offer the
+  // (@yaks/operator/operator-machine `machineFor`), so a client can offer the
   // agent standing there.
   machine?: true
 }

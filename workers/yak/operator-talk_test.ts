@@ -6,11 +6,11 @@
 import { equal, test, tick } from '@yaks/testing'
 import { act } from '@yaks/react/testing'
 import type { Bundle } from '@yaks/graph'
-import { type ChatMark, chatMarks } from '@yaks/platform/operator-replies'
+import { type ChatMark, chatMarks } from '@yaks/operator/operator-replies'
 import { parseHTML } from 'linkedom'
 import { stub } from '@std/testing/mock'
 import { markup } from '@yaks/html'
-import { panelView } from '@yaks/platform/operator-panel-view'
+import { panelView } from '@yaks/operator/operator-panel-view'
 import { namer } from '@yaks/session/conversation'
 import { inputOf } from '@yaks/session/intake'
 import { TAKE } from '@yaks/ux/conversation'
@@ -19,17 +19,17 @@ import {
   frame,
   talk,
   talkRead,
-} from '@yaks/platform/operator-view'
-import { lines, type Seen } from '@yaks/platform/operator-draw'
+} from '@yaks/operator/operator-view'
+import { lines, type Seen } from '@yaks/operator/operator-draw'
 import {
   mountTalk,
   type Talking,
-} from '@yaks/platform/operator-conversation-browser'
-import type { TalkRead } from '@yaks/platform/operator-conversation'
+} from '@yaks/operator/operator-conversation-browser'
+import type { TalkRead } from '@yaks/operator/operator-conversation'
 import { pageGraph } from '@yaks/platform/page-graph'
 import { operatorVocab } from './operator-store.ts'
 import { pageDocs } from './operator-words.ts'
-import type { Lines, OpenedFold } from '@yaks/platform/operator-draw'
+import type { Lines, OpenedFold } from '@yaks/operator/operator-draw'
 
 let task = { entity: { eid: 'task-1' } } as Bundle
 let at = '2026-11-13T12:00:00.000Z'
@@ -247,7 +247,7 @@ test("a step's lines are drawn from the entries its frame sends, as the server d
 })
 
 // The page graph keeps each step's entries beside the conversation's one
-// row (packages/platform/operator-talk_test.ts), and draws every line from
+// row (packages/operator/operator-talk_test.ts), and draws every line from
 // them, however many steps came.
 test("each step's entries stay in the page graph, every line drawn from them", async () => {
   using p = page([asked])

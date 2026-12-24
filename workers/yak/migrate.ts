@@ -359,19 +359,19 @@ export let BOUNDARIES = [
   // (config.ts `versions`); code before it drops the journal it reads them by.
   'yak/store/versions/1',
   // What an Operator's conversation raised is @yaks/session's `escalation`
-  // (@yaks/platform/operator-escalation-move, T-9704).
+  // (@yaks/operator/operator-escalation-move, T-9704).
   'yak/store/operator-escalation/1',
   // A conversation's summaries name the person they are (`works_for`), and
   // code before it neither writes nor reads that
-  // (@yaks/platform/operator-summary-move, T-9969).
+  // (@yaks/operator/operator-summary-move, T-9969).
   'yak/store/operator-summary/1',
   // What an Operator session works with is in words any session shares, and
   // code before it reads only `operator_session`
-  // (@yaks/platform/operator-session-move, T-9709).
+  // (@yaks/operator/operator-session-move, T-9709).
   'yak/store/operator-session/1',
   // How words came to an Operator is an item's `operator_arrival`, and code
   // before it finds the older ones only as `operator_request`
-  // (@yaks/platform/operator-request-move, T-9996).
+  // (@yaks/operator/operator-request-move, T-9996).
   'yak/store/operator-request/1',
   // Every space born before the starter became $20 keeps the $100 it held
   // (starter-move.ts, T-1313).

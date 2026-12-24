@@ -1,5 +1,5 @@
 /** The Operator's screen calls, answered by the page that is read: a chat
- * page, an app around a framed chat (./screen-browser.ts), or a walled draft
+ * page, an app around a framed chat (../operator/screen-browser.ts), or a walled draft
  * for the frame page around it (./framed-draft.ts). A failure throws, for
  * the caller to report where it reports. @module */
 import type { Answer, Call } from '@yaks/extension/wire'

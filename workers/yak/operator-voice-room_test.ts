@@ -1,4 +1,4 @@
-import { receive } from '@yaks/platform/operator-receive'
+import { receive } from '@yaks/operator/operator-receive'
 import { equal, test } from '@yaks/testing'
 import { discord, line as roomLine } from '@yaks/discord'
 import type { Socket, Talked } from '@yaks/speech'

@@ -4,7 +4,7 @@
 // their own turn, and waits for their tap only where someone else's words
 // may be asking (`steering`): the turn's words came by a number alone,
 // which anyone can show, or were relayed from someone else
-// (@yaks/platform/operator-trust `RELAYED`: a stranger's conversation, another space's
+// (@yaks/operator/operator-trust `RELAYED`: a stranger's conversation, another space's
 // Operator, an app's code), or with or since the person's newest words the
 // turn heard others' (@yaks/session `steered`: a room's other speakers,
 // a letter, a page, a connected server's answer). That one rule decides for every
@@ -33,7 +33,7 @@
 // as a card saying what it would do, with Approve and Decline that act in
 // place (`approvalCard`): only the person signed in may press them. Beside
 // it, where the person is is where the link goes. On a text or a call
-// (@yaks/platform/operator-trust `confirmOf`) it is texted to their number: anyone
+// (@yaks/operator/operator-trust `confirmOf`) it is texted to their number: anyone
 // can show a member's number, but only the member's phone reads what is
 // texted to it, so the tap is theirs. In their chat on yaks.app the card is
 // all they need, and the Operator writes no link. In a chat room, to a
@@ -101,22 +101,22 @@ import {
   WAS,
   type Was,
   wasOf,
-} from '@yaks/platform/operator-approval-card'
+} from '@yaks/operator/operator-approval-card'
 import {
   type Member,
   needOf,
   route,
   type Routed,
-} from '@yaks/platform/operator-route'
+} from '@yaks/operator/operator-route'
 import { type Spend, spending } from '@yaks/connections'
 import { allows, type Need } from '@yaks/platform/directory-types'
 import { directoryOf } from './directory.ts'
 import { ownWords } from './operator-relay.ts'
-import { RELAYED } from '@yaks/platform/operator-trust'
+import { RELAYED } from '@yaks/operator/operator-trust'
 import type { Role, Space } from '@yaks/platform/directory-types'
-import type { OperatorStore as Store } from '@yaks/platform/operator-store'
-import { settledBy } from '@yaks/platform/operator-updates'
-import { settling, unanswered } from '@yaks/platform/operator-settle'
+import type { OperatorStore as Store } from '@yaks/operator/operator-store'
+import { settledBy } from '@yaks/operator/operator-updates'
+import { settling, unanswered } from '@yaks/operator/operator-settle'
 import { opened, seal } from '@yaks/platform/token'
 import { refuse, text } from '@yaks/tools/arguments'
 import { needed } from './tools.ts'
@@ -1072,7 +1072,7 @@ export let approvals = (
     let space = spaceOf(row)
     // A texted link is the person's, whoever holds the phone; anything
     // else opens for whoever it was routed to when asked (operator-route.ts),
-    // which only the system writes (@yaks/platform/operator-graph
+    // which only the system writes (@yaks/operator/operator-graph
     // `answering`). The space, as which its Operator's turns act, is never
     // one of them.
     let presser = own || !a.number ? who : a.person

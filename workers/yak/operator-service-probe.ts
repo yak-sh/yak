@@ -1,5 +1,5 @@
 import { assert, assertEquals } from '@std/assert'
-import { sendAsked } from '@yaks/platform/operator-send'
+import { sendAsked } from '@yaks/operator/operator-send'
 import { SEATED } from './build-door.ts'
 import type { Env } from './env.ts'
 

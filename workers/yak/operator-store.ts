@@ -1,4 +1,4 @@
-import { SESSIONS } from '@yaks/platform/operator-session-move'
+import { SESSIONS } from '@yaks/operator/operator-session-move'
 import type { Clock } from '@yaks/fp'
 import type { Stmt } from '@yaks/sql'
 // The space's private work stays beside its builder, put back apart from any
@@ -19,24 +19,24 @@ import { deliverChild } from '@yaks/session'
 import { type Effects, effects, expireDaily, type Handler } from '@yaks/effects'
 import { blobSchema, sqliteBlobs } from '@yaks/blob'
 import { prefixes } from '@yaks/id'
-import { phoneTexts } from '@yaks/platform/phone-move'
-import { REQUESTS } from '@yaks/platform/operator-request-move'
-import { channeled, CHANNELS } from '@yaks/platform/channel-move'
-import { ESCALATIONS } from '@yaks/platform/operator-escalation-move'
-import { CLOSED } from '@yaks/platform/operator-chat-move'
-import { SUMMARIES } from '@yaks/platform/operator-summary-move'
-import { FILES, INTAKE } from '@yaks/platform/operator-file-marks'
-import { operatorDoc } from '@yaks/platform/operator-vocab'
-import { watchRecords } from '@yaks/platform/operator-watches'
-import { ORACLES, PROJECTS } from '@yaks/platform/oracle-move'
-import { HUNG_OWNERS, OWNERS } from '@yaks/platform/operator-owner'
+import { phoneTexts } from '@yaks/operator/phone-move'
+import { REQUESTS } from '@yaks/operator/operator-request-move'
+import { channeled, CHANNELS } from '@yaks/operator/channel-move'
+import { ESCALATIONS } from '@yaks/operator/operator-escalation-move'
+import { CLOSED } from '@yaks/operator/operator-chat-move'
+import { SUMMARIES } from '@yaks/operator/operator-summary-move'
+import { FILES, INTAKE } from '@yaks/operator/operator-file-marks'
+import { operatorDoc } from '@yaks/operator/operator-vocab'
+import { watchRecords } from '@yaks/operator/operator-watches'
+import { ORACLES, PROJECTS } from '@yaks/operator/oracle-move'
+import { HUNG_OWNERS, OWNERS } from '@yaks/operator/operator-owner'
 import { HUNG_REPAIR } from './owner-move.ts'
-import { MEMORY_OWNERS } from '@yaks/platform/operator-memory'
+import { MEMORY_OWNERS } from '@yaks/operator/operator-memory'
 import { due, lapsed, soonest, tick } from '@yaks/wake'
 import type { Watching } from './operator-schedules.ts'
 import { HEARD_WAKES, WAKES, wakesJudged, wakesMoved } from './wake-move.ts'
 import { TOLD } from './instructions-move.ts'
-import { MADE_DOCS } from '@yaks/platform/operator-docs'
+import { MADE_DOCS } from '@yaks/operator/operator-docs'
 import { LINES } from './line-move.ts'
 import { caught } from '@yaks/workerd/defects'
 import { RETRY, SLICE, tick as pause } from '@yaks/durable-object/alarm'
@@ -52,13 +52,13 @@ import {
 } from '@yaks/embedding'
 import type { Meaning } from '@yaks/host'
 import { ranking, texts } from './embedding-read.ts'
-import { type Reader, sight } from '@yaks/platform/operator-access'
+import { type Reader, sight } from '@yaks/operator/operator-access'
 import { operatorConfig } from './config.ts'
 import {
   type Bound,
   operatorGraph,
   type OperatorStore,
-} from '@yaks/platform/operator-store'
+} from '@yaks/operator/operator-store'
 import { load, vocabFacets } from './operator-load.ts'
 import { vocabsOf } from '@yaks/host/vocabs'
 
@@ -301,7 +301,7 @@ export let operatorStore = async (
 }
 
 /**
- * The Operator's own effects (@yaks/platform/operator-vocab), and a trial round's run,
+ * The Operator's own effects (@yaks/operator/operator-vocab), and a trial round's run,
  * owed by every write from
  * the moment its store is made, before the Operator whose code runs them
  * (operator-channels.ts `handleChannels`) is: a commit owes runs only for
@@ -311,7 +311,7 @@ export let operatorStore = async (
  * then makes the Operator (`made`) and runs on its handler.
  */
 export let owing = (fx: Effects, made: () => Promise<unknown>) => {
-  // A trial round's run is the Operator's too (@yaks/platform/operator-trials), and so
+  // A trial round's run is the Operator's too (@yaks/operator/operator-trials), and so
   // is what a wake set for a person asks (operator-schedules.ts).
   let own = [
     ...[operatorDoc, trialDoc].flatMap((doc) =>

@@ -27,15 +27,15 @@ import {
   type Turn,
   waiting,
 } from './operator-approvals.ts'
-import { seenBy } from '@yaks/platform/operator-access'
-import { approvalCard } from '@yaks/platform/operator-approval-card'
-import { settle, waitingFor } from '@yaks/platform/operator-settle'
-import type { Member } from '@yaks/platform/operator-route'
-import { updatesOf } from '@yaks/platform/operator-updates'
+import { seenBy } from '@yaks/operator/operator-access'
+import { approvalCard } from '@yaks/operator/operator-approval-card'
+import { settle, waitingFor } from '@yaks/operator/operator-settle'
+import type { Member } from '@yaks/operator/operator-route'
+import { updatesOf } from '@yaks/operator/operator-updates'
 import { updating } from './operator-updates.ts'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import type { Env } from './env.ts'
-import type { OperatorStore } from '@yaks/platform/operator-store'
+import type { OperatorStore } from '@yaks/operator/operator-store'
 import type { Role, Space } from '@yaks/platform/directory-types'
 
 let SECRET = 'secret'

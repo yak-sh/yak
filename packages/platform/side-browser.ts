@@ -74,7 +74,7 @@ export let countAcross = (doc: ParentNode, counts: Counts): void => {
     let n = count + Number(badge.dataset.plus ?? 0)
     let text = n ? String(n) : ''
     // What the lists' rows are added to as they come in (`data-plus`,
-    // ./operator-lists-browser.ts). Only what moved is written, so a count
+    // @yaks/operator/operator-lists-browser). Only what moved is written, so a count
     // said again leaves the side as it was.
     if (badge.dataset.plus != null && badge.dataset.count != String(count)) {
       badge.dataset.count = String(count)

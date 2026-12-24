@@ -1,8 +1,8 @@
 // Words a door could not take in are kept, and stay their writer's: no other
 // member of the space reads them.
 import { equal, test } from '@yaks/testing'
-import { seenBy } from '@yaks/platform/operator-access'
-import { itemBackfill } from '@yaks/platform/operator-item-move'
+import { seenBy } from '@yaks/operator/operator-access'
+import { itemBackfill } from '@yaks/operator/operator-item-move'
 import { platform } from './directory-rows-probe.ts'
 import { owned } from './directory-fixture.ts'
 import { directoryOf } from './directory.ts'

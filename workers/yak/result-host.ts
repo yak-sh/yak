@@ -1,6 +1,6 @@
 import type { Graph } from '@yaks/graph'
 import { attachmentRows } from '@yaks/blob/attachment'
-import { attachedOf, type File } from '@yaks/platform/operator-files'
+import { attachedOf, type File } from '@yaks/operator/operator-files'
 import { holdsResult, keepResult, readResult } from '@yaks/context/kept-result'
 
 /** Result storage is bookkeeping after the kernel has authorized its reader. */

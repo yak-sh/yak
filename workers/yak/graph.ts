@@ -7800,7 +7800,7 @@ export class Store extends Durable {
       throw new Refused(`no branch ${branch}`)
     }
     if (kernel && path == '/visitor-stream' && request.method == 'GET') {
-      let { streamChat } = await import('@yaks/platform/visitor-stream')
+      let { streamChat } = await import('@yaks/operator/visitor-stream')
       let subs = branch == null
         ? this.#subs!
         : (await this.#doorsOn(Number(branch))).subs

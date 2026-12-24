@@ -22,15 +22,15 @@ import {
   type Seen,
   type View,
   wire,
-} from '@yaks/platform/operator-draw'
-import { margins, metadata } from '@yaks/platform/operator-metadata'
+} from '@yaks/operator/operator-draw'
+import { margins, metadata } from '@yaks/operator/operator-metadata'
 import { derivedEid } from '@yaks/graph/identity'
 import { define } from '@yaks/render'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { namer } from '@yaks/session/conversation'
-import { HEARD, rows } from '@yaks/platform/operator-view'
+import { HEARD, rows } from '@yaks/operator/operator-view'
 import { sentRows } from './operator-testing.ts'
-import { sourceReference } from '@yaks/platform/operator-source'
+import { sourceReference } from '@yaks/operator/operator-source'
 
 let entry = (eid: string, seq: number, comps: object, session = 's') =>
   ({ entity: { eid }, entry: { session, seq }, ...comps }) as Bundle

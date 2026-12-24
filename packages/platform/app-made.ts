@@ -2,7 +2,7 @@
  * What an app is made of, in the words of somebody who has never seen a
  * vocab.json (D-146737): the kinds of things it keeps, each with what it
  * keeps of one, and what it can do, its commands. The chat draws both beside
- * the conversation while the Operator builds the app (./app-canvas-view.ts),
+ * the conversation while the Operator builds the app (@yaks/operator/app-canvas-view),
  * read from the app's draft as each write lands. Pure: the server reads the
  * file and hands its text here.
  *
@@ -206,7 +206,7 @@ export let keeps = (made: Made, { app, operator }: Whose): Node =>
     )
 
 /** Where an app's pages open: the preview frame they go to
- * (./app-canvas-view.ts `preview`), and the address under which they are
+ * (@yaks/operator/app-canvas-view `preview`), and the address under which they are
  * served there. */
 export type Shows = { frame: 'draft' | 'live'; at: string }
 

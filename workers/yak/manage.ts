@@ -90,7 +90,7 @@ import type { Bundle } from '@yaks/graph'
 import { foreseen, noting, prepared, storeQuery, woken } from './build-door.ts'
 import { DAYS } from '@yaks/cloudflare/view-queries'
 import { admin } from './tool.ts'
-import { reachOf } from '@yaks/platform/operator-beyond'
+import { reachOf } from '@yaks/operator/operator-beyond'
 import { friendsOf as standingWith } from '@yaks/platform/friend-reads'
 import { json } from '@yaks/platform/refused'
 import { moved, redirect, shelf } from './apps.ts'
@@ -730,11 +730,11 @@ export let manage = async (
       ),
     )
   }
-  // Its Matches are its members' to pick in (@yaks/platform/operator-matches-view).
+  // Its Matches are its members' to pick in (@yaks/operator/operator-matches-view).
   if (view == 'matches' && gate == 'page') {
     if (!reading) return nothingHere(env)
     let { sideAnswer } = await import(
-      '@yaks/platform/operator-matches-answer'
+      '@yaks/operator/operator-matches-answer'
     )
     let side = await sideAnswer(
       req,

@@ -1,7 +1,7 @@
 // Operator attachments kept before their graph rows: add their metadata in
 // bounded alarm batches. Bytes stay where they are, and a retry finds the
 // same entities. This is additive, so old code keeps reading the file lists.
-import { spaceOf } from '@yaks/platform/operator-root'
+import { spaceOf } from '@yaks/operator/operator-root'
 import { line, sub } from '@yaks/query'
 import type { Comp } from '@yaks/graph'
 import type { Meta } from '@yaks/sqlite'
@@ -9,9 +9,9 @@ import { link } from '@yaks/edge'
 import { directoryOf } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
-import { attachedOf, type File } from '@yaks/platform/operator-files'
+import { attachedOf, type File } from '@yaks/operator/operator-files'
 import { attachmentOf, attachmentRows } from '@yaks/blob/attachment'
-import type { OperatorStore } from '@yaks/platform/operator-store'
+import type { OperatorStore } from '@yaks/operator/operator-store'
 
 export let ATTACHMENTS = 'operator:attachments'
 let states = new WeakMap<object, string>()

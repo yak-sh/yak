@@ -15,11 +15,11 @@ import {
   listsIn,
   operatorLists,
   waitsOf,
-} from '@yaks/platform/operator-lists'
+} from '@yaks/operator/operator-lists'
 import { REACH } from '@yaks/platform/page-graph'
 import { clock } from '@yaks/workerd/timing'
 import { reachDoor } from './reach-door.ts'
-import { listOf } from '@yaks/platform/operator-lists-view'
+import { listOf } from '@yaks/operator/operator-lists-view'
 import { operatorContext } from './operator.ts'
 import { chatPage, updatesPage } from './operator-page.ts'
 import {

@@ -4,7 +4,7 @@ import {
   movesUpdates,
   notification,
   updatesOf,
-} from '@yaks/platform/operator-updates'
+} from '@yaks/operator/operator-updates'
 import { SHOWN } from '@yaks/dashboard/update-rows'
 import { storage } from '@yaks/sqlite'
 import { open } from '@yaks/sqlite/db'

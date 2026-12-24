@@ -4,7 +4,7 @@
 import { clock, equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { appSidecarView } from './app-sidecar-view.ts'
+import { translationNote } from './edit-note.ts'
 import { browserDrafts } from '@yaks/draft/browser'
 import type { Bundle } from '@yaks/graph'
 import {
@@ -29,8 +29,8 @@ let BODY = `
 type Answer = { status: number; body: unknown }
 let OK = (body: unknown): Answer => ({ status: 200, body })
 let REPORT = 'https://ada.yaks.app/cookbook/_web/assets/interaction'
-let note = parseHTML(renderToStaticMarkup(appSidecarView())).document
-  .querySelector<HTMLTemplateElement>('[data-translation-note]')!
+let note = parseHTML(`<body>${renderToStaticMarkup(translationNote())}</body>`)
+  .document.querySelector<HTMLTemplateElement>('[data-translation-note]')!
 let later = () => {
   let answer!: (a: Answer) => void
   let held = new Promise<Answer>((go) => answer = go)

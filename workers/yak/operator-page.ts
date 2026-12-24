@@ -6,23 +6,23 @@ import {
   type PanelProblem,
   SNAPSHOT,
   SNAPSHOT_BYTES,
-} from '@yaks/platform/operator-panel'
+} from '@yaks/operator/operator-panel'
 import {
   panelProblem,
   panelStyles,
   panelView,
-} from '@yaks/platform/operator-panel-view'
+} from '@yaks/operator/operator-panel-view'
 import {
   approvalPress,
   pressedOf,
   type Pressing,
-} from '@yaks/platform/operator-press'
-import { confirmedOf, contactConfirm } from '@yaks/platform/operator-consent'
-import { operatorRetry, retryOf } from '@yaks/platform/operator-retry'
-import { operatorStop } from '@yaks/platform/operator-stop'
-import { attachmentAt } from '@yaks/platform/operator-attachments'
-import { browserPart, browserParts } from '@yaks/platform/operator-timing'
-import { replyReference } from '@yaks/platform/operator-source'
+} from '@yaks/operator/operator-press'
+import { confirmedOf, contactConfirm } from '@yaks/operator/operator-consent'
+import { operatorRetry, retryOf } from '@yaks/operator/operator-retry'
+import { operatorStop } from '@yaks/operator/operator-stop'
+import { attachmentAt } from '@yaks/operator/operator-attachments'
+import { browserPart, browserParts } from '@yaks/operator/operator-timing'
+import { replyReference } from '@yaks/operator/operator-source'
 import { fromOurs } from '@yaks/platform/host'
 import { recording, recordTurn } from './operator-timing.ts'
 import type { Progress } from '@yaks/effects/progress'
@@ -30,8 +30,8 @@ import {
   chatApp,
   intakeProgress,
   threadChat,
-} from '@yaks/platform/operator-replies'
-import { VoiceControls } from '@yaks/platform/operator-voice-view'
+} from '@yaks/operator/operator-replies'
+import { VoiceControls } from '@yaks/operator/operator-voice-view'
 import { writes } from '@yaks/member'
 import { possessive } from '@yaks/text'
 import { ErrorNotice, Loading, Notice, Transcript } from '@yaks/ui/parts'
@@ -46,7 +46,7 @@ import { createElement as h, Fragment, type ReactNode as Node } from 'react'
 import { markup as renderToString } from '@yaks/html'
 import type { Staging } from '@yaks/web/stage'
 import { Button, Empty, IconButton, Stack } from '@yaks/ui/parts'
-import { WAS } from '@yaks/platform/operator-approval-card'
+import { WAS } from '@yaks/operator/operator-approval-card'
 import type { Env } from './env.ts'
 import {
   type Directory,
@@ -56,9 +56,9 @@ import {
 } from './directory.ts'
 import type { App, Panes, Space } from '@yaks/platform/directory-types'
 import { chatRows } from './connections.ts'
-import { reachOf } from '@yaks/platform/operator-beyond'
+import { reachOf } from '@yaks/operator/operator-beyond'
 import { background, caught } from '@yaks/workerd/defects'
-import { attachedOf, type File as Kept } from '@yaks/platform/operator-files'
+import { attachedOf, type File as Kept } from '@yaks/operator/operator-files'
 import { reached } from '@yaks/workerd/hops'
 import {
   builderOf,
@@ -90,8 +90,8 @@ import {
 } from './frame.ts'
 import { FRAME } from '@yaks/ui/navigate'
 import { apex, spaceHost, url } from '@yaks/platform/host'
-import { earlyDraftScript } from '@yaks/platform/operator-early-draft'
-import { liftScript } from '@yaks/platform/operator-box-lift'
+import { earlyDraftScript } from '@yaks/operator/operator-early-draft'
+import { liftScript } from '@yaks/operator/operator-box-lift'
 import { BROWSER_ZONE, timeZone } from '@yaks/platform/local-time'
 import {
   backTo,
@@ -110,12 +110,12 @@ import {
 } from '@yaks/platform/routes'
 import { platformSpace, SLUG } from '@yaks/platform/names'
 import { connectAsk } from '@yaks/platform/domain-settings'
-import { OPERATOR_CONTEXT_LIMIT } from '@yaks/platform/operator-door'
+import { OPERATOR_CONTEXT_LIMIT } from '@yaks/operator/operator-door'
 import {
   PLATFORM_BACKGROUND,
   PLATFORM_DARK_BACKGROUND,
 } from '@yaks/platform/woven'
-import type { Request as Intake } from '@yaks/platform/operator-receive'
+import type { Request as Intake } from '@yaks/operator/operator-receive'
 import { type Clock, clock } from '@yaks/workerd/timing'
 import { attachmentKey } from '@yaks/platform/space-file'
 import { mailFrom, subdomainMail } from '@yaks/platform/host'
@@ -124,15 +124,15 @@ import { capped } from '@yaks/blob/reader'
 import { fromChunks, holding } from '@yaks/blob'
 import { refuse } from '@yaks/tools/arguments'
 import { MOVES } from '@yaks/platform/mascot'
-import { Ask, type Asking, emptied } from '@yaks/platform/operator-box'
+import { Ask, type Asking, emptied } from '@yaks/operator/operator-box'
 import {
   alertingOf,
   settingsOf,
   settingsRow,
   textingOf,
-} from '@yaks/platform/operator-settings'
+} from '@yaks/operator/operator-settings'
 import { ALERTING, TEXTING } from '@yaks/platform/names'
-import type { OperatorView } from '@yaks/platform/operator-settings-view'
+import type { OperatorView } from '@yaks/operator/operator-settings-view'
 import {
   ACCOUNT,
   accountOf,
@@ -156,13 +156,13 @@ import {
   matchesOf,
   matchesPage as matchesLine,
   matchesRow,
-} from '@yaks/platform/operator-matches'
+} from '@yaks/operator/operator-matches'
 import {
   matchesAt,
   matchesSearch,
   type MatchesView,
   matchesView,
-} from '@yaks/platform/operator-matches-view'
+} from '@yaks/operator/operator-matches-view'
 import {
   versionTitle,
   type VersionView,
@@ -175,9 +175,9 @@ import { alertsRow, declinedRow, pushRow } from '@yaks/notify/alerts'
 import { publicKey } from '@yaks/push'
 import { ModelError } from '@yaks/model'
 import { CallError } from '@yaks/tools/errors'
-import { conversationSearch, paneOf } from '@yaks/platform/operator-view'
+import { conversationSearch, paneOf } from '@yaks/operator/operator-view'
 import type { HelperPage } from './operator-host.ts'
-import { outcomeOf } from '@yaks/platform/operator-root'
+import { outcomeOf } from '@yaks/operator/operator-root'
 import { inputOf } from '@yaks/session/intake'
 import {
   Aside,
@@ -185,15 +185,15 @@ import {
   Glance,
   glanceOf,
   type HelperLine,
-} from '@yaks/platform/operator-aside'
-import { Mark } from '@yaks/platform/work-standing'
+} from '@yaks/operator/operator-aside'
+import { Mark } from '@yaks/operator/work-standing'
 import {
   framed,
   input,
   intakeStopped,
   type Line,
   row,
-} from '@yaks/platform/operator-draw'
+} from '@yaks/operator/operator-draw'
 import { PICTURES, reply, textual, trouble } from '@yaks/session/conversation'
 import { DOCUMENTS } from '@yaks/documents/documents'
 import { phoneAddress } from './phones.ts'
@@ -212,14 +212,14 @@ import {
   PART,
   type TalkView,
   viewAttrs,
-} from '@yaks/platform/talk-views'
+} from '@yaks/operator/talk-views'
 import { answered, listingOf, mentionsOf } from './operator-lists.ts'
-import { type Listed, waitsOf } from '@yaks/platform/operator-lists'
-import { listsOf, ListsSlot } from '@yaks/platform/operator-lists-view'
-import { handledIn } from '@yaks/platform/operator-updates'
+import { type Listed, waitsOf } from '@yaks/operator/operator-lists'
+import { listsOf, ListsSlot } from '@yaks/operator/operator-lists-view'
+import { handledIn } from '@yaks/operator/operator-updates'
 import { type UpdateCounts } from '@yaks/platform/update-rows'
 import { talkBeside } from './talk-beside.ts'
-import { ActivityLists } from '@yaks/platform/operator-activity-view'
+import { ActivityLists } from '@yaks/operator/operator-activity-view'
 import { ConnectedAgents } from '@yaks/platform/connected-activity-view'
 import {
   appCanvas,
@@ -230,7 +230,7 @@ import {
   type CanvasSlot,
   showing,
   SLOT,
-} from '@yaks/platform/app-canvas-view'
+} from '@yaks/operator/app-canvas-view'
 import { appRows } from '@yaks/platform/side-rows'
 import { agentWork, operatorFixes, suggestions } from '@yaks/platform/dashboard'
 import {
@@ -255,7 +255,7 @@ import {
   type Page as UpdatesPage,
   updatesPage as updatesColumn,
 } from '@yaks/dashboard/updates-page'
-import { ASKED, askedOf } from '@yaks/platform/operator-arrival'
+import { ASKED, askedOf } from '@yaks/operator/operator-arrival'
 import { and, eq, stringify, want } from '@yaks/query/core'
 
 // What this page draws, as markup: the edge where its parts become text.
@@ -602,7 +602,7 @@ export let operatorAnswer = async (
   }
   // A number a contact card in the chat agrees to texts at
   // (operator-contacts.ts); the settings page writes its own through the
-  // page graph (@yaks/platform/operator-settings).
+  // page graph (@yaks/operator/operator-settings).
   if (q.has('texts') && req.method == 'POST') {
     let form = await req.formData()
     if (!form.has('contact')) {
@@ -1228,7 +1228,7 @@ export let conversationOf = async (
 
 // The Operator's settings, which the dashboard draws beside its side like
 // every other page (pages.ts `desk`), drawn from the rows the browser draws
-// it again from (@yaks/platform/operator-settings-view), which the page
+// it again from (@yaks/operator/operator-settings-view), which the page
 // carries for its first paint (`data-view`). The normal dashboard leaves
 // the space's persona to the browser's page graph so a paused Builder
 // cannot hold the directory-backed preferences. The full page serves
@@ -1254,7 +1254,7 @@ export let operatorBody = async (
     account,
     chats,
   ] = await Promise.all([
-    import('@yaks/platform/operator-settings-view'),
+    import('@yaks/operator/operator-settings-view'),
     full ? settingsAt(env, seen, who) : undefined,
     reachOf(dir, walkTo(seen.slug, seen.eid), person),
     phoneAddress(env, seen.sender),
@@ -1473,7 +1473,7 @@ type TalkPage = {
   // where the skip link goes, and what it says
   skip: [string, string]
   script?: string
-  // the app open beside it, and its canvas (@yaks/platform/app-canvas-view)
+  // the app open beside it, and its canvas (@yaks/operator/app-canvas-view)
   app?: MarkedApp
   canvas?: Node
   canvasSlot?: CanvasSlot
@@ -1502,12 +1502,12 @@ type TalkPage = {
 //
 // Each page is one of its page's views and holds the `others` too, hidden,
 // each shown in place by a press on the side's link to it
-// (@yaks/platform/talk-views): every page the space's Updates and every
+// (@yaks/operator/talk-views): every page the space's Updates and every
 // space's, beside what the caller adds. Each view's script is its own and
 // stands in it; the aside is the conversation's, standing hidden where
 // another view is open; and a helper's way back out stands only while its
 // own view shows. The app open beside a chat is its view's, chosen in the
-// browser (@yaks/platform/app-canvas-browser).
+// browser (@yaks/operator/app-canvas-browser).
 let talkPage = (
   env: Env,
   space: Space,
@@ -1673,9 +1673,9 @@ let manageFrame = (space: Space) =>
 // Every space's Updates, opened from `space`.
 let allAt = (space: Space) => `${ALL}?in=${encodeURIComponent(space.slug)}`
 
-// How `page` is shown as one of its page's views (@yaks/platform/talk-views):
+// How `page` is shown as one of its page's views (@yaks/operator/talk-views):
 // at its address, or a chat's without the app beside it, which is chosen
-// apart (@yaks/platform/app-canvas-browser); the side's link it lights; and
+// apart (@yaks/operator/app-canvas-browser); the side's link it lights; and
 // the frame marked where a helper is zoomed in on.
 let viewOf = (space: Space, page: TalkPage, aside: boolean): TalkView => {
   let all = page.current.includes('all')
@@ -1782,7 +1782,7 @@ let LATER = Promise.resolve(null)
 
 // The person's lists that wait on them, or the others, on the page `here`:
 // drawn where they are in, or a slot the browser fills once they are
-// (@yaks/platform/operator-lists-browser).
+// (@yaks/operator/operator-lists-browser).
 let besides = (
   space: Space,
   who: Who,
@@ -2463,7 +2463,7 @@ let chatParts = async (
   }
 }
 
-// The app beside the chat as its view draws it (@yaks/platform/app-canvas-view):
+// The app beside the chat as its view draws it (@yaks/operator/app-canvas-view):
 // its head and live preview from the side's row of it, which the page carries,
 // and what it is made of once the page graph's read of it is in.
 let canvasOf = (
@@ -2977,7 +2977,7 @@ export let dashboardPage = async (
     ))
 }
 
-/** A space's Matches (@yaks/platform/operator-matches-view), beside the
+/** A space's Matches (@yaks/operator/operator-matches-view), beside the
  * chat app's side: the rounds to pick in, or with `?round=` one round's next
  * pair. The view is drawn from the row the Operator's store answers, which
  * the page carries for the browser to draw again as it moves. */
@@ -3090,7 +3090,7 @@ export let versionPage = async (
 // The chat app's script: the box mounted over what the server drew
 // (operator-box.ts), its words the person's drafts and where they and Stop
 // go, talking instead of typing, and the conversation kept current from its
-// row in the tab's page graph (@yaks/platform/operator-talk), each step's
+// row in the tab's page graph (@yaks/operator/operator-talk), each step's
 // lines drawn from the entries its frame sends (operator-talk.ts). Its
 // modules are imported at their bytes' addresses (`file`), which a browser
 // keeps for good, so opening the page again asks for none of them.
@@ -3123,9 +3123,9 @@ import { mountVoice, moveVoice } from '${file('voice.js')}'
 // Imports may arrive after a second navigation has already replaced this page,
 // and a conversation standing hidden as one of its page's views starts when
 // a press first shows it, and runs on while another view shows
-// (@yaks/platform/talk-views).
+// (@yaks/operator/talk-views).
 // A view shown in place runs its script again where it has not started yet
-// (@yaks/platform/talk-views \`STARTED\`), and a swap may have run it just
+// (@yaks/operator/talk-views \`STARTED\`), and a swap may have run it just
 // before, so two copies can run over one page: the first to run starts the
 // conversation and marks the script, and a later copy finds it marked and
 // leaves it be. Two copies mounted over one box each drew it, and React,
@@ -3195,7 +3195,7 @@ let failure = (words) => (error) => {
 }
 let failedSend = 'The message could not be sent. Your draft is kept. Try again.'
 // The person's drafts in the Operator's store, held in the tab's page graph
-// (@yaks/platform/operator-drafts): heard as each change lands, from this
+// (@yaks/operator/operator-drafts): heard as each change lands, from this
 // page or another, and answered again whenever the page graph's socket opens
 // again. They are never read on a timer: what is typed here is kept on the
 // device and written whether or not a read answered.
@@ -3300,7 +3300,7 @@ let form = document.querySelector('#ask')
 // reads (@yaks/ux/refresh): what the person sees stands meanwhile.
 let refresh = refreshing(() => read(), { signal })
 // What the store answers one read of the conversation
-// (@yaks/platform/operator-reading), or what failed, with its status and what
+// (@yaks/operator/operator-reading), or what failed, with its status and what
 // the server said, for the tracker.
 let talked = async (asked, what, reading = signal) => {
   let got = readingOf(await readConversation(
@@ -3344,7 +3344,7 @@ mount?.remove()
 if (!performance.getEntriesByName('yak-usable').length) performance.mark('yak-usable')
 window[Symbol.for('yaks.open')]?.ready()
 let heading = document.querySelector('[data-title]')
-// The conversation's title is its view's (@yaks/platform/talk-views), which
+// The conversation's title is its view's (@yaks/operator/talk-views), which
 // a press showing it again names the page with, and the bar's while it shows.
 let titled = (title) => {
   let view = box.closest('[data-talk-view]')
@@ -3357,7 +3357,7 @@ let titled = (title) => {
   if (!view?.hidden) heading.replaceChildren(...mark ? [mark, ' '] : [], title)
 }
 // The app open beside the chat (T-140509) is drawn again from the page graph
-// as the Operator works on it (@yaks/platform/app-canvas-browser), and its
+// as the Operator works on it (@yaks/operator/app-canvas-browser), and its
 // live preview loaded again when the Operator changes it.
 let here = ${JSON.stringify(space.slug)}
 let canvas = () => document.querySelector('[data-app]')
@@ -3585,7 +3585,7 @@ let left = async (ids) => {
   for (let id of ids) if (there.has(id)) globalThis.reportError?.(new Error('The Operator chat page left out words of the person it had shown: ' + id))
   redrawn()
 }
-// One read at a time (@yaks/platform/operator-talk \`rereading\`); a step
+// One read at a time (@yaks/operator/operator-talk \`rereading\`); a step
 // heard during one reads once more after it when what the read answered
 // predates the line the step put in place (each step says where its session
 // stands, \`at\`).
@@ -3635,7 +3635,7 @@ let hear = (o) => {
   doing(o.caption || o.writing ? talk.doing() : o.doing)
   keepChat()
 }
-// The conversation's row (@yaks/platform/operator-talk): answered whole as
+// The conversation's row (@yaks/operator/operator-talk): answered whole as
 // its watch opens, again after a reconnect (\`opened\`), with where the
 // conversation stands; then each step (\`n\` one more; one skipped reads the
 // page again), and a reply's words as written so far, drawn as a settled

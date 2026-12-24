@@ -5,7 +5,7 @@
 // address naming no app opens none, whatever the chat has made. The page
 // draws the app from the side's row of it, and what it is made of from the
 // page graph's read of it (canvas-read.ts), as the browser draws it
-// (@yaks/platform/app-canvas-browser).
+// (@yaks/operator/app-canvas-browser).
 
 import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
@@ -16,7 +16,7 @@ import { operatorModel, operatorService } from './operator-testing.ts'
 import { TOOLS } from './tools.ts'
 import { chatPage } from './operator-page.ts'
 import { making } from './canvas-read.ts'
-import { drawCanvas } from '@yaks/platform/app-canvas-browser'
+import { drawCanvas } from '@yaks/operator/app-canvas-browser'
 import { DRAWN } from '@yaks/platform/page-graph'
 
 let p = platform('operator-made')

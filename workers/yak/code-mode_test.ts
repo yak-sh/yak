@@ -1,4 +1,4 @@
-import { receive } from '@yaks/platform/operator-receive'
+import { receive } from '@yaks/operator/operator-receive'
 import { clock, equal, match, ok, test, throws } from '@yaks/testing'
 import { connector, endpoint, fresh, meta, seed, suggested } from './probe.ts'
 import { evaluate, evaluating, repl } from '../../packages/code-mode/testing.ts'

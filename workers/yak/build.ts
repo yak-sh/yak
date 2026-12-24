@@ -1,20 +1,20 @@
-import type { Calling } from '@yaks/platform/operator-calling'
-import type { HistoryAsked } from '@yaks/platform/operator-history'
-import type { Pressing } from '@yaks/platform/operator-press'
-import type { Inspecting } from '@yaks/platform/operator-inspect'
+import type { Calling } from '@yaks/operator/operator-calling'
+import type { HistoryAsked } from '@yaks/operator/operator-history'
+import type { Pressing } from '@yaks/operator/operator-press'
+import type { Inspecting } from '@yaks/operator/operator-inspect'
 import type { Said } from '@yaks/platform/person-said'
-import type { Joining } from '@yaks/platform/operator-join'
+import type { Joining } from '@yaks/operator/operator-join'
 import type { Acting } from '@yaks/platform/updates-act'
-import type { Sending } from '@yaks/platform/operator-send'
-import type { Confirming } from '@yaks/platform/operator-consent'
+import type { Sending } from '@yaks/operator/operator-send'
+import type { Confirming } from '@yaks/operator/operator-consent'
 import { recordTurn } from './operator-timing.ts'
 // A space's Operator's object: one Durable Object per space, named by its
 // eid, holding the Operator's store (operator-store.ts) and running its work
 // (operator.ts), with the pages watching it on WebSockets. The class keeps
 // its first name, Builder, which the Worker's binding and every object
 // already made are known by.
-import { chatApp, threadChat } from '@yaks/platform/operator-replies'
-import type { OperatorStore } from '@yaks/platform/operator-store'
+import { chatApp, threadChat } from '@yaks/operator/operator-replies'
+import type { OperatorStore } from '@yaks/operator/operator-store'
 import type { Press } from './operator-approvals.ts'
 import {
   type Hibernation,
@@ -53,11 +53,11 @@ import {
   type Browsers,
   browsers,
   type Lent,
-} from '@yaks/platform/operator-browser'
+} from '@yaks/operator/operator-browser'
 import { offered } from '@yaks/extension/wire'
 import { managePath } from '@yaks/platform/routes'
-import type { Reading } from '@yaks/platform/operator-reading'
-import type { Handoff } from '@yaks/platform/operator-handoff'
+import type { Reading } from '@yaks/operator/operator-reading'
+import type { Handoff } from '@yaks/operator/operator-handoff'
 import { HEARD, WAKE, WARM } from '@yaks/platform/door'
 import { type Tab, tabSaid, tabsState } from '@yaks/notify/whereabouts'
 import { COPY, copying } from './store-copy.ts'
@@ -117,7 +117,7 @@ let tabOf = (data: string | ArrayBuffer) => {
 
 // A page reading the Operator's store (operator-api.ts), where its tab is,
 // once it said, and who lends their browser through it, once it said that
-// (@yaks/platform/operator-browser).
+// (@yaks/operator/operator-browser).
 type Paged = {
   read?: { person?: string; administrative?: boolean }
   tab?: Tab
@@ -130,8 +130,8 @@ let storeParts = () =>
     import('@yaks/durable-object/alarm'),
     import('./operator-host.ts'),
     import('./operator-api.ts'),
-    import('@yaks/platform/operator-watches'),
-    import('@yaks/platform/operator-tasks'),
+    import('@yaks/operator/operator-watches'),
+    import('@yaks/operator/operator-tasks'),
   ])
 
 // The rows an alarm work reads that are logged however briefly it ran: what
@@ -314,7 +314,7 @@ export class Builder extends Durable {
         person?: string
       }
       let { store } = await this.#stored()
-      let { resumeWaiting } = await import('@yaks/platform/operator-wait')
+      let { resumeWaiting } = await import('@yaks/operator/operator-wait')
       await resumeWaiting(store.g, on, { person })
       await this.#arming
       return new Response(null, { status: 204 })
@@ -480,7 +480,7 @@ export class Builder extends Durable {
         // Operator is paid for from it (operator-root.ts `spacedAt`).
         let named = request.headers.get(SPACE)
         if (named) {
-          let { spacedAt } = await import('@yaks/platform/operator-root')
+          let { spacedAt } = await import('@yaks/operator/operator-root')
           spacedAt((await this.#stored()).store, named)
         }
         // A reply to the Operator's letter is the kernel's to bring (inbox.ts),
@@ -553,7 +553,7 @@ export class Builder extends Durable {
             return no(400, 'Choose a handoff request, report or overview.')
           }
           // What happened in the space, for its Operator to weigh
-          // (build-door.ts `tell`, @yaks/platform/operator-event).
+          // (build-door.ts `tell`, @yaks/operator/operator-event).
           if (url.pathname == '/operator/tell') {
             let { told } = await import('./operator-channels.ts')
             let { store } = await this.#stored()
@@ -679,14 +679,14 @@ export class Builder extends Durable {
           // An app's question for a person's Updates (app-decisions.ts).
           if (url.pathname == '/operator/app-decision') {
             let { askAppDecision } = await import(
-              '@yaks/platform/app-decision'
+              '@yaks/operator/app-decision'
             )
             let { store } = await this.#stored()
             await askAppDecision(store.g, await request.json())
             return Response.json({ ok: true })
           }
           if (url.pathname == '/operator/app-decision/answer') {
-            let { keepAppAnswer } = await import('@yaks/platform/app-decision')
+            let { keepAppAnswer } = await import('@yaks/operator/app-decision')
             let { store } = await this.#stored()
             await keepAppAnswer(store.g, await request.json())
             return Response.json({ ok: true })
@@ -802,7 +802,7 @@ export class Builder extends Durable {
     let conversation = async (args: Record<string, unknown>) => {
       let [{ conversationRead }, { paintWith }] = await Promise.all([
         import('./operator-host.ts'),
-        import('@yaks/platform/operator-render'),
+        import('@yaks/operator/operator-render'),
       ])
       try {
         // The same read asked again while it runs (the front resends a
@@ -845,13 +845,13 @@ export class Builder extends Durable {
         ms: Date.now() - awake,
       })
     if (API.test(new URL(request.url).pathname)) {
-      let { pageTasks } = await import('@yaks/platform/operator-tasks')
+      let { pageTasks } = await import('@yaks/operator/operator-tasks')
       let asker = {
         person,
         space: spaceId,
         contentApp,
         search: async (q: string) => {
-          let { operatorJump } = await import('@yaks/platform/operator-jump')
+          let { operatorJump } = await import('@yaks/operator/operator-jump')
           return operatorJump(read.store, space, { person, role }, q)
         },
         tasks: pageTasks(read.store, held, () => this.#arming),
@@ -889,7 +889,7 @@ export class Builder extends Durable {
             },
             repairs: async (ids: string[]) => {
               let { activeRepairs } = await import(
-                '@yaks/platform/operator-wait'
+                '@yaks/operator/operator-wait'
               )
               return activeRepairs(read.store.g, spaceId, ids)
             },
@@ -931,7 +931,7 @@ export class Builder extends Durable {
               }
               let operator = await this.#work()
               let [{ linkedTo }, { giving }] = await Promise.all([
-                import('@yaks/platform/operator-escalate'),
+                import('@yaks/operator/operator-escalate'),
                 import('./operator-channels.ts'),
               ])
               await linkedTo(operator.store, space, joining.from, {
@@ -952,7 +952,7 @@ export class Builder extends Durable {
             who: person,
             own: true,
           }),
-        // Its contact card's form (@yaks/platform/operator-contact-card).
+        // Its contact card's form (@yaks/operator/operator-contact-card).
         confirm: async ({ contact, number, agreed, code }: Confirming) =>
           (await this.#work()).confirmContact(
             held,
@@ -1161,11 +1161,11 @@ export class Builder extends Durable {
         owing(store.fx, () => this.#work())
         // Whose each summary is, named before anyone reads the store: until
         // then a member is shown nothing without an owner
-        // (@yaks/platform/operator-summary-move). What the store's windows or
+        // (@yaks/operator/operator-summary-move). What the store's windows or
         // a failure leave goes on from its alarm.
         try {
           let { summaryBackfill } = await import(
-            '@yaks/platform/operator-summary-move'
+            '@yaks/operator/operator-summary-move'
           )
           while (!store.waiting?.() && await summaryBackfill(store));
         } catch (e) {
@@ -1175,7 +1175,7 @@ export class Builder extends Durable {
         // attachment pass reads the files old rows list, so it goes first.
         try {
           let [{ sessionBackfill }, { ATTACHMENTS }] = await Promise.all([
-            import('@yaks/platform/operator-session-move'),
+            import('@yaks/operator/operator-session-move'),
             import('./attachment-move.ts'),
           ])
           while (
@@ -1190,9 +1190,9 @@ export class Builder extends Durable {
         try {
           let [{ requestBackfill }, { ATTACHMENTS }, { FILES }] = await Promise
             .all([
-              import('@yaks/platform/operator-request-move'),
+              import('@yaks/operator/operator-request-move'),
               import('./attachment-move.ts'),
-              import('@yaks/platform/operator-file-marks'),
+              import('@yaks/operator/operator-file-marks'),
             ])
           while (
             store.marks?.get(ATTACHMENTS) == 'done' &&
@@ -1224,7 +1224,7 @@ export class Builder extends Durable {
         // `named`).
         let named = (person: string) =>
           dirPart.directoryOf(this.#env.STORE).nameAt(person)
-        let { spaceOf } = await import('@yaks/platform/operator-root')
+        let { spaceOf } = await import('@yaks/operator/operator-root')
         let spaceId = () => this.ctx.id?.name ?? spaceOf(store)
         store.chatApps = async () => {
           let eid = await spaceId()
@@ -1257,7 +1257,7 @@ export class Builder extends Durable {
             }
             : {}
         }
-        let { paintWith } = await import('@yaks/platform/operator-render')
+        let { paintWith } = await import('@yaks/operator/operator-render')
         this.#frames = operatorFrames(
           store,
           named,
@@ -1416,7 +1416,7 @@ export class Builder extends Durable {
       let eid = this.ctx.id?.name
       if (!eid) {
         // An older alarm can arrive without the object's name.
-        let { spaceOf } = await import('@yaks/platform/operator-root')
+        let { spaceOf } = await import('@yaks/operator/operator-root')
         eid = await spaceOf((await this.#stored()).store)
       }
       let space = eid ? await dirPart.directoryAt(this.#env).at(eid) : null
@@ -1470,13 +1470,13 @@ export class Builder extends Durable {
             return backfill(attachmentBackfill(store, this.#env))
           },
           oracles: async () => {
-            let { oracleBackfill } = await import('@yaks/platform/oracle-move')
+            let { oracleBackfill } = await import('@yaks/operator/oracle-move')
             return backfill(oracleBackfill(store))
           },
           // The projects the oracle pass hid before it knew a project from
           // an oracle (oracle-move.ts).
           projects: async () => {
-            let { projectRepair } = await import('@yaks/platform/oracle-move')
+            let { projectRepair } = await import('@yaks/operator/oracle-move')
             return backfill(projectRepair(store))
           },
           owners: async () => {
@@ -1485,7 +1485,7 @@ export class Builder extends Durable {
           },
           items: async () => {
             let { itemBackfill } = await import(
-              '@yaks/platform/operator-item-move'
+              '@yaks/operator/operator-item-move'
             )
             return backfill(
               itemBackfill(
@@ -1496,7 +1496,7 @@ export class Builder extends Durable {
           },
           tasks: async () => {
             let [{ reviewTasks }, { giving }] = await Promise.all([
-              import('@yaks/platform/operator-tasks'),
+              import('@yaks/operator/operator-tasks'),
               import('./operator-channels.ts'),
             ])
             return reviewTasks(
@@ -1507,7 +1507,7 @@ export class Builder extends Durable {
           },
           taskText: async () => {
             let { taskTextBackfill } = await import(
-              '@yaks/platform/operator-task-text'
+              '@yaks/operator/operator-task-text'
             )
             return backfill(taskTextBackfill(store))
           },
@@ -1519,7 +1519,7 @@ export class Builder extends Durable {
           },
           memoryOwners: async () => {
             let { memoryOwnerBackfill } = await import(
-              '@yaks/platform/operator-memory'
+              '@yaks/operator/operator-memory'
             )
             return backfill(memoryOwnerBackfill(store))
           },
@@ -1537,7 +1537,7 @@ export class Builder extends Durable {
           },
           scheduledInputs: async () => {
             let { scheduleBackfill } = await import(
-              '@yaks/platform/operator-schedule-move'
+              '@yaks/operator/operator-schedule-move'
             )
             return backfill(scheduleBackfill(store))
           },
@@ -1545,7 +1545,7 @@ export class Builder extends Durable {
           // (channel-move.ts).
           channels: async () => {
             let { channelBackfill } = await import(
-              '@yaks/platform/channel-move'
+              '@yaks/operator/channel-move'
             )
             return backfill(channelBackfill(store))
           },
@@ -1553,7 +1553,7 @@ export class Builder extends Durable {
           // (operator-summary-move.ts).
           summaries: async () => {
             let { summaryBackfill } = await import(
-              '@yaks/platform/operator-summary-move'
+              '@yaks/operator/operator-summary-move'
             )
             return backfill(summaryBackfill(store))
           },
@@ -1561,7 +1561,7 @@ export class Builder extends Durable {
           // (operator-chat-move.ts).
           closedChats: async () => {
             let { closedBackfill } = await import(
-              '@yaks/platform/operator-chat-move'
+              '@yaks/operator/operator-chat-move'
             )
             return backfill(closedBackfill(store))
           },
@@ -1570,7 +1570,7 @@ export class Builder extends Durable {
           sessions: async () => {
             let [{ sessionBackfill, SESSIONS }, { ATTACHMENTS }] = await Promise
               .all([
-                import('@yaks/platform/operator-session-move'),
+                import('@yaks/operator/operator-session-move'),
                 import('./attachment-move.ts'),
               ])
             if (store.marks?.get(SESSIONS) == 'done') return null
@@ -1583,9 +1583,9 @@ export class Builder extends Durable {
           requests: async () => {
             let [{ requestBackfill, REQUESTS }, { ATTACHMENTS }, { FILES }] =
               await Promise.all([
-                import('@yaks/platform/operator-request-move'),
+                import('@yaks/operator/operator-request-move'),
                 import('./attachment-move.ts'),
-                import('@yaks/platform/operator-file-marks'),
+                import('@yaks/operator/operator-file-marks'),
               ])
             if (store.marks?.get(REQUESTS) == 'done') return null
             if (
@@ -1598,21 +1598,21 @@ export class Builder extends Durable {
           // (operator-escalation-move.ts).
           escalations: async () => {
             let { escalationBackfill } = await import(
-              '@yaks/platform/operator-escalation-move'
+              '@yaks/operator/operator-escalation-move'
             )
             return backfill(escalationBackfill(store))
           },
           words: async () => {
             let { wordsBackfill } = await import(
-              '@yaks/platform/operator-words'
+              '@yaks/operator/operator-words'
             )
-            let { CHANNELED } = await import('@yaks/platform/channel-move')
+            let { CHANNELED } = await import('@yaks/operator/channel-move')
             if (!store.marks?.get(CHANNELED)) return waiting()
             let backup = () =>
               (this.#ctx.storage as Bookmarked).getCurrentBookmark!()
             let place: Promise<Space | null> | undefined
             let space = () =>
-              place ??= import('@yaks/platform/operator-root')
+              place ??= import('@yaks/operator/operator-root')
                 .then(({ spaceOf }) => spaceOf(store))
                 .then((eid) =>
                   eid ? dirPart.directoryOf(this.#env.STORE).at(eid) : null
@@ -1657,7 +1657,7 @@ export class Builder extends Durable {
             let { heardWakes } = await import('./heard-wake-move.ts')
             let judged = await heardWakes(store)
             if (judged) {
-              let { spaceOf } = await import('@yaks/platform/operator-root')
+              let { spaceOf } = await import('@yaks/operator/operator-root')
               console.info('yak operator heard wakes', {
                 space: await spaceOf(store),
                 ...judged,
@@ -1679,19 +1679,19 @@ export class Builder extends Durable {
             return backfill(toldBackfill(store))
           },
           // Recall and decision notes kept before they were turn notes,
-          // made turn notes (@yaks/platform/operator-notes).
+          // made turn notes (@yaks/operator/operator-notes).
           notes: async () => {
             let { noteBackfill } = await import(
-              '@yaks/platform/operator-notes'
+              '@yaks/operator/operator-notes'
             )
             return backfill(noteBackfill(store))
           },
           // A call's notes kept only as an Update's words, each moved into a
           // doc of its own that the Update points to
-          // (@yaks/platform/operator-docs).
+          // (@yaks/operator/operator-docs).
           made: async () => {
-            let { madeBackfill } = await import('@yaks/platform/operator-docs')
-            let { rootAt } = await import('@yaks/platform/operator-root')
+            let { madeBackfill } = await import('@yaks/operator/operator-docs')
+            let { rootAt } = await import('@yaks/operator/operator-root')
             return backfill(
               madeBackfill(
                 store,
@@ -1811,7 +1811,7 @@ export class Builder extends Durable {
           : []
       })
     let { store } = await this.#stored()
-    let { spaceOf } = await import('@yaks/platform/operator-root')
+    let { spaceOf } = await import('@yaks/operator/operator-root')
     let place = this.ctx.id?.name ?? await spaceOf(store)
     if (!place) return
     let { present } = await import('./whereabouts.ts')
@@ -1830,7 +1830,7 @@ export class Builder extends Durable {
     if (!person || held.lends) return
     let space = this.ctx.id?.name
     if (!space) {
-      let { spaceOf } = await import('@yaks/platform/operator-root')
+      let { spaceOf } = await import('@yaks/operator/operator-root')
       space = await spaceOf((await this.#stored()).store)
     }
     if (!space) return

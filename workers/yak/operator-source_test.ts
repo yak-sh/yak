@@ -3,7 +3,7 @@ import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { project } from '@yaks/session'
 import { inputText } from '../../packages/harness/input_text.ts'
-import { inputSource } from '@yaks/platform/operator-source'
+import { inputSource } from '@yaks/operator/operator-source'
 
 for (
   let [channel, more, from] of [

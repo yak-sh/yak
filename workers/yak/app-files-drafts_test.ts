@@ -13,7 +13,7 @@ import { short } from '@yaks/id'
 import { validateToolInput } from '@yaks/vocab/tools'
 import { draftsOf, theirs } from '@yaks/platform/written'
 import { making } from './canvas-read.ts'
-import { makingOf } from '@yaks/platform/app-canvas'
+import { makingOf } from '@yaks/operator/app-canvas'
 import { type AppDraft, toolDraft } from '@yaks/platform/draft-choice'
 import { parseHTML } from 'linkedom'
 

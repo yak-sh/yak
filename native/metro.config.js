@@ -1,6 +1,6 @@
 // The shell's bundle reaches into the repository for what it is made of: the
 // kit's parts, the in-memory DOM they render into, the painter, and the
-// Operator's drawing of its lines (@yaks/platform/operator-draw). A
+// Operator's drawing of its lines (@yaks/operator/operator-draw). A
 // `@yaks/<name>/<path>` import is the file packages/<name>'s package.json
 // exports at `./<path>`. Every package the
 // shell itself holds (React, React Native, Preact) resolves from here, so a

@@ -22,7 +22,7 @@ import {
   type AppAnswer,
   type AppAsking,
   keepAppAnswer,
-} from '@yaks/platform/app-decision'
+} from '@yaks/operator/app-decision'
 import { appStore, directoryOf } from './directory.ts'
 import { builderOf, SPACE } from './build-door.ts'
 import type { Stored } from './graph.ts'

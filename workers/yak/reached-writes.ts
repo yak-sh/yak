@@ -1,10 +1,10 @@
 // What an Operator settings page writes through the page graph's door
 // (reach-door.ts) about how the person is told things away from the page
-// (@yaks/platform/operator-settings): the way they chose, a browser they
+// (@yaks/operator/operator-settings): the way they chose, a browser they
 // allowed notifications on, a number they agree to texts at, and texts
 // stopped. Each is done as the person, and answered with the rows it moved.
 import type { Bundle } from '@yaks/graph'
-import { type Channel } from '@yaks/platform/operator-settings'
+import { type Channel } from '@yaks/operator/operator-settings'
 import { ALERTING, TEXTING } from '@yaks/platform/names'
 import { CallError } from '@yaks/tools/errors'
 import type { Directory } from './directory.ts'

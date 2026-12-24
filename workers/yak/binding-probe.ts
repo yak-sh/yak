@@ -106,7 +106,7 @@ export let bindings = (secret: string, vars: Vars = {}) => {
       fetch: async (req: Request) => {
         if (req.method == 'POST') {
           let { operatorRender } = await import(
-            '@yaks/platform/operator-render'
+            '@yaks/operator/operator-render'
           )
           let drawn = operatorRender(req)
           if (drawn) return drawn

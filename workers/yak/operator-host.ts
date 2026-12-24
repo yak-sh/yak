@@ -3,43 +3,43 @@ import {
   pageBytes,
   pageLimits,
 } from '@yaks/harness/conversation-page'
-import type { OperatorRead } from '@yaks/platform/operator-history'
-import type { Inspected, Inspecting } from '@yaks/platform/operator-inspect'
-import { workingFrom, WORKS } from '@yaks/platform/operator-working'
+import type { OperatorRead } from '@yaks/operator/operator-history'
+import type { Inspected, Inspecting } from '@yaks/operator/operator-inspect'
+import { workingFrom, WORKS } from '@yaks/operator/operator-working'
 import type { Env } from './env.ts'
 import { directoryOf } from './directory.ts'
-import { appWrites, draftOf, goSteps } from '@yaks/platform/operator-go-step'
-import { CONVERSATION } from '@yaks/platform/talk-views'
+import { appWrites, draftOf, goSteps } from '@yaks/operator/operator-go-step'
+import { CONVERSATION } from '@yaks/operator/talk-views'
 import {
   conversationDrawing,
   type ConversationPicture,
   drawConversation,
   foldSources,
-} from '@yaks/platform/operator-conversation-picture'
-import { type Go } from '@yaks/platform/operator-go'
+} from '@yaks/operator/operator-conversation-picture'
+import { type Go } from '@yaks/operator/operator-go'
 import {
   chatMarks,
   chatRequest,
   personalMarks,
   recentAppCalls,
   recentAppInputs,
-} from '@yaks/platform/operator-replies'
+} from '@yaks/operator/operator-replies'
 import { Refused } from '@yaks/graph/errors'
 import {
   ASKED as CAME,
   askedOf as cameOf,
   newestFirst,
-} from '@yaks/platform/operator-arrival'
+} from '@yaks/operator/operator-arrival'
 import { attachedTo } from '@yaks/blob/attachment'
-import { sessionsOf } from '@yaks/platform/operator-stopped'
-import { CONTENT_CHAT, contentThread } from '@yaks/platform/operator-panel'
+import { sessionsOf } from '@yaks/operator/operator-stopped'
+import { CONTENT_CHAT, contentThread } from '@yaks/operator/operator-panel'
 import { PROPOSAL_REVIEW, proposalIntake } from './operator-proposal.ts'
 import { type Built, type Line, line as q, sub } from '@yaks/query'
 import {
   openedIn,
   updateCounts,
   updatesOf,
-} from '@yaks/platform/operator-updates'
+} from '@yaks/operator/operator-updates'
 import { elapsed } from '@yaks/workerd/hops'
 import {
   addressed,
@@ -60,8 +60,8 @@ import {
   talkRow,
   type TalkWatch,
   type Told,
-} from '@yaks/platform/operator-talk'
-import type { Hearing, VoiceLine } from '@yaks/platform/operator-talk'
+} from '@yaks/operator/operator-talk'
+import type { Hearing, VoiceLine } from '@yaks/operator/operator-talk'
 import { refuse } from '@yaks/tools/arguments'
 import { draftEid } from '@yaks/draft'
 import { derivedEid } from '@yaks/graph/identity'
@@ -76,33 +76,33 @@ import {
   owns,
   placed,
   seenBy,
-} from '@yaks/platform/operator-access'
+} from '@yaks/operator/operator-access'
 import type { Held } from './build-door.ts'
 import type { Operator } from './operator.ts'
-import { scheduledText, SYSTEM_CHANNELS } from '@yaks/platform/operator-source'
-import type { Request } from '@yaks/platform/operator-receive'
+import { scheduledText, SYSTEM_CHANNELS } from '@yaks/operator/operator-source'
+import type { Request } from '@yaks/operator/operator-receive'
 import {
   askedAt,
   rootAt,
   rootOf,
   spaceOf,
   titleAt,
-} from '@yaks/platform/operator-root'
+} from '@yaks/operator/operator-root'
 import { inputOf } from '@yaks/session/intake'
 import { attemptState, seqOf } from '@yaks/session/status'
-import { drawnFiles, keptOf } from '@yaks/platform/operator-files'
+import { drawnFiles, keptOf } from '@yaks/operator/operator-files'
 import type { Space } from '@yaks/platform/directory-types'
-import type { Sending } from '@yaks/platform/operator-send'
-import { phoneTexts } from '@yaks/platform/phone-move'
-import { channeled } from '@yaks/platform/channel-move'
-import { escalationsMoved } from '@yaks/platform/operator-escalation-move'
+import type { Sending } from '@yaks/operator/operator-send'
+import { phoneTexts } from '@yaks/operator/phone-move'
+import { channeled } from '@yaks/operator/channel-move'
+import { escalationsMoved } from '@yaks/operator/operator-escalation-move'
 import {
   appLabels,
   arrivingLines,
   chatPart,
   intakeRuns,
   type OperatorStore,
-} from '@yaks/platform/operator-store'
+} from '@yaks/operator/operator-store'
 import { transcript } from '@yaks/session/transcript'
 import { once } from '@yaks/vocab/wire'
 import { toldOf } from '@yaks/session/told'
@@ -118,15 +118,15 @@ import {
   seePicture,
   type StepPicture,
   type ThreadPicture,
-} from '@yaks/platform/operator-picture'
+} from '@yaks/operator/operator-picture'
 import {
   type Place,
   standingIn,
   turnOf,
   type Worked,
-} from '@yaks/platform/operator-view'
-import { KEPT } from '@yaks/platform/operator-aside'
-import { going, type Standing } from '@yaks/platform/work-standing'
+} from '@yaks/operator/operator-view'
+import { KEPT } from '@yaks/operator/operator-aside'
+import { going, type Standing } from '@yaks/operator/work-standing'
 import { type Spending, spent } from '@yaks/spend/ledger'
 import { TAKE } from '@yaks/ux/conversation'
 import {
@@ -136,7 +136,7 @@ import {
   type OpenedFold,
   transcriptWords,
   WORDS,
-} from '@yaks/platform/operator-draw'
+} from '@yaks/operator/operator-draw'
 import {
   integrationNamed,
   type Named as ToolNamed,
@@ -155,7 +155,7 @@ let roomsBy = async (store: Store, entries: Bundle[]) => {
 // What the channels take a person's words in with: loaded by the request that
 // sends some, not by every read (operator-channels.ts).
 let channels = () => import('./operator-channels.ts')
-let receiving = () => import('@yaks/platform/operator-receive')
+let receiving = () => import('@yaks/operator/operator-receive')
 type Receiving = Parameters<
   Awaited<ReturnType<typeof receiving>>['receive']
 >[3]
@@ -673,14 +673,14 @@ let askedOf = async (
 }
 
 // Each call that began among `entries`, which its conversation draws where
-// it began (@yaks/platform/operator-docs `callsOf`). The chat platforms
+// it began (@yaks/operator/operator-docs `callsOf`). The chat platforms
 // that name a call's line load only for lines holding one.
 let drawnCalls = async (store: Store, entries: Bundle[]) => {
   if (!entries.some((b) => comp(b, 'operator_call')?.began)) return {}
   let [{ callsOf }, { PLATFORMS }, { BROWSER_VOICE }] = await Promise.all([
-    import('@yaks/platform/operator-docs'),
+    import('@yaks/operator/operator-docs'),
     import('./chat.ts'),
-    import('@yaks/platform/operator-voice'),
+    import('@yaks/operator/operator-voice'),
   ])
   // A browser's call is named as the Voice button that placed it.
   return callsOf(
@@ -2131,7 +2131,7 @@ let hears = (w: Watch, c: Caption) =>
 
 /**
  * The person's conversations on this Operator, as their chat pages watch
- * them (@yaks/platform/operator-talk): each watch answered with its row,
+ * them (@yaks/operator/operator-talk): each watch answered with its row,
  * where the conversation it shows stands, and each step after it the row
  * again with the step's frame, and a reply as it is written a transient on
  * it. A session's frames go to its owner's watches alone, computed once per
@@ -2885,7 +2885,7 @@ export let intake = async (
 }
 
 /** The rows a send wrote through the store's `/apply`
- * (@yaks/platform/operator-send), taken in as {@link intake} does. */
+ * (@yaks/operator/operator-send), taken in as {@link intake} does. */
 export let sentIn = (
   store: Store,
   held: Held,
@@ -2907,7 +2907,7 @@ export let sentIn = (
     threaded,
   )
 
-/** What the platform's admin inspects here (@yaks/platform/operator-inspect),
+/** What the platform's admin inspects here (@yaks/operator/operator-inspect),
  * whoever's it is. It only reads, so the gateway can repeat it. */
 export let inspectIn = async (
   { store, named }: Pick<Operator, 'store' | 'named'>,
@@ -2964,7 +2964,7 @@ export let conversationRead = async (
     : await rootAt(store, spaceId, person)
   let open = held.contentApp ? root : String(args.open || root)
   let activity = args.activity === true && person
-    ? import('@yaks/platform/operator-activity').then((
+    ? import('@yaks/operator/operator-activity').then((
       { operatorActivity },
     ) =>
       operatorActivity(

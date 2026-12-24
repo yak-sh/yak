@@ -18,7 +18,7 @@
 // A stranger's turn wakes only the other threads of the rooms it was
 // addressed in, the ones it is told of.
 import type { Bundle } from '@yaks/graph'
-import { noteToRoot } from '@yaks/platform/operator-replies'
+import { noteToRoot } from '@yaks/operator/operator-replies'
 import { derivedEid } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
 import { parentOf, type Tool, type ToolContext, topOf } from '@yaks/session'
@@ -26,13 +26,13 @@ import { take } from '@yaks/session/intake'
 import { directoryOf } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
-import { ownerOf } from '@yaks/platform/operator-access'
-import { withholdsIn } from '@yaks/platform/operator-root'
+import { ownerOf } from '@yaks/operator/operator-access'
+import { withholdsIn } from '@yaks/operator/operator-root'
 import { type giving } from './operator-channels.ts'
-import { THREAD } from '@yaks/platform/operator-trust'
+import { THREAD } from '@yaks/operator/operator-trust'
 import { handOff } from './operator-handoff.ts'
 import { threadsOf } from './operator-threads.ts'
-import type { OperatorStore } from '@yaks/platform/operator-store'
+import type { OperatorStore } from '@yaks/operator/operator-store'
 import { refuse } from '@yaks/tools/arguments'
 
 /** What a session_send may reach beyond the person's own sessions. */

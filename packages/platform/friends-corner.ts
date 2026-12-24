@@ -1,5 +1,5 @@
 /**
- * Friends on an app's page, in the side-car's friends pane (./app-sidecar.ts):
+ * Friends on an app's page, in the side-car's friends pane (@yaks/operator/app-sidecar):
  * yaks.app's page of the person's friends dock and invite in a frame
  * (./friends-pane.ts), told which of the tabs sharing the pane (friends, the
  * gift) is open, or none. The frame says what the friends tab says and shows

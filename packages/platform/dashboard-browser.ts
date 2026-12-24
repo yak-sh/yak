@@ -5,7 +5,7 @@
  * made, an update answered elsewhere.
  *
  * A Dashboard standing hidden beside another view of an Operator page
- * (./talk-views.ts) watches nothing until it shows or the page is idle:
+ * (@yaks/operator/talk-views) watches nothing until it shows or the page is idle:
  * drawn only as it showed, its apps would push everything under them down
  * (`bindShown`). Pressing a
  * suggestion writes its longer request in the box to the Operator, to change

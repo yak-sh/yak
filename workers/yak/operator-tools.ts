@@ -1,7 +1,7 @@
-// What the Operator tools (@yaks/platform/operator-tools) are lent for one
+// What the Operator tools (@yaks/operator/operator-tools) are lent for one
 // caller: this Worker's doors to a space's Operator.
 import type { Bundle } from '@yaks/graph'
-import { type Operating, working } from '@yaks/platform/operator-tools'
+import { type Operating, working } from '@yaks/operator/operator-tools'
 import {
   storeApply,
   storeCall,

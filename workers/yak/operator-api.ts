@@ -9,7 +9,7 @@
 // from people who write in the space, and only theirs, and the sockets it
 // accepted; its other sockets (a build's page, a lent browser) are not this
 // door's. A person's chat page watches its conversation here too
-// (@yaks/platform/operator-talk), answered by the Operator's frames
+// (@yaks/operator/operator-talk), answered by the Operator's frames
 // (operator-host.ts `operatorFrames`).
 // A socket outlives the seat it was opened with, so it stands by its person's
 // seat as it holds it: the level the handshake read, checked on every frame in
@@ -22,13 +22,13 @@ import {
   calledRow,
   type Calling,
   callingAsked,
-} from '@yaks/platform/operator-calling'
+} from '@yaks/operator/operator-calling'
 import {
   type HistoryAsked,
   historyAsked,
   historyRow,
   type OperatorRead,
-} from '@yaks/platform/operator-history'
+} from '@yaks/operator/operator-history'
 import { api, type Handler, subscriptions } from '@yaks/api'
 import { beside, computed, type Reached } from '@yaks/api/reached'
 import { type Hibernation, socketRenewals, sockets } from '@yaks/durable-object'
@@ -45,8 +45,8 @@ import {
   type Joined,
   joinedRow,
   type Joining,
-} from '@yaks/platform/operator-join'
-import { searchAsked, searchRow } from '@yaks/platform/operator-search'
+} from '@yaks/operator/operator-join'
+import { searchAsked, searchRow } from '@yaks/operator/operator-search'
 import {
   addAsked,
   addedRow,
@@ -55,7 +55,7 @@ import {
   type TaskDetail,
   tasksAsked,
   tasksRow,
-} from '@yaks/platform/operator-tasks-page'
+} from '@yaks/operator/operator-tasks-page'
 import type { Destination } from '@yaks/ux/jump'
 import { UPDATE_WAITING, waitingBundle } from '@yaks/platform/update-waiting'
 import { cardsSpace, updateRows } from '@yaks/dashboard/update-rows'
@@ -63,38 +63,38 @@ import {
   draftRows,
   draftsSpace,
   operatorWrite,
-} from '@yaks/platform/operator-drafts'
+} from '@yaks/operator/operator-drafts'
 import {
   type ReadSettings,
   settingsRow,
   settingsSpace,
-} from '@yaks/platform/operator-settings'
+} from '@yaks/operator/operator-settings'
 import {
   type Read,
   type Reading,
   readingAsked,
   readingRow,
-} from '@yaks/platform/operator-reading'
+} from '@yaks/operator/operator-reading'
 import {
   pressAsked,
   type Pressed,
   pressedRow,
   type Pressing,
-} from '@yaks/platform/operator-press'
+} from '@yaks/operator/operator-press'
 import {
   confirmAsked,
   type Confirmed,
   confirmedRow,
   type Confirming,
-} from '@yaks/platform/operator-consent'
+} from '@yaks/operator/operator-consent'
 import { CallError } from '@yaks/tools/errors'
-import { retried } from '@yaks/platform/operator-retried'
-import { retryAsked } from '@yaks/platform/operator-retry'
-import { stopAsked } from '@yaks/platform/operator-stop'
-import { stopped } from '@yaks/platform/operator-stopped'
-import { talkAsked } from '@yaks/platform/operator-talk'
-import { sendAsked, type Sending } from '@yaks/platform/operator-send'
-import { matchesAsked, pickOf } from '@yaks/platform/operator-matches'
+import { retried } from '@yaks/operator/operator-retried'
+import { retryAsked } from '@yaks/operator/operator-retry'
+import { stopAsked } from '@yaks/operator/operator-stop'
+import { stopped } from '@yaks/operator/operator-stopped'
+import { talkAsked } from '@yaks/operator/operator-talk'
+import { sendAsked, type Sending } from '@yaks/operator/operator-send'
+import { matchesAsked, pickOf } from '@yaks/operator/operator-matches'
 import { repairsSpace } from '@yaks/platform/space-apps'
 import {
   type Kept,
@@ -102,13 +102,13 @@ import {
   type Said,
   saidAsked,
 } from '@yaks/platform/person-said'
-import { repairingAsked, repairingRow } from '@yaks/platform/operator-repairs'
+import { repairingAsked, repairingRow } from '@yaks/operator/operator-repairs'
 import {
   inspectAsked,
   type Inspected,
   type Inspecting,
   inspectRow,
-} from '@yaks/platform/operator-inspect'
+} from '@yaks/operator/operator-inspect'
 import { fixesSpace, fixRows } from '@yaks/platform/dashboard'
 import {
   type UpdatesAsked,
@@ -119,22 +119,22 @@ import {
 import { trialDoc } from '@yaks/trial/vocab'
 import { line } from '@yaks/query'
 import type { Bundle, ReadOpts } from '@yaks/graph'
-import { mayWrite, owns, sight } from '@yaks/platform/operator-access'
-import { openAsked, openRow, settleAsked } from '@yaks/platform/operator-open'
-import { operatorRemove, removeAsked } from '@yaks/platform/operator-removing'
-import { copiedRow, copyAsked } from '@yaks/platform/operator-skill-copy'
+import { mayWrite, owns, sight } from '@yaks/operator/operator-access'
+import { openAsked, openRow, settleAsked } from '@yaks/operator/operator-open'
+import { operatorRemove, removeAsked } from '@yaks/operator/operator-removing'
+import { copiedRow, copyAsked } from '@yaks/operator/operator-skill-copy'
 import { requestAsked } from '@yaks/platform/support-contract'
-import { escalationsMoved } from '@yaks/platform/operator-escalation-move'
+import { escalationsMoved } from '@yaks/operator/operator-escalation-move'
 import { addressed, Stale } from '@yaks/graph'
-import { spaceOf } from '@yaks/platform/operator-root'
-import type { OperatorStore } from '@yaks/platform/operator-store'
+import { spaceOf } from '@yaks/operator/operator-root'
+import type { OperatorStore } from '@yaks/operator/operator-store'
 import { paged } from './build-door.ts'
 import { PROTOCOL, protocolled } from './protocol.ts'
 import {
   movesUpdates,
   updatesOf,
   waitingOf,
-} from '@yaks/platform/operator-updates'
+} from '@yaks/operator/operator-updates'
 
 /** How long a socket's held seat stands unread: older, it is read again on
  * the socket's next frame or delivery, so a person whose seat was taken away
@@ -306,7 +306,7 @@ export let operatorApi = (
     tags: { request: 'Operator Updates' },
   })
   // The person's drafts, as their page graph holds them
-  // (@yaks/platform/operator-drafts): read again only when a draft moves.
+  // (@yaks/operator/operator-drafts): read again only when a draft moves.
   let drafts = computed(store.g, {
     affects: (bundles) => bundles.some((b) => 'draft' in b || '$delete' in b),
     hold,
@@ -319,7 +319,7 @@ export let operatorApi = (
     tags: { request: 'Operator drafts' },
   })
   // The Operator's name and voice, off its persona, as its settings page
-  // draws them (@yaks/platform/operator-settings): read again when a write
+  // draws them (@yaks/operator/operator-settings): read again when a write
   // may have moved the persona, by the page or by the Operator itself.
   let persona: string | undefined
   let settings = computed(store.g, {
@@ -334,7 +334,7 @@ export let operatorApi = (
       let space = await spaceOf(store)
       if (!read?.person || !space || settingsSpace(asked) != space) return []
       let [{ personaFor }, { settingsIn }] = await Promise.all([
-        import('@yaks/platform/operator-model'),
+        import('@yaks/operator/operator-model'),
         import('./operator-persona.ts'),
       ])
       persona = personaFor(space)
@@ -346,11 +346,11 @@ export let operatorApi = (
     tags: { request: 'Operator settings' },
   })
   // The rounds a person picks in, or one round as they tap through it, as
-  // the Matches page draws them (@yaks/platform/operator-matches): read again
+  // the Matches page draws them (@yaks/operator/operator-matches): read again
   // when a trial's rows move, a pick in the chat or the page among them.
   let trials = ['$delete', ...Object.keys(trialDoc.$defs ?? {})]
   // The reads load on the first ask: few stores hold a round.
-  let picking = () => import('@yaks/platform/operator-matches-answer')
+  let picking = () => import('@yaks/operator/operator-matches-answer')
   let matchesAt = async (person: string, space: string, round: string) =>
     (await picking()).matchesRead(store.g, person, space, round)
   let matches = computed(store.g, {
@@ -630,7 +630,7 @@ export let operatorApi = (
       let open = who.kept ? openAsked(line) : undefined
       if (open) {
         if (open != who.space) return Response.json([])
-        let { waitingFor } = await import('@yaks/platform/operator-settle')
+        let { waitingFor } = await import('@yaks/operator/operator-settle')
         await escalationsMoved(store)
         let waiting = await waitingFor(store.g, {
           person: who.person,
@@ -710,12 +710,12 @@ export let operatorApi = (
             'One or more IDs are unavailable in this space. Read this space with no task: it lists your tasks, conversations, wake-ups and subscriptions here, and reading one of them lists its lines. Pass only those IDs as ids.',
         }
       }
-      let { remove } = await import('@yaks/platform/operator-remove')
+      let { remove } = await import('@yaks/operator/operator-remove')
       return { rows: operatorRemove(await remove(store, ids)) }
     }
     let settling = settleAsked(bundles)
     if (settling) {
-      let { settle } = await import('@yaks/platform/operator-settle')
+      let { settle } = await import('@yaks/operator/operator-settle')
       await escalationsMoved(store)
       let { settled, unknown } = await settle(
         store.g,
@@ -733,7 +733,7 @@ export let operatorApi = (
     }
     let copy = copyAsked(bundles)
     if (copy) {
-      let { keepCopy } = await import('@yaks/platform/operator-skills')
+      let { keepCopy } = await import('@yaks/operator/operator-skills')
       return {
         rows: [
           copiedRow(

@@ -43,7 +43,7 @@ import {
   SKINS,
 } from '@yaks/platform/skins'
 import { nativeLooks } from '@yaks/platform/skin-assets'
-import { operatorChatScript } from '../../packages/platform/operator-chat-asset.ts'
+import { operatorChatScript } from '../../packages/operator/operator-chat-asset.ts'
 import { kit } from './sheet-assets.ts'
 import { SHEETS } from './ui-guide.ts'
 import { AGENT, MARKDOWN } from '../../plugins/yaks-app/docs.ts'
@@ -133,18 +133,18 @@ export let ASSETS: Asset[] = [
   },
   {
     name: 'voice.js',
-    bundle: here('../../packages/platform/operator-voice-browser.ts'),
+    bundle: here('../../packages/operator/operator-voice-browser.ts'),
     ...paged,
     named: true,
   },
   {
     name: '_operator-mic.js',
-    bundle: here('../../packages/platform/operator-mic.ts'),
+    bundle: here('../../packages/operator/operator-mic.ts'),
     named: true,
   },
   {
     name: '_operator-voice.css',
-    file: here('../../packages/platform/operator-voice.css'),
+    file: here('../../packages/operator/operator-voice.css'),
     named: true,
   },
   classic('release.js', here('../../packages/platform/release-entry.js')),
@@ -165,11 +165,11 @@ export let ASSETS: Asset[] = [
         name: name ? sidecarScript(name) : FEEDBACK_PILL,
         bundle: of(
           name
-            ? '@yaks/platform/app-sidecar'
+            ? '@yaks/operator/app-sidecar'
             : '@yaks/platform/feedback-corner',
         ),
       }, signal)
-      let { appSidecarLook } = await import('@yaks/platform/app-sidecar-view')
+      let { appSidecarLook } = await import('@yaks/operator/app-sidecar-view')
       let text = typeof code == 'string'
         ? code
         : new TextDecoder().decode(code as Uint8Array)
@@ -180,30 +180,30 @@ export let ASSETS: Asset[] = [
   })),
   {
     name: '_operator-page-image.js',
-    bundle: of('@yaks/platform/operator-page-image'),
+    bundle: of('@yaks/operator/operator-page-image'),
   },
   // A walled draft's own drawing, outline, screen answers and controls, for
   // the frame page around it (public/location.js).
   { name: '_framed-draft.js', bundle: of('@yaks/platform/framed-draft') },
   {
     name: '_operator-panel.js',
-    bundle: of('@yaks/platform/operator-panel-browser'),
+    bundle: of('@yaks/operator/operator-panel-browser'),
     ...operator,
     named: true,
   },
   // React and React DOM, for every platform page (./page-imports.ts).
   { name: '_react.js', bundle: here('./page-react.ts'), named: true },
-  // The Operator chat's conversation (@yaks/platform/operator-rows), for its page alone.
+  // The Operator chat's conversation (@yaks/operator/operator-rows), for its page alone.
   { name: '_page-client.js', bundle: of('@yaks/client'), named: true },
   {
     name: '_talk.js',
-    bundle: of('@yaks/platform/operator-rows'),
+    bundle: of('@yaks/operator/operator-rows'),
     ...operator,
     named: true,
   },
   {
     name: '_operator-opening.js',
-    bundle: of('@yaks/platform/operator-opening-browser'),
+    bundle: of('@yaks/operator/operator-opening-browser'),
     ...paged,
     named: true,
   },
@@ -226,7 +226,7 @@ export let ASSETS: Asset[] = [
   { name: '_sort.js', bundle: here('./sort.ts'), ...paged },
   {
     name: '_inbox-actions.js',
-    bundle: of('@yaks/platform/updates-browser'),
+    bundle: of('@yaks/operator/updates-browser'),
     ...operator,
     named: true,
   },
@@ -311,17 +311,17 @@ export let ASSETS: Asset[] = [
     named: true,
   },
   // A space's Operator settings kept current
-  // (@yaks/platform/operator-settings-browser).
+  // (@yaks/operator/operator-settings-browser).
   {
     name: '_operator-settings.js',
-    bundle: of('@yaks/platform/operator-settings-browser'),
+    bundle: of('@yaks/operator/operator-settings-browser'),
     ...operator,
     named: true,
   },
-  // A space's Matches kept current (@yaks/platform/operator-matches-browser).
+  // A space's Matches kept current (@yaks/operator/operator-matches-browser).
   {
     name: '_matches.js',
-    bundle: of('@yaks/platform/operator-matches-browser'),
+    bundle: of('@yaks/operator/operator-matches-browser'),
     ...operator,
     named: true,
   },
@@ -356,10 +356,10 @@ export let ASSETS: Asset[] = [
     named: true,
   },
   // A space's Updates cards kept current
-  // (@yaks/platform/updates-list-browser).
+  // (@yaks/operator/updates-list-browser).
   {
     name: '_updates.js',
-    bundle: of('@yaks/platform/updates-list-browser'),
+    bundle: of('@yaks/operator/updates-list-browser'),
     ...operator,
     named: true,
   },
@@ -370,10 +370,10 @@ export let ASSETS: Asset[] = [
     ...operator,
     named: true,
   },
-  // An Operator page's views shown in place (@yaks/platform/talk-views).
+  // An Operator page's views shown in place (@yaks/operator/talk-views).
   {
     name: '_talk-views.js',
-    bundle: of('@yaks/platform/talk-views-browser'),
+    bundle: of('@yaks/operator/talk-views-browser'),
     ...operator,
     named: true,
   },

@@ -1,5 +1,5 @@
 // An Operator turn holds its own store's composed tools over the store as its
-// person reads it (@yaks/platform/operator-own): every one of them, called as
+// person reads it (@yaks/operator/operator-own): every one of them, called as
 // the model calls it, answers nothing of another person's.
 import { equal, ok, test } from '@yaks/testing'
 import { mint } from '@yaks/graph'

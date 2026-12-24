@@ -1,7 +1,7 @@
 import { score } from '@yaks/names'
 // A skill one space shares with the whole platform (D-160631, T-161782): the
 // gallery's verbs, said of a skill. A space keeps its skills in its Operator
-// store (@yaks/platform/operator-skills); publishing one writes its text, at the version
+// store (@yaks/operator/operator-skills); publishing one writes its text, at the version
 // on offer, to a directory row of the same eid wearing `published`, where a
 // platform-wide name finds it as it finds an app.
 //
@@ -59,7 +59,7 @@ import {
   type Copy,
   skillAt,
   type SkillText,
-} from '@yaks/platform/operator-skills'
+} from '@yaks/operator/operator-skills'
 import { storeSkillCopy, storeSkills } from './build-door.ts'
 import { asCaller } from '@yaks/platform/caller'
 import { admin, type Args, type Ctx, inSpace, type Out, owns } from './tool.ts'

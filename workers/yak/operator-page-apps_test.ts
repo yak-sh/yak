@@ -4,7 +4,7 @@
 import { test, tick, until } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { directoryOf } from './directory.ts'
-import { rootOf } from '@yaks/platform/operator-root'
+import { rootOf } from '@yaks/operator/operator-root'
 import { TOOLS } from './tools.ts'
 import { operatorPages } from './operator-draft-probe.ts'
 

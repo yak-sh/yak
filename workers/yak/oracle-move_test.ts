@@ -1,22 +1,22 @@
-import { SUMMARIES } from '@yaks/platform/operator-summary-move'
+import { SUMMARIES } from '@yaks/operator/operator-summary-move'
 import { equal, test } from '@yaks/testing'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { link } from '@yaks/edge'
-import { OWNERS } from '@yaks/platform/operator-owner'
-import { MEMORY_OWNERS } from '@yaks/platform/operator-memory'
+import { OWNERS } from '@yaks/operator/operator-owner'
+import { MEMORY_OWNERS } from '@yaks/operator/operator-memory'
 import { operatorStore, operatorVocab } from './operator-store.ts'
 import { durable } from '../../packages/durable-object/testing.ts'
 import { snapshot } from '../../packages/sqlite/testing.ts'
 import { operatorApi } from './operator-api.ts'
-import { seenBy } from '@yaks/platform/operator-access'
+import { seenBy } from '@yaks/operator/operator-access'
 import {
   BATCH,
   oracleBackfill,
   ORACLES,
   projectRepair,
   PROJECTS,
-} from '@yaks/platform/oracle-move'
+} from '@yaks/operator/oracle-move'
 import { oracleOf } from './operator-oracles.ts'
 import { state } from './testing.ts'
 

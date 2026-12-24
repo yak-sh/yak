@@ -2,7 +2,7 @@ import {
   inspectedOf,
   type Inspecting,
   operatorInspect,
-} from '@yaks/platform/operator-inspect'
+} from '@yaks/operator/operator-inspect'
 import { historyIn, inspectIn } from './operator-host.ts'
 import { calledIn } from './operator-called.ts'
 import { whole } from '@yaks/query'
@@ -20,19 +20,19 @@ import {
   storeApi,
   talking,
 } from './operator-testing.ts'
-import { attachmentAt } from '@yaks/platform/operator-attachments'
+import { attachmentAt } from '@yaks/operator/operator-attachments'
 import {
   conversationRead,
   operatorFrames,
   operatorRequest,
 } from './operator-host.ts'
-import { seenBy } from '@yaks/platform/operator-access'
+import { seenBy } from '@yaks/operator/operator-access'
 import { chatPage, operatorAnswer } from './operator-page.ts'
 import { fixesOf, operatorFixes } from '@yaks/platform/dashboard'
-import { stopped } from '@yaks/platform/operator-stopped'
-import { operatorRepairs, underwayOf } from '@yaks/platform/operator-repairs'
-import { activeRepairs } from '@yaks/platform/operator-wait'
-import { rootOf } from '@yaks/platform/operator-root'
+import { stopped } from '@yaks/operator/operator-stopped'
+import { operatorRepairs, underwayOf } from '@yaks/operator/operator-repairs'
+import { activeRepairs } from '@yaks/operator/operator-wait'
+import { rootOf } from '@yaks/operator/operator-root'
 import { platform } from './testing.ts'
 import type { Space } from '@yaks/platform/directory-types'
 

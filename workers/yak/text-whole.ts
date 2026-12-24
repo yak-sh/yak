@@ -2,14 +2,14 @@
 // link it ends with (@yaks/phone `fitted`). The link names the row holding the
 // words by its unguessable id, so whoever got the text reads the rest of it
 // without signing in, until WHOLE_DAYS after the text was sent
-// (@yaks/platform/operator-sent `wholeExpired`). Then the same address says the
+// (@yaks/operator/operator-sent `wholeExpired`). Then the same address says the
 // link has expired, and whom to ask.
 import { type Clock, system } from '@yaks/fp'
 import type { Comp, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { markdown } from '@yaks/ui/prose'
 import { apex } from '@yaks/platform/host'
-import { WHOLE_DAYS, wholeExpired } from '@yaks/platform/operator-sent'
+import { WHOLE_DAYS, wholeExpired } from '@yaks/operator/operator-sent'
 import { wholePath } from '@yaks/platform/routes'
 import { builderOf, SPACE } from './build-door.ts'
 import { directoryOf } from './directory.ts'

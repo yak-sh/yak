@@ -78,7 +78,7 @@ reader's sight of the graph: `view.graph` as they read it, and the `search` and
 that graph, search and meaning in place of the host's, so a tool reads nothing
 past the view; `view.with` lends a plugin's runs options over it by the plugin's
 name. A space's Operator holds its store's tools so, over the store as its
-person reads it (@yaks/platform/operator-own).
+person reads it (@yaks/operator/operator-own).
 
 A host with synchronous transactions can call `prepare(config, roles, load)`
 before opening storage, then `assemble(config, roles, load, prepared, opts)`

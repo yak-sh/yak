@@ -1,7 +1,7 @@
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { managePath } from '@yaks/platform/routes'
-import { operatorSettings, settingsOf } from '@yaks/platform/operator-settings'
+import { operatorSettings, settingsOf } from '@yaks/operator/operator-settings'
 import { REACH } from '@yaks/platform/page-graph'
 import { fresh, seed, unique } from './probe.ts'
 

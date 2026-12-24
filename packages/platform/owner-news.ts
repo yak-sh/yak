@@ -5,7 +5,7 @@
  * or a subscription in any space's store, a gift, and money refunded. Each is one short Update
  * for every owner of the `yak` space (./names.ts `PLATFORM_SPACE`), which
  * reaches their phone the way they chose for every other Update
- * (./operator-alerts.ts). Nothing here is told of a bot account
+ * (@yaks/operator/operator-alerts). Nothing here is told of a bot account
  * (./bots.ts `testIs`, `isFleetAddress`): a test sign-up or invite is
  * nobody's news.
  *

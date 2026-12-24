@@ -30,9 +30,9 @@ import {
   drawnFrom,
   type Kept,
   Talk as Conversation,
-} from '@yaks/platform/operator-conversation'
-import { CHAT_SESSION } from '@yaks/platform/operator-draw'
-import { operatorRetry } from '@yaks/platform/operator-retry'
+} from '@yaks/operator/operator-conversation'
+import { CHAT_SESSION } from '@yaks/operator/operator-draw'
+import { operatorRetry } from '@yaks/operator/operator-retry'
 import { BROWSER_ZONE } from '@yaks/platform/local-time'
 import { Draw, Host, Icon } from './kit.tsx'
 import { styled, Text, useDrawing } from './appearance.tsx'

@@ -8,7 +8,7 @@
 // read is marked too: a tap the person didn't need costs less than an act a
 // stranger scheduled. The pass runs once a store from the Builder's alarm,
 // beside the store's other passes, and says what it checked and marked.
-import { cameThrough } from '@yaks/platform/operator-working'
+import { cameThrough } from '@yaks/operator/operator-working'
 import { line, sub } from '@yaks/query'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import type { Meta } from '@yaks/sqlite'
@@ -16,7 +16,7 @@ import { short } from '@yaks/id'
 import { askedFor, given } from '@yaks/session'
 import { toolEid } from '@yaks/tools'
 import { ESCALATING, steering } from './operator-approvals.ts'
-import { RELAYED, SMS } from '@yaks/platform/operator-trust'
+import { RELAYED, SMS } from '@yaks/operator/operator-trust'
 import { HEARD_WAKES, wakesJudged } from './wake-move.ts'
 
 /** Wakes set from this instant on were marked as they were set: the fix was

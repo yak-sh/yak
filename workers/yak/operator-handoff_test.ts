@@ -6,13 +6,13 @@ import {
   HANDOFF,
   type Handoff,
   handoffTask,
-} from '@yaks/platform/operator-handoff'
+} from '@yaks/operator/operator-handoff'
 import { line } from '@yaks/query'
 import { platform } from './directory-rows-probe.ts'
 import { directoryOf } from './directory.ts'
 import { handleChannels } from './operator-channels.ts'
 import { acceptHandoff, acceptHandoffReport } from './operator-handoff.ts'
-import { rootAt } from '@yaks/platform/operator-root'
+import { rootAt } from '@yaks/operator/operator-root'
 import { drain } from './operator-store.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { operating } from './operator.ts'

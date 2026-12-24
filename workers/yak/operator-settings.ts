@@ -2,7 +2,7 @@ import type { Space } from '@yaks/platform/directory-types'
 import type {
   ReadSettings,
   Settings as PageSettings,
-} from '@yaks/platform/operator-settings'
+} from '@yaks/operator/operator-settings'
 import type { Env } from './env.ts'
 
 /** The Operator's settings, as its page and its door speak them. Its persona
@@ -32,7 +32,7 @@ export let worn = (space: Space, own: Settings): Space => ({
 })
 
 /** The settings `space` wears (`worn`), as its settings page draws them
- * (@yaks/platform/operator-settings). */
+ * (@yaks/operator/operator-settings). */
 export let wearing = (space: Space): PageSettings => ({
   name: space.operator,
   voice: space.voice ?? null,

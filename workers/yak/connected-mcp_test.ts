@@ -1,7 +1,7 @@
 // A person's MCP server on their own machine, asked the way their Operator
 // asks it: through the tunnel of a space they own, to a stub machine behind a
 // stub gateway.
-import { receive } from '@yaks/platform/operator-receive'
+import { receive } from '@yaks/operator/operator-receive'
 import { call as callTool } from './tools.ts'
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'

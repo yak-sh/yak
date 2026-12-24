@@ -2,7 +2,7 @@
 // `Vectors`): the embedder every store's vectors are made by (embedding.ts),
 // over the object's `AI` binding held to its space's budget, as an app's
 // store lends its own (graph.ts `#embedder`). Its recall then ranks what the
-// person said and kept by meaning (@yaks/platform/operator-listening `before`).
+// person said and kept by meaning (@yaks/operator/operator-listening `before`).
 //
 // A store uses the space it keeps, or learns it from its sessions
 // (operator-root.ts `spaceOf`). Its texts stay owed until that space is known.
@@ -10,9 +10,9 @@ import type { Embedder } from '@yaks/embedding'
 import { once } from '@yaks/fp'
 import type { Env } from './env.ts'
 import { SPACE } from './embedding-model.ts'
-import { spaceOf } from '@yaks/platform/operator-root'
+import { spaceOf } from '@yaks/operator/operator-root'
 import type { Vectors } from './operator-store.ts'
-import type { OperatorStore } from '@yaks/platform/operator-store'
+import type { OperatorStore } from '@yaks/operator/operator-store'
 import { caught } from '@yaks/workerd/defects'
 
 export let operatorVectors = (

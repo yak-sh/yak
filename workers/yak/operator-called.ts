@@ -2,15 +2,15 @@
 // as the person: a chat, a conversation, a helper, or a tool on the space's
 // tasks and goals.
 import type { Space } from '@yaks/platform/directory-types'
-import type { Calling } from '@yaks/platform/operator-calling'
-import { conversant, owns } from '@yaks/platform/operator-access'
+import type { Calling } from '@yaks/operator/operator-calling'
+import { conversant, owns } from '@yaks/operator/operator-access'
 import { writes } from '@yaks/member'
 import { refuse } from '@yaks/tools/arguments'
 import { commandRef, refusalWords } from '@yaks/tools/errors'
 import type { Bundle } from '@yaks/graph'
 import type { Held } from './build-door.ts'
 import type { Operator } from './operator.ts'
-import { keptOf } from '@yaks/platform/operator-files'
+import { keptOf } from '@yaks/operator/operator-files'
 import { caughtUp } from './operator-host.ts'
 
 type Args = Record<string, unknown>
@@ -62,7 +62,7 @@ let working = async ({ store }: Host, held: Held, to: string, args: Args) => {
       'Only a space owner can attach a browser to the space.',
     )
   }
-  let tasks = await import('@yaks/platform/operator-work')
+  let tasks = await import('@yaks/operator/operator-work')
   let reader = {
     person: held.person,
     member: writes(held.role),
@@ -80,7 +80,7 @@ export let calledIn = async (
   await caughtUp(host.store)
   if (to == 'operator_chat') return chatting(host, held, args)
   if (to == 'helper_spawn') {
-    let { spawnHelper } = await import('@yaks/platform/operator-helpers')
+    let { spawnHelper } = await import('@yaks/operator/operator-helpers')
     return spawnHelper(await host.work(), held, space, args)
   }
   if (READS.has(to)) return reading(host, held, to, args)

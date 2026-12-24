@@ -8,7 +8,7 @@ import { type Comp } from '@yaks/graph'
 import type { Handler } from '@yaks/effects'
 import { waitForSender } from '@yaks/mail/delivery'
 import { Undeliverable, Unsent } from '@yaks/host/senders'
-import { spaceOf } from '@yaks/platform/operator-root'
+import { spaceOf } from '@yaks/operator/operator-root'
 import {
   type Arrival,
   Blocked,
@@ -31,14 +31,14 @@ import type { Tool } from '@yaks/session'
 import type { Env } from './env.ts'
 import { type Directory, directoryOf } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
-import type { OperatorStore } from '@yaks/platform/operator-store'
+import type { OperatorStore } from '@yaks/operator/operator-store'
 import {
   ended,
   introduced,
   SEEN,
   textOutbox,
   unread,
-} from '@yaks/platform/operator-sent'
+} from '@yaks/operator/operator-sent'
 import { caught, defect } from '@yaks/workerd/defects'
 import { drawn, mint } from '@yaks/platform/signin'
 import { KERNEL } from '@yaks/platform/meta'

@@ -15,7 +15,7 @@ import {
   PANEL,
   PANEL_START,
   type PanelProblem,
-} from '@yaks/platform/operator-panel'
+} from '@yaks/operator/operator-panel'
 import { instrumentEid } from '@yaks/platform/instrument'
 import { sandboxed } from '@yaks/platform/installs'
 import type { Answer } from './apps.ts'

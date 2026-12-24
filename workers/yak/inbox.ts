@@ -402,7 +402,7 @@ let operatorMail = async (
 // viewer or a stranger, answering nothing the Operator sent: answered by the
 // space's guest helper in its thread, in the writer's own conversation, as
 // the platform's person at their address, with only their permissions
-// (@yaks/platform/operator-telling `outside`), on the `letter` channel a reply to the Operator's
+// (@yaks/operator/operator-telling `outside`), on the `letter` channel a reply to the Operator's
 // letter comes on. Only a letter its From domain vouches for (DMARC) and no
 // machine wrote is answered; anything else is only filed. `count` is false
 // for a letter already counted where it was filed.

@@ -2,7 +2,7 @@
 // that Operator conversation, once: a line it reads on its next turn, or a
 // turn of its own where it is an outcome. Nothing posts to the person, and
 // only their own conversation takes it.
-import { receive } from '@yaks/platform/operator-receive'
+import { receive } from '@yaks/operator/operator-receive'
 import { line } from '@yaks/query'
 import { equal, ok, test } from '@yaks/testing'
 import type { Item, Request } from '@yaks/model'
@@ -10,7 +10,7 @@ import { platform } from './directory-rows-probe.ts'
 import { builderOf, SPACE } from './build-door.ts'
 import { directoryOf } from './directory.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
-import { rootOf } from '@yaks/platform/operator-root'
+import { rootOf } from '@yaks/operator/operator-root'
 import { answer, open } from './support.ts'
 import { carry, heard } from './support-reply.ts'
 

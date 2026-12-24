@@ -1,14 +1,14 @@
-import { receive } from '@yaks/platform/operator-receive'
-import { spacedAt } from '@yaks/platform/operator-root'
+import { receive } from '@yaks/operator/operator-receive'
+import { spacedAt } from '@yaks/operator/operator-root'
 import { askOperator } from './operator-testing.ts'
 import { KERNEL } from '@yaks/platform/meta'
-import { retried } from '@yaks/platform/operator-retried'
-import { retryOf } from '@yaks/platform/operator-retry'
+import { retried } from '@yaks/operator/operator-retried'
+import { retryOf } from '@yaks/operator/operator-retry'
 import { line as ql } from '@yaks/query'
 import { attachedTo } from '@yaks/blob/attachment'
 import { answer as atApex } from './apex.ts'
 import { wholeAsked, wholeDoor, wholeOf } from './text-whole.ts'
-import { WHOLE_DAYS } from '@yaks/platform/operator-sent'
+import { WHOLE_DAYS } from '@yaks/operator/operator-sent'
 import { wholed } from '@yaks/platform/routes'
 import { markOf } from '@yaks/mail/sent'
 import { toBase64 } from '@yaks/fp'
@@ -22,7 +22,7 @@ import {
 import { parseHTML } from 'linkedom'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { type Item, type Model, ModelError, type Request } from '@yaks/model'
-import { recordStatuses } from '@yaks/platform/operator-record'
+import { recordStatuses } from '@yaks/operator/operator-record'
 import { appStore, type Directory, directoryOf } from './directory.ts'
 import type { Role } from '@yaks/platform/directory-types'
 import { declared } from './directory-fixture.ts'
@@ -49,7 +49,7 @@ import {
 import { operating, operatorContext } from './operator.ts'
 import { answering, conversationOf, operatorRequest } from './operator-host.ts'
 import { drain } from './operator-store.ts'
-import { type OperatorStore } from '@yaks/platform/operator-store'
+import { type OperatorStore } from '@yaks/operator/operator-store'
 import { inputOf } from '@yaks/session/intake'
 
 // One Operator per store, as the Builder object keeps, answered by `model`.
@@ -70,8 +70,8 @@ import { TOOLS } from './tools.ts'
 import { conversation, operatorAnswer, operatorBody } from './operator-page.ts'
 import { reachedApply } from './reached-writes.ts'
 import { CallError } from '@yaks/tools/errors'
-import { textingOf } from '@yaks/platform/operator-settings'
-import { elsewhere } from '@yaks/platform/operator-settings-view'
+import { textingOf } from '@yaks/operator/operator-settings'
+import { elsewhere } from '@yaks/operator/operator-settings-view'
 import { arrived, reading, Refused } from './inbox.ts'
 import type { Env, Inbound } from './env.ts'
 import { endpoints } from './endpoints.ts'
@@ -81,7 +81,7 @@ import { embeds } from './testing.ts'
 import { PER_SEGMENT } from './text-spend.ts'
 import { draftEid } from '@yaks/draft'
 import type { Bundle } from '@yaks/graph'
-import type { Lines } from '@yaks/platform/operator-draw'
+import type { Lines } from '@yaks/operator/operator-draw'
 import type { Binding } from '@yaks/cloudflare-mail'
 import { roomEid, type Said } from '@yaks/chat'
 import type { Reader } from './operator-rooms.ts'
@@ -1719,7 +1719,7 @@ test('an edit naming the Operator is taken once, and in a room heard in full nev
 
 // In a room the space hears in full, the room's one conversation is a
 // guest's who stands for the room, and each turn acts for whoever wrote its
-// newest words (@yaks/platform/operator-acting `actorOf`): a member whose linked account spoke
+// newest words (@yaks/operator/operator-acting `actorOf`): a member whose linked account spoke
 // has their own tools, and anyone else is the room's guest. Each line names
 // its own speaker (a member by their name here), verification and role.
 test("in a room heard in full, a member's words keep that member's tools, and a stranger's are a guest's", async () => {

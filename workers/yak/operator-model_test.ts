@@ -1,5 +1,5 @@
 // The model an Operator answers with is a row in the directory
-// (@yaks/platform/operator-model): switching it is one write, the next turn is
+// (@yaks/operator/operator-model): switching it is one write, the next turn is
 // answered by it and charged at its row's price, a space's own persona may
 // name another, a model its provider retired or whose provider's account is
 // dry passes the turn to the next, and a summary is asked of the same model.
@@ -14,7 +14,7 @@ import { directoryOf } from './directory.ts'
 import { operatorMemory, operatorOn } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
 import { operating } from './operator.ts'
-import { personaFor } from '@yaks/platform/operator-model'
+import { personaFor } from '@yaks/operator/operator-model'
 
 let { env } = platform('operator-model', {
   ANTHROPIC_API_KEY: 'probe',

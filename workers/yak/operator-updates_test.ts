@@ -1,12 +1,12 @@
-// A person's Updates from their space's Operator (@yaks/platform/operator-updates): what
+// A person's Updates from their space's Operator (@yaks/operator/operator-updates): what
 // it asks them, what it tells the space, a choice or words sent back into
 // their conversation, and what each has read.
-import { receive } from '@yaks/platform/operator-receive'
+import { receive } from '@yaks/operator/operator-receive'
 import { clock as testClock, test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import type { Item, Request } from '@yaks/model'
-import { decisionWords } from '@yaks/platform/operator-decisions'
-import { breakTask } from '@yaks/platform/task-rows'
+import { decisionWords } from '@yaks/operator/operator-decisions'
+import { breakTask } from '@yaks/operator/task-rows'
 import { inputOf } from '@yaks/session/intake'
 import type { Bundle, Comp } from '@yaks/graph'
 import { within as tracked } from '@yaks/workerd/defects'
@@ -28,9 +28,9 @@ import {
   operatorService,
   overheard,
 } from './operator-testing.ts'
-import { rootOf } from '@yaks/platform/operator-root'
+import { rootOf } from '@yaks/operator/operator-root'
 import { line } from '@yaks/query'
-import { entryAt, notification } from '@yaks/platform/operator-updates'
+import { entryAt, notification } from '@yaks/operator/operator-updates'
 import { type Update } from '@yaks/platform/update-rows'
 import { updating } from './operator-updates.ts'
 import { parseHTML } from 'linkedom'
@@ -46,7 +46,7 @@ import { clock } from '@yaks/workerd/timing'
 import { attachmentKey } from '@yaks/platform/space-file'
 import { chatPath, spaced, talkPath } from '@yaks/platform/routes'
 import { present } from './whereabouts.ts'
-import { CONTENT_CHAT } from '@yaks/platform/operator-panel'
+import { CONTENT_CHAT } from '@yaks/operator/operator-panel'
 
 let p = platform('operator-updates')
 let [ada, bo, eid, hall] = [0, 1, 2, 3].map(() => crypto.randomUUID())

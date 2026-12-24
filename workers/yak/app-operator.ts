@@ -7,7 +7,7 @@
 // it, so they are the app's words, said with the app and who last put it
 // live: the Operator reads and answers them in the person's chat, and its
 // turn holds only what a turn on words that are not the person's own does
-// (@yaks/platform/operator-trust `HEARSAY`). The person's own note, which speaks as
+// (@yaks/operator/operator-trust `HEARSAY`). The person's own note, which speaks as
 // them, comes from the platform's Operator frame (operator-panel.ts).
 // The Operator talks with the space's owners and editors, so a reader
 // who is neither is refused, and a signed-out one is answered where to sign
@@ -21,9 +21,9 @@
 // words would reach the owners' Operator, so whatever a page may ask goes
 // through the worker, which decides. When to tell is the app's own: a worker
 // route its schedule calls (public/docs/wakes.md) or one a visitor reaches.
-import { type Request as Intake } from '@yaks/platform/operator-receive'
-import { attachedOf } from '@yaks/platform/operator-files'
-import { operatorRetry, retryOf } from '@yaks/platform/operator-retry'
+import { type Request as Intake } from '@yaks/operator/operator-receive'
+import { attachedOf } from '@yaks/operator/operator-files'
+import { operatorRetry, retryOf } from '@yaks/operator/operator-retry'
 import { derivedEid } from '@yaks/graph/identity'
 import { wholeObject } from '@yaks/blob'
 import { sleep } from '@yaks/fp'
@@ -38,16 +38,16 @@ import { itsApp } from '@yaks/platform/app-worker-grant'
 import { bound, type Env } from './env.ts'
 import { writes } from '@yaks/member'
 import { chatPath } from '@yaks/platform/routes'
-import { OPERATOR_CONTEXT_LIMIT } from '@yaks/platform/operator-door'
+import { OPERATOR_CONTEXT_LIMIT } from '@yaks/operator/operator-door'
 import { url } from '@yaks/platform/host'
 import { keepFile } from './operator-channels.ts'
-import { PAGE } from '@yaks/platform/operator-trust'
-import type { OperatorStore } from '@yaks/platform/operator-store'
+import { PAGE } from '@yaks/operator/operator-trust'
+import type { OperatorStore } from '@yaks/operator/operator-store'
 import {
   recordInput,
   recordStatuses,
   recordThread,
-} from '@yaks/platform/operator-record'
+} from '@yaks/operator/operator-record'
 import { aboutPath } from '@yaks/platform/space-switch'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { blobKey } from './uploads.ts'
@@ -329,8 +329,8 @@ export let reviewHandoff = (at: Stored): ReturnType<typeof sendReview> =>
 export let chat: Answer = async (asked) => {
   if (asked.path != '/operator/chat') return null
   let { env, app, space, req } = asked
-  let { visitorChat } = await import('@yaks/platform/visitor-chat')
-  let { visitorStream } = await import('@yaks/platform/visitor-stream')
+  let { visitorChat } = await import('@yaks/operator/visitor-chat')
+  let { visitorStream } = await import('@yaks/operator/visitor-stream')
   let door = appStore(env.STORE, space, app, env)
   if (!env.SESSION_SECRET) return asked.json(503, 'unavailable')
   return visitorChat({

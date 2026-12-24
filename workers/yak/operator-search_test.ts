@@ -6,8 +6,8 @@ import type { Bundle } from '@yaks/graph'
 import { textSearch } from '@yaks/graph/tools'
 import { operatorStore } from './operator-store.ts'
 import { durable } from '../../packages/durable-object/testing.ts'
-import { seenBy } from '@yaks/platform/operator-access'
-import { rootOf } from '@yaks/platform/operator-root'
+import { seenBy } from '@yaks/operator/operator-access'
+import { rootOf } from '@yaks/operator/operator-root'
 
 let space = crypto.randomUUID()
 let [person, other] = [crypto.randomUUID(), crypto.randomUUID()]

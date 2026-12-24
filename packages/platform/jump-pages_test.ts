@@ -6,7 +6,6 @@ import { pageDestinations } from './jump-pages.ts'
 import { page as agents, viewAt } from './agents_fixture_test.ts'
 import { page as connections } from './connections_fixture_test.ts'
 import { friendsView } from './friends-view.ts'
-import { page as operator } from './operator-settings_fixture_test.ts'
 import {
   page as payment,
   paymentRows,
@@ -85,7 +84,6 @@ let pages: Record<string, string> = {
   '/manage/ada/connections': connections().outerHTML,
   '/manage/ada/settings': space().outerHTML,
   '/manage/ada/domains': space(spaceView('domains')).outerHTML,
-  '/manage/ada/operator': operator().outerHTML,
   '/manage/ada/billing': payment(
     paymentShown(),
     paymentRows({

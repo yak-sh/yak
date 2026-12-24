@@ -112,7 +112,7 @@ export let cornerTools = () => {
   }
 
   // A page yaks.app shows as a preview beside its own (the frames
-  // @yaks/platform/app-canvas-view names `preview-live` and `preview-draft`)
+  // @yaks/operator/app-canvas-view names `preview-live` and `preview-draft`)
   // wears no corner: the page around it has its own.
   let previewed = globalThis.parent != globalThis &&
     /^preview-(live|draft)$/.test(globalThis.name)

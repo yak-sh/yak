@@ -15,7 +15,7 @@
 // engine, and a box may have the Docker CLI and no daemon —
 // `--containers-rollout=none` is what gets a dry run past it. So the last test
 // here reads the deploy's own config instead (sandbox/wrangler.toml).
-import { receive } from '@yaks/platform/operator-receive'
+import { receive } from '@yaks/operator/operator-receive'
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { fromChunks } from '@yaks/blob'

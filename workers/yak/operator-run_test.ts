@@ -6,7 +6,7 @@ import { statusOf } from '@yaks/session'
 import { platform } from './directory-rows-probe.ts'
 import { calls, operatorModel, operatorService } from './operator-testing.ts'
 import { historyIn } from './operator-host.ts'
-import { calledOf } from '@yaks/platform/operator-calling'
+import { calledOf } from '@yaks/operator/operator-calling'
 import { entry } from './defects-runtime.ts'
 
 let fixture = async (name: string) => {

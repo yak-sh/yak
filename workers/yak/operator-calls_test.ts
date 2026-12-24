@@ -1,10 +1,10 @@
-import { receive } from '@yaks/platform/operator-receive'
+import { receive } from '@yaks/operator/operator-receive'
 import { askOperator } from './operator-testing.ts'
 import {
   browserLine,
   pageWords,
   type VoiceState,
-} from '@yaks/platform/operator-voice'
+} from '@yaks/operator/operator-voice'
 // Calling the Operator (operator-calls.ts): whom a ring on the platform's
 // number answers, the stream door's refusals, the `voice` channel, and one
 // call's conversation with its line, speech and Operator stood in for.
@@ -55,7 +55,7 @@ import { drain } from './operator-store.ts'
 import { line as q } from '@yaks/query'
 import { operating } from './operator.ts'
 import { handleChannels, requestId } from './operator-channels.ts'
-import { rootOf } from '@yaks/platform/operator-root'
+import { rootOf } from '@yaks/operator/operator-root'
 import { answering, conversationOf, workOf } from './operator-host.ts'
 import {
   ANSWERED,
@@ -66,9 +66,9 @@ import {
 } from './operator-calls_fixture.ts'
 import { parseHTML } from 'linkedom'
 import { operators } from './operator-service-probe.ts'
-import { personaFor } from '@yaks/platform/operator-model'
+import { personaFor } from '@yaks/operator/operator-model'
 import { setupOf } from './speech.ts'
-import { sourceWords } from '@yaks/platform/operator-source'
+import { sourceWords } from '@yaks/operator/operator-source'
 
 let replyText = (words: Words) => typeof words == 'string' ? words : words.text
 let HI = greeting('Ada', 'Jeff')

@@ -161,7 +161,7 @@ import {
   withLegacy,
 } from '@yaks/platform/written'
 import { walled } from '@yaks/platform/installs'
-import { screen as screenAt } from '@yaks/platform/screen-pair'
+import { screen as screenAt } from '@yaks/operator/screen-pair'
 import { sharing } from '@yaks/workerd/shared'
 import {
   left,

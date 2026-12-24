@@ -122,7 +122,7 @@ that holds a seat in `checks`.
 `yak admin model <O- id or name> [--provider <name>]` sets it from the next
 turn, with no deploy: this graph's row of the model is copied whole to the
 directory, its price beside it, and the directory's base persona names it
-(@yaks/platform/operator-model). A row here with no price takes its list price
+(@yaks/operator/operator-model). A row here with no price takes its list price
 first, so this graph's row stays the one source.
 
 `yak admin calls [model]` reads or sets the model that answers every Operator's

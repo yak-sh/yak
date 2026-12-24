@@ -1,10 +1,10 @@
 // What happens in a space is input to its Operator, never an Update: a line
 // that waits in a conversation, or a turn where the person may have to act.
-import { receive } from '@yaks/platform/operator-receive'
+import { receive } from '@yaks/operator/operator-receive'
 import { equal, ok, test } from '@yaks/testing'
 import type { Comp } from '@yaks/graph'
 import { line } from '@yaks/query'
-import { rootOf } from '@yaks/platform/operator-root'
+import { rootOf } from '@yaks/operator/operator-root'
 import type { Happened } from '@yaks/platform/directory-types'
 import type { Request } from '@yaks/model'
 import { platform } from './testing.ts'
@@ -13,7 +13,7 @@ import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { operating } from './operator.ts'
 import { drain } from './operator-store.ts'
 import { giving, handleChannels, told } from './operator-channels.ts'
-import { seenBy } from '@yaks/platform/operator-access'
+import { seenBy } from '@yaks/operator/operator-access'
 import { inputOf } from '@yaks/session/intake'
 
 let p = platform('operator-event')

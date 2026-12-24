@@ -4,11 +4,11 @@
  * and friends (./account-rows.ts), the Updates waiting on them
  * (./update-waiting.ts), what it holds for them in a space
  * (./update-rows.ts `updateOffers`), how they are told things away from the
- * page (./operator-settings.ts), the apps a space's Apps page lists
+ * page (@yaks/operator/operator-settings), the apps a space's Apps page lists
  * (./space-apps.ts), who is in a space they own (./people-rows.ts), a
  * space's payments (./payment-rows.ts), of a space they own, its
  * Settings, Domains and Trash pages' (./space-pages.ts), where an app's
- * drafts stand (./app-canvas.ts `appDrafted`), the grants they hold
+ * drafts stand (@yaks/operator/app-canvas `appDrafted`), the grants they hold
  * (./agents.ts `GRANTS`), when a space's Connections page moved
  * (./connections-page.ts `connectionsMoved`), a space's Dashboard's
  * agents' work and suggestions (./dashboard.ts), and what an owner must set
@@ -80,7 +80,7 @@ let blind = (b: Bundle) =>
   Object.keys(b).every((key) => key == 'entity' || key.startsWith('$'))
 
 // Whether `b` moves where the app `app`'s drafts stand
-// (@yaks/platform/app-canvas `appDrafted`): its row, one of its drafts, a
+// (@yaks/operator/app-canvas `appDrafted`): its row, one of its drafts, a
 // write into one, or a row gone that could have been one of those.
 let draftMoved = (b: Bundle, app: string) => {
   let draft = b.app_draft as {

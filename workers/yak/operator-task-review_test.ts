@@ -1,13 +1,13 @@
 import { equal, match, ok, test } from '@yaks/testing'
 import type { Item } from '@yaks/model'
-import { spacedAt } from '@yaks/platform/operator-root'
-import { SUMMARIES } from '@yaks/platform/operator-summary-move'
-import { ownCommits } from '@yaks/platform/operator-watches'
+import { spacedAt } from '@yaks/operator/operator-root'
+import { SUMMARIES } from '@yaks/operator/operator-summary-move'
+import { ownCommits } from '@yaks/operator/operator-watches'
 import {
   pageTasks,
   reviewTasks,
   tasksChanged,
-} from '@yaks/platform/operator-tasks'
+} from '@yaks/operator/operator-tasks'
 import { platform } from './directory-probe.ts'
 import { directoryOf } from './directory.ts'
 import { owned } from './directory-fixture.ts'
@@ -19,7 +19,7 @@ import {
 } from './operator-testing.ts'
 import { giving } from './operator-channels.ts'
 import { answerFor } from '@yaks/session/answer'
-import { working } from '@yaks/platform/operator-work'
+import { working } from '@yaks/operator/operator-work'
 
 let { env } = platform('operator-task-review')
 let person = crypto.randomUUID()
