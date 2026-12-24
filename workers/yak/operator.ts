@@ -2067,6 +2067,7 @@ export let operating = (
     attached: (held, space, ids, kept) =>
       attached(store, held, space, ids, kept),
     agentSpeaks: connectorSpeaker,
+    hearsay: (rows) => heardIn(g, rows),
     tell: options.tell,
     noted: (turn, begun) => {
       let stages = stagedSince(begun)

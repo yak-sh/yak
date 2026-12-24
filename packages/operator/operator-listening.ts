@@ -219,12 +219,26 @@ export type Listens = {
   telling: Omit<Telling, 'answered'>
 }
 
+// A task's words as news of it quotes them: whole, unless they run long.
+let brief = (text: string, max = 1500) => {
+  let words = text.trim()
+  return words.length > max ? words.slice(0, max - 1) + '…' : words
+}
+
 // What the Operator is told before news of a task: its id, its title where the
-// news leaves it out, why this conversation hears it and where it stands, so
-// the news can be acted on as it is read.
-let newsOf = (id: string, why: string, status: string, title = '') =>
+// news leaves it out, why this conversation hears it, where it stands, what it
+// says and the request it came from. Its turn reads no transcript
+// (./operator-source.ts `UNASKED`), so what is left out here is looked up.
+let newsOf = (
+  id: string,
+  why: string,
+  status: string,
+  { title = '', body = '', asked = '' },
+) =>
   `News of ${id}${title && ` (“${title}”)`}, a task ${why}. ` +
   `It is now ${status}. ` +
+  (body && `The task says: “${body}” `) +
+  (asked && `It was filed for this request: “${asked}” `) +
   'The news is whole as it reads here. Go on with work of yours that waited ' +
   `for it, ${title && 'answer on the task what it asks of you, '}and tell ` +
   'your person with notification_send only what they would want to know. ' +
@@ -263,6 +277,9 @@ export type Lent = {
   ) => Promise<File[]>
   /** who an outside agent's words are framed as from */
   agentSpeaks: (held: Asker, space: Space) => Promise<string>
+  /** whether any of these rows of the store is hearsay, as a tool's answer
+   * holding it would be */
+  hearsay: (rows: Bundle[]) => Promise<boolean>
   /** a session moved */
   tell?: (session: string, caption?: string) => void
   /** a turn's notes, begun at a time, are in */
@@ -316,6 +333,7 @@ export let listeningOf = ({
   waitsOn,
   attached,
   agentSpeaks,
+  hearsay,
   tell,
   noted,
 }: Lent): Listens => {
@@ -1042,8 +1060,29 @@ export let listeningOf = ({
           steered(await reach(store.g, String(via), { call: true }), undefined),
     }
   }
-  // The framing of what `item` tells `session` of a task.
-  let framed = async (session: string, item: Bundle, person: string) => {
+  // A task and the person's words it was filed for, as `person` may read them.
+  let quoted = async (task: string, person: string, space: Space) => {
+    let [role, cited] = await Promise.all([
+      dir().role(space, person),
+      g.read(line`.cites&.edge.from=${task}&.fields=edge.to&.limit=10`),
+    ])
+    let rows = await seenBy(store, { person, member: writes(role) }).get(
+      [task, ...cited.map((b) => String(comp(b, 'edge')?.to))],
+      ['doc', 'task_request', 'content'],
+    )
+    return {
+      task: rows.find((b) => b.entity.eid == task),
+      request: rows.find((b) => b.task_request && b.content),
+    }
+  }
+  // The framing of what `item` tells `session` of a task, and whether what it
+  // quotes is hearsay, as reading the same rows with a tool would be.
+  let framed = async (
+    session: string,
+    item: Bundle,
+    person: string,
+    space: Space,
+  ) => {
     let on = comp(item, 'comment')?.target ?? comp(item, 'knock')?.about
     let [task] = on ? await g.get([String(on)]) : []
     let made = String(comp(task, 'created')?.via ?? '')
@@ -1053,12 +1092,26 @@ export let listeningOf = ({
       ? 'assigned to your person'
       : 'this conversation follows or spoke of'
     let id = task && (await called(g, [task.entity.eid])).get(task.entity.eid)
-    return newsOf(
+    let title = String(comp(task, 'doc')?.title ?? '')
+    let quotes = task && await quoted(task.entity.eid, person, space)
+    let says = String(comp(quotes?.task, 'doc')?.body ?? '')
+    let body = says.trim() == title.trim() ? '' : brief(says)
+    let asked = brief(String(comp(quotes?.request, 'content')?.body ?? ''))
+    let framing = newsOf(
       id ?? 'work',
       why,
       task && statusOf(g.vocab, task) || 'open',
-      item.comment ? String(comp(task, 'doc')?.title ?? '') : '',
+      {
+        title: item.comment ? title : '',
+        body,
+        asked,
+      },
     )
+    let sources = [
+      ...body ? [quotes!.task!] : [],
+      ...asked ? [quotes!.request!] : [],
+    ]
+    return { framing, heard: await hearsay(sources) }
   }
   // Whether `session` holds the task `comment` is on.
   let holds = async (session: string, comment: Bundle) => {
@@ -1112,12 +1165,15 @@ export let listeningOf = ({
         : from.agent
         ? 'session'
         : COMMENT
+      let quoting = told
+        ? await framed(session, comment, o.person, from.space)
+        : undefined
       return {
         entry: {
           channel: channelOf(
             channel,
-            told
-              ? await framed(session, comment, o.person)
+            quoting
+              ? quoting.framing
               : !own
               ? 'Another member of the space commented: '
               : from.agent
@@ -1125,7 +1181,7 @@ export let listeningOf = ({
               : '',
           ),
           ...own && (news || from.agent) ? { system: {} } : {},
-          ...!own || from.heard ? { heard: {} } : {},
+          ...!own || from.heard || quoting?.heard ? { heard: {} } : {},
         },
         beside: [
           await carrying(
