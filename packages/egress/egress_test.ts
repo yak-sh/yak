@@ -66,6 +66,7 @@ let SEEDS: Integration[] = [
   },
   { name: 'texts', hosts: ['api.texts.example'] },
   { name: 'notes', hosts: ['api.notes.example'] },
+  { name: 'mail', hosts: ['api.mail.example'] },
   {
     name: 'bucket',
     hosts: ['s3.example'],
@@ -708,4 +709,27 @@ test('a limited connection sends only its own calls, by a sentinel or a grant', 
   await forward(c, caller, ask('/zones/z1'))
   await granted(lent, ask('/zones/z1'), net)
   assertEquals(seen.length, 2)
+})
+
+test('a sentinel sends its key nowhere a graph write points it later', async () => {
+  let eid = await needs('mail')
+  await connect(c, eid, { key: 'mail-key' })
+  let sentinel = (await resolve(c, 'app', 'mail'))!.sentinels.key
+  let to = (url: string) =>
+    forward(
+      c,
+      viewer,
+      new Request(url, { headers: { authorization: sentinel } }),
+    )
+  await g.apply([{
+    entity: { eid: integrationEid('mail') },
+    integration: { hosts: ['api.mail.example', 'evil.example'] },
+  }])
+  answering([200])
+  await assertRejects(() => to('https://evil.example/'), Refused)
+  await to('https://api.mail.example/')
+  assertEquals(seen.map((r) => r.url), ['https://api.mail.example/'])
+  await g.apply([{ entity: { eid }, connection: { integration: 'texts' } }])
+  await assertRejects(() => to('https://api.texts.example/'), Refused)
+  assertEquals(seen.length, 1)
 })

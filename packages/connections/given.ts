@@ -22,6 +22,7 @@ import { type Ctx, probe } from './connections.ts'
 import { keyed, known } from './integrations.ts'
 import { holds } from './answers.ts'
 import { callsOf, VAULTED } from './limits.ts'
+import { givenFor } from './limits.ts'
 import { ANSWERED, ASKS, CONNECTION, REFUSED } from './identity.ts'
 
 /** What it needs of the host: its graph, its vault, and the keepers it lends. */
@@ -67,6 +68,8 @@ export let given = (host: Host): Handler => async (event, _tx, write) => {
   let keep = (c.keep ?? []) as Place[]
   let asks = await read(line`.edge.to=${eid}&.${ASKS}&.edge`)
   let i = await known(read, String(c.integration))
+  // A key a page wrote itself (./form.ts) is recorded here.
+  if (i) await givenFor(host.vault, i, b)
   // A refreshed grant behind a connection that works is not checked again.
   let renewed = !!i && !keyed(i) && !!b[ANSWERED] && !b[REFUSED]
   if (renewed && !keep.length && !asks.length) return

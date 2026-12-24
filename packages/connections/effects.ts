@@ -6,6 +6,8 @@
 // builds, trusted, since `built` is server-owned (./integrations.ts
 // `install`). A graph already holding them as shipped is read once and
 // written nothing, so a new build's integrations land when its server starts.
+// It also records, once for a vault, what each credential kept before those
+// records was given for (./limits.ts `recordKept`).
 //
 // `connection_given` hands a key just given to the places its connection's
 // `keep` names, checks it, and completes the tasks asking for it (./given.ts).
@@ -42,6 +44,7 @@ import { install } from './integrations.ts'
 import { given, type Host as Giving } from './given.ts'
 import { ended, forgetPurged, grantOf, lapse } from './connections.ts'
 import { connectionHistory } from './history.ts'
+import { recordKept } from './limits.ts'
 import { APPROVING, CONNECTION } from './identity.ts'
 
 /** What the handlers are given: the graph, its vault, the keepers the host
@@ -119,6 +122,7 @@ export let effects = (host: Host): Handlers => ({
   integration_install: async () => {
     let bundles = await install(host.graph.read)
     if (bundles.length) await host.graph.apply(bundles, { trusted: true })
+    await recordKept(host)
   },
   connection_given: given(host),
   connection_hold_lapse: async (event, _tx, write, attempt) => {

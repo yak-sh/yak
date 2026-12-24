@@ -883,7 +883,8 @@ test('the startup cleanup on a copy of the old directory is selective and idempo
   assertEquals(await copied.read(orphan.key), undefined)
   assertEquals((await read(first.at, controls)).length, 4)
   assertEquals(
-    (await copied.all()).map(([eid]) => eid).sort(),
+    (await copied.all()).filter(([, kept]) => !kept.terms)
+      .map(([eid]) => eid).sort(),
     [saved.key, standing.key].sort(),
   )
   assertEquals((await read(old, orphan.ids)).length, 2)

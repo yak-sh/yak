@@ -229,6 +229,10 @@ one paste and nothing else to think about.
   the key is sent nowhere: `call` and the egress refuse every host. Whoever
   first uses it asks `connection_need` with the integration, the person as
   owner and its `hosts`, which names them once; after that they never change.
+  The vault records them beside the key, so editing the integration's `hosts`
+  or a connection's `integration` in the graph sends a kept key nowhere new:
+  its owner gives the key again (packages/connections/README.md, "Where a
+  credential may go").
 - **Reading it back.** Trusted code on the box reads it by name with
   `accountCredential({graph, vault}, person, NAME)`, or sends through it with
   `call(ctx, connection, request)`, which holds it to its hosts.
@@ -366,7 +370,8 @@ grants one the space already has. What app builders read is the guide's
   `forward` swaps the sentinel, in a header, a Basic credential, the query or
   the body, for the credential only for a connected
   connection the app uses, a caller allowed to call out through it, and https to
-  a host its integration names; it follows no redirect
+  a host its integration named when the credential was given; it follows no
+  redirect
   (packages/egress/README.md).
 - Every call that goes out is counted on its `uses` link by the month,
   `calls{month, count}` (@yaks/egress), written to the directory after the

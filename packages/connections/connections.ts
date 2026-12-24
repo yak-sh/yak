@@ -116,7 +116,7 @@ import {
 import { through } from './graph.ts'
 import { holds, marksFor, probeOf, refusedFor } from './answers.ts'
 import { among, outside, permitted, waits, WITHHELD } from './mint.ts'
-import { callsOf, reachOf } from './limits.ts'
+import { callsOf, reachOf, recordGiven, renewsAt } from './limits.ts'
 import { pasted } from './paste.ts'
 import { type Why, whyOf } from './why.ts'
 import { loginFields } from './field.ts'
@@ -1532,6 +1532,14 @@ let oauth = async (
     throw new Error(`no OAuth client is registered for ${name}`)
   }
   let scopes = strs(comp(b, CONNECTION).scopes)
+  // A grant already kept is renewed only where it was given to be.
+  let renewing = async (input: RequestInfo | URL, init?: RequestInit) => {
+    let { host } = new URL(input instanceof Request ? input.url : input)
+    if (!await renewsAt(c.vault, i, b!, host)) {
+      throw new CallError('access', `${name} renews its sign-in at no ${host}`)
+    }
+    return (c.fetch ?? fetch)(input, init)
+  }
   return client({
     authorize: i.authorize,
     token: i.token,
@@ -1564,7 +1572,7 @@ let oauth = async (
       : keeping(c, b),
     key: b ? nameOf(b) : '',
     redirect: c.redirect ?? '',
-    fetch: c.fetch,
+    fetch: b && !staged ? renewing as typeof fetch : c.fetch,
     now: c.now,
   })
 }
@@ -2033,7 +2041,7 @@ export let connect = async (
     ])
     let held = stillHeld(b)
     if ('key' in given && given.unheld) held.$was![SECRET] = { value: null }
-    return c.graph.apply([
+    return giving(c, [
       {
         ...pasted(b, name, fieldsOf(i), given),
         ...held,
@@ -2122,6 +2130,19 @@ let forAccount = async (
   return shared.find(holds) ?? shared[0]
 }
 
+// The write that keeps what a person gave, and the vault's record of what each
+// credential in it was given for (./limits.ts).
+let giving = async (c: Ctx, rows: Bundle[]): Promise<Bundle[]> => {
+  let out = await c.graph.apply(rows)
+  for (let row of rows) {
+    if (!comp(row, SECRET).value) continue
+    let { eid } = row.entity
+    let i = await known(c.graph.read, integrated(await held(c.graph.read, eid)))
+    if (i) await recordGiven(c.vault, eid, i)
+  }
+  return out
+}
+
 let keepGrant = async (
   c: Ctx,
   b: Bundle,
@@ -2163,7 +2184,7 @@ let keepGrant = async (
   let out = transient
     ? await movedUses(c.graph.read, [connection], target.entity.eid)
     : []
-  return c.graph.apply([
+  return giving(c, [
     ...saved ? [stillHeld(b)] : [],
     ...kept ? [stillHeld(kept)] : [],
     ...pending ? [stillNeeded(pending)] : [],
@@ -2495,8 +2516,8 @@ export let refresh = async (
 }
 
 /** Send a request through a connection for the one who holds it, its
- * credential as the bearer: over https to a host its integration names, and
- * to no other, following no redirect. A service that refuses the access token
+ * credential as the bearer: over https to a host its integration names and
+ * named when the credential was given (./limits.ts), and to no other, following no redirect. A service that refuses the access token
  * (401) is asked once more with a refreshed one. What the service says of the
  * credential is marked on the connection (./answers.ts). A queued write can
  * check that the saved account is still connected and distinguish a failure
@@ -2562,12 +2583,11 @@ export let probe = async (
   let check = probeOf(i)
   if (!i || !check) return undefined
   // One that mints, or was minted, is checked only where it may be sent.
-  if (
-    (b[MINTED] || b[MINTING]) &&
-    !(await reachOf(c.vault, i, b)).includes(new URL(check.url).host)
-  ) {
-    return undefined
-  }
+  let { host } = new URL(check.url)
+  let may = b[MINTED] || b[MINTING]
+    ? (await reachOf(c.vault, i, b)).includes(host)
+    : await renewsAt(c.vault, i, b, host)
+  if (!may) return undefined
   let req = new Request(check.url, { method: check.method })
   let calls = await callsOf(c.vault, b)
   if (calls && !permitted(calls, req)) return undefined

@@ -46,6 +46,7 @@ import { PROVISIONAL, type Write } from '@yaks/effects'
 import type { Bundle, Eid, Hook, Plugin, Tx } from '@yaks/graph'
 import { after, type Clock, each, isPromise, sleep, system } from '@yaks/fp'
 import { dead, TOMBSTONE } from '@yaks/graph/bundle'
+import { Refused } from '@yaks/graph/errors'
 import { hook, type HookContext } from '@yaks/graph/plugin'
 import { doomed, loosed } from '@yaks/graph/read'
 import { sustainers, type Vocab } from '@yaks/vocab'
@@ -156,7 +157,7 @@ let leaving = (bundles: Bundle[]) => ({
 
 // The secrets each transaction takes out of the graph, by its attempt: noted
 // inside it, while their rows stand, and dropped once it commits.
-type Going = WeakMap<object, Set<Eid>>
+type Going = WeakMap<object, Map<Eid, unknown>>
 
 // Note which of the entities a batch removes a secret from hold one now:
 // those it deletes, everything a cascade deletes with them, those it may let
@@ -182,7 +183,12 @@ let noting = (vocab: Vocab, going: Going) =>
             if (!eids.length) return bundles
             return after(tx.get(eids, [SECRET]), (found) => {
               let held = found.filter((b) => b[SECRET] != null)
-              if (held.length) going.set(at, new Set(held.map(eidOf)))
+              if (held.length) {
+                going.set(
+                  at,
+                  new Map(held.map((b) => [eidOf(b), obj(b[SECRET])?.name])),
+                )
+              }
               return bundles
             })
           }),
@@ -214,6 +220,11 @@ export let secrets = (
     !eids.length
       ? handle()
       : after(tried(() => keptAt(source, eids), clock), (kept) => {
+        if (kept?.terms) {
+          throw new Refused(
+            'the vault keeps terms here, which no write changes',
+          )
+        }
         let h = kept?.handle ?? eids.map((eid) =>
           minted.get(eid)?.handle
         ).find(Boolean) ?? handle()
@@ -453,7 +464,7 @@ let sealing = (
     if (!held) {
       if (typeof h != 'string' || !isHandle(h)) return
       return after(vault.read(eid), (active) => {
-        if (active?.handle == h) return
+        if (active?.handle == h || active?.terms) return
         return after(vault.trash(), (trash) => {
           let found = trash.find((v) => v.eid == eid && v.handle == h)
           return found ? tried(() => vault.restore(found.id), clock) : undefined
@@ -489,14 +500,22 @@ let sealing = (
         ),
     )
   }
-  let drop = (eid: Eid) => {
+  // What a person allows of a credential (`terms`) is never at an address a
+  // secret's name derives, and no graph delete reaches it.
+  let drop = (eid: Eid, name: unknown) => {
     minted.delete(eid)
-    return tried(() => vault.drop(eid), clock)
+    let dropped = () => tried(() => vault.drop(eid), clock)
+    return typeof name == 'string' && secretEids(name).includes(eid)
+      ? dropped()
+      : after(
+        tried(() => vault.read(eid), clock),
+        (kept) => kept?.terms ? undefined : dropped(),
+      )
   }
 
   // Keep the ordered path for deletes, restores and writes that must look up
   // a name, and for two writes that can refer to the same kept value.
-  let independent = (bundles: Bundle[], dropping?: Set<Eid>) => {
+  let independent = (bundles: Bundle[], dropping?: Map<Eid, unknown>) => {
     let entries = new Map<Eid, [string, string]>()
     let handles = new Set<string>()
     let names = new Set<string>()
@@ -593,7 +612,7 @@ let sealing = (
       each(bundles, null as unknown, (_, b) => {
         let eid = b.entity.eid
         if (dead(b) || b[SECRET] === null) {
-          return held && held.has(eid) ? drop(eid) : null
+          return held?.has(eid) ? drop(eid, held.get(eid)) : null
         }
         let comp = obj(b[SECRET])
         return comp ? seal(eid, comp, tx) : null

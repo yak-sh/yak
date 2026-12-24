@@ -287,8 +287,9 @@ let stood = (b: Bundle | undefined) =>
   !holds(b) ? 'unheld' : b?.refused ? 'refused' : 'held'
 
 // The names a vault keeps secrets under; the setup's OAuth client is always one.
+// What each credential was given for (./limits.ts) outlives it, for a restore.
 let kept = (vault: ReturnType<typeof ramVault>) =>
-  vault.all().map(([, s]) => s.name)
+  vault.all().filter(([, s]) => !s.terms).map(([, s]) => s.name)
 let CLIENTS = ['oauth_client example']
 
 let directKey = async () => {

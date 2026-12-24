@@ -1071,7 +1071,7 @@
     "integration_install": {
       "effect": true,
       "start": true,
-      "description": "install the integrations this package builds whenever a process starts working the effects; a graph already holding them as shipped is read once and written nothing"
+      "description": "install the integrations this package builds whenever a process starts working the effects; a graph already holding them as shipped is read once and written nothing. Once for a vault, it also records there what each credential it already kept was given for"
     },
     "connection_given": {
       "effect": true,

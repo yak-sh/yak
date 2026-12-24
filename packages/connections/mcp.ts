@@ -43,6 +43,7 @@ import { connect, credential, type Ctx, need, pick } from './connections.ts'
 import { integrationEid } from './identity.ts'
 import { holds, refusedFor } from './answers.ts'
 import { registration } from './clients.ts'
+import { reachOf } from './limits.ts'
 import { keyed, known } from './integrations.ts'
 import { mcpIntegration as integration } from './mcp-retirement.ts'
 import { mcpAlternative, useIntegration } from './mcp-signin.ts'
@@ -525,6 +526,7 @@ export let hostKey = async (
     if (!i?.hosts.includes(host)) continue
     let held = await pick(c.graph.read, String(s.owner), name)
     if (!holds(held)) continue
+    if (!(await reachOf(c.vault, i, held!)).includes(host)) continue
     let key = await credential(c, held!.entity.eid)
     if (key) {
       return {
@@ -801,6 +803,8 @@ export let remoteCommands = (
         )
       }
       if (!held || !holds(held)) return null
+      let { hostname } = new URL(s.server.url)
+      if (!(await reachOf(host.vault, i, held)).includes(hostname)) return null
       return await credential(host, held.entity.eid) ?? null
     }
     let owner = whose(s)

@@ -1348,9 +1348,6 @@ keepers as for a pasted key. A token minted and then not kept is revoked. In
 code these are `allowMinting(ctx, connection, bounds)`, which a host calls only
 for the owner, and `mintToken(ctx, ask)`.
 
-A minting connection is held to the integration and hosts it had when its owner
-allowed it: written onto another integration, it is sent nowhere.
-
 `call`, `request` and the egress refuse the calls that answer with a credential,
 through any integration on the same host: each `create`, and those
 `mint.withheld` lists, among them the update that would widen a minted token.
@@ -1361,6 +1358,25 @@ it is added. A connection limited to some calls has no such gap.
 permission groups, and its tokens reach whole accounts, with every zone in them.
 Resend mints only `sending_access`; its `accounts` is one domain's id, and its
 keys never expire.
+
+## Where a credential may go
+
+The vault keeps what each credential was given for beside it: the integration,
+its `hosts`, and the endpoints that renew or check it. `call`, `request`, the
+MCP client and the egress read that record, so no graph write sends a key
+anywhere new:
+
+- A connection written onto another integration is sent nowhere, and neither is
+  one whose `secret.name` is another secret's.
+- A host or endpoint an integration gains later is not reached by a credential
+  already kept, until its owner gives it again. One this package's own seed
+  gains is reached at once.
+- A key given with no hosts takes the first its owner names.
+
+`connect` and a finished sign-in write the record. A key a page writes itself is
+recorded once it is sealed, and `integration_install` records, once for a vault,
+the credentials kept before there were records. Code that moves connections to
+another integration has their owners connect again.
 
 ## Limits
 

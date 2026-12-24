@@ -1,21 +1,24 @@
 // Where a connection's credential may go, whatever the graph says now. A
 // connection's integration and an integration's hosts are ordinary graph data,
-// so for a credential that can mint others the vault keeps what they were when
-// its owner allowed it (./minting.ts), and a later write reaches nothing more.
+// so the vault keeps what they were when the credential was given, and a later
+// write reaches nothing more. A person giving a credential again records it
+// again; a host this package's own integration gains is reached at once, since
+// that comes from code.
 //
 // Any connection can also be limited to some calls, `METHOD url` with a
 // `{slot}` for a segment that varies, so whoever sends through it cannot use
 // the service's other calls to copy the key or what it opens. The vault keeps
 // that list; the graph's `limited` is a copy to read.
 
-import type { Bundle, Eid } from '@yaks/graph'
+import type { Bundle, Comp, Eid } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
-import { handle, type Vault } from '@yaks/secrets'
+import { handle, secretEids, type Vault } from '@yaks/secrets'
 import { CallError } from '@yaks/tools/errors'
 import type { Ctx } from './connections.ts'
 import { CONNECTION, LIMITED, MINTING } from './identity.ts'
-import { type Integration, known } from './integrations.ts'
+import { type Integration, known, seeds } from './integrations.ts'
+import { probeOf } from './answers.ts'
 import { hostsOf } from './mint.ts'
 
 /** Where the vault keeps what a connection may mint: beside its key, at an
@@ -23,19 +26,141 @@ import { hostsOf } from './mint.ts'
 export let boundsEid = (connection: Eid): Eid =>
   identityEid(MINTING, [connection])
 
-/** The hosts a connection's credential may be sent to now: `hostsOf`, and for
- * one that mints, none once it names another integration, and never a host
- * its integration gained since. */
+/** Where the vault keeps what a connection's credential was given for. */
+export let givenEid = (connection: Eid): Eid =>
+  identityEid('given', [connection])
+
+/** What a credential is given for: the integration, the hosts it is sent to,
+ * and those that only renew its sign-in or check it. */
+export type Reach = {
+  integration: string
+  hosts: string[]
+  endpoints: string[]
+}
+
+let reaching = (i: Integration): Reach => ({
+  integration: i.name,
+  hosts: i.hosts ?? [],
+  endpoints: [
+    ...new Set(
+      [i.token, i.api?.token?.url, probeOf(i)?.url]
+        .flatMap((url) => URL.parse(url ?? '')?.host ?? []),
+    ),
+  ],
+})
+
+let record = async (
+  vault: Vault,
+  connection: Eid,
+  key: string,
+  i: Integration,
+): Promise<Reach> => {
+  let reach = reaching(i)
+  // It wears the credential's own handle, which says which one it is about: a
+  // credential brought back from the trash under another's record has none.
+  await vault.seal(givenEid(connection), {
+    name: `given:${connection}`,
+    handle: key,
+    terms: reach,
+  })
+  return reach
+}
+
+let reads = async (vault: Vault, eids: Eid[]) => {
+  let rows = await vault.readMany?.(eids)
+  return await Promise.all(eids.map((eid) => {
+    if (!rows) return vault.read(eid)
+    let row = rows.get(eid)
+    if (row?.status == 'rejected') throw row.reason
+    return row?.value
+  }))
+}
+
+/** Record that a person gave a connection's credential for integration `i`,
+ * in place of what an earlier one was given for. */
+export let recordGiven = async (
+  vault: Vault,
+  connection: Eid,
+  i: Integration,
+): Promise<void> => {
+  let key = await vault.read(connection)
+  if (key) await record(vault, connection, key.handle, i)
+}
+
+/** What a connection's credential was given for, or undefined where the row now
+ * names another integration or another secret. One with no record yet is
+ * recorded as it stands, and one given with no hosts takes the first named. */
+export let givenFor = async (
+  vault: Vault,
+  i: Integration,
+  b: Bundle,
+): Promise<Reach | undefined> => {
+  let { eid } = b.entity
+  let addresses = secretEids(String((b.secret as Comp | undefined)?.name))
+  if (!addresses.includes(eid)) return undefined
+  let [was, ...kept] = await reads(vault, [givenEid(eid), ...addresses])
+  let key = kept.find(Boolean)
+  if (!key) return reaching(i)
+  if (!was) return await record(vault, eid, key.handle, i)
+  let reach = was.terms as Reach | undefined
+  if (!reach || was.handle != key.handle || reach.integration != i.name) {
+    return undefined
+  }
+  if (!reach.hosts.length && i.hosts?.length) {
+    return await record(vault, eid, key.handle, i)
+  }
+  let built = seeds().find((s) => s.name == i.name)
+  if (!built) return reach
+  let ours = reaching(built)
+  return {
+    ...reach,
+    hosts: [...reach.hosts, ...ours.hosts],
+    endpoints: [...reach.endpoints, ...ours.endpoints],
+  }
+}
+
+/** The hosts a connection's credential may be sent to now: `hostsOf`, but none
+ * once it names another integration than its credential was given for, and
+ * never a host its integration gained since. `b` carries its `secret`. */
 export let reachOf = async (
   vault: Vault,
   i: Integration | undefined,
   b: Bundle,
 ): Promise<string[]> => {
   let hosts = hostsOf(i, b)
-  if (!b[MINTING]) return hosts
-  let terms = (await vault.read(boundsEid(b.entity.eid)))?.terms
-  let sent = terms?.integration == i?.name ? terms?.sent : undefined
-  return Array.isArray(sent) ? hosts.filter((h) => sent.includes(h)) : []
+  if (!i) return hosts
+  let given = await givenFor(vault, i, b)
+  return hosts.filter((h) => given?.hosts.includes(h))
+}
+
+/** Whether a connection's credential may go to `host` to be renewed or
+ * checked: a host it is sent to, or an endpoint its integration named when it
+ * was given. */
+export let renewsAt = async (
+  vault: Vault,
+  i: Integration,
+  b: Bundle,
+  host: string,
+): Promise<boolean> => {
+  let given = await givenFor(vault, i, b)
+  return !!given && [...given.hosts, ...given.endpoints].includes(host)
+}
+
+/** Record what every credential kept before these records was given for, as
+ * the graph stands, once for a vault. */
+export let recordKept = async (
+  c: Pick<Ctx, 'vault'> & { graph: Pick<Ctx['graph'], 'read'> },
+): Promise<void> => {
+  let held = await c.graph.read(line`.${CONNECTION}&.secret.value&*`)
+  if (!held.length) return
+  let done = identityEid('given', [])
+  if (await c.vault.read(done)) return
+  for (let b of held) {
+    let name = String((b[CONNECTION] as Comp).integration)
+    let i = await known(c.graph.read, name)
+    if (i) await givenFor(c.vault, i, b)
+  }
+  await c.vault.seal(done, { name: 'given', handle: handle(), terms: {} })
 }
 
 /** Why a credential limited to some calls is handed to no keeper. */

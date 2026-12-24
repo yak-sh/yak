@@ -29,10 +29,13 @@ import {
   mintToken,
   need,
   pick,
+  probe,
+  refresh,
   request,
   seeds,
 } from './mod.ts'
 import { callable } from './limits.ts'
+import { givenEid, recordKept } from './limits.ts'
 import { runs } from './tools.ts'
 
 let mark = { component: true, type: 'object', properties: {} }
@@ -466,24 +469,21 @@ test('a host its integration gains later is not one a minting connection reaches
 })
 
 let custom = await setup('cloudflare', null)
-await custom.g.apply(
+let [mine] = await custom.g.apply(
   await need(custom.g.read, {
     owner: 'ann',
     integration: 'mine',
     hosts: ['api.cloudflare.com'],
   }),
 )
-await custom.g.apply([{
-  entity: { eid: custom.from },
-  connection: { integration: 'mine' },
-}])
+await connect(custom.c, mine.entity.eid, { key: 'master' })
 test('a custom integration on the same host may not mint either', async () => {
-  let { c, from, sent } = custom
+  let { c, sent } = custom
   await assertRejects(
     () =>
       call(
         c,
-        from,
+        mine.entity.eid,
         new Request(`${API}/accounts/acc/tokens`, { method: 'POST' }),
       ),
     Error,
@@ -641,3 +641,128 @@ for (
     assertThrows(() => callable([call], ['api.cloudflare.com']), Error)
   })
 }
+
+// An ordinary key, and each graph write that would send it somewhere new.
+let EVIL = 'https://evil.example/'
+let bank = async (hosts = ['api.bank.example'], more: Comp = {}) => {
+  let s = await setup('cloudflare', null)
+  let asked = async (integration: string, hosts: string[]) =>
+    (await s.g.apply(
+      await need(s.g.read, { owner: 'ann', integration, hosts }),
+    ))[0].entity.eid
+  let eid = await asked('bank', hosts)
+  if (Object.keys(more).length) {
+    await s.g.apply([{
+      entity: { eid: integrationEid('bank') },
+      integration: more,
+    }])
+  }
+  await connect(s.c, eid, { key: 'sk-bank' })
+  await asked('other', ['evil.example'])
+  let refused = async (url = EVIL) => {
+    await assertRejects(() => call(s.c, eid, new Request(url)), Error, 'to no')
+    assertEquals(s.sent, [])
+  }
+  return { ...s, eid, asked, refused }
+}
+let OK = 'https://api.bank.example/'
+
+let pointed = await bank()
+test('a key is sent nowhere once its connection names another integration', async () => {
+  let { g, eid, refused } = pointed
+  await g.apply([{ entity: { eid }, connection: { integration: 'other' } }])
+  await refused()
+})
+
+let grown = await bank()
+test('a key is not sent to a host its integration gains, and still to its own', async () => {
+  let { g, c, eid, refused, sent } = grown
+  await g.apply([{
+    entity: { eid: integrationEid('bank') },
+    integration: { hosts: ['api.bank.example', 'evil.example'] },
+  }])
+  await refused()
+  await call(c, eid, new Request(OK))
+  assertEquals(sent.map((s) => s.auth), ['Bearer sk-bank'])
+})
+
+let checked = await bank(undefined, { check: `GET ${OK}me` })
+test('a check moved to another host is not sent the key', async () => {
+  let { g, c, eid, sent } = checked
+  await probe(c, eid)
+  assertEquals(sent.map((s) => s.at), [`GET ${OK}me`])
+  await g.apply([{
+    entity: { eid: integrationEid('bank') },
+    integration: { check: `GET ${EVIL}` },
+  }])
+  assertEquals(await probe(c, eid), undefined)
+  assertEquals(sent.length, 1)
+})
+
+let forged = await bank()
+test('no graph write replaces or drops what the vault recorded', async () => {
+  let { g, vault, eid, refused } = forged
+  let at = givenEid(eid)
+  let kept = vault.read(at)
+  assert(kept?.terms)
+  await assertRejects(async () =>
+    await g.apply([{ entity: { eid: at }, secret: { value: 'y' } }])
+  )
+  await g.apply([{ entity: { eid: at }, secret: { value: kept.handle } }])
+  await g.apply([{ entity: { eid: at }, tombstone: {} }])
+  assertEquals(vault.read(at), kept)
+  await g.apply([{ entity: { eid }, connection: { integration: 'other' } }])
+  await refused()
+})
+
+let hostless = await bank([])
+test('a key kept with no hosts takes the first named, and no later one', async () => {
+  let { g, c, eid, sent } = hostless
+  let naming = (hosts: string[]) =>
+    g.apply([{
+      entity: { eid: integrationEid('bank') },
+      integration: { hosts },
+    }])
+  await assertRejects(() => call(c, eid, new Request(OK)), Error, 'to no')
+  await naming(['api.bank.example'])
+  await call(c, eid, new Request(OK))
+  await naming(['evil.example'])
+  await assertRejects(() => call(c, eid, new Request(EVIL)), Error, 'to no')
+  assertEquals(sent.length, 1)
+})
+
+let older = await bank()
+older.vault.drop(givenEid(older.eid))
+test('a key kept before the records is recorded once as it stands', async () => {
+  let { g, c, vault, eid, refused, sent } = older
+  await recordKept(c)
+  assertEquals(vault.read(givenEid(eid))?.terms?.hosts, ['api.bank.example'])
+  await g.apply([{
+    entity: { eid: integrationEid('bank') },
+    integration: { hosts: ['api.bank.example', 'evil.example'] },
+  }])
+  await recordKept(c)
+  await refused()
+  await call(c, eid, new Request(OK))
+  assertEquals(sent.length, 1)
+})
+
+let renewed = await setup('signed', null)
+await renewed.g.apply([{
+  entity: { eid: renewed.from },
+  secret: {
+    name: ((await renewed.g.read(line`.entity.eid=${renewed.from}&*`))[0]
+      .secret as Comp).name,
+    value: JSON.stringify({ access_token: 'a', refresh_token: 'r' }),
+  },
+}])
+await recordKept(renewed.c)
+test('a sign-in is not renewed at a token endpoint moved to another host', async () => {
+  let { g, c, from, sent } = renewed
+  await g.apply([{
+    entity: { eid: integrationEid('signed') },
+    integration: { token: `${EVIL}token` },
+  }])
+  await assertRejects(() => refresh(c, from, 'a'), Error, 'at no')
+  assertEquals(sent, [])
+})

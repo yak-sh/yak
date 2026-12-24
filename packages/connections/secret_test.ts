@@ -207,7 +207,6 @@ test('auth --key --mints keeps what the key may mint in the vault, and asks befo
     equal(kept?.terms, {
       ...bounds,
       integration: 'cloudflare',
-      sent: ['api.cloudflare.com'],
     })
   } finally {
     Object.assign(authIO, { say, hidden })

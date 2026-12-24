@@ -18,7 +18,14 @@ import { holds, reasonOf } from './answers.ts'
 import { type Ctx, fresh, placesOf, sending } from './connections.ts'
 import { CONNECTION, MINTED, MINTING } from './identity.ts'
 import { type Integration, known } from './integrations.ts'
-import { boundsEid, callable, limiting, VAULTED } from './limits.ts'
+import {
+  boundsEid,
+  callable,
+  limiting,
+  reachOf,
+  recordGiven,
+  VAULTED,
+} from './limits.ts'
 import {
   at,
   filled,
@@ -175,7 +182,7 @@ export let allowMinting = async (
   await c.vault.seal(boundsEid(connection), {
     name: `${MINTING}:${connection}`,
     handle: handle(),
-    terms: { ...bounds, integration: i.name, sent: i.hosts },
+    terms: { ...bounds, integration: i.name },
   })
   return c.graph.apply([{
     entity: { eid: connection },
@@ -358,9 +365,10 @@ export let mintToken = async (c: Ctx, a: Ask): Promise<Bundle> => {
     bounds.accounts,
     'accounts',
   )
+  let reach = bounds.hosts ?? await reachOf(c.vault, i, from)
   let hosts = a.hosts == null
-    ? bounds.hosts ?? i.hosts
-    : within(words(a.hosts, 'hosts'), bounds.hosts ?? i.hosts, 'hosts')
+    ? reach
+    : within(words(a.hosts, 'hosts'), reach, 'hosts')
   if (
     accounts.length > 1 &&
     (typeof m.resources == 'string' || m.create.includes('{account}'))
@@ -460,6 +468,7 @@ export let mintToken = async (c: Ctx, a: Ask): Promise<Bundle> => {
     if (await reveal(c.vault, name, { env: () => undefined }) != value) {
       throw new Error('the vault did not keep the minted token')
     }
+    await recordGiven(c.vault, eid, i)
   } catch (e) {
     await undo()
     await (async () =>

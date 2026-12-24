@@ -31,6 +31,7 @@ import {
   knownAll,
   knownIn,
   loginCredential,
+  reachOf,
 } from '@yaks/connections'
 import { pasted } from '@yaks/connections/form'
 import { secretEid } from '@yaks/secrets'
@@ -280,7 +281,8 @@ export let browserObject = (
       if (!login?.row) return
       let c = ctxOf(env)
       let integration = await known(c.graph.read, login.name)
-      if (integration?.hosts.includes(new URL(login.site.origin).hostname)) {
+      let hosts = await reachOf(c.vault, integration, login.row)
+      if (hosts.includes(new URL(login.site.origin).hostname)) {
         return await loginCredential(c, login.row)
       }
     },
