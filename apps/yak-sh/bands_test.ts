@@ -99,6 +99,7 @@ test('each phase does its own work on the letter, and its effect delivers it aft
   equal(did('stamp'), [['created', 'new']])
   equal(did('commit'), [])
   equal(did('effect').map(([k]) => k).sort(), [
+    'deliver.run',
     'deliver.tried',
     'delivered',
     'mail.message_id',
