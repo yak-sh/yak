@@ -23,14 +23,16 @@ export class Bounced extends Error {
    * @param loser the session whose take was refused
    * @param holder the session that already held the lock
    * @param how how the holder has it, as the message says it
+   * @param more what else the loser needs to know, ending the message
    */
   constructor(
     public on: Eid,
     public loser: Eid,
     public holder: Eid,
     how = 'already claimed',
+    more = '',
   ) {
-    super(`${on} is ${how} by ${holder}`)
+    super(`${on} is ${how} by ${holder}${more}`)
     this.name = 'Bounced'
   }
 }

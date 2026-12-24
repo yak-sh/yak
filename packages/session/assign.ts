@@ -96,7 +96,9 @@ let carried = async (
 ): Promise<Eid | undefined> => {
   let { eid } = task.entity
   let on = await carrying(g, eid)
-  if (!on) return
+  // A starter is not told what it just said: `taking` decides whether its claim
+  // passes to a new run.
+  if (!on || on == run.parent) return
   let input = crypto.randomUUID()
   let told = ['comment', 'knock', 'notified'].every((c) => g.vocab.comp(c))
   try {
@@ -129,8 +131,9 @@ let carried = async (
 /**
  * Start an agent, or, where `carry` says so, hand its words to the run already
  * on the task. Answers the session at work, and whether it was `carried` on.
- * The claim is guarded: a task a run still going holds refuses the whole write,
- * and one whose holder came to rest passes to this run (`taking`).
+ * The claim is guarded: a task a run still going holds refuses the start, and
+ * one whose holder came to rest, or that the starter holds without having been
+ * started for it, passes to this run (`taking`).
  *
  * ```ts
  * import { assign } from '@yaks/session'
@@ -168,7 +171,7 @@ export let assign = async (
   await turn(async () => {
     // Taken before the choice, which may start a run on another machine: a
     // task somebody is on is refused with nothing started anywhere.
-    let claim = on ? [await taking(g, on.entity.eid, session)] : []
+    let claim = on ? [await taking(g, on.entity.eid, session, run.parent)] : []
     let { using, session: row, input: more, rows = [] } = await run.choose()
     await g.apply(
       sign(run, [

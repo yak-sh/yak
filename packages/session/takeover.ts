@@ -10,7 +10,7 @@ import { Bounced } from './bounce.ts'
 import { CLAIM } from './comp.ts'
 import { handoffClaim } from './lease.ts'
 import { entryStatus } from './reach.ts'
-import { underway } from './task-session.ts'
+import { assignment, underway } from './task-session.ts'
 import { parked, requested, waits } from './wake.ts'
 import { awaited } from './woken.ts'
 import { workingChildren } from './working.ts'
@@ -98,12 +98,32 @@ export let atRest = async (
   !await workingChildren(g, session) && !await waking(g, session) &&
   !await awaiting(g, session)
 
+// A holder started for other work was handed this task while it waits on it
+// (./wake.ts `rouse`), and nothing says anyone is working it.
+let elsewhere = async (g: Graph, task: Eid, holder: Eid): Promise<string> => {
+  let own = await assignment(g, holder)
+  return !own || own == task
+    ? ''
+    : `, a session started for ${own}, not a run of ${task}: ask ${holder} ` +
+      'whether it is working it, or to release it'
+}
+
+// The task a session was started for, native or outside, so that no run gives
+// its own work to a second one.
+let startedFor = async (g: Graph, session: Eid): Promise<unknown> =>
+  g.vocab.prop('session', 'task') && (await g.rows(
+    line`.entity.eid=${session}&.session&.fields=session.task`,
+  ))[0]?.['session.task']
+
 /**
- * The write by which a new run `to` takes `task`: its claim, or, where the
- * holder has come to rest ({@link atRest}), the guarded handoff of the
- * holder's, which takes a trusted apply. Any other holder keeps it, and the
- * write bounces. A task nobody holds bounces too while a session started for
- * it is still at work ({@link underway}).
+ * The write by which a new run `to` takes `task`: its claim, or the guarded
+ * handoff of the holder's, which takes a trusted apply. A holder passes it on
+ * where it has come to rest ({@link atRest}), or is `by`, the session starting
+ * the run, and was not itself started for this task: one handed a dependency
+ * while it waits can give it a worker. Any other holder keeps it, and the
+ * write bounces; one started for other work is refused here, by that name. A
+ * task nobody holds is refused while a session started for it is still at work
+ * ({@link underway}).
  *
  * ```ts
  * import { taking } from '@yaks/session'
@@ -111,14 +131,26 @@ export let atRest = async (
  * // await graph.apply([run, await taking(graph, task, run.entity.eid)], { trusted: true })
  * ```
  */
-export let taking = async (g: Graph, task: Eid, to: Eid): Promise<Bundle> => {
+export let taking = async (
+  g: Graph,
+  task: Eid,
+  to: Eid,
+  by?: Eid,
+): Promise<Bundle> => {
   let [row] = await g.get([task], [CLAIM])
-  let from = (row?.[CLAIM] as Comp | undefined)?.session
+  let from = (row?.[CLAIM] as Comp | undefined)?.session as Eid | undefined
   if (!from) {
     let live = await underway(g, task, to)
     if (live) throw new Bounced(task, to, live, 'still being worked on')
+  } else if (from != to) {
+    if (
+      from == by && await startedFor(g, from) != task ||
+      await atRest(g, from, task)
+    ) {
+      return handoffClaim(task, from, to)
+    }
+    let more = await elsewhere(g, task, from)
+    if (more) throw new Bounced(task, to, from, 'already claimed', more)
   }
-  return from && from != to && await atRest(g, String(from), task)
-    ? handoffClaim(task, String(from), to)
-    : { entity: { eid: task }, [CLAIM]: { session: to } }
+  return { entity: { eid: task }, [CLAIM]: { session: to } }
 }

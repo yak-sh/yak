@@ -1508,6 +1508,12 @@ its own or run it spawned still working and no wake to come. A person's
 conversation, a standing session and an outside harness's session keep theirs
 until they end. Release a claim by hand only when it is your own.
 
+A waiting session is also handed the claim of a ready dependency nobody holds
+([Standing duties](#standing-duties)). A run it starts on that task takes the
+claim from it, as from any starter that was not itself started for the task. A
+start by anyone else is refused, and the refusal names the task the holder was
+started for, so the caller knows no run of this one holds it.
+
 A session that failed or was stopped lets go of its claims. Input that resumes
 it takes back the task it was started for (`session.task`) in the same write,
 when the task is open, not blocked and unclaimed. If another session holds the

@@ -126,3 +126,57 @@ test('a start that finds no model files no task', async () => {
   await start({ files: true })
   assertEquals((await g.read('.task')).length, 1)
 })
+
+// A session waiting on other work, handed `work` as a dependency of it.
+let waiting: Bundle[] = [
+  work,
+  { entity: { eid: 'plan' }, task: {}, doc: { title: 'The plan' } },
+  { entity: { eid: 'work' }, claim: { session: 'waiter' } },
+  { entity: { eid: 'waiter' }, session: { task: 'plan' }, native: {} },
+  {
+    entity: { eid: 'waiter-in' },
+    entry: { session: 'waiter' },
+    content: { body: 'work the plan' },
+    using: {},
+  },
+  // Its turn is under way, so no next one is waiting to hear the words.
+  {
+    entity: { eid: 'waiter-ask' },
+    entry: { session: 'waiter' },
+    ask: { through: 'waiter-in' },
+  },
+]
+
+let refused = await setup(...waiting)
+test('a refusal names a holder that was started for other work', async () => {
+  await assertRejects(
+    () => refused.start({ carry: true }),
+    Bounced,
+    'work is already claimed by waiter, a session started for plan',
+  )
+  assertEquals(refused.chosen(), 0)
+})
+
+let passed = await setup(...waiting)
+test('a starter passes the claim it holds to the run it starts', async () => {
+  assertEquals(await passed.start({ carry: true, parent: 'waiter' }), {
+    session: 'next',
+    carried: false,
+  })
+  let [task] = await passed.g.get(['work'])
+  assertEquals(part(task, 'claim').session, 'next')
+})
+
+let own = await setup(...waiting, {
+  entity: { eid: 'waiter' },
+  session: { task: 'work' },
+  native: null,
+  process: {},
+})
+test('a session started for a task keeps it from a run it starts', async () => {
+  await assertRejects(
+    () => own.start({ carry: true, parent: 'waiter' }),
+    Bounced,
+    'work is already claimed by waiter',
+  )
+})
