@@ -9,7 +9,7 @@ import { packageEid } from '@yaks/lens'
 import type { Comp } from '@yaks/graph'
 import { mint } from '@yaks/graph/identity'
 import { faulted, toolEid } from '@yaks/tools/result'
-import { type Fake, pair } from '@yaks/sync/testing'
+import { type Fake, pair } from '../sync/testing.ts'
 import { opened } from './released.ts'
 import { digest, store } from '@yaks/platform/client'
 

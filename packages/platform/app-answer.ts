@@ -10,4 +10,3 @@ export type Answer = {
   heard?: true
   images?: Image[]
 }
-

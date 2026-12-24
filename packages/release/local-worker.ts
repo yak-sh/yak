@@ -10,7 +10,7 @@
 // own request does; env.APP writes as the app.
 import { granted as sent, Refused } from '@yaks/egress'
 import type { Clock } from '@yaks/fp'
-import type { Actor, Bundle, Comp } from '@yaks/graph'
+import type { Comp } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { Unauthorized } from '@yaks/api/refuse'
 import type { AppRunner } from '@yaks/host/app-runner'

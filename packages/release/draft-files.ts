@@ -13,7 +13,13 @@ import { tooLong } from '@yaks/platform/files'
 import { type drawn, ICON_SVG } from '@yaks/platform/raster'
 import { viewOf } from './release-files.ts'
 import { LANES } from './release-record.ts'
-import { addressed, type Files, own, SHA, withBuild } from '@yaks/platform/versions'
+import {
+  addressed,
+  type Files,
+  own,
+  SHA,
+  withBuild,
+} from '@yaks/platform/versions'
 import {
   applied,
   type Change,

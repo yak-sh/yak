@@ -137,7 +137,15 @@ export let { named, searching, connected, renewing, reachWrite, reaching } =
       directoryAdvice,
       operatorDoc,
     }),
-    draftWord: (ctx, target, word) => draftWord(r2RawObjects(ctx.env.BLOBS), ctx.dir, target.app, target.who, at(target), word),
+    draftWord: (ctx, target, word) =>
+      draftWord(
+        r2RawObjects(ctx.env.BLOBS),
+        ctx.dir,
+        target.app,
+        target.who,
+        at(target),
+        word,
+      ),
     inReach: (ctx) => inReach(ctx),
     inAppRows: (ctx, args, write) => inAppRows(ctx, args, write),
     inSpace: (ctx, args, write, over) => inSpace(ctx, args, write, over),

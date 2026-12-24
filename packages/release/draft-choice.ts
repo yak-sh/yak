@@ -9,8 +9,14 @@ import {
 } from '@yaks/tools/errors'
 import type { Version } from '@yaks/platform/versions'
 
-import { type AppDraft, withLegacy } from '@yaks/platform/draft-row'
-export { type AppDraft, previewRows, previewRowsId, restoreDrafts, withLegacy } from '@yaks/platform/draft-row'
+import type { AppDraft } from '@yaks/platform/draft-row'
+export {
+  type AppDraft,
+  previewRows,
+  previewRowsId,
+  restoreDrafts,
+  withLegacy,
+} from '@yaks/platform/draft-row'
 
 type Draft = Pick<AppDraft, 'eid' | 'at' | 'behind'>
 type Write = {

@@ -160,7 +160,8 @@
     "react": "19.3.0",
     "rollup": "4.65.1",
     "smol-toml": "^1.9.1",
-    "@yaks/friends": "0.2.43"
+    "@yaks/friends": "0.2.43",
+    "@yaks/release": "0.2.43"
   },
   "devDependencies": {
     "@std/path": "npm:@jsr/std__path@1.1.2",

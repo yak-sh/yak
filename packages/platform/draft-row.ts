@@ -73,4 +73,3 @@ export let restoreDrafts = (
       'An editor can restore it with this call.\n',
     commandRef('app_restore', { space, app: app.eid }),
   )
-

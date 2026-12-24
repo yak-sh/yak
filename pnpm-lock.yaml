@@ -6022,9 +6022,6 @@ importers:
       '@yaks/ram':
         specifier: 0.2.43
         version: link:../ram
-      '@yaks/sync':
-        specifier: 0.2.43
-        version: link:../sync
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing
@@ -8686,6 +8683,9 @@ importers:
       '@yaks/react':
         specifier: 0.2.43
         version: link:../../packages/react
+      '@yaks/release':
+        specifier: 0.2.43
+        version: link:../../packages/release
       '@yaks/render':
         specifier: 0.2.43
         version: link:../../packages/render

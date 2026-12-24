@@ -4,18 +4,29 @@ import { type Assets, IMPORTS, PACKAGES, plainAssets } from './fingerprint.ts'
 import { ownAddress } from './hashed.ts'
 import { type Serving, serving } from './files.ts'
 import { BUILT, type Files } from './versions.ts'
-import { decode, encode, type File, type Index, META, type ServingIndex } from './release-index.ts'
+import {
+  decode,
+  encode,
+  type File,
+  type Index,
+  META,
+  type ServingIndex,
+} from './release-index.ts'
 import { elapsed } from '@yaks/workerd/hops'
 import { inFlight, sharing } from '@yaks/workerd/shared'
 
 let utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
 let textOf = (bytes: Uint8Array) => {
-  try { return utf8.decode(bytes) } catch { return null }
+  try {
+    return utf8.decode(bytes)
+  } catch {
+    return null
+  }
 }
 
 type Named = Pick<File, 'key'> & Partial<File>
 
-let release = (key: string) =>
+export let release = (key: string) =>
   /^([^/]+)\/\.releases\/[^/]+\/[^/]+\//.exec(key)?.[0]
 
 // A release's bytes never change, so neither does its index: an isolate keeps
@@ -235,4 +246,3 @@ export let filesOf = (index: Index): Files =>
   Object.fromEntries(
     Object.entries(index).map(([path, file]) => [path, file.sha]),
   )
-

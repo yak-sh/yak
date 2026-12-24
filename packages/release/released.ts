@@ -41,7 +41,12 @@ import { appConfig } from '@yaks/platform/config'
 import { resolved } from '@yaks/platform/facets'
 import { bare, lends } from '@yaks/platform/lent'
 import { appDocs, manifest, owned, owns, VOCABS } from '@yaks/platform/manifest'
-import { type Hashed, hashedModules, type Modules, packFor } from '@yaks/platform/hashed'
+import {
+  type Hashed,
+  hashedModules,
+  type Modules,
+  packFor,
+} from '@yaks/platform/hashed'
 import { Unpacked } from '@yaks/platform/packs'
 import { script } from '@yaks/platform/files'
 import { LOCK } from '@yaks/platform/versions'

@@ -19,8 +19,8 @@ import {
   fingerprints,
   IMPORTS,
 } from '@yaks/platform/fingerprint'
-import type { Hashed } from '@yaks/platform/hashed'
-import { rootOf, script, type Serving, serving } from '@yaks/platform/files'
+import { type Hashed, ownAddress } from '@yaks/platform/hashed'
+import { rootOf, script, type Serving } from '@yaks/platform/files'
 import {
   type Drafting,
   linkFor,
@@ -29,8 +29,23 @@ import {
   stateOf,
 } from './preview.ts'
 import { addressed, BUILT, type Files, own, SHA } from '@yaks/platform/versions'
-import { assetsIn, assetsOf, atRelease, filesOf, indexAt, releaseFiles, servingIn, written } from '@yaks/platform/release-objects'
-export { assetsIn, atRelease, filesOf, releaseFiles, servingIn } from '@yaks/platform/release-objects'
+import {
+  assetsIn,
+  assetsOf,
+  atRelease,
+  filesOf,
+  indexAt,
+  releaseFiles,
+  release,
+  written,
+} from '@yaks/platform/release-objects'
+export {
+  assetsIn,
+  atRelease,
+  filesOf,
+  releaseFiles,
+  servingIn,
+} from '@yaks/platform/release-objects'
 import {
   checkedIndex,
   conflictLine,

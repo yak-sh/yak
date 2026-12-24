@@ -1,7 +1,12 @@
 import type { Comp } from '@yaks/graph'
 import type { Answer, AppWork } from './app-tools.ts'
 import type { Reach } from '@yaks/platform/tool-reach'
-import { deployedOver, indented, KEEP, whatChanged } from '@yaks/platform/versions'
+import {
+  deployedOver,
+  indented,
+  KEEP,
+  whatChanged,
+} from '@yaks/platform/versions'
 
 /** Release history, including the release each version went out over. */
 export let versions = async (

@@ -2,7 +2,6 @@
 // into, the program each file runs as in its own Dynamic Worker, and a run of
 // the whole suite over doors the host supplies (a compiler, a branch of the
 // app's store, an evaluator). app_test and every deploy run the same suite.
-import type { OnFail } from '@yaks/platform/directory-types'
 import { refuse } from '@yaks/tools/arguments'
 import {
   CallError,
@@ -16,7 +15,6 @@ import { own } from '@yaks/platform/versions'
 export type TestResult = { path: string; name: string; error?: string }
 
 export { ON_FAIL, onFail, testsSaid } from '@yaks/platform/app-test-setting'
-
 
 /// testPaths(['b_test.ts', 'a_test.js', 'esbuild/b_test.ts', 'b.ts']) -> ['a_test.js', 'b_test.ts']
 /** The app's test files among its paths, or those `asked` for: what a person

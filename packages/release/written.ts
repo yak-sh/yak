@@ -38,7 +38,12 @@ import type { Bundle } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { derivedEid, mint } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/sha256'
-import { appAbout, appDraftOf, type Directory, writtenOf } from '@yaks/platform/directory'
+import {
+  appAbout,
+  appDraftOf,
+  type Directory,
+  writtenOf,
+} from '@yaks/platform/directory'
 import type { App, Space } from '@yaks/platform/directory-types'
 import {
   assetKey,

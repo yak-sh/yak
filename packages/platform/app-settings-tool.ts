@@ -27,11 +27,21 @@ import type { Reach } from './tool-reach.ts'
 import { shaOf, unshot } from './upload-address.ts'
 
 type SettingsWork = {
-  directory: Pick<Directory, 'home' | 'apply' | 'stamp' | 'app' | 'apps' | 'claimApp' | 'former'>
+  directory: Pick<
+    Directory,
+    'home' | 'apply' | 'stamp' | 'app' | 'apps' | 'claimApp' | 'former'
+  >
   site: Host
   trash: Pick<Trash, 'discard'>
-  definitions: (space: Space, app: App) => Promise<Parameters<typeof joinErrors>[1]>
-  reacquire?: (space: Space, app: Pick<App, 'eid'>, over: boolean) => Promise<{ space: Space; app?: App; who: Who }>
+  definitions: (
+    space: Space,
+    app: App,
+  ) => Promise<Parameters<typeof joinErrors>[1]>
+  reacquire?: (
+    space: Space,
+    app: Pick<App, 'eid'>,
+    over: boolean,
+  ) => Promise<{ space: Space; app?: App; who: Who }>
   showcase: {
     skipping: (reach: Pick<Reach, 'admin'>, args: Comp) => Promise<Actor | null>
     ask: (space: Space, app: App, skip: Actor | null) => Promise<string>

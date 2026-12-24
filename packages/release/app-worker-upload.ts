@@ -7,7 +7,11 @@ import {
   uploadScript,
 } from '@yaks/cloudflare/app-scripts'
 import { WRAPPER } from '@yaks/platform/app-worker-config'
-import { type Bound, type Config, metadata } from '@yaks/platform/app-worker-config'
+import {
+  type Bound,
+  type Config,
+  metadata,
+} from '@yaks/platform/app-worker-config'
 import {
   archived,
   type Retirement,

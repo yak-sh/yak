@@ -89,7 +89,11 @@ export type ComposingHost<E, C> = {
     >
     & { operatorDoc?: VocabDoc }
   /** Describe a query word in the caller's selected draft. */
-  draftWord: (ctx: C, target: Reach, word: string) => Promise<import('@yaks/tools/errors').RefusalText | undefined>
+  draftWord: (
+    ctx: C,
+    target: Reach,
+    word: string,
+  ) => Promise<import('@yaks/tools/errors').RefusalText | undefined>
   /** every app the caller can read */
   inReach: (ctx: C) => Promise<Reach[]>
   /** the app a call names, open to its guests too */

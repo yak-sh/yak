@@ -615,4 +615,3 @@ export let bindingLines = (bound: Bound[]): string[] =>
       b.id ? '' : '; creation pending'
     }`
   )
-

@@ -15,4 +15,3 @@ export type LocalWorker = {
    * grant this host did not seal, or one that expired, is refused. */
   from: (req: Request) => Promise<Actor | null | undefined>
 }
-
