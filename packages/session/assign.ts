@@ -1,4 +1,4 @@
-// The one way an agent is started: the task it takes, its claim, the session
+// How an agent is started on purpose: the task it takes, its claim, the session
 // and what that opens on, committed in one write. A model's `spawn` and `fork`,
 // a host's helpers (./children.ts) and `session_spawn` (@yaks/spawn) all start
 // here. What differs between them is data the caller lends: which provider,

@@ -862,6 +862,19 @@ test('a spawn on a task a run is parked on gives that run the work', async () =>
   await spawnGoesTo(g, 'run')
 })
 
+test('a spawn naming only an account still reaches the run on its task, and is refused where it would start one', async () => {
+  let { g } = await parkedRun()
+  let args = { account: '/u/.claude', instruction: 'also this' }
+  let said = body(await through(g, 'session_spawn', { task: 'y', ...args }))
+  assertStringIncludes(said, 'no second run')
+  await assertRejects(
+    () => through(g, 'session_spawn', { task: 'the-task', ...args }),
+    Error,
+    'name the provider',
+  )
+  assertEquals((await g.read('.session')).length, 1)
+})
+
 test('a spawn on a task whose run a wake asked for gives it the work', async () => {
   let { g } = await parkedRun()
   await g.apply([{ entity: { eid: 'x' }, completed: {} }])

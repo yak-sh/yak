@@ -908,14 +908,14 @@ tool, without inventing a model call in the parent's transcript. With a `task`,
 the child claims it in the same write and reads its title and body, then the
 `prompt`; a task another session holds starts no child.
 
-Every agent given a task starts through `assign(g, start)`: the model's `spawn`
-and `fork`, `spawnChild`, and `session_spawn` in @yaks/spawn. It commits the
-task's claim, the session and its first request in one write, so a refused start
-leaves nothing behind. The caller lends what differs as data: `choose` answers
-the `using` (provider, model, account) and the components the session carries,
-such as whose child it is or the machine it runs on. With `carry`, a run already
-on the task is given the words instead of a second one starting; without it,
-that task refuses the start.
+`assign(g, start)` starts an agent on a task for the model's `spawn` and `fork`,
+`spawnChild`, and `session_spawn` in @yaks/spawn. (A session a comment starts,
+`start`, still writes its own.) It commits the task's claim, the session and its
+first request in one write, so a refused start leaves nothing behind. The caller
+lends what differs as data: `choose` answers the `using` (provider, model,
+account) and the components the session carries, such as whose child it is or
+the machine it runs on. With `carry`, a run already on the task is given the
+words instead of a second one starting; without it, that task refuses the start.
 
 A host can start a child without a model call:
 

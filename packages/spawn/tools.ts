@@ -422,12 +422,6 @@ export let runs = (
         ? comp(await one(graph, provider), 'provider')
         : undefined
       let outside = cliOf(served)
-      if (!provider && args.account != null) {
-        throw new CallError(
-          'provider',
-          'name the provider when naming an account',
-        )
-      }
       let effort = str(args.effort)
       let work = (str(args.work) || 'code') as Work
       let grade = (str(args.tier) || str(args.grade) || WORK[work]) as Grade
@@ -443,6 +437,12 @@ export let runs = (
       let realtime = args.force === true && !owner?.session
       let speaker = owner?.session ? await actorOf(graph, parent) : undefined
       let choose = async (): Promise<Choice> => {
+        if (!provider && args.account != null) {
+          throw new CallError(
+            'provider',
+            'name the provider when naming an account',
+          )
+        }
         let account = args.account == null
           ? undefined
           : await named(graph, str(args.account), cli)
