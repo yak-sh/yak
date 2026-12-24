@@ -615,6 +615,33 @@ test("a run's completion and its receipt are one knock, the report whole", async
   equal((await o.heard('operator')).length, 1)
 })
 
+test('a native run a spawn call started tells of finishing its task by its report alone', async () => {
+  let o = await office()
+  await o.g.apply([
+    { entity: { eid: SPAWN }, tool: { name: 'session_spawn' } },
+  ], { trusted: true })
+  await o.g.apply([
+    {
+      entity: { eid: 'spawn-call' },
+      call: { to: SPAWN, args: { task: o.id } },
+      $actor: { by: 'taskmaster', via: 'worker' },
+    },
+    {
+      entity: { eid: 'run' },
+      session: { id: 'run', persona: 'taskmaster', source: 'spawn-call' },
+      native: {},
+    },
+  ], { trusted: true })
+  let run = { by: 'taskmaster', via: 'run' }
+  await o.write(done, run)
+  equal(await o.heard('worker'), [])
+  await o.write(
+    comment('receipt', 'Landed.', { knock: { target: 'worker' } }),
+    run,
+  )
+  equal((await o.heard('worker')).length, 1)
+})
+
 test('a run completing a task its receipt is not about knocks for it', async () => {
   let o = await started()
   await o.g.apply([{

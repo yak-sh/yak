@@ -477,16 +477,22 @@ export let reported = async (
   return to ? { tasks, to } : { tasks }
 }
 
-// Whether a session is a helper, whose report is kept on its task and told to
-// its parent when it ends (./finished.ts `kept`), as a managed run's receipt
-// is. A subagent's transcript is a harness's file, and it reports nothing so.
-let helper = async (g: G, eid: Eid): Promise<boolean> => {
+// Whether a session's end is told to whoever started it, as a managed run's
+// receipt is (./finished.ts): a helper, whose report is kept on its task and
+// told to its parent (`kept`), or a native run a call started (`finished`). A
+// subagent's transcript is a harness's file, and it reports nothing so.
+let reports = async (g: Addressing, eid: Eid): Promise<boolean> => {
   let row = await placed(g, eid)
-  if (
-    !str(comp(row, 'spawned').parent) || !str(comp(row, SESSION).task) ||
-    comp(row, SESSION).transcript
-  ) return false
-  return !g.vocab.comp('fork') || !(await g.get([eid], ['fork']))[0]?.fork
+  if (!row || comp(row, SESSION).transcript) return false
+  let [run] = await g.get(
+    [eid],
+    ['native', 'fork', 'fixer'].filter((c) => g.vocab.comp(c)),
+  )
+  if (str(comp(row, 'spawned').parent)) {
+    return !!str(comp(row, SESSION).task) && !run?.fork
+  }
+  if (!run?.native || row.helping || run.fixer) return false
+  return !!(await sourceOf(g, row))?.call
 }
 
 // Whether `task` keeps a conversation, which it opens and closes with
@@ -514,7 +520,7 @@ let told = async (
     return (t) => t == to || t == asked
   }
   let run = via ? await managed(g, via) : undefined
-  let child = via && !run?.process && await helper(g, via)
+  let child = via && !run?.process && await reports(g, via)
   if (!child && (!run?.process || run.exit)) return none
   let { tasks, to } = await reported(g, via)
   if (!tasks.includes(task)) return none
