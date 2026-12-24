@@ -1,0 +1,26 @@
+[
+  {
+    "entity": { "eid": "$site" },
+    "alias": { "name": "site" },
+    "doc": {
+      "title": "Your Township",
+      "body": "Welcome to the official website of Your Township."
+    },
+    "site": { "place": "Your County, Your State", "zone": "America/Detroit" }
+  },
+  {
+    "entity": { "eid": "$board" },
+    "alias": { "name": "board:board" },
+    "doc": { "title": "Township Board" },
+    "board": { "short": "board", "ord": 1 }
+  },
+  {
+    "entity": { "eid": "$a11y" },
+    "alias": { "name": "page:accessibility" },
+    "doc": {
+      "title": "Accessibility",
+      "body": "This site is built to meet the Web Content Accessibility Guidelines (WCAG) 2.1, level AA. Every page works with a keyboard, a screen reader and at any zoom, on a phone or a desktop.\n\nSome older documents are scanned images that a screen reader cannot read. They are marked \"scanned image\" where they are listed.\n\nIf you cannot use something on this site, or you need a document in another format, [contact the township](contact). We will get you the information in a form that works for you."
+    },
+    "page": { "slug": "accessibility", "ord": 90, "nav": false }
+  }
+]

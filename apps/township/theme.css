@@ -1,0 +1,163 @@
+/* Sherman Township: the white hall under a blue sky, the lakes, and the rail
+   fence along Balk Road. System typefaces only. */
+:root {
+  --ink: #1b252c;
+  --muted: #4a5861;
+  --bg: #f7fafc;
+  --paper: #fff;
+  --wash: #e6eef4;
+  --tile: #eef3f7;
+  --rule: #66747e;
+  --hair: #cdd8e0;
+  --brand: #14405e;
+  --barn: #14405e;
+  --barn-dark: #0e2f46;
+  --field: #14405e;
+  --pine: #2d4250;
+  --river: #175a82;
+  --plum: #414f5a;
+  --squash: #7a4a10;
+  --gold: #c9a227;
+  --wheat: #c9a227;
+  --sage: #dfeaf1;
+  --sky: #e2eef6;
+  --apricot: #f4eedf;
+  --heather: #e9edf0;
+  --link: #145680;
+  --visited: #4a3d7c;
+  --focus: #9b1c22;
+  --alert: #fdf0c4;
+  --alert-edge: #6f4a00;
+  --head-bg: #14405e;
+  --head-ink: #fff;
+  --head-sub: #d8e6f0;
+  --head-field: #fff;
+  --head-field-edge: #fff;
+  --head-focus: #fff;
+  --button: #9b1c22;
+  --button-ink: #fff;
+  --nav-bg: #fff;
+  --nav-ink: #14405e;
+  --nav-mark: #9b1c22;
+  --foot-bg: #e6eef4;
+  --foot-ink: #1b252c;
+  --foot-focus: #9b1c22;
+  --head: "Avenir Next","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+  --radius: .35rem;
+}
+h1,
+h2,
+h3 {
+  letter-spacing: -.01em;
+}
+h1 {
+  font-size: 1.9rem;
+  font-weight: 800;
+}
+.mast {
+  padding-block: 1rem;
+}
+.name {
+  font-size: 1.85rem;
+  font-weight: 800;
+  letter-spacing: -.02em;
+}
+.name small {
+  font-size: .8rem;
+  font-weight: 600;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  margin-top: .3rem;
+}
+.top button {
+  border-color: #fff;
+}
+/* The rail fence: two rails and a post every few rems, white on the sky. */
+.top::after {
+  content: "";
+  display: block;
+  height: 1.5rem;
+  background:
+    linear-gradient(#fff,#fff) 0 .3rem/100% .28rem no-repeat,
+    linear-gradient(#fff,#fff) 0 .85rem/100% .28rem no-repeat,
+    repeating-linear-gradient(90deg,#fff 0 .45rem,transparent .45rem 7rem) 1rem
+    0/100% 1.25rem no-repeat,
+    linear-gradient(#8fb9d8,#bcd6e8);
+}
+nav.main {
+  border-bottom: 1px solid var(--hair);
+}
+nav.main ul {
+  padding: .2rem .6rem;
+}
+nav.main a {
+  border-radius: var(--radius);
+}
+nav.main a::after {
+  bottom: .15rem;
+}
+nav.main :focus-visible {
+  outline-color: var(--focus);
+}
+/* The hall's picture runs the width of the page, under the township's name. */
+.lead.has-photo {
+  display: block;
+}
+.lead.has-photo > img {
+  float: none;
+  width: 100%;
+  max-width: none;
+  margin: 0 0 1rem;
+  aspect-ratio: 1024/493;
+  max-height: 24rem;
+  object-fit: cover;
+  object-position: 50% 45%;
+}
+.lead .prose {
+  max-width: none;
+}
+.glance {
+  border-top: 1px solid var(--hair);
+  padding-top: .9rem;
+}
+.sec > h2 {
+  font-size: 1.3rem;
+  padding-bottom: .25rem;
+  border-bottom: 2px solid var(--hair);
+}
+.sec.now > h2 {
+  color: var(--focus);
+}
+.tasks a {
+  background: #fff;
+  border: 1px solid var(--hair);
+  border-left: 5px solid var(--brand);
+}
+.tasks a:hover,
+.tasks a:focus-visible {
+  background: var(--sky);
+  box-shadow: none;
+  transform: none;
+}
+.notice:not(.urgent) {
+  border-left: 4px solid var(--edge);
+}
+.notice.urgent {
+  border: 2px solid var(--alert-edge);
+}
+.rows .also mark {
+  background: #fde58a;
+  color: #241a00;
+}
+.prose img {
+  border-radius: var(--radius);
+  margin: .5rem 0;
+}
+@media (max-width:46rem) {
+  .name {
+    font-size: 1.45rem;
+  }
+  h1 {
+    font-size: 1.5rem;
+  }
+}

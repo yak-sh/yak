@@ -1,0 +1,702 @@
+{
+  "$defs": {
+    "site": {
+      "description": "The township itself, one row: its name is the title, the welcome on the home page is the body, and its address, phone and hours show at the top of the home page, on the Contact page and at the foot of every page",
+      "properties": {
+        "place": {
+          "type": "string",
+          "description": "Shown under the name at the top of every page: Your County, Your State"
+        },
+        "street": {
+          "type": "string",
+          "description": "The hall's street address"
+        },
+        "mailing": {
+          "type": "string",
+          "description": "A mailing address, where it differs from the street address"
+        },
+        "city": {
+          "type": "string",
+          "description": "City, state and ZIP of the street address"
+        },
+        "phone": {
+          "type": "string"
+        },
+        "fax": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "hours": {
+          "type": "string",
+          "description": "Office hours, as one line"
+        },
+        "zone": {
+          "type": "string",
+          "description": "Time zone, like America/Detroit"
+        },
+        "map": {
+          "type": "string",
+          "description": "Link to a map of the hall",
+          "format": "uri"
+        },
+        "photo": {
+          "type": "string",
+          "description": "Path or address of the picture on the home page"
+        },
+        "photo_alt": {
+          "type": "string",
+          "description": "What the picture shows, for someone who cannot see it"
+        },
+        "photo_w": {
+          "type": "number",
+          "description": "The picture's width in pixels"
+        },
+        "photo_h": {
+          "type": "number",
+          "description": "The picture's height in pixels"
+        },
+        "mark": {
+          "type": "string",
+          "description": "Path of the township's mark, shown beside its name at the top of every page"
+        },
+        "mark_w": {
+          "type": "number",
+          "description": "The mark's width in pixels"
+        },
+        "mark_h": {
+          "type": "number",
+          "description": "The mark's height in pixels"
+        },
+        "lat": {
+          "type": "number",
+          "description": "The hall's latitude, for the map on the Contact page"
+        },
+        "lng": {
+          "type": "number",
+          "description": "The hall's longitude, for the map on the Contact page"
+        },
+        "official": {
+          "type": "string",
+          "description": "The township's own website, named in the preview notice",
+          "format": "uri"
+        },
+        "preview": {
+          "type": "boolean",
+          "description": "This site is a preview the township has not adopted: every page says so, search engines are told to stay away, and only members of the space can open it"
+        }
+      }
+    },
+    "page": {
+      "description": "A page of its own on the site, such as Taxes or Zoning: the title is its heading and the body its text, and the links and documents that name it are listed under it",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "description": "The page's address, one word: taxes"
+        },
+        "ord": {
+          "type": "number",
+          "description": "Lower numbers come first"
+        },
+        "nav": {
+          "type": "boolean",
+          "description": "Show it in the main menu"
+        },
+        "label": {
+          "type": "string",
+          "description": "Shorter name for the menu"
+        }
+      }
+    },
+    "board": {
+      "description": "A body that meets in public, such as the Township Board or the Planning Commission: its meetings are listed under its name on the Meetings page, and its body is the meeting schedule shown there",
+      "properties": {
+        "short": {
+          "type": "string",
+          "description": "One word for addresses: board"
+        },
+        "ord": {
+          "type": "number",
+          "description": "Lower numbers come first"
+        },
+        "place": {
+          "type": "string",
+          "description": "Where it usually meets, if not the hall"
+        },
+        "phone": {
+          "type": "string"
+        },
+        "page": {
+          "type": "string",
+          "ref": "page",
+          "death": "detach",
+          "description": "A page about this board"
+        }
+      }
+    },
+    "meeting": {
+      "description": "One meeting of a board, listed on the Meetings page and the calendar with its agenda and minutes beside it; anything but a regular meeting is also posted on the home page as a public notice. The body is said on the meeting's own page",
+      "properties": {
+        "board": {
+          "type": "string",
+          "ref": "board",
+          "death": "detach",
+          "description": "The board that meets"
+        },
+        "starts": {
+          "type": "string",
+          "description": "Date and time the meeting starts",
+          "format": "date-time"
+        },
+        "ends": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "kind": {
+          "type": "string",
+          "description": "regular, special, emergency or hearing. Anything but regular is posted on the home page as a notice"
+        },
+        "place": {
+          "type": "string",
+          "description": "Leave empty for the Township Hall"
+        },
+        "posted": {
+          "type": "string",
+          "description": "When the public notice went up. A special meeting needs 18 hours",
+          "format": "date-time"
+        }
+      }
+    },
+    "document": {
+      "description": "A file residents can open, such as an agenda, minutes, a form, the budget or an ordinance. It is listed on the Documents page, beside its meeting on the Meetings page, on its page under its group, and the site's search finds the words inside it",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Where a published file lives, if it was not uploaded. Never change this: other sites link to it"
+        },
+        "blob": {
+          "type": "string",
+          "description": "The file, if you upload it here"
+        },
+        "kind": {
+          "type": "string",
+          "description": "minutes, agenda, form, budget, ordinance, notice, report and so on"
+        },
+        "group": {
+          "type": "string",
+          "description": "The heading it is listed under"
+        },
+        "ord": {
+          "type": "number",
+          "description": "Lower numbers come first"
+        },
+        "on": {
+          "type": "string",
+          "description": "The date of the document",
+          "format": "date-time"
+        },
+        "meeting": {
+          "type": "string",
+          "ref": "meeting",
+          "death": "detach",
+          "description": "The meeting this belongs to, for agendas and minutes"
+        },
+        "page": {
+          "type": "string",
+          "ref": "page",
+          "death": "detach",
+          "description": "The page it is listed on"
+        },
+        "format": {
+          "type": "string",
+          "description": "PDF, Word and so on"
+        },
+        "bytes": {
+          "type": "number",
+          "description": "The file's size in bytes"
+        },
+        "pages": {
+          "type": "number",
+          "description": "How many pages it has"
+        },
+        "scanned": {
+          "type": "boolean",
+          "description": "It is a scanned image with no readable text"
+        }
+      }
+    },
+    "unapproved": {
+      "kind": false,
+      "description": "The mark on minutes their sender says are a draft or not approved yet: the site tags them Proposed. Add it only when the sender says so, and take it off when they say the board approved them",
+      "properties": {
+        "on": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "posting": {
+      "description": "A notice on the home page and the Notices page, such as a road closure or a tax deadline; it moves to Past notices once its until date passes",
+      "properties": {
+        "posted": {
+          "type": "string",
+          "description": "When it went up, shown on the notice",
+          "format": "date-time"
+        },
+        "until": {
+          "type": "string",
+          "description": "When to take it off the home page. Empty keeps it up",
+          "format": "date-time"
+        },
+        "urgent": {
+          "type": "boolean",
+          "description": "Show it first and highlighted"
+        },
+        "ord": {
+          "type": "number",
+          "description": "Lower numbers come first"
+        },
+        "url": {
+          "type": "string",
+          "description": "A link for more",
+          "format": "uri"
+        },
+        "document": {
+          "type": "string",
+          "ref": "document",
+          "death": "detach",
+          "description": "A document to link"
+        }
+      }
+    },
+    "official": {
+      "description": "A person residents can reach, listed on the Contact page under its group: the title is their name",
+      "properties": {
+        "role": {
+          "type": "string",
+          "description": "Their office: Supervisor, Clerk, Assessor"
+        },
+        "group": {
+          "type": "string",
+          "description": "The heading, like Township Board or Staff"
+        },
+        "ord": {
+          "type": "number",
+          "description": "Lower numbers come first"
+        },
+        "phone": {
+          "type": "string"
+        },
+        "cell": {
+          "type": "string"
+        },
+        "fax": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "address": {
+          "type": "string",
+          "description": "Where to write to them, if not the hall"
+        }
+      }
+    },
+    "link": {
+      "description": "A link to another site, its address in web.url: listed on its page under its group, or under Do it online on the home page when featured. add_link writes one whole",
+      "properties": {
+        "page": {
+          "type": "string",
+          "ref": "page",
+          "death": "detach",
+          "description": "The page it is listed on"
+        },
+        "group": {
+          "type": "string",
+          "description": "The heading it is listed under"
+        },
+        "ord": {
+          "type": "number",
+          "description": "Lower numbers come first"
+        },
+        "note": {
+          "type": "string",
+          "description": "A short line beneath it"
+        },
+        "featured": {
+          "type": "boolean",
+          "description": "Show it under Do it online on the home page"
+        }
+      }
+    },
+    "moved": {
+      "description": "An old address on the site that sends people on to a new one, so links from other sites keep working",
+      "properties": {
+        "from": {
+          "type": "string",
+          "description": "The old path: Assessor.html"
+        },
+        "to": {
+          "type": "string",
+          "description": "The new path: taxes"
+        }
+      }
+    },
+    "add_agenda": {
+      "tool": true,
+      "description": "Put a meeting's agenda on the site, from a file someone sent: it shows beside that meeting on the Meetings page and its words are searchable. Copy the file in with operator_attachment first and pass the blob it answers.",
+      "input": {
+        "meeting": {
+          "type": "string",
+          "description": "The meeting it is for, by eid, from find_meeting or schedule_meeting"
+        },
+        "blob": {
+          "type": "string",
+          "description": "The file's blob, as operator_attachment answers it"
+        },
+        "title": {
+          "type": "string",
+          "description": "What a person would call it: Township Board agenda, November 16, 2026"
+        },
+        "on": {
+          "type": "string",
+          "description": "The meeting's date and time with its local offset"
+        },
+        "format": {
+          "type": "string",
+          "description": "PDF, Word and so on"
+        },
+        "pages": {
+          "type": "number"
+        },
+        "bytes": {
+          "type": "number"
+        },
+        "scanned": {
+          "type": "boolean",
+          "description": "It is a scanned image with no readable text"
+        }
+      },
+      "required": [
+        "meeting",
+        "blob",
+        "title"
+      ],
+      "apply": {
+        "entity": {
+          "eid": "$agenda"
+        },
+        "doc": {
+          "title": "$title"
+        },
+        "document": {
+          "kind": "agenda",
+          "format": "$format",
+          "meeting": "$meeting",
+          "blob": "$blob",
+          "on": "$on",
+          "pages": "$pages",
+          "bytes": "$bytes",
+          "scanned": "$scanned"
+        }
+      }
+    },
+    "add_minutes": {
+      "tool": true,
+      "description": "Put a meeting's minutes on the site, from a file someone sent: they show beside that meeting on the Meetings page and under Latest minutes on the home page, as sent. Copy the file in with operator_attachment first and pass the blob it answers.",
+      "input": {
+        "meeting": {
+          "type": "string",
+          "description": "The meeting they are for, by eid, from find_meeting"
+        },
+        "blob": {
+          "type": "string",
+          "description": "The file's blob, as operator_attachment answers it"
+        },
+        "title": {
+          "type": "string",
+          "description": "What a person would call them: Township Board minutes, November 16, 2026"
+        },
+        "on": {
+          "type": "string",
+          "description": "The meeting's date and time with its local offset"
+        },
+        "format": {
+          "type": "string",
+          "description": "PDF, Word and so on"
+        },
+        "pages": {
+          "type": "number"
+        },
+        "bytes": {
+          "type": "number"
+        },
+        "scanned": {
+          "type": "boolean",
+          "description": "It is a scanned image with no readable text"
+        }
+      },
+      "required": [
+        "meeting",
+        "blob",
+        "title",
+        "on"
+      ],
+      "apply": {
+        "entity": {
+          "eid": "$minutes"
+        },
+        "doc": {
+          "title": "$title"
+        },
+        "document": {
+          "kind": "minutes",
+          "format": "$format",
+          "meeting": "$meeting",
+          "blob": "$blob",
+          "on": "$on",
+          "pages": "$pages",
+          "bytes": "$bytes",
+          "scanned": "$scanned"
+        }
+      }
+    },
+    "schedule_meeting": {
+      "tool": true,
+      "description": "Put a board's meeting on the Meetings page and the calendar. A special or emergency meeting, or a hearing, is also posted on the home page as a public notice, and has to go up at least 18 hours before it starts.",
+      "input": {
+        "board": {
+          "type": "string",
+          "description": "The board that meets, by eid, from find_board"
+        },
+        "starts": {
+          "type": "string",
+          "description": "Date and time it starts, with the local offset"
+        },
+        "kind": {
+          "type": "string",
+          "description": "regular, special, emergency or hearing",
+          "enum": [
+            "regular",
+            "special",
+            "emergency",
+            "hearing"
+          ]
+        },
+        "ends": {
+          "type": "string",
+          "description": "Date and time it ends, with the local offset"
+        },
+        "place": {
+          "type": "string",
+          "description": "Where, if not the Township Hall"
+        },
+        "posted": {
+          "type": "string",
+          "description": "When the notice went up, with the local offset: now, for a special meeting posted today"
+        },
+        "body": {
+          "type": "string",
+          "description": "What the meeting is about, said on its page and in its notice"
+        }
+      },
+      "required": [
+        "board",
+        "starts",
+        "kind"
+      ],
+      "apply": {
+        "entity": {
+          "eid": "$meeting"
+        },
+        "doc": {
+          "body": "$body"
+        },
+        "meeting": {
+          "board": "$board",
+          "starts": "$starts",
+          "kind": "$kind",
+          "ends": "$ends",
+          "place": "$place",
+          "posted": "$posted"
+        }
+      }
+    },
+    "cancel_meeting": {
+      "tool": true,
+      "description": "Call a meeting off: it stays on the Meetings page and the calendar marked Cancelled, with the reason on its page, and a notice of the cancellation goes on the home page.",
+      "input": {
+        "meeting": {
+          "type": "string",
+          "description": "The meeting, by eid, from find_meeting"
+        },
+        "reason": {
+          "type": "string",
+          "description": "Why, as residents should read it: Rescheduled to November 23"
+        }
+      },
+      "required": [
+        "meeting"
+      ],
+      "apply": {
+        "entity": {
+          "eid": "$meeting"
+        },
+        "cancelled": {
+          "reason": "$reason"
+        }
+      }
+    },
+    "post_notice": {
+      "tool": true,
+      "description": "Post a notice on the home page and the Notices page, such as a road closure, a burn ban or a tax deadline. It stays up until the until date, then moves to Past notices.",
+      "input": {
+        "title": {
+          "type": "string",
+          "description": "The notice's heading: Tax bills are due February 14"
+        },
+        "body": {
+          "type": "string",
+          "description": "What residents need to know, in Markdown"
+        },
+        "posted": {
+          "type": "string",
+          "description": "When it went up, with the local offset"
+        },
+        "until": {
+          "type": "string",
+          "description": "When it stops mattering, with the local offset. Leave it out to keep it up"
+        },
+        "urgent": {
+          "type": "boolean",
+          "description": "Show it first and highlighted, under Important now"
+        },
+        "url": {
+          "type": "string",
+          "description": "A link for more",
+          "format": "uri"
+        },
+        "document": {
+          "type": "string",
+          "description": "A document it links to, by eid"
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "apply": {
+        "entity": {
+          "eid": "$notice"
+        },
+        "doc": {
+          "title": "$title",
+          "body": "$body"
+        },
+        "posting": {
+          "posted": "$posted",
+          "until": "$until",
+          "urgent": "$urgent",
+          "url": "$url",
+          "document": "$document"
+        }
+      }
+    },
+    "add_event": {
+      "tool": true,
+      "description": "Put something that is not a board meeting on the calendar, such as a cleanup day, an election or the hall closed for a holiday. It shows on the Calendar page, in the calendar feed and under Coming up on the home page.",
+      "input": {
+        "title": {
+          "type": "string",
+          "description": "What it is: Spring cleanup day"
+        },
+        "starts": {
+          "type": "string",
+          "description": "Date and time it starts, with the local offset; a date alone, 2027-05-01, for something with no set time"
+        },
+        "ends": {
+          "type": "string",
+          "description": "Date and time it ends, with the local offset"
+        },
+        "place": {
+          "type": "string",
+          "description": "Where it is"
+        },
+        "body": {
+          "type": "string",
+          "description": "More about it"
+        }
+      },
+      "required": [
+        "title",
+        "starts"
+      ],
+      "apply": {
+        "entity": {
+          "eid": "$event"
+        },
+        "doc": {
+          "title": "$title",
+          "body": "$body"
+        },
+        "event": {
+          "starts": "$starts",
+          "ends": "$ends",
+          "place": "$place"
+        }
+      }
+    },
+    "add_link": {
+      "tool": true,
+      "description": "Link to another site from one of the township's pages, or from Do it online on the home page, such as paying taxes or the county's GIS map.",
+      "input": {
+        "title": {
+          "type": "string",
+          "description": "What a person would click: Pay your taxes online"
+        },
+        "url": {
+          "type": "string",
+          "description": "The address it goes to",
+          "format": "uri"
+        },
+        "page": {
+          "type": "string",
+          "description": "The page it is listed on, by eid, from find_page"
+        },
+        "group": {
+          "type": "string",
+          "description": "The heading it is listed under"
+        },
+        "note": {
+          "type": "string",
+          "description": "A short line beneath it"
+        },
+        "featured": {
+          "type": "boolean",
+          "description": "Show it under Do it online on the home page"
+        }
+      },
+      "required": [
+        "title",
+        "url"
+      ],
+      "apply": {
+        "entity": {
+          "eid": "$link"
+        },
+        "doc": {
+          "title": "$title"
+        },
+        "web": {
+          "url": "$url"
+        },
+        "link": {
+          "page": "$page",
+          "group": "$group",
+          "note": "$note",
+          "featured": "$featured"
+        }
+      }
+    }
+  }
+}
