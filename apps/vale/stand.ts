@@ -21,7 +21,8 @@ import {
   STEP,
   type Vec,
 } from '@yaks/voxel/mesh'
-import { modelProfile } from './props.ts'
+import { halfOf, KINDS, modelProfile } from './props.ts'
+import { type Cut, cutOf, veils } from './solid.ts'
 import {
   foundation,
   type Prop,
@@ -281,6 +282,69 @@ export let step = (v: Vale, p: Prop): number => {
     cache.set(key, next(parts.get(key)!))
   }
   return cache.get(id(p))!
+}
+
+// A cut of prop `p` moved to where `p` is drawn (`off`), with half a step
+// round it, so the outer faces of what fades go too.
+let asDrawn = (v: Vale, p: Prop, { box: [w, n, e, s], ...cut }: Cut): Cut => {
+  let [dx, dy, dz] = off(step(v, p)), h = STEP / 2
+  return {
+    id: cut.id,
+    box: [w + dx - h, n + dz - h, e + dx + h, s + dz + h],
+    from: cut.from + dy - h,
+    top: cut.top + dy,
+  }
+}
+
+/** What of which buildings fades for a hero whose feet are at `feet`, seen
+ * from `eye` (solid.ts `cutOf`), of the buildings near the line between them,
+ * each where it is drawn (`off`).
+ *
+ * ```ts
+ * import { assertAlmostEquals, assertEquals } from '@std/assert'
+ * import { seedBuildings } from './buildings_fixture.ts'
+ * import { flat } from './terrain.ts'
+ * seedBuildings()
+ * let v = flat(5, [], [{ kind: 'smithy.plaster', x: 64, z: 64, seed: 0 }])
+ * let b = v.buildings(64, 64, 0)[0]
+ * // Inside on the ground floor: everything over its ceiling fades.
+ * let cut = cutaway(v, [64, b.floors[0], 64], [64, 12, 76])
+ * assertAlmostEquals(cut[0].from, b.floors[1] - 0.25, 0.01)
+ * // Upstairs, just the roof.
+ * let [roof] = cutaway(v, [64, b.floors[1], 64], [64, 14, 76])
+ * assertAlmostEquals(roof.from, b.floors[2], 0.01)
+ * // Behind it, seen through it: it fades over its ground storey.
+ * assertEquals(cutaway(v, [64, 5, 56], [64, 9, 74]).length, 1)
+ * // Out in the open: nothing.
+ * assertEquals(cutaway(v, [80, 5, 80], [80, 9, 90]), [])
+ * ```
+ */
+export let cutaway = (v: Vale, feet: Vec, eye: Vec): Cut[] => {
+  let mx = (feet[0] + eye[0]) / 2, mz = (feet[2] + eye[2]) / 2
+  let r = Math.hypot(feet[0] - eye[0], feet[2] - eye[2]) / 2
+  return v.buildings(mx, mz, r).flatMap((b) => {
+    let cut = cutOf(b, feet, eye)
+    return cut ? [asDrawn(v, b, cut)] : []
+  })
+}
+
+/** The roofs on posts (props/kit.ts `roof`) that hide the ground before a
+ * hero whose feet are at `feet`, seen from `eye` (solid.ts `veils`). */
+export let canopies = (v: Vale, feet: Vec, eye: Vec): Cut[] => {
+  let mx = (feet[0] + eye[0]) / 2, mz = (feet[2] + eye[2]) / 2
+  let r = Math.hypot(feet[0] - eye[0], feet[2] - eye[2]) / 2 + 4
+  return propsNear(v, mx, mz, r).flatMap((p) => {
+    let { roof } = KINDS[p.kind]
+    if (roof == null) return []
+    let [w, d] = halfOf(p.kind, p.turn), y = standAt(v, p) + roof
+    let cut = asDrawn(v, p, {
+      id: `${p.kind}/${p.x}/${p.z}`,
+      box: [p.x - w, p.z - d, p.x + w, p.z + d],
+      from: y,
+      top: y + 1,
+    })
+    return veils(cut, feet, eye) ? [cut] : []
+  })
 }
 
 /** A spacer for nodes drawn among the vale's props and earlier nodes. A page

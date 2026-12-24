@@ -6,7 +6,13 @@ import { assert, assertAlmostEquals, assertEquals } from '@std/assert'
 import * as THREE from 'three'
 import { depth, moveLook, NEAR, steer } from '@yaks/stage/cam'
 import type { Intent } from './input.ts'
-import { canopies, flat } from './terrain.ts'
+import { chunk } from './chunks.ts'
+import { canopies, cutaway, off, step } from './stand.ts'
+import { model } from './props.ts'
+import { seedBuildings } from './buildings_fixture.ts'
+import { CHUNK, flat } from './terrain.ts'
+
+seedBuildings()
 
 let cameraState = () => ({
   yaw: 0,
@@ -135,6 +141,34 @@ test('a stall roof between the camera and the hero fades, and one behind them st
   let [roof, ...more] = canopies(v, [64, 5, 58], [64, 11, 67])
   assertEquals(more, [])
   // The posts and the table under it stay.
-  assertAlmostEquals(roof.from, 7.45)
+  assertAlmostEquals(roof.from, 7.4925)
+  // All of the roof as it is drawn is in the box, its outer faces too.
+  let { pos } = chunk(v, 4, 4, false).solid, [w, n, e, s] = roof.box
+  let high = 0
+  for (let i = 0; i < pos.length; i += 3) {
+    let x = pos[i] + 4 * CHUNK, y = pos[i + 1], z = pos[i + 2] + 4 * CHUNK
+    if (y < roof.from) continue
+    high++
+    assert(x > w && x < e && z > n && z < s && y < roof.top, `${x} ${y} ${z}`)
+  }
+  assert(high)
   assertEquals(canopies(v, [64, 5, 72], [64, 11, 81]), [])
+})
+
+test('a building before the hero fades all of its roof as it is drawn', () => {
+  for (let turn of [0, 1, 2, 3]) {
+    let p = { kind: 'cottage.plaster', x: 64, z: 64, seed: 0, turn }
+    let v = flat(5, [], [p]), b = v.buildings(64, 64, 0)[0]
+    let [cut] = cutaway(v, [64, 5, 54], [64, 11, 76])
+    let { pos } = model(p.kind, p.seed, turn, true, v.voxel)
+    let [dx, dy, dz] = off(step(v, p)), [w, n, e, s] = cut.box, high = 0
+    for (let i = 0; i < pos.length; i += 3) {
+      let x = p.x + pos[i] + dx, y = b.y + pos[i + 1] + dy
+      let z = p.z + pos[i + 2] + dz
+      if (y < cut.from) continue
+      high++
+      assert(x > w && x < e && z > n && z < s && y < cut.top, `${x} ${y} ${z}`)
+    }
+    assert(high)
+  }
 })

@@ -31,7 +31,8 @@ import type { Packed, Vec } from '@yaks/voxel/mesh'
 import { KINDS } from './props.ts'
 import { lerp } from '@yaks/game'
 import { blend } from './regions.ts'
-import { type Cut, cutaway } from './solid.ts'
+import type { Cut } from './solid.ts'
+import { canopies, cutaway } from './stand.ts'
 import { cut, CUTS, geometry, night, sight, soft } from '@yaks/voxel/three'
 import { day } from './day.ts'
 import { streamer } from '@yaks/voxel/stream'
@@ -39,7 +40,6 @@ import {
   adoptProps,
   type Affects,
   buildingOf,
-  canopies,
   CHUNK,
   groundAt,
   hearthNear,

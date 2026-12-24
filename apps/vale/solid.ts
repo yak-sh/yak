@@ -6,7 +6,8 @@
 // (`ceilingIn`), whether they are in it (`holds`), whether the camera may
 // stand there (`walls`), and what of it fades (`cutOf`). The world answers
 // with the buildings near the point (terrain.ts `Vale.buildings`): `hits`,
-// `standOn`, `over`, `within`, `walled` and `cutaway`.
+// `standOn`, `over`, `within` and `walled`; what fades where it is drawn is
+// stand.ts `cutaway`.
 //
 // A door is not in the voxels: it swings open for whoever comes near it, so a
 // walker that opens doors (a hero, a villager) is never stopped by one, and
@@ -103,6 +104,7 @@ export type Station = { craft: Craft; x: number; y: number; z: number }
  * uses, lights and stations, all in the world's metres. */
 export type Building = {
   kind: string
+  seed: number
   x: number
   y: number
   z: number
@@ -124,7 +126,7 @@ let solids = new WeakMap<Vox, Solid[]>()
 /** A building of kind `kind` placed at (x, y, z), turned `turn` quarter
  * turns (its front, the south, to the east for one). */
 export let placed = (
-  kind: string,
+  { kind, seed }: { kind: string; seed: number },
   r: Raised,
   [x, y, z]: Vec,
   turn: number,
@@ -148,6 +150,7 @@ export let placed = (
   }
   return {
     kind,
+    seed,
     x,
     y,
     z,
@@ -466,33 +469,6 @@ export let walled = (
   z: number,
   home: Building | null,
 ): boolean => v.buildings(x, z, 0).some((b) => b != home && walls(b, x, y, z))
-
-/** What of which buildings fades for a hero whose feet are at `feet`, seen
- * from `eye` (`cutOf`), of the buildings near the line between them.
- *
- * ```ts
- * import { assertEquals } from '@std/assert'
- * import { seedBuildings } from './buildings_fixture.ts'
- * import { flat } from './terrain.ts'
- * seedBuildings()
- * let v = flat(5, [], [{ kind: 'smithy.plaster', x: 64, z: 64, seed: 0 }])
- * let b = v.buildings(64, 64, 0)[0]
- * // Inside on the ground floor: everything over its ceiling fades.
- * let cut = cutaway(v, [64, b.floors[0], 64], [64, 12, 76])
- * assertEquals(cut.map((c) => c.from), [b.floors[1] - 0.25])
- * // Upstairs, just the roof.
- * assertEquals(cutaway(v, [64, b.floors[1], 64], [64, 14, 76])[0].from, b.floors[2])
- * // Behind it, seen through it: it fades over its ground storey.
- * assertEquals(cutaway(v, [64, 5, 56], [64, 9, 74]).length, 1)
- * // Out in the open: nothing.
- * assertEquals(cutaway(v, [80, 5, 80], [80, 9, 90]), [])
- * ```
- */
-export let cutaway = (v: Vale, feet: Vec, eye: Vec): Cut[] => {
-  let mx = (feet[0] + eye[0]) / 2, mz = (feet[2] + eye[2]) / 2
-  let r = Math.hypot(feet[0] - eye[0], feet[2] - eye[2]) / 2
-  return v.buildings(mx, mz, r).flatMap((b) => cutOf(b, feet, eye) ?? [])
-}
 
 /** Whether a roof on posts hides the ground before a hero whose feet are at
  * `feet`, seen from `eye`: it is under the eye, and on the way from it to them
