@@ -6,7 +6,7 @@ import { type Actor, type Bundle, token } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { short } from '@yaks/id'
 import { CallError } from '@yaks/tools/errors'
-import type { Directory, Shared } from '@yaks/platform/directory'
+import type { Directory, Shared } from '@yaks/directory/directory'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { type Host, url } from '@yaks/platform/host'
 

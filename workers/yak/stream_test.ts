@@ -2,7 +2,7 @@
 // version id, or the human VERSION where that binding is absent, as it is in
 // the probes. What the log does with it is packages/mcp/stream_test.ts's.
 import { equal, test } from '@yaks/testing'
-import { VERSION } from '@yaks/platform/running'
+import { VERSION } from '@yaks/directory/running'
 import { Wire } from './stream.ts'
 import { state } from './testing.ts'
 

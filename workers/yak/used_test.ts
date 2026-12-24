@@ -4,7 +4,7 @@ import { ownedBy } from './directory-fixture.ts'
 import { type Bundle, derivedEid, graph, signed } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
-import { useDoc } from '@yaks/platform/directory-vocab'
+import { useDoc } from '@yaks/directory/directory-vocab'
 import {
   recordUse,
   REST,

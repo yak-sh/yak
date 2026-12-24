@@ -9,7 +9,7 @@ import { pins } from './versions.ts'
 // one.
 import type { VocabDoc } from '@yaks/vocab'
 import type { Tools } from '@yaks/tools/declared'
-import { type Directory } from './directory.ts'
+import { type Directory } from './directory-client.ts'
 import { releaseOf } from './platform-helpers.ts'
 import type { App, Space } from './directory-types.ts'
 import { background, caught } from '@yaks/workerd/defects'

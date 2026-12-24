@@ -143,7 +143,7 @@ import { ledger } from './ledger.ts'
 import { admin, type Ctx, inSpace } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
 import { commandRef, refusalWords } from '@yaks/tools/errors'
-import { transferEmail } from '@yaks/platform/app-transfer-tool'
+import { transferEmail } from '@yaks/directory/app-transfer-tool'
 import { platformFault } from './unseen.ts'
 import type { Env } from './env.ts'
 import { meta } from './speaks.ts'
@@ -224,7 +224,7 @@ import { operatorTexts, textPerson, textSend } from './operator-texts.ts'
 import { kept as kernelDir, whereaboutsShow } from './whereabouts.ts'
 import { updatesList } from './operator-glance.ts'
 import { placeSet } from '@yaks/friends/located'
-import { nameSet } from '@yaks/platform/named'
+import { nameSet } from '@yaks/directory/named'
 import {
   acquainted,
   agreed,

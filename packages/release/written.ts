@@ -43,7 +43,7 @@ import {
   appDraftOf,
   type Directory,
   writtenOf,
-} from '@yaks/platform/directory'
+} from '@yaks/directory/directory'
 import type { App, Space } from '@yaks/platform/directory-types'
 import {
   assetKey,
@@ -65,7 +65,7 @@ import {
   keptManifest,
 } from '@yaks/platform/git-objects'
 import { type Line, line } from '@yaks/query'
-import { directoryPages } from '@yaks/platform/directory-pages'
+import { directoryPages } from '@yaks/directory/directory-pages'
 import { caught } from '@yaks/workerd/defects'
 import {
   GRACE,

@@ -21,7 +21,7 @@ import {
 } from './probe.ts'
 import { FREE } from '@yaks/platform/plans'
 import { monthOf } from '@yaks/platform/meter'
-import type { Listed } from '@yaks/platform/app-list-tool'
+import type { Listed } from '@yaks/directory/app-list-tool'
 import { minted } from './mcp-probe.ts'
 import type { Hit } from '@yaks/graph/hit'
 

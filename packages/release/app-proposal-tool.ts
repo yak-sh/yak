@@ -9,7 +9,7 @@ import { refuse, text } from '@yaks/tools/arguments'
 import { commandRef, refusalWords } from '@yaks/tools/errors'
 import { caught } from '@yaks/workerd/defects'
 import type { appStanding } from '@yaks/platform/app-authority'
-import { paused } from '@yaks/platform/app-birth'
+import { paused } from '@yaks/directory/app-birth'
 import {
   pendingProposal,
   type Proposal,
@@ -20,7 +20,7 @@ import {
 import { released, type Releasing } from './app-release.ts'
 import type { Answer, AppWork } from './app-tools.ts'
 import { acting, vouched, type Who } from '@yaks/platform/caller'
-import type { Directory } from '@yaks/platform/directory'
+import type { Directory } from '@yaks/directory/directory'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { type Drafting, pinRelease } from './draft-files.ts'
 import type { Host } from '@yaks/platform/host'

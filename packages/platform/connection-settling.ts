@@ -16,7 +16,7 @@ import { type Host, spaceHost, url } from './host.ts'
 import { caught } from '@yaks/workerd/defects'
 import { seal } from './token.ts'
 import { refuse } from '@yaks/tools/arguments'
-import type { Directory } from './directory.ts'
+import type { Directory } from './directory-client.ts'
 import type { Letter } from './directory-letter.ts'
 import {
   comp,

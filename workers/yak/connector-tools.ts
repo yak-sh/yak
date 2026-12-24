@@ -122,7 +122,7 @@ import { appVocab } from './vocab.ts'
 import { served } from '@yaks/release/written'
 import type { LinkRewriter } from '@yaks/platform/page-links'
 import { spaceToolReach } from './space-tool-reach.ts'
-import type { SpaceReach } from '@yaks/platform/space-mutations-tools'
+import type { SpaceReach } from '@yaks/directory/space-mutations-tools'
 
 // An app the caller was admitted to, as a tool reaches it.
 let appAt = (

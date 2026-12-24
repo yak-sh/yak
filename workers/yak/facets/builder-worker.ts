@@ -1,5 +1,5 @@
 import type { Deferred } from '@yaks/workerd'
-import { objectHosts } from '@yaks/platform/object-hosts'
+import { objectHosts } from '@yaks/directory/object-hosts'
 import type { Env } from '../env.ts'
 import { instrumented } from './object-runtime.ts'
 import { agentEnv } from './script-worker.ts'

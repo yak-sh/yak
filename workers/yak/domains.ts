@@ -78,7 +78,7 @@ import {
 } from '@yaks/platform/domain-settings'
 import { background, caught } from '@yaks/workerd/defects'
 import { platformSpace } from '@yaks/platform/names'
-import { running } from '@yaks/platform/running'
+import { running } from '@yaks/directory/running'
 import { within } from '@yaks/fp'
 import { afresh, type Recall } from '@yaks/api/recall'
 import { creditingAt, plans } from './payments.ts'

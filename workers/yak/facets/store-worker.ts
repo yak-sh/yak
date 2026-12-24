@@ -1,5 +1,5 @@
 import type { Deferred } from '@yaks/workerd'
-import { objectHosts } from '@yaks/platform/object-hosts'
+import { objectHosts } from '@yaks/directory/object-hosts'
 import { filed, instrumented, made } from './object-runtime.ts'
 
 // The Store, at every address the binding names — the directory at

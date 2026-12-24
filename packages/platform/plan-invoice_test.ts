@@ -4,7 +4,7 @@ import { guarded } from '@yaks/graph/guard'
 import { ram } from '@yaks/ram'
 import { clock, equal, match, test } from '@yaks/testing'
 import { loadVocab, pick } from '@yaks/vocab'
-import { directoryDoc } from './directory-vocab.ts'
+import { directoryDoc } from '../directory/directory-vocab.ts'
 import { platformDoc } from './vocab.ts'
 import { invoicing, issuingInvoices, requestInvoice } from './plan-invoice.ts'
 

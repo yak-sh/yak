@@ -4,7 +4,7 @@ import { type Bundle, graph, mint } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { clock, equal, test } from '@yaks/testing'
 import { loadVocab, pick } from '@yaks/vocab'
-import { directoryDoc, servingDoc } from './directory-vocab.ts'
+import { directoryDoc, servingDoc } from '../directory/directory-vocab.ts'
 import { sampleEffects, sampleOrder, sampleProgress } from './visits.ts'
 
 let vocab = loadVocab([

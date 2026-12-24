@@ -6,7 +6,7 @@ import { graph, mint } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
 import { kernelDoc } from '@yaks/kernel'
-import { directoryDoc } from '@yaks/platform/directory-vocab'
+import { directoryDoc } from '@yaks/directory/directory-vocab'
 import { checkNewcomerRule, CHECKS } from './check-newcomer-move.ts'
 
 let vocab = loadVocab([kernelDoc, {

@@ -29,7 +29,7 @@ import {
 import { appSpace } from '@yaks/platform/directory-types'
 import { newcomerIs, type Row } from '@yaks/platform/directory-row'
 import type { Space } from '@yaks/platform/directory-types'
-import type { Ref, Uses } from '@yaks/platform/directory-view'
+import type { Ref, Uses } from '@yaks/directory/directory-view'
 import { type Host, spaceHost } from '@yaks/platform/host'
 import { idOf } from '@yaks/platform/listing'
 import { budget, starterOf } from '@yaks/platform/meter'

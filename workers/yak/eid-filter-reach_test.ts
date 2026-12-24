@@ -11,7 +11,7 @@ import type { Ctx } from './tool.ts'
 import { holding, namedFilters, tell } from './eid-filter.ts'
 import { eidFilter } from '@yaks/reach/filter'
 import { sha256 } from '@yaks/graph/sha256'
-import { filterKey, inlineBytes } from '@yaks/platform/directory-eid-filter'
+import { filterKey, inlineBytes } from '@yaks/directory/directory-eid-filter'
 
 test('a read by eid asks only the stores that may hold it', async () => {
   let k = await kernel()

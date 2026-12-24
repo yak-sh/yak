@@ -9,7 +9,7 @@ import {
   EPOCH,
   type ServingCopyDoor,
   signedDirectory,
-} from '@yaks/platform/directory-copy'
+} from '@yaks/directory/directory-copy'
 import type { Env } from './env.ts'
 import {
   ServingCopy,

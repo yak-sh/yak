@@ -1,0 +1,89 @@
+# @yaks/directory
+
+The **directory** is the store that keeps spaces, apps and their shared state.
+This package composes its graph, reads and writes directory rows, and implements
+space and app management tools. Shared vocabulary, row types and host
+composition are in [@yaks/platform](../platform/README.md).
+
+## Directory clients
+
+`localDirectory(graph)` reads and writes an existing graph in the same process.
+`directory(fetcher, options)` serves the same client interface over a directory
+binding and can read through a serving copy. The host gives the client storage
+or transport; the client does not own either.
+
+```ts
+import { localDirectory } from '@yaks/directory/directory-local'
+import { graph } from '@yaks/graph'
+import { platformDoc } from '@yaks/platform/vocab'
+import { line } from '@yaks/query'
+import { ram } from '@yaks/ram'
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab(platformDoc)
+let directory = localDirectory(graph({ vocab, storage: ram(vocab) }))
+equal(await directory.count(line`.space`), 0)
+```
+
+## Store configuration and tools
+
+- `directory-config`: `directoryConfig` composes the directory graph;
+  `directoryConfigWith(audit)` also includes the hosted audit vocabulary.
+- `directory-local`: `openDirectory({ db, person })` opens a local directory and
+  resolves the configured person from an existing person row. Read their spaces
+  with `directory.sitting(person)` and their apps with
+  `directory.reachable(person)`. Close `host` when finished. The local adapter
+  does not handle browser sign-in or serve directory reads over HTTP.
+- `directory-vocab` and `directory-graph` provide the `yak/directory` facets.
+  The host supplies post-commit delivery for directory changes, including the
+  payment, support, and sweep effects it uses.
+- `directory-door` serves requests and seeds the directory before its first
+  write. `space-mutations-tools` implements space settings, selling and trash.
+  The host lends each tool the actions the caller can perform.
+- `pages-vocab` declares the `yak/pages` edge purge (`page_purge`,
+  `purge_pages`).
+
+## Directory write fences
+
+The directory has a serving copy that answers reads from copied answers. A
+**fence** is raised on that copy before a directory write commits, so it stops
+answering from before the write, unless nothing the write holds is read by an
+authorization. Each word says which where it is declared, with the `fence`
+component keyword (`@yaks/directory/fence`): `"none"` raises no fence, `"own"`
+marks a row only the directory's own work reads (its stamps raise none either),
+and `"hold"` is what a hold on a space's budget commits. A word without it
+fences. `fences(vocab)` reads a write's class from a vocabulary loaded with
+`fenceKeywords`.
+
+While the directory is paused under a fence, the copy answers from before it
+only when the write can withdraw nobody's access. `"keep"` marks such a word: a
+cost, a letter, a title. Under the fence of any other write the copy drops its
+earlier answers, so a seat, grant, session or app visibility whose withdrawal
+committed but was never confirmed admits nobody.
+
+A committed write whose fence stood longer than an answer waits for it (4 s) is
+kept in the directory once the copy confirms it, as
+`serving_fence{revision, words, raised, committed, confirmed}`. To ask whether a
+withdrawal overlapped an unconfirmed fence, read
+`.serving_fence.confirmed>=<time>&.serving_fence.raised<=<time>`. An app's
+visibility changes are dated by the directory's journal:
+`._change.target=<app>&._change.component=app`.
+
+```ts
+import { fenceKeywords, fences } from '@yaks/directory/fence'
+import { loadVocab } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
+
+let text = { type: 'string' } as const
+let vocab = loadVocab([{
+  $defs: {
+    tally: { component: true, fence: 'none', properties: { text } },
+    seat: { component: true, properties: { text } },
+  },
+}], [fenceKeywords])
+
+let { unfenced } = fences(vocab)
+equal(unfenced([{ entity: { eid: 'a' }, tally: { text: 'x' } }]), true)
+equal(unfenced([{ entity: { eid: 'b' }, seat: { text: 'x' } }]), false)
+```

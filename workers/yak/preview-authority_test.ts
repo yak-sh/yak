@@ -1,7 +1,7 @@
 // The production store requires the directory revision on every app request.
 import { cleanup, equal, test } from '@yaks/testing'
 import { appStore, directory, fetch as directoryFetch } from './directory.ts'
-import { copyOf, type ServingCopyDoor } from '@yaks/platform/directory-copy'
+import { copyOf, type ServingCopyDoor } from '@yaks/directory/directory-copy'
 import { handler } from './kernel.ts'
 import {
   ServingCopy,

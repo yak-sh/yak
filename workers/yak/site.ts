@@ -2,7 +2,7 @@ import { checksum, validateListing } from '@yaks/platform/site-validation'
 import { LANGUAGE, language } from '@yaks/copy'
 import { integrationDirectory } from '@yaks/platform/connection-catalog'
 import { EDGE_REGION, regionOf } from '@yaks/platform/regional-route'
-import { copyOf } from '@yaks/platform/directory-copy'
+import { copyOf } from '@yaks/directory/directory-copy'
 // The pages the Site entrypoint keeps in Cloudflare's cache (wrangler.toml):
 // the apex's pages drawn from directory listings (the gallery and the
 // integration directory and the home page fresh for thirty seconds, then

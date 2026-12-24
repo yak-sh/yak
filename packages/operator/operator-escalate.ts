@@ -35,7 +35,7 @@ import { accountLink } from '@yaks/platform/routes'
 import { type Member, needOf, route } from './operator-route.ts'
 import { allows } from '@yaks/platform/directory-types'
 import { refuse } from '@yaks/tools/arguments'
-import type { Directory } from '@yaks/platform/directory'
+import type { Directory } from '@yaks/directory/directory'
 import {
   answer,
   answered,

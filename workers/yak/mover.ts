@@ -84,7 +84,7 @@ import { draftRule } from './draft-move.ts'
 import {
   directoryHoldsMove,
   directoryIndexMove,
-} from '@yaks/platform/directory-index-move'
+} from '@yaks/directory/directory-index-move'
 import { checkNewcomerRule } from './check-newcomer-move.ts'
 import { releaserRule } from './releaser-move.ts'
 import { gmailMailboxRule } from './gmail-mailbox-move.ts'

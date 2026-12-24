@@ -1,6 +1,6 @@
 import { equal, test } from '@yaks/testing'
 import { servingAuthority } from './app-serving-authority.ts'
-import { EPOCH } from '@yaks/platform/directory-copy'
+import { EPOCH } from '@yaks/directory/directory-copy'
 import { within } from '@yaks/workerd/defects'
 
 let app = '00000000-0000-4000-8000-000000000001'

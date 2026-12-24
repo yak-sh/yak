@@ -8,7 +8,7 @@ import {
   type Proposing,
   reviewProposal,
 } from './app-proposal-tool.ts'
-import type { Directory } from '@yaks/platform/directory'
+import type { Directory } from '@yaks/directory/directory'
 import type { Who } from '@yaks/platform/caller'
 
 /** A space's proposals as Updates, those `who` may see. */

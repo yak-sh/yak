@@ -18,7 +18,7 @@ import { CallError } from '@yaks/tools/errors'
 import { DEPLOY_RECEIPTS, IDEMPOTENCY } from '@yaks/api/headers'
 import { VIA } from '@yaks/api'
 import { minted as isEid } from '@yaks/graph/identity'
-import { copyOf } from '@yaks/platform/directory-copy'
+import { copyOf } from '@yaks/directory/directory-copy'
 // The connector (D-32318 §The agent door): `POST /mcp` at the apex, an MCP
 // server over Streamable HTTP — one JSON-RPC request in, one JSON reply out,
 // no session held — so a restart strands nobody and a Worker isolate holds
@@ -120,7 +120,7 @@ import type { Reach } from './reach.ts'
 import { PROMPTS, WORK } from '../../plugins/yaks-app/prompts.ts'
 import { says } from '@yaks/platform/routes'
 import { connector } from './seo.ts'
-import { VERSION } from '@yaks/platform/running'
+import { VERSION } from '@yaks/directory/running'
 import { type Ctx, TOOLS } from './tools.ts'
 import { tier } from '@yaks/graph/tools'
 import { toolName } from '@yaks/graph/call'

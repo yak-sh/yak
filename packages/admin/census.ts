@@ -19,7 +19,7 @@ import {
   keyed,
   type Reads,
 } from '@yaks/platform/directory-types'
-import type { Uses } from '@yaks/platform/directory-view'
+import type { Uses } from '@yaks/directory/directory-view'
 import { idOf } from '@yaks/platform/listing'
 import {
   budget,

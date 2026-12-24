@@ -53,7 +53,7 @@ import {
 } from './directory.ts'
 import type { App, Shown, Space } from '@yaks/platform/directory-types'
 import * as directoryPart from './directory.ts'
-import { copyOf } from '@yaks/platform/directory-copy'
+import { copyOf } from '@yaks/directory/directory-copy'
 import { background, caught, defect } from '@yaks/workerd/defects'
 import { carried } from '@yaks/release/app-worker-modules'
 import { drop, hasAppAccount, type Module } from '@yaks/cloudflare/app-scripts'

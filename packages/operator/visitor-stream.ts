@@ -3,7 +3,7 @@
 import type { Sink, Subs } from '@yaks/api'
 import type { Door } from '@yaks/durable-object/door'
 import { caught } from '@yaks/workerd/defects'
-import { KERNEL } from '@yaks/platform/store-wake'
+import { KERNEL } from '@yaks/directory/store-wake'
 import { chatQuery, chatSnapshot } from './visitor-chat.ts'
 
 export let visitorStream = (

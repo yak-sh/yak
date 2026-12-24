@@ -5,7 +5,7 @@ import { type Bundle, mint, sha256 } from '@yaks/graph'
 import { aliasEid } from '@yaks/alias'
 import { toBase64 } from '@yaks/fp'
 import { holding, type Published } from './eid-filter.ts'
-import { keeper, type Kept, REMAKE } from '@yaks/platform/eid-keeper'
+import { keeper, type Kept, REMAKE } from '@yaks/directory/eid-keeper'
 import {
   FILL,
   filterBackfill,
@@ -13,7 +13,7 @@ import {
   filterReply,
   INLINE,
   inlineBytes,
-} from '@yaks/platform/directory-eid-filter'
+} from '@yaks/directory/directory-eid-filter'
 import { memoryBucket } from '@yaks/blob/memory'
 
 // A store whose spine is `eids`, telling a directory that keeps `told`.

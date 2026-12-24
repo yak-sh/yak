@@ -14,7 +14,7 @@ import {
 } from '@yaks/platform/config'
 import { beside } from '@yaks/platform/facets'
 import type { Lends } from '@yaks/model/machine'
-import { directoryConfigWith } from '@yaks/platform/directory-config'
+import { directoryConfigWith } from '@yaks/directory/directory-config'
 import { spawnDoc } from '@yaks/spawn/vocab'
 import { toolsDoc } from '@yaks/tools/vocab'
 import { toolsIn } from '@yaks/vocab/tools'

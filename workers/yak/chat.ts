@@ -1,4 +1,4 @@
-import { linkedAccounts } from '@yaks/platform/chat-accounts'
+import { linkedAccounts } from '@yaks/directory/chat-accounts'
 // yaks.app's chat platforms (D-465): the platforms it loads, as data
 // the chatters that post the Operator's answers; socket and webhook intake;
 // and routing messages to the space that connected the platform.

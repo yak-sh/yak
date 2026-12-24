@@ -24,7 +24,7 @@ import { mail } from './mail.ts'
 import { refuse } from '@yaks/tools/arguments'
 
 import type { Kind as Confirmed } from '@yaks/platform/confirm-kind'
-import { LIFE } from '@yaks/platform/erase'
+import { LIFE } from '@yaks/directory/erase'
 export { LIFE }
 
 /** One act a person confirms here (@yaks/platform/confirm-kind). */

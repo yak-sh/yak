@@ -6,7 +6,7 @@ import { friendHost } from './friends.ts'
 import {
   answerTransfer,
   transferUpdates,
-} from '@yaks/platform/app-transfer-tool'
+} from '@yaks/directory/app-transfer-tool'
 import {
   answerProposal,
   proposalUpdates,

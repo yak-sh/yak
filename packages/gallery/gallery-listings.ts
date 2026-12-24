@@ -2,7 +2,7 @@ import {
   type Directory,
   NO_UPTAKE,
   type OnOffer,
-} from '@yaks/platform/directory'
+} from '@yaks/directory/directory'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { appUrl as url, type Host, url as siteUrl } from '@yaks/platform/host'
 import { type Reputation, reputation, reputed } from './gallery-reputation.ts'

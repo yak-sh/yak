@@ -41,7 +41,7 @@ import {
   buildPosition,
   type BuildSlot,
   buildWait,
-} from '@yaks/platform/build-queue'
+} from '@yaks/directory/build-queue'
 import { createElement as h, Fragment, type ReactNode as Node } from 'react'
 import { markup as renderToString } from '@yaks/html'
 import type { Staging } from '@yaks/web/stage'

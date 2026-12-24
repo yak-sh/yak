@@ -9,7 +9,7 @@ import { ram } from '@yaks/ram'
 import {
   directoryComputed,
   directoryDerived,
-} from '@yaks/platform/directory-derived'
+} from '@yaks/directory/directory-derived'
 import { stepping } from '../../packages/sqlite/testing.ts'
 import { platformVocab } from './vocab.ts'
 import { directoryRows, installOf } from './directory.ts'

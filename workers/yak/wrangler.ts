@@ -18,7 +18,7 @@ import {
   objectHosts,
   objectOwners,
   objectScript,
-} from '@yaks/platform/object-hosts'
+} from '@yaks/directory/object-hosts'
 import { DASHBOARD_WARM_VERSION } from '@yaks/platform/routes'
 import { releaseAssetKey, releaseScript } from '@yaks/web/release-assets'
 import { run as publishModel } from '../model/wrangler.ts'

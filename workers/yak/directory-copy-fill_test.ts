@@ -8,7 +8,7 @@ import {
   type Filled,
   REFILL,
   type ServingCopyDoor,
-} from '@yaks/platform/directory-copy'
+} from '@yaks/directory/directory-copy'
 import { connector, fresh, owned, txt, vocabFile } from './probe.ts'
 import { ServingCopy } from '@yaks/durable-object/serving-copy'
 

@@ -26,8 +26,8 @@ import {
   friendWhereabouts,
   standingsOf,
 } from './friend-reads.ts'
-import { nameOf } from '@yaks/platform/named'
-import type { Directory } from '@yaks/platform/directory'
+import { nameOf } from '@yaks/directory/named'
+import type { Directory } from '@yaks/directory/directory'
 import type { Seat } from '@yaks/platform/directory-decisions'
 import type { Space } from '@yaks/platform/directory-types'
 import { vouched, type Who } from '@yaks/platform/caller'

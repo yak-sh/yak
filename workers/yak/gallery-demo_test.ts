@@ -7,7 +7,7 @@ import {
 import { test } from '@yaks/testing'
 import { connector, fresh, letter, owned, signIn, vocabFile } from './probe.ts'
 import { ServingCopy } from '@yaks/durable-object/serving-copy'
-import type { ServingCopyDoor } from '@yaks/platform/directory-copy'
+import type { ServingCopyDoor } from '@yaks/directory/directory-copy'
 import { directoryOf } from './directory.ts'
 
 let copy = new ServingCopy({

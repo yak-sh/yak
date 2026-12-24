@@ -1,7 +1,7 @@
 // An act only a person may do, as data: how its target is found again, what
 // they are told and type back, and the act.
 import type { Who } from './caller.ts'
-import type { Directory } from './directory.ts'
+import type { Directory } from './directory-client.ts'
 import type { Space } from './directory-types.ts'
 import type { Host } from './host.ts'
 

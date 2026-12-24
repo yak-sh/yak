@@ -5,7 +5,7 @@ import type { Comp } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
 import { saying } from '@yaks/tools/value'
-import type { Directory } from './directory.ts'
+import type { Directory } from './directory-client.ts'
 import { callNow } from './tool-by-name.ts'
 
 /** How a caller signed in, and what that reaches. */

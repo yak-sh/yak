@@ -29,7 +29,7 @@ import {
 } from '@yaks/sqlite'
 import { mem } from '../../packages/sqlite/testing.ts'
 import { ddl as journalDdl } from '@yaks/journal'
-import type { ServingCopyDoor } from '@yaks/platform/directory-copy'
+import type { ServingCopyDoor } from '@yaks/directory/directory-copy'
 import type { Env } from './env.ts'
 import { Store } from './graph.ts'
 import { loadVocab } from '@yaks/vocab'

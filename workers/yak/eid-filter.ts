@@ -22,8 +22,8 @@ import {
   matches,
   type Published,
   published,
-} from '@yaks/platform/directory-eid-filter'
-export { type Published } from '@yaks/platform/directory-eid-filter'
+} from '@yaks/directory/directory-eid-filter'
+export { type Published } from '@yaks/directory/directory-eid-filter'
 
 /** How long the directory has to take a store's eid filter (`tell`). Past it
  * the store reports the failure (eid-keeper `moved`) rather than hold its

@@ -27,7 +27,7 @@ import { within } from '@yaks/workerd/defects'
 import { IDEMPOTENCY } from '@yaks/durable-object/door'
 import type { Checkpoint } from '../../packages/durable-object/testing.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
-import { PAGE_PRESENCE } from '@yaks/platform/person-lines'
+import { PAGE_PRESENCE } from '@yaks/directory/person-lines'
 import type { Rehearsal } from '@yaks/admin/mover'
 import { installPair } from '../../packages/workerd/testing.ts'
 import {
@@ -39,7 +39,7 @@ import {
   RAISING,
   type ServingCopyDoor,
   signedDirectory,
-} from '@yaks/platform/directory-copy'
+} from '@yaks/directory/directory-copy'
 import { fetch as directoryFetch, over, seeding } from './directory.ts'
 import type { Env } from './env.ts'
 import { shapeOf, Store } from './graph.ts'

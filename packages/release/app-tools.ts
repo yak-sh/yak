@@ -4,7 +4,7 @@ import {
   type Proposing,
   reviewed,
 } from './app-proposal-tool.ts'
-import { transferred } from '@yaks/platform/app-transfer-tool'
+import { transferred } from '@yaks/directory/app-transfer-tool'
 import {
   machined,
   shellArgs,
@@ -23,8 +23,8 @@ import type { Payments } from '@yaks/host/payments'
 import type { joinErrors } from '@yaks/platform/manifest'
 import type { App, Preview } from '@yaks/platform/directory-types'
 import { type Releases, rollback } from './app-rollback-tool.ts'
-import * as trash from '@yaks/platform/app-trash-tools'
-import { list, type Listings } from '@yaks/platform/app-list-tool'
+import * as trash from '@yaks/directory/app-trash-tools'
+import { list, type Listings } from '@yaks/directory/app-list-tool'
 import type { Actor, Bundle, Comp } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
@@ -32,7 +32,7 @@ import { text } from '@yaks/tools/arguments'
 import { saying } from '@yaks/tools/value'
 import { toBase64 } from '@yaks/fp'
 import type { Who } from '@yaks/platform/caller'
-import type { Directory } from '@yaks/platform/directory'
+import type { Directory } from '@yaks/directory/directory'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Reach } from '@yaks/platform/tool-reach'
 import { attachmentText } from '@yaks/platform/attachment-text'

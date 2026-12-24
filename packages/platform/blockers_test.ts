@@ -36,7 +36,7 @@ import { type Bundle, graph, mint } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { secretsDoc } from '@yaks/secrets/vocab'
 import { loadVocab, pick, type VocabDoc } from '@yaks/vocab'
-import { directoryDoc } from './directory-vocab.ts'
+import { directoryDoc } from '../directory/directory-vocab.ts'
 import { platformDoc } from './vocab.ts'
 import needsJson from './vocab/needs.vocab.json' with { type: 'json' }
 

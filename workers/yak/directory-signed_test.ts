@@ -17,7 +17,7 @@ import {
   servingDirectory,
   signedDirectory,
   STALL,
-} from '@yaks/platform/directory-copy'
+} from '@yaks/directory/directory-copy'
 import { GRANT } from '@yaks/platform/routes'
 import { PLATFORM_OBJECT } from '@yaks/platform/door'
 import { PLATFORM_STORE } from '@yaks/platform/names'

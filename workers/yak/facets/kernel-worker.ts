@@ -40,7 +40,7 @@ import {
   openFiles,
   shelved,
 } from './object-runtime.ts'
-import { objectHosts } from '@yaks/platform/object-hosts'
+import { objectHosts } from '@yaks/directory/object-hosts'
 import { agentEnv, lending, scriptClasses } from './script-worker.ts'
 
 // The bundle sets these from the same namespace owners as its bindings.

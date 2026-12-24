@@ -24,7 +24,7 @@ import {
   skewed,
   WORKER_VERSION,
   WORKER_VERSION_AT,
-} from '@yaks/platform/running'
+} from '@yaks/directory/running'
 import { memoryBucket } from '@yaks/blob/memory'
 import { durable as raw } from '../../packages/durable-object/testing.ts'
 import { app as appFixture, space as spaceFixture, state } from './testing.ts'
@@ -37,7 +37,7 @@ import {
   READS,
   readsAnswer,
   servingDirectory,
-} from '@yaks/platform/directory-copy'
+} from '@yaks/directory/directory-copy'
 import { appVocab, platformVocab } from './vocab.ts'
 import { oneContract } from '@yaks/platform/support-contract-service'
 import { appStore, releaseOf, walkTo } from './directory.ts'

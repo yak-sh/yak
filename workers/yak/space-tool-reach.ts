@@ -1,7 +1,7 @@
 // Bind the space tools to the caller and the Worker's storage and mail.
 import { vouched } from '@yaks/platform/caller'
-import { ticket } from '@yaks/platform/erase'
-import type { SpaceReach } from '@yaks/platform/space-mutations-tools'
+import { ticket } from '@yaks/directory/erase'
+import type { SpaceReach } from '@yaks/directory/space-mutations-tools'
 import { refuse } from '@yaks/tools/arguments'
 import { attachmentStream } from './attachments.ts'
 import { trashSpace, untrashSpace } from './erase.ts'

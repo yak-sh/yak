@@ -290,7 +290,7 @@ import {
 import { domainOf } from '@yaks/platform/routes'
 import type { SessionSeed } from './browser-sessions.ts'
 import { DASHBOARD, PENCIL } from '@yaks/platform/site-nav'
-import { versionOf } from '@yaks/platform/running'
+import { versionOf } from '@yaks/directory/running'
 import {
   background,
   caught,

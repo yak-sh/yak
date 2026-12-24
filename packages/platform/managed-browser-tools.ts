@@ -19,7 +19,7 @@ import {
 } from '@yaks/tools/errors'
 import { saying } from '@yaks/tools/value'
 import { comp } from './connection-reads.ts'
-import type { Directory } from './directory.ts'
+import type { Directory } from './directory-client.ts'
 import type { Space } from './directory-types.ts'
 import { apex, type Host, url } from './host.ts'
 import {

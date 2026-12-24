@@ -12,7 +12,7 @@ import type { Env } from './env.ts'
 import { INTERNAL, NOREPLY, toPlatform } from './mail-config.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
-import { running, VERSION } from '@yaks/platform/running'
+import { running, VERSION } from '@yaks/directory/running'
 import type { Ctx } from './tool.ts'
 
 /** Where a connector call was refused: the space it was admitted to, or

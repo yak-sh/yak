@@ -12,7 +12,7 @@ import {
   refusalWords,
   refusalWords as words,
 } from '@yaks/tools/errors'
-import { type Directory, type Page } from './directory.ts'
+import { type Directory, type Page } from './directory-client.ts'
 import { trashAdvice } from './platform-helpers.ts'
 import { EID, refuse, text } from '@yaks/tools/arguments'
 import { Refused } from '@yaks/graph/errors'

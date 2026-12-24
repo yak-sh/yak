@@ -15,7 +15,7 @@ import { identityEid } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
 import { caught } from '@yaks/workerd/defects'
 import { source } from '@yaks/workerd/rate'
-import type { Directory } from './directory.ts'
+import type { Directory } from './directory-client.ts'
 import { visitor } from './signin.ts'
 import type { Taker } from './view-point.ts'
 

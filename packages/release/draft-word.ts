@@ -2,7 +2,7 @@
 import { gathered, type Objects } from '@yaks/blob'
 import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import type { App } from '@yaks/platform/directory-types'
-import type { Directory } from '@yaks/platform/directory'
+import type { Directory } from '@yaks/directory/directory'
 import type { Who } from '@yaks/platform/caller'
 import { manifest, VOCABS } from '@yaks/platform/manifest'
 import { drafting, draftsOf, guessed } from './written.ts'

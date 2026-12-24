@@ -55,7 +55,7 @@ import {
   watchWaiting,
 } from '@yaks/platform/update-waiting'
 import { PLATFORM_STORE } from '@yaks/platform/names'
-import { PAGE_PRESENCE, personLine } from '@yaks/platform/person-lines'
+import { PAGE_PRESENCE, personLine } from '@yaks/directory/person-lines'
 import { FRIENDS } from '@yaks/platform/account-rows'
 import { cardsSpace } from '@yaks/dashboard/update-rows'
 import { draftsSpace, operatorWrite } from '@yaks/operator/operator-drafts'

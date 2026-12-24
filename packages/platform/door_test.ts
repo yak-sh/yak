@@ -4,7 +4,7 @@ import { equal, test } from '@yaks/testing'
 import { spansOf, type Tally, tallying, traced } from '@yaks/workerd/hops'
 import { doorOf, type Served, storeOf } from './door.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
-import { DEADLINE } from '@yaks/platform/store-wake'
+import { DEADLINE } from '../directory/store-wake.ts'
 import type { Namespace } from '@yaks/durable-object/door'
 
 test('a traced store read names what was asked and none of the values', async () => {

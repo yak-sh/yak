@@ -25,7 +25,7 @@ import {
   within,
 } from '@yaks/workerd/defects'
 import { reporter } from './tool.ts'
-import { Unfenced } from '@yaks/platform/directory-copy'
+import { Unfenced } from '@yaks/directory/directory-copy'
 import { Pending } from '@yaks/api/log'
 import type { Ctx } from './tools.ts'
 import { Unsent } from '@yaks/host/senders'

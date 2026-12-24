@@ -1,12 +1,12 @@
 // Binds the platform directory to the Worker namespace and app declarations.
-export * from '@yaks/platform/directory'
-export { over, type Part, part, seeding } from '@yaks/platform/directory-door'
+export * from '@yaks/directory/directory'
+export { over, type Part, part, seeding } from '@yaks/directory/directory-door'
 import { type Actor, type Bundle } from '@yaks/graph'
 import type { Door, Namespace } from '@yaks/durable-object/door'
 import { jittered } from '@yaks/durable-object/resets'
 import { appCodes, appStanding } from '@yaks/platform/app-authority'
 import { builtIn } from '@yaks/member'
-import { appCopyOf, copyOf } from '@yaks/platform/directory-copy'
+import { appCopyOf, copyOf } from '@yaks/directory/directory-copy'
 import {
   type App,
   type GitStorage,
@@ -20,14 +20,14 @@ import {
   releaseOf,
   served,
   storeAt,
-} from '@yaks/platform/directory'
+} from '@yaks/directory/directory'
 import { storeName } from '@yaks/platform/names'
 import type { Host as HostEnv } from '@yaks/platform/host'
 import {
   fetch as door,
   stamp as write,
   stampInPages as writePages,
-} from '@yaks/platform/directory-door'
+} from '@yaks/directory/directory-door'
 import type { Env } from './env.ts'
 import type { DeclarationStorage } from './declaration.ts'
 import { directoryStore, meta, storeOf } from './speaks.ts'

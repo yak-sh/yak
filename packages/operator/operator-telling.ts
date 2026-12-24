@@ -351,7 +351,7 @@ export let tellingOf = <W extends Work>({
     }
     let [{ locatedItem }, { nameItem }] = await Promise.all([
       import('@yaks/friends/located'),
-      import('@yaks/platform/named'),
+      import('@yaks/directory/named'),
     ])
     let member = async () => {
       if (o.administrative) return true

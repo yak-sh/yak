@@ -8,7 +8,7 @@ import {
 import type { Making } from '@yaks/release/app-tools'
 import { type Who } from '@yaks/platform/caller'
 import { type App, type Space } from '@yaks/platform/directory-types'
-import { type Directory } from '@yaks/platform/directory'
+import { type Directory } from '@yaks/directory/directory'
 import { type Drafting } from '@yaks/release/draft-files'
 import { DEMO } from './gallery-listings.ts'
 import { ours } from './gallery-review.ts'

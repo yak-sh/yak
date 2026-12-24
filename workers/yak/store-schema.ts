@@ -49,7 +49,7 @@ import { appWords, storeWords } from './vocab.ts'
 import { appDerived, numbered } from '@yaks/platform/manifest-words'
 import { texts } from './embedding-read.ts'
 import { versions } from '@yaks/platform/config'
-import { directoryDerived } from '@yaks/platform/directory-derived'
+import { directoryDerived } from '@yaks/directory/directory-derived'
 
 let storeKind = (name: string) =>
   name == PLATFORM_STORE ? 'directory' : name == GIT_STORE ? 'git' : 'app'

@@ -1,7 +1,7 @@
 import { assertEquals, assertRejects } from '@std/assert'
 import { test } from '@yaks/testing'
 import { PLATFORM_SPACE } from '@yaks/platform/names'
-import type { Seat } from '@yaks/platform/directory'
+import type { Seat } from '@yaks/directory/directory'
 import type { Reach } from '@yaks/platform/directory-types'
 import { readingReach } from './operator-beyond.ts'
 

@@ -5,7 +5,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/sha256'
 import { line } from '@yaks/query'
 import { labelKey } from '@yaks/secrets/signed'
-import { type Directory, idOf } from '@yaks/platform/directory'
+import { type Directory, idOf } from '@yaks/directory/directory'
 
 /** The letters a code is made of: RFC 8628 §6.1's, no vowels, so no code
  * spells a word, and none of the letters a TV's font confuses. */

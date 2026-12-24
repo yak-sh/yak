@@ -20,7 +20,7 @@ import type { Attempts } from './attempts.ts'
 import type { Who } from './caller.ts'
 import type { ConnectionEnv, ConnectionReads } from './connection-reads.ts'
 import type { ConnectionSignIn, Page } from './connection-signin.ts'
-import type { Directory } from './directory.ts'
+import type { Directory } from './directory-client.ts'
 
 let KIND = 'connection-install'
 let COOKIE = '__Host-yak_install'

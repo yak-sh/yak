@@ -13,7 +13,7 @@ import {
   fetch as directoryFetch,
   storeName,
 } from './directory.ts'
-import type { ServingCopyDoor } from '@yaks/platform/directory-copy'
+import type { ServingCopyDoor } from '@yaks/directory/directory-copy'
 import { preparedPlatform } from './testing.ts'
 
 let rpc =

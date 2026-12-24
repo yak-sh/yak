@@ -2,12 +2,12 @@ import {
   keepName as keep,
   type NameSource,
   suppliedName,
-} from '@yaks/platform/named'
+} from '@yaks/directory/named'
 import { KERNEL, type Meta } from '@yaks/platform/meta'
 
 export { suppliedName as chose }
 
-export { nameOf } from '@yaks/platform/named'
+export { nameOf } from '@yaks/directory/named'
 
 /** Keep a name through the kernel's directory. */
 export let keepName = (

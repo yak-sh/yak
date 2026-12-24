@@ -15,7 +15,7 @@ import {
 } from '@yaks/session'
 import { passes } from '@yaks/session/turn'
 import { filed } from '@yaks/workerd/defects'
-import type { Directory } from '@yaks/platform/directory'
+import type { Directory } from '@yaks/directory/directory'
 import type { Space } from '@yaks/platform/directory-types'
 import { routeOf, taskOf, workingOf } from './operator-acting.ts'
 import { askedOf } from './operator-arrival.ts'

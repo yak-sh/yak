@@ -5,7 +5,7 @@ import {
   anonymousPage,
   type ServingCopyDoor,
   STALL,
-} from '@yaks/platform/directory-copy'
+} from '@yaks/directory/directory-copy'
 import { directory, url } from './directory.ts'
 import * as dirPart from './directory.ts'
 import { keyed, prefixOf } from './files.ts'

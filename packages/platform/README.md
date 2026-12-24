@@ -605,50 +605,6 @@ equal(asked.map((b) => [b.title, b.state]), [
 equal(blockersPath('grove', 'pay'), '/grove?blocker=pay')
 ```
 
-## Directory write fences
-
-The directory has a serving copy that answers reads from copied answers. A
-**fence** is raised on that copy before a directory write commits, so it stops
-answering from before the write, unless nothing the write holds is read by an
-authorization. Each word says which where it is declared, with the `fence`
-component keyword (`@yaks/platform/fence`): `"none"` raises no fence, `"own"`
-marks a row only the directory's own work reads (its stamps raise none either),
-and `"hold"` is what a hold on a space's budget commits. A word without it
-fences. `fences(vocab)` reads a write's class from a vocabulary loaded with
-`fenceKeywords`.
-
-While the directory is paused under a fence, the copy answers from before it
-only when the write can withdraw nobody's access. `"keep"` marks such a word: a
-cost, a letter, a title. Under the fence of any other write the copy drops its
-earlier answers, so a seat, grant, session or app visibility whose withdrawal
-committed but was never confirmed admits nobody.
-
-A committed write whose fence stood longer than an answer waits for it (4 s) is
-kept in the directory once the copy confirms it, as
-`serving_fence{revision, words, raised, committed, confirmed}`. To ask whether a
-withdrawal overlapped an unconfirmed fence, read
-`.serving_fence.confirmed>=<time>&.serving_fence.raised<=<time>`. An app's
-visibility changes are dated by the directory's journal:
-`._change.target=<app>&._change.component=app`.
-
-```ts
-import { fenceKeywords, fences } from '@yaks/platform/fence'
-import { loadVocab } from '@yaks/vocab'
-import { equal } from '@yaks/testing'
-
-let text = { type: 'string' } as const
-let vocab = loadVocab([{
-  $defs: {
-    tally: { component: true, fence: 'none', properties: { text } },
-    seat: { component: true, properties: { text } },
-  },
-}], [fenceKeywords])
-
-let { unfenced } = fences(vocab)
-equal(unfenced([{ entity: { eid: 'a' }, tally: { text: 'x' } }]), true)
-equal(unfenced([{ entity: { eid: 'b' }, seat: { text: 'x' } }]), false)
-```
-
 ## App store plugins
 
 yaks.app composes these, beside other packages' words, into its stores, so any
@@ -663,17 +619,14 @@ its callers use. Three documents only point at another package's words:
 `classificationDoc` (app-vocab.ts) and the providers in models-vocab.ts are
 @yaks/archetype's and @yaks/model's words kept off the wire.
 
-- `app-vocab`, `directory-vocab`, `trash-vocab`, `meter-vocab`, `models-vocab`,
+- `app-vocab`, `trash-vocab`, `meter-vocab`, `models-vocab`,
   `attribution-vocab`, `refusals-vocab`: the `docs` of the `yak/app`,
-  `yak/directory`, `yak/trash`, `yak/meter`, `yak/models`, `yak/attribution` and
-  `yak/refusals` plugins' vocab facets; `pages-vocab`, the `yak/pages` plugin's
-  owed edge purge (`page_purge`, `purge_pages`)
+  `yak/trash`, `yak/meter`, `yak/models`, `yak/attribution` and `yak/refusals`
+  plugins' vocab facets
 - `directory-row`, `directory-space`, `directory-decisions`: the directory's
   read model, space projection, and seat and landing decisions. `inside(tx)`
   uses the write's transaction and stays synchronous with synchronous storage.
-- `directory-graph`, `signin-graph`: the `yak/directory` and `yak/signin` graph
-  facets. The host lends post-commit delivery for directory changes; it supplies
-  payment, support, and sweep effects separately.
+- `signin-graph`: the `yak/signin` graph facet.
 - `model-routes`, `model-effects`: the `yak/models` facets serve `/api/ai/run`
   and `/api/ai/recover` and run app model turns through `@yaks/session`. A host
   supplies authenticated app requests, providers, egress and the space ledger.
@@ -687,13 +640,8 @@ its callers use. Three documents only point at another package's words:
   with `versions`, the journal a store that keeps versions adds; `THROUGH` and
   the parts every platform store's config shares (`spine`, `provenance`,
   `machine`, `behind`, …)
-- `directory-config`: `directoryConfig` composes the directory graph;
-  `directoryConfigWith(audit)` also includes the hosted audit vocabulary.
-- `directory-local`: `openDirectory({ db, person })` opens a local directory and
-  resolves the configured person from an existing person row. Read their spaces
-  with `directory.sitting(person)` and their apps with
-  `directory.reachable(person)`. Close `host` when finished. The local adapter
-  does not handle browser sign-in or serve directory reads over HTTP.
+- [@yaks/directory](../directory/README.md) owns the directory configuration,
+  local adapter and write fences.
 - `facets`: `facets`, where each `yak/*` plugin a store config names keeps its
   facets in this package, the one table every host resolves those names through;
   `beside(own)`, that table with a host's own facets added; and

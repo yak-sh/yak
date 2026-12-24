@@ -1,6 +1,6 @@
 import { fresh, slug } from '@yaks/platform/address-arguments'
-import { taking } from '@yaks/platform/app-address'
-import { born, paused } from '@yaks/platform/app-birth'
+import { taking } from '@yaks/directory/app-address'
+import { born, paused } from '@yaks/directory/app-birth'
 import {
   copied,
   copyMessage,
@@ -16,7 +16,7 @@ import { type Answer } from '@yaks/release/app-tools'
 import type { Publishing } from './tools.ts'
 import { acting, vouched } from '@yaks/platform/caller'
 import { RESERVED } from '@yaks/platform/directory-names'
-import { clamped, installOf } from '@yaks/platform/directory'
+import { clamped, installOf } from '@yaks/directory/directory'
 import { reputation, reputed } from './gallery-reputation.ts'
 import { appUrl } from '@yaks/platform/host'
 import { landing } from '@yaks/platform/installs'

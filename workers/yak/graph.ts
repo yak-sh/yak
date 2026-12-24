@@ -38,7 +38,7 @@ import {
   type ServingCopyDoor,
   servingDirectory,
   Unfenced,
-} from '@yaks/platform/directory-copy'
+} from '@yaks/directory/directory-copy'
 import {
   RegionalAuthority,
   type RegionalJournal,
@@ -530,7 +530,7 @@ import { FILED } from '@yaks/api/refuse'
 import { PLATFORM_SPACE, PLATFORM_STORE } from '@yaks/platform/names'
 import { type Mark, type Stamp, type Standing } from '@yaks/admin/mover'
 import { borrows, withBorrowedDocs } from '@yaks/reach'
-import { BEAT, onceRead, skewed, versionOf } from '@yaks/platform/running'
+import { BEAT, onceRead, skewed, versionOf } from '@yaks/directory/running'
 import { type Relocating, relocation } from '@yaks/durable-object/relocate'
 import { answered, KERNEL, type Meta, metaOf } from '@yaks/platform/meta'
 import { BINARY } from '@yaks/vocab/wire'
@@ -597,7 +597,7 @@ import {
   personChanges,
   personLine,
   presenceWatches,
-} from '@yaks/platform/person-lines'
+} from '@yaks/directory/person-lines'
 import { movedSpace } from '@yaks/platform/connections-page'
 import { GRANTS } from '@yaks/platform/agents'
 import {
@@ -611,7 +611,7 @@ import {
   fenceWrite,
   raisedAt,
   unconfirmed,
-} from '@yaks/platform/fence'
+} from '@yaks/directory/fence'
 import { spaceLine } from '@yaks/platform/space-pages'
 import {
   isRetired,
@@ -630,9 +630,9 @@ import {
   filterBackfill,
   filterReply,
   published,
-} from '@yaks/platform/directory-eid-filter'
+} from '@yaks/directory/directory-eid-filter'
 import { tell as tellEids } from './eid-filter.ts'
-import { keeper } from '@yaks/platform/eid-keeper'
+import { keeper } from '@yaks/directory/eid-keeper'
 import { added, eids as everyEid } from '@yaks/sqlite/meta'
 import { writeLog } from '@yaks/sqlite/writes'
 import { instrumentActor, instrumentEid } from '@yaks/platform/instrument'

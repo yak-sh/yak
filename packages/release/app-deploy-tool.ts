@@ -1,5 +1,5 @@
 import type { LinkRewriter } from '@yaks/platform/page-links'
-import { paused } from '@yaks/platform/app-birth'
+import { paused } from '@yaks/directory/app-birth'
 import {
   closedDeployDraft,
   deployDraftCall,

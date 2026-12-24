@@ -86,7 +86,10 @@ export let running = (): Version | null => here
 
 /** Stamp a request to a store with the version its caller runs. A version a
  * request already carried is never kept: only the kernel says it. */
-export let stamp = (headers: Headers, version = running()): void => {
+export let stamp = (
+  headers: Headers,
+  version: Version | null = running(),
+): void => {
   headers.delete(WORKER_VERSION)
   headers.delete(WORKER_VERSION_AT)
   headers.delete(WORKER_NAME)

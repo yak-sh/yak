@@ -17,7 +17,7 @@ import { ADA, ADA_OWNS, platform, seeded } from './serving-probe.ts'
 import { hosting } from './directory-rows-probe.ts'
 import type { Dispatch } from '@yaks/platform/door'
 import { vouched } from '@yaks/platform/caller'
-import { BEAT } from '@yaks/platform/running'
+import { BEAT } from '@yaks/directory/running'
 
 let SECOND = 'b0000000-0000-4000-8000-000000000002'
 let read = (door: ReturnType<typeof appStore>, line: string, who = ADA_OWNS) =>

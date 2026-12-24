@@ -52,7 +52,8 @@
     "lucide": "1.31.0",
     "@yaks/testing": "0.2.43",
     "react": "19.3.0",
-    "@yaks/platform": "0.2.43"
+    "@yaks/platform": "0.2.43",
+    "@yaks/directory": "0.2.43"
   },
   "peerDependencies": {
     "react": "^18.3.0 || ^19.0.0"

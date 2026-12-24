@@ -11,7 +11,7 @@ import {
   EPOCH,
   type ServingCopyDoor,
   STALL,
-} from '@yaks/platform/directory-copy'
+} from '@yaks/directory/directory-copy'
 import type { Env } from './env.ts'
 import { memoryBucket } from '@yaks/blob/memory'
 import { pageAt, SEEN } from '@yaks/platform/kept'

@@ -23,7 +23,7 @@ import {
 import { refuse } from '@yaks/tools/arguments'
 import type { Bundle } from '@yaks/graph'
 import type { Refusal } from '@yaks/api'
-import { overBudget } from '@yaks/platform/directory-pages'
+import { overBudget } from '@yaks/platform/paged-reads'
 
 // The `.in=` rider: which app a read is scoped to. It is the platform's word,
 // not the query grammar's, so it comes off the line before any store sees it —

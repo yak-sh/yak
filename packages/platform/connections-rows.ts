@@ -72,7 +72,7 @@ import { vaulted, vaultOf } from './vault.ts'
 import { MACHINE_LINK } from './machine-link.ts'
 import { drawn } from './theirs.ts'
 import { type Who } from './caller.ts'
-import type { Directory } from './directory.ts'
+import type { Directory } from './directory-client.ts'
 import { walkTo } from './platform-helpers.ts'
 import {
   BROKER,

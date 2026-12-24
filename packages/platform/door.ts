@@ -45,7 +45,7 @@ import {
   settled,
   stamp,
   type Version,
-} from '@yaks/platform/running'
+} from '@yaks/platform/worker-version'
 import { confirmedRefusal } from '@yaks/platform/query-line'
 import { borrows } from '@yaks/reach'
 import { type Refusal, refuse } from '@yaks/api'
@@ -60,7 +60,7 @@ import {
   placed,
   SENT,
   WAKE,
-} from '@yaks/platform/store-wake'
+} from '@yaks/platform/store-waking'
 import {
   opaque,
   retried,
@@ -89,7 +89,7 @@ export {
   STORES_AT,
   WAKE,
   WHOLE,
-} from '@yaks/platform/store-wake'
+} from '@yaks/platform/store-waking'
 
 // A store reports the statements it ran for this fetch, including any store
 // it asked in turn, how long it waited to start when this fetch woke it, and

@@ -24,11 +24,11 @@ import { plugins as meter } from '@yaks/platform/meter-graph'
 import { plugins as trials } from '@yaks/platform/plan-trial-graph'
 import { pageWhereabouts } from '@yaks/notify/whereabouts'
 import { plugins as signin } from '@yaks/platform/signin-graph'
-import { plugins as owning } from '@yaks/platform/directory-graph'
+import { plugins as owning } from '@yaks/directory/directory-graph'
 import { vaultOf } from '@yaks/platform/vault'
 import { bare } from '@yaks/platform/lent'
 import { ram } from '@yaks/ram'
-import { directoryComputed } from '@yaks/platform/directory-derived'
+import { directoryComputed } from '@yaks/directory/directory-derived'
 import { refusal } from '@yaks/api'
 import { status } from '@yaks/graph/errors'
 import { assertEquals } from '@std/assert'
@@ -40,7 +40,7 @@ import {
   fenceTurns,
   READS,
   type ServingCopyDoor,
-} from '@yaks/platform/directory-copy'
+} from '@yaks/directory/directory-copy'
 import type { Env, Vars } from './env.ts'
 import { vouchOf } from '@yaks/platform/app-authority'
 import {
@@ -56,7 +56,7 @@ import {
   checkedInline,
   EIDS_INLINE,
   filterReply,
-} from '@yaks/platform/directory-eid-filter'
+} from '@yaks/directory/directory-eid-filter'
 
 let vocab = platformVocab()
 

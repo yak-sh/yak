@@ -6,7 +6,7 @@ import {
   nobodys,
   refused as blocked,
   returnsOf,
-} from '@yaks/platform/erase'
+} from '@yaks/directory/erase'
 export {
   type Doomed,
   doomed,
@@ -24,7 +24,7 @@ export {
   ticket,
   ticketed,
   went,
-} from '@yaks/platform/erase'
+} from '@yaks/directory/erase'
 import { type Row as DirRow } from '@yaks/platform/directory-row'
 import { platformSpace, protectedSpace } from '@yaks/platform/names'
 import { declarationsPrefix, releasesPrefix } from '@yaks/platform/file-root'
@@ -74,7 +74,7 @@ import {
 import type { App, Space } from '@yaks/platform/directory-types'
 import * as dirPart from './directory.ts'
 import { drop } from '@yaks/cloudflare/app-scripts'
-import { deleteBindings } from '@yaks/platform/app-bindings'
+import { deleteBindings } from '@yaks/directory/app-bindings'
 import { reachable, release } from './domains.ts'
 import { dropZone } from './domain-zone.ts'
 import { domainMail, spaceMail } from './mail-domains.ts'

@@ -2,7 +2,7 @@ import type { Actor, Comp } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { flag, refuse } from '@yaks/tools/arguments'
 import { commandRef, refusalWords } from '@yaks/tools/errors'
-import type { Directory } from '@yaks/platform/directory'
+import type { Directory } from '@yaks/directory/directory'
 import type { App, Space } from '@yaks/platform/directory-types'
 import {
   judge,

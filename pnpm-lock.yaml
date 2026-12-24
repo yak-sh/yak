@@ -455,6 +455,9 @@ importers:
       '@yaks/copy':
         specifier: 0.2.43
         version: link:../copy
+      '@yaks/directory':
+        specifier: 0.2.43
+        version: link:../directory
       '@yaks/durable-object':
         specifier: 0.2.43
         version: link:../durable-object
@@ -1893,6 +1896,121 @@ importers:
         specifier: ^0.18.12
         version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
 
+  packages/directory:
+    dependencies:
+      '@yaks/api':
+        specifier: 0.2.43
+        version: link:../api
+      '@yaks/blob':
+        specifier: 0.2.43
+        version: link:../blob
+      '@yaks/cli':
+        specifier: 0.2.43
+        version: link:../cli
+      '@yaks/cloudflare':
+        specifier: 0.2.43
+        version: link:../cloudflare
+      '@yaks/connections':
+        specifier: 0.2.43
+        version: link:../connections
+      '@yaks/domains':
+        specifier: 0.2.43
+        version: link:../domains
+      '@yaks/durable-object':
+        specifier: 0.2.43
+        version: link:../durable-object
+      '@yaks/effects':
+        specifier: 0.2.43
+        version: link:../effects
+      '@yaks/fp':
+        specifier: 0.2.43
+        version: link:../fp
+      '@yaks/git':
+        specifier: 0.2.43
+        version: link:../git
+      '@yaks/graph':
+        specifier: 0.2.43
+        version: link:../graph
+      '@yaks/host':
+        specifier: 0.2.43
+        version: link:../host
+      '@yaks/id':
+        specifier: 0.2.43
+        version: link:../id
+      '@yaks/mail':
+        specifier: 0.2.43
+        version: link:../mail
+      '@yaks/match':
+        specifier: 0.2.43
+        version: link:../match
+      '@yaks/member':
+        specifier: 0.2.43
+        version: link:../member
+      '@yaks/memory':
+        specifier: 0.2.43
+        version: link:../memory
+      '@yaks/notify':
+        specifier: 0.2.43
+        version: link:../notify
+      '@yaks/persona':
+        specifier: 0.2.43
+        version: link:../persona
+      '@yaks/phone':
+        specifier: 0.2.43
+        version: link:../phone
+      '@yaks/platform':
+        specifier: 0.2.43
+        version: link:../platform
+      '@yaks/push':
+        specifier: 0.2.43
+        version: link:../push
+      '@yaks/query':
+        specifier: 0.2.43
+        version: link:../query
+      '@yaks/reach':
+        specifier: 0.2.43
+        version: link:../reach
+      '@yaks/render':
+        specifier: 0.2.43
+        version: link:../render
+      '@yaks/sql':
+        specifier: 0.2.43
+        version: link:../sql
+      '@yaks/text':
+        specifier: 0.2.43
+        version: link:../text
+      '@yaks/tools':
+        specifier: 0.2.43
+        version: link:../tools
+      '@yaks/ui':
+        specifier: 0.2.43
+        version: link:../ui
+      '@yaks/ux':
+        specifier: 0.2.43
+        version: link:../ux
+      '@yaks/vocab':
+        specifier: 0.2.43
+        version: link:../vocab
+      '@yaks/workerd':
+        specifier: 0.2.43
+        version: link:../workerd
+    devDependencies:
+      '@std/assert':
+        specifier: npm:@jsr/std__assert@^1.0.0
+        version: '@jsr/std__assert@1.0.19'
+      '@yaks/archetype':
+        specifier: 0.2.43
+        version: link:../archetype
+      '@yaks/ram':
+        specifier: 0.2.43
+        version: link:../ram
+      '@yaks/sqlite':
+        specifier: 0.2.43
+        version: link:../sqlite
+      '@yaks/testing':
+        specifier: 0.2.43
+        version: link:../testing
+
   packages/discord:
     dependencies:
       '@yaks/chat':
@@ -2780,6 +2898,9 @@ importers:
       '@yaks/dashboard':
         specifier: 0.2.43
         version: link:../dashboard
+      '@yaks/directory':
+        specifier: 0.2.43
+        version: link:../directory
       '@yaks/feedback':
         specifier: 0.2.43
         version: link:../feedback
@@ -2862,6 +2983,9 @@ importers:
       '@yaks/connections':
         specifier: 0.2.43
         version: link:../connections
+      '@yaks/directory':
+        specifier: 0.2.43
+        version: link:../directory
       '@yaks/durable-object':
         specifier: 0.2.43
         version: link:../durable-object
@@ -4685,6 +4809,9 @@ importers:
       '@yaks/dashboard':
         specifier: 0.2.43
         version: link:../dashboard
+      '@yaks/directory':
+        specifier: 0.2.43
+        version: link:../directory
       '@yaks/draft':
         specifier: 0.2.43
         version: link:../draft
@@ -5928,6 +6055,9 @@ importers:
       '@yaks/data-editor':
         specifier: 0.2.43
         version: link:../data-editor
+      '@yaks/directory':
+        specifier: 0.2.43
+        version: link:../directory
       '@yaks/durable-object':
         specifier: 0.2.43
         version: link:../durable-object
@@ -8470,6 +8600,9 @@ importers:
       '@yaks/design':
         specifier: 0.2.43
         version: link:../../packages/design
+      '@yaks/directory':
+        specifier: 0.2.43
+        version: link:../../packages/directory
       '@yaks/discord':
         specifier: 0.2.0
         version: link:../../packages/discord

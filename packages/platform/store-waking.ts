@@ -58,7 +58,7 @@ export let wakeStore = async (
   ns: Namespace,
   store: string,
   report: (error: unknown) => void,
-  now = Date.now(),
+  now: number = Date.now(),
   clock: Clock = system,
   { whole = false } = {},
 ): Promise<void> => {
@@ -141,7 +141,7 @@ export let wakeRecentStores = async (
   ns: Namespace,
   read: (query: Built) => Bundle[] | Promise<Bundle[]>,
   report: (error: unknown, store: string) => void,
-  now = Date.now(),
+  now: number = Date.now(),
   clock: Clock = system,
 ): Promise<void> => {
   let since = new Date(now - ACTIVE).toISOString()

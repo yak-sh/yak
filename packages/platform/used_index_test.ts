@@ -2,7 +2,7 @@ import { equal, ok, test } from '@yaks/testing'
 import { storage } from '@yaks/sqlite'
 import { seed, stepping } from '@yaks/sqlite/testing'
 import { loadVocab, pick } from '@yaks/vocab'
-import { useDoc } from './directory-vocab.ts'
+import { useDoc } from '../directory/directory-vocab.ts'
 
 let vocab = loadVocab([pick(useDoc, ['used']), {
   $defs: {

@@ -2,7 +2,7 @@ import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
 import { refuse, text } from '@yaks/tools/arguments'
 import { saying } from '@yaks/tools/value'
-import type { Directory } from '@yaks/platform/directory'
+import type { Directory } from '@yaks/directory/directory'
 import { pair } from './screen-pair.ts'
 
 /** What the host lends to pair a screen to this caller's account. */

@@ -11,7 +11,7 @@
 // reaches none of it.
 import { writes } from '@yaks/member'
 import { platformSpace } from '@yaks/platform/names'
-import type { Directory, Walk } from '@yaks/platform/directory'
+import type { Directory, Walk } from '@yaks/directory/directory'
 import type { Reach, Role, Space } from '@yaks/platform/directory-types'
 import { refuse } from '@yaks/tools/arguments'
 

@@ -92,7 +92,7 @@ import {
   PLATFORM_DARK_BACKGROUND,
 } from '@yaks/platform/woven'
 
-import { versionOf } from '@yaks/platform/running'
+import { versionOf } from '@yaks/directory/running'
 
 import { pageSheet, SKINS } from '@yaks/platform/skins'
 import { asset, links, preloads, styleHint } from './sheets.ts'

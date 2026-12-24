@@ -10,10 +10,10 @@ import {
   MEND_PATH,
   regionalOf,
   servingDirectory,
-} from '@yaks/platform/directory-copy'
+} from '@yaks/directory/directory-copy'
 import { pageLine, routePage } from '@yaks/platform/directory-route'
 import { doorOf, resending } from '@yaks/durable-object/door'
-import { KERNEL, placed } from '@yaks/platform/store-wake'
+import { KERNEL, placed } from '@yaks/directory/store-wake'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import {
   PAGE_ROUTE,

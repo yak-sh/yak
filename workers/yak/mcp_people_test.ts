@@ -24,7 +24,7 @@ import {
   vocabFile,
   when,
 } from './probe.ts'
-import { VERSION } from '@yaks/platform/running'
+import { VERSION } from '@yaks/directory/running'
 import { HELLO, minted } from './mcp-probe.ts'
 import type { Hit } from '@yaks/graph/hit'
 

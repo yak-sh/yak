@@ -47,7 +47,7 @@ import { type Directory, url } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { admin } from './tool.ts'
 import { caught } from '@yaks/workerd/defects'
-import { VERSION } from '@yaks/platform/running'
+import { VERSION } from '@yaks/directory/running'
 
 /** Where a thread is read in a browser: `link`. */
 export let SUPPORT = '/support'

@@ -2,7 +2,7 @@
 import type { Held } from './build-door.ts'
 import { type Directory, directory, fetch } from './directory.ts'
 import type { Reach, Role, Space } from '@yaks/platform/directory-types'
-import { copyOf } from '@yaks/platform/directory-copy'
+import { copyOf } from '@yaks/directory/directory-copy'
 import { bound, type Env } from './env.ts'
 import { narrowed } from './grants.ts'
 import { reachOf } from '@yaks/operator/operator-beyond'

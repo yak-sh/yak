@@ -1,7 +1,7 @@
 import { setImmediate } from 'node:timers'
 import { equal, test } from '@yaks/testing'
 import { fetch } from './directory.ts'
-import { EPOCH } from '@yaks/platform/directory-copy'
+import { EPOCH } from '@yaks/directory/directory-copy'
 
 test('parallel directory clients share a query trip, then read fresh', async () => {
   let calls: Request[] = [], answers: ((r: Response) => void)[] = []

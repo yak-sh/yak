@@ -17,7 +17,7 @@
 import { ask, said } from '@yaks/cloudflare/analytics'
 import { alarmKills } from '@yaks/cloudflare/alarm-logs'
 import { filter, telemetry } from '@yaks/cloudflare/observability'
-import { objectHosts, objectScript } from '@yaks/platform/object-hosts'
+import { objectHosts, objectScript } from '@yaks/directory/object-hosts'
 import { normalize } from '@yaks/tracker/report'
 import { defect, masked } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'

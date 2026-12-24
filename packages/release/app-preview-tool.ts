@@ -42,7 +42,7 @@ import type { Answer, AppWork } from './app-tools.ts'
 import type { Releasing } from './app-release.ts'
 import { blobPrefix } from '@yaks/platform/blob-prefix'
 import type { render as renders } from '@yaks/platform/browser-render'
-import type { Directory } from '@yaks/platform/directory'
+import type { Directory } from '@yaks/directory/directory'
 
 /** What a host lends the preview tool beside its drafts and releases. */
 export type Previews = {

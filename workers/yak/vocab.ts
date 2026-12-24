@@ -9,7 +9,7 @@ export {
   exceptionDoc,
   kernelDoc,
 } from '@yaks/platform/app-vocab'
-export { directoryDoc } from '@yaks/platform/directory-vocab'
+export { directoryDoc } from '@yaks/directory/directory-vocab'
 export type { StoreKind } from '@yaks/platform/store-words'
 
 export let {

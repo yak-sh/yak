@@ -13,7 +13,7 @@ import {
   REPL,
   WIRE,
 } from './facets/kernel-worker.ts'
-import { objectHosts } from '@yaks/platform/object-hosts'
+import { objectHosts } from '@yaks/directory/object-hosts'
 import { Store } from './graph.ts'
 import { Wire } from './stream.ts'
 import { Builder } from './build.ts'

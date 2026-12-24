@@ -25,7 +25,7 @@ export let byId: Paging<Row> = {
 }
 
 // The directory can relay a budget refusal from a rolling Store release.
-export let overBudget = (error: unknown) =>
+export let overBudget = (error: unknown): boolean =>
   /(?:^|: )Query page exceeds the Store read budget\./.test(
     error instanceof Error
       ? error.message

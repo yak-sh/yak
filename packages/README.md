@@ -46,6 +46,8 @@ grouped approximately by function, **not** by dependency order.
 
 ## Package index
 
+- **[@yaks/directory](./directory)** composes the directory store, reads and
+  writes space and app rows, and serves space and app management tools.
 - **[@yaks/release](./release)** manages app drafts, previews, releases and
   rollback.
 
@@ -726,11 +728,11 @@ grouped approximately by function, **not** by dependency order.
   apps it serves: `space`, `app`, `deploy`, `published`, `hostname`,
   `installed`, `plan`, `meter`, `signin` and `report`, and the names and rules
   the kernel and `yak admin` share: `./names`, `./cookie`, `./bots`, `./budget`
-  and `./mover`. It owns the directory read model and the directory and sign-in
-  graph facets. Membership of a space is [@yaks/member](./member)'s `member`,
-  and the access level on top of it is its `grant` — two separate facts, not one
-  enum. It reads uploaded documents into cited pages (`./document-*`) and a CSV
-  into rows (`./csv`).
+  and `./mover`. It owns shared row types and the sign-in graph facet.
+  Membership of a space is [@yaks/member](./member)'s `member`, and the access
+  level on top of it is its `grant` — two separate facts, not one enum. It reads
+  uploaded documents into cited pages (`./document-*`) and a CSV into rows
+  (`./csv`).
 - **[@yaks/esbuild](./esbuild)** — compiles a web app's TypeScript and npm
   imports at deploy: `plan` reads an app's files and says what must be compiled
   (the server source, each page's module scripts), or nothing, and `./compile`

@@ -1,4 +1,4 @@
-import { paused } from '@yaks/platform/app-birth'
+import { paused } from '@yaks/directory/app-birth'
 import { releaseHost } from './release-host.ts'
 import { draftHost } from './draft-files.ts'
 import { advancing, DRAFT, listTrees, MAIN, unmoved } from '@yaks/git'

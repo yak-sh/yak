@@ -11,7 +11,7 @@ import type { SpacePage } from '../pages.ts'
 import { platformVocab } from '../vocab.ts'
 import { once } from '@yaks/fp'
 import { app, appTile } from '@yaks/platform/app-tile'
-import { directory } from '@yaks/platform/directory-view'
+import { directory } from '@yaks/directory/directory-view'
 
 export let registry = define([app])
 let rows = define(directory)

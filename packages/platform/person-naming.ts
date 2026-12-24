@@ -25,11 +25,11 @@ export type PersonName = {
   person_name?: { source?: NameSource }
 }
 
-export let fallbackName = (email = '') =>
+export let fallbackName = (email: string = ''): string =>
   email.trim().toLowerCase().split('@')[0]
 
 /** A supplied display name, with the same length limit as Profile. */
-export let suppliedName = (value: unknown) => {
+export let suppliedName = (value: unknown): string | null => {
   let name = typeof value == 'string' ? value.trim() : ''
   return name && !name.includes('@') && !/[\r\n]/.test(name)
     ? name.slice(0, 60)
@@ -42,7 +42,10 @@ export let nameOf = (title: string | null | undefined, email: string): string =>
 
 /** A title someone supplied. An older title equal to the email's local part
  * was the sign-in fallback unless its source was recorded. */
-export let learnedName = (row: PersonName, email = row.email?.address) => {
+export let learnedName = (
+  row: PersonName,
+  email: string | undefined = row.email?.address,
+): string | null => {
   let title = suppliedName(row.doc?.title)
   let source = row.person_name?.source
   return source == 'fallback' || (!source && title == fallbackName(email))
@@ -56,7 +59,7 @@ export let personNamePatch = (
   row: PersonName,
   value: unknown,
   source: NameSource,
-  email = row.email?.address,
+  email: string | undefined = row.email?.address,
 ): { doc?: { title: string }; person_name?: { source: NameSource } } => {
   if (source == 'said' && value === null) {
     let title = fallbackName(email)
@@ -81,7 +84,16 @@ let personAt = async (dir: Dir, person: string) =>
   ))[0] as Bundle & PersonName | undefined
 
 /** Conditions for writing a name based on the current title and source. */
-export let nameVersion = (row: PersonName) => ({
+type NameVersion = {
+  doc: {
+    title: string | null
+  }
+  person_name: {
+    source: string | null
+  }
+}
+
+export let nameVersion = (row: PersonName): NameVersion => ({
   doc: { title: token(row.doc?.title ?? null) },
   person_name: { source: token(row.person_name?.source ?? null) },
 })
@@ -120,12 +132,17 @@ export let keepName = async (
 }
 
 /** Whether a legacy title just echoes the address. */
-export let unnamed = (title: string | undefined, email: string | undefined) =>
-  !learnedName({ doc: { title } }, email)
+export let unnamed = (
+  title: string | undefined,
+  email: string | undefined,
+): boolean => !learnedName({ doc: { title } }, email)
 
 /** What each turn knows of the person's name: the one they gave, else the
  * address they sign in with, which often says it. */
-export let nameItem = async (dir: Dir, person: string) => {
+export let nameItem = async (
+  dir: Dir,
+  person: string,
+): Promise<string | undefined> => {
   let row = await personAt(dir, person)
   if (!row) return
   let name = learnedName(row)

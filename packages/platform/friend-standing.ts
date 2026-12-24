@@ -5,7 +5,7 @@ import {
   type Stand,
   standings,
 } from './friend-relationship.ts'
-import type { Directory } from './directory.ts'
+import type { Directory } from './directory-client.ts'
 
 // Every friend side `person` is at either end of, and the people at their
 // ends, in one read, as `person` sees them (`seenSides`).

@@ -2,7 +2,7 @@ import type { Clock } from '@yaks/fp'
 import type { Env } from './env.ts'
 import { platform as inMemory } from './testing.ts'
 import { SECRET } from './serving-data-probe.ts'
-import type { ServingCopyDoor } from '@yaks/platform/directory-copy'
+import type { ServingCopyDoor } from '@yaks/directory/directory-copy'
 import {
   ServingCopy,
   type ServingCopyState,

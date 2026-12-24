@@ -1,4 +1,4 @@
-import type { Shared, Uptake } from '@yaks/platform/directory'
+import type { Shared, Uptake } from '@yaks/directory/directory'
 import { installedBy, ratedAs } from '@yaks/platform/uptake-words'
 
 /** What yaks.app says of something shared, wherever it is listed, to a
