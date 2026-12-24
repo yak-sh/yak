@@ -321,7 +321,7 @@ export let appConfig: Config = {
     { use: '@yaks/selling', facets: ['vocab'] },
     { use: 'yak/documents', facets: ['graph', 'effects'] },
     { use: 'yak/trash', words: [] },
-    { use: 'yak/meter', words: [] },
+    { use: '@yaks/billing', words: [] },
     { use: 'yak/models', with: {} },
     { use: 'yak/attribution', words: ['register_writes'] },
     // What the app holds, told to the directory (weigh-graph.ts), and

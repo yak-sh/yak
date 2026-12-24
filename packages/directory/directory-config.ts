@@ -231,7 +231,7 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
     },
     'yak/directory',
     'yak/trash',
-    'yak/meter',
+    { use: '@yaks/billing', with: { paidStatus: 'active' } },
     'yak/refusals',
     // Page views of yaks.app's own pages recorded for replay, one row a
     // view and a click (@yaks/replay), forgotten 90 days on by the daily
@@ -251,11 +251,6 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
     { use: 'yak/remake', facets: ['graph'] },
     { use: 'yak/toolkit', facets: ['graph'] },
     { use: 'yak/kills', facets: ['graph'] },
-    {
-      use: 'yak/plan-trial',
-      facets: ['graph'],
-      with: { paidStatus: 'active' },
-    },
     { use: 'yak/signin', facets: ['graph'] },
     ...behind,
   ]),

@@ -34,8 +34,14 @@ option: a directory, a ledger, a payment provider.
   `budgetLines`, the lines a person reads it in
 - `ceiling-line`: the line a connected agent hears when a space nears a ceiling,
   said once
-- `meter-graph`, `meter-vocab`, `plan-trial-graph`: the store plugins that keep
-  the meter and a trial
+
+## The plugin
+
+A config that names `@yaks/billing` takes its `./vocab` (what a space used and
+holds) and its `./graph`: a spend added to its space's month in the write's own
+transaction, refused where it is held past what is left, and the hourly meter
+and each held number's month asked of the host (`Lent.job`). The directory also
+gives `paidStatus`, which adds the sweeps of its trials.
 
 ## Spending
 

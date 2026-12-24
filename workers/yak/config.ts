@@ -43,7 +43,7 @@ export let gitConfig: Config = {
     { use: '@yaks/tools', facets: ['vocab'], words: ['exception'] },
     { use: 'yak/app', words: ['archetype', 'retired'] },
     { use: 'yak/trash', words: [] },
-    { use: 'yak/meter', words: [] },
+    { use: '@yaks/billing', words: [] },
     ...behind,
   ]),
 }

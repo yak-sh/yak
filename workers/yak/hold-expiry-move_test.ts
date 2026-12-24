@@ -6,7 +6,7 @@ import { graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
 import { kernelDoc } from '@yaks/kernel'
-import { docs } from '@yaks/billing/meter-vocab'
+import { docs } from '@yaks/billing/vocab'
 import { holdExpiryRule } from './hold-expiry-move.ts'
 
 let comp = (props: Record<string, { type: string }> = {}) => ({

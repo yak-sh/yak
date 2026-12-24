@@ -1,4 +1,4 @@
-// The yak/meter graph facet: a space's spends added to its month in the
+// The meter's plugin: a space's spends added to its month in the
 // write's own transaction, and the platform's hourly meter and each held
 // number's month asked of the host (./lent.ts `job`).
 import { after, each } from '@yaks/fp'
@@ -189,7 +189,7 @@ let attributed = (now: () => number) =>
   })
 
 export let plugins = (_host: unknown, { store }: Options): Plugin[] => [{
-  name: 'yak/meter',
+  name: '@yaks/billing/meter',
   admission: () => true,
   resources: {
     FreeBudget: ({ tx }) => {

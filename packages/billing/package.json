@@ -10,10 +10,10 @@
     "./ceiling-line": "./ceiling-line.ts",
     "./counted-spend": "./counted-spend.ts",
     "./domain-billing": "./domain-billing.ts",
+    "./graph": "./graph.ts",
     "./limit-notices": "./limit-notices.ts",
     "./meter": "./meter.ts",
     "./meter-graph": "./meter-graph.ts",
-    "./meter-vocab": "./meter-vocab.ts",
     "./metered": "./metered.ts",
     "./model-accounting": "./model-accounting.ts",
     "./model-spend": "./model-spend.ts",
@@ -29,7 +29,13 @@
     "./space-held": "./space-held.ts",
     "./standing": "./standing.ts",
     "./trial": "./trial.ts",
+    "./vocab": "./vocab.ts",
     "./vocab/use.vocab.json": "./vocab/use.vocab.json"
+  },
+  "runs": {
+    "./vocab": [
+      "browser"
+    ]
   },
   "license": "Apache-2.0",
   "description": "What a space on a hosting platform pays and uses: plans, trials, comps, the month's meter, budgets and where a space stands against them.",

@@ -74,6 +74,9 @@ To inspect an app's store, a space owner calls `store_inspect`.
   cancellation, with usage that names what the cache read and wrote.
 - **@yaks/archetype**: Identifies component-table sets by content hash, caches
   presence matches and transitions, and maintains each graph entity's archetype.
+- **@yaks/billing**: What a space on a hosting platform pays and uses: plans,
+  trials, comps, the month's meter, budgets and where a space stands against
+  them.
 - **@yaks/blob**: Stores text and binary content under SHA-256 addresses, with
   transparent graph text reads and writes, verified artifacts and HTTP
   responses.

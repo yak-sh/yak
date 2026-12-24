@@ -12,7 +12,7 @@ export let plugins = (
   _host: unknown,
   { store, paidStatus }: Options & { paidStatus: string },
 ): Plugin[] => [{
-  name: 'yak/plan-trial',
+  name: '@yaks/billing/plan-trial',
   admission: () => true,
   rules: [{
     name: 'plan_trial',

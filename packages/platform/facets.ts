@@ -22,10 +22,6 @@ export let facets: Record<string, Specifiers> = {
   'yak/domains': { vocab: '@yaks/domains/vocab' },
   'yak/signin': { graph: at('signin-graph') },
   'yak/trash': { vocab: at('trash-vocab'), graph: at('trash-graph') },
-  'yak/meter': {
-    vocab: '@yaks/billing/meter-vocab',
-    graph: '@yaks/billing/meter-graph',
-  },
   'yak/refusals': { vocab: at('refusals-vocab') },
   'yak/pages': { vocab: '@yaks/directory/pages-vocab' },
   'yak/outreach': { vocab: at('outreach-vocab') },
@@ -43,7 +39,6 @@ export let facets: Record<string, Specifiers> = {
   'yak/remake': { graph: '@yaks/directory/remake-graph' },
   'yak/toolkit': { graph: at('toolkit-graph') },
   'yak/kills': { graph: '@yaks/directory/kills-graph' },
-  'yak/plan-trial': { graph: '@yaks/billing/plan-trial-graph' },
   'yak/files': { routes: '@yaks/serving/files-routes' },
   'yak/worker': { routes: '@yaks/serving/worker-routes' },
   'yak/blob': { routes: at('blob-routes') },

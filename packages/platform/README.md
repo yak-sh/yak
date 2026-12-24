@@ -547,10 +547,9 @@ its callers use. Three documents only point at another package's words:
 `classificationDoc` (app-vocab.ts) and the providers in models-vocab.ts are
 @yaks/archetype's and @yaks/model's words kept off the wire.
 
-- `app-vocab`, `trash-vocab`, `meter-vocab`, `models-vocab`,
-  `attribution-vocab`, `refusals-vocab`: the `docs` of the `yak/app`,
-  `yak/trash`, `yak/meter`, `yak/models`, `yak/attribution` and `yak/refusals`
-  plugins' vocab facets
+- `app-vocab`, `trash-vocab`, `models-vocab`, `attribution-vocab`,
+  `refusals-vocab`: the `docs` of the `yak/app`, `yak/trash`, `yak/models`,
+  `yak/attribution` and `yak/refusals` plugins' vocab facets
 - `directory-row`, `directory-space`, `directory-decisions`: the directory's
   read model, space projection, and seat and landing decisions. `inside(tx)`
   uses the write's transaction and stays synchronous with synchronous storage.
@@ -650,10 +649,6 @@ its callers use. Three documents only point at another package's words:
   as `friends`
 - `escape`: `esc(s)`: text escaped for HTML and quoted attributes, on server and
   browser
-- `meter-graph`: the `yak/meter` graph facet: a spend added to its space's month
-  in the write's own transaction, refused where it is held past what is left,
-  and the hourly meter and each held number's month asked of the host
-  (`Lent.job`)
 - `pdf-metadata`: `pdfMetadata` reads a PDF's author and dates from its bytes,
   and `rasterMetadata` asks them of the `RASTER` binding.
 - `app-authority`: `Vouch` and `vouchOf`, who the kernel vouches a request for;
