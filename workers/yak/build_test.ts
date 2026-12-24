@@ -10,7 +10,11 @@ import { requestAsk } from '@yaks/platform/support-contract'
 import { updatesFound, updatesRead } from '@yaks/platform/updates-read'
 import { operatorInspect } from '@yaks/platform/operator-inspect'
 import { confirmedOf, contactConfirm } from '@yaks/platform/operator-consent'
-import { operatorReading, readingOf } from '@yaks/platform/operator-reading'
+import {
+  operatorReading,
+  type Reading,
+  readingOf,
+} from '@yaks/platform/operator-reading'
 import { foundOf, operatorSearch } from '@yaks/platform/operator-search'
 import { operatorJoin } from '@yaks/platform/operator-join'
 import { operatorSend } from '@yaks/platform/operator-send'
@@ -338,19 +342,19 @@ let holding = (o: { env: Env }, held: number) => {
   }
 }
 
-let asking =
-  (o: Awaited<ReturnType<typeof seeded>>, said: string[] = []) =>
-  async (path: string) => {
-    let r = await o.object.fetch(
-      new Request(`https://builder/operator/${path}`, {
-        method: 'POST',
-        headers: { 'x-space-eid': o.space.eid, 'x-yak-person': ADA },
-        body: '{}',
-      }),
-    )
-    await r.body?.cancel()
-    said.push(path)
-  }
+// A page's read of its conversation, as the store's /query is asked it.
+let pageRead = (
+  space: string,
+  headers: Record<string, string> = {},
+  asked: Partial<Reading> = {},
+) =>
+  new Request('https://builder/api/query', {
+    method: 'POST',
+    headers: { 'x-space-eid': space, 'x-yak-person': ADA, ...headers },
+    body: JSON.stringify({
+      q: operatorReading({ ...asked, space, page: true }),
+    }),
+  })
 
 test('a cold Builder reads Updates with the seat it was given and no directory round trip', async () => {
   let o = await seeded([], {
@@ -394,7 +398,7 @@ test('a new incarnation makes its store while a seat read is under way', async (
   let exec = sql.exec.bind(sql)
   sql.exec = (...args) => (ran++, exec(...args))
   let seat = holding(o, 0)
-  let read = asking(o)('conversation')
+  let read = o.object.fetch(pageRead(o.space.eid)).then((r) => r.text())
   await until(() => seat.asked())
   let held = ran
   seat.go()
@@ -421,7 +425,7 @@ let armed = async (o: { ctx: ReturnType<typeof state> }) =>
 
 test('an alarm from before the Builder was named clears itself when its space is trashed', async () => {
   let o = await seeded()
-  await (await posted(o, '/operator/conversation')).text()
+  await (await o.object.fetch(pageRead(o.space.eid))).text()
   await trashSpace(o.env, dirOf(o.env), o.space, o.held)
   await o.ctx.storage.setAlarm(Date.now())
   await o.object.alarm()
@@ -431,7 +435,7 @@ test('an alarm from before the Builder was named clears itself when its space is
 
 test('wakes that arrive together still take up owed work', async () => {
   let o = await seeded()
-  await (await posted(o, '/operator/conversation')).text()
+  await (await o.object.fetch(pageRead(o.space.eid))).text()
   await Promise.all(o.ctx.pending)
   let woke = await Promise.all([posted(o, WAKE), posted(o, WAKE)])
   assertEquals([woke.map((r) => r.status), await armed(o)], [[204, 204], true])
@@ -439,7 +443,7 @@ test('wakes that arrive together still take up owed work', async () => {
 
 test('a wake starts nothing the Operator of a trashed space owes', async () => {
   let o = await seeded()
-  await (await posted(o, '/operator/conversation')).text()
+  await (await o.object.fetch(pageRead(o.space.eid))).text()
   await Promise.all(o.ctx.pending)
   await trashSpace(o.env, dirOf(o.env), o.space, o.held)
   await o.ctx.storage.deleteAlarm()
@@ -519,7 +523,7 @@ test('an alarm sees an erased space in the serving copy while the directory is p
 // work under way fails with is a reset, which the instance reports none of.
 test('a wiped Builder drops its alarm and restarts, and the next incarnation finds nothing', async () => {
   let o = await seeded()
-  await (await posted(o, '/operator/conversation')).text()
+  await (await o.object.fetch(pageRead(o.space.eid))).text()
   await Promise.all(o.ctx.pending)
   let failed: boolean[] = [], abort = o.ctx.abort
   o.ctx.abort = (why?: string) => {
@@ -576,12 +580,12 @@ test('a preparation leaves storage untouched and a wake takes up owed work after
   let prepared = await posted(o, WARM)
   assertEquals(prepared.status, 204)
   assertEquals(tables(sql), beforeWarm)
-  let read = await posted(o, '/operator/conversation')
+  let read = await o.object.fetch(pageRead(o.space.eid))
   await read.text()
   await Promise.all(o.ctx.pending)
   let before = await armed(o)
   let woke = await posted(o, WAKE)
-  let after = await posted(o, '/operator/conversation')
+  let after = await o.object.fetch(pageRead(o.space.eid))
   await after.text()
   assertEquals(
     [read.headers.has(OWED), before, woke.status, await armed(o)],
@@ -596,7 +600,7 @@ let names = () => running().map((r) => r.name)
 
 test('a focused tab names the work its say starts until that work ends', async () => {
   let o = await seeded()
-  await (await posted(o, '/operator/conversation')).text()
+  await (await o.object.fetch(pageRead(o.space.eid))).text()
   let ws = new Pair()[1]
   ws.serializeAttachment({ read: { person: ADA } })
   o.ctx.acceptWebSocket(ws)
@@ -660,21 +664,14 @@ test('opening a large conversation history leaves its recent messages readable',
   })))
   let read = (args: { from?: number } = {}) =>
     o.object.fetch(
-      new Request(
-        'https://builder/operator/conversation',
-        {
-          method: 'POST',
-          headers: { 'x-space-eid': o.space.eid, 'x-yak-person': ADA },
-          body: JSON.stringify({ open, ...args }),
-        },
-      ),
+      pageRead(o.space.eid, {}, { open, ...args }),
     )
   let history = await read({ from: 0 })
   assertEquals(history.status, 400)
   assertStringIncludes((await history.json()).message, 'too large to read')
   let recent = await read()
   assertEquals(recent.status, 200)
-  let { html } = await recent.json()
+  let html = readingOf(await recent.json())?.html ?? ''
   assertStringIncludes(html, 'Recent message 40')
   assert(!html.includes('Long earlier message'))
 })
@@ -682,7 +679,7 @@ test('opening a large conversation history leaves its recent messages readable',
 test('a wake beside an answer still under way leaves the work to the wake behind that answer', async () => {
   let o = await seeded()
   let seat = holding(o, 0)
-  let read = posted(o, '/operator/conversation')
+  let read = o.object.fetch(pageRead(o.space.eid))
   await until(() => seat.asked())
   await (await posted(o, WAKE)).body?.cancel()
   let beside = await armed(o)
@@ -704,14 +701,7 @@ test('the door wakes a space’s object behind an answer that says it owes work'
   let answer = await within(
     {},
     {},
-    () =>
-      builderOf(o.env, o.space.eid)(() =>
-        new Request('https://builder/operator/conversation', {
-          method: 'POST',
-          headers: { 'x-space-eid': o.space.eid, 'x-yak-person': ADA },
-          body: '{}',
-        })
-      ),
+    () => builderOf(o.env, o.space.eid)(() => pageRead(o.space.eid)),
     undefined,
     { retain: (work) => behind.push(work) },
   )
@@ -747,7 +737,7 @@ test('speculative wakes share a space window, and owed work still gets its wake'
       for (let n = 0; n < 20; n++) woken(env, one)
       woken(env, two)
       let answer = await builderOf(env, one)(() =>
-        new Request('https://builder/operator/conversation')
+        new Request('https://builder/api/query')
       )
       await answer.body?.cancel()
     },
@@ -795,7 +785,7 @@ test('a cold send confirms its request before the caller wakes the Operator', as
 test('a new incarnation answers a chat page writing nothing first', async () => {
   let o = await seeded()
   o.env.CF_VERSION_METADATA = { id: 'v1', timestamp: '2026-11-07T00:00:00Z' }
-  await asking(o)('conversation')
+  await o.object.fetch(pageRead(o.space.eid)).then((r) => r.text())
   while (o.ctx.pending.size) await Promise.all(o.ctx.pending)
   let wrote: string[] = []
   let { sql } = o.ctx.storage
@@ -806,11 +796,7 @@ test('a new incarnation answers a chat page writing nothing first', async () => 
   }
   let again = new Builder(o.ctx, o.env)
   let answer = await again.fetch(
-    new Request('https://builder/operator/conversation', {
-      method: 'POST',
-      headers: { 'x-space-eid': o.space.eid, 'x-yak-person': ADA },
-      body: '{}',
-    }),
+    pageRead(o.space.eid),
   )
   await answer.text()
   assertEquals(wrote, [])
@@ -821,15 +807,7 @@ test('an object takes the space and seat the kernel read, and reads them itself 
   let seat = holding(o, Infinity)
   let ask = async (headers: Record<string, string>) => {
     let r = await o.object.fetch(
-      new Request('https://builder/operator/conversation', {
-        method: 'POST',
-        headers: {
-          'x-space-eid': o.space.eid,
-          'x-yak-person': ADA,
-          ...headers,
-        },
-        body: '{}',
-      }),
+      pageRead(o.space.eid, headers),
     )
     await r.body?.cancel()
     return [r.status, seat.reads()]

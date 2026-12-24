@@ -2277,7 +2277,7 @@ let chatParts = async (
   let listed = await lists.drawn()
   let news = talked.updates ?? { waiting: 0, needs: 0 }
   // Their one conversation, as the store names it: what an empty `open` asks
-  // for (operator-host.ts `/operator/conversation`).
+  // for (operator-host.ts `conversationRead`).
   let root = talked.root
   // The person's one conversation is at the space's address, and its own
   // address sends them there, as links to it from before still do.

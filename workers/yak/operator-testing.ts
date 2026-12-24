@@ -45,6 +45,7 @@ import { operating, type Operator, type Options } from './operator.ts'
 import { chat, ended } from './operator-conversations.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import {
+  conversationRead,
   historyIn,
   inspectIn,
   operatorFrames,
@@ -281,29 +282,23 @@ export let asking = (
 /** How the store's door reads a conversation for `held`, asked by `req`, as
  * the Builder has it read one (build.ts). */
 export let conversing = (
-  operator: Parameters<typeof operatorRequest>[0],
+  operator: Parameters<typeof conversationRead>[0],
   held: Held,
   req: Request,
 ): NonNullable<Asker['conversation']> =>
-async ({ space: _, page, everyone, ...asked }) =>
-  (await operatorRequest(
-    operator,
-    held,
-    '/operator/conversation',
-    {
-      ...asked,
-      at: managePath('operator', seatOf(req.headers)!.space.slug),
-      ...page
-        ? {
-          everyone: everyone && req.headers.get(KEPT) == '1',
-          updateCounts: true,
-        }
-        : asked.line
-        ? {}
-        : { data: true },
-    },
-    () => undefined,
-  ))!
+({ space: _, page, everyone, ...asked }) =>
+  conversationRead(operator, held, {
+    ...asked,
+    at: managePath('operator', seatOf(req.headers)!.space.slug),
+    ...page
+      ? {
+        everyone: everyone && req.headers.get(KEPT) == '1',
+        updateCounts: true,
+      }
+      : asked.line
+      ? {}
+      : { data: true },
+  })
 
 /** The Operator's HTTP and page-frame handlers over a private RAM graph, or
  * over `store`, for what a RAM graph lacks (ranked text search). */

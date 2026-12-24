@@ -6,8 +6,8 @@ import { parseHTML } from 'linkedom'
 import { operatorMemory, sentRows, talking } from './operator-testing.ts'
 import {
   conversationOf,
+  conversationRead,
   operatorFrames,
-  operatorRequest,
 } from './operator-host.ts'
 import type { Operator } from './operator.ts'
 import type { Lines, OpenedFold } from '@yaks/platform/operator-draw'
@@ -150,15 +150,13 @@ await store.g.apply([{
 }], { trusted: true })
 let refresh = take()
 let updated = await read()
-let denied = await operatorRequest(
+let denied = await conversationRead(
   { store, named } as unknown as Operator,
   { person: other, space, role: 'owner' },
-  '/operator/conversation',
   { open: root },
-  () => undefined,
 )
 
-let deniedBody = JSON.stringify(await denied!.json())
+let deniedBody = JSON.stringify(await denied.json())
 let documentOf = (html: string) => parseHTML(html).document
 let foldOf = (html: string) =>
   documentOf(html).querySelector(`#row-${notice} details`)!
@@ -212,16 +210,14 @@ let remote: Paint = (path, input) =>
     throw new Error('Builder must not draw the conversation')
   })
 let readThroughRenderer = async (args: Record<string, unknown>) => {
-  let answer = await operatorRequest(
+  let answer = await conversationRead(
     { store, named } as unknown as Operator,
     { person, space, role: 'owner' },
-    '/operator/conversation',
     { open: root, at: '/operator', ...args },
-    () => undefined,
     false,
     remote,
   )
-  return await answer!.json()
+  return await answer.json()
 }
 
 test('a current renderer serves the page, one opened transcript, and native Lines', async () => {

@@ -3,6 +3,7 @@
 // two spaces that may not be deleted at all — then what the act takes with it
 // outside the graph over SQLite and Builder fixtures (T-34371). The whole act,
 // through the kernel, is erase_kernel_test.ts's.
+import { operatorReading } from '@yaks/platform/operator-reading'
 import { asked } from '../../packages/durable-object/testing.ts'
 import { col, select, table } from '@yaks/sql'
 import { cleanup, test } from '@yaks/testing'
@@ -554,10 +555,12 @@ test('a deleted space takes its conversation and its workbench', async () => {
   // The space's Operator, read and holding a row, and a workbench woken
   // under the same key.
   let read = await builder(space.eid).fetch(
-    new Request('https://builder/operator/conversation', {
+    new Request('https://builder/api/query', {
       method: 'POST',
       headers: { 'x-space-eid': space.eid, 'x-yak-person': ADA },
-      body: '{}',
+      body: JSON.stringify({
+        q: operatorReading({ space: space.eid, page: true }),
+      }),
     }),
   )
   await read.body?.cancel()

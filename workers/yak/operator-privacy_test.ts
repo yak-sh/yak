@@ -21,7 +21,11 @@ import {
   talking,
 } from './operator-testing.ts'
 import { attachmentAt } from '@yaks/platform/operator-attachments'
-import { operatorFrames, operatorRequest } from './operator-host.ts'
+import {
+  conversationRead,
+  operatorFrames,
+  operatorRequest,
+} from './operator-host.ts'
 import { seenBy } from '@yaks/platform/operator-access'
 import { chatPage, operatorAnswer } from './operator-page.ts'
 import { fixesOf, operatorFixes } from '@yaks/platform/dashboard'
@@ -126,12 +130,8 @@ let door = async (
     args,
     () => undefined,
   ))!
-let read = async (
-  person: string,
-  path: string,
-  args: Record<string, unknown> = {},
-) => {
-  let response = await door(person, path, args)
+let read = async (person: string, args: Record<string, unknown> = {}) => {
+  let response = await conversationRead(operator, who(person), args)
   return { status: response.status, body: await response.json() }
 }
 
@@ -170,15 +170,15 @@ for (
   let [name, open] of Object.entries({ root, helper, task, request, pending })
 ) {
   test(`only the recorded owner opens a ${name} conversation`, async () => {
-    let own = await read(ada, 'conversation', { open })
+    let own = await read(ada, { open })
     assertEquals(own.status, 200)
     assertStringIncludes(JSON.stringify(own.body), secret)
-    assertEquals((await read(bea, 'conversation', { open })).status, 404)
-    let missing = await read(bea, 'conversation', { open: unknown })
+    assertEquals((await read(bea, { open })).status, 404)
+    let missing = await read(bea, { open: unknown })
     assertEquals(missing.status, 404)
-    assertEquals(await read(bea, 'conversation', { open }), missing)
+    assertEquals(await read(bea, { open }), missing)
     assertEquals(
-      await read(bea, 'conversation', { open, everyone: true }),
+      await read(bea, { open, everyone: true }),
       missing,
     )
   })
@@ -186,23 +186,20 @@ for (
 
 test('a repair request stays with the Operator even when the member owns the session', async () => {
   for (let open of [repair, olderRepair]) {
-    assertEquals((await read(ada, 'conversation', { open })).status, 404)
+    assertEquals((await read(ada, { open })).status, 404)
     assertEquals((await chatPage(env, at, who(ada), open)).status, 404)
   }
 })
 
 test('a derived conversation id does not override its stored owner or space', async () => {
   assertEquals(
-    (await read(bea, 'conversation', { open: rootOf(space, bea) })).status,
+    (await read(bea, { open: rootOf(space, bea) })).status,
     404,
   )
-  let response = await operatorRequest(
-    operator,
-    { ...who(ada), space: unknown },
-    '/operator/conversation',
-    { open: root },
-    () => undefined,
-  )
+  let response = await conversationRead(operator, {
+    ...who(ada),
+    space: unknown,
+  }, { open: root })
   assertEquals(response!.status, 404)
 })
 
@@ -344,7 +341,7 @@ let draft = (
 })
 test('a message cannot spend a draft in another person’s conversation', async () => {
   assertEquals(
-    (await read(bea, 'receive', {
+    (await door(bea, 'receive', {
       say: 'hello',
       request: { channel: 'chat' },
       draft: [draft(ada, root)],

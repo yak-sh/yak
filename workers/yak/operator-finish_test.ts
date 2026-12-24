@@ -11,7 +11,7 @@ import { platform } from './directory-probe.ts'
 import { directoryOf } from './directory.ts'
 import { chatted, operatorMemory } from './operator-testing.ts'
 import { operating } from './operator.ts'
-import { operatorRequest } from './operator-host.ts'
+import { conversationRead } from './operator-host.ts'
 import { within } from '@yaks/workerd/defects'
 
 type Event = Record<string, unknown>
@@ -156,7 +156,7 @@ let ask = async (say: string) => {
   )
   // The conversation as its page reads it again.
   let drawn = async () => {
-    let res = await operatorRequest(
+    let res = await conversationRead(
       operator,
       {
         person: owner,
@@ -164,11 +164,9 @@ let ask = async (say: string) => {
         role: 'owner',
         administrative: true,
       } as never,
-      '/operator/conversation',
       { open: out.session, everyone: true },
-      () => undefined,
     )
-    let body = await res!.json()
+    let body = await res.json()
     return String(body.html ?? JSON.stringify(body))
   }
   return { ...out, drawn, reports: JSON.stringify(reports.slice(from)) }

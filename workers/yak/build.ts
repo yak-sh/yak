@@ -783,10 +783,7 @@ export class Builder extends Durable {
     let path = new URL(request.url).pathname
     let { CONTENT_APP, KEPT } = await import('./build-door.ts')
     let contentApp = request.headers.get(CONTENT_APP) ?? undefined
-    let inContentPanel = API.test(path) || [
-      '/operator/receive',
-      '/operator/conversation',
-    ].includes(path)
+    let inContentPanel = API.test(path) || path == '/operator/receive'
     if (
       contentApp ? !inContentPanel : !writes(role) && !(role == 'viewer' &&
         await (await import('./operator-api.ts')).viewing(request))
@@ -805,7 +802,7 @@ export class Builder extends Durable {
       ...askedBy(request.headers, person),
     }
     let conversation = async (args: Record<string, unknown>) => {
-      let [{ operatorRequest }, { paintWith }] = await Promise.all([
+      let [{ conversationRead }, { paintWith }] = await Promise.all([
         import('./operator-host.ts'),
         import('@yaks/platform/operator-render'),
       ])
@@ -816,20 +813,19 @@ export class Builder extends Durable {
         // It runs to its answer whoever leaves, holding its allowance until
         // then: a read freed when its caller left went on drawing beside the
         // resend that replaced it.
-        return await this.#drawing(key, () =>
-          this.#reads(async () => {
-            let answer = await operatorRequest(
-              read,
-              held,
-              '/operator/conversation',
-              args,
-              () => this.#arming,
-              threadChat(this.#env.OPERATOR_THREAD_SPACES, spaceId),
-              paintWith(this.#env.ASSETS),
-            )
-            if (!answer) throw new Error('No conversation response')
-            return answer
-          }, { admission: 'page' }), request.signal)
+        return await this.#drawing(
+          key,
+          () =>
+            this.#reads(() =>
+              conversationRead(
+                read,
+                held,
+                args,
+                threadChat(this.#env.OPERATOR_THREAD_SPACES, spaceId),
+                paintWith(this.#env.ASSETS),
+              ), { admission: 'page' }),
+          request.signal,
+        )
       } catch (e) {
         if (!(e instanceof QueryPage)) throw e
         return no(
@@ -1054,7 +1050,6 @@ export class Builder extends Durable {
       )
     }
     let args = await request.json() as Record<string, unknown>
-    if (path == '/operator/conversation') return await conversation(args)
     let { operatorRequest } = await import('./operator-host.ts')
     let operate = () =>
       operatorRequest(

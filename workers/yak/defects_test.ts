@@ -517,7 +517,7 @@ test('a kill for the limits is one fault per script and path it killed', async (
         ),
       },
     )
-  kill('yak-builder', 'POST', 'https://builder/operator/conversation')
+  kill('yak-builder', 'POST', 'https://builder/operator/receive')
   kill('yak-store', 'GET', 'http://store/query?q=.session')
   kill('yak-store', 'GET', 'http://store/query?q=.coloring_runtime')
   kill(
@@ -533,7 +533,7 @@ test('a kill for the limits is one fault per script and path it killed', async (
       (row.error as { fault?: string }).fault
     ),
     [
-      `${words} in yak-builder POST /operator/conversation`,
+      `${words} in yak-builder POST /operator/receive`,
       // The second listing keys the same, so its window holds it as a repeat.
       `${words} in yak-store GET /query`,
       `${words} in yak-store POST /recover/#`,

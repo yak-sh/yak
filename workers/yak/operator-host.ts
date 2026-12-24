@@ -3007,6 +3007,126 @@ export let caughtUp = async (store: Store): Promise<void> => {
   await escalationsMoved(store)
 }
 
+let noConversation = () => {
+  let summary = 'That conversation is missing.'
+  let detail = 'Call operator_read with no task to list your recent ' +
+    'tasks and conversations in this space, and pass one of their ids. ' +
+    'A conversation started in another space is read there.'
+  return Response.json(
+    { message: `${summary}\n${detail}`, summary, detail },
+    {
+      status: 404,
+    },
+  )
+}
+
+/** The conversation `args.open` names, or with none named the person's own,
+ * which `root` names either way, begun or not; with `updates`, the person's
+ * Updates beside it. */
+export let conversationRead = async (
+  operator: Pick<Operator, 'store' | 'named'>,
+  held: Held,
+  args: Record<string, unknown>,
+  threaded = false,
+  paint: Paint = paintHere,
+): Promise<Response> => {
+  let { person, space: spaceId } = held
+  let { store } = operator
+  await caughtUp(store)
+  // The platform's admin, inspecting: every person's conversations, each
+  // called by whose it is.
+  let everyone = args.everyone === true && held.administrative
+    ? operator.named
+    : undefined
+  let root = held.contentApp
+    ? contentThread(spaceId, held.contentApp, person)
+    : await rootAt(store, spaceId, person)
+  let open = held.contentApp ? root : String(args.open || root)
+  let activity = args.activity === true && person
+    ? import('@yaks/platform/operator-activity').then((
+      { operatorActivity },
+    ) =>
+      operatorActivity(
+        seenBy(store, { person, member: writes(held.role) }),
+        person,
+      )
+    ).catch((error) => {
+      caught(error, { request: 'operator activity', space: spaceId })
+      return undefined
+    })
+    : undefined
+  // What came from the conversation opened is read once it is open.
+  let news = async (chat?: string) => {
+    if (args.updates !== true) return {}
+    if (args.updateCounts === true) {
+      return {
+        updates: await updateCounts(store, person, spaceId, root, chat),
+      }
+    }
+    let read = await updatesOf(store, person, spaceId)
+    return {
+      updates: chat ? await openedIn(store, person, read, chat) : read,
+    }
+  }
+  if (!everyone && !await inChat(store, open, held)) {
+    return args.open ? noConversation() : Response.json({
+      ...EMPTY_CONVERSATION,
+      html: '',
+      lines: null,
+      root,
+      ...await news(),
+      activity: await activity,
+    })
+  }
+  let sequence = (n: unknown) =>
+    typeof n == 'number' && Number.isFinite(n) ? n : undefined
+  let { picture, ...read } = await conversationPicture(
+    store,
+    String(args.at ?? ''),
+    open,
+    {
+      named: operator.named,
+      everyone,
+      called: held.called,
+      opens: typeof args.opens == 'string' ? args.opens : undefined,
+      from: sequence(args.from),
+      before: sequence(args.before),
+      mentions: typeof args.mentions == 'string' ? args.mentions : undefined,
+      take: typeof args.take == 'number' && args.take > 0
+        ? args.take
+        : undefined,
+      wanted: typeof args.line == 'string'
+        ? {
+          line: args.line,
+          ...typeof args.chat == 'string' ? { chat: args.chat } : {},
+        }
+        : args.lines
+        ? true
+        : undefined,
+      root,
+      threaded: root == open || threaded && !!everyone,
+      app: typeof args.app == 'string' && root == open ? args.app : undefined,
+    },
+  )
+  let found = picture && await folded(store, picture, operator.named, paint)
+  let input = found && { ...found, data: args.data === true }
+  let drawn = input &&
+    await paint('conversation', input, () => conversationDrawing(input))
+  // One line as data, for a page opening a fold of it.
+  if (typeof args.line == 'string') {
+    return Response.json({ lines: drawn?.lines ?? null })
+  }
+  return Response.json({
+    root,
+    html: '',
+    ...read,
+    ...drawn,
+    ...args.lines ? { lines: drawn?.lines ?? null } : {},
+    ...await news(read.task || undefined),
+    activity: await activity,
+  })
+}
+
 /** A person's request of the Operator, answered from its store; only `stop`
  * asks the Operator itself, which its object makes for what it runs
  * (build.ts `#work`). */
@@ -3017,29 +3137,10 @@ export let operatorRequest = async (
   args: Record<string, unknown>,
   armed: () => Promise<void> | undefined,
   threaded = false,
-  paint: Paint = paintHere,
 ): Promise<Response | null> => {
-  let { person, space: spaceId } = held
+  let { person } = held
   let { store } = operator
   await caughtUp(store)
-  let access = held
-  let missing = () => {
-    let summary = 'That conversation is missing.'
-    let detail = 'Call operator_read with no task to list your recent ' +
-      'tasks and conversations in this space, and pass one of their ids. ' +
-      'A conversation started in another space is read there.'
-    return Response.json(
-      { message: `${summary}\n${detail}`, summary, detail },
-      {
-        status: 404,
-      },
-    )
-  }
-  // The platform's admin, inspecting: every person's conversations, each
-  // called by whose it is.
-  let everyone = args.everyone === true && access.administrative
-    ? operator.named
-    : undefined
   // Words a channel's door takes in itself go to the Operator (build.ts
   // `#operate`, operator-channels.ts `heardAt`).
   if (
@@ -3049,7 +3150,7 @@ export let operatorRequest = async (
     ))
   ) {
     let taken = await intake(store, held, args as Sent, armed, threaded)
-    if (!taken) return missing()
+    if (!taken) return noConversation()
     let { fresh, ...answer } = taken
     return Response.json(answer, { status: fresh ? 202 : 200 })
   }
@@ -3074,98 +3175,6 @@ export let operatorRequest = async (
         status: 409,
       })
     }
-  }
-  // The conversation open, or with none named the person's own, which
-  // `root` names either way, begun or not. With `updates`, the person's
-  // Updates beside it: a chat page's two reads in one request.
-  if (path == '/operator/conversation') {
-    let root = held.contentApp
-      ? contentThread(spaceId, held.contentApp, person)
-      : await rootAt(store, spaceId, person)
-    let open = held.contentApp ? root : String(args.open || root)
-    let activity = args.activity === true && person
-      ? import('@yaks/platform/operator-activity').then((
-        { operatorActivity },
-      ) =>
-        operatorActivity(
-          seenBy(store, { person, member: writes(held.role) }),
-          person,
-        )
-      ).catch((error) => {
-        caught(error, { request: 'operator activity', space: spaceId })
-        return undefined
-      })
-      : undefined
-    // What came from the conversation opened is read once it is open.
-    let news = async (chat?: string) => {
-      if (args.updates !== true) return {}
-      if (args.updateCounts === true) {
-        return {
-          updates: await updateCounts(store, person, spaceId, root, chat),
-        }
-      }
-      let read = await updatesOf(store, person, spaceId)
-      return {
-        updates: chat ? await openedIn(store, person, read, chat) : read,
-      }
-    }
-    if (!everyone && !await inChat(store, open, held)) {
-      return args.open ? missing() : Response.json({
-        ...EMPTY_CONVERSATION,
-        html: '',
-        lines: null,
-        root,
-        ...await news(),
-        activity: await activity,
-      })
-    }
-    let sequence = (n: unknown) =>
-      typeof n == 'number' && Number.isFinite(n) ? n : undefined
-    let { picture, ...read } = await conversationPicture(
-      store,
-      String(args.at ?? ''),
-      open,
-      {
-        named: operator.named,
-        everyone,
-        called: held.called,
-        opens: typeof args.opens == 'string' ? args.opens : undefined,
-        from: sequence(args.from),
-        before: sequence(args.before),
-        mentions: typeof args.mentions == 'string' ? args.mentions : undefined,
-        take: typeof args.take == 'number' && args.take > 0
-          ? args.take
-          : undefined,
-        wanted: typeof args.line == 'string'
-          ? {
-            line: args.line,
-            ...typeof args.chat == 'string' ? { chat: args.chat } : {},
-          }
-          : args.lines
-          ? true
-          : undefined,
-        root,
-        threaded: root == open || threaded && !!everyone,
-        app: typeof args.app == 'string' && root == open ? args.app : undefined,
-      },
-    )
-    let found = picture && await folded(store, picture, operator.named, paint)
-    let input = found && { ...found, data: args.data === true }
-    let drawn = input &&
-      await paint('conversation', input, () => conversationDrawing(input))
-    // One line as data, for a page opening a fold of it.
-    if (typeof args.line == 'string') {
-      return Response.json({ lines: drawn?.lines ?? null })
-    }
-    return Response.json({
-      root,
-      html: '',
-      ...read,
-      ...drawn,
-      ...args.lines ? { lines: drawn?.lines ?? null } : {},
-      ...await news(read.task || undefined),
-      activity: await activity,
-    })
   }
   return null
 }
