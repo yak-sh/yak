@@ -475,6 +475,17 @@ packages/admin/README.md).
 
 Workers Builds logs take a user-owned token; every account-owned one gets 403 or 12006. The 1Password item "cloudflare user read-only" (vault Yak Shaving LLC, field credential) is one; it is the owner's key and stays on the box. An agent on the box reads a build's log with `yak admin builds <uuid>` (packages/admin `./built`), which sends the key of the box's `cloudflare-build-logs` connection through @yaks/cloudflare `./builds`, the reader the Worker's failed-build consumer uses. Listing a script's builds is `/accounts/<id>/builds/workers/<script tag>/builds` (yak's tag is f1694d3fa03d42dabe44ba70137c678a). The Worker's `BUILD_LOG_TOKEN` is a separate user token he made, scoped to Workers CI Read on the yaks account (it sees no scripts or zones), kept in 1Password as "Cloudflare build logs" and set on yak with `wrangler secret put`.
 
+## Limiting a connection to some calls
+
+A key can open more of its service than a job needs, and a service's other calls
+can hand out another credential. Its owner limits it as they give it, `yak auth
+<name> --key --calls '["GET https://api.example.com/zones/{zone}"]'`, and
+`connection_mint` takes `calls` for the credential it mints. `call`, `request`
+and the egress refuse every other method and path. The vault keeps the list, so
+no graph write widens it; the connection's `limited{calls}` is a copy to read.
+Query and body are not checked, so this does not narrow a GraphQL service
+(packages/connections/README.md, "Limits").
+
 ## Minting a Cloudflare token
 
 `connection_mint` mints from a connection that wears `minting`, and keeps the
