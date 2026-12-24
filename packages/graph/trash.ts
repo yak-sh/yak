@@ -3,7 +3,7 @@
 // rows a death cascade detaches or releases.
 import { after, each } from '@yaks/fp'
 import { durableOf, syncOf, type Vocab } from '@yaks/vocab'
-import { type Bundle, comps, dead } from './bundle.ts'
+import { type Bundle, type Comp, comps, dead } from './bundle.ts'
 import { mint } from './mint.ts'
 import type { Storage, Tx } from './storage.ts'
 import { Refused } from './errors.ts'
@@ -76,7 +76,11 @@ export let restoreFields = async (
 
 /** Wrap a storage transaction so every data removal keeps its before-image,
  * but a `book` or `discard`: a writer's own bookkeeping changes and leaves
- * with no copy kept.
+ * with no copy kept. Removing an entity keeps all of it. Clearing a property
+ * or removing a component keeps the components it took from, marked
+ * `$partial`: the rest of the row still stands. Each is kept as it stood when
+ * the transaction first took from it, so `keep` may be handed an entity
+ * again, and its later copy replaces the earlier one of the same `id`.
  * Generated or computed properties are never manufactured into saved rows. */
 export let preserving = <T extends Tx>(
   tx: T,
@@ -84,66 +88,102 @@ export let preserving = <T extends Tx>(
   keep: (id: string, at: string, bundles: Bundle[]) => void | Promise<void>,
 ): T => {
   let id: string, at: string
-  let held = new Set<string>()
+  let held = new Map<string, Bundle>()
   // A component this process alone holds, and not for good (a page's UI
   // state, what it generated), goes with the process: there is nothing to
   // recover it into, and keeping it would grow without end.
   let passing = (c: string): boolean =>
     !!vocab.comp(c) && syncOf(vocab, c) == 'none' &&
     durableOf(vocab, c) != 'forever'
-  let erased = (before: Bundle, patch: Bundle): boolean =>
-    comps(patch).some(([c, value]) => {
-      let old = before[c]
-      return old != null && !passing(c) &&
-        (value == null ||
-          Object.entries(value).some(([p, v]) =>
-            v === null && (old as Record<string, unknown>)[p] != null
-          ))
-    })
-  let retain = (eids: string[], patches?: Bundle[]) => {
-    let wanted = [...new Set(eids)].filter((eid) => !held.has(eid))
-    if (!wanted.length) return
-    return after(tx.get(wanted), (rows) => {
-      let saved = rows.filter((b) =>
-        !dead(b) && comps(b).length &&
-        (!patches ||
-          patches.some((p) => p.entity.eid == b.entity.eid && erased(b, p)))
-      ).map((b) => ({
-        entity: b.entity,
-        ...Object.fromEntries(
-          comps(b).filter(([c]) => !vocab.comp(c)?.computed && !passing(c))
-            .map(([c, row]) => [
-              c,
-              Object.fromEntries(
-                Object.entries(row ?? {})
-                  .filter(([p]) => !vocab.prop(c, p)?.computed),
-              ),
-            ]),
+  let clears = (value: Comp | null): boolean =>
+    value == null || Object.values(value).some((v) => v === null)
+  let took = (old: Comp | null | undefined, value: Comp | null): boolean =>
+    old != null &&
+    (value == null ||
+      Object.entries(value).some(([p, v]) => v === null && old[p] != null))
+  // The stored values of a row's components, or of those named.
+  let stored = (b: Bundle, names?: string[]) =>
+    Object.fromEntries(
+      comps(b).filter(([c]) =>
+        !vocab.comp(c)?.computed && !passing(c) &&
+        (!names || names.includes(c))
+      ).map(([c, row]) => [
+        c,
+        Object.fromEntries(
+          Object.entries(row ?? {})
+            .filter(([p]) => !vocab.prop(c, p)?.computed),
         ),
-      }))
-      for (let b of saved) held.add(b.entity.eid)
-      if (!saved.length) return
-      id ??= mint()
-      at ??= new Date().toISOString()
-      return keep(id, at, saved)
+      ]),
+    )
+  let first = (eid: string) => {
+    let had = held.get(eid)
+    return had ? Object.fromEntries(comps(had)) : {}
+  }
+  let put = (saved: Bundle[]) => {
+    if (!saved.length) return
+    for (let b of saved) held.set(b.entity.eid, b)
+    id ??= mint()
+    at ??= new Date().toISOString()
+    return keep(id, at, saved)
+  }
+  let whole = (eids: string[]) => {
+    let wanted = [...new Set(eids)].filter((eid) => {
+      let had = held.get(eid)
+      return !had || had.$partial
     })
+    if (!wanted.length) return
+    return after(tx.get(wanted), (rows) =>
+      put(
+        rows.filter((b) =>
+          !dead(b) && (comps(b).length || held.has(b.entity.eid))
+        ).map((b) => ({
+          entity: b.entity,
+          ...stored(b),
+          ...first(b.entity.eid),
+        })),
+      ))
+  }
+  let parts = (patches: Bundle[]) => {
+    let asked = new Map<string, [string, Comp | null][]>()
+    for (let b of patches) {
+      let had = held.get(b.entity.eid)
+      if (had && !had.$partial) continue
+      let some = comps(b).filter(([c, value]) =>
+        clears(value) && vocab.comp(c) && !had?.[c]
+      )
+      if (!some.length) continue
+      asked.set(b.entity.eid, [...asked.get(b.entity.eid) ?? [], ...some])
+    }
+    if (!asked.size) return
+    let names = [...new Set([...asked.values()].flat().map(([c]) => c))]
+    return after(
+      tx.get([...asked.keys()], names),
+      (rows) =>
+        put(rows.flatMap((b): Bundle[] => {
+          if (dead(b)) return []
+          let taken = stored(
+            b,
+            (asked.get(b.entity.eid) ?? []).filter(([c, value]) =>
+              took(b[c] as Comp | undefined, value)
+            ).map(([c]) => c),
+          )
+          return Object.keys(taken).length
+            ? [{
+              entity: b.entity,
+              $partial: true,
+              ...first(b.entity.eid),
+              ...taken,
+            }]
+            : []
+        })),
+    )
   }
   return {
     ...tx,
     patch: (bundles: Bundle[]) =>
-      after(
-        retain(
-          bundles.filter((b) =>
-            comps(b).some(([, c]) =>
-              c == null || Object.values(c).some((v) => v === null)
-            )
-          ).map((b) => b.entity.eid),
-          bundles,
-        ),
-        () => tx.patch(bundles),
-      ),
+      after(parts(bundles), () => tx.patch(bundles)),
     remove: (entities) =>
-      after(retain(entities.map((e) => e.eid)), () => tx.remove(entities)),
+      after(whole(entities.map((e) => e.eid)), () => tx.remove(entities)),
     book: tx.book ?? tx.patch,
     discard: tx.discard ?? tx.remove,
   } as T
@@ -163,7 +203,10 @@ export let restoring = async (
   let sources = new Map<string, { id: string; bundle: Bundle }>()
   for (let saved of entries) {
     for (let b of saved.bundles) {
-      if (!sources.has(b.entity.eid)) {
+      // What an entity's removal kept is all of it; a partial copy fills in
+      // only where nothing else was given.
+      let had = sources.get(b.entity.eid)?.bundle
+      if (!had || had.$partial && !b.$partial) {
         sources.set(b.entity.eid, { id: saved.id, bundle: b })
       }
     }
@@ -180,7 +223,8 @@ export let restoring = async (
       .map((b) => [b.entity.eid, b]),
   )
   let patches = bundles.flatMap((saved): Bundle[] => {
-    let source = sources.get(saved.entity.eid)?.id
+    let from = sources.get(saved.entity.eid)
+    let source = from?.id
     // A plugin may allocate a new generated identity (a renamed alias key).
     // Its system metadata belongs to the new row, while retained rows keep
     // their verified original metadata.
@@ -202,6 +246,13 @@ export let restoring = async (
 
     let now = current.get(saved.entity.eid)
     if (!now || dead(now)) {
+      // Part of a row cannot stand in for one deleted since.
+      if (from?.bundle.$partial) {
+        opts.notice?.(
+          `${saved.entity.eid} was deleted since; restore its deletion instead.`,
+        )
+        return []
+      }
       return [{
         ...saved,
         ...source ? { $restore: source } : {},

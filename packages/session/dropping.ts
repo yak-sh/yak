@@ -18,6 +18,7 @@ import {
 import { ASK, CALL, ENTRY, OUTPUT } from './native.ts'
 import { answered } from './pruning.ts'
 import { kinded, seqOf, sourceOf } from './state.ts'
+import { speaking } from './who.ts'
 
 // What a session that drops may leave out is among its own lines of these
 // kinds (./pruning.ts `answered`).
@@ -65,11 +66,12 @@ export let drop = async (
     : []
   let gone = [...new Set([...marked, ...past].map((b) => b.entity.eid))]
   if (gone.length) {
+    let $actor = await speaking(g, { entity: { eid: session } })
     await g.apply(
       gone.map((eid) => ({
         entity: { eid },
         archived: {},
-        $actor: { via: session },
+        $actor,
       })),
       { trusted: true },
     )

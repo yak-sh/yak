@@ -129,6 +129,30 @@ test('a finished call drops with every answer to it, by the id it carries or any
   )
 })
 
+test('dropping and leaving out a line are signed by the persona the session wears', async () => {
+  let g = world()
+  let persona = identityEid('fixture', ['persona'])
+  await g.apply([
+    { entity: { eid: persona }, doc: { title: 'Shep' } },
+    { entity: { eid: 's' }, session: { persona } },
+    { entity: { eid: 'other' }, session: {} },
+    ...lines,
+  ])
+  let by = async () => {
+    let [row] = await g.get(['shot'], ['updated'])
+    let { by, via } = row.updated as { by?: string; via?: string }
+    return { by, via }
+  }
+  await dropTool(g).run({ ids: ['c1'] }, {
+    session: 's',
+    call: { entity: { eid: 'running' } },
+    entries: await transcript(g, 's'),
+  })
+  equal(await by(), { by: persona, via: 's' })
+  await drop(g, 's', undefined)
+  equal(await by(), { by: persona, via: 's' })
+})
+
 test('words, replies, running calls, lines summarized and lines of another session stay, and say why', async () => {
   let { marked, said } = await dropping([
     'c1',

@@ -154,6 +154,24 @@ test('clearing a body saves the address it held', async () => {
   equal((await rewritten.db.trash!(['p']))[0].bundles[0].post, { body: long })
 })
 
+let both = fixture()
+await both.g.apply([{
+  entity: { eid: 'p' },
+  post: { title: 'Kept', body: long },
+}])
+await both.db.tx((tx) => {
+  tx.patch([{ entity: { eid: 'p' }, post: { body: null } }])
+  tx.remove([{ eid: 'p' }])
+})
+test('a body cleared before its entity is deleted in one transaction is saved whole', async () => {
+  let entries = await both.db.trash!(['p'])
+  equal(entries.length, 1)
+  equal(entries[0].bundles, [{
+    entity: entries[0].bundles[0].entity,
+    post: { title: 'Kept', body: long },
+  }])
+})
+
 let lost = fixture()
 await lost.g.apply([{ entity: { eid: 'p' }, post: { body: long } }])
 await lost.g.apply([{ entity: { eid: 'p' }, $delete: true }])

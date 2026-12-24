@@ -295,7 +295,7 @@
         "done": "Looked through deleted records",
         "icon": "look"
       },
-      "description": "Read recoverable graph deletions, grouped by deletion id and time, with their saved bundles. It deletes nothing: graph_apply deletes. Omit ids to list the trash; ids selects groups containing those entities, named by eid, human id (M-12) or handle. id reads one group; after continues after the last group id returned. Returned bundles are saved snapshots, not live entities. graph_restore restores a deletion. Permanent purging requires the person's confirmation page.",
+      "description": "Read recoverable graph deletions, grouped by deletion id and time, with their saved bundles. It deletes nothing: graph_apply deletes. Omit ids to list the trash; ids selects groups containing those entities, named by eid, human id (M-12) or handle. id reads one group; after continues after the last group id returned. Returned bundles are saved snapshots, not live entities; one marked $partial holds only the components a write took values from. graph_restore restores a deletion. Permanent purging requires the person's confirmation page.",
       "input": {
         "ids": {
           "type": "array",

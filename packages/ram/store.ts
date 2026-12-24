@@ -1169,7 +1169,12 @@ export let ram = (vocab: Vocab, base: RamOpts = {}): Store => {
           trash.set(id, {
             id,
             at,
-            bundles: [...before?.bundles ?? [], ...bundles],
+            bundles: [
+              ...(before?.bundles ?? []).filter((b) =>
+                !bundles.some((n) => n.entity.eid == b.entity.eid)
+              ),
+              ...bundles,
+            ],
           })
         }))
         return (isPromise(out) ? out.then(done, undo) : done(out)) as typeof out

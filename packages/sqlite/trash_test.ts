@@ -94,6 +94,65 @@ await graphTests(async ({ store, test }) => {
     equal(entry.bundles[0].note, { title: 'Original', bytes })
   })
 
+  let two = loadVocab({
+    $defs: {
+      note: { component: true, properties: { title: { type: 'string' } } },
+      claim: { component: true, properties: { by: { type: 'string' } } },
+    },
+  })
+  let claims = await store(two, { number: false })
+  let claimed = graph({ storage: claims, vocab: two })
+  await claimed.apply(['ask', 'both', 'later', 'gone'].map((eid) => ({
+    entity: { eid },
+    note: { title: 'Long' },
+    claim: { by: 'me' },
+  })))
+  let release = (eid: string) => ({ entity: { eid }, claim: { by: null } })
+  let copy = async (eid: string) => {
+    let [entry] = await claims.trash!([eid])
+    let { entity: _, ...rest } = entry.bundles[0]
+    return rest
+  }
+  test(`a cleared property keeps its component, not the row, and restores`, async () => {
+    await claimed.apply([release('ask')])
+    equal(await copy('ask'), { $partial: true, claim: { by: 'me' } })
+    let [entry] = await claims.trash!(['ask'])
+    await restoreTrash(claimed, entry)
+    let [back] = await claimed.get(['ask'])
+    equal([back.note, back.claim], [{ title: 'Long' }, { by: 'me' }])
+  })
+  test(`a row cleared then deleted in one transaction is kept whole, as it first stood`, async () => {
+    await claims.tx((tx) =>
+      after(
+        tx.patch([release('both')]),
+        () =>
+          after(
+            tx.patch([{ entity: { eid: 'both' }, note: null }]),
+            () => tx.remove([{ eid: 'both' }]),
+          ),
+      )
+    )
+    equal((await claims.trash!(['both'])).length, 1)
+    equal(await copy('both'), { note: { title: 'Long' }, claim: { by: 'me' } })
+  })
+  test(`a partial copy never brings back a row deleted since`, async () => {
+    await claimed.apply([release('later')])
+    let [entry] = await claims.trash!(['later'])
+    await claimed.apply([{ entity: { eid: 'later' }, $delete: true }])
+    let notices: string[] = []
+    await restoreTrash(claimed, entry, { notice: (n) => notices.push(n) })
+    equal((await claimed.get(['later']))[0].tombstone, {})
+    equal(notices.length, 1)
+  })
+  test(`a deletion restored beside an earlier partial copy returns the whole row`, async () => {
+    await claimed.apply([release('gone')])
+    let [part] = await claims.trash!(['gone'])
+    await claimed.apply([{ entity: { eid: 'gone' }, $delete: true }])
+    let whole = (await claims.trash!(['gone'])).find((t) => t.id != part.id)!
+    await restoreTrash(claimed, [part, whole])
+    equal((await claimed.get(['gone']))[0].note, { title: 'Long' })
+  })
+
   let rolled = await make(), dry = graph({ storage: rolled, vocab })
   await dry.apply([{ entity: { eid: 'kept' }, note: { title: 'Keep' } }])
   test(`a rolled-back deletion creates no trash`, async () => {

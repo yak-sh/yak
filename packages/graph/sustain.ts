@@ -193,9 +193,12 @@ export let sustaining = (
   }
 
   let revive = (eid: Eid, st: State, held: Tx): Maybe<Bundle[]> =>
-    after(storage.trash?.([eid], { limit: 1 }) ?? [], ([entry]) => {
-      if (!entry?.bundles.some((b) => b.entity.eid == eid)) return []
-      let saved = returning(vocab, entry.bundles, eid)
+    after(storage.trash?.([eid]) ?? [], (entries) => {
+      // Only what a deletion saved is a whole row to bring back.
+      let deleted = entries.map((t) => t.bundles.filter((b) => !b.$partial))
+        .find((rows) => rows.some((b) => b.entity.eid == eid))
+      if (!deleted) return []
+      let saved = returning(vocab, deleted, eid)
       let props = vocab.deaths('cascade')
       let near = uniq(
         saved.flatMap((b) => [b.entity.eid, ...targets(b, props)]),

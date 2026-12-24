@@ -143,6 +143,33 @@ await graphTests(async ({ test, store }) => {
     entity: { eid: id.cat },
     $delete: true,
   }])
+  // A clear in the same millisecond as the deletion can sort before it.
+  let base = await store(vocab)
+  let tied = await seeded({
+    storage: {
+      ...base,
+      trash: async (eids, page) =>
+        [
+          {
+            id: 'clear',
+            at: '9999-01-01T00:00:00.000Z',
+            bundles: [{
+              entity: { eid: id.elm },
+              $partial: true,
+              home: { street: 'Part' },
+            }],
+          },
+          ...await base.trash!(eids, page),
+        ].slice(0, page?.limit ?? 20),
+    },
+  })
+  await tied.apply([lives(id.ann, id.oak)])
+  test('a deleted home comes back from its deletion, never a partial copy', async () => {
+    await tied.apply([lives(id.ann, id.elm)])
+    let [home] = await tied.get([id.elm])
+    equal(home.home, { street: '12 Elm St', town: id.town })
+  })
+
   test('what else it was about being gone, a note stays gone', async () => {
     await half.apply([lives(id.ann, id.elm)])
     equal(await there(half, id.n1), true)

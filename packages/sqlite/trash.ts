@@ -148,8 +148,9 @@ let addressed = (body: Expr, { path, comp, prop, text }: Pooled): Expr => {
   )
 }
 
-/** Save each row once per destructive transaction. A text the store keeps
- * under an address (`pool`) is saved as that address. */
+/** Save each row once per destructive transaction: a fuller copy of one it
+ * already saved replaces that. A text the store keeps under an address
+ * (`pool`) is saved as that address. */
 export let retainSql = (
   id: string,
   at: string,
@@ -158,7 +159,7 @@ export let retainSql = (
 ): Insert[] =>
   !bundles.length ? [] : [{
     t: 'insert',
-    or: 'ignore',
+    or: 'replace',
     into: TRASH,
     cols: ['batch', 'entity', 'at', 'body'],
     q: select({

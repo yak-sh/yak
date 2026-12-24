@@ -61,6 +61,41 @@ await graphTests(async ({ test, store }) => {
     equal(saved[0].entity.archetype, 'stored-shape')
   })
 
+  // A partial copy leaves out what the scope asks about.
+  let standing = await store(vocab)
+  await standing.tx((tx) =>
+    tx.patch([row('open', 'alice'), row('shut', 'bob')])
+  )
+  let partial = graph({
+    vocab,
+    storage: {
+      ...standing,
+      trash: () => [{
+        id: 'clear',
+        at: '2026-11-18T00:00:00.000Z',
+        bundles: ['open', 'shut', 'erased'].map((eid) => ({
+          entity: { eid },
+          $partial: true,
+          private: {},
+        })),
+      }],
+    },
+    plugins: [{
+      name: 'not-bobs',
+      scope: () => ({
+        entity: and(or(absent('note.by'), eq('note.by', 'alice'))),
+      }),
+    }],
+  })
+  test('a partial copy is judged by the row that stands, and hidden without one', async () => {
+    let [entry] = await readTrash(partial)
+    equal(entry.bundles, [{
+      entity: { eid: 'open' },
+      $partial: true,
+      private: {},
+    }])
+  })
+
   test('an explicit empty trash selection reads nothing', async () => {
     equal(await readTrash(g, []), [])
   })

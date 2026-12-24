@@ -91,6 +91,9 @@ export type Bundle =
     $prune?: boolean
     /** restore verified server-owned values from this retained transaction */
     $restore?: string
+    /** a saved copy holding only the components a write took values from,
+     * whose entity stood on without them (./trash.ts) */
+    $partial?: boolean
     /** a per-property precondition that must still hold */
     $was?: Was
     /** who is writing this entity: an entity whose bundles name nobody is

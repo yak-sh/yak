@@ -11,6 +11,7 @@ import { and, eq, fields, list, or } from '@yaks/query'
 import { type Tool, type ToolContext, ToolError } from './react.ts'
 import { checkpointOf, report, summarized } from './pruning.ts'
 import { seqOf } from './state.ts'
+import { speaking } from './who.ts'
 
 // The call a line answers, where it answers one.
 let callOf = (b: Bundle): string | undefined => {
@@ -126,11 +127,12 @@ export let dropTool = (g: Graph): Tool => ({
     if (!gone.length) {
       throw new ToolError('drop', 'nothing dropped: ' + kept.join(', '))
     }
+    let $actor = await speaking(g, { entity: { eid: session } })
     await g.apply(
       ids(gone).map((eid) => ({
         entity: { eid },
         droppable: {},
-        $actor: { via: session },
+        $actor,
       })),
       { trusted: true },
     )

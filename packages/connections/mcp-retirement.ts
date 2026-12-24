@@ -138,7 +138,7 @@ export let orphans = (
           together(
             missing.map(({ id }) =>
               after(
-                graph.storage.trash?.([id], { limit: 1 }) ?? [],
+                graph.storage.trash?.([id]) ?? [],
                 (entries) =>
                   entries.some((entry) =>
                     entry.bundles.some((b) =>

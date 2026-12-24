@@ -19,8 +19,20 @@ let screened = async (
   entry: Trash,
   opts: ReadOpts,
 ): Promise<Bundle[]> => {
+  // A partial copy says nothing of the components its write left alone, so it
+  // is judged as the row standing now with the saved values in place. Where
+  // that row is gone, a scope over entities shows nothing of it.
+  let parts = opts.visibility
+    ? entry.bundles.filter((b) => b.$partial).map((b) => b.entity.eid)
+    : []
+  let live = new Map(
+    (parts.length ? await graph.storage.get(parts) : [])
+      .filter((b) => !dead(b)).map((b) => [b.entity.eid, b]),
+  )
+  let judged = (b: Bundle): Bundle =>
+    b.$partial ? { ...live.get(b.entity.eid), ...b } : b
   let held = new Map<Eid, Bundle | undefined>(
-    entry.bundles.map((b) => [b.entity.eid, b]),
+    entry.bundles.map((b) => [b.entity.eid, judged(b)]),
   )
   let source: Index = {
     get list(): Bundle[] {
@@ -51,10 +63,12 @@ let screened = async (
     .map(([name, q]) => [name, allows(q)] as const)
   let out: Bundle[] = []
   for (let b of entry.bundles) {
-    if (!await seen(b)) continue
+    if (entity && b.$partial && !live.has(b.entity.eid)) continue
+    let whole = judged(b)
+    if (!await seen(whole)) continue
     let row: Bundle = { ...b, entity: { ...b.entity } }
     for (let [name, sees] of aspects) {
-      if (row[name] == null || await sees(b)) continue
+      if (row[name] == null || await sees(whole)) continue
       delete row[name]
       delete row.entity.archetype
     }
@@ -130,7 +144,8 @@ export let readDeletions = async (
   while (wanted.size && graph.storage.trash) {
     let entries = await graph.storage.trash([...wanted], { limit: 100, after })
     for (let entry of entries) {
-      let here = ids(entry.bundles).filter((eid) => wanted.delete(eid))
+      let here = ids(entry.bundles.filter((b) => !b.$partial))
+        .filter((eid) => wanted.delete(eid))
       if (!here.length) continue
       let may: Set<Eid>
       try {

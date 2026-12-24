@@ -8,6 +8,7 @@ import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { type Tool, type ToolContext, ToolError } from './react.ts'
 import { checkpointOf, summarized } from './pruning.ts'
 import { kindOf, ordered, seqOf, textOf } from './state.ts'
+import { speaking } from './who.ts'
 
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
@@ -120,12 +121,13 @@ export let summarizeTool = (g: Graph): Tool => ({
         'nothing to summarize there: those lines are gone, already summarized or still running',
       )
     }
+    let $actor = await speaking(g, { entity: { eid: session } })
     await g.apply(
       lines.map((b) => ({
         entity: { eid: b.entity.eid },
         droppable: {},
         summarized: { call: call.entity.eid },
-        $actor: { via: session },
+        $actor,
       })),
       { trusted: true },
     )
