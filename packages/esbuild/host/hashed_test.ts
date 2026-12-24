@@ -118,6 +118,7 @@ export default config + seed`,
         links: {},
       }),
     origin: 'https://platform.test',
+    published: () => Promise.resolve(new Set(['style.css'])),
   }
   let read = (path: string) => Promise.resolve(sources[path] ?? null)
   let release = async (previous?: Hashed) => {
@@ -201,6 +202,7 @@ test('a copy of a release takes its packages as that release compiled them', asy
       })
     },
     origin: 'https://platform.test',
+    published: () => Promise.resolve(new Set<string>()),
   }
   let files = Object.fromEntries(
     await Promise.all(
@@ -252,6 +254,7 @@ test('a release that locked two versions of React is made again at one', async (
       }
     },
     origin: 'https://platform.test',
+    published: () => Promise.resolve(new Set<string>()),
   }
   let make = async (dependencies: Record<string, string>) => {
     let sources: Record<string, string> = {
@@ -349,6 +352,7 @@ export default () => import('./late.js').then(() => style + secret)`,
         links: { 'a.js': ['./b.js'], 'b.js': ['./c.js'], 'c.js': [] },
       }),
     origin: 'https://platform.test',
+    published: () => Promise.resolve(new Set(['style.css'])),
   }
   let source = (path: string) => (read.push(path), sources[path])
   let release = async (previous?: Hashed, server?: string) => {
@@ -418,6 +422,7 @@ test('an edit to a worker renames the script that starts it, and compiles only t
     catalog: () => Promise.resolve({}),
     pack: () => Promise.reject(new Error('no packages')),
     origin: 'https://platform.test',
+    published: () => Promise.resolve(new Set<string>()),
   }
   let release = async (previous?: Hashed) => {
     compiled.length = 0

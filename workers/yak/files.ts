@@ -56,7 +56,7 @@ import {
 } from '@yaks/workerd/defects'
 import type { Env, Fetcher } from './env.ts'
 import { drawn } from '@yaks/platform/raster'
-import * as shared from '@yaks/platform/package-files'
+import * as shared from '@yaks/esbuild/package-files'
 import { inFlight } from '@yaks/workerd/shared'
 import { system } from '@yaks/fp'
 import {
@@ -604,7 +604,7 @@ export let fetch = (req: Request, env: Env): Promise<Response> =>
 let fileFetch = (req: Request, env: Env, c: Clock): Promise<Response> => {
   let url = new URL(req.url)
   if (url.pathname.startsWith('/' + shared.PREFIX)) {
-    return shared.fetch(req, env)
+    return shared.fetch(req, r2RawObjects(env.BLOBS))
   }
   if (url.pathname.startsWith('/blob/')) return blob(req, env, url.pathname)
   if (url.pathname.startsWith('/kept/')) return kept(req, env, url.pathname)

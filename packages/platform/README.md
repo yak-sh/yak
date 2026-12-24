@@ -558,20 +558,6 @@ its callers use. Three documents only point at another package's words:
 - `lenses`: the lens versions a hosted page speaks, its app's own and the
   session's (`ownSpeaks`, `latestSpeaks`), and the header a store is told them
   in (`spoken`); the lenses themselves are @yaks/lens's and @yaks/session/lens's
-- `hashed`: a release's scripts as modules of their own, whichever host makes
-  it: `hashedModules(modules, files, read, previous)`, each script compiled
-  alone and each package version once, and what its pages' import map names
-  (`Hashed`), with each module worker its scripts start linked
-  (`Hashed.linking`, @yaks/esbuild/link), `serverModules`, a server source's
-  modules for a Worker's upload, `hashedAssets`, the same as a page's map reads
-  it, and `ownAddress`, what a script's address with no `?v=` loads;
-  `packFor(modules, roots, assets)` packs a page's modules, its own and the
-  package modules its map names, after its release is live (@yaks/esbuild/pack),
-  kept under `packKey` and read with `keptPack` (`./packs`, with `pagePacks`, a
-  host's memory of them), which the page loads in place of its modules once kept
-  (./asset-url `withPack`); `Modules` is how a host compiles and keeps them
-  (yaks.app's compiler Worker and bucket, `./app-compiler` `compiling`; this
-  machine's sucrase, native esbuild and a folder, `./released` `modulesOf`)
 - `outreach`, `outreach-trial`: what every space's Operator would email its
   people between visits, tried with sending off: `stageOf`, `prefix`, `brief`,
   `asked`, `letters` (pure), and `write` and `collect`, which send a trial's
@@ -669,17 +655,6 @@ the runtime's bindings and compiled WebAssembly.
 - `./outbound`: `outbounds(host)` makes an app's calls to outside services over
   the directory and connections its host lends: the two ways in (a Worker's own
   fetch, a page's `./api/fetch`) and the one way out, through @yaks/egress.
-- `./app-compiler`: what a deploy compiles, over the `ESBUILD` binding:
-  `hashedRelease` makes an app's scripts modules of their own, and
-  `compiled(count)` and `compileEntry(count)` bundle, handing `count` the
-  seconds to put on the space. `./compiler-toolkit` says which toolkit a release
-  was compiled with and whether it is behind. `./package-files` serves the
-  modules compiles share, kept by `./shared-files`.
-- `./compiler-worker`: the compiler Worker's object, shelf and door, over the
-  runtime classes its entry lends.
-- `./compiler-shelf`: `shelf(sql)` keeps what the compiler's container fetched
-  and built in a Durable Object's SQLite, and `shelving(keeper)` is the door the
-  container reaches it by.
 
 ## Site pages and serving
 
@@ -741,8 +716,7 @@ that draws them and a `-browser` module that runs it in the browser.
 - Apps and agents: `agent-page`, `app-patch`, `app-worker`, `app-outbound`,
   `app-models`, `app-roles`, `app-role-tools`, `app-role-vocab`, `app-proposal`,
   `app-recovery`, `app-referral`, `app-transfer`, `app-tile`, `app-link`,
-  `app-starter`, `passes`, `toolkit`, `platform-credentials`,
-  `provider-credits`.
+  `app-starter`, `passes`, `platform-credentials`, `provider-credits`.
 - Requests and visitors: `bots`, `local-time`, `located`, `report-audience`,
   `interaction`, `interaction-browser`, `interaction-report`, `query-refusal`,
   `write-owner`, `eid-keeper`.

@@ -9,13 +9,8 @@ import { VOCABS } from '@yaks/platform/manifest'
 import { prefixOf } from '@yaks/platform/file-root'
 import { bindings } from '@yaks/directory/app-bindings'
 import { commandsOf } from '@yaks/connector/app-commands'
-import {
-  type Compiled,
-  type compiled,
-  hashedRelease,
-  hashing,
-  leftover,
-} from '@yaks/platform/app-compiler'
+import { type Compiled, hashing } from '@yaks/esbuild/app-compiler'
+import { type compiled, hashedRelease, leftover } from '@yaks/release/compiler'
 import {
   gated,
   type OnFail,

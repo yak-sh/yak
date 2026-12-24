@@ -155,7 +155,7 @@ one. A page loads a script at `moduleHref`, beside its own path and ending in
 `.js` (a filter on media refuses `.ts`, a video extension), naming both, so a
 page open before a later release still finds every module it names. yaks.app
 keeps them in its bucket and compiles through its compiler Worker
-(@yaks/platform/hashed, with @yaks/platform/app-compiler `compiling`).
+(@yaks/esbuild/hashed, with @yaks/esbuild/app-compiler `compiling`).
 
 ```ts
 import { compiled } from '@yaks/esbuild/strip'
@@ -200,7 +200,7 @@ keeps every module under `modules/`, and writes the record last.
 `servedModule(store, file)` answers a kept module or resource, immutable and
 readable from any origin; yaks.app serves them at `MODULES_AT`, `/__m/`, and
 compiles each package a deploy's lock pins, and each toolkit package it was made
-of, the first time a deploy names it (@yaks/platform/hashed `packageEntries`).
+of, the first time a deploy names it (@yaks/esbuild/hashed `packageEntries`).
 The record also says what each module imports statically (`links`), and
 `scriptLinks` says the same of an app's own script; `packageLinks` puts the two
 in one graph by address, which a page walks to preload every module it reaches
@@ -253,7 +253,7 @@ host posts `{pack}` to the container's server, which answers the `Packed` or
 422, naming its packer in `PACKED_BY` (`./container`). `PACKER` (`./file`) is
 the packer's version, raised when the same modules would pack to other bytes; a
 host keeps only an answer of its own packer's, since containers roll out after
-it. @yaks/platform/hashed `packFor` keeps a pack, after the release is live,
+it. @yaks/esbuild/hashed `packFor` keeps a pack, after the release is live,
 never before.
 
 ```ts
@@ -292,7 +292,7 @@ that reaches no bare specifier needs no linking and keeps its name.
   that name a worker without its module, yaks.app serves the worker's own
   address as `import "./grow.ts?v=<linked>"`
   (packages/release/release-files.ts), and `yak release serve` answers it with
-  the linked module (@yaks/platform files-routes.ts).
+  the linked module (@yaks/serving/files-routes).
 - `serverUpload(main, release, files, read, source)` is a Worker's upload of
   what its server source reaches, each file compiled on its own: an app's script
   under its path, a package module under `__m/`, every specifier written as the
@@ -532,7 +532,7 @@ packages it depends on, small enough to keep beside the catalog, and
 `toolkitOf(packageJson, toolkits)` is the digest of each one a package.json
 reaches. yaks.app records the latter with every compile and compiles a release
 again when a page of it is served by a toolkit whose digests differ
-(@yaks/platform/compiler-toolkit). An absent toolkit package or browser export
+(@yaks/esbuild/compiler-toolkit). An absent toolkit package or browser export
 refuses compilation with the missing specifier in its error. App files cannot
 use the reserved `node_modules/` namespace, and shared builds read only
 compiler-owned package files, so an app's private source cannot enter public
@@ -755,12 +755,55 @@ await build({
 })
 ```
 
+## What a host runs
+
+The files under `host/` are the other side of the compiler: what a platform that
+deploys and serves apps runs around it. They read nothing of a space, an app or
+a directory beyond what their host lends (`CompileHost` in `./app-compiler`:
+where it serves, how it keeps an app's files, what a release holds), and the
+compiler's image leaves them out. yaks.app lends it in
+[@yaks/release](../release/README.md) `./compiler`.
+
+- `./hashed`: a release's scripts as modules of their own, whichever host makes
+  it: `hashedModules(modules, files, read, previous)`, each script compiled
+  alone and each package version once, and what its pages' import map names
+  (`Hashed`), with each module worker its scripts start linked
+  (`Hashed.linking`, `./link`), `serverModules`, a server source's modules for a
+  Worker's upload, `hashedAssets`, the same as a page's map reads it, and
+  `ownAddress`, what a script's address with no `?v=` loads. `Modules` is how a
+  host compiles and keeps them: `./app-compiler` `compiling`, over the compiler
+  Worker and a bucket, or this machine's sucrase, native esbuild and a folder
+  (@yaks/release/released `modulesOf`).
+- `./packs`: `packFor` in `./hashed` packs a page's modules, its own and the
+  package modules its map names, after its release is live (`./pack`), kept
+  under `packKey` and read with `keptPack`; `pagePacks` is a host's memory of
+  them.
+- `./app-compiler`: what a deploy compiles, over the `ESBUILD` binding:
+  `hashedRelease` makes an app's scripts modules of their own, and
+  `compiled(host, count, refused)` and `compileEntry(host, count, refused)`
+  bundle, handing `count` the seconds to put on the space.
+- `./compiler-toolkit`: which toolkit a release was compiled with, and whether
+  it is behind (`stale`).
+- `./package-files` serves the modules compiles share, kept by `./shared-files`.
+- `./compiler-worker`: the compiler Worker's object, shelf and door, over the
+  runtime classes its entry lends.
+- `./compiler-shelf`: `shelf(sql)` keeps what the compiler's container fetched
+  and built in a Durable Object's SQLite, and `shelving(keeper)` is the door the
+  container reaches it by.
+- `./toolkit`: what a yaks app builds with, read from the packages' own
+  manifests: the guide's list, the connector's brief, and the note a deploy adds
+  when a page draws its own controls.
+- `./built`: the names and shapes of what a release keeps of its compile
+  (`Asset`, `IMPORTS`, `BUILT`), for a host that serves one and compiles
+  nothing.
+- `./stages`: the compiler's `Server-Timing` entries as stages of a call.
+
 ## Limits
 
 This package keeps nothing, serves nothing on its own and chooses no toolkit: a
 host supplies the files, the catalog and the stores. A page's shared modules,
 packs and package homes are written by path for the host to keep
-([@yaks/platform](../platform/README.md) does this for yaks.app). One version of
+([@yaks/release](../release/README.md) does this for yaks.app). One version of
 each npm package is installed, so two consumers that need ranges that do not
 overlap cannot be compiled together.
 
@@ -780,3 +823,5 @@ overlap cannot be compiled together.
 | `@yaks/esbuild/dependencies` | `dependencies`, `Unplanned`                                         |
 | `@yaks/esbuild/inline`       | `inline`, `compactStyle`                                            |
 | `@yaks/esbuild/scripts`      | `scripts`, `compiled`                                               |
+
+A host's side is listed under [What a host runs](#what-a-host-runs).

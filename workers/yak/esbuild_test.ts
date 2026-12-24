@@ -1,5 +1,5 @@
 // The deploy's compile step through app_deploy and the door that serves the
-// app (@yaks/platform/app-compiler): what is asked of the compiler, what serves after, and what
+// app (@yaks/esbuild/app-compiler): what is asked of the compiler, what serves after, and what
 // a refusal leaves standing. The compiler is yak-esbuild behind a binding, a
 // Worker in front of a container, so here it is a stand-in answering what the
 // test says it compiled; @yaks/esbuild's own tests hold the plan and the
@@ -36,22 +36,25 @@ import { Unsent } from '@yaks/host/senders'
 import { CallError } from '@yaks/tools/errors'
 import * as apps from './apps.ts'
 import {
-  compiling,
-  hashedModules,
+  hashedModules as modulesBy,
   job,
-  packageEntries,
+  packageEntries as entriesBy,
+  writeResources,
+} from '@yaks/esbuild/app-compiler'
+import {
+  compiling,
+  host,
   packed,
   pagePack,
   toolkitCompiled,
-  writeResources,
-} from '@yaks/platform/app-compiler'
+} from '@yaks/release/compiler'
 import {
   compiledModules,
   type Hashed,
   hashedModules as hashedFrom,
-} from '@yaks/platform/hashed'
+} from '@yaks/esbuild/hashed'
 import { pins } from '@yaks/esbuild'
-import { PACKS } from '@yaks/platform/packs'
+import { PACKS } from '@yaks/esbuild/packs'
 import { type Assets, IMPORTS } from '@yaks/platform/fingerprint'
 import { r2Objects } from '@yaks/platform/bucket'
 import type { Env } from './env.ts'
@@ -69,6 +72,9 @@ import { addressed, SHA } from '@yaks/platform/versions'
 import { digest } from '@yaks/graph/sha256'
 import { SECONDS } from '@yaks/platform/plans'
 import { stamp } from './directory.ts'
+
+let hashedModules = modulesBy(host)
+let packageEntries = entriesBy(host)
 
 let OWNER = { person: null, role: 'owner', administrative: true } as const
 
@@ -472,7 +478,7 @@ test('a changed lock or previously plain script replans a release', async () => 
 })
 
 // A page served from a release whose toolkit has moved on has the release
-// made again, as itself, by the toolkit serving it now (@yaks/platform/compiler-toolkit).
+// made again, as itself, by the toolkit serving it now (@yaks/esbuild/compiler-toolkit).
 let remakes = await (async () => {
   let n = 0
   await using s = await scenario((ask) => ({

@@ -24,21 +24,25 @@
 //
 // yak-esbuild also reads TypeScript as JavaScript for this Worker (`stripping`):
 // for the walk that plans a compile, and for code mode's scripts.
-import type { Answer, Ask, Plan, Strip } from '@yaks/esbuild'
+import type { Answer, Ask, Plan, Strip } from '../mod.ts'
 import type { Bucket, Objects } from '@yaks/blob'
-import { type Assets, IMPORTS } from './fingerprint.ts'
-import { assetsIn } from './release-objects.ts'
-import { keptPack, pagePacks, Unpacked } from './packs.ts'
-import { type Catalog, pins, plan, Unplanned } from '@yaks/esbuild'
-import { resolved } from '@yaks/esbuild/resolve'
-import { toolkits } from '@yaks/esbuild/plan'
-import type { CompiledPackage, Toolkit } from '@yaks/esbuild/compile'
+import type { Bound as Fetcher } from '@yaks/workerd/fetch'
 import {
-  type Compile,
-  type KeptPackage,
-  PACKER,
-  Unexported,
-} from '@yaks/esbuild/file'
+  type Assets,
+  BUILT,
+  type Files,
+  IMPORTS,
+  LOCK,
+  own,
+  sourceOf,
+} from './built.ts'
+import { compilerStages } from './stages.ts'
+import { keptPack, pagePacks, Unpacked } from './packs.ts'
+import { type Catalog, pins, plan, Unplanned } from '../mod.ts'
+import { resolved } from '../resolve.ts'
+import { toolkits } from '../plan.ts'
+import type { CompiledPackage, Toolkit } from '../compile.ts'
+import { type Compile, type KeptPackage, PACKER, Unexported } from '../file.ts'
 import {
   bareIn,
   type Hashed,
@@ -53,29 +57,16 @@ import {
   type Staged,
   subpathsOf,
 } from './hashed.ts'
-import {
-  KILLED,
-  opened,
-  PACKED_BY,
-  REPLACED,
-  UNKNOWN,
-} from '@yaks/esbuild/container'
-import type { App, Space } from './directory-types.ts'
+import { KILLED, opened, PACKED_BY, REPLACED, UNKNOWN } from '../container.ts'
 import { ESM, type Module } from '@yaks/cloudflare/app-scripts'
-import { prefixOf } from './file-root.ts'
-import { r2Objects } from './bucket.ts'
 import { background, caught } from '@yaks/workerd/defects'
 import { Unsent } from '@yaks/host/senders'
 import { refuse } from '@yaks/tools/arguments'
 import { commandRef, refusalWords } from '@yaks/tools/errors'
-import { BUILT, type Files, LOCK, own } from './versions.ts'
 import { digest } from '@yaks/graph/sha256'
-import { type Config, sourceOf } from './app-worker-config.ts'
-import type { Fetcher } from './door.ts'
-import { url } from './host.ts'
-import { compilerStages } from './stages.ts'
 import { fillable, noted, valid as sharedPath } from './package-files.ts'
 import {
+  ASSET_ORIGIN,
   current,
   maker,
   RECORD,
@@ -89,11 +80,45 @@ import { type Clock, pause, system } from '@yaks/fp'
 
 /** What compiling takes from a host. */
 export type Env = ToolkitEnv & {
+  /** the platform’s own domain, where it has one of its own */
+  APEX?: string
   BLOBS: Bucket
   CLOCK?: Clock
   HASHED_MODULES_SPACES?: string
   /** the compiler Worker; absent, whatever needs compiling is refused */
   ESBUILD?: Fetcher & { strip: Strip; compiled: Compile }
+}
+
+/** A space, as far as compiling reads one: the one that pays. */
+export type Space = { slug: string; store: string }
+
+/** An app, as far as compiling reads one. */
+export type App = {
+  slug: string
+  source?: string | null
+  files?: string | null
+}
+
+/** What of an app's wrangler config a compile reads. */
+export type Config = {
+  main?: string
+  compatibility_flags?: string[]
+  assets?: { directory?: string }
+}
+
+/** What the platform that compiles lends: where it serves, how it keeps an
+ * app's files, and what a release before it holds. yaks.app's is
+ * @yaks/release/compiler. */
+export type CompileHost = {
+  /** the origin compiled modules and packages are served from */
+  origin: (env: Env) => string
+  /** the bucket's files, a release's read through its index */
+  objects: (bucket: Bucket) => Objects
+  /** where an app's files are kept */
+  prefix: (space: Space, app: App) => string
+  /** what the release at `source` serves */
+  assets: (files: Objects, source: string) => Promise<Assets>
+  published: Modules['published']
 }
 
 /** A request's stopwatch, as far as a compile marks it. */
@@ -107,15 +132,18 @@ export type Stopwatch = {
 export type Ctx = { env: Env; clock?: Stopwatch }
 
 /** Counts a compile's seconds on the space that pays for them. */
-export type Count = (
+export type Count<S extends Space = Space> = (
   env: Env,
-  space: Space,
+  space: S,
   cost: number,
   seconds: number,
 ) => Promise<unknown>
 
 /** Why `space` has no compile seconds left, or null while it has some. */
-export type Refused = (space: Space, env: Env) => string | null
+export type Refused<S extends Space = Space> = (
+  space: S,
+  env: Env,
+) => string | null
 
 /** Who a compile's seconds are spent from: the space, for its own deploy, or
  * yaks.app, for a release it makes again to carry a fix of its own. */
@@ -165,7 +193,7 @@ let agreed = async (env: Env) => {
   for (let old of catalogs.keys()) if (old != made) catalogs.delete(old)
   return sharing(catalogs, made, async () => {
     let r = await env.ASSETS.fetch(
-      new Request(url(env, '/_compiler/packages.json')),
+      new Request(ASSET_ORIGIN + '/_compiler/packages.json'),
     )
     if (!r.ok) {
       await r.body?.cancel()
@@ -356,6 +384,7 @@ export let job = async (
  * deploy replaces the compiler mid-answer, and is `Unsent` too.
  * A container killed on the retry and other compiler failures are reported. */
 let asked = async (
+  host: CompileHost,
   env: Env,
   ask: Ask,
   app: App,
@@ -369,7 +398,7 @@ let asked = async (
         ask,
         catalog: await serving(env),
         shared: true,
-        origin: url(env),
+        origin: host.origin(env),
       }),
     )
   } catch (e) {
@@ -406,12 +435,16 @@ let asked = async (
 
 /** Compile an executable module with the same compiler and dependencies as
  * an app release, leaving the draft and published files untouched. */
-export let compileEntry = (count: Count, refused: Refused) =>
+export let compileEntry = <S extends Space>(
+  host: CompileHost,
+  count: Count<S>,
+  refused: Refused<S>,
+) =>
 async (
   ctx: Ctx,
-  space: Space,
+  space: S,
   app: App,
-  source: Omit<import('@yaks/esbuild').App, 'entryOnly' | 'strip'>,
+  source: Omit<import('../mod.ts').App, 'entryOnly' | 'strip'>,
 ): Promise<{ main: string; code: string }> => {
   if (!ctx.env.ESBUILD) {
     throw refuse('unavailable', 'The app compiler is unavailable')
@@ -434,7 +467,7 @@ async (
   if (!entry?.ask.worker) throw refuse('missing', 'No app module to compile')
   let began = Date.now()
   try {
-    let answer = await asked(ctx.env, entry.ask, app, ctx.clock)
+    let answer = await asked(host, ctx.env, entry.ask, app, ctx.clock)
     if (answer.errors.length) {
       throw refuse('arguments', answer.errors.join('\n'))
     }
@@ -455,6 +488,7 @@ async (
 // A package version packed by the compiler's container, its tarballs noted
 // as homes the platform fills.
 let packedIn = async (
+  host: CompileHost,
   env: Env,
   name: string,
   version: string,
@@ -465,7 +499,7 @@ let packedIn = async (
     env,
     JSON.stringify({
       package: { name, version, toolkit, subpath },
-      origin: url(env),
+      origin: host.origin(env),
     }),
   )
   if (r.status == 404 && subpath) {
@@ -485,7 +519,7 @@ let packedIn = async (
       throw new Error(`${name}@${version} names a home ${tarball} fills`)
     }
   }
-  await noted(r2Objects(env.BLOBS), compiled.tarballs)
+  await noted(host.objects(env.BLOBS), compiled.tarballs)
   return compiled
 }
 
@@ -496,75 +530,78 @@ export type Timer = Staged
 
 let untimed: Timer = (_, work) => work()
 
-/** How yaks.app compiles and keeps modules (@yaks/platform/hashed): each
+/** How yaks.app compiles and keeps modules (@yaks/esbuild/hashed): each
  * file in the compiler Worker, those a release compiles kept in the bucket as
  * one batch, and each package version in its container, kept once for every
  * app in the bucket and served from `/__m/` on the platform's origin.
  * `time` hears each package it waited on the container to pack. */
-export let compiling = (env: Env, time: Timer = untimed): Modules => ({
-  compile: (path, source, options) => {
-    if (!env.ESBUILD) {
-      throw refuse(
-        'unavailable',
-        'this platform has no compiler bound here (ESBUILD)',
-      )
-    }
-    return env.ESBUILD.compiled(path, source, options)
-  },
-  store: r2Objects(env.BLOBS),
-  resolve: async (want) => (await resolved(want)).pins,
-  // A package version packed in the container: kept once for the platform,
-  // so a release or preview waits on one only where nobody has packed it.
-  pack: ({ name, version, toolkit, subpath }) =>
-    time(
-      'pack',
-      () => packedIn(env, name, version, toolkit, subpath),
-      `${subpath ?? name}@${version}`,
-    ),
-  catalog: () => serving(env),
-  bundle: async (pack) => {
-    let r = await job(env, JSON.stringify({ pack }))
-    // A container older or newer than this kernel, while a deploy rolls
-    // containers out, packs by other rules than the pack's key names: the
-    // page loads its modules and asks again.
-    if (
-      r.status == UNKNOWN ||
-      (r.ok || r.status == 422) && r.headers.get(PACKED_BY) != String(PACKER)
-    ) {
-      await r.body?.cancel()
-      throw new Unready()
-    }
-    // The same modules never pack: the compiler says why, and no page asks
-    // again.
-    if (r.status == 422) throw new Unpacked(await r.text())
-    if (!r.ok) {
-      throw new Error(
-        `yak-esbuild ${r.status} packing ${pack.roots.join(', ')}: ${
-          (await r.text()).slice(0, 400)
-        }`,
-      )
-    }
-    return await r.json()
-  },
-  origin: url(env),
-})
+export let compiling =
+  (host: CompileHost) => (env: Env, time: Timer = untimed): Modules => ({
+    compile: (path, source, options) => {
+      if (!env.ESBUILD) {
+        throw refuse(
+          'unavailable',
+          'this platform has no compiler bound here (ESBUILD)',
+        )
+      }
+      return env.ESBUILD.compiled(path, source, options)
+    },
+    store: host.objects(env.BLOBS),
+    resolve: async (want) => (await resolved(want)).pins,
+    // A package version packed in the container: kept once for the platform,
+    // so a release or preview waits on one only where nobody has packed it.
+    pack: ({ name, version, toolkit, subpath }) =>
+      time(
+        'pack',
+        () => packedIn(host, env, name, version, toolkit, subpath),
+        `${subpath ?? name}@${version}`,
+      ),
+    catalog: () => serving(env),
+    bundle: async (pack) => {
+      let r = await job(env, JSON.stringify({ pack }))
+      // A container older or newer than this kernel, while a deploy rolls
+      // containers out, packs by other rules than the pack's key names: the
+      // page loads its modules and asks again.
+      if (
+        r.status == UNKNOWN ||
+        (r.ok || r.status == 422) && r.headers.get(PACKED_BY) != String(PACKER)
+      ) {
+        await r.body?.cancel()
+        throw new Unready()
+      }
+      // The same modules never pack: the compiler says why, and no page asks
+      // again.
+      if (r.status == 422) throw new Unpacked(await r.text())
+      if (!r.ok) {
+        throw new Error(
+          `yak-esbuild ${r.status} packing ${pack.roots.join(', ')}: ${
+            (await r.text()).slice(0, 400)
+          }`,
+        )
+      }
+      return await r.json()
+    },
+    origin: host.origin(env),
+    published: host.published,
+  })
 
-// This isolate's pages' packs (@yaks/platform/packs).
+// This isolate's pages' packs (@yaks/esbuild/packs).
 let packing = pagePacks()
 
-/** The pack of a page's modules from `roots` (@yaks/platform/hashed
+/** The pack of a page's modules from `roots` (@yaks/esbuild/hashed
  * `packFor`), where one is kept. A page whose pack is not kept yet loads its
  * modules, and its pack is made behind it: a release goes live on its
  * modules and switches to its pack once kept. */
-export let pagePack = (
+export let pagePack = (host: CompileHost) =>
+(
   env: Env,
   roots: string[],
   assets: Assets,
 ): Promise<Packing | null> =>
   env.ESBUILD
     ? packing(roots, assets, {
-      read: (key) => keptPack(compiling(env), key),
-      start: (roots, assets) => packed(env, roots, assets),
+      read: (key) => keptPack(compiling(host)(env), key),
+      start: (roots, assets) => packed(host)(env, roots, assets),
       hold: (work) =>
         background(
           work.then(() => {}, (e) => caught(e, { request: 'esbuild pack' })),
@@ -580,39 +617,43 @@ class Unready extends Error {
 /** The pack of a page's modules, made now unless one is kept: what a page
  * another Worker answers asks for (facets/kernel-worker.ts `Site.pack`).
  * Null while the compiler cannot pack yet, and the page asks again. */
-export let packed = async (
+export let packed = (host: CompileHost) =>
+async (
   env: Env,
   roots: string[],
   assets: Assets,
-): Promise<Packing | null> => (await packedPages(env, [roots], assets))[0]
+): Promise<Packing | null> => (await packedPages(host)(env, [roots], assets))[0]
 
 // Pages' packs, each by its roots, made in one compile unless kept
-// (@yaks/platform/hashed `packsFor`).
-export let packedPages = (
+// (@yaks/esbuild/hashed `packsFor`).
+export let packedPages = (host: CompileHost) =>
+(
   env: Env,
   pages: string[][],
   assets: Assets,
   time: Timer = untimed,
 ): Promise<(Packing | null)[]> =>
-  packsFor(compiling(env), pages, assets, time).catch((e) => {
+  packsFor(compiling(host)(env), pages, assets, time).catch((e) => {
     if (e instanceof Unready) return pages.map(() => null)
     throw e
   })
 
 /** A package version's entries, compiled once for the platform by the
  * compiler's container the first time anything names it (D-499). */
-export let packageEntries = (
+export let packageEntries = (host: CompileHost) =>
+(
   env: Env,
   name: string,
   version: string,
   toolkit?: Toolkit,
   subpath?: string,
 ): Promise<KeptPackage> =>
-  packaged(compiling(env), name, version, toolkit, subpath)
+  packaged(compiling(host)(env), name, version, toolkit, subpath)
 
 /** Compile each package a release's lock pins, and each toolkit package it
  * was made of, that nobody has compiled before, behind the deploy. */
 let releasePackages = async (
+  host: CompileHost,
   env: Env,
   lock: string | null,
   record: Record<string, string>,
@@ -620,7 +661,7 @@ let releasePackages = async (
 ) => {
   if (!env.ESBUILD) return
   let catalog = Object.keys(record).length ? await serving(env) : {}
-  await packagesNamed(env, [
+  await packagesNamed(host, env, [
     ...Object.entries(pins(lock)),
     ...Object.entries(record).flatMap(([name, version]) =>
       catalog[name]?.version == version
@@ -634,20 +675,23 @@ let releasePackages = async (
  * compiled before, as a new kernel starts (builds.ts `started`): a release
  * that names a toolkit version first finds it kept, rather than packing it
  * in the container and putting each of its modules on its way to live. */
-export let toolkitCompiled = async (env: Env): Promise<void> => {
-  if (!env.ESBUILD) return
-  let catalog = await serving(env)
-  await packagesNamed(
-    env,
-    Object.entries(catalog).map(([name, kit]) => [name, kit.version, kit]),
-  )
-}
+export let toolkitCompiled =
+  (host: CompileHost) => async (env: Env): Promise<void> => {
+    if (!env.ESBUILD) return
+    let catalog = await serving(env)
+    await packagesNamed(
+      host,
+      env,
+      Object.entries(catalog).map(([name, kit]) => [name, kit.version, kit]),
+    )
+  }
 
 /** Compile each of `named` that nobody has compiled before: one at a time,
  * since they share the compiler's container. A specifier imported that is no
  * entry of its package (a pattern export's,
  * `three/addons/controls/OrbitControls.js`) is compiled alone. */
 let packagesNamed = async (
+  host: CompileHost,
   env: Env,
   named: Pinned[],
   imported: Set<string> = new Set(),
@@ -655,7 +699,7 @@ let packagesNamed = async (
   let kept: (KeptPackage | undefined)[] = []
   for (let [name, version, toolkit] of named) {
     kept.push(
-      await packageEntries(env, name, version, toolkit).catch((e) =>
+      await packageEntries(host)(env, name, version, toolkit).catch((e) =>
         void caught(e, {
           request: 'esbuild package',
           package: `${name}@${version}`,
@@ -663,9 +707,9 @@ let packagesNamed = async (
       ),
     )
   }
-  await subpathsOf(compiling(env), named, kept, imported, true).catch((e) =>
-    caught(e, { request: 'esbuild package subpaths' })
-  )
+  await subpathsOf(compiling(host)(env), named, kept, imported, true).catch((
+    e,
+  ) => caught(e, { request: 'esbuild package subpaths' }))
 }
 
 /** Whether `space`'s apps release their scripts as modules of their own
@@ -681,12 +725,13 @@ export let hashing = (
     .some((one) => one == '*' || one == space.slug)
 
 /** An app's server source compiled one file at a time for its Worker's
- * upload (@yaks/platform/hashed `serverModules`), with the files it imports
+ * upload (@yaks/esbuild/hashed `serverModules`), with the files it imports
  * as they are (`.wasm`, `.txt`) read raw, and where its modules are kept
  * together for the next release (`server`), which reads the release
  * before's (`previous`) in place of a module at a time. Undefined when it
  * uploads as written; null when the container must build it. */
-export let serverModules = async (
+export let serverModules = (host: CompileHost) =>
+async (
   env: Env,
   hashed: Hashed,
   main: string,
@@ -702,7 +747,7 @@ export let serverModules = async (
     return bytes
   }
   let upload = await uploaded(
-    compiling(env),
+    compiling(host)(env),
     hashed,
     main,
     files,
@@ -730,16 +775,17 @@ export let serverModules = async (
   }
 }
 
-/** A release's scripts as modules of their own (@yaks/platform/hashed),
+/** A release's scripts as modules of their own (@yaks/esbuild/hashed),
  * compiled and kept as yaks.app does (`compiling`). */
-export let hashedModules = (
+export let hashedModules = (host: CompileHost) =>
+(
   env: Env,
   files: Files,
   read: (path: string) => Promise<string | null>,
   previous: Hashed | null = null,
   time?: Timer,
 ): Promise<Hashed | null> =>
-  hashed(compiling(env, time), files, read, previous).catch((error) => {
+  hashed(compiling(host)(env, time), files, read, previous).catch((error) => {
     if (error instanceof Unplanned) throw refuse('arguments', error.message)
     throw error
   })
@@ -752,7 +798,8 @@ export let hashedModules = (
  * where they cannot be made so, and the bundle compile makes the release.
  * A `copy` takes `before`'s packages as that release compiled them
  * (`Hashed.pinned`): a publication's, which it is a copy of. */
-export let hashedRelease = async (
+export let hashedRelease = (host: CompileHost) =>
+async (
   env: Env,
   blobs: Objects,
   prefix: string,
@@ -770,9 +817,9 @@ export let hashedRelease = async (
     // What the release before made modules of, which a release of no
     // script never reads.
     prior = before && scriptsIn(manifest()).length
-      ? await assetsIn(blobs, before).catch(() => ({} as Assets))
+      ? await host.assets(blobs, before).catch(() => ({} as Assets))
       : {}
-    let made = await hashedModules(
+    let made = await hashedModules(host)(
       env,
       manifest(),
       async (path) => {
@@ -804,7 +851,7 @@ export let hashedRelease = async (
   if (!hashed) return null
   if (!main) return { hashed }
   let server = await time('server', () =>
-    serverModules(
+    serverModules(host)(
       env,
       hashed,
       main,
@@ -916,13 +963,14 @@ export type Leftover = [
  * of the release is known, since neither depends on its config or its files.
  * A release that names `keys` reads the module only where it holds one.
  */
-export let leftover = (
+export let leftover = (host: CompileHost) =>
+(
   files: Objects,
   space: Space,
   app: App,
   keys?: string[],
 ): Promise<Leftover> => {
-  let prefix = `${prefixOf(space, app)}/`
+  let prefix = `${host.prefix(space, app)}/`
   let left = Promise.all([
     files.read(prefix + CACHE),
     !keys || keys.includes(MODULE) ? files.read(prefix + MODULE) : null,
@@ -937,21 +985,25 @@ export let leftover = (
  * every key under the app, from its root, and `left` the {@link leftover} a
  * caller began reading earlier.
  */
-export let compiled = (count: Count, refused: Refused) =>
+export let compiled = <S extends Space>(
+  host: CompileHost,
+  count: Count<S>,
+  refused: Refused<S>,
+) =>
 async (
   ctx: Ctx,
-  space: Space,
+  space: S,
   app: App,
   config: Config,
   keys: string[],
-  files: Objects = r2Objects(ctx.env.BLOBS),
+  files: Objects = host.objects(ctx.env.BLOBS),
   manifest: () => Files | null = () => null,
   retained: boolean = false,
   payer: Payer = 'space',
-  left: Promise<Leftover> = leftover(files, space, app, keys),
+  left: Promise<Leftover> = leftover(host)(files, space, app, keys),
 ): Promise<Compiled> => {
   let blobs = files
-  let prefix = `${prefixOf(space, app)}/`
+  let prefix = `${host.prefix(space, app)}/`
   let paths = own(keys)
   let held = keys.filter((k) => k.startsWith(BUILT))
   let read = (path: string) => blobs.read(prefix + path)
@@ -1068,7 +1120,7 @@ async (
     let began = Date.now()
     try {
       let asking = ctx.clock?.since()
-      answer = await asked(ctx.env, pending, app, ctx.clock)
+      answer = await asked(host, ctx.env, pending, app, ctx.clock)
       asking?.('compiler_asked')
     } finally {
       took = (Date.now() - began) / 1000
@@ -1159,6 +1211,7 @@ async (
       (record) => {
         background(
           releasePackages(
+            host,
             ctx.env,
             current.files[LOCK] ?? null,
             record,

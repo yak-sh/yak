@@ -760,7 +760,9 @@ grouped approximately by function, **not** by dependency order.
 - **[@yaks/esbuild](./esbuild)** — compiles a web app's TypeScript and npm
   imports at deploy: `plan` reads an app's files and says what must be compiled
   (the server source, each page's module scripts), or nothing, and `./compile`
-  compiles it with native esbuild, pinned by `package-lock.json`.
+  compiles it with native esbuild, pinned by `package-lock.json`. It also holds
+  what a host runs around the compiler: a release's scripts as modules of their
+  own, page packs, the compiler Worker and the toolkit an app builds with.
 - **[@yaks/api](./api)** — the HTTP layer: a plain `Request` → `Response`
   handler over a graph, serving `/apply`, `/query` and the `/ws` WebSocket
   endpoint. It authenticates the writer, and a subscription is a saved query

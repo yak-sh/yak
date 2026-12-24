@@ -1,3 +1,12 @@
+import { type Asset, type Assets, PACKAGES } from '@yaks/esbuild/built'
+export {
+  type Asset,
+  type Assets,
+  IMPORTS,
+  type Pack,
+  PACKAGES,
+  type Packing,
+} from '@yaks/esbuild/built'
 import { mimeOf } from '@yaks/blob'
 import { parse } from 'es-module-lexer/js'
 import { cssUrls } from './css-urls.ts'
@@ -7,104 +16,13 @@ import {
   rootOf,
   script,
   type Serving,
+  serving,
   WORKER,
 } from './file-rules.ts'
 import { BUILT, type Files } from './versions.ts'
 
-/** The bytes a browser receives at a served path, and the original file
- * bytes a private app's worker can authorize at that path. */
-export type Asset = {
-  sha: string
-  original: string
-  type: string
-  public?: true
-  /** Local paths consulted when rewriting a stylesheet or module. */
-  links?: string[]
-  /** The compiled module a script loads as (@yaks/esbuild/file), at its own
-   * path, its imports as written: a script that has one is never
-   * rewritten. */
-  module?: string
-  /** At `IMPORTS`: what a page's import map names for bare specifiers. */
-  imports?: Record<string, string>
-  /** At `IMPORTS`: the specifiers no package export names that the
-   * release's modules import, each compiled alone. */
-  subpaths?: string[]
-  /** At `IMPORTS`: the packages and aliases the map was made of. */
-  basis?: string
-  /** At `IMPORTS`: its packages are another release's, as that one compiled
-   * them (./hashed.ts `Hashed.pinned`), so a toolkit that moves on leaves
-   * this release as it is. */
-  pinned?: boolean
-  /** At `IMPORTS`: what each module imports statically, which a page
-   * preloads: each script by `./<path>`, each package module by address. */
-  graph?: Record<string, string[]>
-  /** At `IMPORTS`: what a module may load beside its static imports, by its
-   * node as in `graph`, where it may load any: what it imports by
-   * `import()`, an address from the origin's root, and `*`, anything, for a
-   * computed specifier; a package's entry, every bare specifier its package
-   * imports (@yaks/esbuild/file `scriptLater`, `packageLater`). A page's map
-   * names what its scripts reach over both; a release from before it was
-   * kept names everything. */
-  later?: Record<string, string[]>
-  /** At `IMPORTS`: how the release's module workers were linked
-   * (@yaks/esbuild/link `Linking`), which the next release reads. */
-  linking?: {
-    workers: Record<string, string>
-    starts: Record<string, string[]>
-    specs: Record<string, string[]>
-    linked: Record<string, string>
-    starters?: Record<string, { compiled: string; named: string }>
-  }
-  /** At `IMPORTS`: where the modules its server source reached are kept
-   * together (./hashed.ts `serverModules`), which the next release reads. */
-  server?: string
-  /** At `IMPORTS`: each module the release keeps in a batch, by name, and
-   * that batch (./hashed.ts `Hashed.batches`), which a page names beside the
-   * module it loads (@yaks/esbuild/file `moduleQuery`). */
-  batches?: Record<string, string>
-  /** At `IMPORTS`: each path the release's scripts import that names no
-   * script but one a compile finds, with that script (./hashed.ts
-   * `Hashed.loose`), which a page's map names at its module. */
-  loose?: Record<string, string>
-  /** At `IMPORTS`: each stylesheet a toolkit module links when it runs, by
-   * its node as in `graph` (./hashed.ts `Hashed.sheets`), which a page whose
-   * scripts reach it links in its head. */
-  sheets?: Record<string, string[]>
-  /** At `IMPORTS`, for one page: its modules packed (./hashed.ts
-   * `packFor`), which its scripts load in place of their own modules. */
-  pack?: Pack
-}
-export type Assets = Record<string, Asset>
-
-/** A page's modules packed after its release went live (@yaks/esbuild/pack):
- * the file each of its scripts became, each file's compiled name, what each
- * imports statically, another file by `./<file>` or a bare specifier, and
- * what else each may load (`later`, as at `Asset.later`), which a pack from
- * before it was kept does not say. Every file is served at the app's root
- * with `?v=` naming it. */
-export type Pack = {
-  entries: Record<string, string>
-  files: Record<string, string>
-  links: Record<string, string[]>
-  later?: Record<string, string[]>
-}
-
-/** A pack record: the pack, or why the page's modules are not packed, so no
- * page asks again. */
-export type Packing = Pack | { refused: string }
-
-/** Where a release's assets say what its pages' import maps name for bare
- * specifiers (`Asset.imports`): a release's own file, never served. */
-export let IMPORTS = BUILT + 'imports.json'
-
 export let encoded = (path: string) =>
   path.split('/').map(encodeURIComponent).join('/')
-
-/** Where a release keeps the platform's compiled packages: the toolkit's
- * files (`__packages/@yaks/ui/Button.css`) and npm packages' modules. They
- * are the same public code in every app, so anyone may load them, whatever
- * the app's access, and no app's worker is asked first. */
-export let PACKAGES = BUILT + '__packages/'
 
 let scripts = /^(?:text|application)\/javascript\b/
 export let moduleAsset = (asset: Asset) => scripts.test(asset.type)
@@ -335,4 +253,32 @@ export let fingerprints = async (
   return Object.fromEntries(
     [...settled].flatMap(([path, asset]) => asset ? [[path, asset]] : []),
   )
+}
+
+/** The paths of a release's source that anyone may load, as its wrangler
+ * config's `assets.public` says: what a compile shares as modules of their
+ * values (@yaks/esbuild/hashed `Modules.published`).
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let files = { 'wrangler.jsonc': 'w', 'a.css': 'a', 'b.txt': 'b' }
+ * let text = '{"assets": {"public": ["a.css"]}}'
+ * let read = (path: string) =>
+ *   Promise.resolve(path == 'wrangler.jsonc' ? text : null)
+ * assertEquals(await published(files, read), new Set(['a.css']))
+ * ```
+ */
+export let published = async (
+  files: Files,
+  read: (path: string) => Promise<string | null>,
+): Promise<ReadonlySet<string>> => {
+  let config = serving(
+    await read('wrangler.jsonc') ?? await read('wrangler.json') ?? '',
+  )
+  let root = rootOf('', config).slice(1)
+  let folder = root ? root + '/' : ''
+  return new Set([...browserFiles(files, config)].flatMap(([path, asset]) => {
+    let source = folder + path
+    return asset.public && files[source] == asset.original ? [source] : []
+  }))
 }

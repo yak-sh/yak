@@ -1,5 +1,5 @@
 /**
- * `@yaks/platform/compiler-worker`: the Worker in front of the compiler
+ * `@yaks/esbuild/compiler-worker`: the Worker in front of the compiler
  * (workers/yak/esbuild). A host posts it an app's ask, and it posts the
  * compiler's container (@yaks/esbuild/compile) a job: that ask, with the
  * toolkit catalog captured by that host's deployment beside it. The platform
@@ -18,10 +18,10 @@
  *
  * @module
  */
-import { compiler } from '@yaks/esbuild/container'
-import type { FileOptions } from '@yaks/esbuild/file'
-import { forwarded } from '@yaks/esbuild/forward'
-import { compiled, strip } from '@yaks/esbuild/strip'
+import { compiler } from '../container.ts'
+import type { FileOptions } from '../file.ts'
+import { forwarded } from '../forward.ts'
+import { compiled, strip } from '../strip.ts'
 import { shelf, shelving } from './compiler-shelf.ts'
 
 type Container = Parameters<typeof compiler>[0]

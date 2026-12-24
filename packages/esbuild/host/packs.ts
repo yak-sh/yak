@@ -3,8 +3,8 @@
 // records it read, so each page asks for its pack once in a while and a page
 // with none kept starts one. Making a pack is ./hashed.ts `packFor`, which
 // needs a compiler; this needs only the bucket.
-import { addressOf, type Kept, PACKER } from '@yaks/esbuild/file'
-import { type Assets, IMPORTS, type Packing } from './fingerprint.ts'
+import { addressOf, type Kept, PACKER } from '../file.ts'
+import { type Assets, IMPORTS, type Packing } from './built.ts'
 
 /** Where a page's packs are kept, each record by its key (`packKey`). */
 export let PACKS = 'packs/'
@@ -50,6 +50,18 @@ export let keptPack = async (
   return bytes ? JSON.parse(new TextDecoder().decode(bytes)) : null
 }
 
+/** A page's pack from `roots` in its release's `assets`: the one kept, or
+ * null while `how.start` makes it behind the request (`how.hold`). */
+export type PagePacks = (
+  roots: string[],
+  assets: Assets,
+  how: {
+    read: (key: string) => Promise<Packing | null>
+    start: (roots: string[], assets: Assets) => Promise<Packing | null>
+    hold: (work: Promise<unknown>) => void
+  },
+) => Promise<Packing | null>
+
 /** A host's pages' packs, as one process remembers them: each record read
  * once (a record never changes), and a page whose pack is not kept yet
  * loads its modules while `start` makes one behind it (`hold`), asked again
@@ -77,7 +89,7 @@ export let keptPack = async (
  * assertEquals(started, [['main.ts']])
  * ```
  */
-export let pagePacks = (again = 30_000, most = 512) => {
+export let pagePacks = (again = 30_000, most = 512): PagePacks => {
   let packs = new Map<string, Packing>()
   let asked = new Map<string, number>()
   let bounded = <V>(map: Map<string, V>) => {

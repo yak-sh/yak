@@ -1,4 +1,4 @@
-// A release made again as itself by the toolkit serving it now (@yaks/platform/compiler-toolkit),
+// A release made again as itself by the toolkit serving it now (@yaks/esbuild/compiler-toolkit),
 // in the kernel, asked by the directory's alarm (jobs.ts `inKernel`), which
 // holds the call for the time a compile and a release take. A page's own
 // request ends some 30 s after it is answered, which they outlast, leaving the
@@ -7,7 +7,7 @@
 // directory's, one per release, named for it, which the remake sweep does when
 // its alarm fires it (jobs.ts `remake`).
 //
-// Its compile is yaks.app's to pay for, never the space's (@yaks/platform/app-compiler
+// Its compile is yaks.app's to pay for, never the space's (@yaks/esbuild/app-compiler
 // `Payer`): the person did not ask for it and gains only our fix. A deploy
 // getting there first is the remake not needed, and a deploy under way (the
 // app's fence held, before the remake starts or while it waits on it) leaves
@@ -94,7 +94,7 @@ export let remade = async (env: Env, job: Remake) => {
         left: job.fence,
         take: fence,
         behind: async (source) =>
-          await (await import('@yaks/platform/compiler-toolkit'))
+          await (await import('@yaks/release/stale'))
             .stale(env, source),
       },
     )

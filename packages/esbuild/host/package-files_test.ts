@@ -1,6 +1,6 @@
 import { equal, test } from '@yaks/testing'
+import { bucketObjects } from '@yaks/blob'
 import { memoryBucket } from '@yaks/blob/memory'
-import { r2RawObjects } from './bucket.ts'
 import { keepShared } from './shared-files.ts'
 import { fetch } from './package-files.ts'
 
@@ -28,10 +28,9 @@ let types = {
 }
 let body = '<script>parent.postMessage(document.cookie, "*")</script>'
 let b = memoryBucket()
-let raw = r2RawObjects(b.bucket)
-let env = { BLOBS: b.bucket }
+let raw = bucketObjects(b.bucket)
 let asked = (root: string, path: string, init?: RequestInit) =>
-  fetch(new Request(`https://yaks.app/${root}${path}`, init), env)
+  fetch(new Request(`https://yaks.app/${root}${path}`, init), raw)
 
 for (let [storage, hash] of [['individual', 'c'], ['packed', 'd']]) {
   let root = `__packages/${hash.repeat(64)}/`

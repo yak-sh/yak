@@ -73,8 +73,8 @@ let walkSpent = () => {
 // that answers true has more to do.
 let kernelJobs = {
   toolkit: async (env: Env) => {
-    let { compiling } = await import('@yaks/platform/app-compiler')
-    let { keptToolkit } = await import('@yaks/platform/hashed')
+    let { compiling } = await import('@yaks/release/compiler')
+    let { keptToolkit } = await import('@yaks/esbuild/hashed')
     let { appStarter } = await import('@yaks/release/app-starter')
     await keptToolkit(compiling(env), appStarter('')['package.json'])
   },

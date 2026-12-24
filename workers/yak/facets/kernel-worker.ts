@@ -368,7 +368,7 @@ export let classes: Record<string, Deferred> = {
       purge: (await import('@yaks/workerd/cache')).purging(ctx.cache),
       refresh: async (app: string, source: string) => {
         if (
-          await (await import('@yaks/platform/compiler-toolkit')).stale(
+          await (await import('@yaks/release/stale')).stale(
             env,
             source,
           )
@@ -379,7 +379,7 @@ export let classes: Record<string, Deferred> = {
       // A page Site answered whose modules are not packed yet: packed here,
       // where the compiler is bound.
       pack: async (roots: string[], assets: Assets) =>
-        (await import('@yaks/platform/app-compiler')).packed(
+        (await import('@yaks/release/compiler')).packed(
           env,
           roots,
           assets,

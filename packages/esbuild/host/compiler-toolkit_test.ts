@@ -1,8 +1,7 @@
 import { equal, test } from '@yaks/testing'
 import type { Toolkits } from '@yaks/esbuild/plan'
 import { within } from '@yaks/workerd/defects'
-import { IMPORTS } from './fingerprint.ts'
-import type { ReleaseEnv } from './bucket.ts'
+import { IMPORTS, type Released } from './built.ts'
 import { current, stale, type ToolkitEnv } from './compiler-toolkit.ts'
 
 // A Store host's ASSETS: one binding for its isolate's life, answering for
@@ -17,7 +16,7 @@ let kernel = (kit: { now: Toolkits }) =>
             : new Response(null, { status: 404 }),
         ),
     },
-  }) as unknown as ToolkitEnv & ReleaseEnv
+  }) as unknown as ToolkitEnv
 
 let one = (version: string): Toolkits => ({
   '@yaks/store': { version, uses: [] },
@@ -27,16 +26,11 @@ let one = (version: string): Toolkits => ({
 let outdated = (basis: unknown[], pinned = false, linking?: unknown) => {
   let env = kernel({ now: one('sha256:new') })
   let asset = { basis: JSON.stringify(basis), pinned, linking }
-  let views = new Map([['app/release', { index: { [IMPORTS]: { asset } } }]])
-  return within(
-    {},
-    {},
-    () =>
-      stale(
-        { ...env, RELEASE_VIEWS: views } as unknown as ToolkitEnv & ReleaseEnv,
-        'app/release',
-      ),
-  )
+  let release = {
+    index: () => Promise.resolve({ [IMPORTS]: { asset } }),
+    read: () => Promise.resolve(null),
+  }
+  return within({}, {}, () => stale(env, release as unknown as Released))
 }
 
 test('each invocation reads the toolkit of the kernel serving it now', async () => {

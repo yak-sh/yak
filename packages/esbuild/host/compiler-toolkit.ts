@@ -16,33 +16,22 @@
 // the next page is the fixed one, and nobody recompiles anything by hand.
 //
 // A copy of a published app is left as it is: it takes the packages its
-// publication was compiled with (@yaks/platform/hashed `Hashed.pinned`), so a
+// publication was compiled with (@yaks/esbuild/hashed `Hashed.pinned`), so a
 // toolkit that has changed an interface since cannot break an install. It
 // moves when it takes another publication or its owner deploys it.
-import {
-  COMPILER,
-  toolkitOf,
-  type Toolkits,
-  toolkits,
-} from '@yaks/esbuild/plan'
-import type { Fetcher } from './door.ts'
-import { type Host, url } from './host.ts'
-import { atRelease } from './release-objects.ts'
-import { IMPORTS } from './fingerprint.ts'
+import { COMPILER, toolkitOf, type Toolkits, toolkits } from '../plan.ts'
 import { pinnedToolkit, repairable } from './hashed.ts'
-import {
-  r2RawObjects,
-  type ReleaseEnv,
-  releaseIndex,
-  servedObjects,
-} from './bucket.ts'
-import { BUILT } from './versions.ts'
 import { sharing } from '@yaks/workerd/shared'
+import type { Bound as Fetcher } from '@yaks/workerd/fetch'
+import { BUILT, IMPORTS, type Released } from './built.ts'
 import { invocationKey } from '@yaks/workerd/defects'
 import { digest } from '@yaks/graph/sha256'
 
 /** What reading the toolkit takes from a host. */
-export type ToolkitEnv = Host & { ASSETS: Fetcher }
+export type ToolkitEnv = { ASSETS: Fetcher }
+
+// The assets binding answers by path, whatever the host asked for.
+export let ASSET_ORIGIN: string = 'https://assets.invalid'
 
 /** Where a release keeps the digests of the toolkit it was compiled with. */
 export let RECORD: string = `${BUILT}.toolkit.json`
@@ -50,7 +39,7 @@ let COMPILED = `${BUILT}.compile.json`
 
 // Read once per invocation, never kept past it. A kernel's assets are its own
 // version's, but a Store or Builder host reaches them through a binding to the
-// kernel (@yaks/platform/object-hosts `ObjectAssets`) that answers for whichever
+// kernel (@yaks/directory/object-hosts `ObjectAssets`) that answers for whichever
 // kernel serves now, and its isolate outlives a kernel's deploy. Kept per
 // binding there, a Store went on compiling with the toolkit of the kernel
 // before: its remake made a release the new toolkit compiled again with the
@@ -58,7 +47,7 @@ let COMPILED = `${BUILT}.compile.json`
 // hold no toolkit.json (a probe's) reads the digests out of its catalog.
 let kits = new WeakMap<object, WeakMap<Fetcher, Toolkits>>()
 let asset = async (env: ToolkitEnv, path: string) => {
-  let r = await env.ASSETS.fetch(new Request(url(env, path)))
+  let r = await env.ASSETS.fetch(new Request(ASSET_ORIGIN + path))
   if (r.ok) return await r.json()
   await r.body?.cancel()
   return null
@@ -124,19 +113,16 @@ export let behind = (
     kit[name]?.version != version
   )
 
-/** Whether the release at `source` compiled anything with a toolkit this
+/** Whether a release compiled anything with a toolkit this
  * platform has moved on from, holds two versions of React that making it
  * again would bring to one (./hashed.ts `repairable`), or starts a module
  * worker at its bare address, where a cache can hold another release's. A release that compiled
  * nothing serves its files as written, and has no toolkit to fall behind. */
 export let stale = async (
-  env: ToolkitEnv & ReleaseEnv,
-  source: string,
+  env: ToolkitEnv,
+  release: Released,
 ): Promise<boolean> => {
-  let files = env.RELEASE_VIEWS?.get(source)?.index ??
-    await atRelease(r2RawObjects(env.BLOBS), source, {
-      read: releaseIndex(env),
-    })
+  let files = await release.index()
   // Hashed modules carry their package digests in the import map itself.
   // They never write the bundle compiler's record.
   let { basis, pinned, linking } = files?.[IMPORTS]?.asset ?? {}
@@ -154,9 +140,7 @@ export let stale = async (
     return packages.some(([name, version]) => kit[name]?.version != version)
   }
   if (!files?.[COMPILED]) return false
-  let bytes = files[RECORD]
-    ? await servedObjects(env).read(`${source}/${RECORD}`)
-    : null
+  let bytes = files[RECORD] ? await release.read(RECORD) : null
   let record = bytes ? JSON.parse(new TextDecoder().decode(bytes)) : null
   return behind(record, await current(env))
 }

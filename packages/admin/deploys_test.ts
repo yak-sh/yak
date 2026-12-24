@@ -323,7 +323,7 @@ test('the compiler protocol is read where each commit keeps its compile step', a
   let sends = "headers: { 'x-yak-compiler-job': '1' }"
   let at = (files: Record<string, string>) =>
     compilerProtocolAt((path) => Promise.resolve(files[path]))
-  let now = 'packages/platform/app-compiler.ts'
+  let now = 'packages/esbuild/host/app-compiler.ts'
   let before = 'workers/yak/esbuild.ts'
   assertEquals(await at({ [now]: sends, [before]: 'binding' }), '1')
   assertEquals(await at({ [before]: sends }), '1')

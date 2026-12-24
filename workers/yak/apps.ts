@@ -1046,7 +1046,7 @@ export let aloneOf = ({ person }: Pick<Who, 'person'>): Alone | null =>
   person ? null : 'stranger'
 
 // A page served from a release compiled by a toolkit this platform has moved
-// on from asks for that release to be made again as itself (@yaks/platform/compiler-toolkit,
+// on from asks for that release to be made again as itself (@yaks/esbuild/compiler-toolkit,
 // remake.ts), after the page is answered: a later page imports the shared
 // modules the toolkit makes now. Asked once per release by a kernel
 // deployment (its assets binding); an ask that failed is asked again by the
@@ -1073,7 +1073,7 @@ export let refresh = (
   // Apart from the page's request: the ask is a directory write, and the
   // page neither waits on it nor reads its own directory lines again for it.
   let work = apart(async () => {
-    let { stale } = await import('@yaks/platform/compiler-toolkit')
+    let { stale } = await import('@yaks/release/stale')
     if (await stale(env, source)) {
       await (await import('./remake.ts')).ask(env, { app: app.eid, source })
     } else {
@@ -1237,7 +1237,7 @@ let pageHost = (env: Env) => ({
   client,
   releaseAssets: (source?: string | null) => releaseAssets(env, source),
   pack: async (roots: string[], assets: Assets) =>
-    (await import('@yaks/platform/app-compiler')).pagePack(env, roots, assets),
+    (await import('@yaks/release/compiler')).pagePack(env, roots, assets),
   pageLinks: (
     source: string | null | undefined,
     at: string,

@@ -5,7 +5,6 @@ import { memoryBucket } from '@yaks/blob/memory'
 import { keepShared, openShared } from './shared-files.ts'
 import { writeResources } from './app-compiler.ts'
 import { fetch } from './package-files.ts'
-import { r2RawObjects } from './bucket.ts'
 
 let root = `__packages/${'a'.repeat(64)}/`
 let files = Object.fromEntries(
@@ -68,9 +67,9 @@ test('a failed group write leaves no completion and the next deploy retries', as
   equal(!!await openShared(failing, root + 'chunk-0.js'), true)
 })
 
-let env = { BLOBS: b.bucket }
+let served = bucketObjects(b.bucket)
 let asked = (path: string, init?: RequestInit) =>
-  fetch(new Request(`https://yaks.app/${root}${path}`, init), env)
+  fetch(new Request(`https://yaks.app/${root}${path}`, init), served)
 
 test('packed modules keep their public URLs, MIME, ranges, HEAD and validators', async () => {
   let whole = await asked('chunk-0.js')
@@ -93,8 +92,8 @@ test('packed modules keep their public URLs, MIME, ranges, HEAD and validators',
 
 test('old releases still serve individually stored modules', async () => {
   let legacy = `__packages/${'b'.repeat(64)}/old.js`
-  await r2RawObjects(b.bucket).put(legacy, new TextEncoder().encode('old'))
-  let response = await fetch(new Request(`https://yaks.app/${legacy}`), env)
+  await served.put(legacy, new TextEncoder().encode('old'))
+  let response = await fetch(new Request(`https://yaks.app/${legacy}`), served)
   equal(await response.text(), 'old')
 })
 

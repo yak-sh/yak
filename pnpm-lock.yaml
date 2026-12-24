@@ -1839,6 +1839,9 @@ importers:
       '@yaks/durable-object':
         specifier: 0.2.43
         version: link:../durable-object
+      '@yaks/esbuild':
+        specifier: 0.2.43
+        version: link:../esbuild
       '@yaks/feedback':
         specifier: 0.2.43
         version: link:../feedback
@@ -2809,6 +2812,30 @@ importers:
       '@noble/hashes':
         specifier: 2.4.0
         version: 2.4.0
+      '@yaks/blob':
+        specifier: 0.2.43
+        version: link:../blob
+      '@yaks/cloudflare':
+        specifier: 0.2.43
+        version: link:../cloudflare
+      '@yaks/fp':
+        specifier: 0.2.43
+        version: link:../fp
+      '@yaks/graph':
+        specifier: 0.2.43
+        version: link:../graph
+      '@yaks/host':
+        specifier: 0.2.43
+        version: link:../host
+      '@yaks/sqlite':
+        specifier: 0.2.43
+        version: link:../sqlite
+      '@yaks/tools':
+        specifier: 0.2.43
+        version: link:../tools
+      '@yaks/workerd':
+        specifier: 0.2.43
+        version: link:../workerd
       cjs-module-lexer:
         specifier: 2.3.0
         version: 2.3.0

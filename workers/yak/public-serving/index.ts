@@ -52,7 +52,7 @@ import { passSite } from '@yaks/serving/public-site-choice'
 import { publicPage, type Site as Serving } from '@yaks/serving/public-site'
 import { fileRequest, releaseFile } from '@yaks/serving/release-file'
 import { servedAppModule } from '@yaks/esbuild/file'
-import { keptPack, pagePacks } from '@yaks/platform/packs'
+import { keptPack, pagePacks } from '@yaks/esbuild/packs'
 import type { Assets, Packing } from '@yaks/platform/fingerprint'
 import { releasedAlias } from '@yaks/serving/release-asset'
 import { type Region } from '@yaks/serving/regional-route'
@@ -226,7 +226,7 @@ let routing = (env: ServingEnv, req: Request, region?: Region): ServingDir => {
 }
 
 let partials = new Map<string, string | null>()
-// This isolate's pages' packs (@yaks/platform/packs).
+// This isolate's pages' packs (@yaks/esbuild/packs).
 let packing = pagePacks()
 type Legacy = Bindings['LEGACY_SITE']
 let warmed = new WeakMap<Legacy, Map<string, number>>()
@@ -357,7 +357,7 @@ let fileHost = (
       if (seen.size > 512) seen.delete(seen.keys().next().value!)
       background(
         inFlight(seen, source, async () => {
-          let { stale } = await import('@yaks/platform/compiler-toolkit')
+          let { stale } = await import('@yaks/release/stale')
           if (await stale(env, source)) {
             await legacy.refresh(app.eid, source)
           } else {

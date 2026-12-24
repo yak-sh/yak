@@ -31,7 +31,7 @@ import {
 } from '@yaks/esbuild/file'
 import { assetMaps, assetUrl, pageRoots, withPack } from './asset-url.ts'
 import type { Assets } from '@yaks/platform/fingerprint'
-import { hashedAssets } from '@yaks/platform/hashed'
+import { hashedAssets } from '@yaks/esbuild/hashed'
 import type { Route } from '@yaks/api/routed'
 import type { Context } from '@yaks/tracker/report'
 import { door, flood, thrown } from '@yaks/tracker/report'

@@ -12,11 +12,9 @@
 // first names the home (app-compiler.ts), and once the tarball has been read, every
 // path it holds, so a path it does not hold answers 404 without reading it
 // again. Only a home a compile named is ever filled.
-import { type Bucket, mimeOf, type Objects, rangedOpen } from '@yaks/blob'
-import { REGISTRY } from '@yaks/esbuild'
-import { immutable } from './answers.ts'
-import { packagePath } from './routes.ts'
-import { r2RawObjects } from './bucket.ts'
+import { mimeOf, type Objects, rangedOpen } from '@yaks/blob'
+import { REGISTRY } from '../mod.ts'
+import { packagePath } from './built.ts'
 import { openShared } from './shared-files.ts'
 
 export let PREFIX: string = '__packages/'
@@ -62,7 +60,7 @@ let filled = async (raw: Objects, path: string) => {
     throw new Error(`${home.tarball} answered ${r.status}`)
   }
   // Loaded by the first fill, never by an isolate's start.
-  let { unpacked } = await import('@yaks/esbuild/unpack')
+  let { unpacked } = await import('../unpack.ts')
   let got = await unpacked(r.body, want)
   if (got.sha256 != sha256) {
     throw new Error(`${home.tarball} is not the tarball ${sha256} names`)
@@ -87,7 +85,7 @@ let typeOf = (path: string) => {
 
 export let fetch = async (
   req: Request,
-  env: { BLOBS: Bucket },
+  raw: Objects,
 ): Promise<Response> => {
   let headers = {
     'access-control-allow-origin': '*',
@@ -101,7 +99,6 @@ export let fetch = async (
     return new Response(null, { status: 405, headers })
   }
   let path = new URL(req.url).pathname.slice(1)
-  let raw = r2RawObjects(env.BLOBS)
   let object = valid(path)
     ? await openShared(raw, path) ?? await filled(raw, path)
     : null
@@ -113,7 +110,7 @@ export let fetch = async (
   }
   return rangedOpen(object, req, {
     ...headers,
-    ...immutable,
+    'cache-control': 'public, max-age=31536000, immutable',
     'content-type': typeOf(path),
     etag: `"${object.version}"`,
   })

@@ -1,4 +1,4 @@
-// yak-esbuild's entry (D-40376): @yaks/platform/compiler-worker, given the
+// yak-esbuild's entry (D-40376): @yaks/esbuild/compiler-worker, given the
 // runtime's classes. wrangler.toml binds each by the name exported here.
 import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers'
 import {
@@ -7,7 +7,7 @@ import {
   type Env,
   shelfDoor,
   type State,
-} from '@yaks/platform/compiler-worker'
+} from '@yaks/esbuild/compiler-worker'
 import { deferred } from '@yaks/workerd'
 
 export let Compiler = deferred(

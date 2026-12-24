@@ -62,6 +62,7 @@
     "@yaks/client": "0.2.43",
     "@yaks/connections": "0.2.43",
     "@yaks/durable-object": "0.2.43",
+    "@yaks/esbuild": "0.2.43",
     "@yaks/feedback": "0.2.43",
     "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",

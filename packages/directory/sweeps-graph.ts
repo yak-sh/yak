@@ -5,7 +5,7 @@
 // - `remake`: a release's remake row.
 // - `toolkit`: the row each release's start-up writes, which keeps its changed
 //   toolkit packages compiled before an app's deploy waits on them
-//   (@yaks/platform/hashed `keptToolkit`).
+//   (@yaks/esbuild/hashed `keptToolkit`).
 // - `kills`: each run reads on from where the last one finished, which the row
 //   keeps as `sweep.through`.
 import type { Plugin } from '@yaks/graph'

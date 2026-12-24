@@ -102,6 +102,14 @@ test("a sibling's images are its Dockerfiles and their build contexts", async ()
       'ctx/lib/b.ts',
       'w/Dockerfile',
     ])
+    // What a Dockerfile's ignore file leaves out of its context is no input.
+    write('w/Dockerfile.dockerignore', 'lib\n')
+    assertEquals(
+      Object.keys(images('w/wrangler.toml', root)).includes(
+        'ctx/lib/b.ts',
+      ),
+      false,
+    )
     // A sibling's static assets are part of its upload, so its digest.
     write(
       'a/wrangler.toml',

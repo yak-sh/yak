@@ -275,7 +275,7 @@ let remove = (path: string) => {
 
 let repo = fileURLToPath(new URL('../', import.meta.url))
 // A static asset of the kernel's own version, read by a compile through ASSETS
-// (@yaks/platform/app-compiler), never part of the script every isolate loads.
+// (@yaks/esbuild/app-compiler), never part of the script every isolate loads.
 export let CATALOG = join(repo, 'workers/yak/public/_compiler/packages.json')
 let MEMO = join(repo, 'workers/yak/.wrangler/transpiled.json')
 
@@ -300,8 +300,8 @@ let kept = (path: string): Record<string, string> => {
 }
 
 /** The digest of the compiler's source: every file of packages/esbuild its
- * image runs, not its tests, docs or installed packages. Null for a
- * workspace without it. */
+ * image runs, not its tests, docs or installed packages, nor its host/, which
+ * the image leaves out. Null for a workspace without it. */
 export let compiler = async (root = repo): Promise<string | null> => {
   let at = join(resolve(root), 'packages/esbuild')
   if (!await stat(at).then(() => true, () => false)) return null
@@ -309,7 +309,9 @@ export let compiler = async (root = repo): Promise<string | null> => {
   let walk = (dir: string) => {
     for (let entry of Deno.readDirSync(join(at, dir))) {
       let path = dir ? `${dir}/${entry.name}` : entry.name
-      if (entry.name == 'node_modules' || excluded(path)) continue
+      if (entry.name == 'node_modules' || path == 'host' || excluded(path)) {
+        continue
+      }
       if (entry.isDirectory) walk(path)
       else if (/\.(?:ts|json)$/.test(path)) {
         files[path] = Deno.readTextFileSync(join(at, path))
@@ -333,7 +335,7 @@ export let write = async (
   materialize(to, packages)
   // Beside it, each package's digest alone, and the compiler's: what a
   // page's serving reads to tell a release compiled by an older toolkit or
-  // compiler (@yaks/platform/compiler-toolkit).
+  // compiler (@yaks/esbuild/compiler-toolkit).
   let own = await compiler(root)
   materialize(join(dirname(to), 'toolkit.json'), {
     ...toolkits(packages),

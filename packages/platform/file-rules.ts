@@ -2,6 +2,8 @@
 // package shares: its `assets`, which paths are pages, which files are its
 // inside or its seed. Which file answers a request is @yaks/serving/files'.
 
+export { script, WORKER } from '@yaks/esbuild/built'
+
 /** Cloudflare's `assets.not_found_handling`, what answers a path with no
  * file. */
 export let NOT_FOUND = ['single-page-application', '404-page', 'none'] as const
@@ -31,12 +33,6 @@ export type Assets = {
 /** What serving reads of an app's wrangler config: its server source
  * (`main`, never served) and its `assets`. */
 export type Serving = { main?: string; assets?: Assets }
-
-/** The server source an app's config names when it names none. */
-export let WORKER = 'worker.js'
-
-/** Extensions eligible for the browser compiler. */
-export let script = /\.(?:js|mjs|ts|mts|tsx|jsx)$/
 
 // A path whose last segment names no file type is a page's address, not a
 // file's: `/about` may be about.html, and a path behind no page at all is a

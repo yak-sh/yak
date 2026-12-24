@@ -409,7 +409,7 @@ export let manage = async (
         // that changed, so they are compiled from here (builds.ts `started`
         // does what this leaves).
         background(
-          import('@yaks/platform/app-compiler')
+          import('@yaks/release/compiler')
             .then(({ toolkitCompiled }) => toolkitCompiled(env))
             .catch((e) => caught(e, { request: 'deploy toolkit compile' })),
         )

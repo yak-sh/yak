@@ -1,7 +1,7 @@
-// The deploy's compile step (@yaks/platform/app-compiler), its seconds counted
+// The deploy's compile step (@yaks/esbuild/app-compiler), its seconds counted
 // in this Worker's directory.
 import { refusedSpend } from '@yaks/billing/standing'
-import * as compiler from '@yaks/platform/app-compiler'
+import * as compiler from '@yaks/release/compiler'
 import type { Env } from './env.ts'
 import { countedSpend } from './meter.ts'
 

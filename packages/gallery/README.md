@@ -22,7 +22,7 @@ app tools.
   [@yaks/platform](../platform/README.md)'s `Showcase`.
 
 A copy's release takes the packages its publication was compiled with
-(`@yaks/platform/hashed` `Hashed.pinned`), so an install starts as published
+(`@yaks/esbuild/hashed` `Hashed.pinned`), so an install starts as published
 whatever the @yaks packages have changed since; a publication with no import map
 of its own is compiled by today's.
 

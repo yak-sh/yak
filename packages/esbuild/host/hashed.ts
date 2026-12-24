@@ -18,8 +18,8 @@ import {
   seed,
   toolkitText,
   wanted as installing,
-} from '@yaks/esbuild'
-import type { Toolkit } from '@yaks/esbuild/compile'
+} from '../mod.ts'
+import type { Toolkit } from '../compile.ts'
 import {
   addressOf,
   APP_MODULES,
@@ -46,21 +46,20 @@ import {
   scriptLater,
   scriptLinks,
   Unexported,
-} from '@yaks/esbuild/file'
+} from '../file.ts'
 import {
   type Linking,
   linkWorkers,
   serverUpload,
   type Upload,
-} from '@yaks/esbuild/link'
-import type { Packed, PackJob } from '@yaks/esbuild/pack'
-import { reached } from '@yaks/esbuild/file'
-import { type Assets, IMPORTS, type Pack, type Packing } from './fingerprint.ts'
+} from '../link.ts'
+import type { Packed, PackJob } from '../pack.ts'
+import { reached } from '../file.ts'
+import { type Assets, IMPORTS, type Pack, type Packing } from './built.ts'
 import { keptPack, packKey, PACKS, Unpacked } from './packs.ts'
 import { publicTextModules, TEXT } from './text-modules.ts'
-export type { Pack, Packing } from './fingerprint.ts'
-import { script } from './file-rules.ts'
-import { type Files, LOCK, own } from './versions.ts'
+export type { Pack, Packing } from './built.ts'
+import { type Files, LOCK, own, script } from './built.ts'
 import { refuse } from '@yaks/tools/arguments'
 
 /** How a host compiles and keeps modules. */
@@ -89,6 +88,13 @@ export type Modules = {
   /** where the host serves what it keeps (`MODULES_AT` under it): the
    * platform's one origin, or nothing for addresses on the page's own */
   origin: string
+  /** the paths of a release's source that anyone may load, as the host's
+   * serving rules read them: the app's text imports of these become shared
+   * modules, and the rest stay with its server */
+  published: (
+    files: Files,
+    read: (path: string) => Promise<string | null>,
+  ) => Promise<ReadonlySet<string>>
 }
 
 // The name package.json gives the app, which its lock repeats.
@@ -258,6 +264,7 @@ let packAt = async (modules: Modules, key?: string) => {
  *   pack: () => Promise.reject(new Error('no packages')),
  *   catalog: async () => ({}),
  *   origin: '',
+ *   published: () => Promise.resolve(new Set<string>()),
  * }
  * let release = async (files: Record<string, string>, previous?: string) => {
  *   let manifest = Object.fromEntries(
@@ -605,6 +612,7 @@ let keptPackages = (modules: Modules, packages: Pinned[]) =>
  *   }),
  *   catalog: async () => ({ '@yaks/ui': toolkit, '@yaks/cli': toolkit }),
  *   origin: '',
+ *   published: () => Promise.resolve(new Set<string>()),
  * }
  * let pkg = JSON.stringify({
  *   dependencies: { '@yaks/ui': 'platform', '@yaks/ux': 'platform' },
@@ -995,7 +1003,7 @@ export type Staged = <T>(
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
- * import { keptPack, packKey } from '@yaks/platform/packs'
+ * import { keptPack, packKey } from '@yaks/esbuild/packs'
  * let kept = new Map<string, Uint8Array>()
  * let text = (s: string) => new TextEncoder().encode(s)
  * kept.set('app-modules/m.js', text("import './n.ts'"))
@@ -1040,7 +1048,7 @@ export let packFor = async (
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
- * import { IMPORTS } from '@yaks/platform/fingerprint'
+ * import { IMPORTS } from '@yaks/esbuild/built'
  * let reads: string[] = [], bundled: string[][] = []
  * let store = {
  *   read: async (key: string) => {

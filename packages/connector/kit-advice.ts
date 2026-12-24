@@ -1,5 +1,5 @@
 import { caught } from '@yaks/workerd/defects'
-import { handRolledIn } from '@yaks/platform/toolkit'
+import { handRolledIn } from '@yaks/esbuild/toolkit'
 import { own } from '@yaks/platform/versions'
 
 /** A line of an answer naming the kit parts that would draw the controls an

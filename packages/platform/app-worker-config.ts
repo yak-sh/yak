@@ -1,6 +1,7 @@
 // The part of Wrangler an app can carry without a build step. Resource ids
 // come from the directory: accepting an account id from an app would let one
 // tenant ask for another tenant's data.
+export { sourceOf, TYPED } from '@yaks/esbuild/built'
 import { type MigrationMetadata, migrationMetadata } from './app-migrations.ts'
 import { uploadLimits } from './app-worker.ts'
 import {
@@ -12,20 +13,9 @@ import {
   jsonc,
   NOT_FOUND,
   publicAssets,
-  WORKER,
 } from './file-rules.ts'
 // The upload wrapper is platform-owned, never the app's `main`.
 export let WRAPPER: string = '__yak_entry.js'
-// The server source an app wrote in TypeScript, which app_deploy compiles
-// (app-compiler.ts). worker.js is read first when an app has both.
-export let TYPED: string = 'worker.ts'
-
-/** The app's server source: the one its config names, else worker.js, else
- * worker.ts when that is the one the app has. */
-export let sourceOf = (
-  config: Config,
-  has: (path: string) => boolean,
-): string => config.main ?? (!has(WORKER) && has(TYPED) ? TYPED : WORKER)
 
 export type ResourceType = 'd1' | 'r2_bucket' | 'vectorize'
 export type Bound = {

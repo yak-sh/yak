@@ -20,16 +20,14 @@
 // This is the versions' data and the rules read from them. Where they are
 // kept and how a deploy writes one are the host's: yaks.app's directory
 // (release-record.ts `record`).
+import { BUILT, type Files, LOCK } from '@yaks/esbuild/built'
+export { BUILT, type Files, LOCK, own, owned } from '@yaks/esbuild/built'
 import { UUID } from './routes.ts'
 import { commandRef, type RefusalText, refusalWords } from '@yaks/tools/errors'
 export { addressed, pins, SHA } from '@yaks/blob/pin'
 import { score } from '@yaks/names'
 import { VOCABS } from './names.ts'
 export type Reload = 'optional' | 'required'
-
-/** A version's file set: the path the app serves it at, and the name of its
- * bytes. */
-export type Files = Record<string, string>
 
 /** One deploy of an app, as its `deploy` row says it. */
 export type Version = {
@@ -79,26 +77,6 @@ export let KEEP = 20
 /** How many of the newest releases' messages an agent reading the app is
  * shown, whole: the changes it most likely has to build on. */
 export let RECENT = 3
-
-/** Where a compiled page script is kept, by its source's path: served at the
- * source's address, and made again by every deploy. */
-export let BUILT = 'esbuild/'
-export let LOCK = 'package-lock.json'
-
-// What the platform keeps beside an app's files, under the app's own prefix:
-// the bytes a page uploaded and the page scripts a deploy compiled (`BUILT`).
-// Neither is a file anyone wrote, so neither is listed or carried by an
-// install.
-let KEPT = ['blobs/', BUILT]
-
-/** Whether a path belongs to the app's source tree. */
-export let owned = (path: string): boolean =>
-  !KEPT.some((prefix) => path.startsWith(prefix))
-
-/** The app's own files among its keys: what a person wrote and what the app
- * serves. */
-/// own(['index.html', 'blobs/ab', 'esbuild/app.js', 'app.ts']) -> ['index.html', 'app.ts']
-export let own = (paths: string[]) => paths.filter(owned)
 
 /** Source from Git together with the selected build. A platform remake may
  * refresh the lock without changing the app's release commit. */

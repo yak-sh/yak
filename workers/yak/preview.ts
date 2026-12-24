@@ -14,7 +14,7 @@ import { previewStage, shownDraft } from '@yaks/release/app-preview-tool'
 // built by the first request that finds it missing (`following`) and found
 // again by any isolate after. A state starts from the one before the newest
 // write: what that one compiled carries over, so a page script is compiled
-// once per sha (@yaks/platform/app-compiler), and the worker, the branch's vocabulary and its
+// once per sha (@yaks/esbuild/app-compiler), and the worker, the branch's vocabulary and its
 // seed rows are set up again only by the write that changed them. Each write
 // is told to the link's pages (`watching`); public/release.js takes it there.
 //
@@ -77,12 +77,8 @@ import { writes } from '@yaks/member'
 import { ours } from '@yaks/identity/authorization'
 import { admin, type Args, type Ctx, reacquire } from './tool.ts'
 import { compiled } from './esbuild.ts'
-import {
-  type Compiled,
-  hashedRelease,
-  hashing,
-  pageInputs,
-} from '@yaks/platform/app-compiler'
+import { type Compiled, hashing, pageInputs } from '@yaks/esbuild/app-compiler'
+import { hashedRelease, packedPages } from '@yaks/release/compiler'
 import { pagesPacked } from '@yaks/serving/page-packs'
 import { configured, sourceOf } from '@yaks/platform/app-worker-config'
 import { baseOf } from '@yaks/serving/woven'
@@ -529,6 +525,7 @@ let built = async (
               keys,
               read,
               assets,
+              packedPages,
               (stage, work, of) =>
                 previewStage(ctx, `preview_${stage}`, work, of),
             )
@@ -1231,7 +1228,7 @@ export let preparedDraft = async (
   }
 }
 
-// A modules compile's stages (@yaks/platform/app-compiler `hashedRelease`) as a preview names
+// A modules compile's stages (@yaks/esbuild/app-compiler `hashedRelease`) as a preview names
 // them, under its own `preview_modules`: its scripts, its server's upload,
 // and each package it waited on the compiler's container to pack.
 let STAGES: Record<string, string> = { modules: 'scripts' }
@@ -1487,7 +1484,7 @@ let serve = async (
   if (!app) return privateResponse(cors(previewWaiting(req, true)))
   signal?.throwIfAborted()
   // A script the page loads by its compiled module's name (the draft's
-  // modules, as its release will serve them: @yaks/platform/app-compiler `hashedRelease`).
+  // modules, as its release will serve them: @yaks/esbuild/app-compiler `hashedRelease`).
   let named = moduleNamed(req, path)
   if (named) {
     let got = await filesDoor(env).fetch(new Request(moduleAt(named)))

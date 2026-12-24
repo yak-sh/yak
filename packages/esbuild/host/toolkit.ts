@@ -13,7 +13,7 @@
  * when an app draws its own controls without the kit ({@link handRolled}).
  *
  * ```ts
- * import { declared, handRolled } from '@yaks/platform/toolkit'
+ * import { declared, handRolled } from '@yaks/esbuild/toolkit'
  *
  * let kit = declared(
  *   [{ name: '@yaks/ui', description: 'UI parts. More words.', runs: { '.': ['browser'] } }],

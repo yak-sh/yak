@@ -5,7 +5,7 @@ import { IMPORTS } from '@yaks/platform/fingerprint'
 import { pageRoots } from './asset-url.ts'
 import { baseOf, hasBase } from './woven.ts'
 import { platformPath } from './home-router.ts'
-import { type Env, packedPages, type Timer } from '@yaks/platform/app-compiler'
+import type { Env, packedPages, Timer } from '@yaks/esbuild/app-compiler'
 import { rootOf, type Serving } from '@yaks/platform/file-rules'
 
 /** The packs of a built state's pages, made now in one compile unless kept:
@@ -13,7 +13,8 @@ import { rootOf, type Serving } from '@yaks/platform/file-rules'
  * page loads its pack, not every module it reaches one request at a time (a
  * fresh browser took 5–8 s over ~100 of them). `paths` are the state's files,
  * `read` their bytes. A pack that fails leaves its page on its modules.
- * `time` hears each stage of packing (@yaks/platform/hashed `packsFor`). */
+ * `time` hears each stage of packing (@yaks/esbuild/hashed `packsFor`), and
+ * `pack` is the host's packer (@yaks/release/compiler `packedPages`). */
 export let pagesPacked = async (
   env: Env,
   source: string,
@@ -21,6 +22,7 @@ export let pagesPacked = async (
   paths: string[],
   read: (path: string) => Promise<Uint8Array | null>,
   assets: Assets,
+  pack: ReturnType<typeof packedPages>,
   time?: Timer,
 ): Promise<void> => {
   if (!env.ESBUILD || !assets[IMPORTS]?.graph) return
@@ -38,7 +40,7 @@ export let pagesPacked = async (
       },
     ),
   )
-  await packedPages(env, [...sets.values()], assets, time).catch((e) =>
+  await pack(env, [...sets.values()], assets, time).catch((e) =>
     caught(e, { request: 'esbuild pack', source })
   )
 }

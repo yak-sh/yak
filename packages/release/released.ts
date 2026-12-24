@@ -40,14 +40,15 @@ import { commandsOf } from '@yaks/connector/app-commands'
 import { appConfig } from '@yaks/platform/config'
 import { resolved } from '@yaks/platform/facets'
 import { bare, lends } from '@yaks/platform/lent'
+import { published } from '@yaks/platform/fingerprint'
 import { appDocs, manifest, owned, owns, VOCABS } from '@yaks/platform/manifest'
 import {
   type Hashed,
   hashedModules,
   type Modules,
   packFor,
-} from '@yaks/platform/hashed'
-import { Unpacked } from '@yaks/platform/packs'
+} from '@yaks/esbuild/hashed'
+import { Unpacked } from '@yaks/esbuild/packs'
 import { script } from '@yaks/platform/file-rules'
 import { LOCK } from '@yaks/platform/versions'
 import { addressOf } from '@yaks/esbuild/file'
@@ -248,6 +249,7 @@ export let modulesOf = (
       })
     },
     origin: '',
+    published,
   }
   let previous: Hashed | null = null
   return {

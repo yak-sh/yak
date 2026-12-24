@@ -146,6 +146,7 @@ export let compilerProtocolIn = (source: string): string | null => {
 // Where the kernel's compile step says its header: where it is now, then where
 // commits from before it moved kept it.
 let COMPILERS = [
+  'packages/esbuild/host/app-compiler.ts',
   'packages/platform/app-compiler.ts',
   'workers/yak/esbuild.ts',
 ]

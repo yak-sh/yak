@@ -1,5 +1,5 @@
 import { equal, test } from '@yaks/testing'
-import { durable } from '../durable-object/testing.ts'
+import { durable } from '../../durable-object/testing.ts'
 import { shelf, shelving } from './compiler-shelf.ts'
 
 let at = (key: string, init?: RequestInit) =>

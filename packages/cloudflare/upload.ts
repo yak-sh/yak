@@ -59,12 +59,24 @@ export type Containers = {
   containers?: { image?: string; image_build_context?: string }[]
 }
 
+let dockerRules = (file: string): string[] =>
+  io.readTextFileSync(file).split(/\r?\n/)
+    .map((line) => line.trim()).filter((line) => line && !line.startsWith('#'))
+
+// The names at the context's root an ignore file leaves out, where it is a
+// list of plain names; none where it says anything else.
+let dockerLeft = (file: string): Set<string> => {
+  let rules = dockerRules(file)
+  return new Set(
+    rules.every((rule) => /^[a-zA-Z0-9_-]+$/.test(rule)) ? rules : [],
+  )
+}
+
 // For images with an allowlist of context directories, hashing the Docker
 // input need not read unrelated packages. Other ignore patterns conservatively
 // fall back to hashing the entire context.
 let dockerRoots = (file: string): string[] | undefined => {
-  let rules = io.readTextFileSync(file).split(/\r?\n/)
-    .map((line) => line.trim()).filter((line) => line && !line.startsWith('#'))
+  let rules = dockerRules(file)
   if (rules.shift() != '*' || !rules.includes('**/node_modules')) return
   let roots = []
   for (let rule of rules) {
@@ -85,8 +97,9 @@ export let imageInputs = (
   let add = (file: string) => {
     out[relative(root, file)] = io.readFileSync(file)
   }
-  let walk = (at: string, restricted: boolean) => {
+  let walk = (at: string, restricted: boolean, left = new Set<string>()) => {
     for (let entry of io.readDirSync(at)) {
+      if (left.has(entry.name)) continue
       let file = join(at, entry.name)
       if (entry.isDirectory && (!restricted || entry.name != 'node_modules')) {
         walk(file, restricted)
@@ -107,14 +120,18 @@ export let imageInputs = (
     let at = context ? join(dirname(path), context) : dirname(file)
     let ignore = file + '.dockerignore'
     let roots: string[] | undefined
+    let left: Set<string> | undefined
     try {
       io.statSync(ignore)
       add(ignore)
       roots = dockerRoots(ignore)
+      left = dockerLeft(ignore)
     } catch (e) {
       if (!io.isNotFound(e)) throw e
     }
-    for (let name of roots ?? ['']) walk(join(at, name), roots != null)
+    for (let name of roots ?? ['']) {
+      walk(join(at, name), roots != null, left)
+    }
   }
   return out
 }

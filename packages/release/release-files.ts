@@ -19,7 +19,7 @@ import {
   fingerprints,
   IMPORTS,
 } from '@yaks/platform/fingerprint'
-import { type Hashed, ownAddress } from '@yaks/platform/hashed'
+import { type Hashed, ownAddress } from '@yaks/esbuild/hashed'
 import { rootOf, script, type Serving } from '@yaks/platform/file-rules'
 import {
   type Drafting,

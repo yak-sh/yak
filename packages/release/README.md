@@ -24,6 +24,14 @@ equal(slower.map((s) => s.test), ['adds'])
 equal(best.reads, 2)
 ```
 
+## Compiling a release
+
+`./compiler` is what yaks.app lends @yaks/esbuild's compile: a release's
+compiled files are kept in the app's own prefix in the bucket, read through its
+release's index, and served as modules from the platform's origin. `./stale`
+asks whether a release in the bucket is to be made again by the toolkit serving
+now, apart so that serving a page loads no compiler.
+
 ## Local release server
 
 ```sh
@@ -92,7 +100,7 @@ many requests it makes, but not in CPU or memory, and it can call any address
 this machine reaches, private ones included.
 
 Its scripts are modules of their own, as yaks.app releases them
-(`@yaks/platform/hashed`): `modulesOf(dir, kept, catalog)` compiles each script
+(`@yaks/esbuild/hashed`): `modulesOf(dir, kept, catalog)` compiles each script
 alone with sucrase and each package its lock pins with native esbuild
 (@yaks/esbuild/compile `compilePackage`), keeps them in the folder `kept`
 (`folder`; `.yak/modules` in the directory unless `--modules` names one that

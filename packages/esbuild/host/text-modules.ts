@@ -1,10 +1,8 @@
-import { type Catalog, toolkitText } from '@yaks/esbuild'
-import { addressOf, keptIn, MODULES_AT } from '@yaks/esbuild/file'
-import { bare, resolver, textImports } from '@yaks/esbuild/link'
-import { rootOf, serving } from './file-rules.ts'
-import { browserFiles } from './fingerprint.ts'
+import { type Catalog, toolkitText } from '../mod.ts'
+import { addressOf, keptIn, MODULES_AT } from '../file.ts'
+import { bare, resolver, textImports } from '../link.ts'
 import type { Modules } from './hashed.ts'
-import type { Files } from './versions.ts'
+import type { Files } from './built.ts'
 
 export let TEXT = '@yaks/esbuild/text/'
 
@@ -12,7 +10,7 @@ export let TEXT = '@yaks/esbuild/text/'
  * These modules are shared, so an app's file enters them only when the
  * release marks it public. A private file's import stays with its server. */
 export let publicTextModules = (
-  modules: Pick<Modules, 'origin' | 'store'>,
+  modules: Pick<Modules, 'origin' | 'store' | 'published'>,
   catalog: Catalog,
   files: Files,
   read: (path: string) => Promise<string | null>,
@@ -20,22 +18,11 @@ export let publicTextModules = (
   before: Readonly<Record<string, string>> = {},
 ) => {
   let within = resolver(new Set(Object.keys(files)), {})
-  let publicFiles = async () => {
-    let config = serving(
-      await read('wrangler.jsonc') ?? await read('wrangler.json') ?? '',
-    )
-    let root = rootOf('', config).slice(1)
-    let folder = root ? root + '/' : ''
-    return new Set([...browserFiles(files, config)].flatMap(([path, asset]) => {
-      let source = folder + path
-      return asset.public && files[source] == asset.original ? [source] : []
-    }))
-  }
-  let publicPaths: ReturnType<typeof publicFiles> | undefined
+  let publicPaths: ReturnType<Modules['published']> | undefined
   let from = async (key: string) => {
     if (bare(key)) return toolkitText(catalog, key)
     let path = key.slice(2)
-    if ((await (publicPaths ??= publicFiles())).has(path)) {
+    if ((await (publicPaths ??= modules.published(files, read))).has(path)) {
       return read(path)
     }
   }
