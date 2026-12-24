@@ -40,6 +40,7 @@ let store = (kept: Kept | null = null) => {
         refusals-- > 0
           ? Promise.reject(new Error('put: internal error (10001)'))
           : (bytes.set(key, b), during(), gate ?? Promise.resolve()),
+      drop: (key) => (bytes.delete(key), Promise.resolve()),
       tell: (f) => (told.push(f), tellGate ?? Promise.resolve(packs)),
       now: () => now,
       pending: () => due,
@@ -101,6 +102,29 @@ test('an older make told last keeps the newer record', async () => {
   assertEquals(await s.k.made(), true)
   assertEquals(await older, false)
   assertEquals([s.holds('b'), await s.k.moved()], [true, true])
+})
+
+test('a replaced filter leaves the bucket once the next one is told', async () => {
+  let s = store()
+  await s.k.made()
+  s.gain('b')
+  // One the directory has not taken leaves the last where it is.
+  s.packs(false)
+  await s.k.made()
+  assertEquals(s.bytes.size, 2)
+  let t = store()
+  await t.k.made()
+  t.gain('b')
+  await t.k.made()
+  assertEquals([t.holds('b'), t.bytes.size], [true, 1])
+  // A write withdraws the filter, and another lands while the next is kept.
+  t.gain('c')
+  await t.k.moved()
+  t.during(() => t.gain('d'))
+  await t.k.made()
+  t.during(() => {})
+  await t.k.made()
+  assertEquals([t.holds('d'), t.bytes.size], [true, 1])
 })
 
 // A bucket that refuses the filter's bytes is asked again a while later, and

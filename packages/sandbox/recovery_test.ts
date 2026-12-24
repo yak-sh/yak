@@ -2,6 +2,7 @@ import { equal, test, throws } from '@yaks/testing'
 import {
   chunks,
   filesystem,
+  KEEP_DAYS,
   recovery,
   RECOVERY_HOST,
   snapshot,
@@ -25,6 +26,9 @@ let fixture = () => {
   let restores = 0
   let aborted = 0
   let saving = () => {}
+  let now = 0
+  // The files as the current archive holds them.
+  let kept = ''
   // What each start-up found in the files, and whether the next one fails.
   let started: (string | undefined)[] = []
   let readyFailure = false
@@ -53,16 +57,21 @@ let fixture = () => {
       files = new Map(JSON.parse(new TextDecoder().decode(content)))
       return Promise.resolve('')
     },
-    run: (mode: string) => {
+    run: (mode: string, only?: string) => {
       awake = true
       if (mode == 'fresh' || mode == 'existing') {
         baseline = true
         return Promise.resolve(ready ? 'existing' : 'fresh')
       }
       if (mode == 'ready') ready = true
+      if (mode == 'saved') kept = new TextDecoder().decode(archive)
       if (mode == 'save') {
         saving()
-        archive = new TextEncoder().encode(JSON.stringify([...files]))
+        let holds = JSON.stringify([...files])
+        if (only == 'changed' && holds == kept) {
+          return Promise.resolve('unchanged')
+        }
+        archive = new TextEncoder().encode(holds)
         return Promise.resolve(String(archive.length))
       }
       return Promise.resolve('')
@@ -126,6 +135,7 @@ let fixture = () => {
     },
     'person-space',
     (ms) => Promise.resolve(void waits.push(ms)),
+    () => now,
   )
   return {
     ...held,
@@ -149,6 +159,7 @@ let fixture = () => {
     during: (save: () => void) => {
       saving = save
     },
+    days: (n: number) => void (now += n * 86_400_000),
     get awake() {
       return awake
     },
@@ -197,6 +208,44 @@ test('workbench files return after idle shutdown, with older snapshots retained'
   bench.stop()
   await bench.prepare()
   equal(bench.files.get('/etc/notes'), 'edited')
+})
+
+test('a save with no file changed keeps no other archive', async () => {
+  let bench = fixture()
+  await bench.prepare()
+  bench.files.set('/workspace/report', 'one')
+  await bench.save()
+  let held = [...bench.objects.keys()]
+  bench.stop()
+  await bench.prepare()
+  await bench.shutdown(bench.stop)
+  equal([...bench.objects.keys()], held)
+  await bench.prepare()
+  equal(bench.files.get('/workspace/report'), 'one')
+})
+
+test('a replaced archive goes after its days, and the current one never does', async () => {
+  let bench = fixture()
+  await bench.prepare()
+  let save = async (text: string) => {
+    bench.files.set('/workspace/report', text)
+    await bench.save()
+  }
+  await save('one')
+  // The current archive's age is not what counts, only when it was replaced.
+  bench.days(KEEP_DAYS * 3)
+  await save('two')
+  equal(bench.objects.size, 4)
+  bench.days(KEEP_DAYS - 1)
+  await save('three')
+  equal(bench.objects.size, 6)
+  bench.days(2)
+  await save('four')
+  equal(bench.objects.size, 6)
+  bench.days(KEEP_DAYS * 3)
+  bench.stop()
+  await bench.prepare()
+  equal(bench.files.get('/workspace/report'), 'four')
 })
 
 test('a container gets ready once per start, after its files are back', async () => {
@@ -564,6 +613,40 @@ test('a woken sandbox gets back its changed files and deletions, without caches'
       await Deno.readTextFile(`${was}/workspace/notes`),
       'after missing baseline',
     )
+  } finally {
+    await Deno.remove(made, { recursive: true })
+  }
+})
+
+test('a restored sandbox saves again only once a file changes', async () => {
+  let made = await Deno.makeTempDir()
+  try {
+    let [was, woken] = [`${made}/was`, `${made}/woken`]
+    for (let root of [was, woken]) {
+      await image(root, { 'etc/conf': 'image' })
+      equal(await local(root).run('fresh'), 'fresh')
+    }
+    await image(was, { 'workspace/notes': 'kept' })
+    let size = await local(was).run('save', 'changed')
+    let fs = local(woken)
+    await fs.run(
+      'restore',
+      `file://${was}/.yak-recovery/snapshot.tar.gz`,
+      size,
+    )
+    equal(await fs.run('save', 'changed'), 'unchanged')
+    // A file made and gone leaves the folder's times moved and nothing else.
+    await image(woken, { 'workspace/passing': 'x' })
+    await Deno.remove(`${woken}/workspace/passing`)
+    equal(await fs.run('save', 'changed'), 'unchanged')
+    await image(woken, { 'workspace/notes': 'edit' })
+    equal(Number(await fs.run('save', 'changed')) > 0, true)
+    // Never reported kept, so it is saved again.
+    equal(Number(await fs.run('save', 'changed')) > 0, true)
+    await fs.run('saved')
+    equal(await fs.run('save', 'changed'), 'unchanged')
+    await Deno.remove(`${woken}/etc/conf`)
+    equal(Number(await fs.run('save', 'changed')) > 0, true)
   } finally {
     await Deno.remove(made, { recursive: true })
   }

@@ -6,7 +6,7 @@ import { assertEquals } from '@std/assert'
 import * as io from '@yaks/file/io'
 import { join } from 'node:path'
 import { bucket } from './r2.ts'
-import { keepMaps, keptMaps, mapsKey } from './source-maps.ts'
+import { keepMaps, keptMaps, mapsKey, unpacked } from './source-maps.ts'
 
 let sha = 'a'.repeat(40)
 let env = { CF_ACCOUNT: 'acc', WORKERS_API: 'https://cf.test' }
@@ -65,6 +65,19 @@ test('a kept bundle reads back by its version, and an unkept one says why', asyn
         },
       },
     })
+    // Staging's bundle differs from it by one module, and reads back whole.
+    io.writeTextFileSync(
+      join(dir, 'chunk-B.js.map'),
+      JSON.stringify({ version: 3, sources: ['b.ts'], mappings: 'BBBB' }),
+    )
+    await keepMaps(blobs, 'store-staging', sha, dir, root, 'yak-store')
+    let own = await unpacked(objects.get(mapsKey('store-staging', sha))!)
+    assertEquals(Object.keys(own.own), ['chunk-B.js'])
+    let whole = await read('store-staging', 'v1')
+    assertEquals('maps' in whole && Object.keys(whole.maps), [
+      'chunk-A.js',
+      'chunk-B.js',
+    ])
     assertEquals(await read('yak-store', 'v2'), {
       missing: "yak-store v2's message names no commit",
     })

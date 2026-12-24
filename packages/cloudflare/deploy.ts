@@ -149,7 +149,8 @@ let archiveModules = async (door: Door, args: string[], headers: Headers) => {
  * is deployed with, under the commit the deploy's message leads with.
  * Cloudflare answers only the newest upload's maps, so an older version's
  * frames are read through these (./source-maps). Every environment's are kept
- * in production's bucket, where one reader finds them. A deploy whose maps
+ * in production's bucket, where one reader finds them, and an environment's
+ * as what differs from production's Worker `like` it. A deploy whose maps
  * could not be kept still goes live: the failure is said in its log, and a
  * reader of that version's frames is told no maps were kept. */
 let keepSourceMaps = async (
@@ -158,12 +159,13 @@ let keepSourceMaps = async (
   output: string,
   name: string,
   headers: Headers,
+  like?: string,
 ) => {
   let sha = shaIn(argv[argv.indexOf('--message') + 1])
   if (!sha || argv.includes('--dry-run')) return
   try {
     let blobs = await bucketOf(door, undefined, headers)
-    let kept = await keepMaps(blobs, name, sha, output, door.repo)
+    let kept = await keepMaps(blobs, name, sha, output, door.repo, like)
     console.log(`Source maps: kept ${kept} modules' for ${name} at ${sha}`)
   } catch (error) {
     console.error(
@@ -302,7 +304,16 @@ let uploadHost = async (
     output,
   })
   try {
-    let maps = keepSourceMaps(door, argv, output, config.name, headers)
+    let first = env &&
+      door.hosts.config(
+        parse(text),
+        undefined,
+        script(text).name!,
+        kind,
+        owners,
+        bound,
+      ).name
+    let maps = keepSourceMaps(door, argv, output, config.name, headers, first)
     let step = await hostStep(read, relative(door.root, file), {
       digest,
       commit: argv[argv.indexOf('--message') + 1]?.slice(0, 40),
@@ -486,7 +497,14 @@ export let wrangle = async (door: Door, args: string[]): Promise<number> => {
             'Browser module archive',
             () => archiveModules(door, args, headers),
           ),
-          keepSourceMaps(door, argv, it.output, name!, headers),
+          keepSourceMaps(
+            door,
+            argv,
+            it.output,
+            name!,
+            headers,
+            at && script(toml(door)).name,
+          ),
         ])
       }
       return args

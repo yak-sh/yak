@@ -623,10 +623,12 @@ workers/tracker deploys with it.
 `./source-maps`: a Worker version's source maps after Cloudflare stops answering
 them (it answers only the newest upload's).
 `keepMaps(bucket,
-script, sha, dir, root)` keeps a bundle's maps under its
+script, sha, dir, root, like)` keeps a bundle's maps under its
 Worker and commit, sources named from `root` and their text left out (Git has it
-at the commit); `keptMaps(account, bucket, headers)` reads a version's back by
-its id, through the commit its message leads with, or says why there are none.
+at the commit). Where the Worker named `like` kept maps at that commit, only
+those that differ from its are kept. `keptMaps(account, bucket, headers)` reads
+a version's back by its id, through the commit its message leads with, or says
+why there are none.
 
 ```ts
 import { keepMaps, mapsKey, unpacked } from '@yaks/cloudflare/source-maps'

@@ -159,8 +159,9 @@ finished. Before shutdown, the platform retains a snapshot of its changed files
 and restores them when the sandbox wakes. Files in `/tmp` and package managers'
 download caches (apt, npm, pip, Deno, Go and Cargo) are left out and refill when
 needed, so keep work in `/workspace`. The more a snapshot holds, the longer
-waking takes. Older snapshots are retained without an automatic purge. Processes
-stop at shutdown.
+waking takes. The latest snapshot does not expire. One that a newer snapshot
+replaced is deleted 30 days later, at a following save. Processes stop at
+shutdown.
 
 A sandbox tool waits up to 40 seconds for its answer. When one reports that its
 call is still in progress, call `result_wait` with the `result_handle` it gave,

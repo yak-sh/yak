@@ -31,6 +31,8 @@ export type Keeping = {
   keep: (k: Kept) => void
   /** the bytes, kept under their key */
   put: (key: string, bytes: Uint8Array) => Promise<void>
+  /** let go of the bytes under a key no filter of this store names now */
+  drop: (key: string) => Promise<void>
   /** tell the directory what is current; true if it kept the publication */
   tell: (filter: Published | null) => Promise<boolean>
   now: () => number
@@ -118,6 +120,17 @@ export let keeper = (io: Keeping): Keeper => {
       madeAt: io.now(),
       ...packed ? { packed: true } : {},
     })
+    // The directory names the old filter no more: it took this one, or a write
+    // had withdrawn the old. A reader still holding the old digest finds no
+    // bytes and asks the store.
+    let old = k?.filter
+    if ((packed || !k?.told) && old && old != next.filter) {
+      io.behind(() =>
+        io.drop(filterKey(old)).catch((error) =>
+          io.report(error, 'eid filter drop')
+        )
+      )
+    }
     return current = packed
   }
   let make = async () => {

@@ -44,7 +44,8 @@
 // container sleeps on its own after that long idle, which is where the
 // billing stops. Shutdown retains changed files in R2; the next call restores
 // them.
-// Processes end at shutdown. Snapshots have no expiry or automatic purge.
+// Processes end at shutdown. The current snapshot never expires; one a newer
+// save replaced is deleted 30 days later (@yaks/sandbox/recovery).
 //
 // Its network is the whole internet. It is the person's box: whatever runs in
 // it runs because they or their agent asked, and an agent a prompt has turned

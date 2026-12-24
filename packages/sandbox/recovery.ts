@@ -89,6 +89,10 @@ export let snapshot = async (
 let PART = 5 * 1024 * 1024
 let NO_UPLOAD = 10024
 let HEAD = 'workbench:head'
+let REPLACED = 'workbench:replaced'
+
+/** How long an archive a newer one replaced is kept, in days. */
+export let KEEP_DAYS = 30
 
 export let filesystem = (
   box: Box,
@@ -187,8 +191,11 @@ let archived = async (
   return { key, size, at: new Date().toISOString() }
 }
 
-/** Recoverable workbench files, independent of the container SDK. Immutable
- * archives and receipts have no expiry; the DO holds only the current head.
+/** Recoverable workbench files, independent of the container SDK. Archives are
+ * immutable. The state holds the current one, which never expires, and those
+ * it replaced: a later save deletes each {@link KEEP_DAYS} after it was
+ * replaced. A save whose files are as the current archive holds them keeps no
+ * other.
  * A failed archive or head write leaves the container running. An upload cut
  * off where no `catch` runs (the object reset mid-save) is aborted by the
  * bucket's rule for `workbench/` (workers/yak/README.md, bucket setup). */
@@ -198,6 +205,7 @@ export let recovery = (
   bucket: Archive,
   id: string,
   pause: (ms: number) => Promise<void> = sleep,
+  now: () => number = Date.now,
 ): Recovery => {
   let { run } = box
   let prepared: Promise<void> | undefined
@@ -243,11 +251,35 @@ export let recovery = (
       prepared = undefined
       throw error
     })
+  type Replaced = { key: string; at: number }
+  let replaced = async (key: string) => {
+    let list = await state.get<Replaced[]>(REPLACED) ?? []
+    await state.put(REPLACED, [
+      ...list.filter((r) => r.key != key),
+      { key, at: now() },
+    ])
+  }
+  let expired = async (head: string) => {
+    let list = (await state.get<Replaced[]>(REPLACED) ?? [])
+      .filter(({ key }) => key != head)
+    let line = now() - KEEP_DAYS * 86_400_000
+    let old = list.filter(({ at }) => at < line)
+    if (!old.length) return
+    // 500 archives and their receipts are one bucket delete's most.
+    let going = old.slice(0, 500).map(({ key }) => key)
+    await bucket.delete(
+      going.flatMap((key) => [key, key.replace(/\.tar\.gz$/, '.json')]),
+    )
+    await state.put(REPLACED, list.filter(({ key }) => !going.includes(key)))
+  }
   let save = () =>
     checkpoint ??= (async () => {
       if (!await box.live()) return
       await prepare()
-      let size = Number(await run('save'))
+      let was = await state.get<Head>(HEAD)
+      let made = was ? await run('save', 'changed') : await run('save')
+      if (was && made == 'unchanged') return
+      let size = Number(made)
       if (!Number.isSafeInteger(size) || size <= 0) {
         throw new Error('workbench snapshot size is invalid')
       }
@@ -261,7 +293,14 @@ export let recovery = (
       )
       let receipt = head.key.replace(/\.tar\.gz$/, '.json')
       await patient(() => bucket.put(receipt, JSON.stringify(head)), pause)
+      // Listed before the head moves: a cut between the two lists the head
+      // itself, which `expired` never deletes.
+      if (was) await replaced(was.key)
       await state.put(HEAD, head)
+      // The new archive is safe, so what follows never fails the save.
+      await run('saved').then(() => expired(head.key)).catch((error) =>
+        console.warn('workbench snapshot upkeep failed', String(error))
+      )
     })().finally(() => {
       checkpoint = undefined
     })
@@ -316,6 +355,7 @@ export let recovery = (
           cursor = page.truncated ? page.cursor : undefined
         } while (cursor)
         await state.delete(HEAD)
+        await state.delete(REPLACED)
         prepared = undefined
       }),
     reset: () => {

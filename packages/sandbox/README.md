@@ -615,7 +615,9 @@ them into the next container before a call reaches it.
 key-value store that holds which archive is current, and the bucket. It answers:
 
 - `use(act)`: restore if the container is fresh, then run `act`.
-- `save()`: archive the changed files.
+- `save()`: archive the changed files, unless they are as the current archive
+  holds them. An archive this one replaces is deleted `KEEP_DAYS` (30) later, by
+  a following save.
 - `idle(busy, stop)`: save and stop a container with no calls running.
 - `stop(act)`: save, then run `act`, which stops the container.
 - `purge(stop)`: stop, then delete every archive. A host calls it only for a

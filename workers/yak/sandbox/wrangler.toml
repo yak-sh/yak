@@ -26,7 +26,8 @@ minify = true
 APEX = "yaks.app"
 SANDBOX_TRANSPORT = "rpc"
 
-# Immutable workbench filesystem snapshots, retained until a person purges them.
+# Immutable workbench filesystem snapshots. The current one is retained until a
+# person purges it, a replaced one for 30 days (@yaks/sandbox/recovery).
 # The bucket's `workbench-abandoned-uploads` rule aborts a snapshot upload left
 # incomplete under `workbench/` after a day (../README.md, bucket setup).
 [[r2_buckets]]

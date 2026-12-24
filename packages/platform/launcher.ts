@@ -25,10 +25,12 @@ export let LAUNCHER = `#!/bin/sh
 exec deno run --quiet --no-config --reload --allow-net --allow-env --allow-read --allow-write --allow-run=deno "$YAKS_HOST/_cli/launch.ts" "$@"
 `
 
-/** One shell command that writes the launcher and makes it executable. */
-export let INSTALL = `cat > ${LAUNCHER_PATH} <<'LAUNCHER'
+/** One shell command that writes the launcher and makes it executable. One
+ * already there is left untouched, so a wake alone changes no kept file. */
+export let INSTALL = `cat > /tmp/yak-launcher <<'LAUNCHER'
 ${LAUNCHER}LAUNCHER
-chmod +x ${LAUNCHER_PATH}`
+[ -x ${LAUNCHER_PATH} ] && cmp -s /tmp/yak-launcher ${LAUNCHER_PATH} ||
+install -m 755 /tmp/yak-launcher ${LAUNCHER_PATH}`
 
 /** What fetches the CLI ahead of the first command that needs it, at the
  * lowest CPU priority: it starts as the container does, beside the first

@@ -9,6 +9,7 @@ held = os.path.join(root, '.yak-recovery')
 baseline = os.path.join(held, 'baseline.json')
 archive = os.path.join(held, 'snapshot.tar.gz')
 ready = os.path.join(held, 'ready')
+saved = os.path.join(held, 'saved.json')
 excluded = {'.yak-recovery', 'proc', 'sys', 'dev'}
 # Temporary files, caches and the yak CLI's versions: each refills itself
 # when needed, and together they were most of a 1.7 GB snapshot whose restore
@@ -16,7 +17,8 @@ excluded = {'.yak-recovery', 'proc', 'sys', 'dev'}
 # holds only what can be fetched or computed again, such as a 730 MB
 # Playwright browser download the image's own browser had replaced.
 regenerable = ('tmp', 'var/tmp', 'var/cache', 'var/lib/apt/lists',
-               'root/.npm/_cacache', 'root/.cache',
+               'root/.npm/_cacache', 'root/.npm/_logs',
+               'root/.npm/_update-notifier-last-checked', 'root/.cache',
                'root/.cargo/registry/cache', 'opt/yaks-cli')
 def kept(name):
     return not any(name == r or name.startswith(r + '/') for r in regenerable)
@@ -77,6 +79,29 @@ def scan():
 def same(before, now):
     return before is not None and before[:3] + before[4:] == now[:3] + now[4:]
 
+# What an archive of these files holds, told apart from the next one's. The
+# ctime stays in, since both are read in one container and it moves with every
+# edit. A directory's times and size are left out: a wake alone moves them.
+def held_by(before, current):
+    changed = {n: m if not stat.S_ISDIR(m[0]) else [m[0]] + m[4:]
+               for n, m in current.items() if not same(before.get(n), m)
+               and not (stat.S_ISDIR(m[0]) and n in before
+                        and before[n][0] == m[0] and before[n][4:] == m[4:])}
+    gone = sorted(n for n in before if n not in current and kept(n))
+    return {'changed': changed, 'gone': gone}
+
+def read_json(name):
+    try:
+        with open(name) as source:
+            return json.load(source)
+    except (FileNotFoundError, ValueError):
+        return None
+
+def write_saved(name, holding):
+    with open(name + '.part', 'w') as out:
+        json.dump(holding, out)
+    os.replace(name + '.part', name)
+
 def write_baseline(before):
     with open(baseline + '.part', 'w') as out:
         json.dump(before, out)
@@ -94,6 +119,10 @@ if mode in ('fresh', 'existing'):
         print('fresh')
 elif mode == 'ready':
     open(ready, 'a').close()
+elif mode == 'saved':
+    # The host kept the last archive: until a file changes, another is a copy.
+    if os.path.exists(saved + '.next'):
+        os.replace(saved + '.next', saved)
 elif mode == 'save':
     # A missing or incomplete baseline cannot distinguish edits from image
     # files. Keep all eligible files and replace the baseline conservatively.
@@ -104,6 +133,15 @@ elif mode == 'save':
         before = {}
         write_baseline(before)
     current = scan()
+    holding = held_by(before, current)
+    if len(sys.argv) > 3 and sys.argv[3] == 'changed' and \
+            read_json(saved) == holding:
+        print('unchanged')
+        sys.exit()
+    # Until the host keeps this archive, no record says what is kept, so a cut
+    # anywhere from here makes the next save a whole one.
+    if os.path.exists(saved):
+        os.unlink(saved)
     # A baseline written before a path was regenerable still lists it.
     removed = sorted({n for n in before if n not in current and kept(n)},
                      key=len, reverse=True)
@@ -118,11 +156,14 @@ elif mode == 'save':
     # An unstable file is not a successful checkpoint: leave the box alive.
     if scan() != current:
         raise RuntimeError('workbench files changed during snapshot; retry')
+    write_saved(saved + '.next', holding)
     print(os.path.getsize(archive))
 elif mode == 'restore':
     # The download is extracted as it arrives, and kept whole beside it for
     # the next save to replace; a cut download fails curl, gzip or the size.
     started = time.monotonic()
+    if os.path.exists(saved):
+        os.unlink(saved)
     partial = archive + '.part'
     class Tee:
         def __init__(self, source, out):
@@ -177,6 +218,9 @@ elif mode == 'restore':
         if tee.size != int(sys.argv[4]):
             raise RuntimeError('workbench snapshot is incomplete')
         os.replace(partial, archive)
+        before = read_json(baseline)
+        if before is not None:
+            write_saved(saved, held_by(before, scan()))
     finally:
         if download and download.poll() is None:
             download.kill()

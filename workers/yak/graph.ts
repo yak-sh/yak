@@ -6279,6 +6279,7 @@ export class Store extends Durable {
     plan: (work) => this.#put('eids-remake', JSON.stringify(work)),
     arm: (at) => this.#arm(at, 'eid filter'),
     put: async (key, bytes) => void await this.#bind.BLOBS!.put(key, bytes),
+    drop: async (key) => void await this.#bind.BLOBS!.delete(key),
     tell: (filter) =>
       tellEids(
         this.#bind.STORE!,
@@ -9315,11 +9316,9 @@ export class Store extends Durable {
       this.#put('rewind', JSON.stringify({ id: held.id, orders: held.count }))
     }
     // What the put-back rows say this store told is from before: the
-    // directory names no filter since the rewind began (`#rewindApp`).
-    let kept = this.#get('eids')
-    if (kept) {
-      this.#put('eids', JSON.stringify({ ...JSON.parse(kept), told: false }))
-    }
+    // directory names no filter since the rewind began (`#rewindApp`), and
+    // the bytes of the one the rows name may be gone, so it is made afresh.
+    if (this.#get('eids')) this.#put('eids', 'null')
     await this.#ctx.storage.sync?.()
     await rewind.clear(held)
     this.#rewindRead = Promise.resolve(null)

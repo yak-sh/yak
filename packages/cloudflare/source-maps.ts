@@ -77,19 +77,44 @@ export let bundleMaps = (dir: string, root: string): Maps => {
 
 type Blobs = ReturnType<typeof bucket>
 
+// Maps kept as what differs from another Worker's at the same commit: a
+// second environment's bundle is nearly the first's.
+type Differing = { like: string; own: Maps }
+let differing = (kept: Maps | Differing): kept is Differing =>
+  typeof (kept as Differing).like == 'string'
+
 /** Keep the maps of the bundle in `dir` for `script` deployed at `sha`.
- * Answers how many modules' maps it kept. */
+ * Where the Worker `like` kept its own at that commit, only the modules whose
+ * maps differ from its are kept. Answers how many modules the bundle has. */
 export let keepMaps = async (
-  blobs: Pick<Blobs, 'put'>,
+  blobs: Pick<Blobs, 'put'> & Partial<Pick<Blobs, 'get'>>,
   script: string,
   sha: string,
   dir: string,
   root: string,
+  like?: string,
 ): Promise<number> => {
   let maps = bundleMaps(dir, root)
   let count = Object.keys(maps).length
   if (count) {
-    await blobs.put(mapsKey(script, sha), new Blob([await packed(maps)]))
+    let held = like && like != script
+      ? await blobs.get?.(mapsKey(like, sha))
+      : undefined
+    let first = held && await unpacked(held)
+    let kept = first && !differing(first)
+      ? {
+        like: like!,
+        own: Object.fromEntries(
+          Object.entries(maps).filter(([name, map]) =>
+            JSON.stringify(first[name]) != JSON.stringify(map)
+          ),
+        ),
+      }
+      : maps
+    await blobs.put(
+      mapsKey(script, sha),
+      new Blob([await packed(kept as Maps)]),
+    )
   }
   return count
 }
@@ -127,11 +152,16 @@ export let keptMaps = (
     if (!sha) {
       return { missing: `${script} ${version}'s message names no commit` }
     }
-    let bytes = await bucket(env, name, await headers()).get(
-      mapsKey(script, sha),
-    )
+    let blobs = bucket(env, name, await headers())
+    let bytes = await blobs.get(mapsKey(script, sha))
     if (!bytes) return { missing: `no maps kept for ${script} at ${sha}` }
-    return { maps: await unpacked(bytes), sha }
+    let kept: Maps | Differing = await unpacked(bytes)
+    if (!differing(kept)) return { maps: kept, sha }
+    let first = await blobs.get(mapsKey(kept.like, sha))
+    return {
+      maps: { ...first ? await unpacked(first) : {}, ...kept.own },
+      sha,
+    }
   }
   return (script: string, version: string): Promise<Kept> => {
     let key = `${script}@${version}`
