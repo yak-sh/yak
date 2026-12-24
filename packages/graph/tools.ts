@@ -171,6 +171,10 @@ export type Seams = {
    * implementation, and the declaration is not listed either (@yaks/mcp
    * `core`) */
   search?: Search
+  /** Apply selected retained groups at the stores that own their archives. */
+  restore?: (
+    groups: Trash[],
+  ) => Promise<{ bundles: Bundle[]; notices: string[] }>
   /** where a component is documented at length, when this program has such a
    * page — `graph_schema` returns the address beside the properties */
   guide?: Guide
@@ -755,9 +759,16 @@ export let runs = (seams: Seams = {}): Runs => {
         throw new Arguments('No deletion matches the given id or ids.')
       }
       let notices: string[] = []
-      let patches = await restoring(graph, chosen, {
-        notice: (text) => notices.push(text),
-      })
+      let patches: Bundle[]
+      if (seams.restore) {
+        let restored = await seams.restore(chosen)
+        patches = restored.bundles
+        notices = restored.notices
+      } else {
+        patches = await restoring(graph, chosen, {
+          notice: (text) => notices.push(text),
+        })
+      }
       return notices.length
         ? [...patches, {
           entity: { eid: '$said' },
@@ -899,6 +910,9 @@ export let tier = (seams: Seams = {}): NamedTool[] => {
     .map((decl) => ({
       ...decl,
       run: doing[decl.name],
+      ...(decl.name == 'graph_restore' && seams.restore
+        ? { applied: true }
+        : {}),
     }))
 }
 

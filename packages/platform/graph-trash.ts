@@ -5,7 +5,12 @@
 // upload's bytes with it, through `drop`.
 import { type Graph, signed } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
-import { purgeEntities, readTrash, restoring } from '@yaks/graph/trash'
+import {
+  purgeEntities,
+  readTrash,
+  restoring,
+  type Trash,
+} from '@yaks/graph/trash'
 import { json } from '@yaks/api'
 import { appReader, vouchOf, writer } from './app-authority.ts'
 
@@ -65,7 +70,17 @@ export let trashDoor = async (
   if (!body || typeof body != 'object' || Array.isArray(body)) {
     throw new Refused('trash takes a JSON object with id and eids')
   }
-  let { id, eids } = body as { id?: unknown; eids?: unknown }
+  let { id, eids, groups } = body as Record<string, unknown>
+  let retained = async (id: unknown, eids: unknown): Promise<Trash> => {
+    if (typeof id != 'string' || !id) {
+      throw new Refused('a retained transaction id is required')
+    }
+    let entry = (await read(eidsOf(eids), { id }))[0]
+    if (!entry) {
+      throw new Refused('no such retained transaction for these entities')
+    }
+    return entry
+  }
   let as = (patches: Parameters<Graph['apply']>[0]) =>
     graph.apply(
       signed(patches, writer(request)),
@@ -86,22 +101,29 @@ export let trashDoor = async (
     await purge(() => purgeEntities(graph, entities))
     return json({ ok: true })
   }
-  if (typeof id != 'string' || !id) {
-    throw new Refused('a retained transaction id is required')
-  }
-  let entry = (await read(eidsOf(eids), { id }))[0]
-  if (!entry) {
-    throw new Refused('no such retained transaction for these entities')
-  }
   if (url.pathname == '/trash/purge') {
     if (!graph.storage.purgeTrash) {
       throw new Refused('this store cannot purge trash')
     }
-    await purge(() => graph.storage.purgeTrash!(id))
+    let entry = await retained(id, eids)
+    await purge(() => graph.storage.purgeTrash!(entry.id))
     return json({ ok: true })
   }
+  let entries: Trash[] = []
+  if (groups === undefined) entries.push(await retained(id, eids))
+  else {
+    if (
+      id !== undefined || eids !== undefined || !Array.isArray(groups) ||
+      !groups.length || groups.length > 20
+    ) {
+      throw new Refused('restore takes one transaction or up to twenty groups')
+    }
+    for (let group of groups) {
+      entries.push(await retained(group?.id, group?.eids))
+    }
+  }
   let notices: string[] = []
-  let patches = await restoring(graph, entry, {
+  let patches = await restoring(graph, entries, {
     notice: (text) => notices.push(text),
   })
   let bundles = patches.length ? await as(patches) : []

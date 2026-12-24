@@ -38,7 +38,7 @@ import { caught, reported } from '@yaks/workerd/defects'
 import { answered } from './meta.ts'
 import { sandboxed } from './installs.ts'
 import { overBudget } from './directory-pages.ts'
-import { trashSearch } from './trash-wire.ts'
+import { type Restored, trashSearch } from './trash-wire.ts'
 import { META_STORE } from './directory-names.ts'
 import { ranked } from './directory.ts'
 import { storeName } from './names.ts'
@@ -159,6 +159,11 @@ export type Reaches<E> = {
     eids?: string[],
     page?: TrashPage,
   ) => Promise<Trash[]>
+  restore: (
+    env: E,
+    groups: Trash[],
+    headers: Record<string, string>,
+  ) => Promise<Restored>
   read: <Q extends string>(
     env: E,
     reach: Reach[],
@@ -273,6 +278,8 @@ export let reachesOf = <E extends Host>(
     })
   )
 
+  let archive = Symbol('archive store')
+
   /** Retained app removals visible to named editors in this reach. The directory
    * retains credentials and private rows, and has its own recovery interface. */
   let trashed = async (
@@ -293,7 +300,8 @@ export let reachesOf = <E extends Host>(
             `/trash?${trashSearch(eids, page)}`,
             async (res) => {
               if (!res.ok) throw await answered(res)
-              return await res.json() as Trash[]
+              let groups = await res.json() as Trash[]
+              return groups.map((group) => ({ ...group, [archive]: r }))
             },
             {},
             { ...vouched(r.who), ...r.headers },
@@ -311,6 +319,44 @@ export let reachesOf = <E extends Host>(
       ...before ? { before } : {},
     })
     return groups.sort(trashOrder).slice(0, page.limit ?? 20)
+  }
+
+  // Restore at the source store, where tombstones, visibility, and the
+  // original stamped values are known. Never route a snapshot as a new write.
+  let restore: Reaches<E>['restore'] = async (env, groups, headers) => {
+    let sources = new Map<Reach, { id: string; eids: string[] }[]>()
+    for (let group of groups) {
+      let { id, bundles } = group
+      // The selection consists of the actual groups returned by `trashed`.
+      // The caller never supplies a store or a bundle to the restore door.
+      let r = (group as Trash & { [archive]?: Reach })[archive]
+      if (!r) {
+        throw new Refused('the source of this retained deletion is unavailable')
+      }
+      let at = sources.get(r) ?? []
+      at.push({ id, eids: bundles.map((b) => b.entity.eid) })
+      sources.set(r, at)
+    }
+    let out = await Promise.all(
+      [...sources].map(([r, groups]) =>
+        (r.door ?? store(env, r.space, r.app)).consume(
+          '/trash/restore',
+          async (res) => {
+            if (!res.ok) throw await rejectedBy(res, at(r), true)
+            return await res.json() as Restored
+          },
+          {
+            method: 'POST',
+            body: JSON.stringify(groups.length == 1 ? groups[0] : { groups }),
+          },
+          { ...vouched(r.who), ...r.headers, ...headers },
+        )
+      ),
+    )
+    return {
+      bundles: out.flatMap((r) => r.bundles),
+      notices: out.flatMap((r) => r.notices),
+    }
   }
 
   let memberOf = (
@@ -571,6 +617,7 @@ export let reachesOf = <E extends Host>(
 
   return {
     trashed,
+    restore,
     read,
     watch,
     composed,

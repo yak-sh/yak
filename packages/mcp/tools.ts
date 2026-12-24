@@ -23,7 +23,7 @@
 import { commandRef, type RefusalText, refusalWords } from '@yaks/tools/errors'
 import type { Schema, Tool } from '@yaks/graph'
 import type { Guide } from '@yaks/graph'
-import { type Search, tier } from '@yaks/graph/tools'
+import { type Seams, type Search, tier } from '@yaks/graph/tools'
 import { refusalOf } from '@yaks/tools'
 import { CallError } from '@yaks/tools/errors'
 import { QuerySyntax } from '@yaks/query/core'
@@ -43,6 +43,8 @@ export type CoreOpts = {
   guide?: Guide
   /** the ranked search function; without it there is no `search` tool */
   search?: Search
+  /** Restore selected groups through the stores that retained them. */
+  restore?: Seams['restore']
   /** this server only reads: `graph_apply` is not listed at all. For an
    * endpoint anybody may call — where the write is not a tool that refuses,
    * but a tool that is not there. */
@@ -209,6 +211,7 @@ export let translated = (
 export let core = (opts: CoreOpts): Tool[] =>
   tier({
     search: opts.search,
+    restore: opts.restore,
     guide: opts.guide,
     keywords: opts.vocab.keywords,
   })

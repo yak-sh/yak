@@ -312,8 +312,8 @@ test('an app-only editor writes the same rows from MCP and the app page', async 
     apps: ['edit', 'view', 'other'],
   }])
   let guest = await k.account()
-  let agent = connector(k, guest.cookie)
-  let host = connector(k, owner.cookie)
+  let agent = connector(k, guest.cookie, undefined, '/mcp/claude')
+  let host = connector(k, owner.cookie, undefined, '/mcp/claude')
   let at = { space, app: 'edit' }
   let grants = [crypto.randomUUID(), crypto.randomUUID()]
   await meta(k).apply(
@@ -387,34 +387,74 @@ test('an app-only editor writes the same rows from MCP and the app page', async 
   })
   await refused('app_deploy', at)
 
-  let original = (await agent.answer('graph_show', { ids: [eid] })).rows[0]
   await agent.tool('graph_apply', {
     ...at,
     bundles: [{ entity: { eid }, $delete: true }],
   })
-  assertStringIncludes(await agent.tool('graph_trash', { ids: [eid] }), eid)
-  await agent.tool('graph_restore', { ids: [eid] })
-  let restored = (await agent.answer('graph_show', { ids: [eid] })).rows[0]
-  assertEquals(restored.authorship, original.authorship)
-  assertEquals(
-    (await agent.answer('graph_query', { ...at, q: '.note' })).rows.map((row) =>
-      row.note
-    ),
-    [{ text: 'page' }],
+  let groups = async (who = host) =>
+    (await who.answer('graph_trash', { ids: [eid] })).value as unknown as {
+      id: string
+      bundles: Bundle[]
+    }[]
+  let [trashed] = await groups(agent)
+  let saved = trashed.bundles.find((row) => row.entity.eid == eid)!
+  assert(saved.created)
+  assert(saved.authorship)
+  let restored = async () => {
+    let [row] = (await host.answer('graph_query', {
+      ...at,
+      q: `.eid=${eid} .note ?created ?authorship`,
+    })).rows
+    assertEquals(row?.note, { text: 'page' })
+    let { by, ...stamp } = row.created as Comp
+    assertEquals(
+      { ...stamp, by: (by as { eid?: string })?.eid ?? by },
+      saved.created,
+    )
+    assertEquals(row.authorship, saved.authorship)
+  }
+  await host.tool('graph_restore', { id: trashed.id })
+  await restored()
+  let remove = () =>
+    host.tool('graph_apply', {
+      ...at,
+      bundles: [{ entity: { eid }, $delete: true }],
+    })
+  let other = minted(
+    await host.tool('graph_apply', {
+      ...at,
+      bundles: [{ entity: { eid: '$shared' }, doc: { title: 'Shared only' } }],
+    }),
+    '$shared',
   )
-  await agent.tool('graph_apply', {
+  await remove()
+  await host.tool('graph_apply', {
     ...at,
-    bundles: [{ entity: { eid }, $delete: true }],
+    bundles: [{ entity: { eid: other }, $delete: true }],
   })
-
-  let trash = (await agent.answer('graph_trash', { ids: [eid] })).value
-  assert(Array.isArray(trash))
-  let [deletion] = trash as { id: string }[]
-  await agent.tool('graph_restore', { id: deletion.id })
-  await agent.tool('graph_apply', {
-    ...at,
-    bundles: [{ entity: { eid }, $delete: true }],
-  })
+  await agent.tool('graph_restore', { ids: [eid, other] })
+  await restored()
+  assertEquals(
+    (await host.answer('graph_query', {
+      ...at,
+      q: `.eid=${other} .doc`,
+    })).rows[0]?.doc,
+    { title: 'Shared only' },
+  )
+  await remove()
+  let [latest] = await groups()
+  let outsider = connector(
+    k,
+    (await k.account()).cookie,
+    undefined,
+    '/mcp/claude',
+  )
+  assertEquals(await groups(outsider), [])
+  await assertRejects(
+    () => outsider.tool('graph_restore', { id: latest.id }),
+    Error,
+    'No deletion matches',
+  )
 
   await meta(k).apply([{
     entity: { eid: grants[0] },
@@ -423,9 +463,16 @@ test('an app-only editor writes the same rows from MCP and the app page', async 
   assertEquals((await (await page('who')).json()).role, 'viewer')
   await refused('graph_apply', { ...at, bundles })
   await refused('graph_apply', { bundles })
-  await assertRejects(() => agent.tool('graph_restore', { ids: [eid] }))
-  assertEquals<unknown>(
-    (await agent.answer('graph_trash', { ids: [eid] })).value,
+  assertEquals(await groups(agent), [])
+  for (let args of [{ id: latest.id }, { ids: [eid] }]) {
+    await assertRejects(
+      () => agent.tool('graph_restore', args),
+      Error,
+      'No deletion matches',
+    )
+  }
+  assertEquals(
+    (await host.answer('graph_query', { ...at, q: '.note' })).rows,
     [],
   )
 })

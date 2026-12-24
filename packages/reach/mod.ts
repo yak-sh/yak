@@ -1619,7 +1619,6 @@ export let reach = (words: Words): Reach => {
               .map((n) => [n, (e as Record<string, unknown>)[n]]),
           ),
           ...(Object.keys(was).length ? { $was: was } : {}),
-          ...(typeof e.$restore == 'string' ? { $restore: e.$restore } : {}),
           // and the alias the caller named it by, which every part carries:
           // it is how a store tells an id this picked from one the caller
           // wrote down (@yaks/alias).

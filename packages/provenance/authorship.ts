@@ -142,16 +142,26 @@ export let retained = (
   next: Bundle,
   by: Actor,
   vocab: Vocab,
+  restore?: { patch: Bundle; source: Bundle },
 ): Fields => {
   let before = values(old, vocab), after = values(next, vocab)
   let held = (old?.authorship as { fields?: Fields } | undefined)?.fields
+  let saved = (restore?.source.authorship as { fields?: Fields } | undefined)
+    ?.fields
+  let archived = saved && values(restore?.source, vocab)
+  let patched = saved && values(restore?.patch, vocab)
   let index: Map<string, Writers> | undefined
-  return Object.fromEntries([...after].map(([key, value]) => [
-    key,
-    held && before.get(key) === value ? held[key] ?? [] : attributed(
-      value,
-      index ??= indexed(before, held, held ? [] : authors(old)),
-      by,
-    ),
-  ]))
+  return Object.fromEntries([...after].map(([key, value]) => {
+    let spans = held && before.get(key) === value
+      ? held[key] ?? []
+      : saved && archived?.get(key) === value && patched?.get(key) === value &&
+          Object.hasOwn(saved, key)
+      ? saved[key]
+      : attributed(
+        value,
+        index ??= indexed(before, held, held ? [] : authors(old)),
+        by,
+      )
+    return [key, spans]
+  }))
 }

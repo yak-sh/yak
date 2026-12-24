@@ -128,6 +128,8 @@ export type HookContext = {
   expiring?: boolean
   /** The signed batch whose operation the hook observes. */
   bundles?: Bundle[]
+  /** This graph’s verified archive source for a signed restore patch. */
+  restoreSource?: (patch: Bundle) => Bundle | undefined
   parent?: string
   /** Checking a value without retaining it; ordinary writes and dry runs are
    * false. A host may supply the same authoritative standing without writing

@@ -47,7 +47,9 @@ export type Restored = (
 export let restoreFields = async (
   storage: Storage,
   bundles: Bundle[],
-): Promise<Restored> => {
+): Promise<
+  { matches: Restored; source: (b: Bundle) => Bundle | undefined }
+> => {
   let retained = new Map<string, Bundle>()
   for (let b of bundles) {
     if (b.$restore === undefined) continue
@@ -63,15 +65,17 @@ export let restoreFields = async (
     }
     retained.set(`${b.$restore}/${b.entity.eid}`, saved)
   }
-  return (b, comp, prop) => {
-    let source = retained.get(`${b.$restore}/${b.entity.eid}`)?.[comp]
+  let source = (b: Bundle) => retained.get(`${b.$restore}/${b.entity.eid}`)
+  let matches: Restored = (b, comp, prop) => {
+    let saved = source(b)?.[comp]
     let patch = b[comp]
-    if (!source || !patch) return false
+    if (!saved || !patch) return false
     let same = (p: string) =>
-      token((source as Record<string, unknown>)[p] ?? null) ==
+      token((saved as Record<string, unknown>)[p] ?? null) ==
         token((patch as Record<string, unknown>)[p] ?? null)
     return prop === undefined ? Object.keys(patch).every(same) : same(prop)
   }
+  return { matches, source }
 }
 
 /** Wrap a storage transaction so every data removal keeps its before-image,

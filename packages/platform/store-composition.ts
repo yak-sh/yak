@@ -786,6 +786,12 @@ export let compositionOf = <E extends ComposingEnv, C extends Composing<E>>(
       {
         vocab: graph.vocab,
         search: searching(ctx, reach),
+        restore: async (groups) =>
+          stores().restore(
+            ctx.env,
+            groups,
+            await lent.titling(ctx.dir, ctx.person),
+          ),
         guide: (comp) => lent.page(comp, ctx.env),
         aim: lent.guide().aim,
         undo: lent.guide().undo,

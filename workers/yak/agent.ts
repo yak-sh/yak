@@ -44,6 +44,7 @@ import {
   composed,
   located,
   read,
+  restore,
   routed as routedTo,
   trashed,
   vocabAt,
@@ -118,6 +119,7 @@ export let { named, searching, connected, renewing, reachWrite, reaching } =
   compositionOf<Ctx['env'], Ctx>({
     stores: () => ({
       trashed,
+      restore,
       read,
       watch,
       composed,

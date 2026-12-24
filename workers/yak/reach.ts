@@ -12,6 +12,7 @@ export { at, type Reach, writeSpace } from '@yaks/platform/store-reach'
 
 export let {
   trashed,
+  restore,
   read,
   watch,
   composed,
