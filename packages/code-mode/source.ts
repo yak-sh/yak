@@ -5,6 +5,10 @@ import { fileModule } from './files.ts'
 export let timedOut = (wallMs: number) =>
   `execution exceeded ${wallMs / 1000} seconds`
 
+/** What an execution says when its caller withdrew it. */
+export let STOPPED = 'execution was stopped before the script finished; ' +
+  'calls it had already started may have completed'
+
 /** How long one of a script's browser's DevTools commands may go unanswered:
  * half its run. */
 export let commandMs = (wallMs: number): number => Math.floor(wallMs / 2)

@@ -1069,6 +1069,7 @@ export let operatorRoster = async (
           fault = e
           caught(e, { request: 'operator tool', tool: t.name })
         },
+        signal: context!.signal,
       },
       (answer, state, keeps) =>
         !t.readOnly && !t.applied && state == 'done' && keeps !== false

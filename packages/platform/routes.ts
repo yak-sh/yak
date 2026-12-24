@@ -1903,7 +1903,7 @@ let CLAUDE = `
   store_mail_send mail_list mail_show mail_reply
   store_memory_save store_memory_recall store_memory_forget
   task_new task_list task_update comment_new
-  operator_chat operator_read
+  operator_chat operator_read operator_stop
   result_wait
 `.trim().split(/\s+/)
 

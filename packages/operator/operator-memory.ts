@@ -29,10 +29,10 @@ export let memoryAudience = (tool: NamedTool, person: string): NamedTool => ({
       },
     },
   },
-  run: async (call, graph) => {
+  run: async (call, graph, signal) => {
     let asked = argsOf(call).shared
     let shared = asked === true
-    let patches = await tool.run(call, graph)
+    let patches = await tool.run(call, graph, signal)
     return await Promise.all(patches.map(async (patch) => {
       let eid = patch.entity.eid
       let [row] = eid.startsWith('$') ? [] : await graph.get([eid])

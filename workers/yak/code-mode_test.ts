@@ -12,7 +12,7 @@ import {
   TOO,
   tool as codeMode,
 } from '@yaks/code-mode'
-import { source } from '@yaks/code-mode/source'
+import { source, STOPPED } from '@yaks/code-mode/source'
 import { strip } from '@yaks/esbuild/strip'
 import { compiler } from '../../packages/esbuild/testing.ts'
 import { COOKIE, sign } from '@yaks/platform/token'
@@ -521,6 +521,33 @@ test('deadline revokes bridge; completed scripts cannot leave new calls behind',
   )
   await throws(() => bridge!.read('result'), ENDED)
   equal((await three.g.read('.call')).length, 0)
+})
+
+test('a withdrawn execution starts no more calls, and keeps the receipts of those it made', async () => {
+  let made = fixture([echo])
+  let stop = new AbortController()
+  let late: Promise<unknown> | undefined
+  let said = (b: Parameters<typeof evaluate>[1], text: string) =>
+    b.call('yaks', 'echo', JSON.stringify({ text }))
+  let out = await execute(
+    '',
+    made.catalog,
+    made.run,
+    made.asked,
+    async (_, b) => {
+      await said(b, 'first')
+      stop.abort()
+      late = said(b, 'second')
+      late.catch(() => {})
+      return await new Promise(() => {})
+    },
+    strip,
+    { signal: stop.signal },
+  )
+  equal(out.error, STOPPED)
+  equal(out.calls.length, 1)
+  await throws(() => late!, ENDED)
+  equal((await made.g.read('.call')).length, 1)
 })
 
 test('a call still on its way when its script throws says why it never ran', async () => {

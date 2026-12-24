@@ -312,8 +312,10 @@ export type Tool<R = Bundle[]> = {
    * in this shape in `output{value}` (@yaks/tools `structured`). A tool that
    * declares none answers its bundles. */
   outputSchema?: Record<string, unknown>
-  /** the implementation: the call in, the result's bundles out */
-  run: (call: Bundle, graph: Graph) => R | Promise<R>
+  /** the implementation: the call in, the result's bundles out. `signal`
+   * aborts when the caller withdraws the call: a tool that does several things
+   * in turn starts no more of them. */
+  run: (call: Bundle, graph: Graph, signal?: AbortSignal) => R | Promise<R>
   /** Read the outcome of this invocation after its runner disappeared.
    * Empty means its outcome is unknown. */
   recover?: (call: Bundle, graph: Graph) => R | Promise<R>

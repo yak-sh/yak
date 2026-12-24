@@ -89,8 +89,8 @@ gallery and public app reads. Protected calls still require sign-in. An existing
 bearer token works at every one of these URLs. Claude's connector directory
 lists `https://yaks.app/mcp/claude`. It offers a shorter list: the tools for
 making, sharing and running apps, their data, files, mail, connections, members,
-tasks and memories, and for asking the Operator. Calls through it start no
-image, video or audio model. Both this endpoint and
+tasks and memories, and for asking the Operator and stopping its work. Calls
+through it start no image, video or audio model. Both this endpoint and
 `https://yaks.app/mcp/chatgpt`, for OpenAI's plugin directory, omit `commands`,
 `command`, `code_mode`, `sandbox_shell` and `sandbox_exec`. The ChatGPT
 directory endpoint also omits browser tools, face recognition, tools that take a

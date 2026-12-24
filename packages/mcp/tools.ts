@@ -84,9 +84,10 @@ export type CoreOpts = {
 
 /** Attach the query guide while keeping private details out of reports. */
 export let queryGuided =
-  (run: Tool['run'], guide: string): Tool['run'] => async (call, graph) => {
+  (run: Tool['run'], guide: string): Tool['run'] =>
+  async (call, graph, signal) => {
     try {
-      return await run(call, graph)
+      return await run(call, graph, signal)
     } catch (error) {
       if (error instanceof QuerySyntax) {
         throw new QuerySyntax(

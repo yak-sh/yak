@@ -90,7 +90,10 @@ export let invoke = async (
   call: Bundle,
   tool: NamedTool,
   g: Graph,
-  opts: Pick<Opts, 'host' | 'process' | 'report' | 'refused' | 'most'>,
+  opts: Pick<Opts, 'host' | 'process' | 'report' | 'refused' | 'most'> & {
+    /** the caller's withdrawal, handed to the tool, which may write */
+    signal?: AbortSignal
+  },
   land: Land,
   defer = false,
   cut?: AbortSignal,
@@ -168,7 +171,7 @@ export let invoke = async (
         ...actor?.via && { session: actor.via },
         ...cut && { signal: cut },
       },
-      () => tool.run(called, host),
+      () => tool.run(called, host, opts.signal),
     )
     if (!tool.applied) made = signed(made, actor)
     measured(made, opts.most ?? MOST)

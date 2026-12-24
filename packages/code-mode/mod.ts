@@ -21,7 +21,7 @@ import {
 } from '@yaks/tools'
 import { catalog, declarations } from './types.ts'
 import { described } from './repl.ts'
-import { commandMs, ENDED, source, timedOut, TOO } from './source.ts'
+import { commandMs, ENDED, source, STOPPED, timedOut, TOO } from './source.ts'
 import {
   browserDeclarations,
   FILE_BYTES,
@@ -171,6 +171,8 @@ export type Options = Pick<Opts, 'clock' | 'report' | 'refused'> & {
     answer: Bundle[],
     args: Record<string, unknown>,
   ) => Promise<boolean>
+  /** ends the execution: no nested call starts after it aborts */
+  signal?: AbortSignal
   /** hears where the execution's time went */
   timed?: Timed
 }
@@ -431,12 +433,23 @@ export let execute = async (
     }
   }
   let cancel = () => {}
-  let timeout = new Promise<never>((_, reject) => {
-    cancel = clock.after(limits.wallMs, () => {
+  let cutOff = new Promise<never>((_, reject) => {
+    let end = (error: CallError) => {
       active = false
       controller.abort()
-      reject(new CallError('timeout', timedOut(limits.wallMs)))
-    })
+      reject(error)
+    }
+    let stop = () => end(new CallError('stopped', STOPPED))
+    let timer = clock.after(
+      limits.wallMs,
+      () => end(new CallError('timeout', timedOut(limits.wallMs))),
+    )
+    opts.signal?.addEventListener('abort', stop, { once: true })
+    cancel = () => {
+      timer()
+      opts.signal?.removeEventListener('abort', stop)
+    }
+    if (opts.signal?.aborted) stop()
   })
   let compiling = now()
   let browses = false, evaluated = 0, beside = 0
@@ -477,12 +490,12 @@ export let execute = async (
             beside = bridged.total()
           })
         }),
-      timeout,
+      cutOff,
     ])
     active = false
     settling.enter()
     try {
-      await Promise.race([Promise.allSettled([...pending]), timeout])
+      await Promise.race([Promise.allSettled([...pending]), cutOff])
     } finally {
       settling.leave()
     }
@@ -641,7 +654,7 @@ export let tool = (
   opts: Options = {},
 ): Tool => ({
   ...definition(registry.providers(), opts),
-  run: async (asked) => {
+  run: async (asked, _graph, signal) => {
     let { script, search, offset = 0, limit = 20 } = argsOf(asked)
     let listed = () => {
       // A search lists what it finds the most fitting first. A script's run
@@ -674,7 +687,7 @@ export let tool = (
         asked,
         evaluate,
         strip,
-        opts,
+        signal ? { ...opts, signal } : opts,
       )
     if (bytes(value) > LIMITS.systemBytes) {
       throw new CallError('limit', TOO.system)

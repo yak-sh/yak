@@ -4,6 +4,8 @@ import { equal, match, ok, test, until } from '@yaks/testing'
 import type { Item, Request } from '@yaks/model'
 import type { Comp } from '@yaks/graph'
 import { toolEid } from '@yaks/tools'
+import type { Evaluate } from '@yaks/code-mode'
+import { stopAll } from '@yaks/session'
 import { evaluate } from '../../packages/code-mode/testing.ts'
 import { platform } from './directory-probe.ts'
 import { compiler } from '../../packages/esbuild/testing.ts'
@@ -152,4 +154,69 @@ test('the Operator gives its model row the limits its catalogue lists and uses i
   )
   ok(asked.length > 0)
   ok(asked.every((req) => req.tokens == 32_000))
+})
+
+// A stop between two of a script's writes: what is written stays, and the
+// rest are never made.
+let halted = operatorMemory()
+let wrote = 0
+let scriptEnd: Promise<unknown> | undefined
+let interruptedCall = async () =>
+  (await halted.g.read(
+    line`.call.to=${toolEid('code_mode')}&.entry&.interrupted&*`,
+  ))[0]
+// The script goes on once its call is over, so a write the stop let through
+// would be counted.
+let stoppable: Evaluate = (modules, bridge, signal) => {
+  let running = evaluate(modules, {
+    ...bridge,
+    call: async (...input) => {
+      let answer = await bridge.call(...input)
+      equal(answer.isError, undefined)
+      if (++wrote == 2) {
+        let [running] = await halted.g.read(
+          line`.call.to=${toolEid('code_mode')}&.entry&*`,
+        )
+        await stopAll(
+          halted.g,
+          String((running.entry as Comp).session),
+          owner,
+        )
+        await until(interruptedCall)
+      }
+      return answer
+    },
+  }, signal)
+  scriptEnd = running.catch(() => {})
+  return running
+}
+let halting = operating(
+  halted,
+  { ...env, CODE_MODE: stoppable },
+  operatorModel((req) =>
+    Promise.resolve({
+      id: crypto.randomUUID(),
+      model: req.model,
+      items: call('code_mode', {
+        script: `for (let i = 1; i <= 5; i++) {
+          await tools.yaks.graph_apply({app:'bulk',
+            bundles:[{bulk_note:{body:'stopped ' + i}}]})
+        }`,
+      }),
+      cost: 0.001,
+    }), { output: 32_000 }),
+)
+handleChannels(halting, env)
+await receive(halted, {
+  space: space.eid,
+  person: owner,
+  channel: 'chat',
+}, 'Write five notes.')
+await drain(halted)
+await scriptEnd
+let cut = await interruptedCall()
+
+test('a stop between two writes of a script leaves the rest unwritten', () => {
+  equal(wrote, 2)
+  equal((cut.interrupted as Comp).code, 'withdrawn')
 })

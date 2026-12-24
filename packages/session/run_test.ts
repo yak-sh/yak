@@ -733,6 +733,50 @@ test('a stop withdraws the tool call in flight', async () => {
   assertEquals(asks(), 1)
 })
 
+// A background call runs beside its transcript's steps, under no step's lease.
+test('a stop withdraws a background tool call, and the tool hears it', async () => {
+  let { model, asks } = script(() => [
+    { kind: 'call', id: 'c1', name: 'slow', args: '{}' },
+  ])
+  let started = Promise.withResolvers<AbortSignal>()
+  let reports: unknown[] = []
+  let p = proc(store(), 'w1', model, {
+    report: (e) => void reports.push(e),
+    tools: [{
+      name: 'slow',
+      description: 'Never answers',
+      parameters: { type: 'object', properties: {} },
+      run: (_args, ctx) => {
+        started.resolve(ctx!.signal!)
+        return new Promise<string>(() => {})
+      },
+    }],
+  })
+  await p.g.apply([
+    { entity: { eid: toolEid('slow') }, tool: { name: 'slow' } },
+    ...ask('s1'),
+  ])
+  let leaving = new AbortController()
+  let working = p.fx.work(p.g, leaving.signal)
+  let signal = await started.promise
+  assertEquals(signal.aborted, false)
+  await p.g.apply([{
+    entity: { eid: 's1:stop' },
+    entry: { session: 's1' },
+    stop: {},
+  }])
+  let call = await until(async () =>
+    (await p.g.read('.entry.session=s1&.call&.interrupted&*'))[0]
+  )
+  leaving.abort()
+  await working
+  await p.fx.idle()
+  assertEquals(signal.aborted, true)
+  assertEquals((call.interrupted as Comp).code, 'withdrawn')
+  assertEquals(statusOf(await transcript(p.g, 's1')), 'stopped')
+  assertEquals([asks(), reports], [1, []])
+})
+
 // An app's store has tasks and no claims: a task finishing there owes a run
 // (`completed` is one of `session_run`'s triggers) that no transcript could be
 // holding, and a transcript asked for a turn is answered all the same.

@@ -17,6 +17,7 @@ import {
 import type { Bundle, Comp, Eid, Graph, ReadTx } from '@yaks/graph'
 import { guarded, token } from '@yaks/graph/guard'
 import { effectsIn } from '@yaks/vocab'
+import { Interrupted } from '@yaks/tools/errors'
 import { actionable, exceptionOf } from '@yaks/tools/fault'
 import {
   dependents,
@@ -338,18 +339,25 @@ let admitted = async (g: Graph, session: Eid, r: Runner) => {
   }
 }
 
+// Whether a stop was written to a transcript since `since`: the person
+// watching pressed Stop. A graceful one lets what is in flight finish.
+let halted = async (
+  g: Graph,
+  session: Eid,
+  since: number,
+): Promise<boolean> =>
+  (await g.read(
+    line`.entry.session=${session}&.${STOP_ENTRY}&.entry.seq>${since}&*`,
+  )).some((b) => !comp(b, STOP_ENTRY)?.graceful)
+
 // Whether the step in flight has been withdrawn: a stop written since it
-// began (the person watching pressed Stop), or a `cancel` entry naming an
-// attempt that is still in flight.
+// began, or a `cancel` entry naming an attempt that is still in flight.
 let withdrawn = async (
   g: Graph,
   session: Eid,
   since: number,
 ): Promise<boolean> => {
-  let stops = await g.read(
-    line`.entry.session=${session}&.${STOP_ENTRY}&.entry.seq>${since}&*`,
-  )
-  if (stops.some((b) => !comp(b, STOP_ENTRY)?.graceful)) return true
+  if (await halted(g, session, since)) return true
   let said = await g.read(line`.entry.session=${session}&.cancel&*`)
   if (!said.length) return false
   let targets = said.map((b) => String(comp(b, 'cancel')?.target))
@@ -357,15 +365,51 @@ let withdrawn = async (
   return found.some((b) => comp(b, 'attempt')?.state == 'inflight')
 }
 
-// How each step in flight here looks for a withdrawal, by transcript. A stop
-// or cancel written to a transcript owes it a run, and a run owed where one is
-// going looks at once (`answer`), so a withdrawal written in this process
-// lands now; one written elsewhere is seen on the next tick.
-let looks = new WeakMap<Graph, Map<Eid, () => void>>()
+// How each step and background call in flight here looks for a withdrawal, by
+// transcript. A stop or cancel written to a transcript owes it a run, and a run
+// owed where one is going looks at once (`answer`), so a withdrawal written in
+// this process lands now; one written elsewhere is seen on the next tick.
+let looks = new WeakMap<Graph, Map<Eid, Set<() => void>>>()
 let looking = (g: Graph) => {
   let here = looks.get(g)
   if (!here) looks.set(g, here = new Map())
   return here
+}
+let lookNow = (g: Graph, session: Eid) => {
+  for (let look of looking(g).get(session) ?? []) look()
+}
+
+// Abort `stop` once `gone` says what it stands for was withdrawn. Answers how
+// to stop looking.
+let watching = (
+  g: Graph,
+  session: Eid,
+  r: Runner,
+  stop: AbortController,
+  gone: () => Promise<boolean>,
+): () => void => {
+  let look = () =>
+    void gone().then(
+      (yes) =>
+        yes && stop.abort(
+          new Interrupted(
+            'Stopped before this tool finished. What it had already started ' +
+              'may have completed.',
+            'withdrawn',
+          ),
+        ),
+      (err) => r.report?.(err, session, 'withdrawal'),
+    )
+  let here = looking(g)
+  let all = here.get(session)
+  if (!all) here.set(session, all = new Set())
+  all.add(look)
+  let tick = setInterval(look, r.look ?? 1000)
+  return () => {
+    clearInterval(tick)
+    all.delete(look)
+    if (!all.size && here.get(session) == all) here.delete(session)
+  }
 }
 
 // One step, aborted if it is withdrawn while it runs: its model request and
@@ -379,20 +423,19 @@ let step = async (
   let stop = new AbortController()
   let signal = r.signal ? AbortSignal.any([r.signal, stop.signal]) : stop.signal
   let since = (await newest(g, session)).seq
-  let look = () =>
-    void withdrawn(g, session, since).then(
-      (yes) => yes && stop.abort(),
-      (err) => r.report?.(err, session, 'withdrawal'),
-    )
-  let tick = setInterval(look, r.look ?? 1000)
-  looking(g).set(session, look)
+  let unwatch = watching(
+    g,
+    session,
+    r,
+    stop,
+    () => withdrawn(g, session, since),
+  )
   let drained = draining(r.stopping, stop, r.clock, r.grace)
   try {
     return await react(g, session, { ...r, owner: r.holder, signal }, read)
   } finally {
     drained()
-    clearInterval(tick)
-    if (looking(g).get(session) == look) looking(g).delete(session)
+    unwatch()
   }
 }
 
@@ -647,7 +690,7 @@ let advance = (
   r: Runner,
   cause: Eid,
 ): Promise<void> => {
-  looking(g).get(session)?.()
+  lookNow(g, session)
   let here = advancing(g)
   let previous = here.get(session)
   if (previous) {
@@ -795,12 +838,12 @@ export let answer = async (
   r: Runner,
 ): Promise<void> => {
   if (g.vocab.comp('effect')) {
-    looking(g).get(session)?.()
+    lookNow(g, session)
     await enqueue(g, 'session_run', session)
     return
   }
   if (runningHere(g, session)) {
-    looking(g).get(session)?.()
+    lookNow(g, session)
     return void settle(g, session, r).catch(() => {})
   }
   if (await answering(g, session, r)) await settle(g, session, r)
@@ -966,7 +1009,12 @@ export let running = (
       toolStartedAt: r.clock?.now() ?? began,
       attempt,
     }
-    let { read, status } = await readied(g, String(session), deps)
+    // A stop landing between these two reads is seen just before the tool
+    // starts (./react.ts), so neither waits on the other.
+    let [{ read, status }, { seq: since }] = await Promise.all([
+      readied(g, String(session), deps),
+      newest(g, String(session)),
+    ])
     // A session that failed or stopped is still owed what its calls answer: a
     // call may have put its claim down to wait (`defer`), and left open it reads
     // as running once new words reopen the session. A stopped session starts
@@ -985,7 +1033,20 @@ export let running = (
       await attempt?.defer?.(1000)
       return
     }
-    let s = await react(g, String(session), deps, read)
+    // A stop written while the call runs withdraws it, as it does a step.
+    let stop = new AbortController()
+    let unwatch = watching(
+      g,
+      String(session),
+      r,
+      stop,
+      () => halted(g, String(session), since),
+    )
+    let signal = r.signal
+      ? AbortSignal.any([r.signal, stop.signal])
+      : stop.signal
+    let s = await react(g, String(session), { ...deps, signal }, read)
+      .finally(unwatch)
     await r.each?.(s, String(session))
   }
   // Resume terminal children that still hold a place, and background calls

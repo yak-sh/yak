@@ -232,13 +232,13 @@ export let writeReading = (opts: ReadingWrite): Vocab | undefined =>
 /** Tools receive the caller's graph in the package's reading and return their
  * bundles in the caller's reading again. */
 export let toolIn = (tool: Tool, label: string): Tool => {
-  let wrap = (run: Tool['run']): Tool['run'] => (call, graph) => {
+  let wrap = (run: Tool['run']): Tool['run'] => (call, graph, signal) => {
     let local = graph.in({ label })
-    if (local === graph) return run(call, graph)
+    if (local === graph) return run(call, graph, signal)
     let inward = namesBetween(graph.vocab, local.vocab)
     let outward = namesBetween(local.vocab, graph.vocab)
     return after(
-      run(inward.read([call])[0], local),
+      run(inward.read([call])[0], local, signal),
       (bs) => namesBetween(graph.vocab, graph.vocab).read(outward.write(bs)),
     )
   }

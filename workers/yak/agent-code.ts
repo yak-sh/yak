@@ -239,8 +239,8 @@ export let coded = <T extends Options>(
     if (!repl || args.script === undefined) return tool
     return {
       ...tool,
-      run: async (asked, graph) => {
-        let answer = await tool.run(asked, graph)
+      run: async (asked, graph, signal) => {
+        let answer = await tool.run(asked, graph, signal)
         let value = valueIn(answer) as Answer | undefined
         if (value) {
           // The cell's record is a write of its own, named `repl` so the
@@ -316,7 +316,7 @@ export let coded = <T extends Options>(
           : {},
       },
     },
-    run: async (call, graph) => {
+    run: async (call, graph, signal) => {
       let args = argsOf(call)
       if (
         args.script !== undefined && ctx.outlast && ctx.env.OUTLAST &&
@@ -373,7 +373,7 @@ export let coded = <T extends Options>(
         // leave time unnamed says by `run` whether it went inside the
         // script's run or around it, in the caller's wrappers (bug bdf40021:
         // 2.3 s of a 2.6 s call named by no stage).
-        let run = async () => await tool.run(call, graph)
+        let run = async () => await tool.run(call, graph, signal)
         return await (watch ? watch.time('run', run) : run())
       } finally {
         if (lent) ctx.staged?.(call.entity.eid, lent.stages())
