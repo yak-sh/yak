@@ -73,7 +73,8 @@ anyone else.
 any path inside the value, to spans of `{from, to, by, via}`. A string's `from`
 and `to` are UTF-16 offsets; any other value's are `0` and `1`. `authors(row)`
 from `@yaks/provenance/authorship` lists the writers of a row, and its second
-argument selects spans by field.
+argument selects spans by field. Stamped and computed properties have no spans,
+since nobody writes them.
 
 Whoever changes a value is named across all of it. The words before and after
 the edit keep their other writers. A word inside the edit is looked up across

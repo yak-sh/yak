@@ -41,7 +41,9 @@ let values = (row: Bundle | undefined, vocab: Vocab): Map<string, unknown> => {
   for (let [c, comp] of comps(row ?? { entity: { eid: '' } })) {
     if (c == 'authorship') continue
     for (let [p, v] of Object.entries(comp ?? {})) {
-      if (!vocab.prop(c, p)?.stamped) leaves(v, [c, p], out)
+      // Nobody writes what the store stamps or computes.
+      let prop = vocab.prop(c, p)
+      if (!prop?.stamped && !prop?.computed) leaves(v, [c, p], out)
     }
   }
   return out

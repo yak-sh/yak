@@ -246,3 +246,31 @@ await write('reordered', { title: 'Member heading' })
 test('rearranging existing words also records the writer who changed their meaning', async () => {
   equal(await writers('reordered'), [owner, stranger])
 })
+
+let reckoned = loadVocab([provenanceDoc, {
+  $defs: {
+    job: {
+      component: true,
+      properties: {
+        name: { type: 'string' },
+        status: { type: 'string', computed: true },
+      },
+    },
+  },
+}])
+test('a computed value has no writer', () => {
+  let job = (status: string): Bundle => ({
+    entity: { eid: 'job' },
+    job: { name: 'Sweep', status },
+  })
+  let fields = retained(undefined, job('open'), { by: stranger }, reckoned)
+  equal(
+    retained(
+      { ...job('open'), authorship: { fields } },
+      job('done'),
+      { by: owner },
+      reckoned,
+    ),
+    { '["job","name"]': [{ by: stranger, via: undefined, from: 0, to: 5 }] },
+  )
+})
