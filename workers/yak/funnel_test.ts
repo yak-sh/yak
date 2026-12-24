@@ -3,6 +3,7 @@
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
+import { line } from '@yaks/query'
 import * as steps from '@yaks/platform/funnel-step'
 import { LOADED } from '@yaks/platform/funnel-step'
 import { shaped } from '@yaks/platform/funnel-read'
@@ -30,7 +31,8 @@ let HEADLESS =
 // The doors a page's script posts to, as the apex lends them a session.
 let door = (env: Env) => ({
   env,
-  signed: async (req: Request) => !!await sessionPerson(req, env),
+  taker: async (req: Request) =>
+    await sessionPerson(req, env) ? 'signed_in' as const : undefined,
 })
 let clicked = (req: Request, env: Env) => steps.clicked(req, door(env))
 let loaded = (req: Request, env: Env) => steps.loaded(req, door(env))
@@ -536,4 +538,51 @@ test("a build begun in the home page's box is a stranger's only when a newcomer 
       'test',
     )
   }
+})
+
+test("a signed-out browser on the network the platform's owner is signed in on counts apart; a stranger's network is never kept", async () => {
+  let k = await kernel()
+  let last = 0
+  let ip = () => `203.0.113.${++last}`
+  let visits = async (from: string, cookie = '') => {
+    let before = k.views.points.length
+    let r = await k.at(k.host, LOADED, {
+      method: 'POST',
+      body: '/',
+      headers: {
+        'user-agent': BROWSER,
+        'sec-fetch-site': 'same-origin',
+        'cf-connecting-ip': from,
+        cookie,
+      },
+    })
+    assertEquals(r.status, 204)
+    return k.views.points.slice(before).map((p) => p.blobs?.[5])
+  }
+  let builds = async (from: string) => {
+    let before = k.views.points.length
+    let r = await k.at(k.host, '/start', {
+      method: 'POST',
+      headers: {
+        'user-agent': BROWSER,
+        'content-type': 'application/x-www-form-urlencoded',
+        'cf-connecting-ip': from,
+      },
+      body: new URLSearchParams({ say: 'A prayer list' }).toString(),
+    })
+    await r.body?.cancel()
+    return k.views.points.slice(before)
+      .filter((p) => p.blobs?.[1] == 'started').map((p) => p.blobs?.[5])
+  }
+  let ours = ip(), theirs = ip(), customers = ip()
+  assertEquals(await visits(ours), ['browser'])
+  assertEquals(await visits(ours, k.owner.cookie), ['signed_in'])
+  assertEquals(await visits(ours), ['owner_network'])
+  assertEquals(await builds(ours), ['owner_network'])
+  assertEquals(await visits(theirs), ['browser'])
+  // A customer's sign-in says nothing of who else is on their network.
+  let ada = await signIn(k, `${unique('ada')}@example.com`)
+  assertEquals(await visits(customers, ada.cookie), ['signed_in'])
+  assertEquals(await visits(customers), ['browser'])
+  assertEquals((await k.dir.read(line`.owner_network`)).length, 1)
 })

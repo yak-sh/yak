@@ -22,6 +22,7 @@ import {
   splitSays,
   STEPS,
   stopped,
+  untold,
 } from './funnel.ts'
 import { ADMIN } from './routes.ts'
 import { NOT_ON } from './visit-counts.ts'
@@ -33,7 +34,8 @@ let pct = (share: number) => `${Math.round(share * 100)}%`
 
 // How far strangers got, a line a stage, and where most of them stop.
 let way = (f: Funnel): [string, string][] => {
-  let stop = stopped(f.stages)
+  let early = untold(f)
+  let stop = early ? undefined : stopped(f.stages)
   let share = (s: NonNullable<Funnel['stages']>[number]) =>
     s.share == null
       ? ''
@@ -45,6 +47,7 @@ let way = (f: Funnel): [string, string][] => {
       s.say,
       `${s.n}${share(s)}`,
     ]),
+    ...early ? [[early.say, String(early.n)]] as [string, string][] : [],
     ...stop
       ? [[
         'Most stop after',

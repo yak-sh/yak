@@ -464,8 +464,11 @@ then each step people took from a time or a duration back, with its share of the
 step it follows, the sites and calls to action, and the home page's visits,
 clicks, sign-ups and checkouts by campaign and by variant, and last each person
 who signed up in the window and where they came from. Steps crawlers, agents'
-scripts and `@bot.yak.sh` test accounts took are listed apart and are in no
-other count.
+scripts, `@bot.yak.sh` test accounts, people signed in (`signed_in`) and
+signed-out browsers on a network the platform's owner was signed in on that day
+(`owner_network`) took are listed apart and are in no other count. Home page
+visits from before 2026-12-24 07:00 UTC are a line of their own, since nothing
+kept tells the owner's signed-out browsers from strangers' in them.
 
 ```sh
 yak admin funnel 2026-11-07T00:00Z --as admin

@@ -299,6 +299,7 @@ import {
   refusing,
 } from '@yaks/workerd/defects'
 import { step } from '@yaks/platform/funnel-step'
+import { takerOf } from '@yaks/platform/own-network'
 import {
   arrival,
   arrivedOf,
@@ -1455,6 +1456,10 @@ let begun = async (
     )
     : []
   if (!known) person = null
+  // Whose network a signed-out browser builds from, asked beside the rest.
+  let near = person
+    ? undefined
+    : takerOf(req, null, { dir: dirOf(env), secret: secret(env) })
   let set: string | undefined
   if (!person) {
     if (!await counted(env, await visitor(secret(env), source(req)))) {
@@ -1501,6 +1506,7 @@ let begun = async (
   step(env, row && !newcomerIs(row) ? 'started_signed_in' : 'started', req, {
     who: addressIn(known),
     test: testIs(row),
+    taker: await near,
   })
   return redirect(chat, set, 303)
 }

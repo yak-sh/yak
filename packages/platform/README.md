@@ -401,7 +401,10 @@ equal(allowance('emails', 'plus') > allowance('emails', null), true)
   `funnelLines`, the lines a person reads it in, and `doorSays`, the way in
   apart from a home page opened earlier
 - `funnel-step`: `step` counts one step of it where it happens; `clicked` and
-  `loaded` answer what a page's own script posts, given who is signed in
+  `loaded` answer what a page's own script posts, given whose the post is
+- `own-network`: `takerOf` says whose a step is: somebody signed in, a
+  signed-out browser on a network the platform's owner was signed in on within a
+  day, or, with neither, a stranger's
 - `funnel-read`: `funnel` reads the counts back over a window
 - `admin-funnel`: `funnelOf`, those counts with the directory's badge referrals
   and verified sources, and `funnelDoor`, which answers them as data to an owner

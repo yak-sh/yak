@@ -3,14 +3,17 @@
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { analytics, dataset } from '../cloudflare/testing.ts'
-import { CTAS, stopped } from './funnel.ts'
-import { funnel } from './funnel-read.ts'
+import { CTAS, funnelLines, SORTED, stopped, UNTOLD } from './funnel.ts'
+import { funnel, shaped } from './funnel-read.ts'
 import * as steps from './funnel-step.ts'
 import { LOADED, step, type Steps, type Who } from './funnel-step.ts'
 import { FUNNEL, isHome, type Visited } from './view-point.ts'
 
 // The doors as a stranger's page posts to them.
-let stranger = (env: Steps) => ({ env, signed: () => Promise.resolve(false) })
+let stranger = (env: Steps) => ({
+  env,
+  taker: () => Promise.resolve(undefined),
+})
 let clicked = (req: Request, env: Steps) => steps.clicked(req, stranger(env))
 let loaded = (req: Request, env: Steps) => steps.loaded(req, stranger(env))
 
@@ -336,7 +339,10 @@ test('the funnel reads each step, a share of the one it follows, and where visit
     ).join(' OR ')
     assertStringIncludes(
       sql.asked.find((q) => q.includes('GROUP BY step'))!,
-      `if(${signed}, 'started_signed_in', blob2) AS step`,
+      `if(${signed}, 'started_signed_in', if(blob2 = 'home_loaded' AND ` +
+        `timestamp < toDateTime(${
+          Date.parse(SORTED) / 1000
+        }), 'home_loaded_untold', blob2)) AS step`,
     )
     assertEquals(
       sql.asked.every((q) =>
@@ -492,4 +498,27 @@ test("a badge's or a line's follow is counted by its landing's script, on a home
   assertEquals(views.points.map((p) => [p.blobs![1], p.blobs![5]]), [
     ['badge_loaded', 'test'],
   ])
+})
+
+test("visits from before the owner's network was told apart are never strangers', nor a share of anything", () => {
+  let rows = [
+    { step: 'home', n: 100 },
+    { step: 'home_loaded', n: 3 },
+    { step: UNTOLD, n: 40 },
+    { step: 'started', n: 2 },
+  ]
+  let f = shaped(new Date(0), rows)
+  let at = (name: string) => f.steps.find((s) => s.name == name)
+  assertEquals([at('home_loaded')?.n, at(UNTOLD)?.n], [3, 40])
+  assertEquals(f.stages!.slice(0, 2).map((s) => [s.n, s.share]), [
+    [3, undefined],
+    [2, undefined],
+  ])
+  assertEquals(
+    funnelLines(f).filter((l) => l.includes('Most stop')).length,
+    0,
+  )
+  let since = shaped(new Date(0), rows.filter((r) => r.step != UNTOLD))
+  assertEquals(since.steps.some((s) => s.name == UNTOLD), false)
+  assertEquals(since.stages![1].share, 2 / 3)
 })

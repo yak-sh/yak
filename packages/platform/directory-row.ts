@@ -390,6 +390,7 @@ export type Row = MeteredRow & {
   push_loss?: { person: Id; at: string; status: Gone }
   oauth_grant?: Omit<GrantRow, 'person'> & { person: Id }
   grants_listed?: { at: string }
+  owner_network?: { digest: string; until: string }
   browser_session?: { person: Id; via: Id; until: string; agent: string }
   cli_grant?: {
     person: Id

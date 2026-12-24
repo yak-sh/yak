@@ -19,7 +19,7 @@ import { fromOurs, type Host } from './host.ts'
 import { arrival, cameFrom, checked } from './platform-arrival.ts'
 import { PAGE } from './routes.ts'
 import { VARIANTS } from './variant.ts'
-import { stepOf, type Visited } from './view-point.ts'
+import { stepOf, type Taker, type Visited } from './view-point.ts'
 import { isPerson } from './visitor.ts'
 
 /** Where steps are written; unbound, none is. */
@@ -45,21 +45,22 @@ export type Who = string | null | readonly (string | null)[]
  * agent's check's newcomer building is counted apart too. A step `kept` for
  * every client is written for a crawler's or an assistant's too, which the
  * funnel counts apart (`apart`): an invite link a messaging app fetched to draw
- * its preview. One taken by somebody `signed` in, such as an owner looking at
- * their own home page, is no stranger's, and is counted apart as `signed_in`.
+ * its preview. One whose `taker` is known to be no stranger, such as
+ * somebody signed in or the platform owner's private window (./own-network.ts),
+ * is counted apart under that word.
  */
 export let step = (
   env: Steps,
   name: Step,
   req?: Request,
-  { button, who, campaign, test, page, kept, signed }: {
+  { button, who, campaign, test, page, kept, taker }: {
     button?: string
     who?: Who
     campaign?: string
     test?: boolean
     page?: string
     kept?: boolean
-    signed?: boolean
+    taker?: Taker
   } = {},
 ): void => {
   let check = !!req && checked(arrival(req))
@@ -68,7 +69,7 @@ export let step = (
     stepOf(name, req as Visited | undefined, {
       button,
       test: test || check || tested(who),
-      signed,
+      taker,
       came: campaign,
       page,
     }), (e) => caught(e, { request: 'funnel write' }))
@@ -85,21 +86,21 @@ let tested = (who: Who = []) => {
 export let CLICKED = '/api/click'
 
 /** What the doors a page's script posts to are answered with: where steps are
- * written, the apex, and whether a post came from somebody signed in, by its
- * session cookie. A beacon carries the page's cookies. */
+ * written, the apex, and whose a post is (./own-network.ts `takerOf`), nobody
+ * named for a stranger's. A beacon carries the page's cookies. */
 export type StepDoor = {
   env: Steps & Host
-  signed: (req: Request) => Promise<boolean>
+  taker: (req: Request) => Promise<Taker | undefined>
 }
 
 /**
  * Count a click on a call to action: a browser's post, from a page of ours, of
- * a name in CTAS, apart when somebody signed in clicked it. Any other post is
+ * a name in CTAS, apart when it is no stranger's. Any other post is
  * answered alike and counts nothing.
  */
 export let clicked = async (
   req: Request,
-  { env, signed }: StepDoor,
+  { env, taker }: StepDoor,
 ): Promise<Response> => {
   if (req.method != 'POST') {
     return Response.json({ error: 'method_not_allowed' }, { status: 405 })
@@ -108,7 +109,7 @@ export let clicked = async (
   if (CTAS.some((c) => c.name == name) && fromOurs(req, env)) {
     step(env, 'click', req, {
       button: name,
-      signed: await signed(req),
+      taker: await taker(req),
     })
   }
   return new Response(null, { status: 204 })
@@ -138,13 +139,13 @@ let badgeOf = (req: Request, path: string) => {
  * own page's that an app's badge or line opened is `badge_loaded` beside
  * `badge`, naming that app. A fetch that never runs the page never posts, so a
  * scanner with a browser's user agent, which the request's step counts, adds
- * nothing here. A visit by somebody signed in is counted apart (`step`). The
+ * nothing here. A visit that is no stranger's is counted apart (`step`). The
  * script sends only the path; the browser's referer says the rest. Any other
  * post is answered alike and counts nothing.
  */
 export let loaded = async (
   req: Request,
-  { env, signed }: StepDoor,
+  { env, taker }: StepDoor,
 ): Promise<Response> => {
   if (req.method != 'POST') {
     return Response.json({ error: 'method_not_allowed' }, { status: 405 })
@@ -152,12 +153,12 @@ export let loaded = async (
   let path = (await req.text()).slice(0, 80)
   let page = VARIANTS.find((v) => v.path == path)
   if ((page || listing(path)) && fromOurs(req, env)) {
-    let them = await signed(req)
+    let them = await taker(req)
     if (page) {
-      step(env, 'home_loaded', req, { page: page.name, signed: them })
+      step(env, 'home_loaded', req, { page: page.name, taker: them })
     }
     let app = badgeOf(req, path)
-    if (app) step(env, 'badge_loaded', req, { button: app, signed: them })
+    if (app) step(env, 'badge_loaded', req, { button: app, taker: them })
   }
   return new Response(null, { status: 204 })
 }

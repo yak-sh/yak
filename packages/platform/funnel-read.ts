@@ -15,8 +15,10 @@ import {
   type Funnel,
   type FunnelFollowed,
   type FunnelSplit,
+  SORTED,
   STAGES,
   STEPS,
+  UNTOLD,
 } from './funnel.ts'
 import { FUNNEL } from './view-point.ts'
 
@@ -27,6 +29,7 @@ export type Counted = Engine & { VIEWS_DATASET?: string }
 let { counts, sources, campaigns, buttons, variants, apart, badges } = queries(
   FUNNEL,
   CHECK,
+  SORTED,
 )
 
 /** When the funnel's steps became people's: the release after 965f3dbbc, by
@@ -162,11 +165,15 @@ export let shaped = (
   ) =>
     all.map((s) => {
       let of = s.of && all.find((o) => o.name == s.of)
+      // The visits kept from before SORTED are nobody's in particular, so no
+      // share is taken of the visits since, nor of the requests by them.
+      let part = n(UNTOLD) &&
+        [step(s), of && step(of)].includes('home_loaded')
       return {
         name: s.name,
         say: s.say,
         n: n(step(s)),
-        ...of && n(step(of))
+        ...of && !part && n(step(of))
           ? { share: n(step(s)) / n(step(of)), of: s.of }
           : {},
       }
@@ -174,7 +181,8 @@ export let shaped = (
   return {
     since: since.toISOString(),
     stages: count<typeof STAGES[number]>(STAGES, (s) => s.step),
-    steps: count<typeof STEPS[number]>(STEPS, (s) => s.name),
+    steps: count<typeof STEPS[number]>(STEPS, (s) => s.name)
+      .filter((s) => s.name != UNTOLD || s.n),
     apart: others.map((r) => ({
       client: String(r.client),
       step: String(r.step),

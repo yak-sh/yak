@@ -987,29 +987,30 @@ The complete list of reserved names:
     oauth_grant occupancy occurrence offer openai opened openrouter operator
     operator_alerts operator_funds operator_reach order output output_of
     outreach_batch outreach_letter outreach_read outreach_trial
-    outreach_write outreach_written overage own_number page_purge parent
-    pass passkey pending pending_upload pending_upload_failed person
-    person_name persona phone phone_line phone_login phone_release
-    phone_slow photo_copy photo_indexed photo_scanned photo_signature
-    place_domains plan plan_invoice plan_payment platform_news play_invite
-    pool_pair portrait preview price pro_grant process product project
-    proposed provider provisional public_file published purge_pages
-    push_device push_loss push_receipts push_subscription push_ticket
-    quarantined question questions rating read reads recalled recipient
-    reconnecting ref referenced refund_failed refund_request refund_retry
-    refund_sale refund_sent refusal refusal_report refused register_domain
-    register_writes registration relationship release_remake release_view
-    renew_domain_order renew_domains renew_transferred_domain replay
-    replay_click report report_refusals repository representation requires
-    restored result resurfaced retired returned revision role_free_spaces
-    rtc rtc_lapse runtime sale_access sale_artifact satisfies screen
-    screenshot search_choices secret seeded seller sender sending sent
-    serves service_checkout service_quote session session_access
-    session_input session_result session_resume session_run sessions_ended
-    sfu shared shell shell_job sign_up signed_in signed_up signin
-    signin_miss signin_page signup_source skill sms_consent snoozed space
-    space_logo speech speech_hear spend staged standing_link started starter
-    step step_due step_fire step_run stop stream_item submitted subscribed
+    outreach_write outreach_written overage own_number owner_network
+    page_purge parent pass passkey pending pending_upload
+    pending_upload_failed person person_name persona phone phone_line
+    phone_login phone_release phone_slow photo_copy photo_indexed
+    photo_scanned photo_signature place_domains plan plan_invoice
+    plan_payment platform_news play_invite pool_pair portrait preview price
+    pro_grant process product project proposed provider provisional
+    public_file published purge_pages push_device push_loss push_receipts
+    push_subscription push_ticket quarantined question questions rating read
+    reads recalled recipient reconnecting ref referenced refund_failed
+    refund_request refund_retry refund_sale refund_sent refusal
+    refusal_report refused register_domain register_writes registration
+    relationship release_remake release_view renew_domain_order
+    renew_domains renew_transferred_domain replay replay_click report
+    report_refusals repository representation requires restored result
+    resurfaced retired returned revision role_free_spaces rtc rtc_lapse
+    runtime sale_access sale_artifact satisfies screen screenshot
+    search_choices secret seeded seller sender sending sent serves
+    service_checkout service_quote session session_access session_input
+    session_result session_resume session_run sessions_ended sfu shared
+    shell shell_job sign_up signed_in signed_up signin signin_miss
+    signin_page signup_source skill sms_consent snoozed space space_logo
+    speech speech_hear spend staged standing_link started starter step
+    step_due step_fire step_run stop stream_item submitted subscribed
     subscription supersedes supervises support support_contract
     support_contract_billing support_contract_pending support_contract_time
     sweep sweep_live_domains sweep_waiting_domains switched task test text

@@ -545,6 +545,31 @@
         }
       }
     },
+    "owner_network": {
+      "$id": "urn:uuid:b5b6d885-49b2-44e1-bfe0-f94c41b5a26e",
+      "description": "A network an owner of the platform's space loaded a page from while signed in, so yaks.app's funnel counts signed-out browsers there apart from strangers. It names no person and no address.",
+      "component": true,
+      "fence": "keep",
+      "type": "object",
+      "journal": false,
+      "identity": ["digest"],
+      "expire": ".owner_network.until<=now",
+      "properties": {
+        "digest": {
+          "$id": "urn:uuid:fe97353f-c29f-4a73-839d-c2cf9b71016b",
+          "type": "string",
+          "description": "The network, hashed under the session secret.",
+          "stamped": true
+        },
+        "until": {
+          "$id": "urn:uuid:1ff7409a-9247-4136-a384-dc6f8312373c",
+          "type": "string",
+          "format": "date-time",
+          "description": "When it is forgotten: a day after the last such page.",
+          "stamped": true
+        }
+      }
+    },
     "browser_session": {
       "$id": "urn:uuid:55bdda71-7ebe-422b-a383-b750d23141b9",
       "description": "One signed-in browser, ended by cancelling its row.",

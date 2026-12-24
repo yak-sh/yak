@@ -232,6 +232,17 @@ export let stopped = (stages: FunnelCount[] = []): Stop | undefined =>
       : { after, went: s.share }
   }, undefined)
 
+/** When signed-out browsers on the platform owner's own network began to count
+ * apart from a stranger's (./own-network.ts). */
+export let SORTED: string = '2026-12-24T07:00:00Z'
+
+/** The step a home page's visit from before SORTED is read as. */
+export let UNTOLD = 'home_loaded_untold' as const
+
+/** The visits from before SORTED in this window, if it holds any. */
+export let untold = (f: Funnel): FunnelCount | undefined =>
+  f.steps.find((s) => s.name == UNTOLD)
+
 let pct = (share: number) => `${Math.round(share * 100)}%`
 
 /** What one campaign or variant brought, in a line. */
@@ -287,9 +298,11 @@ export let funnelLines = (f: Funnel): string[] => {
   let count = (s: FunnelCount) =>
     `  ${s.say}: ${s.n}` +
     (s.share == null ? '' : ` (${pct(s.share)} of ${s.of})`)
-  let stop = stopped(f.stages)
+  let early = untold(f)
+  let stop = early ? undefined : stopped(f.stages)
   return [
     ...group(`How far strangers got since ${f.since}:`, f.stages ?? [], count),
+    ...early && f.stages ? [count(early)] : [],
     ...stop
       ? [
         `  Most stop after ${stop.after.say.toLowerCase()}: ${
@@ -359,7 +372,19 @@ export let STEPS = [
   // Counted as the page is answered, so it holds every scanner that says it is
   // a browser. A visit is the next step, counted once the page ran.
   { name: 'home', say: 'Home page requests naming a browser' },
-  { name: 'home_loaded', say: 'Home page visits', of: 'home' },
+  // Nothing tells an automated browser that hides what it is from a person's.
+  {
+    name: 'home_loaded',
+    say: "Home page visits not known to be ours or a bot's",
+    of: 'home',
+  },
+  // Read for a visit written before SORTED (@yaks/cloudflare/funnel-queries).
+  // Once further back than a step is kept, it goes.
+  {
+    name: UNTOLD,
+    say:
+      "Home page visits before 2026-12-24 07:00 UTC, strangers' and our own signed-out browsers' together: nothing kept tells them apart",
+  },
   { name: 'click', say: 'Calls to action clicked', of: 'home_loaded' },
   {
     name: 'started',
@@ -425,7 +450,11 @@ export type Step = typeof STEPS[number]['name']
  * day or more later. The steps join nobody to anybody, so a stage counts the
  * times it was reached, not who reached it. */
 export let STAGES = [
-  { name: 'visit', say: 'Home page visits', step: 'home_loaded' },
+  {
+    name: 'visit',
+    say: "Home page visits not known to be ours or a bot's",
+    step: 'home_loaded',
+  },
   {
     name: 'built',
     say: "Builds begun in the home page's box",

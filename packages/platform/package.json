@@ -70,6 +70,7 @@
     "./budget": "./budget.ts",
     "./funnel": "./funnel.ts",
     "./funnel-step": "./funnel-step.ts",
+    "./own-network": "./own-network.ts",
     "./funnel-read": "./funnel-read.ts",
     "./firsts": "./firsts.ts",
     "./owner-news": "./owner-news.ts",

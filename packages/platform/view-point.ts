@@ -86,6 +86,11 @@ export let ranOf = (
  * eid, so no app's count ever reads one of these. */
 export let FUNNEL: string = 'yaks.app'
 
+/** Whose a step is when it is no stranger's: somebody signed in, a signed-out
+ * browser on a network the platform's owner is signed in on
+ * (./own-network.ts), or one nothing could be asked about. */
+export type Taker = 'signed_in' | 'owner_network' | 'untold'
+
 /**
  * The data point one step of yaks.app's funnel is written as: a view of the
  * platform itself, whose slug is the step. The request, where there is one,
@@ -103,10 +108,10 @@ export let FUNNEL: string = 'yaks.app'
 export let stepOf = (
   step: string,
   req?: Visited,
-  { button = '', test = false, signed = false, came = '', page }: {
+  { button = '', test = false, taker, came = '', page }: {
     button?: string
     test?: boolean
-    signed?: boolean
+    taker?: Taker
     came?: string
     page?: string
   } = {},
@@ -119,7 +124,7 @@ export let stepOf = (
     path: url?.pathname ?? '',
     country: req?.cf?.country ?? '',
     from: req && url ? referred(req.headers.get('referer'), url.host) : '',
-    client: test ? 'test' : signed ? 'signed_in' : req ? classed(req) : '',
+    client: test ? 'test' : taker ?? (req ? classed(req) : ''),
     status: 0,
   })
   p.blobs.push(

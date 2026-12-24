@@ -74,6 +74,7 @@ import * as sweep from './sweep.ts'
 import * as tunnel from './tunnel.ts'
 import * as site from './site.ts'
 import * as funnel from '@yaks/platform/funnel-step'
+import { takerOf } from '@yaks/platform/own-network'
 import { isHome } from '@yaks/platform/view-point'
 import { clock, timed } from '@yaks/workerd/timing'
 
@@ -102,7 +103,11 @@ let homeDoor = async (req: Request, env: Env, api = false) => {
 // What a page's own script posts its funnel steps to.
 let stepping = (env: Env): funnel.StepDoor => ({
   env,
-  signed: async (req) => !!await sessionPerson(req, env),
+  taker: async (req) =>
+    takerOf(req, await sessionPerson(req, env), {
+      dir: dirPart.directoryAt(env),
+      secret: env.SESSION_SECRET,
+    }),
 })
 
 // The apex: the platform's own pages and doors.

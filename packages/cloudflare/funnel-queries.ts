@@ -13,6 +13,7 @@ import {
   fn,
   ge,
   lit,
+  lt,
   ne,
   not,
   op,
@@ -71,14 +72,25 @@ let MISCOUNTED = [
  * kept, they go. */
 let SIGNED_IN = ['2026-11-20T04:54:52Z', '2026-11-20T05:18:00Z'] as const
 
-// Which step a point is: the step it was written as, or `started_signed_in`
-// for one in SIGNED_IN.
-let STEP = fn(
-  'if',
-  or(...SIGNED_IN.map((at) => written('started', at))),
-  lit('started_signed_in'),
-  col(SLUG),
-)
+// Which step a point is: the step it was written as, `started_signed_in` for
+// one in SIGNED_IN, or `home_loaded_untold` for a home page's visit from before
+// `sorted`, when the platform owner's signed-out browsers began to be told from
+// a stranger's.
+let stepped = (sorted: string) =>
+  fn(
+    'if',
+    or(...SIGNED_IN.map((at) => written('started', at))),
+    lit('started_signed_in'),
+    fn(
+      'if',
+      and(
+        eq(col(SLUG), lit('home_loaded')),
+        lt(col('timestamp'), second(new Date(sorted))),
+      ),
+      lit('home_loaded_untold'),
+      col(SLUG),
+    ),
+  )
 
 // Who took a step: the client it was written with, or `test` for one whose
 // arrival names an agent's check as its source (@yaks/platform/bots `CHECK`),
@@ -130,14 +142,20 @@ type Queries = Record<
   Read
 >
 
-/** Count funnel steps under an index, separating checks from visitors. */
-export let queries = (funnel: string, check: string): Queries => {
+/** Count funnel steps under an index, separating checks from visitors, and
+ * home page visits before `sorted` from those since. */
+export let queries = (
+  funnel: string,
+  check: string,
+  sorted: string,
+): Queries => {
+  let STEP = stepped(sorted)
   let who = whoOf(check)
   let people = among(who, [lit('browser'), lit('')])
   let over = from(funnel, people)
 
   // People's steps from `since` that are `step` and say something in `blob`.
-  let stepped = (since: Date, dataset: string, step: string, blob: string) =>
+  let saying = (since: Date, dataset: string, step: string, blob: string) =>
     over(since, dataset, people, eq(STEP, lit(step)), said(blob))
 
   /** How many times people took each step from `since`. */
@@ -162,7 +180,7 @@ export let queries = (funnel: string, check: string): Queries => {
   let sources = (since: Date, dataset = DATASET) =>
     select({
       cols: [as(col(FROM), 'site'), N],
-      ...stepped(since, dataset, 'home', FROM),
+      ...saying(since, dataset, 'home', FROM),
       group: [col('site')],
       order: busiest,
       limit: lit(TOP),
@@ -192,7 +210,7 @@ export let queries = (funnel: string, check: string): Queries => {
   let buttons = (since: Date, dataset = DATASET) =>
     select({
       cols: [as(col(BUTTON), 'button'), N],
-      ...stepped(since, dataset, 'click', BUTTON),
+      ...saying(since, dataset, 'click', BUTTON),
       group: [col('button')],
       order: busiest,
     })
