@@ -488,6 +488,8 @@ called from a preview.
   - `copy`: the app's words in a language ([Copy and On-Page Editing](copy.md)).
   - `line`: the number the app texts from, and the texting campaign registered
     for it, or `null` for either it lacks. Anyone who reads the app may ask.
+    `line?sent` lists the texts its phone account sent in the last 24 hours, for
+    owners and editors ([Texts](texts.md)).
   - `drafts`: where the client's `drafts` keeps what a person is typing.
   - `service`, `service/connect`: another app's service operations, called as
     the signed-in person (App services, below).
