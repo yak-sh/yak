@@ -289,8 +289,8 @@
     "call_woken": {
       "effect": true,
       "call": false,
-      "match": "$call .call, .wake, *fired, !results; +result.call=$call",
-      "description": "Run a scheduled call when its wake writes fired, if the call has no result. In a graph without wake components, call_ready handles every unclaimed call."
+      "match": "$call .call, .wake, !wake.brief, *fired, !results; +result.call=$call",
+      "description": "Run a scheduled call when its wake writes fired, if the call has no result. One whose wake carries a brief is wake_brief's to run (@yaks/wake), since its session is given the outcome. In a graph without wake components, call_ready handles every unclaimed call."
     },
     "finding": {
       "$id": "urn:uuid:ea4f2420-b960-4858-8084-dcc16b67c00c",

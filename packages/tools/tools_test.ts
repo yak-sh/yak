@@ -1412,6 +1412,7 @@ let wakes = {
     properties: {
       at: { type: 'string', format: 'date-time' },
       every: { type: 'string' },
+      brief: { type: 'string' },
     },
   },
   fired: {

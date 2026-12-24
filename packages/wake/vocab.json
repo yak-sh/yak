@@ -427,6 +427,18 @@
         }
       }
     },
+    "wake_brief": {
+      "effect": true,
+      "created": [
+        "fired"
+      ],
+      "changed": [
+        "fired.at"
+      ],
+      "target": ".wake.brief",
+      "tries": 3,
+      "description": "Start a fresh session on a wake's brief each time it fires, given the outcome of the call it carries. The occurrence is that session. Handled by the host that runs sessions (@yaks/harness); one that does all a wake asks as its person handles wake_run instead"
+    },
     "wake_run": {
       "effect": true,
       "created": [

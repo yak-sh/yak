@@ -1007,9 +1007,10 @@ The complete list of reserved names:
     text_post theme told tool tool_refusal topic trashed tree_entry trend
     tunnel tunnel_trashed typed unchecked unsubscribed untrashed updated
     upstream usage uses using verified visit visitor_build visitor_calls
-    visitor_share volume wait waitlisted wake wake_run wants watch web
-    whereabouts why withdrawn withholds work_review_send work_spend worked
-    workflow workflow_case workspace worktree write written yaks_account
+    visitor_share volume wait waitlisted wake wake_brief wake_run wants
+    watch web whereabouts why withdrawn withholds work_review_send
+    work_spend worked workflow workflow_case workspace worktree write
+    written yaks_account
 
 A reserved name listed under Platform components above is in your store already,
 and the refusal names its properties: when it means what you meant, such as

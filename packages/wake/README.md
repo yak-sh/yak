@@ -196,6 +196,12 @@ calls `stir(graph, now, { which })`: each watching wake `which` picks comes due
 look. A look that finds nothing new leaves a wake with no `every` resting, with
 no `at`, until the next stir.
 
+`@yaks/wake/service` is such a host. It hears its own graph's commits and,
+through the host's `feed`, every other process's, and two seconds later stirs
+only the watches whose rows changed (`moved(graph)`), so a graph written all the
+time is not written again by looks that find nothing. A host with no feed looks
+at each pass of the loop instead.
+
 ```ts
 import { graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
@@ -235,6 +241,11 @@ over the person's tools as they stand when it fires. A replay of the same firing
 finds the occurrence and recalls the call's answer, so nothing runs twice. The
 host marks how it ended (`completed`, `failed`), since a session given the
 wake's `brief` may still be checking its outcome.
+
+A wake with a `brief` also owes `wake_brief`, which a host that runs sessions
+handles ([@yaks/harness](../harness)): it makes the call, if there is one, then
+starts a fresh session on the brief with the call's outcome. The occurrence is
+that session. `call_woken` leaves such a wake's call to it.
 
 ```ts
 import { graph } from '@yaks/graph'

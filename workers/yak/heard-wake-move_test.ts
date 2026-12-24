@@ -1,5 +1,6 @@
 import { receive } from '@yaks/operator/operator-receive'
 import { line } from '@yaks/query'
+import { short } from '@yaks/id'
 import { toolEid } from '@yaks/tools'
 import type { Bundle } from '@yaks/graph'
 import { test } from '@yaks/testing'
@@ -69,7 +70,18 @@ let set = async (channel: string, say: string) => {
   await service.drain()
   let [wake] = (await store.g.read(line`.wake.for=${person}&*`))
     .filter((b: Bundle) => !before.has(b.entity.eid))
-  await store.g.apply([{ entity: wake.entity, heard: null }], { trusted: true })
+  // Its answer named the wake by its short id then.
+  let calls = (await store.g.read('.call.name=wake_set&.fields=entity.eid'))
+    .map((b) => b.entity.eid)
+  let answers = await store.g.read(line`.result.call=${calls}&*`)
+  let answer = answers.find((b) => JSON.stringify(b).includes(wake.entity.eid))!
+  await store.g.apply([
+    { entity: wake.entity, heard: null },
+    {
+      entity: answer.entity,
+      content: { body: JSON.stringify({ wake: short(wake.entity.eid) }) },
+    },
+  ], { trusted: true })
   return wake.entity.eid
 }
 

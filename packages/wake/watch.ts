@@ -17,7 +17,15 @@
 import type { Bundle, Graph } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
-import { and, limit, line, parse, stringify, windowOf } from '@yaks/query'
+import {
+  and,
+  limit,
+  line,
+  parse,
+  stringify,
+  whole,
+  windowOf,
+} from '@yaks/query'
 import { WAKE, WATCH, type Watch } from './comp.ts'
 
 /** The most rows a watch keeps track of. */
@@ -224,4 +232,26 @@ export let bounded = (watch: Watch): Watch => {
       limit(asked == null ? ROWS : Math.min(asked, ROWS)),
     )),
   }
+}
+
+/** The watching wakes whose query answers other rows now than at their last
+ * look, or can no longer be read: what a host whose graph is written all the
+ * time stirs, so a look that would find nothing new writes nothing. */
+export let moved = async (
+  graph: Pick<Graph, 'read'>,
+): Promise<Set<string>> => {
+  let out = new Set<string>()
+  for (let wake of await graph.read('.watch&.wake&*')) {
+    let watch = watchOf(wake)!
+    try {
+      let rows = await graph.read(whole(bounded(watch).query))
+      if ((await look(watch.seen ?? {}, rows)).changes || watch.refused) {
+        out.add(wake.entity.eid)
+      }
+    } catch {
+      // The look itself says why it was refused, or stays due.
+      if (!watch.refused) out.add(wake.entity.eid)
+    }
+  }
+  return out
 }

@@ -127,7 +127,7 @@ export let woken = async (g: G, eid: Eid): Promise<Bundle[]> => {
   if (!g.vocab.comp('knock') || !g.vocab.comp('wake')) return []
   let [row] = await g.get(
     [eid],
-    ['wake', 'fired', PLAN_WAIT, 'watch', 'created']
+    ['wake', 'fired', PLAN_WAIT, 'watch', 'call', 'created']
       .filter((c) => g.vocab.comp(c)),
   )
   let wake = comp(row, 'wake')
@@ -163,6 +163,12 @@ export let woken = async (g: G, eid: Eid): Promise<Bundle[]> => {
   // A wake that watches a query fired because its rows changed: the knock
   // says what changed after the note.
   let changes = str(comp(row, 'watch').changes)
+  // One that only makes a call or briefs a fresh session, or only records what
+  // changed, says nothing to whoever it is aimed at.
+  if (
+    !resume && !str(wake.note) &&
+    (row.call || wake.brief || comp(row, 'watch').record_only)
+  ) return []
   // A timer with no words, or one an entity keeps on itself to be run again,
   // owes nobody who is not there.
   let owes = !resume && !wake.for && target != eid &&

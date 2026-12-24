@@ -23,6 +23,7 @@ import { SandboxReleased } from '@yaks/sandbox'
 
 import { recall, type Runner, running, starting, titling } from '@yaks/session'
 import { usingFor } from '@yaks/session/default'
+import { briefed } from './briefed.ts'
 import { lend } from './agent.ts'
 import { here, type Opts } from './local.ts'
 import { hosted } from './store.ts'
@@ -306,6 +307,10 @@ export let effects = (
     ...sessions,
     patch_land: landing,
     ...titling(g, ran),
+    ...briefed(g, {
+      runner: () => host.runner,
+      using: (work) => usingFor(g, work),
+    }),
     ...starting(g, {
       beside: recall(host).beside,
       limit: typeof options.starts == 'number' ? options.starts : undefined,
