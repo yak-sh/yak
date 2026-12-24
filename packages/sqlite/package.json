@@ -12,6 +12,7 @@
     "./deferred": "./deferred.ts",
     "./service": "./service.ts",
     "./unit": "./unit.ts",
+    "./error": "./error.ts",
     "./trash": "./trash.ts",
     "./archive": "./archive.ts",
     "./reader": "./reader.ts",

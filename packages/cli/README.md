@@ -1704,6 +1704,10 @@ receives failures through signed intake before the spool is acknowledged, so an
 outage leaves failures ready for retry. The task graph keeps no tracker error
 rows. Console telemetry remains enabled.
 
+A "database is locked" report also names the process holding the graph's write
+lock and what its main thread is waiting on, where Linux lists it
+(`/proc/locks`).
+
 ```ts
 import { reporter } from './report.ts'
 import { equal } from '@yaks/testing'

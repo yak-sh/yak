@@ -7,6 +7,7 @@ import type { Actor, Comp } from '@yaks/graph'
 import { caught, type Context, spool } from '@yaks/tracker/report'
 import { files } from '@yaks/tracker/file'
 import type { Config } from './config.ts'
+import { blame } from './lock_holder.ts'
 import { runtimeRoot, runtimeSource, runtimeStack } from './runtime.ts'
 
 export let revision = async (): Promise<string | undefined> => {
@@ -95,6 +96,8 @@ export let reporter = (
     : undefined
   let pending = new Set<Promise<void>>()
   let report = async (error: unknown, told: Told = {}) => {
+    // First, while whoever held the lock probably still does.
+    if (file) await blame(error, config.db ?? system.env.get('DB_PATH'))
     let { silent, ...context } = await told
     if (!silent) {
       try {

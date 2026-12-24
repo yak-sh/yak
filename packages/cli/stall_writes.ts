@@ -54,7 +54,8 @@ export type Proc = {
   list: (path: string) => Iterable<string>
 }
 
-let proc: Proc = {
+/** This machine's. */
+export let proc: Proc = {
   read: disk.readTextFileSync,
   list: (path) => [...disk.readDirSync(path)].map((e) => e.name),
 }
@@ -117,9 +118,9 @@ export let command = (cmdline: string): string => {
     .filter(Boolean).join(' ')
 }
 
-// A process is told with its cgroup, which names the service or command run
-// it belongs to: a dozen processes here are all `deno`.
-let named = ({ read }: Proc, pid: string): string => {
+/** A process by its pid, its command and its cgroup, which names the service
+ * or command run it belongs to: a dozen processes here are all `deno`. */
+export let named = ({ read }: Proc, pid: string): string => {
   let said = command(attempt(() => read(`/proc/${pid}/cmdline`)) ?? '') ||
     attempt(() => read(`/proc/${pid}/comm`).trim()) || 'ended'
   let unit = attempt(() => read(`/proc/${pid}/cgroup`).trim())
