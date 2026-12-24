@@ -1,10 +1,10 @@
 // A page rendered for app_preview: a draft, or the released app. The rendering is yak-browser's (workers/yak/browser),
 // the Worker behind the BROWSER binding, so puppeteer and axe-core are never
 // in this Worker's script: every isolate compiles that, a page view's included.
-import { type Clock, system } from '@yaks/fp'
+import { type Clock, sleep, system } from '@yaks/fp'
 import { CallError } from '@yaks/tools/errors'
 import type { Fetcher } from './door.ts'
-import type { Bucket } from '@yaks/blob'
+import { type Bucket, patient } from '@yaks/blob/object'
 import { background, caught } from '@yaks/workerd/defects'
 import type { Checked } from './preview-audit.ts'
 import {
@@ -210,7 +210,10 @@ export let browseStream = async (
     body,
     KEPT_BYTES,
     (bytes) =>
-      blobs.put(keptKey(person, id), bytes).then(
+      patient(
+        () => blobs.put(keptKey(person, id), bytes),
+        (ms) => sleep(ms, undefined, time),
+      ).then(
         () => {},
         (e) => caught(e, { ...where, browse_stage: 'keeping the reply' }),
       ),

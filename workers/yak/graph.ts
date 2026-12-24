@@ -234,7 +234,7 @@ import {
   type Timer,
   writeOptions,
 } from '@yaks/api'
-import { blobRead, sqliteBlobs } from '@yaks/blob'
+import { blobRead, patient, sqliteBlobs } from '@yaks/blob'
 import {
   answer as faceAnswer,
   forget,
@@ -6260,8 +6260,16 @@ export class Store extends Durable {
     pending: () => this.#eidsPlanned(),
     plan: (work) => this.#put('eids-remake', JSON.stringify(work)),
     arm: (at) => this.#arm(at, 'eid filter'),
-    put: async (key, bytes) => void await this.#bind.BLOBS!.put(key, bytes),
-    drop: async (key) => void await this.#bind.BLOBS!.delete(key),
+    put: async (key, bytes) =>
+      void await patient(
+        () => this.#bind.BLOBS!.put(key, bytes),
+        (ms) => sleep(ms, undefined, clockOf(this.#time)),
+      ),
+    drop: async (key) =>
+      void await patient(
+        () => this.#bind.BLOBS!.delete(key),
+        (ms) => sleep(ms, undefined, clockOf(this.#time)),
+      ),
     tell: (filter) =>
       tellEids(
         this.#bind.STORE!,

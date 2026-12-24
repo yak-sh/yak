@@ -12,6 +12,7 @@ import {
   type Multipart,
   type Objects,
   parts,
+  patient,
   purgeParts,
   rangedOpen,
   sizeOf,
@@ -233,9 +234,11 @@ let claim = async (
   }
   let marker = sha256(JSON.stringify([book, photos.slice().sort()]))
   let bytes = new TextEncoder().encode(marker)
-  await ports.bucket.put(key, bytes, {
-    onlyIf: new Headers({ 'if-none-match': '*' }),
-  })
+  await patient(() =>
+    ports.bucket.put(key, bytes, {
+      onlyIf: new Headers({ 'if-none-match': '*' }),
+    })
+  )
   let objects = bucketObjects(ports.bucket)
   let kept = await objects.get(key)
   if (new TextDecoder().decode(kept) != marker) return closed()

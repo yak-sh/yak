@@ -23,6 +23,7 @@
 // credential only: their price is not said before they are made, and a voice
 // made is kept on the account that made it, which is never the platform's,
 // as the account's own voices are listed beside the premade ones.
+import { patient } from '@yaks/blob/object'
 import type { Scheme } from '@yaks/hook'
 import { ModelError } from '@yaks/model'
 import { CallError } from '@yaks/tools/errors'
@@ -657,7 +658,7 @@ export let sampled = async (
   }
   let said = await speaking(env, space, SAMPLE, { voice, provider, speed })
   let bytes = new Uint8Array(await new Response(said.body).arrayBuffer())
-  await env.BLOBS.put(key, bytes)
+  await patient(() => env.BLOBS.put(key, bytes))
   return { bytes, type }
 }
 
