@@ -7,9 +7,8 @@
 // and how they read there, or delivers them itself where the session is
 // someone else's or kept elsewhere, and answers the receipt. With none lent,
 // any session of the graph may be reached.
-import type { Bundle, Comp, Eid, Graph, NamedTool } from '@yaks/graph'
+import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { argsOf, who } from '@yaks/graph/call'
-import { loadTools } from '@yaks/graph/tools'
 import { linking } from '@yaks/edge'
 import { human } from '@yaks/id'
 import { quoted } from '@yaks/memory'
@@ -18,7 +17,6 @@ import { refuse } from '@yaks/tools/arguments'
 import { valued } from '@yaks/tools/value'
 import { ask, askedOf } from './asks.ts'
 import { parentOf } from './children.ts'
-import { sessionDoc } from './comp.ts'
 import { handoffOf } from './handoff.ts'
 import { type Intake, take } from './intake.ts'
 import { newestOf, usingOf } from './reach.ts'
@@ -280,12 +278,3 @@ export let send = async (
       : await entered(g, note, to, word(args, 'task')),
   )]
 }
-
-/** `session_send` alone, as ./vocab.json declares it, for a host that makes it
- * for one caller at a time and lends each their own `reach`. It loads none of
- * this package's other tools, which read a machine's files and processes. */
-export let sendTool = (lent: Lent = {}): NamedTool =>
-  loadTools(
-    { $defs: { session_send: sessionDoc.$defs!.session_send } },
-    { session_send: (call, g) => send(call, g, lent) },
-  )[0]

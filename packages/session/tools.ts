@@ -52,28 +52,22 @@ import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { argsOf, who } from '@yaks/graph/call'
 import { Refused } from '@yaks/graph/errors'
 import { TOMBSTONE } from '@yaks/graph/bundle'
-import { identityEid } from '@yaks/graph/identity'
 import { type Clock, system } from '@yaks/fp'
-import { tailTextSync } from '@yaks/file/io'
-import * as systemProcess from '@yaks/process/system'
-import { gone, selfEid, store } from '@yaks/process'
 import type { Runs } from '@yaks/graph/tools'
+import type { Host } from '@yaks/host'
 import { human } from '@yaks/id'
 import { and, every, line as query, present, whole } from '@yaks/query'
 import type { Finding } from '@yaks/tools'
-import { fault } from '@yaks/api/refuse'
 import { checked } from '@yaks/tools/check'
-import { measure, measured } from '@yaks/tools/measurements'
 import { valued } from '@yaks/tools/value'
 import type { Vocab } from '@yaks/vocab'
 import { CLAIM, SESSION } from './comp.ts'
-import { sessionFor, spawning } from './who.ts'
+import { asking, sessionFor, spawning } from './who.ts'
 import { marksOf } from './state.ts'
 import { entryStatus, newestOf } from './reach.ts'
 import { promptContext, promptHook } from './prompt.ts'
 import type { Options as Reading } from './service.ts'
 import type { Reach } from './send.ts'
-import { listen, QUIET } from './listen.ts'
 import { asksOn, asksSaid } from './asks.ts'
 import { planWait, waitsOnPlans } from './plan-wait.ts'
 import { spendAlerts, spendSaid } from './spend-alert.ts'
@@ -104,13 +98,9 @@ let ENDED = ['stopped', 'failed']
 // whether a managed run waits on a task. The workspace's lazy-dynamic-imports
 // (deno.json) is what keeps an import written here from loading at start.
 let wake = () => import('./wake.ts')
-let hooks = () => import('./hooks.ts')
-let resume = () => import('./resume.ts')
 let cache = () => import('./cache.ts')
 let compaction = () => import('./compaction.ts')
 let dropping = () => import('./dropping.ts')
-let managing = () => import('./context-management.ts')
-let service = () => import('./service.ts')
 let personas = () => import('@yaks/persona')
 let help = () => import('./help.ts')
 let sending = () => import('./send.ts')
@@ -260,36 +250,37 @@ let holderOf = (b: Bundle): string => str(comp(b, CLAIM).session)
 // than passing silently.
 let writtenAt = (b: Bundle): number => Date.parse(str(comp(b, 'created').at))
 
-// The session a call speaks for: the one `--session` names, else whoever is
-// asking — the actor the caller was authenticated as records which run the
-// call came through.
-let asking = async (call: Bundle, graph: Graph): Promise<string> => {
-  let said = str(argsOf(call).session)
-  let session = said
-    ? (await sessionFor(graph, said, ['session.id']))?.entity.eid
-    : str(who(call)?.via || who(call)?.by)
-  if (!session) {
-    throw new Refused(
-      said
-        ? `no session answers to ${said}`
-        : 'nobody is asking — say --session',
-    )
+// A tool that reads a machine's files or runs beside its processes
+// (./machine-tools.ts). A host with no machine finds no such module and
+// refuses the call, so this facet loads anywhere.
+let machine =
+  (host: Lending, name: string): Runs[string] => async (call, graph) => {
+    // Typed by its shape, since naming the module's type would bring its files
+    // and processes into a Worker's program.
+    let found: { runs: (host: Lending) => Runs } | null | undefined = await host
+      .load?.('@yaks/session', 'machine-tools')
+    if (!found) {
+      throw new Refused(
+        `${name} works with the files and processes of a machine, and this ` +
+          'graph is served from none',
+      )
+    }
+    return await found.runs(host)[name](call, graph)
   }
-  return session
-}
+
+/** What these tools take from their host. */
+export type Lending =
+  & Pick<Host, 'vocab'>
+  & Partial<Pick<Host, 'load' | 'stopping' | 'tailText'>>
+  & {
+    config?: { db?: string; port?: number; hostname?: string; person?: string }
+    clock?: Pick<Clock, 'now'>
+  }
 
 /** The implementations behind the tools ./vocab.json declares. The calling
  * application's vocabulary is what the checks name an entity with, and its
  * options are what they judge a stall by. */
-export let runs = (
-  host: {
-    vocab: Vocab
-    stopping?: AbortSignal
-    config?: { db?: string; port?: number; hostname?: string; person?: string }
-    clock?: Pick<Clock, 'now'>
-  },
-  options: Options = {},
-): Runs => ({
+export let runs = (host: Lending, options: Options = {}): Runs => ({
   session_cache: async (call, graph): Promise<Bundle[]> => {
     let args = argsOf(call)
     let value = await (await cache()).cacheRead(graph, {
@@ -318,32 +309,7 @@ export let runs = (
     return [valued(call, { dropped, ...await archivedOf(graph, session) })]
   },
 
-  // The harness writes the call before it runs it, and the duty may not have
-  // read it yet: the transcript is read to its end first.
-  session_manage: async (call, graph): Promise<Bundle[]> => {
-    let args = argsOf(call)
-    let session = str(args.session)
-    let { caught } = await service()
-    await measured('caught_ms', () => caught(graph, session))
-    let given = args.args
-    let { contextCall } = await managing()
-    let body = await measured('context_call_ms', () =>
-      contextCall(
-        graph,
-        session,
-        str(args.call),
-        str(args.tool),
-        given && typeof given == 'object'
-          ? given as Record<string, unknown>
-          : {},
-        (entries) => measure('transcript_entries', entries),
-      ))
-    return [{
-      entity: { eid: '$said' },
-      content: { body },
-      output: { source: call.entity.eid },
-    }]
-  },
+  session_manage: machine(host, 'session_manage'),
 
   session_send: async (call, graph): Promise<Bundle[]> =>
     await (await sending()).send(call, graph, {
@@ -359,42 +325,7 @@ export let runs = (
     }]
   },
 
-  // Stays up until its process stops, or with `once` until it has said
-  // something and a quiet window passed with nothing new, so the call is
-  // `running` for as long as somebody is listening — the way `serve` is while
-  // it answers.
-  session_listen: async (call, graph): Promise<Bundle[]> => {
-    let args = argsOf(call)
-    // A command run in-process writes as its process, not as the transcript
-    // that ran it, so "whoever is asking" may be no session at all — and a
-    // listener for nobody is silent, which reads as nothing to hear.
-    let session = await asking(call, graph)
-    let [row] = await graph.get([session])
-    if (!row?.[SESSION]) {
-      throw new Refused(
-        'no session is asking — say --session, for example ' +
-          '--session "$CLAUDE_CODE_SESSION_ID"',
-      )
-    }
-    await listen(graph, who(call), session, {
-      // Not console.log, which says nothing when the reader is gone: the line
-      // would be marked heard by nobody.
-      out: (line) => {
-        let left = new TextEncoder().encode(line + '\n')
-        while (left.length) {
-          left = left.subarray(systemProcess.stdout.writeSync(left))
-        }
-      },
-      fault: (error) => fault(error, 'session listen', { session }),
-      every: 1000 * (Number(args.every) || 2),
-      once: args.once == true,
-      quiet: args.quiet == null ? QUIET : 1000 * (Number(args.quiet) || 0),
-      stop: host.stopping,
-      holder: selfEid(),
-      gone: (holder) => gone(store(graph), holder, { me: selfEid() }),
-    })
-    return []
-  },
+  session_listen: machine(host, 'session_listen'),
 
   claim_release: (call): Bundle[] => [{
     entity: { eid: str(argsOf(call).target) },
@@ -486,7 +417,7 @@ export let runs = (
     let args = argsOf(call)
     let prompt = promptHook(args.hook)
     if (prompt) {
-      let body = promptContext(prompt, tailTextSync)
+      let body = promptContext(prompt, host.tailText)
       return body
         ? [{
           entity: { eid: '$said' },
@@ -604,78 +535,9 @@ export let runs = (
     ]
   },
 
-  session_open: async (call, graph): Promise<Bundle[]> => {
-    let args = argsOf(call)
-    let { openInClaude } = await resume()
-    let home = systemProcess.env.get('HOME') ?? '~'
-    let account = (str(args.account) ||
-      (await import('@yaks/model')).accountHome(
-        'claude',
-        (name) => systemProcess.env.get(name),
-      ) || `${home}/.claude`).replace(/^~(?=\/|$)/, home)
-    let session = str(args.session)
-    let opened = await openInClaude(graph, session, {
-      account,
-      cwd: str(args.cwd) || undefined,
-    })
-    return [{
-      entity: { eid: '$said' },
-      content: {
-        body: [
-          opened.written
-            ? `wrote ${opened.written} lines of it into ${opened.path}`
-            : `${opened.path} holds all of it already`,
-          `resume it in Claude Code with /resume ${session}, or from a ` +
-          `shell: cd ${opened.cwd} && claude --resume ${session}`,
-        ].join('\n'),
-      },
-      output: { source: call.entity.eid },
-    }]
-  },
+  session_open: machine(host, 'session_open'),
 
-  hooks_install: async (call, graph): Promise<Bundle[]> => {
-    let args = argsOf(call)
-    let { install, settingsPath, installed, connect, configPath } =
-      await hooks()
-    // The `yak serve` of this graph's config, where it would listen.
-    let server = str(args.server) ||
-      (await import('@yaks/api/address')).served(host.config ?? {})
-    let remove = !!args.remove
-    let yak = str(args.yak) || undefined
-    // Into the account named, else into every Claude Code account the graph
-    // knows, or this process's own where it knows none.
-    let claude = identityEid('provider', ['claude'])
-    let known = (await graph.read('.account *'))
-      .map((b) => b.account as { home?: string; provider?: string })
-      .filter((a) => a.provider == claude && a.home).map((a) => a.home!)
-    let home = systemProcess.env.get('HOME') ?? '~'
-    let accounts = args.account
-      ? [str(args.account).replace(/^~(?=\/|$)/, home)]
-      : args.path || args.config || !known.length
-      ? [undefined]
-      : known
-    let said = accounts.map((account) => {
-      let done = install(str(args.path) || settingsPath(account), {
-        server,
-        yak,
-        remove,
-      })
-      // The plugin carries the MCP connection where the account runs it.
-      let config = str(args.config) || configPath(account)
-      let name = connect(config, {
-        server,
-        yak,
-        name: str(args.name) || undefined,
-        remove: remove || done.plugin,
-      })
-      return installed(done, server, remove, { path: config, name })
-    })
-    return [{
-      entity: { eid: '$said' },
-      content: { body: said.join('\n\n') },
-      output: { source: call.entity.eid },
-    }]
-  },
+  hooks_install: machine(host, 'hooks_install'),
 
   claim_check: async (call, graph) => {
     let id = human(host.vocab)

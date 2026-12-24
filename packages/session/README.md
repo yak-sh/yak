@@ -3335,6 +3335,7 @@ The entry points:
 | `/vocab`                                                         | the component declarations alone                                                                                                           |
 | `/graph`                                                         | the graph plugins and `authenticate()`                                                                                                     |
 | `/tools`                                                         | the code behind the `tool: true` declarations                                                                                              |
+| `/machine-tools`                                                 | the tools that need a machine's files or processes, which `/tools` finds through its host's `load`                                         |
 | `/cli`                                                           | the local context hooks                                                                                                                    |
 | `/views`, `/conversation`                                        | how a transcript is drawn                                                                                                                  |
 | `/service`                                                       | the duty that reads transcripts and delivers to native sessions                                                                            |

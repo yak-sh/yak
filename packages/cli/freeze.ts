@@ -21,7 +21,15 @@ import { placed } from './line.ts'
 import { reporter } from './report.ts'
 import { runtimeSource } from './runtime.ts'
 
-let FACETS = ['vocab', 'graph', 'tools', 'cli', 'views', 'tui']
+let FACETS = [
+  'vocab',
+  'graph',
+  'tools',
+  'machine-tools',
+  'cli',
+  'views',
+  'tui',
+]
 let ROOT = new URL('../../', import.meta.url)
 
 // The packages whose deferred imports a read may run. Another's are left out,

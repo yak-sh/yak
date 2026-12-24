@@ -49,7 +49,8 @@ import {
 import type { Actor, Bundle, Comp, Eid, Graph, Hook, Tx } from '@yaks/graph'
 import { writers } from '@yaks/graph'
 import { hook } from '@yaks/graph/plugin'
-import { addressed } from '@yaks/graph/call'
+import { addressed, argsOf, who } from '@yaks/graph/call'
+import { Refused } from '@yaks/graph/errors'
 import { identityEid } from '@yaks/graph/identity'
 import { TOMBSTONE } from '@yaks/graph/bundle'
 import { SESSION } from './comp.ts'
@@ -352,4 +353,22 @@ export let subagentSession = async (
   let { eid, rows } = await spawning(g, parent, id)
   if (rows.length) await g.apply(rows)
   return eid
+}
+
+/** The session a call speaks for: the one `--session` names, else whoever is
+ * asking — the actor the caller was authenticated as records which run the
+ * call came through. */
+export let asking = async (call: Bundle, graph: Graph): Promise<string> => {
+  let said = String(argsOf(call).session ?? '')
+  let session = said
+    ? (await sessionFor(graph, said, ['session.id']))?.entity.eid
+    : who(call)?.via || who(call)?.by
+  if (!session) {
+    throw new Refused(
+      said
+        ? `no session answers to ${said}`
+        : 'nobody is asking — say --session',
+    )
+  }
+  return session
 }

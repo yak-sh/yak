@@ -9,6 +9,7 @@
     "./changes": "./changes.ts",
     "./who": "./who.ts",
     "./tools": "./tools.ts",
+    "./machine-tools": "./machine-tools.ts",
     "./views": "./views.ts",
     "./conversation": "./conversation.ts",
     "./scrub": "./scrub.ts",

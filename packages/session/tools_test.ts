@@ -1,6 +1,7 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
+import { tailTextSync } from '@yaks/file/io'
 import { loadTools } from '@yaks/graph/tools'
 import { loadVocab } from '@yaks/vocab'
 import { docDoc } from '@yaks/doc'
@@ -18,7 +19,7 @@ let vocab = loadVocab([docDoc, taskDoc, sessionDoc])
 
 // The runs, built the way a host builds them: a facet is a factory now, and
 // these tools take nothing from the host but its words.
-let tools = runs({ vocab })
+let tools = runs({ vocab, tailText: tailTextSync })
 
 // The store, as far as these tools read it: a list of bundles and the queries
 // they answer. Each tool asks one thing, so the stub answers by prefix — and
@@ -628,5 +629,25 @@ test('prompt context returns only one line and never consults the graph', async 
   assertEquals(
     await tools.session_context!(call(promptTranscript + '.missing'), graph),
     [],
+  )
+})
+
+test('a tool that needs a machine runs where its host finds one, and is refused elsewhere', async () => {
+  let call: Bundle = {
+    entity: { eid: 'listening' },
+    call: { args: { session: 'nobody' } },
+  }
+  let [, g] = asked({ session: 'nobody' }, [])
+  let said = (host: Parameters<typeof runs>[0]) =>
+    Promise.resolve(runs(host).session_listen!(call, g)).then(
+      () => 'ran',
+      (error) => String(error.message),
+    )
+  assert((await said({ vocab })).includes('served from none'))
+  let load = <M>(_: string, name: string) =>
+    import(`./${name}.ts`) as Promise<M>
+  assertEquals(
+    await said({ vocab, load }),
+    'no session answers to nobody',
   )
 })

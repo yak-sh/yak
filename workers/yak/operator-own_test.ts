@@ -4,7 +4,9 @@
 import { equal, ok, test } from '@yaks/testing'
 import { mint } from '@yaks/graph'
 import { wordsOf } from '@yaks/session'
+import { sessionDoc } from '@yaks/session/vocab'
 import { toolEid } from '@yaks/tools'
+import { toolsIn } from '@yaks/vocab/tools'
 import { platform } from './directory-probe.ts'
 import { directoryOf } from './directory.ts'
 import { operatorContext, operatorRoster } from './operator.ts'
@@ -88,4 +90,13 @@ test("an Operator turn's own tools answer nothing of another person's", async ()
   // Another's row is answered as an id that names nothing is.
   equal(new Set(theirs.filter((a) => a.startsWith('graph_show'))).size, 1)
   ok(theirs.some((a) => a.includes('the space shares')), 'the space keeps')
+})
+
+test("a turn is offered none of @yaks/session's composed tools by its roster", async () => {
+  let ctx = await operatorContext(env, { person: ada }, space, () => dir)
+  let offered = (await operatorRoster(ctx, store, { space: eid }))
+    .map((t) => t.name)
+  let composed = toolsIn([sessionDoc]).map((d) => d.name!)
+  ok(composed.includes('claim_take'))
+  equal(offered.filter((name) => composed.includes(name)), [])
 })
