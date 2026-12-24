@@ -314,9 +314,6 @@ equal(allowance('emails', 'plus') > allowance('emails', null), true)
   `envelope`, its name and the space's own address; `signed` and `signedFor`,
   its sign-off; `invitation`, `confirmation`, `contactCode` and `alerted`, the
   letters' words
-- `launcher`: the `yak` a sandbox runs: `LAUNCHER` and its `LAUNCHER_PATH`;
-  `INSTALL`, the one command that installs it as a container starts; `WARM`,
-  what fetches the CLI ahead of the first command
 
 A letter is sent from the space's own address under its Operator's name:
 
@@ -678,12 +675,6 @@ the runtime's bindings and compiled WebAssembly.
   seconds to put on the space. `./compiler-toolkit` says which toolkit a release
   was compiled with and whether it is behind. `./package-files` serves the
   modules compiles share, kept by `./shared-files`.
-- `./workbench`: `workbenches(host)` runs each person's sandbox in a space, and
-  each app store's, over the directory and spend counter its host lends: the
-  hold on a place, the grant its commands wear, the seconds it is billed.
-- `./workbench-object`: the sandbox container's Durable Object class, over the
-  SDK class its Worker lends. `./cli-assets` writes the CLI workspace the
-  gateway serves at `/_cli/`, and `launch.ts` is what a sandbox runs from it.
 - `./compiler-worker`: the compiler Worker's object, shelf and door, over the
   runtime classes its entry lends.
 - `./compiler-shelf`: `shelf(sql)` keeps what the compiler's container fetched

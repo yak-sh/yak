@@ -55,7 +55,7 @@ import {
 } from '@yaks/platform/app-read'
 import { plainRead, storeListing } from '@yaks/platform/store-listing'
 import { type Kernel, type Lend, lends, type Lent } from '@yaks/platform/lent'
-import { shellLend } from '@yaks/platform/shell'
+import { shellLend } from '@yaks/sandbox/shell'
 import { eraseStore } from '@yaks/platform/app-storage'
 import { weighing } from '@yaks/directory/weigh'
 import { reviveStore, suspendStore } from './app-dormancy.ts'

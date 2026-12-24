@@ -3854,9 +3854,6 @@ importers:
       '@yaks/names':
         specifier: 0.2.43
         version: link:../names
-      '@yaks/sandbox':
-        specifier: 0.2.43
-        version: link:../sandbox
       '@yaks/secrets':
         specifier: 0.2.43
         version: link:../secrets
@@ -3995,6 +3992,9 @@ importers:
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
+      '@yaks/sandbox':
+        specifier: 0.2.43
+        version: link:../sandbox
       '@yaks/secrets':
         specifier: 0.2.43
         version: link:../secrets
@@ -6526,6 +6526,9 @@ importers:
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
+      '@yaks/sandbox':
+        specifier: 0.2.43
+        version: link:../sandbox
       '@yaks/selling':
         specifier: 0.2.43
         version: link:../selling
@@ -6741,6 +6744,12 @@ importers:
       '@yaks/blob':
         specifier: 0.2.43
         version: link:../blob
+      '@yaks/builders':
+        specifier: 0.2.43
+        version: link:../builders
+      '@yaks/durable-object':
+        specifier: 0.2.43
+        version: link:../durable-object
       '@yaks/effects':
         specifier: 0.2.43
         version: link:../effects
@@ -6750,21 +6759,39 @@ importers:
       '@yaks/fp':
         specifier: 0.2.43
         version: link:../fp
+      '@yaks/git':
+        specifier: 0.2.43
+        version: link:../git
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph
+      '@yaks/host':
+        specifier: 0.2.43
+        version: link:../host
       '@yaks/machine':
         specifier: 0.2.43
         version: link:../machine
       '@yaks/process':
         specifier: 0.2.43
         version: link:../process
+      '@yaks/query':
+        specifier: 0.2.43
+        version: link:../query
+      '@yaks/secrets':
+        specifier: 0.2.43
+        version: link:../secrets
+      '@yaks/testing':
+        specifier: 0.2.43
+        version: link:../testing
       '@yaks/tools':
         specifier: 0.2.43
         version: link:../tools
       '@yaks/vocab':
         specifier: 0.2.43
         version: link:../vocab
+      '@yaks/workerd':
+        specifier: 0.2.43
+        version: link:../workerd
     devDependencies:
       '@yaks/harness':
         specifier: 0.2.43
@@ -6775,9 +6802,6 @@ importers:
       '@yaks/ram':
         specifier: 0.2.43
         version: link:../ram
-      '@yaks/testing':
-        specifier: 0.2.43
-        version: link:../testing
 
   packages/secrets:
     dependencies:

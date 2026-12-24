@@ -7,12 +7,15 @@ import { ownedBy } from './directory-fixture.ts'
 import { platform } from './directory-rows-probe.ts'
 import { sandboxes } from '../../packages/sandbox/testing.ts'
 import { GRANT } from './grants.ts'
-import { HOST, routed, spending } from '@yaks/platform/workbench'
+import { granted, Refused } from '@yaks/egress'
+import { url } from '@yaks/platform/host'
+import { routed, spending } from '@yaks/sandbox/workbench'
 import { workbench } from './sandbox.ts'
 
 let SECRET = 'a probe secret'
 let ADA = 'a0000000-0000-4000-8000-0000000000ad'
 
+let HOST = url({}), egress = { granted, Refused }
 let apex = new URL(HOST).host, PLACEHOLDER = SENTINEL + 'a'.repeat(43)
 let lend = [{
   sentinel: PLACEHOLDER,
@@ -39,7 +42,7 @@ for (
   let answer = new Response('ok')
   test(`a sandbox placeholder ${status == 403 ? 'refuses plaintext' : expected == 'token' ? 'becomes its token' : 'stays a placeholder'} toward ${new URL(to).host}${git ? ' with Git authentication' : ''}`, async () => {
     let out: Request | undefined
-    let response = await routed(apex, lend, request, (r, init) => {
+    let response = await routed(egress, apex, lend, request, (r, init) => {
       out = r instanceof Request && !init ? r : new Request(r, init)
       return Promise.resolve(answer)
     })
@@ -66,7 +69,7 @@ for (
         body: PLACEHOLDER,
       },
     )
-    let response = await routed(apex, lend, request, async (r) => {
+    let response = await routed(egress, apex, lend, request, async (r) => {
       let req = new Request(r)
       return Response.json({
         url: req.url,
@@ -93,7 +96,7 @@ for (
       },
       body: PLACEHOLDER,
     })
-    await routed(apex, lend, request, async (r) => {
+    await routed(egress, apex, lend, request, async (r) => {
       let req = new Request(r)
       equal(req.url, request.url)
       equal(req.headers.get('authorization'), `Basic ${btoa('x:token')}`)

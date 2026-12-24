@@ -2,7 +2,7 @@
 import { equal, test, throws } from '@yaks/testing'
 import type { Bundle, Graph } from '@yaks/graph'
 import type { Workspace } from '@yaks/machine'
-import { POOL_BUSY } from '@yaks/sandbox/cloudflare'
+import { POOL_BUSY } from './cloudflare.ts'
 import { Busy, CallError } from '@yaks/tools/errors'
 import { shellLend } from './shell.ts'
 

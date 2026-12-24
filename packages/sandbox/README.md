@@ -56,6 +56,38 @@ implicit local computer. Changing a session's home does not release a sandbox.
 | `./recovery`      | archiving a container's writable files and restoring them      |
 | `./configuration` | `resolveOptions`, binding JSON configuration to providers      |
 
+The interface an adapter answers (`SandboxProvider`), and what a config says
+about sandboxes, are declared in `@yaks/host/sandboxes`, below this package.
+
+## A person's sandbox in a space
+
+yaks.app gives each person a sandbox in each space they work in. These exports
+import neither @yaks/platform nor @yaks/egress: what they read of a space, a
+plan or an address is an option the host lends (workers/yak/sandbox.ts).
+
+| Export               | Offers                                                      |
+| -------------------- | ----------------------------------------------------------- |
+| `./workbench`        | `workbenches(host)`, a space's sandboxes                    |
+| `./workbench-object` | `workbenchObject`, the container's Durable Object class     |
+| `./sandbox-tools`    | the machine tools (@yaks/machine) run in a person's sandbox |
+| `./shell`            | `shellLend`, an app's workspace for its builders' shell     |
+| `./ship`             | the folder `sandbox_ship` sends, and where it lands         |
+| `./launcher`         | the `yak` a sandbox runs, and the command installing it     |
+| `./cli-assets`       | the CLI workspace the platform serves at `/_cli/`           |
+
+- `workbenches(host)` runs each person's sandbox in a space, and each app
+  store's: the hold on a place, the grant its commands wear, the seconds it is
+  billed. The host lends the directory, the spend counter, the grants, the
+  addresses, the plan's limits and words, and how a call is signed
+  (@yaks/egress).
+- `workbenchObject(Base, platform, kind)` makes the Durable Object class over
+  the SDK class its Worker lends. `platform` is the domain served and how a
+  container's call reaches the kernel.
+- `LAUNCHER` and its `LAUNCHER_PATH` are the launcher; `INSTALL` installs it as
+  a container starts, and `WARM` fetches the CLI ahead of the first command.
+- `./cli-assets` writes the CLI workspace at deploy, and `launch.ts` beside it
+  is what a sandbox runs from that workspace.
+
 ## Docker Sandboxes
 
 A **sandbox provider** creates containers and retains disposed ones in

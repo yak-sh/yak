@@ -49,7 +49,7 @@ export type Config = {
     receipts: string
   }
   /** Sandbox adapters, separate from computer connection transports. */
-  sandboxes?: import('@yaks/sandbox/lifecycle').Configuration & {
+  sandboxes?: import('./sandboxes.ts').Configuration & {
     defaultProvider?: string
     /** The Git repository a sandbox's checkout comes from, and the branch
      * (`main` by default) whose tip a new one starts at. `token` names the

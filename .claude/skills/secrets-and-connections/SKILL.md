@@ -447,7 +447,7 @@ with the child it was handed to.
   `PATH`, `HOME`, `XDG_CONFIG_HOME` and `OP_SERVICE_ACCOUNT_TOKEN`.
 - **A placeholder handed to a child**: the build sandbox's `YAKS_TOKEN` is a
   sentinel for a short-lived grant, swapped for the grant's token only on its
-  way to yaks.app or the space's own address (@yaks/platform/workbench
+  way to yaks.app or the space's own address (@yaks/sandbox/workbench
   `swapped`, the same @yaks/egress swap apps' calls get), and the grant dies
   with its container. The `yak` CLI reads
   `YAKS_TOKEN` before the selected yaks.app connection; a graphless machine

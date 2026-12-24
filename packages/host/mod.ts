@@ -198,7 +198,7 @@ export interface Host {
       },
     ) => Promise<string>
     /** Where they get their code, when the config names an origin. */
-    source?: import('@yaks/sandbox').SandboxSource
+    source?: import('./sandboxes.ts').SandboxSource
   }
   /** Host preparation of the checkout a native session works in where its
    * home names none: a fixer's, that of a session holding a task, and, given

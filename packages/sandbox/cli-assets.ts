@@ -6,8 +6,7 @@ import * as io from '@yaks/file/io'
 import * as system from '@yaks/process/system'
 import { command as spawnCommand } from '@yaks/process/command'
 import { join, resolve } from 'node:path'
-import { members } from '@yaks/cli/dependencies'
-import { exported, internal } from '@yaks/testing/resolves'
+import { exported, internal, member } from '@yaks/testing/resolves'
 
 export type Workspace = { files: Record<string, string> }
 export type Release = { hash: string; url: string }
@@ -83,11 +82,15 @@ export let assets = async (
   if (!listed.success) {
     throw new Error(new TextDecoder().decode(listed.stderr))
   }
-  let within = members(root)
-  let paths = sources(
-    new TextDecoder().decode(listed.stdout).split('\0').filter(Boolean),
-    within,
-  )
+  let tracked = new TextDecoder().decode(listed.stdout).split('\0')
+    .filter(Boolean)
+  let { workspaces = [] } = JSON.parse(
+    await io.readTextFile(join(root, 'package.json')),
+  ) as { workspaces?: string[] }
+  let within = tracked.filter((path) => path.endsWith('/package.json'))
+    .map((path) => path.slice(0, -'/package.json'.length))
+    .filter((dir) => member(workspaces, dir))
+  let paths = sources(tracked, within)
   let files: Record<string, string> = {}
   for (let path of paths) {
     files[path] = await io.readTextFile(join(root, path))
@@ -104,7 +107,7 @@ export let assets = async (
   await io.mkdir(output, { recursive: true })
   await io.writeFile(join(output, `${hash}.json.gz`), compressed)
   await io.copyFile(
-    join(root, 'packages/platform/launch.ts'),
+    join(root, 'packages/sandbox/launch.ts'),
     join(output, 'launch.ts'),
   )
   let descriptor = join(output, `current.json.${system.pid}`)

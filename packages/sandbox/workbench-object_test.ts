@@ -1,17 +1,21 @@
 // The container's class over a stand-in for the SDK's.
 import { equal, test } from '@yaks/testing'
-import { answered } from '@yaks/sandbox/space'
-import type { Box } from '@yaks/sandbox/cloudflare'
+import { answered } from './space.ts'
+import type { Box } from './cloudflare.ts'
 import { type Env, type Sdk, workbenchObject } from './workbench-object.ts'
 
 let env = {
-  APEX: 'yaks.test',
   KERNEL: {
     fetch: (req: Request) => Promise.resolve(new Response('kernel ' + req.url)),
     fault: () => Promise.resolve(),
   },
   BLOBS: { get: () => Promise.resolve(null) },
 } as unknown as Env
+let platform = {
+  apex: 'yaks.test',
+  carry: (req: Request, _container: string, kernel: Env['KERNEL']) =>
+    kernel.fetch(req),
+}
 let fetched: unknown[] = []
 class Base {
   constructor(public ctx: unknown, public env: Env) {}
@@ -21,7 +25,7 @@ class Base {
     return Promise.resolve(new Response('container'))
   }
 }
-let Workbench = workbenchObject(Base as unknown as Sdk, env)
+let Workbench = workbenchObject(Base as unknown as Sdk, platform)
 
 test('the SDK finds the class by the name wrangler.toml binds', () => {
   equal((Workbench as unknown as { name: string }).name, 'Workbench')
@@ -62,7 +66,7 @@ test("a class over another image runs that image's own start command", async () 
     }
     renewActivityTimeout() {}
   }
-  let Coder = workbenchObject(Started as unknown as Sdk, env, {
+  let Coder = workbenchObject(Started as unknown as Sdk, platform, {
     name: 'Coder',
     start: 'yak-coder-start',
   })
@@ -127,7 +131,9 @@ test('a failed command keeps its exit and logs without breaking the next command
     }
     renewActivityTimeout() {}
   }
-  let Coder = workbenchObject(Shell as unknown as Sdk, env, { start: 'ready' })
+  let Coder = workbenchObject(Shell as unknown as Sdk, platform, {
+    start: 'ready',
+  })
   let storage = { get: () => Promise.resolve(undefined) }
   let box = new Coder(
     { id: 'one', storage, container: { running: true } },
@@ -165,7 +171,7 @@ test('a failed command keeps its exit and logs without breaking the next command
 })
 
 test('a signed call to a host the class signs goes to the kernel', async () => {
-  let Coder = workbenchObject(Base as unknown as Sdk, env, {
+  let Coder = workbenchObject(Base as unknown as Sdk, platform, {
     name: 'Coder',
     signs: ['git.test'],
   })

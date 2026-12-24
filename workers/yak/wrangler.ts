@@ -63,7 +63,7 @@ let prepare = () => {
         'Sandbox CLI',
         () =>
           generated('Sandbox CLI', [
-            join(repo, 'packages/platform/cli-assets.ts'),
+            join(repo, 'packages/sandbox/cli-assets.ts'),
             repo,
             join(root, 'front/public/_cli'),
           ]),

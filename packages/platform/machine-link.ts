@@ -58,7 +58,7 @@ import type { Directory } from './directory-client.ts'
 import type { Space } from './directory-types.ts'
 import { OURS } from './outbound.ts'
 import { opened, seal } from './seal.ts'
-import type { LinkedCall } from './workbench.ts'
+import type { LinkedCall } from '@yaks/sandbox/workbench'
 
 /** Where the door is, at the apex. */
 export let MACHINE = '/api/machine'

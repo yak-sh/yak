@@ -5135,7 +5135,6 @@
             "npm:@yaks/machine@0.2.43",
             "npm:@yaks/names@0.2.43",
             "npm:@yaks/ram@0.2.43",
-            "npm:@yaks/sandbox@0.2.43",
             "npm:@yaks/secrets@0.2.43",
             "npm:@yaks/sql@0.2.43",
             "npm:@yaks/testing@0.2.43",
@@ -5196,6 +5195,7 @@
             "npm:@yaks/phone@0.2.43",
             "npm:@yaks/platform@0.2.43",
             "npm:@yaks/query@0.2.43",
+            "npm:@yaks/sandbox@0.2.43",
             "npm:@yaks/secrets@0.2.43",
             "npm:@yaks/testing@0.2.43",
             "npm:@yaks/tools@0.2.43",
@@ -6275,6 +6275,7 @@
             "npm:@yaks/platform@0.2.43",
             "npm:@yaks/query@0.2.43",
             "npm:@yaks/ram@0.2.43",
+            "npm:@yaks/sandbox@0.2.43",
             "npm:@yaks/selling@0.2.43",
             "npm:@yaks/serving@0.2.43",
             "npm:@yaks/sqlite@0.2.43",
@@ -6373,18 +6374,25 @@
         "packageJson": {
           "dependencies": [
             "npm:@yaks/blob@0.2.43",
+            "npm:@yaks/builders@0.2.43",
+            "npm:@yaks/durable-object@0.2.43",
             "npm:@yaks/effects@0.2.43",
             "npm:@yaks/file@0.2.43",
             "npm:@yaks/fp@0.2.43",
+            "npm:@yaks/git@0.2.43",
             "npm:@yaks/graph@0.2.43",
             "npm:@yaks/harness@0.2.43",
+            "npm:@yaks/host@0.2.43",
             "npm:@yaks/kernel@0.2.43",
             "npm:@yaks/machine@0.2.43",
             "npm:@yaks/process@0.2.43",
+            "npm:@yaks/query@0.2.43",
             "npm:@yaks/ram@0.2.43",
+            "npm:@yaks/secrets@0.2.43",
             "npm:@yaks/testing@0.2.43",
             "npm:@yaks/tools@0.2.43",
-            "npm:@yaks/vocab@0.2.43"
+            "npm:@yaks/vocab@0.2.43",
+            "npm:@yaks/workerd@0.2.43"
           ]
         }
       },

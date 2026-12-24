@@ -1,35 +1,24 @@
 // Durable sandbox intentions and operations, independent of adapter SDKs.
 import { type Bundle, type Comp, type Graph, mint, token } from '@yaks/graph'
+import type { SandboxBinding, SandboxBindings } from '@yaks/host/sandboxes'
 import type {
   SandboxConnection,
   SandboxFile,
-  SandboxProvider,
   SandboxRef,
   SandboxSource,
 } from './provider.ts'
 import { exportPath } from './provider.ts'
+export type {
+  Configuration,
+  SandboxBinding,
+  SandboxBindings,
+} from '@yaks/host/sandboxes'
 
-/** A configured adapter and its explicit computer; omitted only for backends
- * which cannot disclose placement. Never inferred from the executing host. */
-export type SandboxBinding = { provider: SandboxProvider; machine?: string }
-export type SandboxBindings = Record<string, SandboxBinding>
 export type SandboxOptions = {
   providers: SandboxBindings
   /** The commit a request that names none starts from. */
   tip?: SandboxSource['tip']
 }
-/** Serializable adapter selection, separate from the module that connects it. */
-export type Configuration = {
-  providers?: Record<
-    string,
-    SandboxBinding | {
-      use: string
-      machine?: string
-      with?: Record<string, unknown>
-    }
-  >
-}
-
 export type SandboxNew = {
   id?: string
   machine?: string

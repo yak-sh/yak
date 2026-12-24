@@ -29,7 +29,7 @@ import { opened, seal } from '@yaks/platform/seal'
 import type { Bundle } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { type Line, line } from '@yaks/query'
-import type { Grants } from '@yaks/platform/workbench'
+import type { Grants } from '@yaks/sandbox/workbench'
 import { type Directory } from '@yaks/platform/directory-client'
 import { type Seat } from '@yaks/platform/directory-decisions'
 import type { Reach, Role, Space } from '@yaks/platform/directory-types'
@@ -559,7 +559,7 @@ export let narrowed = (
   return self
 }
 
-/** The grants a host's containers wear (@yaks/platform/workbench), kept in
+/** The grants a host's containers wear (@yaks/sandbox/workbench), kept in
  * `rows`, or null where nothing can keep one. */
 export let keyring = (
   kv: unknown,

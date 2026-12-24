@@ -10,7 +10,7 @@ import {
   shellArgs,
   shellRecovered,
   writeRecovered,
-} from '@yaks/platform/sandbox-tools'
+} from '@yaks/sandbox/sandbox-tools'
 import { preview, type Previews } from './app-preview-tool.ts'
 import { tested } from './app-test-tool.ts'
 import { appFiles, type Filing } from './app-files-tool.ts'

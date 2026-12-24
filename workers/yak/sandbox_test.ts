@@ -36,14 +36,10 @@ import { owned } from './directory-fixture.ts'
 import { type Ran, sandboxes } from '../../packages/sandbox/testing.ts'
 import { platform } from './deploy-probe.ts'
 import { held, ledger } from './grants.ts'
-import {
-  BUDGET,
-  HOST,
-  LIFE,
-  NO_BOX,
-  seconds,
-  spending,
-} from '@yaks/platform/workbench'
+import { NO_BOX, seconds, spending } from '@yaks/sandbox/workbench'
+import { NAP } from '@yaks/sandbox/cloudflare'
+import { url } from '@yaks/platform/host'
+import { BUILD_SECONDS } from '@yaks/platform/plans'
 import { awake, destroyed, signed, swapped, workbench } from './sandbox.ts'
 import { SENTINEL } from '@yaks/secrets'
 import { routed, tallying, wrote } from '@yaks/workerd/hops'
@@ -63,6 +59,8 @@ import { CallError } from '@yaks/tools/errors'
 import { connector, fresh, seed } from './probe.ts'
 
 let SECRET = 'a probe secret'
+let BUDGET = BUILD_SECONDS, HOST = url({})
+let LIFE = (BUDGET + NAP) / 3600
 // A wasm module's first eight bytes, as escapes — the point of the ship path
 // is that these survive it, and a raw NUL in a source file makes git call the
 // whole file binary (bin/check-bytes.ts).

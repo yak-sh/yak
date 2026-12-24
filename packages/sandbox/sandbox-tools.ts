@@ -3,15 +3,14 @@
 // file does there is the machine's own.
 import type { Comp } from '@yaks/graph'
 import { machineTools, shellReceipt } from '@yaks/machine/tools'
-import { CWD, TIMEOUT } from '@yaks/sandbox/cloudflare'
+import { CWD, TIMEOUT } from './cloudflare.ts'
 import { refuse, text } from '@yaks/tools/arguments'
-import type { Answer } from './app-answer.ts'
 import type { Opened } from './workbench.ts'
-import type { Who } from './caller.ts'
-import type { Space } from './directory-types.ts'
-import type { Reach } from './tool-reach.ts'
 
-type Work = {
+/** What a sandbox tool answers, and the space it worked in. */
+export type Said<Space> = { text: string; space?: Space }
+
+type Work<Space, Who> = {
   sandbox: {
     open: <T>(space: Space, body: (box: Opened) => Promise<T>) => Promise<T>
     ran: <T>(work: () => Promise<T>) => Promise<T>
@@ -21,7 +20,10 @@ type Work = {
   making: { call?: string }
   deploying: { beforeEffect?: () => Promise<void> }
 }
-type Spaces = Pick<Reach, 'space'>
+/** The host's way to the space a call names, and the caller there. */
+type Spaces<Space, Who> = {
+  space: (args: Comp, write?: boolean) => Promise<{ space: Space; who: Who }>
+}
 
 // What a call still running says it is doing.
 let DOING: Record<string, string> = {
@@ -31,7 +33,12 @@ let DOING: Record<string, string> = {
 
 // What sandbox_write writes from an attachment, refused where the space keeps
 // no file by that id; none where it writes the text sent as content.
-let attachedFile = async (work: Work, space: Space, args: Comp, who: Who) => {
+let attachedFile = async <Space, Who>(
+  work: Work<Space, Who>,
+  space: Space,
+  args: Comp,
+  who: Who,
+) => {
   if ((args.content == null) == (args.attachment == null)) {
     throw refuse('arguments', 'one of content or attachment')
   }
@@ -42,12 +49,12 @@ let attachedFile = async (work: Work, space: Space, args: Comp, who: Who) => {
 }
 
 /** Run the machine tool `name` in the caller's sandbox. */
-export let machined = async (
-  reach: Spaces,
-  work: Work,
+export let machined = async <Space, Who>(
+  reach: Spaces<Space, Who>,
+  work: Work<Space, Who>,
   name: string,
   args: Comp,
-): Promise<Answer> => {
+): Promise<Said<Space>> => {
   let { space, who } = await reach.space(args, true)
   let shell = name == 'shell'
   let file = name == 'write'
@@ -73,11 +80,11 @@ export let machined = async (
 }
 
 /** What an interrupted sandbox_shell printed, by the receipt it left. */
-export let shellRecovered = async (
-  reach: Spaces,
-  { sandbox, making }: Work,
+export let shellRecovered = async <Space, Who>(
+  reach: Spaces<Space, Who>,
+  { sandbox, making }: Work<Space, Who>,
   args: Comp,
-): Promise<Answer | undefined> => {
+): Promise<Said<Space> | undefined> => {
   let { space } = await reach.space(args, true)
   let said = await sandbox.open(
     space,
@@ -87,11 +94,11 @@ export let shellRecovered = async (
 }
 
 /** Whether an interrupted sandbox_write landed: the file holds its bytes. */
-export let writeRecovered = async (
-  reach: Spaces,
-  work: Work,
+export let writeRecovered = async <Space, Who>(
+  reach: Spaces<Space, Who>,
+  work: Work<Space, Who>,
   args: Comp,
-): Promise<Answer | undefined> => {
+): Promise<Said<Space> | undefined> => {
   let { space, who } = await reach.space(args, true)
   let said = await work.sandbox.open(
     space,

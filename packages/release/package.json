@@ -87,6 +87,7 @@
     "@yaks/native": "0.2.43",
     "@yaks/platform": "0.2.43",
     "@yaks/query": "0.2.43",
+    "@yaks/sandbox": "0.2.43",
     "@yaks/selling": "0.2.43",
     "@yaks/serving": "0.2.43",
     "@yaks/sqlite": "0.2.43",

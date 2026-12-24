@@ -5,7 +5,7 @@ import type { Lend } from '@yaks/builders/shell'
 import type { Actor, Bundle, Comp, Graph } from '@yaks/graph'
 import { who } from '@yaks/graph/call'
 import type { Workspace } from '@yaks/machine'
-import { POOL_BUSY } from '@yaks/sandbox/cloudflare'
+import { POOL_BUSY } from './cloudflare.ts'
 import { Busy, CallError } from '@yaks/tools/errors'
 
 /** The least a job waits before it asks a full pool again. */
@@ -34,7 +34,7 @@ let plain = (v: unknown): string =>
   )
 
 // Whether the call's job is the one its builder wears. Only an app editor
-// writes a builder or a shell_job (./app-authority.ts `FLOORS`), while anyone
+// writes a builder or a shell_job (@yaks/platform/app-authority `FLOORS`), while anyone
 // whose row the builder reads can be the one a call is signed by.
 let builders = async (call: Bundle, graph: Graph): Promise<boolean> => {
   let asked = call.call as Comp

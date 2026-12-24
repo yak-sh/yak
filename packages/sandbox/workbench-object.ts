@@ -1,5 +1,5 @@
 /**
- * `@yaks/platform/workbench-object`: a sandbox's container behind its Durable
+ * `@yaks/sandbox/workbench-object`: a sandbox's container behind its Durable
  * Object, made over the class @cloudflare/sandbox exports, which its Worker
  * lends (workers/yak/sandbox): the SDK imports `cloudflare:workers`, so nothing
  * here does.
@@ -11,8 +11,6 @@
  *
  * @module
  */
-import { outgoing } from './app-outbound.ts'
-import { apex, type Host, url } from './host.ts'
 import { INSTALL, WARM } from './launcher.ts'
 import {
   admitted,
@@ -20,20 +18,33 @@ import {
   processStatus,
   SLEEP,
   TIMEOUT,
-} from '@yaks/sandbox/cloudflare'
+} from './cloudflare.ts'
 import {
   ARCHIVE_PATH,
   filesystem,
   recovery,
   RECOVERY_HOST,
   snapshot,
-} from '@yaks/sandbox/recovery'
-import { awakeMeter } from '@yaks/sandbox/awake'
+} from './recovery.ts'
+import { awakeMeter } from './awake.ts'
 import { moved } from '@yaks/durable-object/resets'
 import { rehandshake } from '@yaks/workerd/upgrade'
 
+/** What the object's host lends it: where the platform is served, and the way
+ * a container's call reaches its kernel. */
+export type Platform = {
+  /** the domain the platform is served on, its spaces below it */
+  apex: string
+  /** carry `req` to the kernel, naming the container it came from */
+  carry: (
+    req: Request,
+    container: string,
+    kernel: Env['KERNEL'],
+  ) => Promise<Response>
+}
+
 /** The sandbox Worker's bindings. */
-export type Env = Host & {
+export type Env = {
   KERNEL: {
     fetch(req: Request): Promise<Response>
     fault(message: string, container: string): Promise<void>
@@ -118,10 +129,11 @@ export type Kind = {
   signs?: string[]
 }
 
-/** The container's class, whose hosts are the deployment's (`env.APEX`). */
+/** The container's class, whose hosts are the deployment's
+ * (`platform.apex`). */
 export let workbenchObject = (
   Base: Sdk,
-  env: Env,
+  { apex, carry }: Platform,
   { name = 'Workbench', start, signs = [] }: Kind = {},
 ): Sdk => {
   class Workbench extends Base {
@@ -167,7 +179,7 @@ export let workbenchObject = (
             try {
               await this.spawn(WARM, {
                 timeout: TIMEOUT,
-                env: { YAKS_HOST: url(this.env) },
+                env: { YAKS_HOST: `https://${apex}` },
               })
             } catch (error) {
               await this.env.KERNEL.fault(
@@ -319,19 +331,18 @@ export let workbenchObject = (
 
   Object.defineProperty(Workbench, 'name', { value: name })
   // The inherited setter registers by class name; an own static field would
-  // skip that registration. The hosts are the deployment's (APEX).
+  // skip that registration. The hosts are the deployment's (`apex`).
   let platform = (req: Request, env: Env, out: { containerId: string }) =>
-    outgoing(req, out.containerId, env.KERNEL).then(rehandshake)
+    carry(req, out.containerId, env.KERNEL).then(rehandshake)
   let restore = (req: Request, env: Env, out: { containerId: string }) =>
     snapshot(env.BLOBS, out.containerId, req)
   let signed = (req: Request, env: Env, out: { containerId: string }) =>
     req.headers.has('authorization')
       ? platform(req, env, out)
       : fetch(new Request(req, { redirect: 'manual' }))
-  let at = apex(env)
   Workbench.outboundByHost = {
-    [at]: platform,
-    [`*.${at}`]: platform,
+    [apex]: platform,
+    [`*.${apex}`]: platform,
     [RECOVERY_HOST]: restore,
     ...Object.fromEntries(signs.map((host) => [host, signed])),
   }

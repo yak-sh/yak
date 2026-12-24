@@ -494,7 +494,9 @@ grouped approximately by function, **not** by dependency order.
   `sandbox{provider, address, from, branch, image}` records the request and
   external locator, `released{at, by, via}` confirms disposal. Placement is a
   workspace from @yaks/machine. Owns graph provisioning/disposal and Docker
-  Sandboxes, linked PVE LXC clones, bubblewrap and Cloudflare adapters.
+  Sandboxes, linked PVE LXC clones, bubblewrap and Cloudflare adapters, and a
+  person's sandbox in a yaks.app space: its container class, tools and the `yak`
+  it runs, over what a host lends.
 - **[@yaks/process](./process)** — a running program as an entity, so whatever
   needs one points at it instead of keeping a pid: `process{pid, command, cwd}`
   for the one that is running, `service{command, cwd, restart, attempts}` for

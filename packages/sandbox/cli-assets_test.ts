@@ -1,5 +1,5 @@
 import { equal, test } from '@yaks/testing'
-import { named, serialized, sources } from '@yaks/platform/cli-assets'
+import { named, serialized, sources } from '@yaks/sandbox/cli-assets'
 
 test('sandbox CLI workspace keeps runtime source and every member config', () => {
   equal(
@@ -21,14 +21,14 @@ test('sandbox CLI workspace keeps runtime source and every member config', () =>
       'packages/task/assets.gen.ts',
       'packages/task/conform.ts',
       'workers/yak/secrets.ts',
-      'packages/platform/launch.ts',
+      'packages/sandbox/launch.ts',
     ], ['./workers/yak', './apps/other', './packages/cli']),
     [
       'apps/other/deno.json',
       'deno.json',
       'deno.lock',
       'packages/cli/yak.ts',
-      'packages/platform/launch.ts',
+      'packages/sandbox/launch.ts',
       'packages/task/views.tsx',
       'packages/task/vocab.json',
       'workers/yak/deno.json',

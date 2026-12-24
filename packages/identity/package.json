@@ -43,6 +43,7 @@
   "license": "Apache-2.0",
   "description": "Who is asking: sign-in by code, link and passkey, the session token, admitting a caller to a space or app, and a person's account and profile pages.",
   "dependencies": {
+    "@types/ua-parser-js": "0.7.39",
     "@yaks/client": "0.2.43",
     "@yaks/connections": "0.2.43",
     "@yaks/durable-object": "0.2.43",
@@ -56,14 +57,14 @@
     "@yaks/phone": "0.2.43",
     "@yaks/platform": "0.2.43",
     "@yaks/query": "0.2.43",
+    "@yaks/sandbox": "0.2.43",
     "@yaks/secrets": "0.2.43",
     "@yaks/tools": "0.2.43",
     "@yaks/ui": "0.2.43",
     "@yaks/ux": "0.2.43",
     "@yaks/vocab": "0.2.43",
     "@yaks/workerd": "0.2.43",
-    "ua-parser-js": "1.0.41",
-    "@types/ua-parser-js": "0.7.39"
+    "ua-parser-js": "1.0.41"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

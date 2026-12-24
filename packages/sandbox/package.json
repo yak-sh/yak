@@ -15,7 +15,14 @@
     "./effects": "./effects.ts",
     "./tools": "./tools.ts",
     "./lifecycle": "./lifecycle.ts",
-    "./configuration": "./configuration.ts"
+    "./configuration": "./configuration.ts",
+    "./launcher": "./launcher.ts",
+    "./shell": "./shell.ts",
+    "./ship": "./ship.ts",
+    "./sandbox-tools": "./sandbox-tools.ts",
+    "./workbench": "./workbench.ts",
+    "./workbench-object": "./workbench-object.ts",
+    "./cli-assets": "./cli-assets.ts"
   },
   "runs": {
     ".": [
@@ -29,19 +36,26 @@
   "description": "Containers and jails recorded separately from computers, with provisioning intentions and confirmed disposal in the graph.",
   "dependencies": {
     "@yaks/blob": "0.2.43",
+    "@yaks/builders": "0.2.43",
+    "@yaks/durable-object": "0.2.43",
     "@yaks/effects": "0.2.43",
     "@yaks/file": "0.2.43",
     "@yaks/fp": "0.2.43",
+    "@yaks/git": "0.2.43",
     "@yaks/graph": "0.2.43",
+    "@yaks/host": "0.2.43",
     "@yaks/machine": "0.2.43",
     "@yaks/process": "0.2.43",
+    "@yaks/query": "0.2.43",
+    "@yaks/secrets": "0.2.43",
+    "@yaks/testing": "0.2.43",
     "@yaks/tools": "0.2.43",
-    "@yaks/vocab": "0.2.43"
+    "@yaks/vocab": "0.2.43",
+    "@yaks/workerd": "0.2.43"
   },
   "devDependencies": {
     "@yaks/harness": "0.2.43",
     "@yaks/kernel": "0.2.43",
-    "@yaks/ram": "0.2.43",
-    "@yaks/testing": "0.2.43"
+    "@yaks/ram": "0.2.43"
   }
 }

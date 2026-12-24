@@ -1,5 +1,5 @@
 /**
- * `@yaks/platform/launcher` — the `yak` a sandbox runs: a tiny,
+ * `@yaks/sandbox/launcher` — the `yak` a sandbox runs: a tiny,
  * dependency-free launcher Deno reloads from the live platform, which
  * downloads the immutable CLI workspace only when its content changes
  * (./launch.ts).
@@ -9,7 +9,7 @@
  * a command runs finds the CLI already fetched.
  *
  * ```ts
- * import { INSTALL, LAUNCHER } from '@yaks/platform/launcher'
+ * import { INSTALL, LAUNCHER } from '@yaks/sandbox/launcher'
  * import { assert } from '@std/assert'
  * assert(INSTALL.includes(LAUNCHER))
  * ```
