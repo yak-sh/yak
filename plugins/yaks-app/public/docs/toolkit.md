@@ -208,6 +208,9 @@ To inspect an app's store, a space owner calls `store_inspect`.
 - **@yaks/openrouter**: Implements the model interface over OpenRouter's
   streaming Responses API, reusing the portable transport from @yaks/openai
   without its credentials or native tools.
+- **@yaks/operator**: What yaks.app adds to a space's Operator: the channels
+  words reach it by, whose authority they carry, its tools, its settings and the
+  chat beside an app.
 - **@yaks/page**: Records a web page as it was seen: its canonical address
   becomes its entity id, and its bytes are stored as one self-contained
   document.
