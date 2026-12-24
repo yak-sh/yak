@@ -1124,15 +1124,15 @@ that draws them and a `-browser` module that runs it in the browser.
 - Files and media: `blob-routes`, `blob-images`, `blob-posters`,
   `poster-backfill`, `stream-posters`, `face-input`, `uploads`, `upload-erase`,
   `connector-upload`, `file-operation`, `drawing`, `reference-files`,
-  `reference-probe`, `document-ocr`, `git-history`.
+  `reference-probe`, `git-history`. Document OCR is in
+  `@yaks/documents/document-ocr`.
 - Apps and agents: `app-mcp`, `app-agent`, `agent-page`, `agent-token`,
   `agent-consent`, `app-guide`, `guide-door`, `app-patch`, `app-worker`,
   `app-outbound`, `app-models`, `app-roles`, `app-role-tools`, `app-role-vocab`,
-  `app-proposal`, `app-decision`, `app-recovery`, `app-referral`,
-  `app-transfer`, `app-tile`, `app-link`, `app-friends`, `app-starter`,
-  `app-style-guide`, `passes`, `toolkit`, `platform-credentials`,
-  `provider-credits`, `mcp-repl`, `mcp-repl-browser` (the page at `/repl` for
-  calling the MCP tools by hand).
+  `app-proposal`, `app-recovery`, `app-referral`, `app-transfer`, `app-tile`,
+  `app-link`, `app-friends`, `app-starter`, `app-style-guide`, `passes`,
+  `toolkit`, `platform-credentials`, `provider-credits`, `mcp-repl`,
+  `mcp-repl-browser` (the page at `/repl` for calling the MCP tools by hand).
 - Managed browser: `managed-browser`, `managed-browser-wire`,
   `managed-browser-pilot`, `managed-browser-sites`, `browser-visit`,
   `browser-viewer`, `browser-mockup`, `browser-wire`.

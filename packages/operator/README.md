@@ -57,7 +57,7 @@ Each name below is an export of `@yaks/operator`.
 - Operator chat: `operator-talk`, `operator-talk-browser`, `operator-chat`,
   `operator-corner`, `operator-conversation`, `operator-conversation-browser`,
   `operator-conversation-picture`, `operator-opening-browser`, `operator-box`,
-  `operator-box-browser`, `operator-box-lift`, `operator-draw`, `operator-step`,
+  `operator-box-browser`, `operator-box-lift`, `operator-draw`,
   `operator-render`, `operator-rows`, `operator-aside`,
   `operator-aside-browser`, `operator-lists`, `operator-lists-view`,
   `operator-lists-browser`, `operator-early-draft`, `operator-drafts`,
