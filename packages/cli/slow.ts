@@ -21,8 +21,9 @@ export let waiting = (name: string, args: Record<string, unknown>): boolean => {
     case 'session_send':
       return args.wait !== false
     case 'admin_deploys':
-      // With `live`, the command polls until that commit is served.
-      return typeof args.live == 'string' && args.live != ''
+      // With `live` it polls until that commit is served; without, it waits on
+      // Cloudflare's API, its own git reads done meanwhile in about 0.2 s.
+      return true
     case 'admin_query':
       // A query reads a remote app's store: its wait is the network's and the store's, not this command's.
       return true

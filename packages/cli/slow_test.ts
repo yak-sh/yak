@@ -120,6 +120,8 @@ test('intentional waits complete without reporting slowness', async () => {
       ['admin_support', { thread: 'support-thread' }],
       ['admin_logs', { since: '10m', match: '/api' }],
       ['admin_errors', {}],
+      ['admin_deploys', {}],
+      ['admin_deploys', { live: 'de343e7b' }],
       ['image_draw', { prompt: 'a picture', out: '/tmp/picture.png' }],
     ] as const
   ) {
@@ -129,44 +131,6 @@ test('intentional waits complete without reporting slowness', async () => {
     )
   }
   equal(sent, ['session_peek', 'session_send'])
-})
-
-test('a deploy check polling for a commit to go live may wait', async () => {
-  let sent: unknown[] = []
-  let tell = (name: string, ms: number) => {
-    sent.push([name, ms])
-    return Promise.resolve()
-  }
-  equal(
-    await slow(
-      'admin_deploys',
-      { live: 'de343e7b01433ffd9cbd56e92249718a5f37d5ae' },
-      () => Promise.resolve(0),
-      tell,
-      ticks(0, 205_000),
-    ),
-    0,
-  )
-  equal(sent, [])
-})
-
-test('a deploy history read over a second still reports', async () => {
-  let sent: unknown[] = []
-  let tell = (name: string, ms: number) => {
-    sent.push([name, ms])
-    return Promise.resolve()
-  }
-  equal(
-    await slow(
-      'admin_deploys',
-      {},
-      () => Promise.resolve(0),
-      tell,
-      ticks(0, 5000),
-    ),
-    0,
-  )
-  equal(sent, [['admin_deploys', 5000]])
 })
 
 test('a remote store query is not reported as a slow command', async () => {
