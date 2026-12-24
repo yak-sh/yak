@@ -265,6 +265,13 @@ test('forwarding allows the platform account cleanup door', async () => {
   equal((await handler(accountClose)).status, 200)
 })
 
+test('forwarding allows the door linking a space’s machine, and not what the machine sends through it', async () => {
+  let link = request('https://yaks.app/api/machine?space=yak')
+  equal((await handler(link)).status, 200)
+  let fetched = request('https://yaks.app/api/machine/fetch?url=x')
+  equal((await handler(fetched)).status, 403)
+})
+
 test('forwarding allows the directory graves door', async () => {
   let graves = request('https://yaks.app/api/graves?since=2026-10-20')
   equal((await handler(graves)).status, 200)

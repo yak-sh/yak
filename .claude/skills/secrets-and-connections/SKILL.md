@@ -388,8 +388,9 @@ grants one the space already has. What app builders read is the guide's
   `./api/fetch`.
 - A machine linked to a space calls out the same way with no app between, at
   `/api/machine/fetch?url=…` (@yaks/platform/machine-link), its link's token in
-  `x-yak-link`. The space's owner links it (`do=link` answers the token once)
-  and gives it each connection (`do=give`). Each request sent is a
+  `x-yak-link`. The space's owner links it with `yak machine link <space>`,
+  which keeps the token in the machine's vault, and gives it each connection on
+  the Connections page or with `yak machine give`. Each request sent is a
   `sent{link, connection, method, url, status}` row in the directory. Deleting
   the link, or disconnecting the tunnel, stops it at its next request.
 - `direct: true` hands the worker the key itself, for a key it must sign with

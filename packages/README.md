@@ -729,8 +729,9 @@ grouped approximately by function, **not** by dependency order.
   requests to one service on the machine, the account calls that make and remove
   them, `./hosted`, the hosting platform's door onto its spaces' tunnels and the
   requests it relays through one, `./routes`, which keeps what comes through the
-  link to the paths the machine opened, and `./service`, which keeps
-  `cloudflared` running there.
+  link to the paths the machine opened, `./service`, which keeps `cloudflared`
+  running there, and `./cli`, `yak machine link` and the commands that give the
+  linked machine the space's connections.
 - **[@yaks/platform](./platform)** — what a hosting platform keeps about the
   apps it serves: `space`, `app`, `deploy`, `published`, `hostname`,
   `installed`, `plan`, `meter`, `signin` and `report`, and the names and rules

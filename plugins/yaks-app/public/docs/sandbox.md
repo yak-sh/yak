@@ -223,8 +223,8 @@ on the Plus plan and 50 hours on the Pro plan.
 
 On the Plus and Pro plans, a machine linked to the space
 ([Backend Code](https://yaks.app/docs/code.md)) can run its own agents' work in
-the space's sandboxes. Save the link's token as a secret of the machine's `yak`,
-such as `YAK_LINK`, and name the provider in its `yak.json`:
+the space's sandboxes. `yak machine link <space>` keeps the link's token in the
+machine's vault as `YAK_LINK`; name the provider in its `yak.json`:
 
     "sandboxes": {
       "defaultProvider": "space",

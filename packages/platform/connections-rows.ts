@@ -69,7 +69,7 @@ import { ceilings } from './plans.ts'
 import { background, caught } from '@yaks/workerd/defects'
 import { reached } from '@yaks/workerd/hops'
 import { vaulted, vaultOf } from './vault.ts'
-import { MACHINE_LINK } from './machine-link.ts'
+import { MACHINE_LINK, machineOf } from './machine-link.ts'
 import { drawn } from './theirs.ts'
 import { type Who } from './caller.ts'
 import type { Directory } from './directory-client.ts'
@@ -525,10 +525,13 @@ export let connectionRows = <E extends RowsEnv>(
     ]
     // A link out of the space's linked machine is no app's.
     let machines = new Set<string>()
-    if (away.length) {
+    let box = machineOf(here)
+    if (away.length || box) {
       let [apps, boxes] = await Promise.all([
-        read(line`.entity.eid=${away}&.app&?doc`),
-        read(line`.entity.eid=${away}&.${MACHINE_LINK}`),
+        away.length ? read(line`.entity.eid=${away}&.app&?doc`) : [],
+        read(
+          line`.entity.eid=${[...away, ...box ? [box] : []]}&.${MACHINE_LINK}`,
+        ),
       ])
       for (let b of boxes) machines.add(b.entity.eid)
       for (let b of apps) {
@@ -539,6 +542,9 @@ export let connectionRows = <E extends RowsEnv>(
         owners[b.entity.eid] = String(comp(b, 'app').space)
       }
     }
+    let linkable = box && machines.has(box)
+      ? [{ app: box, title: 'Linked machine', machine: true as const }]
+      : []
     let names = await spaceNames(read, here, [
       ...Object.values(owners),
       ...loans.filter((b) => b[CONNECTION])
@@ -564,7 +570,7 @@ export let connectionRows = <E extends RowsEnv>(
           : names.get(owners[app]) ?? 'another space',
       }
     }
-    let box = gmailMailboxOf(
+    let chosen = gmailMailboxOf(
       boxes.find((b) => gmailMailboxOf(b)?.space == here.eid),
     )
     let shown = await Promise.all(
@@ -578,6 +584,7 @@ export let connectionRows = <E extends RowsEnv>(
         let to = using.filter((l) =>
           !machines.has(String(comp(l, 'edge').from))
         )
+        let given = using.find((l) => comp(l, 'edge').from == box)
         return {
           eid: b.entity.eid,
           integration: String(c.integration),
@@ -600,10 +607,14 @@ export let connectionRows = <E extends RowsEnv>(
           access: accessOf(i, strs(c.scopes)),
           lacking: i && holds(b) ? lacking(i, strs(c.scopes)) : [],
           apps: to.map((link) => usingOf(link, i)),
-          ...to.length < using.length ? { machine: true } : {},
+          ...given
+            ? { machine: { binding: String(comp(given, USES).binding ?? '') } }
+            : {},
           binding: bindingOf(String(c.integration)),
-          available: (c.owner == here.eid ? available : [])
-            .filter((app) => !to.some((l) => comp(l, 'edge').from == app.app)),
+          available: (c.owner == here.eid ? [...available, ...linkable] : [])
+            .filter((app) =>
+              !using.some((l) => comp(l, 'edge').from == app.app)
+            ),
           saving: waitsOn(b) || String(comp(b, PROVISIONAL).note ?? ''),
           instructions,
           failed: failed
@@ -614,11 +625,11 @@ export let connectionRows = <E extends RowsEnv>(
                   : 'the key could not be saved'),
             )
             : '',
-          mailbox: box?.connection == b.entity.eid
+          mailbox: chosen?.connection == b.entity.eid
             ? {
-              address: box.address,
-              ready: mailboxReady(box, b),
-              app: named.get(box.app) ?? '',
+              address: chosen.address,
+              ready: mailboxReady(chosen, b),
+              app: named.get(chosen.app) ?? '',
             }
             : null,
           mailable: c.owner == here.eid && c.integration == GMAIL &&

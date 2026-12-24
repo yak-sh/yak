@@ -9,6 +9,9 @@ import { sign } from '@yaks/platform/token'
 import { within } from '@yaks/workerd/defects'
 import type { Box } from '@yaks/sandbox/cloudflare'
 import { spaceSandboxes } from '@yaks/sandbox/space'
+import { compose } from '@yaks/cli/host'
+import { reveal } from '@yaks/secrets'
+import { machine } from '../../packages/tunnel/machine_link.ts'
 import { d1 } from '../../packages/d1/testing.ts'
 import { sandboxes } from '../../packages/sandbox/testing.ts'
 import { connecting, connectionsOf } from './connections.ts'
@@ -58,6 +61,7 @@ let setup = async (more: Partial<Env> = {}) => {
       }],
     })
   await tunnel(mint())
+  space = (await dir.space('ada'))!
   let form = new FormData()
   for (
     let [k, v] of Object.entries({
@@ -126,7 +130,19 @@ let setup = async (more: Partial<Env> = {}) => {
     await owner({ do: 'give', connection: (await connection()).eid })
     return token as string
   }
-  return { p, at, space, bob, tunnel, connection, owner, ask, wired, linked }
+  return {
+    p,
+    at,
+    space,
+    ada,
+    bob,
+    tunnel,
+    connection,
+    owner,
+    ask,
+    wired,
+    linked,
+  }
 }
 
 let to = (url: string) => `/fetch?url=${encodeURIComponent(url)}`
@@ -254,11 +270,83 @@ for (let [why, end] of endings) {
   })
 }
 
-test('the connections page names the machine apart from the apps', async () => {
+test('the connections page offers a linked machine, names it apart from the apps, and takes it away', async () => {
   let s = await setup()
-  await s.linked()
+  let press = (fields: Record<string, string>) => {
+    let form = new FormData()
+    for (let [k, v] of Object.entries(fields)) form.set(k, v)
+    return connecting(
+      new Request('https://yaks.app/manage/connections?space=ada'),
+      s.p.env,
+      s.space,
+      { person: s.ada, role: 'owner' },
+      form,
+    )
+  }
+  assertEquals((await s.connection()).available, [])
+  let { token } = (await s.owner({ do: 'link' })).body
+  let { eid, available: [box] } = await s.connection()
+  assertEquals([box.title, box.machine], ['Linked machine', true])
+  assertEquals(await press({ do: 'attach', connection: eid, app: box.app }), {
+    say: 'The linked machine can now use Weather.',
+    no: false,
+  })
   let one = await s.connection()
-  assertEquals([one.machine, one.apps], [true, []])
+  assertEquals(
+    [one.machine, one.apps, one.available],
+    [{ binding: 'WEATHER' }, [], []],
+  )
+  assertEquals(await press({ do: 'take', connection: eid }), {
+    say: 'The linked machine can no longer use Weather.',
+    no: false,
+  })
+  assertEquals((await (await s.ask(token)).json()).connections, {})
+})
+
+test('yak links the machine into its vault, gives and takes a connection by name, and unlinks it', async () => {
+  let s = await setup()
+  let host = await compose({
+    db: ':memory:',
+    person: mint(),
+    plugins: [
+      '@yaks/kernel',
+      '@yaks/provenance',
+      '@yaks/effects',
+      '@yaks/secrets',
+    ],
+  }, ['graph'])
+  try {
+    let yak = machine(host, null!, async (form, query, link) => {
+      if (link) return await s.ask(link)
+      let session = await sign(
+        { person: s.ada, space: null, exp: Date.now() + 60_000 },
+        SECRET,
+      )
+      return await door(
+        new Request(URL_ + query, {
+          method: form ? 'POST' : 'GET',
+          headers: { cookie: `yak_session=${session}` },
+          body: form && new URLSearchParams(form),
+        }),
+        s.p.env,
+      )
+    })
+    let said = await yak.link({ space: 'ada' })
+    let token = (await reveal(host.vault, 'YAK_LINK'))!
+    assertMatch(token, /^yak_link_/)
+    assertEquals(said.includes(token), false)
+    assertMatch(await yak.give({ connection: 'weather' }), /WEATHER {2}Weather/)
+    assertEquals(
+      Object.keys((await (await s.ask(token)).json()).connections),
+      ['WEATHER'],
+    )
+    assertMatch(await yak.take({ connection: 'weather' }), /no connections yet/)
+    assertEquals(await yak.unlink({}), 'ada has no linked machine.')
+    assertEquals(await reveal(host.vault, 'YAK_LINK'), undefined)
+    assertEquals((await s.ask(token)).status, 401)
+  } finally {
+    await host.close()
+  }
 })
 
 test('the kernel routes a machine’s requests to the door, whatever its method', async () => {

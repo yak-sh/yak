@@ -40,6 +40,7 @@ import { integrationLogo } from './routes.ts'
 import type { Bundle } from '@yaks/graph'
 import { givenOf, loginFields } from '@yaks/connections/form'
 import type { Space } from './directory-types.ts'
+import { giving, machineOf, taking } from './machine-link.ts'
 import { comp, integrationOf, pageOf } from './connection-reads.ts'
 import { vouched, type Who } from './caller.ts'
 import { KERNEL } from './store-waking.ts'
@@ -443,6 +444,24 @@ export let connectionActs = <E extends ActsEnv>({
         : []
       let owner = comp(b, CONNECTION).owner
       let app = field('app')
+      // The space's linked machine is offered beside its apps, and its link is
+      // no app's: ./machine-link.ts says what it may be given.
+      if (act == 'attach' && app && app == machineOf(space)) {
+        await host.graph.apply(
+          await giving(c.graph.read, space, eid, field('binding')),
+        )
+        return {
+          say: `The linked machine can now use ${integrationOf(b)}.`,
+          no: false,
+        }
+      }
+      if (act == 'take') {
+        await host.graph.apply(await taking(c.graph.read, space, eid))
+        return {
+          say: `The linked machine can no longer use ${integrationOf(b)}.`,
+          no: false,
+        }
+      }
       let refused = barred(act, await holdOf(env, space, who, b, app))
       if (refused) return no(refused)
       if (act == 'own') {

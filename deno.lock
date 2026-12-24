@@ -6969,6 +6969,7 @@
             "npm:@yaks/process@0.2.43",
             "npm:@yaks/provenance@0.2.43",
             "npm:@yaks/ram@0.2.43",
+            "npm:@yaks/sandbox@0.2.43",
             "npm:@yaks/secrets@0.2.43",
             "npm:@yaks/session@0.2.43",
             "npm:@yaks/task@0.2.43",

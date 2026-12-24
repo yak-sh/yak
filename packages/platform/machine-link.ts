@@ -16,6 +16,10 @@
 //   POST space=ada do=give connection=… [binding=…]   let it send through one
 //   POST space=ada do=take connection=…               and stop letting it
 //
+// A connection is named by its id or its integration. The Connections page
+// gives and takes through the same rules (./connection-acts.ts), and
+// `yak machine` is this door's command line (@yaks/tunnel/cli).
+//
 // The machine says who it is in a header of its own (`LINK`), since
 // `authorization` is the outside service's. A client carries such a header
 // along a redirect, to whatever host it names, so a service's `location` comes
@@ -31,6 +35,7 @@ import {
   type Ctx,
   holds,
   namesOf,
+  type Read,
   USES,
 } from '@yaks/connections'
 import { bodyOf, holding } from '@yaks/blob'
@@ -85,17 +90,126 @@ export type Linking<E extends LinkEnv> = {
 export let linkOf = (space: string, tunnel: string): string =>
   identityEid(MACHINE_LINK, [space, tunnel])
 
-let no = (status: number, code: string, message: string) =>
+let no = (status: number, code: string, message: string): Response =>
   Response.json({ error: { code, message } }, { status })
 
 let standing = (s: Space | null) =>
   s && !s.trashed && !s.tunnelTrashed ? s.tunnel : null
+
+/** The link the machine at the end of a space's tunnel has, or would have:
+ * nothing for a space with no tunnel up. */
+export let machineOf = (space: Space): string | undefined => {
+  let tunnel = standing(space)
+  return tunnel ? linkOf(space.eid, tunnel.id) : undefined
+}
+
+let usesOf = async (read: Read, link: string) =>
+  await read(line`.edge.from=${link}&.${USES}`)
+
+// The space's connection a person names, by its id or its integration however
+// they write it, among those `fits` admits.
+let chosen = async (
+  read: Read,
+  space: Space,
+  said: string,
+  fits: (b: Bundle) => boolean,
+): Promise<Bundle> => {
+  let one: Bundle[] = []
+  if (EID.test(said)) {
+    one = await read(line`.entity.eid=${said}&.${CONNECTION}&*`)
+  } else if (said) {
+    let all = await read(line`.connection.owner=${space.eid}&*`)
+    one = all.filter((b) =>
+      bindingOf(String(comp(b, CONNECTION).integration)) == bindingOf(said)
+    )
+  }
+  one = one.filter((b) => comp(b, CONNECTION).owner == space.eid && fits(b))
+  if (one.length > 1) {
+    let ids = one.map((b) => {
+      let { title, account } = comp(b, CONNECTION)
+      return `${b.entity.eid} (${title || account || 'no account named'})`
+    }).join(', ')
+    throw new CallError(
+      'several_connections',
+      `${space.slug} has several connections to ${said}; name one by its id: ${ids}`,
+    )
+  }
+  if (!one.length) {
+    throw new CallError(
+      'no_connection',
+      `choose a connected connection of ${space.slug}`,
+    )
+  }
+  return one[0]
+}
+
+/** The rows that let a space's linked machine send through one of the space's
+ * connections, read by `name`: by the integration's own name where none is
+ * given, numbered where another connection has it. */
+export let giving = async (
+  read: Read,
+  space: Space,
+  connection: string,
+  name = '',
+): Promise<Bundle[]> => {
+  let link = await linkedOf(read, space)
+  let b = await chosen(read, space, connection, holds)
+  let at = edgeEid(link, USES, b.entity.eid)
+  let uses = await usesOf(read, link)
+  let taken = new Set(
+    uses.filter((l) => l.entity.eid != at).map((l) => comp(l, USES).binding),
+  )
+  let had = comp(uses.find((l) => l.entity.eid == at), USES).binding
+  let base = bindingOf(String(comp(b, CONNECTION).integration))
+  let binding = name || (typeof had == 'string' ? had : base)
+  if (!NAME.test(binding)) {
+    throw new CallError('bad_binding', 'binding is a name code can read')
+  }
+  if (name && taken.has(name)) {
+    throw new CallError(
+      'binding_taken',
+      `the machine reads another connection as ${name}; name this one`,
+    )
+  }
+  for (let n = 2; taken.has(binding); n++) binding = `${base.slice(0, 60)}_${n}`
+  return [{
+    ...linked(link, USES, b.entity.eid),
+    [USES]: { binding, direct: false },
+  }]
+}
+
+/** The rows that stop it. */
+export let taking = async (
+  read: Read,
+  space: Space,
+  connection: string,
+): Promise<Bundle[]> => {
+  let link = await linkedOf(read, space)
+  let given = new Set((await usesOf(read, link)).map((l) => l.entity.eid))
+  let at = (b: Bundle) => edgeEid(link, USES, b.entity.eid)
+  let b = await chosen(read, space, connection, (b) => given.has(at(b)))
+  return [{ entity: { eid: at(b) }, tombstone: {} }]
+}
+
+let linkedOf = async (read: Read, space: Space): Promise<string> => {
+  let eid = machineOf(space)
+  let [row] = eid ? await read(line`.entity.eid=${eid}&.${MACHINE_LINK}`) : []
+  if (!eid || !row) {
+    throw new CallError('no_link', `${space.slug}'s machine is not linked`)
+  }
+  return eid
+}
 
 // What the container answers a caller who named something that isn't there, or
 // asked of a file what it can't give, by the SDK's names for them.
 let ASKED = /^(?:Error: )?(?:File|Command|Process)[A-Za-z]*Error\b/
 
 let STATUSES: Record<string, number> = {
+  bad_binding: 400,
+  binding_taken: 409,
+  no_connection: 404,
+  no_link: 404,
+  several_connections: 409,
   limit: 429,
   missing: 404,
   plan: 402,
@@ -282,8 +396,7 @@ export let machineDoor = <E extends LinkEnv>(host: Linking<E>) => {
   }
 
   let shown = async (env: E, space: Space, more = {}) => {
-    let tunnel = standing(space)
-    let eid = tunnel && linkOf(space.eid, tunnel.id)
+    let eid = machineOf(space)
     let row = eid ? await rowOf(env, eid) : undefined
     return Response.json({
       space: space.slug,
@@ -299,47 +412,6 @@ export let machineDoor = <E extends LinkEnv>(host: Linking<E>) => {
         : null,
       ...more,
     })
-  }
-
-  let give = async (
-    env: E,
-    who: Who,
-    space: Space,
-    eid: string,
-    connection: string,
-    name: string,
-  ) => {
-    let { read } = host.ctxOf(env).graph
-    let [b] = EID.test(connection)
-      ? await read(line`.entity.eid=${connection}&.${CONNECTION}&*`)
-      : []
-    if (!b || !holds(b) || comp(b, CONNECTION).owner != space.eid) {
-      return no(
-        404,
-        'no_connection',
-        `choose a connected connection of ${space.slug}`,
-      )
-    }
-    let binding = name || bindingOf(String(comp(b, CONNECTION).integration))
-    if (!NAME.test(binding)) {
-      return no(400, 'bad_binding', 'binding is a name code can read')
-    }
-    let at = edgeEid(eid, USES, connection)
-    let uses = await read(line`.edge.from=${eid}&.${USES}`)
-    if (
-      uses.some((l) => l.entity.eid != at && comp(l, USES).binding == binding)
-    ) {
-      return no(
-        409,
-        'binding_taken',
-        `the machine reads another connection as ${binding}; name this one`,
-      )
-    }
-    await host.write(env, who, [{
-      ...linked(eid, USES, connection),
-      [USES]: { binding, direct: false },
-    }])
-    return await shown(env, space)
   }
 
   // The owner's half: what the space's machine is linked by and given.
@@ -380,21 +452,21 @@ export let machineDoor = <E extends LinkEnv>(host: Linking<E>) => {
     if (!['unlink', 'give', 'take'].includes(act)) {
       return no(400, 'bad_do', 'do is link, unlink, give or take')
     }
-    if (!await rowOf(env, eid)) {
-      return no(404, 'no_link', `${space.slug}'s machine is not linked`)
-    }
-    if (act == 'give') {
-      return await give(
+    let { read } = host.ctxOf(env).graph
+    try {
+      await host.write(
         env,
         who,
-        space,
-        eid,
-        said('connection'),
-        said('binding'),
+        act == 'give'
+          ? await giving(read, space, said('connection'), said('binding'))
+          : act == 'take'
+          ? await taking(read, space, said('connection'))
+          : [{ entity: { eid: await linkedOf(read, space) }, tombstone: {} }],
       )
+    } catch (e) {
+      if (!(e instanceof CallError)) throw e
+      return no(STATUSES[e.code] ?? 400, e.code, e.message)
     }
-    let gone = act == 'unlink' ? eid : edgeEid(eid, USES, said('connection'))
-    await host.write(env, who, [{ entity: { eid: gone }, tombstone: {} }])
     return await shown(env, space)
   }
 

@@ -158,12 +158,14 @@ export type Shown = {
   lacking: string[]
   /** the apps that call out through it */
   apps: Using[]
-  /** the space's linked machine sends through it (./machine-link.ts) */
-  machine?: boolean
+  /** the space's linked machine sends through it (./machine-link.ts), reading
+   * it by this name */
+  machine?: { binding: string }
   /** the name an app attached to it reads it by, unless the owner names one */
   binding: string
-  /** live apps in this space that the owner may attach */
-  available: { app: string; title: string }[]
+  /** what the owner may attach: live apps in this space, and its linked
+   * machine */
+  available: { app: string; title: string; machine?: true }[]
   /** why it is not finished yet: the note on its `provisional` mark, or
    * the account a brokered grant waits on to confirm it */
   saving: string

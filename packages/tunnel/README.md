@@ -421,6 +421,21 @@ It stands only while `tunnel` is the space's tunnel, and `key` names the one
 token that works. Deleting it stops the machine. The door that takes the token
 is the platform's (@yaks/platform/machine-link on yaks.app).
 
+## Linking a machine
+
+The `./cli` facet declares the owner's commands for that door. `link` puts the
+token it is answered straight into the machine's vault, as `YAK_LINK` unless
+`--name` says another, and never prints it. The rest act on the space this
+machine is linked to, or the one `--space` names.
+
+```sh
+yak machine link ada
+yak machine give github
+yak machine show
+yak machine take github
+yak machine unlink
+```
+
 ## Limits
 
 - An account holds at most 1,000 VPC Services.

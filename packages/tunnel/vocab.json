@@ -4,6 +4,9 @@
     "https://yak.sh/vocab/core": true
   },
   "title": "tunnel",
+  "nouns": {
+    "machine": "A machine is a computer that runs sessions."
+  },
   "$defs": {
     "tunnel": {
       "$id": "urn:uuid:c847d0d2-3696-4275-8c94-4094e71f8f83",

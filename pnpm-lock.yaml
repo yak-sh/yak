@@ -8202,6 +8202,9 @@ importers:
       '@yaks/api':
         specifier: 0.2.43
         version: link:../api
+      '@yaks/cli':
+        specifier: 0.2.43
+        version: link:../cli
       '@yaks/connections':
         specifier: 0.2.43
         version: link:../connections
@@ -8220,6 +8223,9 @@ importers:
       '@yaks/process':
         specifier: 0.2.43
         version: link:../process
+      '@yaks/sandbox':
+        specifier: 0.2.43
+        version: link:../sandbox
       '@yaks/secrets':
         specifier: 0.2.43
         version: link:../secrets
@@ -8233,9 +8239,6 @@ importers:
       '@std/assert':
         specifier: npm:@jsr/std__assert@^1.0.0
         version: '@jsr/std__assert@1.0.19'
-      '@yaks/cli':
-        specifier: 0.2.43
-        version: link:../cli
       '@yaks/doc':
         specifier: 0.2.43
         version: link:../doc

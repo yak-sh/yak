@@ -747,7 +747,9 @@ let connection = (
   let rows = [...c.apps].sort((a, b) =>
     Number(a.borrower != null) - Number(b.borrower != null)
   )
-  let only = rows.length == 1 && rows[0].borrower == null ? rows[0] : null
+  let only = rows.length == 1 && rows[0].borrower == null && !c.machine
+    ? rows[0]
+    : null
   let apps = ask
     ? c.apps.length
       ? h(
@@ -764,27 +766,50 @@ let connection = (
       { as: 'ul' },
       rows.map((a) => using(a, !!only)),
     )
+    : c.machine
+    ? null
     : h(Card.Sub, null, 'No apps use the connection yet.')
   let machine = c.machine
     ? h(
-      Card.Sub,
-      null,
-      'Your linked machine can make requests using this connection.',
+      Rows,
+      { as: 'ul' },
+      h(
+        Rows.Item,
+        { as: 'li' },
+        h(
+          Rows.Main,
+          null,
+          h(Rows.Name, null, 'Linked machine'),
+          h(
+            Rows.Meta,
+            null,
+            `Can make requests using your ${accessCredential(c)}.`,
+          ),
+        ),
+        h(Rows.Actions, null, form(press('take', 'Remove'))),
+      ),
     )
     : null
   let attaching = usable(c) && !c.own && c.available.length > 0
+  let offersMachine = c.available.some((a) => a.machine)
   let attach = attaching
     ? form(
       labeled(
         id('attach'),
-        'Grant app access',
+        offersMachine ? 'Grant access' : 'Grant app access',
         h(
           Form.Line,
           null,
           h(
             Select,
             { id: id('attach'), name: 'app', required: true },
-            h('option', { value: '' }, 'Choose an app'),
+            h(
+              'option',
+              { value: '' },
+              offersMachine
+                ? 'Choose an app or the linked machine'
+                : 'Choose an app',
+            ),
             c.available.map((a) => h('option', { value: a.app }, a.title)),
           ),
           press('attach', 'Attach', false),
@@ -980,6 +1005,15 @@ let connection = (
           '.',
         ),
     ),
+    c.machine?.binding
+      ? h(
+        Section.Sub,
+        null,
+        'The linked machine reads this connection as ',
+        h('code', null, c.machine.binding),
+        '.',
+      )
+      : null,
     ...c.each || c.face.visitors == 'never' ? [] : rows
       .filter((app) => app.borrower == null)
       .map((app) =>
@@ -1005,7 +1039,11 @@ let connection = (
     h(
       Section.Title,
       { as: 'h3', id: id('apps') },
-      only ? `Used by ${only.title}` : 'Apps using this connection',
+      only
+        ? `Used by ${only.title}`
+        : c.machine
+        ? 'What uses this connection'
+        : 'Apps using this connection',
     ),
     apps,
     machine,

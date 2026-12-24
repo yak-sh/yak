@@ -108,8 +108,8 @@ let asking = (options: SpaceOptions) => {
     if (!link) {
       throw new CallError(
         'link',
-        'This machine holds no link to a space: keep the token its owner was ' +
-          'given as the secret the sandbox provider’s link names.',
+        'This machine holds no link to a space. Its owner links it with ' +
+          'yak machine link <space>, which keeps the token in its vault.',
       )
     }
     let to = new URL(DOOR, options.url ?? 'https://yaks.app')

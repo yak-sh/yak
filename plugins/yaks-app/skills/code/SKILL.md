@@ -752,17 +752,21 @@ ignored: the machine is always the space's. A space with no tunnel, and an app
 installed from another space, are refused it.
 
 That machine can also call outside services through the space's connections
-without holding a key. A signed-in owner posts a form to
-`https://yaks.app/api/machine` with `space=<slug>` and `do=link`, which answers
-a token once, then `do=give` with `connection=<id>` for each connection the
-machine may use. The machine sends the token as `x-yak-link`: `GET /api/machine`
-answers a sentinel for each connection by name, and a request to
-`/api/machine/fetch?url=<address>` goes on to that address with the key in the
-sentinel's place, under the same rules as `./api/fetch`. A redirect's address
-comes back as `x-yak-location`. `do=take` with a `connection` withdraws it, and
-`do=unlink`, or disconnecting the tunnel, stops the machine at its next request.
-On a paid plan the same token lets the machine's `yak` run its agents in the
-space's sandboxes ([Sandbox](https://yaks.app/docs/sandbox.md)).
+without holding a key. On the machine, an owner of the space runs
+`yak machine link <space>`, which keeps the link's token in that machine's vault
+as `YAK_LINK` without showing it. The owner then lets the machine use a
+connection from the space's Connections page, under Grant access, or with
+`yak machine give <connection>`; the page's Remove button or
+`yak machine take <connection>` withdraws it. `yak machine show` lists what the
+machine may use. These commands come with the `@yaks/tunnel` plugin in the
+machine's `yak.json`. The machine sends the token as `x-yak-link`:
+`GET /api/machine` answers a sentinel for each connection by name, and a request
+to `/api/machine/fetch?url=<address>` goes on to that address with the key in
+the sentinel's place, under the same rules as `./api/fetch`. A redirect's
+address comes back as `x-yak-location`. `yak machine unlink`, or disconnecting
+the tunnel, stops the machine at its next request. On a paid plan the same token
+lets the machine's `yak` run its agents in the space's sandboxes
+([Sandbox](https://yaks.app/docs/sandbox.md)).
 
 `ai` gives the worker the AI models the space may spend on:
 `"ai": { "binding": "AI" }` gives the worker `env.AI`, and
