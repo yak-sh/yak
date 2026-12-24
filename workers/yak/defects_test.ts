@@ -343,6 +343,22 @@ test('the kill itself is reported by the instance it killed', () => {
   equal(redone(new Error(KILL), () => replaced(killed)), false)
 })
 
+test('an object killed for memory fails before its own report is taken', async () => {
+  let told = async (gone: boolean) => {
+    let { time, env } = recorded()
+    let stuck = { ...env, ERRORS: { send: () => new Promise<void>(() => {}) } }
+    let said: string | undefined
+    void within(stuck, {}, () => Promise.reject(new Error(KILL)), time, {
+      replaced: () => gone,
+    }).catch((e: Error) => said = e.message)
+    await time.advance(0)
+    return said
+  }
+  equal(await told(true), KILL)
+  // A live object relaying another's kill still sends its report first.
+  equal(await told(false), undefined)
+})
+
 test('a local runtime reset is retried even if the alarm’s storage still answers', () => {
   let error = Object.assign(new Error(CODE), { durableObjectReset: true })
   let live = () => false

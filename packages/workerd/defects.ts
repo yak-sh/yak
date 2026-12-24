@@ -173,7 +173,10 @@ export let delivery = (env: Bindings, clock?: WindowClock): Coalesced =>
 
 /** A runtime entry keeps delivery alive and reports a failure escaping its
  * own catch. Nested entries retain the caller's tags and duplicate catches,
- * and the object the outermost one runs in. */
+ * and the object the outermost one runs in. An answer waits for its reports,
+ * but an object the runtime killed for its limits fails at once: the runtime
+ * soon resets it in words that name no kill, and its caller, which still runs,
+ * files the kill only if it hears it (T-9210). */
 export let within = <T>(
   env: Bindings,
   tags: Tags,
@@ -206,8 +209,13 @@ export let within = <T>(
     try {
       let result = run()
       if (result instanceof Promise) {
-        return result.catch(failed).finally(async () => {
-          await Promise.all(invocation.pending)
+        let delivered = () => Promise.all(invocation.pending)
+        return result.catch(failed).then(async (answer) => {
+          await delivered()
+          return answer
+        }, async (error) => {
+          if (!(killed(error) && invocation.replaced?.())) await delivered()
+          throw error
         }) as T
       }
       return result
@@ -403,6 +411,14 @@ type Details = {
   page?: Pick<Break, 'mechanism' | 'breadcrumbs'> & { version?: number }
 }
 
+/// masked('/recover/8dc1d4c1-345c-411d-b0e7-75100d6a8236') -> '/recover/#'
+/// masked('/apply') -> '/apply'
+/** A path with its ids as `#`, so one fault covers every id. */
+export let masked = (path: string): string =>
+  path.split('/').map((part) =>
+    /^(?:[0-9a-f-]{6,}|\d+)$/i.test(part) ? '#' : part
+  ).join('/')
+
 // Where a kill for the limits struck: the script and the request it killed,
 // ids in the path as `#`. The kill's own frame is the reset check that met it
 // (@yaks/durable-object `vacating`), the same for every path, so the fault
@@ -412,9 +428,7 @@ let killing = (at: Invocation['origin']): string => {
     | { method?: string; url?: string; route?: string }
     | undefined
   let url = URL.parse(request?.url ?? '')
-  let path = url?.pathname.split('/').map((part) =>
-    /^(?:[0-9a-f-]{6,}|\d+)$/i.test(part) ? '#' : part
-  ).join('/')
+  let path = url ? masked(url.pathname) : undefined
   let where = [at?.tags?.script, request?.method, path ?? request?.route]
     .filter(Boolean)
   return where.length ? ` in ${where.join(' ')}` : ''

@@ -1,7 +1,7 @@
 // The directory's kill sweep (kills.ts): each run reads Cloudflare's record of
 // the minutes since the last one and reports every kill it finds there, once.
 import { equal, test } from '@yaks/testing'
-import { swept } from './kills.ts'
+import { memoryDeaths, swept } from './kills.ts'
 import type { Env } from './env.ts'
 
 let wait = () => Promise.resolve()
@@ -114,6 +114,7 @@ test('confirmed jobs name their kill and unobserved kills still reach the tracke
       }
       return Promise.resolve([confirmed, { ...confirmed, version: 'v2' }])
     },
+    () => Promise.resolve([]),
   )
   equal(seen, [
     ["a Durable Object's alarm (effects) was killed: exceededCpu", undefined, {
@@ -168,4 +169,58 @@ test('a query Cloudflare fails on its own side is sent again, and one it fails t
   equal(await after(500, 200), iso('04:55'))
   equal(await after(500, 500), 'Unavailable')
   equal(await after(403, 200), 'Error')
+})
+
+// What Workers Logs kept of 2026-12-24T06:45Z: three requests logged one
+// store's death, which analytics counted as `scriptThrewException`.
+let logged = (object: string, trigger: string, seconds: number) => ({
+  timestamp: at('04:52') + seconds * 1000,
+  $metadata: {
+    trigger,
+    error: "Durable Object's isolate exceeded its memory limit and was reset.",
+  },
+  $workers: {
+    scriptName: 'yak-store',
+    durableObjectId: object,
+    scriptVersion: { id: 'v1' },
+  },
+})
+test('an object that ran out of memory is reported once from the logs, alarm or request', async () => {
+  let events = [
+    logged('vale', 'POST /apply', 1),
+    logged('vale', 'POST /apply', 2),
+    logged('directory', 'Mon Sep 07 2026 04:52:00 GMT+0000', 3),
+  ]
+  let query = ''
+  let go = (_url: unknown, init?: RequestInit) => {
+    query = String(init?.body)
+    return Promise.resolve(
+      Response.json({ success: true, result: { events: { events } } }),
+    )
+  }
+  let seen: unknown[] = []
+  await swept(
+    {
+      ...env,
+      CF_ACCOUNT: 'a',
+      CF_ALARM_LOGS_TOKEN: 't',
+      WORKER_NAME: 'yak-store',
+    } as Env,
+    iso('04:50'),
+    at('05:00'),
+    (_error, tags, details) => {
+      seen.push([tags.store, details?.fault, details?.commit, details?.at])
+    },
+    wait,
+    () => Promise.resolve({ data: {} }),
+    () => Promise.resolve([]),
+    (q) => memoryDeaths(q, go as typeof fetch),
+  )
+  let words =
+    "reset:durable object's isolate exceeded its memory limit and was reset. in yak-store"
+  equal(seen, [
+    ['vale', `${words} POST /apply`, 'v1', iso('04:52')],
+    ['directory', `${words} outside a request`, 'v1', iso('04:52')],
+  ])
+  equal(query.includes('yak,yak-store,yak-builder'), true)
 })

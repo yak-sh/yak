@@ -8,11 +8,18 @@
 // minute and version, in the same analytics the meter reads (usage.ts).
 // Workers Logs can add the jobs still active in the killed invocation.
 //
+// Analytics never says so of an isolate past its memory: it counts what was
+// running as `scriptThrewException` (T-9210). Workers Logs keeps the runtime's
+// words, so those deaths are read there, whatever each object was running.
+//
 // The directory's kill sweep (jobs.ts `kills`) reads the minutes since
 // the last run finished and reports each kill it finds, once.
 import { ask, said } from '@yaks/cloudflare/analytics'
 import { alarmKills } from '@yaks/cloudflare/alarm-logs'
-import { defect } from '@yaks/workerd/defects'
+import { filter, telemetry } from '@yaks/cloudflare/observability'
+import { objectHosts, objectScript } from '@yaks/platform/object-hosts'
+import { normalize } from '@yaks/tracker/report'
+import { defect, masked } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
 import { sleep } from '@yaks/fp'
 
@@ -145,6 +152,91 @@ let note = (
   }
 }
 
+type Death = {
+  object: string
+  script: string
+  work: string
+  at: string
+  version?: string
+  trace?: string
+}
+
+let MEMORY = 'exceeded its memory limit'
+// The runtime's words, which key the bug as a kill met live does.
+let RESET = "Durable Object's isolate exceeded its memory limit and was reset."
+
+// The kernel and the Workers its objects run in, from any one's name.
+let scriptsOf = (script: string): string[] => {
+  let kernel = script.replace(/-(store|builder)/, '')
+  return [
+    kernel,
+    ...(Object.keys(objectHosts) as (keyof typeof objectHosts)[])
+      .map((kind) => objectScript(kernel, kind)),
+  ]
+}
+
+/** The objects whose isolate ran out of memory in a window, once a minute
+ * each, however many of its requests logged the reset. */
+export let memoryDeaths = async (
+  { account, script, token, since, until }: {
+    account: string
+    script: string
+    token: string
+    since: string
+    until: string
+  },
+  go: typeof fetch = fetch,
+): Promise<Death[]> => {
+  let { events } = await telemetry({
+    CF_ACCOUNT: account,
+    token,
+    id: 'yak-memory-deaths',
+    since: Date.parse(since),
+    until: Date.parse(until),
+    limit: 1000,
+    datasets: ['cloudflare-workers'],
+    filters: [
+      filter('$metadata.service', scriptsOf(script).join(','), 'in'),
+      filter('$metadata.error', MEMORY, 'includes'),
+    ],
+  }, go)
+  let deaths = new Map<string, Death>()
+  for (let { timestamp, $metadata: m = {}, $workers: w = {} } of events) {
+    if (typeof w.durableObjectId != 'string') continue
+    let at = minute(timestamp)
+    deaths.set(`${w.durableObjectId} ${at}`, {
+      object: w.durableObjectId,
+      script: String(w.scriptName),
+      work: String(m.trigger ?? w.eventType),
+      at,
+      version: (w.scriptVersion as { id?: string } | undefined)?.id,
+      trace: m.traceId as string | undefined,
+    })
+  }
+  return [...deaths.values()]
+}
+
+// An alarm's trigger is the time it was set for, which would make each death
+// a bug of its own. The error says the death in words of its own: a report in
+// the runtime's is tagged with what this isolate runs (defects.ts `captured`),
+// which is the sweep, not what died.
+let mourned = (report: typeof defect, d: Death) => {
+  let work = /^[A-Z]+ \//.test(d.work) ? masked(d.work) : 'outside a request'
+  let error = new Error(`a Durable Object ran out of memory: ${d.script}`)
+  delete error.stack
+  report(error, {
+    request: d.work,
+    store: d.object,
+    script: d.script,
+    at: d.at,
+    ...d.trace ? { trace: d.trace } : {},
+  }, {
+    fault: `reset:${normalize(RESET)} in ${d.script} ${work}`,
+    at: d.at,
+    ...d.version ? { commit: d.version } : {},
+  })
+}
+
 /** Read the kills since `through` and report each, to the tracker unless a
  * `report` is given. Answers how far it read, for the next run to read on
  * from, or null when it read nothing. */
@@ -156,6 +248,7 @@ export let swept = async (
   wait: (ms: number) => Promise<void> = sleep,
   read: typeof ask<Data> = ask,
   observe = alarmKills,
+  mourn = memoryDeaths,
 ): Promise<string | null> => {
   let window = span(through, now)
   if (!window || !env.CF_ANALYTICS_TOKEN) return null
@@ -171,6 +264,11 @@ export let swept = async (
       return []
     })
     : []
+  // Read before anything is reported: a read that fails is a run made again.
+  let deaths = token && account
+    ? await mourn({ account, script, token, ...window })
+    : []
   for (let kill of kills) note(report, kill, logs)
+  for (let death of deaths) mourned(report, death)
   return window.until
 }

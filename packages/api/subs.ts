@@ -85,6 +85,7 @@ import { stringify } from '@yaks/vocab/wire'
 import { published } from './publish.ts'
 import { cares, type Interest, interest, refers } from './interest.ts'
 import { peerPlan, peerTargets } from './peer_query.ts'
+import { pool } from './pool.ts'
 import { fault, type Refusal, refusal } from './refuse.ts'
 import { type Relay, relay as relaying, type Timer } from './relay.ts'
 import { type PeerWriter, saving } from './save.ts'
@@ -302,9 +303,9 @@ type Sub = {
   send: (frame: Frame) => void | Promise<void>
   /** the entities currently in the set */
   members: Set<Eid>
-  fields: Map<Eid, Set<string>>
+  fields: Map<Eid, ReadonlySet<string>>
   /** the entities each member's sent row references */
-  targets: Map<Eid, Eid[]>
+  targets: Map<Eid, readonly Eid[]>
   /** true when the registry's network decides membership, false when this
    * subscription runs its query again instead */
   routed: boolean
@@ -1178,6 +1179,9 @@ export let subscriptions = (graph: Graph, opts: {
     }
   }
 
+  // Watches over the same rows note the same things of them: one copy each.
+  let fieldsAlike = pool<ReadonlySet<string>>()
+  let targetsAlike = pool<readonly Eid[]>()
   const rememberFields = (sub: Sub, bundles: Bundle[]) => {
     let vocab = sub.view?.vocab ?? graph.vocab
     for (const b of bundles) {
@@ -1194,9 +1198,10 @@ export let subscriptions = (graph: Graph, opts: {
           for (let e of [v].flat()) if (typeof e == 'string') to.push(e)
         }
       }
-      if (to.length) sub.targets.set(b.entity.eid, to)
-      else sub.targets.delete(b.entity.eid)
-      sub.fields.set(b.entity.eid, fields)
+      let { eid } = b.entity
+      if (to.length) sub.targets.set(eid, targetsAlike(eid, to))
+      else sub.targets.delete(eid)
+      sub.fields.set(eid, fieldsAlike([...fields].join(), fields))
     }
   }
   const visible = (sub: Sub, f: TransientFrame) =>
@@ -1934,7 +1939,7 @@ export let subscriptions = (graph: Graph, opts: {
       for (let eid of touched) {
         if (peerRows.has(eid)) {
           let row = changed.get(eid)
-          peerRows.set(eid, row ? stored(row) : null)
+          peerRows.set(eid, row ? lasting(row) : null)
         }
       }
       if (!queries.length) return
@@ -2200,12 +2205,16 @@ export let subscriptions = (graph: Graph, opts: {
     }
     return out
   }
+  // A stored row a watch keeps between commits, one copy for every window
+  // that reads it.
+  let rowsAlike = pool<Bundle>()
+  let lasting = (b: Bundle): Bundle => rowsAlike(b.entity.eid, stored(b))
   let durableRows = (ids: Eid[]): Bundle[] | Promise<Bundle[]> => {
     let missing = ids.filter((eid) => !peerRows.has(eid))
     let collect = () => ids.flatMap((eid) => peerRows.get(eid) ?? [])
     if (!missing.length) return collect()
     return after(graph.get(missing, undefined, { native: true }), (rows) => {
-      let found = new Map(rows.map((b) => [b.entity.eid, stored(b)]))
+      let found = new Map(rows.map((b) => [b.entity.eid, lasting(b)]))
       for (let eid of missing) peerRows.set(eid, found.get(eid) ?? null)
       return collect()
     })
@@ -2216,24 +2225,28 @@ export let subscriptions = (graph: Graph, opts: {
       return targets.length
         ? after(
           graph.get(targets, undefined, { ...reading(sub), native: true }),
-          (roots) => roots.map(stored),
+          (roots) => roots.map(lasting),
         )
         : []
     }
+    let options = {
+      ...reading(sub),
+      durable: true,
+      native: !!sub.ast || graph.rewrites(sub.opts) || sub.opts?.native,
+    }
+    let rowsOf = (query: Taken) => graph.read(query, options)
     let read = () =>
       after(
-        graph.read(sub.durable!, {
-          ...reading(sub),
-          durable: true,
-          native: !!sub.ast || graph.rewrites(sub.opts) || sub.opts?.native,
-        }),
+        opts.readWindow
+          ? opts.readWindow(sub.durable!, rowsOf, options.signal)
+          : rowsOf(sub.durable!),
         (rows) => {
           return targets.length
             ? after(
               graph.get(targets, undefined, { ...reading(sub), native: true }),
-              (roots) => [...rows, ...roots].map(stored),
+              (roots) => [...rows, ...roots].map(lasting),
             )
-            : rows.map(stored)
+            : rows.map(lasting)
         },
       )
     if (sub.opts?.now != null || moving(sub.durable)) return read()
@@ -2369,7 +2382,7 @@ export let subscriptions = (graph: Graph, opts: {
       (bundles) => {
         let chosen = matcher(queryOf(sub), graph.vocab, sub.opts)(bundles)
         return chosen.filter((b) => !scope || scope.has(b.entity.eid))
-          .map((b) => sub.cut(stored(b)))
+          .map((b) => sub.cut(lasting(b)))
       },
     )
   }

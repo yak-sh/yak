@@ -174,6 +174,19 @@ test('a refusal for memory or a kill is reported, and memory is never asked agai
   ])
 })
 
+test('a kill for memory the runtime flags is reported, and its write sent again', async () => {
+  let words =
+    "Durable Object's isolate exceeded its memory limit and was reset."
+  let kill = Object.assign(new Error(words), {
+    overloaded: true,
+    durableObjectReset: true,
+    remote: true,
+  })
+  let d = door([kill, 'answered'])
+  assertEquals(await (await d.store('/apply', post)).text(), 'answered')
+  assertEquals([d.reported, d.bodies()], [[`/apply ${words}`], ['[1]', '[1]']])
+})
+
 test('a start that stalled is reported, and its call sent again', async () => {
   for (let failure of [new Error(STALLED), said(STALLED)]) {
     let d = door([failure, 'answered'])

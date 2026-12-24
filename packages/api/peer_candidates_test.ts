@@ -142,3 +142,29 @@ test('concurrent peer reads share pending durable candidates', async () => {
   equal(ids(await first), ['own'])
   equal(ids(await second), ['own'])
 })
+
+// Two players' windows ask different stored questions over the same rows.
+let near = (own: string) => `(.position.x=0...10|${own})&*`
+let windows = ['.look.player=one', '.look.name=One'].map(near)
+let budgeted = async () => {
+  let f = fixture(), asked = 0
+  let subs = subscriptions(f.g, {
+    readWindow: (query, read) => (asked++, read(query)),
+  })
+  let rows: Bundle[] = []
+  for (let [i, query] of windows.entries()) {
+    await subs.open(
+      (frame) => void rows.push(...frame.bundles ?? []),
+      `area${i}`,
+      query,
+    )
+  }
+  return { rows, asked }
+}
+let overlapping = await budgeted()
+test('overlapping peer windows send one copy of a row they share', () => {
+  equal(ids(overlapping.rows), ['own', 'own'])
+  equal(overlapping.rows[0] === overlapping.rows[1], true)
+})
+test('a peer window reads its stored rows within the host’s budget', () =>
+  equal(overlapping.asked, 2))
