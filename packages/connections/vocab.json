@@ -1,6 +1,7 @@
 {
   "$id": "urn:uuid:76f26eaf-3e3e-4bdc-b84c-f3aa1729ff76",
   "nouns": {
+    "vault": "A vault is where keys are kept; its export is one encrypted file that restores them.",
     "connection": "A connection is access to an outside service that apps use.",
     "secret": "A secret is a key kept in this box's vault or for one app."
   },

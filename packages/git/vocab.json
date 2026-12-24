@@ -1,6 +1,7 @@
 {
   "$id": "urn:uuid:f8bd3b74-70ec-4310-81f3-9fd01190455d",
   "nouns": {
+    "edit": "An edit is a change in a session's checkout that has not landed.",
     "cites": "A citation links a document's claim to the source it points at."
   },
   "$vocabulary": {
