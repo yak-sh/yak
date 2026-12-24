@@ -7,7 +7,8 @@ import type { Eid, Entity, Was } from '@yaks/graph/bundle'
  * They hold only what was written for them: what the Operator or the
  * platform tells them, a @yaks/notify `notification{to, about}` with its
  * subject and words in `doc{title, body}`, for whoever `to` names: the
- * person, or the space for everyone in it (`notification`); and what the
+ * person, or the space for everyone in it (`notification`), a task someone
+ * else assigned them among it (@yaks/session `notices`); and what the
  * Operator asks them, a @yaks/task decision assigned to them (yaks.app's operator.ts
  * gives every session `decision_new`). How a task stands and what a run
  * reported stay in the chat it was done in, which each Update links to: the
@@ -404,7 +405,10 @@ let placesOf = async (
     if (source) return source
     if (via) {
       let found = await entryAt((seq) => before(store, via, seq), at)
-      return await placed(store, found) ?? { chat: via }
+      // An outside agent's writes come through no conversation here, so a
+      // notice of its own opens the work it tells of.
+      return await placed(store, found) ??
+        { chat: beside(b)?.entity.eid ?? via }
     }
     let about = beside(b)
     if (about) return { chat: about.entity.eid }

@@ -316,6 +316,9 @@ The Operator checks what still needs doing, finishes work where possible and
 records a reason when closing an outdated request. Look in Activity for the
 report. Background turns also receive a brief with links to open tasks.
 
+A task that someone else, or an agent, assigns to a person with `filed.assignee`
+also appears once in that person's Updates, with a link to the task.
+
 ## The Operator's subscriptions
 
 A person's Operator can also be woken by a change rather than a time, when they

@@ -82,9 +82,10 @@ let agent = (id: string, more = {}) => ({
 // filed by `filer` and is assigned to Jeff.
 let office = async (filer = 'worker', more: Bundle[] = []) => {
   let fx = effects(vocab)
+  // Still, so a question and its answer share a moment, as fast writes can.
+  let time = clock()
   let g = graph({
-    // Still, so a question and its answer share a moment, as fast writes can.
-    clock: clock(),
+    clock: time,
     storage: ram(vocab, { computed: statusComputed, number: true }),
     vocab,
     plugins: [ids(vocab), naming(), fx],
@@ -139,7 +140,7 @@ let office = async (filer = 'worker', more: Bundle[] = []) => {
     return lines
   }
   let [task] = await g.get(['t'])
-  return { g, write, heard, lines, id: human(vocab)(task) }
+  return { g, write, heard, lines, time, id: human(vocab)(task) }
 }
 
 let done = [{ entity: { eid: 't' }, completed: {} }]
@@ -828,6 +829,46 @@ test('a task assigned to Jeff knocks his conversation alone, once', async () => 
   await o.write(assign('taskmaster'), { by: 'taskmaster', via: 'operator' })
   equal(await o.heard('worker'), [])
   equal(await o.heard('operator'), [])
+})
+
+test('a task assigned to Jeff notifies him once for each assignment, never of his own', async () => {
+  let o = await office()
+  let shep = { by: 'taskmaster', via: 'operator' }
+  let notes = async () =>
+    (await o.g.read('.notification&*')).map((b) => [
+      b.notification,
+      (b.doc as Comp).title,
+      (b.doc as Comp).body,
+      (b.created as Comp).by,
+    ])
+  let note = [
+    { to: 'jeff', about: 't', quiet: true },
+    TITLE,
+    'Assigned to you by Shep.',
+    'taskmaster',
+  ]
+  await o.write(assign('jeff'), shep)
+  equal(await notes(), [note])
+  await o.write([{ entity: { eid: 't' }, filed: { priority: 1 } }], shep)
+  equal(await notes(), [note])
+  await o.write(assign('taskmaster'), shep)
+  await o.write(assign('jeff'))
+  equal(await notes(), [note])
+  await o.write(assign('taskmaster'), shep)
+  await o.time.advance(1000)
+  await o.write(assign('jeff'), shep)
+  equal(await notes(), [note, note])
+})
+
+test('a decision put to Jeff is its own question, with no notification beside it', async () => {
+  let o = await office()
+  await o.write([{
+    entity: { eid: 'd' },
+    task: {},
+    decision: { question: 'Which route?', choices: [] },
+    filed: { assignee: 'jeff' },
+  }], { by: 'taskmaster', via: 'operator' })
+  equal((await o.g.read('.notification')).length, 0)
 })
 
 test('an id is mentioned whole, never as the start of a longer one', () =>

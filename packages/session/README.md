@@ -2180,6 +2180,11 @@ task is completed, cancelled, answered or reopened, or someone comments on it,
 knock K-9 at S-4: T-8 completed by Ada: Launch the site
 ```
 
+A task assigned to a person by anyone else is also written to them as a
+@yaks/notify `notification{to, about, quiet}` about the task, once for each
+assignment, so it is in their inbox and opens the task whether or not a session
+stands for them. A decision needs none: its question is in their inbox itself.
+
 A knock about a comment carries the comment's words whole, so its reader needs
 no second command to read it.
 

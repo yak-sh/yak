@@ -26,7 +26,9 @@
 // agent's, so the watcher is the person and the session is found from them. A
 // person with no such conversation is knocked nowhere, and nobody is told of
 // their own act. A task assigned to a person knocks that same session, and
-// nobody else: an assignment is news to the one it names.
+// nobody else: an assignment is news to the one it names. It is also written
+// to them as a @yaks/notify `notification` about the task, in their inbox
+// whether or not a session stands for them ({@link notices}).
 //
 // A person's assistant hears news, not traffic: work they spoke to finishing
 // (completed, cancelled or answered), work newly assigned to them, and a
@@ -646,12 +648,13 @@ let reopened = (g: G, task: Bundle, moved: Moved): Change | undefined => {
 }
 
 // An open task's assignment to a person, as it stands: to whom, and by its
-// last writer. `at` is when the commit that assigned it owed its run, so each
-// assignment is a change of its own and a run tried again is the same one.
+// last writer. `at` is when the commit that assigned it owed its run, or the
+// task's last write where no pool keeps runs, so each assignment is a change of
+// its own and a run tried again is the same one.
 let assigned = async (
   g: G,
   task: Bundle,
-  { at = '', actor }: Moved = {},
+  { at, actor }: Moved = {},
 ): Promise<Change & { to: Eid } | undefined> => {
   let to = str(comp(task, 'filed').assignee)
   if (!to || task.completed || task.cancelled) return
@@ -660,17 +663,17 @@ let assigned = async (
     ['doc', 'person'].filter((c) => g.vocab.comp(c)),
   )
   if (!who?.person) return
-  let wrote = comp(task, 'updated').by ? 'updated' : 'created'
+  let wrote = comp(task, comp(task, 'updated').by ? 'updated' : 'created')
   let done = `assigned to ${str(comp(who, 'doc').title) || human(g.vocab)(who)}`
   return {
     to,
-    key: `${task.entity.eid} assigned ${to} ${at}`,
+    key: `${task.entity.eid} assigned ${to} ${at ?? str(wrote.at)}`,
     what: `${human(g.vocab)(task)} ${done}`,
     text: str(comp(task, 'doc').title),
     title: str(comp(task, 'doc').title),
     done,
     yours: 'assigned to you',
-    ...actorOf(actor, comp(task, wrote)),
+    ...actorOf(actor, wrote),
   }
 }
 
@@ -838,14 +841,7 @@ export let knocks = async (
     : undefined
   if (carries && !to.includes(carries)) to.push(carries)
   if (!to.length) return []
-  let [who] = change.by
-    ? await g.get(
-      [change.by],
-      ['doc', 'persona', 'project'].filter((c) => g.vocab.comp(c)),
-    )
-    : []
-  let name = change.by && await telling.called?.(change.by) ||
-    (who ? await actorName(g, who) : '')
+  let { who, name } = await writerOf(g, change.by, telling)
   let prefix = change.decision && (who?.persona || who?.project)
     ? 'Agent decision: '
     : ''
@@ -893,6 +889,56 @@ export let knocks = async (
   }))
 }
 
+// Who wrote a change: their row here, and what they are called.
+let writerOf = async (g: G, by: Eid, telling: Telling) => {
+  let [who] = by
+    ? await g.get(
+      [by],
+      ['doc', 'persona', 'project'].filter((c) => g.vocab.comp(c)),
+    )
+    : []
+  let name = by && await telling.called?.(by) ||
+    (who ? await actorName(g, who) : '')
+  return { who, name }
+}
+
+/** The notification a task's assignment owes the person it names: about the
+ * task, so it opens there, and one for each assignment. None for their own
+ * act, a task they mute, one the host's effects tell of, or a decision, which
+ * is in their inbox as the question it asks. It is quiet: it waits in the
+ * inbox and goes out by no other channel. */
+export let notices = async (
+  g: G,
+  eid: Eid,
+  moved: Moved = {},
+  telling: Telling = {},
+): Promise<Bundle[]> => {
+  if (moved.name != 'filed' || !g.vocab.comp('notification')) return []
+  let [task] = await g.get([eid])
+  if (!task?.task || task.decision || telling.apart?.(task)) return []
+  let given = await assigned(g, task, moved)
+  if (!given || given.by == given.to) return []
+  let note = derivedEid(`session notice ${given.key}`)
+  let [muting, [had]] = await Promise.all([
+    subscribed(g, eid, 'mute'),
+    g.get([note], ['notification']),
+  ])
+  if (had?.notification || muting.includes(given.to)) return []
+  let { name } = await writerOf(g, given.by, telling)
+  let { by, via } = given
+  return [{
+    entity: { eid: note },
+    notification: { to: given.to, about: eid, quiet: true },
+    doc: {
+      title: given.title || human(g.vocab)(task),
+      body: `Assigned to you${name ? ` by ${name}` : ''}.`,
+    },
+    ...by || via
+      ? { $actor: { ...by ? { by } : {}, ...via ? { via } : {} } }
+      : {},
+  }]
+}
+
 /** What an actor is called: its title, or for a project's common persona
  * (the one the project `contains` and is home to), the project's, since that
  * persona is the project at work. */
@@ -909,8 +955,8 @@ let actorName = async (g: G, who: Bundle): Promise<string> => {
 }
 
 /** The code behind `session_watch`: knock the watchers of the task `eid` is,
- * or that the comment `eid` is on, for what `moved`, as the host's `telling`
- * has it. */
+ * or that the comment `eid` is on, for what `moved`, and notify the person an
+ * assignment names, as the host's `telling` has it. */
 export let watch = async (
   g: Addressing,
   eid: Eid,
@@ -921,6 +967,9 @@ export let watch = async (
     let [task] = await g.get([eid])
     if (task && await personal(g, task)) await telling.answered(task)
   }
-  let owed = await knocks(g, eid, moved, telling)
+  let owed = [
+    ...await notices(g, eid, moved, telling),
+    ...await knocks(g, eid, moved, telling),
+  ]
   if (owed.length) await g.apply(owed, { trusted: true })
 }

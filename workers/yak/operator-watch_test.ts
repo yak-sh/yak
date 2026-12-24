@@ -5,6 +5,7 @@
 import type { Actor, Bundle, Comp } from '@yaks/graph'
 import { workingRow } from '@yaks/operator/operator-working'
 import { rootAt, spacedAt } from '@yaks/operator/operator-root'
+import { updatesOf } from '@yaks/operator/operator-updates'
 import { agentRow } from '@yaks/platform/instrument'
 import { line } from '@yaks/query'
 import { equal, test } from '@yaks/testing'
@@ -221,6 +222,42 @@ test('a conversation is not told what it did to a task its fork filed', async ()
 test("a task assigned to a person is news in their main conversation, and not the filer's", async () => {
   equal((await news(main.eid, 'Return the keys')).length, 1)
   equal(await news(chat.eid, 'Return the keys'), [])
+})
+
+test('a task an outside agent assigns a person is in their Updates once, and opens the task', async () => {
+  let agent = agentRow(ada, 'Claude')
+  await dir.stamp({ entities: [agent] })
+  let give = async (title: string, by: string) => {
+    let eid = crypto.randomUUID()
+    await write([{
+      entity: { eid },
+      task: {},
+      doc: { title },
+      filed: { assignee: ada },
+    }], { by })
+    return eid
+  }
+  let bins = await give('Empty the bins', agent.entity.eid)
+  let own = await give('Water the ferns', ada)
+  let { updates } = await updatesOf(store, ada, space)
+  equal(
+    updates.filter((u) => u.about == bins || u.about == own).map((u) => [
+      u.subject,
+      u.words,
+      u.about,
+      u.aboutKind,
+      u.needs,
+      u.unread,
+    ]),
+    [[
+      'Empty the bins',
+      'Assigned to you by Claude.',
+      bins,
+      'task',
+      false,
+      true,
+    ]],
+  )
 })
 
 test('a task reopened after its chat closed reaches that chat', async () => {
