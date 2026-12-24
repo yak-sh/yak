@@ -3,7 +3,7 @@
 import { compose } from '@yaks/cli/host'
 import { type Bundle, mint } from '@yaks/graph'
 import { reveal, sealed } from '@yaks/secrets'
-import { exported } from '@yaks/secrets/export'
+import { exported, packed } from '@yaks/secrets/export'
 import { d1Vault, vaultKey } from '@yaks/d1'
 import { cleanup, equal, match, ok, test } from '@yaks/testing'
 import { generateIdentity, identityToRecipient } from 'age-encryption'
@@ -132,6 +132,24 @@ test('vault restore leaves a vault in use alone unless told to replace', async (
   equal((await run(used.host, 'restore', { replace: true })).code, 0)
   equal(await reveal(used.host.vault, 'OTHER'), 'other')
   equal(await reveal(used.host.vault, 'PLAIN'), 'sk-plain')
+})
+
+let shared = await open()
+await shared.host.graph.apply([sealed('OTHER', 'other')])
+test('vault restore adds an export without a salt to a vault in use, and names the Worker secrets it leaves out', async () => {
+  let salt = await shared.host.vault.salt()
+  let file = await packed({
+    secrets: await source.host.vault.all(),
+    worker: { VAULT_KEY: 'the-old-key', MAIL_TOKEN: 'mail-value' },
+  }, [recipient])
+  let { code, words } = await run(shared.host, 'restore', {}, { file })
+  equal(code, 0)
+  equal(await shared.host.vault.salt(), salt)
+  equal(await reveal(shared.host.vault, 'OTHER'), 'other')
+  equal(await reveal(shared.host.vault, 'PLAIN'), 'sk-plain')
+  match(words, /MAIL_TOKEN, VAULT_KEY/)
+  ok(!/the-old-key|mail-value/.test(words))
+  ok(!JSON.stringify(await shared.host.vault.all()).includes('the-old-key'))
 })
 
 let db = d1()

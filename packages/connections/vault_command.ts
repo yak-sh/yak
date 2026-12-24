@@ -92,6 +92,9 @@ let target = async (
   }
 }
 
+// The secrets an export holds that its host was started with.
+let workerNames = (whole: Export) => Object.keys(whole.worker ?? {}).sort()
+
 export let restore: Run = async (args, host, context) => {
   let file = String(args.file)
   let text = await context.reads.file(file)
@@ -108,10 +111,12 @@ export let restore: Run = async (args, host, context) => {
       `${called} holds secrets another key encrypted. Restore into a new database.`,
     )
   }
-  // A restore that stopped partway left only what the export holds.
+  // Only a salt can break what the vault already answers for: one space's
+  // export has none, and adds to it. A restore that stopped partway left only
+  // what the export holds.
   let ours = new Set(whole.secrets.map(([eid]) => eid))
   let others = keysIn(had).filter((k) => !ours.has(k.eid)).length
-  if (others && !args.replace) {
+  if (whole.salt && others && !args.replace) {
     throw new Refused(
       `${called} already keeps ${others} ${
         others == 1 ? 'key' : 'keys'
@@ -126,6 +131,13 @@ export let restore: Run = async (args, host, context) => {
     [
       `Restored the export of ${whole.at} into ${called}: ${names.length} keys.`,
       ...names.map((n) => `  ${n}`),
+      ...workerNames(whole).length
+        ? [
+          `Not restored, since no vault keeps them: the Worker's own secrets, ${
+            workerNames(whole).join(', ')
+          }. Read them with the age command and set each on the Worker.`,
+        ]
+        : [],
     ].join('\n'),
   )
   return 0
@@ -338,6 +350,7 @@ export let check: Run = async (args, host, context) => {
         'In the export, with nothing to compare them with',
         all.filter((k) => !keys.includes(k)).map((k) => k.name),
       ),
+      ...list("The Worker's own secrets", workerNames(whole)),
       ...list(
         'Checked, and works',
         results.filter((r) => r.said == 'works').map((r) => r.name),

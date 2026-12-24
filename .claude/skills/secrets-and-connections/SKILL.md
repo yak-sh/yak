@@ -81,7 +81,8 @@ private vault trash so restoring the graph record can recover it.
   opened only by an identity its owners keep (D-529). `yak vault check`, `open
   --only` and `restore` take one (packages/connections/README.md, "Exports").
   They are a person's commands: the identity is pasted at a prompt, and an
-  agent never asks for it.
+  agent never asks for it. What yaks.app exports for a space is in "Recovery
+  keys and exports" below.
 
 ## Reading one
 

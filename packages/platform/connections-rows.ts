@@ -343,7 +343,11 @@ export let connectionRows = <E extends RowsEnv>(
         optional(
           'recovery keys',
           async () =>
-            read(recoveryLine(by ? sub(by) : line`.entity.eid=${await eid}`)),
+            read(
+              recoveryLine(
+                by ? line`${sub(by)}` : line`.entity.eid=${await eid}`,
+              ),
+            ),
         ),
       ],
     )

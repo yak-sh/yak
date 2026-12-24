@@ -104,8 +104,8 @@ let sealAll = async (vault: Vault, entries: [Eid, Sealed][]) => {
   }
 }
 
-/** Put an export back into `vault`: its salt where it has one, then each secret under its own
- * entity id with its handle and terms. Answers what it restored. Meant for an
+/** Put an export back into `vault`: its salt where it has one, then each secret
+ * under its own entity id with its handle and terms. Answers what it restored. Meant for an
  * empty vault, so after a lost key a new database: rows the lost key encrypted
  * would still fail `all` and `trash`. Running it again after a failure is
  * safe. */

@@ -1673,7 +1673,11 @@ yak vault restore vault.age --d1 <account id>/<database id>
   three are one to a line in that order. After a lost key, restore into a new
   database, before the Worker serves from it. A vault keeping other keys is
   refused unless `--replace` is given, because its salt is replaced and the
-  sentinels made under it stop working.
+  sentinels made under it stop working. One space's export from yaks.app has no
+  salt, so it is added to what the vault keeps. The `yak` space's export also
+  holds the Worker's own secrets, which are named and not restored: read them
+  with the `age` command and set each on the Worker, except `VAULT_KEY` when the
+  vault has a new one.
 
 ## License
 
