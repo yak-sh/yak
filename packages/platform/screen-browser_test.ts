@@ -32,6 +32,7 @@ let view = (url = here) => {
   )
   Object.defineProperty(document, 'URL', { value: url })
   Object.defineProperty(document, 'baseURI', { value: here })
+  Object.defineProperty(document, 'location', { value: new URL(url) })
   return document as unknown as Document
 }
 

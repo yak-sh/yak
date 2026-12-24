@@ -8,8 +8,13 @@ let jpeg = new Blob([new Uint8Array([255, 216, 255, 218, 255, 217])], {
   type: 'image/jpeg',
 })
 let page = {
-  baseURI: 'https://example.org/list/items',
-  location: { pathname: '/list/~secret/items', search: '?code=private' },
+  // Its files are its own host's, whatever origin its `<base>` names.
+  baseURI: 'https://elsewhere.example/',
+  location: {
+    href: 'https://example.org/list/~secret/items?code=private',
+    pathname: '/list/~secret/items',
+    search: '?code=private',
+  },
   defaultView: { [Symbol.for('yaks.report-context')]: () => crumbs },
 } as unknown as Document
 

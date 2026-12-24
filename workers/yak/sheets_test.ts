@@ -373,6 +373,27 @@ test('sheets: what is content-named is marked immutable and readable from a spac
   assertStringIncludes(rules, 'Access-Control-Allow-Origin: *')
 })
 
+test("sheets: what the home app's pages load under CORS is readable from its own address, by one rule each", () => {
+  let rules = Deno.readTextFileSync(new URL('_headers', PUBLIC))
+    .split('\n').filter((line) => line.startsWith('/'))
+    .map((rule) =>
+      new RegExp(
+        `^${rule.split('*').map((s) => RegExp.escape(s)).join('.*')}$`,
+      )
+    )
+  for (
+    let path of [
+      '/away.js',
+      '/_home.js',
+      '/nunito-latin.woff2',
+      '/mascot/idle-doze-128.webp',
+      '/home-mascot/wave.webp',
+      '/_yak/away.0123456789.js',
+      '/_yak/nunito-latin.0123456789.woff2',
+    ]
+  ) assertEquals([path, rules.filter((r) => r.test(path)).length], [path, 1])
+})
+
 test('previous release modules answer at their original URLs', async () => {
   let env!: Env
   let k = await fresh({}, (bound) => env = bound)

@@ -220,6 +220,34 @@ test("an app at a domain's root names its report door at that domain", () => {
   )
 })
 
+// The same app at its space's address, its page based at yaks.app
+// (site/mod.ts `based`).
+let based = await site({
+  'wrangler.jsonc': await Deno.readTextFile(
+    new URL('../../apps/home/wrangler.jsonc', import.meta.url),
+  ),
+  'index.html': html('<h1>based</h1>').replace(
+    '<head>',
+    '<head><base href="https://yaks.app/">',
+  ),
+})
+let alias = await (await edged(
+  new Request('https://yak.yaks.app/home/'),
+  based.env,
+)).text()
+
+test("a page based at another origin names its install files at the app's own", () => {
+  assertStringIncludes(alias, '<h1>based</h1>')
+  assertStringIncludes(
+    alias,
+    'href="https://yak.yaks.app/home/_web/install/manifest.webmanifest"',
+  )
+  assertStringIncludes(
+    alias,
+    'href="https://yak.yaks.app/home/_web/install/favicon.png?v=',
+  )
+})
+
 // A visit to the apex as the gateway forwards it, by whoever `cookie` signs in.
 let visit = async (path: string, cookie?: string) => {
   let got = await forward(

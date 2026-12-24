@@ -1,3 +1,17 @@
 /_yak/*
   Cache-Control: public, max-age=31536000, immutable
   Access-Control-Allow-Origin: *
+
+# What the home app's pages load under CORS (modules, fonts, the yak's fetched
+# pictures) from yaks.app when they are read at the app's own address. No path
+# may match two rules: the header would be sent twice, which browsers refuse.
+/away.js
+  Access-Control-Allow-Origin: *
+/_home.js
+  Access-Control-Allow-Origin: *
+/nunito-*
+  Access-Control-Allow-Origin: *
+/mascot/*
+  Access-Control-Allow-Origin: *
+/home-mascot/*
+  Access-Control-Allow-Origin: *

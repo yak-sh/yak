@@ -48,7 +48,7 @@
         // files at its root, a hosted app under its mounted editor.
         let files = new URL(
           at && api === at ? at + '_web/assets/' : '/',
-          document.baseURI,
+          location.href,
         )
         let css = look.css.replaceAll(
           'url("_ui/',

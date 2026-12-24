@@ -95,7 +95,7 @@ export let operatorCorner = (
   }
   let launch = () => {
     channel.ready = false
-    frame.src = api + 'api' + PANEL_START
+    frame.src = new URL(api + 'api' + PANEL_START, win.location.href).href
   }
   let waiting = (on: boolean) => {
     if (unread) unread.hidden = !on

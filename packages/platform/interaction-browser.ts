@@ -67,8 +67,10 @@ let openSettle = (win: Browser): Settle | undefined =>
 
 let view = typeof document == 'undefined' ? null : document.defaultView
 if (view && view.top == view) {
-  let endpoint = document.querySelector('[data-yak-interaction]')
+  let door = document.querySelector('[data-yak-interaction]')
     ?.getAttribute('data-yak-interaction')
+  // The page's own door, whatever origin its `<base>` names.
+  let endpoint = door && new URL(door, location.href).href
   let test = () =>
     navigator.webdriver ||
     new URLSearchParams(location.search).get('utm_source') == CHECK

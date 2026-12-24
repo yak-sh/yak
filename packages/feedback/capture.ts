@@ -51,7 +51,7 @@ export let camera = (
   let painter = async () => {
     try {
       let path = (api ? api + 'api/' : '/') + '_operator-page-image.js'
-      painting ??= load(new URL(path, doc.baseURI).href)
+      painting ??= load(new URL(path, doc.location.href).href)
       return await painting
     } catch (error) {
       painting = undefined

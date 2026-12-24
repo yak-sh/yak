@@ -263,6 +263,32 @@ test('the yak alone saves the choice, in the order it was made', async () => {
   }
 })
 
+test('the choice is saved at the page’s own host, whatever its base names', async () => {
+  let was = { fetch: globalThis.fetch, location: globalThis.location }
+  let asked: string[] = []
+  Object.defineProperty(globalThis, 'location', {
+    configurable: true,
+    value: new URL('https://ada.yaks.app/home/games'),
+  })
+  globalThis.fetch = (to) => {
+    asked.push(String(to))
+    return Promise.resolve(Response.json({ tucked: true, at: 2 }))
+  }
+  let { bound, press } = page({ tucked: false })
+  try {
+    press('.Sidecar_Yak')
+    await settled()
+    equal(asked, ['https://ada.yaks.app/fold'])
+  } finally {
+    bound.stop()
+    globalThis.fetch = was.fetch
+    Object.defineProperty(globalThis, 'location', {
+      configurable: true,
+      value: was.location,
+    })
+  }
+})
+
 test('a sidecar mounts folded and a kept picture hides stale open tabs', () => {
   let { document } = parseHTML(`<html><body>
     <template id=hosted><div class=Sidecar><div class=Sidecar_Bar>

@@ -865,8 +865,9 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
       at: Math.floor(perf.timeOrigin + perf.now()),
       points: [savePoint(ms, server)],
     })
-    if (!opts.fetch && win.navigator.sendBeacon?.(opts.report, body)) return
-    void send(opts.report, { method: 'POST', body, keepalive: true })
+    let to = new URL(opts.report, win.location.href).href
+    if (!opts.fetch && win.navigator.sendBeacon?.(to, body)) return
+    void send(to, { method: 'POST', body, keepalive: true })
       .catch(() => {/* a time can be lost with the page */})
   }
   // Saves and Undo go one after another, each after the one before answered.

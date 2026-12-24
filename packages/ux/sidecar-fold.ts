@@ -111,8 +111,10 @@ export type BoundFold = {
   stop: () => void
 }
 
+// Against the page's address, as the read above is: a page may name another
+// origin as its `<base>`.
 let post: SaveFold = async (path, person, tucked) => {
-  let answer = await fetch(path, {
+  let answer = await fetch(new URL(path, location.href), {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ person, tucked }),

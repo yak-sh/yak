@@ -7,7 +7,9 @@
 // once it is shown. Nothing else is sent.
 // A block, so its names stay out of the page's other classic scripts.
 {
-  let to = document.currentScript?.dataset.yakSeen
+  let door = document.currentScript?.dataset.yakSeen
+  // The app's own door, whatever origin the page's `<base>` names.
+  let to = door && new URL(door, location.href).href
   let send = () => {
     let body = JSON.stringify({
       path: location.pathname,

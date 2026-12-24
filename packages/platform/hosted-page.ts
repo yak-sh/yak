@@ -354,7 +354,12 @@ export let weavePage = async (
     app,
     !local(app),
     undefined,
-    hostedVersion == null ? undefined : { at: bare, version: hostedVersion },
+    hostedVersion == null ? undefined : {
+      // A page's own `<base>` may name another origin, where the app's
+      // install files are not.
+      at: hasBase(original) ? new URL(bare, address).href : bare,
+      version: hostedVersion,
+    },
   )
   let html = new Response(based(base, tags ? intoHead(own, tags) : own))
   let page = copyPage(

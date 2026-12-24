@@ -380,8 +380,10 @@ export let openProgram: string = `(endpoint, source) => {
         open.gateway = Math.max(...timed.map((t) => t.duration))
       }
       let body = JSON.stringify({ id, at, points: [], open })
-      if (!navigator.sendBeacon?.(endpoint, body)) {
-        void fetch(endpoint, { method: 'POST', body, keepalive: true }).catch(() => {})
+      // The page's own door, whatever origin its <base> names.
+      let to = new URL(endpoint, location.href).href
+      if (!navigator.sendBeacon?.(to, body)) {
+        void fetch(to, { method: 'POST', body, keepalive: true }).catch(() => {})
       }
     }
     // From its first paint, the page's layout until it holds still: its
