@@ -96,3 +96,9 @@ test('a missing detached program is refused as it starts', async () => {
   await throws(() => child.started, 'ENOENT')
   await throws(() => child.status, 'ENOENT')
 })
+
+test('a missing detached program named by its path is refused as it starts', async () => {
+  let child = command('/nonexistent/program', { detached: true }).spawn()
+  await throws(() => child.started, 'ENOENT')
+  await throws(() => child.status, 'ENOENT')
+})

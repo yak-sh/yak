@@ -519,6 +519,9 @@ let start = async (opts: Options, req: Request) => {
     stdin: 'piped',
     stdout: 'piped',
     stderr: 'piped',
+    // Its own process group: a signal to the host's group leaves the step in
+    // flight to the host, which drains.
+    detached: true,
     clearEnv: opts.subscriptionOnly,
     env: {
       ...opts.subscriptionOnly
@@ -558,6 +561,7 @@ let end = async (proc: Proc) => {
   await trashIfNotEmpty(proc.cwd)
 }
 
+// Whole lines only: one the process's end cut short is no frame.
 let lines = (stream: ReadableStream<Uint8Array<ArrayBuffer>>) => {
   let buffer = ''
   return stream.pipeThrough(new TextDecoderStream()).pipeThrough(
@@ -567,9 +571,6 @@ let lines = (stream: ReadableStream<Uint8Array<ArrayBuffer>>) => {
         let lines = buffer.split('\n')
         buffer = lines.pop()!
         for (let line of lines) if (line.trim()) controller.enqueue(line)
-      },
-      flush(controller) {
-        if (buffer.trim()) controller.enqueue(buffer)
       },
     }),
   )
@@ -652,7 +653,9 @@ export let claude = (opts: Options = {}): Model & AsyncDisposable => {
         .text().then((s) => s.slice(-8192))
       stderr.catch(() => {})
       let writer = child.stdin.getWriter()
-      let send = (line: string) => writer.write(new TextEncoder().encode(line))
+      // A process that ended takes no more input; the end of its stdout says so.
+      let send = (line: string) =>
+        writer.write(new TextEncoder().encode(line)).catch(() => {})
       await send(opening(req, webbed(opts, req)) + input(req))
       spare(req)
       let reader = lines(watchedBody(child.stdout, 0, undefined, signal))
@@ -709,9 +712,14 @@ export let claude = (opts: Options = {}): Model & AsyncDisposable => {
       dog.kick()
       signal?.throwIfAborted()
       if (!reply || (!terminal && !reply.items.some((i) => i.kind == 'call'))) {
+        // The CLI was ended from outside or crashed; the model refused
+        // nothing, so the step may be asked again.
+        let { code, signal: by } = await child.status
         throw new ModelError(
           'claude_exit',
-          await stderr || 'Claude ended without a completed turn',
+          await stderr ||
+            `Claude ended without a completed turn (${by ?? `exit ${code}`})`,
+          {},
         )
       }
       return Object.assign(reply, {

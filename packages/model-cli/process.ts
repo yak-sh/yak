@@ -38,6 +38,9 @@ export let run: Run = async (call) => {
       stdin: call.stdin == null ? 'null' : 'piped',
       stdout: 'piped',
       stderr: 'piped',
+      // Its own process group: a signal to the host's group leaves the turn in
+      // flight to the host, which drains.
+      detached: true,
     }).spawn()
     let stop = () => child.kill('SIGKILL')
     call.signal?.addEventListener('abort', stop, { once: true })

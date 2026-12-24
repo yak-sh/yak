@@ -192,6 +192,11 @@ never reaches another's reply. A waiting process doesn't hold its host open
 190 MB while it waits, one for each model and effort asked for. The model is
 `AsyncDisposable`, which ends the waiting ones.
 
+Each process leads its own process group, so a signal to the host's group (a
+stopped command that started the host) doesn't end a step the host is draining.
+One that ends without completing its turn, killed or crashed, is a retryable
+`claude_exit` naming the signal or exit code.
+
 The CLI pipes use the same idle watchdog as HTTP model streams. A gap in
 progress ends the child process and reports a retryable `stalled` model error.
 The default is five minutes, and `provider{stall_timeout}` sets the provider's

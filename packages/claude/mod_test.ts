@@ -247,6 +247,28 @@ test('a step is answered by a process started before it, which saw only that ste
   assertEquals(second.prompt.endsWith('be brief'), true)
 })
 
+test('a CLI ended by a signal partway through its turn is asked again', async () => {
+  await using cli = await faked()
+  await using model = cli.model
+  let error = await assertRejects(
+    () => model(asking('please die')),
+    ModelError,
+    'SIGTERM',
+  )
+  assertEquals([error.code, error.retry], ['claude_exit', {}])
+})
+
+test("a signal to the host's process group does not reach the CLI", async () => {
+  await using cli = await faked()
+  await using model = cli.model
+  let { pid } = seen(await model(asking('first')))
+  let held = (await cli.until(2)).find((p) => p != pid)!
+  let { stdout } = await new Deno.Command('ps', {
+    args: ['-o', 'pgid=', '-p', String(held)],
+  }).output()
+  assertEquals(Number(new TextDecoder().decode(stdout)), held)
+})
+
 test("a step signs in with its request's account, the CLI's own one without the variable", async () => {
   await using cli = await faked()
   await using model = cli.model

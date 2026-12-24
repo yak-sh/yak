@@ -6,7 +6,7 @@ import {
 } from 'node:child_process'
 import { statSync } from 'node:fs'
 import process from 'node:process'
-import { delimiter, join } from 'node:path'
+import { delimiter, join, resolve } from 'node:path'
 import { Readable, Writable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 import { type Signal, signalCode } from './system.ts'
@@ -193,7 +193,10 @@ let launch = (
   ) return [file, args, given]
   let dirs = (given.env ?? process.env).PATH
   let setsid = found('setsid', dirs)
-  let runs = file.includes('/') || found(file, dirs) != null
+  let runs = file.includes('/')
+    ? statSync(resolve(given.cwd ?? '.', file), { throwIfNoEntry: false })
+      ?.isFile()
+    : found(file, dirs) != null
   if (!setsid || !runs) return [file, args, given]
   return [setsid, ['-w', '--', file, ...args], { ...given, detached: false }]
 }

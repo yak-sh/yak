@@ -3,7 +3,8 @@
 // tools over the control channel when a step opens, and answers each user
 // message with one text block: what this process has seen, as JSON. A message
 // saying `please call` is answered with a call of its first tool, which it then
-// dispatches and waits on, as the CLI does.
+// dispatches and waits on, as the CLI does. At `please die` it is ended by a
+// signal partway through writing a frame.
 
 let log = Deno.args[0]
 await Deno.writeTextFile(log, `boot ${Deno.pid}\n`, { append: true })
@@ -52,6 +53,11 @@ let answer = (text: string) => {
     type: 'stream_event',
     event: { type: 'message_start', message },
   })
+  if (text.includes('please die')) {
+    Deno.stdout.writeSync(encoder.encode('{"type":"assis'))
+    Deno.kill(Deno.pid, 'SIGTERM')
+    return
+  }
   if (text.includes('please call')) {
     let call = {
       type: 'tool_use',
