@@ -737,6 +737,17 @@ path an owner has not opened is answered 403. Any `service_id` in the config is
 ignored: the machine is always the space's. A space with no tunnel, and an app
 installed from another space, are refused it.
 
+That machine can also call outside services through the space's connections
+without holding a key. A signed-in owner posts a form to
+`https://yaks.app/api/machine` with `space=<slug>` and `do=link`, which answers
+a token once, then `do=give` with `connection=<id>` for each connection the
+machine may use. The machine sends the token as `x-yak-link`: `GET /api/machine`
+answers a sentinel for each connection by name, and a request to
+`/api/machine/fetch?url=<address>` goes on to that address with the key in the
+sentinel's place, under the same rules as `./api/fetch`. A redirect's address
+comes back as `x-yak-location`. `do=take` with a `connection` withdraws it, and
+`do=unlink`, or disconnecting the tunnel, stops the machine at its next request.
+
 `ai` gives the worker the AI models the space may spend on:
 `"ai": { "binding": "AI" }` gives the worker `env.AI`, and
 `await env.AI.run(model, input)` calls a model and returns its output, as

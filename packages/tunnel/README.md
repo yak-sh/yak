@@ -415,6 +415,12 @@ permanent purge. All three are written by the server, never by a client
 (`stamped`, `wire: false`). A hosting platform keeps one on each space that has
 a tunnel, and puts that space's gateway in front of its service.
 
+`machine_link{space, tunnel, key}` lets the machine at the end of a space's
+tunnel call out through the connections that entity `uses` (@yaks/connections).
+It stands only while `tunnel` is the space's tunnel, and `key` names the one
+token that works. Deleting it stops the machine. The door that takes the token
+is the platform's (@yaks/platform/machine-link on yaks.app).
+
 ## Limits
 
 - An account holds at most 1,000 VPC Services.

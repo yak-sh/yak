@@ -160,6 +160,23 @@ does not follow redirects, so a redirect comes back to the caller, whose next
 request is checked again. The body is sent whole, byte for byte, apart from the
 swap.
 
+## A linked machine
+
+A machine linked to a space calls out for itself, with no app between:
+`forward(host, {machine}, request)`, where `machine` is the entity that is its
+link. The host checks that the link still stands before each call. The
+connections the machine is given are those its link `uses`, and every rule above
+holds. Three things differ from an app's call:
+
+- A request carrying no sentinel is refused, so the door is no open proxy.
+- Each request sent leaves a row, `sent{link, connection, method, url, status}`,
+  written through the host's `defer`. `url` has no query, and `status` is absent
+  where the service never answered. A call asked again after a refresh is two
+  rows. A refused call sends nothing and leaves none.
+- A credential the service echoes, in a header or the body, comes back as its
+  sentinel. It is found as it was sent: one the service re-encodes, in base64
+  for instance, is not.
+
 ## Counting calls
 
 Every call that goes out with a credential is counted on the `uses` link it went

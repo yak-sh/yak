@@ -69,6 +69,7 @@ import { ceilings } from './plans.ts'
 import { background, caught } from '@yaks/workerd/defects'
 import { reached } from '@yaks/workerd/hops'
 import { vaulted, vaultOf } from './vault.ts'
+import { MACHINE_LINK } from './machine-link.ts'
 import { drawn } from './theirs.ts'
 import { type Who } from './caller.ts'
 import type { Directory } from './directory.ts'
@@ -522,8 +523,15 @@ export let connectionRows = <E extends RowsEnv>(
           .filter((app) => !named.has(app)),
       ),
     ]
+    // A link out of the space's linked machine is no app's.
+    let machines = new Set<string>()
     if (away.length) {
-      for (let b of await read(line`.entity.eid=${away}&.app&?doc`)) {
+      let [apps, boxes] = await Promise.all([
+        read(line`.entity.eid=${away}&.app&?doc`),
+        read(line`.entity.eid=${away}&.${MACHINE_LINK}`),
+      ])
+      for (let b of boxes) machines.add(b.entity.eid)
+      for (let b of apps) {
         named.set(
           b.entity.eid,
           String(comp(b, 'doc').title || comp(b, 'app').slug),
@@ -566,7 +574,10 @@ export let connectionRows = <E extends RowsEnv>(
         let instructions = await instructionsOf(env, i)
         let face = await faceOf(String(c.integration), i, instructions)
         let failed = !b[PROVISIONAL] && (b.failed || b.exception)
-        let to = links.filter((l) => comp(l, 'edge').to == b.entity.eid)
+        let using = links.filter((l) => comp(l, 'edge').to == b.entity.eid)
+        let to = using.filter((l) =>
+          !machines.has(String(comp(l, 'edge').from))
+        )
         return {
           eid: b.entity.eid,
           integration: String(c.integration),
@@ -589,6 +600,7 @@ export let connectionRows = <E extends RowsEnv>(
           access: accessOf(i, strs(c.scopes)),
           lacking: i && holds(b) ? lacking(i, strs(c.scopes)) : [],
           apps: to.map((link) => usingOf(link, i)),
+          ...to.length < using.length ? { machine: true } : {},
           binding: bindingOf(String(c.integration)),
           available: (c.owner == here.eid ? available : [])
             .filter((app) => !to.some((l) => comp(l, 'edge').from == app.app)),

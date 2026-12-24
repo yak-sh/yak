@@ -34,6 +34,7 @@ import {
   forward,
   granted,
   type Host,
+  type Machine,
   Refused,
   sentinelsIn,
   usable,
@@ -89,6 +90,7 @@ export type Outbound<E extends ConnectionEnv> = {
   egressOf: (env: E, app: string) => Host
   outbound: (req: Request, env: E, caller: Caller) => Promise<Response>
   scriptOutbound: (req: Request, env: E, caller?: Caller) => Promise<Response>
+  fromMachine: (req: Request, env: E, link: string) => Promise<Response>
   fromApp: (
     req: Request,
     env: E,
@@ -101,7 +103,7 @@ export type Outbound<E extends ConnectionEnv> = {
 
 // What a page's request says about the page and the platform, none of which
 // the outside service is owed.
-let OURS =
+export let OURS: RegExp =
   /^(cookie|host|origin|referer|content-length|connection|x-real-ip|true-client-ip|(x-yak|cf|x-forwarded|sec)-)/i
 
 let callerOf = ({ app, who }: Pick<Asked<unknown>, 'app' | 'who'>): Caller => ({
@@ -162,21 +164,22 @@ export let outbounds = <E extends ConnectionEnv>(
   // answer.
   let sent = async (
     env: E,
-    caller: Caller | undefined,
+    caller: Caller | Machine | undefined,
     req: Request,
   ) => {
+    let from = caller && ('machine' in caller ? caller.machine : caller.app)
     let send: typeof fetch = (r, init) =>
       fetch(r, init).catch((e) => {
         throw new Wire(e)
       })
     try {
-      return await (caller
-        ? forward({ ...egressOf(env, caller.app), fetch: send }, caller, req)
+      return await (caller && from
+        ? forward({ ...egressOf(env, from), fetch: send }, caller, req)
         : granted([], req, send))
     } catch (e) {
-      if (e instanceof Capped && caller) {
-        let said = await whose(env, e, caller.app).catch((err) => {
-          caught(err, { request: 'outbound cap', app: caller.app })
+      if (e instanceof Capped && from) {
+        let said = await whose(env, e, from).catch((err) => {
+          caught(err, { request: 'outbound cap', app: from })
           return ''
         })
         return new Response(
@@ -192,7 +195,7 @@ export let outbounds = <E extends ConnectionEnv>(
       if (e instanceof Wire) throw e.was
       caught(e, {
         request: `outbound ${new URL(req.url).host}`,
-        app: caller?.app,
+        app: from,
       })
       return new Response('yaks.app could not send this call', { status: 502 })
     }
@@ -205,6 +208,11 @@ export let outbounds = <E extends ConnectionEnv>(
     env: E,
     caller: Caller,
   ): Promise<Response> => sent(env, caller, req)
+
+  /** A machine linked to a space calling out, by its link, which the door
+   * (./machine-link.ts) has checked still stands. */
+  let fromMachine = (req: Request, env: E, link: string): Promise<Response> =>
+    sent(env, { machine: link }, req)
 
   /** Outbound HTTP for a script. Bound the body before egress scans it for
    * sentinels. With no app, egress admits public requests and lends no keys. */
@@ -311,5 +319,13 @@ export let outbounds = <E extends ConnectionEnv>(
     return new Response(res.body, { status: res.status, headers: back })
   }
 
-  return { egressOf, outbound, scriptOutbound, fromApp, envDoor, fetchDoor }
+  return {
+    egressOf,
+    outbound,
+    scriptOutbound,
+    fromMachine,
+    fromApp,
+    envDoor,
+    fetchDoor,
+  }
 }

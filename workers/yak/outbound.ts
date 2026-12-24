@@ -10,6 +10,7 @@ export let {
   egressOf,
   outbound,
   scriptOutbound,
+  fromMachine,
   fromApp,
   envDoor,
   fetchDoor,

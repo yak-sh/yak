@@ -30,8 +30,14 @@
 // its Connections card reads as Connected or Not Connected.
 //
 // A request carrying no sentinel goes out as it came.
+//
+// A machine linked to a space calls out for itself, with no app between
+// (`Machine`). Its link is what uses the connections it is given, by the same
+// `uses` links, and every rule above holds. It is not trusted to say what it
+// did, so each request sent for it is a `sent` row, and a credential the
+// service echoes comes back to it as its sentinel (./scrub.ts).
 
-import type { Bundle, Comp, Eid } from '@yaks/graph'
+import { type Bundle, type Comp, type Eid, mint } from '@yaks/graph'
 import { callsOut, type Level } from '@yaks/member'
 import { sentinels, swap, swapBytes } from '@yaks/secrets'
 import {
@@ -40,6 +46,7 @@ import {
   CONNECTION,
   credential,
   type Ctx,
+  fieldsOf,
   heard,
   keyed,
   known,
@@ -59,11 +66,21 @@ import {
   withheldFor,
 } from '@yaks/connections'
 import { calling, capOf, monthOf, spent } from './calls.ts'
+import { scrubbed } from './scrub.ts'
 
 /** Who is calling out: the app, what the host vouches the caller holds on it
  * (@yaks/member) or `null` for nothing, and the person the host vouches they
  * are, or `null` for nobody signed in. */
 export type Caller = { app: Eid; level: Level | null; person: Eid | null }
+
+/** A machine calling out for itself: the entity that is its link to a space,
+ * which the host has checked still stands. The connections it is given are
+ * those the link `uses`. */
+export type Machine = { machine: Eid }
+
+/** The row each request sent for a machine leaves: `sent{link, connection,
+ * method, url, status}`. */
+export let SENT = 'sent'
 
 /** A host-authorized credential, lent for one outbound call. Keep it only
  * while sending; persisted requests carry its sentinel, never its value. */
@@ -160,7 +177,14 @@ export let sentinelsIn = (
 
 // One connection a request's sentinel stands for, checked, with the value that
 // goes in its place and the link the app uses it through.
-type Hit = Grant & { eid: Eid; oauth: boolean; link: Eid; connection: Bundle }
+// `shown` is a field that is no secret, such as a bucket's region.
+type Hit = Grant & {
+  eid: Eid
+  oauth: boolean
+  link: Eid
+  connection: Bundle
+  shown: boolean
+}
 
 let destination = (hosts: readonly string[], url: URL, name: string) => {
   if (url.username || url.password) {
@@ -237,6 +261,7 @@ let admitted = async (
     withheld,
     calls,
     oauth: !keyed(i!),
+    open: fieldsOf(i!).filter((f) => f.shown).map((f) => f.name),
     link: r.link.entity.eid,
   }
 }
@@ -259,11 +284,18 @@ let check = async (
       )
     }
     let eid = r.connection.entity.eid
-    let { name, ...hit } = await admitted(c, caller, r, month, req)
+    let { name, open, ...hit } = await admitted(c, caller, r, month, req)
     let field = Object.keys(r.sentinels).find((f) => r.sentinels[f] == sentinel)
     let value = await credential(c, eid, field)
     if (!value) throw new Refused(`${name} holds no credential`)
-    return { eid, sentinel, value, ...hit, connection: r.connection }
+    return {
+      eid,
+      sentinel,
+      value,
+      ...hit,
+      connection: r.connection,
+      shown: open.includes(field!),
+    }
   }))
 }
 
@@ -391,20 +423,66 @@ export let granted = async (
   return sent(hits)
 }
 
+// The requests sent for a machine: `send` wrapped to keep each one's status,
+// none where the service never answered, and the rows that record them. The
+// address is the one the machine wrote, sentinels and all, without its query.
+let logging = (link: Eid, req: Request, send: typeof fetch) => {
+  let statuses: (number | null)[] = []
+  let url = new URL(req.url)
+  return {
+    send: (async (input, init) => {
+      let n = statuses.push(null) - 1
+      let res = await send(input, init)
+      statuses[n] = res.status
+      return res
+    }) as typeof fetch,
+    rows: (hits: readonly Hit[]): Bundle[] =>
+      statuses.flatMap((status) =>
+        [...new Set(hits.map((h) => h.eid))].map((connection) => ({
+          entity: { eid: mint() },
+          [SENT]: {
+            link,
+            connection,
+            method: req.method,
+            url: url.origin + url.pathname,
+            ...status == null ? {} : { status },
+          },
+        }))
+      ),
+  }
+}
+
 /** Send a request for a caller, with the credential each of its sentinels
  * stands for in its place. A service that refuses an access token (401) is
  * asked once more with a refreshed one. Once answered, the call is counted
  * on each link it went out through, once, however many times it was asked. */
 export let forward = async (
   c: Host,
+  caller: Caller | Machine,
+  req: Request,
+): Promise<Response> =>
+  'machine' in caller
+    ? await forMachine(c, caller.machine, req)
+    : (await carried(c, caller, req, c.fetch ?? fetch)).res
+
+let carried = async (
+  c: Host,
   caller: Caller,
   req: Request,
-): Promise<Response> => {
-  let { found, sent } = await prepare(req, c.fetch ?? fetch)
+  send: typeof fetch,
+  needed = false,
+  heldTo: (hits: readonly Hit[]) => void = () => {},
+): Promise<{ res: Response; hits: Hit[] }> => {
+  let { found, sent } = await prepare(req, send)
+  if (needed && !found.length) {
+    throw new Refused("a machine's call carries a connection's sentinel")
+  }
   let month = now(c)
   let hits = found.length ? await check(c, caller, found, month, req) : []
+  heldTo(hits)
   let res = await sent(hits)
   count(c, hits, month)
+  let all = hits
   if (res.status == 401 && hits.some((h) => h.oauth)) {
     let again = await Promise.all(
       hits.map(async (h) =>
@@ -416,10 +494,40 @@ export let forward = async (
     if (again.some((h, n) => h.value != hits[n].value)) {
       await res.body?.cancel()
       res = await sent(again)
+      all = [...hits, ...again]
     }
   }
   hear(c, hits, res)
-  return res
+  return { res, hits: all }
+}
+
+// A machine's own call: every connection its link uses is its to send through,
+// each request is recorded, a failed one too, and the answer is scrubbed.
+let forMachine = async (c: Host, link: Eid, req: Request) => {
+  // The runtime decodes only the encodings it asked for itself, and an answer
+  // it cannot read cannot be scrubbed.
+  let headers = new Headers(req.headers)
+  headers.delete('accept-encoding')
+  let out = new Request(req, { headers })
+  let log = logging(link, req, c.fetch ?? fetch)
+  let through: readonly Hit[] = []
+  try {
+    let { res, hits } = await carried(
+      c,
+      { app: link, level: 'editor', person: null },
+      out,
+      log.send,
+      true,
+      (hits) => through = hits,
+    )
+    return scrubbed(
+      res,
+      new Map(hits.filter((h) => !h.shown).map((h) => [h.value, h.sentinel])),
+    )
+  } finally {
+    let rows = log.rows(through)
+    if (rows.length) c.defer(async () => await c.graph.apply(rows))
+  }
 }
 
 // What the service said of each credential the call carried, marked on its

@@ -385,6 +385,12 @@ grants one the space already has. What app builders read is the guide's
   `call`, and a built-in integration's tools run beside it, each call admitted
   and counted on the app's link by @yaks/egress `admit`, the same rules as
   `./api/fetch`.
+- A machine linked to a space calls out the same way with no app between, at
+  `/api/machine/fetch?url=…` (@yaks/platform/machine-link), its link's token in
+  `x-yak-link`. The space's owner links it (`do=link` answers the token once)
+  and gives it each connection (`do=give`). Each request sent is a
+  `sent{link, connection, method, url, status}` row in the directory. Deleting
+  the link, or disconnecting the tunnel, stops it at its next request.
 - `direct: true` hands the worker the key itself, for a key it must sign with
   (a request signature, SigV4). Only a pasted key shared by everyone
   may be direct.

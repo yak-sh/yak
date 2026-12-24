@@ -35,6 +35,7 @@ import {
   granted,
   grants,
   type Host,
+  type Machine,
   monthOf,
   Refused,
   spent,
@@ -52,6 +53,7 @@ let here: VocabDoc = {
     space: { component: true, type: 'object', properties: {} },
     app: { component: true, type: 'object', properties: {} },
     person: { component: true, type: 'object', properties: {} },
+    machine_link: { component: true, type: 'object', properties: {} },
   },
 }
 
@@ -733,3 +735,72 @@ test('a sentinel sends its key nowhere a graph write points it later', async () 
   await assertRejects(() => to('https://api.texts.example/'), Refused)
   assertEquals(seen.length, 1)
 })
+
+// ── A machine linked to a space ─────────────────────────────────────────────
+
+let box: Machine = { machine: 'box' }
+await g.apply([
+  { entity: { eid: 'box' }, machine_link: {} },
+  { ...link('box', USES, texts), [USES]: { binding: 'TEXTS' } },
+])
+let rows = async () => {
+  for (let work of deferred.splice(0)) await work()
+  let all = (await g.read('.sent&*')).map((b) => b.sent as Comp)
+  await g.apply(
+    (await g.read('.sent')).map((b) => ({ entity: b.entity, tombstone: {} })),
+    { trusted: true },
+  )
+  return all
+}
+
+test('a machine sends through a connection its link uses, and the send is a row', async () => {
+  answering([200, { echoed: 'sk-live' }])
+  let res = await forward(
+    c,
+    box,
+    new Request(`https://api.texts.example/send?key=${KEY}`, {
+      method: 'POST',
+      body: 'hi',
+    }),
+  )
+  assertEquals(seen[0].url, 'https://api.texts.example/send?key=sk-live')
+  assertEquals(await res.json(), { echoed: KEY })
+  assertEquals(await rows(), [{
+    link: 'box',
+    connection: texts,
+    method: 'POST',
+    url: 'https://api.texts.example/send',
+    status: 200,
+  }])
+})
+
+test('a machine’s send that no service answered is a row with no status', async () => {
+  answering()
+  let down = () => Promise.reject(new Error('down'))
+  await assertRejects(
+    () =>
+      forward(
+        { ...c, fetch: down },
+        box,
+        new Request(`https://api.texts.example/?k=${KEY}`),
+      ),
+    Error,
+    'down',
+  )
+  let [row] = await rows()
+  assertEquals([row.connection, row.status ?? null], [texts, null])
+})
+
+let barredBox: [string, string][] = [
+  ['a connection its link does not use', `https://api.example/?k=${GRANT}`],
+  ['a host not named', `https://evil.example/?k=${KEY}`],
+  ['plain http', `http://api.texts.example/?k=${KEY}`],
+  ['no sentinel at all', 'https://api.texts.example/'],
+]
+for (let [why, url] of barredBox) {
+  test(`a machine is refused ${why}, and nothing is sent or recorded`, async () => {
+    answering()
+    await assertRejects(() => forward(c, box, new Request(url)), Refused)
+    assertEquals([seen, await rows()], [[], []])
+  })
+}

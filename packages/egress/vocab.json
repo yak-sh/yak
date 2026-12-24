@@ -1,7 +1,8 @@
 {
   "$id": "urn:uuid:69a48a69-13b9-4364-b23b-efc091dd79b6",
   "$vocabulary": {
-    "https://yak.sh/vocab/core": true
+    "https://yak.sh/vocab/core": true,
+    "https://yak.sh/vocab/fence": true
   },
   "title": "egress",
   "$defs": {
@@ -45,6 +46,52 @@
           "type": "string",
           "stamped": true,
           "description": "the UTC month the call went out in, as YYYY-MM"
+        }
+      }
+    },
+    "sent": {
+      "$id": "urn:uuid:8b9206ae-22b9-4625-81bb-07b0df0457b2",
+      "component": true,
+      "journal": false,
+      "fence": "none",
+      "wire": false,
+      "embed": false,
+      "type": "object",
+      "description": "one request that went out with a connection's credential for a machine linked to a space. Only the egress writes it",
+      "properties": {
+        "link": {
+          "$id": "urn:uuid:ec653f37-3feb-48ab-b9f0-2e383d0fe365",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "stamped": true,
+          "description": "the machine's link it was sent for"
+        },
+        "connection": {
+          "$id": "urn:uuid:7a0808e9-a2b1-44e5-9019-41226f64d9b5",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "stamped": true,
+          "description": "the connection whose credential it carried"
+        },
+        "method": {
+          "$id": "urn:uuid:7ca395e5-2215-4e09-af9f-ee34f55756e6",
+          "type": "string",
+          "stamped": true,
+          "description": "the request's HTTP method"
+        },
+        "url": {
+          "$id": "urn:uuid:69b49362-3ad9-48e7-ad1c-e2147b39e26a",
+          "type": "string",
+          "stamped": true,
+          "description": "the address it went to, without its query"
+        },
+        "status": {
+          "$id": "urn:uuid:df177578-0386-4853-bb4d-f9ea451039b4",
+          "type": "number",
+          "stamped": true,
+          "description": "the HTTP status the service answered; none when it never answered"
         }
       }
     }

@@ -10,7 +10,8 @@
  * request goes to a host its integration names. A service that refuses an
  * access token is asked once more with a refreshed one. Each call is counted
  * on the app's `uses` link by the month ({@link counting}), and a link with a
- * `cap` refuses calls past it ({@link Capped}).
+ * `cap` refuses calls past it ({@link Capped}). A {@link Machine} linked to a
+ * space sends the same way, and each request sent for it is a `sent` row.
  *
  * ```ts
  * import { forward } from '@yaks/egress'
@@ -31,7 +32,9 @@ export {
   granted,
   grants,
   type Host,
+  type Machine,
   Refused,
+  SENT,
   sentinelsIn,
   usable,
 } from './egress.ts'

@@ -57,6 +57,40 @@
           "description": "when the tunnel was put in the trash"
         }
       }
+    },
+    "machine_link": {
+      "$id": "urn:uuid:b6bdb9a0-2721-47d5-8b05-fd86875ce527",
+      "component": true,
+      "journal": false,
+      "wire": false,
+      "type": "object",
+      "identity": [
+        "space",
+        "tunnel"
+      ],
+      "description": "the machine at the end of a space's tunnel may call out through the space's connections this entity `uses`. Deleting it stops the machine",
+      "properties": {
+        "space": {
+          "$id": "urn:uuid:f523310f-5e72-476a-8a63-263ecbacfce6",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade",
+          "stamped": true,
+          "description": "the space the machine is linked to"
+        },
+        "tunnel": {
+          "$id": "urn:uuid:55af1007-8b08-4a8e-b284-feaf35bc0d04",
+          "type": "string",
+          "stamped": true,
+          "description": "the id of the tunnel it was linked at; the link stands only while that is the space's tunnel"
+        },
+        "key": {
+          "$id": "urn:uuid:13f54471-42a3-45f9-92e6-1cc82b87f3d0",
+          "type": "string",
+          "stamped": true,
+          "description": "names the one token that works; a new token replaces it"
+        }
+      }
     }
   }
 }

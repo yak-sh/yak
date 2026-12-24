@@ -965,15 +965,15 @@ The complete list of reserved names:
     hook hostname identified image inference install installed integration
     integration_install interrupted invite invite_link invite_used inviting
     invoice_attempt issue_plan_invoice keep_domain_zones key keyword_replies
-    knock last_deploy lease lent limited limits_told lines located made mail
-    mail_answered mail_copy mail_dismissed mail_domain mail_post mail_task
-    mcp_list mcp_server member member_letter member_letter_proof
-    member_letter_prove member_letter_send member_letter_sent memory
-    mentions metadata metadata_extract meter minted minting miss model
-    model_estimate model_reservation model_result need newcomer
-    newcomer_builds notice notice_confirmed notice_letter notice_posted
-    notice_subscription notified notify_deaths notify_trash oauth_grant
-    occupancy occurrence offer openai opened openrouter operator
+    knock last_deploy lease lent limited limits_told lines located
+    machine_link made mail mail_answered mail_copy mail_dismissed
+    mail_domain mail_post mail_task mcp_list mcp_server member member_letter
+    member_letter_proof member_letter_prove member_letter_send
+    member_letter_sent memory mentions metadata metadata_extract meter
+    minted minting miss model model_estimate model_reservation model_result
+    need newcomer newcomer_builds notice notice_confirmed notice_letter
+    notice_posted notice_subscription notified notify_deaths notify_trash
+    oauth_grant occupancy occurrence offer openai opened openrouter operator
     operator_alerts operator_funds operator_reach order output output_of
     outreach_batch outreach_letter outreach_read outreach_trial
     outreach_write outreach_written overage own_number page_purge parent
@@ -992,13 +992,13 @@ The complete list of reserved names:
     replay_click report report_refusals repository representation requires
     restored result resurfaced retired returned revision role_free_spaces
     rtc rtc_lapse runtime sale_access sale_artifact satisfies screen
-    screenshot search_choices secret seeded seller sender sending serves
-    service_checkout service_quote session session_access session_input
-    session_result session_resume session_run sessions_ended sfu shared
-    shell shell_job sign_up signed_in signed_up signin signin_miss
-    signin_page signup_source skill sms_consent snoozed space space_logo
-    speech speech_hear spend staged standing_link started starter step
-    step_due step_fire step_run stop stream_item submitted subscribed
+    screenshot search_choices secret seeded seller sender sending sent
+    serves service_checkout service_quote session session_access
+    session_input session_result session_resume session_run sessions_ended
+    sfu shared shell shell_job sign_up signed_in signed_up signin
+    signin_miss signin_page signup_source skill sms_consent snoozed space
+    space_logo speech speech_hear spend staged standing_link started starter
+    step step_due step_fire step_run stop stream_item submitted subscribed
     subscription supersedes supervises support support_contract
     support_contract_billing support_contract_pending support_contract_time
     sweep sweep_live_domains sweep_waiting_domains switched task test text

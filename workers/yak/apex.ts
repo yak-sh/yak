@@ -407,6 +407,10 @@ export let answer = async (req: Request, env: Env, path: string) => {
   // The tunnel a space has to a machine (tunnel.ts, T-39585): the owner's own
   // door, before the connector for the same reason as the fee's.
   if (path == '/api/tunnel') return tunnel.fetch(req, env)
+  // What that machine calls out through (machine-link.ts, T-3914).
+  if (path == '/api/machine' || path == '/api/machine/fetch') {
+    return (await import('./machine-link.ts')).fetch(req, env)
+  }
   if (path == POSTER_SOURCE) {
     return posterSource(req, r2RawObjects(env.BLOBS), env.SESSION_SECRET)
   }

@@ -4,6 +4,7 @@ import { disconnect } from '@yaks/tunnel'
 import { gatewayOf, type Tunnel } from '@yaks/tunnel/hosted'
 import type { Kind } from './confirm.ts'
 import { type Directory, stamp } from './directory.ts'
+import { linkOf } from '@yaks/platform/machine-link'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import type { Who } from './session.ts'
@@ -32,7 +33,7 @@ export let purgeTunnel = async (
       entity: { eid: space.eid },
       tunnel: null,
       tunnel_trashed: null,
-    }],
+    }, { entity: { eid: linkOf(space.eid, t.id) }, tombstone: {} }],
   }, { actor: { by: who.person!, via: who.via } })
   return 'The tunnel was permanently purged.'
 }

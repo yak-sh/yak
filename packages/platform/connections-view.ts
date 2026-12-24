@@ -764,6 +764,13 @@ let connection = (
       rows.map((a) => using(a, !!only)),
     )
     : h(Card.Sub, null, 'No apps use the connection yet.')
+  let machine = c.machine
+    ? h(
+      Card.Sub,
+      null,
+      'Your linked machine can make requests using this connection.',
+    )
+    : null
   let attaching = usable(c) && !c.own && c.available.length > 0
   let attach = attaching
     ? form(
@@ -1000,6 +1007,7 @@ let connection = (
       only ? `Used by ${only.title}` : 'Apps using this connection',
     ),
     apps,
+    machine,
     attach,
     context,
   )

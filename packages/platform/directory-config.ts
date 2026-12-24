@@ -145,7 +145,10 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
     // A machine's tunnel and its trashing. Not `tunnel_tell`: that effect
     // runs on the machine, at knocks on sessions, and the directory keeps
     // neither sessions nor a machine's knocks.
-    { use: '@yaks/tunnel', words: ['tunnel', 'tunnel_trashed'] },
+    {
+      use: '@yaks/tunnel',
+      words: ['tunnel', 'tunnel_trashed', 'machine_link'],
+    },
     // Who has a sandbox in each space and until when it is awake
     // (sandbox.ts `awake`): what a space's plan counts and its erasure destroys.
     {

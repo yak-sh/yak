@@ -150,6 +150,7 @@
     "./integration-icons": "./integration-icons.ts",
     "./connections-page": "./connections-page.ts",
     "./connection-reads": "./connection-reads.ts",
+    "./machine-link": "./machine-link.ts",
     "./connection-apps": "./connection-apps.ts",
     "./connection-install": "./connection-install.ts",
     "./connected-mcp": "./connected-mcp.ts",
