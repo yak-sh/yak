@@ -101,6 +101,13 @@ export let schedules: Wake[] = [{
   wake: { every: TRASH, note: 'Collect expired yaks.app trash' },
   sweep: { kind: 'trash' },
 }, {
+  entity: { eid: derivedEid('git object collection') },
+  wake: {
+    every: '@daily',
+    note: 'Remove the Git objects erased apps and spaces leave',
+  },
+  sweep: { kind: 'git_collect' },
+}, {
   entity: { eid: ROW },
   wake: { every: WRAP, note: "Put this release's wrapper on app workers" },
   sweep: { kind: 'wrap' },

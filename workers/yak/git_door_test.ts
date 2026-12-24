@@ -693,6 +693,23 @@ test('an erased app leaves no Git object, file name or message of its own', asyn
   }
 })
 
+test('the directory’s own schedule starts the job that removes Git objects', async () => {
+  let t = await collecting()
+  let { p, env, dir, space, app } = t
+  await trash(env, dir, space, app, WHO)
+  await erased(env, dir, space, (await dir.binned(space, app.eid))!, WHO)
+  await p.settled()
+  assertEquals(await t.git().query(line`.unreached`), [])
+  let [row] = await meta(env).query('.sweep.kind=git_collect&.wake')
+  assert(row)
+  await meta(env).apply([{
+    entity: { eid: row.entity.eid },
+    fired: { at: new Date().toISOString() },
+  }])
+  await p.settled()
+  assert((await t.git().query(line`.unreached`)).length)
+})
+
 test('the daily job removes an erased app’s Git objects, and a pass that fails is made again', async () => {
   let t = await collecting()
   let { env, dir, space, app } = t
