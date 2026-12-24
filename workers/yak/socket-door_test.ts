@@ -9,7 +9,9 @@ import { installPair, made } from '../../packages/workerd/testing.ts'
 import * as apps from './apps.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { KERNEL } from '@yaks/platform/meta'
-import { ADA, as, platform, seeded, visit } from './serving-probe.ts'
+import { vouched } from '@yaks/platform/caller'
+import { ADA, ADA_OWNS, as, platform, seeded, visit } from './serving-probe.ts'
+import { storeOf } from './speaks.ts'
 import { Store } from './graph.ts'
 import { socketDirectory } from './socket-fixture.ts'
 import { state } from './testing.ts'
@@ -144,21 +146,44 @@ test('a Store answers queries, writes and reconnects while a socket restores', a
 // A watch the app's store cannot read is the page's code wrong: the store
 // files it as the app's break, once however often the page asks it again, and
 // the page still hears the refusal (graph.ts `#mistook`).
-let mistook = await (async () => {
+let mistaking = async (at: { version: number; draft?: boolean }) => {
   let filed: Bundle[] = []
   await using scenario = platform({
     ERRORS: { send: (rows) => Promise.resolve(void filed.push(...rows)) },
   })
   let { env, object, settled } = scenario
-  let { app } = await seeded(env)
+  let { app, dir } = await seeded(env)
+  await dir.apply({
+    entities: [{ entity: { eid: app.eid }, app: { version: at.version } }],
+  }, ADA_OWNS)
+  let served = { eid: app.eid, access: 'public', policy: app.policy ?? 0 }
   let undo = installPair()
   try {
-    let res = await apps.fetch(
-      visit('/cookbook/api/ws', {
-        headers: { cookie: await as(ADA), upgrade: 'websocket' },
-      }),
-      env,
-    )
+    let res: Response
+    if (at.draft) {
+      let forked = await storeOf(env.STORE, app.store!, served)(
+        '/branches',
+        { method: 'POST', body: '{}' },
+        KERNEL,
+      )
+      let { branch } = await forked.json() as { branch: { id: number } }
+      res = await storeOf(env.STORE, app.store!, {
+        ...served,
+        branch: branch.id,
+      })(
+        '/ws',
+        { headers: { upgrade: 'websocket' } },
+        vouched({ person: ADA, role: 'owner' }),
+      )
+    } else {
+      res = await apps.fetch(
+        visit('/cookbook/api/ws', {
+          headers: { cookie: await as(ADA), upgrade: 'websocket' },
+        }),
+        env,
+      )
+    }
+    equal(res.status, 101)
     await res.body?.cancel()
     let ws = made.at(-1)![1]
     for (let id of ['a', 'b']) {
@@ -180,7 +205,10 @@ let mistook = await (async () => {
   } finally {
     undo()
   }
-})()
+}
+let mistook = await mistaking({ version: 1 })
+let unreleased = await mistaking({ version: 0 })
+let drafted = await mistaking({ version: 0, draft: true })
 test("a page's watch its store refuses in its own words is filed once as the app's break", () => {
   let said = String(mistook.refused[0]?.[1])
   assert(said.startsWith('unknown prop: .nope'), said)
@@ -188,6 +216,14 @@ test("a page's watch its store refuses in its own words is filed once as the app
     refused: [['a', said], ['b', said]],
     breaks: [[said, 'subscribe .nope', true]],
   })
+})
+test('a watch refused before the first release files no break, for no page asked it', () => {
+  equal(unreleased, { refused: mistook.refused, breaks: [] })
+})
+test("a draft's preview files its page's refused watch before the first release", () => {
+  let said = String(drafted.refused[0]?.[1])
+  assert(said.startsWith('unknown prop: .nope'), said)
+  equal(drafted.breaks, [[said, 'subscribe .nope', true]])
 })
 
 // The directory holds no app, so no caller has standing on its own `/ws`, and

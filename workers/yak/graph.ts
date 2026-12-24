@@ -5658,7 +5658,7 @@ export class Store extends Durable {
       let g = await branches.on(id)
       let subs = subscriptions(g, {
         ...this.#time,
-        refused: (error, query) => this.#mistook(error, query),
+        refused: (error, query) => this.#mistook(error, query, id),
         readWindow: this.#subscriptionPages,
         yieldRecovery: yielded,
       })
@@ -6346,10 +6346,12 @@ export class Store extends Durable {
   // An app's pages open a socket to its store through its door's `/api/ws`;
   // a person's tab reaches it too (reach-door.ts), but asks it only words it
   // declares, a word none of its stores declares refused by the reach
-  // (@yaks/reach `speakers`). So a word refused here is the page's. Any
+  // (@yaks/reach `speakers`). So a word refused here is the page's, once the
+  // app has a page: before its first release only a draft's preview has one,
+  // on its `branch`, and a watch of main is some other caller's to read. Any
   // other refusal stays the caller's; a failure of ours was already
   // reported (@yaks/api `fault`).
-  #mistook(error: unknown, held: string) {
+  #mistook(error: unknown, held: string, branch?: number) {
     let app = this.#said('app')
     let query = this.#watched.get(held) ?? held
     if (!app || status(error) != 400) return
@@ -6360,6 +6362,11 @@ export class Store extends Durable {
     let filed = (async () => {
       let at = await this.#directory().appAt(app)
       if (!at) return
+      if (!at.app.version && branch == null) {
+        // Its first release may ask the same watch, and that one is filed.
+        this.#mistakes.delete(key)
+        return
+      }
       let { noted } = await import('./unseen.ts')
       await noted({
         request: `subscribe ${query}`,
@@ -7537,7 +7544,7 @@ export class Store extends Durable {
           | Bundle[]
           | Reduced
       },
-      refused: (error, line) => this.#mistook(error, line),
+      refused: (error, line) => this.#mistook(error, line, branch),
       tags: this.#tags(),
     })
   }
