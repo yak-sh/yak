@@ -75,7 +75,7 @@ export let operatorConfig: Config = {
     // (@yaks/spawn/machines): the machine, and each run's process and how it
     // ended.
     '@yaks/machine',
-    { use: '@yaks/process', facets: ['vocab'], words: ['process', 'exit'] },
+    '@yaks/process',
     // The tools those sessions are asked for and run by, called through the
     // connector (@yaks/operator/operator-work). Its effects start a run on the host's own
     // machine, which this store has none of.
