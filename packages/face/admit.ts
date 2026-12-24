@@ -39,7 +39,10 @@ type Resize = {
   remote: (source: URL) => Promise<Response>
 }
 
-let invalid = (code: unknown) => code == 9520 || code == 9523 || code == 9413
+// Images code 9412 means these bytes are not an image. Let the native
+// decoder inspect the original, like the other unsupported-image responses.
+let invalid = (code: unknown) =>
+  code == 9412 || code == 9520 || code == 9523 || code == 9413
 let unreadable = () =>
   new Response(
     'The photo could not be resized. Export a smaller JPEG or WebP and upload it again.',

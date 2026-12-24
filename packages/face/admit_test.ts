@@ -187,3 +187,47 @@ test('a signed original is transformed and only the derivative reaches inference
     200,
   )
 })
+
+test('a photo Images cannot read as an image goes to inference as the original', async () => {
+  let sent: string[] = []
+  let handle = resized(async (request) => {
+    sent.push(await request.text())
+    return new Response(null)
+  }, {
+    limit: 10,
+    stream: () =>
+      Promise.reject(Object.assign(new Error('not an image'), { code: 9412 })),
+    remote: () => Promise.reject(new Error('expected a stored photo')),
+  })
+  let photo = new Request('http://onnx/scan?crop=true', {
+    method: 'POST',
+    headers: { [PHOTO_BYTES]: '5' },
+    body: 'photo',
+  })
+  equal((await handle(photo)).status, 200)
+  equal(sent, ['photo'])
+})
+
+test('a signed photo Images cannot read as an image goes to inference as the original', async () => {
+  let sent: string[] = []
+  let handle = resized(async (request) => {
+    equal(request.headers.get(PHOTO_SOURCE), null)
+    sent.push(await request.text())
+    return new Response(null)
+  }, {
+    limit: 10,
+    stream: () => Promise.reject(new Error('expected a remote source')),
+    remote: () =>
+      Promise.reject(Object.assign(new Error('not an image'), { code: 9412 })),
+  })
+  let photo = new Request('http://onnx/scan?crop=true', {
+    method: 'POST',
+    headers: {
+      [PHOTO_SOURCE]: 'https://app.example/original',
+      [PHOTO_BYTES]: '5',
+    },
+    body: 'photo',
+  })
+  equal((await handle(photo)).status, 200)
+  equal(sent, ['photo'])
+})
