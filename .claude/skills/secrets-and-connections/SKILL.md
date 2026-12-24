@@ -477,6 +477,13 @@ Workers Builds logs take a user-owned token; every account-owned one gets 403 or
 
 ## Minting a Cloudflare token
 
+`connection_mint` mints from a connection that wears `minting`, and keeps the
+new token in the vault without showing it (packages/connections/README.md,
+"Minting"). Use it wherever such a connection exists: `graph_query` with q
+`.minting&.connection` lists them. A person makes one as they give the key,
+`yak auth cloudflare --key --mints '{…}'`. The steps below are for when there is
+none.
+
 An agent mints Cloudflare tokens itself, as **account-owned** tokens. The
 minting credential is the 1Password item "Homelab Cloudflare" (vault Yak
 Shaving LLC, field `credential`), the account token named "homelab full

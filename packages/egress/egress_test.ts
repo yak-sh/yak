@@ -612,3 +612,50 @@ test('each field of several goes out alone in its own sentinel’s place', async
     Refused,
   )
 })
+
+// `app` holds a Cloudflare token, and another minted for no host it reaches.
+let cloud = await needs('cloudflare')
+await connect(c, cloud, { key: 'cf-live' })
+let CLOUD = (await resolve(c, 'app', 'cloudflare'))!.sentinels.key
+let CF = 'https://api.cloudflare.com/client/v4'
+
+test('a call that answers with a credential is not sent, by a sentinel or a grant', async () => {
+  answering([200])
+  let minting = () =>
+    new Request(`${CF}/accounts/a/tokens`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${CLOUD}` },
+    })
+  await assertRejects(
+    () => forward(c, viewer, minting()),
+    Refused,
+    'connection_mint',
+  )
+  let lent = await grants(c, viewer, [CLOUD])
+  await assertRejects(() => granted(lent, minting(), net), Refused)
+  assertEquals(seen.length, 0)
+  await forward(
+    c,
+    viewer,
+    new Request(`${CF}/zones`, { headers: { authorization: CLOUD } }),
+  )
+  assertEquals(seen.length, 1)
+})
+
+test('a minted connection reaches only the hosts it was minted for', async () => {
+  answering([200])
+  await g.apply([{ entity: { eid: cloud }, minted: { hosts: [] } }], {
+    trusted: true,
+  })
+  await assertRejects(
+    () =>
+      forward(
+        c,
+        viewer,
+        new Request(`${CF}/zones`, { headers: { authorization: CLOUD } }),
+      ),
+    Refused,
+    'no host',
+  )
+  await g.apply([{ entity: { eid: cloud }, minted: null }], { trusted: true })
+})

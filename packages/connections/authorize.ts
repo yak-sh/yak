@@ -1,5 +1,6 @@
 /** Terminal authorization over integration data. Discovery and unattended
  * callbacks can be supplied by a CLI host without depending on the harness. */
+import { allowMinting, bounded } from './minting.ts'
 import type { Eid, Graph } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import type { Vault } from '@yaks/secrets'
@@ -28,6 +29,8 @@ export type AuthTarget = { integration: string; redirect?: string }
 export type AuthOptions = {
   /** Transport for discovery, token exchange and account reads. */
   fetch?: typeof fetch
+  /** what the connection signed in to may mint (./minting.ts) */
+  mints?: Record<string, unknown>
   /** The integrations `prepare` can sign in to before the graph holds them,
    * listed beside the ones it does. */
   offers?: string[]
@@ -87,6 +90,11 @@ export let authorize = (
             ? 'http://127.0.0.1:1455/auth/callback'
             : REDIRECT),
       }
+      if (options.mints) {
+        let i = integrations.find((i) => i.name == target!.integration)
+        if (!i) throw new Refused('Unknown integration')
+        bounded(i, options.mints)
+      }
       targets.set(name, target)
       let begun = await signin.begin(
         h.owner,
@@ -109,12 +117,25 @@ export let authorize = (
     let returned = replies.get(name) ??
       (typeof callback == 'string' ? { callback } : callback)
     if (!returned) throw new Refused('Paste the complete return URL')
-    await signin.complete(
+    let eid = await signin.complete(
       h.owner,
       target.integration,
       returned.callback,
       returned.session,
     )
+    if (options.mints) {
+      await allowMinting(
+        {
+          graph: {
+            read: h.graph.read,
+            apply: (b) => h.graph.apply(b, { trusted: true }),
+          },
+          vault: h.vault,
+        },
+        eid,
+        options.mints,
+      )
+    }
     targets.delete(name)
     replies.delete(name)
     return {

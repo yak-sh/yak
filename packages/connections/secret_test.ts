@@ -8,6 +8,8 @@ import { commands } from './cli.ts'
 import { authIO } from './authorize_cli.ts'
 import { send } from './auth_command.ts'
 import { integrationEid } from './identity.ts'
+import { install } from './integrations.ts'
+import { boundsEid } from './limits.ts'
 
 let open = (person: string) =>
   compose({
@@ -176,6 +178,39 @@ test('a key kept under a title fills that integration and sends to its hosts alo
     ok(await to('https://elsewhere.test/').catch((e) => e) instanceof Error)
     equal(sent, ['Bearer sk-bank'])
   } finally {
+    await host.close()
+  }
+})
+
+test('auth --key --mints keeps what the key may mint in the vault, and asks before the paste', async () => {
+  let host = await open(mint())
+  let { say, hidden } = authIO
+  let pastes = 0
+  authIO.say = () => {}
+  authIO.hidden = () => (pastes++, Promise.resolve('cf-master'))
+  let auth = (mints: unknown) =>
+    run(host, 'auth', {
+      name: 'cloudflare',
+      key: true,
+      mints: JSON.stringify(mints),
+    })
+  let bounds = { accounts: ['acc'], permissions: ['CI Read'], longest: '90d' }
+  try {
+    await host.graph.apply(await install(host.graph.read), { trusted: true })
+    let refused = await auth({ accounts: ['acc'] }).catch((e) => e)
+    ok(refused instanceof Error)
+    equal(pastes, 0)
+    await auth(bounds)
+    let [row] = await host.graph.read('.minting&*')
+    equal(row.minting, bounds)
+    let kept = await host.vault.read(boundsEid(row.entity.eid))
+    equal(kept?.terms, {
+      ...bounds,
+      integration: 'cloudflare',
+      sent: ['api.cloudflare.com'],
+    })
+  } finally {
+    Object.assign(authIO, { say, hidden })
     await host.close()
   }
 })

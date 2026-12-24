@@ -208,6 +208,65 @@
           },
           "description": "its API, for an agent calling it as a connection: where its paths are and where they are documented. None is reached at its first host"
         },
+        "mint": {
+          "$id": "urn:uuid:9b41c4ca-3022-4644-894a-74445982d9b6",
+          "type": "object",
+          "stamped": true,
+          "required": [
+            "create",
+            "revoke",
+            "body",
+            "resources",
+            "value",
+            "id",
+            "permissions"
+          ],
+          "properties": {
+            "create": {
+              "type": "string",
+              "description": "the call that mints a token, METHOD url, {account} standing for the account"
+            },
+            "revoke": {
+              "type": "string",
+              "description": "the call that ends one, METHOD url, {id} standing for its id"
+            },
+            "body": {
+              "type": "object",
+              "description": "what create is sent: $name, $permissions, $resources and $expires stand for the request's own, and {$scopes: entry} is a list with an entry for each kind of resource the permissions are for"
+            },
+            "resources": {
+              "type": ["string", "object"],
+              "description": "what the accounts are sent as: {account} for a token that reaches one, or a template for each kind of resource"
+            },
+            "value": {
+              "type": "string",
+              "description": "the dotted path of the token in create's answer"
+            },
+            "id": {
+              "type": "string",
+              "description": "the dotted path of the token's id in create's answer"
+            },
+            "expires": {
+              "type": "string",
+              "enum": ["iso"],
+              "description": "how an expiry is sent; none is a service whose tokens never expire"
+            },
+            "permissions": {
+              "type": "object",
+              "description": "the permissions a token may hold: words, each with the service's value, or list, the call that lists them, with the paths its answer is read by (rows, word, value, scopes); as is what one is sent as, and one says a token holds a single permission"
+            },
+            "withheld": {
+              "type": "array",
+              "items": { "type": "string" },
+              "description": "other calls that answer with a credential or widen a minted one, METHOD url with a {slot} for each segment that varies, refused to every caller"
+            },
+            "ways": {
+              "type": "object",
+              "description": "other ways it mints, by name, each said where it differs: Cloudflare's user, for tokens a person owns"
+            }
+          },
+          "description": "how the service mints a narrower credential from one it gave, for connection_mint. The calls that answer with a credential are refused to everyone else who calls through its connections. Only the host writes it"
+        },
         "methods": {
           "$id": "urn:uuid:dc2a3bb4-e4f2-4ff1-8ec8-1707a6c39aaf",
           "type": "array",
@@ -464,6 +523,103 @@
             }
           },
           "description": "where else its key is kept once it is given, besides the graph's own vault: each a keeper the host lends and that keeper's place for it. Each is handed the key whenever a new one is given (connection_given)"
+        }
+      }
+    },
+    "minting": {
+      "$id": "urn:uuid:c4ccf33a-a1c3-479c-bfc3-876a359b80a3",
+      "component": true,
+      "type": "object",
+      "wire": false,
+      "description": "what a person lets be minted from a connection of theirs (connection_mint), said as they give its key or sign in. A copy to read: the vault keeps the one that is asked, so no graph write widens it",
+      "properties": {
+        "accounts": {
+          "$id": "urn:uuid:157e6ca2-66bd-4f4e-975d-e1d84c714a92",
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "the accounts at the service, or its own resources such as a Resend domain, that a minted credential may reach, by the service's id"
+        },
+        "permissions": {
+          "$id": "urn:uuid:2805a376-df5c-4372-85cf-244ce8cf9f09",
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "the permissions a minted credential may hold, in the service's words"
+        },
+        "longest": {
+          "$id": "urn:uuid:da449c13-2a7d-4c2a-bfa4-80c8269b3819",
+          "type": "string",
+          "description": "the longest a minted credential may live, such as 90d; none where the service gives no expiry"
+        },
+        "hosts": {
+          "$id": "urn:uuid:87a916d2-aa55-425c-af54-88dbd487aa25",
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "the hosts a minted credential may be sent to; none is every host of the integration"
+        },
+        "tap": {
+          "$id": "urn:uuid:81d9e569-9c86-40aa-94f7-ae82b03f7a08",
+          "type": "boolean",
+          "description": "each send through the connection waits for its owner's approval"
+        },
+        "way": {
+          "$id": "urn:uuid:dbdd0c3a-d327-44b4-a7c0-e035425182ad",
+          "type": "string",
+          "description": "which of the integration's ways it mints by; none is the first"
+        }
+      }
+    },
+    "minted": {
+      "$id": "urn:uuid:42cdf41f-2199-42e8-856e-b7efe8b34b29",
+      "component": true,
+      "type": "object",
+      "wire": false,
+      "description": "a connection whose credential was minted from another (connection_mint), and what it was minted as. It is sent to its own hosts alone, of those its integration names",
+      "properties": {
+        "from": {
+          "$id": "urn:uuid:d5320415-cfdd-4535-a602-ba370a03d467",
+          "type": "string",
+          "ref": "connection",
+          "death": "keep",
+          "description": "the connection it was minted from"
+        },
+        "id": {
+          "$id": "urn:uuid:247f56c8-2f06-4c9b-affc-46882bef9a73",
+          "type": "string",
+          "description": "the service's own id for the credential, which revokes it"
+        },
+        "permissions": {
+          "$id": "urn:uuid:aba93ce2-4f1a-42ba-b161-6f6c960c1f68",
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "the permissions it holds, in the service's words"
+        },
+        "accounts": {
+          "$id": "urn:uuid:c61ddd03-6e2a-42c2-bfda-0a3c15072f8e",
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "the accounts or resources it reaches, by the service's id"
+        },
+        "hosts": {
+          "$id": "urn:uuid:fc9c3e64-6bb8-40cf-a551-0a07b57cfc1d",
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "the only hosts it is sent to"
+        },
+        "expires": {
+          "$id": "urn:uuid:cc5fc0d5-fdf5-40d7-9d44-157de7827bd4",
+          "type": "string",
+          "format": "date-time",
+          "description": "when the service stops taking it; none never expires"
+        },
+        "for": {
+          "$id": "urn:uuid:cfbfa2b0-7a7c-4497-b244-396dae15f402",
+          "type": "string",
+          "description": "what it was minted for, in the words of whoever asked"
+        },
+        "way": {
+          "$id": "urn:uuid:39405993-a425-42a8-80d8-cd28ef0a6d63",
+          "type": "string",
+          "description": "which of the integration's ways minted it; none is the first"
         }
       }
     },
@@ -806,6 +962,64 @@
       "positional": [
         "integration"
       ]
+    },
+    "connection_mint": {
+      "tool": true,
+      "destructive": false,
+      "noun": "connection",
+      "verb": "mint",
+      "title": "Mint a narrower credential",
+      "description": "Mint a new credential from a connection whose owner lets it mint (its minting says the accounts, permissions, hosts and longest life allowed), such as a Cloudflare token for one job. The new credential goes straight to the vault as a connection of its own, wearing minted, and to each place keep names; it is never answered. Send through it with that connection's request. Anything outside minting is refused. Ask for the fewest permissions and the shortest life the job needs.",
+      "input": {
+        "from": {
+          "type": "string",
+          "ref": "entity",
+          "description": "the connection it is minted from, one that wears minting"
+        },
+        "for": {
+          "type": "string",
+          "description": "what the credential is for: which job or service will use it. It names the credential at the service"
+        },
+        "permissions": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "the permissions it holds, in the service's words: Cloudflare's Workers CI Read, Resend's sending_access"
+        },
+        "accounts": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "the accounts it reaches, by the service's id; for Resend, the domain's id"
+        },
+        "expires": {
+          "type": "string",
+          "description": "how long it lives (1h, 7d) or the instant it ends; omit for the longest allowed. A service that gives no expiry takes none"
+        },
+        "hosts": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "the only hosts it may be sent to; omit for every host allowed"
+        },
+        "keep": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["via", "at"],
+            "properties": {
+              "via": {
+                "type": "string",
+                "description": "the keeper, by the name the host lends it under (@yaks/host/keepers): 1password, worker"
+              },
+              "at": {
+                "type": "string",
+                "description": "the keeper's own address for it: a 1Password vault and item, a Worker and its secret's name"
+              }
+            }
+          },
+          "description": "where else it goes, besides the vault: {via: worker, at: \"script/SECRET_NAME\"}"
+        }
+      },
+      "required": ["from", "for", "permissions", "accounts"],
+      "positional": ["from"]
     },
     "connection_list": {
       "tool": true,

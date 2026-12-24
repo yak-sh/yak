@@ -68,6 +68,7 @@
     "@yaks/tools": "0.2.43",
     "@yaks/ui": "0.2.43",
     "@yaks/vocab": "0.2.43",
+    "@yaks/wake": "0.2.43",
     "preact": "10.29.7"
   },
   "devDependencies": {

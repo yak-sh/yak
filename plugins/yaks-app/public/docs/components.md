@@ -979,30 +979,30 @@ The complete list of reserved names:
     mail_answered mail_copy mail_dismissed mail_domain mail_post mail_task
     mcp_list mcp_server member member_letter member_letter_proof
     member_letter_prove member_letter_send member_letter_sent memory
-    mentions metadata metadata_extract meter miss model model_estimate
-    model_reservation model_result need newcomer newcomer_builds notice
-    notice_confirmed notice_letter notice_posted notice_subscription
-    notified notify_deaths notify_trash oauth_grant occupancy occurrence
-    offer openai opened openrouter operator operator_alerts operator_funds
-    operator_reach order output output_of outreach_batch outreach_letter
-    outreach_read outreach_trial outreach_write outreach_written overage
-    own_number page_purge parent pass passkey pending pending_upload
-    pending_upload_failed person person_name persona phone phone_line
-    phone_login phone_release phone_slow photo_copy photo_indexed
-    photo_scanned photo_signature place_domains plan plan_invoice
-    plan_payment platform_news play_invite pool_pair portrait preview price
-    pro_grant process product project proposed provider provisional
-    public_file published purge_pages push_device push_loss push_receipts
-    push_subscription push_ticket quarantined question questions rating read
-    reads recalled recipient reconnecting ref referenced refund_failed
-    refund_request refund_retry refund_sale refund_sent refusal
-    refusal_report refused register_domain register_writes registration
-    relationship release_remake release_view renew_domain_order
-    renew_domains renew_transferred_domain replay replay_click report
-    report_refusals repository representation requires restored result
-    resurfaced retired returned revision role_free_spaces rtc rtc_lapse
-    runtime sale_access sale_artifact satisfies screen screenshot
-    search_choices secret seeded seller sender sending serves
+    mentions metadata metadata_extract meter minted minting miss model
+    model_estimate model_reservation model_result need newcomer
+    newcomer_builds notice notice_confirmed notice_letter notice_posted
+    notice_subscription notified notify_deaths notify_trash oauth_grant
+    occupancy occurrence offer openai opened openrouter operator
+    operator_alerts operator_funds operator_reach order output output_of
+    outreach_batch outreach_letter outreach_read outreach_trial
+    outreach_write outreach_written overage own_number page_purge parent
+    pass passkey pending pending_upload pending_upload_failed person
+    person_name persona phone phone_line phone_login phone_release
+    phone_slow photo_copy photo_indexed photo_scanned photo_signature
+    place_domains plan plan_invoice plan_payment platform_news play_invite
+    pool_pair portrait preview price pro_grant process product project
+    proposed provider provisional public_file published purge_pages
+    push_device push_loss push_receipts push_subscription push_ticket
+    quarantined question questions rating read reads recalled recipient
+    reconnecting ref referenced refund_failed refund_request refund_retry
+    refund_sale refund_sent refusal refusal_report refused register_domain
+    register_writes registration relationship release_remake release_view
+    renew_domain_order renew_domains renew_transferred_domain replay
+    replay_click report report_refusals repository representation requires
+    restored result resurfaced retired returned revision role_free_spaces
+    rtc rtc_lapse runtime sale_access sale_artifact satisfies screen
+    screenshot search_choices secret seeded seller sender sending serves
     service_checkout service_quote session session_access session_input
     session_result session_resume session_run sessions_ended sfu shared
     shell shell_job sign_up signed_in signed_up signin signin_miss

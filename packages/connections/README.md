@@ -233,6 +233,17 @@ them.
   no credential or the service's refusal. Nothing else says how a connection
   stands: a reconnect button, a blocker and a key box read the same credential
   and marks.
+- `integration.mint{create, revoke, body, resources, value, id, expires,
+  permissions, withheld, ways}`
+  says how the service mints a narrower credential from one it gave (./mint.ts,
+  and Minting below). It is server-owned.
+- `minting{accounts, permissions, longest, hosts, tap, way}` on a connection is
+  what its owner lets be minted from it. Clients only read it, and it is a copy:
+  each mint reads the bounds the vault keeps beside the key.
+- `minted{from, id, permissions, accounts, hosts, expires, for, way}` marks a
+  connection whose credential was minted. It is sent only to its own `hosts`, of
+  those its integration names, and is never picked in place of the key its owner
+  gave.
 - `asks` is the relation on an @yaks/edge link from a task to the connection it
   asks a person for. The task shows the box the key is pasted in while the
   connection holds no key or its service refused the one it holds, and is
@@ -390,6 +401,7 @@ caller to apply in its own name:
   it. Separate asks also match by binding. `task` links the task asking for it
   (`asks`), and `keep` says where else its key goes; only a pasted key is kept
   anywhere but the vault. The connection comes first in what it returns.
+- `connection_mint` is a tool too, which writes for itself (see Minting).
 - `list(read, owner)` returns the owner's connections, the `uses` links to them,
   and the integrations they go through.
 
@@ -1305,6 +1317,45 @@ form.set('key', ' k ')
 equal(givenOf(form, [KEY]), { key: 'k' })
 equal(givenOf(new FormData(), [KEY]), 'Enter the API key.')
 ```
+
+## Minting
+
+A connection can mint a narrower credential where its integration has `mint`,
+whether it holds a pasted key or a sign-in. Its owner says what may be minted as
+they give the credential:
+
+```sh
+yak auth cloudflare --key --mints '{"accounts": ["<account id>"], "permissions": ["Workers CI Read"], "longest": "90d"}'
+```
+
+`accounts` and `permissions` are required, and `longest` is too where the
+service gives its tokens an expiry. `hosts` narrows the integration's own, `way`
+picks one of the ways the integration names (Cloudflare's `user`, for tokens a
+person owns), and `tap` holds every send for the owner's approval. Nothing asks
+for that approval yet, so a connection with `tap` sends nothing. A permission
+name the service uses twice is given by its id.
+
+The `connection_mint{from, for, permissions, accounts, expires, hosts, keep}`
+tool refuses anything outside those bounds, sends the service's `create` with
+`from`'s credential, seals what it answers as a new connection of the same
+owner, and answers that connection, never the value. `keep` hands the value to
+keepers as for a pasted key. A token minted and then not kept is revoked. In
+code these are `allowMinting(ctx, connection, bounds)`, which a host calls only
+for the owner, and `mintToken(ctx, ask)`.
+
+A minting connection is held to the integration and hosts it had when its owner
+allowed it: written onto another integration, it is sent nowhere.
+
+`call`, `request` and the egress refuse the calls that answer with a credential,
+through any integration on the same host: each `create`, and those
+`mint.withheld` lists, among them the update that would widen a minted token.
+`withheld` is a list of known calls, so a service's new one is let through until
+it is added.
+
+`cloudflare` and `resend` mint. Cloudflare's permissions are read from its
+permission groups, and its tokens reach whole accounts, with every zone in them.
+Resend mints only `sending_access`; its `accounts` is one domain's id, and its
+keys never expire.
 
 ## Terminal sign-in
 

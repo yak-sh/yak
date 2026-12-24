@@ -15,6 +15,7 @@ import { CallError } from '@yaks/tools/errors'
 import { call, type Ctx } from './connections.ts'
 import { CONNECTION } from './identity.ts'
 import { holds } from './answers.ts'
+import { hostsOf } from './mint.ts'
 import { type Integration, known, type Read } from './integrations.ts'
 
 /** One command a source offers, as a pool of tools lists it. */
@@ -138,7 +139,7 @@ let described = (b: Bundle, i: Integration): SourceCommand => {
     description: `Send an HTTPS request through the ${title} connection${
       account ? ` of ${account}` : ''
     }, its credential added on the way. It reaches ${
-      i.hosts.join(', ')
+      hostsOf(i, b).join(', ')
     } and no other host.`,
     readOnly: false,
     input: INPUT,

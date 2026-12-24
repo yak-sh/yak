@@ -86,15 +86,35 @@ export {
   type VisitorPolicy,
   visitorPolicy,
   visitorsAllowed,
+  withheldFor,
 } from './integrations.ts'
 export {
   ANSWERED,
   CONNECTION,
   INTEGRATION,
   integrationEid,
+  MINTED,
+  MINTING,
   REFUSED,
   USES,
 } from './identity.ts'
+export {
+  among,
+  hostsOf,
+  type Mint,
+  type Permissions,
+  waits,
+  type Way,
+  WITHHELD,
+} from './mint.ts'
+export { reachOf } from './limits.ts'
+export {
+  allowMinting,
+  type Ask,
+  bounded,
+  type Minting,
+  mintToken,
+} from './minting.ts'
 export { holds, probeOf, type Standing, standing } from './answers.ts'
 export { connectionHistory } from './history.ts'
 export { through } from './graph.ts'

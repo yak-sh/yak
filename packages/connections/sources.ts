@@ -19,6 +19,7 @@ import { line } from '@yaks/query'
 import type { Bundle, Comp, Eid } from '@yaks/graph'
 import { edgeEid, link } from '@yaks/edge'
 import { CallError } from '@yaks/tools/errors'
+import { hostsOf } from './mint.ts'
 import { CONNECTION, USES } from './identity.ts'
 import { type Integration, known, type Read } from './integrations.ts'
 
@@ -230,7 +231,7 @@ export let grantable = async (
     out.push({
       at: one,
       title: `${i.title || i.name}${c.account ? ` (${c.account})` : ''}`,
-      about: `requests to ${i.hosts.join(', ')}`,
+      about: `requests to ${hostsOf(i, b).join(', ')}`,
     })
   }
   return out

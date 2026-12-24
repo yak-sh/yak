@@ -23,6 +23,9 @@ export type Sealed = {
   value?: string
   /** An unresolved 1Password reference; runtime readers return no value. */
   op?: string
+  /** What a person allows of a credential, kept beside it: never a value, and
+   * never written by the graph, whose writes give only the fields above. */
+  terms?: Record<string, unknown>
 }
 
 /** Metadata for a retained version; values stay inside the vault. */

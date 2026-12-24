@@ -27,7 +27,9 @@ import { INTEGRATION, integrationEid } from './identity.ts'
 import { type Field, fieldsOf, KEY, loginFields } from './field.ts'
 
 export { type Field, fieldsOf, KEY }
+import { type Mint, withheldOf } from './mint.ts'
 import anthropic from './anthropic.json' with { type: 'json' }
+import cloudflare from './cloudflare.json' with { type: 'json' }
 import canva from './canva.json' with { type: 'json' }
 import gmail from './gmail.json' with { type: 'json' }
 import discord from './discord.json' with { type: 'json' }
@@ -47,6 +49,7 @@ import lulu from './lulu.json' with { type: 'json' }
 import openrouter from './openrouter.json' with { type: 'json' }
 import openai from './openai.json' with { type: 'json' }
 import openaiApi from './openai-api.json' with { type: 'json' }
+import resend from './resend.json' with { type: 'json' }
 import voipms from './voipms.json' with { type: 'json' }
 import visitorDefaults from './visitor-defaults.json' with { type: 'json' }
 import youtube from './youtube.json' with { type: 'json' }
@@ -143,6 +146,9 @@ export type Integration = {
    * that only read though their method is not GET (`POST /freeBusy`, `*` for
    * one segment); none is reached at its first host */
   api?: { base: string; docs?: string; reads?: string[]; token?: ApiToken }
+  /** how the service mints a narrower credential from one it gave
+   * (./mint.ts); only the host writes it */
+  mint?: Mint
   /** the only API methods a connection through it may ask for, where the
    * service names one in each request (voip.ms's `method`); none limits
    * nothing */
@@ -188,6 +194,7 @@ export type Read = Reads<Bundle[] | Promise<Bundle[]>, []>
 let SEEDS: Integration[] = [
   anthropic,
   canva,
+  { ...cloudflare, mint: cloudflare.mint as Mint },
   discord,
   discordAccount,
   discordBot,
@@ -202,6 +209,7 @@ let SEEDS: Integration[] = [
   { ...openai, refresh_encoding: 'json' as const },
   openaiApi,
   { ...openrouter, answers: 'key' as const },
+  resend,
   { ...slack, scope_separator: slack.scope_separator as ',' },
   voipms,
   youtube,
@@ -213,6 +221,17 @@ let SEEDS: Integration[] = [
 /** The integrations this package builds, as shipped: what `install` writes,
  * read here with no graph, for a host that only needs to know them. */
 export let seeds = (): Integration[] => SEEDS
+
+/** The calls to an integration's hosts that answer with a credential: its own,
+ * and those of every built one on the same hosts, so a custom integration
+ * naming a service's host is held to the same calls. */
+export let withheldFor = (i?: Integration): string[] => [
+  ...new Set([
+    ...withheldOf(i),
+    ...SEEDS.flatMap(withheldOf)
+      .filter((call) => i?.hosts.includes(new URL(call.split(' ')[1]).host)),
+  ]),
+]
 
 export { keyed }
 

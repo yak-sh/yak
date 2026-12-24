@@ -30,6 +30,11 @@ export let commands: CliCommand[] = [{
         type: 'string',
         description: 'outside account, when signing in without a browser',
       },
+      mints: {
+        type: 'string',
+        description:
+          'let agents mint narrower credentials from this one, within these bounds, as JSON: {"accounts": ["<id>"], "permissions": ["Workers CI Read"], "longest": "90d"}; hosts, tap and way are optional',
+      },
     },
   },
   positional: ['name'],

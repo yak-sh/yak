@@ -195,7 +195,8 @@ equal([spent(link, '2026-10'), spent(link, '2026-11')], [0, 1])
 ## Grants
 
 A **grant** is a credential and the destinations a trusted host authorized for
-one call: `{sentinel, value, hosts}`. `grants(ctx, caller, sentinels)`
+one call: `{sentinel, value, hosts, withheld}`, `withheld` being the calls never
+sent because they answer with a credential. `grants(ctx, caller, sentinels)`
 authorizes the requested sentinels through the caller's app, level and person,
 and reads their current credentials, refreshing access tokens when needed. A
 grant is lent for one call, so each is counted on its link as it is lent, and a

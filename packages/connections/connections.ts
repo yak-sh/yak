@@ -97,6 +97,7 @@ import {
   type Read,
   set,
   told,
+  withheldFor,
 } from './integrations.ts'
 import type { Place } from '@yaks/host/keepers'
 import {
@@ -106,12 +107,16 @@ import {
   CONNECTION,
   INTEGRATION,
   integrationEid,
+  MINTED,
+  MINTING,
   REFUSED,
   USES,
   WHY,
 } from './identity.ts'
 import { through } from './graph.ts'
 import { holds, marksFor, probeOf, refusedFor } from './answers.ts'
+import { among, waits, WITHHELD } from './mint.ts'
+import { reachOf } from './limits.ts'
 import { pasted } from './paste.ts'
 import { type Why, whyOf } from './why.ts'
 import { loginFields } from './field.ts'
@@ -251,13 +256,15 @@ let ALL = line`&*`
 // The connections holding a credential, and the asks for one (./answers.ts
 // `holds`).
 let HELD = line`&.secret.value`
+// One its owner gave, not one minted from it for a single job (./minting.ts).
+let GIVEN = line`&.secret.value&!${MINTED}`
 let UNHELD = line`&!secret.value`
 
 let nameOf = (b: Bundle): string => String(comp(b, SECRET).name)
 let integrated = (b: Bundle): string => String(comp(b, CONNECTION).integration)
 
-// A new connection, needing a credential, under a name of its own.
-let fresh = (
+/** A new connection, needing a credential, under a name of its own. */
+export let fresh = (
   owner: Eid,
   integration: string,
   scopes: string[],
@@ -463,7 +470,7 @@ let withScopes = async (
 ): Promise<Bundle[]> =>
   (await read(
     line`.${CONNECTION}.owner=${owner}&.${CONNECTION}.integration=${integration}${
-      sub(held ? HELD : UNHELD)
+      sub(held ? GIVEN : UNHELD)
     }`,
   )).filter((b) => same(strs(comp(b, CONNECTION).scopes), scopes))
 
@@ -598,8 +605,8 @@ export let need = async (
   ]
 }
 
-// The places a key is kept, each a keeper's name and its address there.
-let placesOf = (keep: Place[] = []): Place[] =>
+/** The places a key is kept, each a keeper's name and its address there. */
+export let placesOf = (keep: Place[] = []): Place[] =>
   keep.map(({ via, at }) => {
     if (!String(via ?? '').trim() || !String(at ?? '').trim()) {
       throw new CallError(
@@ -1383,7 +1390,7 @@ export let pick = async (
   let found = (await read(
     line`.${CONNECTION}.owner=${owner}${sub(ALL)}&.order=created.at`,
   ))
-    .filter((b) => comp(b, CONNECTION).integration == integration)
+    .filter((b) => comp(b, CONNECTION).integration == integration && !b[MINTED])
   let address = (b: Bundle) =>
     String(comp(b, CONNECTION).account ?? '').toLowerCase()
   if (as) {
@@ -2491,22 +2498,43 @@ export let refresh = async (
  * (401) is asked once more with a refreshed one. What the service says of the
  * credential is marked on the connection (./answers.ts). A queued write can
  * check that the saved account is still connected and distinguish a failure
- * getting its token from losing a receipt after handover. */
-export let call = async (
+ * getting its token from losing a receipt after handover. A call that would
+ * answer with a credential is refused (./mint.ts). */
+export let call = (
   c: Ctx,
   connection: Eid,
   req: Request,
   beforeSend?: (connection: Bundle) => void,
+): Promise<Response> => sending(c, connection, req, { beforeSend })
+
+/** `call`, for this package alone: only minting (./minting.ts) says `minting`,
+ * which lets through a call that answers with a credential. */
+export let sending = async (
+  c: Ctx,
+  connection: Eid,
+  req: Request,
+  { minting = false, beforeSend }: {
+    minting?: boolean
+    beforeSend?: (connection: Bundle) => void
+  } = {},
 ): Promise<Response> => {
   let b = await held(c.graph.read, connection)
   let name = String(comp(b, CONNECTION).integration)
   let i = await known(c.graph.read, name)
   let url = new URL(req.url)
-  if (url.protocol != 'https:' || !i?.hosts.includes(url.host)) {
+  if (
+    !i || url.protocol != 'https:' ||
+    !(await reachOf(c.vault, i, b)).includes(url.host)
+  ) {
     throw new CallError(
       'access',
       `${name} sends its credential to no ${url.host}`,
     )
+  }
+  let waiting = waits(b)
+  if (waiting) throw new CallError('access', waiting)
+  if (!minting && among(withheldFor(i), req)) {
+    throw new CallError('access', WITHHELD)
   }
   return sent(c, b, i, req, true, beforeSend)
 }
@@ -2526,6 +2554,13 @@ export let probe = async (
   let i = await known(c.graph.read, String(comp(b, CONNECTION).integration))
   let check = probeOf(i)
   if (!i || !check) return undefined
+  // One that mints, or was minted, is checked only where it may be sent.
+  if (
+    (b[MINTED] || b[MINTING]) &&
+    !(await reachOf(c.vault, i, b)).includes(new URL(check.url).host)
+  ) {
+    return undefined
+  }
   let res = await sent(
     c,
     b,

@@ -35,6 +35,7 @@ import type { Bundle, Comp, Eid } from '@yaks/graph'
 import { callsOut, type Level } from '@yaks/member'
 import { sentinels, swap, swapBytes } from '@yaks/secrets'
 import {
+  among,
   CONNECTION,
   credential,
   type Ctx,
@@ -43,12 +44,16 @@ import {
   known,
   knownAll,
   knownIn,
+  reachOf,
   refresh,
   type Resolved,
   used,
   USES,
   visitorPolicy,
   visitorsAllowed,
+  waits,
+  WITHHELD,
+  withheldFor,
 } from '@yaks/connections'
 import { calling, capOf, monthOf, spent } from './calls.ts'
 
@@ -63,6 +68,9 @@ export type Grant = {
   sentinel: string
   value: string
   hosts: readonly string[]
+  /** the calls that answer with a credential, never sent (@yaks/connections
+   * `among`) */
+  withheld?: readonly string[]
 }
 
 /** What calling out needs of its host: @yaks/connections' context, and how
@@ -159,6 +167,10 @@ let destination = (hosts: readonly string[], url: URL, name: string) => {
   }
 }
 
+let withheld = (calls: readonly string[], req: Request) => {
+  if (among(calls, req)) throw new Refused(WITHHELD)
+}
+
 // Whether the caller may call out through a link: a person's own connection
 // is theirs to spend (`used` found it for them alone); a shared one asks what
 // the caller holds on the app.
@@ -182,21 +194,35 @@ let admitted = async (
   caller: Caller,
   r: Resolved,
   month: string,
-  url?: URL,
+  req?: Request,
 ) => {
   let name = integrationOf(r)
   let i = await known(c.graph.read, name)
   if (!may(r, caller, i)) {
     throw new Refused(`the caller may not call out through ${name}`)
   }
-  let hosts = i?.hosts ?? []
-  if (url) destination(hosts, url, name)
+  let waiting = waits(r.connection)
+  if (waiting) throw new Refused(waiting)
+  let hosts = await reachOf(c.vault, i, r.connection)
+  // Refused here, before its credential is read or renewed.
+  if (!hosts.length) throw new Refused(`${name} is sent to no host`)
+  let held = withheldFor(i)
+  if (req) {
+    destination(hosts, new URL(req.url), name)
+    withheld(held, req)
+  }
   let cap = capOf(r.link)
   if (cap != null && spent(r.link, month) >= cap) {
     let owner = String(comp(r.connection, CONNECTION).owner)
     throw new Capped(owner, name, i?.title || name, cap)
   }
-  return { name, hosts, oauth: !keyed(i!), link: r.link.entity.eid }
+  return {
+    name,
+    hosts,
+    withheld: held,
+    oauth: !keyed(i!),
+    link: r.link.entity.eid,
+  }
 }
 
 // The connections the caller may use. A request checks its destination before
@@ -206,7 +232,7 @@ let check = async (
   caller: Caller,
   found: readonly string[],
   month: string,
-  url?: URL,
+  req?: Request,
 ): Promise<Hit[]> => {
   let mine = await used(c, caller.app, caller.person)
   return Promise.all(found.map(async (sentinel) => {
@@ -217,7 +243,7 @@ let check = async (
       )
     }
     let eid = r.connection.entity.eid
-    let { name, ...hit } = await admitted(c, caller, r, month, url)
+    let { name, ...hit } = await admitted(c, caller, r, month, req)
     let field = Object.keys(r.sentinels).find((f) => r.sentinels[f] == sentinel)
     let value = await credential(c, eid, field)
     if (!value) throw new Refused(`${name} holds no credential`)
@@ -285,7 +311,12 @@ export let grants = async (
   let month = now(c)
   let hits = await check(c, caller, found, month)
   count(c, hits, month)
-  return hits.map(({ sentinel, value, hosts }) => ({ sentinel, value, hosts }))
+  return hits.map(({ sentinel, value, hosts, withheld }) => ({
+    sentinel,
+    value,
+    hosts,
+    ...withheld?.length ? { withheld } : {},
+  }))
 }
 
 // Prepare once so an OAuth retry sends the same body. Both host boundaries
@@ -336,6 +367,7 @@ export let granted = async (
     let grant = grants.find((g) => g.sentinel == sentinel)
     if (!grant) throw new Refused('a sentinel has no grant for this call')
     destination(grant.hosts, url, 'the granted credential')
+    withheld(grant.withheld ?? [], req)
     return grant
   })
   return sent(hits)
@@ -350,9 +382,9 @@ export let forward = async (
   caller: Caller,
   req: Request,
 ): Promise<Response> => {
-  let { url, found, sent } = await prepare(req, c.fetch ?? fetch)
+  let { found, sent } = await prepare(req, c.fetch ?? fetch)
   let month = now(c)
-  let hits = found.length ? await check(c, caller, found, month, url) : []
+  let hits = found.length ? await check(c, caller, found, month, req) : []
   let res = await sent(hits)
   count(c, hits, month)
   if (res.status == 401 && hits.some((h) => h.oauth)) {

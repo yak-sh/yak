@@ -10,7 +10,7 @@ import {
   settle,
 } from './connections.ts'
 import { CONNECTION } from './identity.ts'
-import type { Eid, Graph } from '@yaks/graph'
+import type { Bundle, Eid, Graph } from '@yaks/graph'
 import type { Vault } from '@yaks/secrets'
 import type { Attempt } from '@yaks/oauth'
 
@@ -34,7 +34,7 @@ export type SignIns = {
     integration: string,
     callback: string,
     session?: string,
-  ) => Promise<void>
+  ) => Promise<Eid>
   cancel: (owner?: Eid) => void
 }
 
@@ -86,18 +86,20 @@ export const signins = (h: {
       if (!was) {
         throw new Error('Authorization expired or not started; begin again')
       }
+      let made: Bundle[]
       // A brokered sign-in returns to its broker, which holds the grant.
       if (!was.attempt) {
-        let made = await settle(ctx(was.redirect), was.eid)
+        made = await settle(ctx(was.redirect), was.eid)
         if (!made.length) throw new Error('Finish signing in at the link first')
       } else {
-        await connect(ctx(was.redirect), was.eid, {
+        made = await connect(ctx(was.redirect), was.eid, {
           attempt: was.attempt,
           callback: callback.trim(),
           session,
         })
       }
       pending.delete(slot(owner, integration))
+      return made.find((b) => b[CONNECTION] && b.secret)?.entity.eid ?? was.eid
     },
     cancel: (owner?: Eid) => {
       if (!owner) return pending.clear()

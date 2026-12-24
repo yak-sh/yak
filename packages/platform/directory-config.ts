@@ -1,6 +1,7 @@
 // The platform directory's graph configuration. A host lends the directory's
 // storage and any runtime facets its deployment supports.
 import type { Config, Plug } from '@yaks/host/config'
+import { connectionsDoc } from '@yaks/connections/vocab'
 import { memoryDoc } from '@yaks/memory/vocab'
 import {
   addressed,
@@ -163,7 +164,14 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
       ).map(([name]) => name),
     },
     { use: '@yaks/topic', facets: ['vocab', 'graph'], words: ['topic'] },
-    { use: '@yaks/connections', facets: toolFacets },
+    {
+      use: '@yaks/connections',
+      facets: toolFacets,
+      // connection_mint waits for the door that checks its caller may use the
+      // connection, and the form its bounds are set in (T-3881).
+      words: Object.keys(connectionsDoc.$defs ?? {})
+        .filter((name) => name != 'connection_mint'),
+    },
     // The room of a chat connection's server its Operator hears in full
     // (chat.ts `choose`, `arrived`), and the servers a bot a space brought
     // is in (chat.ts `serves`). The messages themselves are the Operator's

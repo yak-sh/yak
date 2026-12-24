@@ -1,0 +1,34 @@
+{
+  "name": "resend",
+  "visitors": "off",
+  "title": "Resend",
+  "tagline": "Email sent from your own domain.",
+  "site": "https://resend.com",
+  "hosts": [
+    "api.resend.com"
+  ],
+  "api": {
+    "base": "https://api.resend.com",
+    "docs": "https://resend.com/docs/api-reference/introduction"
+  },
+  "instructions": "1. Sign in at [resend.com](https://resend.com) and open [API Keys](https://resend.com/api-keys).\n2. Choose **Create API Key**. **Sending access** is enough to send mail; to have narrower keys minted from it, choose **Full access**.\n3. Copy the key and paste it here.",
+  "example": "re_••••••••",
+  "mint": {
+    "create": "POST https://api.resend.com/api-keys",
+    "revoke": "DELETE https://api.resend.com/api-keys/{id}",
+    "body": {
+      "name": "$name",
+      "permission": "$permissions",
+      "domain_id": "$resources"
+    },
+    "resources": "{account}",
+    "value": "token",
+    "id": "id",
+    "permissions": {
+      "words": {
+        "sending_access": "sending_access"
+      },
+      "one": true
+    }
+  }
+}

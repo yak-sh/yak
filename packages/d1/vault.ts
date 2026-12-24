@@ -47,6 +47,7 @@ export type Sealed = {
   handle: string
   value?: string
   op?: string
+  terms?: Record<string, unknown>
 }
 
 /** Metadata of a retained version, without its credential value. */

@@ -7,9 +7,10 @@ import { authorize } from './authorize.ts'
 import { Refused } from '@yaks/graph/errors'
 import type { Bundle, Comp } from '@yaks/graph'
 import { holds } from './answers.ts'
-import { CONNECTION } from './identity.ts'
+import { CONNECTION, MINTED } from './identity.ts'
 import { call, connect, disconnect, list, need, pick } from './connections.ts'
-import type { Integration } from './integrations.ts'
+import { type Integration, known } from './integrations.ts'
+import { allowMinting, bounded } from './minting.ts'
 import { authIO, authorizeCLI } from './authorize_cli.ts'
 import { installGitCredential } from './git-config.ts'
 
@@ -59,11 +60,17 @@ export let keep = async (
   name: string | undefined,
   as?: string,
   key?: string,
+  mints?: Record<string, unknown>,
 ): Promise<void> => {
   if (!name) throw new Refused('name the integration for the pasted key')
   let owner = await owning(host)
   name = await meant(host, name)
   if (name == 'yaks.app') await yaksApp(host).prepare!(name, as)
+  if (mints) {
+    let i = await known(host.graph.read, name)
+    if (!i) throw new Refused(`no integration is named ${name}`)
+    bounded(i, mints)
+  }
   // Whatever could refuse is asked before the paste, so a key pasted is
   // never thrown away. A name no integration holds is kept as a key of its
   // own, sent nowhere until whoever uses it names its hosts.
@@ -82,6 +89,19 @@ export let keep = async (
   await connect({ graph: host.graph, vault: host.vault }, b.entity.eid, {
     key,
   }, as)
+  if (mints) {
+    await allowMinting(
+      {
+        graph: {
+          read: host.graph.read,
+          apply: (b) => host.graph.apply(b, { trusted: true }),
+        },
+        vault: host.vault,
+      },
+      b.entity.eid,
+      mints,
+    )
+  }
   await git(name, context)
 }
 
@@ -90,7 +110,7 @@ let connection = (b: Bundle) => (b[CONNECTION] ?? {}) as Comp
 // The person's connections that hold a credential, oldest first.
 let held = async (host: Host): Promise<Bundle[]> =>
   (await list(host.graph.read, await owning(host)))
-    .filter((b) => b[CONNECTION] && holds(b))
+    .filter((b) => b[CONNECTION] && !b[MINTED] && holds(b))
 
 /** The names this box's vault keeps a credential under, and the account
  * where one is named. Never a value. */
@@ -155,7 +175,18 @@ export let send = async (
   )
 }
 
+// What `--mints` says, as the object it is.
+let mintsOf = (said: unknown): Record<string, unknown> | undefined => {
+  if (said == null) return undefined
+  try {
+    let v = JSON.parse(String(said))
+    if (v && typeof v == 'object' && !Array.isArray(v)) return v
+  } catch { /* refused below */ }
+  throw new Refused('--mints is a JSON object of what may be minted')
+}
+
 export let auth: CliCommand['run'] = async (args, host, context) => {
+  let mints = mintsOf(args.mints)
   if (args.key) {
     let name = typeof args.name == 'string' ? args.name : undefined
     await keep(
@@ -163,6 +194,8 @@ export let auth: CliCommand['run'] = async (args, host, context) => {
       context,
       name,
       typeof args.as == 'string' ? args.as : context.as,
+      undefined,
+      mints,
     )
     context.out(`${name} connected.`)
     return 0
@@ -172,7 +205,7 @@ export let auth: CliCommand['run'] = async (args, host, context) => {
       graph: host.graph,
       vault: host.vault,
       owner: await person(host),
-    }, yaksApp({ graph: host.graph, vault: host.vault })),
+    }, { ...yaksApp({ graph: host.graph, vault: host.vault }), mints }),
     typeof args.name == 'string' ? args.name : undefined,
     undefined,
     typeof args.as == 'string' ? args.as : context.as,

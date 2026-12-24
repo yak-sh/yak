@@ -1618,6 +1618,9 @@ importers:
       '@yaks/vocab':
         specifier: 0.2.43
         version: link:../vocab
+      '@yaks/wake':
+        specifier: 0.2.43
+        version: link:../wake
       preact:
         specifier: 10.29.7
         version: 10.29.7(preact-render-to-string@6.7.0)

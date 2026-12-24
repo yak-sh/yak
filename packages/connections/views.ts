@@ -34,6 +34,7 @@ let title = <Node>(b: Bundle, h: H<Node>, ctx: RenderContext<Node>): Node => {
     [
       integration?.title || c.integration,
       c.account,
+      (b.minted as { for?: string } | undefined)?.for,
       words[standing(b, integration).state],
     ]
       .filter(Boolean).join(' · '),

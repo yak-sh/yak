@@ -15,6 +15,10 @@ export let WHY = 'why'
 /** The mark on a connection whose brokered grant is held for the account
  * that approved it (@yaks/connections `settle`). */
 export let APPROVING = 'approving'
+/** What a person lets be minted from a connection, and what a minted one was
+ * minted as (./minting.ts). Only the host writes either. */
+export let MINTING = 'minting'
+export let MINTED = 'minted'
 /** The marks the newest call through a connection leaves: its service took
  * the credential, or refused it (./answers.ts). */
 export let ANSWERED = 'answered'

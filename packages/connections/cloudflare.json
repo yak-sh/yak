@@ -1,0 +1,85 @@
+{
+  "name": "cloudflare",
+  "visitors": "off",
+  "title": "Cloudflare",
+  "tagline": "Your zones, DNS, Workers and storage, reached with an API token.",
+  "site": "https://www.cloudflare.com",
+  "hosts": [
+    "api.cloudflare.com"
+  ],
+  "api": {
+    "base": "https://api.cloudflare.com/client/v4",
+    "docs": "https://developers.cloudflare.com/api/"
+  },
+  "instructions": "1. Open [API Tokens](https://dash.cloudflare.com/profile/api-tokens) for a token of your own, or **Manage Account → Account API Tokens** for one the account owns.\n2. Choose **Create Token** and allow only what your apps need.\n3. Copy the token and paste it here.\n\nTo have narrower tokens minted from it, give it **Account API Tokens: Edit** for tokens the account owns, or start from the **Create Additional Tokens** template for tokens of your own.",
+  "secret_label": "API token",
+  "mint": {
+    "create": "POST https://api.cloudflare.com/client/v4/accounts/{account}/tokens",
+    "revoke": "DELETE https://api.cloudflare.com/client/v4/accounts/{account}/tokens/{id}",
+    "body": {
+      "name": "$name",
+      "policies": {
+        "$scopes": {
+          "effect": "allow",
+          "permission_groups": "$permissions",
+          "resources": "$resources"
+        }
+      },
+      "expires_on": "$expires"
+    },
+    "resources": {
+      "com.cloudflare.api.account": {
+        "com.cloudflare.api.account.{account}": "*"
+      },
+      "com.cloudflare.api.account.zone": {
+        "com.cloudflare.api.account.{account}": {
+          "com.cloudflare.api.account.zone.*": "*"
+        }
+      }
+    },
+    "value": "result.value",
+    "id": "result.id",
+    "expires": "iso",
+    "permissions": {
+      "list": "GET https://api.cloudflare.com/client/v4/accounts/{account}/tokens/permission_groups",
+      "rows": "result",
+      "word": "name",
+      "value": "id",
+      "scopes": "scopes",
+      "as": {
+        "id": "$value"
+      }
+    },
+    "ways": {
+      "user": {
+        "create": "POST https://api.cloudflare.com/client/v4/user/tokens",
+        "revoke": "DELETE https://api.cloudflare.com/client/v4/user/tokens/{id}",
+        "permissions": {
+          "list": "GET https://api.cloudflare.com/client/v4/user/tokens/permission_groups"
+        }
+      }
+    },
+    "withheld": [
+      "PUT https://api.cloudflare.com/client/v4/accounts/{account}/tokens/{id}",
+      "PUT https://api.cloudflare.com/client/v4/accounts/{account}/tokens/{id}/value",
+      "PUT https://api.cloudflare.com/client/v4/user/tokens/{id}",
+      "PUT https://api.cloudflare.com/client/v4/user/tokens/{id}/value",
+      "POST https://api.cloudflare.com/client/v4/accounts/{account}/r2/temp-access-credentials",
+      "POST https://api.cloudflare.com/client/v4/accounts/{account}/access/service_tokens",
+      "POST https://api.cloudflare.com/client/v4/accounts/{account}/access/service_tokens/{id}/rotate",
+      "POST https://api.cloudflare.com/client/v4/zones/{zone}/access/service_tokens",
+      "POST https://api.cloudflare.com/client/v4/accounts/{account}/cfd_tunnel",
+      "GET https://api.cloudflare.com/client/v4/accounts/{account}/cfd_tunnel/{id}/token",
+      "POST https://api.cloudflare.com/client/v4/accounts/{account}/cfd_tunnel/{id}/management",
+      "POST https://api.cloudflare.com/client/v4/accounts/{account}/warp_connector",
+      "GET https://api.cloudflare.com/client/v4/accounts/{account}/warp_connector/{id}/token",
+      "POST https://api.cloudflare.com/client/v4/accounts/{account}/oauth_clients",
+      "POST https://api.cloudflare.com/client/v4/accounts/{account}/oauth_clients/{id}/rotate_secret",
+      "POST https://api.cloudflare.com/client/v4/accounts/{account}/containers/registries/{domain}/credentials",
+      "POST https://api.cloudflare.com/client/v4/accounts/{account}/artifacts/namespaces/{namespace}/tokens",
+      "POST https://api.cloudflare.com/client/v4/accounts/{account}/artifacts/namespaces/{namespace}/repos",
+      "POST https://api.cloudflare.com/client/v4/accounts/{account}/artifacts/namespaces/{namespace}/repos/{name}/fork",
+      "POST https://api.cloudflare.com/client/v4/accounts/{account}/artifacts/namespaces/{namespace}/repos/{name}/import"
+    ]
+  }
+}
