@@ -64,11 +64,13 @@ export let fetched = async (
   )
 }
 
-// Whole or not at all, and only ever its owner's to read.
-let kept = async (path: string, text: string) => {
+// Whole or not at all, and only ever its owner's to read. Its time is the
+// clock's `at`, which its age is later told by, and not the disk's.
+let kept = async (path: string, text: string, at: number) => {
   let temp = `${path}.${crypto.randomUUID()}.tmp`
   try {
     await io.writeTextFile(temp, text, { createNew: true, mode: 0o600 })
+    await io.utime(temp, new Date(at), new Date(at))
     await io.rename(temp, path)
   } catch (e) {
     await io.remove(temp).catch(() => {})
@@ -109,7 +111,7 @@ export let nightly = async (
           fetching,
           AbortSignal.any([signal, AbortSignal.timeout(60_000)]),
         )
-        if (text) await kept(path, text)
+        if (text) await kept(path, text, clock.now())
       }
     } catch (e) {
       if (signal.aborted) return
