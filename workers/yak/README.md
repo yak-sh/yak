@@ -66,12 +66,12 @@ finish a cache fill behind a kernel response. No other Site hop holds a request
 longer than 2 s before the kernel answers it.
 
 `yak-letters` (`letters/`) sends the directory's letters, sign-in codes among
-them (@yaks/directory/letters). Where the kernel's `LETTERS` binding names it,
-the directory's Store rings it and runs no `mail_post` of its own; it claims
-each letter through the Store's door and hands it to the kernel's `Mail`
-entrypoint, so it holds no key. Without the binding the directory sends its
-letters itself, so removing the binding is the way back: letters still owed are
-rows, and the Store's own pool takes them.
+them, and its texts (@yaks/directory/letters). Where the kernel's `LETTERS`
+binding names it, the directory's Store rings it and runs no `mail_post` or
+`text_post` of its own; it claims each through the Store's door and hands it to
+the kernel's `Mail` or `Texts` entrypoint, so it holds no key. Without the
+binding the directory sends them itself, so removing the binding is the way
+back: what is still owed is rows, and the Store's own pool takes them.
 
 `yak-query` and `yak-letters` deploy after the kernel and `yak-front` deploys
 last. The pinned Wrangler bundles once, including node compatibility code and
