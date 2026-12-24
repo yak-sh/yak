@@ -955,6 +955,23 @@ A worker that leaves releases a child or task wait, and the next one runs the
 same call again. Its timeout counts from the call, so restarts don't extend it.
 An answer marks `timedOut` each child or task that had not finished.
 
+### Stopping a session
+
+`stopOn(g, open, {by, via}, may)` (./stop.ts) is the one way a session is
+stopped. The `stop` tool, @yaks/spawn's `session_stop` and yaks.app's
+`operator_stop` all call it. `open` names a session, or a task, which stands for
+its claim's holder, the sessions it `contains` and those started for it. Each is
+stopped with every session under it, those it started with `session_spawn`
+included. `may(session)` is the host's word on whose may be stopped; `stopOn`
+answers `undefined` where it allows none.
+
+- A native session gets a `stop` entry, which withdraws the step in flight.
+- A CLI run gets `stop` on its session, which signals its process. One whose
+  process never started gets the entry too, so it reads `stopped`.
+- A wait on budget is taken off, and a run parked on a task is stopped, so
+  neither resumes.
+- Claims are let go by `session_release`, once the run is over.
+
 ## Reading transcripts
 
 <a id="bounded-transcript-reads"></a>

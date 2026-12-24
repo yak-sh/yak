@@ -127,13 +127,12 @@
       "destructive": true,
       "noun": "session",
       "verb": "stop",
-      "title": "Stop a managed session",
-      "description": "Stop a session. A native transcript admits no further steps and reads stopped; an already admitted step may finish. A managed process receives SIGTERM and then SIGKILL if needed. Use session wait to see when it has ended. Returns text in content.body.",
+      "title": "Stop a session",
+      "description": "Stop a session, or every session at work on a task, with every helper under it, however deep. A native session's step in flight is withdrawn and none starts until new words reopen it; an agent CLI's process receives SIGTERM and then SIGKILL if needed. One waiting on budget or on a dependency no longer resumes, and what a stopped session held is let go. Use session wait to see when it has ended. Returns text in content.body.",
       "input": {
         "session": {
           "type": "string",
-          "ref": "session",
-          "description": "the session to stop; pass its id or registered name"
+          "description": "the session to stop, or a task, by id or registered name"
         }
       },
       "required": [

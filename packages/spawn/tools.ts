@@ -30,7 +30,7 @@ import { system } from '@yaks/fp'
 import type { Runs } from '@yaks/graph/tools'
 import { human } from '@yaks/id'
 import { accountHome, type Runner } from '@yaks/model'
-import { EXIT, PROCESS } from '@yaks/process/vocab'
+import { EXIT } from '@yaks/process/vocab'
 import { cheaply } from '@yaks/session/low-risk'
 import {
   actorOf,
@@ -52,9 +52,8 @@ import {
   sessionFor,
   sessionViews,
   spendAlerts,
+  stopSaid,
   taking,
-  unwait,
-  usingOf,
 } from '@yaks/session'
 import { render } from '@yaks/text'
 import { CallError } from '@yaks/tools/errors'
@@ -666,28 +665,12 @@ export let runs = (
       )]
     },
 
-    session_stop: async (call, graph): Promise<Bundle[]> => {
-      let row = await sessionAt(call, graph)
-      let name = human(graph.vocab)(row)
-      if (row.stop) return [said(call, `${name} already asked to stop`)]
-      let managed = !!row[PROCESS]
-      if (!managed) {
-        if (await entryStatus(graph, row.entity.eid) == 'stopped') {
-          return [said(call, `${name} already stopped`)]
-        }
-        let using = await usingOf(graph, row.entity.eid)
-        let provider = await one(graph, str(using?.provider))
-        managed = !row.native &&
-          comp(provider, 'provider')?.transport == 'process'
-      }
-      // A run stopped never resumes, so its wait on budget goes with it.
-      await graph.apply(signed([{
-        entity: { eid: managed ? row.entity.eid : uuid() },
-        ...managed ? {} : { entry: { session: row.entity.eid } },
-        stop: {},
-      }, ...await unwait(graph, row.entity.eid)], who(call)))
-      return [said(call, `${name} asked to stop`)]
-    },
+    session_stop: async (call, graph): Promise<Bundle[]> => [
+      said(
+        call,
+        await stopSaid(graph, str(argsOf(call).session), who(call) ?? {}),
+      ),
+    ],
 
     session_peek: async (call, graph): Promise<Bundle[]> => {
       let args = argsOf(call)

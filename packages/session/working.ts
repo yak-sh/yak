@@ -41,3 +41,27 @@ export let workingChildren = async (
   }
   return false
 }
+
+/** What says who started a session (`spawned`), where a session did. */
+export let spawnedOf = async (
+  g: Graph,
+  session: Eid,
+): Promise<Comp | undefined> =>
+  (await g.get([session], ['spawned']))[0]?.spawned as Comp | undefined
+
+/** The session that directly started this helper or fork. */
+export let parentOf = async (
+  g: Graph,
+  session: Eid,
+): Promise<Eid | undefined> => {
+  let parent = (await spawnedOf(g, session))?.parent
+  return typeof parent == 'string' ? parent : undefined
+}
+
+/** The session `session` works for: up its `spawned` links to a person's
+ * conversation, or to a session started on its own (`spawned.quiet`). */
+export let topOf = async (g: Graph, session: Eid): Promise<Eid> => {
+  let link = await spawnedOf(g, session)
+  if (!link?.parent || link.quiet != null) return session
+  return topOf(g, String(link.parent))
+}

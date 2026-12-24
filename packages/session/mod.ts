@@ -109,6 +109,7 @@ export {
   type Intake,
   intake,
   itemAt,
+  sessionsOn,
   take,
   taskSession,
 } from './intake.ts'
@@ -128,6 +129,7 @@ export * from './readers.ts'
 
 export * from './children.ts'
 export * from './working.ts'
+export * from './stop.ts'
 export * from './takeover.ts'
 export { contextManagement, contextTools } from './context-management.ts'
 export { forkAnswer, forkProgress, forkReceipt, settledEntry } from './fork.ts'

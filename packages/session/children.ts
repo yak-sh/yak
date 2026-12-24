@@ -15,7 +15,7 @@ import { identityEid } from '@yaks/graph/identity'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import { link } from '@yaks/edge'
-import { human, parse } from '@yaks/id'
+import { parse } from '@yaks/id'
 import { shown } from '@yaks/tools/readable'
 import { done, statusComps, statusOf as taskStatus } from '@yaks/task'
 import {
@@ -34,13 +34,12 @@ import { askedFor, steered } from './answer.ts'
 import { coldFork, forkMark, forkRequest } from './fork.ts'
 import { contextTools } from './context-management.ts'
 import { sessionFor, speaking } from './who.ts'
-import { planWaits, unwait } from './plan-wait.ts'
 import { spendAlerts, spendSaid } from './spend-alert.ts'
-import { outside } from './providers.ts'
 import { taking } from './takeover.ts'
 import { adding, briefing, briefTask, holding, others } from './opening.ts'
 import { CLAIM } from './comp.ts'
-import { workingChildren } from './working.ts'
+import { parentOf, spawnedOf, workingChildren } from './working.ts'
+import { stopTool } from './stop.ts'
 
 export type ChildLimits = {
   /** Defaults for user-created tasks, resolved before durable queue admission. */
@@ -83,17 +82,6 @@ let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
 let row = async (g: Graph, eid: Eid, comps?: string[]) =>
   (await g.get([eid], comps))[0]
-let spawnedOf = async (g: Graph, session: Eid) =>
-  comp(await row(g, session, ['spawned']), 'spawned')
-
-/** The session that directly started this helper or fork. */
-export let parentOf = async (
-  g: Graph,
-  session: Eid,
-): Promise<Eid | undefined> => {
-  let parent = (await spawnedOf(g, session))?.parent
-  return typeof parent == 'string' ? parent : undefined
-}
 
 // Waiting needs only the child's place, not its computed transcript status/cost.
 export let childPlace = async (
@@ -909,186 +897,8 @@ export let sessionTools = (g: Graph, limits: ChildLimits = {}): Tool[] => {
         await back()
       }
     },
-  }, {
-    name: 'stop',
-    description:
-      'Stop a session and every helper under it. The step each is in is withdrawn and none starts another until it is sent new input.',
-    parameters: {
-      type: 'object',
-      properties: {
-        session: {
-          type: 'string',
-          description: 'its S- number, eid or harness id',
-        },
-      },
-      required: ['session'],
-    },
-    run: async (args, context) => {
-      let ctx = caller(context)
-      let found = await sessionFor(g, String(args.session), ['session.id'])
-      if (!found) {
-        throw new ToolError('session', 'not a session: ' + args.session)
-      }
-      let { by } = await speaking(g, { entity: { eid: ctx.session } })
-      return await stopAll(g, found.entity.eid, by, ctx.session)
-        ? `${args.session} stopped, with every helper under it`
-        : `${args.session} was not working, so there was nothing to stop`
-    },
-  }]
+  }, stopTool(g)]
 }
-
-/** The session `session` works for: up its `spawned` links to a person's
- * conversation, or to a session started on its own (`spawned.quiet`). */
-export let topOf = async (g: Graph, session: Eid): Promise<Eid> => {
-  let link = await spawnedOf(g, session)
-  if (!link?.parent || link.quiet != null) return session
-  return topOf(g, String(link.parent))
-}
-
-// What a helper was asked, in a line: its title, else the first words it
-// was started with.
-let askedOf = async (g: Graph, helper: Eid) => {
-  let title = String(comp(await row(g, helper, ['doc']), 'doc')?.title ?? '')
-  if (title) return title
-  let opening = await g.read(
-    line`.entry.session=${helper}&.order=entry.seq&.limit=3&*`,
-  )
-  let first = opening.find((b) => !b.prompt && b.content)
-  return textOf(first ?? { entity: { eid: helper } }).trim().split('\n')[0]
-    .slice(0, 80) || 'a piece of work'
-}
-
-/**
- * Stop `session` and every helper under it, however deep, in one write: the
- * step each is in is withdrawn (./run.ts), and none goes on past it until new
- * words reopen it. A helper `by` stops says who stopped it in its stop, which
- * the session that started it reads in its report (`deliverChild`), and the
- * conversation it works for ({@link topOf}), where that is further up, is told
- * of its end in a notice, as a passive child's is (./child-notice.ts), which
- * no report of its own would tell it and which starts no turn. A session `via`
- * stops is named in its stop instead. A run held by a process of its own is
- * asked to stop on its session, which is what signals that process
- * (@yaks/spawn), and a wait on budget goes, so nothing resumes. Answers whether
- * any of them was working or waiting; where none was, nothing is written.
- */
-export let stopAll = async (
-  g: Graph,
-  session: Eid,
-  by: Eid | undefined,
-  via?: Eid,
-): Promise<boolean> => {
-  let helpers: Eid[] = []
-  for (let parents = [session]; parents.length;) {
-    parents = (await g.read(line`.spawned.parent=${parents}`))
-      .map((b) => b.entity.eid)
-    helpers.push(...parents)
-  }
-  // Each one's status as the store computes it (`session.status`): a tree of
-  // hundreds read transcript by transcript costs more than a request has.
-  let busy: Eid[] = [], idle: Eid[] = []
-  let managed = new Set<Eid>(), unowned: Eid[] = []
-  let comps = ['session', 'native', 'process'].filter((c) => g.vocab.comp(c))
-  for (let b of await g.get([session, ...helpers], comps)) {
-    if (b.process && !b.native) managed.add(b.entity.eid)
-    let status = comp(b, 'session')?.status
-    if (status == 'pending' || status == 'running' || status == 'queued') {
-      busy.push(b.entity.eid)
-      if (!b.process && !b.native) unowned.push(b.entity.eid)
-    } else if (status != 'stopped') idle.push(b.entity.eid)
-  }
-  // A command line's run asked for but not started yet has no process to say
-  // whose it is. Its model does, and a stop on its session keeps it unstarted.
-  await Promise.all(unowned.map(async (s) => {
-    if (await outside(g, s, await usingOf(g, s))) managed.add(s)
-  }))
-  let link = await spawnedOf(g, session)
-  let waits = [...(await planWaits(g, [session, ...helpers])).keys()]
-  if (!busy.length && !waits.length && !link?.notice) return false
-  // The person as the model knows them: the id their own words are labeled
-  // with (@yaks/harness `senders`).
-  let called = async (eid: Eid) =>
-    human(g.vocab)(await row(g, eid, []) ?? { entity: { eid } })
-  let person = link && by && !via ? await called(by) : ''
-  let stopper = via ? await called(via) : ''
-  let parent = String(link?.parent ?? '')
-  let top = link ? await topOf(g, parent) : ''
-  let leave =
-    "so leave it stopped, and don't start its work again another way, until you have talked with them."
-  await g.apply([
-    ...top && top != parent
-      ? [{
-        entity: { eid: crypto.randomUUID() },
-        entry: { session: top },
-        notice: { child: session },
-        delivery: { child: session, outcome: 'stopped' },
-        content: {
-          body: via
-            ? `Session ${stopper} stopped helper ${session}.`
-            : `The person (${person}) stopped helper ${session} ("${await askedOf(
-              g,
-              session,
-            )}"), which one of your helpers started, ${leave}`,
-        },
-        $actor: { by, via: via ?? top },
-      }]
-      : [],
-    ...(await Promise.all(waits.map((s) => unwait(g, s)))).flat(),
-    ...[...managed].map((s) => ({
-      entity: { eid: s },
-      stop: {},
-      $actor: { by, via: via ?? s },
-    })),
-    ...[...busy, ...idle].filter((s) => !managed.has(s)).map((s) => ({
-      entity: { eid: crypto.randomUUID() },
-      entry: { session: s },
-      stop: {},
-      content: {
-        body: via
-          ? `Stopped by session ${stopper}.`
-          : link && s == session
-          ? `The person (${person}) stopped helper ${session}, ${leave}`
-          : 'Stopped by the person watching.',
-      },
-      $actor: { by, via: via ?? s },
-    })),
-  ], { trusted: true })
-  return true
-}
-
-/** Stop a fork under the same conversation when its request changes. */
-export let stopFork = (g: Graph, by: Eid): Tool => ({
-  name: 'session_stop',
-  description:
-    'Stop an earlier fork of this conversation when the person changes what the work is for.',
-  parameters: {
-    type: 'object',
-    properties: {
-      session: {
-        type: 'string',
-        description: 'The earlier fork’s session id.',
-      },
-    },
-    required: ['session'],
-  },
-  run: async ({ session }, context) => {
-    let ctx = caller(context)
-    let id = String(session)
-    let [target] = await g.get([id], ['spawned', 'fork'])
-    if (
-      !target?.fork || id == ctx.session ||
-      comp(target, 'spawned')?.parent != await topOf(g, ctx.session)
-    ) {
-      throw new ToolError(
-        'session',
-        'Name an earlier fork of this conversation.',
-      )
-    }
-    return JSON.stringify({
-      session: id,
-      stopped: await stopAll(g, id, by, ctx.session),
-    })
-  },
-})
 
 /** Build one idempotent completion receipt, while holding the parent's queue.
  * The final-entry-derived id also allows a child to be sent another turn. */

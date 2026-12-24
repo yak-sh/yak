@@ -131,7 +131,10 @@ equal(request.using, { provider, model })
 
 let peek = await call('session_peek', { session })
 equal(peek.split('\n')[0], 'S-1 — pending')
-equal(await call('session_stop', { session }), 'S-1 asked to stop')
+equal(
+  await call('session_stop', { session }),
+  'S-1 asked to stop, with every helper under it',
+)
 equal(await call('session_wait', { session }), 'S-1 — stopped')
 ;[row] = await g.get([session])
 equal(await over(g, row, await entryStatus(g, session)), true)
@@ -533,10 +536,12 @@ Every other run's files are taken back when it ends.
 
 ## Stopping a run
 
-`session_stop` writes `stop` on a CLI run's session entity: the process group
-receives SIGTERM, then SIGKILL after the configured grace period. For a native
-run it writes a `stop` entry in the transcript. A `stop` on an entry only ends
-the transcript.
+`session_stop` takes a session or a task and stops it with every helper under
+it, through @yaks/session's `stopOn`
+([Stopping a session](../session/README.md#stopping-a-session)). A CLI run's
+session entity gets `stop`: its process group receives SIGTERM, then SIGKILL
+after the configured grace period. A native run gets a `stop` entry in its
+transcript. A `stop` on an entry only ends the transcript.
 
 <a id="the-stand-in"></a>
 

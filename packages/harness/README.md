@@ -1000,10 +1000,11 @@ The default tool table includes `fork`, `spawn`, `wait`, and `stop`:
   cancelling work.
 - `wait({process, timeout?})` still waits on a shell process. The tool table
   exposes one merged `wait`: choose exactly one of process, children, or tasks.
-- `stop({session})` stops a session, by its `S-` number or eid, and every child
-  under it: the step in flight is withdrawn and no other starts until new input
-  arrives. A command it left running is a process of its own, stopped with
-  `stop({process})`. The receipt of a child its parent stopped starts no turn.
+- `stop({session})` stops a session, by its `S-` number or eid, or every session
+  at work on a task, by the task's id, and every child under it: the step in
+  flight is withdrawn and no other starts until new input arrives. A command it
+  left running is a process of its own, stopped with `stop({process})`. The
+  receipt of a child its parent stopped starts no turn.
 
 A host that sets `forkLatest: true` in `sessionTools` offers
 `fork({title?, ask?})`. It inherits the prefix through the request that called

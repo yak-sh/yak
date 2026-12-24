@@ -31,7 +31,7 @@ import {
   newestFirst,
 } from '@yaks/operator/operator-arrival'
 import { attachedTo } from '@yaks/blob/attachment'
-import { sessionsOf } from '@yaks/operator/operator-stopped'
+import { sessionsOn } from '@yaks/session/intake'
 import { CONTENT_CHAT, contentThread } from '@yaks/operator/operator-panel'
 import { PROPOSAL_REVIEW, proposalIntake } from './operator-proposal.ts'
 import { type Built, type Line, line as q, sub } from '@yaks/query'
@@ -1086,7 +1086,7 @@ export let workOf = async (
   // Each task's newest lines, as a conversation's below: fifty tasks' whole
   // transcripts at once held more than the Builder's isolate could.
   let drawn = await Promise.all((await own(tasks)).map(async (task) => {
-    let session = (await sessionsOf(store, task.entity.eid)).at(-1)
+    let session = (await sessionsOn(store.g, task.entity.eid)).at(-1)
     let entries = session ? await linesOf(store, session.entity.eid, TAIL) : []
     return workAt(
       task.entity.eid,
@@ -1366,7 +1366,7 @@ export let standingAt = async (
   let sessions = found.session
     ? [found.session]
     : found.task
-    ? await sessionsOf(store, found.task.entity.eid)
+    ? await sessionsOn(store.g, found.task.entity.eid)
     : []
   // The helpers drawn with them: in one session, those its shown lines
   // started, as conversationOf draws them.
@@ -1691,7 +1691,7 @@ let conversationPicture = async (
   }
   let task = held.entity.eid
   let requests = await requested(store)
-  let sessions = await sessionsOf(store, task)
+  let sessions = await sessionsOn(store.g, task)
   let ids = new Set(sessions.map((b) => b.entity.eid))
   let entries = await entriesOf(store, sessions)
   // The requests this conversation was asked in, first to last.

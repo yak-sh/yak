@@ -1197,7 +1197,7 @@ let long = async (ended: boolean) => {
 for (
   let [name, ended, tool, says] of [
     ['a wait on an ended run', true, 'session_wait', 'exited 0'],
-    ['a stop', false, 'session_stop', 'asked to stop'],
+    ['a stop of a settled run', false, 'session_stop', 'nothing to stop'],
   ] as const
 ) {
   test(`${name} with a long transcript reads its newest lines, not all of them`, async () => {

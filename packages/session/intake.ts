@@ -136,3 +136,29 @@ export let taskSession = async (
       String(comp(a, 'created').at).localeCompare(String(comp(b, 'created').at))
     ).at(-1)?.entity.eid
 }
+
+/** Every session on `task`, oldest first: the ones it keeps (`contains`) and
+ * the ones started for it (`session.task`). */
+export let sessionsOn = async (
+  g: Pick<Graph, 'read' | 'get' | 'vocab'>,
+  task: Eid,
+): Promise<Bundle[]> => {
+  let [links, started] = await Promise.all([
+    g.vocab.comp('contains') && g.vocab.comp('edge')
+      ? g.read(
+        and(present('contains'), eq('edge.from', task), fields('edge.to')),
+      )
+      : [],
+    g.vocab.prop('session', 'task')
+      ? g.read(and(eq('session.task', task), fields('entity.eid')))
+      : [],
+  ])
+  let ids = new Set([
+    ...links.map((b) => String(comp(b, 'edge').to)),
+    ...started.map((b) => b.entity.eid),
+  ])
+  return (ids.size ? await g.get([...ids]) : []).filter((b) => b?.session)
+    .sort((a, b) =>
+      String(comp(a, 'created').at).localeCompare(String(comp(b, 'created').at))
+    )
+}

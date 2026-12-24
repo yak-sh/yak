@@ -12,7 +12,9 @@ import { kernelDoc } from '@yaks/kernel'
 import { provenanceDoc } from '@yaks/provenance'
 import { sessionDoc } from './comp.ts'
 import { sessionDerived } from './status.ts'
-import { deliverChild, sessionTools, stopAll, topOf } from './children.ts'
+import { deliverChild, sessionTools } from './children.ts'
+import { stopAll } from './stop.ts'
+import { topOf } from './working.ts'
 
 let vocab = loadVocab([
   kernelDoc,
@@ -83,7 +85,7 @@ let mid = await tree()
 let said = await stopping(mid, 'mid')
 await deliverChild(mid, 'mid')
 test('a session stops what it started and all under it, and its receipt starts no turn', async () => {
-  assertEquals(said, 'mid stopped, with every helper under it')
+  assertEquals(said, '#mid asked to stop, with every helper under it')
   assertEquals(await stops(mid), ['low', 'mid'])
   let [told] = await mid.read('.delivery.child=mid ?notice ?entry')
   assertEquals((told.entry as { session: string }).session, 'top')
@@ -112,6 +114,7 @@ await unstarted.apply([
 ], { trusted: true })
 await stopping(unstarted, 'mid')
 test('a helper whose process has not started is stopped on its session, so it never starts', async () => {
-  assertEquals(await stops(unstarted), ['mid'])
+  // No process will write its ending, so the stop does.
+  assertEquals(await stops(unstarted), ['low', 'mid'])
   assertEquals(!!(await unstarted.get(['low'], ['stop']))[0].stop, true)
 })
