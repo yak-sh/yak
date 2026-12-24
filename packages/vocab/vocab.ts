@@ -868,6 +868,10 @@ let WRITTEN: Record<string, string> = {
     "a query has no timing: every response's Server-Timing header says where the call's time went, and yak --timing prints it",
 }
 
+// Words for a store's history, which no component is named: where the store
+// keeps a journal (@yaks/journal), a query reads it as `_change` and `_tx`.
+let HISTORY = new Set(['journal', 'history'])
+
 // Words other query languages spell as operators, which this grammar writes
 // as a value or a sign (@yaks/query README, Predicates and text), each said
 // with the path the caller put it after.
@@ -964,6 +968,8 @@ let example = (names: string[], props: (comp: string) => string[]) => {
  * )
  * assertStringIncludes(unknownName('$was', []), '.updated.at and .created.at')
  * assertStringIncludes(unknownName('timing', []), 'yak --timing')
+ * assertStringIncludes(unknownName('journal', ['_change']), '._change.target=')
+ * assertStringIncludes(unknownName('history', ['_change']), '._tx')
  * assertEquals(
  *   unknownName('comp', ['recipe'], (c) => c == 'recipe' ? ['title'] : []),
  *   'unknown prop: .comp — comp stands for a name: a filter names a ' +
@@ -1014,6 +1020,10 @@ export let unknownName = (
     ).slice(0, 3)
   }
   if (near.length) return `${said} (closest declared: ${near.join(', ')})`
+  if (HISTORY.has(word) && names.includes('_change')) {
+    return `${said} — history is read as ._change.target=<id> (what changed ` +
+      'on one entity, oldest first) and ._tx (who wrote, and when)'
+  }
   // No slip: the declared names nearest it all the same, those sharing a
   // word of its snake_case name first.
   let pool = [...new Set([...names, ...homes.keys()])]
