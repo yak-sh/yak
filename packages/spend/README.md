@@ -205,6 +205,12 @@ equal(late([asked, made], '2026-10-20'), [])
   and has an expandable hourly table. Missing meter readings are not
   interpolated. Dollars are model usage, not subscription charges, and are
   marked when requests had no price.
+- `yak spend show --plans` reports the subscriptions now: each limit against its
+  pace, each account's week, five hours, held resets, time left and sessions at
+  work, what is about to be lost, where the router sends each tier next and how
+  many tasks are ready to start by themselves (@yaks/spawn). The Spend page says
+  the same lines, from `GET /spend/now` (./now.ts). The duty also knocks the
+  operator, once a week for each account, when a week is about to reset unused.
 - `yak spend show --session S-2491` reports one session: its totals, its parts
   and models, and its requests in order, each with its model, account and tokens
   as paid, tallied by the same `tally` the days are.
@@ -289,6 +295,7 @@ requests whose rows have no cost.
 | `@yaks/spend/graph`   | `plugins()`, `untallied`, `late`                                                                                         |
 | `@yaks/spend/service` | the duty                                                                                                                 |
 | `@yaks/spend/tools`   | `yak spend show`, `tally` and `backfill`, and `shared`                                                                   |
+| `@yaks/spend/routes`  | `GET /spend/now`: every account as it stands                                                                             |
 | `@yaks/spend/views`   | the `Spend` page                                                                                                         |
 | `@yaks/spend/ledger`  | `spent`, `reconciled`: what one store's conversations spent                                                              |
 | `@yaks/spend/ui`      | `SpendingPage`, `spendingSearch`: a platform's spending across its spaces                                                |

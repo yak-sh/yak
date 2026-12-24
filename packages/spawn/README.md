@@ -279,9 +279,10 @@ itself.
 A pass, every 30 seconds, starts at most one run, through `session_spawn` and
 only where the router would choose that account. It passes over a task that
 waits on open work, came from a letter or already had a run. An account takes no
-more while four sessions work on it, or while its five hours are nearly used;
-starts go on once those reset. When fewer than ten tasks are ready, one planning
-run for each such account files more steps from the goals that lag.
+more once enough sessions (at most 20) work on it to spend its five-hour room in
+the time left, or while its five hours are nearly used; starts go on once those
+reset. When fewer than ten tasks are ready, one planning run for each such
+account files more steps from the goals that lag.
 
 ## CLI runs
 

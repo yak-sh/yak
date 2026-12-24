@@ -9,7 +9,14 @@
  *
  * @module
  */
-import { createElement as h, Fragment, type JSX, type ReactNode } from 'react'
+import {
+  createElement as h,
+  Fragment,
+  type JSX,
+  type ReactNode,
+  useEffect,
+  useState,
+} from 'react'
 import { and, eq, ge, lt, parse, stringify } from '@yaks/query'
 import { labelOf } from '@yaks/model'
 import { partQuery } from '@yaks/session/parts'
@@ -30,6 +37,7 @@ import {
   unpricedRates,
 } from './window.ts'
 import { dollars, percent, tokens } from './words.ts'
+import { accountLine, nextLines, type Now } from './now-words.ts'
 import { histories, historyQuery, historySpan } from './history.ts'
 import { MeterHistory } from './history-view.ts'
 
@@ -347,6 +355,53 @@ let facts = (s: Spend) => [
   `${tokens(sum(s.tokens))} tokens`,
 ]
 
+/** Every account as it stands and where the router sends work next. */
+export let AccountsNow = ({ now }: { now: Now }): JSX.Element =>
+  h(
+    Section,
+    {},
+    h(Section.Title, {}, 'Accounts now'),
+    ...[
+      ...now.accounts.map((a) => accountLine(a, Date.parse(now.at))),
+      ...nextLines(now),
+    ].map((said) => h(Section.Sub, { key: said }, said)),
+  )
+
+// Every account now and where the router sends work next, asked again each
+// minute while the page is open.
+let Accountable = () => {
+  let [now, setNow] = useState<Now | null>()
+  let [error, setError] = useState<string>()
+  useEffect(() => {
+    let abort = new AbortController()
+    let ask = () =>
+      fetch('/spend/now', { signal: abort.signal }).then(async (r) => {
+        if (!r.ok) throw new Error(`The accounts now: ${r.status}`)
+        setNow(await r.json())
+        setError(undefined)
+      }).catch((e) => {
+        if (!abort.signal.aborted) setError(String(e))
+      })
+    ask()
+    let timer = setInterval(ask, 60_000)
+    return () => {
+      clearInterval(timer)
+      abort.abort()
+    }
+  }, [])
+  if (now === null) return null
+  return h(
+    Fragment,
+    {},
+    error ? h(Section.Sub, { role: 'alert' }, error) : null,
+    now
+      ? h(AccountsNow, { now })
+      : error
+      ? null
+      : h(Loading, {}, 'Loading the accounts…'),
+  )
+}
+
 /** The page: the limits, then the span the Claude week covers, beside the
  * week before. */
 export let Page = ({ io, got }: Props): JSX.Element => {
@@ -396,6 +451,7 @@ export let Page = ({ io, got }: Props): JSX.Element => {
     ),
     waiting(got.limits, 'the plan limits') ??
       h(Limits, { io, limits, now, worth, unpriced }),
+    h(Accountable),
     waiting(got.history, 'the plan history') ??
       waiting(got.days, 'the tallies') ??
       h(MeterHistory, {

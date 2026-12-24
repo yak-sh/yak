@@ -39,7 +39,7 @@ export let PAGE = 500
 
 /** What a pass can be told, each with its default. */
 export type Fill = {
-  /** the most sessions at work on one account while it is filled (4) */
+  /** the most sessions at work on one account while it is filled (20) */
   atOnce?: number
   /** the queue is thin below this many tasks (10) */
   thin?: number
@@ -92,7 +92,31 @@ export let ready = async (g: Graph): Promise<Bundle[] | undefined> => {
 }
 
 let hoursTo = (ends: string, now: number) =>
-  Math.max(1, Math.round((Date.parse(ends) - now) / 3_600_000))
+  Math.max(1, Math.floor((Date.parse(ends) - now) / 3_600_000))
+
+// The five-hour points a session at work spends an hour: 16 sessions spent 42
+// points in 44 minutes on 2026-12-23. Too low only starts a few too many, and
+// starts stop at the five-hour cap whatever it says.
+const SPENDS = 4
+
+/**
+ * How many sessions at work would spend an account's five-hour room in the
+ * time left for it.
+ *
+ * ```ts
+ * import { wanted } from './fill.ts'
+ * import { equal } from '@yaks/testing'
+ *
+ * let now = Date.parse('2026-11-14T00:00:00Z')
+ * equal(wanted({ room: 40, by: '2026-11-14T04:00:00Z' }, now), 3)
+ * equal(wanted({ room: 80, by: '2026-11-14T01:00:00Z' }, now), 20)
+ * equal(wanted({ room: 0, by: '2026-11-14T01:00:00Z' }, now), 0)
+ * ```
+ */
+export let wanted = (b: Pick<Burn, 'room' | 'by'>, now: number): number =>
+  Math.ceil(
+    b.room / SPENDS / Math.max(0.25, (Date.parse(b.by) - now) / 3_600_000),
+  )
 
 /**
  * What an account is about to lose, in words.
@@ -101,7 +125,7 @@ let hoursTo = (ends: string, now: number) =>
  * import { losing } from './fill.ts'
  * import { equal } from '@yaks/testing'
  *
- * let burn = { account: 'a', name: '.claude', unused: 80, ends: '2026-11-14T05:00:00Z', reset: false, open: true }
+ * let burn = { account: 'a', name: '.claude', unused: 80, ends: '2026-11-14T05:00:00Z', reset: false, open: true, room: 50, by: '2026-11-14T02:00:00Z' }
  * let now = Date.parse('2026-11-14T00:00:00Z')
  * equal(losing(burn, now), '.claude: 80% of the week unused, 5h to reset')
  * equal(losing({ ...burn, reset: true }, now),
@@ -159,7 +183,9 @@ export let fill = async (
   let open = (await burns(g, now, usage, login)).filter((b) => b.open)
   if (!open.length) return
   let running = await assigned(g, now)
-  open = open.filter((b) => (running.get(b.account) ?? 0) < (o.atOnce ?? 4))
+  open = open.filter((b) =>
+    (running.get(b.account) ?? 0) < Math.min(o.atOnce ?? 20, wanted(b, now))
+  )
   if (!open.length || !fits(await (o.room ?? managedRoom)())) return
   let queue = await ready(g) ?? []
   // The router chooses the account. Where it would not choose one of these,

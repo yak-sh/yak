@@ -14,6 +14,8 @@ import { Refused } from '@yaks/graph/errors'
 import type { Runs } from '@yaks/graph/tools'
 import { human } from '@yaks/id'
 import { shares } from '@yaks/topic/share'
+import { planned } from './now.ts'
+import { accountLine, nextLines } from './now-words.ts'
 import { known, lineage, recompute, sessionRequests } from './day.ts'
 import { breakdown, cell, type Ranking } from './breakdown.ts'
 import { done, merged, ranked, type Spend, spendOf, tally } from './tally.ts'
@@ -277,7 +279,15 @@ export let report = async (
       l.resets ? `, resets ${l.resets.slice(0, 16).replace('T', ' ')} UTC` : ''
     }`
   })
-  if (o.plans) return paced.join('\n') || 'No plan limit has been read.'
+  if (o.plans) {
+    let n = await planned(g, now)
+    return [
+      ...paced.length ? paced : ['No plan limit has been read.'],
+      ...n
+        ? ['', ...n.accounts.map((a) => accountLine(a, now)), ...nextLines(n)]
+        : [],
+    ].join('\n')
+  }
   let given = await shared(g, now)
   let rankings = breakdown(s, { top: o.top ?? 10 })
   let name = await named(

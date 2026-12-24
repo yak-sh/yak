@@ -20,6 +20,7 @@ import type { Eid, Graph } from '@yaks/graph'
 import { line } from '@yaks/query'
 import { sleep } from '@yaks/fp'
 import { reconcileResets } from './resets.ts'
+import { flagUnused } from './unused.ts'
 import { recompute } from './day.ts'
 import { after, dayOf, midnight } from './window.ts'
 import { meter, read } from '@yaks/session/usage'
@@ -143,6 +144,7 @@ export let service = async (
           token,
         )
         await reconcileResets(host.graph, Date.now())
+        await flagUnused(host.graph, Date.now())
         for (let { account, error } of failed) {
           ;(host.report ?? console.error)(error, {
             tags: { step: 'spend meter', account },

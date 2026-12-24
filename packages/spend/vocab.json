@@ -212,7 +212,7 @@
         },
         "plans": {
           "type": "boolean",
-          "description": "true reports only each plan limit against its pace, one line each, as the Spend page shows first"
+          "description": "true reports only the plans: each limit against its pace, each account's week, five hours, held resets and time left, what is about to be lost, where the router sends each tier next, and how many tasks are ready to start by themselves"
         },
         "history": {
           "type": "boolean",

@@ -475,7 +475,8 @@ let spends = (r: Reading, now: number) =>
 
 /** Use an account is about to lose: the points `unused`, when they are lost,
  * and whether that is a held `reset` expiring rather than its week ending.
- * `open` while its five hours have room to spend some of it now. */
+ * `open` while its five hours have room to spend some of it now: `room`
+ * points of them, to be spent `by` their reset or the loss, the sooner. */
 export type Burn = {
   account: Eid
   name: string
@@ -483,6 +484,8 @@ export type Burn = {
   ends: string
   reset: boolean
   open: boolean
+  room: number
+  by: string
 }
 
 /**
@@ -511,8 +514,8 @@ export type Burn = {
  * let at = (hours: number) =>
  *   burning({ accounts, now, readings: [...weeks, read('a', 300, hours, '2026-11-14T02:00:00Z')] })
  * equal(at(40), [
- *   { account: 'a', name: 'a', unused: 80, ends: '2026-11-14T05:00:00.000Z', reset: false, open: true },
- *   { account: 'b', name: 'b', unused: 30, ends: '2026-11-14T09:00:00.000Z', reset: true, open: true },
+ *   { account: 'a', name: 'a', unused: 80, ends: '2026-11-14T05:00:00.000Z', reset: false, open: true, room: 50, by: '2026-11-14T02:00:00.000Z' },
+ *   { account: 'b', name: 'b', unused: 30, ends: '2026-11-14T09:00:00.000Z', reset: true, open: true, room: 30, by: '2026-11-14T05:00:00.000Z' },
  * ])
  * // Near its five-hour cap it takes no more until those reset.
  * equal(at(95)[0].open, false)
@@ -530,6 +533,8 @@ export let burning = (
     let hours = newestOf(readings, a.account, HOURS)
     let ends = Date.parse(week?.resets ?? '')
     if (!week || !(ends > now) || spends(week, now)) return []
+    let resets = Date.parse(hours?.resets ?? '')
+    let current = resets > now
     let burn = (unused: number, at: number, reset: boolean): Burn[] => [{
       account: a.account,
       name: a.name,
@@ -537,6 +542,11 @@ export let burning = (
       ends: new Date(at).toISOString(),
       reset,
       open: !(hours && spends(hours, now)),
+      room: Math.round(
+        Math.min(unused, Math.max(0, FULL - (current ? hours!.used : 0))),
+      ),
+      by: new Date(Math.min(at, current ? resets : now + HOURS * 60_000))
+        .toISOString(),
     }]
     let held = Math.min(...heldUntil(a.resets, now))
     let left = 100 - (a.paced ? RESERVE : 0) - week.used
