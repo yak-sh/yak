@@ -110,7 +110,7 @@ export let reachIn = (
 ): Reach[] => {
   let caller = personAtHome(app.eid, who)
     ? who
-    : { person: null, role: null, via: who.via }
+    : { person: null, role: null, via: who.via, browsers: who.browsers }
   return [
     { space, app, who, ...self },
     ...homes.filter(readable).map(({ app: home, role, roles }) => ({

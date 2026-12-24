@@ -135,8 +135,12 @@ let handed = async (
   if (call) headers.set(COMMAND_CALL, call)
   if (at) headers.set(COMMAND_AT, at)
   if (source) headers.set(COMMAND_SOURCE, source)
-  headers.set(GRANT, await granting(secret, store, who, app.policy))
-  headers.set(SELF, await owning(secret, store, app, { ...who, arrived }))
+  let grant = await granting(secret, store, who, app.policy)
+  headers.set(GRANT, grant)
+  headers.set(
+    SELF,
+    app.shows ? grant : await owning(secret, store, app, { ...who, arrived }),
+  )
   // A worker's redirect is the visitor's to follow. Followed here, a request
   // the platform made itself (Site's fill) would keep the page it leads to, or
   // its 404, at the address that moved.
@@ -315,10 +319,12 @@ export let answering = async (
 // what that means is the callers' — it ends the request for the app that owns
 // the path (`ran`) and is skipped for the home app's router (`ahead`).
 /** What a worker's grant names: its app's store, or for a draft's preview
- * (preview.ts), the branch of it the preview is on, so draft code holds no
- * grant the live app's doors take. */
+ * (preview.ts), the exact link and branch (or released view). A preview
+ * grant is not accepted at the live app's address. */
 export let grantee = (space: Space, app: App): string =>
-  app.branch == null
+  app.shows && app.mount
+    ? `${storeName(space, app)}@${app.branch ?? 'release'}:${app.mount}`
+    : app.branch == null
     ? storeName(space, app)
     : `${storeName(space, app)}@${app.branch}`
 

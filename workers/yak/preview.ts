@@ -1280,8 +1280,9 @@ let target = async (req: Request, env: Env) => {
   let aim = aimed(url.pathname)
   if (!aim || !env.SESSION_SECRET) return null
   let dir = directoryAt(env)
-  let ticket = ticketOf(await dir.previewLink(aim.code))
-  if (!ticket) return null
+  let entry = await dir.previewLink(aim.code)
+  let ticket = ticketOf(entry)
+  if (!entry || !ticket) return null
   let [found, paired, rows, release] = await Promise.all([
     targetOf(dir, ticket.space, ticket.person, ticket.app),
     ticket.screen ? screenAt(dir, ticket.screen) : null,
@@ -1331,8 +1332,8 @@ let target = async (req: Request, env: Env) => {
     of?.branch ?? null,
     of ? { draft: of.eid } : { version: release?.version ?? held.version },
   )
-  // The ticket's writer is checked above on every callback. A directory
-  // edit cannot revoke its scoped worker grant; current membership does.
+  // A worker callback must hold this preview's grant, but gets no data
+  // authority beyond the link itself, including through env.APP.
   let grant = await granted(req, env.SESSION_SECRET, grantee(space, app))
   if (bearing(req) && !grant) return null
   return {
@@ -1340,11 +1341,12 @@ let target = async (req: Request, env: Env) => {
     space,
     app: held,
     person: ticket.person,
+    role: role!,
     of,
     release,
     link,
     preview: app,
-    who: viewer(ticket, role!, grant, !!of),
+    who: viewer(ticket, role!, !!of, entry.eid),
     reads: reading(ticket, !!of),
     path: aim.path,
     mount,
@@ -1425,7 +1427,7 @@ let serve = async (
     )
   }
   // The app's models, speech and voice, as the released app serves them,
-  // asked as the link's writer: each door says whom it lets in.
+  // asked at the link's level: each door says whom it lets in.
   if (to.to == 'platform') {
     let page = await previewDoor(
       req,
@@ -1464,7 +1466,7 @@ let serve = async (
         found.of,
         found.link,
         mount,
-        who,
+        { person: found.person, role: found.role, via: found.app.eid },
         found.release,
         found.staticFile,
         deadline,

@@ -109,7 +109,7 @@ export let vouchOf = (req: Request): Vouch => {
     ...(person && req.headers.has(APP_ROLES)
       ? { roles: req.headers.get(APP_ROLES)!.split(',').filter(Boolean) }
       : {}),
-    ...(person
+    ...(person || req.headers.has('x-yak-browsers')
       ? {
         browsers: (req.headers.get('x-yak-browsers') ?? '').split(',').filter(
           Boolean,
@@ -139,7 +139,7 @@ export let appReader = (
   >,
 ): ReadOpts => ({
   person,
-  browsers: person ? browsers : via ? [instrumentEid(via)] : [],
+  browsers: browsers ?? (!person && via ? [instrumentEid(via)] : []),
   level,
   ...(roles && { roles }),
   ...(passes?.length && { passes }),

@@ -19,7 +19,7 @@ export type Who = {
   title?: string | null
   skin?: string
   sidecar?: SidecarFold
-  /** Earlier guest instruments this person claimed, freshly read from the directory. */
+  /** Guest instruments this caller may read as. An explicit empty list claims none. */
   browsers?: string[]
   /** The writer credited for work authorized by this person. */
   actor?: string
@@ -86,9 +86,7 @@ export let vouched = (who: Who): Record<string, string> => ({
   ...(who.role ? { 'x-yak-role': who.role } : {}),
   ...(who.roles ? { [APP_ROLES]: who.roles.join(',') } : {}),
   ...(who.via ? { 'x-yak-via': instrumentEid(who.via) } : {}),
-  ...(who.person && who.browsers
-    ? { 'x-yak-browsers': who.browsers.join(',') }
-    : {}),
+  ...(who.browsers ? { 'x-yak-browsers': who.browsers.join(',') } : {}),
   ...(who.administrative ? { 'x-yak-administrative': '1' } : {}),
   ...(who.friend ? { [FRIEND_READER]: '1' } : {}),
   ...(who.visit ? { 'x-yak-visit': '1' } : {}),

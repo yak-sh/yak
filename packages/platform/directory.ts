@@ -563,7 +563,7 @@ export let lineOf = (r: Row): PhoneLine => {
 }
 
 /** A draft's stored preview link, the directory's `preview_link` row: the
- * code its address carries, what it shows and as whom. */
+ * code its address carries, what it shows and who issued it. */
 export type PreviewLink = {
   eid: string
   code: string
@@ -3368,6 +3368,8 @@ export let directoryRows = (rows: {
       linkOf(
         await one(line`.preview_link.code=${code}`),
       ),
+    previewLinkAt: async (eid: string) =>
+      linkOf(await one(line`.entity.eid=${eid}&.preview_link`)),
     // The preview links that show a draft, by its eid, or one version of an
     // app: few, one a person and a screen. Or every link of an app.
     previewLinks: async (shows: string | { app: string; version?: number }) =>

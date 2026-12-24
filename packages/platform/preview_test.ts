@@ -76,23 +76,17 @@ test('a ticket opens its link only where it was sealed, for a writer', () => {
   }
 })
 
-test('a link reads as its person, a TV or a closed draft as a viewer, a worker as its grant', () => {
-  let as = { person: 'ada', role: 'owner' as const, via: 'a1' }
-  assertEquals(viewer(ticket, 'owner', null, true), as)
-  assertEquals(viewer(ticket, 'owner', null, false), { ...as, role: 'viewer' })
-  assertEquals(viewer({ ...ticket, screen: 'tv' }, 'owner', null, true), {
-    person: 'ada',
+test('a link carries standing but no person or browser claims', () => {
+  let as = { person: null, role: 'owner' as const, via: 'link', browsers: [] }
+  assertEquals(viewer(ticket, 'owner', true, 'link'), as)
+  assertEquals(viewer(ticket, 'owner', false, 'link'), {
+    ...as,
     role: 'viewer',
-    via: 'tv',
   })
-  let grant = { person: 'ada', role: 'viewer' as const, via: 'w' }
-  assertEquals(viewer(ticket, 'owner', grant, true), {
-    ...grant,
-    role: 'owner',
+  assertEquals(viewer({ ...ticket, screen: 'tv' }, 'owner', true, 'link'), {
+    ...as,
+    role: 'viewer',
   })
-  assertEquals(viewer(ticket, 'owner', grant, false), grant)
-  let other = { person: 'bob', role: 'viewer' as const }
-  assertEquals(viewer(ticket, 'owner', other, true), other)
 })
 
 test('a ticket shows the draft it names, none once that draft is closed', () => {

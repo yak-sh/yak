@@ -3248,7 +3248,8 @@ export class Store extends Durable {
                 ? this.#roleLevel(authority.roles)
                 : authority?.level ?? null,
               roles: authority?.roles,
-              browsers: authority?.browsers,
+              browsers: authority?.browsers ??
+                (read?.browsers && [...read.browsers]),
               passes: authority?.passes,
             }),
             administrative: false,
@@ -3260,6 +3261,7 @@ export class Store extends Durable {
             read?.person ?? null,
             writer?.actor,
             held,
+            branch,
           ),
       },
     )
@@ -3825,10 +3827,16 @@ export class Store extends Durable {
     person: string | null,
     actor?: Actor | null,
     held?: ReadOpts,
+    branch?: number,
   ) {
     let app = this.#get('app')
     if (!this.#bind.STORE || !app) return false
     let via = instrumentActor(actor)?.via
+    if (!person && via && held?.browsers?.length === 0 && held.level) {
+      return await this.#previewSocket(app, via, held, branch)
+    }
+    // Retire sockets opened by older links that impersonated their maker.
+    if (person && via == app && person != app) return false
     let req = new Request('http://store', {
       headers: {
         'x-yak-app': app,
@@ -3863,6 +3871,46 @@ export class Store extends Durable {
     }
     if (person) this.#forget(actor, person)
     return false
+  }
+
+  async #previewSocket(
+    app: string,
+    via: string,
+    held: ReadOpts,
+    branch?: number,
+  ) {
+    let dir = this.#directory()
+    let link = await dir.previewLinkAt(via)
+    if (!link || link.app != app) return false
+    let [{ targetOf }, { screen }, { reading, shows }] = await Promise.all([
+      import('./preview.ts'),
+      import('@yaks/operator/screen-pair'),
+      import('@yaks/platform/preview'),
+    ])
+    let [current, paired, drafts] = await Promise.all([
+      targetOf(dir, link.space, link.person, app),
+      link.screen ? screen(dir, link.screen) : null,
+      link.version == null ? dir.drafts({ eid: app }) : [],
+    ])
+    if (
+      !current.space || current.space.trashed || !current.app ||
+      current.app.trashed || !mayWrite(current.role) ||
+      link.screen && paired?.person != link.person
+    ) return false
+    let ticket = {
+      ...link,
+      of: link.draft,
+      screen: link.screen ?? undefined,
+      version: link.version ?? undefined,
+    }
+    let { withLegacy } = await import('@yaks/platform/draft-choice')
+    let draft = shows(ticket, withLegacy(current.app, drafts))
+    let role = reading(ticket, !!draft) ? 'viewer' : current.role
+    if ((draft?.branch ?? undefined) != branch || role != held.level) {
+      return false
+    }
+    this.#vouch({ person: null, via, level: role, title: null, browsers: [] })
+    return true
   }
 
   #vouched = new Map<string, Vouch>()
@@ -5499,6 +5547,7 @@ export class Store extends Durable {
         request,
         (key) => this.#get(`${key}@${id}` as Word),
         (key, value) => this.#put(`${key}@${id}` as Word, value),
+        true,
       )
     }
     if (path == '/drafted') {
@@ -7547,7 +7596,7 @@ export class Store extends Durable {
       ...(opts?.passes ? { passes: [...opts.passes] } : {}),
       ...(v?.actor ? { actor: v.actor } : {}),
       ...(via ? { via } : {}),
-      ...(v?.browsers?.length ? { browsers: v.browsers } : {}),
+      ...(v?.browsers ? { browsers: v.browsers } : {}),
       ...(opts?.administrative ? { administrative: true } : {}),
       ...(v?.visit ? { visit: { kept: false } } : {}),
     }

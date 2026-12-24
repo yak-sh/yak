@@ -224,7 +224,7 @@ test("a draft's page asks its link's ./api/ who it is and what it holds, through
     page.me(),
     page.query('.draft_note'),
   ])
-  equal([me.person, me.writes], [ADA, true])
+  equal([me.person, me.writes], [null, true])
   equal(notes.map((r: { draft_note: { text: string } }) => r.draft_note.text), [
     'seeded privately',
   ])
@@ -832,4 +832,100 @@ test('a stylesheet from a new draft state answers while its branch cannot take n
   await throws(() => ask(''), 'Store offline')
   equal(attempted, 1)
   equal((await preview(new Request(link), env)).status, 200)
+})
+test('a preview shows shared data but no personal rows, before or after release', async () => {
+  await using runtime = platform(SECRET, { BUILDER: operators })
+  let { env } = runtime
+  let { dir } = await seeded(env, 'private', runtime.dir)
+  let ctx: Ctx = { env, dir, person: ADA }
+  let run = (name: string, args: Record<string, unknown>) =>
+    TOOLS.find((t) => t.name == name)!.run(ctx, {
+      message: 'Preview privacy',
+      ...args,
+    })
+  let slug = 'preview-privacy'
+  await run('app_new', { slug, title: 'Preview privacy', access: 'private' })
+  await run('app_files', {
+    app: slug,
+    files: [
+      { path: 'index.html', content: '<p>Before</p>' },
+      {
+        path: 'vocab.json',
+        content: JSON.stringify({
+          $defs: {
+            known: {
+              personal: 'by',
+              properties: {
+                by: { type: 'string', ref: 'entity', death: 'keep' },
+                text: { type: 'string' },
+              },
+            },
+          },
+        }),
+      },
+    ],
+  })
+  await run('app_deploy', { app: slug })
+  let live = (path: string) => `https://ada.yaks.app/${slug}/api/${path}`
+  let signed = { cookie: await as(ADA) }
+  let post = (url: string, body: object, headers = {}) =>
+    kernel(
+      new Request(url, {
+        method: 'POST',
+        headers: { ...headers, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+      env,
+    )
+  let applied = await post(live('apply'), [
+    { entity: { eid: '$personal' }, known: { text: 'Only Ada' } },
+    { entity: { eid: '$shared' }, doc: { title: 'Shared' } },
+  ], signed)
+  equal(applied.status, 200)
+  let ids = (await applied.json()).map((row: { entity: { eid: string } }) =>
+    row.entity.eid
+  )
+  let personal = `query?q=.entity.eid=${ids[0]}%20.known`
+  let shared = `query?q=.entity.eid=${ids[1]}%20.doc`
+  await run('app_files', {
+    app: slug,
+    path: 'index.html',
+    content: '<p>After</p>',
+  })
+  let out = await tools[0].run(ctx, { app: slug, screenshot: false })
+  let link = String(out.value!.url)
+  let at = (path: string) => new URL('api/' + path, link).href
+  let query = async (url: string, headers = {}) => {
+    let res = await kernel(new Request(url, { headers }), env)
+    equal(res.status, 200, await res.clone().text())
+    return await res.json()
+  }
+  equal((await query(live('query?q=.known'), signed)).length, 1)
+  let check = async () => {
+    equal(await query(at(personal)), [])
+    equal(await query(at(personal), signed), [])
+    equal(await query(at(personal + '%20.count')), { count: 0 })
+    equal((await query(at(shared))).length, 1)
+  }
+  await check()
+  let guest = await post(at('apply'), [{
+    entity: { eid: '$guest' },
+    known: { text: 'Link instrument' },
+  }])
+  equal(guest.status, 200)
+  let rows = await guest.json()
+  if (rows.length) {
+    equal(
+      await query(at(`query?q=.entity.eid=${rows[0].entity.eid}%20.known`)),
+      [],
+    )
+  }
+  await check()
+  await run('app_deploy', { app: slug })
+  await check()
+  equal(await query(at('query?q=.known')), [])
+  let refused = await post(at('apply'), [{ doc: { title: 'Not live' } }])
+  equal(refused.status, 403)
+  await refused.body?.cancel()
+  equal((await query(live('query?q=.known'), signed)).length, 1)
 })

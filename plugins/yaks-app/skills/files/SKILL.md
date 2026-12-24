@@ -147,14 +147,15 @@ it to whom it is for. The link does not expire, and `app_preview` gives the same
 one each time. It opens until the draft is discarded or
 `app_preview(app: 'recipes', draft, revoke: true)` ends it; leave out `draft` to
 end every preview link of the app. Once the draft is released it shows what was
-released, read-only, with the live rows, a private app's included. Each draft
-has a link and a branch of the app's store of its own, so several drafts preview
-side by side. The preview reads the app's live rows as they stood when the draft
-was first previewed, in the draft's vocabulary, and what its pages write stays
-on the draft's branch. Files its pages upload, whole or in parts, keep their
-rows on that branch too, as do whole-file uploads through `env.STORE` or
-`env.APP` in the draft worker. See [Backend Code](code.md) for the worker
-bindings.
+released with read-only access to shared live rows, even in a private app.
+Preview links do not sign in as anyone or show personal rows, including through
+the preview worker’s store bindings. Each draft has a link and a branch of the
+app's store of its own, so several drafts preview side by side. The preview
+reads the app's shared rows as they stood when the draft was first previewed, in
+the draft's vocabulary, and what its pages write stays on the draft's branch.
+Files its pages upload, whole or in parts, keep their rows on that branch too,
+as do whole-file uploads through `env.STORE` or `env.APP` in the draft worker.
+See [Backend Code](code.md) for the worker bindings.
 
 Shared previews open without a yaks.app session and have no feedback pill. On
 the published app, signed-in visitors can choose **Send feedback** to start a

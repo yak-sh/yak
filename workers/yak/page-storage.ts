@@ -19,12 +19,14 @@ export let storageDoor = async (
   request: Request,
   read: Read,
   write: Write,
+  branch = false,
 ): Promise<Response> => {
-  let person = vouchOf(request).person
-  if (!person) {
+  let { person, via } = vouchOf(request)
+  let holder = person ?? (branch ? via : null)
+  if (!holder) {
     return json({ error: 'Refused', message: 'nobody to keep it for' }, 401)
   }
-  let word = `storage:${person}`
+  let word = `storage:${holder}`
   let held = JSON.parse(read(word) ?? '{}') as Record<string, string>
   if (request.method == 'GET') return Response.json(held)
   let sent = await readBody(request).then(JSON.parse).catch(() => null) as {

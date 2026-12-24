@@ -2848,7 +2848,9 @@ export let storeApi = async (
   // read the app keeps their own; a visitor who is not signed in keeps
   // theirs in the page alone.
   if (path == '/storage') {
-    if (!who.person) return refused('not_a_reader')
+    if (!who.person && !(app.shows && app.branch != null && who.via)) {
+      return refused('not_a_reader')
+    }
     if (!mayRead) return refused('not_a_reader')
     if (req.method != 'GET' && req.method != 'POST') {
       return json(405, 'method_not_allowed')
@@ -4962,7 +4964,9 @@ export let storing = async (
   who: Who,
   at: string,
 ) => {
-  if (!who.person) return stored(at, {}, false)
+  if (!who.person && !(app.shows && app.branch != null && who.via)) {
+    return stored(at, {}, false)
+  }
   let keys = await appStore(env.STORE, space, app, env).consume(
     '/storage',
     async (r) => {

@@ -192,24 +192,19 @@ export let admits = (
 /// reading({ app: 'a', space: 's', person: 'p', of: 'd', screen: 'tv' }, true) -> true
 export let reading = (t: Ticket, open: boolean): boolean => !!t.screen || !open
 
-/** Who a link's request is: a TV reads as a viewer; the app's own worker
- * coming back through its `grant` is who it carries, at the ticket person's
- * level where it carries them; anyone else is the ticket's person, at the
- * level they hold. A link that only reads (`reading`) holds no more than a
- * viewer's level, so nothing it reaches writes the live rows. */
-export let viewer = <G extends { person: string | null; role: Level | null }>(
-  t: Ticket,
-  role: Level,
-  grant: G | null,
-  open: boolean,
-): G | { person: string; role: Level; via: string } => {
-  let level: Level = reading(t, open) ? 'viewer' : role
-  return t.screen
-    ? { person: t.person, role: 'viewer', via: t.screen }
-    : grant
-    ? { ...grant, role: grant.person == t.person ? level : grant.role }
-    : { person: t.person, role: level, via: t.app }
-}
+/** A link has app standing, not a person's identity or browser claims.
+ * The same instrument signs its branch writes and worker callbacks. */
+export let viewer = (t: Ticket, role: Level, open: boolean, via: string): {
+  person: null
+  role: Level
+  via: string
+  browsers: string[]
+} => ({
+  person: null,
+  role: reading(t, open) ? 'viewer' : role,
+  via,
+  browsers: [],
+})
 
 /** The store doors a link's pages reach, from the app's `/api`: every door
  * @yaks/api answers, so a page's client finds each one it asks (`me()` asks
@@ -237,7 +232,7 @@ export let DOORS: string[] = [
 /** The app's platform doors a link's pages and worker reach as the released
  * app's do, by the first segment of their path from its `/api`: its models,
  * speech and voice, and its attached stores' addresses and connections'
- * sentinels (`env`), asked as the link's writer (workers/yak apps.ts
+ * sentinels (`env`), asked at the link's level (workers/yak apps.ts
  * `platformDoor`). A page's calls out through a connection (`fetch`) stay
  * the released app's. */
 export let PLATFORM_DOORS: string[] = ['ai', 'speech', 'rtc', 'env']
@@ -291,8 +286,7 @@ export let door = (
   },
 ): Door => {
   if (path.startsWith('/api/')) {
-    // A preview can act as the writer who issued it. It cannot read or
-    // write that person's conversation in the released app.
+    // A preview has no personal conversation in the released app.
     if (path == '/api/operator/chat') {
       return {
         to: 'nothing',

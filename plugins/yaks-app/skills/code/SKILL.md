@@ -533,6 +533,9 @@ wraps, under the app's own `/api/`. Two things to know about it:
   one app's store is refused by any other, and app code never sees the grant
   itself: the binding strips that header before your module is called.
 
+On a preview link, both `env.STORE` and `env.APP` use the link's permissions.
+Neither binding can read personal rows or write live rows through the link.
+
 It returns a `Response`, not parsed rows, so check the status yourself:
 
     let r = await env.STORE.fetch('/apply', {
