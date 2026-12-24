@@ -1,5 +1,5 @@
 // The connector through the whole kernel (probe.ts `kernel`), by subject.
-import { listable } from '@yaks/platform/shelf'
+import { listable } from '@yaks/gallery/shelf'
 import { test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import {

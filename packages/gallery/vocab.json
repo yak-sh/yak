@@ -1,0 +1,479 @@
+{
+  "$id": "urn:uuid:c25071ef-1c23-41cf-91cd-1640f186ca3a",
+  "$vocabulary": {
+    "https://yak.sh/vocab/core": true
+  },
+  "title": "Publishing and gallery tools",
+  "$defs": {
+    "app_publish": {
+      "tool": true,
+      "destructive": false,
+      "idempotent": true,
+      "openWorld": true,
+      "title": "Publish an app for others to install",
+      "step": {
+        "doing": "Publishing %{app} for others to install…",
+        "done": "Published %{app} for others to install",
+        "icon": "deploy"
+      },
+      "description": "Publish this app so anyone in any other space can install it by name. Someone else then calls app_install and gets their own copy: their own store, their own address, their own data from the first byte, pinned to the version you published; nothing is shared but the code. The name is platform-wide, so it is the app's slug unless that is taken, and a taken name is refused. Publishing again publishes whatever is deployed now under the name it already has; a name is claimed once, and only an explicit new name moves it, which leaves the old name resolving to nothing. Nobody who installed it moves to the new version until they call app_update. Only an owner may publish. price is what a copy costs in dollars, paid once or, with interval, each month or year. A buyer pays it on the maker's own payment account before their copy is installed. Setting one needs a space on a paid plan whose payment account is ready, which space_sell connects. Publishing again keeps the price unless it names another, and free: true takes it off. gallery: true also submits it to be shown on https://yaks.app/gallery, a public page of what people have made. That is separate from publishing. Gallery review needs a picture for the app's card, so give it one first: upload an image to the app's /api/blob door and pass the eid it answered to app_set(screenshot: …), or keep a picture of the live app with app_preview(released: true, keep: true) and pass the screenshot it answered to app_set, or give its index.html an og:image; gallery: true without one is refused. It is not listed at once; an agent reviews its code first, unless it is one of the platform's own, then the platform's owner reviews the submission and decides, and the app is published either way. review: false lists it at once instead: only the platform admin may, and only when the platform's owner asks. Returns the published name and version, how to install it, and any gallery submission status. Documentation: https://yaks.app/docs/sharing.",
+      "input": {
+        "space": {
+          "type": "string",
+          "description": "the space slug, as in <space>.yaks.app: one of the spaces you own or hold a seat in, as app_list names them, or an address it moved from. If omitted: the space holding the app (app may also be '<space>/<app>'), else an Operator's own space, else your own space"
+        },
+        "app": {
+          "type": "string",
+          "description": "the app slug, eid or short hex id, optionally prefixed with <space>/"
+        },
+        "name": {
+          "type": "string",
+          "description": "the name others install it by, unique across the whole platform: the app's own slug the first time, and after that the name it is already published under, unless you pass another"
+        },
+        "about": {
+          "type": "string",
+          "description": "one line saying what the app is, for someone browsing"
+        },
+        "gallery": {
+          "type": "boolean",
+          "description": "true to submit it for https://yaks.app/gallery, the public page of yaks apps. It appears there once yaks.app approves it; app_set(app, gallery: false) withdraws it at any time"
+        },
+        "demo": {
+          "type": "boolean",
+          "description": "false to keep no sample of a private app for people who are not its members. By default a private published app keeps one, made from the published version's seed and never from the app's own data"
+        },
+        "price": {
+          "type": "number",
+          "description": "what a copy costs, in dollars to the cent (40, or 4.99), from a space on a paid plan whose payment account is ready (space_sell). A buyer pays it before their copy is installed. Kept when publishing again without one"
+        },
+        "interval": {
+          "type": "string",
+          "enum": [
+            "once",
+            "month",
+            "year"
+          ],
+          "description": "how often the price is paid: once by default"
+        },
+        "free": {
+          "type": "boolean",
+          "description": "true to take its price off"
+        },
+        "skill": {
+          "type": "string",
+          "description": "the title of a skill, to act on it instead of an app: a skill this space keeps, or for gallery_review and gallery_code_review the name it is published under"
+        },
+        "review": {
+          "type": "boolean",
+          "description": "false, with gallery: true, lists the app at once without review. Only the platform admin may, and only when the platform's owner asks; every other ask goes to him for review"
+        },
+        "by": {
+          "type": "string",
+          "description": "with review: false, who the listing is recorded as: the platform's owner (his address) when he asked for it; never a session"
+        },
+        "via": {
+          "type": "string",
+          "description": "with review: false, the session listing it"
+        }
+      },
+      "if": {
+        "not": {
+          "required": [
+            "skill"
+          ]
+        }
+      },
+      "then": {
+        "properties": {
+          "price": {
+            "exclusiveMinimum": 0
+          }
+        }
+      }
+    },
+    "app_unpublish": {
+      "tool": true,
+      "destructive": true,
+      "idempotent": true,
+      "openWorld": true,
+      "title": "Unpublish an app",
+      "step": {
+        "doing": "Stopping others from installing %{app}…",
+        "done": "Stopped others from installing %{app}",
+        "icon": "delete"
+      },
+      "description": "Stop offering the app for install. It stays exactly as it is, and so does every copy anyone installed, since their data is theirs, but nobody new can install it, and the name is free again. It leaves the gallery at the same moment, if it was on it. Only an owner may unpublish. To undo: app_publish, which publishes it again under the same name unless somebody else has taken it meanwhile. Returns a confirmation, including whether its gallery listing or submission was removed. Documentation: https://yaks.app/docs/sharing.",
+      "input": {
+        "space": {
+          "type": "string",
+          "description": "the space slug, as in <space>.yaks.app: one of the spaces you own or hold a seat in, as app_list names them, or an address it moved from. If omitted: the space holding the app (app may also be '<space>/<app>'), else an Operator's own space, else your own space"
+        },
+        "app": {
+          "type": "string",
+          "description": "the app slug, eid or short hex id, optionally prefixed with <space>/"
+        },
+        "skill": {
+          "type": "string",
+          "description": "the title of a skill, to act on it instead of an app: a skill this space keeps, or for gallery_review and gallery_code_review the name it is published under"
+        }
+      }
+    },
+    "app_published": {
+      "tool": true,
+      "readOnly": true,
+      "title": "List published apps",
+      "step": {
+        "doing": "Looking for apps to install that match “%{words}”…",
+        "done": "Looked for apps to install that match “%{words}”",
+        "icon": "search",
+        "by": {
+          "words": {
+            "": {
+              "doing": "Looking at apps you can install…",
+              "done": "Looked at apps you can install",
+              "icon": "list"
+            }
+          }
+        }
+      },
+      "description": "What other people have published here, newest first: the name to install by, what the app is, and which space it came from. app_install gives them their own copy of one, with their own data. Pass words to list only the apps whose name, title or description contain them; the match also includes the printed origin and version details. It needs no account: a published app is offered to everybody. The listing includes each source space and app slug, not a guarantee that the source app's own pages are public. Documentation: https://yaks.app/docs/sharing.",
+      "security": [
+        "noauth",
+        "oauth2"
+      ],
+      "input": {
+        "words": {
+          "type": "string",
+          "description": "words that must all occur in the listing text: name, title, description, origin or version details. Omit to list all published apps and skills"
+        },
+        "name": {
+          "type": "string",
+          "description": "one published skill's name, to read it in full: its description and instructions"
+        }
+      }
+    },
+    "app_install": {
+      "tool": true,
+      "destructive": false,
+      "title": "Install a published app",
+      "step": {
+        "doing": "Installing %{name}…",
+        "done": "Installed %{name}",
+        "icon": "make"
+      },
+      "description": "Take an app somebody published (app_published lists them) and make the person their own copy of it: their own address, their own data store, their own everything from the first byte. Nothing is shared but the code, so what they save is theirs alone and the publisher never sees it. No key travels either: the copy asks the person's space for each connection the app uses, by the same env.NAME, and they connect their own on their connections page; the answer names each and where. The copy is pinned to the version it was installed from; the publisher's next version does not arrive on its own, and app_update moves the copy forward while keeping their data. Pass the published name and optionally as for the new app slug. By default it uses the source app slug if free, otherwise the published name, adding -2, -3, and so on until free. A copy of a release yaks.app reviewed, or one somebody in the space made, runs like the space's own apps, with the browser's own storage and access to everything in the space. Any other copy is installed sandboxed, in a browser origin of its own reaching only its own data, and the answer says so; an owner's app_set(sandboxed: false) lets it out, and app_set(sandboxed: true) walls any copy off. A priced app is paid for first: where the space has no current purchase of it, nothing is installed and the answer is a link for the person to buy it. Their copy is installed when they come back from paying. Returns the installed version, file count, new URL and deployment details. Documentation: https://yaks.app/docs/sharing.",
+      "input": {
+        "space": {
+          "type": "string",
+          "description": "the space slug, as in <space>.yaks.app: one of the spaces you own or hold a seat in, as app_list names them, or an address it moved from. If omitted: the space holding the app (app may also be '<space>/<app>'), else an Operator's own space, else your own space"
+        },
+        "name": {
+          "type": "string",
+          "description": "the published name, from app_published"
+        },
+        "message": {
+          "type": "string",
+          "description": "the release message for this copy. Defaults to the publisher’s commit message or a summary of the file changes"
+        },
+        "as": {
+          "type": "string",
+          "description": "the new app slug; defaults to the source app's slug if free, otherwise its published name, adding -2, -3, etc. if taken. app_published lists both. For a skill, the title it is kept under; its own by default"
+        },
+        "visit": {
+          "type": "boolean",
+          "description": "true to keep this account’s visit to the published app in this browser instead of starting over: the copy takes over that store, rows and uploads"
+        },
+        "version": {
+          "type": "number",
+          "description": "for an app of yaks.app’s demo space, whose every release is a step of a demo on the home page: an earlier release to copy, from the steps of its demo; left out, the published one"
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "app_update": {
+      "tool": true,
+      "destructive": true,
+      "idempotent": true,
+      "title": "Update an installed app",
+      "step": {
+        "doing": "Updating %{app}…",
+        "done": "Updated %{app}",
+        "icon": "edit"
+      },
+      "description": "Move an installed app to whatever version its publisher offers now. A copy of an app no longer published moves to the version it serves, for an owner of the space it came from, and is refused for anyone else. The person's data stays: every row they saved is theirs and is not touched. Only the code is replaced, so anything you wrote into the copy yourself is replaced too. A vocab.json schema that only added properties is applied to their store; one that would retype a property their rows were written under is refused, and nothing moves. A connection the new version uses that the copy did not is asked for, as app_install asks. A copy running out of the sandbox takes only a release yaks.app reviewed or somebody in the space made: a newer one that is neither waits, and the answer says so. It reports what changed. To undo: app_rollback, since the update goes out as a version like any other and app_versions lists the one before it. Documentation: https://yaks.app/docs/sharing.",
+      "input": {
+        "space": {
+          "type": "string",
+          "description": "the space slug, as in <space>.yaks.app: one of the spaces you own or hold a seat in, as app_list names them, or an address it moved from. If omitted: the space holding the app (app may also be '<space>/<app>'), else an Operator's own space, else your own space"
+        },
+        "app": {
+          "type": "string",
+          "description": "the app slug, eid or short hex id, optionally prefixed with <space>/"
+        },
+        "skill": {
+          "type": "string",
+          "description": "the title of a skill, to act on it instead of an app: a skill this space keeps, or for gallery_review and gallery_code_review the name it is published under"
+        },
+        "message": {
+          "type": "string",
+          "description": "the release message for this update. Defaults to the publisher’s commit messages or a summary of the file changes"
+        }
+      }
+    },
+    "gallery_review": {
+      "tool": true,
+      "idempotent": true,
+      "destructive": false,
+      "title": "Review a gallery listing",
+      "step": {
+        "doing": "Reviewing a gallery listing…",
+        "done": "Reviewed a gallery listing",
+        "icon": "look"
+      },
+      "description": "Approve or decline a submitted gallery listing as the platform admin. Every submission goes to the platform's owner for review, so decide one only when he asks you to, and record him: by is his address, via is the session, reason records why. app names the offer as space/app. A decline leaves the app published and lets an owner submit again. Listing an app without review, which also waits for him to ask, is app_set(app, gallery: true, review: false).",
+      "input": {
+        "app": {
+          "type": "string",
+          "description": "the published app to review, as space/app"
+        },
+        "skill": {
+          "type": "string",
+          "description": "the title of a skill, to act on it instead of an app: a skill this space keeps, or for gallery_review and gallery_code_review the name it is published under"
+        },
+        "decision": {
+          "type": "string",
+          "enum": [
+            "approve",
+            "decline"
+          ]
+        },
+        "by": {
+          "type": "string",
+          "description": "who the decision is recorded as: the platform's owner (his address) when he asked for this decision; never a session"
+        },
+        "via": {
+          "type": "string",
+          "description": "the session making the decision"
+        },
+        "reason": {
+          "type": "string",
+          "description": "why the app and listing were approved or declined"
+        },
+        "submission": {
+          "type": "object",
+          "description": "the one submission to decide, as a review link binds it: refused, with nothing changed, unless it is still the one waiting at that version",
+          "properties": {
+            "eid": {
+              "type": "string",
+              "description": "the app or skill"
+            },
+            "asked": {
+              "type": "string",
+              "description": "when that submission was asked (gallery.asked_at)"
+            },
+            "version": {
+              "type": "number",
+              "description": "its published version"
+            }
+          },
+          "required": [
+            "eid",
+            "asked",
+            "version"
+          ]
+        }
+      },
+      "required": [
+        "decision"
+      ]
+    },
+    "gallery_feature": {
+      "tool": true,
+      "idempotent": true,
+      "destructive": false,
+      "title": "Feature something shared on yaks.app",
+      "step": {
+        "doing": "Featuring something in the gallery…",
+        "done": "Featured something in the gallery",
+        "icon": "edit"
+      },
+      "description": "Put the platform's featured mark on a published app (space/app), a published skill (its published name), an integration in the directory (its name) or a space (its slug, so everything it shares shows the mark), or take it off with featured false. The mark shows on the gallery, each page, the integration directory and what app_published, gallery_search, app_install and integration_list answer. Only the platform admin features, and only when the platform's owner asks: by is his address, via the session.",
+      "input": {
+        "app": {
+          "type": "string",
+          "description": "a published app to feature, as space/app"
+        },
+        "skill": {
+          "type": "string",
+          "description": "a published skill to feature, by its published name"
+        },
+        "integration": {
+          "type": "string",
+          "description": "an integration in the directory, by its name"
+        },
+        "space": {
+          "type": "string",
+          "description": "a space to feature as a publisher, by its slug: everything it shares shows the mark"
+        },
+        "featured": {
+          "type": "boolean",
+          "description": "true to feature it, false to take the mark off"
+        },
+        "by": {
+          "type": "string",
+          "description": "who the mark is recorded as: the platform's owner (his address) when he asked for this exact act; never a session"
+        },
+        "via": {
+          "type": "string",
+          "description": "the session featuring it"
+        }
+      },
+      "required": [
+        "featured"
+      ]
+    },
+    "app_rate": {
+      "tool": true,
+      "idempotent": false,
+      "destructive": false,
+      "title": "Rate something your space installed",
+      "step": {
+        "doing": "Rating something you installed…",
+        "done": "Rated something you installed",
+        "icon": "edit"
+      },
+      "description": "Rate a published app or skill (by its published name) or an integration in the directory (by its name) one to five stars for a space the person writes in, with why in their own words if they gave it. Ask the person for the stars; never rate on their behalf. Each space's latest rating counts once, and only while the space has installed it (an app or skill) or holds a connection through it (an integration); a rating from a space that has not is kept and counted once it does. The rating shows wherever the thing is listed, beside its review and installs. Rating again replaces the space's earlier rating in the count. Documentation: https://yaks.app/docs/sharing.",
+      "input": {
+        "space": {
+          "type": "string",
+          "description": "the space slug, as in <space>.yaks.app: one of the spaces you own or hold a seat in, as app_list names them, or an address it moved from. If omitted: the space holding the app (app may also be '<space>/<app>'), else an Operator's own space, else your own space"
+        },
+        "name": {
+          "type": "string",
+          "description": "a published app or skill, by its published name"
+        },
+        "integration": {
+          "type": "string",
+          "description": "an integration in the directory, by its name"
+        },
+        "stars": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5,
+          "description": "one to five"
+        },
+        "why": {
+          "type": "string",
+          "description": "a line or two of the person's own on why, if they gave one"
+        }
+      },
+      "required": [
+        "stars"
+      ]
+    },
+    "gallery_code_review": {
+      "tool": true,
+      "idempotent": false,
+      "destructive": false,
+      "title": "Review a gallery app's code",
+      "step": {
+        "doing": "Reviewing the code of a gallery app…",
+        "done": "Reviewed the code of a gallery app",
+        "icon": "look"
+      },
+      "description": "Record the platform admin's code review of an app somebody else asked into the gallery, and send the platform's owner its review request with the verdict and findings; he decides either way. An ask from outside the platform's own spaces comes to the admin's agents for this first, and app_files reads the app's code. verdict is approve or reject; findings says what the review found: what the app does with people's data and keys, whether it works as it says, and anything that should not be shown under yaks.app's name. by is your project, via your session.",
+      "input": {
+        "app": {
+          "type": "string",
+          "description": "the published app whose code was reviewed, as space/app"
+        },
+        "skill": {
+          "type": "string",
+          "description": "the title of a skill, to act on it instead of an app: a skill this space keeps, or for gallery_review and gallery_code_review the name it is published under"
+        },
+        "submission": {
+          "type": "object",
+          "description": "the gallery submission {eid, asked, version} from the letter, to read its published release",
+          "properties": {
+            "eid": {
+              "type": "string",
+              "description": "the submitted app eid"
+            },
+            "asked": {
+              "type": "string",
+              "description": "the gallery submission timestamp"
+            },
+            "version": {
+              "type": "integer",
+              "description": "the submitted release version"
+            }
+          },
+          "required": [
+            "eid",
+            "asked",
+            "version"
+          ]
+        },
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "approve",
+            "reject"
+          ]
+        },
+        "findings": {
+          "type": "string",
+          "description": "what the review found, as a few lines of text"
+        },
+        "by": {
+          "type": "string",
+          "description": "who reviewed it: your project eid; never a session"
+        },
+        "via": {
+          "type": "string",
+          "description": "the session that reviewed it"
+        }
+      },
+      "required": [
+        "verdict",
+        "findings"
+      ]
+    },
+    "gallery_search": {
+      "tool": true,
+      "readOnly": true,
+      "title": "Search the gallery",
+      "step": {
+        "doing": "Searching the gallery for “%{words}”…",
+        "done": "Searched the gallery for “%{words}”",
+        "icon": "search",
+        "by": {
+          "words": {
+            "": {
+              "doing": "Looking through the gallery…",
+              "done": "Looked through the gallery",
+              "icon": "list"
+            }
+          }
+        }
+      },
+      "description": "Find an app somebody has already made and shown at https://yaks.app/gallery: a recipe box, a sign-up sheet, a tracker. Pass the words the person used. Each result includes the command that gives them their own copy of it, at their own address with their own data. It works signed out too: the gallery is public. Documentation: https://yaks.app/docs/sharing.",
+      "security": [
+        "noauth",
+        "oauth2"
+      ],
+      "input": {
+        "words": {
+          "type": "string",
+          "description": "what to look for, in the words the person used; matched against each listing's name and the line its maker wrote about it"
+        },
+        "limit": {
+          "type": "number",
+          "description": "how many results at most (10 by default, 25 maximum)"
+        }
+      }
+    }
+  }
+}

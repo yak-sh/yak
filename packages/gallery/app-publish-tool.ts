@@ -3,21 +3,22 @@ import type { Comp } from '@yaks/graph'
 import { flag, refuse, text } from '@yaks/tools/arguments'
 import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import { caught } from '@yaks/workerd/defects'
-import { slug } from './address-arguments.ts'
-import type { Answer, AppWork } from './app-tools.ts'
-import { vouched } from './caller.ts'
+import { slug } from '@yaks/platform/address-arguments'
+import { type Answer } from '@yaks/platform/app-tools'
+import type { Publishing } from './tools.ts'
+import { vouched } from '@yaks/platform/caller'
 import { ask, skipping } from './gallery-ask.ts'
 import { saying, standing } from './gallery-review.ts'
-import { amount, priceTag } from './price.ts'
-import { pricing, refusedPrice } from './pricing.ts'
-import { pageAt } from './routes.ts'
-import { owner, type Reach } from './tool-reach.ts'
-import { sampleOrder, sampleProgress, sampling } from './visits.ts'
+import { amount, priceTag } from '@yaks/platform/price'
+import { pricing, refusedPrice } from '@yaks/platform/pricing'
+import { pageAt } from '@yaks/platform/routes'
+import { owner, type Reach } from '@yaks/platform/tool-reach'
+import { sampleOrder, sampleProgress, sampling } from '@yaks/platform/visits'
 
 /** Offer the serving release, or a skill, for any space to install. */
 export let publish = async (
   reach: Reach,
-  work: AppWork,
+  work: Publishing,
   args: Comp,
 ): Promise<Answer> => {
   if (

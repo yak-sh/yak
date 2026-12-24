@@ -109,6 +109,8 @@ export let facets: Record<string, Specifiers> = {
     vocab: at('app-tools-vocab'),
     tools: at('app-tools'),
   },
+  // Publishing an app for other spaces, and the gallery, are @yaks/gallery's.
+  'yak/gallery': { vocab: '@yaks/gallery/vocab', tools: '@yaks/gallery/tools' },
   'yak/upload': {
     vocab: at('upload-tools-vocab'),
     tools: at('upload-tools'),

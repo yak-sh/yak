@@ -48,7 +48,7 @@ import {
   pending,
   review,
   type Verdict,
-} from '@yaks/platform/gallery-review'
+} from '@yaks/gallery/gallery-review'
 import { door, ticket } from './gallery.ts'
 import { mail } from './mail.ts'
 import { SLUG } from '@yaks/platform/names'

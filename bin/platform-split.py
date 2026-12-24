@@ -25,7 +25,7 @@ import sys
 ROOT = 'packages/platform'
 # (package, regex on the path below packages/platform); first match wins.
 RULES = [
-    ('platform', r'^(admin-nav|stages|turn-carry|space-switch|local-time|directory-types|routes\.|host\.|names\.|config\.|facets\.|schema\.|vocab\.|mod\.|README|package\.json|deno\.json)'),
+    ('platform', r'^(admin-nav|stages|turn-carry|space-switch|local-time|directory-types|routes\.|host\.|names\.|config\.|facets\.|schema\.|vocab\.|mod\.|README|package\.json|deno\.json|(listing|installs|upstream|uptake-words)(\.|_test))'),
     ('site', r'^home/|^(mascot|nunito)'),
     ('operator', r'^(operator-|updates-browser|updates-list-browser|talk-views|entry-actions|work-standing|task-rows|tasks-view|ask-entity|screen-(browser|pair|tools)|app-canvas|app-decision|visitor-chat|visitor-stream|visitor-tools|channel-move|phone-move|oracle-move|app-sidecar|vocab/(operator|app-canvas|screen-tools))'),
     ('connector', r'^(person-said|attachment-text|app-agent\b|connector-|connected-activity|connected-work|agents|agent-guide|agent-page|agent-token|agent-consent|app-guide|guide-door|app-mcp|mcp-repl|preauth|listings|command-|app-command|tool-reach|refusal-loop|wire\.|anon|support-tools|app-tools|kit-advice|aim|address-arguments|vocab/(agents|app-tools|command-tools|support-tools|mcp-retirement))'),
@@ -47,13 +47,13 @@ RULES = [
     ('model', r'^(shown|model-|models-|app-model|inference|private-model|face-input|speech-setup|raster\.|raster-draw|app-icon|vocab/models-install)'),
     ('tracker', r'^(unseen|defects|app-errors|refused|early-report|report-audience|interaction|_client-error|vocab/(exception|refusals)|refusals-vocab)'),
     ('visits', r'^(own-network|visit|visits|visitor\.|visitor-location|arrival|platform-arrival|funnel|firsts|facebook|meta-ads|ads|conversions|view-point|bots|admin-visits|admin-funnel|stats-tools|place|fingerprint|vocab/(visits|stats-tools))'),
-    ('gallery', r'^(gallery|listing\.|shelf|installs|install-|app-install|app-publish|app-update-tool|app-copies|upstream|uptake|vocab/builder-install)'),
+    ('gallery', r'^(gallery|shelf|app-install|app-publish|app-update-tool|app-copies|copy-rules)'),
     ('admin', r'^(admin-|census|idle-spaces|mover|graves|vocab/admin)'),
     ('dashboard', r'^(pages\.css|side-|page-parts|page-graph|page-presentation|site-header|site-nav|updates|update-|dashboard|views\.|ui\.|blockers|stamps|dates|icons|escape|toast|monogram|qr|space-pick|space-apps|space-pages|app-tile|app-actions|app-window-view|version-view|jump|directory-jump|confirm-kind|opening|app-link|vocab/(dashboard|side|space-apps|space-pages|update|waiting|blockers))'),
     ('directory', r'^(build-queue|chat-accounts|directory|fence|eid-keeper|store-wake|object-hosts|named|person-lines|(wrap|kills|remake|toolkit|plan-trial)-graph|sweep|erase|running|route-memory|space-mutations|space-settings-tools|space-trash-tools|app-birth|app-address|app-list-tool|app-new-tool|app-settings-tool|app-trash-tools|app-bindings|app-transfer|pages-vocab|vocab/(directory|space-mutations|sweep|trash|pages|sweep-install|serving))'),
-    ('store', r'^(csv|store-|meta\.|door|write-|parts|seed|reseed|trash|graph-trash|lent|lenses|app-(graph|vocab|effects|writes|words|read|subs|outbox|migrations)|(lower|describe|weigh|rouse|embed|lexicon|log|admit|authorship|publishing)-graph|page-query|page-wire|query-|attached|app-client|client|_client|_edit-query|release-seed|declaration|vocab/(store-tools|apps|kernel))'),
+    ('store', r'^(vocab/builder-install|csv|store-|meta\.|door|write-|parts|seed|reseed|trash|graph-trash|lent|lenses|app-(graph|vocab|effects|writes|words|read|subs|outbox|migrations)|(lower|describe|weigh|rouse|embed|lexicon|log|admit|authorship|publishing)-graph|page-query|page-wire|query-|attached|app-client|client|_client|_edit-query|release-seed|declaration|vocab/(store-tools|apps|kernel))'),
     ('release', r'^(site-preview|corner|screen-answer|release|app-release|app-rerelease|draft|written|preview|versions|manifest|app-(files-tool|deploy-tool|rollback-tool|versions-tool|test-tool|tests|patch|file|starter|style-guide|made|proposal|recovery)|file-read|file-operation|copy|framed-draft|app-worker|app-outbound|outbound|local-worker|released|cli\.|vocab/(app-proposal|preview))'),
-    ('serving', r'^(public-site|site-assets|site-validation|link-preview|variant\.|front|regional-route|files|woven|kept|asset-|page-script|page-copy|page-links|hosted-page|open-script|edit|hold|splash|badge|repair|still|partials|file-redirects|home-globs|home-router|ladder|worker-routes|drawing)'),
+    ('serving', r'^(install-(icons|browser)|public-site|site-assets|site-validation|link-preview|variant\.|front|regional-route|files|woven|kept|asset-|page-script|page-copy|page-links|hosted-page|open-script|edit|hold|splash|badge|repair|still|partials|file-redirects|home-globs|home-router|ladder|worker-routes|drawing)'),
     ('platform', r'.'),
 ]
 # Packages that exist and that packages/platform imports today.

@@ -1,6 +1,6 @@
-import { fresh, slug } from './address-arguments.ts'
-import { taking } from './app-address.ts'
-import { born, paused } from './app-birth.ts'
+import { fresh, slug } from '@yaks/platform/address-arguments'
+import { taking } from '@yaks/platform/app-address'
+import { born, paused } from '@yaks/platform/app-birth'
 import {
   copied,
   copyMessage,
@@ -11,20 +11,22 @@ import {
   UNVETTED,
   vetting,
 } from './app-copies.ts'
-import { released } from './app-release.ts'
-import { type Answer, type AppWork } from './app-tools.ts'
-import { acting, vouched } from './caller.ts'
-import { RESERVED } from './directory-names.ts'
-import { clamped, installOf } from './directory.ts'
+import { released } from '@yaks/platform/app-release'
+import { type Answer } from '@yaks/platform/app-tools'
+import type { Publishing } from './tools.ts'
+import { acting, vouched } from '@yaks/platform/caller'
+import { RESERVED } from '@yaks/platform/directory-names'
+import { clamped, installOf } from '@yaks/platform/directory'
 import { reputation, reputed } from './gallery-reputation.ts'
-import { appUrl } from './host.ts'
-import { landing, pinned } from './installs.ts'
-import { owing, Unbought } from './purchases.ts'
-import { HELD } from './site-preview.ts'
-import { appsFull } from './standing.ts'
-import { type Reach } from './tool-reach.ts'
-import { addressed, own } from './versions.ts'
-import { adopt, installableVisit, unadopt } from './visits.ts'
+import { appUrl } from '@yaks/platform/host'
+import { landing } from '@yaks/platform/installs'
+import { pinned } from './copy-rules.ts'
+import { owing, Unbought } from '@yaks/platform/purchases'
+import { HELD } from '@yaks/platform/site-preview'
+import { appsFull } from '@yaks/platform/standing'
+import { type Reach } from '@yaks/platform/tool-reach'
+import { addressed, own } from '@yaks/platform/versions'
+import { adopt, installableVisit, unadopt } from '@yaks/platform/visits'
 import { type Bundle, type Comp } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { flag, refuse } from '@yaks/tools/arguments'
@@ -34,7 +36,7 @@ import { caught } from '@yaks/workerd/defects'
 /** Copy a published app, or a skill, into the caller's space. */
 export let installed = async (
   reach: Reach,
-  work: AppWork,
+  work: Publishing,
   args: Comp,
 ): Promise<Answer> => {
   let { making, site } = work

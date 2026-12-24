@@ -1,0 +1,30 @@
+# @yaks/gallery
+
+Publishing an app for other spaces on yaks.app: listings, review, installs,
+copies and their updates. `./tools` and `./vocab` are the `yak/gallery` plugin's
+facets, so a host lends them the caller's reach and the same work it lends the
+app tools.
+
+- `app-publish-tool`: `app_publish`, offering the serving release or a skill.
+- `gallery-listings`: `gallery_search` and the offers as a stranger reads them.
+- `gallery-tools`: `app_published`, `app_unpublish`, `app_rate` and the reviews.
+- `gallery-ask`, `gallery-review`: asking to be listed, where something stands,
+  and the decisions about it, each a directory write through the host's `Stamp`.
+- `gallery-reputation`: how far something shared has spread.
+- `shelf`: one offer per app, where an owner re-offered their own copy.
+- `app-install-tool`, `app-update-tool`, `app-copies`: `app_install` and
+  `app_update`, which release a copy takes and its files.
+- `copy-rules`: what a copy takes of a publication (`taken`, `copying`), its pin
+  (`pinned`), whether it may run out of the sandbox (`vetted`), and which
+  release an update moves it to and whether that reloads its pages (`next`,
+  `reloads`).
+- `showcase`: what `app_set` and `app_files` ask of the gallery, as
+  [@yaks/platform](../platform/README.md)'s `Showcase`.
+
+A copy's release takes the packages its publication was compiled with
+(`@yaks/platform/hashed` `Hashed.pinned`), so an install starts as published
+whatever the @yaks packages have changed since; a publication with no import map
+of its own is compiled by today's.
+
+Where a copy lands and the sandbox it can be put in are every door's, so they
+stay in `@yaks/platform/installs`.

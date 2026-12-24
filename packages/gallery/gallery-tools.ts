@@ -1,15 +1,15 @@
-import type { SkillOffer } from './directory.ts'
+import type { SkillOffer } from '@yaks/platform/directory'
 import { integrationEid } from '@yaks/connections/identity'
 import type { Actor, Bundle, Comp } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
 import { flag, integerIn, refuse, text } from '@yaks/tools/arguments'
 import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
-import { slug } from './address-arguments.ts'
-import type { Answer } from './app-tools.ts'
-import { vouched } from './caller.ts'
-import { type Directory, NO_UPTAKE } from './directory.ts'
-import type { App, Space } from './directory-types.ts'
+import { slug } from '@yaks/platform/address-arguments'
+import type { Answer } from '@yaks/platform/app-tools'
+import { vouched } from '@yaks/platform/caller'
+import { type Directory, NO_UPTAKE } from '@yaks/platform/directory'
+import type { App, Space } from '@yaks/platform/directory-types'
 import { reputation, reputed } from './gallery-reputation.ts'
 import {
   expecting,
@@ -23,12 +23,12 @@ import {
   standing,
   type Verdict,
 } from './gallery-review.ts'
-import type { Host } from './host.ts'
-import { offerRefusal } from './offer.ts'
-import { priceTag } from './price.ts'
+import type { Host } from '@yaks/platform/host'
+import { offerRefusal } from '@yaks/platform/offer'
+import { priceTag } from '@yaks/platform/price'
 import { listable } from './shelf.ts'
-import { owner, type Reach } from './tool-reach.ts'
-import { sampleOrder } from './visits.ts'
+import { owner, type Reach } from '@yaks/platform/tool-reach'
+import { sampleOrder } from '@yaks/platform/visits'
 
 /** The same acts on a shared skill, which the host keeps with a space's
  * Operator. */

@@ -2,13 +2,13 @@
 // shows of the gallery, apart from gallery.ts so a page that only serves a
 // space never compiles the gallery's pages and letters (T-148886). Where its
 // own page is, is @yaks/platform/routes `pageAt`.
-import { type Reputation, reputed } from '@yaks/platform/gallery-reputation'
+import { type Reputation, reputed } from '@yaks/gallery/gallery-reputation'
 export {
   type Reputation,
   reputation,
   reputed,
-} from '@yaks/platform/gallery-reputation'
-import { type Standing, standing } from '@yaks/platform/gallery-review'
+} from '@yaks/gallery/gallery-reputation'
+import { type Standing, standing } from '@yaks/gallery/gallery-review'
 export { type Standing, standing }
 import { createElement as h } from 'react'
 

@@ -12,8 +12,6 @@ import { addresses, META } from './directory-names.ts'
 import type { App, Space } from './directory-types.ts'
 import type { Join } from './manifest.ts'
 import { ownedPrefix } from './file-root.ts'
-import { ask, skipping, unshot } from './gallery-ask.ts'
-import { drop as unGallery, saying, standing } from './gallery-review.ts'
 import { globs } from './home-globs.ts'
 import { appUrl, spaceHost } from './host.ts'
 import { sandboxing } from './installs.ts'
@@ -21,7 +19,7 @@ import { joinErrors } from './manifest.ts'
 import { HELD } from './site-preview.ts'
 import { chatAccess } from './space-apps.ts'
 import type { Reach } from './tool-reach.ts'
-import { shaOf } from './upload-address.ts'
+import { shaOf, unshot } from './upload-address.ts'
 
 // A CSS colour (apps.ts `manifesting`/`pinned`, T-33055) — a hex triple like
 // `#4c773e`, an `rgb()`/`hsl()` function, or a named colour. Loose enough for
@@ -60,7 +58,7 @@ export let settings = async (
   work: AppWork,
   args: Comp,
 ): Promise<Answer> => {
-  let skip = await skipping(reach, work, args)
+  let skip = await work.showcase.skipping(reach, args)
   let at = await reach.app(args, true, !!skip)
   let { space, app, who } = at
   let title = args.title == null ? null : titled(args.title)
@@ -156,7 +154,7 @@ export let settings = async (
     if (who.role != 'owner') {
       throw refuse('access', `not an owner of ${space.slug}`)
     }
-    if (image == '' && standing(app) == 'listed' && show != false) {
+    if (image == '' && app.gallery?.listedAt && show != false) {
       throw refuse(
         'conflict',
         'withdraw the gallery listing before clearing its screenshot',
@@ -269,12 +267,8 @@ export let settings = async (
   // stands when the ask goes, title and address included, so a rename in
   // the same call is already in it.
   let shown: string | null = null
-  if (show) {
-    shown = await ask(work, space, now, skip)
-  } else if (show == false && standing(now) != 'no') {
-    await unGallery(work.gallery.stamp, now)
-    shown = saying('no', work.site)
-  }
+  if (show) shown = await work.showcase.ask(space, now, skip)
+  else if (show == false) shown = await work.showcase.withdraw(now)
   return {
     text: `app ${space.slug}/${now.slug}${
       title == null ? '' : ` "${title}"`

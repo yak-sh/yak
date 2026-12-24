@@ -94,6 +94,7 @@
     "@yaks/persona": "0.2.43",
     "@yaks/phone": "0.2.43",
     "@yaks/pinnacle": "0.2.43",
+    "@yaks/gallery": "0.2.43",
     "@yaks/platform": "0.2.43",
     "@yaks/print": "0.2.36",
     "@yaks/process": "0.2.43",

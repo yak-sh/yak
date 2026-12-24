@@ -16,21 +16,16 @@ import { tested } from './app-test-tool.ts'
 import { appFiles, type Filing } from './app-files-tool.ts'
 import { type Sandboxed, ship } from './app-ship-tool.ts'
 import { deploy, type Deploying, recovered } from './app-deploy-tool.ts'
-import type { Making } from './app-copies.ts'
-import { installed } from './app-install-tool.ts'
 import { made } from './app-new-tool.ts'
-import { updated } from './app-update-tool.ts'
 import { type Diagnostics, errors } from './app-errors-tool.ts'
-import { publish } from './app-publish-tool.ts'
 import { settings } from './app-settings-tool.ts'
 import type { Payments } from '@yaks/host/payments'
 import type { joinErrors } from './manifest.ts'
-import type { App } from './directory-types.ts'
+import type { App, Preview } from './directory-types.ts'
 import { type Releases, rollback } from './app-rollback-tool.ts'
-import * as gallery from './gallery-tools.ts'
 import * as trash from './app-trash-tools.ts'
 import { list, type Listings } from './app-list-tool.ts'
-import type { Bundle, Comp } from '@yaks/graph'
+import type { Actor, Bundle, Comp } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
 import { text } from '@yaks/tools/arguments'
@@ -44,8 +39,12 @@ import { attachmentText } from './attachment-text.ts'
 import { versions } from './app-versions-tool.ts'
 import { restore } from './store-restore-tool.ts'
 import type { Restorable } from './store-recovery.ts'
-import { searched } from './gallery-listings.ts'
 import type { Host } from './host.ts'
+import type { Releasing } from './app-release.ts'
+import type { Drafting } from './draft-files.ts'
+import type { Offered } from './purchases.ts'
+import type { Ledger } from './visits.ts'
+import type { Clock } from '@yaks/fp'
 
 /** Answer from an app operation, before the door appends space news. */
 export type Answer = {
@@ -56,33 +55,90 @@ export type Answer = {
   images?: Image[]
 }
 
+/** What a host lends the tools that make an app, or take a release of
+ * another's. */
+export type Making = {
+  /** the tool call being answered, whose writes share one draft */
+  call?: string
+  /** an app its caller paid for before its offer was withdrawn */
+  sold?: Offered
+  clock?: Clock
+  release: () => Promise<Releasing>
+  /** what writing a draft takes, over `directory` where it is given */
+  drafting: (directory?: Directory) => Promise<Drafting>
+  /** read the directory afresh after a write */
+  renew: () => void
+  /** hears the app a call made */
+  entered?: (app: App) => void
+  /** start the store of this name before it is asked anything */
+  start: (store: string) => void
+  /** the site a space's new apps are previews of, if any */
+  previewing: (space: Space) => Preview | null
+  /** the roles an app defines, as its store holds them */
+  roles: (space: Space, app: App) => Promise<Bundle[]>
+  /** where browsers' visits to published apps are kept */
+  visits: Ledger
+  /** the connections a copy asks for, as the app it came from has them */
+  carried: (
+    space: Space,
+    copy: { eid: string; slug: string },
+    source: string,
+  ) => Promise<{ asks: Bundle[]; said: string }>
+  /** record an app's releases from its Git history, with their messages */
+  imported: (app: string) => Promise<unknown>
+  /** note the first app a person made */
+  first: () => Promise<void>
+}
+
+/** What `app_set` and `app_files` ask of the gallery, lent by the host out of
+ * @yaks/gallery, which publishes and lists. */
+export type Showcase = {
+  /** who lists this app unreviewed, for `review: false`, else null */
+  skipping: (
+    reach: Pick<Reach, 'admin'>,
+    args: Comp,
+  ) => Promise<Actor | null>
+  /** ask for the app to be listed, answering where it stands */
+  ask: (space: Space, app: App, skip: Actor | null) => Promise<string>
+  /** take the app out, answering where it stands, or null where it was not
+   * in and was not asking */
+  withdraw: (app: App) => Promise<string | null>
+  /** refuse a `submission` that is no longer the one waiting */
+  expecting: (app: App, submission: unknown) => void
+}
+
 /** App tools act in the caller's directory. Browser runs, compilation and
  * irreversible operations are still supplied by the host that serves them. */
 export type AppWork = {
   person: string
   instrument?: string
   site: Host
-  directory:
-    & gallery.GalleryWork['directory']
-    & Pick<
-      Directory,
-      | 'app'
-      | 'apply'
-      | 'claimApp'
-      | 'deployIndex'
-      | 'deploysAt'
-      | 'switches'
-      | 'writers'
-      | 'former'
-      | 'galleryListings'
-      | 'home'
-      | 'listing'
-      | 'listingIn'
-      | 'nameAt'
-      | 'own'
-      | 'restores'
-      | 'sampleRuns'
-    >
+  directory: Pick<
+    Directory,
+    | 'app'
+    | 'apps'
+    | 'deployAt'
+    | 'offers'
+    | 'owners'
+    | 'platform'
+    | 'space'
+    | 'stamp'
+    | 'apply'
+    | 'claimApp'
+    | 'deployIndex'
+    | 'deploysAt'
+    | 'switches'
+    | 'writers'
+    | 'former'
+    | 'galleryListings'
+    | 'home'
+    | 'listing'
+    | 'listingIn'
+    | 'nameAt'
+    | 'own'
+    | 'restores'
+    | 'sampleRuns'
+  >
   operatorRecovery: (space: string) => Restorable
   recordRestore: (rows: Bundle[]) => Promise<void>
   refreshServing: (app: string) => Promise<unknown>
@@ -111,13 +167,14 @@ export type AppWork = {
   releases: Releases
   making: Making
   deploying: Deploying
-  gallery: gallery.Gallery
+  showcase: Showcase
   trash: trash.Trash
   diagnostics: Diagnostics
   reported: (space?: Space) => void
 }
 
-let answer = (
+/** An app operation's answer, as the call that asked for it. */
+export let answer = (
   { text, value, heard, space, images }: Answer,
   work: AppWork,
 ): Bundle[] => {
@@ -128,13 +185,12 @@ let answer = (
   ]
 }
 
-/** Implement the app and gallery tools over the caller's reach. */
+/** Implement the app tools over the caller's reach. */
 export let runs = (
   _: unknown,
   { reach, apps }: { reach: Reach; apps: AppWork },
 ): Runs => ({
   ...trash.runs(apps, (out) => answer(out, apps)),
-  ...gallery.runs(reach, apps, (out) => answer(out, apps)),
   app_deploy: async (call) =>
     answer(await deploy(reach, apps, argsOf(call)), apps),
   app_errors: async (call) =>
@@ -143,16 +199,10 @@ export let runs = (
     answer(await appFiles(reach, apps, argsOf(call)), apps),
   store_restore: async (call) =>
     answer(await restore(reach, apps, argsOf(call)), apps),
-  gallery_search: async (call) =>
-    saying(await searched(apps.directory, argsOf(call), apps.site)),
-  app_install: async (call) =>
-    answer(await installed(reach, apps, argsOf(call)), apps),
   app_list: async (call) => answer(await list(reach, apps, argsOf(call)), apps),
   app_new: async (call) => answer(await made(reach, apps, argsOf(call)), apps),
   app_transfer: async (call) =>
     answer(await transferred(reach, apps, argsOf(call)), apps),
-  app_update: async (call) =>
-    answer(await updated(reach, apps, argsOf(call)), apps),
   app_preview: async (call) => answer(await preview(apps, argsOf(call)), apps),
   app_propose: async (call) =>
     answer(await proposed(reach, apps, argsOf(call)), apps),
@@ -160,8 +210,6 @@ export let runs = (
     answer(await listed(reach, apps, argsOf(call)), apps),
   app_proposal_review: async (call) =>
     answer(await reviewed(reach, apps, argsOf(call)), apps),
-  app_publish: async (call) =>
-    answer(await publish(reach, apps, argsOf(call)), apps),
   app_set: async (call) =>
     answer(await settings(reach, apps, argsOf(call)), apps),
   sandbox_exec: async (call) =>

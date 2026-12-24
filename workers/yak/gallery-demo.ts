@@ -1,8 +1,8 @@
-import { ours } from '@yaks/platform/gallery-review'
+import { ours } from '@yaks/gallery/gallery-review'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Args, Ctx, Out } from './tool.ts'
 
-import { DEMO } from '@yaks/platform/gallery-listings'
+import { DEMO } from '@yaks/gallery/gallery-listings'
 export { DEMO }
 
 export let copyOf = (apps: App[], source: App) =>

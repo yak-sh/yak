@@ -405,6 +405,9 @@ grouped approximately by function, **not** by dependency order.
 - **[@yaks/friends](./friends)** — friendship, presence, conversations and the
   friends dock on yaks.app.
 
+- **[@yaks/gallery](./gallery)** — publishing an app for other spaces: listings,
+  review, installs, copies and their updates.
+
 - **[@yaks/site](./site)** — yaks.app's public pages, drawn from the copy and
   kit a host hands in, and the brand they share.
 

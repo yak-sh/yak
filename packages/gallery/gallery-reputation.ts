@@ -1,5 +1,5 @@
-import type { Shared, Uptake } from './directory.ts'
-import { installedBy, ratedAs } from './uptake-words.ts'
+import type { Shared, Uptake } from '@yaks/platform/directory'
+import { installedBy, ratedAs } from '@yaks/platform/uptake-words'
 
 /** What yaks.app says of something shared, wherever it is listed, to a
  * person and to an agent alike (T-160642): when we reviewed it and which

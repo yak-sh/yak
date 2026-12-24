@@ -338,15 +338,13 @@ equal(lined('.doc.title~=two%20words'), '.doc.title~="two words"')
   (`returned`), the release they bought where the offer is withdrawn
   (`soldOffer`); what the maker is told of a second payment that bought nothing
   (`paidTwice`)
-- `installs`: a published app installed as a copy: whether anyone may have its
-  release files (`offered`), what it takes (`taken`, `copying`), where it lands
-  (`landing`), its pin (`pinned`) and whether an update reloads it (`reloads`);
-  the sandbox a copy can be put in (`sandboxed`, `sandboxing`), its wall
-  (`SANDBOX`, `walled`), its page token's places (`tokenOf`, `bearerOf`) and its
-  page's storage (`stored`). A copy's release takes the packages its publication
-  was compiled with (`./hashed` `Hashed.pinned`), so an install starts as
-  published whatever the @yaks packages have changed since; a publication with
-  no import map of its own is compiled by today's
+- `installs`: what every door knows of an installed copy: whether anyone may
+  have a published app's release files (`offered`), where a copy lands
+  (`landing`), the sandbox it can be put in (`sandboxed`, `sandboxing`), its
+  wall (`SANDBOX`, `walled`), its page token's places (`tokenOf`, `bearerOf`)
+  and its page's storage (`stored`). Publishing, the gallery and the copies
+  themselves are [@yaks/gallery](../gallery/README.md), which this package does
+  not import
 - `upstream`: `Upstream`, where something shared came from when someone outside
   the platform wrote it; `hostable(licence)`, whether its licence allows a
   hosted copy; `linked`, a listing that is only a link to its source
@@ -1111,8 +1109,8 @@ that draws them and a `-browser` module that runs it in the browser.
   this package does not import.
 - Releases, drafts and routing: `app-file`, `file-redirects`, `file-root`,
   `bucket`, `release-asset`, `release-file`, `release-files`, `release-record`,
-  `written`, `git-objects`, `app-bindings`, `app-birth`, `app-copies`, `ship`,
-  `raster`, `release-index`, `release-seed`, `release-reads`, `asset-bytes`,
+  `written`, `git-objects`, `app-bindings`, `app-birth`, `ship`, `raster`,
+  `release-index`, `release-seed`, `release-reads`, `asset-bytes`,
   `asset-response`, `fingerprint`, `preview-html`, `preview-audit`,
   `preview-fit`, `draft-choice`, `app-release`, `draft-files`, `draft-merge`,
   `copy-files`, `declaration`, `manifest-words`, `store-words`, `kit-advice`,

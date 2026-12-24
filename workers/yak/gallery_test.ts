@@ -11,7 +11,7 @@ import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import type { Directory } from './directory.ts'
 import type { App, Gallery, Space } from '@yaks/platform/directory-types'
-import { decision, submission, unlike } from '@yaks/platform/gallery-review'
+import { decision, submission, unlike } from '@yaks/gallery/gallery-review'
 import {
   bound,
   card,
@@ -39,7 +39,7 @@ import {
   ticket,
   ticketed,
 } from './gallery.ts'
-import { said } from '@yaks/platform/gallery-listings'
+import { said } from '@yaks/gallery/gallery-listings'
 import { token } from '@yaks/graph'
 import { reputed, standing } from './gallery-row.ts'
 import { DEMOS } from '@yaks/site/examples'

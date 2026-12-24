@@ -9,11 +9,13 @@ import {
   UNVETTED,
   vetting,
 } from './app-copies.ts'
-import { released } from './app-release.ts'
-import { type Answer, type AppWork } from './app-tools.ts'
-import { vouched } from './caller.ts'
-import { next, reloads, sandboxed } from './installs.ts'
-import { type Reach } from './tool-reach.ts'
+import { released } from '@yaks/platform/app-release'
+import { type Answer } from '@yaks/platform/app-tools'
+import type { Publishing } from './tools.ts'
+import { vouched } from '@yaks/platform/caller'
+import { sandboxed } from '@yaks/platform/installs'
+import { next, reloads } from './copy-rules.ts'
+import { type Reach } from '@yaks/platform/tool-reach'
 import { type Comp } from '@yaks/graph'
 import { refuse } from '@yaks/tools/arguments'
 import { commandRef, refusalWords } from '@yaks/tools/errors'
@@ -21,7 +23,7 @@ import { commandRef, refusalWords } from '@yaks/tools/errors'
 /** Move an installed copy to a newer release of the app it came from. */
 export let updated = async (
   reach: Reach,
-  work: AppWork,
+  work: Publishing,
   args: Comp,
 ): Promise<Answer> => {
   let { making } = work

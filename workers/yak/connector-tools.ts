@@ -60,6 +60,8 @@ import { withdrew } from './withdrawn.ts'
 import { requested } from './confirm.ts'
 import { sharedWords, trash, trashedApp, untrash } from './erase.ts'
 import type { AppWork } from '@yaks/platform/app-tools'
+import { showcase } from '@yaks/gallery/showcase'
+import type { Publishing } from '@yaks/gallery/tools'
 import { blobPrefix } from './blob-key.ts'
 import { connector } from './config.ts'
 import { serversReach } from './connected-mcp.ts'
@@ -80,7 +82,7 @@ import {
   url as appUrl,
 } from './directory.ts'
 import { codeReviewLetter, ownerLetter, pictureOf } from './gallery.ts'
-import { submission } from '@yaks/platform/gallery-review'
+import { submission } from '@yaks/gallery/gallery-review'
 import { payments, plans } from './payments.ts'
 import { demonstrate } from './gallery-demo.ts'
 import { letterRows } from './mail.ts'
@@ -368,172 +370,194 @@ declare let HTMLRewriter: { new (): LinkRewriter }
 let lent = async (ctx: Ctx) =>
   (await import('./release-host.ts')).releaseHost(ctx)
 
-let appWork = (ctx: Ctx, reported: AppWork['reported']): AppWork => ({
-  person: ctx.person,
-  instrument: ctx.who?.instrument,
-  site: ctx.env,
-  // A getter, since reacquiring a target replaces the caller's directory.
-  get directory() {
-    return ctx.dir
-  },
-  definitions: async (space, app) =>
-    (await declarationOf(ctx.env, space, app)).vocab.$defs,
-  payments: () => payments(ctx.env),
-  reacquire: ctx.reopen
-    ? (space, app, over) => reacquire(ctx, space, app, true, over)
-    : undefined,
-  previews: {
-    app: (args, write) => inPreviewApp(ctx, args, write),
-    secret: ctx.env.SESSION_SECRET,
-    browser: ctx.env.BROWSER ? ctx.env : undefined,
-    prepared: async (...args) =>
-      (await import('./preview.ts')).preparedDraft(ctx, ...args),
-    held: (space, most, work) =>
-      onHold(ctx.env, space, most, 'models', work, {
-        source: 'browser',
-        person: ctx.person,
-      }),
-    observing: (tags, run) => observing(ctx.env, tags, run),
-  },
-  filing: {
-    app: (args, write, allowMissing) =>
-      inAppFiles(ctx, args, write, allowMissing),
-    draftCall: ctx.fileDraftCall,
-    unbranched: async (space, app, draft) =>
-      (await import('./preview.ts')).unbranched(ctx.env, space, app, draft),
-  },
-  get transfers() {
-    return friendHost(ctx.env).directory
-  },
-  proposing: proposalHost(ctx),
-  listings: {
-    seats: (slug, seats) => seatIn(ctx, slug, seats),
-    holding: (app, holding) => ownSpace(ctx, app, holding),
-    missing: (space, slug, apps) => noApp(ctx, space, slug, apps),
-    broken: (space, role) => countedIn(ctx.env, space, asCaller(ctx, role)),
-    tracker: ctx.env.TRACKER,
-    plans: () => plans(ctx.env),
-    fee: () => platformFee(ctx.env),
-  },
-  operatorRecovery: (space) => operatorRecovery(ctx.env, space),
-  recordRestore: async (entities) => {
-    await stamp(ctx.env, { entities })
-  },
-  refreshServing: (app) => withdrew(ctx.env, app),
-  attachmentBytes: (space, id, who) => attachmentBytes(ctx.env, space, id, who),
-  diagnostics: {
-    archive: ({ space, app, who }, selection) =>
-      archive(ctx.env, space, app, who, selection),
-    open: ({ space, app, who }, late) =>
-      serve(
-        ctx.env,
-        space,
-        who,
-        app,
-        true,
-        undefined,
-        undefined,
-        undefined,
-        late,
-      ),
-    words: async ({ space, app }) =>
-      unwritten(await vocabAt(ctx.env, space, app)),
-    icon: ({ space, app }) => installWarning(ctx.env, space, app),
-  },
-  gallery: {
-    stamp: stamping(ctx.env),
-    letter: async (space, app, owner, code) => {
-      let letter = await ownerLetter(ctx.env, space, app, owner, code)
-      return (at) => letterRows(letter, ctx.env, at)
+// What the app tools and the publishing tools work over, the first with the
+// gallery lent to it.
+let appWork = (
+  ctx: Ctx,
+  reported: AppWork['reported'],
+): Publishing => {
+  let work: Omit<Publishing, 'showcase'> = {
+    person: ctx.person,
+    instrument: ctx.who?.instrument,
+    site: ctx.env,
+    // A getter, since reacquiring a target replaces the caller's directory.
+    get directory() {
+      return ctx.dir
     },
-    codeLetter: (space, app, owner) => {
-      let letter = codeReviewLetter({
-        title: app.title,
-        about: app.published!.about,
-        url: appUrl(space, app, ctx.env),
-        owner,
-        app: `${space.slug}/${app.slug}`,
-        name: app.published!.name,
-        version: app.published!.version,
-        submission: submission(app)!,
-      })
-      return (at) => letterRows(letter, ctx.env, at)
+    definitions: async (space, app) =>
+      (await declarationOf(ctx.env, space, app)).vocab.$defs,
+    payments: () => payments(ctx.env),
+    reacquire: ctx.reopen
+      ? (space, app, over) => reacquire(ctx, space, app, true, over)
+      : undefined,
+    previews: {
+      app: (args, write) => inPreviewApp(ctx, args, write),
+      secret: ctx.env.SESSION_SECRET,
+      browser: ctx.env.BROWSER ? ctx.env : undefined,
+      prepared: async (...args) =>
+        (await import('./preview.ts')).preparedDraft(ctx, ...args),
+      held: (space, most, work) =>
+        onHold(ctx.env, space, most, 'models', work, {
+          source: 'browser',
+          person: ctx.person,
+        }),
+      observing: (tags, run) => observing(ctx.env, tags, run),
     },
-    picture: (space, app) => pictureOf(ctx.env, space, app),
-    demonstrate: async (space, app) =>
-      await demonstrate(
-        ctx,
-        space,
-        app,
-        (await import('./tools.ts')).call,
-      ),
-    skills: {
-      installed: (args, offer) => skills.installed(ctx, args, offer),
-      updated: (args) => skills.updated(ctx, args),
-      published: (args) => skills.published(ctx, args),
-      unpublished: (args) => skills.unpublished(ctx, args),
-      decided: (args, actor) => skills.decided(ctx, args, actor),
-      codeReviewed: (args, actor) => skills.codeReviewed(ctx, args, actor),
-      reading: (name) => skills.reading(ctx, name),
-      closest: (name) => skills.closest(ctx, name),
-      listing: (words) => skills.listing(ctx, words),
+    filing: {
+      app: (args, write, allowMissing) =>
+        inAppFiles(ctx, args, write, allowMissing),
+      draftCall: ctx.fileDraftCall,
+      unbranched: async (space, app, draft) =>
+        (await import('./preview.ts')).unbranched(ctx.env, space, app, draft),
     },
-  },
-  deploying: {
-    beforeEffect: ctx.beforeEffect,
-    first: async () =>
-      step(
-        ctx.env,
-        'first_deploy',
-        undefined,
-        await ctx.dir.stepper(ctx.person),
-      ),
-    rewriter: () => new HTMLRewriter(),
-  },
-  making: {
-    call: ctx.call,
-    sold: ctx.sold,
-    clock: ctx.env.CLOCK,
-    release: () => lent(ctx),
-    drafting: async (dir) =>
-      (await import('./draft-files.ts')).draftHost(ctx.env, dir),
-    renew: () => renew(ctx),
-    entered: ctx.activityApp,
-    start: (store) => start(ctx.env, store),
-    previewing: (space) => previewing(space),
-    roles: (space, app) => appRoleRows(ctx.env, space, app),
-    visits: ledgerOf(ctx.env),
-    carried: (space, copy, source) => carried(ctx.env, space, copy, source),
-    imported: (app) => importReleases(ctx.env, held(meta(ctx.env)), app),
-    first: async () =>
-      step(ctx.env, 'first_app', undefined, await ctx.dir.stepper(ctx.person)),
-  },
-  sandbox: {
-    open: (space, body) => bench(ctx.env, space, ctx.person, ctx, body),
-    ran: (work) => ctx.clock ? ctx.clock.time(RAN, work) : work(),
-    doing: ctx.doing,
-  },
-  releases: {
-    recovering: ctx.rollbackApp,
-    activate: async ({ space, app, who, store }, target, expectedVersion) =>
-      await released(await lent(ctx), space, app, who, store, {
-        target,
-        expectedVersion,
-      }),
-    source: async (version) => await versionSource(await lent(ctx), version),
-    serving: (app) => served(r2RawObjects(ctx.env.BLOBS), app, ctx.env),
-  },
-  trash: {
-    bin: (args, over) => inBin(ctx, args, over),
-    discard: (space, app, who) => trash(ctx.env, ctx.dir, space, app, who),
-    restore: (space, app, who, slug) =>
-      untrash(ctx.env, ctx.dir, space, app, who, slug),
-    sharedWords: (space, app) => sharedWords(ctx.env, ctx.dir, space, app),
-    requestErasure: (space, app) =>
-      requested(ctx.env, ctx.dir, space, ctx.person, trashedApp, app.eid, app),
-  },
-  reported,
-})
+    get transfers() {
+      return friendHost(ctx.env).directory
+    },
+    proposing: proposalHost(ctx),
+    listings: {
+      seats: (slug, seats) => seatIn(ctx, slug, seats),
+      holding: (app, holding) => ownSpace(ctx, app, holding),
+      missing: (space, slug, apps) => noApp(ctx, space, slug, apps),
+      broken: (space, role) => countedIn(ctx.env, space, asCaller(ctx, role)),
+      tracker: ctx.env.TRACKER,
+      plans: () => plans(ctx.env),
+      fee: () => platformFee(ctx.env),
+    },
+    operatorRecovery: (space) => operatorRecovery(ctx.env, space),
+    recordRestore: async (entities) => {
+      await stamp(ctx.env, { entities })
+    },
+    refreshServing: (app) => withdrew(ctx.env, app),
+    attachmentBytes: (space, id, who) =>
+      attachmentBytes(ctx.env, space, id, who),
+    diagnostics: {
+      archive: ({ space, app, who }, selection) =>
+        archive(ctx.env, space, app, who, selection),
+      open: ({ space, app, who }, late) =>
+        serve(
+          ctx.env,
+          space,
+          who,
+          app,
+          true,
+          undefined,
+          undefined,
+          undefined,
+          late,
+        ),
+      words: async ({ space, app }) =>
+        unwritten(await vocabAt(ctx.env, space, app)),
+      icon: ({ space, app }) => installWarning(ctx.env, space, app),
+    },
+    gallery: {
+      stamp: stamping(ctx.env),
+      letter: async (space, app, owner, code) => {
+        let letter = await ownerLetter(ctx.env, space, app, owner, code)
+        return (at) => letterRows(letter, ctx.env, at)
+      },
+      codeLetter: (space, app, owner) => {
+        let letter = codeReviewLetter({
+          title: app.title,
+          about: app.published!.about,
+          url: appUrl(space, app, ctx.env),
+          owner,
+          app: `${space.slug}/${app.slug}`,
+          name: app.published!.name,
+          version: app.published!.version,
+          submission: submission(app)!,
+        })
+        return (at) => letterRows(letter, ctx.env, at)
+      },
+      picture: (space, app) => pictureOf(ctx.env, space, app),
+      demonstrate: async (space, app) =>
+        await demonstrate(
+          ctx,
+          space,
+          app,
+          (await import('./tools.ts')).call,
+        ),
+      skills: {
+        installed: (args, offer) => skills.installed(ctx, args, offer),
+        updated: (args) => skills.updated(ctx, args),
+        published: (args) => skills.published(ctx, args),
+        unpublished: (args) => skills.unpublished(ctx, args),
+        decided: (args, actor) => skills.decided(ctx, args, actor),
+        codeReviewed: (args, actor) => skills.codeReviewed(ctx, args, actor),
+        reading: (name) => skills.reading(ctx, name),
+        closest: (name) => skills.closest(ctx, name),
+        listing: (words) => skills.listing(ctx, words),
+      },
+    },
+    deploying: {
+      beforeEffect: ctx.beforeEffect,
+      first: async () =>
+        step(
+          ctx.env,
+          'first_deploy',
+          undefined,
+          await ctx.dir.stepper(ctx.person),
+        ),
+      rewriter: () => new HTMLRewriter(),
+    },
+    making: {
+      call: ctx.call,
+      sold: ctx.sold,
+      clock: ctx.env.CLOCK,
+      release: () => lent(ctx),
+      drafting: async (dir) =>
+        (await import('./draft-files.ts')).draftHost(ctx.env, dir),
+      renew: () => renew(ctx),
+      entered: ctx.activityApp,
+      start: (store) => start(ctx.env, store),
+      previewing: (space) => previewing(space),
+      roles: (space, app) => appRoleRows(ctx.env, space, app),
+      visits: ledgerOf(ctx.env),
+      carried: (space, copy, source) => carried(ctx.env, space, copy, source),
+      imported: (app) => importReleases(ctx.env, held(meta(ctx.env)), app),
+      first: async () =>
+        step(
+          ctx.env,
+          'first_app',
+          undefined,
+          await ctx.dir.stepper(ctx.person),
+        ),
+    },
+    sandbox: {
+      open: (space, body) => bench(ctx.env, space, ctx.person, ctx, body),
+      ran: (work) => ctx.clock ? ctx.clock.time(RAN, work) : work(),
+      doing: ctx.doing,
+    },
+    releases: {
+      recovering: ctx.rollbackApp,
+      activate: async ({ space, app, who, store }, target, expectedVersion) =>
+        await released(await lent(ctx), space, app, who, store, {
+          target,
+          expectedVersion,
+        }),
+      source: async (version) => await versionSource(await lent(ctx), version),
+      serving: (app) => served(r2RawObjects(ctx.env.BLOBS), app, ctx.env),
+    },
+    trash: {
+      bin: (args, over) => inBin(ctx, args, over),
+      discard: (space, app, who) => trash(ctx.env, ctx.dir, space, app, who),
+      restore: (space, app, who, slug) =>
+        untrash(ctx.env, ctx.dir, space, app, who, slug),
+      sharedWords: (space, app) => sharedWords(ctx.env, ctx.dir, space, app),
+      requestErasure: (space, app) =>
+        requested(
+          ctx.env,
+          ctx.dir,
+          space,
+          ctx.person,
+          trashedApp,
+          app.eid,
+          app,
+        ),
+    },
+    reported,
+  }
+  return Object.assign(work, { showcase: showcase(work) })
+}
 
 /** The connector's declared tools: `connectorTools` bound but unguarded,
  * `TOOLS` as they are offered, and `connectorRows` those that answer rows a
@@ -545,7 +569,9 @@ export let { bound: connectorTools, tools: TOOLS, rows: connectorRows } =
     slots: { 'yak/guide': guideSlots },
     tools: (plugin) => load(plugin, 'tools'),
     lent: (plugin, ctx, reported) => ({
-      ...plugin == 'yak/app-tools' ? { apps: appWork(ctx, reported) } : {},
+      ...plugin == 'yak/app-tools' || plugin == 'yak/gallery'
+        ? { apps: appWork(ctx, reported) }
+        : {},
       reach: reachOf(ctx, reported),
     }),
     permit: (ctx, name) => permit(ctx, name),

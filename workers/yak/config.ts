@@ -551,6 +551,7 @@ export let connector: Config = {
     'yak/stats',
     'yak/commands',
     'yak/app-tools',
+    'yak/gallery',
     'yak/upload',
     '@yaks/maps',
     'yak/connections',

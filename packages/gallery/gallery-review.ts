@@ -6,9 +6,9 @@ import { type Actor, type Bundle, token } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { short } from '@yaks/id'
 import { CallError } from '@yaks/tools/errors'
-import type { Directory, Shared } from './directory.ts'
-import type { App, Space } from './directory-types.ts'
-import { type Host, url } from './host.ts'
+import type { Directory, Shared } from '@yaks/platform/directory'
+import type { App, Space } from '@yaks/platform/directory-types'
+import { type Host, url } from '@yaks/platform/host'
 
 /** Writes the directory as the platform, recorded as `actor`. */
 export type Stamp = (
@@ -82,7 +82,7 @@ export let unlike = (
 
 // The one sentence every door says about where an app stands, so the tool
 // answer, the space page and the review door never tell three stories.
-export let saying = (at: Standing, env: Host = {}) =>
+export let saying = (at: Standing, env: Host = {}): string =>
   at == 'listed'
     ? `listed in the gallery — ${url(env, '/gallery')}`
     : at == 'asked'
@@ -112,8 +112,11 @@ let asking = (shared: Shared, at: string): Bundle => ({
   code_review: null,
 })
 
-export let ask = (stamp: Stamp, shared: Shared, now = new Date()) =>
-  stamp({ entities: [asking(shared, now.toISOString())] })
+export let ask = (
+  stamp: Stamp,
+  shared: Shared,
+  now: Date = new Date(),
+): Promise<Bundle[]> => stamp({ entities: [asking(shared, now.toISOString())] })
 
 /** One directory transaction records the ask and queues its letter. The
  * first caller to mark the app owns the letter, even across Worker retries. */
@@ -121,8 +124,8 @@ export let submit = (
   stamp: Stamp,
   app: App,
   letter: Letter,
-  now = new Date(),
-) => {
+  now: Date = new Date(),
+): Promise<Bundle[]> => {
   let at = now.toISOString()
   return stamp({
     entities: [{
@@ -148,7 +151,7 @@ export let decision = (
   approve: boolean,
   actor: Actor,
   reason = '',
-  now = new Date(),
+  now: Date = new Date(),
 ): Bundle => ({
   entity: { eid: shared.eid },
   gallery: {
@@ -178,7 +181,7 @@ export let decide = (
   approve: boolean,
   actor: Actor,
   reason = '',
-) =>
+): Promise<Bundle[]> =>
   stamp({ entities: [decision(shared, approve, actor, reason)] }, {
     actor,
   })
@@ -211,7 +214,7 @@ export let judge = async (
   approve: boolean,
   actor: Actor,
   reason = '',
-) => {
+): Promise<void> => {
   try {
     await decide(stamp, shared, approve, actor, reason)
   } catch (e) {
@@ -226,7 +229,7 @@ export let judge = async (
 
 /** The word off the row entirely: un-asked and un-listed at once, which is
  * what withdrawing means (`gallery: false`, app_unpublish). */
-export let drop = (stamp: Stamp, shared: Shared) =>
+export let drop = (stamp: Stamp, shared: Shared): Promise<Bundle[]> =>
   stamp({
     entities: [{
       entity: { eid: shared.eid },
@@ -238,14 +241,14 @@ export let drop = (stamp: Stamp, shared: Shared) =>
 /** An agent's code review of the release asked about: on the shared row,
  * where a new ask or a withdrawal clears it with the ask, and on the release
  * itself (its `deploy` row), where it stays. A release that passed is one
- * another space's copy may run unsandboxed (@yaks/platform/installs
+ * another space's copy may run unsandboxed (./copy-rules.ts
  * `vetted`, T-1857). */
 export let reviewed = (
   shared: Shared,
   code: Verdict,
   actor: Actor,
   release: string | null,
-  now = new Date(),
+  now: Date = new Date(),
 ): Bundle[] => {
   let review = {
     verdict: code.verdict,
@@ -313,7 +316,7 @@ export let featuring = (
   eid: string,
   on: boolean,
   actor: Actor,
-  now = new Date(),
+  now: Date = new Date(),
 ): Bundle => ({
   entity: { eid },
   featured: on
@@ -325,5 +328,10 @@ export let featuring = (
     : null,
 })
 
-export let feature = (stamp: Stamp, eid: string, on: boolean, actor: Actor) =>
+export let feature = (
+  stamp: Stamp,
+  eid: string,
+  on: boolean,
+  actor: Actor,
+): Promise<Bundle[]> =>
   stamp({ entities: [featuring(eid, on, actor)] }, { actor })

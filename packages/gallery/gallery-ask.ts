@@ -2,8 +2,8 @@ import type { Actor, Comp } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { flag, refuse } from '@yaks/tools/arguments'
 import { commandRef, refusalWords } from '@yaks/tools/errors'
-import type { Directory } from './directory.ts'
-import type { App, Space } from './directory-types.ts'
+import type { Directory } from '@yaks/platform/directory'
+import type { App, Space } from '@yaks/platform/directory-types'
 import {
   judge,
   ours,
@@ -13,8 +13,9 @@ import {
   submit,
 } from './gallery-review.ts'
 import { decider, type Gallery } from './gallery-tools.ts'
-import type { Host } from './host.ts'
-import type { Reach } from './tool-reach.ts'
+import type { Host } from '@yaks/platform/host'
+import { shotFrom } from '@yaks/platform/upload-address'
+import type { Reach } from '@yaks/platform/tool-reach'
 
 /** What asking for the gallery works over. */
 export type Asking = {
@@ -23,20 +24,6 @@ export type Asking = {
   directory: Pick<Directory, 'nameAt' | 'owners' | 'platform'>
   gallery: Gallery
 }
-
-// Where app_set's screenshot comes from: an image among the app's uploads,
-// named as the call that kept it answered. An upload also answers an
-// attachment, the row naming the image, which is 64 hex characters too.
-let shotFrom = (app: string): string =>
-  `the eid POST /${app}/api/blob answered for it (64 hex characters, not ` +
-  'the attachment it answered beside it; the url it answered works too), ' +
-  'or the screenshot from a released, kept preview'
-
-// What app_set says when its screenshot names no image among the app's
-// uploads.
-export let unshot = (v: string, space: Space, app: App): string =>
-  `no image ${v} among ${space.slug}/${app.slug}'s uploads: screenshot is ` +
-  shotFrom(app.slug)
 
 // Asking for the gallery (gallery-review.ts, T-34476), from either door that takes
 // the word — `app_publish(gallery: true)` and `app_set(gallery: true)`. The

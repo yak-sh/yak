@@ -1,62 +1,39 @@
 // An app's copy of another's release: which release it takes, whether that one
 // may run beside the space's own apps, and its files in the copy.
-import { homesIn, releaseFiles, type Releasing } from './app-release.ts'
-import { type Who } from './caller.ts'
-import { type App, type Preview, type Space } from './directory-types.ts'
-import { type Directory } from './directory.ts'
-import { type Drafting } from './draft-files.ts'
+import {
+  homesIn,
+  releaseFiles,
+  type Releasing,
+} from '@yaks/platform/app-release'
+import type { Making } from '@yaks/platform/app-tools'
+import { type Who } from '@yaks/platform/caller'
+import { type App, type Space } from '@yaks/platform/directory-types'
+import { type Directory } from '@yaks/platform/directory'
+import { type Drafting } from '@yaks/platform/draft-files'
 import { DEMO } from './gallery-listings.ts'
 import { ours } from './gallery-review.ts'
-import { copying, taken, vetted } from './installs.ts'
-import { heldWords, homed } from './manifest-words.ts'
-import { VOCABS, withoutJoin } from './manifest.ts'
-import { type Offered } from './purchases.ts'
-import { filesAt } from './release-files.ts'
-import { releaseMessage } from './release-record.ts'
-import { addressed, crossed, type Files, type Version } from './versions.ts'
-import { type Ledger } from './visits.ts'
-import { anew, type Change, modifying, NEW } from './written.ts'
+import { copying, taken, vetted } from './copy-rules.ts'
+import { heldWords, homed } from '@yaks/platform/manifest-words'
+import { VOCABS, withoutJoin } from '@yaks/platform/manifest'
+import { filesAt } from '@yaks/platform/release-files'
+import { releaseMessage } from '@yaks/platform/release-record'
+import {
+  addressed,
+  crossed,
+  type Files,
+  type Version,
+} from '@yaks/platform/versions'
+import {
+  anew,
+  type AppDraft,
+  type Change,
+  modifying,
+  NEW,
+} from '@yaks/platform/written'
 import { type Objects } from '@yaks/blob'
 import { type Door } from '@yaks/durable-object/door'
-import { type Clock } from '@yaks/fp'
-import { type Bundle } from '@yaks/graph'
 import { digest } from '@yaks/graph/sha256'
 import { refuse } from '@yaks/tools/arguments'
-
-/** What a host lends the tools that make an app, or take a release of
- * another's. */
-export type Making = {
-  /** the tool call being answered, whose writes share one draft */
-  call?: string
-  /** an app its caller paid for before its offer was withdrawn */
-  sold?: Offered
-  clock?: Clock
-  release: () => Promise<Releasing>
-  /** what writing a draft takes, over `directory` where it is given */
-  drafting: (directory?: Directory) => Promise<Drafting>
-  /** read the directory afresh after a write */
-  renew: () => void
-  /** hears the app a call made */
-  entered?: (app: App) => void
-  /** start the store of this name before it is asked anything */
-  start: (store: string) => void
-  /** the site a space's new apps are previews of, if any */
-  previewing: (space: Space) => Preview | null
-  /** the roles an app defines, as its store holds them */
-  roles: (space: Space, app: App) => Promise<Bundle[]>
-  /** where browsers' visits to published apps are kept */
-  visits: Ledger
-  /** the connections a copy asks for, as the app it came from has them */
-  carried: (
-    space: Space,
-    copy: { eid: string; slug: string },
-    source: string,
-  ) => Promise<{ asks: Bundle[]; said: string }>
-  /** record an app's releases from its Git history, with their messages */
-  imported: (app: string) => Promise<unknown>
-  /** note the first app a person made */
-  first: () => Promise<void>
-}
 
 // Select the publication, rather than whatever its publisher currently serves.
 // Older versions without a release source still have their pinned file bytes.
@@ -66,7 +43,7 @@ export type Making = {
 export let installing = (
   offer: { space: Space; app: App },
   asked: unknown,
-) => {
+): number => {
   let published = offer.app.published!.version
   if (asked == null) return published
   let version = Number(asked)
@@ -88,7 +65,7 @@ export let installing = (
 
 // One of a publisher's releases (`theirs`, directory.ts `deploys`), by its
 // version.
-export let releaseAt = <V extends Version>(theirs: V[], number: number) => {
+export let releaseAt = <V extends Version>(theirs: V[], number: number): V => {
   let version = theirs.find((v) => v.version == number)
   if (!version) {
     throw refuse(
@@ -103,7 +80,7 @@ export let releaseAt = <V extends Version>(theirs: V[], number: number) => {
 export let offered = async (
   host: Pick<Releasing, 'raw' | 'git'>,
   version: Version,
-) =>
+): Promise<Files> =>
   taken(
     version.tree
       ? await releaseFiles(host, version)
@@ -120,7 +97,7 @@ export let copyMessage = async (
   was: number,
   to: number,
   message: unknown,
-) => {
+): Promise<string | undefined> => {
   if (message != null) return releaseMessage(message)
   let releases = all.filter((v) => v.version > was && v.version <= to)
   if (releases.some((v) => !v.message?.trim())) {
@@ -133,14 +110,14 @@ export let copyMessage = async (
 }
 
 // Whether `space` vets each of a publisher's releases (`theirs`) to run out
-// of the sandbox (@yaks/platform/installs `vetted`, T-1857): the space's
+// of the sandbox (./copy-rules.ts `vetted`, T-1857): the space's
 // members and who made each release, read once.
 export let vetting = async (
   directory: Pick<Directory, 'owners' | 'members' | 'authors' | 'platform'>,
   space: Space,
   from: { space: Space },
   theirs: Version[],
-) => {
+): Promise<(v: Version) => boolean> => {
   let kin = from.space.eid == space.eid || await ours(directory, from.space)
   let [members, persons] = kin
     ? [new Set<string>(), new Map<string, string>()]
@@ -166,7 +143,7 @@ export let heldBack = async (
   named: string,
   to: number,
   at: number,
-) => {
+): Promise<void> => {
   for (let owner of await host.directory.owners(space)) {
     await host.tell(space, {
       to: owner,
@@ -183,7 +160,7 @@ export let heldBack = async (
 }
 
 // What an install or an update says of a copy of a release nobody vetted.
-export let UNVETTED = (space: Space) =>
+export let UNVETTED = (space: Space): string =>
   `yaks.app has not reviewed its code and nobody in ${space.slug} made it`
 
 // A publication's source and completed build travel together, named by their
@@ -199,7 +176,9 @@ export let copied = async (
   onto: { space: Space; app: App },
   who: Who,
   manifest: Change | null,
-) => {
+): Promise<
+  { wrote: string[]; gone: string[]; draft: AppDraft | null }
+> => {
   let out = await modifying(
     drafting.raw,
     drafting.directory,
@@ -221,7 +200,18 @@ export let copied = async (
 }
 
 // The installable manifest. Joining is configured by the destination owner.
-export let offeredWords = async (raw: Objects, files: Files) => {
+export let offeredWords = async (
+  raw: Objects,
+  files: Files,
+): Promise<
+  {
+    file: string
+    source: string | null
+    change:
+      | { path: string; bytes: Uint8Array<ArrayBuffer>; sha: string }
+      | null
+  }
+> => {
   let file = VOCABS.find((path) => path in files)
   let bytes = file ? await raw.read(addressed(files[file])) : null
   if (file && !bytes) throw refuse('missing', `no blob for ${files[file]}`)
@@ -251,7 +241,7 @@ export let fits = async (
   source: string,
   file: string,
   accepted: string[] = [],
-) => {
+): Promise<void> => {
   let [{ said, homes }, mine] = await Promise.all([
     homesIn(host, space, app.slug, app),
     store.consume(

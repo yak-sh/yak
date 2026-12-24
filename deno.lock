@@ -4714,6 +4714,25 @@
           ]
         }
       },
+      "packages/gallery": {
+        "packageJson": {
+          "dependencies": [
+            "npm:@jsr/std__assert@1",
+            "npm:@yaks/blob@0.2.43",
+            "npm:@yaks/connections@0.2.43",
+            "npm:@yaks/durable-object@0.2.43",
+            "npm:@yaks/effects@0.2.43",
+            "npm:@yaks/fp@0.2.43",
+            "npm:@yaks/graph@0.2.43",
+            "npm:@yaks/id@0.2.43",
+            "npm:@yaks/platform@0.2.43",
+            "npm:@yaks/testing@0.2.43",
+            "npm:@yaks/tools@0.2.43",
+            "npm:@yaks/vocab@0.2.43",
+            "npm:@yaks/workerd@0.2.43"
+          ]
+        }
+      },
       "packages/game": {
         "packageJson": {
           "dependencies": [
@@ -7043,6 +7062,7 @@
             "npm:@yaks/fp@0.2.43",
             "npm:@yaks/friends@0.2.43",
             "npm:@yaks/fts@0.2.43",
+            "npm:@yaks/gallery@0.2.43",
             "npm:@yaks/game@0.2.43",
             "npm:@yaks/git@0.2.43",
             "npm:@yaks/goal@0.2.43",

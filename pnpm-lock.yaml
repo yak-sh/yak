@@ -2854,6 +2854,49 @@ importers:
         specifier: 0.2.43
         version: link:../testing
 
+  packages/gallery:
+    dependencies:
+      '@yaks/blob':
+        specifier: 0.2.43
+        version: link:../blob
+      '@yaks/connections':
+        specifier: 0.2.43
+        version: link:../connections
+      '@yaks/durable-object':
+        specifier: 0.2.43
+        version: link:../durable-object
+      '@yaks/effects':
+        specifier: 0.2.43
+        version: link:../effects
+      '@yaks/fp':
+        specifier: 0.2.43
+        version: link:../fp
+      '@yaks/graph':
+        specifier: 0.2.43
+        version: link:../graph
+      '@yaks/id':
+        specifier: 0.2.43
+        version: link:../id
+      '@yaks/platform':
+        specifier: 0.2.43
+        version: link:../platform
+      '@yaks/tools':
+        specifier: 0.2.43
+        version: link:../tools
+      '@yaks/vocab':
+        specifier: 0.2.43
+        version: link:../vocab
+      '@yaks/workerd':
+        specifier: 0.2.43
+        version: link:../workerd
+    devDependencies:
+      '@std/assert':
+        specifier: npm:@jsr/std__assert@^1.0.0
+        version: '@jsr/std__assert@1.0.19'
+      '@yaks/testing':
+        specifier: 0.2.43
+        version: link:../testing
+
   packages/game:
     dependencies:
       '@yaks/client':
@@ -8351,6 +8394,9 @@ importers:
       '@yaks/fts':
         specifier: 0.2.43
         version: link:../../packages/fts
+      '@yaks/gallery':
+        specifier: 0.2.43
+        version: link:../../packages/gallery
       '@yaks/game':
         specifier: 0.2.43
         version: link:../../packages/game

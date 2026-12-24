@@ -225,13 +225,14 @@ export let connectorOf = <C extends Rostering>(
       inputSchema,
       run: async (ctx, args) => {
         // The app tools check their own, with advice for each.
-        let checked = declared.plugin == 'yak/app-tools'
-          ? args
-          : validateToolInput(
-            { inputSchema },
-            args,
-            (message) => refuse('arguments', message),
-          )
+        let checked =
+          ['yak/app-tools', 'yak/gallery'].includes(declared.plugin!)
+            ? args
+            : validateToolInput(
+              { inputSchema },
+              args,
+              (message) => refuse('arguments', message),
+            )
         return outOf(...await reporting(ctx, checked, 'runs'))
       },
       ...definition.outlasts?.recovers

@@ -67,7 +67,7 @@ import {
   type Submission,
   submission,
   type Verdict,
-} from '@yaks/platform/gallery-review'
+} from '@yaks/gallery/gallery-review'
 import { configOf, keyed, prefixOf } from './files.ts'
 import { rootOf } from '@yaks/platform/files'
 import { type Letter } from './mail.ts'
@@ -86,7 +86,7 @@ import {
 import { buyWords, offerLd, priceTag } from '@yaks/platform/price'
 import { markup } from './html.ts'
 import { GALLERY } from './seo.ts'
-import { type Shown, shownOf } from '@yaks/platform/gallery-listings'
+import { type Shown, shownOf } from '@yaks/gallery/gallery-listings'
 export {
   found,
   install,
@@ -96,7 +96,7 @@ export {
   searched,
   type Shown,
   shown,
-} from '@yaks/platform/gallery-listings'
+} from '@yaks/gallery/gallery-listings'
 import { drawn, head } from './shell.ts'
 import { type Host, hosted, replyTo, url as siteUrl } from '@yaks/platform/host'
 import { sheeted } from './sheets.ts'

@@ -32,7 +32,6 @@ import { CallError } from '@yaks/tools'
 import { entryPages, sourceOnly, whereIn } from './files.ts'
 import type { App, Space } from './directory-types.ts'
 import { overBudget } from './directory-pages.ts'
-import { expecting } from './gallery-review.ts'
 import { styleGuideRead } from './routes.ts'
 import { VOCABS } from './names.ts'
 import { fileOperation, writesFiles } from './file-operation.ts'
@@ -86,7 +85,7 @@ import { bytesOf, flag, refuse, text } from '@yaks/tools/arguments'
 import { background, caught } from '@yaks/workerd/defects'
 import { Stale } from '@yaks/graph/errors'
 import type { Comp } from '@yaks/graph'
-import type { Answer, AppWork } from './app-tools.ts'
+import type { Answer, AppWork, Showcase } from './app-tools.ts'
 import type { Directory } from './directory.ts'
 import { glance, perusal, peruse } from './file-read.ts'
 import { appUrl, type Host } from './host.ts'
@@ -517,6 +516,7 @@ let fannedOut = async (
 let galleryFiles = async (
   reach: Pick<Reach, 'admin'>,
   lent: Releasing,
+  showcase: Showcase,
   args: Comp,
   op: string,
 ): Promise<Answer> => {
@@ -542,7 +542,7 @@ let galleryFiles = async (
   if (!space || !app?.published) {
     throw refuse('conflict', 'No published app to review')
   }
-  expecting(app, args.submission)
+  showcase.expecting(app, args.submission)
   let version = app.published.version
   let release = await lent.directory.deployAt(app, version)
   if (!release) throw refuse('missing', `No retained release v${version}`)
@@ -570,7 +570,7 @@ let galleryFiles = async (
 
 let operated = async (
   reach: Pick<Reach, 'admin'>,
-  { person, site, making, filing }: AppWork,
+  { person, site, making, filing, showcase }: AppWork,
   args: Comp,
 ): Promise<Answer> => {
   let [lent, host] = await Promise.all([making.release(), making.drafting()])
@@ -578,7 +578,9 @@ let operated = async (
   let fan = entries(args.drafts)
   let op = fileOperation(args)
   if (!OPS.includes(op)) throw refuse('arguments', opless(args))
-  if (args.submission != null) return await galleryFiles(reach, lent, args, op)
+  if (args.submission != null) {
+    return await galleryFiles(reach, lent, showcase, args, op)
+  }
   let allowMissing = args.allow_missing === true
   if (allowMissing && op != 'list') {
     throw refuse('arguments', 'allow_missing requires a file list')
