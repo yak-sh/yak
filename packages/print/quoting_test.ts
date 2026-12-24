@@ -719,6 +719,31 @@ test('a quote answered pending is bought by the id it was answered with', async 
   equal(bought.checkout, `https://pay.invalid/${quote.id}`)
 })
 
+// A preview is paid as its checkout opens, and the scheduled step may send it
+// to the printer before the purchase answers.
+test('a purchase answers the order as it stood when its checkout opened', async () => {
+  let { ask, document, ports, g } = await fixture(() => Promise.resolve(3421))
+  let quote = await ask('quote', order(document), who) as {
+    id: string
+    total: number
+  }
+  let checkout = ports.checkout
+  ports.checkout = async (...args) => {
+    await g.apply([{
+      entity: { eid: quote.id },
+      print_paid: {
+        checkout: 'cs',
+        payment: 'pi',
+        total: quote.total,
+        currency: 'usd',
+      },
+    }])
+    return checkout(...args)
+  }
+  let bought = await ask('purchase', { quote: quote.id, document }, who)
+  equal(bought.status, 'payment_pending')
+})
+
 // The fixture seller adds $20 an order and sells a hardcover for no less
 // than $49.99 a copy; shipping and tax pass through at cost.
 test('a quote prices the book as print cost plus the margin, at .99, above the hardcover floor', async () => {

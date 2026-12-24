@@ -430,9 +430,12 @@ let purchased = async (
     },
   }])
   await schedule(ports, quoteId)
+  // Read before the checkout opens: once it can be paid, the scheduled step may
+  // move the order on at any moment.
+  let order = await ports.orders.read(quoteId)
   let checkout = await ports.checkout(quote, who)
   return {
-    ...summary(await ports.orders.read(quoteId)),
+    ...summary(order),
     seller: who.seller,
     checkout: checkout.url,
   }
