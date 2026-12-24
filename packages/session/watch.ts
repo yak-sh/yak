@@ -171,6 +171,9 @@ export type Telling = {
   /** whether effects of the host's own tell of what happens to `task`, which
    * then knocks nobody */
   apart?: (task: Bundle) => boolean
+  /** what an actor is called, where the host knows it and this graph may
+   * not; none leaves it to the actor's row here */
+  called?: (actor: Eid) => string | undefined | Promise<string | undefined>
   /** a person answered `decision`: tell whoever asked, who is then not
    * knocked. Told again when a run is tried again, so what it does is
    * idempotent */
@@ -793,7 +796,8 @@ export let knocks = async (
       ['doc', 'persona', 'project'].filter((c) => g.vocab.comp(c)),
     )
     : []
-  let name = who ? await actorName(g, who) : ''
+  let name = change.by && await telling.called?.(change.by) ||
+    (who ? await actorName(g, who) : '')
   let prefix = change.decision && (who?.persona || who?.project)
     ? 'Agent decision: '
     : ''

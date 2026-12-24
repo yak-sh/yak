@@ -62,6 +62,7 @@ import { CALLED, channelOf, HEARD, NOTED } from './operator-view.ts'
 import { BROWSER_VOICE } from './operator-voice.ts'
 import { type Asker, workingRow } from './operator-working.ts'
 import { chatPath, YAK_SH } from '@yaks/platform/routes'
+import { writerName } from '@yaks/platform/stamps'
 import { conversationTask } from './task-rows.ts'
 
 /** Where words for a person go ({@link Listens.listening}). */
@@ -1126,6 +1127,15 @@ export let listeningOf = ({
       return person ? mainOf(person) : undefined
     },
     apart: (task) => CARRIED.some((c) => !!task[c]),
+    // An outside agent, and most people, are named in the directory alone.
+    called: async (actor) => {
+      let [row] = await platform(
+        line`.entity.eid=${actor}&?acts_for&?doc&?space&?operator`,
+      )
+      return row &&
+          writerName(row, (r) => String(comp(r, 'doc')?.title ?? '')) ||
+        undefined
+    },
   }
   return {
     starts,

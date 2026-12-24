@@ -5,6 +5,7 @@
 import type { Actor, Bundle, Comp } from '@yaks/graph'
 import { workingRow } from '@yaks/operator/operator-working'
 import { rootAt, spacedAt } from '@yaks/operator/operator-root'
+import { agentRow } from '@yaks/platform/instrument'
 import { line } from '@yaks/query'
 import { equal, test } from '@yaks/testing'
 import { directoryOf } from './directory.ts'
@@ -123,6 +124,21 @@ test("another member's reopening is someone else's act too", async () => {
     ['thread', true],
     ['thread', true],
   ])
+})
+
+test('news names its task by id and an outside agent by its name', async () => {
+  let agent = agentRow(ada, 'ChatGPT')
+  await dir.stamp({ entities: [agent] })
+  let hall = await filed('Sweep the hall', chat.eid)
+  await write([{ entity: { eid: hall }, completed: {} }], {
+    by: agent.entity.eid,
+  })
+  let said = (await store.g.read(
+    line`.entry.session=${chat.eid}&.intake&.order=entry.seq&*`,
+  )).map((b) => String((b.content as Comp).body))
+    .filter((body) => body.includes('Sweep the hall'))
+    .map((body) => body.replace(/^knock K-\d+ at S-\d+: T-\d+ /, ''))
+  equal(said, ['completed by ChatGPT: Sweep the hall'])
 })
 
 test('a conversation is not told what it did to a task its fork filed', async () => {
