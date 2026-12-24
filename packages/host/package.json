@@ -12,6 +12,8 @@
     "./vocabs": "./vocabs.ts",
     "./words": "./words.ts",
     "./children": "./children.ts",
+    "./workers": "./workers.ts",
+    "./hired": "./hired.ts",
     "./config": "./config.ts",
     "./documents": "./documents.ts",
     "./keywords": "./keywords.ts",

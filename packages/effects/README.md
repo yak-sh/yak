@@ -586,6 +586,20 @@ pool is `singleOwner`. That pool ignores leases, so give it and the workers no
 handler in common, and no shared `resource`: it skips the runs it has no code
 for.
 
+### Ringing a worker
+
+`fx.hire({workers, ring, graph})` leaves the named effects to workers: a commit
+owes their runs though this process has no code for them. After a commit that
+leaves work, the registry looks for ready runs and calls `ring(worker)` for each
+worker that has one. The code that wrote the row rings nobody, and the commit
+does not wait for the ring.
+
+`fx.ring()` rings again for a run nobody claimed, or whose claim lapsed, and
+answers when to ask next. Repeated rings for the same work wait one second,
+doubling, up to a minute. A host that sleeps calls it each time it wakes, so a
+lost ring delays a run and never loses it. `keep` is given each look and ring,
+for a host that must be told what to stay up for (`waitUntil`).
+
 ### Progress for a page
 
 Use `progress` from `@yaks/effects/progress` to describe a saved operation. Pass

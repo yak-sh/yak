@@ -46,6 +46,7 @@
  * @module
  */
 
+import type { Graph } from '@yaks/graph'
 import type { Host, Load, Role } from '@yaks/host'
 import type { Config } from '@yaks/host/config'
 import type { Words } from '@yaks/host/words'
@@ -56,7 +57,8 @@ import {
   prepare,
 } from '@yaks/host/assembly'
 import { lazy } from '@yaks/fp'
-import { effects } from '@yaks/effects'
+import type { Trusted } from '@yaks/api'
+import { doors, effects } from '@yaks/effects'
 import { type Blobs, blobSchema, sqliteBlobs } from '@yaks/blob'
 import { ramVault } from '@yaks/secrets/vault'
 import { statements } from '@yaks/sqlite'
@@ -146,6 +148,10 @@ export type Composing = {
     host: Host,
     object: Durable,
   ) => Promise<Pick<Opened, 'serve' | 'subs'>>
+  /** Which requests the graph's own door trusts, and the graph each writes
+   * through. Only these claim runs through it (@yaks/effects `doors`), so a
+   * stack with `workers` names theirs: by a header its public door scrubs. */
+  trust?: (request: Request, graph: Graph) => Trusted | undefined
   /** A failure the object caught, by its entry (the console by default). */
   report?: Spec['report']
   /** The deploy the object runs (`Spec.version`). */
@@ -191,7 +197,7 @@ export let composed = (
       let g = host.graph, fx = host.fx
       let wakes = !!host.vocab.comp('wake'), runs = !!host.vocab.comp('effect')
       return {
-        ...await (options.door ?? graphDoor)(host, object),
+        ...await (options.door ?? graphDoor(options.trust))(host, object),
         works: {
           ...wakes
             ? {
@@ -206,6 +212,7 @@ export let composed = (
             : {},
           ...runs
             ? {
+              workers: () => fx.ring(),
               effects: async (until: number) => {
                 await fx.work(g, undefined, {
                   until,
@@ -222,18 +229,29 @@ export let composed = (
   }
 }
 
-let graphDoor = async (host: Host, object: Durable) => {
-  let { api, subscriptions } = await import('@yaks/api')
-  let graph = host.graph, subs = subscriptions(graph)
-  let door = api({ graph, subs, writes: host.storage.writes })
-  return {
-    serve: (request: Request) =>
-      new URL(request.url).pathname == '/ws'
-        ? object.accept(request)
-        : door(request),
-    subs,
+let graphDoor =
+  (trust: Composing['trust']) => async (host: Host, object: Durable) => {
+    let { api, subscriptions } = await import('@yaks/api')
+    let graph = host.graph, subs = subscriptions(graph)
+    let door = api({
+      graph,
+      subs,
+      writes: host.storage.writes,
+      ...trust
+        ? {
+          trust: (request: Request) => trust(request, graph),
+          trusted: doors(() => host.fx),
+        }
+        : {},
+    })
+    return {
+      serve: (request: Request) =>
+        new URL(request.url).pathname == '/ws'
+          ? object.accept(request)
+          : door(request),
+      subs,
+    }
   }
-}
 
 // `assembly` bound inside `object`: its storage, its blobs and its pool.
 let bound = (
@@ -249,6 +267,7 @@ let bound = (
     void object.clock.arm(at).catch((e) => report(e, 'arm'))
   let host = lent(ctx.id?.name ?? 'object', sqliteBlobs(statements(sql)))
   if (options.artifacts) host.artifacts = options.artifacts
+  if (ctx.id?.name) host.stack = { kind: object.kind ?? '', name: ctx.id.name }
   host.report = (error, context) => {
     report(error, context?.request ? 'request' : 'plugin')
   }
@@ -277,6 +296,7 @@ let bound = (
         // run that finished never runs again (`./ceiling.ts`).
         free: (write) => object.ceiling.free(write),
         nudge: () => arm(Date.now()),
+        keep: (work) => ctx.waitUntil?.(work),
         report: (error, { handler }) => report(error, `effect ${handler}`),
       }),
   })

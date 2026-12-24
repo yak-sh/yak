@@ -18,6 +18,7 @@ import type {
   Texter,
 } from './senders.ts'
 import type { Children } from './children.ts'
+import type { Workers } from './workers.ts'
 import type { Payments } from './payments.ts'
 import type { Keeper } from './keepers.ts'
 import type { Taken } from './words.ts'
@@ -34,6 +35,7 @@ export type Lends = {
   payments: Payments
   keepers: Keeper
   children: Children
+  workers: Workers
 }
 
 /** The loans of one kind the graph facets make, beside the host's own

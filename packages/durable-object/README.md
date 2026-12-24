@@ -1109,6 +1109,35 @@ with its own `at` and `objects`, for objects of another class.
 `children(options)` (`@yaks/durable-object/children`) is the same loan without a
 config.
 
+## Workers beside an object
+
+The graph facet also lends the bell of a stack's
+[workers](../host/README.md#workers), each a Worker bound as a service:
+
+```json
+{
+  "use": "@yaks/durable-object",
+  "with": { "workers": { "letters": { "binding": "LETTERS" } } }
+}
+```
+
+`rung(name, config, load, given)` (`@yaks/durable-object/rung`) is that Worker's
+default export. It answers a ring at once, then takes the ringing object's runs
+in `waitUntil`, through the children loan. Cloudflare cuts such work after 30
+seconds, so it stops taking runs after 15; a longer run belongs in a worker that
+is not `realtime`.
+
+```ts ignore
+export default rung('letters', config, load, (env) => ({
+  children: children({ binding: env.STORE }),
+  headers: { 'x-yak-kernel': '1' },
+}))
+```
+
+The object serves claims only to requests it trusts, which `composed` is told by
+`trust(request, graph)`. The object's alarm rings again for what is still ready
+(its `workers` work).
+
 ## API
 
 `@yaks/durable-object` exports everything below. A reader of the object's

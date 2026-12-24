@@ -50,6 +50,7 @@ import { common, ROLES } from './roles.ts'
 import { type Taken, taking, type Words, wordsOf } from './words.ts'
 import { entered } from './documents.ts'
 import { lending } from './lending.ts'
+import { away, bell, roster } from './workers.ts'
 
 /** The parts built from facets, rather than lent by a concrete host. */
 type Built =
@@ -267,6 +268,8 @@ export let prepare = async (
     }
   }
   let observed = opts.observed
+  // An effect a worker runs has no code here.
+  let own = plugins.filter(([plugin]) => !away(config, plugin))
   let observedLoad: Load = async (plugin, name) => {
     observed?.attempted(plugin, name)
     let loaded = await load(plugin, name)
@@ -275,20 +278,25 @@ export let prepare = async (
   }
   let take = <F extends FacetName>(role: Role, name: F): Promise<Taken<F>> =>
     roles.includes(role)
-      ? taking(plugins, name, observedLoad)
+      ? taking(name == 'effects' ? own : plugins, name, observedLoad)
       : Promise.resolve([])
   opts.part?.('facets')
-  await load.together?.(plugins.flatMap(([plugin, , , facets]) =>
-    [
-      'vocab' as const,
-      'graph' as const,
-      ...roles.includes('effects') ? ['effects'] as const : [],
-      ...roles.includes('web') ? ['routes', 'ui'] as const : [],
-      ...services.includes(plugin) ? ['service'] as const : [],
-    ].filter((name) => facets === undefined || facets.includes(name)).map((
-      name,
-    ) => [plugin, name] as const)
-  ))
+  await load.together?.(plugins.flatMap((entry) => {
+    let [plugin, , , facets] = entry
+    return (
+      [
+        'vocab' as const,
+        'graph' as const,
+        ...roles.includes('effects') && own.includes(entry)
+          ? ['effects'] as const
+          : [],
+        ...roles.includes('web') ? ['routes', 'ui'] as const : [],
+        ...services.includes(plugin) ? ['service'] as const : [],
+      ].filter((name) => facets === undefined || facets.includes(name)).map((
+        name,
+      ) => [plugin, name] as const)
+    )
+  }))
   let [vocab, graph, effects, routes, ui, service, factories] = await Promise
     .all([
       take('graph', 'vocab'),
@@ -357,6 +365,8 @@ export let assemble = (
     return { docs, options, plugin, facets, effects: effectsIn(docs) }
   })
   let declared = new Set(effectsIn(docs).map((e) => e.name))
+  let workers = roster(config, contributions)
+  let elsewhere = new Set(Object.values(workers).flat())
   let original = new Set(
     vocabs.flatMap(([v]) =>
       effectsIn([...v.docs ?? [], ...v.named ?? []]).map((e) => e.name)
@@ -613,6 +623,8 @@ export let assemble = (
       if (keepers) host.keepers = keepers
       let children = lending(graphs, host, 'children', lent.children)
       if (children) host.children = children
+      let bells = lending(graphs, host, 'workers', lent.workers)
+      if (bells) host.workers = bells
       part?.('storage')
       let extend: Extension[] = []
       let history = graphs.map(([r, options]) => r.history?.(options))
@@ -704,6 +716,7 @@ export let assemble = (
               mod.effects?.(forPackage(plugin), options) ?? {},
             )
           ) {
+            if (elsewhere.has(name)) continue
             // A selected-out declaration is intentionally absent, even where
             // another plugin lends its handler. An unknown name is still a typo.
             if (
@@ -764,13 +777,23 @@ export let assemble = (
         for (
           let [name, run] of Object.entries(binding.operations?.(host) ?? {})
         ) {
-          if (!operations.has(name)) continue
+          if (!operations.has(name) || elsewhere.has(name)) continue
           if (by.has(name)) throw twice('host', [by.get(name)!, name])
           code[name] = operationHandler(name, run)
           by.set(name, 'host')
         }
         fx.handle(code)
         observed.effects(by, true)
+        // A branch owes no runs, so it rings nobody.
+        if (elsewhere.size && !binding.unobserved) {
+          let { ring } = bell(host.workers)
+          let { kind, name } = host.stack ?? { kind: '', name: '' }
+          fx.hire({
+            workers,
+            ring: (worker) => ring(worker, kind, name),
+            graph: () => host.graph,
+          })
+        }
       }
       part?.('search')
       // One meaning index: the one a plugin offers, or the one the host lends.

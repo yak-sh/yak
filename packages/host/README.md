@@ -725,6 +725,39 @@ let answer = await door.fetch(new Request('http://store/'))
 equal(await answer.text(), 'app ada/recipes')
 ```
 
+## Workers
+
+A **worker** runs some of a stack's effects outside the process that keeps its
+store. The config declares each by name, beside `plugins`:
+
+```json
+{
+  "plugins": ["@yaks/effects", "@yaks/mail", "@yaks/git"],
+  "workers": {
+    "letters": { "realtime": true, "plugins": ["@yaks/mail"] },
+    "git": { "plugins": ["@yaks/git"] }
+  }
+}
+```
+
+- The worker composes only its plugins' `./vocab` and `./effects`, and opens no
+  graph. An entry with no options takes the stack's own for that plugin; `words`
+  names the effects it takes where that is not all of them.
+- The plugin stays in `plugins`, whose vocabulary says what a commit owes. The
+  store's process does not load that plugin's effects code.
+- `realtime` is for runs a person waits on.
+
+The plugin that supplies the machine lends the bell from its graph facet's
+`workers(host, options)`: `ring(worker, kind, name)` (`Workers`,
+`@yaks/host/workers`) says that the child stack `name` of `kind` has ready runs
+for that worker. It carries no run and waits for none.
+[@yaks/effects](../effects/README.md#ringing-a-worker) decides when to ring. A
+config that declares workers and has no machine to lend them fails composition.
+
+`hired(config, name, load, lent)` (`@yaks/host/hired`) composes a declared
+worker on any machine, and its `work(door)` takes a stack's ready runs through
+that stack's door until none is left.
+
 ## Payment providers
 
 A host that takes money itself asks for `payments` the same way: a provider

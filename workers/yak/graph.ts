@@ -2143,6 +2143,7 @@ export class Store extends Durable {
       // thread comes back (@yaks/effects pool.ts): steps of a workflow that
       // require none of each other run together (workflow_test.ts).
       nudge: () => this.#owedEffects(),
+      keep: (work) => this.#ctx.waitUntil?.(work),
       // No request waits on the pool, so none counts its trips (hops.ts).
       apart,
       report: (error, { handler }) =>
@@ -2443,6 +2444,7 @@ export class Store extends Durable {
     // What the store lends its plugins, main's graph and each branch's.
     let lending = {
       ...lent(app ?? name, bytes),
+      ...name ? { stack: { kind: this.kind, name } } : {},
       vault: vaultOf(this.#bind),
       senders: {
         worker: metering(
@@ -5146,6 +5148,8 @@ export class Store extends Durable {
       this.#resumed = true
       return null
     }),
+    // The runs a stack's workers have not come for, rung for again.
+    workers: this.#own(() => this.#effectsReady ? this.#effects.ring() : null),
     wakes: this.#own(async () => {
       let now = this.#now()
       if (this.kind != 'directory') {

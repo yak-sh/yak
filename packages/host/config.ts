@@ -30,6 +30,19 @@ export type Plug = string | {
 /** A resolved plugin, its options and optional word and facet selections. */
 export type Configured = [string, Options, string[]?, FacetName[]?]
 
+/** A worker beside a stack: it opens no graph, and runs the effects its
+ * plugins declare, taken from the stack's own door. */
+export type Worker = {
+  /** Kept ready, for runs a person waits on. A machine may hold each to a
+   * short time: under 30 seconds on Cloudflare. */
+  realtime?: boolean
+  /** The plugins whose `./effects` it composes, with their `./vocab`. One that
+   * says no options takes the stack's own for it, `words` names the effects it
+   * takes where that is not all, and `facets: ["vocab"]` lends it words
+   * alone. */
+  plugins: Plug[]
+}
+
 /** A config file: where the graph lives, and what reads and writes it. */
 export type Config = {
   /** the last change of this format the file holds ({@link configFormat}) */
@@ -72,6 +85,11 @@ export type Config = {
    * platform's directory alike gives each kind its own plugins. A child reads
    * its kind's; this config's own `plugins` are what serves them. */
   stacks?: Record<string, Config>
+  /** the workers that run some of this stack's effects outside the process
+   * that keeps its store, by name. Naming a plugin here takes its effects'
+   * code out of that process; the plugin stays in `plugins`, whose words say
+   * what a commit owes. The machine plugin makes each one (./workers.ts). */
+  workers?: Record<string, Worker>
   /** what `yak serve` listens on (default @yaks/api's `PORT`) */
   port?: number
   /** which interface it binds (default @yaks/api's `HOSTNAME`, this machine

@@ -55,7 +55,7 @@ import type {
   Plugin,
   ReadTx,
 } from '@yaks/graph'
-import { after, each, isPromise, over } from '@yaks/fp'
+import { after, each, isPromise, over, system } from '@yaks/fp'
 import { during, link, peek, unlink } from '@yaks/trace'
 import { asked, match, reads } from '@yaks/graph/declared'
 import { minted } from '@yaks/graph/mint'
@@ -95,6 +95,7 @@ import { generation, marked, ORIGIN, unmark, type Write } from './write.ts'
 import { settleStale } from './cleanup.ts'
 import { owing } from './enqueue.ts'
 import { type Door, door } from './door.ts'
+import { type Hired, type Ringer, ringer } from './ring.ts'
 import {
   describe,
   type Description,
@@ -230,6 +231,9 @@ export type Opts = Partial<PoolOpts> & {
    * 1. The default lets an output effect write an entity, its change effect
    * start a new session, and that session's effect see the request. */
   depth?: number
+  /** Keep a look for the workers' runs, and its rings, going past the request
+   * whose commit left them (a Durable Object's `waitUntil`). */
+  keep?: (work: Promise<unknown>) => void
 }
 
 /**
@@ -306,6 +310,14 @@ export type Effects = Plugin & {
    * claims, renewals and answers, judged as this registry's pool judges
    * them. `g` admits its writes as the store's own. */
   door: (g: Access) => Door
+  /** Leave these effects to workers beside this store: a commit owes their
+   * runs though no code here runs them, and the worker is rung as they become
+   * ready (./ring.ts). */
+  hire: (hired: Hired) => Effects
+  /** Ring each hired worker whose ready run nobody came for, or whose claim
+   * lapsed. Answers when to ask again, in ms: null when none of theirs is
+   * owed. What a host that sleeps asks each time it wakes. */
+  ring: () => Promise<number | null>
   /** The runs going in this process, oldest first: what a process winding
    * down is waiting on. */
   running: () => Run[]
@@ -1035,10 +1047,13 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
 
   // Inside the transaction: the runs this batch owes, written down.
   let owesAll = opts.owes == 'declared'
+  // Whether a commit owes a declared effect's run: here, or to a worker.
+  let theirs = new Set<string>()
+  let owes = (s: Slot) => owesAll || !!s.run || theirs.has(s.id)
   // Declarations without a pool or handler cannot observe a commit. Read this
   // afresh, since a caller can register handlers after building the graph.
   let watches = () =>
-    slots.some((s) => !!s.run || !!pooled && owesAll && !!s.effect)
+    slots.some((s) => !!s.run || !!pooled && !!s.effect && owes(s))
   let owe: Hook = (bundles, tx, err, context) => {
     let gone = new Set<Eid>(), due = false
     for (let b of bundles) {
@@ -1068,7 +1083,7 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
         tx,
         (s) =>
           !!s.effect && !disabled.has(s.id) &&
-          !disabled.has(s.declaration ?? '') && (owesAll || !!s.run),
+          !disabled.has(s.declaration ?? '') && owes(s),
       ),
       (found) =>
         !found.length ? bundles : after(
@@ -1120,6 +1135,7 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
       // notifies other workers, but cannot wake this registry's own pool.
       pooled!.wake()
       opts.nudge?.()
+      heard()
     }
     let gen = generation(bundles)
     if (gen > depth || !slots.some(here)) return clean()
@@ -1165,6 +1181,18 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
         true,
       )
     }
+  }
+
+  // The workers' bell: heard after a commit here, and after another process's
+  // where the host can hear those.
+  let bell: Ringer | undefined, unwatch = () => {}
+  let unrung = (err: unknown, worker: string) =>
+    report(err, { handler: `ring ${worker}` })
+  let heard = () => {
+    if (!bell) return
+    let looked = (opts.apart ?? ((work) => work()))(() => bell!.heard())
+      .catch((err) => unrung(err, 'workers'))
+    opts.keep?.(looked)
   }
 
   let fx: Effects = {
@@ -1257,9 +1285,47 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
           : Promise.resolve(false)),
     wake: () => pooled?.wake(),
     idle: () => pooled?.idle() ?? Promise.resolve(),
-    stop: () => pooled?.stop() ?? Promise.resolve(),
+    stop: () => {
+      unwatch()
+      return pooled?.stop() ?? Promise.resolve()
+    },
     handoff: (at) => pooled?.handoff(at) ?? Promise.resolve(),
-    door: (g) => door(g, { ...opts, slots: () => slots, report }),
+    door: (g) => {
+      let own = door(g, { ...opts, slots: () => slots, report })
+      return {
+        ...own,
+        // A run put off is written through storage alone, so no commit says
+        // it is owed again: the host is told, to wake when it falls due.
+        answer: async (...said) => {
+          let ended = await own.answer(...said)
+          if (ended == 'pending') opts.nudge?.()
+          return ended
+        },
+      }
+    },
+    hire: (hired) => {
+      let workers = Object.fromEntries(
+        Object.entries(hired.workers).map(([worker, names]) => [
+          worker,
+          names.filter((name) => !disabled.has(name)),
+        ]),
+      )
+      theirs = new Set(Object.values(workers).flat())
+      bell = ringer({
+        ...hired,
+        // Kept by the host too: a ring goes on past the look that sent it.
+        ring: (worker) => {
+          let told = Promise.resolve(hired.ring(worker))
+          opts.keep?.(told.catch(() => {}))
+          return told
+        },
+        workers,
+      }, { now: () => (opts.clock ?? system).now(), report: unrung })
+      unwatch()
+      unwatch = opts.watch?.(heard) ?? (() => {})
+      return fx
+    },
+    ring: () => bell?.next() ?? Promise.resolve(null),
     running: () => pooled?.running() ?? [],
     next: (g, now) => pooled?.next(g, now) ?? Promise.resolve(null),
   }

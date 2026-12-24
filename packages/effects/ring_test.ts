@@ -1,0 +1,100 @@
+// The bell of the workers beside a store: when each is rung, and when the
+// store that sleeps between rings is to ask again.
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { clock, equal, test } from '@yaks/testing'
+import { effects } from './registry.ts'
+import { pooledBlog } from './testing.ts'
+
+let post = { entity: { eid: 'p1' }, post: { title: 'Hello' } }
+
+let store = (ring?: (worker: string) => unknown) => {
+  let time = clock(1_000_000)
+  let rung: string[] = [], errors: unknown[] = []
+  let kept: Promise<unknown>[] = []
+  let nudges = { n: 0 }
+  let fx = effects(pooledBlog, {
+    singleOwner: true,
+    defer: true,
+    clock: time,
+    nudge: () => void nudges.n++,
+    keep: (work) => void kept.push(work),
+    report: (e) => void errors.push(e),
+  }).hire({
+    workers: { notes: ['post_note'] },
+    ring: ring ?? ((worker) => void rung.push(worker)),
+    graph: () => g,
+  })
+  let g = graph({ storage: ram(pooledBlog), vocab: pooledBlog, plugins: [fx] })
+  let looked = async () => {
+    while (kept.length) await Promise.all(kept.splice(0))
+  }
+  let claim = async () =>
+    (await fx.door(g).claim({ handlers: ['post_note'], owner: 'w' }))[0]
+  return { g, fx, time, rung, errors, nudges, looked, claim }
+}
+
+test('a commit that owes a worker a run rings it, and another rings nobody', async () => {
+  let { g, rung, looked } = store()
+  await g.apply([post])
+  await looked()
+  equal(rung, ['notes'])
+  await g.apply([{ entity: { eid: 'p1' }, post: { title: 'Again' } }])
+  await looked()
+  equal(rung, ['notes'])
+})
+
+test('a run nobody came for is rung for again, less and less often', async () => {
+  let { g, fx, time, rung, looked } = store()
+  await g.apply([post])
+  await looked()
+  equal(await fx.ring(), time.now() + 1000)
+  equal(rung.length, 1)
+  await time.advance(1000)
+  equal(await fx.ring(), time.now() + 2000)
+  equal(rung.length, 2)
+})
+
+test('a claimed run rings nobody until its claim lapses', async () => {
+  let { g, fx, time, rung, looked, claim } = store()
+  await g.apply([post])
+  await looked()
+  await claim()
+  equal(await fx.ring(), time.now() + 60_000)
+  equal(rung.length, 1)
+  await time.advance(60_000)
+  await fx.ring()
+  equal(rung.length, 2)
+})
+
+test('a run that failed tells its host, and is rung for once its wait is up', async () => {
+  let { g, fx, time, rung, nudges, looked, claim } = store()
+  await g.apply([post])
+  await looked()
+  let { run, token } = await claim()
+  let before = nudges.n
+  await fx.door(g).answer(run, token, { failure: { error: 'busy' } })
+  equal(nudges.n, before + 1)
+  equal(await fx.ring(), time.now() + 1000)
+  equal(rung.length, 1)
+  await time.advance(1000)
+  await fx.ring()
+  equal(rung.length, 2)
+})
+
+test('nothing owed asks for no other look', async () => {
+  let { g, fx, looked, claim } = store()
+  await g.apply([post])
+  await looked()
+  let { run, token } = await claim()
+  await fx.door(g).answer(run, token, {})
+  equal(await fx.ring(), null)
+})
+
+test('a ring that fails is reported, and the write stands', async () => {
+  let { g, errors, looked } = store(() => Promise.reject(new Error('gone')))
+  await g.apply([post])
+  await looked()
+  equal(errors.map((e) => (e as Error).message), ['gone'])
+  equal((await g.read('.effect')).length, 1)
+})

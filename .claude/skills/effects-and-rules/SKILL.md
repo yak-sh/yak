@@ -200,6 +200,16 @@ roles; only over a graph that keeps no pool does it run effects where they
 were committed (`rolesOf` in packages/cli/local.ts). Each process records its
 roles in `process{roles}`, so `.process.roles` shows who serves what.
 
+### Workers beside a store
+
+A stack's config can leave some plugins' effects to a **worker**
+(`workers: {letters: {realtime: true, plugins: ['@yaks/mail']}}`,
+packages/host/README.md, "Workers"). The store owes those runs but loads none of
+their code. The worker opens no graph: it is rung, claims runs through the
+store's door and answers each with bundles. So a handler a worker takes uses
+`tx` and `write`, never `host.graph`, and lands what must be on record before it
+reaches outside with `attempt.land`.
+
 ### Where reads run
 
 A process that stays up (`yak serve`, `yak work`) answers its graph's committed
