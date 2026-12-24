@@ -515,7 +515,7 @@ test('a deploy pass waits for no run, so a slow one holds up no other effect', a
   let held = Promise.withResolvers<void>()
   let packing = false, purged = false
   let controlled: Load = async (plugin, facet) =>
-    facet != 'effects' ? await load(plugin, facet) : plugin == 'yak/git'
+    facet != 'effects' ? await load(plugin, facet) : plugin == '@yaks/git'
       ? {
         effects: () => ({
           git_pack: async () => {
