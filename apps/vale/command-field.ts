@@ -103,7 +103,8 @@ export let commandField = (
   let stop = effect(() => {
     let next = enabled.value ? by() : undefined
     untracked(() => {
-      if (next == owner) return
+      // Nobody signed in (null) is an answer; not knowing yet (undefined) isn't.
+      if (next === owner) return
       // Invalidate answers still arriving for the previous person's input.
       // Leave empty state rows so bound inputs also clear on sign-out.
       let rows = local.read('.Completion')

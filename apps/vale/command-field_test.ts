@@ -160,6 +160,28 @@ test('switching accounts isolates held drafts, and signing in keeps what was typ
   }
 })
 
+test('a visitor signed out from the start types and sends', async () => {
+  let net = remote(), by = signal<string | null | undefined>(undefined)
+  let host = commandField(net, () => by.value, empty, {
+    vault: false,
+    stash: storage(),
+    pace: 0,
+  })
+  let { input, off } = bind(host)
+  try {
+    await host.ready
+    by.value = null
+    host.fields.type('chat', 'Any work?')
+    equal(input.value, 'Any work?')
+    equal(await host.drafts.spend('chat', []), true)
+    equal(input.value, '')
+  } finally {
+    off()
+    host.close()
+    net.client.close()
+  }
+})
+
 test('emergency stashes are scoped to the app and account', async () => {
   let net = remote(),
     by = signal(mint()),
