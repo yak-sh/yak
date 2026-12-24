@@ -123,8 +123,27 @@ let starter = (b: Bundle | undefined): Eid | undefined =>
       ? comp(b, 'created')?.via as Eid | undefined
       : undefined)
 
-let placing = (g: Graph) =>
-  ['spawned', 'fork', 'session', 'created'].filter((c) => g.vocab.comp(c))
+// A session's place in its tree, by the stored properties that say it. Read
+// whole, its `session` computes a status from its transcript, which took a
+// second a session on a busy box, for every priced request (T-10218).
+let placed = async (g: Graph, session: Eid): Promise<Bundle | undefined> => {
+  let fields = [
+    'spawned.parent',
+    'fork.from',
+    'session.source',
+    'created.via',
+  ].filter((f) => {
+    let [c, p] = f.split('.')
+    return g.vocab.prop(c, p)
+  })
+  let [row] = await g.read(
+    whole(
+      line`.entity.eid=${session}&.session` +
+        `&.fields=${['entity', ...fields].join(',')}`,
+    ),
+  )
+  return row
+}
 
 /** The sessions above and including this one, the top first, with the row read
  * for each. */
@@ -134,14 +153,14 @@ export let lineageOf = async (
 ): Promise<{ path: Eid[]; rows: Bundle[] }> => {
   let path = new Set<Eid>([session])
   let rows: Bundle[] = []
-  let [at] = await g.get([session], placing(g))
+  let at = await placed(g, session)
   while (at) {
     rows.push(at)
     let up = starter(at)
     if (!up || path.has(up)) break
-    let [row] = await g.get([up], placing(g))
+    let row = await placed(g, up)
     // A writer that is no session (a process, a person) started nothing.
-    if (!row?.session && !parent(at)) break
+    if (!row && !parent(at)) break
     path.add(up)
     at = row
   }
