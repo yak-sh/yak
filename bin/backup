@@ -45,12 +45,12 @@
 # transaction for longer but only stages the compressed copy. Neither path
 # rebuilds the database and risks hiding damage (T-34578).
 #
-# The whole run is memory capped (bin/capped, from bin/backup-run.ts), and what
-# it reads off the live graph and writes to staging is paced (paced, below). A
-# whole night to a local remote took 21 minutes. Its reads of the staging copy
-# on the NVMe mirror have no cap: quick_check reads pages out of order, ZFS
-# reads a whole record for each page that misses its cache, and under a 50 MB/s
-# cap the check of the 22 GB graph ran past the hour (T-5962).
+# The whole run is memory capped (bin/capped, from bin/backup-run.ts). What it
+# reads off the live graph, writes to staging, and reads back to verify and
+# upload is paced (paced, below), except for quick_check and the row counts.
+# quick_check reads pages out of order: ZFS reads a whole record for every page
+# that misses its cache. A 50 MB/s cap made the check of the 22 GB graph run past
+# the hour (T-5962). Run one check at a time instead.
 #
 # Cron-safe: fallback tool paths, no interactivity, every failure exits nonzero,
 # which the supervisor reports to the tracker.
@@ -75,7 +75,7 @@ esac
 
 # Bounded, or it is not a backup but an outage: a run that outlives the night
 # stacks the next on top of it. So the whole run re-execs under a supervisor
-# (bin/backup-run.ts) that kills it at YAK_BACKUP_TIMEOUT, an hour unless set
+# (bin/backup-run.ts) that kills it at YAK_BACKUP_TIMEOUT, 75 minutes unless set
 # (a night took 25 minutes, the first 37 with every image to upload), and
 # reports a failure. A restore is a person's, and runs unbounded and
 # unreported.
@@ -129,11 +129,14 @@ paced() { deno run -q -A --config "$config" "$here/paced.ts" "$pace"; }
 # remote that is a local path, as tests give, needs no keys. 64 MiB parts send
 # a night in about fifty requests rather than the default's six hundred, and
 # the tens of thousands of small images go 32 at a time, not the default 4.
+# rclone would read a whole file for its MD5 before sending it, at the disk's full
+# speed; `uploaded` compares SHA-256 instead.
 export RCLONE_CONFIG=/dev/null RCLONE_TRANSFERS=32 RCLONE_CONFIG_R2_TYPE=s3 \
   RCLONE_CONFIG_R2_PROVIDER=Cloudflare \
   RCLONE_CONFIG_R2_ENDPOINT=https://0f9613dfd3f0451df0bd0f12a1372ea3.r2.cloudflarestorage.com \
   RCLONE_CONFIG_R2_NO_CHECK_BUCKET=true RCLONE_CONFIG_R2_CHUNK_SIZE=64M \
   RCLONE_CONFIG_R2_LEAVE_PARTS_ON_ERROR=true \
+  RCLONE_CONFIG_R2_DISABLE_CHECKSUM=true \
   RCLONE_CONFIG_R2_ACCESS_KEY_ID="${YAK_BACKUP_R2_ACCESS_KEY_ID:-}" \
   RCLONE_CONFIG_R2_SECRET_ACCESS_KEY="${YAK_BACKUP_R2_SECRET_ACCESS_KEY:-}"
 case "$remote" in
@@ -196,51 +199,42 @@ kept() {
   return "$status"
 }
 
-# A quick_check of each table in database $1, one statement a line, so ordered
-# that a long one does not start last: the full-text tables, whose check reads
-# their whole index and which have no row statistics, then those with the most
-# rows.
-checks() {
-  local rows=null
-  [ "$(sq -readonly "$1" "select count(*) from sqlite_schema where name = 'sqlite_stat1'")" = 0 ] ||
-    rows='(select max(cast(stat as integer)) from sqlite_stat1 where tbl = l.name)'
-  sq -readonly "$1" "select printf('PRAGMA quick_check(\"%w\")', name)
-    from pragma_table_list l
-    where schema = 'main' and type <> 'view' order by type = 'virtual' desc, $rows desc"
-}
-
-# quick_check walks the pages of every table and its indexes, sqlite_schema and
-# the freelist with it. One walk spends most of its time waiting for one
-# random read after another, so four tables are walked at once. Checked a table
-# at a time, SQLite does not look for a page two tables share, a page none
-# uses, or a wrong pointer map entry (sqlite3BtreeIntegrityCheck's bPartial).
-# The counts also check that each ordinary table can be read and give restore
-# the rows it should find.
+# One quick_check walks every page of the copy. Four at once, a table each, was
+# faster, but their unpaced random reads shared the disks the servers' commits
+# wait on (bace8585), and a table at a time SQLite does not look for a page two
+# tables share, a page none uses, or a wrong pointer map entry. The counts also
+# check that each ordinary table can be read and give restore the rows it should
+# find.
 check_copy() {
-  local each found
-  each=$(checks "$2") && [ -n "$each" ] || die "$1: could not list its tables"
-  found=$(printf '%s\n' "$each" | xargs -d '\n' -P 4 -n 1 \
-    sqlite3 -batch -init /dev/null -readonly -noheader -list "$2" 2>&1) ||
-    die "$1 failed quick_check: $(printf '%s\n' "$found" | grep -vx ok | head -n 20)"
-  # Every table answers one line, and each must be ok.
-  [ "$(printf '%s\n' "$found" | sort -u)" = ok ] &&
-    [ "$(printf '%s\n' "$found" | wc -l)" -eq "$(printf '%s\n' "$each" | wc -l)" ] ||
-    die "$1 failed quick_check: $(printf '%s\n' "$found" | grep -vx ok | head -n 20)"
+  local found
+  found=$(sq -readonly "$2" 'PRAGMA quick_check' 2>&1) && [ "$found" = ok ] ||
+    die "$1 failed quick_check: $(printf '%s\n' "$found" | head -n 20)"
   lap "quick_check $1"
   counts "$1" "$2" >> "$work/counts"
   lap "count $1"
 }
 
-# One decode checks zstd's frame checksum and that every page came back.
+# Decode the compressed copy $2.partial to check zstd's frame checksum (and
+# the byte count $3, if supplied). Take its SHA-256 in the same paced read.
 # Recovery can only discard a raw copy when this verified name exists.
 verified_copy() {
-  decoded=$(zstd -dcq "$2.partial" | wc -c) && [ "$decoded" -eq "$3" ] ||
+  local decoded sum hashing
+  mkfifo "$2.pipe"
+  sha256sum < "$2.pipe" > "$2.sum" &
+  hashing=$!
+  decoded=$(paced < "$2.partial" | tee "$2.pipe" | zstd -dcq | wc -c) || decoded=
+  wait "$hashing"
+  if [ -z "$decoded" ] || [ "$decoded" != "${3:-$decoded}" ]; then
     die "$1: the compressed copy could not be decoded in full"
+  fi
+  sum=$(cut -d ' ' -f 1 "$2.sum")
+  printf '%s  %s\n' "$sum" "${2##*/}" > "$work/sums"
+  rm "$2.pipe" "$2.sum"
   mv "$2.partial" "$2"
 }
 
 # shellcheck disable=SC2329 # invoked by kept
-squeeze() { zstd -q -T2 --check -c "$1" | paced; }
+squeeze() { paced < "$1" | zstd -q -T2 --check -c | paced; }
 # The files beside the databases, as one paced archive: written to staging
 # like every other copy.
 # shellcheck disable=SC2329 # invoked by kept
@@ -379,11 +373,15 @@ restore() {
   say "restored $night in $(( $(date +%s) - started ))s"
 }
 
-# Prove the bucket holds the checked bytes before releasing local space.
+# Prove the bucket holds the checked bytes before releasing local space: what it
+# sends back must have the SHA-256 in $work/sums, so the staged file is read once
+# here, at the pace.
 # Only a complete night gets a counts marker and can be restored.
 uploaded() {
-  rclone copy "$work/night" "$remote/snapshots/$night"
-  rclone check -q --one-way --download "$work/night" "$remote/snapshots/$night"
+  rclone copy --ignore-checksum --bwlimit "${pace}B" \
+    "$work/night" "$remote/snapshots/$night"
+  rclone checksum -q --one-way --download sha256 "$work/sums" \
+    "$remote/snapshots/$night"
   rm "$work/night"/*.zst
   lap upload
 }
@@ -465,15 +463,15 @@ backup() {
   set --
   for f in $files; do [ ! -e "$data/$f" ] || set -- "$@" "$f"; done
   if [ $# != 0 ]; then
-    kept "$work/night/files.tar.zst" tarred "$@" ||
-      die "files.tar.zst: tar failed"
-    zstd -tq "$work/night/files.tar.zst"
+    archive="$work/night/files.tar.zst"
+    kept "$archive.partial" tarred "$@" || die "files.tar.zst: tar failed"
+    verified_copy files.tar.zst "$archive"
     lap "tar files"
     uploaded
   fi
   mark=$(date +%s)
   [ ! -d "$data/images" ] ||
-    rclone copy --ignore-existing "$data/images" "$remote/images"
+    rclone copy --ignore-existing --bwlimit "${pace}B" "$data/images" "$remote/images"
   lap images
   rclone copyto "$work/counts" "$remote/snapshots/$night/counts"
 

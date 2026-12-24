@@ -34,7 +34,7 @@ try {
     args: restoring ? Deno.args : [
       '-k',
       '30',
-      Deno.env.get('YAK_BACKUP_TIMEOUT') || '3600',
+      Deno.env.get('YAK_BACKUP_TIMEOUT') || '4500',
       capped,
       `--unit=${unit}`,
       'env',

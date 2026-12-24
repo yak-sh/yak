@@ -168,8 +168,11 @@ if (import.meta.main && Deno.build.os == 'linux') {
   ))
   // These directories contain downloaded packages or generated artifacts.
   // Deno's open SQLite indexes and yak's runtime pin stay outside this walk.
+  // So do its npm and remote caches: sandboxes install and import from them
+  // offline, and a registry's directory keeps an old mtime while its packages
+  // are in use, so the whole npm cache once went in a night (T-9575).
   let disposable = [
-    ...['gen', 'remote', 'npm', 'dl'].map((p) => join(deno, p)),
+    ...['gen', 'dl'].map((p) => join(deno, p)),
     ...['Homebrew', 'pip', 'pnpm', 'yarn', 'uv', 'node-gyp'].map((p) =>
       join(cache, p)
     ),

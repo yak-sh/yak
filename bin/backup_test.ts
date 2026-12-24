@@ -148,11 +148,17 @@ test(
         PRAGMA wal_checkpoint(TRUNCATE);
         UPDATE entity SET body='from WAL' WHERE id=1;
       `)
+      await Deno.mkdir(`${f.data}/roles`)
+      await Deno.writeTextFile(`${f.data}/roles/serve.json`, '{"fixture":true}')
       let backup = await f.run([], 1_000_000)
       assert(backup.success, text(backup.stderr))
       assertMatch(text(backup.stdout), /copy yak\.db/)
       let restored = await f.run(['restore', f.restore], 1_000_000)
       assert(restored.success, text(restored.stderr))
+      assertEquals(
+        await Deno.readTextFile(`${f.restore}/roles/serve.json`),
+        '{"fixture":true}',
+      )
       assertEquals(
         await sqlite(
           `${f.restore}/yak.db`,

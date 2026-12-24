@@ -132,7 +132,7 @@
 # mirror. A trim of the mirror took seven hours, each read on the FireCuda
 # waited 25-35 ms throughout, and the backup's quick_check, which reads its
 # copy a page at a time, ran past its hour (T-5962). Both start at 02:00
-# instead, after the latest a backup can end (bin/backup-run.ts's 3600 s
+# instead, after the latest a backup can end (bin/backup-run.ts's 4500 s
 # timeout): each pool's org.debian:periodic-trim and periodic-scrub are
 # disabled, and /etc/cron.d/yak-zfs runs them. To undo it, delete that file and
 # `zfs inherit` both properties.
