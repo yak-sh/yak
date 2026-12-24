@@ -17,8 +17,16 @@ export let sessionsOf = async (
   store: Pick<OperatorStore, 'g'>,
   task: string,
 ): Promise<Bundle[]> => {
-  let links = await store.g.read(line`.contains .edge.from=${task}`)
-  return (await store.g.get(links.map((b) => String(comp(b, 'edge')!.to))))
+  // The ones it keeps, and the ones started on it.
+  let [links, started] = await Promise.all([
+    store.g.read(line`.contains .edge.from=${task}`),
+    store.g.read(line`.session.task=${task}&.fields=entity.eid`),
+  ])
+  let ids = new Set([
+    ...links.map((b) => String(comp(b, 'edge')!.to)),
+    ...started.map((b) => b.entity.eid),
+  ])
+  return (await store.g.get([...ids]))
     .filter((b) => b?.session)
     .sort((a, b) =>
       String(comp(a, 'created')?.at).localeCompare(

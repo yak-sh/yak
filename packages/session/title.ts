@@ -83,7 +83,7 @@ async () => {
   let [row] = await g.get([String(signed.using.model)])
   if (!row) return
   let { model, name } = await lent.resolveModel(signed.using, row)
-  return model && { model, name, by: row.entity.eid, account: signed.home }
+  return { model, name, by: row.entity.eid, account: signed.home }
 }
 
 // The words a model gives `entry`'s session and the model they came from;

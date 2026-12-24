@@ -230,7 +230,9 @@ export let start = async (
   }
   // A conversation the task keeps (`contains`) carries on with the comment.
   // It never claimed the task, so it doesn't now.
-  let kept = g.vocab.comp('contains') ? await taskSession(g, on) : undefined
+  let kept = g.vocab.comp('contains') && g.vocab.comp('edge')
+    ? await taskSession(g, on)
+    : undefined
   if (kept && !await over(g, kept)) {
     return await tell(g, kept, item, { admits, beside }) ? kept : undefined
   }

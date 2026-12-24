@@ -55,7 +55,7 @@ import {
   contextManagement,
   contextTools,
   forkProgress,
-  running,
+  handling,
   sessionTools,
   stopFork,
   type Told,
@@ -292,6 +292,9 @@ export type Options = {
   model?: Model
   providers?: Record<string, Model>
   classifier?: Model
+  // What titles a session, where not the first cheap model the Worker holds a
+  // key for.
+  titler?: { provider: string; model: string }
   name?: string
   price?: Price
   latencyTrial?: boolean
@@ -1674,6 +1677,10 @@ let working = async (
   }
 }
 
+// The most sessions started on comments at work at once in a space, whose
+// budget each spends.
+let STARTS = 2
+
 // Each step of an Operator session is counted and remembered as a request
 // is (lib/hops.ts `counted`), and traced: its tool roster, instructions and
 // payer share the answers.
@@ -1920,6 +1927,7 @@ export let operating = (
     whoseOf,
     design,
     selectUsing,
+    titles,
     childUsing,
     defaultUsing,
     compactShare,
@@ -1945,6 +1953,13 @@ export let operating = (
       (!options.model && !options.providers && available(DESIGN_PROVIDER)
         ? implementations[DESIGN_PROVIDER]
         : undefined),
+    titler: options.titler ??
+      (options.model || options.providers
+        ? undefined
+        : agents.free.find((c) =>
+          !!implementations[c.provider] &&
+          ready(env, c.provider, operatorProviders)
+        )),
     fast: options.latencyTrial,
     measure: (model, from) =>
       recording(env) ? measuredModel(env, model, from) : model,
@@ -2063,7 +2078,7 @@ export let operating = (
       })
     },
   })
-  let { listening, conversing, note, arriving } = listens
+  let { listening, conversing, note, arriving, starts } = listens
 
   // How a turn's answer goes back (@yaks/operator/operator-answering).
   let answered = answeringOf({
@@ -2819,87 +2834,91 @@ export let operating = (
       provider == 'vertex-ai' ? await models[provider]?.list?.() ?? [] : [],
   })
   fx.handle(stepwise(
-    running(g, {
-      ...runner,
-      selectUsing,
-      withholds: async (session) => (await workFor(session)).held.withholds,
-      worksFor: (session) => worksFor(g, session),
-      answered: (decision) => tellAnswer(give, decision),
-      resolveModel: async (using, row, prior) => {
-        let selected = await family(using, row, prior)
-        if (!selected) return runner.resolveModel!(using, row)
-        return {
-          ...await runner.resolveModel!({
-            ...using,
-            provider: selected.provider,
-          }, selected.row),
-          selection: selected,
-        }
-      },
-      observe: recording(env)
-        ? (work) => {
-          let turns = work.inputs.flatMap((input) => {
-            let turn = partOf(input, undefined, work.session)
-            return turn ? [turn] : []
+    handling(g, {
+      starts: { ...starts, limit: STARTS },
+      titles,
+      runner: {
+        ...runner,
+        selectUsing,
+        withholds: async (session) => (await workFor(session)).held.withholds,
+        worksFor: (session) => worksFor(g, session),
+        answered: (decision) => tellAnswer(give, decision),
+        resolveModel: async (using, row, prior) => {
+          let selected = await family(using, row, prior)
+          if (!selected) return runner.resolveModel!(using, row)
+          return {
+            ...await runner.resolveModel!({
+              ...using,
+              provider: selected.provider,
+            }, selected.row),
+            selection: selected,
+          }
+        },
+        observe: recording(env)
+          ? (work) => {
+            let turns = work.inputs.flatMap((input) => {
+              let turn = partOf(input, undefined, work.session)
+              return turn ? [turn] : []
+            })
+            if (work.phase == 'context') {
+              modelStarting(turns, work.at + work.ms)
+            }
+            // A step shared by several turns reports its tool's stages to each:
+            // the ones its run named, and the waits it made.
+            let stages = work.phase == 'context' ? stagedSince(work.at) : [
+              Number.isFinite(work.queued) &&
+              `dispatch;dur=${Math.max(0, work.at - work.queued!)}`,
+              work.effectAt != null && Number.isFinite(work.queued) &&
+              `queue;dur=${Math.max(0, work.effectAt - work.queued!)}`,
+              work.effectAt != null &&
+              `prepare;dur=${Math.max(0, work.at - work.effectAt)}`,
+              stagedFor(work.call),
+              waitedSince(work.at),
+            ].filter(Boolean)
+              .join(', ') || undefined
+            let nested = work.phase == 'context' ? [] : calledFor(work.call)
+            for (let turn of turns) {
+              if (nested.length) recordTurn(env, turn, ...nested)
+              recordTurn(
+                env,
+                turn,
+                work.phase == 'context'
+                  ? {
+                    phase: work.phase,
+                    at: work.at,
+                    ms: work.ms,
+                    key: 'context|' + work.ask,
+                    ...stages ? { stages } : {},
+                  }
+                  : {
+                    phase: work.name == 'fork' ? 'fork start' : 'tool',
+                    at: work.at,
+                    ms: work.ms,
+                    name: work.name,
+                    key: `tool|${work.call}|${work.at}`,
+                    ...stages ? { stages } : {},
+                  },
+              )
+            }
+          }
+          : undefined,
+        retry: (error, session, phase) => {
+          if (!overloaded(error)) return
+          caught(error, { request: `operator ${phase}`, session })
+          return new ModelError('platform_overload', error.message, {
+            after: 1000 + Math.random() * 1000,
           })
-          if (work.phase == 'context') {
-            modelStarting(turns, work.at + work.ms)
-          }
-          // A step shared by several turns reports its tool's stages to each:
-          // the ones its run named, and the waits it made.
-          let stages = work.phase == 'context' ? stagedSince(work.at) : [
-            Number.isFinite(work.queued) &&
-            `dispatch;dur=${Math.max(0, work.at - work.queued!)}`,
-            work.effectAt != null && Number.isFinite(work.queued) &&
-            `queue;dur=${Math.max(0, work.effectAt - work.queued!)}`,
-            work.effectAt != null &&
-            `prepare;dur=${Math.max(0, work.at - work.effectAt)}`,
-            stagedFor(work.call),
-            waitedSince(work.at),
-          ].filter(Boolean)
-            .join(', ') || undefined
-          let nested = work.phase == 'context' ? [] : calledFor(work.call)
-          for (let turn of turns) {
-            if (nested.length) recordTurn(env, turn, ...nested)
-            recordTurn(
-              env,
-              turn,
-              work.phase == 'context'
-                ? {
-                  phase: work.phase,
-                  at: work.at,
-                  ms: work.ms,
-                  key: 'context|' + work.ask,
-                  ...stages ? { stages } : {},
-                }
-                : {
-                  phase: work.name == 'fork' ? 'fork start' : 'tool',
-                  at: work.at,
-                  ms: work.ms,
-                  name: work.name,
-                  key: `tool|${work.call}|${work.at}`,
-                  ...stages ? { stages } : {},
-                },
-            )
-          }
-        }
-        : undefined,
-      retry: (error, session, phase) => {
-        if (!overloaded(error)) return
-        caught(error, { request: `operator ${phase}`, session })
-        return new ModelError('platform_overload', error.message, {
-          after: 1000 + Math.random() * 1000,
-        })
+        },
+        // Its answer goes back the way the words it answers came, however its
+        // turn ended: a reply, a failure, or a stop.
+        ended: async (session) => {
+          await answered(session)
+          options.tell?.(session)
+        },
+        // A reply said while newer words wait goes back now, the way the words
+        // it answers came: the turn carrying on answers the newer ones.
+        replied: (session) => answered(session, true),
       },
-      // Its answer goes back the way the words it answers came, however its
-      // turn ended: a reply, a failure, or a stop.
-      ended: async (session) => {
-        await answered(session)
-        options.tell?.(session)
-      },
-      // A reply said while newer words wait goes back now, the way the words
-      // it answers came: the turn carrying on answers the newer ones.
-      replied: (session) => answered(session, true),
     }),
     options.timed,
   ))

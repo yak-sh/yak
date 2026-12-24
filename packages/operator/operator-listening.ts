@@ -17,6 +17,7 @@ import {
   inputOf,
   type Intake,
   recall,
+  type Starting,
   take,
   taskSession,
   unreplied,
@@ -43,12 +44,12 @@ import {
   YAK_SH_READ,
 } from './operator-reads.ts'
 import { RECALL_SOURCE } from './operator-recall.ts'
-import { rootAt, spacedAt } from './operator-root.ts'
+import { rootAt, spacedAt, spaceOf } from './operator-root.ts'
 import { SYSTEM_CHANNELS, UNASKED } from './operator-source.ts'
 import { startingContext } from './operator-start.ts'
 import type { OperatorStore } from './operator-store.ts'
 import type { Turn } from './operator-timing.ts'
-import { strictness, UNPROVEN } from './operator-trust.ts'
+import { COMMENT, strictness, THREAD, UNPROVEN } from './operator-trust.ts'
 import { CALLED, channelOf, HEARD, NOTED } from './operator-view.ts'
 import { BROWSER_VOICE } from './operator-voice.ts'
 import { type Asker, workingRow } from './operator-working.ts'
@@ -199,12 +200,15 @@ export type Listens = {
   /** The notes following the words a step answers, once, as far as they are
    * in by the time it may wait. */
   arriving: (session: string, entries: Bundle[]) => Promise<Bundle[]>
+  /** What a session started on a comment works with, and how one already
+   * there takes a comment in (@yaks/session `starting`). */
+  starts: Pick<Starting, 'opening' | 'admits'>
 }
 
 /** What the host lends for words to be taken in. */
 export type Lent = {
   store: OperatorStore
-  dir: () => Pick<Directory, 'at' | 'seat' | 'seats' | 'live'>
+  dir: () => Pick<Directory, 'at' | 'seat' | 'seats' | 'live' | 'role'>
   /** what the platform's directory store answers */
   platform: (q: Built) => Promise<Bundle[]>
   models: Pick<Models, 'current' | 'chosen' | 'unknown' | 'listed'>
@@ -778,6 +782,8 @@ export let listeningOf = ({
               ? [{
                 entity: { eid: derivedEid('operator-comment|' + input) },
                 comment: { target: task },
+                // Said to its session in this same write.
+                notified: {},
                 doc: { body },
                 $actor: { by },
               }]
@@ -868,6 +874,7 @@ export let listeningOf = ({
       ? [{ entity: { eid: task }, completed: null, cancelled: null }, {
         entity: { eid: crypto.randomUUID() },
         comment: { target: task },
+        notified: {},
         doc: { body },
         $actor: { by },
       }]
@@ -985,7 +992,57 @@ export let listeningOf = ({
     let left = Math.max(0, held.until - Date.now())
     return reached('notes_arrived', await within(held.rows, left, []))
   }
+  // The space a comment was written in and its writer, where they may write
+  // there now.
+  let commenter = async (comment: Bundle) => {
+    let by = String(comp(comment, 'created')?.by ?? '')
+    let eid = by && await spaceOf(store)
+    let space = eid ? await dir().at(eid) : null
+    if (!space || space.trashed) return
+    return writes(await dir().role(space, by)) ? { by, space } : undefined
+  }
+  // A session started on a comment works for whoever wrote it, with their
+  // permissions. One already there works for its own person, so another
+  // member's comment is hearsay to it, as a note from their thread is.
+  let starts: Listens['starts'] = {
+    opening: async (_task, comment) => {
+      let from = await commenter(comment)
+      if (!from) return
+      let { by, space } = from
+      let selected = await readying({ person: by }, space)
+      return {
+        persona: personaFor(space.eid),
+        using: usingOf(selected.model, selected.provider),
+        session: workingRow({ person: by, channel: COMMENT }),
+        entry: { channel: channelOf(COMMENT) },
+      }
+    },
+    admits: async (session, comment) => {
+      let [from, o] = await Promise.all([
+        commenter(comment),
+        workingOf(store, session),
+      ])
+      if (!from || !o) return
+      let own = o.person == from.by
+      let channel = own ? COMMENT : THREAD
+      return {
+        entry: {
+          channel: channelOf(
+            channel,
+            own ? '' : 'Another member of the space commented: ',
+          ),
+          ...own ? {} : { heard: {} },
+        },
+        beside: [
+          await carrying(session, { person: o.person }, from.space, {
+            channel,
+          }),
+        ],
+      }
+    },
+  }
   return {
+    starts,
     listening,
     tasking,
     conversing,

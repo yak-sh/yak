@@ -81,13 +81,7 @@ import type { Held } from './build-door.ts'
 import type { Operator } from './operator.ts'
 import { scheduledText, SYSTEM_CHANNELS } from '@yaks/operator/operator-source'
 import type { Request } from '@yaks/operator/operator-receive'
-import {
-  askedAt,
-  rootAt,
-  rootOf,
-  spaceOf,
-  titleAt,
-} from '@yaks/operator/operator-root'
+import { rootAt, rootOf, spaceOf, titleAt } from '@yaks/operator/operator-root'
 import { inputOf } from '@yaks/session/intake'
 import { attemptState, seqOf } from '@yaks/session/status'
 import { drawnFiles, keptOf } from '@yaks/operator/operator-files'
@@ -1231,7 +1225,15 @@ export let spendingOf = async (
     ...titled,
     ...await Promise.all(
       helpers.filter((h) => !called.has(h)).slice(0, NAMED)
-        .map(async (h) => [h, await askedAt(store, h)] as const),
+        .map(async (h) =>
+          [
+            h,
+            await titleAt(
+              store,
+              (await store.g.get([h], ['session', 'spawned', 'doc']))[0],
+            ),
+          ] as const
+        ),
     ),
     ...called,
   ])
@@ -1643,7 +1645,7 @@ let conversationPicture = async (
       record,
       picture: {
         task: eid,
-        title: helper
+        title: helper || comp(row, 'session')?.task
           ? await titleAt(store, row)
           : comp(row, 'session')?.source
           ? { summary: true }

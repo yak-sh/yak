@@ -324,7 +324,8 @@ export let operatorStore = async (
  */
 export let owing = (fx: Effects, made: () => Promise<unknown>) => {
   // A trial round's run is the Operator's too (@yaks/operator/operator-trials), and so
-  // is what a wake set for a person asks (operator-schedules.ts).
+  // is what a wake set for a person asks (operator-schedules.ts), and taking
+  // up a comment (@yaks/session `handling`), which reaches a store asleep.
   let own = [
     ...[operatorDoc, trialDoc].flatMap((doc) =>
       Object.entries(doc.$defs ?? {})
@@ -332,6 +333,8 @@ export let owing = (fx: Effects, made: () => Promise<unknown>) => {
         .map(([id]) => id)
     ),
     'wake_run',
+    'session_start',
+    'session_comment',
   ]
   fx.handle(Object.fromEntries(own.map((id) => {
     let stand: Handler = async (...args) => {

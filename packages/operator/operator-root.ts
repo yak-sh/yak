@@ -1,6 +1,7 @@
 // Where a person's talk with a space's Operator is: what a chat page reads
 // first, apart from the channels that take in what they send
 // (operator-channels.ts).
+import { sessionTitle } from '@yaks/session'
 import { workingAt, workingFrom, WORKS } from './operator-working.ts'
 import type { Withholds } from '@yaks/model'
 import { line } from '@yaks/query'
@@ -130,26 +131,16 @@ export let rootAt = async (
   return (held ?? old)?.entity.eid ?? mine
 }
 
-/** What the helper `session` was asked, in a line: the first sentence it
- * was started with, from its first lines (`briefly`). */
-export let askedAt = async (store: Store, session: string): Promise<string> => {
-  let opening = await store.g.read(
-    line`.entry.session=${session}&.order=entry.seq&.limit=3&*`,
-  )
-  let first = opening.find((b) => !b.prompt && b.content)?.content as
-    | { body?: unknown }
-    | undefined
-  return briefly(String(first?.body ?? '')) || 'A piece of work'
-}
-
-/** What a helper is called: the title it was started with (`doc{title}`),
- * else what it was asked (`askedAt`). */
+/** What a session is called: as every host names one (@yaks/session
+ * `sessionTitle`), its opening words cut to their first sentence. */
 export let titleAt = async (
   store: Store,
-  row: { entity: { eid: string }; doc?: unknown },
-): Promise<string> =>
-  String((row.doc as { title?: unknown } | undefined)?.title ?? '') ||
-  await askedAt(store, row.entity.eid)
+  row: Bundle,
+): Promise<string> => {
+  let title = await sessionTitle(store.g, row)
+  return (title == part(row, 'doc')?.title ? title : briefly(title)) ||
+    'A piece of work'
+}
 
 /**
  * The first sentence of `text`, cut at a word once it runs past `most`.
@@ -221,9 +212,10 @@ export let payingOf = async (
     )
     // A summary names its person as its conversation does, so its source is
     // followed before it is taken for a conversation.
+    // One started on a comment is sourced by no call, and pays for itself.
     let source = part(held, 'session')?.source
-    if (!source && workingFrom(held)) return { asking, session }
     let [call] = source ? await g.get([String(source)], ['call']) : []
+    if (!call?.call && workingFrom(held)) return { asking, session }
     eid = part(call, 'call')?.source as string | undefined
   }
   return { asking }

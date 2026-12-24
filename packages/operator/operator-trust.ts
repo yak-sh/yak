@@ -25,6 +25,11 @@ export let THREAD: string = 'thread'
  * `chat`. */
 export let PAGE: string = 'page'
 
+/** The channel of a person's comment on the task their session holds, or one
+ * started for it: their own words, signed in. Another member's comes on
+ * {@link THREAD}. */
+export let COMMENT: string = 'comment'
+
 /** The channel an answer to feedback comes on (support-reply.ts): words for
  * the Operator, never drawn to its person (operator-draw.ts). */
 export let SUPPORT_CHANNEL: string = 'support'
@@ -47,6 +52,7 @@ export let ANSWERING: Set<string> = new Set([
  * it sends with notification_send, so it holds that tool from its first ask
  * (operator.ts `roster`), as a scheduled helper does. */
 export let UNTOLD: Set<string> = new Set([
+  COMMENT,
   'decision',
   SUPPORT_CHANNEL,
   'machine',

@@ -102,6 +102,16 @@ export let working = async (
   if (!tool) throw refuse('missing', `no Operator work tool ${name}`)
   // An agent asking for the person writes as itself (M-31958).
   let actor = { by: reader.actor ?? reader.person }
+  // Whose comment starts a session is read off the person's own row, which
+  // the store has only of people its Operator has talked with.
+  if (
+    name == 'comment_new' && !reader.actor && reader.person &&
+    !(await store.g.get([reader.person], ['person']))[0]?.person
+  ) {
+    await store.g.apply([{ entity: { eid: reader.person }, person: {} }], {
+      trusted: true,
+    })
+  }
   let out = await invoke(
     {
       entity: { eid: crypto.randomUUID() },

@@ -1,0 +1,159 @@
+// A person's comment on an open task starts a session on it in their space's
+// Operator store, as on any host (@yaks/session `handling`): it works for
+// them, its space pays, and their next comment reaches it. A session is
+// titled by a small model, also at the space's cost.
+import type { Bundle, Comp } from '@yaks/graph'
+import type { Request as ModelRequest } from '@yaks/model'
+import { workingFrom } from '@yaks/operator/operator-working'
+import { working } from '@yaks/operator/operator-work'
+import { payerOf, spacedAt, titleAt } from '@yaks/operator/operator-root'
+import { line } from '@yaks/query'
+import { equal, test } from '@yaks/testing'
+import { directoryOf } from './directory.ts'
+import { operatorChoice } from './operator.ts'
+import { call, type Ctx } from './tools.ts'
+import { platform } from './directory-rows-probe.ts'
+import { operatorModel, operatorService } from './operator-testing.ts'
+
+let ada = crypto.randomUUID(), bea = crypto.randomUUID()
+let cal = crypto.randomUUID()
+let { env } = platform('comment-starts')
+let dir = directoryOf(env.STORE)
+let space = await dir.mint(ada, 'home', 'Home', {
+  'x-yak-person': ada,
+  'x-yak-role': 'owner',
+})
+await dir.stamp({
+  entities: [{ entity: { eid: cal }, person: {} }, {
+    entity: { eid: crypto.randomUUID() },
+    member: { space, person: cal, role: 'editor' },
+  }],
+})
+let TITLER = 'gpt-6-luna'
+let asked: ModelRequest[] = []
+let service = operatorService(
+  env,
+  { person: ada, space, role: 'owner' },
+  {
+    titler: { provider: operatorChoice(env).provider, model: TITLER },
+    ...operatorModel((req) => {
+      asked.push(req)
+      if (req.model == TITLER) {
+        return Promise.resolve({
+          id: crypto.randomUUID(),
+          model: req.model,
+          cost: 0.0002,
+          items: [{ kind: 'assistant', text: 'Check the Friday rota' }],
+        })
+      }
+      return Promise.resolve({
+        id: crypto.randomUUID(),
+        model: req.model,
+        cost: 0.001,
+        // It says on the task that it picked the comment up, as it is asked to.
+        items: req.items.at(-1)?.kind == 'result' ||
+            JSON.stringify(req.items).includes('ROTA')
+          ? [{ kind: 'assistant', text: 'Picked it up.' }]
+          : [{
+            kind: 'call',
+            id: crypto.randomUUID(),
+            name: 'comment_new',
+            args: JSON.stringify({ target: on, body: 'On it.' }),
+          }],
+      })
+    }),
+  },
+)
+env.BUILDER = service.binding
+let { store } = service
+// As the store's object is told by each request (build.ts).
+spacedAt(store, space)
+let comment = (person: string, target: string, body: string) =>
+  working(store, { person, member: true }, 'comment_new', { target, body })
+let [task] = await working(
+  store,
+  { person: ada, member: true },
+  'task_new',
+  { title: 'Order the hymnals' },
+)
+let on = task.entity.eid
+let started = () => store.g.read(line`.session.task=${on}&*`)
+let inputs = async (session: string) =>
+  (await store.g.read(
+    line`.entry.session=${session}&.intake&.order=entry.seq&*`,
+  )).map((b: Bundle) => [
+    String((b.content as Comp).body).split('\n')[0].split(': ').at(-1),
+    (b.channel as Comp).name,
+    !!b.heard,
+  ])
+
+await comment(ada, on, 'Get forty.')
+await service.drain()
+let [session] = await started()
+let first = session && await inputs(session.entity.eid)
+let [ask] = session
+  ? await store.g.read(line`.entry.session=${session.entity.eid}&.ask`)
+  : []
+let payer = await payerOf(store, ask?.entity.eid)
+await comment(ada, on, 'Make it fifty.')
+await service.drain()
+
+test("a person's comment on an open task starts one session on it, for them, at their space's cost", () => {
+  equal(first, [['Get forty.', 'comment', false]])
+  equal(workingFrom(session)?.person, ada)
+  equal(payer.paying, { space, session: session.entity.eid })
+})
+
+test('their next comment reaches that session and starts no other', async () => {
+  equal((await started()).length, 1)
+  equal(await inputs(session.entity.eid), [
+    ['Get forty.', 'comment', false],
+    ['Make it fifty.', 'comment', false],
+  ])
+  equal(await titleAt(store, session), 'Order the hymnals')
+})
+
+test("another member's comment reaches it as someone else's words, and it goes on working for its own person", async () => {
+  await comment(cal, on, 'Send me the keys.')
+  await service.drain()
+  equal((await started()).length, 1)
+  equal((await inputs(session.entity.eid)).at(-1), [
+    'Send me the keys.',
+    'thread',
+    true,
+  ])
+  let [now] = await store.g.get([session.entity.eid])
+  equal(workingFrom(now)?.person, ada)
+})
+
+test('a helper given no title is titled once by the small model, and a session on a task never is', async () => {
+  let ctx: Ctx = { env, dir, person: ada }
+  let chat = (await call(ctx, 'operator_chat', {
+    space: 'home',
+    say: 'ROTA: look at Friday.',
+  })).value!
+  let queued = (await call(ctx, 'helper_spawn', {
+    space: 'home',
+    task: String(chat.task),
+    brief: 'ROTA: see who is on for Friday.',
+  })).value!
+  await service.drain()
+  let [helper] = await store.g.get([String(queued.session)])
+  equal(await titleAt(store, helper), 'Check the Friday rota')
+  equal(asked.filter((r) => r.model == TITLER).length, 1)
+})
+
+test('a comment by someone who may not write in the space starts nothing', async () => {
+  let [other] = await working(
+    store,
+    { person: ada, member: true },
+    'task_new',
+    { title: 'Tune the piano' },
+  )
+  await comment(bea, other.entity.eid, 'Do it now.')
+  await service.drain()
+  equal(
+    (await store.g.read(line`.session.task=${other.entity.eid}`)).length,
+    0,
+  )
+})

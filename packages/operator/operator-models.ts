@@ -23,7 +23,8 @@ import {
   onMachine,
 } from '@yaks/model/machine'
 import type { Reads } from '@yaks/persona'
-import { type Deps, usingOf } from '@yaks/session'
+import { line } from '@yaks/query'
+import { type Deps, type Titles, usingOf } from '@yaks/session'
 import { caught } from '@yaks/workerd/defects'
 import { reached, recall as recallHop } from '@yaks/workerd/hops'
 import type { Role, Space } from '@yaks/platform/directory-types'
@@ -61,6 +62,7 @@ import {
 } from '@yaks/platform/app-models'
 import { investigatorOf } from './operator-odd.ts'
 import { payerOf, spaceOf, type Store } from './operator-root.ts'
+import { workingFrom, WORKS } from './operator-working.ts'
 import { resumeWaiting, waitForFunds } from './operator-wait.ts'
 import { BudgetError } from '@yaks/platform/meter'
 
@@ -103,6 +105,8 @@ export type Lent<Directory> = {
   unpriced?: boolean
   /** the model that tells design work from the rest */
   classifier?: Model
+  /** the cheap model that titles a session; none are titled without it */
+  titler?: Choice
   /** ask for OpenAI's fast tier on a person's own chat */
   fast?: boolean
   /** a model timed at its provider */
@@ -148,6 +152,8 @@ export type Models = {
     text: string,
   ) => Promise<Comp | undefined>
   selectUsing: NonNullable<Deps['selectUsing']>
+  /** what a session's title is asked of, charged to its space */
+  titles: Titles
   /** the model a child asks, given the one it would take */
   childUsing: (using: Comp, parent: Comp) => Promise<Comp>
   /** the model a summary is asked of */
@@ -186,6 +192,7 @@ export let modelsOf = <Directory>({
   price,
   unpriced,
   classifier,
+  titler,
   fast,
   measure,
   sitesOf,
@@ -476,6 +483,35 @@ export let modelsOf = <Directory>({
       return false
     })
   }
+  // A person's one conversation is theirs by name, a summary is its
+  // conversation's, and a task names the chat it keeps.
+  let titles: Titles = async (session) => {
+    if (!titler) return
+    let { provider: from, model: name } = titler
+    let [[row], [kept]] = await Promise.all([
+      g.get([session], ['session', 'main_conversation', ...WORKS]),
+      g.read(line`.contains&.edge.to=${session}&.limit=1&.fields=entity.eid`),
+    ])
+    if (
+      kept || comp(row, 'session')?.source || !workingFrom(row) ||
+      workingFrom(row)?.conversation
+    ) return
+    let rows = seed({ provider: from, model: name })
+    let held = await g.get(rows.map((b) => b.entity.eid))
+    if (held.filter(Boolean).length < rows.length) {
+      await g.apply(rows, { trusted: true })
+    }
+    let job = await work(session)
+    let model = accounted(
+      open,
+      () => job.space,
+      providers[from],
+      () => Promise.resolve(listPrice(name)),
+      () => whoseOf(job, session),
+      from,
+    )
+    return { model, name, by: rows[1].entity.eid }
+  }
   let designPreferred = async (session: string) => {
     let { eid } = await work(session)
     return await designModelOf(g, personaFor(eid)) == DESIGN_MODEL
@@ -626,6 +662,7 @@ export let modelsOf = <Directory>({
     whoseOf,
     design,
     selectUsing,
+    titles,
     childUsing,
     defaultUsing,
     compactShare: (using, model) =>

@@ -336,9 +336,13 @@ second output for the call on OpenAI and as a user line on providers that take
 one output per call.
 
 Any process working the `@yaks/effects` pool takes an owed step.
-`running(g, runner)` is the handler a host registers, lent the models, tools and
-limits it has; a transcript asking for a provider the host was lent nothing for,
-such as a command line `@yaks/spawn` launches, is left to whoever answers it.
+`handling(g, { runner, starts, titles })` is what a host registers: every
+session handler at once, with the data each needs, so none is left out.
+`running(g,
+runner)` is the part of it that advances transcripts, lent the
+models, tools and limits the host has; a transcript asking for a provider the
+host was lent nothing for, such as a command line `@yaks/spawn` launches, is
+left to whoever answers it.
 
 ### Sending a session words
 
@@ -1240,12 +1244,15 @@ equal(report.groups.session.map((s) => s.key), ['chat'])
 ## What a session is called
 
 `sessionName` names a session by the task it holds or worked, else its
-`doc.title`, else its opening words. `titling(graph, runner)` handles
-`session_title`: at a session's first reply or tool call, a small model writes a
-few words from that exchange, kept as the session's `doc.title`, unless a task
-or a title names it already. Only a host that registers the handler asks, as the
-harness does, at one small request a session. A worker leaving the pool gives up
-the wait and hands the title to the next one.
+`doc.title`, else its opening words; `sessionTitle(graph, session)` reads what
+that takes. `titling(graph, titles)` handles `session_title`: at a session's
+first reply or tool call, a small model writes a few words from that exchange,
+kept as the session's `doc.title`, unless a task or a title names it already.
+The host says which model is asked, and so who pays, in `titles`:
+`onAccount(graph, runner)` asks the small model of an account with room, and
+yaks.app asks a cheap model at the space's cost. It is one small request a
+session. A worker leaving the pool gives up the wait and hands the title to the
+next one, and a request refused for want of budget leaves the session untitled.
 
 ```ts
 import { docDoc } from '@yaks/doc'
@@ -2566,6 +2573,9 @@ the comment and `session.task` the task, which input that resumes the session
 takes back. The input is the bus's line for the comment, then a request to reply
 first with a comment on the task, so its writer sees it was picked up.
 
+A task that keeps a conversation (`contains`) starts none either: the comment
+goes on in that conversation.
+
 From that write on the task is held, so his next comment reaches the same
 session as an input ([claimed-work comments](#claimed-work-comments)) and owes
 no second start. Such a comment is for the session at work and nobody else: it
@@ -2578,8 +2588,10 @@ past it keeps its run and waits in the pool, asking again every ten seconds. The
 host also says what a session on a task opens with (`opening`): the harness
 gives the common persona of the task's lineage, and the model the task's project
 says its work runs on, `using{provider, model}` on the project, or its own
-default model where the project names none. [`start_test.ts`](./start_test.ts)
-runs each case through the commit, the pool and the bus.
+default model where the project names none. It may add what it keeps on the
+session and its first input, or answer nothing where the comment's writer may
+start none there. [`start_test.ts`](./start_test.ts) runs each case through the
+commit, the pool and the bus.
 
 `start` is what the effect runs for a comment:
 
@@ -2656,6 +2668,13 @@ A person's comment on a record a session holds a claim on reaches that session:
 a native transcript gets it as an input, once, and an outside harness hears it
 from `yak session listen`, at its hook door, or beside its next tool reply. A
 person's comment is one whose own `created.via` is not a session.
+
+The comment's own commit owes that input, as `session_comment`, so a host that
+runs no session bus delivers it too. Where one runs, whichever comes first marks
+the comment said. A host that several people share says how a session takes a
+comment in (`starts.admits`): on yaks.app another member's comment arrives as
+someone else's words (`heard`), and the session goes on working for its own
+person.
 
 An agent's comment on a claimed record reaches an outside session only, never a
 native transcript, which its inputs wake for a model turn. A comment at a
@@ -3293,14 +3312,15 @@ The main module exports:
   `ENTRY`, and the other transcript component names;
 - graph integration: `sessions()`, `leasing()`, `naming`, `auditing()`,
   `reapLeases()`, and `staleLeases()`;
-- execution: `react()`, `settle()`, `running()`, `admitNext()`, `transcript()`,
-  `sessionTools()`, and the provider lookups `providerResolver()` and
-  `answers()`;
+- execution: `react()`, `settle()`, `handling()`, `running()`, `admitNext()`,
+  `transcript()`, `sessionTools()`, and the provider lookups
+  `providerResolver()` and `answers()`;
 - parking: `wake()`, `unlinked()`, `rouse()`, `waits()`, `unanswered()`,
   `told()`, `requested()`, `resting()` and `cleanEnd()`;
 - inspection: `statusOf()`, `kindOf()`, `textOf()`, `ordered()`,
   `sessionDerived`, `statusComputed`, and the bounded transcript functions;
-- names: `sessionName()`, `asks()` and `titling()`;
+- names: `sessionName()`, `sessionTitle()`, `asks()`, `titling()` and
+  `onAccount()`;
 - identity and rendering: `sessionFor()`, `sessionEid()`, `speaking()`, and
   `sessionViews`, the portable transcript renderers;
 - harness readers: `claude`, `subagent`, `codex`, `codexRollout`, `readers`, and
