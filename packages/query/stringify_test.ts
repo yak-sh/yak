@@ -46,6 +46,7 @@ roundTrips('walk query', [
   '.comments.reviews!.stars=5',
   '.reviews!.flagged',
   '.requires[<=3]->T-1',
+  '.requires[cut]->T-1',
   '.requires<-T-1',
   '.p<-1',
 ])

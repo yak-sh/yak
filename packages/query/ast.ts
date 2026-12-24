@@ -101,13 +101,16 @@ export type Qual = { key?: string; op?: string; value: string }
 // through at most `depth` hops of `path`; `<-` walks the other way. The path is
 // raw segments — a relation name or a reference property, which is schema. The
 // optional cap bounds the hops; without it WALK_LIMIT bounds the walk instead.
-// `target` is one entity, by eid or human id.
+// `target` is one entity, by eid or human id. `.requires[cut]->T-42` asks about
+// that walk instead: it selects the target when WALK_LIMIT cut the walk short,
+// and nothing when the walk reached everything.
 export type Dir = '->' | '<-'
 export type Walk = {
   kind: 'walk'
   path: string[]
   dir: Dir
   depth?: number
+  cut?: true
   target: string
 }
 export let WALK_DEPTH = 16

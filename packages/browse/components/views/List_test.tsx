@@ -179,3 +179,53 @@ test('home feed excludes comments before taking its first window', () => {
   assertEquals(feedText?.includes('task 1'), true)
   assertEquals(feedText?.includes('No results.'), false)
 })
+
+test('a board says when its walk was cut, as a list, a table and in columns', async () => {
+  let prior = config.host
+  config.host = 'browser.test'
+  let { Board } = await import('./Board.tsx')
+  let { BoardTable } = await import('./Results.tsx')
+  try {
+    for (
+      let [Face, cut] of [[BoardList, 1], [BoardTable, 1], [Board, 1], [
+        Board,
+        0,
+      ]] as const
+    ) {
+      cache.value = {}
+      let board = uuid(), project = uuid()
+      let wire = host((a) =>
+        a.subscribe.includes('.tally=') ? { tally: {} } : {
+          bundles: cut && a.subscribe.includes('[cut]')
+            ? [{ entity: { eid: project } }]
+            : [],
+        }
+      )
+      applyLocal([
+        { eid: board, name: 'entity', comp: { eid: board, num: 100 } },
+        {
+          eid: board,
+          name: 'board',
+          comp: { query: `.filed.project->${project}` },
+        },
+      ])
+      let mounted = mount(<Face e={ent(board)} />)
+      let says = () =>
+        !!mounted.root.textContent?.includes('Some results are missing')
+      try {
+        await until(() =>
+          wire.asked().some((a) => a.subscribe.includes('[cut]'))
+        )
+        if (cut) await until(says)
+        else await act(() => {})
+        assertEquals(says(), !!cut)
+      } finally {
+        mounted.free()
+        wire.free()
+      }
+    }
+  } finally {
+    cache.value = {}
+    config.host = prior
+  }
+})

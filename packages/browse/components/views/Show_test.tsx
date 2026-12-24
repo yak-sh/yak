@@ -982,11 +982,12 @@ test('Runs and Tasks ask only their typed memberships, not every reverse ref', (
       h(resolve(e, 'Tasks').Render, { e }),
     ])))
     assertEquals(sent.flatMap((f) => f.subscribe ?? []), [
+      `.filed.project[cut]->${target}&.fields=entity.eid`,
       `.filed.project->${target}&.task&.task.status=open,wip&*`,
     ])
     free()
     free = () => {}
-    assertEquals(sent.filter((f) => f.unsubscribe).length, 1)
+    assertEquals(sent.filter((f) => f.unsubscribe).length, 2)
   } finally {
     free()
     cache.value = {}

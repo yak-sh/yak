@@ -551,7 +551,7 @@ let predLine = (p: Pred): string | undefined => {
   if (p.reach) {
     let r = p.reach
     return `.${r.type}${
-      r.depth == null ? '' : `[<=${r.depth}]`
+      r.cut ? '[cut]' : r.depth == null ? '' : `[<=${r.depth}]`
     }${r.dir}${value}`
   }
   if (p.rev) {

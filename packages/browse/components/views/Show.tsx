@@ -24,8 +24,8 @@ import {
 import { actionsAt } from '../nav.tsx'
 import { Snoozing } from '../Snoozing.tsx'
 import { pretty } from '../../time.ts'
-import { useBoardsOver, useQueryEids } from '../useQuery.ts'
-import { block, Composer, Drop, ErrorNotice, Loading } from '@yaks/ui'
+import { useBoardsOver, useCut, useQueryEids } from '../useQuery.ts'
+import { block, Composer, Drop, ErrorNotice, Loading, Notice } from '@yaks/ui'
 import { Stamp } from '../Stamp.tsx'
 import { Comments } from '@yaks/kernel/Comments'
 import { Dot } from '../Dot.tsx'
@@ -492,21 +492,22 @@ export let Boards = ({ e }: { e: Ent }) => {
 // sub-projects. Open work only, board-ordered (status column, then rank): the
 // project page is a working view; the full history lives on its boards.
 export let Tasks = ({ e }: { e: Ent }) => {
-  let ids = useQueryEids(
-    vocab.prop('filed', 'project') && vocab.prop('task', 'status')
-      ? `.filed.project->${e.eid}&.task&.task.status=open,wip`
-      : '',
-  )
+  let query = vocab.prop('filed', 'project') && vocab.prop('task', 'status')
+    ? `.filed.project->${e.eid}&.task&.task.status=open,wip`
+    : ''
+  let cut = useCut(query)
+  let ids = useQueryEids(query)
     .map(ent)
     .sort((a, b) =>
       statuses.findIndex((s) => s == statusOf(a)) -
         statuses.findIndex((s) => s == statusOf(b)) ||
       (a.filed?.priority ?? 0) - (b.filed?.priority ?? 0)
     )
-  if (!ids.length) return null
+  if (!ids.length && !cut) return null
   return (
     <TasksEl>
       {ids.map((t) => <Entity key={t.eid} eid={t.eid} view='List.Tile' />)}
+      {cut && <Notice role='status'>{cut}</Notice>}
     </TasksEl>
   )
 }

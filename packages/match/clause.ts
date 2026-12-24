@@ -412,6 +412,7 @@ let walk = (ctx: Ctx, w: Walk): Test => {
           out.add(e)
         }
       }
+      if (w.cut) return new Set(queue.length > WALK_LIMIT ? [queue[0]] : [])
       return out
     }
     let frontier = new Set([t.entity.eid])

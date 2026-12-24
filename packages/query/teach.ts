@@ -79,7 +79,8 @@ export let DIRECTIVES: Taught[] = [
     spell: '->',
     word: 'walk',
     means: '.requires->T-42 what reaches T-42 through requires; <- the other ' +
-      'way; .requires[<=3]->T-42 caps the depth',
+      'way; .requires[<=3]->T-42 caps the depth; .requires[cut]->T-42 is ' +
+      'T-42 when the walk was cut at its limit, else nothing',
   },
 ]
 

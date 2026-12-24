@@ -169,8 +169,11 @@ The parser emits plain scalars; the compiler reads them by the property's type.
 - `.requires->T-61615`: what reaches T-61615 through `requires` edges (here
   T-61616, which requires it).
 - `.requires<-T-61616`: what T-61616 reaches (T-61615).
-- `.requires[<=3]->X` caps the depth; without a cap a walk returns at most
-  10,000 nodes.
+- `.requires[<=3]->X` caps the depth; without a cap a walk goes on from at
+  most 10,000 entities that lead further.
+- `.requires[cut]->X` answers X when that limit cut the walk short, and nothing
+  when the walk reached everything. `graph_query`, boards and lists ask it of
+  their own walks (@yaks/query `cutOf`) and say when an answer is incomplete.
 - The path is a relation name or a reference chain
   (`.comment.reply_to-><comment>`: the replies under a comment).
 - An edge is its own entity: `.requires .edge.from=T-61616` is the edge row.

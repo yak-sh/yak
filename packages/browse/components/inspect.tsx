@@ -7,7 +7,9 @@ import { contributed } from '@yaks/render'
 import { define, prepared, resolve } from '@yaks/render'
 import { signal } from '@preact/signals-core'
 import { useObserved } from '@yaks/ux'
+import { Notice } from '@yaks/ui'
 import { useDerived } from './read.ts'
+import { useCut } from './useQuery.ts'
 import { parse } from '@yaks/query'
 import { all, Past, schemaPages } from '@yaks/inspect'
 import { inspectViews as memoryViews } from '@yaks/memory/views'
@@ -256,15 +258,22 @@ export let InspectPage = (
     choose?: (columns: string[]) => void
     kept?: boolean
   },
-) =>
-  h(PagePart, {
-    view: map ? 'Inspect.Map' : 'Inspect.Query',
-    eid: map ? 'browse-map' : `browse-query:${query}`,
-    query,
-    columns,
-    choose,
-    kept,
-  })
+) => {
+  let cut = useCut(query ?? '')
+  return (
+    <>
+      {cut && <Notice role='status'>{cut}</Notice>}
+      <PagePart
+        view={map ? 'Inspect.Map' : 'Inspect.Query'}
+        eid={map ? 'browse-map' : `browse-query:${query}`}
+        query={query}
+        columns={columns}
+        choose={choose}
+        kept={kept}
+      />
+    </>
+  )
+}
 
 /** What a package's `./views` facet offers the app: its renderers, its
  * inspector views, the pages it lists in the sidebar, the owner's home page,

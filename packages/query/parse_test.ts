@@ -180,6 +180,10 @@ let cases: [string, ReturnType<typeof and>][] = [
   ['.requires<-T-42', and(walk('requires', '<-', 'T-42'))],
   ['.requires[<=3]->T-42', and(walk('requires', '->', 'T-42', 3))],
   ['.fork.from[<=2]<-S-7', and(walk('fork.from', '<-', 'S-7', 2))],
+  [
+    '.requires[cut]->T-42',
+    and({ ...walk('requires', '->', 'T-42'), cut: true }),
+  ],
   ['requires->T-42', and(walk('requires', '->', 'T-42'))],
   ['.requires<-3fa85f64-5717', and(walk('requires', '<-', '3fa85f64-5717'))],
   // text terms, and a search-style mix
@@ -498,6 +502,7 @@ refused([
   ['.requires[<=0]->X', 'at least one'],
   ['.requires[<=]->X', 'one depth cap'],
   ['.requires[3]->X', 'one depth cap'],
+  ['.requires[cut,<=3]->X', 'one depth cap'],
   ['.requires[<=3,<=4]->X', 'one depth cap'],
   ['.requires[]->X', 'empty qualifier'],
   ['.requires[<=3->X', 'unclosed bracket'],

@@ -25,6 +25,7 @@ import { Refused } from './errors.ts'
 import type { Bundle } from './bundle.ts'
 import type { Graph } from './graph.ts'
 import { toolRow } from '@yaks/tools'
+import { type Query as Ast, stringify } from '@yaks/query/core'
 import { loadVocab } from '@yaks/vocab'
 import { unnamed } from '@yaks/id'
 import { validateToolInput, validateToolOutput } from '@yaks/vocab/tools'
@@ -220,6 +221,30 @@ let counting = () => {
       await query.run(call(q, filters), g),
   }
 }
+test('graph_query says when a walk was cut, and only then', async () => {
+  let reads: string[] = []
+  let ask = async (q: string, cut: boolean) => {
+    let said = await query.run(call(q), {
+      read: (asked: string | Ast) => {
+        let line = typeof asked == 'string' ? asked : stringify(asked)
+        reads.push(line)
+        let hit = line.includes('[cut]') ? cut : true
+        return hit ? [{ entity: { eid: 'b1' } }] : []
+      },
+      rows: () => [{ n: 1 }],
+      vocab: loadVocab({ $defs: {} }),
+    } as unknown as Graph) as Bundle[]
+    return said.map((b) =>
+      String((b.content as { body?: string })?.body ?? '').split(':')[0]
+    )
+  }
+  assertEquals(await ask('.book.after->b1', true), ['', 'Incomplete'])
+  assertEquals(await ask('.book.after->b1 .count', true), ['', 'Incomplete'])
+  assertEquals(await ask('.book.after->b1', false), [''])
+  reads.length = 0
+  await ask('.book.after[<=3]->b1', true)
+  assertEquals(reads.length, 1)
+})
 let call = (q: string, filters?: string[]) => ({
   entity: { eid: 'c' },
   call: { args: { q, filters } },

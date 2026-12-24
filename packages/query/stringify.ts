@@ -164,9 +164,9 @@ let one = (c: Clause): string => {
     case 'after':
       return `.after=${'n' in c ? c.n : c.eid}`
     case 'walk':
-      return `.${path(c.path)}${c.depth ? `[<=${c.depth}]` : ''}${c.dir}${
-        plain(c.target)
-      }`
+      return `.${path(c.path)}${
+        c.cut ? '[cut]' : c.depth ? `[<=${c.depth}]` : ''
+      }${c.dir}${plain(c.target)}`
     case 'ensure':
     case 'mutable': {
       let mark = c.kind == 'ensure' ? '+' : '*'

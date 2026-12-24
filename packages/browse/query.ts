@@ -389,6 +389,7 @@ export let REACHES = 'reaches'
 export type Reach = {
   type: string
   depth?: number
+  cut?: true // selects the target when WALK_LIMIT cut the walk short
   dir: '->' | '<-'
   via?: Hop
 }
@@ -674,6 +675,7 @@ let bindClause = (c: Clause): Pred[] => {
     case 'walk': {
       let path = c.path.join('.')
       let reach: Reach = { type: path, depth: c.depth, dir: c.dir }
+      if (c.cut) reach.cut = true
       if (!(edges as readonly string[]).includes(path)) {
         let via = columnOf(c.path, 'a walk')
         if (!isRef(via.comp, via.prop)) {

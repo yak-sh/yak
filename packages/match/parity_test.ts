@@ -607,6 +607,24 @@ test('a walk goes on from at most WALK_LIMIT entities, leaves uncounted', () => 
   assertEquals(mine.sort(), eids(fromSql(longStore, q)).sort())
 })
 
+// One node short of `long`: the walk goes on from exactly WALK_LIMIT.
+let fits = long.slice(0, -1)
+let fitsStore = loaded(nested, fits)
+
+test('[cut] answers the target of a walk that left something out', () => {
+  let q = '.node.up[cut]->c0'
+  for (
+    let [rows, store, want] of [
+      [long, longStore, ['c0']],
+      [fits, fitsStore, []],
+    ] as const
+  ) {
+    assertEquals(eids(matcher(q, nested)(rows)), [...want])
+    assertEquals(eids(fromSql(store, q)), [...want])
+  }
+  assertEquals(eids(fromSql(longStore, '.node.up[cut]<-c0')), [])
+})
+
 // ---- a task's status, one ladder, both evaluators
 // ---------------------------
 //

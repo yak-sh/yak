@@ -72,7 +72,9 @@ export function adopt(
       c.clauses.forEach(visit)
       return
     }
-    if (c.kind == 'walk' && c.dir == '->' && c.path.length == 2) {
+    if (
+      c.kind == 'walk' && !c.cut && c.dir == '->' && c.path.length == 2
+    ) {
       set(c.path[0], c.path[1], c.target)
       return
     }

@@ -137,7 +137,7 @@ All exports are available from `@yaks/query`.
 | Predicates                | `eq`, `ne`, `contains`, `lt`, `le`, `gt`, `ge`, `present`, `absent`, `want`, `pred`, `bare`, `compares`        |
 | Values and text           | `coerce`, `scalar`, `list`, `range`, `time`, `text`, `never`                                                   |
 | Composition               | `and`, `or`, `map`                                                                                             |
-| Walks                     | `walk`, `WALK_LIMIT`, `WALK_DEPTH`                                                                             |
+| Walks                     | `walk`, `cutOf`, `WALK_LIMIT`, `WALK_DEPTH`                                                                    |
 | Directives and references | `order`, `near`, `refs`, `hasRefs`, `count`, `distinct`, `tally`, `fields`, `field`, `every`, `limit`, `after` |
 | Accessors                 | `clauses`, `directive`, `orderOf`, `nearOf`, `windowOf`                                                        |
 | Batches                   | **`batch`**, `bundles`, `Join`, `Joined`, `Slot`                                                               |
@@ -308,16 +308,19 @@ entity, by eid or human id.
 
 A **qualifier** is an argument in brackets on a path. It can be an operator and
 value (`<=3`), a key and value (`key=value`), or a bare word. A walk accepts one
-depth cap (`[<=3]`); other clauses refuse qualifiers. Brackets after an operator
-belong to the value, so `.doc.title~=x[1]` contains the literal `x[1]`.
+depth cap (`[<=3]`) or the word `cut`; other clauses refuse qualifiers. Brackets
+after an operator belong to the value, so `.doc.title~=x[1]` contains the
+literal `x[1]`.
 
 Without a depth qualifier, a walk carries no hop cap. It goes on from at most
 `WALK_LIMIT` (10,000) entities, the target included, nearest first, which stops
 a walk over a huge graph. Only an entity that something leads to counts, so a
 walk with few of those answers everything it reaches, however many that is: a
 project keeps all its tasks, since few of them have anything filed under them.
-`WALK_DEPTH` is an exported constant of 16; `parse()` does not apply it to walks
-without a qualifier.
+`.requires[cut]->item-42` asks whether that limit cut the walk short: it selects
+`item-42` when it did, and nothing when the walk reached everything. `cutOf`
+turns a query into the one asking this of its walks. `WALK_DEPTH` is an exported
+constant of 16; `parse()` does not apply it to walks without a qualifier.
 
 ```ts
 import { and, parse, walk } from '@yaks/query'

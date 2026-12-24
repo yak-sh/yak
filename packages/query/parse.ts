@@ -329,8 +329,9 @@ let refuse = (word: string, quals: Qual[], raw: string | undefined) => {
   }
 }
 
-// The walk's one qualifier: its depth cap, `<=N`, of at least one hop. With no
-// bracket this helper is not called: only an explicit cap sets a depth.
+// The walk's one qualifier: its depth cap, `<=N`, of at least one hop, or the
+// word `cut`, read before this. With no bracket this helper is not called: only
+// an explicit cap sets a depth.
 let cap = (word: string, quals: Qual[]): number => {
   if (!quals.length) return WALK_DEPTH
   let [q, ...more] = quals
@@ -737,11 +738,15 @@ export let parseDot = (
         'A walk names one entity',
       )
     }
+    let [only] = quals
+    let cut = quals.length == 1 && !only.op && only.value == 'cut' &&
+      true as const
     return [{
       kind: 'walk',
       path: segs,
       dir: op as Dir,
-      depth: quals.length ? cap(pathStr, quals) : undefined,
+      depth: quals.length && !cut ? cap(pathStr, quals) : undefined,
+      ...cut ? { cut } : {},
       target: val,
     }]
   }

@@ -8,7 +8,9 @@
 // the seed included. The answer is everything one hop from those. An entity
 // nothing leads to is not counted, so a project's list keeps every task however
 // many are filed. Only an explicit depth cap in the query adds a depth column;
-// its arithmetic then bounds the recursion.
+// its arithmetic then bounds the recursion. A `[cut]` walk holds one entity more
+// than the valve allows and answers the seed when it got that many: the walk
+// without the bracket left something out.
 //
 // The only difference between the two kinds of walk is the step: the relation
 // of `"from"`/`"to"` integer id pairs that one hop follows. For an edge-typed
@@ -68,6 +70,17 @@ let reached = (c: Walk, step: Frag): Frag => {
     ` on "d"."${here}" = "__walk"."id"`
   let goesOn = `exists (select 1 from (${step.sql}) as "n"` +
     ` where "n"."${here}" = "d"."${there}")`
+  if (c.cut) {
+    return {
+      sql: `with recursive "__walk"("id") as (` +
+        ` select "id" from "entity" where ${s.sql}` +
+        ` union select "d"."${there}"${hop}` +
+        ` where ${goesOn} limit ${WALK_LIMIT + 1})` +
+        ` select "id" from "entity" where (${s.sql})` +
+        ` and (select count(*) from "__walk") > ${WALK_LIMIT}`,
+      params: [...s.params, ...step.params, ...step.params, ...s.params],
+    }
+  }
   return {
     sql: `with recursive "__walk"("id"${bounded ? ', "depth"' : ''}) as (` +
       ` select "id"${bounded ? ', 0' : ''} from "entity" where ${s.sql}` +

@@ -12,14 +12,14 @@ import {
   subWindow,
 } from '../../live.ts'
 import { orderOf, parseQuery, windowOf } from '../../query.ts'
-import { block, Button, Cards, Rows } from '@yaks/ui'
+import { block, Button, Cards, Notice, Rows } from '@yaks/ui'
 import { Answer } from '@yaks/ux'
 import { menuAt } from '../nav.tsx'
 import { rankingOffer } from '../offers.ts'
 import { useFilteredQuery, usePassOf } from '../Filter.tsx'
 import { dragData } from '../drag.ts'
 import { usePinned, usePinTargets } from '../subscriptions.ts'
-import { usePage } from '../useQuery.ts'
+import { useCut, usePage } from '../useQuery.ts'
 import { useDerived } from '../read.ts'
 import { Id } from './Inline.tsx'
 import { Entity } from '../Entity.tsx'
@@ -86,6 +86,7 @@ export let QueryList = (
   let [size, setSize] = useState(0)
   let [limit, setLimit] = useState(0)
   let query = useFilteredQuery(eid, saved)
+  let cut = useCut(query)
   useLayoutEffect(() => {
     let node = root.current?.parentElement
     let measure = () =>
@@ -199,37 +200,40 @@ export let QueryList = (
   // silent truncation this row exists to prevent. The ephemeral filter is
   // part of this page's query, so the total follows it too.
   return (
-    <Frame elRef={root} mod={!grid && 'ruled'} aria-busy={!page.ready}>
-      <Answer
-        answered={answered}
-        empty={empty}
-        updating='Loading more…'
-        failed='The list could not load.'
-        retry={retryOf(boardRead)}
-      >
-        {(eids) => (
-          <>
-            {eids.map((eid) =>
-              grid ? <Entity key={eid} eid={eid} view='Grid.Tile' /> : (
-                // a feed row dragged onto a canvas spawns the entity as a card
-                <Rows.Item
-                  key={eid}
-                  draggable={capable('canvas')}
-                  onDragStart={(ev: DragEvent) => dragData(ev, eid, 'Full')}
-                >
-                  <Entity eid={eid} view='Feed.List.Tile' />
-                </Rows.Item>
-              )
-            )}
-            {page.ready && more > 0 && (grid ? loadMore : (
-              <Rows.More>
-                {loadMore}
-              </Rows.More>
-            ))}
-          </>
-        )}
-      </Answer>
-    </Frame>
+    <>
+      {cut && <Notice role='status'>{cut}</Notice>}
+      <Frame elRef={root} mod={!grid && 'ruled'} aria-busy={!page.ready}>
+        <Answer
+          answered={answered}
+          empty={empty}
+          updating='Loading more…'
+          failed='The list could not load.'
+          retry={retryOf(boardRead)}
+        >
+          {(eids) => (
+            <>
+              {eids.map((eid) =>
+                grid ? <Entity key={eid} eid={eid} view='Grid.Tile' /> : (
+                  // a feed row dragged onto a canvas spawns the entity as a card
+                  <Rows.Item
+                    key={eid}
+                    draggable={capable('canvas')}
+                    onDragStart={(ev: DragEvent) => dragData(ev, eid, 'Full')}
+                  >
+                    <Entity eid={eid} view='Feed.List.Tile' />
+                  </Rows.Item>
+                )
+              )}
+              {page.ready && more > 0 && (grid ? loadMore : (
+                <Rows.More>
+                  {loadMore}
+                </Rows.More>
+              ))}
+            </>
+          )}
+        </Answer>
+      </Frame>
+    </>
   )
 }
 

@@ -109,9 +109,10 @@ let required = (
       [...first].filter((comp) => rest.every((arm) => arm.has(comp))),
     )
   }
-  // What walks a chain toward its target starts from a reference of its own.
+  // What walks a chain toward its target starts from a reference of its own. A
+  // `[cut]` walk answers the target, which need hold none.
   if (c.kind == 'walk') {
-    let hops = c.dir == '->' ? chain(v, c.path) : undefined
+    let hops = c.dir == '->' && !c.cut ? chain(v, c.path) : undefined
     return new Set(hops ? [hops[0].comp] : [])
   }
   if (

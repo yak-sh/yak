@@ -37,6 +37,7 @@ import {
   batch,
   bundles as bundlesIn,
   conjoin,
+  cutOf,
   directive,
   eq,
   limit,
@@ -48,6 +49,7 @@ import {
   type Query,
   stringify,
   text,
+  WALK_LIMIT,
   whole,
   words,
 } from '@yaks/query/core'
@@ -468,7 +470,14 @@ export let showReferences = async (
   return { ...shown, clauses }
 }
 
-/** Say what a partial graph_show missed beside the entities it found. */
+// What graph_query says of an answer whose walk was cut.
+let CUT =
+  `Incomplete: a walk in this query stopped at its limit of ${
+    WALK_LIMIT.toLocaleString('en-US')
+  } entities that lead further, so what lies past them is missing. Start the ` +
+  'walk nearer what you want, or cap its hops ([<=3]).'
+
+/** Say what an answer is missing beside the entities it found. */
 export let shownWith = (
   rows: Bundle[],
   call: Bundle,
@@ -679,6 +688,14 @@ export let runs = (seams: Seams = {}): Runs => {
         let line = hit(graph.vocab, said)
         return rows.map((b) => ({ ...b, hit: line(b) }))
       }
+      // A walk cut at its limit answers as if it had reached everything, so
+      // the caller is told beside the answer.
+      let cut = async (answer: Bundle[]) => {
+        let asks = cutOf(...asts)
+        return asks && (await graph.read(asks, on(args))).length
+          ? shownWith(answer, call, CUT)
+          : answer
+      }
       let value: unknown
       if (asts.length > 1) {
         let all = await answered(graph, asked as Query[], on(args))
@@ -687,13 +704,15 @@ export let runs = (seams: Seams = {}): Runs => {
         )
       } else {
         let op = aggregate(asts[0])
-        if (!op) return lit(asts[0], await graph.read(asked[0], on(args)))
+        if (!op) {
+          return cut(lit(asts[0], await graph.read(asked[0], on(args))))
+        }
         value = reduced(op, await graph.rows(asked[0], on(args)))
       }
-      return [{
+      return cut([{
         entity: { eid: '$said' },
         output: { source: call.entity.eid, value },
-      }]
+      }])
     },
     graph_show: async (call, graph) => {
       // The entities asked for, each one whole and each one once, and nothing

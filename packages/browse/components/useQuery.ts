@@ -23,6 +23,7 @@ import {
   type SubscriptionRead,
   useHold,
 } from '../live.ts'
+import { cutOf, parse, stringify, WALK_LIMIT } from '@yaks/query'
 import { parseQuery, type Pred, resolveRefs } from '../query.ts'
 import { type Ent, vocab } from '../types.ts'
 
@@ -112,6 +113,24 @@ export let usePage = (
   if (page.ready) shown.current = { base, eids: page.eids }
   let kept = shown.current?.base == base ? shown.current.eids : undefined
   return page.ready || !kept ? page : { ...page, eids: kept }
+}
+
+/** What to say above a list whose query walks further than a walk goes, or
+ * nothing: the rows past the limit are missing from it, and from its counts. */
+export let useCut = (query: string): string => {
+  let line = useMemo(() => {
+    try {
+      let asks = cutOf(parse(query))
+      return asks ? stringify(asks) : ''
+    } catch {
+      return '' // the list itself says why its query cannot be read
+    }
+  }, [query])
+  return useQueryResult(line, !!line, true).eids.length
+    ? `Some results are missing: this query reached its limit of ${
+      WALK_LIMIT.toLocaleString('en-US')
+    } linked items.`
+    : ''
 }
 
 // The matching eids, as a live array. Prefer this when the caller only needs
