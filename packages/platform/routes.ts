@@ -1887,15 +1887,36 @@ export type Listing = {
 // (https://developers.openai.com/plugins/plugin-guidelines).
 let EXECUTORS = 'commands?|code_mode|sandbox_(shell|exec)'
 
+// What Claude's directory offers. Its form has us confirm that every tool was
+// tested, so a tool is named here once it has been seen to do its job through
+// this address (T-10443). The rest stay at `/mcp`.
+let CLAUDE = `
+  about guide feedback
+  graph_apply graph_query graph_show graph_schema graph_trash graph_restore search
+  app_list app_new app_files app_upload_link app_test app_preview app_deploy app_versions app_rollback app_errors app_set app_stats app_delete app_restore
+  app_publish app_unpublish app_published app_install app_update gallery_search
+  store_load place_find
+  library_add library_list library_read library_remove
+  space_new space_set space_delete space_restore
+  member_add member_remove
+  integration_list store_connection_need store_connection_list connection_attach
+  store_mail_send mail_list mail_show mail_reply
+  store_memory_save store_memory_recall store_memory_forget
+  task_new task_list task_update comment_new
+  operator_chat operator_read
+  result_wait
+`.trim().split(/\s+/)
+
 export let LISTINGS = new Map<string, Listing>([
   ['/mcp/claude', {
-    omits: new RegExp(
-      `^(?:${EXECUTORS}|app_upload|store_trace|admin_store_inspect|gallery_review|gallery_feature|gallery_code_review|platform_connection_import|service_connect|connection_lend|face_(propose_name|record_name)|store_(effect_retry|retry)|operator_retry|search_(inspect|sitemap|stats)|result_(query|wait)|browser_(start|act)|domain_(attach|connect|detach)|space_sell|machine_(register|remove)|session_(spawn|stop|wait|peek|take|log))$`,
-    ),
-    note:
-      'This directory connector offers named tools, not app command dispatch, ' +
-      'code mode, or the sandbox shell. Read and change app data with ' +
-      'graph_query and graph_apply. Read and edit app files with app_files.',
+    omits: new RegExp(`^(?!(?:${CLAUDE.join('|')})$).+`),
+    note: 'This directory connector offers the tools for making, sharing and ' +
+      'running apps. The text below may name others, such as commands, ' +
+      'code_mode, the sandbox, store_restore, domains, phone numbers and ' +
+      'selling: they are not here. ' +
+      'Read and change app data with graph_query and graph_apply, and app ' +
+      'files with app_files. For the rest, the person works on yaks.app or ' +
+      'connects https://yaks.app/mcp as a custom connector.',
     withholds: {
       outputs: ['image', 'video', 'audio'],
       why:

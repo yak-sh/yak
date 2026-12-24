@@ -9,7 +9,6 @@ import {
   assertStringIncludes,
 } from '@std/assert'
 import {
-  bearerFor,
   connector,
   kernel,
   meta,
@@ -89,30 +88,6 @@ test('the connector accepts a model family override on an app’s first build', 
   assertEquals(builds.length, 1)
   let { variant } = builds[0].build as { variant: string }
   assertMatch(variant, /^shadow:/)
-  // The address Claude's directory lists starts no image model; the same build
-  // with a text model goes ahead. The same grant at `/mcp`, as a custom
-  // connector in Claude holds, starts either.
-  let bearer = await bearerFor(
-    k,
-    owner.cookie,
-    '',
-    'https://claude.ai/api/mcp/auth_callback',
-  )
-  let listed = connector(k, undefined, bearer, '/mcp/claude')
-  let custom = connector(k, undefined, bearer)
-  for (let name of ['store_builder_build', 'builder_build']) {
-    let refused = await assertRejects(() =>
-      listed.tool(name, { ...at, builder, model: 'gpt-image' })
-    )
-    assertStringIncludes(String(refused), 'yaks.app')
-    assertStringIncludes(String(refused), 'Images, video and audio')
-  }
-  await listed.tool('store_builder_build', { ...at, builder, model: 'luna' })
-  await custom.tool('store_builder_build', {
-    ...at,
-    builder,
-    model: 'gpt-image',
-  })
 })
 
 test('a platform vocabulary repair preserves the live app and its owner’s draft', async () => {

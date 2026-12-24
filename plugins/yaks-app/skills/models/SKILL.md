@@ -30,12 +30,10 @@ page, or a worker.
 
 Claude's connector directory does not accept connectors that make images, video
 or audio with AI models. Called through the address that directory lists,
-`https://yaks.app/mcp/claude`, `builder_build`, `store_builder_build`,
-`operator_chat` and `conversation_start` refuse to start such a model, and
-`builder_supply` adds an existing file without setting one off. The person can
-make the media on yaks.app, in the app or by asking their Operator there. A
-custom connector at `https://yaks.app/mcp`, in Claude or any other client, has
-no such limit.
+`https://yaks.app/mcp/claude`, `operator_chat` refuses to start such a model,
+and the builder tools are not offered. The person can make the media on
+yaks.app, in the app or by asking their Operator there. A custom connector at
+`https://yaks.app/mcp`, in Claude or any other client, has no such limit.
 
 | Task                                 | App or agent entry point                                                                                                                                                                                                                                                                            |
 | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
