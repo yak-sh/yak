@@ -55,6 +55,13 @@ export type Listings = {
   missing: (space: Space, slug: string, apps: App[]) => Promise<CallError>
   /** how many breaks each app of a space has open, by the app's eid */
   broken: (space: Space, role: Role) => Promise<Map<string, number>>
+  /** which agents are on an app, as lines and as data */
+  working?: (
+    space: Space,
+    app: App,
+    role: Role,
+    administrative: boolean,
+  ) => Promise<{ lines: string[]; rows: object[] }>
   /** what answers {@link broken}, none on a host that keeps no errors */
   tracker?: object
   plans: () => Promise<Plans>
@@ -169,6 +176,8 @@ export type Listed = {
     home: boolean
     first?: string[]
     drafts?: string[]
+    // The agents at work on it, where it is the app asked about.
+    working?: object[]
     usage: { requests: number; bytes: number } | null
     // Its share of what the space holds against `standing.limits.bytes` and
     // `.files`: its data and its photos and files (space-held.ts).
@@ -347,6 +356,10 @@ export let list = async (
     let alive = theirs.filter((a) => !a.trashed).length
     let hold = holding(space, theirs)
     let at = `https://${spaceHost(work.site, space.slug)}/`
+    // Which agents are on the app asked about.
+    let working = named != null && apps.length == 1
+      ? await work.listings.working?.(space, apps[0], role, borrowed)
+      : undefined
     let listed = apps.map((app) => {
       let here = them?.apps.find((a) => a.app.eid == app.eid)
       // What this app spent this month, as the hourly sweep last read it
@@ -365,6 +378,7 @@ export let list = async (
           .filter(Boolean).join(', '),
         version: app.version ?? 0,
         ...draftList(app),
+        ...working?.rows.length ? { working: working.rows } : {},
         access: mode(app.access),
         chat: app.chat ?? 'off',
         errors: broken.get(app.eid) ?? 0,
@@ -503,6 +517,7 @@ export let list = async (
           }`,
           ...bindingLines(bound.filter((b) => b.app == apps[i]!.eid))
             .map((line) => `  ${line}`),
+          ...(working?.lines ?? []).map((line) => `  ${line}`),
         ],
       ]),
       ...listed.length ? [] : ['- no apps yet'],

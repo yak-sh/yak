@@ -19,6 +19,7 @@ import { foundOf, operatorSearch } from '@yaks/operator/operator-search'
 import { operatorJoin } from '@yaks/operator/operator-join'
 import { operatorSend } from '@yaks/operator/operator-send'
 import { personSaid } from '@yaks/connector/person-said'
+import { taskItem } from '@yaks/operator/task-rows'
 import {
   addedOf,
   detailOf,
@@ -1927,4 +1928,40 @@ test('words a person said elsewhere are kept once from the kernel, and never fro
     ]),
     [[first.entry, said.words, ADA]],
   )
+})
+
+test('a task on the Tasks page shows the request behind it, the agent on it and what it released', async () => {
+  let o = await seeded()
+  o.bound()
+  let app = crypto.randomUUID()
+  let talk = { agent: 'ChatGPT', conversation: 'c1' }
+  let change = (more = {}) =>
+    storeCall(o.env, o.space, o.held, 'app_work_changed', {
+      talk,
+      change: { target: app, did: 'app_files', ...more },
+      words: 'Can it have a map?',
+    }) as Promise<{ task: string }>
+  let ask = async (item?: string) =>
+    await storeQuery(
+      o.env,
+      o.space,
+      { person: ADA, role: 'viewer' },
+      operatorTasks({ space: o.space.eid, item }),
+    ) as Bundle[]
+  let { task } = await change()
+  let [row] = tasksOf(await ask())
+  assertEquals(
+    [row.entity.eid, (row.session_change as { target: string }).target],
+    [task, app],
+  )
+  assertEquals(taskItem(row, ADA)?.title, 'Unnamed work by ChatGPT')
+  let going = detailOf(await ask(task))!
+  assertEquals(taskItem(going.row, ADA)?.title, 'Unnamed work by ChatGPT')
+  assertEquals(going.requests, ['Can it have a map?'])
+  assertEquals(going.agents!.map((a) => [a.agent, a.now]), [['ChatGPT', true]])
+  let release = { commit: 'b'.repeat(40), message: 'Add a map' }
+  await change({ did: 'app_deploy', release })
+  let done = detailOf(await ask(task))!
+  assertEquals(done.releases, ['Add a map'])
+  assertEquals(done.agents!.map((a) => a.now), [false])
 })

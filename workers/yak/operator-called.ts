@@ -7,7 +7,8 @@ import { conversant, owns } from '@yaks/operator/operator-access'
 import { writes } from '@yaks/member'
 import { refuse } from '@yaks/tools/arguments'
 import { commandRef, refusalWords } from '@yaks/tools/errors'
-import type { Bundle } from '@yaks/graph'
+import { addressed, type Bundle } from '@yaks/graph'
+import { WORK, worked } from '@yaks/operator/app-working'
 import type { Held } from './build-door.ts'
 import type { Operator } from './operator.ts'
 import { keptOf } from '@yaks/operator/operator-files'
@@ -78,6 +79,17 @@ export let calledIn = async (
   { to, args, files = [] }: Calling,
 ): Promise<unknown> => {
   await caughtUp(host.store)
+  if (WORK.has(to)) {
+    let { g } = host.store
+    let [task] = args.task ? await addressed(g, [String(args.task)]) : []
+    return worked(
+      g,
+      { person: held.person, by: held.actor ?? held.person },
+      to,
+      { ...args, ...task ? { task } : {} },
+      Date.now(),
+    )
+  }
   if (to == 'operator_chat') return chatting(host, held, args)
   if (to == 'helper_spawn') {
     let { spawnHelper } = await import('@yaks/operator/operator-helpers')

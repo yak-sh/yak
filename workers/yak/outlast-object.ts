@@ -41,6 +41,7 @@ import type { Ctx, Tool } from './tool.ts'
 import { TOOLS } from './tools.ts'
 import { followsApp, type Target } from '@yaks/feedback/session'
 import { rememberApp } from './stream.ts'
+import { followed } from './app-following.ts'
 
 let toolNamed = (name: string) => TOOLS.find((tool) => tool.name == name)
 
@@ -96,6 +97,9 @@ let ran = async (
     clock: c,
     ...asked.who ? { who: asked.who } : {},
   }
+  // Followed here, where the tool enters its app: the door that took the call
+  // never does.
+  if (asked.work) followed(ctx, asked.work)
   let app: Omit<Target, 'at'> | undefined
   if (followsApp(asked.tool)) {
     ctx.activityApp = (at) => app = { app: at.eid, space: at.space }
@@ -123,7 +127,11 @@ let ran = async (
       }
       if (t) {
         if (!options.recover) {
-          return await running(ctx, t)(asked.args, asked.call)
+          let out = await running(ctx, t)(asked.args, asked.call)
+          let lacks = await ctx.following?.settled(asked.tool)
+          return lacks
+            ? [...out, { entity: { eid: '$said' }, content: { body: lacks } }]
+            : out
         }
         let invocation = { ...ctx, call: asked.call }
         let out = await t.recover?.(invocation, asked.args)

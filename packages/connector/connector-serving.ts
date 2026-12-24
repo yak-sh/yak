@@ -17,11 +17,7 @@ import { needsReach, scopeFor } from './connector-request.ts'
 import { digest } from '@yaks/graph/sha256'
 import { type Attempt, refusalSignature, STOP_RETRY } from './refusal-loop.ts'
 import { translated } from '@yaks/mcp/tools'
-import {
-  activityAgent,
-  binding,
-  CONVERSATION_META,
-} from './connected-activity.ts'
+import { activityAgent, binding, conversationIn } from './connected-activity.ts'
 import { appAdminStanding } from './app-tools-vocab.ts'
 import { writes } from '@yaks/member'
 import { VIEW_MIME } from '@yaks/tools/app-view'
@@ -427,7 +423,7 @@ export let servingOf = <C extends Served, E>(
       conversation: binding(
         ctx.person,
         who?.connection ?? who?.grant ?? who?.agent ?? who?.via ?? '',
-        meta?.[CONVERSATION_META],
+        conversationIn(meta),
         ctx.mcpSession,
       ).group,
       space: (args) => actsIn(ctx, args),

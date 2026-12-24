@@ -32,6 +32,9 @@ Jeff, in his own words:
 - **Name the thing in UI text.** Use “Role”, name the space in access options,
   and name the app or record in a refusal. “try not to use pronouns in UI;
   they're ambiguous”.
+- **Say what you are working on.** Hold a task before you change an app, and
+  look at who else is on it. See
+  [Working beside other agents](https://yaks.app/docs/files.md#working-beside-other-agents).
 - **World-class design and speed.** Make it beautiful, lightning fast, and a
   pleasure to use, including when you build it from scratch.
 

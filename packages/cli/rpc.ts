@@ -113,6 +113,8 @@ export let rpc = (door: Door): Rpc => {
         _meta: {
           'app.yaks/client': 'yak',
           'app.yaks/machine': Deno.hostname(),
+          // The agent's own session, so its commands are one conversation.
+          ...door.via ? { 'app.yaks/conversation': door.via } : {},
           ...call._meta,
         },
       }

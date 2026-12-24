@@ -1,3 +1,10 @@
+import { type AppWork, followed } from './app-following.ts'
+import {
+  activityAgent,
+  binding,
+  CLIENT_META,
+  conversationIn,
+} from '@yaks/connector/connected-activity'
 import { servingOf } from '@yaks/connector/connector-serving'
 import { type Entry, names, picked, section, standing } from './standing.ts'
 import {
@@ -93,6 +100,7 @@ import {
   door,
   erred,
   type Exchange,
+  heardIn,
   listing,
   mcp,
   misread,
@@ -335,6 +343,8 @@ let serving = async (
   let names = roster(shared)
   let listed = { version: rosterVersion(names, markOf(ctx.env)), names }
   ctx.roster = listed
+  let landed = false
+  let retry = retryAdvice(ctx)
   ctx.listed = () => listing(shared).map((t) => ({ ...t, name: toolName(t) }))
   return {
     listed,
@@ -347,10 +357,14 @@ let serving = async (
       ...asked ? { asked } : {},
       // The person's own words, which their assistant passes on with a call.
       personSaid: ctx.person ? hears(ctx, rpc) : undefined,
-      settled: observation &&
-        ((invocation, result) =>
-          observation.settled(invocation, result, reach)),
-      advise: retryAdvice(ctx),
+      settled: (invocation, result) => {
+        landed = result.state == 'returned' || result.state == 'accepted'
+        observation?.settled(invocation, result, reach)
+      },
+      // What a change's task still lacks ends its answer.
+      advise: async (call, tool, refusal) =>
+        await retry(call, tool, refusal) ??
+          (landed ? await ctx.following?.settled(tool) : undefined),
       roster: (_names, invocation) =>
         noticed(ctx, {
           session,
@@ -379,6 +393,37 @@ let serving = async (
       // as it stands when the tool answers (@yaks/mcp `Options.timing`).
       timing: () => c.header(),
     }),
+  }
+}
+
+// Whose work a call is: an agent's, in a conversation its client names or, for
+// one that keeps a session for each, that session. The CLI's session is one
+// command's, and a page of ours is the person themselves.
+let workOf = (
+  auth: Caller,
+  rpc: Rpc,
+  agent?: string,
+  session?: string,
+): AppWork | undefined => {
+  if (!agent) return
+  let meta = rpc.params?._meta as Record<string, unknown> | undefined
+  let named = conversationIn(meta)
+  let cli = meta?.[CLIENT_META] == 'yak' || agent.toLowerCase() == 'yak'
+  if (!named && (!session || cli)) return
+  let [words] = heardIn(
+    (rpc.params?.arguments ?? {}) as Record<string, unknown>,
+  )
+  return {
+    talk: {
+      agent: activityAgent(cli ? 'yak' : agent),
+      conversation: binding(
+        auth.person,
+        auth.connection ?? auth.grant ?? auth.agent ?? auth.via ?? '',
+        named,
+        session,
+      ).group,
+    },
+    ...words ? { words } : {},
   }
 }
 
@@ -720,6 +765,9 @@ let served = async (
     // A connector gives a call about a minute; a release may take longer.
     outlast: true,
     receipt: isEid(receipt) ? receipt : undefined,
+  }
+  if (rpc.method == 'tools/call') {
+    followed(ctx, workOf(auth, rpc, agent, instrument || undefined))
   }
   // The session id, per the transport: minted at `initialize` and sent back by
   // the client on every later request. It names which of this person's streams

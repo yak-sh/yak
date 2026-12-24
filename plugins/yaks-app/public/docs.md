@@ -48,7 +48,9 @@ can now do or see. Give them the released URL.
 A change to an app that is already live, a redesign included, is a draft of that
 app: `app_files` writes on it open the draft, `app_preview` shows it while the
 live app keeps serving, and `app_deploy` releases it. `app_new` is for a new
-thing. Before editing an existing app, read the recent release notes returned by
+thing. Hold a task before you change an app, and see who else is working on it
+([Working beside other agents](https://yaks.app/docs/files.md#working-beside-other-agents)).
+Before editing an existing app, read the recent release notes returned by
 `app_files` with `op: 'read'` or `op: 'list'`. `app_versions` shows the version
 history.
 

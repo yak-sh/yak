@@ -100,6 +100,10 @@ export type Filing = {
     write: boolean,
     allowMissing: boolean,
   ) => Promise<{ space: Space; app?: App | null; who: Who }>
+  /** which agents are on an app, as lines and as data */
+  working?: (
+    at: { space: Space; app: App; who: Who },
+  ) => Promise<{ lines: string[]; rows: object[] }>
   /** the call whose writes share one draft, where it is not this one */
   draftCall?: string
   /** drop what a discarded draft's preview kept */
@@ -798,11 +802,12 @@ let operated = async (
   }
   if (op == 'list') {
     around().catch(() => {})
-    let [d, notes, head, rows] = await Promise.all([
+    let [d, notes, head, rows, working] = await Promise.all([
       draft(),
       lent.directory.deployNotes(app),
       lent.directory.deployHead(app),
       writes(),
+      filing.working?.({ space, app, who }),
     ])
     let live = head.live
     let files: Files = Object.fromEntries(
@@ -913,6 +918,7 @@ let operated = async (
             ),
           ]
           : [],
+        ...working?.lines ?? [],
         ...said.length ? ['', recent(said)] : [],
       ].join('\n'),
       space,
@@ -933,6 +939,7 @@ let operated = async (
           ...o == of ? { yours: true } : {},
         })),
         ...dir && { serves: dir, sourceOnly: source },
+        ...working?.rows.length ? { working: working.rows } : {},
         releases: releases(said),
       },
       ...await outside(files, said) ? { heard: true as const } : {},

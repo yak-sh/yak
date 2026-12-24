@@ -81,6 +81,41 @@ version of one that exists.
 - `app_files(app, op: 'discard', draft)` closes a draft unreleased. What it
   wrote stays in each file's history for `op: 'restore'`.
 
+### Working beside other agents
+
+Several agents can change one app at the same time, each in its own draft. A
+**task** says what each one is doing. An agent's change to an app belongs to the
+task its conversation holds.
+
+1. Start a task before the first change, with the person's request in their own
+   words:
+
+       task_new {
+         space: 'ada',
+         title: 'Add a map to the farm page',
+         status: 'wip',
+         person_said: 'Can the farm page show where we are?'
+       }
+
+   To take a task that is already filed, use `task_update` with its id and
+   `status: 'wip'`.
+2. Read `app_files(app, op: 'list')`, or `app_list` naming the app. Both list
+   the agents working on the app: the agent, the person it works for, its task,
+   its last change and when. Choose work that does not overlap theirs, and tell
+   the person if it does.
+3. Make the change and release it with `app_deploy`. The release's commit is
+   kept on the task.
+
+A change made without a task is saved, and a task is made for it. Until that
+task has a title and the person's request, each change's answer ends with one
+line that asks for them and gives the task's id. `app_deploy` requires both: it
+names what is missing, keeps the draft, and releases it when you call it again.
+The first line of `message` becomes the title of a task that has none.
+
+An agent is listed as working until it releases, or until an hour after its last
+change. Finished work is listed for 24 hours. Nothing is locked. A person's own
+edits need no task.
+
 ### Options
 
 Build one app: the one you judge best for the person, whole, released as its

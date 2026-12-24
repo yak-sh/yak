@@ -149,9 +149,12 @@ yaks.app keeps the words as the person's, not yours. It keeps them in the
 Operator's store of the space the call acts in, or in their own space when the
 call names none, in a conversation of its own for your conversation with them.
 Only that person reads it there, and their Operator recalls it as their words
-when they next talk to it about the same thing. Where that space has a tunnel to
-a machine they own, the words go to that machine too, for the agents there. A
-machine that is off misses them; nothing is retried.
+when they next talk to it about the same thing. The exception is the request a
+task came from: the words passed with `task_new` or `task_update`, or with a
+change whose task has no request yet, are linked to that task, and everyone who
+can open the task reads them. Don't pass private words there. Where that space
+has a tunnel to a machine they own, the words go to that machine too, for the
+agents there. A machine that is off misses them; nothing is retried.
 
 Nothing answers the words where they are kept, and they start no work: they
 record what the person said to you. The same words passed again in one

@@ -20,7 +20,13 @@
       "embed": false,
       "found": false,
       "type": "object",
-      "index": [["person", "attempted", "at"]],
+      "index": [
+        [
+          "person",
+          "attempted",
+          "at"
+        ]
+      ],
       "description": "Measurements carried by the session entry for a prompt's recalled context.",
       "properties": {
         "person": {
@@ -303,7 +309,12 @@
       "component": true,
       "type": "object",
       "description": "the latest observed app tool step in an external assistant's session. The brief describes the tool step",
-      "index": [["person", "started"]],
+      "index": [
+        [
+          "person",
+          "started"
+        ]
+      ],
       "properties": {
         "person": {
           "$id": "urn:uuid:8a160e54-0332-445b-bb7c-e5a35d8cd514",
@@ -336,7 +347,9 @@
         "scope": {
           "$id": "urn:uuid:a9395b43-ad26-40c6-b319-aa8a2518f06d",
           "type": "string",
-          "enum": ["connection"],
+          "enum": [
+            "connection"
+          ],
           "description": "a source that can identify the connection and app but has no conversation id"
         },
         "started": {
@@ -354,7 +367,11 @@
         "status": {
           "$id": "urn:uuid:c6652d78-990f-4a04-a337-66635eb5f481",
           "type": "string",
-          "enum": ["running", "finished", "unknown"],
+          "enum": [
+            "running",
+            "finished",
+            "unknown"
+          ],
           "computed": true,
           "description": "the observed tool call's status"
         }
@@ -495,6 +512,58 @@
           "description": "when it was taken — stamped when the lock is new"
         }
       }
+    },
+    "session_change": {
+      "$id": "urn:uuid:32ca2a3c-de48-41cc-a82c-eda06e127af0",
+      "component": true,
+      "description": "What one session last did to one thing it is changing (an app, a repository), and the task it was for (@yaks/session/changes). One row for each thing and session, so an agent opening the thing sees who else is on it.",
+      "properties": {
+        "target": {
+          "$id": "urn:uuid:312d0342-0308-4833-bb07-aba932d03e3e",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "index": true,
+          "description": "The thing changed. It may be kept in another graph, as an app is in yaks.app's directory."
+        },
+        "session": {
+          "$id": "urn:uuid:d17b7335-6ef0-4153-829e-da6fe501944b",
+          "type": "string",
+          "ref": "session",
+          "death": "cascade",
+          "index": true,
+          "description": "The session that changed it."
+        },
+        "task": {
+          "$id": "urn:uuid:ccfee084-b40d-47e5-90c5-6cb6db65cef8",
+          "type": "string",
+          "ref": "task",
+          "death": "cascade",
+          "description": "The task the change was for."
+        },
+        "did": {
+          "$id": "urn:uuid:af9c2234-f8d1-4fac-b937-26fb0cab2b18",
+          "type": "string",
+          "description": "The tool that made the change."
+        },
+        "at": {
+          "$id": "urn:uuid:eb243fdb-21be-4ed2-bd21-7b2f84461a3a",
+          "type": "string",
+          "format": "date-time",
+          "description": "When it last changed the app."
+        },
+        "made": {
+          "$id": "urn:uuid:d8fb5326-ef16-4455-bb1a-1a0f312170a5",
+          "type": "boolean",
+          "description": "The task was made for the session, which had claimed none."
+        }
+      }
+    },
+    "task_request": {
+      "$id": "urn:uuid:517a6c6d-6c6b-40b7-83af-99d30c9afeac",
+      "component": true,
+      "description": "On a person's words: the request a task came from, which the task cites. Whoever may open the task may read it, even where the rest of that conversation is its person's alone.",
+      "properties": {}
     },
     "operating": {
       "$id": "urn:uuid:90b4fb34-f409-49bf-aec2-e612a99e20e8",
@@ -1066,7 +1135,10 @@
         "report": {
           "$id": "urn:uuid:22495627-fbc9-42a2-ab41-ad014c1a3c81",
           "type": "string",
-          "enum": ["resume", "record"],
+          "enum": [
+            "resume",
+            "record"
+          ],
           "description": "Whether a successful report resumes its parent or stays as a notice."
         },
         "call": {
@@ -1160,7 +1232,12 @@
         "grade": {
           "$id": "urn:uuid:0a14ab68-1a08-4bc9-b404-21c1ee5f963d",
           "type": "string",
-          "enum": ["small", "mid", "strong", "frontier"],
+          "enum": [
+            "small",
+            "mid",
+            "strong",
+            "frontier"
+          ],
           "description": "the helper's model tier, routed to an eligible subscription when its first turn runs"
         },
         "provider": {
@@ -1339,13 +1416,22 @@
         "grade": {
           "$id": "urn:uuid:c742e9dc-b8ba-4d67-bb35-a2a7b113b245",
           "type": "string",
-          "enum": ["small", "mid", "strong", "frontier"],
+          "enum": [
+            "small",
+            "mid",
+            "strong",
+            "frontier"
+          ],
           "description": "on automatically routed work, the requested model tier. Dispatch selects a subscription with measured capacity, furthest under pace, else the most room that spends no money, and records the grade with the selection"
         },
         "work": {
           "$id": "urn:uuid:0efe6548-e0fb-4137-80fd-6cf05db75f9a",
           "type": "string",
-          "enum": ["code", "design", "security"],
+          "enum": [
+            "code",
+            "design",
+            "security"
+          ],
           "description": "the routing policy for work that names a grade. Design includes planning, strategy, UI, and prose for a person; security is audits and security fixes, on a model that accepts them (`model.work`). Code is the default"
         },
         "provider": {
@@ -1538,7 +1624,10 @@
           "description": "What to resume when capacity returns."
         }
       },
-      "required": ["until", "note"]
+      "required": [
+        "until",
+        "note"
+      ]
     },
     "session_handup": {
       "tool": true,
@@ -1646,7 +1735,9 @@
         },
         "in": {
           "type": "string",
-          "enum": ["claude"],
+          "enum": [
+            "claude"
+          ],
           "description": "the harness to open it in"
         },
         "account": {
@@ -1658,8 +1749,13 @@
           "description": "the directory to resume it in (default: where Claude Code already keeps it); needed for a session Claude Code keeps no file of"
         }
       },
-      "required": ["session", "in"],
-      "positional": ["session"]
+      "required": [
+        "session",
+        "in"
+      ],
+      "positional": [
+        "session"
+      ]
     },
     "hooks_install": {
       "tool": true,
@@ -2026,7 +2122,9 @@
           "description": "the session's `summarize` call, whose summary stands in for this line"
         }
       },
-      "required": ["call"],
+      "required": [
+        "call"
+      ],
       "description": "on a line of a session's transcript, beside `droppable`: the session's own summary stands in for it once it leaves (its `summarize` tool), and `expand` with that call reads the line again"
     },
     "droppable": {

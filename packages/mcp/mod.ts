@@ -96,6 +96,7 @@ export {
   type CallToolResult,
   COMMAND,
   type Exchange,
+  heardIn,
   instructed,
   type Invocation,
   listing,

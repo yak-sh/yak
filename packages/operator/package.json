@@ -3,6 +3,7 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
+    "./app-working": "./app-working.ts",
     "./operator-jump": "./operator-jump.ts",
     "./operator-arrival": "./operator-arrival.ts",
     "./operator-event": "./operator-event.ts",

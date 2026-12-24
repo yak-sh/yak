@@ -36,6 +36,8 @@ import {
   directory,
 } from './directory.ts'
 import type { Binding } from '@yaks/connector/connected-activity'
+import type { Following } from '@yaks/operator/app-working'
+import type { AppWork } from './app-following.ts'
 import type { Bundle, Comp } from '@yaks/graph'
 import { str } from '@yaks/tools/arguments'
 import * as AIM from '@yaks/platform/aim'
@@ -83,6 +85,12 @@ export type Ctx = {
   activity?: Binding
   /** Route an Operator conversation returned by this call into its activity. */
   activityLink?: (call: string, space: string, open: unknown) => void
+  /** This call followed as an agent's work on an app (app-following.ts), and
+   * whose work it is, for a run that goes on elsewhere. */
+  following?: Following
+  appWork?: AppWork
+  /** Hears the app this call was let in to change. */
+  changing?: Following['changing']
   /** An app admitted for this connector call. */
   activityApp?: (app: App) => void
   /** The transport session sealed for this person, if this call supplied one. */

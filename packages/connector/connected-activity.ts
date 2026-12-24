@@ -2,6 +2,9 @@ import type { Bundle, Comp, Tool } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { stepOf } from '@yaks/tools/title'
 
+// Printable ASCII, not all spaces. Only a hash of it is kept (`binding`).
+let REFERENCE = /^(?=.*[!-~])[ -~]{1,160}$/
+
 export let ACTIVITY_AGE = 24 * 60 * 60 * 1000
 export let RUNNING_AGE = 5 * 60 * 1000
 export let ACTIVITY_LIMIT = 200
@@ -10,6 +13,37 @@ export let ACTIVITY_BYTES = 512
 /** Opaque client metadata. Implementations that send it must use a stable
  * reference for the open conversation, unrelated to its title or location. */
 export let CONVERSATION_META = 'app.yaks/conversation'
+
+// Where each client says which of its conversations a call is from, ours
+// first: ChatGPT, Claude, Cursor, VS Code and Codex. A Codex helper shares its
+// root's `sessionId`, so its work is the same conversation's.
+let CONVERSATIONS = [
+  CONVERSATION_META,
+  'openai/session',
+  'com.anthropic/session',
+  'gen_ai.conversation.id',
+  'vscode.conversationId',
+  'sessionId',
+]
+
+/** The conversation a call's metadata names, as its client spells it.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * equal(conversationIn({ 'openai/session': 'v1/a b' }), 'v1/a b')
+ * equal(conversationIn({ 'com.anthropic/session': 'c1' }), 'c1')
+ * equal(conversationIn({ [CONVERSATION_META]: 'ours', sessionId: 's' }), 'ours')
+ * equal(conversationIn({ sessionId: ' ' }), undefined)
+ * equal(conversationIn(undefined), undefined)
+ * ```
+ */
+export let conversationIn = (
+  meta?: Record<string, unknown>,
+): string | undefined =>
+  CONVERSATIONS.map((key) => meta?.[key]).find((ref): ref is string =>
+    typeof ref == 'string' && REFERENCE.test(ref)
+  )
+
 export let MACHINE_META = 'app.yaks/machine'
 export let CLIENT_META = 'app.yaks/client'
 
@@ -57,7 +91,6 @@ export let activityStep = (row: Bundle): ActivityStep => ({
   ...row.connectedActivity as Omit<ActivityStep, 'id'>,
 })
 
-let REFERENCE = /^[a-zA-Z0-9_-]{1,160}$/
 let UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i
 let MACHINE = /^[a-z\d][a-z\d.-]{0,47}$/i
 

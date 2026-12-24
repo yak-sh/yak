@@ -13,7 +13,7 @@ import {
   type Binding,
   binding,
   CLIENT_META,
-  CONVERSATION_META,
+  conversationIn,
   MACHINE_META,
   operatorLink,
   refusedActivity,
@@ -70,7 +70,7 @@ export let observing = (
   let bound = binding(
     auth.person,
     connection,
-    meta?.[CONVERSATION_META],
+    conversationIn(meta),
     session,
   )
   let named = () => host.tool(String(rpc.params?.name ?? ''))

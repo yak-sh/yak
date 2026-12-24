@@ -91,7 +91,7 @@ export let tasksPage = async (
       space.slug,
       detail.row,
       shown,
-      detail.conversation,
+      detail,
       writes(who.role),
     )
     : tasksView(

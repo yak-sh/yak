@@ -105,6 +105,8 @@ export let operatorConfig: Config = {
     { use: '@yaks/context', facets: ['vocab'] },
     { use: '@yaks/effects', facets: ['vocab'] },
     { use: '@yaks/edge', facets: ['vocab'] },
+    // The releases a task shipped (@yaks/operator/app-work).
+    { use: '@yaks/git', facets: ['vocab'], words: ['commit'] },
     // The letters its Operator writes, sent by @yaks/mail's `mail_post`
     // through the sender the store lends as `operator` (metered.ts
     // `operatorPost`).

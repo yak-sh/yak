@@ -406,6 +406,7 @@ let appWork = (
     filing: {
       app: (args, write, allowMissing) =>
         inAppFiles(ctx, args, write, allowMissing),
+      working: ctx.following?.working,
       draftCall: ctx.fileDraftCall,
       unbranched: async (space, app, draft) =>
         (await import('./preview.ts')).unbranched(ctx.env, space, app, draft),
@@ -419,6 +420,15 @@ let appWork = (
       holding: (app, holding) => ownSpace(ctx, app, holding),
       missing: (space, slug, apps) => noApp(ctx, space, slug, apps),
       broken: (space, role) => countedIn(ctx.env, space, asCaller(ctx, role)),
+      working: async (space, app, role, administrative) =>
+        await ctx.following?.working({
+          space,
+          app,
+          who: {
+            ...asCaller(ctx, role),
+            ...administrative ? { administrative } : {},
+          },
+        }) ?? { lines: [], rows: [] },
       tracker: ctx.env.TRACKER,
       plans: () => plans(ctx.env),
       fee: () => platformFee(ctx.env),
@@ -508,6 +518,7 @@ let appWork = (
         (await import('./draft-files.ts')).draftHost(ctx.env, dir),
       renew: () => renew(ctx),
       entered: ctx.activityApp,
+      task: ctx.following,
       start: (store) => start(ctx.env, store),
       previewing: (space) => previewing(space),
       roles: (space, app) => appRoleRows(ctx.env, space, app),
