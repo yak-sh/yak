@@ -67,7 +67,7 @@ export let operatorConfig: Config = {
     '@yaks/task',
     '@yaks/goal',
     '@yaks/project',
-    { use: '@yaks/persona', facets: ['vocab'] },
+    '@yaks/persona',
     // Of its tools a turn holds the general ones, and `session_send` lent whom
     // it may reach (@yaks/operator/operator-own).
     '@yaks/session',

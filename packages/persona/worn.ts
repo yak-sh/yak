@@ -47,9 +47,9 @@
 // several as one, the way a sub-project's agents hear every common persona
 // above them, and {@link beside} leaves out what another file already says.
 
-import { and, eq, type Input, list, present } from '@yaks/query'
+import { and, eq, every, type Input, list, present } from '@yaks/query'
 import { after, each, groupBy, isPromise } from '@yaks/fp'
-import type { Bundle, Eid, Storage } from '@yaks/graph'
+import type { Bundle, Eid, Graph } from '@yaks/graph'
 import { EDGE, linkable } from '@yaks/edge'
 import { DOC } from '@yaks/doc'
 import type { Vocab } from '@yaks/vocab'
@@ -78,10 +78,11 @@ export let GOAL = 'goal'
 // the `seen` set already stops.
 let DEPTH = 8
 
-/** What composing a persona reads of a storage: queries, and entities by
- * eid. A page hands it a storage over what it holds (@yaks/inspect's
+/** What composing a persona reads: queries, and entities by eid. A graph
+ * answers only what its reader may see, and a storage everything it holds. A
+ * page hands it a reader over what the page holds (@yaks/inspect's
  * `useReading`), so the page composes with this very code. */
-export type Reads = Pick<Storage, 'read' | 'get'>
+export type Reads = Pick<Graph, 'read' | 'get'>
 
 let value = (eids: Eid[]): Input => eids.length == 1 ? eids[0] : list(...eids)
 
@@ -167,7 +168,7 @@ let goalsOf = (
   // project asks the same question.
   let common = links(storage, [home], tag)
   let filed = vocab.comp('filed')
-    ? storage.read(and(present('project'), present('filed')))
+    ? storage.read(and(present('project'), present('filed'), every()))
     : []
   return after(both(common, filed), ([held, subs]) => {
     if (held.includes(eidOf(persona))) return []
@@ -176,7 +177,7 @@ let goalsOf = (
       if (b.archived && eidOf(b) != home) runs.delete(eidOf(b))
     }
     return after(
-      storage.read(and(present(GOAL))),
+      storage.read(and(present(GOAL), every())),
       (goals) =>
         goals.filter((b) => {
           let scope = str(b, GOAL, 'scope')

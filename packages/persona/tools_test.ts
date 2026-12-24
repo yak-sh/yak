@@ -3,7 +3,7 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
-import { fleet, link, memory, voiced, world } from './testing.ts'
+import { fleet, link, memory, says, voiced, world } from './testing.ts'
 import { personaFiles } from './files.ts'
 import { owed } from './owed.ts'
 import { runs } from './tools.ts'
@@ -36,6 +36,22 @@ test('a persona nobody named, and one that is not a persona, are refused', async
   let g = peopled()
   await assertRejects(() => asked(g, {}), Error, 'Give a persona.')
   await assertRejects(() => asked(g, { persona: 'm1' }), Error, 'no persona')
+})
+
+test('a persona read through a graph carries only its open goals', async () => {
+  let g = world()
+  g.apply([
+    { ...voiced('n1', 'Shep', 'the voice'), persona: { home: 'p1' } },
+    { entity: { eid: 'p1' }, project: {} },
+    { entity: { eid: 's1' }, project: {}, filed: { project: 'p1' } },
+    says('g1', 'open', 'why', { goal: { scope: 's1', measure: 'p95' } }),
+    says('g2', 'shelved', 'why', { goal: { scope: 'p1' }, archived: {} }),
+    says('g3', 'suggested', 'why', { goal: { scope: 'p1' }, proposed: {} }),
+  ])
+  let [said] = await asked(g, { persona: 'n1' })
+  let body = String((said.content as Comp).body)
+  assert(body.includes('open — measure: p95'), body)
+  assert(!body.includes('shelved') && !body.includes('suggested'), body)
 })
 
 let marked = fleet('/r')

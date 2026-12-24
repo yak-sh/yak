@@ -56,6 +56,9 @@ let HOST = ['@yaks/mail', '@yaks/phone']
 
 let apart = new Set([...CONNECTOR, ...ADMIN, ...STORE, ...HOST])
 
+// Tools of a package a turn otherwise holds that work the host's own disk.
+let DISK = new Set(['persona_sync'])
+
 // A turn is no command line: a tool that keeps its process is not offered.
 let served = offered('mcp')
 
@@ -99,7 +102,8 @@ export let own = (
     graph,
     tools: made.list().filter((t) =>
       served(t) &&
-      t.name != 'decision_answer' && !apart.has(from(t.name) ?? '') &&
+      t.name != 'decision_answer' && !DISK.has(t.name) &&
+      !apart.has(from(t.name) ?? '') &&
       (from(t.name) != SESSIONS || sessions.has(t.name))
     ).map((t) =>
       t.name == 'memory_save' ? memoryAudience(t, reader.person) : t

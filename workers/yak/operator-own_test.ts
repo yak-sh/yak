@@ -251,3 +251,46 @@ test('a turn holds none of the tools the store keeps for itself or a command lin
   ok(all.includes('serve') && all.includes('effect_retry'))
   ok(all.includes('mail_send') && all.includes('text_send'))
 })
+
+test("a persona is read with none of another person's documents", async () => {
+  let [persona, shared] = [mint(), mint()]
+  let carries = (to: string) => ({
+    entity: { eid: mint() },
+    contains: {},
+    edge: { from: persona, to },
+  })
+  await store.g.apply([
+    {
+      entity: { eid: persona },
+      persona: {},
+      doc: { title: 'Choir clerk', body: 'Keep the hymn list.' },
+    },
+    {
+      entity: { eid: shared },
+      memory: {},
+      doc: { title: 'Rehearsal', body: 'Rehearsal is on Thursday' },
+    },
+    carries(shared),
+    carries(memory),
+  ], { trusted: true })
+  let as = async (person: string) => {
+    let ctx = await operatorContext(env, { person }, space, () => dir)
+    let tools = await operatorRoster(ctx, store, { space: eid })
+    ok(!tools.some((t) => t.name == 'persona_sync'), 'it writes no checkout')
+    let args = { persona }
+    let call = {
+      entity: { eid: mint() },
+      call: { to: toolEid('persona_read'), args },
+    }
+    return Promise.resolve(
+      tools.find((t) => t.name == 'persona_read')!.run(args, {
+        session: conversation,
+        call,
+        entries: () => Promise.resolve([]),
+      }),
+    ).then(wordsOf, String)
+  }
+  let [a, b] = [await as(ada), await as(bea)]
+  ok(a.includes('Rehearsal is on Thursday') && a.includes(secret), a)
+  ok(b.includes('Rehearsal is on Thursday') && !b.includes(secret), b)
+})

@@ -71,9 +71,9 @@ export let runs = (host?: { config?: { db?: string } }): Runs => {
     persona_read: async (call, graph): Promise<Bundle[]> => {
       let said = String(argsOf(call).persona ?? '').trim()
       if (!said) throw new Arguments('Give a persona.')
-      let worn = await wear(graph.storage, graph.vocab)(
-        said,
-      )
+      // Read through the graph, never its storage: a graph narrowed to one
+      // reader answers only what they may see.
+      let worn = await wear(graph, graph.vocab)(said)
       // An entity that is not a persona is refused rather than rendered as an
       // empty document: a caller that named a task would otherwise read the
       // task's own body as instructions.

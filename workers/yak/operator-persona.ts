@@ -377,8 +377,10 @@ export let spaced = async (
   // Earlier Operators wore the space itself as their persona. Move that
   // persona's editable text and holdings together, with its sessions, before
   // discovery gives the space any topic holdings. Repeating this moves none.
-  let links = moving ? await g.read(`.contains .edge.from=${space.eid}`) : []
-  let sessions = moving ? await g.read(`.session.persona=${space.eid}`) : []
+  let links = moving
+    ? await g.read(line`.contains .edge.from=${space.eid}`)
+    : []
+  let sessions = moving ? await g.read(line`.session.persona=${space.eid}`) : []
   let wanted = [
     {
       entity: { eid },
