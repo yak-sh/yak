@@ -53,7 +53,6 @@ import {
   answer,
   answering,
   answers,
-  asks,
   type ChildLimits,
   children,
   CONTENT,
@@ -68,7 +67,7 @@ import {
   type Runner,
   running,
   type Served,
-  sessionName,
+  sessionTitle,
   sessionViews,
   type Step,
   taskEntry,
@@ -1101,22 +1100,4 @@ export let agent = <H extends Host>(opts: Opts<H>): Agent<H> => {
       })(),
   }
   return a
-}
-
-/** What a session is called in a listing (@yaks/session `sessionName`). A
- * child's opening words are its assignment, not the context its fork copied. */
-export let sessionTitle = async (
-  g: Graph,
-  session: Bundle,
-): Promise<string> => {
-  let q = asks(session.entity.eid)
-  let [assignment] = session.spawned
-    ? await g.get([session.entity.eid + ':input'])
-    : []
-  let [claim, work, first] = await Promise.all([
-    g.read(q.claim),
-    g.vocab.comp('worked') ? g.read(q.work) : [],
-    assignment?.content ? [assignment] : g.read(q.first),
-  ])
-  return sessionName(session, { claim, work, first })
 }

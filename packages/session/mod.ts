@@ -94,7 +94,15 @@ export {
   writers,
 } from './watch.ts'
 export { handed } from './help.ts'
-export { type Opening, start, type Starting, starting } from './start.ts'
+export {
+  type Admitted,
+  hear as hearComment,
+  type Opening,
+  start,
+  type Starting,
+  starting,
+} from './start.ts'
+export { type Handling, handling } from './handling.ts'
 export { type Beside, RECALL, recall, type Recalling } from './recall.ts'
 export {
   inputOf,
@@ -108,8 +116,14 @@ export { admitNext } from './admission.ts'
 export { kindOf, seqOf } from './state.ts'
 export * from './providers.ts'
 export * from './lines.ts'
-export { asks, type Read, sessionName } from './name.ts'
-export { type Titler, titling } from './title.ts'
+export { asks, type Read, sessionName, sessionTitle } from './name.ts'
+export {
+  onAccount,
+  type Titler,
+  type Titles,
+  type Titling,
+  titling,
+} from './title.ts'
 export * from './readers.ts'
 
 export * from './children.ts'

@@ -9,7 +9,7 @@
 // (./lines.ts) or its inspector tile (./inspect.ts); naming a session never
 // loads its transcript.
 
-import type { Bundle } from '@yaks/graph'
+import type { Bundle, Graph } from '@yaks/graph'
 import { type Built, line } from '@yaks/query'
 import { SESSION } from './comp.ts'
 
@@ -81,3 +81,21 @@ export let sessionName = (e: Bundle, read: Read): string =>
     LONG,
   ) ||
   ((e[SESSION] as Comp | undefined)?.operator ? 'Personal conversation' : '')
+
+/** What a session is called in a listing ({@link sessionName}). A
+ * child's opening words are its assignment, not the context its fork copied. */
+export let sessionTitle = async (
+  g: Pick<Graph, 'vocab' | 'read' | 'get'>,
+  session: Bundle,
+): Promise<string> => {
+  let q = asks(session.entity.eid)
+  let [assignment] = session.spawned
+    ? await g.get([session.entity.eid + ':input'])
+    : []
+  let [claim, work, first] = await Promise.all([
+    g.read(q.claim),
+    g.vocab.comp('worked') ? g.read(q.work) : [],
+    assignment?.content ? [assignment] : g.read(q.first),
+  ])
+  return sessionName(session, { claim, work, first })
+}

@@ -16,7 +16,7 @@ import { toolsDoc } from '@yaks/tools/vocab'
 import { loadVocab } from '@yaks/vocab'
 import { sessionDoc } from './comp.ts'
 import { sessions } from './plugin.ts'
-import { titling } from './title.ts'
+import { onAccount, titling } from './title.ts'
 
 let vocab = loadVocab([
   kernelDoc,
@@ -39,19 +39,22 @@ test('a small model titles a session that works no task', async () => {
     },
   })
   let g = graph({ vocab, storage: ram(vocab), plugins: [sessions(), fx] })
-  fx.handle(titling(g, {
-    account: () => Promise.resolve({ using: { model: small }, home: '/h' }),
-    resolveModel: () =>
-      Promise.resolve({
-        name: 'small',
-        model: (req) => {
-          asked.push((req.items[0] as { text: string }).text)
-          return Promise.resolve({
-            items: [{ kind: 'assistant', text: 'Title: "Fix the tray".' }],
-          } as never)
-        },
-      }),
-  }))
+  fx.handle(titling(
+    g,
+    onAccount(g, {
+      account: () => Promise.resolve({ using: { model: small }, home: '/h' }),
+      resolveModel: () =>
+        Promise.resolve({
+          name: 'small',
+          model: (req) => {
+            asked.push((req.items[0] as { text: string }).text)
+            return Promise.resolve({
+              items: [{ kind: 'assistant', text: 'Title: "Fix the tray".' }],
+            } as never)
+          },
+        }),
+    }),
+  ))
   let turn = (s: string) => [
     { entity: { eid: s }, session: { id: s } },
     {
@@ -94,19 +97,22 @@ test('a worker that leaves hands back a title its model never answers', async ()
   let oops: unknown[] = []
   let fx = effects(vocab, { report: (error) => void oops.push(error) })
   let g = graph({ vocab, storage: ram(vocab), plugins: [sessions(), fx] })
-  fx.handle(titling(g, {
-    account: () => Promise.resolve({ using: { model: small }, home: '/h' }),
-    resolveModel: () =>
-      Promise.resolve({
-        name: 'small',
-        // Deaf to its signal, as a call stuck before its request is.
-        model: (req) => {
-          signal = req.signal
-          asked.resolve()
-          return new Promise(() => {})
-        },
-      }),
-  }))
+  fx.handle(titling(
+    g,
+    onAccount(g, {
+      account: () => Promise.resolve({ using: { model: small }, home: '/h' }),
+      resolveModel: () =>
+        Promise.resolve({
+          name: 'small',
+          // Deaf to its signal, as a call stuck before its request is.
+          model: (req) => {
+            signal = req.signal
+            asked.resolve()
+            return new Promise(() => {})
+          },
+        }),
+    }),
+  ))
   await g.apply([
     { entity: { eid: small }, model: { name: 'small' } },
     { entity: { eid: 's' }, session: { id: 's' } },

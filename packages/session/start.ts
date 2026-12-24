@@ -14,7 +14,9 @@
 // what the commit saw, so it lands whole or not at all: a comment someone
 // heard meanwhile, or a task that was closed, blocked or taken, starts
 // nothing. From that batch on the task is held, so his next comment reaches
-// this session through the bus (./bus.ts) and owes no second start.
+// this session (`hear`) and owes no second start. The commit owes that too, as
+// `session_comment`, so a host that runs no bus (./bus.ts) delivers it; where
+// one runs, whichever comes first says it, once.
 //
 // At most `limit` sessions started this way are at work at once. A start past
 // that keeps its run and waits in the pool (@yaks/effects `Attempt.defer`),
@@ -32,7 +34,10 @@ import { effectsIn } from '@yaks/vocab'
 import { absent, and, eq, fields, present } from '@yaks/query'
 import { input } from './bus.ts'
 import { CLAIM, SESSION } from './comp.ts'
+import { taskSession } from './intake.ts'
 import { atWork, deliver, said } from './listen.ts'
+import { planWaits } from './plan-wait.ts'
+import { entryStatus } from './reach.ts'
 import type { Beside } from './recall.ts'
 import { underway } from './task-session.ts'
 
@@ -46,12 +51,35 @@ export type Opening = {
   persona?: Eid
   /** the model its first input asks: `using{provider, model}` */
   using: Comp
+  /** what the host keeps on the session beside these, such as whom it works
+   * for */
+  session?: Record<string, Comp | null>
+  /** what the host keeps on its first input */
+  entry?: Partial<Bundle>
+}
+
+/** How a comment is taken in by a session already there. */
+export type Admitted = {
+  /** what the host keeps on the input that says it */
+  entry?: Partial<Bundle>
+  /** rows written with it */
+  beside?: Bundle[]
 }
 
 /** How sessions are started on comments. */
 export type Starting = {
-  /** what this host opens a session on a task with */
-  opening: (task: Eid) => Opening | Promise<Opening>
+  /** what this host opens a session on a task with, for the comment that
+   * starts it; nothing where its writer may start none here */
+  opening: (
+    task: Eid,
+    comment: Bundle,
+  ) => Opening | undefined | Promise<Opening | undefined>
+  /** how a session already there takes the comment in; nothing where it may
+   * not. A host that gives none lets every session hear. */
+  admits?: (
+    session: Eid,
+    comment: Bundle,
+  ) => Admitted | undefined | Promise<Admitted | undefined>
   /** the most sessions started on comments at work at once (default 2) */
   limit?: number
   /** how long a start past the limit waits before it asks again, in
@@ -85,36 +113,14 @@ let over = async (g: Pick<Graph, 'read'>, session: Eid): Promise<boolean> =>
     SESSION,
   ).ended == true
 
-/** Start a session on the task `comment` is on, as its holder, with the
- * comment as its first input; one started for the task and still at work hears
- * it instead. Answers the session, or nothing where the
- * comment or its task has moved since the commit that owed the start. */
-export let start = async (
+// The comment as the line its session reads (./listen.ts `said`).
+let lineOf = async (
   g: Graph,
-  comment: Eid,
-  opening: Starting['opening'],
-  beside: Beside = (owed) => Promise.resolve(owed),
-): Promise<Eid | undefined> => {
-  let [item] = await g.get([comment])
+  item: Bundle,
+  beside: Beside,
+): Promise<string> => {
   let on = str(comp(item, 'comment').target)
-  let [task] = on ? await g.get([on]) : []
-  if (!item || !task) return
-  // A live holder hears the comment itself, through the bus. A lock is
-  // released before another session takes it (./lease.ts), and one a session
-  // that is over still holds goes with that session anyway.
-  let held = str(comp(task, CLAIM).session)
-  if (held) {
-    if (!await over(g, held)) return
-    let free = {
-      entity: { eid: on },
-      [CLAIM]: null,
-      $was: { [CLAIM]: { session: token(held) } },
-    }
-    if (!await guarded(g, [free], { trusted: true })) return
-  }
-  let session = derivedEid(`session start ${comment}`)
   let by = str(comp(item, 'created').by)
-  let id = human(g.vocab)(task)
   let names = new Map([on, by].filter(Boolean).map((eid) => [eid, eid]))
   for (let b of await g.get([...names.keys()])) {
     names.set(b.entity.eid, human(g.vocab)(b))
@@ -123,21 +129,115 @@ export let start = async (
     item,
     line: said(g.vocab, item, (eid) => names.get(eid) ?? eid, undefined, by),
   }])
+  return line
+}
+
+let asIs: Beside = (owed) => Promise.resolve(owed)
+
+// Give `session` the comment as its next input, with `rows` in the same
+// write. False where the host does not admit it, or the comment was said or
+// the rows' guards moved meanwhile.
+let tell = async (
+  g: Graph,
+  session: Eid,
+  item: Bundle,
+  { admits, beside = asIs }: Pick<Starting, 'admits' | 'beside'>,
+  rows: Bundle[] = [],
+): Promise<boolean> => {
+  let admitted = admits ? await admits(session, item) : {}
+  if (!admitted) return false
+  let line = await lineOf(g, item, beside)
+  return deliver(g, null, item, [
+    { ...input(session, item.entity.eid, line), ...admitted.entry },
+    { entity: { eid: session }, $was: { [SESSION]: { ended: null } } },
+    ...admitted.beside ?? [],
+    ...rows,
+  ])
+}
+
+/** Give a comment to the native session holding what it is on, as its next
+ * input. Answers whether it did: not where the comment was said already, or
+ * the holder is over, failed, stopped, waiting on its plan, or an outside
+ * process, which hears through its own listener. */
+export let hear = async (
+  g: Graph,
+  comment: Eid,
+  options: Pick<Starting, 'admits' | 'beside'> = {},
+): Promise<boolean> => {
+  let [item] = await g.get([comment])
+  let on = str(comp(item, 'comment').target)
+  let [target] = on ? await g.get([on], [CLAIM]) : []
+  let held = str(comp(target, CLAIM).session)
+  if (!item || item.notified || !held) return false
+  let [holder] = await g.get(
+    [held],
+    ['native', 'process'].filter((c) => g.vocab.comp(c)),
+  )
+  if (
+    !holder?.native || holder.process || await over(g, held) ||
+    ['failed', 'stopped'].includes(await entryStatus(g, held)) ||
+    (await planWaits(g, [held])).has(held)
+  ) return false
+  return tell(g, held, item, options, [{
+    entity: { eid: on },
+    $was: { [CLAIM]: { session: token(held) } },
+  }])
+}
+
+/** Start a session on the task `comment` is on, as its holder, with the
+ * comment as its first input; one started for the task and still at work hears
+ * it instead. Answers the session, or nothing where the
+ * comment or its task has moved since the commit that owed the start. */
+export let start = async (
+  g: Graph,
+  comment: Eid,
+  opening: Starting['opening'],
+  beside: Beside = asIs,
+  admits?: Starting['admits'],
+): Promise<Eid | undefined> => {
+  let [item] = await g.get([comment])
+  let on = str(comp(item, 'comment').target)
+  let [task] = on ? await g.get([on]) : []
+  if (!item || !task) return
+  // A live holder hears the comment itself. A lock is
+  // released before another session takes it (./lease.ts), and one a session
+  // that is over still holds goes with that session anyway.
+  let held = str(comp(task, CLAIM).session)
+  if (held) {
+    if (!await over(g, held)) {
+      await hear(g, comment, { admits, beside })
+      return
+    }
+    let free = {
+      entity: { eid: on },
+      [CLAIM]: null,
+      $was: { [CLAIM]: { session: token(held) } },
+    }
+    if (!await guarded(g, [free], { trusted: true })) return
+  }
+  let session = derivedEid(`session start ${comment}`)
+  let id = human(g.vocab)(task)
   // A session started for the task and still at work hears the comment, and
   // holds the task again: a second one would work beside it.
   let live = held ? undefined : await underway(g, on)
   if (live) {
-    let heard = await deliver(g, null, item, [
-      input(live, comment, line),
-      {
-        entity: { eid: on },
-        [CLAIM]: { session: live },
-        $was: { [CLAIM]: { session: token(null) } },
-      },
-    ])
+    let heard = await tell(g, live, item, { admits, beside }, [{
+      entity: { eid: on },
+      [CLAIM]: { session: live },
+      $was: { [CLAIM]: { session: token(null) } },
+    }])
     return heard ? live : undefined
   }
-  let { persona, using } = await opening(on)
+  // A conversation the task keeps (`contains`) carries on with the comment.
+  // It never claimed the task, so it doesn't now.
+  let kept = g.vocab.comp('contains') ? await taskSession(g, on) : undefined
+  if (kept && !await over(g, kept)) {
+    return await tell(g, kept, item, { admits, beside }) ? kept : undefined
+  }
+  let opened = await opening(on, item)
+  if (!opened) return
+  let { persona, using } = opened
+  let line = await lineOf(g, item, beside)
   let project = str(comp(task, 'filed').project)
   let unmarked = ['completed', 'cancelled'].filter((c) => g.vocab.comp(c))
   let landed = await deliver(g, null, item, [
@@ -151,6 +251,7 @@ export let start = async (
         ...persona ? { persona } : {},
       },
       native: {},
+      ...opened.session,
       ...project ? { filed: { project } } : {},
     },
     {
@@ -161,6 +262,7 @@ export let start = async (
           `and holds it now. Reply first with a comment on ${id}, so its ` +
           'writer sees it was picked up, then do what the comment asks.',
       ),
+      ...opened.entry,
       using,
     },
     {
@@ -187,8 +289,8 @@ let serially = () => {
 }
 
 /**
- * The `session_start` handler, for a host that can open a session: none where
- * the vocabulary declares no such effect.
+ * The `session_start` and `session_comment` handlers, for a host that can open
+ * a session: only the ones the vocabulary declares.
  *
  * ```ts
  * import { starting } from '@yaks/session'
@@ -197,16 +299,23 @@ let serially = () => {
  * ```
  */
 export let starting = (g: Graph, options: Starting): Handlers => {
-  if (!effectsIn(g.vocab.docs).some((e) => e.name == 'session_start')) {
-    return {}
-  }
+  let declared = new Set(effectsIn(g.vocab.docs).map((e) => e.name))
   let { limit = 2, wait = 10_000 } = options
   let serial = serially()
-  return {
+  let handlers: Handlers = {
+    session_comment: async (e) => {
+      await hear(g, e.entity.eid, options)
+    },
     session_start: (e, _tx, _write, attempt) =>
       serial(async () => {
         if ((await busy(g)).length < limit) {
-          await start(g, e.entity.eid, options.opening, options.beside)
+          await start(
+            g,
+            e.entity.eid,
+            options.opening,
+            options.beside,
+            options.admits,
+          )
         } else if (attempt?.defer) await attempt.defer(wait)
         else {
           throw new Error(
@@ -216,4 +325,7 @@ export let starting = (g: Graph, options: Starting): Handlers => {
         }
       }),
   }
+  return Object.fromEntries(
+    Object.entries(handlers).filter(([name]) => declared.has(name)),
+  )
 }

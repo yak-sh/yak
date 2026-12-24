@@ -1,7 +1,7 @@
 // A session that works no task is titled by a few words a small model writes
 // from its first exchange, kept as its `doc.title` (./name.ts reads it). The
-// code behind `session_title`: a host that registers it pays for one small
-// request a session.
+// code behind `session_title`: one small request a session, of the model the
+// host gives it (`Titles`), at the host's cost.
 
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
@@ -9,9 +9,21 @@ import type { Attempt, Handlers } from '@yaks/effects'
 import { unless } from '@yaks/fp'
 import { line } from '@yaks/query'
 import { asks } from './name.ts'
+import { type Model, ModelError } from '@yaks/model'
 import type { Deps } from './react.ts'
 
-/** What titling asks a model with: the runner's account and model lookup. */
+/** What a session's title is asked of: the model, what it calls itself, its
+ * row (who the title is by), and the account directory a local CLI signs in
+ * with; or `wait`, why none can be asked yet. */
+export type Titling =
+  | { model: Model; name: string; by: Eid; account?: string }
+  | { wait: string }
+
+/** The model a host titles a session with, or nothing where the session goes
+ * untitled. */
+export type Titles = (session: Eid) => Promise<Titling | undefined>
+
+/** The runner's account and model lookup. */
 export type Titler = Pick<Deps, 'account' | 'resolveModel'>
 
 let USING = { grade: 'small', effort: 'low' }
@@ -55,11 +67,30 @@ let named = async (g: Graph, session: Eid): Promise<boolean> => {
   return !!g.vocab.comp('worked') && (await g.read(q.work)).length > 0
 }
 
+/** Titles on the small model of whichever of the runner's accounts has room;
+ * none where the host keeps no accounts. */
+export let onAccount = (
+  g: Pick<Graph, 'get'>,
+  runner: Titler | Promise<Titler>,
+): Titles =>
+async () => {
+  let lent = await runner
+  let signed = await lent.account?.(USING, { continuing: false })
+  if (!signed || !lent.resolveModel) return
+  if (signed.spent || !signed.using?.model || !signed.home) {
+    return { wait: signed.spent ?? 'No account to title with.' }
+  }
+  let [row] = await g.get([String(signed.using.model)])
+  if (!row) return
+  let { model, name } = await lent.resolveModel(signed.using, row)
+  return model && { model, name, by: row.entity.eid, account: signed.home }
+}
+
 // The words a model gives `entry`'s session and the model they came from;
 // nothing where it needs none, or no account can be asked now.
 let ask = async (
   g: Graph,
-  runner: Titler | Promise<Titler>,
+  titles: Titles,
   eid: Eid,
   attempt?: Attempt,
 ): Promise<{ session: Eid; title: string; by: Eid } | undefined> => {
@@ -81,20 +112,17 @@ let ask = async (
   let reply = body(entry) ||
     (call ? `(tool call) ${JSON.stringify(call.args ?? {})}` : '')
 
-  let lent = await runner
-  let signed = await lent.account?.(USING, { continuing: false })
-  if (!signed || !lent.resolveModel) return
-  if (signed.spent || !signed.using?.model || !signed.home) {
-    await attempt?.defer?.(WAIT, signed.spent ?? 'No account to title with.')
+  let asked = await titles(session)
+  if (!asked) return
+  if ('wait' in asked) {
+    await attempt?.defer?.(WAIT, asked.wait)
     return
   }
-  let [row] = await g.get([String(signed.using.model)])
-  if (!row) return
-  let { model, name } = await lent.resolveModel(signed.using, row)
-  if (!model) return
+  let { model, name, by, account } = asked
   let answer = await model({
     model: name,
-    account: signed.home,
+    ...account ? { account } : {},
+    tokens: 1000,
     effort: USING.effort,
     instructions: INSTRUCTIONS,
     items: [{
@@ -112,33 +140,35 @@ let ask = async (
       .join('\n'),
   )
   if (!title || await named(g, session)) return
-  return { session, title, by: row.entity.eid }
+  return { session, title, by }
 }
 
 /**
- * The `session_title` handler over `runner`: at a session's first reply or
+ * The `session_title` handler over `titles`: at a session's first reply or
  * tool call, ask a small model to title it. Nothing is written until the
  * model has answered, so a worker leaving the pool gives up the wait and the
- * next worker asks again.
+ * next worker asks again. A request refused for want of budget or plan leaves
+ * the session untitled.
  *
  * ```ts
- * import { titling } from '@yaks/session'
+ * import { onAccount, titling } from '@yaks/session'
  *
- * // fx.handle(titling(graph, runner))
+ * // fx.handle(titling(graph, onAccount(graph, runner)))
  * ```
  */
 export let titling = (
   g: Graph,
-  runner: Titler | Promise<Titler>,
+  titles: Titles,
 ): Handlers => ({
   session_title: async (e, _tx, _write, attempt) => {
     let said
     try {
       said = await unless(
         attempt?.leaving,
-        ask(g, runner, e.entity.eid, attempt),
+        ask(g, titles, e.entity.eid, attempt),
       )
     } catch (error) {
+      if (error instanceof ModelError && error.code == 'limit') return
       if (!attempt?.defer || !attempt.leaving?.aborted) throw error
       return await attempt.defer(HANDED, 'Its worker left the pool.')
     }

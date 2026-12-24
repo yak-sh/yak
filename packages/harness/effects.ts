@@ -5,7 +5,8 @@
 // harness handles it because the machine is the harness's to lend. What the
 // box opened is let go after the host's admitted work drains.
 //
-// `session_start` is handled here too (@yaks/session `starting`): a session
+// The session handlers are bound as every host binds them (@yaks/session
+// `handling`); what is the harness's own is what it lends them. A session
 // started on a person's comment wears the persona of the task's lineage and
 // asks what the task's project says its work runs on (./default.ts
 // `usingFor`): the project's own `using{provider, model}`, and the harness's
@@ -21,7 +22,7 @@ import { recordedWorkspace } from '@yaks/machine/recorded'
 import { stopStarted } from '@yaks/machine/tools'
 import { SandboxReleased } from '@yaks/sandbox'
 
-import { recall, type Runner, running, starting, titling } from '@yaks/session'
+import { handling, onAccount, recall, type Runner } from '@yaks/session'
 import { usingFor } from '@yaks/session/default'
 import { briefed } from './briefed.ts'
 import { lend } from './agent.ts'
@@ -265,9 +266,8 @@ export let effects = (
     landing: options.isolation?.landing ?? LANDING,
   })
   let ran = lent.then(lend)
-  let sessions = running(
-    g,
-    ran.then((runner) => {
+  let sessions = handling(g, {
+    runner: ran.then((runner) => {
       return {
         ...runner,
         answers: async (using, session) => {
@@ -282,8 +282,17 @@ export let effects = (
         },
       }
     }),
-    scoped,
-  )
+    scope: scoped,
+    titles: onAccount(g, ran),
+    starts: {
+      beside: recall(host).beside,
+      limit: typeof options.starts == 'number' ? options.starts : undefined,
+      opening: async (work) => ({
+        persona: (await openingFor(g, {}, host.workspaces, { work })).persona,
+        using: await usingFor(g, work),
+      }),
+    },
+  })
   let contact = options.publicContact
   let receive = contact && publicContact(g, contact, async () => {
     let provider = (await lent).providers?.[contact.model.provider]
@@ -306,18 +315,9 @@ export let effects = (
   return {
     ...sessions,
     patch_land: landing,
-    ...titling(g, ran),
     ...briefed(g, {
       runner: () => host.runner,
       using: (work) => usingFor(g, work),
-    }),
-    ...starting(g, {
-      beside: recall(host).beside,
-      limit: typeof options.starts == 'number' ? options.starts : undefined,
-      opening: async (work) => ({
-        persona: (await openingFor(g, {}, host.workspaces, { work })).persona,
-        using: await usingFor(g, work),
-      }),
     }),
   }
 }

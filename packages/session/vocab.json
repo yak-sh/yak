@@ -2121,6 +2121,11 @@
       "match": ".comment !notified .created.by.person !created.via.session .comment.target.task !comment.target.completed !comment.target.cancelled !comment.target.blocked (!comment.target.claim | .comment.target.claim.session.session.ended=true)",
       "description": "start a session on a task for a person's comment on it: one not yet said to anyone, on a task that is open, not blocked, and unclaimed or claimed by a session that has ended. The session holds the task and takes the comment as its first input, in one write guarded by what this match saw, so his next comment reaches that session and owes no second start. An agent's comment owes none. At most two sessions started this way are at work at once; a start past that waits in the pool"
     },
+    "session_comment": {
+      "effect": true,
+      "match": ".comment !notified .created.by.person !created.via.session .comment.target.claim.session.native !comment.target.claim.session.process",
+      "description": "give a person's comment to the native session holding what it is on, as its next input, once: whichever of this and the session bus comes first marks it said. The host says how a session may take it in, so on a store several people share, one member's comment never runs with another's authority. An outside process hears through its own listener"
+    },
     "session_texted": {
       "effect": true,
       "created": [

@@ -1281,17 +1281,20 @@ let fx = effects(vocab, {
 let g = graph({ storage: ram(vocab), vocab, plugins: [sessions(), fx] })
 let small = identityEid('model', ['small'])
 // A host lends an account and a model; this model runs locally.
-fx.handle(titling(g, {
-  account: async () => ({ using: { model: small }, home: '/tmp/work' }),
-  resolveModel: async () => ({
-    name: 'small',
-    model: async (request) => ({
-      id: 'title-1',
-      model: request.model,
-      items: [{ kind: 'assistant', text: 'Fix the print tray' }],
+fx.handle(titling(
+  g,
+  onAccount(g, {
+    account: async () => ({ using: { model: small }, home: '/tmp/work' }),
+    resolveModel: async () => ({
+      name: 'small',
+      model: async (request) => ({
+        id: 'title-1',
+        model: request.model,
+        items: [{ kind: 'assistant', text: 'Fix the print tray' }],
+      }),
     }),
   }),
-}))
+))
 await g.apply([
   { entity: { eid: small }, model: { name: 'small' } },
   { entity: { eid: 'chat' }, session: {} },
