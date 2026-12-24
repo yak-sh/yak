@@ -276,8 +276,11 @@ process is found by receipt, so a run that had started resumes that process
 rather than starting a second one. A cut before the process started bought
 nothing and counts toward `CUTS`; a cut after it counts toward `ASKS`, as a
 model request that was sent does. A newer revision of the build stops the
-processes its older attempts left running. A job a newer attempt stopped ends
-`Halted` and reports nothing; a defect of its own still reports.
+processes its older attempts left running. A job ended by a signal, or with no
+exit code the workspace can learn, is `Halted`: once its build has moved on it
+reports nothing, whether a newer attempt stopped it or it crashed. Any other
+failure reports unless it is a refusal, such as a timeout or the job's own
+nonzero exit.
 
 A shell job whose host has no workspace free (`Busy`) keeps its call and asks
 again after a wait that doubles. The build fails with the host's words once the
