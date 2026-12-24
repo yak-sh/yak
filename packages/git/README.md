@@ -813,14 +813,16 @@ an upstream. If the base moved, it first rebases the branch onto it and prints
 the files that pulled in. When the rebase is clean and the branch changes none
 of those files, landing goes on in the same call. When both sides changed a
 file, it names the file and returns without merging, so the caller can rerun
-tests and land again; a conflict returns with the rebase left to resolve. The
-`--ff-only` merge is the compare-and-swap that serializes concurrent landers.
-Everything landing writes in the shared checkout happens while it holds that
-checkout's `land.lock` (in its Git directory) exclusively, since Git refuses a
-second writer of the index rather than waiting for it; `hold(gitdir, exclusive)`
-takes the lock, and a reader that needs the checkout whole, such as the CLI's
-runtime snapshot, holds it shared. No test suite is run here, and this operation
-knows of none.
+tests and land again. A `package.json`, `pnpm-workspace.yaml` or
+`pnpm-lock.yaml` both sides changed doesn't stop it: landing resolves the
+lockfile again and goes on. A conflict returns with the rebase left to resolve.
+The `--ff-only` merge is the compare-and-swap that serializes concurrent
+landers. Everything landing writes in the shared checkout happens while it holds
+that checkout's `land.lock` (in its Git directory) exclusively, since Git
+refuses a second writer of the index rather than waiting for it;
+`hold(gitdir, exclusive)` takes the lock, and a reader that needs the checkout
+whole, such as the CLI's runtime snapshot, holds it shared. No test suite is run
+here, and this operation knows of none.
 
 If publishing fails and the upstream has advanced, landing brings the base up to
 the fetched commit under the same lock. Unpublished base commits are rebased
@@ -841,11 +843,11 @@ Formatting passes global `exclude` and `fmt.exclude` patterns through Deno's
 configs. Its edits amend the branch's last commit with its message preserved.
 Deleted files, symlinks and submodules are skipped. A formatter error is printed
 and landing continues, keeping any files it formatted successfully. When the
-branch changes a `package.json` or `pnpm-workspace.yaml` in a checkout that
-tracks `pnpm-lock.yaml`, landing runs `pnpm install --lockfile-only` and amends
-the updated lockfile into the same commit, so the base never takes a manifest
-without its lockfile. A pnpm failure is printed and reported, and landing
-continues.
+branch changes a `package.json`, `pnpm-workspace.yaml` or the lockfile itself in
+a checkout that tracks `pnpm-lock.yaml`, landing runs
+`pnpm install --lockfile-only` and amends the updated lockfile into the same
+commit, so the base never takes a manifest without its lockfile. A pnpm failure
+is printed and reported, and landing continues.
 
 Before the fast-forward, `reverts` detects a rebase that restores earlier base
 content. It finds files changed by `base...HEAD` that no branch commit touched,

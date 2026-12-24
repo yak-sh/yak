@@ -265,6 +265,25 @@ test('a moved base that changed a file the branch changes rebases and returns, n
   assert(!f.calls.some((c) => ['merge', 'push'].includes(c.args[0])))
 })
 
+for (let shared of ['packages/a/package.json', 'pnpm-lock.yaml']) {
+  test(`a moved base that also changed ${shared} resolves the lockfile and lands in one call`, async () => {
+    let f = fixture({
+      ...apart,
+      'log --cherry-pick --right-only --format= --name-only --no-renames main...work':
+        { out: `${shared}\n` },
+      'diff --name-only --no-renames work...main': { out: `${shared}\n` },
+      'diff --raw -z --no-renames --diff-filter=ACDMT main...HEAD': {
+        out: `:100644 100644 old new M\0${shared}\0`,
+      },
+      'ls-files -- pnpm-lock.yaml': { out: 'pnpm-lock.yaml\n' },
+      'merge-base --is-ancestor main work': [{ code: 1 }, {}],
+    })
+    assertEquals(await f.invoke(), landed)
+    assert(f.commands().includes('rebase main'))
+    assertEquals(f.locks, ['/work'])
+  })
+}
+
 test('a conflicting rebase returns its conflict without merging', async () => {
   let f = fixture({
     ...apart,

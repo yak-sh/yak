@@ -24,7 +24,9 @@ export { formatting } from './format.ts'
 //     fast-forward: the base's own CI covers the combination.
 //   - Otherwise return without merging: a file both sides changed is named, for
 //     the caller to re-run its tests and land again, and a conflict leaves the
-//     rebase in progress with Git's output verbatim.
+//     rebase in progress with Git's output verbatim. A package.json or the
+//     lockfile both sides changed is no reason to return: landing resolves the
+//     lockfile again and goes on.
 //
 // A landing is also guarded: before the fast-forward, land refuses a branch
 // whose files carry content no commit on it wrote — the rebase artifact that
@@ -408,10 +410,19 @@ export let manifest = (path: string): boolean =>
 // How many times one landing rebases onto a base that keeps moving.
 let rounds = 5
 
+/// dependency('packages/a/package.json') -> true
+/// dependency('pnpm-lock.yaml') -> true
+/// dependency('packages/a/mod.ts') -> false
+/** Whether a path is a manifest or the lockfile resolved from the manifests. A
+ * branch that changes one lands with the lockfile resolved again, so a clean
+ * rebase of both sides' edits to it needs no second look. */
+export let dependency = (path: string): boolean =>
+  manifest(path) || path == lockfile
+
 /** Land the branch you are standing on: fast-forward it into the base, first
  * rebasing onto a base that moved. A rebase that conflicts, or that pulls in a
- * file the branch also changes, returns instead, for the caller to resolve or
- * test and land again. */
+ * file the branch also changes (a {@link dependency} aside), returns instead,
+ * for the caller to resolve or test and land again. */
 export let land = async (ops: LandOps = {}): Promise<Outcome> => {
   let command = ops.run ?? run
   let write = ops.write ?? defaultWrite
@@ -574,11 +585,12 @@ export let land = async (ops: LandOps = {}): Promise<Outcome> => {
       // changes and land; formatting is an edit, never a new gate.
       if (formatted.code) write(message('land: format', formatted), true)
     }
-    // A manifest the branch changed lands with the lockfile resolved from it,
-    // so a frozen install of the base never meets a stale lockfile. Only a
-    // checkout that tracks one is asked.
+    // A manifest or lockfile the branch changed lands with the lockfile
+    // resolved from the manifests as they stand after any rebase, so a frozen
+    // install of the base never meets a stale lockfile. Only a checkout that
+    // tracks one is asked.
     if (
-      named(changed).some(manifest) &&
+      named(changed).some(dependency) &&
       (await read(['ls-files', '--', lockfile])).trim()
     ) {
       let locked = await timed('lock', () => (ops.lock ?? lock)(tree))
@@ -684,8 +696,9 @@ export let land = async (ops: LandOps = {}): Promise<Outcome> => {
     }
   }
 
-  // Rebase onto a base that moved, and answer which files both sides changed;
-  // nothing when it conflicts. The guard runs on the landing that follows.
+  // Rebase onto a base that moved, and answer which files both sides changed,
+  // but for the dependency files the landing resolves again; nothing when it
+  // conflicts. The guard runs on the landing that follows.
   let pull = async (): Promise<string[] | undefined> => {
     // The branch's own commits, without copies of ones the base holds: a replay
     // of unpublished base commits leaves the old copies on the branch.
@@ -706,7 +719,7 @@ export let land = async (ops: LandOps = {}): Promise<Outcome> => {
     await git(tree, ['diff', '--stat', `${branch}...${base}`])
     if ((await git(tree, ['rebase', base])).code) return
     let mine = new Set(lines(ours))
-    return lines(theirs).filter((file) => mine.has(file))
+    return lines(theirs).filter((file) => mine.has(file) && !dependency(file))
   }
 
   for (let round = 0; round < rounds; round++) {
@@ -738,7 +751,7 @@ export let land = async (ops: LandOps = {}): Promise<Outcome> => {
       return { diverged: true, conflict: false }
     }
     write(
-      'land: rebased cleanly, and no file above is one this branch changes.',
+      'land: rebased cleanly, and no file above is one to test again; landing.',
     )
   }
   write(`land: ${base} moved during all ${rounds} tries — land again.`)
