@@ -43,7 +43,7 @@ export let steeredBy = (entries: Bundle[], channel: string, call: Bundle) =>
       relayed: RELAYED.has(channel),
       person: askedFor(entries, call),
     },
-    { entries },
+    entries,
   )
 
 // The setting turn's lines through `seq`, oldest first: back to its words

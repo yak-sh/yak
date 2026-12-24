@@ -34,7 +34,7 @@ let forkFor = async (session: string, ask?: string) => {
     await fork.run({ title: 'Do it', ...ask ? { ask } : {} }, {
       session,
       call: entries[3],
-      entries,
+      entries: () => Promise.resolve(entries),
     }),
   )
   let child = started.match(/Fork (\S+) started/)![1]

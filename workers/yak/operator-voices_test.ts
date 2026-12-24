@@ -65,7 +65,11 @@ await store.g.apply([
 let tools = Object.fromEntries(
   voiceTools(env, { person, dir }, space, store).map((t) => [t.name, t]),
 )
-let ctx = { session, call: { entity: { eid: call } }, entries: [] }
+let ctx = {
+  session,
+  call: { entity: { eid: call } },
+  entries: () => Promise.resolve([]),
+}
 // The person's own ElevenLabs connection, its key `key`.
 let connected = async (key: string) => {
   let c = ctxOf(env, { person, role: 'owner' })

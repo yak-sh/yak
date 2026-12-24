@@ -75,7 +75,11 @@ await store.g.apply([
   { entity: { eid: call }, entry: { session } },
 ], { trusted: true })
 let tool = imageNew(env, space, store)
-let ctx = { session, call: { entity: { eid: call } }, entries: [] }
+let ctx = {
+  session,
+  call: { entity: { eid: call } },
+  entries: () => Promise.resolve([]),
+}
 let made = await tool.run({
   prompt: 'A yak in gouache',
   size: '1024x1024',

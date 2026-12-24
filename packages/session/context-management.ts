@@ -47,6 +47,10 @@ export let contextCall = async (
     String((b.call as Comp | undefined)?.id ?? '') == id
   )
   if (!call) throw new ToolError('call', `${id} is no call of this session`)
-  let said = await tool.run(args, { session, call, entries })
+  let said = await tool.run(args, {
+    session,
+    call,
+    entries: () => Promise.resolve(entries),
+  })
   return typeof said == 'string' ? said : said.text
 }

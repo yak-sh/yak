@@ -43,7 +43,11 @@ let setup = async () => {
       doc: { title: 'Title', body: 'Body' },
     },
   ])
-  let ctx = { session: 'p', call: { entity: { eid: 'call' } }, entries: [] }
+  let ctx = {
+    session: 'p',
+    call: { entity: { eid: 'call' } },
+    entries: () => Promise.resolve([]),
+  }
   let tools = sessionTools(h.g)
   return {
     h,
@@ -688,7 +692,8 @@ test('task fork claims original task and snapshots original title/body exactly o
   let { h, ctx } = await setup()
   try {
     let fork = sessionTools(h.g).find((t) => t.name == 'fork')!
-    ctx = { ...ctx, entries: await transcript(h.g, 'p') } as typeof ctx
+    let before = await transcript(h.g, 'p')
+    ctx = { ...ctx, entries: () => Promise.resolve(before) } as typeof ctx
     let child = await fork.run({ task: 'work' }, ctx)
     let entries = await transcript(h.g, String(child))
     assertEquals(entries.filter((b) => textOf(b) == 'Title\n\nBody').length, 1)

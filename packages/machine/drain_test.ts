@@ -29,7 +29,6 @@ let fixture = (name: string) => {
   let ctx = {
     session: 'session',
     call: { entity: { eid: 'call' } },
-    entries: [],
     signal: stop.signal,
   }
   return {

@@ -79,7 +79,7 @@ let send = (
       {
         session: from,
         call: { entity: { eid: crypto.randomUUID() } },
-        entries: [],
+        entries: () => Promise.resolve([]),
       },
     ),
   )
@@ -152,12 +152,14 @@ test("a stranger wakes no thread but the room's it was addressed in, and nobody 
 })
 
 test('a wake-up set in a helper wakes the conversation it works for', async () => {
-  let set = wakeTools(store, () => false).find((t) => t.name == 'wake_set')!
+  let set = wakeTools(store, () => Promise.resolve(false)).find((t) =>
+    t.name == 'wake_set'
+  )!
   let told = JSON.parse(String(
     await set.run({ say: 'Look again.', at: '1h' }, {
       session: helper,
       call: { entity: { eid: crypto.randomUUID() } },
-      entries: [],
+      entries: () => Promise.resolve([]),
     }),
   ))
   let [row] = await store.g.read(line`.wake.note=${'Look again.'}&*`)

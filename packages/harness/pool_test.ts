@@ -78,7 +78,7 @@ test('shared FIFO pool admits IDs before preparation and never over-admits acros
       spawn.run({ prompt: String(i), model: 'fake' }, {
         session: i % 2 ? 'q' : 'p',
         call: { entity: { eid: 'call' + i } },
-        entries: [],
+        entries: () => Promise.resolve([]),
       })
     ),
   )
@@ -123,7 +123,11 @@ test('queued intent survives a restart, and closing does not drain the durable q
       await bound.tools.find((t) => t.name == 'spawn')!.run({
         prompt: 'work',
         model: 'fake',
-      }, { session: 'p', call: { entity: { eid: 'call' } }, entries: [] }),
+      }, {
+        session: 'p',
+        call: { entity: { eid: 'call' } },
+        entries: () => Promise.resolve([]),
+      }),
     )
     await a.close()
     h = await harness(path)
@@ -226,7 +230,7 @@ test('queued cancellation skips expensive prep; prep failure has one terminal re
       await spawn.run({ prompt: id, model: 'fake' }, {
         session: 'p',
         call: { entity: { eid: id } },
-        entries: [],
+        entries: () => Promise.resolve([]),
       })
     }
     await h.g.apply([{
@@ -291,7 +295,11 @@ test('queued submissions and fork anchors survive file reopen without duplicate 
       await bound.tools.find((t) => t.name == 'fork')!.run({
         prompt: 'child',
         model: 'fake',
-      }, { session: 'p', call: { entity: { eid: 'call' } }, entries }),
+      }, {
+        session: 'p',
+        call: { entity: { eid: 'call' } },
+        entries: () => Promise.resolve(entries),
+      }),
     )
     await a.close()
     h = await harness(path)
@@ -319,7 +327,7 @@ test('queued submissions and fork anchors survive file reopen without duplicate 
         }, {
           session: 'p',
           call: { entity: { eid: 'call' } },
-          entries,
+          entries: () => Promise.resolve(entries),
         }),
       ),
       id,

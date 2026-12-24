@@ -409,13 +409,15 @@ await heardIn(
   "tell me when the explainer's owner changes",
   '2026-11-21T18:03:00Z',
 )
-let wake = wakeTools(rooms, () => false).find((t) => t.name == 'wake_set')!
+let wake = wakeTools(rooms, () => Promise.resolve(false)).find((t) =>
+  t.name == 'wake_set'
+)!
 await wake.run(
   { say: "Tell Matt when the explainer's owner changes.", at: '1h' },
   {
     session: matts,
     call: { entity: { eid: crypto.randomUUID() } },
-    entries: [],
+    entries: () => Promise.resolve([]),
   },
 )
 await answered(

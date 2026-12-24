@@ -183,7 +183,7 @@ test('late nonstream ask does not override an explicitly selected model', async 
     await h.g.apply([call])
     const child = await fork.run({ prompt: 'fork assignment' }, {
       session: s,
-      entries,
+      entries: () => Promise.resolve(entries),
       call,
     })
     await a.idle(String(child))

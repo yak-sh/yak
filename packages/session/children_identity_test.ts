@@ -11,7 +11,7 @@ await g.apply([{
 }])
 let spawn = sessionTools(g).find((tool) => tool.name == 'spawn')!
 let call = { entity: { eid: 'delegate-call' } }
-let context = { session: 'parent', call, entries: [] }
+let context = { session: 'parent', call, entries: () => Promise.resolve([]) }
 let child = await spawn.run(
   { prompt: 'hello', instructions: 'stay focused' },
   context,

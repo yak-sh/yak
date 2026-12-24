@@ -998,7 +998,11 @@ test('a privileged act asks for the tap only when someone else asked for it', as
       (act) => Promise.resolve(`asked: ${act.say}`),
       { known, role, ...o },
     ).map((t) => (args: Record<string, unknown>) =>
-      t.run(args, { session, call: line(9, {}), entries })
+      t.run(args, {
+        session,
+        call: line(9, {}),
+        entries: () => Promise.resolve(entries),
+      })
     )
   let add = { email: 'eve@x.com' }
   let mail = { to: 'eve@x.com', text: 'hi' }
@@ -1105,7 +1109,7 @@ test('a connection the owner gives an app runs unasked, and its answer notes who
     await attach.run({ app: 'bible', connection: 'esv' }, {
       session,
       call: entries[0],
-      entries,
+      entries: () => Promise.resolve(entries),
     }),
     'ran\n\nNote: People invited to this app alone can now call out through the connection esv from bible.',
   )
@@ -1134,7 +1138,11 @@ test("an act widening an app names the space's connections it uses: asked, in it
     entry: { session, seq: 1 },
     content: { body: 'Invite her to Notes' },
   }]
-  let own = { session, call: entries[0], entries }
+  let own = {
+    session,
+    call: entries[0],
+    entries: () => Promise.resolve(entries),
+  }
   let invite = { app: 'notes', email: 'new@x.com' }
   let join = { app: 'notes', join: { domain: 'x.com', role: 'viewer' } }
   let note = (app: string, both: string) =>
@@ -1213,7 +1221,9 @@ test('a call that spends runs on the account holder’s own words, and waits for
       [ads(by)],
       (act) => (asked.push(act), Promise.resolve('asked')),
       { known, person, role: 'owner' },
-    )[0].run({ campaign_id: 'c1' }, { entries } as unknown as ToolContext)
+    )[0].run({ campaign_id: 'c1' }, {
+      entries: () => Promise.resolve(entries),
+    } as unknown as ToolContext)
   equal(await run(person, said({})), 'started')
   equal(spent, [person])
   let agent = said({ entry: { session, seq: 1, from: 'an outside agent' } })

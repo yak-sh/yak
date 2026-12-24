@@ -396,6 +396,13 @@ let step = async (
   }
 }
 
+// Whether a task the transcript holds was cancelled.
+let dropped = async (g: Graph, session: Eid): Promise<boolean> =>
+  holds(g) &&
+  (await g.read(
+      line`.task&.claim.session=${session}&.cancelled&.fields=entity.eid`,
+    )).length > 0
+
 // A cancelled task withdraws the work its transcript was doing: it stops the
 // transcript, unless the status it was read in is stopped already. Answers
 // whether it did.
@@ -404,9 +411,7 @@ let cancelled = async (
   session: Eid,
   status: TranscriptStatus,
 ): Promise<boolean> => {
-  if (status == 'stopped' || !holds(g)) return false
-  let held = await g.read(line`.task&.claim.session=${session}&.cancelled`)
-  if (!held.length) return false
+  if (status == 'stopped' || !await dropped(g, session)) return false
   await g.apply([{
     entity: { eid: derivedEid(`${session}:cancelled`) },
     entry: { session },
@@ -431,13 +436,16 @@ let readied = async (
   session: Eid,
   deps: Deps,
 ): Promise<{ read: Reading; status: TranscriptStatus }> => {
-  let read = await reading(g, session, deps)
-  if (
-    await cancelled(g, session, statusOf(read.entries, { ended: read.ended }))
-  ) {
+  let said = (read: Reading) =>
+    read.status ?? statusOf(read.entries, { ended: read.ended })
+  let [read, drop] = await Promise.all([
+    reading(g, session, deps),
+    dropped(g, session),
+  ])
+  if (drop && await cancelled(g, session, said(read))) {
     read = await reading(g, session, deps)
   }
-  return { read, status: statusOf(read.entries, { ended: read.ended }) }
+  return { read, status: said(read) }
 }
 
 // A step that said a reply while newer words wait: its turn carries on, and

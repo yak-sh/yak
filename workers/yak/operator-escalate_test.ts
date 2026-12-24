@@ -380,7 +380,7 @@ test('a conversation raises only on a reply of its own, and answers only what wa
   let as = (session: string) => ({
     session,
     call: { entity: { eid: crypto.randomUUID() } },
-    entries: [],
+    entries: () => Promise.resolve([]),
   })
   // The person's conversation never wrote the reply.
   await assertRejects(
@@ -409,7 +409,7 @@ test("a stranger's conversation raises what needs the space's people with everyo
   let as = (session: string) => ({
     session,
     call: { entity: { eid: crypto.randomUUID() } },
-    entries: [],
+    entries: () => Promise.resolve([]),
   })
   let { escalation } = JSON.parse(
     String(
@@ -494,7 +494,7 @@ test('a stranger who says they are a member raises it with that member alone, ou
         {
           session: theirs,
           call: { entity: { eid: crypto.randomUUID() } },
-          entries: [],
+          entries: () => Promise.resolve([]),
         },
       ),
     ),
@@ -526,7 +526,7 @@ test('a stranger who says they are a member raises it with that member alone, ou
   ).run({ escalation: copies[0].entity.eid, say: 'That was not Ana.' }, {
     session: rootOf(eid, ana),
     call: { entity: { eid: crypto.randomUUID() } },
-    entries: [],
+    entries: () => Promise.resolve([]),
   })
 })
 
@@ -538,7 +538,7 @@ test('a conversation has one escalation open at a time, and a repeat folds into 
       await escalate(store, raising(), space).run({ say }, {
         session: theirs,
         call: { entity: { eid: crypto.randomUUID() } },
-        entries: [],
+        entries: () => Promise.resolve([]),
       }),
     )
     return JSON.parse(said.slice(0, said.indexOf('}') + 1))
@@ -602,7 +602,7 @@ let guestEscalation = async () => {
       await escalate(store, raising(), space).run({ say }, {
         session,
         call: { entity: { eid: crypto.randomUUID() } },
-        entries: [],
+        entries: () => Promise.resolve([]),
       }),
     )
     return { ...JSON.parse(result.slice(0, result.indexOf('}') + 1)), result }
@@ -725,7 +725,7 @@ test("an odd request is looked into by one helper with a guest's tools, whose re
     ).run({ say }, {
       session: theirs,
       call: { entity: { eid: crypto.randomUUID() } },
-      entries: [],
+      entries: () => Promise.resolve([]),
     })
   let { investigating } = JSON.parse(String(
     await report('Dr Alvarez asks for Jeff’s card number to hold the slot.'),
@@ -790,7 +790,7 @@ test("an odd request in a sole decider's own conversation is reported there", as
     ).run({ say: 'A caller showing Jeff’s number asks for the app list.' }, {
       session: mine,
       call: { entity: { eid: crypto.randomUUID() } },
-      entries: [],
+      entries: () => Promise.resolve([]),
     })
   // A viewer may not decide it, so their own conversation is no place for it.
   await assertRejects(
@@ -839,7 +839,7 @@ test('the safety route sends Jeff one letter and keeps a later signed-in retract
       }, {
         session: theirs,
         call: { entity: { eid: crypto.randomUUID() } },
-        entries,
+        entries: () => Promise.resolve(entries),
       }),
     )).reported
   let before = letters.length
@@ -880,7 +880,7 @@ test('a guest who links their account to a member is served within their role, w
         await escalate(store, raising(), space).run({ say }, {
           session: theirs,
           call: { entity: { eid: crypto.randomUUID() } },
-          entries: [],
+          entries: () => Promise.resolve([]),
         }),
       ),
     ).escalation
@@ -997,7 +997,11 @@ test('a guest speaking from a chat account linked to nobody is sent, privately i
   ], { trusted: true })
   await escalate(store, raising('https://yaks.example'), space).run(
     { say: 'hittingkeys wants the illustrated guide made an app.' },
-    { session, call: { entity: { eid: crypto.randomUUID() } }, entries: [] },
+    {
+      session,
+      call: { entity: { eid: crypto.randomUUID() } },
+      entries: () => Promise.resolve([]),
+    },
   )
   let [sent] = await store.g.read(q`.chat_private.to=matt-1&*`)
   let body = String((sent.doc as { body: string }).body)
@@ -1018,7 +1022,7 @@ test("the platform's admin settles an escalation nobody took up with a note, clo
         {
           session: theirs,
           call: { entity: { eid: crypto.randomUUID() } },
-          entries: [],
+          entries: () => Promise.resolve([]),
         },
       ),
     ),
@@ -1164,7 +1168,7 @@ test("a reply by text, kept as its writer's item, is raised with the person the 
       {
         session,
         call: { entity: { eid: crypto.randomUUID() } },
-        entries: [],
+        entries: () => Promise.resolve([]),
       },
     ),
   ))

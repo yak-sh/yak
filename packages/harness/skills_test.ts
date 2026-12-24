@@ -50,7 +50,7 @@ let fixture = async () => {
       await tools[0].run({ skill }, {
         session: 'session',
         call,
-        entries: [call],
+        entries: () => Promise.resolve([call]),
       }),
     )
     return { call, result }

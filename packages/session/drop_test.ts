@@ -106,7 +106,7 @@ let dropping = async (ids: string[]) => {
   let said = await dropTool(g).run({ ids }, {
     session: 's',
     call: { entity: { eid: 'running' } },
-    entries,
+    entries: () => Promise.resolve(entries),
   })
   let marked = (await g.get(lines.map((b) => b.entity.eid), ['droppable']))
     .filter((b) => b.droppable).map((b) => b.entity.eid).sort()
@@ -146,7 +146,7 @@ test('dropping and leaving out a line are signed by the persona the session wear
   await dropTool(g).run({ ids: ['c1'] }, {
     session: 's',
     call: { entity: { eid: 'running' } },
-    entries: await transcript(g, 's'),
+    entries: () => transcript(g, 's'),
   })
   equal(await by(), { by: persona, via: 's' })
   await drop(g, 's', undefined)
@@ -173,7 +173,11 @@ test('words, replies, running calls, lines summarized and lines of another sessi
 test('naming nothing that drops is refused, and so is a line already dropped', async () => {
   let { g } = await dropping(['c1'])
   let entries = await transcript(g, 's')
-  let context = { session: 's', call: { entity: { eid: 'running' } }, entries }
+  let context = {
+    session: 's',
+    call: { entity: { eid: 'running' } },
+    entries: () => Promise.resolve(entries),
+  }
   await throws(
     () => dropTool(g).run({ ids: ['words', 'c3'] }, context),
     'nothing dropped',
@@ -310,7 +314,7 @@ let summarizing = async (args: Record<string, unknown>) => {
   let context = {
     session: 's',
     call: (await w.get(['sum']))[0],
-    entries: await transcript(w, 's'),
+    entries: () => transcript(w, 's'),
   }
   let said = String(await summarizeTool(w).run(args, context))
   let marked = (await w.get(lines.map((b) => b.entity.eid), ['summarized']))
@@ -387,7 +391,7 @@ test('expand reads back the lines a summary stands in for, in order', async () =
   equal(
     await expandTool().run({ id: 'c9' }, {
       ...context,
-      entries: await transcript(w, 's'),
+      entries: () => transcript(w, 's'),
     }),
     'Said to you: done\n\nYou said: It is fixed.',
   )

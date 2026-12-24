@@ -54,7 +54,11 @@ let tools = harnessTools(g, {
   workspaces,
 })
 let shell = tools.find((t) => t.name === 'shell')!
-let ctx = { session, call: { entity: { eid: mint() } }, entries: [] }
+let ctx = {
+  session,
+  call: { entity: { eid: mint() } },
+  entries: () => Promise.resolve([]),
+}
 let absent = await throws(
   () => shell.run({ command: 'pwd' }, ctx),
   'no default sandbox provider',

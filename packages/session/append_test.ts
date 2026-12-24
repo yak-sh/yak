@@ -155,7 +155,7 @@ test('notice tool admits passive context without callers supplying sequence', as
   let id = await tool.run({ session: 's', body: 'background', eid: 'note' }, {
     session: 's',
     call: { entity: { eid: 'tool-call' } },
-    entries: [],
+    entries: () => Promise.resolve([]),
   })
   assertEquals(id, 'note')
   let rows = await transcript(g, 's')
@@ -184,7 +184,7 @@ test('notice takes a session by its S- number or harness id', async () => {
   let context = {
     session: 'peer',
     call: { entity: { eid: 'tool-call' } },
-    entries: [],
+    entries: () => Promise.resolve([]),
   }
   await tool.run({ session: name, body: 'by number' }, context)
   await tool.run({ session: 'harness-run', body: 'by harness id' }, context)
@@ -223,7 +223,7 @@ for (let sender of ['parent', 'helper', 'peer', 'recipient']) {
     await tool.run({ session: 'recipient', body: 'I checked the result.' }, {
       session: sender,
       call: { entity: { eid: 'call' } },
-      entries: [],
+      entries: () => Promise.resolve([]),
     })
     await appendEntry(g, 'recipient', 'The platform restarted.', {
       notice: true,

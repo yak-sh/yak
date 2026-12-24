@@ -315,7 +315,7 @@ let send = async (call = crypto.randomUUID()) => {
   let context = {
     call: { entity: { eid: call } },
     session: crypto.randomUUID(),
-    entries: [],
+    entries: () => Promise.resolve([]),
   }
   let first = await tool.run(args, context)
   let seen = markOf(first)

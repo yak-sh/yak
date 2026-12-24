@@ -94,7 +94,8 @@ export let summarizeTool = (g: Graph): Tool => ({
   },
   run: async (args, context?: ToolContext) => {
     if (!context) throw new ToolError('caller', 'summarize requires a caller')
-    let { session, entries, call } = context
+    let { session, call } = context
+    let entries = await context.entries()
     let summary = String(args.summary ?? '').trim()
     if (!summary) throw new ToolError('summary', 'write the summary')
     let end = (id: unknown, field: string) => {
@@ -181,9 +182,10 @@ export let expandTool = (): Tool => ({
     required: ['id'],
   },
   readOnly: true,
-  run: (args, context?: ToolContext) => {
+  run: async (args, context?: ToolContext) => {
     if (!context) throw new ToolError('caller', 'expand requires a caller')
-    let { session, entries } = context
+    let { session } = context
+    let entries = await context.entries()
     let call = named(entries, session, String(args.id))
     if (!call?.call) {
       throw new ToolError('id', `${args.id} is not a call of this session`)

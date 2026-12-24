@@ -12,9 +12,10 @@
 // that edge it
 // adds only the entries those name (a call a result answers, the ask a line
 // came from, the newest `using` and `sending`, the prompts a checkpoint
-// retains), each by one query. A step running one call reads what its tool
-// reads of the turn (those prompts, `using` and `sending`) and stops where a
-// status does: it sends no window, so it never reads one. Nor does a model
+// retains), each by one query. A tool that asks for the turn its call came from
+// (./react.ts `ToolContext.entries`) is given those prompts, `using` and
+// `sending`, down to where a status stops: a call sends no window, so it never
+// reads one. Nor does a model
 // turn where none is owed: a transcript running its calls, settled, stopped
 // or failed is sent nothing, so its turn reads what a tool call's does, and
 // only a pending one reads on to its window. What it returns answers every

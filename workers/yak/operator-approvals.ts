@@ -259,10 +259,10 @@ let purpose = (why: unknown) => {
  * transcript to read is asked. */
 export let steering = (
   turn: Pick<Turn, 'texted' | 'relayed' | 'person'>,
-  context?: Pick<ToolContext, 'entries'>,
+  entries?: Bundle[],
 ) =>
-  !!turn.texted || !!turn.relayed || !context ||
-  steered(context.entries, turn.person)
+  !!turn.texted || !!turn.relayed || !entries ||
+  steered(entries, turn.person)
 
 /** Whether a line of the person's own words answers an approval as their tap
  * does (operator-relay.ts `decisionRelay`): words `steering` lets ask for its
@@ -469,12 +469,12 @@ export let agreed = (t: Tool & Spending): Tool =>
  * them: never a wake's, a helper's or an outside agent's, who may ask for an
  * act that spends but not agree to it. */
 export let asksItself = (
-  context: Pick<ToolContext, 'entries'> | undefined,
+  entries: Bundle[] | undefined,
   person?: string,
 ) =>
   !!person &&
   !!ownWords(
-    context?.entries.findLast((b) => kindOf(b) == 'input' && !b.notice),
+    entries?.findLast((b) => kindOf(b) == 'input' && !b.notice),
     person,
   )
 
@@ -850,8 +850,9 @@ export let confirming = (
     // here, or their tap. An agent speaking for them may only ask.
     let spend = spendOf(t, args)
     if (spend) {
-      return spend.by == turn.person && !steering(turn, context) &&
-          asksItself(context, turn.person)
+      let entries = await context?.entries()
+      return spend.by == turn.person && !steering(turn, entries) &&
+          asksItself(entries, turn.person)
         ? { run: () => spend.run(args, context) }
         : { act: spend.say, connections: [] }
     }
@@ -859,7 +860,7 @@ export let confirming = (
     let act = await ESCALATING[t.name]?.(args, turn, connections)
     if (beyond(t)) return { act: act ?? t.title ?? t.name, connections }
     if (!act) return { run: () => t.run(args, context) }
-    return steering(turn, context)
+    return steering(turn, await context?.entries())
       ? { act, connections }
       : { run: () => unasked(t, args, act, connections, context) }
   }
@@ -912,7 +913,8 @@ export let confirming = (
         // nothing to approve (Jeff, on minutes held for an approval: "No
         // \"approved\""): the call runs as the tool itself runs it, asking
         // only where that tool would.
-        if (!steering({ ...turn, texted: false }, context)) {
+        let entries = await context?.entries()
+        if (!steering({ ...turn, texted: false }, entries)) {
           let goes = await going(t, call, context)
           if (!('run' in goes)) {
             return request(t, call, goes.act, goes.connections)

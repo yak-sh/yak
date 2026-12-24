@@ -72,7 +72,6 @@ let by = (name: string) => tools.find((t) => t.name == name)!
 let ctx = {
   session: replay.session,
   call: { entity: { eid: replay.call } },
-  entries: [],
 }
 await by('shell').run({ command: 'pwd' }, ctx)
 await sessionHome(replay.g, replay.session, replay.b)

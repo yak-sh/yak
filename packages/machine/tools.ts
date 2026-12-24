@@ -6,7 +6,6 @@ import type { Bundle } from '@yaks/graph'
 export type ToolContext = {
   session: string
   call: Bundle
-  entries: Bundle[]
   signal?: AbortSignal
 }
 export type Tool = {

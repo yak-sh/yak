@@ -37,7 +37,7 @@ test('file import snapshots bytes; attach is user-only; explicit view projects b
       call: { id: 'provider-call' },
     }
     await h.g.apply([{ entity: { eid: 's' }, session: {} }, call])
-    let ctx = { session: 's', call, entries: [call] }
+    let ctx = { session: 's', call, entries: () => Promise.resolve([call]) }
     let tools = artifactTools(h.g, { machines, artifacts: blobs })
     let invoke = async (name: string, args: Record<string, unknown>) =>
       await tools.find((t) => t.name == name)!.run(args, ctx)
@@ -345,7 +345,7 @@ test('vision admission rejects unsupported files and changed artifact revisions'
     let view = artifactTools(h.g, { artifacts: blobs }).find((t) =>
       t.name == 'image_view'
     )!
-    let ctx = { session: 's', call, entries: [call] }
+    let ctx = { session: 's', call, entries: () => Promise.resolve([call]) }
     await assertRejects(async () => await view.run({ artifact: 'svg' }, ctx))
     await assertRejects(async () =>
       await view.run({ artifact: 'truncated' }, ctx)
@@ -391,7 +391,7 @@ test('machine file export preserves arbitrary binary bytes', async () => {
     entity: { eid: 'import-binary' },
     entry: { session: 'remote', seq: 1 },
   }
-  let ctx = { session: 'remote', call, entries: [call] }
+  let ctx = { session: 'remote', call, entries: () => Promise.resolve([call]) }
   try {
     await h.g.apply([{ entity: { eid: 'remote' }, session: {} }, call])
     let tool = artifactTools(h.g, { machines, artifacts: blobs })

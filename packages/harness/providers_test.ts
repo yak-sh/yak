@@ -129,7 +129,11 @@ test('fork and spawn selecting an existing model are served by a provider that s
       const child = await tool.run({
         prompt: 'child task',
         model: M('vendor/child'),
-      }, { session: parent, entries, call: { entity: { eid } } })
+      }, {
+        session: parent,
+        entries: () => Promise.resolve(entries),
+        call: { entity: { eid } },
+      })
       await a.idle(String(child))
       const input = (await a.transcript(String(child))).find((b) =>
         (b.content as { body?: string })?.body === 'child task'
@@ -167,7 +171,7 @@ test('helpers asking for a model nobody has answered yet each ask the provider i
       const child = String(
         await spawn.run({ prompt: 'child', model: 'gpt-7-new' }, {
           session: parent,
-          entries,
+          entries: () => Promise.resolve(entries),
           call: { entity: { eid } },
         }),
       )

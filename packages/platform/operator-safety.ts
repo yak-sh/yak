@@ -83,7 +83,7 @@ let safetySource = async (
   if (!quote.trim()) {
     throw refuse('arguments', 'Quote the exact words from the conversation.')
   }
-  let entry = safetyInput(context.entries, quote)
+  let entry = safetyInput(await context.entries(), quote)
   if (!entry) {
     let rows = await store.g.read(
       line`.entry.session=${context.session}&.intake&!system&.content.body=${quote}&.order=entry.seq&*`,

@@ -242,8 +242,9 @@ export let filesForCall = async (
   let source = comp(context.call, 'call')?.source
   // A call made through the Operator's tools without a model ask reads its
   // conversation as it stands. A recorded ask keeps its own prefix.
-  let entries = source || context.entries.some((b) => b.entry)
-    ? context.entries
+  let held = await context.entries()
+  let entries = source || held.some((b) => b.entry)
+    ? held
     : await reach(store.g, context.session, { call: true, bodies: false })
   let { anchor } = calledFrom({ ...context, entries })
   let through = source

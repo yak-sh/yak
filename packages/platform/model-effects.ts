@@ -78,11 +78,12 @@ export type AppModels = {
 
 // The input that asked for the turn a tool call belongs to. Its stamp
 // distinguishes a signed-out browser from the app's own automation.
-let turn = (ctx?: ToolContext) => {
+let turn = async (ctx?: ToolContext) => {
   if (!ctx) return
   let source = (ctx.call.call as Comp | undefined)?.source
-  let at = ctx.entries.findIndex((b) => b.entity.eid == source)
-  let before = at < 0 ? ctx.entries : ctx.entries.slice(0, at + 1)
+  let entries = await ctx.entries()
+  let at = entries.findIndex((b) => b.entity.eid == source)
+  let before = at < 0 ? entries : entries.slice(0, at + 1)
   return before.findLast((b) => b.using && !b.ask)
 }
 
@@ -100,7 +101,7 @@ export let tooled = (at: AppModels, workers = false): Tool[] =>
       description: def.description,
       parameters: schemaOf(def),
       run: async (args, ctx) => {
-        let asked = turn(ctx)
+        let asked = await turn(ctx)
         if (def.worker) {
           if (!ctx || !asked) throw Error('A worker call requires a turn.')
           return worded(await at.command(name, def, ctx.call, asked))

@@ -181,7 +181,7 @@ test('Vertex text and images use the app and Operator space budget', async () =>
   let said = await imageTool.run({ model: NANO_BANANA, prompt: 'A blue cup' }, {
     session: turn.session,
     call,
-    entries: [],
+    entries: () => Promise.resolve([]),
   })
   assertEquals(String(said).includes(`with ${NANO_BANANA}`), true)
   assertEquals(sent, [

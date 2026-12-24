@@ -95,7 +95,7 @@ let signedBy = await (async () => {
   await apply.run({ bundles: [{ entity: { eid: 't1' }, task: {} }] }, {
     session: 'run',
     call: { entity: { eid: 'asked' } },
-    entries: [],
+    entries: () => Promise.resolve([]),
   })
   let { by, via } = (await h.g.get(['t1']))[0].created as Comp
   h.close()
@@ -166,13 +166,13 @@ test('the merged wait preserves process output and child status alongside task w
     let process = await wait.run({ process: 'command', timeout: 0 }, {
       session: 'p',
       call: { entity: { eid: 'process-call' } },
-      entries: [],
+      entries: () => Promise.resolve([]),
     })
     assertEquals(process, 'process command exited 0\nprocess output')
     let children = await wait.run({ children: ['c'], timeout: 0 }, {
       session: 'p',
       call: { entity: { eid: 'call' } },
-      entries: [],
+      entries: () => Promise.resolve([]),
     })
     assertEquals(JSON.parse(String(children)), [{
       session: 'c',

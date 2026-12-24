@@ -116,7 +116,11 @@ let alerting = (w: Awaited<ReturnType<typeof world>>) => async (args: object) =>
   String(
     await sessionTools(w.g).find((t) => t.name == 'session_alert')!.run(
       { session: 'root', ...args },
-      { session: 'boss', call: { entity: { eid: 'call' } }, entries: [] },
+      {
+        session: 'boss',
+        call: { entity: { eid: 'call' } },
+        entries: () => Promise.resolve([]),
+      },
     ),
   )
 
@@ -269,7 +273,7 @@ test('spawn takes the same settings as session alert', async () => {
       {
         session: 'boss',
         call: { entity: { eid: 'spawn-call' } },
-        entries: await transcript(w.g, 'boss'),
+        entries: () => transcript(w.g, 'boss'),
       },
     ),
   )

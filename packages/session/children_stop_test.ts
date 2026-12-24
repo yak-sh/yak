@@ -76,7 +76,7 @@ let stopping = async (g: Awaited<ReturnType<typeof tree>>, session: string) =>
   await sessionTools(g).find((t) => t.name == 'stop')!.run({ session }, {
     session: 'top',
     call: { entity: { eid: 'call' } },
-    entries: [],
+    entries: () => Promise.resolve([]),
   })
 
 let mid = await tree()

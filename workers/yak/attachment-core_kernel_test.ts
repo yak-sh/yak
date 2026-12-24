@@ -49,7 +49,7 @@ let code = (script: string) =>
   }, {
     session: mint(),
     call: { entity: { eid: mint() }, call: { to: toolEid('code_mode') } },
-    entries: [],
+    entries: () => Promise.resolve([]),
   })
 
 test('a nested read names its app with its space, and reads its rows', async () => {

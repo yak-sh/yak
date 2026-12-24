@@ -108,7 +108,7 @@ export let offeringOf = ({
             {
               session: occurrence,
               call: asked,
-              entries: await transcript(g, occurrence),
+              entries: () => transcript(g, occurrence),
             },
           )
           let call = asked.entity.eid
@@ -195,7 +195,11 @@ export let offeringOf = ({
           entity: { eid: crypto.randomUUID() },
           call: { to: name, args },
         }
-        let told = await tool.run(args, { session, call, entries: heard })
+        let told = await tool.run(args, {
+          session,
+          call,
+          entries: () => Promise.resolve(heard),
+        })
         let entry = {
           entity: call.entity,
           content: { body: typeof told == 'string' ? told : told.text },
@@ -234,7 +238,11 @@ export let offeringOf = ({
       entity: { eid: crypto.randomUUID() },
       call: { to: a.tool, args: a.args },
     }
-    let told = await tool.run(a.args, { session, call, entries: [] })
+    let told = await tool.run(a.args, {
+      session,
+      call,
+      entries: () => Promise.resolve([]),
+    })
     tell?.(await topOf(g, a.session))
     return typeof told == 'string' ? told : told.text
   }

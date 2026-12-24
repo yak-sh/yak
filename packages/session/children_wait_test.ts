@@ -27,7 +27,7 @@ let wait = (g: Graph, child = 'child') =>
   }, {
     session: 'parent',
     call: { entity: { eid: 'wait' } },
-    entries: [],
+    entries: () => Promise.resolve([]),
   })
 
 for (
@@ -190,7 +190,7 @@ let look = (task: string, timeout: number) =>
   Promise.resolve(waitOn.run({ tasks: [task], timeout }, {
     session: 'parent',
     call: { entity: { eid: 'wait' } },
-    entries: [],
+    entries: () => Promise.resolve([]),
   })).then(wordsOf)
 finish('warm')
 await look('warm', 0)
@@ -216,7 +216,7 @@ test('a task wait taken up again keeps the deadline its call was made with', asy
       entity: { eid: 'wait' },
       created: { at: new Date(time.now() - 60_000).toISOString() },
     },
-    entries: [],
+    entries: () => Promise.resolve([]),
   })
   assertEquals(JSON.parse(wordsOf(said))[0].timedOut, true)
 })

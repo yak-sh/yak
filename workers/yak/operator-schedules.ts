@@ -117,7 +117,7 @@ let settingOf = async (store: Store, context?: ToolContext) =>
 
 /** Whether someone else's words may be steering the turn a tool is called
  * in (operator-approvals.ts `steering`). */
-export type Steers = (context?: ToolContext) => boolean
+export type Steers = (context?: ToolContext) => Promise<boolean>
 
 /** The tools that set, list and cancel a person's wake-ups. */
 export let wakeTools = (store: Store, steers: Steers): Tool[] => [
@@ -197,7 +197,7 @@ export let wakeTools = (store: Store, steers: Steers): Tool[] => [
           ...helper ? { brief: helper } : {},
         },
         ...tool ? { call: { to: toolEid(tool), args: args.args ?? {} } } : {},
-        ...steers(context) ? { heard: {} } : {},
+        ...await steers(context) ? { heard: {} } : {},
         ...await withholdsIn(store.g, context?.session),
       }
       await store.g.apply([

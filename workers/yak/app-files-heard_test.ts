@@ -116,7 +116,7 @@ let heard = async (
   let out = await tools.find((t) => t.name == 'app_files')!.run(args, {
     session: mint(),
     call: { entity: { eid: mint() }, call: { to: toolEid('app_files') } },
-    entries: [],
+    entries: () => Promise.resolve([]),
   })
   return typeof out == 'object' && !!out.with?.heard
 }

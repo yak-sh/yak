@@ -172,6 +172,8 @@ export let admit = <T>(
   return go
 }
 
+// A tool's caller, with the transcript it came from read.
+type Caller = Omit<ToolContext, 'entries'> & { entries: Bundle[] }
 let caller = (ctx?: ToolContext): ToolContext => {
   if (!ctx) throw new ToolError('caller', 'session tool requires a caller')
   return ctx
@@ -203,7 +205,7 @@ let forkStarted = (
 
 /** The model ask that produced a call, and the last entry it read. */
 export let calledFrom = (
-  ctx: ToolContext,
+  ctx: Pick<Caller, 'call' | 'entries'>,
 ): { ask?: Bundle; anchor?: Bundle } => {
   let source = comp(ctx.call, 'call')?.source
   let ask = source
@@ -336,7 +338,8 @@ let delegation = (
     ...fork == 'latest' ? { additionalProperties: false } : {},
   },
   run: async (args, context) => {
-    let ctx = caller(context)
+    let called = caller(context)
+    let ctx: Caller = { ...called, entries: await called.entries() }
     let latest = fork == 'latest'
     // A cached offer or a replay can still send the earlier tool's fields.
     if (latest) {
@@ -656,7 +659,7 @@ export let spawnChild = async (
     await delegation(g, limits, false, undefined, true).run(args, {
       session,
       call: { entity: { eid: source } },
-      entries: await transcript(g, session),
+      entries: () => transcript(g, session),
     }),
   )
 
@@ -686,7 +689,7 @@ export let taskEntry = async (
     session,
     // Identity only; no fabricated tool call is written into the transcript.
     call: { entity: { eid: task } },
-    entries: await transcript(g, session),
+    entries: () => transcript(g, session),
   })
   return { task, child: wordsOf(child) }
 }

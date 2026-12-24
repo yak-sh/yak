@@ -165,7 +165,7 @@ test('a scoped Operator read and its authorship check only ask the selected Stor
       }, {
         session: mint(),
         call: { entity: { eid: mint() }, call: { to: toolEid('graph_query') } },
-        entries: [],
+        entries: () => Promise.resolve([]),
       })
       ok(typeof answer === 'object' && answer.text.includes(eid))
       ok(fetched.some(({ store }) => store.startsWith(`${space}/recipes.`)))

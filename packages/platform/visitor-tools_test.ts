@@ -23,7 +23,11 @@ let words = manifest({
 })
 
 let address = (eid: string) => `https://example.test/app/?id=${eid}`
-let ctx = { session: mint(), call: { entity: { eid: mint() } }, entries: [] }
+let ctx = {
+  session: mint(),
+  call: { entity: { eid: mint() } },
+  entries: () => Promise.resolve([]),
+}
 let visitor = (person: string | null, doc: VocabDoc = words) => {
   let rows: Bundle[] = []
   let who = { person, role: null }

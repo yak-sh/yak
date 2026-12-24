@@ -36,7 +36,7 @@ let parent = async (session: string, heard: boolean) => {
   await g.apply([{ entity: { eid: session }, session: {} }, ...entries], {
     trusted: true,
   })
-  return { session, call: entries[5], entries }
+  return { session, call: entries[5], entries: () => Promise.resolve(entries) }
 }
 
 // Whether the child a tool starts from this turn is steered in its own turn,
@@ -79,7 +79,7 @@ test("a steered helper's own helper is steered", async () => {
   let second = await child(spawn, {
     session: first.eid,
     call,
-    entries: [...first.entries, call],
+    entries: () => Promise.resolve([...first.entries, call]),
   })
   equal(second.steered, true)
 })
@@ -89,7 +89,7 @@ test("a steered helper's own helper is steered", async () => {
 // person's: the letter the person's turn read still steers the helper.
 test("a helper started after a stranger's line lands mid-turn is steered by the letter the turn read", async () => {
   let session = 'shared'
-  let { entries } = await parent(session, true)
+  let entries = await (await parent(session, true)).entries()
   let mine = { ...entries[0], created: { by: 'ann' } }
   let stranger: Bundle = {
     entity: { eid: `${session}:5b` },
@@ -104,7 +104,8 @@ test("a helper started after a stranger's line lands mid-turn is steered by the 
   let started = await child(spawn, {
     session,
     call,
-    entries: [mine, ...entries.slice(1, 5), stranger, call],
+    entries: () =>
+      Promise.resolve([mine, ...entries.slice(1, 5), stranger, call]),
   })
   equal(started.steered, true)
 })

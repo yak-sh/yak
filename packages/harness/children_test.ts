@@ -279,10 +279,14 @@ test('completion answers an open delegation call; wait rejects foreign children 
     Promise.resolve(wait.run({ children: ['c'] }, {
       session: 'foreign',
       call: entries[3],
-      entries: [],
+      entries: () => Promise.resolve([]),
     }))
   )
-  let ctx = { session: 'p', call: entries[3], entries: [] }
+  let ctx = {
+    session: 'p',
+    call: entries[3],
+    entries: () => Promise.resolve([]),
+  }
   assert(
     String(await wait.run({ children: ['c'], timeout: 0 }, ctx)).includes(
       'settled',
@@ -315,7 +319,7 @@ test('tool admission serializes competing parents, replays a call once, and free
   let ctx = (n: number) => ({
     session: `p${n}`,
     call: { entity: { eid: `call${n}` } },
-    entries: [],
+    entries: () => Promise.resolve([]),
   })
   let results = await Promise.allSettled([
     spawn.run({ prompt: 'one', model: 'alternate' }, ctx(1)),
@@ -526,7 +530,7 @@ test('a child naming a model nothing knows asks the provider in force, which ser
   await spawn.run({ prompt: 'one', model: 'opus' }, {
     session: 'p',
     call: { entity: { eid: 'call' } },
-    entries: [using],
+    entries: () => Promise.resolve([using]),
   })
   let [opus] = await h.g.read('.model.name=opus&*')
   assertEquals(opus.model, { name: 'opus', offered: false })
@@ -557,7 +561,7 @@ test("a child is asked by the tier or the model its spawn names, not its parent'
     let child = await spawn.run({ prompt: 'one', model }, {
       session: 'p',
       call: { entity: { eid: call } },
-      entries: [using],
+      entries: () => Promise.resolve([using]),
     }) as string
     let [input] = await h.g.read(line`.entry.session=${child}&.using&*`)
     return input.using as Comp

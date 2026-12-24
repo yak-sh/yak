@@ -140,6 +140,8 @@ let tool = async (
   session: string,
   n: number,
   run: (call: string) => unknown,
+  // What the ask says it sent, as every ask the runner writes does.
+  sent: Record<string, unknown> = {},
 ) => {
   await read(session)
   let [last] = await g.rows(
@@ -150,6 +152,7 @@ let tool = async (
     entry: { session },
     ask: { to: M, through: String(last['entity.eid']) },
     using: { model: M },
+    ...sent,
   }])
   let call = `${session}.tool-call-${n}`
   await g.apply([{
@@ -179,6 +182,25 @@ let pass = async (call: string) => {
     undefined as never,
   )
 }
+// The pass of a call once `lines` have landed since it was recorded, and
+// whether its tool ran.
+let since = async (n: number, ...lines: Bundle[]) => {
+  let ran = false
+  let pool = running(g, {
+    ...deps,
+    holder: 'turn',
+    tools: [{ ...echo, run: () => (ran = true, 'ok') }],
+  })
+  let { ran: answered } = await tool('turn', n, async (call) => {
+    for (let b of lines) await g.apply([b], { trusted: true })
+    await pool.session_tool(
+      { entity: { eid: call } } as Event,
+      undefined as never,
+      undefined as never,
+    )
+  }, { sending: {} })
+  return { ran, answered }
+}
 // A page of a transcript past one of its lines, as a reading pages back
 // through it, and the VM steps it took.
 let after = async (session: string, eid: string) => {
@@ -195,6 +217,40 @@ let older = await after('long', 'long.100'),
 let shortTool = await tool('tools', 1, alone('tools'))
 let longTool = await tool('turn', 1, alone('turn'))
 let passTool = await tool('turn', 2, pass)
+let keyedTool = await tool('turn', 3, pass, { sending: {} })
+
+// The same pass, running a tool that asks for the transcript it came from.
+let heard: Bundle[] = []
+let asking = running(g, {
+  ...deps,
+  holder: 'turn',
+  tools: [{
+    ...echo,
+    run: async (_: unknown, ctx?: { entries: () => Promise<Bundle[]> }) => {
+      heard = await ctx!.entries()
+      return 'ok'
+    },
+  }],
+})
+let askingTool = await tool('turn', 4, async (call) => {
+  await asking.session_tool(
+    { entity: { eid: call } } as Event,
+    undefined as never,
+    undefined as never,
+  )
+}, { sending: {} })
+let stop = (eid: string): Bundle => ({
+  entity: { eid },
+  entry: { session: 'turn' },
+  stop: {},
+})
+let stopped = await since(5, stop('turn.stop-5'))
+let reopened = await since(6, stop('turn.stop-6'), {
+  entity: { eid: 'turn.again' },
+  entry: { session: 'turn' },
+  content: { body: 'go on' },
+  using: { model: M },
+})
 
 test('a step on a long transcript reads what one on a short transcript does', () => {
   ok(short.status == 'pending' && long.status == 'pending')
@@ -226,6 +282,31 @@ test("a tool step's pass reads its transcript once, as the step alone does", () 
     passTool.reads < longTool.reads * 1.25,
     `${passTool.reads} reads for the pass, ${longTool.reads} for the step alone`,
   )
+})
+
+// Each read queues behind a busy host's others, so their number is what a call
+// waits before its tool starts (T-10282).
+test('a call whose ask says what it sent runs without reading its transcript', () => {
+  ok(keyedTool.ran)
+  ok(
+    keyedTool.reads < passTool.reads * 0.75,
+    `${keyedTool.reads} reads by key, ${passTool.reads} through the transcript`,
+  )
+})
+
+test('a tool that asks for its transcript is given the turn it came from', () => {
+  ok(askingTool.ran)
+  let ids = heard.map((b) => b.entity.eid)
+  ok(ids.includes('turn.tool-ask-4') && ids.includes('turn.tool-call-4'))
+  ok(heard.length > 5, `${heard.length} lines`)
+})
+
+test('a call whose transcript stopped before it started is answered as not run', () => {
+  ok(stopped.answered && !stopped.ran)
+})
+
+test('a call whose transcript stopped and was then spoken to runs', () => {
+  ok(reopened.answered && reopened.ran)
 })
 
 test('a reading after thousands of lines landed costs what reading them all does', () => {

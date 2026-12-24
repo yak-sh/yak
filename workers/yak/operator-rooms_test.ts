@@ -225,7 +225,11 @@ test('chat_read reads a room addressed in the conversation before a message, its
   ])
   let told = await chatRead({} as Env, store, read, speakers).run(
     { before: '9', limit: 2 },
-    { session, call: { entity: { eid: crypto.randomUUID() } }, entries: [] },
+    {
+      session,
+      call: { entity: { eid: crypto.randomUUID() } },
+      entries: () => Promise.resolve([]),
+    },
   )
   equal(told, {
     text:

@@ -79,7 +79,7 @@ let turn = async (who: string) => {
     await tools.find((t) => t.name == name)!.run(args, {
       session: talk,
       call: { entity: { eid: mint() }, call: { to: toolEid(name), args } },
-      entries: [],
+      entries: () => Promise.resolve([]),
     })
   return { ctx, run, named: tools.map((t) => t.name) }
 }

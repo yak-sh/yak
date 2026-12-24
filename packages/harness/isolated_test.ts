@@ -261,7 +261,11 @@ test('an exposed session holds its sandbox, submit_patch and the named reads, no
     // The sandbox's shell is the sandbox's, not the host's.
     await r.tools.find((t) => t.name == 'shell')!.run(
       { command: 'ls' },
-      { session: 'fixer', call: { entity: { eid: 'c1' } }, entries: [] },
+      {
+        session: 'fixer',
+        call: { entity: { eid: 'c1' } },
+        entries: () => Promise.resolve([]),
+      },
     )
     equal([...new Set(o.requested.map((x) => x.from))], ['HEAD'])
     equal(await o.scope('mine', o.runner), o.runner)
@@ -295,7 +299,11 @@ test('a trial run is sandboxed and its lander never asks its model', async () =>
     let r = await o.scope('trial', o.runner)
     await r.tools.find((t) => t.name == 'submit_patch')!.run(
       { summary: 'Fixed.' },
-      { session: 'trial', call: { entity: { eid: 'c3' } }, entries: [] },
+      {
+        session: 'trial',
+        call: { entity: { eid: 'c3' } },
+        entries: () => Promise.resolve([]),
+      },
     )
     let [lander] = await o.g.read('.lands.from=trial')
     let [first] = await o.g.read(
@@ -323,7 +331,11 @@ test('submit_patch hands a fixer’s patch and claim, not old task or prompt tex
     let r = await o.scope('fixer', o.runner)
     let said = await r.tools.find((t) => t.name == 'submit_patch')!.run(
       { summary: 'Guards the gate.' },
-      { session: 'fixer', call: { entity: { eid: 'c2' } }, entries: [] },
+      {
+        session: 'fixer',
+        call: { entity: { eid: 'c2' } },
+        entries: () => Promise.resolve([]),
+      },
     )
     let [lander] = await o.g.read('.lands.from=fixer ?session ?native')
     ok(String(said).includes(lander.entity.eid))
@@ -376,7 +388,11 @@ test('submit_patch hands a fixer’s patch and claim, not old task or prompt tex
     let shell = (call: string) =>
       r.tools.find((t) => t.name == 'shell')!.run(
         { command: 'ls' },
-        { session: 'fixer', call: { entity: { eid: call } }, entries: [] },
+        {
+          session: 'fixer',
+          call: { entity: { eid: call } },
+          entries: () => Promise.resolve([]),
+        },
       )
     await shell('c3')
     ok(o.requested.at(-1)!.id != o.disposed[0])
@@ -408,7 +424,7 @@ test('where the host checks patches, a fixer’s exact diff is recorded to land 
         await r.tools.find((t) => t.name == 'submit_patch')!.run(args, {
           session: 'fixer',
           call: { entity: { eid: call } },
-          entries: [],
+          entries: () => Promise.resolve([]),
         }),
       )
     // A resolution needs its explanation, so nothing is handed over without.
@@ -449,7 +465,11 @@ test('a fixer’s patch with work left beyond landing goes to a lander’s model
     let r = await scope('fixer', o.runner)
     await r.tools.find((t) => t.name == 'submit_patch')!.run(
       { summary: 'Guard it', left: 'Repair the stored rows' },
-      { session: 'fixer', call: { entity: { eid: 'c1' } }, entries: [] },
+      {
+        session: 'fixer',
+        call: { entity: { eid: 'c1' } },
+        entries: () => Promise.resolve([]),
+      },
     )
     equal(await o.g.read('.patch'), [])
     let [lander] = await o.g.read('.lands.from=fixer')
@@ -474,7 +494,7 @@ test('a fixer holding several tasks hands over the one it names, and is asked to
       r.tools.find((t) => t.name == 'submit_patch')!.run(args, {
         session: 'fixer',
         call: { entity: { eid: call } },
-        entries: [],
+        entries: () => Promise.resolve([]),
       })
     ok(String(await hand({ summary: 'x' }, 'c1')).includes('name the one'))
     await hand({ summary: 'Needs the box.', task: 'dep' }, 'c2')
@@ -502,7 +522,7 @@ test('a saved fixer patch survives a reset and goes once to the new claim holder
     let ctx = (eid: string) => ({
       session: 'fixer',
       call: { entity: { eid } },
-      entries: [],
+      entries: () => Promise.resolve([]),
     })
     await tool('shell').run({ command: 'git add x' }, ctx('edit'))
     let [saved] = await o.g.read('.sandbox_patch')
@@ -543,7 +563,11 @@ test('a running managed claim holder gets a knock pointing to the exact diff', a
     let r = await o.scope('fixer', o.runner)
     await r.tools.find((t) => t.name == 'submit_patch')!.run(
       { task: 'task', summary: 'Fixed' },
-      { session: 'fixer', call: { entity: { eid: 'send' } }, entries: [] },
+      {
+        session: 'fixer',
+        call: { entity: { eid: 'send' } },
+        entries: () => Promise.resolve([]),
+      },
     )
     let [knock] = await o.g.read('.knock.target=mine ?content ?doc')
     ok(String((knock.doc as Comp).body).includes(knock.entity.eid))
@@ -565,7 +589,7 @@ test('a knock after release opens one fresh sandbox across workers and hands off
       r.tools.find((t) => t.name == name)!.run(args, {
         session: 'fixer',
         call: { entity: { eid: crypto.randomUUID() } },
-        entries: [],
+        entries: () => Promise.resolve([]),
       })
     return { r, call }
   }
@@ -625,7 +649,7 @@ test('a helper holding no task hands over the one its letter filed, and all it f
         r.tools.find((t) => t.name == 'submit_patch')!.run(args, {
           session: 'helper',
           call: { entity: { eid: call } },
-          entries: [],
+          entries: () => Promise.resolve([]),
         })
       // What it took filed the task: it needs no naming.
       await o.g.apply([
@@ -667,7 +691,11 @@ test('a helper’s patch about no task files one for its lander to claim', async
     let r = await o.scope('helper', o.runner)
     await r.tools.find((t) => t.name == 'submit_patch')!.run(
       { summary: 'Say what the tool accepts\nCause and check.' },
-      { session: 'helper', call: { entity: { eid: 'c1' } }, entries: [] },
+      {
+        session: 'helper',
+        call: { entity: { eid: 'c1' } },
+        entries: () => Promise.resolve([]),
+      },
     )
     let [task] = await o.g.read('.task&.filed.project=p&?doc&?claim')
     equal((task.doc as Comp).title, 'Say what the tool accepts')

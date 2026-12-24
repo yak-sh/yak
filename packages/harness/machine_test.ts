@@ -33,7 +33,7 @@ test('every session shell starts in its home despite a caller cwd', async () => 
   let ctx = {
     session: 'parent',
     call: { entity: { eid: 'shell-call' } },
-    entries: [],
+    entries: () => Promise.resolve([]),
   }
   for (let cwd of [undefined, '/main', '.', 'sub']) {
     assertEquals(

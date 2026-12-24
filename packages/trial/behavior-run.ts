@@ -90,7 +90,7 @@ let sum = (rows: Bundle[], of: string, key: string): number | undefined => {
 
 type Run = (
   args: Action['args'],
-  ctx?: { entries: Bundle[] },
+  ctx?: { entries: () => Promise<Bundle[]> },
 ) => Promise<string>
 
 type Attempt = {
@@ -137,8 +137,11 @@ export let attempt = async (o: Attempt): Promise<Said> => {
   let a: ReturnType<typeof agent>
   let tools = o.spec.tools.map(({ fixtures, ...tool }) => ({
     ...tool,
-    run: async (args: Action['args'], ctx?: { entries: Bundle[] }) => {
-      let found = reply(fixtures, actionsOf(ctx?.entries ?? []), args)
+    run: async (
+      args: Action['args'],
+      ctx?: { entries: () => Promise<Bundle[]> },
+    ) => {
+      let found = reply(fixtures, actionsOf(await ctx?.entries() ?? []), args)
       if (then) {
         let words = then
         then = undefined
@@ -301,11 +304,17 @@ let editing = (persona: string) => ({
     required: ['old', 'new'],
     additionalProperties: false,
   },
-  run: (args: Action['args'], ctx?: { entries: Bundle[] }) => {
-    let text = edited(rewritten(persona, actionsOf(ctx?.entries ?? [])), {
-      old: String(args.old ?? ''),
-      new: String(args.new ?? ''),
-    })
+  run: async (
+    args: Action['args'],
+    ctx?: { entries: () => Promise<Bundle[]> },
+  ) => {
+    let text = edited(
+      rewritten(persona, actionsOf(await ctx?.entries() ?? [])),
+      {
+        old: String(args.old ?? ''),
+        new: String(args.new ?? ''),
+      },
+    )
     if (text == null) {
       throw new CallError(
         EDIT,

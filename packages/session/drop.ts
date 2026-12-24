@@ -56,7 +56,7 @@ export let dropTool = (g: Graph): Tool => ({
   },
   run: async (args, context?: ToolContext) => {
     if (!context) throw new ToolError('caller', 'drop requires a caller')
-    let { session, entries } = context
+    let { session } = context
     let named = Array.isArray(args.ids)
       ? [...new Set(args.ids.map(String))]
       : []
@@ -82,7 +82,7 @@ export let dropTool = (g: Graph): Tool => ({
     let calls = new Map<Eid, string>()
     let reports = new Map<Eid, string>()
     let kept: string[] = []
-    let behind = checkpointOf(entries)
+    let behind = checkpointOf(await context.entries())
     let bound = behind ? summarized(behind) : 0
     for (let id of named) {
       let b = byName.get(id)

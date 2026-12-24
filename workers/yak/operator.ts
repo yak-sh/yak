@@ -2239,8 +2239,8 @@ export let operating = (
       relayed: RELAYED.has(channel),
       person: ctx.person,
     }
-    let steers = (context?: ToolContext) =>
-      !o.approved && steering(came, context)
+    let steers = async (context?: ToolContext) =>
+      !o.approved && steering(came, await context?.entries())
     // What a member's turn holds beyond the space's tools: their alerts,
     // texts, mail, numbers, wakes and subscriptions.
     let mine = () => [

@@ -43,7 +43,7 @@ test('Operator narrows a kept query with jq and reads it inside code mode', asyn
     let out = await tools.find((t) => t.name == name)!.run(args, {
       session: mint(),
       call,
-      entries: [],
+      entries: () => Promise.resolve([]),
     })
     let entry = {
       entity: call.entity,
@@ -183,7 +183,7 @@ test('Operator reads its own store with self beside a space and app', async () =
     return wordsOf(
       await tools.find((t) => t.name == name)!.run(
         { self, space: 'mine', ...args },
-        { session: mint(), call, entries: [] },
+        { session: mint(), call, entries: () => Promise.resolve([]) },
       ),
     )
   }

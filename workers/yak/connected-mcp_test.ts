@@ -105,7 +105,7 @@ let turn = async (person: string, at = space) => {
     tools.find((t) => t.name == name)!.run(args, {
       session: fork,
       call: { entity: { eid: mint() }, call: { to: toolEid(name), args } },
-      entries: [],
+      entries: () => Promise.resolve([]),
     })
   let names = tools.map((t) => t.name)
   let named = names.filter((n) => n.startsWith('tasks__'))

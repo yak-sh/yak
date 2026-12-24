@@ -191,7 +191,9 @@ let historyOf = (ask: Bundle): { history?: number } => {
 export type ToolContext = {
   session: Eid
   call: Bundle
-  entries: Bundle[]
+  /** The transcript the call came from, read when a tool first asks: few tools
+   * do, and a call starts sooner without it. */
+  entries: () => Promise<Bundle[]>
   signal?: AbortSignal
   /** This call should yield its claim and check for its durable answer later,
    * rather than wait for it here. */
@@ -678,6 +680,64 @@ export type Reading = {
   session?: Eid
   anchored?: Eid
   began?: number
+  /** where a call's step stands, whose entries are too few to say */
+  status?: TranscriptStatus
+}
+
+// Whether a transcript stopped since the line at `seq`, the last its call's
+// ask read. Only a mark or a stop after that line can say so, and only then
+// is the whole status read, since newer words may have reopened it.
+let halted = async (g: Graph, session: Eid, seq: number): Promise<boolean> => {
+  let [[row], stops] = await Promise.all([
+    g.rows(query`.entity.eid=${session}&.fields=session.ended`),
+    g.vocab.comp('stop')
+      ? g.rows(
+        query`.entry.session=${session}&.entry.seq>${seq}&.stop&.limit=1&.fields=entity.eid`,
+      )
+      : [],
+  ])
+  return (row?.['session.ended'] === true || stops.length > 0) &&
+    await currentStatus(g, session) == 'stopped'
+}
+
+// What a step running one call reads: the call, its ask and the line that ask
+// was sent through, by key, then its answers and whether the transcript
+// stopped, asked for together. A busy host queues each query, so a call that
+// read its transcript one query after another waited seconds to start
+// (T-10282). Nothing where the ask does not say what it sent: its transcript
+// does.
+let callReading = async (
+  g: Graph,
+  id: Eid,
+): Promise<Reading | undefined> => {
+  let [call] = await g.get([id])
+  let source = comp(call ?? {} as Bundle, CALL)?.source
+  let session = comp(call ?? {} as Bundle, ENTRY)?.session as Eid | undefined
+  if (!session || source == null) return
+  let [ask] = await g.get([String(source)])
+  let through = comp(ask ?? {} as Bundle, ASK)?.through
+  if (!ask?.[USING] || !ask.sending || ask.lines || through == null) return
+  let [last] = await g.get([String(through)], [ENTRY])
+  if (!last?.[ENTRY]) return
+  let forks = !!g.vocab.comp(FORK)
+  let [results, progress, [row], stopped] = await Promise.all([
+    g.read(query`.result.call=${id}&.fields=entry,result.call`),
+    g.vocab.comp('tool_progress')
+      ? g.read(query`.tool_progress.call=${id}&.fields=entry,tool_progress`)
+      : [],
+    forks
+      ? g.rows(query`.entity.eid=${session}&.fields=entity.eid,${FORK}.from`)
+      : [],
+    halted(g, session, seqOf(last)),
+  ])
+  return {
+    entries: ordered([last, ask, call, ...progress, ...results]),
+    session,
+    bodies: false,
+    ended: false,
+    forked: row?.[`${FORK}.from`] != null,
+    status: stopped ? 'stopped' : 'running',
+  }
 }
 
 /** A step's {@link Reading}, which a runner judges before handing it to
@@ -691,6 +751,12 @@ export let reading = async (
   whole = false,
 ): Promise<Reading> => {
   let began = deps.observe ? deps.clock?.now() ?? Date.now() : undefined
+  // A host that observes its steps names the words each call answers, which
+  // only the transcript holds.
+  let one = deps.runCall && !whole && !deps.observe
+    ? await callReading(g, deps.runCall)
+    : undefined
+  if (one) return { ...one, began }
   let prose = !!(deps.contextItems || deps.requestItems ||
     deps.compactModel)
   let [row] = await g.rows(
@@ -1401,8 +1467,9 @@ export let react = async (
 ): Promise<Step> => {
   let began = deps.observe ? deps.clock?.now() ?? Date.now() : 0
   session = read?.session ?? session
-  let stands = read &&
-    !await moved(g, session, ownNewest(read.entries, session))
+  // A step running one call asks whether it stopped just before it runs.
+  let stands = read && (deps.runCall && read.status ||
+    !await moved(g, session, ownNewest(read.entries, session)))
   let {
     entries,
     bodies,
@@ -1412,13 +1479,21 @@ export let react = async (
     session: receiver,
     anchored,
     began: readAt,
+    status: stood,
   } = stands ? read! : await reading(g, session, deps)
   // A turn that reached only from an ask it cannot continue from after all
   // is taken again on the whole transcript.
   let whole = async () =>
     react(g, session, deps, await reading(g, session, deps, true), dropped)
   session = receiver ?? session
-  let status = statusOf(entries, { ended })
+  let status = stood ?? statusOf(entries, { ended })
+  // The transcript a tool asks for: this step's own reading, or for a step
+  // that read one call alone, the turn that call came from, read once.
+  let turn: Promise<Bundle[]> | undefined
+  let heard = () =>
+    turn ??= stood
+      ? reading(g, session, deps, true).then((r) => r.entries)
+      : Promise.resolve(entries)
   let nothing: Step = { did: 'nothing', status, added: [] }
   // What the request this step sends carries (./parts.ts): the fixed part
   // (tools, instructions, the skills it lists) and the conversation, whole
@@ -2129,7 +2204,7 @@ export let react = async (
                 return await tool.run(argsOf(call), {
                   session,
                   call,
-                  entries,
+                  entries: heard,
                   signal: halting(deps),
                   deferred: call.entity.eid == deferredCall &&
                     !deps.attempt?.stays,
@@ -2315,10 +2390,14 @@ export let react = async (
     if (older.length) return inspect(older[0])
     // The status this step read stands until a line lands or the transcript
     // ends (`moved`): the first call reads nothing more to know it.
+    let through = stood &&
+      entries.find((b) => b.entity.eid == comp(asked!, ASK)?.through)
     let stopped = async () =>
-      (await moved(g, session, seen)
-        ? await currentStatus(g, session)
-        : status) == 'stopped'
+      through
+        ? await halted(g, session, seqOf(through))
+        : (await moved(g, session, seen)
+          ? await currentStatus(g, session)
+          : status) == 'stopped'
     for (const pending of open) {
       if (!pending.execution && await stopped()) {
         added.push(
@@ -2363,7 +2442,7 @@ export let react = async (
           let recovered = await tool?.recover?.(argsOf(pending), {
             session,
             call: pending,
-            entries,
+            entries: heard,
             signal: halting(deps),
           })
           if (recovered != null) answer = [saidOf(pending, recovered)]

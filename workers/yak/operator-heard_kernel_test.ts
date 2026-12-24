@@ -183,7 +183,7 @@ let run = (name: string, args: Record<string, unknown>) =>
   tools.find((t) => t.name == name)!.run(args, {
     session: mint(),
     call: { entity: { eid: mint() }, call: { to: toolEid(name) } },
-    entries: [],
+    entries: () => Promise.resolve([]),
   })
 let heard = async (name: string, args: Record<string, unknown>) => {
   let out = await run(name, args)

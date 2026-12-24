@@ -127,7 +127,7 @@ let tools = await operatorRoster(ctx, operatorMemory(), { space: space.eid })
 let out = await tools.find((t) => t.name == 'feedback')!.run(args, {
   session: mint(),
   call: { entity: { eid: mint() }, call: { to: toolEid('feedback') } },
-  entries: [],
+  entries: () => Promise.resolve([]),
 })
 let current = await say({ thread })
 

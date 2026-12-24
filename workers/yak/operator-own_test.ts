@@ -57,7 +57,7 @@ let answers = async (person: string) => {
     let call = { entity: { eid: mint() }, call: { to: toolEid(name), args } }
     let run = tools.find((t) => t.name == name)!.run
     let answer = await Promise.resolve(
-      run(args, { session: mint(), call, entries: [] }),
+      run(args, { session: mint(), call, entries: () => Promise.resolve([]) }),
     ).then(wordsOf, String)
     let asked = [args.id, ...(args.ids as string[] | undefined) ?? []]
     return asked.reduce<string>(

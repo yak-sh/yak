@@ -90,7 +90,7 @@ test('remote images use external artifacts while large text retains bounded cont
     let context = {
       session: 's',
       call: { entity: { eid: 'call' } },
-      entries: [],
+      entries: () => Promise.resolve([]),
     }
     let text = wordsOf(await tool.run({}, context))
     assert(!text.includes(image))

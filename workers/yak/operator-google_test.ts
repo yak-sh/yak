@@ -369,7 +369,7 @@ test('Gmail can withdraw a rate-limited email and replay its call without anothe
   let caller = {
     session: crypto.randomUUID(),
     call: { entity: { eid: crypto.randomUUID() } },
-    entries: [],
+    entries: () => Promise.resolve([]),
   }
   let run = async (name: string, args: Record<string, unknown>) =>
     JSON.parse(

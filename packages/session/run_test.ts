@@ -557,6 +557,9 @@ let cli = await (async () => {
     { ...session, native: {} },
     input,
   ])
+  // A call can answer before the pass that asked for it ends, whose followup
+  // the pool then takes up after a moment with nothing running.
+  await until(async () => statusOf(await transcript(p.g, 's1')) == 'settled')
   await p.fx.idle()
   stop.abort()
   await working
@@ -644,7 +647,7 @@ test('a child waiting on its own child gives up its place, and takes one back af
     let said = await wait.run({ children: ['g1'], timeout: 5000 }, {
       session: 'c1',
       call: { entity: { eid: 'c1:wait' } },
-      entries: [],
+      entries: () => Promise.resolve([]),
     })
     assertEquals(JSON.parse(String(said))[0].status, 'settled')
     let [c1] = await s.tx((tx) => tx.get(['c1']))
