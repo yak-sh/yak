@@ -1975,5 +1975,11 @@ test("the store's /query answers a conversation as its page reads it, and one th
   let got = readingOf(rows)
   assertEquals(status, 200)
   assertEquals(!!got?.title && !!got.read?.lines.length, true)
+  // What a client that did not open the page keeps their draft by.
+  let talked = await (await serve(`${base}?talk=${park}`)).json()
+  assertEquals(
+    [got?.person, `operator:${got?.begun}`],
+    [talked.person, talked.place],
+  )
   assertEquals(await ask(crypto.randomUUID()), [200, []])
 })

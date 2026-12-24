@@ -564,9 +564,19 @@ export let operatorApi = (
     if (!answer.ok) return answer
     let said = await answer.json() as Read
     if (asked.page) return Response.json([readingRow(asked, said)])
-    let { title, task, standing, read, aside, lines } = said
+    let { title, task, standing, read, aside, lines, begun } = said
+    let { person } = who
     return Response.json([
-      readingRow(asked, { title, task, standing, read, aside, lines }),
+      readingRow(asked, {
+        title,
+        task,
+        standing,
+        read,
+        aside,
+        lines,
+        person,
+        begun,
+      }),
     ])
   }
   // A person's Updates as the platform asks for them, by the space the kernel

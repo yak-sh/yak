@@ -144,6 +144,8 @@ let sharing = (app: App) =>
  * listing knows, where its words say only what a person needs. `members`,
  * `invited`, `guests` are there only in a space the caller owns. */
 export type Listed = {
+  // What a client names the space by to the space's Operator store.
+  eid: string
   slug: string
   title: string
   url: string
@@ -400,6 +402,7 @@ export let list = async (
       ...draftList(a),
     }))
     spaces.push({
+      eid: space.eid,
       slug: space.slug,
       title: space.title,
       url: at,

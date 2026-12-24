@@ -57,9 +57,12 @@ export type Read = {
   read?: TalkRead
   aside?: Aside
   lines?: Lines | null
+  /** whose it is, and the request or task it began with, which their draft
+   * for it is kept under */
+  person?: string
+  begun?: string
   /** with `page`, the rest of what a page opens on */
   root?: string
-  begun?: string
   html?: string
   now?: string
   waiting?: Bundle[]
