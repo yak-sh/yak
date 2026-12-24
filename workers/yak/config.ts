@@ -16,7 +16,6 @@ import { beside } from '@yaks/platform/facets'
 import type { Lends } from '@yaks/model/machine'
 import { directoryConfigWith } from '@yaks/directory/directory-config'
 import { spawnDoc } from '@yaks/spawn/vocab'
-import { toolsDoc } from '@yaks/tools/vocab'
 import { toolsIn } from '@yaks/vocab/tools'
 import { bindingOptions } from '@yaks/workers-ai/bindings'
 import { NANO_BANANA, PROVIDER as VERTEX } from '@yaks/vertex-ai'
@@ -93,13 +92,7 @@ export let operatorConfig: Config = {
     '@yaks/speech',
     '@yaks/anthropic',
     '@yaks/openai',
-    // A wake's call is `wake_run`'s to run, as the person it is set for
-    // (@yaks/wake below), so the store owes no `call_woken`.
-    {
-      use: '@yaks/tools',
-      facets: ['vocab'],
-      words: Object.keys(toolsDoc.$defs ?? {}).filter((w) => w != 'call_woken'),
-    },
+    '@yaks/tools',
     // Its REPLs and their cells (repl.ts).
     '@yaks/code-mode',
     { use: '@yaks/context', facets: ['vocab'] },
@@ -117,7 +110,7 @@ export let operatorConfig: Config = {
     },
     // Its own words, and the `owner{person}` a person's reads are screened
     // by (@yaks/operator/operator-vocab, operator-graph).
-    { use: 'yak/operator', facets: ['vocab', 'graph'] },
+    'yak/operator',
     // A skill installed from another space keeps where it came from and the
     // version it took, and one someone outside yaks.app wrote keeps its
     // source and licence notice (shared-skill.ts).
@@ -166,8 +159,8 @@ export let operatorConfig: Config = {
     // What the platform's admin reads of the platform: every tracker's bugs,
     // and any space's budget and fee. Only an admin's turn is offered them,
     // lent what they read (@yaks/operator/operator-own `administering`).
-    { use: 'yak/tracker', facets: ['vocab', 'tools'] },
-    { use: 'yak/admin', facets: ['vocab', 'tools'] },
+    'yak/tracker',
+    'yak/admin',
     // Bodies kept once by their address, in the store's own file.
     '@yaks/blob',
     // What was said, embedded and ranked by meaning. Its readers see different

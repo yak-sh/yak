@@ -574,6 +574,9 @@ export let runner = (g: Graph, opts: Opts): Runner => {
     let wake = call.wake as Comp | undefined
     let went = (call.fired as Comp | undefined)?.at
     if ((wake?.every || (wake?.while as unknown[] | null)?.length) && went) {
+      // The firing's own call carries no wake, so whether this runner takes
+      // the schedule is asked of the schedule.
+      if (opts.takes && !opts.takes(call)) return []
       let asked = call.call as Comp
       let [each] = signed([{
         entity: { eid: derivedEid(`call ${id} ${went}`) },

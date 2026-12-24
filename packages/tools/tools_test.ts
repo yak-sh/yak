@@ -1421,7 +1421,9 @@ let wakes = {
   },
 }
 
-let scheduled = async () => {
+let scheduled = async (
+  o: { takes?: (call: Bundle) => boolean } = {},
+) => {
   let vocab = words({ ...wakes, ...effectDoc.$defs })
   let errors: unknown[] = []
   let fx = effects(vocab, {
@@ -1430,7 +1432,7 @@ let scheduled = async () => {
     report: (e) => void errors.push(e),
   })
   let g = graph({ vocab, storage: ram(vocab), plugins: [fx] })
-  let r = runner(g, { tools: [echo] })
+  let r = runner(g, { tools: [echo], ...o })
   fx.handle(Object.fromEntries(r.rules.map(({ rule }) => [
     rule.name,
     (e: { entity: { eid: string } }) => r.due(e.entity.eid),
@@ -1470,6 +1472,13 @@ test('a cancelled schedule settles its queued run without reporting a failure', 
   assertEquals(await g.read('.effect.handler=call_woken'), [])
   assertEquals(await g.read('.result'), [])
   await assertRejects(() => r.run(eid), CallError, `Not a call: ${eid}`)
+})
+
+test('a schedule a runner does not take is left alone when it fires', async () => {
+  let { g, r, eid } = await scheduled({ takes: (call) => !call.wake })
+  assertEquals(await r.due(eid), [])
+  assertEquals(await g.read('.call&!wake'), [])
+  assertEquals(await g.read('.result'), [])
 })
 
 test('a call waiting on a wake that has not fired is not this tick', async () => {

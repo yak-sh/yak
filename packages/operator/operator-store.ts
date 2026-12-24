@@ -117,6 +117,9 @@ export let operatorGraph = (plan: Assembly, bound: Bound): Graphed => {
         : options,
     storage: (_host, extend) => bound.storage(extend),
     extend: () => bound.extend ?? [],
+    // A wake's call is `wake_run`'s to run, as the person it is set for
+    // (@yaks/wake), never the store's own runner's.
+    calls: () => ({ takes: (call) => !call.wake }),
     schema: () => bound.fit?.(),
     // Several runs at once: a person's next words, an email and a tool call
     // are taken while a session waits on its model. Each incarnation owes its
