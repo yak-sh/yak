@@ -1249,8 +1249,9 @@ module that draws them and a `-browser` module that runs it in the browser.
   `operator-answering`, `operator-listening`, `operator-models`,
   `operator-offering`, `operator-reads`, `operator-telling`, `operator-receive`,
   `operator-trust`, `operator-acting`, `operator-chat-fork`, `operator-helpers`,
-  `operator-skills`, `operator-decisions`, `operator-alerts`, `operator-push`,
-  `operator-schedule-move`, `operator-escalation-move`, `build-queue`.
+  `operator-skills`, `operator-skill-copy`, `operator-decisions`,
+  `operator-alerts`, `operator-push`, `operator-schedule-move`,
+  `operator-escalation-move`, `build-queue`.
 - Conversations from elsewhere: `connected-activity`, `connected-activity-wire`,
   `connected-activity-view`, `connected-activity-browser`, `connected-work`,
   `person-said`, `visitor-chat`, `visitor-stream`, `wire`.

@@ -717,6 +717,7 @@
     "./operator-history": "./operator-history.ts",
     "./operator-calling": "./operator-calling.ts",
     "./operator-open": "./operator-open.ts",
+    "./operator-skill-copy": "./operator-skill-copy.ts",
     "./operator-removing": "./operator-removing.ts",
     "./operator-tasks-page": "./operator-tasks-page.ts",
     "./operator-join": "./operator-join.ts",

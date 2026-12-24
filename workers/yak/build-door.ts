@@ -18,6 +18,8 @@ import {
 } from '@yaks/platform/operator-open'
 import type { Open } from '@yaks/platform/operator-settle'
 import { operatorRemove } from '@yaks/platform/operator-removing'
+import { copiedOf, operatorSkillCopy } from '@yaks/platform/operator-skill-copy'
+import type { Copy } from '@yaks/platform/operator-skills'
 import { audit } from '@yaks/admin/action'
 import { appStore, type Directory, directoryOf, stamping } from './directory.ts'
 import type { Asking, Merges } from '@yaks/platform/draft-merge'
@@ -796,6 +798,23 @@ export let storeRemove = async (
 ): Promise<string[]> =>
   (await storeKept(env, space, who, operatorRemove(ids)))
     .map((b) => b.entity.eid)
+
+/** `copy` of a shared skill kept in the space as `who`: its row, and the text
+ * it replaced, if any. */
+export let storeSkillCopy = async (
+  env: Env,
+  space: Space,
+  who: Who,
+  copy: Copy,
+) =>
+  copiedOf(
+    await storeKept(
+      env,
+      space,
+      who,
+      operatorSkillCopy(crypto.randomUUID(), copy),
+    ),
+  )
 
 /** What waits in the space's Operator that `who` may settle. */
 export let storeOpen = async (

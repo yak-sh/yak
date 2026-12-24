@@ -57,6 +57,7 @@ import {
   storeSaid,
   storeSend,
   storeSettle,
+  storeSkillCopy,
   storeSupport,
   woken,
 } from './build-door.ts'
@@ -1876,6 +1877,31 @@ test('the kernel files a support request once, settles it and removes what is th
   await assertRejects(() =>
     storeRemove(o.env, o.space, o.held, [crypto.randomUUID()])
   )
+})
+
+test('a shared skill is kept as one copy, which its next version replaces and another offer may not', async () => {
+  let o = await seeded()
+  o.bound()
+  let copy = {
+    title: 'tidy',
+    description: 'Use to tidy.',
+    body: 'Sweep.',
+    skill: { invoke: 'both' },
+    of: crypto.randomUUID(),
+    version: 1,
+  }
+  let keep = (more: Partial<typeof copy> = {}, who = o.held) =>
+    storeSkillCopy(o.env, o.space, who, { ...copy, ...more })
+  let first = await keep()
+  assertEquals(first.was, null)
+  let next = await keep({ body: 'Sweep and mop.', version: 2 })
+  assertEquals([next.eid, next.was?.body], [first.eid, 'Sweep.'])
+  await assertRejects(
+    () => keep({ of: crypto.randomUUID() }),
+    Error,
+    'already keeps a skill called tidy',
+  )
+  await assertRejects(() => keep({}, { ...o.held, role: 'viewer' }))
 })
 
 test('words a person said elsewhere are kept once from the kernel, and never from a browser', async () => {

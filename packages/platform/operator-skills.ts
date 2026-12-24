@@ -128,7 +128,7 @@ export type Copy = SkillText & {
 }
 
 /**
- * Keep a copy of a shared skill under its title: a new row, or the text of
+ * Keep a copy of a shared skill under its title: a new row (`fresh`), or the text of
  * the copy already kept from the same offer replaced, which is an update. A
  * skill of the space's own, or one copied from another offer, under the same
  * title is refused: a store keeps one skill per title. Answers the row and
@@ -138,6 +138,7 @@ export let keepCopy = async (
   g: Graph,
   copy: Copy,
   by: string,
+  fresh: string = crypto.randomUUID(),
 ): Promise<{ eid: string; was: SkillText | null }> => {
   let held = skillNamed(await repoSkills(g), copy.title)
   let of = (held?.installed as { of?: string } | undefined)?.of
@@ -148,7 +149,7 @@ export let keepCopy = async (
         'this one under another title (as: …)',
     )
   }
-  let eid = held?.entity.eid ?? crypto.randomUUID()
+  let eid = held?.entity.eid ?? fresh
   await g.apply([{
     entity: { eid },
     doc: { title: copy.title, body: copy.description },

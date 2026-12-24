@@ -122,6 +122,7 @@ import type { Bundle, ReadOpts } from '@yaks/graph'
 import { mayWrite, owns, sight } from '@yaks/platform/operator-access'
 import { openAsked, openRow, settleAsked } from '@yaks/platform/operator-open'
 import { operatorRemove, removeAsked } from '@yaks/platform/operator-removing'
+import { copiedRow, copyAsked } from '@yaks/platform/operator-skill-copy'
 import { requestAsked } from '@yaks/platform/support-contract'
 import { escalationsMoved } from '@yaks/platform/operator-escalation-move'
 import { addressed, Stale } from '@yaks/graph'
@@ -719,6 +720,17 @@ export let operatorApi = (
           } names nothing waiting in this space that you may settle. Call operator_settle with this space and no ids to list those that are.`,
         }
         : { rows: settled.map((o) => openRow(who.space, o)) }
+    }
+    let copy = copyAsked(bundles)
+    if (copy) {
+      let { keepCopy } = await import('@yaks/platform/operator-skills')
+      return {
+        rows: [
+          copiedRow(
+            await keepCopy(store.g, copy, who.person, bundles[0].entity.eid),
+          ),
+        ],
+      }
     }
     let ask = requestAsked(who.person, bundles)
     if (!ask) return
