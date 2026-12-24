@@ -58,6 +58,9 @@ export let slow = async <T>(
   if (waiting(name, args)) return run()
   let measurements: Measurements = {}
   let started = start ?? clock()
+  // Startup is the time before the command began running; it is reported
+  // beside the command's own measurements so the two can be told apart.
+  if (start !== undefined) measurements.startup_ms = clock() - start
   try {
     return await measuring(measurements, run)
   } finally {

@@ -195,7 +195,7 @@ test('a fast tool still reports when launcher and discovery take it over a secon
     {},
     () => Promise.resolve(0),
     (_, ms) => Promise.resolve(void elapsed.push(ms)),
-    ticks(1200),
+    ticks(600, 1200),
     0,
   )
   equal(elapsed, [1200])
