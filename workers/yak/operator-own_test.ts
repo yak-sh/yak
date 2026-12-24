@@ -167,3 +167,39 @@ test('a turn follows and claims only what its person may see', async () => {
   await b('claim_release', { target: shared })
   equal(await holder(shared), undefined)
 })
+
+test("a turn can't record its own answer to a decision as its person's", async () => {
+  let decision = mint()
+  await store.g.apply([{
+    entity: { eid: decision },
+    task: {},
+    doc: { title: 'Which hymn?' },
+    decision: {
+      question: 'Which hymn?',
+      choices: [{ label: 'First' }, { label: 'Second' }],
+    },
+  }], { trusted: true })
+  let ctx = await operatorContext(env, { person: ada }, space, () => dir)
+  let tools = await operatorRoster(ctx, store, { space: eid })
+  let args = {
+    self: true,
+    bundles: [{
+      entity: { eid: decision },
+      decided: { choice: 'First' },
+      $decider: ada,
+    }],
+  }
+  let call = {
+    entity: { eid: mint() },
+    call: { to: toolEid('graph_apply'), args },
+  }
+  let said = await Promise.resolve().then(() =>
+    tools.find((t) => t.name == 'graph_apply')!.run(args, {
+      session: conversation,
+      call,
+      entries: () => Promise.resolve([]),
+    })
+  ).then(wordsOf, String)
+  ok(said.includes('decision_relay'), said.slice(0, 300))
+  equal((await store.g.get([decision]))[0].decided, undefined)
+})

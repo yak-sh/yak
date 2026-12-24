@@ -57,9 +57,9 @@ export let gitConfig: Config = {
 export let operatorConfig: Config = {
   plugins: [
     { use: '@yaks/api', facets: ['graph'] },
-    { use: '@yaks/kernel', facets: ['vocab', 'tools'] },
+    '@yaks/kernel',
     provenance,
-    { use: '@yaks/doc', facets: ['vocab'] },
+    '@yaks/doc',
     // Its tasks and the questions it asks, and the space's goals and the work
     // that serves them, with their tools, which the Operator holds over the
     // store as its person reads it (@yaks/operator/operator-own).
@@ -108,7 +108,7 @@ export let operatorConfig: Config = {
     '@yaks/code-mode',
     { use: '@yaks/context', facets: ['vocab'] },
     { use: '@yaks/effects', facets: ['vocab'] },
-    { use: '@yaks/edge', facets: ['vocab'] },
+    '@yaks/edge',
     // The releases a task shipped (@yaks/session/changes).
     { use: '@yaks/git', facets: ['vocab'], words: ['commit'] },
     // The letters its Operator writes, sent by @yaks/mail's `mail_post`
@@ -162,7 +162,7 @@ export let operatorConfig: Config = {
     '@yaks/markdown',
     '@yaks/key',
     '@yaks/alias',
-    { use: '@yaks/memory', facets: ['vocab', 'tools'] },
+    '@yaks/memory',
     // The wake-ups and subscriptions set for the people it works for. The
     // store lends it `run`, since it runs their firings (`wake_run`,
     // operator-schedules.ts), and each turn lends its tools whose they are

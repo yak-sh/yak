@@ -40,6 +40,9 @@ export let answering = (): Plugin => ({
   authorize: (bundles, tx, _err, context) => {
     if (context?.trusted || !bundles.length) return bundles
     if (bundles.some((b) => WAITING.some((c) => c in b))) throw refused()
+    // Whose answer a decision holds (`$decider`, @yaks/kernel) is the system's
+    // to say: a turn naming its person would answer for them.
+    if (bundles.some((b) => b.$decider != null)) throw unsaid()
     let answers = new Set(
       bundles.filter((b) => dead(b) || ANSWERS.some((c) => c in b))
         .map((b) => b.entity.eid),
@@ -63,6 +66,12 @@ let refused = () =>
   new Refused(
     'Only the system writes an approval, an ask or an escalation, and ' +
       'only the people it waits on answer it, by pressing it themselves.',
+  )
+
+let unsaid = () =>
+  new Refused(
+    "Only the system records an answer as somebody else's: relay their " +
+      'words with decision_relay.',
   )
 
 export let plugins = (): Plugin[] => [
