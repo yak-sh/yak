@@ -1,7 +1,7 @@
 // One module graph for a command's runtime and the facets it will consume.
 // Metadata discovery imports none of this code; graph tools and rendering
 // arrive only when a command asks for them.
-import { type Config, subpaths, used } from './config.ts'
+import { type Config, implied, subpaths, used } from './config.ts'
 import { declarations } from './declarations.ts'
 import { ROLES, rolesOf } from './roles.ts'
 import type { Command } from './run.ts'
@@ -12,6 +12,7 @@ export let prepare = async (
   selected?: readonly [plugin: string, facet: 'cli' | 'tools'],
   draw = false,
 ): Promise<typeof import('./local.ts')> => {
+  config = implied(config)
   let said = await declarations(config, true)
   let roles = rolesOf(command, said.pooled)
   let web = roles.includes('web')

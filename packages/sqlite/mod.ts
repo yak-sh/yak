@@ -138,7 +138,7 @@ import {
   upkeep as daily,
 } from './owe.ts'
 import { maintenance } from './maintenance.ts'
-import { plan } from './plan.ts'
+import { plan, printed as printedOf } from './plan.ts'
 import {
   births,
   erase,
@@ -708,7 +708,7 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
   let besides = base.history ? historySchema(vocab) : []
   let versions = besides.flatMap((s) => s.t == 'create table' ? [s.name] : [])
   let printed = () => {
-    let own = plan(vocab, base.derived, !!driver.file).print
+    let own = printedOf(vocab, base.derived, !!driver.file)
     return besides.length ? sha256(`${own};history`) : own
   }
   // Whether this store keeps each entity's archetype pointer in step with

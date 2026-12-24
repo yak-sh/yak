@@ -19,7 +19,7 @@ import { runtimePath } from './runtime.ts'
 
 export type { Config, Options, Plug } from '@yaks/host'
 import type { Config, Plug } from '@yaks/host'
-import { configFormat } from '@yaks/host/config'
+import { configFormat, used } from '@yaks/host/config'
 import type { Eid, Graph } from '@yaks/graph'
 
 /** Where a machine keeps the config for its own graph. */
@@ -160,6 +160,18 @@ export let read = (path: string): Config => {
       }
       : {},
   }
+}
+
+/// implied({ plugins: ['@yaks/doc'] }) -> { plugins: ['@yaks/doc', '@yaks/egress'] }
+/// implied({ plugins: ['@yaks/egress'] }) -> { plugins: ['@yaks/egress'] }
+/** A config with the plugins every graph a command opens has, whether or not
+ * its file lists them. The listing, the loading and the composing of a command
+ * all ask for these, so they share one kept reading of the declarations. */
+export let implied = <C extends Pick<Config, 'plugins'>>(config: C): C => {
+  let plugins = config.plugins ?? []
+  return plugins.some((p) => used(p) == '@yaks/egress')
+    ? config
+    : { ...config, plugins: [...plugins, '@yaks/egress'] }
 }
 
 /** The database a config names. `DB_PATH` is the other way to give it, for a

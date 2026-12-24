@@ -8,6 +8,7 @@
     "./body": "./body.ts",
     ".": "./mod.ts",
     "./vocab": "./vocab.ts",
+    "./actor": "./actor.ts",
     "./address": "./address.ts",
     "./tools": "./tools.ts",
     "./routes": "./routes.ts",

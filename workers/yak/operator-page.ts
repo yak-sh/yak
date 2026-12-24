@@ -147,7 +147,7 @@ import {
   friendsLine,
   type Said,
 } from '@yaks/platform/updates-day'
-import { cards } from '@yaks/platform/views'
+import { cards } from '@yaks/platform/update-cards'
 import { dayOf } from '@yaks/platform/visit-counts'
 import { within } from '@yaks/fp'
 import { visitDayRows } from './views.ts'
@@ -1832,7 +1832,7 @@ let reading = (env: Env, space: Space, who: Who) => {
  * about an app asks what should change in it, and the words sent say which
  * page and app are open (operator-view.ts `onPage`). With `from`, it draws
  * its entries past that seq too, so a link to an old entry (`#row-<entry>`,
- * @yaks/platform/views `chatAt`) finds it on the page.
+ * @yaks/platform/update-cards `chatAt`) finds it on the page.
  */
 export let chatPage = async (
   env: Env,

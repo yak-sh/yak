@@ -11,6 +11,8 @@ import { fields } from '@yaks/fts/fields'
 import { docsOf, selected } from '@yaks/host/documents'
 import { chosen, facetsOf } from '@yaks/host/config'
 import { understood } from '@yaks/host/keywords'
+import { type Taken, wordsOf } from '@yaks/host/words'
+import { filePrint } from '@yaks/sqlite/follow'
 
 export let derive = async (
   config: Config,
@@ -72,6 +74,13 @@ export let derive = async (
     docs,
     understood(vocabs.flatMap(({ value }) => value?.keywords ?? [])),
   )
+  // The words as a graph is built over them (@yaks/host assembly), whose
+  // schema takes longer to render than most commands take to answer.
+  let worded = wordsOf(
+    vocabs.flatMap(({ plugin, value }, i): Taken<'vocab'> =>
+      value ? [[value, {}, plugin, chosen(inputs[i]), facetsOf(inputs[i])]] : []
+    ),
+  )
   return {
     facets: Object.fromEntries(
       [...new Set(plugins)].map((
@@ -122,5 +131,6 @@ export let derive = async (
     ),
     nouns: nounsIn([...docs, graphDoc]),
     pooled: !!vocab.comp('effect'),
+    print: filePrint(worded.vocab, worded.derived),
   }
 }

@@ -1209,9 +1209,9 @@ module that draws them and a `-browser` module that runs it in the browser.
   `admin-letters-view`, `admin-replays-view`, `admin-visits`,
   `admin-visits-view`, `admin-visits-page`, `admin-spending`, `directory-row`,
   `census`, `directory-view`, `stamps`, `operator-name`.
-- Updates and tasks: `views` (yaks.app's own cards and where cards lead, over
-  `@yaks/dashboard/updates-view`), `updates-across` (a person's Updates read and
-  answered across their spaces, through a `Desk` the host hands in),
+- Updates and tasks: `update-cards` (yaks.app's own cards and where cards lead,
+  over `@yaks/dashboard/updates-view`), `updates-across` (a person's Updates
+  read and answered across their spaces, through a `Desk` the host hands in),
   `updates-day`, `update-rows`, `update-waiting`, `updates-browser`,
   `updates-list-browser`, `tasks-view`, `task-rows`, `talk-views`,
   `talk-views-browser`, `work-standing`.

@@ -37,6 +37,35 @@ let plans = [
 ]
 let NONE: Derived = {}
 
+// Prints known without a plan: lent by a host that kept one between
+// processes. Most openers read the print and never what it digests.
+let prints = [
+  new WeakMap<Vocab, WeakMap<Derived, string>>(),
+  new WeakMap<Vocab, WeakMap<Derived, string>>(),
+]
+let lent = (vocab: Vocab, derived: Derived, file: boolean) =>
+  prints[Number(file)].get(vocab)?.get(derived)
+
+/** Take `print` as this plan's, from a host that derived it from these same
+ * words and this same code. */
+export let lend = (
+  vocab: Vocab,
+  derived: Derived,
+  file: boolean,
+  print: string,
+): void => {
+  let held = prints[Number(file)]
+  let by = held.get(vocab) ?? new WeakMap<Derived, string>()
+  held.set(vocab, by.set(derived, print))
+}
+
+/** {@link plan}'s print alone, which a lent one answers without a plan. */
+export let printed = (
+  vocab: Vocab,
+  derived: Derived = NONE,
+  file = false,
+): string => lent(vocab, derived, file) ?? plan(vocab, derived, file).print
+
 // Where the plan for a vocabulary and its read overrides is kept.
 let shelf = (vocab: Vocab, file: boolean) => {
   let held = plans[Number(file)]
@@ -78,13 +107,13 @@ export let plan = (
   let known = by.get(derived)
   if (known) return known
   let { text, ...rest } = draft(vocab, derived, file)
-  let fresh = { print: sha256(text), ...rest }
+  let fresh = { print: lent(vocab, derived, file) ?? sha256(text), ...rest }
   by.set(derived, fresh)
   return fresh
 }
 
-/** {@link plan}, its print digested by the platform rather than in script,
- * and kept where `plan` finds it. A schema's statements are a hundred
+/** {@link printed}, digested by the platform rather than in script,
+ * its plan kept where `plan` finds it. A schema's statements are a hundred
  * kilobytes, which the script digest takes milliseconds over in a process
  * that has not compiled it yet, as every command starts; a host that can wait
  * before it binds its store asks this first. */
@@ -92,13 +121,13 @@ export let planned = async (
   vocab: Vocab,
   derived: Derived = NONE,
   file = false,
-): Promise<Plan> => {
+): Promise<string> => {
   let by = shelf(vocab, file)
-  let known = by.get(derived)
+  let known = lent(vocab, derived, file) ?? by.get(derived)?.print
   if (known) return known
   let { text, ...rest } = draft(vocab, derived, file)
   let print = await digest(text)
   // One `plan` made while the digest ran is the same plan, and stays.
   if (!by.has(derived)) by.set(derived, { print, ...rest })
-  return by.get(derived)!
+  return print
 }

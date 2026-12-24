@@ -6,7 +6,7 @@
 // ever sends a sum back. A new month starts the count over.
 
 import type { Bundle, Comp, Eid, Plugin } from '@yaks/graph'
-import { USES } from '@yaks/connections'
+import { USES } from '@yaks/connections/identity'
 import { egressDoc } from './vocab.ts'
 
 /** The component a link's month of calls is kept in. */

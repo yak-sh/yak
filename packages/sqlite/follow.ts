@@ -46,7 +46,8 @@ import {
 } from './meta.ts'
 import { unit } from './unit.ts'
 import { build, holds as rowed } from './owe.ts'
-import { plan, planned } from './plan.ts'
+import { lend, plan, planned, printed as printedOf } from './plan.ts'
+import { historyLayout } from './shape.ts'
 import { behind, declares, exact } from './ddl.ts'
 import { tables } from './layout.ts'
 import { recorded, unraised } from './raise.ts'
@@ -70,7 +71,24 @@ export let printFor = (
   vocab: Vocab,
   derived: Derived = {},
   file = false,
-): string => plan(vocab, derived, file).print
+): string => printedOf(vocab, derived, file)
+
+/** The print of a store kept in a file, before any file is opened: what a
+ * host keeps between processes and lends each ({@link lendPrint}). */
+export let filePrint = (vocab: Vocab, derived: Derived): string =>
+  printFor(historyLayout(vocab), derived, true)
+
+/** Lend a store the print {@link filePrint} made of the same words and code,
+ * so opening it renders no schema. `layout` is what `bindStorage` bound the
+ * file to: one still laid out by label has another print, and keeps its own. */
+export let lendPrint = (
+  vocab: Vocab,
+  layout: Vocab,
+  derived: Derived,
+  print: string,
+): void => {
+  if (historyLayout(vocab) == layout) lend(layout, derived, true, print)
+}
 
 /** {@link printFor}, digested by the platform: a host that can wait before it
  * binds the store it opens asks this first, and the store finds its print
@@ -79,7 +97,7 @@ export let printing = (
   vocab: Vocab,
   derived: Derived = {},
   file = false,
-): Promise<string> => planned(vocab, derived, file).then((p) => p.print)
+): Promise<string> => planned(vocab, derived, file)
 
 // A column as `add column` takes it onto a standing table: SQLite refuses a
 // key or a unique column there, a NOT NULL without a literal default, and a
@@ -377,7 +395,7 @@ export let lacking = (
   let mark = installed(driver)?.split(' ')[0]
   // Installed as this vocabulary says, the file lacks no column, and no table
   // but those of the words nothing has written yet (./raise.ts).
-  if (!physical && mark == plan(vocab, derived, !!driver.file).print) {
+  if (!physical && mark == printedOf(vocab, derived, !!driver.file)) {
     return { derived: {}, absent: unraised(driver, vocab) }
   }
   // Only a table declared otherwise than the vocabulary does can lack a

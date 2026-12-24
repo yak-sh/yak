@@ -12,7 +12,7 @@ import { keepUpdates } from '@yaks/dashboard/updates-list-browser'
 import { updateWords } from '@yaks/dashboard/vocab'
 import { offerWords, updateOffers } from './update-rows.ts'
 import { appsOf, sideApps, sideWords } from './side-rows.ts'
-import { cards } from './views.ts'
+import { cards } from './update-cards.ts'
 import { drawn, pageGraph } from './page-graph.ts'
 import { VIEW as TALK_VIEW, VIEWED } from './talk-views.ts'
 // The day's lines beside the cards, where Updates show in place.

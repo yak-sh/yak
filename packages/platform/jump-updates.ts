@@ -4,7 +4,7 @@ import type { Destination } from '@yaks/ux/jump'
 import { SHOWN } from '@yaks/dashboard/update-rows'
 import type { Placed } from '@yaks/dashboard/updates-view'
 import type { Update } from './update-rows.ts'
-import { updateResultAt } from './views.ts'
+import { updateResultAt } from './update-cards.ts'
 
 /** Only the cards a person's Updates search draws have links. */
 export let updateResults = (

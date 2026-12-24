@@ -31,7 +31,7 @@ import { lacking } from './follow.ts'
 import { built } from './ddl.ts'
 import { tables } from './layout.ts'
 import { meta, SURVEYED, surveyedAt } from './meta.ts'
-import { plan } from './plan.ts'
+import { printed } from './plan.ts'
 import { unit } from './unit.ts'
 import { follows } from './written.ts'
 
@@ -121,7 +121,7 @@ export let surveyed = (
   derived?: Derived,
 ): Survey | undefined => {
   if (!driver.file) return
-  let print = plan(vocab, derived, true).print
+  let print = printed(vocab, derived, true)
   let held = seen.get(driver)?.get(print)
   if (held && held.schema === revision(driver, 'schema')) return held.survey
   let row = surveyedAt(driver, print)
@@ -146,7 +146,7 @@ export let survey = (
     // Another writer may have recorded it while this one waited for the lock.
     if (surveyed(driver, vocab, derived)) return
     let found = look(driver, vocab, derived)
-    let print = plan(vocab, derived, true).print
+    let print = printed(vocab, derived, true)
     meta(driver).set(
       SURVEYED + print,
       JSON.stringify({ at: version(driver), ...found }),
@@ -187,7 +187,7 @@ export let raisedSurvey = (
 ): void => {
   if (!driver.file || !before || !raised.length) return
   let found = raisedOver(driver, before, raised)
-  let print = plan(vocab, derived, true).print
+  let print = printed(vocab, derived, true)
   meta(driver).set(
     SURVEYED + print,
     JSON.stringify({ at: version(driver), ...found }),

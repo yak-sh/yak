@@ -76,7 +76,7 @@ import { ended, selfEid, started } from '@yaks/process/self'
 import type { History, Store } from '@yaks/sqlite'
 import type { Stmt } from '@yaks/sql'
 import { migrations, migrationSchema } from '@yaks/sqlite/migration'
-import { add, follow, printing, printOf } from '@yaks/sqlite/follow'
+import { add, follow, lendPrint, printing, printOf } from '@yaks/sqlite/follow'
 import { bindStorage } from '@yaks/sqlite'
 import { requirements, requires } from '@yaks/sqlite/meta'
 import { filler, SCHEMA_DUTY, tend } from '@yaks/sqlite/owe'
@@ -107,7 +107,7 @@ import { type Backend, backend } from '@yaks/blob/backend'
 import { artifactsAt, fileBlobs } from '@yaks/file/blobs'
 import { blobSchema, sqliteBlobs } from '@yaks/blob/sqlite'
 import type { Blobs } from '@yaks/blob'
-import { type Config, dbOf, given, used } from './config.ts'
+import { type Config, dbOf, given, implied, used } from './config.ts'
 import { ALIAS, aliasEid } from '@yaks/alias'
 import { format } from '@yaks/id'
 import {
@@ -469,10 +469,7 @@ let composed = async (
       'a host opens a graph — its roles include graph',
     )
   }
-  let uses = new Set(config.plugins?.map(used))
-  if (load == facet && !uses.has('@yaks/egress')) {
-    config = { ...config, plugins: [...config.plugins ?? [], '@yaks/egress'] }
-  }
+  if (load == facet) config = implied(config)
   // A web runs the command lines typed at this config (./routes.ts).
   if (load == facet && roles.includes('web') && opts.path) {
     config = {
@@ -743,6 +740,10 @@ let composed = async (
     let closed = false
     let doing: Host['duties'] | undefined
     let self = writer(vocab)
+    // A graph with words of its own prints otherwise than its config does.
+    if (declared && !opts.docs?.length) {
+      lendPrint(vocab, layout, derived, declared.print)
+    }
     // The store's print, digested by the platform before the store is bound,
     // so the schema below finds it made.
     if (!opts.readOnly && !mode) await printing(layout, derived, !!sql.file)

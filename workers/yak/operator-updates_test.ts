@@ -43,7 +43,7 @@ import {
   updatesAnswer,
   updatesApply,
 } from '@yaks/platform/updates-across'
-import { chatAt } from '@yaks/platform/views'
+import { chatAt } from '@yaks/platform/update-cards'
 import { shownAnswer, updatesDesk } from './updates.ts'
 import { clock } from '@yaks/workerd/timing'
 import { attachmentKey } from '@yaks/platform/attachment-key'

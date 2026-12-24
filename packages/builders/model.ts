@@ -5,7 +5,7 @@ import { line } from '@yaks/query'
 import type { Binding, Bundle, Comp, Eid, Graph, Tool, Tx } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { link } from '@yaks/edge'
-import { kindOf, textOf } from '@yaks/session'
+import { kindOf, textOf } from '@yaks/session/state'
 import { toolEid } from '@yaks/tools/result'
 import { toolsSaid } from '@yaks/vocab/tools'
 import doc from './vocab.json' with { type: 'json' }

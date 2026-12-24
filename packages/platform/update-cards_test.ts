@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { parseHTML } from 'linkedom'
 import { card, updateActions } from '@yaks/dashboard/updates-view'
 import type { Update } from './update-rows.ts'
-import { cards } from './views.ts'
+import { cards } from './update-cards.ts'
 
 let at = {
   ...cards,

@@ -3,7 +3,7 @@
 import { type Built, line } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
 import type { Computed } from '@yaks/match'
-import { cachedPrefixExpires } from '@yaks/model'
+import { cachedPrefixExpires } from '@yaks/model/cache'
 import { stoppedNotice } from './claude-control.ts'
 import {
   ASK,

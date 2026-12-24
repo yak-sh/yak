@@ -3,8 +3,11 @@
 // Where it names the bucket Worker deploys keep their source maps in
 // (`maps`), bug_show reads yaks.app's frames through them, with Wrangler's
 // own sign-in.
-import { sourceFrames, type SourceOptions } from '@yaks/code/source'
-import { commitsOf } from '@yaks/git/source'
+//
+// Every command composes a host and few read a frame, so the readers load
+// when one is first asked for.
+import type { sourceFrames, SourceOptions } from '@yaks/code/source'
+import type { commitsOf } from '@yaks/git/source'
 import type { Options } from '@yaks/host/config'
 import { enrichFrames } from '@yaks/tracker'
 import type { Bundles } from '@yaks/tracker/bundled'
@@ -28,10 +31,20 @@ export let keptBundles = (maps: MapsOptions, cwd: string): Bundles => {
   return async (script, version) => (await read())(script, version)
 }
 
+let framesLater: typeof sourceFrames = (options) => {
+  let read = once(async () =>
+    (await import('@yaks/code/source')).sourceFrames(options)
+  )
+  return async (frames, commit) => (await read())(frames, commit)
+}
+
+let commitsLater: typeof commitsOf = async (...asked) =>
+  (await import('@yaks/git/source')).commitsOf(...asked)
+
 export let trackerOptions = (
   options: Options,
-  sources: typeof sourceFrames = sourceFrames,
-  commits: typeof commitsOf = commitsOf,
+  sources: typeof sourceFrames = framesLater,
+  commits: typeof commitsOf = commitsLater,
   bundles: typeof keptBundles = keptBundles,
 ): Options => {
   let code = options.code as SourceOptions | undefined

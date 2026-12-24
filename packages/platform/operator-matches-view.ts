@@ -29,7 +29,7 @@ import { Stack } from '@yaks/ui/Stack'
 import { markdown } from '@yaks/ui/prose'
 import { talkPath } from './routes.ts'
 import { bySha } from '@yaks/dashboard/updates-view'
-import { draftAt } from './views.ts'
+import { draftAt } from './update-cards.ts'
 import type { Matches, Tapped, Tapping } from './operator-matches.ts'
 
 /** What the page says beside its row: whose it is, the space and what its

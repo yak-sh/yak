@@ -271,7 +271,7 @@
     "./operator-lists-browser": "./operator-lists-browser.ts",
     "./updates-day": "./updates-day.ts",
     "./updates-across": "./updates-across.ts",
-    "./views": "./views.ts",
+    "./update-cards": "./update-cards.ts",
     "./tasks-view": "./tasks-view.ts",
     "./task-rows": "./task-rows.ts",
     "./operator-tasks": "./operator-tasks.ts",
@@ -814,7 +814,7 @@
     "./mcp-repl-browser": [
       "browser"
     ],
-    "./views": [
+    "./update-cards": [
       "browser"
     ]
   },

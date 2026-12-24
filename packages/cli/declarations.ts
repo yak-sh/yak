@@ -26,6 +26,8 @@ export type Declarations = {
   owners: Record<string, string>
   nouns: Record<string, string>
   pooled: boolean
+  /** the print of a store file over these words (@yaks/sqlite `filePrint`) */
+  print: string
 }
 let held = new Map<string, Promise<Declarations>>()
 

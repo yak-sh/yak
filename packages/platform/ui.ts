@@ -9,7 +9,7 @@ import { dock } from './friends-dock-view.ts'
 import { invitePane } from './invite-view.ts'
 import { card, UpdateCard } from '@yaks/dashboard/updates-view'
 import type { Update } from './update-rows.ts'
-import { cards } from './views.ts'
+import { cards } from './update-cards.ts'
 
 let here = beside(import.meta.url)
 let shown = (

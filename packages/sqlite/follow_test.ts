@@ -16,11 +16,22 @@ import {
   type Snapshot,
   snapshot,
 } from './testing.ts'
-import { add, follow, forget, lacking, type Named, printOf } from './follow.ts'
+import {
+  add,
+  filePrint,
+  follow,
+  forget,
+  lacking,
+  lendPrint,
+  type Named,
+  printFor,
+  printOf,
+} from './follow.ts'
+import { bindStorage } from './shape.ts'
 import { storage as readStore } from './read-store.ts'
 import { storage } from './mod.ts'
 import { parse } from '@yaks/query'
-import { loadVocab } from '@yaks/vocab'
+import { labelStored, loadVocab } from '@yaks/vocab'
 
 let vocab = loadVocab({
   $defs: {
@@ -265,4 +276,33 @@ test('a reader names the components the file has no table for, and reads the oth
 
 test('a reader of a file at its vocabulary lacks nothing', () => {
   assertEquals(lacking(fresh(), vocab), { derived: {}, absent: [] })
+})
+
+// Words with identities, so a file may be laid out by them or by label.
+let identified = () =>
+  loadVocab({
+    $defs: {
+      memo: {
+        $id: 'urn:uuid:cf3262d8-c2e1-4abf-8326-ef033d97aa98',
+        component: true,
+        properties: { text: { type: 'string' } },
+      },
+    },
+  })
+
+test('a print made before any file is opened is the one an opened file has', () => {
+  let words = identified(), derived = {}
+  let layout = bindStorage(preparedDriver(snapshot(words)), words)
+  assertEquals(filePrint(words, derived), printFor(layout, derived, true))
+})
+
+test('a lent print answers for its own layout and no other', () => {
+  let words = identified(), derived = {}
+  let layout = bindStorage(preparedDriver(snapshot(words)), words)
+  lendPrint(words, layout, derived, 'lent')
+  let labels = labelStored(words)
+  lendPrint(words, labels, derived, 'lent')
+  assertEquals(printFor(layout, derived, true), 'lent')
+  assertEquals(printFor(layout, {}, true) == 'lent', false)
+  assertEquals(printFor(labels, derived, true) == 'lent', false)
 })

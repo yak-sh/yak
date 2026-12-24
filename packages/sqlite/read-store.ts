@@ -14,7 +14,7 @@ import { screens } from './screens.ts'
 import { options, reader } from './reader.ts'
 import { unit } from './unit.ts'
 import { writeLog } from './writes.ts'
-import { plan } from './plan.ts'
+import { printed } from './plan.ts'
 import { burying } from './buried.ts'
 import { measure } from './measure.ts'
 import { bindings } from './rules.ts'
@@ -64,7 +64,7 @@ export let storage = (
       ...indexed(vocab, true),
     ],
     grown: () => grown(vocab, standing(driver, vocab)),
-    print: () => plan(vocab, base.derived, !!driver.file).print,
+    print: () => printed(vocab, base.derived, !!driver.file),
     screen: (q, o) => {
       let compile = () => screened(driver, vocab, q, { ...opts(), ...o })
       // One reader's sight, or a moment of their own, is compiled alone.

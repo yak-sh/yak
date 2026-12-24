@@ -73,7 +73,8 @@ let identities = new WeakMap<Vocab, boolean>()
 
 let histories = new WeakMap<Vocab, Vocab>()
 
-let historyLayout = (v: Vocab): Vocab => {
+/** The layout a file named by identities is bound to. */
+export let historyLayout = (v: Vocab): Vocab => {
   if (!identified(v)) return v
   let held = histories.get(v)
   if (!held) {
