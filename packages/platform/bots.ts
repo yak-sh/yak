@@ -15,8 +15,8 @@
 // without a confirmation letter (workers/yak tools.ts).
 //
 // A visitor Cloudflare verified as a company's bot is nobody's too, and its
-// page reports count apart from bugs. An agent's check is the exception: what
-// its page says broke is filed (report-audience.ts).
+// page reports count apart from bugs. So do an agent's check's, except for a
+// server failure its page met (report-audience.ts).
 
 export let BOT = '@bot.yak.sh'
 export let ADMIN = `admin${BOT}`
@@ -57,7 +57,7 @@ export let isFleetAddress = (address: string): boolean =>
 // source (`utm_source=agent-check`): an agent checking a live page, through a
 // browser or a script that says it is one, tags its visit so, and the funnel
 // counts what it does apart from a person's (./funnel-step.ts), while the
-// page's report door files what it says broke.
+// page's report door files only the server failures it met.
 export let CHECK = 'agent-check'
 
 /// checking('https://yaks.app/vale/') -> 'https://yaks.app/vale/?utm_source=agent-check'

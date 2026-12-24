@@ -4,7 +4,8 @@
 // on has none (T-1637). It answers what the browser visit renders: the
 // screenshots, the page's text, console, errors and status. Each page it
 // opens is tagged as an agent's check (@yaks/platform/browser-visit
-// `asCheck`), so what the page reports breaking is filed like a person's.
+// `asCheck`), so what the page reports breaking files no bug: this visit's
+// answer lists it.
 //
 // Test accounts browse with their session cookie, or with none, to see a page
 // as a stranger does. A visit may bring the page's document as a checkout
@@ -389,7 +390,7 @@ let prepared = async (
   }
   // Every page of ours the visit opens is an agent's check
   // (@yaks/platform/browser-visit `asCheck`), so its page's report door files
-  // what it says broke, though Cloudflare verified the browser as a bot, and
+  // no bug for what the visit's own answer lists, only a server failure, and
   // the funnel counts it apart from a person's. A mockup is no page of ours,
   // and is opened as named.
   let opening = {

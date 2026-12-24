@@ -39,22 +39,43 @@ test('automated app reports count apart before filing and lookup', async () => {
   equal(counts, [{ bot: 2 }, { bot: 1 }, { verified: 1 }, { agent: 1 }])
   equal([filed, reads, checks], [[], 0, 0])
 
-  // What a page our own check opened says broke is filed, though Cloudflare
-  // verifies the browser as a bot; a crawler's render beside it counts apart.
-  let checked = {
-    message: 'TypeError: e is not a function',
-    page: `https://example.test/?utm_source=${CHECK}`,
-  }
-  let crawled = post(
-    [report, checked],
-    chrome.replace('Chrome/', 'HeadlessChrome/'),
-    { verifiedBotCategory: 'Search Engine Crawler' },
-  )
-  equal((await handle(crawled)).status, 204)
-  equal(counts.at(-1), { verified: 1 })
-  equal([filed, reads, checks], [[[checked.message, 1]], 1, 1])
   equal((await handle(post({}, chrome))).status, 204)
-  equal(checks, 2)
+  equal(checks, 1)
+})
+
+test('what a page our own check opened says broke files nothing, but a server failure it met is filed', async () => {
+  let page = `https://example.test/?utm_source=${CHECK}`
+  let thrown = { message: 'TypeError: e is not a function', page }
+  let failed = { message: '500 /api/query: boom', status: 500, page }
+  let known = {
+    ...failed,
+    filed: crypto.randomUUID(),
+    breadcrumbs: [{ at: '2026-12-24', category: 'press', message: 'Enter' }],
+  }
+  for (
+    let [agent, cf] of [
+      [chrome, undefined],
+      [chrome.replace('Chrome/', 'HeadlessChrome/'), {
+        verifiedBotCategory: 'Monitoring',
+      }],
+    ] as const
+  ) {
+    let counts: object[] = [], filed: string[] = [], trails: string[] = []
+    await door({
+      ...reportAudience(
+        post([thrown, failed, known], agent, cf),
+        'app',
+        (count) => counts.push({ ...count }),
+      ),
+      file: (b) => filed.push(b.message),
+      trail: (b) => trails.push(b.filed),
+    })(post([thrown, failed, known], agent, cf))
+    equal([counts, filed, trails], [
+      [{ check: 1 }],
+      [failed.message],
+      [known.filed],
+    ])
+  }
 })
 
 test('the apex still accepts native shell reports without requiring a user agent', async () => {

@@ -282,10 +282,12 @@ admin as an anonymous visitor:
   `/install?name=<name>&utm_source=agent-check`. `yak admin browse`, and
   `app_preview` of a released app, tag every page of ours they open so, unless
   its address names a source of its own.
-- **What a tagged page says broke is filed**, in the app's `app_errors` and, for
-  a space with a member who is not a test account, in the platform tracker.
-  Reports from crawlers and recognizable scripts count separately in Workers
-  Logs (`Automated page reports`) and file nothing.
+- **What a tagged page says broke files no bug**: read it in the visit's own
+  output (its errors and console). A server failure it met is still filed, in
+  the app's `app_errors` and, for a space with a member who is not a test
+  account, in the platform tracker. The rest, like every report from a crawler
+  or a recognizable script, is only counted in Workers Logs (`Automated page
+  reports`).
 - **To test tracker filing itself**, use a local test or a staging app rather
   than deliberately opening a production bug.
 

@@ -150,8 +150,8 @@ export type Step =
   | { eval: string }
 
 /** A visit as one of our own checks makes it: every page it opens is tagged
- * (bots.ts `checking`), so what breaks there is filed and the funnel counts
- * it apart from a person's.
+ * (bots.ts `checking`), so its page's own errors file no bug (the visit
+ * answers them) and the funnel counts it apart from a person's.
  *
  * ```ts
  * import { equal } from '@yaks/testing'

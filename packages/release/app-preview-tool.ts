@@ -493,8 +493,8 @@ let released = async (
     ctx,
     space,
     app,
-    // Tagged as a check, so what breaks on the released page is in
-    // `app_errors` though Cloudflare verifies this browser as a bot.
+    // Tagged as a check, so what breaks on the released page is in this
+    // answer's errors and files no bug.
     asCheck({
       url: at,
       view,

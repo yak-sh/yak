@@ -245,7 +245,8 @@ writes nothing, because it is the sender's bug, not an error in this app. Past
 30 posts in a minute, per app, it returns 429 `too_many_reports`. Each running
 copy of the Worker counts on its own, so this is a brake on a looping page, not
 an exact quota. Reports from crawlers and other automated visitors are neither
-filed nor counted toward it.
+filed nor counted toward it. An error on a page `app_preview` opens is in that
+preview's own answer and is not filed, unless the server failed (a 5xx).
 
 A page rarely needs this; the error reporter already sends everything it would.
 

@@ -414,6 +414,8 @@ export type Break = {
   agent?: string
   /** who opened the page, as its address names them (`utm_source`) */
   source?: string
+  /** the HTTP status of the answer it is about, when it is about one */
+  status?: number
   /** what its sender says of itself, which its door decides whether to keep:
    * a native shell's variant and the update it runs */
   tags?: Record<string, string>
@@ -676,6 +678,7 @@ export let broken = (
       ...breadcrumbs ? { breadcrumbs } : {},
       ...tags ? { tags } : {},
       ...came ? { source: came } : {},
+      ...typeof b.status == 'number' ? { status: b.status } : {},
       ...b.page != null && typeof b.url == 'string' && b.url
         ? { file: b.url }
         : {},
