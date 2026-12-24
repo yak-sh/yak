@@ -82,7 +82,7 @@ import {
   machinesOf,
   machineSteps,
 } from '@yaks/operator/operator-machine'
-import { activitySource } from '@yaks/operator/operator-activity'
+import { activitySource, missing } from '@yaks/operator/operator-activity'
 import type { Calling } from '@yaks/tunnel/hosted'
 import { platform, ready, served } from './providers.ts'
 import { advertised } from './provider-names.ts'
@@ -2352,6 +2352,16 @@ export let operating = (
       updatesDismiss(ctx, space, store),
       activitySource(
         seenBy(store, { person: ctx.person!, member: writes(ctx.role) }),
+        // Kept in Workers Logs: the answer never says which it was.
+        async (eid) =>
+          console.log({
+            message: `activity_read found no source: ${await missing(
+              store.g,
+              eid,
+            )}`,
+            source: eid,
+            session,
+          }),
       ),
       placeSet(() => kernelDir(env), ctx.person!),
       ...!confirm && naming(channel, PLATFORMS)

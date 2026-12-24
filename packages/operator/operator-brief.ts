@@ -1,11 +1,12 @@
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { line } from '@yaks/query'
 import { helping } from '@yaks/session'
+import { passes, worded } from '@yaks/session/turn'
 import { readyTasks } from './operator-tasks.ts'
 
 let words = (value: unknown) => String(value ?? '').replace(/\s+/g, ' ').trim()
 
-let section = (title: string, rows: Bundle[], fallback: string) => {
+let section = (title: string, rows: Bundle[], fallback = '') => {
   let items = rows.map((row) => {
     let doc = row.doc as Comp | undefined
     let content = row.content as Comp | undefined
@@ -15,6 +16,14 @@ let section = (title: string, rows: Bundle[], fallback: string) => {
   })
   return items.length ? [title, ...items].join('\n') : ''
 }
+
+// The newest replies that said something: a blank line between tool calls and
+// a reply that only listened (@yaks/session/turn `passes`) are no action.
+let acted = (rows: Bundle[]) =>
+  rows.flatMap((row) => {
+    let body = worded(String((row.content as Comp | undefined)?.body ?? ''))
+    return body.trim() && !passes(body) ? [{ ...row, content: { body } }] : []
+  }).slice(0, 3)
 
 /** The current work a background turn needs, read through the receiving
  * person's own graph. The transcript and its reports remain available by id. */
@@ -41,7 +50,7 @@ export let standingBrief = async (
       ),
       helping(g, session, 3, store),
       g.read(
-        line`.entry.session=${session}&.output&!notice&.content&.fields=content.body&.order=-entry.seq&.limit=3`,
+        line`.entry.session=${session}&.output&!notice&.content&.fields=content.body&.order=-entry.seq&.limit=20`,
       ),
       readyTasks(store, g),
     ])
@@ -59,6 +68,6 @@ export let standingBrief = async (
     section('Conversations', threads, 'Operator conversation'),
     section('Pending decisions', decisions, 'Decision'),
     section('Pending helpers', helpers, 'Helper'),
-    section('Recent actions', actions, 'Earlier answer'),
+    section('Recent actions', acted(actions)),
   ].filter(Boolean).join('\n\n')
 }

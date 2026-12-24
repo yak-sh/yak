@@ -1,4 +1,10 @@
-import { type Bundle, type Comp, type Graph, minted } from '@yaks/graph'
+import {
+  addressed,
+  type Bundle,
+  type Comp,
+  type Graph,
+  minted,
+} from '@yaks/graph'
 import { SHORT } from '@yaks/id'
 import { compares, line, parse } from '@yaks/query'
 import { type Occurrence, type Wake, type Watch, watchOf } from '@yaks/wake'
@@ -12,8 +18,23 @@ import { WATCHED } from './operator-watches.ts'
 import { cameBy, scheduledText } from './operator-source.ts'
 import { askedOf, newestFirst } from './operator-arrival.ts'
 
-/** The full record behind a source link in a standing brief or watch input. */
-export let activitySource = (g: Pick<Graph, 'get'>): Tool => ({
+/** Why a reader's own graph answered nothing for `eid`, as the whole store
+ * holds it: no such entity, a deleted one, or one out of their sight. */
+export let missing = async (
+  store: Pick<Graph, 'get'>,
+  eid: string,
+): Promise<'absent' | 'deleted' | 'hidden'> => {
+  let [row] = await store.get([eid], ['tombstone'])
+  return !row ? 'absent' : row.tombstone ? 'deleted' : 'hidden'
+}
+
+/** The full record behind a source link in a standing brief or watch input,
+ * by any id its reader's graph `g` resolves. `missed` hears the id of one it
+ * could not open. */
+export let activitySource = (
+  g: Pick<Graph, 'get' | 'address'>,
+  missed?: (eid: string) => unknown,
+): Tool => ({
   name: 'activity_read',
   readOnly: true,
   description:
@@ -24,8 +45,11 @@ export let activitySource = (g: Pick<Graph, 'get'>): Tool => ({
     required: ['id'],
   },
   run: async ({ id }) => {
-    let [source] = typeof id == 'string'
-      ? await g.get([id.replace(/^#/, '')], [
+    let named = typeof id == 'string' ? id.trim() : ''
+    let whole = named.replace(/^#/, '')
+    let [eid] = named ? await addressed(g, [minted(whole) ? whole : named]) : []
+    let [source] = eid
+      ? await g.get([eid], [
         'doc',
         'content',
         'entry',
@@ -44,7 +68,9 @@ export let activitySource = (g: Pick<Graph, 'get'>): Tool => ({
         'session',
       ])
       : []
-    return source ? JSON.stringify(source) : 'No visible source has that id.'
+    if (source) return JSON.stringify(source)
+    if (eid) await missed?.(eid)
+    return 'No visible source has that id.'
   },
 })
 

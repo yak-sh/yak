@@ -31,6 +31,7 @@ import { link } from '@yaks/edge'
 import { ORACLES } from '@yaks/operator/oracle-move'
 import { inputOf } from '@yaks/session/intake'
 import { standingBrief } from '@yaks/operator/operator-brief'
+import { activitySource, missing } from '@yaks/operator/operator-activity'
 
 let [space, ada, bea] = Array.from({ length: 3 }, () => crypto.randomUUID())
 let id = () => crypto.randomUUID()
@@ -417,6 +418,45 @@ test('the standing brief reads pending helpers through Operator visibility under
   equal(text.includes('Pending helper'), true)
   equal(text.includes('Idle helper'), false)
   equal(text.includes('Hidden helper'), false)
+})
+
+test('the standing brief lists only replies that said something, and activity_read opens each by any id', async () => {
+  let at = await operatorStore(durable())
+  let s = id(), said = id(), blank = id(), quiet = id(), theirs = id()
+  let line = (eid: string, seq: number, body: string) => ({
+    entity: { eid },
+    entry: { session: s, seq },
+    content: { body },
+    output: {},
+  })
+  await at.g.apply([
+    session(ada, s),
+    line(said, 1, 'Booked the hall'),
+    line(blank, 2, ''),
+    line(quiet, 3, '(listening)'),
+    session(bea, theirs),
+  ], { trusted: true })
+  let g = seenBy(at, { person: ada, member: true })
+  let text = await standingBrief(g, { person: ada, session: s }, at.g)
+  equal(
+    [said, blank, quiet].map((eid) => text.includes(eid)),
+    [true, false, false],
+  )
+  let missed: string[] = []
+  let tool = activitySource(g, async (eid) => {
+    missed.push(await missing(at.g, eid))
+  })
+  let opens = async (id: string) =>
+    String(await tool.run({ id }, {} as never)).includes('Booked the hall')
+  let handle = '#' + said.replaceAll('-', '').slice(0, 10)
+  for (let name of [said, '#' + said, handle, handle.slice(1)]) {
+    equal(await opens(name), true, name)
+  }
+  await at.g.apply([{ entity: { eid: said }, $delete: true }], {
+    trusted: true,
+  })
+  for (let name of [said, theirs, id()]) equal(await opens(name), false)
+  equal(missed, ['deleted', 'hidden', 'absent'])
 })
 
 test('legacy memories with a saving conversation become private and untraceable ones stay shared', async () => {

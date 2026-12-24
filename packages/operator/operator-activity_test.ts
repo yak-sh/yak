@@ -193,6 +193,7 @@ test('activity_read returns the value a tool recorded on settled work', async ()
   let eid = mint()
   let seen: string[] = []
   let tool = activitySource({
+    address: () => new Map(),
     get: (_ids: string[], comps: string[]) => {
       seen = comps
       return Promise.resolve([
