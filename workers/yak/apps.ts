@@ -1452,6 +1452,9 @@ let noticed = new Set<string>()
 // can be taken back) is a decision, not a miss.
 let mutable = (req: Request, app: App, page: Response) => {
   if (page.status != 200 || !loadsAsset(req)) return
+  // A page answers whoever asks for it as a picture (a script sending an
+  // image's headers): it is not a file, and is asked for again by design.
+  if (page.headers.get('content-type')?.startsWith('text/html')) return
   let cache = page.headers.get('cache-control')
   if (assetKept(page.headers) || /no-store/i.test(cache ?? '')) return
   let path = new URL(req.url).pathname

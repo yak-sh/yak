@@ -410,6 +410,16 @@ test('a file a page loads at an address the browser asks again is reported, once
   equal(paths, ['/made/drawn.png'])
 })
 
+test('a page asked for as a picture is not reported as a file a page loads', async () => {
+  let before = k.reported.length
+  let page = await at('/made/made', { headers: { 'sec-fetch-dest': 'image' } })
+  equal(page.status, 200)
+  assertMatch(page.headers.get('content-type')!, /^text\/html/)
+  await page.text()
+  await k.flushReports()
+  equal(k.reported.slice(before).filter((row) => row.error), [])
+})
+
 // A private app's artwork is available only to its readers (T-10413).
 test("a private app's worker does not hand its icon to a stranger", async () => {
   let image = { headers: { 'sec-fetch-dest': 'image' } }
