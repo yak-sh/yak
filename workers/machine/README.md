@@ -51,9 +51,9 @@ and `known_hosts` beside it pins the box's host key. The box's
 restrict,from="10.10.10.101",command="PATH=$HOME/.deno/bin:$PATH yak unit failure yak-machine-image.service --machine docker --exit - --config $HOME/.yak/yak.json" ssh-ed25519 …
 ```
 
-Only the Dockerfile and CLI shim enter the build context. The build fetches the
-public checkout at the full `REPO_COMMIT`; it does not copy host files,
-credentials, the Docker socket, or a graph database.
+Only the Dockerfile, the CLI shim and `dependencies.ts` enter the build context.
+The build fetches the public checkout at the full `REPO_COMMIT`; it does not
+copy host files, credentials, the Docker socket, or a graph database.
 
 ## Runtime and dependency cache
 
@@ -63,6 +63,13 @@ frozen workspace install, the pnpm store, the Deno cache, and the repository's
 pinned SQLite library and shell. The compiler that builds SQLite is not in the
 final image. Install and runtime settings follow main when the Node migration
 changes how the CLI and tests launch.
+
+Third-party packages are fetched before the checkout is copied in, from files
+`dependencies.ts` writes out of the two lockfiles. Those files leave out the
+workspace's own packages, whose changes rewrite the lockfiles many times a day,
+so a build reuses the package layer until a third-party package, a patch or the
+pnpm version changes. SQLite's layer is reused until `bin/sqlite.ts` changes.
+Each commit then adds only its checkout and the links into it.
 
 The `agent` user owns the checkout and caches. The image includes Git, GitHub
 CLI, ripgrep, curl, jq, OpenSSH client, Python and process tools. It does not

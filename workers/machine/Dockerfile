@@ -50,14 +50,16 @@ RUN curl -fsSL -o /tmp/node.tar.xz "https://nodejs.org/dist/v${NODE_VERSION}/nod
 RUN git config --system http.https://github.com/.lowSpeedLimit 1 \
  && git config --system http.https://github.com/.lowSpeedTime 30
 
-# A public, shallow checkout at an immutable commit, not COPY of a developer's
-# .git (which could contain credentials, other worktrees and uncommitted work).
-ARG REPO_COMMIT
-LABEL org.opencontainers.image.source="https://github.com/yak-sh/yak" \
-      org.opencontainers.image.revision="${REPO_COMMIT}"
 ENV HOME=/home/agent \
     BASH_ENV=/etc/sandbox-persistent.sh \
     DENO_DIR=/home/agent/.cache/deno
+
+# A public, shallow checkout at an immutable commit, not COPY of a developer's
+# .git (which could contain credentials, other worktrees and uncommitted work).
+# Every commit runs this stage again. The stages below copy files out of it, and
+# Docker reuses their layers while those files' contents stay the same.
+FROM runtime AS checkout
+ARG REPO_COMMIT
 USER agent
 WORKDIR /home/agent/workspace
 RUN test "${#REPO_COMMIT}" = 40 \
@@ -65,29 +67,49 @@ RUN test "${#REPO_COMMIT}" = 40 \
  && git remote add origin https://github.com/yak-sh/yak.git \
  && git -c protocol.version=2 fetch --filter=blob:none --depth=1 origin "${REPO_COMMIT}" \
  && git checkout --detach FETCH_HEAD \
- && test "$(git rev-parse HEAD)" = "${REPO_COMMIT}"
-# Use the package manager version and locks of this checkout, not the host's.
+ && test "$(git rev-parse HEAD)" = "${REPO_COMMIT}" \
+ && git branch main HEAD
+COPY dependencies.ts /tmp/dependencies.ts
+# Without the lock: given it, Deno downloads every package it lists.
+RUN deno run -A --no-config --no-lock --node-modules-dir=none \
+    /tmp/dependencies.ts . /tmp/dependencies \
+ && cp -r .npmrc pnpm-workspace.yaml patches /tmp/dependencies/
+
+# The test runner needs the pinned SQLite library and shell even for one test.
+# Keep the compiler in this stage, not in the shell template.
+FROM runtime AS sqlite
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev
+USER agent
+COPY --from=checkout /home/agent/workspace/bin/sqlite.ts /tmp/sqlite.ts
+RUN deno run -A --no-config /tmp/sqlite.ts && deno run -A --no-config /tmp/sqlite.ts shell
+
+# Every third-party package, before the commit that uses them.
+FROM runtime AS dependencies
+USER agent
+WORKDIR /tmp/dependencies
+COPY --from=checkout --chown=agent:agent /tmp/dependencies/ ./
+# Use the package manager version and locks of the checkout, not the host's.
 USER root
 RUN version=$(jq -er '.packageManager | capture("^pnpm@(?<version>[0-9]+\\.[0-9]+\\.[0-9]+)$").version' package.json) \
  && npm install --global --no-audit --no-fund "pnpm@${version}" \
  && npm cache clean --force
 USER agent
-RUN pnpm install --frozen-lockfile \
- && deno install --node-modules-dir=none --frozen \
- && bin/workspace-dependencies \
- && test -z "$(git status --porcelain)"
+RUN pnpm fetch \
+ && deno install --node-modules-dir=none \
+ && rm -rf /tmp/dependencies
 
-# The test runner needs the pinned SQLite library and shell even for one test.
-# Keep the compiler in this stage, not in the shell template.
-FROM runtime AS sqlite
-USER root
-RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev
-USER agent
-RUN deno run -A bin/sqlite.ts && deno run -A bin/sqlite.ts shell
-
-FROM runtime
+FROM dependencies
 COPY --from=sqlite --chown=agent:agent /home/agent/.cache/yak/sqlite/ /home/agent/.cache/yak/sqlite/
 COPY --chmod=0755 yak /usr/local/bin/yak
-RUN git branch main HEAD \
+WORKDIR /home/agent/workspace
+COPY --from=checkout --chown=agent:agent /home/agent/workspace/ ./
+# The packages are already here: this links them into the checkout.
+RUN pnpm install --frozen-lockfile --prefer-offline \
+ && deno install --node-modules-dir=none --frozen \
+ && bin/workspace-dependencies \
+ && test -z "$(git status --porcelain)" \
  && yak --help >/dev/null
+ARG REPO_COMMIT
+LABEL org.opencontainers.image.source="https://github.com/yak-sh/yak" \
+      org.opencontainers.image.revision="${REPO_COMMIT}"
 CMD ["/bin/bash"]
