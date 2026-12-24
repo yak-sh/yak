@@ -29,6 +29,7 @@ import { Organizations } from './organizations.tsx'
 import { Pricing } from './pricing.tsx'
 import { Privacy } from './privacy.tsx'
 import { StyleGuide } from './style-guide.tsx'
+import { Superpowers } from './superpowers.tsx'
 import { Terms } from './terms.tsx'
 import { Townships } from './townships.tsx'
 
@@ -47,6 +48,7 @@ export let PAGES: Record<string, FunctionComponent> = {
   'townships.html': Townships,
   'games.html': Games,
   'clubs.html': Clubs,
+  'superpowers.html': Superpowers,
   'pricing.html': Pricing,
   'help.html': Help,
   'terms.html': Terms,

@@ -32,6 +32,7 @@ let MARKETING = [
   'churches',
   'games',
   'clubs',
+  'superpowers',
   'start',
   'published-app',
   'publisher',

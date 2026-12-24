@@ -21,6 +21,7 @@ export let VARIANTS: Variant[] = [
   { name: 'township', path: '/townships' },
   { name: 'games', path: '/games' },
   { name: 'club', path: '/clubs' },
+  { name: 'superpowers', path: '/superpowers' },
 ]
 
 /** The pages Site keeps for the home page (kept-page.ts `LISTINGS`). */

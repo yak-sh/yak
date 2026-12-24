@@ -95,6 +95,7 @@ export let SITE = [
   '/townships',
   '/games',
   '/clubs',
+  '/superpowers',
   '/pricing',
   '/help',
   '/terms',

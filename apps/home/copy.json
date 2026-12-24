@@ -1193,6 +1193,56 @@
       "technical": "technical details"
     }
   },
+  "superpowers": {
+    "name": "Give your AI superpowers — yaks.app",
+    "title": "Give your AI superpowers — yaks.app",
+    "description": "Connect yaks.app to Claude, ChatGPT or another AI, and what it makes for you goes online at a web address of its own, with saved data and sign-in for the people you share it with.",
+    "hello": {
+      "kicker": "For what you make with Claude, ChatGPT or another AI",
+      "title": "Give your AI superpowers.",
+      "lead": "Connect yaks.app, and what your AI makes for you goes online at a web address of its own. It saves what people enter, and the people you invite sign in.",
+      "go": "Connect Claude, ChatGPT or another",
+      "paste": "Or paste %{agent} into your AI, and it follows the steps to connect.",
+      "note": "Free to start, no card, with $20 of building credit."
+    },
+    "how": {
+      "title": "From a chat to a link you can send.",
+      "connect": {
+        "name": "Connect your AI",
+        "detail": "Add yaks.app to Claude, Claude Code, Cursor, ChatGPT or another AI that takes connectors, and sign in with your email. Claude can build on every plan, its free plan included. ChatGPT can build only on its Business, Enterprise and Edu plans."
+      },
+      "say": {
+        "name": "Say “put this on yaks.app”",
+        "detail": "Open something your AI already made for you, or ask for something new. Your AI builds it on yaks.app and gives you its link."
+      },
+      "send": {
+        "name": "Send the link",
+        "detail": "The link opens on any phone or computer. Keep asking your AI for changes, and the link stays the same."
+      }
+    },
+    "gains": {
+      "title": "What your AI can build once yaks.app is connected.",
+      "address": {
+        "term": "A web address of its own",
+        "detail": "Like %{yours}/recipes, or a domain you own on the Plus plan."
+      },
+      "data": {
+        "term": "Data that stays",
+        "detail": "What you and the people you share it with enter is saved in one place, for all of you."
+      },
+      "people": {
+        "term": "Sign-in for the people you invite",
+        "detail": "Choose who can open it and who can change it. People you invite sign in with a code sent to their email, and inviting them is free on every plan."
+      },
+      "reach": {
+        "term": "Email and payments",
+        "detail": "It can send and receive email on every plan. On the Plus plan it can take payments with Stripe."
+      }
+    },
+    "join": {
+      "title": "Connect your AI and make something real."
+    }
+  },
   "terms": {
     "name": "Terms of service",
     "title": "Terms of service · yaks.app",

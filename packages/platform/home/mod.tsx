@@ -37,6 +37,7 @@ import { Change, People, type Pictures, Scene, Services } from './scenes.tsx'
 import type { Copy } from './words.ts'
 
 export { FEATURES } from './parts.ts'
+export { CONNECT, SUPERPOWERS, Superpowers } from './superpowers.tsx'
 
 /**
  * What a landing page's story tells: its features in order, `build` first

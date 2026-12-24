@@ -495,4 +495,8 @@ export let CTAS = [
   { name: 'plus', say: "The Plus plan's Get Started" },
   { name: 'pro', say: "The Pro plan's Get Started" },
   { name: 'join', say: 'Start, in the closing card' },
+  {
+    name: 'connect',
+    say: 'Connect Claude, ChatGPT or another, in the superpowers hero',
+  },
 ] as const
