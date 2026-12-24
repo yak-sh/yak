@@ -1420,6 +1420,12 @@ child receipts are passive, and knocks and mention notices go to the project
 instead of reopening the task session. A knock with no project waits for
 explicit input. Other sessions still reopen on an addressed knock or letter.
 
+A session started on a wake's brief is that firing's `occurrence`
+([@yaks/wake](../wake)). When its turn ends the runner marks it `completed`, or
+`failed` with the reason where it failed or was stopped, and `wake_list` shows
+which. One whose helpers still work, or that is parked, is marked once they are
+done.
+
 What its entries leave unfinished then reads `stopped`; settled, failed and
 empty keep reading that way. `session_release` frees what a marked session held.
 `session_release` records work when a transcript ends or receives a claim after

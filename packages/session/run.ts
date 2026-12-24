@@ -37,6 +37,7 @@ import {
 import { type ChildLimits, deliverChild } from './children.ts'
 import { workingChildren } from './working.ts'
 import { finished } from './finished.ts'
+import { occurred } from './occurred.ts'
 import { briefTask } from './opening.ts'
 import { assignment, readyToEnd, tailOf } from './task-session.ts'
 import { CLAIM } from './comp.ts'
@@ -196,6 +197,7 @@ let ended = async (g: Graph, session: Eid, r: Runner) => {
   }
   if (status == 'settled' && await r.recoverSettled?.(session)) return
   await r.ended?.(session)
+  await occurred(g, session, status)
   // A native helper's ending is what a managed one's exit is to it.
   if (
     declared(g, 'session_help') && (await one(g, session, [HELPING]))?.[HELPING]

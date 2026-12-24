@@ -8,10 +8,11 @@
 //
 // The host lends what only it has: a runner over the tools the person may use
 // as they stand when it fires (their permissions are read then, not when the
-// wake was set), and anything else the occurrence is written with (the
-// Operator's is also the session its helper runs in). How the occurrence ends
-// is the host's to mark, `completed` or `failed`, since a helper given the
-// wake's brief may still be checking it.
+// wake was set), and anything else the occurrence is written with (a brief's
+// is also the session that works on it). `conclude` marks how an occurrence
+// ended, `completed` or `failed`: @yaks/session calls it when the session given
+// the wake's brief ends, and a host whose firing starts none calls it once the
+// call has answered.
 //
 // This entry point imports @yaks/tools; the core (`@yaks/wake`) does not.
 
@@ -110,4 +111,24 @@ export let run = async (
     })
   }
   return { occurrence: id, text, ...error ? { error } : {} }
+}
+
+/**
+ * Mark how an occurrence ended, once: `failed` with `error`, or with the
+ * failure of its call where it kept one, and `completed` otherwise. One that
+ * already ended, or is no occurrence, is left as it is.
+ */
+export let conclude = async (
+  g: G,
+  occurrence: Eid,
+  error?: string,
+): Promise<void> => {
+  let [held] = await g.get([occurrence])
+  let ran = held?.[OCCURRENCE] as Occurrence | undefined
+  if (!ran || held.completed || held.failed) return
+  let reason = error ?? ran.error
+  await g.apply([{
+    entity: { eid: occurrence },
+    ...reason ? { failed: { reason } } : { completed: {} },
+  }], { trusted: true })
 }

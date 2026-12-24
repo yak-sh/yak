@@ -23,7 +23,7 @@ import { spaceOf } from '@yaks/operator/operator-root'
 import { line } from '@yaks/query'
 import { type Bundle, derivedEid } from '@yaks/graph'
 import { occurrenceOf, stir, type Wake, watchOf } from '@yaks/wake'
-import { run } from '@yaks/wake/run'
+import { conclude, run } from '@yaks/wake/run'
 import { type Runner } from '@yaks/tools'
 import { defect } from '@yaks/workerd/defects'
 import { fire } from './operator-channels.ts'
@@ -102,7 +102,8 @@ let failed = async (
   )
 }
 
-/** Finish an occurrence once, keeping its outcome on it, in its own chat:
+/** Keep an occurrence's outcome in its own chat as it ends, before it is
+ * marked ended (@yaks/wake `conclude`, by @yaks/session for a helper's):
  * what it did reaches the person only as a helper or the tool it ran tells
  * them (notification_send), so a run with nothing to say tells nobody. A
  * failed one also asks their Operator to recover it. */
@@ -118,18 +119,12 @@ export let finished = async (
   if (!current?.occurrence || current.completed || current.failed) return
   error ??= (current.occurrence as { error?: string }).error
   if (error) await failed(store, current, text, error, give)
-  await g.apply([
-    {
-      entity: row.entity,
-      ...error ? { failed: { reason: error } } : { completed: {} },
-    },
-    {
-      entity: { eid: derivedEid(`operator-work-outcome|${row.entity.eid}`) },
-      entry: { session: row.entity.eid, from: 'the system' },
-      content: { body: text },
-      notice: {},
-    },
-  ], { trusted: true })
+  await g.apply([{
+    entity: { eid: derivedEid(`operator-work-outcome|${row.entity.eid}`) },
+    entry: { session: row.entity.eid, from: 'the system' },
+    content: { body: text },
+    notice: {},
+  }], { trusted: true })
 }
 
 /** What the Operator lends a scheduled run. */
@@ -235,4 +230,5 @@ export let fired = async (
     }
   }
   await finished(store, current, text, capabilities.give, error)
+  await conclude(store.g, occurrence, error)
 }

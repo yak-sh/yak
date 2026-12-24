@@ -238,14 +238,16 @@ what it asks as that person, and handles no `call_woken`. The call is run by
 `occurrence{wake, at, call, error}` a firing, its eid derived from the wake and
 the instant, and the call derived from that, through the runner the host lends
 over the person's tools as they stand when it fires. A replay of the same firing
-finds the occurrence and recalls the call's answer, so nothing runs twice. The
-host marks how it ended (`completed`, `failed`), since a session given the
-wake's `brief` may still be checking its outcome.
+finds the occurrence and recalls the call's answer, so nothing runs twice.
+`conclude(graph, occurrence, error?)` marks how it ended, `completed` or
+`failed`, which `wake_list` shows. The host calls it once the call has answered,
+unless a session given the wake's `brief` is still to check the outcome.
 
 A wake with a `brief` also owes `wake_brief`, which a host that runs sessions
 handles ([@yaks/harness](../harness)): it makes the call, if there is one, then
 starts a fresh session on the brief with the call's outcome. The occurrence is
-that session. `call_woken` leaves such a wake's call to it.
+that session, and [@yaks/session](../session) concludes it when the session
+ends. `call_woken` leaves such a wake's call to it.
 
 ```ts
 import { graph } from '@yaks/graph'
