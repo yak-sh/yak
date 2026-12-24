@@ -65,6 +65,7 @@ let app = (slug: string, spaceEid: string): App => ({
 })
 
 let ADA = 'b0000000-0000-4000-8000-000000000002'
+let BOB = 'b0000000-0000-4000-8000-000000000003'
 let owner: Who = { person: ADA, role: 'owner' }
 
 // The kernel's own namespace, made of Store objects: one per name, kept, so a
@@ -700,6 +701,13 @@ await written(calls.env, calls.reach, calls.reach[0], [
   { entity: { eid: eid() }, result: { call: finished } },
   { entity: { eid: running }, book: { pages: 300 }, execution: { by: ADA } },
 ])
+// A second hand in the row, so its store keeps who wrote what.
+await written(
+  calls.env,
+  calls.reach,
+  { ...calls.reach[0], who: { person: BOB, role: 'editor' } },
+  [{ entity: { eid: finished }, doc: { title: 'Dune' } }],
+)
 await written(calls.env, calls.reach, calls.reach[1], [
   { entity: { eid: loan }, loan: { to: 'Ada', of: finished } },
 ])
@@ -726,7 +734,8 @@ test('a spanning projection reads explicitly requested computed values through r
   )
   let book = rows.find(({ entity }) => entity.eid == finished)
   assertEquals(book?.execution, { state: 'done' })
-  assertEquals(comp(book!, 'authorship').writers, [{ by: ADA, via: null }])
+  let writers = comp(book!, 'authorship').writers as { by: string }[]
+  assertEquals(writers.map(({ by }) => by).sort(), [ADA, BOB].sort())
 })
 
 // The failed fan-out is the subject; real Store composition is covered above.

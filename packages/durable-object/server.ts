@@ -6,6 +6,7 @@ import * as kernel from '@yaks/kernel/vocab'
 import * as hooks from '@yaks/kernel/graph'
 import * as kernelTools from '@yaks/kernel/tools'
 import * as provenance from '@yaks/provenance/vocab'
+import * as provenanceGraph from '@yaks/provenance/graph'
 import * as tools from '@yaks/tools/vocab'
 import * as effects from '@yaks/effects/vocab'
 import * as effectTools from '@yaks/effects/tools'
@@ -102,7 +103,7 @@ export let server = <
 ): new (ctx: State, env: Env) => Durable => {
   let modules: Record<string, Partial<Facets>> = {
     '@yaks/kernel': { vocab: kernel, graph: hooks, tools: kernelTools },
-    '@yaks/provenance': { vocab: provenance },
+    '@yaks/provenance': { vocab: provenance, graph: provenanceGraph },
     '@yaks/tools': { vocab: tools },
     '@yaks/effects': { vocab: effects, tools: effectTools },
     '@yaks/api': {

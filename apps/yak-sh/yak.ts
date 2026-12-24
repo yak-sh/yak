@@ -46,6 +46,7 @@ import { voice, wear } from '@yaks/persona'
 import * as memoryVocab from '@yaks/memory/vocab'
 import * as memoryTools from '@yaks/memory/tools'
 import * as provenanceVocab from '@yaks/provenance/vocab'
+import * as provenanceGraph from '@yaks/provenance/graph'
 import * as canvasVocab from '@yaks/canvas/vocab'
 import * as canvasGraph from '@yaks/canvas/graph'
 import * as fileVocab from '@yaks/file/vocab'
@@ -88,7 +89,7 @@ export let PACKAGES: Record<string, Record<string, unknown>> = {
   },
   '@yaks/persona': { vocab: personaVocab },
   '@yaks/memory': { vocab: memoryVocab, tools: memoryTools },
-  '@yaks/provenance': { vocab: provenanceVocab },
+  '@yaks/provenance': { vocab: provenanceVocab, graph: provenanceGraph },
   '@yaks/canvas': { vocab: canvasVocab, graph: canvasGraph },
   '@yaks/file': { vocab: fileVocab },
   '@yaks/project': { vocab: projectVocab },

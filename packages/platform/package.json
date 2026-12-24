@@ -243,7 +243,6 @@
     "./rouse-graph": "./rouse-graph.ts",
     "./lenses": "./lenses.ts",
     "./lenses-graph": "./lenses-graph.ts",
-    "./authorship-graph": "./authorship-graph.ts",
     "./trash-graph": "./trash-graph.ts",
     "./plan-trial-graph": "./plan-trial-graph.ts",
     "./toolkit-graph": "./toolkit-graph.ts",

@@ -4,9 +4,8 @@
  * write. @yaks/graph's stamp phase fills both in for whatever vocabulary
  * declares them, so a graph composed without this package keeps no stamps.
  *
- * `@yaks/provenance/tracker` retains the writers of surviving words and values
- * as `authorship{fields}` for a store that composes it; it is not a facet, so
- * listing this package keeps just the stamps.
+ * Its `./graph` facet retains the writers of surviving words and values as
+ * `authorship{fields}` on a row more than one writer has a hand in.
  */
 
 export { provenanceDoc } from './vocab.ts'

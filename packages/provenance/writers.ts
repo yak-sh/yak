@@ -52,8 +52,8 @@ let distinct = (owner: Expr) =>
     where: eq(col('entity', 'a'), owner),
   }))
 
-/** The SQL read of `authorship.writers`, for a store that composes the
- * `@yaks/provenance/tracker`: asked for by name, never in a whole row's read.
+/** The SQL read of `authorship.writers`, for a store that keeps
+ * attribution: asked for by name, never in a whole row's read.
  */
 export let writers: Derived = {
   'authorship.writers': {

@@ -22,9 +22,10 @@ record of them, kept per field.
 - `created{at, by, via}` is set once, when the entity is made.
 - `updated{at, by, via}` records the last write after that, and is absent until
   the first one.
-- `authorship{fields}` holds attribution, in a store that composes the tracker.
-- A property declaring `turn` is filled by a model's turn, in a store that
-  composes [`turns`](#what-a-models-turn-wrote).
+- `authorship{fields}` holds attribution, on a row whose stamps alone can't name
+  its writers.
+- A property declaring `turn` is filled by
+  [a model's turn](#what-a-models-turn-wrote).
 
 The [stamp phase](../graph/README.md#stamps-and-actors) of @yaks/graph fills
 them in. None of them keeps history: the journal does that.
@@ -61,11 +62,12 @@ equal(book.updated, { at: '2026-01-02T00:00:00.000Z', by: ada.by })
 ## Attribution
 
 `authorship(vocab)` from `@yaks/provenance/tracker` is a plugin that records the
-writers of every value, in the same transaction as the value. A store opts in by
-composing it, after other storage trackers such as
-[@yaks/archetype](../archetype)'s; yaks.app's app stores do through
-[@yaks/platform](../platform)'s `yak/authorship`. A graph that only lists this
-package keeps the stamps alone.
+writers of every value, in the same transaction as the value. The package's
+`./graph` facet composes it, so every stack that lists @yaks/provenance has it.
+
+A row only one actor has written keeps no `authorship`: its stamps already name
+that writer, and `authors(row)` reads them. Spans begin with the first write by
+anyone else.
 
 `authorship.fields` maps a field, the JSON text of its component, property and
 any path inside the value, to spans of `{from, to, by, via}`. A string's `from`
@@ -73,10 +75,12 @@ and `to` are UTF-16 offsets; any other value's are `0` and `1`. `authors(row)`
 from `@yaks/provenance/authorship` lists the writers of a row, and its second
 argument selects spans by field.
 
-Words are matched across the whole row, so a word moved to another property or
-array position keeps its writers. Two occurrences of one word can't be told
-apart after a move, so both keep every writer of either. Removing a word's last
-occurrence removes its writers, and whitespace and punctuation alone keep none.
+Whoever changes a value is named across all of it. The words before and after
+the edit keep their other writers. A word inside the edit is looked up across
+the whole row, so one moved to another property or array position keeps the
+writers of every place it stood. Removing a word removes its writers, and
+whitespace and punctuation alone keep none. The work follows the size of the
+edit, with a plain text search of the row for the words in it.
 
 ```ts
 import { provenanceDoc } from '@yaks/provenance'
@@ -112,10 +116,9 @@ await write({ body: null }, ada)
 equal(authors(await read()).map((a) => a.by), [ada])
 ```
 
-A row written before the tracker was composed has no `authorship`, and `authors`
-returns its `created` and `updated` stamps. Its first tracked edit starts
-attribution from those two. Writers who were already overwritten can't be
-recovered.
+For a row with no `authorship`, `authors` returns its `created` and `updated`
+stamps. A row edited before the tracker was composed starts attribution from
+those two. Writers who were already overwritten can't be recovered.
 
 `retained(old, next, actor, vocab)` computes the spans for `next` without a
 graph, which is what the tracker calls.
@@ -123,9 +126,10 @@ graph, which is what the tracker calls.
 ## Reading only the writers
 
 The spans of a long row are large. `@yaks/provenance/writers` reads just the
-distinct writers as `authorship.writers`: `writers` is that read in SQL, to pass
-as a [@yaks/sqlite](../sqlite) store's `derived`, and `computed` is the same
-read over rows in memory, for [@yaks/match](../match).
+distinct writers as `authorship.writers`, absent where the row keeps no
+`authorship`. The `./vocab` facet's `derived` gives it to a host: `writers` is
+that read in SQL, to pass as a [@yaks/sqlite](../sqlite) store's `derived`, and
+`computed` is the same read over rows in memory, for [@yaks/match](../match).
 
 ```ts
 import { computed } from '@yaks/provenance/writers'
@@ -149,18 +153,19 @@ declaring `"turn": "component.property"` (and `"stamped": true`) keeps that one
 value of the transcript on the row: the host that runs the turn names it in the
 write's `$actor.turn`, and `turns(vocab)` from `@yaks/provenance/turn` copies
 the value. Any other write of the component clears it, so a reader can trust it
-came from that turn. Register `turnKeywords` when loading the vocabulary.
-yaks.app's app stores compose it, through `yak/authorship`.
+came from that turn. The `./graph` facet composes `turns`, and `./vocab` brings
+`turnKeywords`.
 
 ## Exports
 
-| Import path                   | Exports                                        |
-| ----------------------------- | ---------------------------------------------- |
-| `@yaks/provenance`            | `provenanceDoc`, the vocabulary document.      |
-| `@yaks/provenance/vocab`      | `provenanceDoc`, `docs`, `description`.        |
-| `@yaks/provenance/tracker`    | `authorship(vocab)`, the attribution plugin.   |
-| `@yaks/provenance/authorship` | `authors`, `retained`; types `Span`, `Fields`. |
-| `@yaks/provenance/writers`    | `writers`, `computed`.                         |
+| Import path                   | Exports                                         |
+| ----------------------------- | ----------------------------------------------- |
+| `@yaks/provenance`            | `provenanceDoc`, the vocabulary document.       |
+| `@yaks/provenance/vocab`      | `provenanceDoc`, `docs`, `keywords`, `derived`. |
+| `@yaks/provenance/graph`      | `plugins`, the tracker and `turns` for a host.  |
+| `@yaks/provenance/tracker`    | `authorship(vocab)`, the attribution plugin.    |
+| `@yaks/provenance/authorship` | `authors`, `retained`; types `Span`, `Fields`.  |
+| `@yaks/provenance/writers`    | `writers`, `computed`.                          |
 
 It has no storage and no tools, and calls no platform API, so it runs on Deno,
 Node, browsers and Cloudflare Workers.

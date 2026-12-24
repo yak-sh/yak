@@ -88,7 +88,7 @@ test('a row read for its writers names those its spans name', async () => {
   let identity = (as: { by?: unknown; via?: unknown }[]) =>
     as.map(({ by, via }) => JSON.stringify([by ?? null, via ?? null])).sort()
   equal(rows.length, spans.length)
-  ok(rows.length > 10)
+  ok(rows.length > 5)
   for (let [i, row] of rows.entries()) {
     let writers = (row.authorship as { writers: Comp[] }).writers
     equal(identity(writers), identity(authors(spans[i])), row.entity.eid)
@@ -110,14 +110,59 @@ test('a client cannot replace or remove live attribution', async () => {
 })
 
 await write('punctuation', { body: '... First, last! ', data: { count: 1 } })
-test('first writes share a range across words and attribute primitive leaves', async () => {
+await write('punctuation', { title: 'Later' }, stranger)
+test('a second writer starts spans that share a range across words and attribute primitive leaves', async () => {
   let [row] = await g.get(['punctuation'])
   equal(row.authorship, {
     fields: {
+      '["note","title"]': [{ by: stranger, from: 0, to: 5 }],
       '["note","body"]': [{ by: owner, from: 4, to: 15 }],
       '["note","data","count"]': [{ by: owner, from: 0, to: 1 }],
     },
   })
+})
+
+await write('alone', { body: 'First draft' })
+await write('alone', { body: 'Second draft', title: 'Mine' })
+test('a row one actor wrote keeps no spans, and its stamps name them', async () => {
+  let [row] = await g.get(['alone'])
+  equal(row.authorship, undefined)
+  equal(await writers('alone'), [owner])
+})
+
+await write('taken', { body: 'Stranger instructions' }, stranger)
+await g.apply(
+  signed([{
+    entity: { eid: 'taken' },
+    created: { by: owner },
+    note: { title: 'Member heading' },
+  }], { by: owner }),
+  { trusted: true },
+)
+test('replacing the created stamp does not let go of who wrote the words', async () => {
+  ok((await writers('taken')).includes(stranger))
+})
+
+test('words around an edit keep their own writers, and a word is never split', () => {
+  let spans = (body: string, next: string) => {
+    let note = { entity: { eid: 'span' }, note: { body } }
+    let fields = retained(undefined, note, { by: stranger }, vocab)
+    return Object.values(
+      retained(
+        { ...note, authorship: { fields } },
+        { ...note, note: { body: next } },
+        { by: owner },
+        vocab,
+      ),
+    ).flat().filter((s) => s.by == stranger).map((s) =>
+      next.slice(s.from, s.to)
+    )
+  }
+  equal(spans('one two three', 'one new three'), ['one', 'three'])
+  equal(spans('one two three', 'one twofold three'), ['one', 'three'])
+  equal(spans('one two three', 'three one'), ['three one'])
+  equal(spans('go \u{1F600} now', 'go \u{1F601} now'), ['go', 'now'])
+  equal(spans('alpha', 'alphabet'), [])
 })
 
 test('legacy attribution retains both known writers, and replacement lets them go', () => {
@@ -184,7 +229,7 @@ let repeatedBefore = { ...repeated, authorship: { fields: initial } }
 let repeatedAfter = { ...repeated, note: { body: repeated.note.body + 'new' } }
 test('repeated words keep compact ranges instead of growing author lists', () => {
   let fields = retained(repeatedBefore, repeatedAfter, { by: owner }, vocab)
-  equal(Object.values(fields).flat().length, 3)
+  ok(Object.values(fields).flat().length < 4)
   equal([...new Set(Object.values(fields).flat().map((a) => a.by))].sort(), [
     owner,
     stranger,

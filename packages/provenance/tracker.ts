@@ -1,11 +1,29 @@
-// Live value attribution, opt-in: a store that wants it composes this tracker
-// (@yaks/platform's `yak/authorship` for app stores). It is not a facet, so a
-// graph that lists this package gets the stamps alone.
+// Live value attribution: who wrote the words a row still holds. A row its
+// stamps already describe keeps none, so most writes read and write nothing
+// here.
 import { after, same } from '@yaks/fp'
-import type { Bundle, Plugin, Tracker, Tx } from '@yaks/graph'
+import type { Bundle, Comp, Plugin, Tracker, Tx } from '@yaks/graph'
 import { writers } from '@yaks/graph/provenance'
 import type { Vocab } from '@yaks/vocab'
-import { retained } from './authorship.ts'
+import {
+  authors,
+  type Fields,
+  retained,
+  stamped,
+  type Stamps,
+} from './authorship.ts'
+
+let stampsOf = (row?: Bundle): Stamps => ({
+  created: row?.created,
+  updated: row?.updated,
+})
+
+// One writer throughout, the one the stamps name.
+let told = (row: Bundle, fields: Fields): boolean => {
+  let by = authors({ entity: row.entity, authorship: { fields } })
+  return by.length < 2 &&
+    (!by.length || stamped(undefined, stampsOf(row), by[0]))
+}
 
 /** Retain value writers inside the same transaction as the values. */
 export let authorship = (vocab: Vocab): Plugin => ({
@@ -14,6 +32,7 @@ export let authorship = (vocab: Vocab): Plugin => ({
   wants: (bundles) => [{ eids: bundles.map((b) => b.entity.eid) }],
   track: (tx, found, context): Tracker => {
     let before = new Map<string, Bundle | undefined>()
+    let stamps = new Map<string, Stamps>()
     let deleted = new Set<string>()
     let writer = writers(context?.bundles ?? [])
     let restores = new Map((context?.bundles ?? []).flatMap((patch) => {
@@ -32,12 +51,27 @@ export let authorship = (vocab: Vocab): Plugin => ({
         for (let eid of missing) before.set(eid, found(eid) ?? read.get(eid))
       })
     }
+    // The stamps as this batch leaves them, folded from its own patches.
+    let stamp = (bundles: Bundle[]) => {
+      for (let b of bundles) {
+        let { eid } = b.entity
+        let now: Stamps = stamps.get(eid) ?? stampsOf(before.get(eid))
+        for (let c of ['created', 'updated'] as const) {
+          if (b[c] === undefined) continue
+          now[c] = b[c] && { ...now[c] as Comp, ...b[c] as Comp }
+        }
+        stamps.set(eid, { created: now.created, updated: now.updated })
+      }
+    }
     let wrapped: Tx = {
       ...tx,
       patch: (bundles) =>
         after(
           remember(bundles.map((b) => b.entity.eid)),
-          () => tx.patch(bundles),
+          () => {
+            stamp(bundles)
+            return tx.patch(bundles)
+          },
         ),
       remove: (entities) => {
         for (let e of entities) deleted.add(e.eid)
@@ -47,14 +81,21 @@ export let authorship = (vocab: Vocab): Plugin => ({
     return {
       tx: wrapped,
       flush: (bundles) => {
-        let eids = [...before.keys()].filter((eid) => !deleted.has(eid))
-        if (!eids.length) return bundles
+        let eids = [...before.keys()].filter((eid) =>
+          !deleted.has(eid) && (restores.has(eid) ||
+            !stamped(before.get(eid), stamps.get(eid) ?? {}, writer(eid)))
+        )
+        if (!eids.length) {
+          before.clear()
+          stamps.clear()
+          return bundles
+        }
         return after(tx.get(eids), (rows) => {
           // Attribution is this facet's own bookkeeping: quiet, so it rides on
           // an entity the write already returns and never adds one to the
           // answer (@yaks/graph `composed`).
           let patches: Bundle[] = []
-          let applied = rows.map((row): Bundle => {
+          let applied = rows.flatMap((row): Bundle[] => {
             let { eid } = row.entity
             let fields = retained(
               before.get(eid),
@@ -63,13 +104,15 @@ export let authorship = (vocab: Vocab): Plugin => ({
               vocab,
               restores.get(eid),
             )
+            if (!before.get(eid)?.authorship && told(row, fields)) return []
             let authorship = { fields }
             if (!same(row.authorship, authorship)) {
               patches.push({ entity: { eid }, $quiet: true, authorship })
             }
-            return { entity: row.entity, $quiet: true, authorship }
+            return [{ entity: row.entity, $quiet: true, authorship }]
           })
           before.clear()
+          stamps.clear()
           return after(
             patches.length ? tx.patch(patches) : undefined,
             () => [...bundles, ...applied],

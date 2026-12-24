@@ -825,7 +825,7 @@ that draws them and a `-browser` module that runs it in the browser.
 - Directory reads and upkeep: `directory-index`, `directory-index-move`,
   `directory-derived`, `directory-eid-filter`, `directory-pages`, `store-wake`,
   `store-listing`, `newcomer-builds`, `sweep-vocab`, `outreach-vocab`,
-  `authorship-graph`, `toolkit-graph`.
+  `toolkit-graph`.
 - Email, feeds and support: `facebook`, `mail-request`, `mail-senders`,
   `gmail-mailbox`, `gmail-outbox`, `owner-news`.
 

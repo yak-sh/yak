@@ -73,7 +73,7 @@
       "type": "object",
       "wire": false,
       "journal": false,
-      "description": "the writers of the primitive values and text spans the entity still holds",
+      "description": "the writers of the primitive values and text spans the entity still holds, kept once its created and updated stamps alone can't name them",
       "properties": {
         "fields": {
           "$id": "urn:uuid:ddecaca4-3002-48a1-a638-47f624ba26ce",

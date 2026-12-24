@@ -75,8 +75,12 @@ export let storePlugins = (plugins: Plug[]): Plug[] =>
   )
 
 export let spine: string[] = ['entity']
-// The stamps every write leaves, beside the kernel in every store.
-export let provenance: Plug = { use: '@yaks/provenance', facets: ['vocab'] }
+// The stamps every write leaves and who wrote the words a row still holds,
+// beside the kernel in every store.
+export let provenance: Plug = {
+  use: '@yaks/provenance',
+  facets: ['vocab', 'graph'],
+}
 export let relations: string[] = [
   'about',
   'cites',
@@ -164,8 +168,6 @@ export let appConfig: Config = {
       facets: ['vocab'],
       words: ['process', 'exit', 'runtime'],
     },
-    // Who wrote the words a row still holds.
-    { use: 'yak/authorship', facets: ['graph'] },
     // Apps have no numbers, but every store accepts human ids on input.
     { use: '@yaks/id', words: [] },
     ...addressed,
