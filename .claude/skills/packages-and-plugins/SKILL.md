@@ -149,8 +149,9 @@ bound, read its anatomy: `visualize_anatomy` with group facets
 yaks.app's are packages/platform/config.ts,
 packages/directory/directory-config.ts and workers/yak/config.ts, deployed
 rather than restarted. A plugin runs in a config once its `plugins` list names
-it, as `"@yaks/x"` or `{"use": "@yaks/x", "with": {…}}`, and the server restarts. Its tables need no step: the first process that opens
-the graph to write with the plugin in its config adds them
+it, as `"@yaks/x"` or `{"use": "@yaks/x", "with": {…}}`, and the server restarts.
+Its tables need no step: the first process that opens the graph to write with
+the plugin in its config adds them
 (packages/cli/README.md, "The schema follows the vocabulary"). Every `yak`
 command composes from yak.json, so an entry that fails to compose takes all of
 them down together, and that has happened. Treat the edit like work on a running
