@@ -234,7 +234,6 @@
     "./weigh-graph": "./weigh-graph.ts",
     "./lexicon-graph": "./lexicon-graph.ts",
     "./lenses": "./lenses.ts",
-    "./lenses-graph": "./lenses-graph.ts",
     "./trash-graph": "./trash-graph.ts",
     "./toolkit-graph": "./toolkit-graph.ts",
     "./csv": "./csv.ts",

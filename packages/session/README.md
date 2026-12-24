@@ -3342,6 +3342,7 @@ The entry points:
 | `@yaks/session`                                                  | the vocabulary, the graph plugin, the runner and the transcript readers                                                                    |
 | `/vocab`                                                         | the component declarations alone                                                                                                           |
 | `/graph`                                                         | the graph plugins and `authenticate()`                                                                                                     |
+| `/lens`                                                          | how rows and pages from before `sending` was split from `using` are read                                                                   |
 | `/tools`                                                         | the code behind the `tool: true` declarations                                                                                              |
 | `/machine-tools`                                                 | the tools that need a machine's files or processes, which `/tools` finds through its host's `load`                                         |
 | `/cli`                                                           | the local context hooks                                                                                                                    |

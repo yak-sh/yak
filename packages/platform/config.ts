@@ -4,6 +4,7 @@
 // host's other store configs to build on.
 import type { Config, Plug } from '@yaks/host/config'
 import type { FacetName } from '@yaks/host'
+import { sessionLens } from '@yaks/session/lens'
 
 // A model selector's provider, version pattern and output. The first group
 // names the release. Apps can pin snapshots and specialized variants by exact
@@ -113,11 +114,11 @@ export let links: Plug[] = [
   { use: '@yaks/dreaming', facets: ['vocab'], words: ['recalled'] },
 ]
 
-// The store's own plugins that run ahead of every package's: an app's lenses
-// name each component as it is now, and its schema pages are derived from its
+// The plugins that run ahead of every other: the lenses name each component as
+// it is now, a session's from before `sending` too, and an app's schema pages are derived from its
 // words when read.
 export let ahead: Plug[] = [
-  { use: 'yak/lenses', facets: ['graph'] },
+  { use: '@yaks/lens', facets: ['graph'], with: { pending: [sessionLens] } },
   { use: '@yaks/code', facets: ['graph'] },
 ]
 // What every store does once a write commits, besides rousing the wakes it made

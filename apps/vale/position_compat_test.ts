@@ -6,7 +6,16 @@ import { ram } from '@yaks/ram'
 import { storage } from '@yaks/sqlite'
 import { open } from '@yaks/sqlite/db'
 import { archetypeDoc, archetypes } from '@yaks/archetype'
-import { compile, lenses, lensesIn, packageEid, versions } from '@yaks/lens'
+import {
+  compile,
+  contractedLenses,
+  contractPaths,
+  lenses,
+  lensesIn,
+  packageEid,
+  retainedLenses,
+  versions,
+} from '@yaks/lens'
 import { docs as lensDocs } from '../../packages/lens/vocab.ts'
 import { club } from '../../packages/member/testing.ts'
 import { memberKeywords, members } from '@yaks/member'
@@ -15,11 +24,6 @@ import { api } from '../../packages/api/route.ts'
 import { type Frame, subscriptions } from '../../packages/api/subs.ts'
 import core from '../../packages/kernel/vocab.json' with { type: 'json' }
 import words from './vocab.json' with { type: 'json' }
-import {
-  contractedLenses,
-  contractPaths,
-  retainedLenses,
-} from '../../packages/platform/lenses.ts'
 import { lensRule } from '../../workers/yak/lenses.ts'
 import { grew } from '../../workers/yak/vocab.ts'
 

@@ -1,5 +1,6 @@
 export * from '@yaks/fp/lens'
 export * from './compile.ts'
 export * from './described.ts'
+export * from './manifest.ts'
 export * from './plugin.ts'
 export * from './view.ts'

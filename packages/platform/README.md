@@ -593,11 +593,9 @@ its callers use. Three documents only point at another package's words:
   `bare(name, manifest)`, what a host that keeps no ledger beside the store
   lends; `lends(store)`, the options that give each of a store's plugins the
   store; and the `yak/weigh` and `yak/lexicon` graph facets
-- `lenses`, `lenses-graph`: an app's lenses as pure functions of its
-  declarations (`lensDocAt`, `ownSpeaks`, `latestSpeaks`, `retainedLenses`,
-  `contractedLenses`) and the hosted session lens (`sessionLens`,
-  `sessionBridge`); and the `yak/lenses` graph facet, which reads every row
-  through them
+- `lenses`: the lens versions a hosted page speaks, its app's own and the
+  session's (`ownSpeaks`, `latestSpeaks`), and the header a store is told them
+  in (`spoken`); the lenses themselves are @yaks/lens's and @yaks/session/lens's
 - `trash-graph`, `kills-graph`, `plan-trial-graph`, `wrap-graph`,
   `remake-graph`: the `yak/trash` graph facet (a fresh trash mark stamped) and
   the directory's sweeps: each fired wake row asks the host for the job its kind

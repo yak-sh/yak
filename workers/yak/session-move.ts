@@ -1,9 +1,9 @@
 // The hosted session shape's move: each app row still holding the old
 // `using` properties is rewritten into `sending` by the bridge
-// (@yaks/platform/lenses `sessionBridge`).
+// (@yaks/session/lens `sessionBridge`).
 import type { Bundle, Comp } from '@yaks/graph'
 import type { Mark } from '@yaks/admin/mover'
-import { sessionBridge, sessionSource } from '@yaks/platform/lenses'
+import { sessionBridge, sessionSource } from '@yaks/session/lens'
 import type { Rule } from './mover.ts'
 
 export let sessionMove = (): Rule => ({

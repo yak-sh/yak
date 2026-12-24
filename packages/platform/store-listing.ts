@@ -8,9 +8,11 @@ import { type Field, find, search } from '@yaks/fts'
 import { type Bundle, type Graph, graph, type ReadOpts } from '@yaks/graph'
 import { ids } from '@yaks/id/graph'
 import { keys } from '@yaks/key'
+import { plugins as lenses } from '@yaks/lens/graph'
 import { personal, policy } from '@yaks/member'
 import { addressed as modelAddress } from '@yaks/model'
 import { type Clause, parse } from '@yaks/query'
+import { sessionLens } from '@yaks/session/lens'
 import { runners } from '@yaks/session/who'
 import type { Derived, Driver } from '@yaks/sql'
 import { storage } from '@yaks/sqlite'
@@ -18,7 +20,6 @@ import type { Vocab, VocabDoc } from '@yaks/vocab'
 import { authenticating, sessionAccess, type Vouch } from './app-authority.ts'
 import { appListing, appRead } from './app-read.ts'
 import { THROUGH } from './config.ts'
-import { plugins as lenses } from './lenses-graph.ts'
 
 let semantic = (c: Clause): boolean =>
   c.kind == 'near' ||
@@ -83,7 +84,7 @@ export let storeListing = (
       ...lenses({
         vocab,
         report: (error) => options.report(error, 'lens normalize'),
-      }, { store: { name, manifest } }),
+      }, { store: { name, manifest }, pending: [sessionLens] }),
       ...describes(),
       keys(vocab),
       ids(vocab),

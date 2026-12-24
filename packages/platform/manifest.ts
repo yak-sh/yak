@@ -18,9 +18,9 @@ import {
   vocabFormat,
 } from '@yaks/vocab'
 import { docs as lensDocs } from '@yaks/lens/vocab'
+import { sessionLens } from '@yaks/session/lens'
 import { url } from './host.ts'
 import { VOCABS } from './names.ts'
-import { sessionLens } from './lenses.ts'
 import { noticeEffects } from './notices-vocab.ts'
 
 let refuse = (code: string, text: string) => new CallError(code, text)

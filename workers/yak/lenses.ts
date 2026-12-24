@@ -1,17 +1,18 @@
 // The platform's lens wiring: the page's kept deploy decides what it speaks;
 // the store keeps the newest chain when its code is rolled back.
-import { compile, lensesIn, versions } from '@yaks/lens'
+import {
+  compile,
+  declaredLenses,
+  lensDocAt,
+  lensesIn,
+  versions,
+} from '@yaks/lens'
 import type { Bundle, Comp } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { line } from '@yaks/query'
 import type { VocabDoc } from '@yaks/vocab'
-import {
-  declaredLenses,
-  lensDocAt,
-  ownSpeaks,
-  sessionPackage,
-  sessionStep,
-} from '@yaks/platform/lenses'
+import { ownSpeaks } from '@yaks/platform/lenses'
+import { sessionPackage, sessionStep } from '@yaks/session/lens'
 import type { Directory } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { storeName } from './directory.ts'

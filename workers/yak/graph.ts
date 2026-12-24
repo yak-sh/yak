@@ -103,15 +103,13 @@ import {
   expiring,
   type Expiry,
 } from './expires.ts'
+import { spoken } from '@yaks/platform/lenses'
 import {
-  contractPaths,
-  lensDocAt,
   sessionLens,
   sessionPackage,
   sessionRows,
   sessionStep,
-  spoken,
-} from '@yaks/platform/lenses'
+} from '@yaks/session/lens'
 import { sessionMove } from './session-move.ts'
 import { job } from './jobs.ts'
 import { statements } from '@yaks/sqlite'
@@ -139,7 +137,9 @@ import { backed as journalBacked, type Choice, merge } from '@yaks/journal'
 import { Stale } from '@yaks/graph/errors'
 import {
   compile,
+  contractPaths,
   described as describedLenses,
+  lensDocAt,
   lensesIn,
   packageEid,
 } from '@yaks/lens'

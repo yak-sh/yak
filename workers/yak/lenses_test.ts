@@ -2,7 +2,7 @@ import { test, until } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 import type { Frame } from '@yaks/api'
 import type { Bundle, Comp } from '@yaks/graph'
-import { versions } from '@yaks/lens'
+import { lensDocAt, versions } from '@yaks/lens'
 import type { Objects } from '@yaks/blob'
 import { driver } from '@yaks/durable-object'
 import type { Directory } from './directory.ts'
@@ -14,13 +14,8 @@ import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { rehearsal } from '@yaks/admin/mover'
 import { state } from './testing.ts'
 import { socketDirectory } from './socket-fixture.ts'
-import {
-  latestSpeaks,
-  lensDocAt,
-  ownSpeaks,
-  retainedLenses,
-  sessionPackage,
-} from '@yaks/platform/lenses'
+import { latestSpeaks, ownSpeaks } from '@yaks/platform/lenses'
+import { sessionPackage } from '@yaks/session/lens'
 import { lensRule, pageSpeaks } from './lenses.ts'
 
 let name = 'throwaway/lens-recipes'
@@ -469,7 +464,7 @@ test('a later step gets its own mover stamp after the first step finished', asyn
   assertEquals(await meta.query('.recipe .doc.title'), [])
 })
 
-test('timestamp steps append in landing order and survive rollback', () => {
+test('a code rollback keeps speaking the newest step', () => {
   let first = {
     $defs: {
       ...next.$defs,
@@ -491,22 +486,6 @@ test('timestamp steps append in landing order and survive rollback', () => {
     20261004102000,
   ])
   assertEquals(latestSpeaks(name, first, latest), latest)
-  let rollback = retainedLenses(second, old)
-  assertEquals(Object.values(versions([lensDocAt(name, rollback)])), [
-    20261004102000,
-  ])
-  let refused = false
-  try {
-    retainedLenses(second, {
-      $defs: {
-        ...second.$defs,
-        late_branch: { ...first.$defs.titles, step: 20261003150000 },
-      },
-    })
-  } catch {
-    refused = true
-  }
-  assert(refused)
 })
 
 test('old apply replies and keyed resends speak the caller vocabulary', async () => {

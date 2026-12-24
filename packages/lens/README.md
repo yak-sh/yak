@@ -26,7 +26,7 @@ rows still carrying old properties. This package owns the private
 | --------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `.`       | `document`, `documentChain`, `compile`, `lensesIn`, `described`, `versions`, `packageEid`, `history`, `timestamp`, `lenses` |
 | `./vocab` | Private `_lens{package, step, ops}` declarations                                                                            |
-| `./graph` | The graph's write normalization and read translations                                                                       |
+| `./graph` | The graph's write normalization and read translations, over the renames a stack's manifest declares                         |
 
 JSON paths use dots, or arrays of keys for names containing dots and array
 indexes. A compiled operation list snapshots its declarations and copies only
@@ -240,6 +240,16 @@ Reads carry the same map in `ReadOpts.speaks`. No map means current: without
 pending component views, normalization returns the exact inputs and reads no
 rows. Pending views expand stored sources for current callers, including
 version-pinned pages, until the mover consumes them.
+
+A stack composes the plugin as `@yaks/lens/graph`. Its `store{name, manifest}`
+is lent by the host, and the renames the manifest declares are read at the
+package `@app/<name>`. Its `pending` option lists labelled documents whose steps
+stored rows may not have moved past, such as @yaks/session/lens's `sessionLens`.
+Given neither, it reads the `_lens` rows its graph keeps.
+
+`lensDocAt(name, manifest)` is a manifest as the document those steps are named
+by. `retainedLenses(was, next)` is what a deploy keeps when its code rolls back,
+and `contractedLenses(manifest)` is the schema left once every step has moved.
 
 A history may also begin with contiguous steps `0..n-1`, spoken as a count
 `0..n`. Timestamp steps may follow them; the current version is then the

@@ -21,7 +21,7 @@ import { ELSEWHERE } from './app-words.ts'
 import { appLending } from './config.ts'
 import { match, mixed } from '@yaks/graph/declared'
 import { mixedBinding } from '@yaks/query'
-import { declaredLenses, lensPaths, retainedLenses } from './lenses.ts'
+import { declaredLenses, lensPaths, retainedLenses } from '@yaks/lens'
 import { vocabsOf } from '@yaks/host/vocabs'
 import {
   type Taken,
