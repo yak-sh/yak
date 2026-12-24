@@ -2,7 +2,7 @@ import { trash } from '@yaks/process/trash'
 import * as io from '@yaks/file/io'
 import { line } from '@yaks/query'
 import * as system from '@yaks/process/system'
-import { command as processCommand } from '@yaks/process/command'
+import { command as processCommand, pids } from '@yaks/process/command'
 // Git checkouts on the machine this process runs on: find one, record what Git
 // reports about it, create a new worktree, take one back once it holds
 // nothing, and create it again where it stood.
@@ -637,8 +637,7 @@ export let procfs: Procs = {
     if (system.os != 'linux') {
       throw new Error('Worktree collection requires a local process scan')
     }
-    return (await Array.fromAsync(io.readDir('/proc')))
-      .map((entry) => entry.name).filter((name) => /^\d+$/.test(name))
+    return (await pids()).map(String)
   },
   owner: async (pid) => (await io.stat(`/proc/${pid}`)).uid,
   cwd: (pid) => io.realPath(`/proc/${pid}/cwd`),

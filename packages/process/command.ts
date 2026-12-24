@@ -3,6 +3,7 @@ import {
   type ChildProcess as NativeChild,
   fileURLToPath,
   fs,
+  fsp,
   path as paths,
   process,
   Readable,
@@ -221,3 +222,23 @@ export let command = (program: string | URL, o: CommandOptions = {}) => ({
     }
   },
 })
+
+/** The pid of every process running on this computer. A thread has an id of its
+ * own that answers signal 0 as a process does, and Linux gives a dead process's
+ * pid to a new thread, so asking after an old pid (`runs`) can find a thread;
+ * none is listed here. */
+export let pids = async (): Promise<number[]> => {
+  let names: string[]
+  if (process.platform == 'linux') names = await fsp.readdir('/proc')
+  else {
+    let { success, code, stdout, stderr } = await command('ps', {
+      args: ['-A', '-o', 'pid='],
+      stdout: 'piped',
+      stderr: 'piped',
+    }).output()
+    let text = new TextDecoder()
+    if (!success) throw new Error(`ps exited ${code}: ${text.decode(stderr)}`)
+    names = text.decode(stdout).split('\n').map((l) => l.trim())
+  }
+  return names.filter((name) => /^\d+$/.test(name)).map(Number)
+}

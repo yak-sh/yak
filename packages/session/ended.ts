@@ -26,7 +26,7 @@ import * as fs from '@yaks/file/io'
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { TOMBSTONE } from '@yaks/graph/bundle'
 import { absolute } from '@yaks/file/local'
-import { runs } from '@yaks/process'
+import { pids } from '@yaks/process/command'
 import { CLAIM, SESSION } from './comp.ts'
 import { versionOf } from './files.ts'
 import { UNFINISHED } from './state.ts'
@@ -45,38 +45,34 @@ let BATCH = 50
 let comp = (b: Bundle | undefined, name: string) => (b?.[name] ?? {}) as Comp
 
 /** The session ids Claude's processes run now, from the files in `dir`, one per
- * process. A file outlives a crash, so its pid is asked too. Nothing where
- * there is no such directory, so a computer without one ends nothing. Read
- * without holding the thread: on a busy disk, reading them in turn held the
- * box's main thread 5.6 s (T-7711). */
+ * process and named for its pid, given the pids `running` on this computer.
+ * Nothing where there is no such directory, so a computer without one ends
+ * nothing. A file outlives a crash, so the directory is never listed: three
+ * accounts here kept 78,000 files for 16 sessions, and reading them all kept
+ * each new worker's thread too busy to take up any work (T-8807). */
 export let runningSessions = async (
   dir: string,
-  alive: (pid: number) => Promise<boolean> = runs,
+  running: number[],
 ): Promise<Set<string> | undefined> => {
-  let names: string[]
   try {
-    names = (await Array.fromAsync(fs.readDir(dir))).map((f) => f.name)
+    await fs.stat(dir)
   } catch (e) {
     if (fs.isNotFound(e)) return undefined
     throw e
   }
-  let running = await Promise.all(
-    names.filter((n) => n.endsWith('.json')).map(async (name) => {
-      let text: string
-      try {
-        text = await fs.readTextFile(`${dir}/${name}`)
-      } catch (e) {
-        if (fs.isNotFound(e)) return // it just ended
-        throw e
-      }
-      let { pid, sessionId } = JSON.parse(text)
-      if (!pid || !sessionId) {
-        throw new Error(`${name} names no running session`)
-      }
-      if (await alive(Number(pid))) return String(sessionId)
-    }),
-  )
-  return new Set(running.filter((id) => id != undefined))
+  let ids = await Promise.all(running.map(async (pid) => {
+    let text: string
+    try {
+      text = await fs.readTextFile(`${dir}/${pid}.json`)
+    } catch (e) {
+      if (fs.isNotFound(e)) return // another program, or it just ended
+      throw e
+    }
+    let { sessionId } = JSON.parse(text)
+    if (!sessionId) throw new Error(`${pid}.json names no running session`)
+    return String(sessionId)
+  }))
+  return new Set(ids.filter((id) => id != undefined))
 }
 
 let mtime = (path: string): number | undefined => {
@@ -126,17 +122,19 @@ type Sweep = {
   /** each Claude Code account: where its transcripts are, and where it lists
    * its processes */
   claude?: { projects: string; running: string }[]
-  alive?: (pid: number) => Promise<boolean>
+  /** the pids running on this computer (default: asked of it) */
+  running?: number[]
   now?: number
 }
 
 /** The sessions {@link endGone} would mark, without marking them. */
 export let goneSessions = async (g: Graph, o: Sweep = {}): Promise<Eid[]> => {
   let now = o.now ?? Date.now()
+  let running = o.running ?? (o.claude?.length ? await pids() : [])
   let accounts = await Promise.all(
     (o.claude ?? []).map(async (a) => ({
       projects: `${a.projects}/`,
-      live: await runningSessions(a.running, o.alive),
+      live: await runningSessions(a.running, running),
     })),
   )
   let open = await g.read(

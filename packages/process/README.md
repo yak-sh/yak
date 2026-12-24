@@ -288,6 +288,8 @@ runs and rejects when it cannot start (a missing program), before any of its
 streams is used. `unref()` lets the parent exit while the child runs, its piped
 streams included; `ref()` holds the parent open again.
 
+`pids()` lists the processes running on this computer, without their threads.
+
 ## Trash
 
 `@yaks/process/trash` supplies the host filesystem's shared `trash(path, root?)`

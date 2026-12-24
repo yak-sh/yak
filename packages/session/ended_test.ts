@@ -40,7 +40,8 @@ Deno.writeTextFileSync(
   JSON.stringify({ pid: 2, sessionId: 'crashed' }),
 )
 Deno.writeTextFileSync(`${running}/1.abc.key`, 'not a process')
-let alive = (pid: number) => Promise.resolve(pid == 1)
+// Pid 4 is a program that is no session's.
+let up = [1, 4]
 
 let vocab = loadVocab([
   sessionDoc,
@@ -114,7 +115,8 @@ let session = async (
 let ended = async (g: Graph, eid: string) =>
   ((await g.get([eid]))[0]?.session as Comp | undefined)?.ended == true
 
-let sweep = (g: Graph) => endGone(g, { claude: [{ projects, running }], alive })
+let sweep = (g: Graph) =>
+  endGone(g, { claude: [{ projects, running }], running: up })
 
 test('a session its process no longer runs ends and reads stopped', async () => {
   let s = store(), g = locked(s)
@@ -393,7 +395,7 @@ test('no running-process directory ends nothing', async () => {
   assertEquals(
     await endGone(g, {
       claude: [{ projects, running: `${root}/none` }],
-      alive,
+      running: up,
     }),
     [],
   )
@@ -402,8 +404,15 @@ test('no running-process directory ends nothing', async () => {
 test('a process file of another shape stops the pass rather than ending all', async () => {
   let dir = Deno.makeTempDirSync()
   Deno.writeTextFileSync(`${dir}/3.json`, '{"version":2}')
-  let refused = await runningSessions(dir, alive).catch(() => 'refused')
+  let refused = await runningSessions(dir, [3]).catch(() => 'refused')
   assertEquals(refused, 'refused')
+})
+
+test('a file whose process is over is never read', async () => {
+  let dir = Deno.makeTempDirSync()
+  Deno.writeTextFileSync(`${dir}/3.json`, 'cut short')
+  Deno.writeTextFileSync(`${dir}/4.json`, '{"pid":4,"sessionId":"on"}')
+  assertEquals(await runningSessions(dir, [4, 5]), new Set(['on']))
 })
 
 test('a log with no process to ask about ends quiet and fully read', async () => {

@@ -1,7 +1,7 @@
 // A signal sent to a child is only a signal: its IPC channel stays open.
-import { execPath } from 'node:process'
+import { execPath, pid } from 'node:process'
 import { equal, test, throws } from '@yaks/testing'
-import { command } from './command.ts'
+import { command, pids } from './command.ts'
 
 // Says `up` once listening, then what it heard: the signal, and whether its
 // channel to this parent closed before it ended.
@@ -101,4 +101,11 @@ test('a missing detached program named by its path is refused as it starts', asy
   let child = command('/nonexistent/program', { detached: true }).spawn()
   await throws(() => child.started, 'ENOENT')
   await throws(() => child.status, 'ENOENT')
+})
+
+let listed = await pids()
+
+test('the running processes include this one, and none that cannot be', () => {
+  equal(listed.includes(pid), true)
+  equal(listed.includes(2147483647), false)
 })

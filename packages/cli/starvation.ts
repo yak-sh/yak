@@ -4,6 +4,7 @@
 // so it is reported once per box incident, with who was using the CPU or the
 // disk, and never as each read's own slowness.
 import * as disk from '@yaks/file/io'
+import { pids as running } from '@yaks/process/command'
 import * as system from '@yaks/process/system'
 
 let WINDOW = 30_000
@@ -113,10 +114,7 @@ let ioByUnit = async (pids: string[]) => {
 // the sum of its processes' (/proc/<pid>/io): what they moved to and from
 // storage, page cache hits left out.
 let diskSample = async () => {
-  let pids: string[] = []
-  for await (let entry of disk.readDir('/proc')) {
-    if (/^\d+$/.test(entry.name)) pids.push(entry.name)
-  }
+  let pids = (await running()).map(String)
   let before = await ioByUnit(pids)
   let at = performance.now()
   await pause(SAMPLE)
