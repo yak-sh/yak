@@ -84,13 +84,13 @@ export let asked = (
 ): string =>
   rows.map((b) => {
     let d = b.decision as Decision
-    let labels = d.choices.map((c) =>
+    let labels = (d.choices ?? []).map((c) =>
       JSON.stringify(c.label) +
       (c.label == d.recommended ? ' (recommended)' : '')
     )
     return `- ${id(b.entity.eid) ?? b.entity.eid}: ${d.question} ${
       labels.join(', ')
-    }`
+    }`.trimEnd()
   }).join('\n')
 
 /** The answer a door writes, optionally recording another person's words. */
@@ -134,35 +134,50 @@ export let answerAs = (
 /** A stale answer attempt can read the decision's settled state. */
 export let DECISION_SETTLED = 'This decision is already answered or cancelled'
 
-/** Refuses a decision that is not whole: a store composing only this
- * package's vocabulary runs no {@link deciding}, so decision_new checks the
- * ask it builds too. */
-export let check = (b: Bundle): void => {
-  let d = b.decision as Decision
+/** Refuses a decision that contradicts itself, whoever writes it. One with no
+ * choices asks for the person's own words, and one with no recommendation (an
+ * approval, say) leaves the pick to them. */
+let consistent = (b: Bundle): void => {
+  let d = b.decision as Partial<Decision>
   if (b.task == null) throw new Refused('A decision must be a task')
   if (!d.question?.trim()) throw new Refused('A decision needs a question')
+  let labels = (d.choices ?? []).map((c) => c.label?.trim())
+  if (labels.some((l) => !l) || new Set(labels).size != labels.length) {
+    throw new Refused('Choice labels must be nonempty and distinct')
+  }
+  if (
+    d.recommended != null && !d.choices?.some((c) => c.label == d.recommended)
+  ) {
+    let named = (d.choices ?? []).map((c) => JSON.stringify(c.label)).join(', ')
+    throw new Refused(`Recommend one of the choices by its label: ${named}`, {
+      comp: 'decision',
+      prop: 'recommended',
+    })
+  }
+}
+
+// An answer says something.
+let answering = (b: Bundle): void => {
+  if (b.decided && !(b.decided as Comp).choice?.toString().trim()) {
+    throw new Refused('Answer a decision with a choice')
+  }
+}
+
+/** Refuses an ask that is not whole, as decision_new and decision_record make
+ * one: two to four described choices, one of them recommended. */
+export let check = (b: Bundle): void => {
+  let d = b.decision as Decision
+  consistent(b)
   if (
     !Array.isArray(d.choices) || d.choices.length < 2 || d.choices.length > 4
   ) {
     throw new Refused('Offer two to four choices')
   }
-  let labels = d.choices.map((c) => c.label?.trim())
-  if (labels.some((l) => !l) || new Set(labels).size != labels.length) {
-    throw new Refused('Choice labels must be nonempty and distinct')
-  }
   if (d.choices.some((c) => !c.description?.trim())) {
     throw new Refused('Each choice needs a description')
   }
-  if (!d.choices.some((c) => c.label == d.recommended)) {
-    let labels = d.choices.map((c) => JSON.stringify(c.label)).join(', ')
-    throw new Refused(`Recommend one of the choices by its label: ${labels}`, {
-      comp: 'decision',
-      prop: 'recommended',
-    })
-  }
-  if (b.decided && !(b.decided as Comp).choice?.toString().trim()) {
-    throw new Refused('Answer a decision with a choice')
-  }
+  if (d.recommended == null) throw new Refused('Recommend one of the choices')
+  answering(b)
 }
 
 /** Validate the merged decision, including partial edits and direct graph writes. */
@@ -193,7 +208,9 @@ export let deciding: Hook = (bundles, tx) => {
           prop: 'choice',
         })
       }
-      check(next)
+      // An answer is not refused for how its question was once stored.
+      if (b.decision || 'task' in b) consistent(next)
+      answering(next)
       let choice = (b.decided as Comp | undefined)?.choice
       if (typeof choice == 'string' && choice != choice.trim()) {
         next.decided = { ...b.decided as Comp, choice: choice.trim() }

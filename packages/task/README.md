@@ -34,8 +34,8 @@ A task's **status** is computed from the marks on it and never stored. A task
 
 A **dependency** of a task is the far end of a `requires` or `contains`
 [link](../edge) from it: work it waits for, or work that is part of it. A
-**decision** is a task that asks a question and lists two to four **choices**,
-one of them **recommended**.
+**decision** is a task that asks a question. It can list **choices**, one of
+them **recommended**.
 
 ## Components
 
@@ -477,16 +477,21 @@ separate show, search or tree tool.
 
 ## Decisions
 
-A decision carries `decision{question, choices, recommended}`: two to four
-`{label, description}` choices, and `recommended` is one of the labels. Its
-answer is the `decided{choice, at, by, via}` mark from @yaks/kernel: a listed
-label or the answerer's own words. A [rule](../graph/README.md#rules) in the
-vocabulary then adds `completed`, so work requiring the decision proceeds. A
-`decided` verdict on anything else completes nothing.
+A decision carries `decision{question, choices, recommended}`: `choices` are
+`{label, description}` pairs, and `recommended` is one of the labels. One with
+no choices asks for the person's own words, and one with no `recommended`, such
+as an approval, leaves the pick to them. `decision_new` and `decision_record`
+ask for more: two to four described choices, one of them recommended. Its answer
+is the `decided{choice, at, by, via}` mark from @yaks/kernel: a listed label or
+the answerer's own words. A [rule](../graph/README.md#rules) in the vocabulary
+then adds `completed`, so work requiring the decision proceeds. A `decided`
+verdict on anything else completes nothing.
 
 The `tasks()` plugin checks every write of a decision, whichever door it comes
-through: an empty answer, a recommendation that is not a label, a repeated
-label, or an answer to a settled decision refuses the batch.
+through: a missing question, an empty answer, a recommendation that is not a
+label, a repeated label, or an answer to a settled decision refuses the batch.
+An answer is not refused for how its question was stored. To replace an answer,
+take the old one back (`decided: null`) earlier in the same batch.
 `answer(eid,
 choice, by?)` builds the answer's bundle.
 `answerAs(eid, choice, actor, cites?)` builds one the system writes for whoever

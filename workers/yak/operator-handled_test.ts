@@ -30,7 +30,10 @@ for (let state of ['finished', 'unfinished']) {
     let asked = (eid: string, rest = {}) => ({
       entity: { eid },
       task: {},
-      decision: { choices: [{ label: 'Yes' }, { label: 'No' }] },
+      decision: {
+        question: 'Send it?',
+        choices: [{ label: 'Yes' }, { label: 'No' }],
+      },
       filed: { assignee: ada },
       doc: { title: 'Send it?' },
       ...rest,

@@ -171,6 +171,39 @@ test('invalid asks and cancelled or blank answers refuse atomically', async () =
   })
 })
 
+let written = await world()
+test('a decision written directly may leave out its choices or its recommendation, never contradict itself', async () => {
+  let { g, row } = written
+  let { question, choices } = ask
+  let write = (eid: string, decision: Comp) =>
+    g.apply([{ entity: { eid }, task: {}, decision }])
+  await write('open', { question })
+  await write('approval', { question, choices })
+  for (
+    let bad of [
+      { choices },
+      { question, choices: [choices[0], choices[0]] },
+      { question, choices, recommended: 'Walk' },
+      { question, recommended: 'Train' },
+    ]
+  ) await assertRejects(async () => await write('bad', bad), Refused)
+  await g.apply(answer('approval', 'Bus'))
+  assertEquals(((await row('approval')).decided as Comp).choice, 'Bus')
+})
+
+let replaced = await world()
+await replaced.g.apply([{ entity: { eid: 'd' }, task: {}, decision: ask }])
+await replaced.g.apply(answer('d', 'Train'))
+test('an answer is replaced only by a write that takes the old one back', async () => {
+  let { g, row } = replaced
+  await assertRejects(async () => await g.apply(answer('d', 'Bus')), Refused)
+  await g.apply([
+    { entity: { eid: 'd' }, decided: null },
+    ...answer('d', 'Bus'),
+  ])
+  assertEquals(((await row('d')).decided as Comp).choice, 'Bus')
+})
+
 test('a choice that shows an entity is drawn from a shows edge carrying its label', async () => {
   let { g, call } = await world()
   await g.apply([{ entity: { eid: 'sketch' }, doc: { title: 'Sketch' } }])
