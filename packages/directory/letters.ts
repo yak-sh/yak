@@ -41,7 +41,7 @@ let workers: Config['workers'] = {
   letters: { realtime: true, plugins: ['@yaks/mail', '@yaks/phone'] },
 }
 
-/** A directory's config with its letters left to the `letters` worker, which
+/** A directory's config with its letters and texts left to the `letters` worker, which
  * the host's @yaks/durable-object options bind. */
 export let lettered = (config: Config): Config => ({
   ...config,
@@ -49,8 +49,7 @@ export let lettered = (config: Config): Config => ({
     ...config.plugins ?? [],
     { use: '@yaks/durable-object', facets: ['graph'] },
   ],
-  // Texts are the directory's own until the Worker that sends them is live.
-  workers: { letters: { realtime: true, plugins: ['@yaks/mail'] } },
+  workers,
 })
 
 // Imported when first rung, so a ring is answered before the code is read.

@@ -1,6 +1,11 @@
 // The directory, yak-letters and the kernel's sender, each reached only as its
 // binding reaches it: a sign-in code is typed from the letter that arrived.
-import { equal, test } from '@yaks/testing'
+import { equal, test, until } from '@yaks/testing'
+import { mint } from '@yaks/graph'
+import { consentEid, stash } from '@yaks/phone'
+import { handing as texting } from '@yaks/phone/handed'
+import { KERNEL } from '@yaks/platform/meta'
+import { meta } from '../speaks.ts'
 import { handing } from '@yaks/mail/handed'
 import type { Env } from '../env.ts'
 import { platformPost } from '../post.ts'
@@ -9,11 +14,15 @@ import worker from './index.ts'
 
 let rig = async () => {
   let line = { cut: 0, rings: 0, sent: 0 }
-  let k = await fresh({}, (env: Env) => {
+  let texts = stash()
+  let env!: Env
+  let k = await fresh({}, (given: Env) => {
+    env = given
     let door = handing(platformPost(env))
     let bound = {
       STORE: env.STORE,
       ERRORS: env.ERRORS,
+      TEXTS: texting(texts),
       MAIL: {
         ...door,
         send: (
@@ -29,7 +38,7 @@ let rig = async () => {
       },
     } as unknown as Env['LETTERS']
   })
-  return { k, line }
+  return { k, line, texts, env }
 }
 
 test('a sign-in letter is sent by yak-letters, once', async () => {
@@ -48,4 +57,24 @@ test("a sign-in letter whose ring was dropped is sent by the alarm's ring", asyn
   equal(letters(k, email).length, 1)
   equal(line.sent, 1)
   equal(line.rings > 1, true)
+})
+
+test("the directory's text is sent by yak-letters, once", async () => {
+  let { env, texts } = await rig()
+  let person = mint(), eid = mint()
+  await meta(env).apply([
+    { entity: { eid: person }, phone: { number: '+12695550142' } },
+    {
+      entity: { eid: consentEid(person) },
+      sms_consent: { person, consent: 'Text me.', at: '2026-12-01T00:00:00Z' },
+    },
+    {
+      entity: { eid },
+      doc: { body: 'Hello' },
+      text: {},
+      deliver: { to: person },
+    },
+  ], KERNEL)
+  await until(() => texts.sent.length, { label: 'the text sent' })
+  equal(texts.sent, [{ to: '+12695550142', text: 'Hello' }])
 })
