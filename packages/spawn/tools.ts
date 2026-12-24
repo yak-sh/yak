@@ -1,59 +1,35 @@
 // The implementations of the tools declared with `tool: true` in
-// ./vocab.json, exported as `@yaks/spawn/tools`: hand an agent a task, stop it,
-// wait for it to finish, and read what it has said so far.
+// ./vocab.json, exported as `@yaks/spawn/tools`: hand an agent a task, and
+// stop it.
 //
-// Spawn and stop write to the graph themselves. Wait and peek return rows for
-// the tool runner to commit, but the child process does not exist until the
-// transaction has committed, because ./effects.ts runs after the commit. So a
-// tool that only returned the rows could not then watch what it started. This
-// spawn call uses `graph.apply()`, signed as whoever asked, and returns the
-// session's id — or, with `wait`, how the run ended. @yaks/process's `shell`
-// tool works the same way, for the same reason.
-//
-// Waiting is polling. There is no separate notification channel: the wait asks
-// the graph the same question a person would, only after committed data changes, until the run is over. Whether a run is over
-// depends on what is behind the session — one with a `process` component ends
-// when that process exits (a provider often prints its final event and then
-// lingers, so its own `stop` entry does not mean the run ended), and one with
-// no process ends when its transcript does.
-//
-// A timeout is not a kill. A run still going when the wait gives up is reported
-// as still going and left alone; killing it is what `stop` is for.
+// Both write to the graph themselves. The child process does not exist until
+// the transaction has committed, because ./effects.ts runs after the commit, so
+// a tool that only returned the rows could not then watch what it started. A
+// spawn returns the session's id or, with `wait`, how the run ended, read as
+// `session_wait` reads it (@yaks/session/outcome).
 
 import type { Bundle, Comp, Graph } from '@yaks/graph'
-import { addressed, alive } from '@yaks/graph'
-import { line } from '@yaks/query'
 import { argsOf, who } from '@yaks/graph/call'
 import { system } from '@yaks/fp'
 import type { Runs } from '@yaks/graph/tools'
 import { human } from '@yaks/id'
 import { accountHome, type Runner } from '@yaks/model'
-import { EXIT } from '@yaks/process/vocab'
+import { type Waiting, watched } from '@yaks/session/outcome'
 import { cheaply } from '@yaks/session/low-risk'
 import {
   actorOf,
   assign,
   type Choice,
   ENTRY,
-  entryStatus,
-  ordered,
   OUTPUT,
-  parkedLine,
-  receiptOf,
-  reportOf,
   SESSION,
-  sessionFor,
-  sessionViews,
   stopSaid,
 } from '@yaks/session'
-import { render } from '@yaks/text'
 import { CallError } from '@yaks/tools/errors'
-import { changes } from '@yaks/session/wait'
 import {
   assigning,
   best,
   offeredTo,
-  PLAN_SPENT,
   type ReadUsage,
   spentPlan,
 } from '@yaks/session/accounts'
@@ -62,22 +38,14 @@ import { type Grade, WORK, type Work } from '@yaks/model/route'
 import { adapters } from './adapters.ts'
 import { taskText } from '@yaks/task/text'
 import { importing } from '@yaks/fp/imports'
-import { ENDED, over } from './over.ts'
 import {
   NATIVE_SUBSCRIPTIONS,
   subscriptionUsing,
 } from '@yaks/session/subscription'
 import { runs as machineRuns } from './machines.ts'
 
-/** What config can set for these tools. */
-export type Options = {
-  /** how often a wait re-reads the graph (ms, default 1000) */
-  poll?: number
-  /** how long a wait runs before it reports "still going" (default `30m`) */
-  timeout?: string
-  /** how many entries a peek shows (default 40) */
-  lines?: number
-}
+/** What config can set for these tools: how a spawn asked to wait waits. */
+export type Options = Waiting
 
 /** What these tools are given: the open graph, and the signal that aborts
  * when the process answering them starts to stop. */
@@ -85,14 +53,6 @@ export type Host = { graph: Graph; stopping?: AbortSignal }
 
 let uuid = () => crypto.randomUUID() as string
 let str = (v: unknown): string => v == null ? '' : String(v)
-
-// How much of an entry a peek shows: what a session answered stays readable
-// whole, and any other entry (an input that carries a whole persona, a tool's
-// result) is a few lines that name the entry holding the rest.
-let PREVIEW = {
-  output: { maxChars: 16_384 },
-  other: { maxLines: 4, maxChars: 480 },
-}
 
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
@@ -152,33 +112,6 @@ let readUsage: ReadUsage = async (g) => {
   return cached(g)
 }
 
-/**
- * A duration written the way a person writes one: `45m`, `2h`, or bare
- * seconds.
- *
- * ```ts
- * import { every } from '@yaks/spawn/tools'
- *
- * every('45m', 0) // 2700000
- * every('', 1000) // 1000
- * ```
- */
-export let every = (said: unknown, dflt: number): number => {
-  let raw = str(said).trim()
-  if (!raw) return dflt
-  let scale = ({ s: 1, m: 60, h: 3600 } as Record<string, number>)[
-    raw.slice(-1)
-  ] ?? 1
-  let n = Number(raw.replace(/[smh]$/, ''))
-  if (!Number.isFinite(n) || n < 0) {
-    throw new CallError(
-      'duration',
-      `not a duration: ${raw} — say 45m, 2h, or seconds`,
-    )
-  }
-  return Math.round(n * scale * 1000)
-}
-
 // The task a spawn files itself, where its call describes the work instead of
 // naming a task. It is written with the run, so a refused start files nothing.
 let filing = (args: Record<string, unknown>): Bundle | undefined => {
@@ -208,67 +141,6 @@ let filing = (args: Record<string, unknown>): Bundle | undefined => {
 let one = async (g: Graph, eid: string): Promise<Bundle | undefined> =>
   (await g.get([eid]))[0]
 
-let recent = async (graph: Graph, session: string, limit: number) =>
-  ordered(
-    await graph.read(
-      line`.${ENTRY}.session=${session}&.order=-entry.seq&.limit=${limit}&*`,
-    ),
-  )
-
-// The session this call names, refused where the id is something else: a wait
-// on a task is a wait that would never end.
-let sessionAt = async (call: Bundle, graph: Graph): Promise<Bundle> => {
-  let said = str(argsOf(call).session)
-  let row = await sessionFor(graph, said)
-  if (!row) throw new CallError('session', `not a session: ${said}`)
-  return row
-}
-
-let knockTargets = (row: Bundle): string[] => {
-  let knock = comp(row, 'knock')
-  return [knock?.target, knock?.about].filter((v) => typeof v == 'string')
-}
-
-let relatedSessions = async (graph: Graph, row: Bundle): Promise<string[]> => {
-  let { vocab } = graph
-  let targets = knockTargets(row)
-  let tasks = targets.length
-    ? await graph.read(line`.eid=${targets} .task ?claim ?created`)
-    : []
-  let ids = [
-    ...new Set(
-      [row, ...tasks].flatMap((b) =>
-        vocab.refProps().map(([c, p]) => comp(b, c)?.[p])
-      ).filter((v) => typeof v == 'string'),
-    ),
-  ]
-  if (!ids.length) return []
-  let sessions = await graph.read(line`.eid=${ids} .session .fields=entity`)
-  return sessions.map(human(vocab)).sort()
-}
-
-let peekAt = async (call: Bundle, graph: Graph): Promise<Bundle> => {
-  let id = str(argsOf(call).session)
-  let session = await sessionFor(graph, id)
-  if (session) return session
-  let [eid] = await addressed(graph, [id])
-  let row = await one(graph, eid)
-  let hint = 'Pass an S- session id.'
-  if (!alive(row)) {
-    throw new CallError('session', `not a session: ${id}. ${hint}`)
-  }
-  let name = human(graph.vocab)(row)
-  let kind = row.knock ? 'knock' : graph.vocab.kindOf(row)
-  let article = /^[aeiou]/.test(kind) ? 'an' : 'a'
-  let related = await relatedSessions(graph, row)
-  throw new CallError(
-    'session',
-    `not a session: ${name} is ${article} ${kind}. ` +
-      (related.length ? `Related sessions: ${related.join(', ')}. ` : '') +
-      hint,
-  )
-}
-
 // A tool's text answer, as a row: its own entity, recording which call it came
 // from. Every tool here answers in this shape.
 let said = (call: Bundle, body: string): Bundle => ({
@@ -277,97 +149,10 @@ let said = (call: Bundle, body: string): Bundle => ({
   [OUTPUT]: { source: call.entity.eid },
 })
 
-/** A session's own account of itself: the brief it wrote if there is one,
- * otherwise the last thing it said. */
-export let briefOf = reportOf
-
-// Before final import receipts existed, an ended run's log was removed only
-// after import. Those historical transcripts remain waitable after cleanup.
-let cleaned = async (graph: Graph, row: Bundle, status: string) => {
-  if (!row.process || !row.exit || !ENDED.has(status)) return false
-  let file = comp(row, SESSION)?.transcript
-  if (!file) return false
-  let [source] = await graph.get([String(file)], ['file'])
-  let path = comp(source, 'file')?.path
-  if (typeof path != 'string' || !path.endsWith('.out')) return false
-  let { disk } = await box()
-  try {
-    await disk.stat(path)
-    return false
-  } catch (error) {
-    if (error instanceof disk.errors.NotFound) return true
-    throw error
-  }
-}
-
 export let runs = (
   host: Pick<Host, 'stopping'> = {},
   options: Options = {},
 ): Runs => {
-  let beat = Number(options.poll ?? 1000)
-  let patience = (said: unknown) =>
-    every(said, every(options.timeout, 30 * 60_000))
-  let lines = (said: unknown) => {
-    let n = Number(said ?? options.lines ?? 40)
-    if (!Number.isSafeInteger(n) || n < 1) {
-      throw new CallError('lines', 'lines must be a positive integer')
-    }
-    return Math.min(n, 256)
-  }
-
-  // How a run ended, in a form a person reads: where it stands, the exit code
-  // it ended on, and its own account of itself.
-  let ending = async (
-    graph: Graph,
-    row: Bundle,
-    status: string,
-  ): Promise<string> => {
-    let code = comp(row, EXIT)?.code
-    let stands = await parkedLine(graph, row.entity.eid, row) ?? status
-    let head = `${human(graph.vocab)(row)} — ${stands}` +
-      (code == null ? '' : `, exited ${code}`)
-    let receipt = status == 'failed' && await receiptOf(graph, row.entity.eid)
-    let end = receipt && await one(graph, receipt.entity.eid)
-    let why = end && comp(end, 'failed')?.reason == PLAN_SPENT &&
-      comp(end, 'content')?.body
-    let brief = await briefOf(graph, row)
-    return [head, why, brief != why && brief].filter(Boolean).join('\n')
-  }
-
-  // Re-read only when the committed revision changes, until the run is over,
-  // the patience runs out, or the process answering it starts to stop, which
-  // answers now rather than holding that stop: the caller asks again, of
-  // whichever process answers next.
-  let watched = async (
-    graph: Graph,
-    session: string,
-    timeout: number,
-  ): Promise<string> => {
-    for await (
-      let done of changes(graph, {
-        every: beat,
-        timeout,
-        signal: host.stopping,
-      })
-    ) {
-      let row = (await one(graph, session))!
-      let status = await entryStatus(graph, session)
-      if (
-        await over(graph, row, status) || await cleaned(graph, row, status)
-      ) {
-        return await ending(graph, row, status)
-      }
-      let still = `${human(graph.vocab)(row)} — ${status}, still running`
-      if (host.stopping?.aborted) {
-        return `${still}; this server is stopping, so wait again`
-      }
-      if (done) {
-        return `${still} after ${Math.round(timeout / 1000)}s`
-      }
-    }
-    throw new Error('wait ended without a final read')
-  }
-
   // The account a spawn names, by its row, its directory or the directory's
   // name (`.claude-teams`), which must be one offered to its provider's CLI.
   let named = async (
@@ -567,17 +352,11 @@ export let runs = (
         ? `${name} spawned on ${id((await one(graph, task))!)}`
         : `${name} spawned`
       if (!args.wait) return [said(call, line)]
-      let ended = await watched(graph, session, patience(args.timeout))
+      let ended = await watched(graph, session, args.timeout, {
+        ...options,
+        stopping: host.stopping,
+      })
       return [said(call, carried || filed ? `${line}\n${ended}` : ended)]
-    },
-
-    session_wait: async (call, graph): Promise<Bundle[]> => {
-      let args = argsOf(call)
-      let row = await sessionAt(call, graph)
-      return [said(
-        call,
-        await watched(graph, row.entity.eid, patience(args.timeout)),
-      )]
     },
 
     session_stop: async (call, graph): Promise<Bundle[]> => [
@@ -586,27 +365,5 @@ export let runs = (
         await stopSaid(graph, str(argsOf(call).session), who(call) ?? {}),
       ),
     ],
-
-    session_peek: async (call, graph): Promise<Bundle[]> => {
-      let args = argsOf(call)
-      let row = await peekAt(call, graph)
-      let shown = await recent(graph, row.entity.eid, lines(args.lines))
-      let status = await parkedLine(graph, row.entity.eid, row) ??
-        (str(comp(row, SESSION)?.status) ||
-          await entryStatus(graph, row.entity.eid))
-      return [said(
-        call,
-        [
-          `${human(graph.vocab)(row)} — ${status}`,
-          ...shown.map((b) =>
-            render(sessionViews, b, 'Line', graph.vocab, {
-              full: true,
-              ...OUTPUT in b ? PREVIEW.output : PREVIEW.other,
-            }, 'plain')
-              .trim()
-          ),
-        ].join('\n'),
-      )]
-    },
   }
 }

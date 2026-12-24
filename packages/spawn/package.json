@@ -6,7 +6,6 @@
     ".": "./mod.ts",
     "./vocab": "./vocab.ts",
     "./tools": "./tools.ts",
-    "./over": "./over.ts",
     "./effects": "./effects.ts",
     "./service": "./service.ts",
     "./routes": "./routes.ts",
@@ -36,7 +35,6 @@
     "@yaks/secrets": "0.2.43",
     "@yaks/session": "0.2.43",
     "@yaks/task": "0.2.43",
-    "@yaks/text": "0.2.43",
     "@yaks/tools": "0.2.43",
     "@yaks/vocab": "0.2.43"
   },

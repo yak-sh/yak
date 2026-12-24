@@ -1,9 +1,9 @@
 // Whether a session's run is over, read from the graph alone. It touches no
-// disk and no process, so a Worker (a trial on yaks.app) imports it without
-// the launcher behind @yaks/spawn/tools.
+// disk and no process, so a Worker imports it too.
 import type { Bundle, Graph } from '@yaks/graph'
 import { EXIT, PROCESS } from '@yaks/process/vocab'
-import { latestRequest, receiptOf, seqOf } from '@yaks/session'
+import { latestRequest, receiptOf } from './reach.ts'
+import { seqOf } from './state.ts'
 
 /** The statuses that end a transcript-only run's current turn. A managed run
  * is instead judged by its process exit (see {@link over}). */

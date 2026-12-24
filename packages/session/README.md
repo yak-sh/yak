@@ -369,6 +369,28 @@ it offers, another space's Operator.
 `@yaks/session/using` the one a call names or a follow-up keeps, and
 `@yaks/session/reply` the wait for a session's reply.
 
+### Following a session
+
+`session_list` answers a page of sessions, newest first, `session_peek` the
+newest entries of one, and `session_wait` how one's run ended. All three read
+the graph alone, so they answer the same on every host.
+
+- `session_list` answers the 20 newest live sessions (no `session.ended` mark)
+  and, when more match, a last result saying how to read on. `query` and `limit`
+  ask for others (`.session` is every status). A last result also says which
+  wait for machine room or on budget.
+- `session_peek` says where a session stands, then previews its entries: `lines`
+  of them, 40 where neither the call nor the host's options say.
+- `session_wait` reads the graph after each commit until the run is over
+  (`over()`): a CLI run after both its process exit and the final import of its
+  log, and a session with no process once its transcript settles, stops or
+  fails. It answers where the run stands, its exit code and its report. Reaching
+  the timeout leaves the run active.
+
+A host's options set `poll`, a default `timeout` such as `45m`, and `lines`.
+`holds: false` is for a host whose calls can't stay open: a wait there answers
+at once with where the run stands.
+
 ### Tools
 
 `sending.tools` names the tools a turn is offered: exactly those, found among
@@ -3393,6 +3415,7 @@ The entry points:
 | `/tail`, `/files`, `/parts`                                      | the importer, the transcript files each CLI keeps, and what each request carried                                                           |
 | `/transcript`                                                    | `transcript()` alone, for a reader that runs no session                                                                                    |
 | `/status`, `/wait`, `/admission`, `/deferred`, `/told`, `/ended` | session status, waiting on commits, the bound on children, tools loaded on demand, the instructions an ask sent, and marking sessions over |
+| `/over`, `/outcome`                                              | whether a session's run is over, and waiting for how it ended                                                                              |
 | `/escalate`                                                      | raising something with the people who may answer it, and the answer coming back                                                            |
 | `/intake`, `/turn`, `/connected-work`                            | words given from outside, whose turn it is, and connected work                                                                             |
 | `/who`                                                           | the session a caller names, and the actor it writes as                                                                                     |

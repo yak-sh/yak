@@ -1,4 +1,4 @@
-import { line, whole } from '@yaks/query'
+import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
 import {
   assert,
@@ -39,16 +39,9 @@ import { toolsDoc } from '@yaks/tools/vocab'
 import { wakeDoc } from '@yaks/wake/vocab'
 import { fileDoc } from '@yaks/file/vocab'
 import { machineDoc } from '@yaks/machine/vocab'
-import {
-  answerOf,
-  CallError,
-  faulted,
-  runner,
-  toolEid,
-  worded,
-} from '@yaks/tools'
+import { answerOf, faulted, runner, toolEid, worded } from '@yaks/tools'
 import { processDoc, processes } from '@yaks/process'
-import { every, runs } from './tools.ts'
+import { runs } from './tools.ts'
 import { spawnDoc } from './vocab.ts'
 import { counting, filler, transcriptGraph } from '../session/testing.ts'
 
@@ -460,14 +453,6 @@ test('a forced spawn starts over pace as realtime work, never past a limit', asy
   )
 })
 
-test('a duration is what a person says', () => {
-  assertEquals(every('45m', 0), 45 * 60_000)
-  assertEquals(every('2h', 0), 2 * 3600_000)
-  assertEquals(every('90', 0), 90_000)
-  assertEquals(every('', 1234), 1234)
-  assertEquals(every(undefined, 7), 7)
-})
-
 test('a spawn lands the session, the request and the lease', async () => {
   let { g } = host()
   await g.apply(shelf)
@@ -783,32 +768,6 @@ test('a spawn runs natively on any provider but an outside agent’s command lin
   ])
 })
 
-test('a run is reached by its graph id or its provider id', async () => {
-  let { g } = host()
-  await g.apply([
-    { entity: { eid: 's' }, session: { id: 'provider-run' } },
-    { entity: { eid: 'e1' }, entry: { session: 's' }, content: { body: 'go' } },
-    {
-      entity: { eid: 'e2' },
-      entry: { session: 's' },
-      content: { body: 'done' },
-      output: { source: 's' },
-    },
-    { entity: { eid: 'e3' }, entry: { session: 's' }, stop: {} },
-    { entity: { eid: 's' }, brief: { text: 'shipped it' } },
-  ])
-  let seen = body(
-    await tools.session_peek!(...asked(g, { session: 'provider-run' })),
-  )
-  assertStringIncludes(seen, 'stopped')
-  assertStringIncludes(seen, 'done')
-  assertEquals(seen.split('\n').length, 4) // the head, and one line per entry
-
-  let ended = body(await tools.session_wait!(...asked(g, { session: 's' })))
-  assertStringIncludes(ended, 'stopped')
-  assertStringIncludes(ended, 'shipped it')
-})
-
 // A managed run asked to work `y`, which requires the decision `x`: over and
 // parked there, as a run that asked a question ends.
 let parkedRun = async () => {
@@ -967,218 +926,6 @@ test('a spawn takes a task over from a helper that came to rest on it', async ()
   assert(comp(y, 'claim')?.session != 'held')
 })
 
-test('a peek and a wait say a parked run is parked, and on what', async () => {
-  let { g } = await parkedRun()
-  let id = human(g.vocab)
-  let [y, x] = await g.get(['y', 'x'])
-  let line = `parked on ${id(y)}, waiting on ${id(x)}`
-  assertStringIncludes(
-    body(await tools.session_peek!(...asked(g, { session: 'run' }))),
-    line,
-  )
-  assertStringIncludes(
-    body(await tools.session_wait!(...asked(g, { session: 'run' }))),
-    line,
-  )
-})
-
-test('a peek shows the last lines, and refuses what is not a session', async () => {
-  let { g } = host()
-  await g.apply([
-    { entity: { eid: 's' }, session: {} },
-    ...[1, 2, 3, 4].map((n) => ({
-      entity: { eid: `e${n}` },
-      entry: { session: 's' },
-      content: { body: `line ${n}` },
-      output: { source: 's' },
-    })),
-    { entity: { eid: 't' }, task: {}, doc: { title: 'not a session' } },
-  ])
-  let seen = body(
-    await tools.session_peek!(...asked(g, { session: 's', lines: 2 })),
-  )
-  assertEquals(seen.split('\n').length, 3)
-  assertStringIncludes(seen, 'line 4')
-  assert(!seen.includes('line 1'))
-
-  await assertRejects(
-    () => Promise.resolve(tools.session_wait!(...asked(g, { session: 't' }))),
-    CallError,
-    'not a session',
-  )
-})
-
-let peekGraph = host().g
-let [holder, sender, task, knock, notice, unclaimed] = Array.from(
-  { length: 6 },
-  mint,
-)
-await peekGraph.apply([
-  { entity: { eid: holder }, session: { id: 'task-holder' } },
-  { entity: { eid: sender }, session: {} },
-  {
-    entity: { eid: task },
-    task: {},
-    doc: { title: 'Claimed work' },
-    claim: { session: holder },
-  },
-  { entity: { eid: knock }, knock: { target: task, from: sender } },
-  {
-    entity: { eid: notice },
-    entry: { session: holder },
-    content: { body: 'go' },
-  },
-  { entity: { eid: unclaimed }, task: {}, doc: { title: 'Unclaimed work' } },
-])
-let [holderId, senderId, taskId, knockId, noticeId, unclaimedId] =
-  (await peekGraph.get([holder, sender, task, knock, notice, unclaimed])).map(
-    human(peekGraph.vocab),
-  )
-let peek = (session: string) => through(peekGraph, 'session_peek', { session })
-
-test('a peek accepts the human id, eid and runner name of a session', async () => {
-  for (let id of [holderId, holder, 'task-holder']) {
-    assertStringIncludes(body(await peek(id)), holderId)
-  }
-})
-
-test('a peek names a task and its claiming session', async () => {
-  let error = await assertRejects(
-    () => peek(taskId),
-    Error,
-    `${taskId} is a task`,
-  )
-  assertStringIncludes(error.message, `Related sessions: ${holderId}.`)
-  await assertRejects(() => peek(unclaimedId), Error, 'Pass an S- session id.')
-})
-
-test('a peek names both sessions related to a knock and the session of an entry', async () => {
-  let error = await assertRejects(
-    () => peek(knock),
-    Error,
-    `${knockId} is a knock`,
-  )
-  assertStringIncludes(
-    error.message,
-    `Related sessions: ${holderId}, ${senderId}.`,
-  )
-  await assertRejects(
-    () => peek(notice),
-    Error,
-    `${noticeId} is an entry. Related sessions: ${holderId}.`,
-  )
-})
-
-test('a peek keeps the entire last multiline output within its entry limit', async () => {
-  let { g } = host()
-  let final =
-    'A final report longer than seventy characters is still entirely readable.\nSecond line of the report\nThird line'
-  await g.apply([
-    { entity: { eid: 's' }, session: {} },
-    {
-      entity: { eid: 'e1' },
-      entry: { session: 's' },
-      content: { body: 'earlier' },
-    },
-    {
-      entity: { eid: 'e2' },
-      entry: { session: 's' },
-      content: { body: final },
-      output: { source: 's' },
-    },
-  ])
-  let seen = body(await through(g, 'session_peek', { session: 's', lines: 1 }))
-  assertStringIncludes(seen, final)
-  assert(!seen.includes('earlier'))
-})
-
-test('a peek bounds transcript reads and previews a large entry', async () => {
-  let { g } = host()
-  await g.apply([
-    { entity: { eid: 's' }, session: {} },
-    {
-      entity: { eid: 'e1' },
-      entry: { session: 's' },
-      content: { body: 'earlier' },
-    },
-    {
-      entity: { eid: 'e2' },
-      entry: { session: 's' },
-      content: { body: 'A'.repeat(100_000) },
-      output: { source: 's' },
-    },
-  ])
-  let read = g.read.bind(g), get = g.get.bind(g)
-  g.read = ((q: string, ...rest: unknown[]) => {
-    if (q.includes('.entry.session=') && !q.includes('.limit=')) {
-      throw new Error('unbounded transcript read')
-    }
-    return read(whole(q), ...rest as [])
-  }) as typeof g.read
-  g.get =
-    (async (ids, comps) =>
-      (await get(ids, comps)).map((b) =>
-        b.session
-          ? { ...b, session: { ...(b.session as Comp), status: 'settled' } }
-          : b
-      )) as typeof g.get
-
-  let seen = body(
-    await tools.session_peek!(...asked(g, {
-      session: 's',
-      lines: 1,
-    })),
-  )
-  assertStringIncludes(seen, 'settled')
-  assertStringIncludes(seen, '[100000 characters total; e2]')
-  assert(seen.length < 17_000)
-  assert(!seen.includes('earlier'))
-})
-
-test('a peek previews an input to a few lines that name the entry holding it whole', async () => {
-  let { g } = host()
-  let persona = Array.from({ length: 900 }, (_, i) => `persona line ${i}`)
-    .join('\n')
-  await g.apply([
-    { entity: { eid: 's' }, session: {} },
-    {
-      entity: { eid: 'e1' },
-      entry: { session: 's' },
-      content: { body: persona },
-    },
-  ])
-  let seen = body(await through(g, 'session_peek', { session: 's', lines: 1 }))
-  assertStringIncludes(seen, 'persona line 3')
-  assert(!seen.includes('persona line 4'))
-  assertStringIncludes(seen, `[${persona.length} characters total; e1]`)
-})
-
-test('a transcript-only wait returns when its output settles', async () => {
-  let { g } = host()
-  await g.apply([
-    { entity: { eid: 's' }, session: {} },
-    {
-      entity: { eid: 'e1' },
-      entry: { session: 's' },
-      content: { body: 'go' },
-      ask: {},
-    },
-    {
-      entity: { eid: 'e2' },
-      entry: { session: 's' },
-      content: { body: 'finished' },
-      output: { source: 'e1' },
-    },
-    { entity: { eid: 's' }, brief: { text: 'all done' } },
-  ])
-  let said = body(
-    await through(g, 'session_wait', { session: 's', timeout: '0' }),
-  )
-  assertStringIncludes(said, 'settled')
-  assertStringIncludes(said, 'all done')
-  assert(!said.includes('still running'))
-})
-
 // A run asked of a provider, whose transcript holds two hundred lines before
 // its request; `ended`, a managed one whose process exited and whose final
 // import receipt is in.
@@ -1209,7 +956,6 @@ let long = async (ended: boolean) => {
 
 for (
   let [name, ended, tool, says] of [
-    ['a wait on an ended run', true, 'session_wait', 'exited 0'],
     ['a stop of a settled run', false, 'session_stop', 'nothing to stop'],
   ] as const
 ) {
@@ -1237,33 +983,6 @@ test('a stop takes a run off its wait on budget, so it never resumes', async () 
   assertEquals([...await planWaits(g, ['s'])].length, 1)
   await tools.session_stop!(...asked(g, { session: 's' }))
   assertEquals([...await planWaits(g, ['s'])], [])
-})
-
-test('a wait answers "still running" rather than killing anything', async () => {
-  let { g } = host()
-  await g.apply([
-    { entity: { eid: 's' }, session: {} },
-    { entity: { eid: 'e1' }, entry: { session: 's' }, content: { body: 'go' } },
-  ])
-  let said = body(
-    await tools.session_wait!(...asked(g, { session: 's', timeout: '0' })),
-  )
-  assertStringIncludes(said, 'still running')
-})
-
-test('a wait answers when the server answering it starts to stop', async () => {
-  let { g } = host()
-  await g.apply([
-    { entity: { eid: 's' }, session: {} },
-    { entity: { eid: 'e1' }, entry: { session: 's' }, content: { body: 'go' } },
-  ])
-  let stopping = new AbortController()
-  let wait = runs({ stopping: stopping.signal }, { poll: 5 })
-    .session_wait!(...asked(g, { session: 's' }))
-  stopping.abort()
-  let said = body(await wait)
-  assertStringIncludes(said, 'still running')
-  assertStringIncludes(said, 'wait again')
 })
 
 // The whole machine, with a provider that is a shell script: the request

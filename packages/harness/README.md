@@ -961,8 +961,7 @@ try {
     host.graph,
   )
   equal(reply.content, { body: 'pong' })
-  let listed = await tools.session_list!(call({}), host.graph)
-  equal(listed.filter((b) => b.session).length, 1)
+  equal((await host.graph.read('.session')).length, 1)
 } finally {
   host.stop()
   await host.close()
@@ -2258,16 +2257,12 @@ equal(commands.map((c) => `${c.noun} ${c.verb}`), ['session tui'])
 continues independently. For example, `session_new` with
 `{ "prompt": "Reply with ok", "wait": false }` returns the new session id.
 `model_list` is offered on a command line only (`surfaces`), because it reads
-that machine's model credentials; `model_pin` is offered on both. `session_list`
-is offered everywhere. With no arguments it answers the 20 newest live sessions
-(no `session.ended` mark), each with its status, and, when more match, a last
-result saying how to read on; `query` and `limit` ask for others (`.session` is
-every status). Each result carries `session`, `created`, `spawned`, `doc` and
-`exit`; a session's command line and context sizes are kilobytes each, read with
-`graph_show` or a query naming `*`. Both word orders (`session list`,
-`list
-session`) derive from the same noun and verb, without alias declarations.
-See [the command-line entry point and the export shape](../cli/README.md).
+that machine's model credentials; `model_pin` is offered on both.
+@yaks/session's `session_list` lists sessions
+([Following a session](../session/README.md#following-a-session)). Both word
+orders (`session list`, `list session`) derive from the same noun and verb,
+without alias declarations. See
+[the command-line entry point and the export shape](../cli/README.md).
 `session_home` changes a session's default workspace
 ([Session workspaces](#session-workspaces)), and `model_bakeoff` reports the
 trial of small models on low-risk coding tasks: per model, the tasks it ran, how

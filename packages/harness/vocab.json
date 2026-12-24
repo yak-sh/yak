@@ -200,28 +200,6 @@
       "tries": 4,
       "description": "land a patch without a model: apply its exact diff to main, run its tests in a sandbox, land, restart, and resolve its bug once the fix is seen live; the step that stops starts the lander's model"
     },
-    "session_list": {
-      "tool": true,
-      "description": "List agent work sessions, newest first: each row carries its session (with its status), created, spawned, doc and exit, without its command line or context sizes (graph_show a session, or put * in query, for every component). With no arguments, answers the 20 newest live sessions (no session.ended mark). A last row reports sessions waiting for machine room, runs a plan's limit cut off that wait on budget and when their operator is knocked, and how to read the next page when more match. Pass query for other sessions (.session for every status), limit for a longer page.",
-      "noun": "session",
-      "verb": "list",
-      "input": {
-        "query": {
-          "type": "string",
-          "description": "Query narrowed by .session. Without one, selects sessions with no session.ended mark."
-        },
-        "limit": {
-          "type": "number",
-          "description": "Maximum results (default 20).",
-          "short": "n"
-        }
-      },
-      "readOnly": true,
-      "positional": [
-        "query"
-      ],
-      "title": "List sessions"
-    },
     "session_new": {
       "tool": true,
       "noun": "session",

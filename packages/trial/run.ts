@@ -39,7 +39,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import { type Model, ModelError, type Price, weigh } from '@yaks/model'
 import { CallError } from '@yaks/tools/errors'
 import { entryStatus, saidOf, textOf } from '@yaks/session'
-import { over } from '@yaks/spawn/over'
+import { over } from '@yaks/session/over'
 import { render } from '@yaks/text'
 import {
   type Behavior,

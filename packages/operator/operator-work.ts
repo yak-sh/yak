@@ -7,14 +7,15 @@
 // kept in one place, the space's Operator store.
 //
 // The connector also lists the sessions that work the space's tasks and the
-// comments on them (@yaks/spawn, @yaks/kernel's `comment_new`): a session is
-// asked of a provider a developer's machine lends, and that machine's runner
+// comments on them (@yaks/spawn, @yaks/session's `session_peek`, @yaks/kernel's
+// `comment_new`): a session is asked of a provider a developer's machine lends, and that machine's runner
 // takes it, runs it and hands it back (@yaks/spawn/machines). These are the
 // person's own, called through the connector; of them the Operator holds
 // `comment_new` alone, for what is found or asked on a task.
 import type { Bundle, Comp } from '@yaks/graph'
 import { goalDoc } from '@yaks/goal/vocab'
 import { kernelDoc } from '@yaks/kernel/vocab'
+import { sessionDoc } from '@yaks/session/vocab'
 import { spawnDoc } from '@yaks/spawn/vocab'
 import { keepSaid, type Outside, saidFrom } from '@yaks/connector/person-said'
 import { opened, type Requesting } from '@yaks/task/tools'
@@ -28,6 +29,15 @@ import { type Composed, requestOf } from './operator-own.ts'
 
 /** The declarations of the work the Operator's store keeps. */
 let workDocs = [taskDoc, goalDoc, spawnDoc, kernelDoc]
+
+// Of @yaks/session's tools, the ones that follow a session the caller may
+// read. The rest speak for a session, or work a machine's files.
+let FOLLOWING = new Set(['session_peek', 'session_wait'])
+
+let declared = (): ToolDefinition[] => [
+  ...toolsIn(workDocs),
+  ...toolsIn([sessionDoc]).filter((d) => FOLLOWING.has(d.name!)),
+]
 
 // A decision is the Operator's question to the person it works for: it asks
 // with decision_new, and the person answers in their Updates, whose answer
@@ -50,11 +60,11 @@ let unlisted = new Set([
 
 /** The declarations the connector lists, and runs in the Operator's store. */
 export let shared = (): ToolDefinition[] =>
-  toolsIn(workDocs).filter((d) => !unlisted.has(d.name!))
+  declared().filter((d) => !unlisted.has(d.name!))
 
 /** Every name the work's packages declare. */
 export let workNames: Set<string> = new Set(
-  toolsIn(workDocs).map((d) => d.name!),
+  declared().map((d) => d.name!),
 )
 
 /**

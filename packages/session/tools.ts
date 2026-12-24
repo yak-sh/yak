@@ -68,6 +68,7 @@ import { entryStatus, newestOf } from './reach.ts'
 import { promptContext, promptHook } from './prompt.ts'
 import type { Options as Reading } from './service.ts'
 import type { Reach } from './send.ts'
+import type { Waiting } from './outcome.ts'
 import { asksOn, asksSaid } from './asks.ts'
 import { planWait, waitsOnPlans } from './plan-wait.ts'
 import { spendAlerts, spendSaid } from './spend-alert.ts'
@@ -75,7 +76,9 @@ import { recentConnected } from './connected-standing.ts'
 
 /** What a config file can set for this package: the checks' patience, and how
  * the duty reads transcripts (./service.ts). */
-export type Options = Reading & {
+export type Options = Reading & Waiting & {
+  /** how many entries a peek shows (default 40) */
+  lines?: number
   /** how long a transcript may be waiting on a turn or an answer before that
    * counts as a stall rather than work in progress (default 2 hours) */
   hours?: number
@@ -104,6 +107,9 @@ let dropping = () => import('./dropping.ts')
 let personas = () => import('@yaks/persona')
 let help = () => import('./help.ts')
 let sending = () => import('./send.ts')
+let listing = () => import('./list.ts')
+let peeking = () => import('./peek.ts')
+let outcome = () => import('./outcome.ts')
 
 let str = (v: unknown): string => v == null ? '' : String(v)
 
@@ -242,6 +248,13 @@ let briefed = (eid: string, text: unknown): Bundle => ({
   brief: { text: str(text) },
 })
 
+// A tool's answer in words, as a row naming the call it answers.
+let said = (call: Bundle, body: string): Bundle => ({
+  entity: { eid: crypto.randomUUID() },
+  content: { body },
+  output: { source: call.entity.eid },
+})
+
 /** The session a lock names. */
 let holderOf = (b: Bundle): string => str(comp(b, CLAIM).session)
 
@@ -317,6 +330,25 @@ export let runs = (host: Lending, options: Options = {}): Runs => ({
       stopping: host.stopping,
     }),
 
+  session_list: async (call, graph): Promise<Bundle[]> =>
+    await (await listing()).sessionList(call, graph),
+
+  session_wait: async (call, graph): Promise<Bundle[]> => {
+    let { sessionAt, watched } = await outcome()
+    let { entity } = await sessionAt(call, graph)
+    return [said(
+      call,
+      await watched(graph, entity.eid, argsOf(call).timeout, {
+        ...options,
+        stopping: host.stopping,
+      }),
+    )]
+  },
+
+  session_peek: async (call, graph): Promise<Bundle[]> => [
+    said(call, await (await peeking()).peeked(call, graph, options.lines)),
+  ],
+
   claim_take: async (call, graph): Promise<Bundle[]> => {
     let args = argsOf(call)
     return [{
@@ -337,11 +369,7 @@ export let runs = (host: Lending, options: Options = {}): Runs => ({
     let session = String(args.session)
     let rows = await spendAlerts(graph, session, who(call), args)
     if (rows.length) await graph.apply(rows)
-    return [{
-      entity: { eid: crypto.randomUUID() },
-      content: { body: await spendSaid(graph, session) },
-      output: { source: call.entity.eid },
-    }]
+    return [said(call, await spendSaid(graph, session))]
   },
 
   session_brief: async (call, graph): Promise<Bundle[]> => {

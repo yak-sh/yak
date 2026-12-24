@@ -143,60 +143,6 @@
         "session"
       ]
     },
-    "session_wait": {
-      "tool": true,
-      "noun": "session",
-      "verb": "wait",
-      "title": "Wait for a session to end",
-      "description": "Wait for a session to end, then return its brief (or final output) and exit code when recorded, as text in content.body. A session still running when the timeout passes is reported as still running, never killed.",
-      "input": {
-        "session": {
-          "type": "string",
-          "ref": "session",
-          "description": "the session to wait on; pass its id or registered name"
-        },
-        "timeout": {
-          "type": "string",
-          "description": "how long to wait: 45m, 2h, or bare seconds (default 30m)"
-        }
-      },
-      "required": [
-        "session"
-      ],
-      "readOnly": true,
-      "idempotent": true,
-      "positional": [
-        "session"
-      ]
-    },
-    "session_peek": {
-      "tool": true,
-      "page": true,
-      "noun": "session",
-      "verb": "peek",
-      "title": "Read the end of a session",
-      "description": "Pass an S- session id to read the last entries of an agent work session as stored in the graph, plus where it stands: its status, or that it is parked and on what. Returns at most lines entries (40 by default, 256 maximum), with each entry previewed to a few lines (an output to 16,384 characters) and a cut one naming the entry eid that graph_show reads whole, as text in content.body; never the provider’s own log file.",
-      "input": {
-        "session": {
-          "type": "string",
-          "ref": "session",
-          "description": "S- session id (for example S-12), session eid or registered session name"
-        },
-        "lines": {
-          "type": "number",
-          "description": "how many entries to return, newest last (default 40)",
-          "short": "n"
-        }
-      },
-      "required": [
-        "session"
-      ],
-      "readOnly": true,
-      "idempotent": true,
-      "positional": [
-        "session"
-      ]
-    },
     "machine_register": {
       "tool": true,
       "destructive": false,

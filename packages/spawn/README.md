@@ -66,7 +66,8 @@ import { processDoc, processes } from '@yaks/process'
 import { provenanceDoc } from '@yaks/provenance'
 import { ram } from '@yaks/ram'
 import { entryStatus, sessionDoc, sessions } from '@yaks/session'
-import { over } from '@yaks/spawn/over'
+import { over } from '@yaks/session/over'
+import { runs as sessionRuns } from '@yaks/session/tools'
 import { runs } from '@yaks/spawn/tools'
 import { spawnDoc } from '@yaks/spawn/vocab'
 import { taskDoc } from '@yaks/task'
@@ -109,7 +110,12 @@ await g.apply([
   { ...link(provider, 'serves', model), serves: { name: 'example-1' } },
 ])
 
-let tools = runner(g, { tools: loadTools(spawnDoc, runs()) })
+let tools = runner(g, {
+  tools: [
+    ...loadTools(spawnDoc, runs()),
+    ...loadTools(sessionDoc, sessionRuns({ vocab })),
+  ],
+})
 await tools.ensure()
 let call = async (name: string, args: Record<string, unknown>) => {
   let id = mint()
@@ -594,17 +600,14 @@ yak session wait S-4211 --timeout 45m
 yak session peek S-4211 -n 20
 ```
 
-The MCP names are `session_spawn`, `session_stop`, `session_wait` and
-`session_peek`, shown in [a complete example](#a-complete-example).
+The MCP names are `session_spawn` and `session_stop`, shown in
+[a complete example](#a-complete-example) with @yaks/session's `session_wait`
+and `session_peek`
+([Following a session](../session/README.md#following-a-session)).
 
 - `session_spawn` picks the provider, model and account, and starts the run
   through `assign` (@yaks/session), which writes it itself, because the
   post-commit effect must start the run before `--wait` can watch it.
-- `session_wait` polls the graph. A CLI run has ended after both process exit
-  and the final log import; a session with no process ends when its transcript
-  settles, stops or fails (`over()`). It answers where the run stands, its exit
-  code and its report. Reaching the timeout leaves the run active.
-- `session_peek` renders recent entries from the graph.
 
 ## Configuration
 
@@ -632,8 +635,8 @@ The MCP names are `session_spawn`, `session_stop`, `session_wait` and
 `/srv/runs/<session-eid>` on branch `session-<session-eid>`, cut from the source
 repository's local `main`. Uncommitted source changes stay in the source
 checkout. Effects also accept the process-file `dir`, the polling interval
-`poll` and the kill `grace`. Tools accept `poll`, a default `timeout` such as
-`45m`, and the number of `lines` shown by `session_peek`.
+`poll` and the kill `grace`. Tools accept `poll` and a default `timeout` such as
+`45m`, for a spawn asked to wait.
 
 `mcp` names the MCP servers each CLI run is connected to, by name to URL. The
 launch configures each one through the CLI's own flags (Claude's `--mcp-config`,
@@ -939,10 +942,9 @@ equal(told.map((t) => [t.tool, t.pid, t.exit]), [
 | `@yaks/spawn/vocab`    | `spawnDoc`, `docs`, `description`                                                                                                                                                             |
 | `@yaks/spawn/effects`  | `effects`, `spawning()`                                                                                                                                                                       |
 | `@yaks/spawn/service`  | `service`, `adopting()`: the duty that follows runs after a restart                                                                                                                           |
-| `@yaks/spawn/tools`    | `runs()`, `every()` (durations), `briefOf()`                                                                                                                                                  |
+| `@yaks/spawn/tools`    | `runs()`                                                                                                                                                                                      |
 | `@yaks/spawn/routes`   | `routes()`, `PATH` (`/session/spawn`), `STOP` (`/session/stop`)                                                                                                                               |
 | `@yaks/spawn/remote`   | `spawnThere(fetch, asked)`, `stopThere(fetch, session, name?)`: the asking end of those routes, and `Asked`, `Spawned`, `Stopping`                                                            |
-| `@yaks/spawn/over`     | `over()`: whether a session's run is over, read from the graph alone, so a Worker can import it                                                                                               |
 | `@yaks/spawn/machines` | the tools a developer's machine calls, and `register()`, `take()`, `log()`                                                                                                                    |
 | `@yaks/spawn/runner`   | `run()`, `runOne()`, `launching`, `checkouts`                                                                                                                                                 |
 

@@ -7121,9 +7121,6 @@ importers:
       '@yaks/task':
         specifier: 0.2.43
         version: link:../task
-      '@yaks/text':
-        specifier: 0.2.43
-        version: link:../text
       '@yaks/tools':
         specifier: 0.2.43
         version: link:../tools
@@ -8228,9 +8225,6 @@ importers:
       '@yaks/session':
         specifier: 0.2.43
         version: link:../session
-      '@yaks/spawn':
-        specifier: 0.2.43
-        version: link:../spawn
       '@yaks/text':
         specifier: 0.2.43
         version: link:../text
