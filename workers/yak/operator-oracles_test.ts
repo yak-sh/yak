@@ -280,12 +280,17 @@ test('the system prompt saved beside the conversation is the one the model recei
   assertEquals(sent, rootAsk.instructions)
 })
 
-test('an app title change reaches the Operator in turn context', async () => {
+// The turn right after a change may carry the map the conversation was last
+// given, where the rest of its context is ready first; the fresh map is kept
+// for the next (@yaks/operator/operator-telling `turnItems`).
+test('an app title change reaches the Operator by the second turn after it', async () => {
   await stamp(env, {
     entities: [{ entity: { eid }, doc: { title: 'Family recipes' } }],
   })
-  await askOperator(operator, { person: owner }, space, { say: 'Thanks.' })
-  await drain(store)
+  for (let say of ['Thanks.', 'Thanks again.']) {
+    await askOperator(operator, { person: owner }, space, { say })
+    await drain(store)
+  }
   let after = asked.filter((r) => r.conversation == root).at(-1)!
   assertEquals(after.instructions, rootAsk.instructions)
   assertStringIncludes(promptOf(after), 'app home/recipes: Family recipes')
