@@ -164,10 +164,12 @@ naming the space it is answering for:
         { kind: 'note', space: 'stall', entity: {…}, note: { body: 3 } } ]
 
 A write cannot be split this way, since one bundle cannot be written under two
-meanings, so it is refused and asks you to name the app:
+meanings. It goes to the app where the entity already has the component, else to
+the app in your default space that declares it. When neither settles it, the
+write is refused and asks you to name the app:
 
-    note means two things — shelf/notes and stall/notes declare it
-      differently; name one on the bundle, as "$app": "shelf/notes"
+    note has different declarations across spaces; name an app on the bundle,
+      as "$app": "shelf/notes" — shelf/notes, stall/notes
 
 Components in apps you cannot read are left out. Another person's private app
 can hold a component on the same eid you are reading, and it never appears on
