@@ -19,6 +19,7 @@ export {
   type Pair,
   services,
   type Target,
+  tunnelOf,
   tunnels,
 } from './cloudflare.ts'
 export {

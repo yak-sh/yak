@@ -97,6 +97,18 @@ let field = (v: unknown, name: string): string => {
 let secret = () =>
   btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
 
+/** The id of the tunnel a token runs, which the token carries: it is base64
+ * JSON of the account (`a`), the tunnel (`t`) and its secret (`s`). Text that
+ * is no tunnel's token names none. */
+export let tunnelOf = (token: string): string | undefined => {
+  try {
+    let id = JSON.parse(atob(token))?.t
+    return typeof id == 'string' ? id : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /** The account's Cloudflare Tunnels, each run by `cloudflared` with its
  * token and configured from the account rather than a file on the machine. */
 export let tunnels = (api: Api) => ({

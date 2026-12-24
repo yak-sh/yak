@@ -545,6 +545,9 @@ importers:
       '@yaks/tracker':
         specifier: 0.2.43
         version: link:../tracker
+      '@yaks/tunnel':
+        specifier: 0.2.43
+        version: link:../tunnel
       '@yaks/ui':
         specifier: 0.2.43
         version: link:../ui

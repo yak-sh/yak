@@ -1489,6 +1489,61 @@ test('tunnel answers keep trash recovery and its owner confirmation request visi
   }
 })
 
+test('a tunnel token is kept by name and never written over another tunnel’s', async () => {
+  let { host, kept, ask } = await box()
+  let token = (t: string, s: string) =>
+    btoa(JSON.stringify({ a: 'acct', t, s }))
+  let tunnels: Record<string, string> = {}
+  let changes: string[] = []
+  try {
+    await kept('own@example.com', 'own-bearer')
+    await answering((url, init) => {
+      let form = new URLSearchParams(init?.body as string)
+      let act = form.get('do')
+      let space = form.get('space') ?? new URL(url).searchParams.get('space')!
+      if (act) {
+        changes.push(`${space} ${act}`)
+        tunnels[space] ??= `${space}-tunnel`
+      }
+      let id = tunnels[space]
+      return Response.json({
+        space,
+        tunnel: id ? { id, service: 'svc', adopted: false } : null,
+        ...act ? { token: token(id, act) } : {},
+      })
+    }, async () => {
+      let run = async (args: Record<string, unknown>) => {
+        let answer = await ask('admin_tunnel', args)
+        await host.graph.apply(answer.filter((b) => b.secret))
+        return body(answer)
+      }
+      let at = (name: string) => reveal(host.vault, name)
+      await run({ space: 'ada', act: 'connect', port: '1' })
+      equal(await at('TUNNEL_TOKEN'), token('ada-tunnel', 'connect'))
+
+      let bo = { space: 'bo', act: 'connect', port: '2' }
+      await assertRejects(() => run(bo), CallError, 'another --name')
+      equal(changes, ['ada connect'])
+
+      ok((await run({ ...bo, name: 'BO' })).includes('in the vault as BO'))
+      await assertRejects(
+        () => run({ space: 'bo', act: 'rotate' }),
+        CallError,
+        'another --name',
+      )
+      equal(changes, ['ada connect', 'bo connect'])
+      equal(await at('TUNNEL_TOKEN'), token('ada-tunnel', 'connect'))
+
+      await run({ space: 'ada', act: 'rotate' })
+      await run({ space: 'bo', act: 'rotate', name: 'BO' })
+      equal(await at('TUNNEL_TOKEN'), token('ada-tunnel', 'rotate'))
+      equal(await at('BO'), token('bo-tunnel', 'rotate'))
+    })
+  } finally {
+    await host.close()
+  }
+})
+
 test('a publish gives the card its picture, then publishes and asks for the listing', async () => {
   let sent: unknown[] = []
   await answering((_url, init) => {

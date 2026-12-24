@@ -989,7 +989,13 @@ yak admin move --rehearse --as admin@bot.yak.sh
 
 ```sh
 yak admin tunnel ada connect --port 5173
+yak admin tunnel test connect --port 5180 --name TEST_TUNNEL_TOKEN
 ```
+
+`connect` and `rotate` keep the tunnel's token in this machine's vault as
+`TUNNEL_TOKEN`, or as `--name`. A name that holds anything but that tunnel's own
+token is refused before the tunnel changes, so a second space's tunnel never
+replaces the token this machine's connector reads.
 
 ## Gallery and app pictures
 

@@ -11,6 +11,7 @@ import { mint } from '@yaks/graph'
 import { addressId } from '@yaks/id'
 import type { Runs } from '@yaks/graph/tools'
 import { reveal, sealed, type Vault } from '@yaks/secrets'
+import { tunnelOf } from '@yaks/tunnel'
 import { CallError } from '@yaks/tools/errors'
 import { Interrupted } from '@yaks/tools/errors'
 import { measured } from '@yaks/tools/measurements'
@@ -156,8 +157,8 @@ type Args = Record<string, unknown>
 
 let CHECKS_SPACE = 'checks'
 
-// The vault name a machine's tunnel token is kept under, which the box's
-// config names for @yaks/tunnel's service.
+// The vault name a machine's tunnel token is kept under unless the call names
+// another, which the box's config names for @yaks/tunnel's service.
 let TUNNEL_TOKEN = 'TUNNEL_TOKEN'
 // The box's own token for Workers Logs: Workers Observability read, no more.
 let LOGS_TOKEN = 'CLOUDFLARE_WORKERS_LOGS_TOKEN'
@@ -1291,12 +1292,29 @@ export let runs = (
     // The tunnel a space has to a machine (workers/yak/tunnel.ts). A token the
     // platform answers goes straight into this graph's vault, where
     // @yaks/tunnel's service reads it, and is never printed: whoever holds it
-    // can run the tunnel.
-    admin_tunnel: verb(async (call, _vault, keep) => {
+    // can run the tunnel. A name already holding another tunnel's token is
+    // refused before the platform changes anything, since a token is answered
+    // only once.
+    admin_tunnel: verb(async (call, vault, keep) => {
       let a = argsOf(call)
       let space = String(a.space)
       let act = word(a, 'act')
+      let name = word(a, 'name') || TUNNEL_TOKEN
       let at = await acting(a)
+      let had = act == 'connect' || act == 'rotate'
+        ? await reveal(vault, name)
+        : undefined
+      if (had) {
+        let { tunnel, trashed } = await tunnelNow(at.bearer, space)
+        let answersToken = !trashed &&
+          (act == 'connect' ? !tunnel : tunnel && !tunnel.adopted)
+        if (answersToken && tunnelOf(had) != tunnel?.id) {
+          throw new CallError(
+            'name',
+            `${name} already holds a value that is not the token of ${space}'s tunnel. Keep this one under another --name, or delete the secret ${name} first if nothing uses it.`,
+          )
+        }
+      }
       let fields: Record<string, string> = { space, do: act ?? '' }
       for (let k of ['port', 'tunnel', 'service']) {
         let v = word(a, k)
@@ -1305,7 +1323,7 @@ export let runs = (
       let got = act
         ? await setTunnel(at.bearer, fields)
         : await tunnelNow(at.bearer, space)
-      if (got.token) keep.push(sealed(TUNNEL_TOKEN, got.token))
+      if (got.token) keep.push(sealed(name, got.token))
       let t = got.tunnel
       return [
         said(call, [
@@ -1317,9 +1335,7 @@ export let runs = (
             ? `${got.space}  tunnel in the trash since ${got.trashed}; names held; restore it with act=restore`
             : `${got.space}  no tunnel`,
           ...got.message ? [got.message] : [],
-          ...got.token
-            ? [`token     kept in the vault as ${TUNNEL_TOKEN}`]
-            : [],
+          ...got.token ? [`token     kept in the vault as ${name}`] : [],
         ]),
       ]
     }),
