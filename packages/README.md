@@ -391,6 +391,8 @@ grouped approximately by function, **not** by dependency order.
   @yaks/cloudflare/registrar is one.
 - **[@yaks/dashboard](./dashboard)** — the signed-in app around a person's work:
   the places an app offers in its sidebar, and the Updates that wait on them.
+- **[@yaks/operator](./operator)** — what yaks.app adds to a space's Operator:
+  its channels, authority, tools, settings and chat beside an app.
 - **[@yaks/documents](./documents)** — an upload read as cited pages:
   conversion, extraction, search over the pages, and the library tools.
 - **[@yaks/draft](./draft)** — what a person has typed and not yet sent:

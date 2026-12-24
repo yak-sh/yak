@@ -780,48 +780,11 @@ its callers use. Three documents only point at another package's words:
 - `publishing-graph`: the `yak/publishing` graph facet: the paths an app
   published files at, kept on its row as `publishing{paths}` in the transaction
   that writes its `public_file` rows (`pathsOf`)
-- `operator-vocab`, `operator-owner`, `operator-graph`: the Operator store's own
-  words (`operatorDoc`), with the `owner{person}` a person's reads are screened
-  by; whose each entity is by the components that name its person (`OWNED`,
-  `ON`, `MADE`, `owners`, `owner`, `reckon`, and `OWNERS`, where a store says
-  every owner is written); and the `yak/operator` graph facet, the rule
-  (`owning`) that keeps each owner in the commit that changes what it is read
-  from
-- `operator-root`, `operator-access`, `oracle-move`: where a person's
-  conversation with a space's Operator is (`rootOf`, `rootAt`) and the space a
-  store is for (`spaceOf`, `spacedAt`); whose an Operator's session, request or
-  wake is and what a person may read and write of it (`ownerOf`, `owns`,
-  `seenBy`, `mayWrite`, `conversant` for @yaks/harness's conversation tools);
-  and the passes that quarantine legacy oracle projections and restore their
-  projects (`oracleBackfill`, `projectRepair`)
-- `operator-item-move`: the pass that gives a letter or chat message an
-  Operator's door kept but could not take in to the person who wrote it
-  (`itemBackfill`), or to nobody where its writer is unknown
-- `operator-model`: the model an Operator answers with, as data: `namedBy` reads
-  the `using{provider, model}` a persona names (the directory's `BASE`, or a
-  space's own), `listingOf` what a model's own row says of it as a provider
-  lists a model (its `price`, window and longest reply), and `choosing` the rows
-  that make a model, whole with its price, the one `BASE` names
-- `operator-store`, `operator-view`, `operator-files`, `operator-metadata`,
-  `operator-remove`, `channel-move`, `phone-move`, `operator-updates`: the
-  Operator's store as a graph whatever keeps its rows (`operatorGraph`, bound to
-  what a host lends it, `OperatorStore`); the frames its page is sent as a
-  conversation moves (`frame`, `helperFrame`, `talk`); the files a conversation
-  was sent and where a space keeps them (`drawnFiles`, `attachmentKey`); a
-  turn's checkpoints and spend for an administrator (`metadata`, `spent`);
-  removing what a person asks (`remove`); and the passes that move each line's
-  channel and a text's source to one shape (`channeled`, `phoneTexts`); a
-  person's Updates read and answered in the store (`updatesOf`, `updating`,
-  `notification`)
 - `outreach`, `outreach-trial`: what every space's Operator would email its
   people between visits, tried with sending off: `stageOf`, `prefix`, `brief`,
   `asked`, `letters` (pure), and `write` and `collect`, which send a trial's
   batch on the Operator's own model and keep its letters with what each Operator
   was told
-- `operator-event`: what happened in a space, told to its Operator as input,
-  never an Update (`happened`): a line that waits in the conversation of whoever
-  it concerns, or, where it may need them (`needs`), a turn that decides whether
-  they hear of it
 - `platform-news`: what yaks.app changed that bears on one space's apps, told to
   that space: `newsBrief` for its Operator on the `platform` channel,
   `newsBlock` for the next write of its connected agent, and `newsDoor`, the
@@ -1058,56 +1021,6 @@ equal(name, 'recipes')
 equal('recipe' in (vocab.$defs ?? {}), true)
 ```
 
-## Operator screen tools
-
-A message from the Operator's chat or its panel beside an app carries up to 240
-characters of [screen headings](../ux/README.md#screen-descriptions). The
-Operator can call `screen_read` for the current structure and displayed data or
-pass `ref` to read one section. `screen_screenshot` asks that page to draw the
-viewport using the [feedback camera](../feedback/README.md). `screen_highlight`
-takes the same `ref` and an optional `note`. It scrolls to the target and
-returns a link such as `/checks/operator#highlight=watching`. A link carrying a
-private ticket stays on the page.
-
-The chat opens its socket to the Operator's store on the first send or call. The
-app panel uses its existing socket and forwards calls to its parent. The socket
-answers for one screen and one signed-in person. If that screen closes, the call
-fails without switching to another tab.
-
-`@yaks/operator/operator-browser` declares the three tools (`screenTools`), and
-`browsers` sends a call down the socket of the page that sent the message. Here
-that page is a stand-in that answers as soon as it is asked:
-
-```ts
-import {
-  browsers,
-  screenTools,
-  type Socket,
-} from '@yaks/operator/operator-browser'
-import { answer, callOf } from '@yaks/extension/wire'
-import { equal } from '@yaks/testing'
-
-equal(screenTools.map((t) => t.name), [
-  'screen_read',
-  'screen_screenshot',
-  'screen_highlight',
-])
-
-let page: Socket = {
-  send: (data) => {
-    let { id, tool } = callOf(data)!
-    lent.heard(page, answer({ id, text: `${tool}: Recipes` }))
-  },
-}
-let lent = browsers(
-  () => [page],
-  () => ({ person: 'p1', space: 's1', screen: 'tab-1' }),
-  () => Promise.resolve(true),
-)
-let said = await lent.ask('p1', 'screen_read', {}, 'tab-1')
-equal(said.text, 'screen_read: Recipes')
-```
-
 ## MCP conversation metadata
 
 An authenticated MCP client with a durable conversation reference can put its
@@ -1141,9 +1054,10 @@ equal(listingOf('/mcp/chatgpt').omits?.test('code_mode'), true)
 ## Site pages and serving
 
 These exports draw and serve yaks.app's own pages, or do the work of one part of
-its Worker. Each name is `@yaks/platform/<name>`. A page is split by what runs
-where: a module for the rows it is drawn from (such as `people-rows`), a `-view`
-module that draws them and a `-browser` module that runs it in the browser.
+its Worker. Each name is `@yaks/platform/<name>`. The Operator's own exports are
+in [@yaks/operator](../operator/README.md). A page is split by what runs where:
+a module for the rows it is drawn from (such as `people-rows`), a `-view` module
+that draws them and a `-browser` module that runs it in the browser.
 
 - Space pages: `dashboard`, `dashboard-view`, `dashboard-browser`, `space-apps`,
   `space-apps-view`, `space-apps-browser`, `people-rows`, `people-view`,
@@ -1153,10 +1067,7 @@ module that draws them and a `-browser` module that runs it in the browser.
   `connection-acts`, `connection-doors`, `connection-install`, `connected-mcp`,
   `connection-reads`, `connection-apps`, `connection-catalog`,
   `connection-icons`, `credential-trash`, `attempts`, `confirm-kind`, `theirs`,
-  `connect-parts`, `integration-icons`, `operator-settings`,
-  `operator-settings-view`, `operator-settings-browser`, `operator-matches`,
-  `operator-matches-answer`, `operator-trials`, `space-file`,
-  `operator-matches-view`, `operator-matches-browser`, `space-pages`,
+  `connect-parts`, `integration-icons`, `space-file`, `space-pages`,
   `space-pages-view`, `space-pages-browser`, `domain-pages`, `domain-settings`,
   `domain-transfer`, `space-logo`, `space-pick`, `space-switch`, `app-made`,
   `version-view`.
@@ -1182,52 +1093,17 @@ module that draws them and a `-browser` module that runs it in the browser.
 - Updates and tasks: `update-cards` (yaks.app's own cards and where cards lead,
   over `@yaks/dashboard/updates-view`), `updates-across` (a person's Updates
   read and answered across their spaces, through a `Desk` the host hands in),
-  `updates-day`, `update-rows`, `update-waiting`, `updates-browser`,
-  `updates-list-browser`, `tasks-view`, `task-rows`, `talk-views`,
-  `talk-views-browser`, `work-standing`.
+  `updates-day`, `update-rows`, `update-waiting`.
 - Sidebar and the panes beside an app: `side-rows`, `side-parts`, `side-tree`,
-  `side-browser`, `sidecar-view`, `app-sidecar`, `app-sidecar-view`,
-  `app-canvas`, `app-canvas-view`, `app-canvas-browser`, `app-window-view`,
-  `edit-mode`, `feedback-corner`, `presence`, `friends-corner`,
-  `friends-dock-view`, `friends-dock-browser`, `friends-pane`,
-  `friends-pane-view`, `friends-pane-browser`.
-- Operator chat: `operator-talk`, `operator-talk-browser`, `operator-chat`,
-  `operator-corner`, `operator-conversation`, `operator-conversation-browser`,
-  `operator-conversation-picture`, `operator-opening-browser`, `operator-box`,
-  `operator-box-browser`, `operator-box-lift`, `operator-draw`, `operator-step`,
-  `operator-render`, `operator-rows`, `operator-aside`,
-  `operator-aside-browser`, `operator-lists`, `operator-lists-view`,
-  `operator-lists-browser`, `operator-early-draft`, `operator-drafts`,
-  `operator-drafts-browser`, `operator-panel`, `operator-panel-view`,
-  `operator-panel-browser`, `operator-voice`, `operator-voice-view`,
-  `operator-voice-feedback`, `operator-timing`, `operator-timing-view`,
-  `operator-timing-browser`, `operator-activity`, `operator-activity-view`,
-  `operator-reply-view`, `operator-approval-card`, `operator-contact-card`,
-  `operator-copy-browser`, `entry-actions`, `entry-actions-browser`.
-- Operator tools and turns: `operator-api-page`, `operator-door`,
-  `operator-browser`, `operator-lend-browser`, `operator-page-image`,
-  `operator-go`, `operator-go-tool`, `operator-go-step`, `operator-go-browser`,
-  `operator-images`, `operator-picture`, `operator-record`, `operator-recall`,
-  `operator-selection`, `operator-reach`, `operator-beyond`, `operator-own`,
-  `operator-docs`, `operator-notes`, `operator-words`, `operator-source`,
-  `operator-start`, `operator-brief`, `operator-handoff`, `operator-memory`,
-  `operator-replies`, `operator-safety`, `operator-odd`, `operator-route`,
-  `operator-rooms`, `operator-escalate`, `operator-sent`, `operator-settle`,
-  `operator-wait`, `operator-watches`, `operator-given`, `operator-tasks`,
-  `operator-work`, `operator-task-text`, `operator-update-title`,
-  `operator-file-marks`, `operator-machine`, `operator-machine-helper`,
-  `operator-answering`, `operator-listening`, `operator-models`,
-  `operator-offering`, `operator-reads`, `operator-telling`, `operator-receive`,
-  `operator-trust`, `operator-acting`, `operator-chat-fork`,
-  `operator-chat-close`, `operator-chat-move`, `operator-helpers`,
-  `operator-skills`, `operator-skill-copy`, `operator-decisions`,
-  `operator-alerts`, `operator-push`, `operator-schedule-move`,
-  `operator-escalation-move`, `build-queue`.
+  `side-browser`, `sidecar-view`, `app-window-view`, `edit-mode`,
+  `feedback-corner`, `presence`, `friends-corner`, `friends-dock-view`,
+  `friends-dock-browser`, `friends-pane`, `friends-pane-view`,
+  `friends-pane-browser`.
 - Conversations from elsewhere: `connected-activity`, `connected-activity-wire`,
   `connected-activity-view`, `connected-activity-browser`, `connected-work`,
-  `person-said`, `visitor-chat`, `visitor-stream`, `wire`.
+  `person-said`, `wire`.
 - Site search: `jump`, `jump-browser`, `jump-docs`, `jump-listings`,
-  `jump-pages`, `jump-updates`, `directory-jump`, `operator-jump`.
+  `jump-pages`, `jump-updates`, `directory-jump`.
 - Public site and page frame: `home/sky`, `home/assets`, `home/demos`,
   `home-router`, `hosted-page`, `link-preview`, `public-site`,
   `public-site-choice`, `site-assets`, `site-header`, `site-nav`,
@@ -1331,38 +1207,6 @@ let trial = begun(at)
 equal(trialOf(trial, at + day).state, 'running')
 equal(trialOf(trial, at + 40 * day, at + 2 * day).state, 'paused')
 equal(trialOf(trial, at + 31 * day, at + 30 * day).state, 'ended')
-```
-
-### Operator chat
-
-`OperatorChat` (`./operator-chat`) is the React component an app embeds for a
-visitor's conversation with the space's Operator. Rendered without a browser, it
-is the loading card:
-
-```ts
-import { OperatorChat } from '@yaks/operator/operator-chat'
-import { ok } from '@yaks/testing'
-import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
-
-let html = renderToStaticMarkup(createElement(OperatorChat, {}))
-ok(html.includes('Loading conversation'))
-```
-
-A member's chat page watches the line `operatorTalk` makes (`./operator-talk`),
-and the Operator offers places to go on its reply (`./operator-go`):
-
-```ts
-import { operatorTalk, talkAsked } from '@yaks/operator/operator-talk'
-import { destination, goPath } from '@yaks/operator/operator-go'
-import { equal } from '@yaks/testing'
-
-let line = operatorTalk('s1', 't1')
-equal(talkAsked(line), { space: 's1', task: 't1' })
-
-let billing = destination({ kind: 'manage', tab: 'billing' })!
-equal(goPath(billing, 'ada'), '/manage/ada/billing')
-equal(destination({ kind: 'manage', tab: 'nowhere' }), undefined)
 ```
 
 ### Site search

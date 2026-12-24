@@ -8,7 +8,7 @@
 // A model row's eid is derived from its name, so the box's `O-` row and the
 // directory's are the same entity: `choosing` copies the box's whole, price
 // and all, and every step of that model is priced and bounded by it
-// (`listingOf`).
+// (`@yaks/platform/app-models` `listingOf`).
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { derivedEid, identityEid } from '@yaks/graph/identity'
 import {
