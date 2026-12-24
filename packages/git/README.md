@@ -621,7 +621,7 @@ objects. A **space** is one repository, holding each app under `apps/<name>`,
 and each app also has a branch of its own. A **release** is a `deploy` row
 naming the files an app serves; its commit is made from that manifest.
 
-`@yaks/git/app-source` takes a `Source` from the host: the object store, the
+`@yaks/git/app-source` takes a `GitLoan` from the host: the object store, the
 bucket, a space's web origin, who signs commits, what an author is called, which
 paths of a release are source, and how a failure is reported or work deferred
 until the answer is sent. The directory, which keeps the refs and release rows,
