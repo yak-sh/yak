@@ -4,6 +4,7 @@
 
 import { line, whole } from '@yaks/query'
 import { test } from '@yaks/testing'
+import { resolvers } from '@yaks/fp'
 import { env } from '@yaks/process/env'
 import { kernelDoc } from '@yaks/kernel'
 import { provenanceDoc } from '@yaks/provenance'
@@ -76,6 +77,7 @@ import {
   using,
 } from './mod.ts'
 import { reply } from './graph.ts'
+import { givenEid } from './limits.ts'
 import type { Read } from './integrations.ts'
 import { runs } from './tools.ts'
 import { CallError } from '@yaks/tools/errors'
@@ -2140,6 +2142,65 @@ test('signing in again at a broker keeps the row and takes the new grant once it
   assertEquals(await credential(c, eid), 'T2')
   assert(nango.asked.some((a) => a.startsWith('DELETE /connections/n1')))
   assertEquals((await g.read('.connection.owner=space')).length, 1)
+})
+
+test('overlapping broker sign-ins leave the current grant able to call its approved host', async () => {
+  let { g, c, needs, vault } = await setup()
+  await g.apply(await install(g.read, [MAIL]), { trusted: true })
+  let eid = await needs({ integration: 'mail' })
+  let terms = givenEid(eid)
+  let firstSealing = resolvers<void>()
+  let firstKey = resolvers<void>()
+  let secondKey = resolvers<void>()
+  let firstTerms = resolvers<void>()
+  let secondWriting = resolvers<void>()
+  let seal = vault.seal
+  let lock = vault.lock
+  vault.lock = (id, fn) => {
+    if (id == terms && secondKeyReleased) secondWriting.resolve()
+    return lock(id, fn)
+  }
+  let secondKeyReleased = false
+  vault.seal = async (id, row) => {
+    if (id == eid && row.value?.includes('first-token')) {
+      firstSealing.resolve()
+      await firstKey.promise
+    }
+    if (id == eid && row.value?.includes('second-token')) {
+      secondKey.resolve()
+      await firstTerms.promise
+      secondKeyReleased = true
+    }
+    if (id == terms && !secondKeyReleased) {
+      firstTerms.resolve()
+      await secondWriting.promise
+    }
+    await seal(id, row)
+    if (id == terms && secondKeyReleased) secondWriting.resolve()
+  }
+  let finish = (which: string) =>
+    connect(c, eid, {
+      brokered: which,
+      account: 'ann@example.com',
+      grant: { access_token: `${which}-token`, expires_at: NOW + 120_000 },
+    })
+  let first = finish('first')
+  // Both writes prepare before either credential is sealed, so each takes
+  // its own handle. Hold the first terms write until the second is issued.
+  await firstSealing.promise
+  let second = finish('second')
+  await secondKey.promise
+  firstKey.resolve()
+  await Promise.all([first, second])
+
+  let sent: (string | null)[] = []
+  c.fetch = (input, init) => {
+    sent.push(new Request(input, init).headers.get('authorization'))
+    return Promise.resolve(new Response())
+  }
+  await call(c, eid, new Request('https://mail.example/messages'))
+  await assertRejects(() => call(c, eid, new Request('https://other.example/')))
+  assertEquals(sent, ['Bearer second-token'])
 })
 
 test('signing in again asks for every scope its integration now asks for, and keeps what was granted', async () => {

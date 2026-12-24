@@ -83,8 +83,49 @@ export let recordGiven = async (
   connection: Eid,
   i: Integration,
 ): Promise<void> => {
-  let key = await vault.read(connection)
-  if (key) await record(vault, connection, key.handle, i)
+  await vault.lock(givenEid(connection), async () => {
+    let key = await vault.read(connection)
+    if (key) await record(vault, connection, key.handle, i)
+  })
+}
+
+let withBuiltHosts = (i: Integration, reach: Reach): Reach => {
+  let built = seeds().find((s) => s.name == i.name)
+  if (!built) return reach
+  let ours = reaching(built)
+  return {
+    ...reach,
+    hosts: [...reach.hosts, ...ours.hosts],
+    endpoints: [...reach.endpoints, ...ours.endpoints],
+  }
+}
+
+let givenAt = async (
+  vault: Vault,
+  i: Integration,
+  eid: Eid,
+  addresses: Eid[],
+  writing = false,
+): Promise<Reach | undefined> => {
+  let [was, ...kept] = await reads(vault, [givenEid(eid), ...addresses])
+  let key = kept.find(Boolean)
+  if (!key) return reaching(i)
+  let reach = was?.terms as Reach | undefined
+  if (
+    was && (!reach || was.handle != key.handle || reach.integration != i.name)
+  ) {
+    return undefined
+  }
+  if (reach && (reach.hosts.length || !i.hosts?.length)) {
+    return withBuiltHosts(i, reach)
+  }
+  if (writing) return record(vault, eid, key.handle, i)
+  // Only writers take a lock. Re-read under it, so a decision to record the
+  // first hosts cannot overwrite terms another sign-in has since recorded.
+  return vault.lock(
+    givenEid(eid),
+    () => givenAt(vault, i, eid, addresses, true),
+  )
 }
 
 /** What a connection's credential was given for, or undefined where the row now
@@ -97,26 +138,7 @@ export let givenFor = async (
 ): Promise<Reach | undefined> => {
   let { eid } = b.entity
   let addresses = secretEids(String((b.secret as Comp | undefined)?.name))
-  if (!addresses.includes(eid)) return undefined
-  let [was, ...kept] = await reads(vault, [givenEid(eid), ...addresses])
-  let key = kept.find(Boolean)
-  if (!key) return reaching(i)
-  if (!was) return await record(vault, eid, key.handle, i)
-  let reach = was.terms as Reach | undefined
-  if (!reach || was.handle != key.handle || reach.integration != i.name) {
-    return undefined
-  }
-  if (!reach.hosts.length && i.hosts?.length) {
-    return await record(vault, eid, key.handle, i)
-  }
-  let built = seeds().find((s) => s.name == i.name)
-  if (!built) return reach
-  let ours = reaching(built)
-  return {
-    ...reach,
-    hosts: [...reach.hosts, ...ours.hosts],
-    endpoints: [...reach.endpoints, ...ours.endpoints],
-  }
+  if (addresses.includes(eid)) return await givenAt(vault, i, eid, addresses)
 }
 
 /** The hosts a connection's credential may be sent to now: `hostsOf`, but none

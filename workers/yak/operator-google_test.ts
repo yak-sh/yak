@@ -279,6 +279,9 @@ await service.drain()
 let beforeTrips = vault.hops().trips
 let before = requests.splice(0)
 let back = [await connect('google-calendar'), await connect('gmail')]
+// Read their connections after approval, as a person returning from Nango
+// would. The conversation deliberately does not wait for slow brokers.
+await connectionsOf(env, space, person)
 await receive(
   store,
   { space: eid, person, channel: 'chat' },
