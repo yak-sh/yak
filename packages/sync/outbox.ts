@@ -72,6 +72,21 @@ export let outboxIdb = <T>(scope: string): OutboxStore<T> => {
   }
 }
 
+/** Whether the shared outbox database has been created in this origin. */
+export let hasOutboxIdb = async (
+  factory: Pick<IDBFactory, 'databases'> | undefined = globalThis.indexedDB,
+): Promise<boolean | undefined> => {
+  if (!factory) return false
+  try {
+    return (await factory.databases()).some(({ name }) =>
+      name === 'yaks-write-outbox'
+    )
+  } catch {
+    // If the browser cannot enumerate databases, preserve recovery semantics.
+    return undefined
+  }
+}
+
 /** The observable delivery handle. Only an acceptance removes pending intent. */
 export type Outbox<T, R> = {
   ready: Promise<void>
@@ -189,7 +204,7 @@ export let durableOutbox = <T, R>(opts: {
           notify()
         } catch (error) {
           let refused = (error as { outcome?: string })?.outcome === 'refused'
-          // A refusal is recorded before its caller hears of it, so a caller
+          // A refusal is recorded before its caller hears it, so a caller
           // that forgets or retries it acts on the kept entry, and nothing
           // written after puts it back.
           if (refused) {
