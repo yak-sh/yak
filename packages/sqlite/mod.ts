@@ -1,6 +1,6 @@
 import { purgeHistory, retained } from './purge.ts'
 import { preserving, type Trash, type TrashPage } from '@yaks/graph/trash'
-import { purgeTrashSql, retainSql, trashed } from './trash.ts'
+import { pooled, purgeTrashSql, retainSql, trashed } from './trash.ts'
 import { cardinality, population, torn } from './population.ts'
 // @yaks/sqlite — a storage adapter that turns the yaks query/vocabulary/SQL
 // stack into a working SQLite-backed store. It composes three sibling packages:
@@ -720,6 +720,8 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
   // (./archetype.ts `ledger`).
   let book = keeping ? ledger(driver) : undefined
   let owing = () => book?.owed() ?? []
+  // The texts a saved deletion keeps by address (./trash.ts).
+  let pool = pooled(vocab, base.derived)
   // All handles on this connection see the open writer's rows, including a
   // graph's scope reads through the outer store rather than its tx handle.
   let upkeep = maintenance(driver, vocab)
@@ -1770,7 +1772,11 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
         driver.query(purgeTrashSql(id))
       }),
     trash: (eids, page) =>
-      unit(driver, () => trashed(driver, vocab, eids, page), 'read'),
+      unit(
+        driver,
+        () => trashed(driver, vocab, base.derived, eids, page),
+        'read',
+      ),
     tx: <R>(
       body: (tx: Tx) => R,
       { wait }: { admission?: boolean; wait?: boolean } = {},
@@ -1795,7 +1801,7 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
                 })
                 let retaining = (t: Tx): Tx =>
                   preserving(t, vocab, (id, at, rows) => {
-                    for (let stmt of retainSql(id, at, rows)) {
+                    for (let stmt of retainSql(id, at, rows, pool)) {
                       driver.query(stmt)
                     }
                   })

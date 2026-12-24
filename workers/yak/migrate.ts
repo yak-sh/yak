@@ -398,6 +398,9 @@ export let BOUNDARIES = [
   'yak/store/connection-status/1',
   // A preview link never expires (preview-link-move.ts, T-9157).
   'yak/store/preview-until/1',
+  // A saved deletion keeps a pooled text's address (@yaks/sqlite/trash
+  // `$text`); code before it would restore the row without the text (T-10125).
+  'yak/store/trash-text/1',
 ]
 
 /** The column the interruption contract emptied before `attempt.state` and

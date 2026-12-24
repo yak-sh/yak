@@ -1619,6 +1619,12 @@ components or property values, including direct `tx.remove()` calls. The
 reference to the identity prevents orphan collection from erasing recoverable
 rows. The snapshots use the graph's JSON wire format, including binary values.
 
+A text the store keeps under an address (@yaks/blob's `store: "blob"`) is saved
+as that address, in the snapshot's `$text`: `{"content.body": "<sha>"}`. Reading
+trash puts the text back, and a text that can't be found fails the read. So
+whatever deletes from the blob table counts the addresses trash names as
+holders; `store.retained(values)` finds them.
+
 `store.trash(eids, {after, id, limit})` reads complete retained transactions as
 `{id, at, bundles}`; `restoreTrash(graph, entry, options)` from
 `@yaks/graph/trash` restores them through ordinary graph writes.

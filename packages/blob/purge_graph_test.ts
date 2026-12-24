@@ -3,7 +3,10 @@ import { storage } from '@yaks/sqlite'
 import { ddl, journal, log } from '@yaks/journal'
 import { history } from '@yaks/journal/graph'
 import { purgeEntities, restoreTrash } from '@yaks/graph/trash'
-import { equal, test } from '@yaks/testing'
+import { type Driver, scan } from '@yaks/sql'
+import { equal, test, throws } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+import { blobKeywords } from './keywords.ts'
 import { address } from './store.ts'
 import { blog, fixture, mem } from './testing.ts'
 import { blobRead, blobSchema, sqliteBlobs } from './sqlite.ts'
@@ -96,4 +99,88 @@ test('purging one owner keeps shared historical bytes until the last owner’s h
   equal((await historic.g.get(['remembered']))[0].post, {
     body: 'The current edition.',
   })
+})
+
+let long = 'A chapter long enough to be worth its address. '.repeat(4)
+let short = 'A short line.'
+let bodies = (driver: Driver): string[] =>
+  scan(driver, '_yaks_trash', undefined, ['body']).map((r) => String(r.body))
+
+let saved = fixture()
+await saved.g.apply([
+  { entity: { eid: 'long' }, post: { title: 'Kept', body: long } },
+  { entity: { eid: 'short' }, post: { body: short } },
+])
+await saved.g.apply(['long', 'short'].map((eid) => ({
+  entity: { eid },
+  $delete: true,
+})))
+test('a saved deletion keeps a long body’s address and restores its text', async () => {
+  let kept = bodies(saved.driver)
+  equal(kept.some((b) => b.includes(long)), false)
+  equal(kept.some((b) => b.includes(address(long))), true)
+  let entries = await saved.db.trash!(['long'])
+  equal(
+    entries[0].bundles.map((b) => b.post),
+    [{ title: 'Kept', body: long }, { body: short }],
+  )
+  equal(entries[0].bundles.some((b) => '$text' in b), false)
+  await restoreTrash(saved.g, entries)
+  equal((await saved.g.get(['long']))[0].post, { title: 'Kept', body: long })
+})
+
+let sole = fixture()
+await sole.g.apply(['one', 'two'].map((eid) => ({
+  entity: { eid },
+  post: { body: long },
+})))
+await sole.g.apply(['one', 'two'].map((eid) => ({
+  entity: { eid },
+  $delete: true,
+})))
+test('an address in trash holds its text until the last deletion naming it is purged', async () => {
+  await purgeEntities(sole.g, ['one'])
+  equal(await sole.blobs.has(address(long)), true)
+  equal((await sole.db.trash!(['two']))[0].bundles[0].post, { body: long })
+  await purgeEntities(sole.g, ['two'])
+  equal(await sole.blobs.has(address(long)), false)
+})
+
+let rewritten = fixture()
+await rewritten.g.apply([{ entity: { eid: 'p' }, post: { body: long } }])
+await rewritten.g.apply([{ entity: { eid: 'p' }, post: { body: null } }])
+test('clearing a body saves the address it held', async () => {
+  equal(bodies(rewritten.driver)[0].includes(address(long)), true)
+  equal((await rewritten.db.trash!(['p']))[0].bundles[0].post, { body: long })
+})
+
+let lost = fixture()
+await lost.g.apply([{ entity: { eid: 'p' }, post: { body: long } }])
+await lost.g.apply([{ entity: { eid: 'p' }, $delete: true }])
+lost.driver.query({ t: 'delete', from: 'blob_text' })
+test('trash naming a text the store lost fails to read', async () => {
+  await throws(
+    async () => await lost.db.trash!(['p']),
+    /not in this store/,
+  )
+})
+
+let retired = loadVocab(
+  {
+    $defs: {
+      page: {
+        component: true,
+        type: 'object',
+        properties: { text: { type: 'string', store: 'blob' } },
+      },
+    },
+  },
+  [blobKeywords],
+)
+let older = fixture()
+await older.g.apply([{ entity: { eid: 'p' }, post: { body: long } }])
+await older.g.apply([{ entity: { eid: 'p' }, $delete: true }])
+let newer = storage(older.driver, retired, { derived: blobRead(retired) })
+test('a saved text outlives the property that held it', async () => {
+  equal((await newer.trash!(['p']))[0].bundles[0].post, { body: long })
 })

@@ -8,14 +8,19 @@ import {
   col,
   cross,
   type Delete,
+  type Derived,
+  type DerivedProp,
   desc,
   type Driver,
   each,
   eq,
   exists,
+  type Expr,
+  field,
   fn,
   from,
   gt,
+  iff,
   type Insert,
   lit,
   lt,
@@ -23,11 +28,14 @@ import {
   type Row,
   type Select,
   select,
+  type Stmt,
   sub,
   table,
   val,
 } from '@yaks/sql'
-import type { Bundle } from '@yaks/graph'
+import { after, each as fold } from '@yaks/fp'
+import type { Bundle, Comp } from '@yaks/graph'
+import { sha256 } from '@yaks/graph/sha256'
 import { type Trash, trashLimit, type TrashPage } from '@yaks/graph/trash'
 import type { Vocab } from '@yaks/vocab'
 import { decode, stringify } from '@yaks/vocab/wire'
@@ -63,15 +71,104 @@ export let rewriteRetained = (
     where: and(eq(col('rowid'), val(was.id)), eq(col('body'), val(was.body))),
   })
 
-/** Save each row once per destructive transaction. */
-export let retainSql = (id: string, at: string, bundles: Bundle[]): Insert[] =>
+// Beside a saved row's components: the address of each text left out of it,
+// by path, `{"content.body": "<sha>"}`.
+let TEXT = '$text'
+// A text this short takes no more room than its address, so it stays in place.
+let SHORT = 64
+
+type Address = string | number
+type Texts = Map<string, Map<Address, string>>
+
+// The addresses a saved row names, by path.
+let named = (b: Bundle): [path: string, address: Address][] =>
+  Object.entries((b[TEXT] ?? {}) as Record<string, Address>)
+
+type Pooled = {
+  path: string
+  comp: string
+  prop: string
+  text: NonNullable<DerivedProp['text']>
+}
+
+let split = (path: string): [comp: string, prop: string] => {
+  let dot = path.lastIndexOf('.')
+  return [path.slice(0, dot), path.slice(dot + 1)]
+}
+
+/** The stored properties whose column keeps an address and whose text is read
+ * through it: what a `Derived` entry's `text` says. */
+export let pooled = (vocab: Vocab, derived: Derived = {}): Pooled[] =>
+  Object.entries(derived).flatMap(([path, { text }]) => {
+    let [comp, prop] = split(path)
+    let held = vocab.prop(comp, prop)
+    return text && held && !held.computed ? [{ path, comp, prop, text }] : []
+  })
+
+/** The text a saved row holds at a pooled property, where an address is
+ * shorter. */
+export let longText = (
+  b: Bundle,
+  { comp, prop }: Pick<Pooled, 'comp' | 'prop'>,
+): string | undefined => {
+  let value = (b[comp] as Comp | undefined)?.[prop]
+  return typeof value == 'string' && value.length > SHORT ? value : undefined
+}
+
+// A saved row with one text left out and its address kept, where the entity's
+// own column names exactly that text. The column is read as the transaction
+// has left it, so a row whose text it no longer names keeps the text. Merged
+// as a JSON merge patch, in which null takes a key away.
+let addressed = (body: Expr, { path, comp, prop, text }: Pooled): Expr => {
+  let address = sub(select({
+    cols: [col(field(prop), '__c')],
+    from: table(comp, '__c'),
+    where: eq(col('entity', '__c'), col('id', 'e')),
+  }))
+  let object = (key: string, value: Expr) => fn('json_object', val(key), value)
+  let saved = fn(
+    'json_extract',
+    col('value', '__trash'),
+    val(`$.${JSON.stringify(comp)}.${JSON.stringify(prop)}`),
+  )
+  return fn(
+    'json_patch',
+    body,
+    iff(
+      eq(text(address), saved),
+      fn(
+        'json_object',
+        val(comp),
+        object(prop, lit(null)),
+        val(TEXT),
+        object(path, address),
+      ),
+      lit('{}'),
+    ),
+  )
+}
+
+/** Save each row once per destructive transaction. A text the store keeps
+ * under an address (`pool`) is saved as that address. */
+export let retainSql = (
+  id: string,
+  at: string,
+  bundles: Bundle[],
+  pool: Pooled[] = [],
+): Insert[] =>
   !bundles.length ? [] : [{
     t: 'insert',
     or: 'ignore',
     into: TRASH,
     cols: ['batch', 'entity', 'at', 'body'],
     q: select({
-      cols: [val(id), col('id', 'e'), val(at), col('value', '__trash')],
+      cols: [
+        val(id),
+        col('id', 'e'),
+        val(at),
+        pool.filter((p) => bundles.some((b) => longText(b, p)))
+          .reduce(addressed, col('value', '__trash')),
+      ],
       // SQLite estimates json_each at a fixed cardinality, so a plain join
       // may scan every entity and probe the list; CROSS JOIN keeps the list
       // outside, one eid lookup per saved row.
@@ -137,26 +234,112 @@ export let trashSql = (eids?: string[], page: TrashPage = {}): Select => {
   })
 }
 
-/** Decode retained transactions, preserving binary properties. */
-export let trashRows = (vocab: Vocab, rows: Row[]): Trash[] => {
-  let found = new Map<string, Trash>()
-  for (let row of rows) {
-    let id = String(row.batch)
-    let entry = found.get(id) ?? { id, at: String(row.at), bundles: [] }
-    entry.bundles.push(decode(vocab, JSON.parse(String(row.body))))
-    found.set(id, entry)
+type Ask = (s: Stmt) => Row[] | Promise<Row[]>
+
+// Every text these saved rows name by address, by path and then address. A
+// property the vocabulary has retired is read through another pooled one, and
+// trusted only where the text hashes to its address. A text nothing answers
+// fails the read: a row restored without it would lose it.
+let textsOf = (
+  vocab: Vocab,
+  derived: Derived | undefined,
+  saved: Bundle[],
+  ask: Ask,
+): Texts | Promise<Texts> => {
+  let wanted = new Map<string, Set<Address>>()
+  for (let row of saved) {
+    for (let [path, address] of named(row)) {
+      wanted.set(path, (wanted.get(path) ?? new Set()).add(address))
+    }
   }
-  return [...found.values()]
+  let found: Texts = new Map()
+  if (!wanted.size) return found
+  let pool = pooled(vocab, derived)
+  return after(
+    fold([...wanted], found, (found, [path, addresses]) => {
+      let own = pool.find((p) => p.path == path)
+      let read = own ?? pool[0]
+      let texts = new Map<Address, string>()
+      found.set(path, texts)
+      if (!read) return found
+      let address = col('value', '__a')
+      return after(
+        ask(select({
+          cols: [as(address, 'address'), as(read.text(address), 'text')],
+          from: from(each([...addresses]), '__a'),
+        })),
+        (rows) => {
+          for (let r of rows) {
+            if (r.text == null) continue
+            let text = String(r.text)
+            if (own || sha256(text) == r.address) {
+              texts.set(r.address as Address, text)
+            }
+          }
+          return found
+        },
+      )
+    }),
+    (found) => {
+      let missing = [...wanted].flatMap(([path, addresses]) =>
+        [...addresses].filter((a) => !found.get(path)!.has(a))
+          .map((a) => `${path} ${a}`)
+      )
+      if (missing.length) {
+        throw new Error(`trash names texts not in this store: ${missing}`)
+      }
+      return found
+    },
+  )
+}
+
+/** Decode retained transactions, preserving binary properties and reading
+ * each text kept by address through `ask`. */
+export let trashRows = (
+  vocab: Vocab,
+  derived: Derived | undefined,
+  rows: Row[],
+  ask: Ask,
+): Trash[] | Promise<Trash[]> => {
+  let saved = rows.map((row): Bundle => JSON.parse(String(row.body)))
+  return after(textsOf(vocab, derived, saved, ask), (texts) => {
+    let found = new Map<string, Trash>()
+    rows.forEach((row, i) => {
+      let id = String(row.batch)
+      let entry = found.get(id) ?? { id, at: String(row.at), bundles: [] }
+      let bundle = { ...saved[i] }
+      delete bundle[TEXT]
+      for (let [path, address] of named(saved[i])) {
+        let [comp, prop] = split(path)
+        bundle[comp] = {
+          ...bundle[comp] as Comp,
+          [prop]: texts.get(path)!.get(address)!,
+        }
+      }
+      entry.bundles.push(decode(vocab, bundle))
+      found.set(id, entry)
+    })
+    return [...found.values()]
+  })
 }
 
 /** Retained transactions touching an identity, newest first. */
 export let trashed = (
   driver: Driver,
   vocab: Vocab,
+  derived: Derived | undefined,
   eids?: string[],
   page?: TrashPage,
 ): Trash[] =>
-  eids?.length === 0 ? [] : trashRows(vocab, driver.query(trashSql(eids, page)))
+  eids?.length === 0
+    ? []
+    // A driver answers at once, so its rows do too.
+    : trashRows(
+      vocab,
+      derived,
+      driver.query(trashSql(eids, page)),
+      (s) => driver.query(s),
+    ) as Trash[]
 
 /** Erase one retained transaction, called only for a deliberate trash purge. */
 export let purgeTrashSql = (id: string | string[]): Delete => ({

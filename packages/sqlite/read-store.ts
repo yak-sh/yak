@@ -42,7 +42,11 @@ export let storage = (
   return {
     ...reader(driver, vocab, base),
     trash: (eids, page) =>
-      unit(driver, () => trashed(driver, vocab, eids, page), 'read'),
+      unit(
+        driver,
+        () => trashed(driver, vocab, base.derived, eids, page),
+        'read',
+      ),
     // Listed here; made and dropped by a writer.
     ...base.history
       ? { branches: branching(driver, vocab, base.history, opts) }

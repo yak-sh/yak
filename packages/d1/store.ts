@@ -1,6 +1,7 @@
 import { preserving, type Trash, type TrashPage } from '@yaks/graph/trash'
 import { gravePoints } from '@yaks/sqlite/deferred'
 import {
+  pooled,
   purgeTrashSql,
   retainSql,
   trashRows,
@@ -668,7 +669,7 @@ export let storage = <S extends Prepared<S>>(
     return {
       tx: preserving(tx, vocab, (id, at, rows) => {
         for (let row of rows) retained.add(row.entity.eid)
-        pending.push(...retainSql(id, at, rows))
+        pending.push(...retainSql(id, at, rows, pooled(vocab, base.derived)))
       }),
       flush,
     }
@@ -737,9 +738,12 @@ export let storage = <S extends Prepared<S>>(
       await write([purgeTrashSql(id)])
     },
     trash: async (eids, page) =>
-      eids?.length === 0
-        ? []
-        : trashRows(vocab, await one(trashSql(eids, page))),
+      eids?.length === 0 ? [] : await trashRows(
+        vocab,
+        base.derived,
+        await one(trashSql(eids, page)),
+        one,
+      ),
     tx: run,
   }
 }
