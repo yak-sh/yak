@@ -37,7 +37,7 @@ import {
   type Lease,
   type Principal,
 } from './managed-browser-wire.ts'
-import { attachmentId, type File } from './operator-files.ts'
+import { attachmentId, type KeptFile as File } from './space-file.ts'
 import { chatPath, manageAt } from './routes.ts'
 import type { Reach } from './tool-reach.ts'
 

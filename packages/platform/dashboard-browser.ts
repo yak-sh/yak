@@ -47,8 +47,8 @@ import { appRepairs, spaceApps, spaceAppsWords } from './space-apps.ts'
 import { updateCards } from '@yaks/dashboard/update-rows'
 import { offerWords, updateOffers } from './update-rows.ts'
 import { updateWords } from '@yaks/dashboard/vocab'
-import { keepTurn } from './operator-timing-browser.ts'
-import { VIEW as TALK_VIEW, VIEWED } from './talk-views.ts'
+import { keepTurn } from './turn-carry.ts'
+import { VIEW as TALK_VIEW, VIEWED } from './names.ts'
 
 /** The Dashboard's view. */
 export let VIEW = '[data-view="dashboard"]'

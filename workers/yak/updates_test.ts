@@ -24,7 +24,7 @@ import { updatesPage } from '@yaks/dashboard/updates-page'
 import { spotOf } from '@yaks/dashboard/updates-view'
 import { cards } from '@yaks/platform/update-cards'
 import { AGAIN, AHEAD, FRAME, READY } from '@yaks/ui/navigate'
-import type { Telling } from '@yaks/platform/operator-updates'
+import type { Telling } from '@yaks/platform/directory-types'
 import { updatesAt } from '@yaks/dashboard/updates-view'
 
 let k = await kernel()

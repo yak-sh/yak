@@ -15,6 +15,7 @@ import { records } from '@yaks/secrets'
 import { background, invocationKey } from '@yaks/workerd/defects'
 import { blobPrefix, receiptPrefix } from '@yaks/platform/blob-prefix'
 import type { AppModels } from '@yaks/platform/model-effects'
+import { chatTools } from '@yaks/platform/visitor-chat'
 import {
   type Access,
   modelAccess as access,
@@ -151,6 +152,7 @@ export let appModels = (at: Stored): AppModels | undefined => {
     graph: at.graph,
     as: at.as,
     command: at.command,
+    visitorTools: chatTools,
     commands: at.commands,
     manifest: at.manifest,
     broke: at.broke,

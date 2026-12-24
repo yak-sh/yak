@@ -102,7 +102,7 @@ import {
   paid as paying,
   planName,
 } from './plans.ts'
-import { WOKE } from './operator-timing.ts'
+import { WOKE } from './stages.ts'
 import { evicted, jittered, retried } from '@yaks/durable-object/resets'
 import type { Namespace } from '@yaks/durable-object/door'
 import type { Clock } from '@yaks/fp'

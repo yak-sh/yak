@@ -2,7 +2,7 @@
 // the key yaks.app's calls use: `yak admin speech-setup` posts here. Whoever
 // routes it lets only that owner through.
 import { checkSetup, type Open, type Provider, SpeechError } from '@yaks/speech'
-import { callWords } from './operator-voice.ts'
+import { PLATFORM_WORDS } from './names.ts'
 
 /** `POST` (`provider`, `model`) opens that model's stream, sends what a call
  * sends as it opens, no audio, and answers what came back (@yaks/speech
@@ -44,7 +44,7 @@ export let speechSetup = async (
       await checkSetup({
         ...at,
         model: String(form.get('model') ?? ''),
-        words: callWords(),
+        words: PLATFORM_WORDS,
         open,
       }),
     )

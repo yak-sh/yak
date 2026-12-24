@@ -23,7 +23,7 @@ import type { Objects } from '@yaks/blob'
 import type { App, Space } from './directory-types.ts'
 import { refuse } from '@yaks/tools/arguments'
 import { spanned } from '@yaks/workerd/hops'
-import { TRANSLATED } from './operator-timing.ts'
+import { TRANSLATED } from './stages.ts'
 import { type Change, hashed } from './written.ts'
 
 let MODEL = '@cf/zai-org/glm-5.3-flash'

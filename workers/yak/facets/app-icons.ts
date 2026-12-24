@@ -9,7 +9,7 @@ import { drawn } from '@yaks/platform/raster'
 import { agents, operatorProviders } from '../config.ts'
 import { keyed } from '../platform-keys.ts'
 import { platform, ready, served } from '../providers.ts'
-import { BASE, namedBy } from '@yaks/platform/operator-model'
+import { BASE, namedBy } from '@yaks/platform/app-models'
 import {
   drawIcon,
   ensureIcon,

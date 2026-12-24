@@ -2,7 +2,8 @@
 // platform's admin does (operator-graph.ts `GRAPH`).
 import type { Bundle, Comp } from '@yaks/graph'
 import { rootOf } from '@yaks/platform/operator-root'
-import { notification, type Telling } from '@yaks/platform/operator-updates'
+import { notification } from '@yaks/platform/operator-updates'
+import { type Telling } from '@yaks/platform/directory-types'
 import { SPACE } from './build-door.ts'
 import { GRAPH, type Graphed } from './operator-graph.ts'
 

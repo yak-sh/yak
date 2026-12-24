@@ -14,7 +14,7 @@ import { offerWords, updateOffers } from './update-rows.ts'
 import { appsOf, sideApps, sideWords } from './side-rows.ts'
 import { cards } from './update-cards.ts'
 import { drawn, pageGraph } from './page-graph.ts'
-import { VIEW as TALK_VIEW, VIEWED } from './talk-views.ts'
+import { VIEW as TALK_VIEW, VIEWED } from './names.ts'
 // The day's lines beside the cards, where Updates show in place.
 import './updates-day-browser.ts'
 // The person's lists, above the cards and beside the conversation.

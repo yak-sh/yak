@@ -9,7 +9,7 @@
  * @module
  */
 import type { Bundle } from '@yaks/graph'
-import type { UpdateCounts } from './operator-updates.ts'
+import type { UpdateCounts } from './update-rows.ts'
 
 const ACTS = [
   'seen',

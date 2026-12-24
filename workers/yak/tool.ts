@@ -55,7 +55,7 @@ import {
   refused,
   toolTags,
 } from '@yaks/workerd/defects'
-import type { Need } from '@yaks/platform/operator-route'
+import type { Need } from '@yaks/platform/directory-types'
 
 export type Ctx = {
   env: Env

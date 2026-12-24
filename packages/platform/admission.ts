@@ -28,7 +28,7 @@ import {
 } from './names.ts'
 import type { App, Role, Space } from './directory-types.ts'
 import { routed } from '@yaks/workerd/hops'
-import { allows, type Need } from './operator-route.ts'
+import { allows, type Need } from './directory-types.ts'
 import type { Door } from '@yaks/durable-object/door'
 import type { Seat } from './directory-decisions.ts'
 import { META_STORE } from './directory-names.ts'

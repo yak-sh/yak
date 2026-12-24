@@ -11,12 +11,12 @@ import { digest } from '@yaks/graph/sha256'
 import { type Built, line } from '@yaks/query'
 import { workflow } from '@yaks/builders/workflow'
 import {
-  appDrafted,
   draftAuthors,
   type Making,
   makingRow,
   shownDrafts,
 } from '@yaks/platform/app-canvas'
+import { appDrafted } from '@yaks/platform/names'
 import { editedAt } from '@yaks/platform/draft-choice'
 import { madeOf, pagesOf } from '@yaks/platform/app-made'
 import { appStarter } from '@yaks/platform/app-starter'

@@ -159,3 +159,15 @@ export let sessionAccess = (
     },
   }
 }
+
+export type Audience = {
+  reader: string
+  visitor: string
+  browser?: string
+  share: string
+}
+
+export let audienceOf = (row?: Bundle) => {
+  let access = row?.session_access as Audience | undefined
+  return access?.visitor ? access : undefined
+}

@@ -24,18 +24,7 @@ import { instrumentEid } from './instrument.ts'
 import { KERNEL, type Meta } from './meta.ts'
 import { seal } from './token.ts'
 import { visitorTools } from './visitor-tools.ts'
-
-type Audience = {
-  reader: string
-  visitor: string
-  browser?: string
-  share: string
-}
-
-export let audienceOf = (row?: Bundle) => {
-  let access = row?.session_access as Audience | undefined
-  return access?.visitor ? access : undefined
-}
+import { type Audience } from './app-session-access.ts'
 
 let admitted = (app: App, person: string | null) =>
   app.chat == 'anyone' || app.chat == 'signed-in' && !!person

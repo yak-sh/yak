@@ -11,7 +11,9 @@ import { type Attached, attachedTo, attachmentOf } from '@yaks/blob/attachment'
 import { and, eq, fields, list } from '@yaks/query/core'
 import type { Graph } from '@yaks/graph'
 import { calledFrom, given, reach, type ToolContext } from '@yaks/session'
-import { attachmentKey } from './attachment-key.ts'
+import { attachmentId, type KeptFile as File } from './space-file.ts'
+import { attachmentKey } from './space-file.ts'
+export type { KeptFile as File } from './space-file.ts'
 import { FILES } from './operator-file-marks.ts'
 import type { Space } from './directory-types.ts'
 import type { Kept, Read } from './operator-draw.ts'
@@ -23,19 +25,6 @@ export type Sent = { message: string; files: Attached[] }
 
 /** Each line's files, by the line's eid. */
 export type Files = Map<string, Sent>
-
-/** A file as the Operator keeps it in the space's bucket, with the words
- * read from it for a model that cannot read it as it is, once read, and for
- * the picture a page took of itself, the title of the page (@yaks/blob/attachment
- * `Attached`). */
-export type File = {
-  name: string
-  mime: string
-  key: string
-  size?: number
-  text?: string
-  captured?: string
-}
 
 /** The files a call can index after its request is known. */
 export type FileSource = (call: ToolContext) => Promise<File[]>
@@ -53,10 +42,6 @@ export let keptOf = (space: Pick<Space, 'store'>, file: Attached): File => ({
   ...file.text == null ? {} : { text: file.text },
   ...file.captured == null ? {} : { captured: file.captured },
 })
-
-/** The id a file attached to the Operator goes by: the digest its key ends
- * in (yaks.app's attachments.ts). */
-export let attachmentId = (file: File) => file.key.split('/').at(-1)!
 
 /** A kept file as an attachment names it. */
 export let attachedOf = (file: File): Attached => ({

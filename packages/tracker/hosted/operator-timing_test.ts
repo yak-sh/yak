@@ -5,14 +5,13 @@ import { ram } from '@yaks/ram'
 import {
   CARRIER,
   COMPILE,
-  compilerStages,
   RAN,
   REMOTE,
   stagesOf,
-  TRANSLATED,
   turnRows,
   WAKE,
 } from '@yaks/platform/operator-timing'
+import { compilerStages, TRANSLATED } from '@yaks/platform/stages'
 import { options, platform, store, vocab } from './core.ts'
 import { consume } from './queue.ts'
 

@@ -25,7 +25,7 @@ import {
 import { aimed } from './aim.ts'
 import type { Answer, AppWork } from './app-tools.ts'
 import type { Space } from './directory-types.ts'
-import type { Need } from './operator-route.ts'
+import type { Need } from './directory-types.ts'
 
 /** What a tool's binding reads of the call it runs in. */
 export type Rostering = {

@@ -3,6 +3,7 @@
 // declares its words. It is a composition and not a database: DDL and a
 // transaction throw, since nothing calls them. A host lends the caller's
 // admission, its stores and its words.
+import type { VocabDoc } from '@yaks/vocab'
 import {
   applyOptions,
   type ApplyOpts,
@@ -82,10 +83,14 @@ export type Composing<E> = {
 /** What a host lends the composition. */
 export type ComposingHost<E, C> = {
   stores: () => Reaches<E>
-  words: () => Pick<
-    StoreWords,
-    'appVocab' | 'platformVocab' | 'directoryAdvice'
-  >
+  words: () =>
+    & Pick<
+      StoreWords,
+      | 'appVocab'
+      | 'platformVocab'
+      | 'directoryAdvice'
+    >
+    & { operatorDoc?: VocabDoc }
   /** every app the caller can read */
   inReach: (ctx: C) => Promise<Reach[]>
   /** the app a call names, open to its guests too */
@@ -484,7 +489,13 @@ export let compositionOf = <E extends ComposingEnv, C extends Composing<E>>(
             nearestFirst(await vocabOf(), one, (thrown as Error).message),
           )
           : thrown
-        let hint = await queryRefusal(e, one, location)
+        let hint = await queryRefusal(
+          e,
+          one,
+          location,
+          false,
+          words().operatorDoc,
+        )
         let word = e instanceof Error && e.name == 'Unknown' &&
           /^unknown prop: \.(\w+)(?= |$)/.exec(e.message)?.[1]
         let elsewhere = !hint && word && location != META_STORE &&

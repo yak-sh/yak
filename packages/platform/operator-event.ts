@@ -19,21 +19,16 @@ import type { Bundle, Comp } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
 import type { OperatorStore } from './operator-store.ts'
-import type { Telling } from './operator-updates.ts'
+import type { Telling } from './directory-types.ts'
 import { rootAt } from './operator-root.ts'
 import { channelOf } from './operator-view.ts'
 import { type Give, together } from './operator-given.ts'
 import { answerFor } from '@yaks/session/answer'
+export { type Happened } from './directory-types.ts'
+import { type Happened } from './directory-types.ts'
 
 /** The channel an event comes by, as a line or as a turn's words. */
 export let EVENT = 'event'
-
-/** An event as `/operator/tell` takes it: something to tell, whether it may
- * need the person to act, and whether its words are a stranger's (`heard`).
- * Events that need them and name the same `gather` share a turn. */
-export type Happened =
-  & Pick<Telling, 'to' | 'words' | 'subject' | 'about' | 'by' | 'id'>
-  & { needs?: true; heard?: true; gather?: string }
 
 /** How long gathered events wait, from the first, for the rest of them. */
 export let GATHER = 3 * 60_000

@@ -47,7 +47,7 @@ import { remembered } from './referral-link.ts'
 import { credit, joinLink, mintJoin, numberOf } from './referral.ts'
 import { cookieValue } from './cookie.ts'
 import { suppliedName } from './named.ts'
-import type { Happened } from './operator-event.ts'
+import type { Happened } from './directory-types.ts'
 
 /** An invite link, with the person who joined through it, once used. */
 export type InviteLink = {

@@ -10,7 +10,8 @@ import { DOCK } from './friends-dock-view.ts'
 import { paneAddress } from './friends-pane.ts'
 import { LEAVE, PAGE } from '@yaks/ui/navigate'
 import { INVITE_PANE } from './invite-view.ts'
-import { SIDECAR, sidecarView } from './sidecar-view.ts'
+import { sidecarView } from './sidecar-view.ts'
+import { SIDECAR } from './names.ts'
 import { sidecar } from '@yaks/ux/sidecar'
 import {
   accountWords,

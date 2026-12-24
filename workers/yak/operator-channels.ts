@@ -54,7 +54,7 @@ import { isPdf, supported } from '@yaks/documents/documents'
 import { envelope, signed, signedFor } from '@yaks/platform/letters'
 import { sha256 } from '@yaks/graph/sha256'
 import { attachments } from './attachments.ts'
-import { attachmentKey } from '@yaks/platform/attachment-key'
+import { attachmentKey } from '@yaks/platform/space-file'
 import { type Put, smallObject, stage } from '@yaks/blob'
 import { sleep, system } from '@yaks/fp'
 import { attachmentRows } from '@yaks/blob/attachment'
@@ -138,11 +138,11 @@ import { toPlatform } from './mail-config.ts'
 import { CHANNEL as PLATFORM, SPEAKS } from '@yaks/platform/platform-news'
 import {
   EVENT,
-  type Happened,
   happened,
   NEEDS,
   tellEvent,
 } from '@yaks/platform/operator-event'
+import { type Happened } from '@yaks/platform/directory-types'
 import type { Attempt } from '@yaks/effects'
 
 /** What a person reads when the Operator could not start on their request

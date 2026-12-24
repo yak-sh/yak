@@ -30,11 +30,8 @@ import {
 } from './operator-testing.ts'
 import { rootOf } from '@yaks/platform/operator-root'
 import { line } from '@yaks/query'
-import {
-  entryAt,
-  notification,
-  type Update,
-} from '@yaks/platform/operator-updates'
+import { entryAt, notification } from '@yaks/platform/operator-updates'
+import { type Update } from '@yaks/platform/update-rows'
 import { updating } from './operator-updates.ts'
 import { parseHTML } from 'linkedom'
 import { allUpdatesPage, chatPage, updatesPage } from './operator-page.ts'
@@ -46,7 +43,7 @@ import {
 import { chatAt } from '@yaks/platform/update-cards'
 import { shownAnswer, updatesDesk } from './updates.ts'
 import { clock } from '@yaks/workerd/timing'
-import { attachmentKey } from '@yaks/platform/attachment-key'
+import { attachmentKey } from '@yaks/platform/space-file'
 import { chatPath, spaced, talkPath } from '@yaks/platform/routes'
 import { present } from './whereabouts.ts'
 import { CONTENT_CHAT } from '@yaks/platform/operator-panel'

@@ -22,7 +22,7 @@ import { owner, type Reach } from './tool-reach.ts'
 import type { Comp } from '@yaks/graph'
 import type { Answer as Said, AppWork } from './app-tools.ts'
 import { EID, flag, refuse } from '@yaks/tools/arguments'
-import type { Update } from './operator-updates.ts'
+import type { Update } from './update-rows.ts'
 import { recipientOf } from './friend-acts.ts'
 
 let apply = (

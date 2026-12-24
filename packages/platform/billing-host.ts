@@ -10,7 +10,7 @@ import type { Role, Space } from './directory-types.ts'
 import type { Step } from './funnel.ts'
 import type { Host } from './host.ts'
 import type { Address } from './located.ts'
-import type { Happened } from './operator-event.ts'
+import type { Happened } from './directory-types.ts'
 import type { News, Row } from './owner-news.ts'
 import type { SpaceDomain } from './payments.ts'
 

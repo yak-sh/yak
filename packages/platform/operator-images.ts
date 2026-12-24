@@ -4,7 +4,8 @@ import { imageMade, imageTool } from '@yaks/model/image'
 import type { Told, Tool, ToolContext } from '@yaks/session'
 import { refuse } from '@yaks/tools/arguments'
 import { CallError } from '@yaks/tools/errors'
-import { attachmentId, type File } from './operator-files.ts'
+import { type File } from './operator-files.ts'
+import { attachmentId } from './space-file.ts'
 
 type Pictures = {
   choices: { provider: string; models: string[] }[]

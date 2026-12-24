@@ -46,13 +46,13 @@ import { spaceUpdates, updateOffers } from '@yaks/platform/update-rows'
 import type { UpdatesView } from '@yaks/dashboard/updates-view'
 import { draftRows } from '@yaks/platform/operator-drafts'
 import {
-  ALERTING,
   alertingEid,
   alertingOf,
   operatorSettings,
   settingsEid,
   settingsOf,
 } from '@yaks/platform/operator-settings'
+import { ALERTING } from '@yaks/platform/names'
 import { appCanvasWords, appMaking, makingOf } from '@yaks/platform/app-canvas'
 import { TOOLS } from './tools.ts'
 import { draftEid } from '@yaks/draft'

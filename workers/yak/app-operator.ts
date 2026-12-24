@@ -351,7 +351,7 @@ export let chat: Answer = async (asked) => {
         { paid },
         { listPrice },
       ] = await Promise.all([
-        import('@yaks/platform/operator-model'),
+        import('@yaks/platform/app-models'),
         import('./operator-persona.ts'),
         import('./config.ts'),
         import('./providers.ts'),

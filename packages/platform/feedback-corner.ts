@@ -2,7 +2,6 @@
 import { feedbackSidecar } from '@yaks/feedback/sidecar'
 import { sidecar } from '@yaks/ux/sidecar'
 export { prepareSidecarFold, resolveSidecarFold } from '@yaks/ux/sidecar-fold'
-import type { Opening } from './app-sidecar.ts'
 
 /** The platform's own support door, for yaks.app's pages (including the home
  * app). An app's visitor talks to the space's Operator in its chat. */
@@ -25,5 +24,6 @@ export let feedbackCorner = (
 }
 
 /** The sidecar for a visitor without editing tools. */
-export let appSidecar = ({ root, api }: Opening) =>
-  feedbackCorner(root.querySelector<HTMLElement>('.Sidecar')!, api)
+export let appSidecar = (
+  { root, api }: { root: ShadowRoot; api: string },
+) => feedbackCorner(root.querySelector<HTMLElement>('.Sidecar')!, api)

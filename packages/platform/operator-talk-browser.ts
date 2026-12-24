@@ -23,7 +23,7 @@ import {
   type Talk,
   type Told,
 } from './operator-talk.ts'
-import { VIEW, VIEWED } from './talk-views.ts'
+import { VIEW, VIEWED } from './names.ts'
 
 /** What the conversation's row says. */
 export type Heard = Talk & Told & { typing: string; captions: Caption[] }

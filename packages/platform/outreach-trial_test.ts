@@ -6,7 +6,7 @@ import type { Bundle, Comp } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { MODEL, PROVIDER } from '@yaks/model'
 import type { Answered, Asked, Batches } from '@yaks/model/batch'
-import { BASE } from './operator-model.ts'
+import { BASE } from './app-models.ts'
 import { letterOf } from './outreach.ts'
 import { AGAIN, collect, type Trials, write } from './outreach-trial.ts'
 

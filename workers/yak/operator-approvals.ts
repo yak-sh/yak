@@ -103,14 +103,13 @@ import {
   wasOf,
 } from '@yaks/platform/operator-approval-card'
 import {
-  allows,
   type Member,
-  type Need,
   needOf,
   route,
   type Routed,
 } from '@yaks/platform/operator-route'
 import { type Spend, spending } from '@yaks/connections'
+import { allows, type Need } from '@yaks/platform/directory-types'
 import { directoryOf } from './directory.ts'
 import { ownWords } from './operator-relay.ts'
 import { RELAYED } from '@yaks/platform/operator-trust'

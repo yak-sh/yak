@@ -2,7 +2,7 @@
 // (meter.ts `Whose`).
 import type { Comp, Graph } from '@yaks/graph'
 import { type Level, writes } from '@yaks/member'
-import { audienceOf } from './visitor-chat.ts'
+import { audienceOf } from './app-session-access.ts'
 import { grantEid } from './app-writes.ts'
 import type { Whose } from './model-accounting.ts'
 import type { VocabDoc } from '@yaks/vocab'

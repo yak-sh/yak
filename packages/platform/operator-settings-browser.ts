@@ -38,7 +38,6 @@ import { actionFailure, tell } from './account-browser.ts'
 import { pageGraph } from './page-graph.ts'
 import { SAVE_THROUGH, type SavingForm } from './page-parts.ts'
 import {
-  ALERTING,
   alertingEid,
   alertingOf,
   operatorSettings,
@@ -46,9 +45,9 @@ import {
   type Settings,
   settingsEid,
   settingsOf,
-  TEXTING,
   textingOf,
 } from './operator-settings.ts'
+import { ALERTING, TEXTING } from './names.ts'
 import {
   type OperatorRows,
   operatorSettingsView,

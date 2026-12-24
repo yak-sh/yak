@@ -15,7 +15,8 @@ import {
 import { refuse } from '@yaks/tools/arguments'
 import type { Role, Space } from './directory-types.ts'
 import { rootAt, type Store, whoseOf, writerOf } from './operator-root.ts'
-import { holders, type Member, type Need } from './operator-route.ts'
+import { holders, type Member } from './operator-route.ts'
+import { type Need } from './directory-types.ts'
 import { safetyRoute } from './operator-safety.ts'
 
 /** Who is in a space, as the directory answers it. */

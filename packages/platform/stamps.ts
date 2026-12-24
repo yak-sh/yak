@@ -1,7 +1,7 @@
 import { time } from '@yaks/ui/parts'
 import type { H } from '@yaks/render'
 import { agentName } from './instrument.ts'
-import { calledOf } from './operator-name.ts'
+import { calledOf } from './names.ts'
 // A stamp as a person reads it: when, and who (T-151161). Every page of
 // yaks.app and /admin that shows one says it through `stamped`, with the names
 // `writers` gives the rows its writers are, so each says the same of it: a

@@ -41,15 +41,7 @@ import { labeled, said, section } from './page-parts.ts'
 import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import { Loading } from '@yaks/ui/Loading'
 import type { Alerting, ReadSettings, Texting } from './operator-settings.ts'
-
-// Name and voice usually arrive after paint. Load them with the page
-// when linked directly, before the browser follows the fragment.
-export let operatorSections = {
-  name: section('name', 'Operator name', 'rename', '?settings=full'),
-  voice: section('voice', 'Voice', 'speed pace', '?settings=full'),
-  alerts: section('alerts', 'Alerts', 'notifications push email'),
-  texts: section('texts', 'Texts and calls', 'phone number SMS'),
-}
+import { operatorSections } from './page-parts.ts'
 
 /** A space the Operator also works in, and the role it has there. */
 export type Elsewhere = { slug: string; title: string; role: string }

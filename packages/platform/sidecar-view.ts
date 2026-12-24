@@ -27,9 +27,7 @@ import {
 } from './friends-dock-view.ts'
 import { invitePane, inviteTab } from './invite-view.ts'
 import { ACCOUNT_SIDECAR_FOLD } from './names.ts'
-
-/** The side-car's element. */
-export let SIDECAR = 'sidecar'
+import { SIDECAR } from './names.ts'
 
 /** The yak, as yaks.app serves it. */
 export let YAK = '/yak.webp'

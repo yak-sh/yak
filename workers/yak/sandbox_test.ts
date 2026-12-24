@@ -52,7 +52,7 @@ import { doomed, erase, trashSpace } from './erase.ts'
 import { meta } from './speaks.ts'
 import { type Ctx, TOOLS } from './tools.ts'
 import { SECONDS } from '@yaks/platform/plans'
-import { attachmentKey } from '@yaks/platform/attachment-key'
+import { attachmentKey } from '@yaks/platform/space-file'
 import { digest } from '@yaks/graph/sha256'
 import {
   operatorMemory,

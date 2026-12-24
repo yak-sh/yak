@@ -1,6 +1,6 @@
 import { equal, test } from '@yaks/testing'
 import { ACCOUNT, CHAT_LINKS, FRIENDS } from './account-rows.ts'
-import { appDrafted } from './app-canvas.ts'
+import { appDrafted } from './names.ts'
 import { connectionsMoved } from './connections-page.ts'
 import { friendSide } from './friends.ts'
 import { allowancesLine, planLine } from './payment-rows.ts'

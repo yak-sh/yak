@@ -15,9 +15,8 @@
 // An act only the person may do (`self`: mail as them, their numbers) is
 // theirs to confirm, wherever they ask.
 import type { Role } from './directory-types.ts'
-
-/** What an act needs: a least role in the space, or `self`, the person. */
-export type Need = Role | 'self'
+import { type Need } from './directory-types.ts'
+import { allows } from './directory-types.ts'
 
 /** A tool of the Operator's own that declares what a call of it needs, as a
  * platform tool does (tool.ts `Tool.role`). */
@@ -26,16 +25,10 @@ export type Routed = { role?: Need }
 /** A member of the space and their role. */
 export type Member = { person: string; role: Role }
 
-let RANK: Record<Role, number> = { viewer: 1, editor: 2, owner: 3 }
-
 /** What an act needs that declares nothing (a stranger's question, an odd
  * request, a tool that names no role): an editor's, someone who changes
  * things in the space. */
 export let needOf = (need?: Need): Need => need ?? 'editor'
-
-/** Whether `role` allows what `need` asks. */
-export let allows = (role: Role | null | undefined, need: Need) =>
-  need != 'self' && !!role && RANK[role] >= RANK[need]
 
 /** Everyone whose role allows what `need` asks, the act only the person may
  * do counted as an editor's: who may judge whether it should be done, as of a

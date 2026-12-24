@@ -40,7 +40,7 @@
 import type { Actor, Bundle } from '@yaks/graph'
 import type { Clock } from '@yaks/fp'
 import type { Meta } from './meta.ts'
-import type { Happened } from './operator-event.ts'
+import type { Happened } from './directory-types.ts'
 import { instrumentEid } from './instrument.ts'
 import { line } from '@yaks/query'
 import { sha256 } from '@yaks/graph/sha256'

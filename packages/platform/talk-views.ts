@@ -1,3 +1,4 @@
+import { VIEW } from './names.ts'
 /**
  * The views of an Operator page (D-475 step 4): the page the address names
  * (the conversation, a helper's, Matches, the dismissed Updates), the
@@ -45,15 +46,9 @@ export type TalkView = {
   snapshot?: boolean
 }
 
-/** The attribute on each view's element, holding its `TalkView`. */
-export let VIEW = 'data-talk-view'
-
 /** The attribute on a part of the frame that stands only while one view
  * shows (a helper's way back out), holding that view's address. */
 export let PART = 'data-talk-part'
-
-/** The event a view's element hears as it is shown or hidden. */
-export let VIEWED = 'yak-viewed'
 
 /** The attributes of a view's element: what it is, and hidden unless it is
  * the one `shown`. */

@@ -84,7 +84,7 @@ import { answered } from '@yaks/platform/meta'
 import { type Door, finite } from '@yaks/durable-object/door'
 import { system, within } from '@yaks/fp'
 import { rejected } from '@yaks/tools/arguments'
-import type { Happened } from '@yaks/platform/operator-event'
+import type { Happened } from '@yaks/platform/directory-types'
 
 /** What a socket remembers about itself across a hibernation: who is on the
  * other end, and which space they opened it in. The attachment is the only

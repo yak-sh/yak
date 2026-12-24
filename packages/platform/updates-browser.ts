@@ -13,6 +13,7 @@ import { waitingWords } from './update-waiting.ts'
 import { sideWords } from './side-rows.ts'
 import { spacePagesWords } from './space-pages.ts'
 import { bindSide } from './side-browser.ts'
+import { askEntity } from './ask-entity-browser.ts'
 
 const BOUND = Symbol.for('@yaks/platform/updates-browser')
 
@@ -39,7 +40,12 @@ let start = (doc: Document & { [BOUND]?: boolean }) => {
     handoffScreen(doc, e.formData)
   })
   bindSidebar(doc, graph)
-  bindSide(doc, graph, (person) => sidebar(graph(person), person))
+  bindSide(
+    doc,
+    graph,
+    (person) => sidebar(graph(person), person),
+    askEntity,
+  )
   bindCardActions(doc, (person) => pageGraph(actionWords, person))
 }
 

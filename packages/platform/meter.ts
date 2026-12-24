@@ -8,6 +8,7 @@ import type {
   MeteredLimits,
   Overage,
 } from './directory-types.ts'
+import { ModelError } from '@yaks/model'
 import { type ByDay, kept, summed } from '@yaks/ui/chart'
 import {
   allowance,
@@ -766,3 +767,10 @@ let negated = (days: ByDay): ByDay =>
 export type { Overage } from './directory-types.ts'
 export type { Meter } from './directory-types.ts'
 export type { Metered } from './directory-types.ts'
+
+/** A refusal from the space's reservation, before any provider was paid. */
+export class BudgetError extends ModelError {
+  constructor(message: string) {
+    super('limit', message)
+  }
+}

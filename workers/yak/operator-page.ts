@@ -117,7 +117,7 @@ import {
 } from '@yaks/platform/woven'
 import type { Request as Intake } from '@yaks/platform/operator-receive'
 import { type Clock, clock } from '@yaks/workerd/timing'
-import { attachmentKey } from '@yaks/platform/attachment-key'
+import { attachmentKey } from '@yaks/platform/space-file'
 import { mailFrom, subdomainMail } from '@yaks/platform/host'
 import { parts } from './form.ts'
 import { capped } from '@yaks/blob/reader'
@@ -126,13 +126,12 @@ import { refuse } from '@yaks/tools/arguments'
 import { MOVES } from '@yaks/platform/mascot'
 import { Ask, type Asking, emptied } from '@yaks/platform/operator-box'
 import {
-  ALERTING,
   alertingOf,
   settingsOf,
   settingsRow,
-  TEXTING,
   textingOf,
 } from '@yaks/platform/operator-settings'
+import { ALERTING, TEXTING } from '@yaks/platform/names'
 import type { OperatorView } from '@yaks/platform/operator-settings-view'
 import {
   ACCOUNT,
@@ -217,7 +216,8 @@ import {
 import { answered, listingOf, mentionsOf } from './operator-lists.ts'
 import { type Listed, waitsOf } from '@yaks/platform/operator-lists'
 import { listsOf, ListsSlot } from '@yaks/platform/operator-lists-view'
-import { handledIn, type UpdateCounts } from '@yaks/platform/operator-updates'
+import { handledIn } from '@yaks/platform/operator-updates'
+import { type UpdateCounts } from '@yaks/platform/update-rows'
 import { talkBeside } from './talk-beside.ts'
 import { ActivityLists } from '@yaks/platform/operator-activity-view'
 import { ConnectedAgents } from '@yaks/platform/connected-activity-view'

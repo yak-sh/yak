@@ -18,7 +18,7 @@ import {
   retained,
 } from '@yaks/model'
 import { type Ledger, receiptEid, reserved, settled } from './model-spend.ts'
-import { BudgetError } from './operator-wait.ts'
+import { BudgetError } from './meter.ts'
 import { outputTokens } from './model-tokens.ts'
 import { mint } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'

@@ -61,16 +61,6 @@ export let operatorSettings = (eid: string): string => SETTINGS + eid
 export let settingsSpace = (line: string): string | undefined =>
   line.startsWith(SETTINGS) ? line.slice(SETTINGS.length) : undefined
 
-/** The person's alerts. */
-export let ALERTING = '.alerting'
-
-/** The number the person agreed to texts at; none, and they did not. */
-export let TEXTING = '.texting'
-
-/** Whether the directory answers `line` as a read of the person. */
-export let reachedLine = (line: string): boolean =>
-  line == ALERTING || line == TEXTING
-
 export let operatorSettingsWords: VocabDoc = operatorSettingsJson as VocabDoc
 
 /** The eid of the Operator's settings in the space `space`. */

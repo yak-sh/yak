@@ -142,7 +142,7 @@ import { script as wrangled, vars } from '@yaks/cloudflare/deployed'
 import { revert } from './revert.ts'
 import { modelLine, operatorModel, operatorRows } from './model.ts'
 import { orgRead, orgSpend, spendLines } from '@yaks/openai/organization'
-import type { Rows } from '@yaks/platform/operator-model'
+import type { Rows } from '@yaks/platform/app-models'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 
 type Args = Record<string, unknown>

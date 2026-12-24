@@ -8,7 +8,7 @@ import {
   spokenProse,
   unbase64,
 } from '@yaks/speech'
-import { PLATFORM, SLUG } from './names.ts'
+import { PLATFORM, PLATFORM_WORDS, SLUG } from './names.ts'
 import { type PageContext, pageContext } from './operator-panel.ts'
 import { cameBy } from './operator-source.ts'
 
@@ -17,9 +17,6 @@ export let VOICE_RATE = 24_000
 export let VOICE_SAMPLES = VOICE_RATE / 25
 
 export type VoiceState = 'listening' | 'working'
-
-/** The platform's words a call may hear and say, whoever is on it. */
-export let PLATFORM_WORDS = [PLATFORM, 'yaks app', 'Operator']
 
 /** The words a call hears and writes: the platform's, then a space's own
  * names (its Operator, address, apps and people), each once, on one line, and

@@ -56,7 +56,7 @@ import {
   voices,
 } from '@yaks/speech'
 import type { Calls, Offer } from '@yaks/speech/ui'
-import { BASE } from '@yaks/platform/operator-model'
+import { BASE } from '@yaks/platform/app-models'
 import { ADMIN } from '@yaks/platform/routes'
 import type { Ctx as Connecting } from '@yaks/connections'
 import type { Bundle } from '@yaks/graph'

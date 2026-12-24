@@ -1,7 +1,16 @@
 import { once } from '@yaks/fp'
-import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
-import { identityEid } from '@yaks/graph/identity'
-import { type Listed, listLabel, listPrice, ModelError } from '@yaks/model'
+import type { Bundle, Comp, Eid, Graph, Storage } from '@yaks/graph'
+import { derivedEid, identityEid } from '@yaks/graph/identity'
+import {
+  type Listed,
+  listLabel,
+  listPrice,
+  MODEL,
+  ModelError,
+  type Price,
+  PROVIDER,
+} from '@yaks/model'
+import { line } from '@yaks/query'
 import {
   families,
   modelFamilies,
@@ -169,5 +178,77 @@ async (using, model, prior) => {
     provider,
     row: stored ? { ...row, entity: stored.entity } : row,
     listing,
+  }
+}
+
+/** The persona every Operator is worn on, kept in the directory. */
+export let BASE: Eid = derivedEid('operator-persona|base')
+
+/** What reads rows by eid: a graph, or the directory as the Operator reads
+ * it. */
+export type Rows = Pick<Storage, 'get'>
+
+type Choices = Rows & Partial<Pick<Graph, 'read'>>
+
+/** A model, by its provider's name and its own. */
+export type Choice = { provider: string; model: string }
+
+let comp = (b: Bundle | undefined, name: string) =>
+  b?.[name] as Comp | undefined | null
+
+/**
+ * The model `persona` names in `rows`: the names of the provider and model
+ * rows its `using` points at, or none where it names none.
+ *
+ * ```ts
+ * import { BASE, namedBy } from '@yaks/platform/app-models'
+ * import { equal } from '@yaks/testing'
+ *
+ * equal(await namedBy({ get: () => [] }, BASE), undefined)
+ * ```
+ */
+export let namedBy = async (
+  rows: Choices,
+  persona: Eid,
+): Promise<Choice | undefined> => {
+  let projected = await rows.read?.(
+    line`.entity.eid=${persona}&.fields=using,using.provider.provider.name,using.model.model.name`,
+  )
+  let held = projected
+    ? projected.find((row) => row.entity.eid == persona)
+    : (await rows.get([persona]))[0]
+  let using = comp(held, 'using')
+  if (!using?.provider || !using.model) return undefined
+  let found = projected ??
+    await rows.get([String(using.provider), String(using.model)])
+  let at = (eid: unknown) => found.find((b) => b?.entity.eid == eid)
+  let provider = comp(at(using.provider), PROVIDER)?.name
+  let model = comp(at(using.model), MODEL)?.name
+  return provider && model
+    ? { provider: String(provider), model: String(model) }
+    : undefined
+}
+
+/** What a model's own row in `rows` says of it, by its name, as a provider
+ * lists a model (`Listed`): its label, price, window and longest reply. */
+export let listingOf = async (
+  rows: Rows,
+  name: string,
+): Promise<Listed | undefined> => {
+  let [row] = await rows.get([identityEid(MODEL, [name])])
+  let model = comp(row, MODEL)
+  if (!model) return undefined
+  let price = comp(row, 'price') as Price | undefined
+  let { label, context, output } = model as {
+    label?: string
+    context?: number
+    output?: number
+  }
+  return {
+    name,
+    ...label ? { label } : {},
+    ...context ? { context } : {},
+    ...output ? { output } : {},
+    ...price ? { price } : {},
   }
 }

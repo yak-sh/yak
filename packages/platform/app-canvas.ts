@@ -116,15 +116,6 @@ export let appMaking = (eid: string): string => MAKING + eid
 export let makingApp = (line: string): string | undefined =>
   line.startsWith(MAKING) ? line.slice(MAKING.length) : undefined
 
-let DRAFTED = '.appDrafted.app='
-
-/** The line of where the app `eid`'s drafts stand. */
-export let appDrafted = (eid: string): string => DRAFTED + eid
-
-/** The app an `appDrafted` line asks about, or undefined for another line. */
-export let draftedApp = (line: string): string | undefined =>
-  line.startsWith(DRAFTED) ? line.slice(DRAFTED.length) : undefined
-
 /** Where an app's drafts stand: the eid of its newest write, its open
  * drafts' eids, and its release. */
 export type Drafted = {

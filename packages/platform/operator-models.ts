@@ -43,23 +43,21 @@ import {
   unasked,
 } from './operator-machine.ts'
 import {
-  BASE,
   chainOf,
-  type Choice,
   chooser,
   DESIGN_MODEL,
   DESIGN_PROVIDER,
   designModelOf,
   designWork,
-  listingOf,
-  namedBy,
   personaFor,
   usingForDesign,
   workWords,
 } from './operator-model.ts'
+import { BASE, type Choice, listingOf, namedBy } from './app-models.ts'
 import { investigatorOf } from './operator-odd.ts'
 import { payerOf, spaceOf, type Store } from './operator-root.ts'
-import { BudgetError, resumeWaiting, waitForFunds } from './operator-wait.ts'
+import { resumeWaiting, waitForFunds } from './operator-wait.ts'
+import { BudgetError } from './meter.ts'
 
 /** What a step works with, as the host has read it. */
 export type Work = {

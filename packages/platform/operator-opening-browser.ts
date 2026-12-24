@@ -9,7 +9,8 @@ import { LEAVE, leaving, PAGE, SHOWN, sources, swap } from '@yaks/ui/navigate'
 import { retryLoading } from '@yaks/ui/interaction'
 import { searchFor } from '@yaks/ux/search'
 import { keptChat } from './operator-copy-browser.ts'
-import { CONVERSATION_RESULTS, VIEW, VIEWED } from './talk-views.ts'
+import { CONVERSATION_RESULTS } from './talk-views.ts'
+import { VIEW, VIEWED } from './names.ts'
 
 let delivered = async (doc: Document, signal: AbortSignal) => {
   // Let the parser finish appending the shell's nodes before swapping them.

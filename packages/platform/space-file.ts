@@ -56,3 +56,20 @@ export let YEAR = 31536000
  * asset it fetched, while a shared cache must never retain the gateway's
  * answer for a person. */
 export let browserImmutable: string = `private, max-age=${YEAR}, immutable`
+
+/** A file as the Operator keeps it in the space's bucket, with the words
+ * read from it for a model that cannot read it as it is, once read, and for
+ * the picture a page took of itself, the title of the page (@yaks/blob/attachment
+ * `Attached`). */
+export type KeptFile = {
+  name: string
+  mime: string
+  key: string
+  size?: number
+  text?: string
+  captured?: string
+}
+
+/** The id a file attached to the Operator goes by: the digest its key ends
+ * in (yaks.app's attachments.ts). */
+export let attachmentId = (file: KeptFile) => file.key.split('/').at(-1)!

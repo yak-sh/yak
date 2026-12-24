@@ -44,7 +44,8 @@ import {
   SLOT,
   VIEW as CANVAS,
 } from './app-canvas-view.ts'
-import { PART, type TalkView, VIEW, viewAt, VIEWED } from './talk-views.ts'
+import { PART, type TalkView, viewAt } from './talk-views.ts'
+import { VIEW, VIEWED } from './names.ts'
 
 /** The mark a view's script sets on itself once it started. */
 export let STARTED = 'data-started'

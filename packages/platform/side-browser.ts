@@ -32,7 +32,7 @@ import { appsOf, pickedOf, SIDE_SPACES, sideApps } from './side-rows.ts'
 import { spaceTrash } from './space-pages.ts'
 import { UPDATE_WAITING, waitingCounts } from './update-waiting.ts'
 import { askTarget } from '@yaks/ux/context-menu-browser'
-import { askEntity } from './ask-entity-browser.ts'
+import type { MenuEntity } from '@yaks/ux/context-menu'
 import { switchPage } from './space-switch.ts'
 
 // Keep an open selector and its placement when its rows redraw.
@@ -156,6 +156,9 @@ export let bindSide = (
   doc: Document,
   graph: (person: string) => Pick<Client, 'watch'>,
   choice?: (person: string) => Sidebar | undefined,
+  /** Attach an item to the conversation of the space `here`, where the page
+   * has one. */
+  askAbout?: (doc: Document, item: MenuEntity, here: string) => unknown,
 ): () => void => {
   let held: { key: string; watches: Watch[]; waiting?: Bundle[] } | undefined
   let close = () => {
@@ -184,7 +187,7 @@ export let bindSide = (
     let item = askTarget(e.target)
     if (!item) return
     let view = viewOf(doc.querySelector<HTMLElement>(SIDE))
-    if (view) void askEntity(doc, item, view.here.slug)
+    if (view) void askAbout?.(doc, item, view.here.slug)
   }
   let page = () => {
     let root = doc.querySelector<HTMLElement>(SIDE)

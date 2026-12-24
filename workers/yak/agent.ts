@@ -60,6 +60,7 @@ import { titling } from './session.ts'
 import { type Ctx, type Tool as Sugar, TOOLS } from './tools.ts'
 import { ceiling, news as told, serve } from './unseen.ts'
 import { appVocab, directoryAdvice, platformVocab } from './vocab.ts'
+import { operatorDoc } from '@yaks/platform/operator-vocab'
 import { inReach } from './declared.ts'
 import { AIM, NARROW, pageFor, UNDO } from '../../plugins/yaks-app/guide.ts'
 import { outlasted } from './outlast.ts'
@@ -124,7 +125,12 @@ export let { named, searching, connected, renewing, reachWrite, reaching } =
       routed: routedTo,
       written,
     }),
-    words: () => ({ appVocab, platformVocab, directoryAdvice }),
+    words: () => ({
+      appVocab,
+      platformVocab,
+      directoryAdvice,
+      operatorDoc,
+    }),
     inReach: (ctx) => inReach(ctx),
     inAppRows: (ctx, args, write) => inAppRows(ctx, args, write),
     inSpace: (ctx, args, write, over) => inSpace(ctx, args, write, over),

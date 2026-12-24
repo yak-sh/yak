@@ -32,7 +32,7 @@ import { accounted, type OpenAccount } from './model-accounting.ts'
 import type { Ledger } from './model-spend.ts'
 import type { App, Space } from './directory-types.ts'
 import { familyChoice } from './app-models.ts'
-import { audienceOf, chatTools } from './visitor-chat.ts'
+import { type Audience, audienceOf } from './app-session-access.ts'
 import { whoseOf } from './app-whose.ts'
 import { privateImages } from './private-model-images.ts'
 import { sharing } from './shown.ts'
@@ -52,6 +52,13 @@ export type AppModels = {
     call: Bundle,
     input: Bundle,
   ) => Promise<Bundle[]>
+  /** the tools a visitor's chat may call, of the app serving at `root` */
+  visitorTools: (
+    access: Audience,
+    place: (Place & { root: string }) | null,
+    manifest: VocabDoc,
+    run: AppModels['command'],
+  ) => Tool[]
   as: (who: string | null, bundles: Bundle[], via?: string) => Promise<Bundle[]>
   broke: (what: string, error: unknown) => void
   contextItems: NonNullable<Deps['contextItems']>
@@ -221,7 +228,7 @@ let transcripts = (at: AppModels, app: string): Handlers => {
       let access = audienceOf(row)
       if (!access) return tooled(at)
       let place = await at.live()
-      return chatTools(
+      return at.visitorTools(
         access,
         place,
         at.manifest(),

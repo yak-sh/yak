@@ -9,7 +9,7 @@ import {
   type Shape,
   type Tool,
 } from './tool.ts'
-import type { Need } from '@yaks/platform/operator-route'
+import type { Need } from '@yaks/platform/directory-types'
 
 // What a tool IS, and the little kit for saying one, live in tool.ts — below
 // this module, so a domain can say a row without importing the

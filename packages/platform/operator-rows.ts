@@ -49,6 +49,7 @@ export { operatorRetry } from './operator-retry.ts'
 export { operatorStop } from './operator-stop.ts'
 export { heed, rereading } from './operator-talk.ts'
 
-export { keepTurn, takeTurn, turnClock } from './operator-timing-browser.ts'
+export { takeTurn, turnClock } from './operator-timing-browser.ts'
+export { keepTurn } from './turn-carry.ts'
 
 export { pageGo } from './operator-go-browser.ts'

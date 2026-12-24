@@ -76,7 +76,7 @@ export type Space = Metered & {
   // slug, which is where its bytes already were (925e91572).
   store: string
   title: string
-  // What its Operator is called (operator-name.ts).
+  // What its Operator is called (names.ts `calledOf`).
   operator: string
   // The voice its Operator speaks in on a call (speech.ts `VOICES`), or none
   // for the provider's own.
@@ -691,3 +691,39 @@ export type CensusKind =
 /** The `.fields` paths the census reads each kind with; a kind given none is
  * not read. */
 export type CensusFields = Partial<Record<CensusKind, string[]>>
+
+/** What an act needs: a least role in the space, or `self`, the person. */
+export type Need = Role | 'self'
+
+let RANK: Record<Role, number> = { viewer: 1, editor: 2, owner: 3 }
+
+/** Whether `role` allows what `need` asks. */
+export let allows = (role: Role | null | undefined, need: Need) =>
+  need != 'self' && !!role && RANK[role] >= RANK[need]
+
+/** Something to tell a space's people, shown alone in their Updates and
+ * read later, out of any conversation. `to` is a person, or the space for
+ * everyone in it; `subject` names the app and what happened; `words` say it
+ * plainly to them; `via` is the conversation it came from and `from` the
+ * entry there it was written from; `by` is whoever
+ * did what it tells, who is not told it; `id` names the event, so telling it
+ * twice tells it once. */
+export type Telling = {
+  to: string
+  words: string
+  subject?: string
+  about?: string
+  by?: string
+  via?: string
+  from?: string
+  /** the words it answers, when it is a reply (@yaks/notify `reply`) */
+  replies?: string
+  id?: string
+}
+
+/** An event as `/operator/tell` takes it: something to tell, whether it may
+ * need the person to act, and whether its words are a stranger's (`heard`).
+ * Events that need them and name the same `gather` share a turn. */
+export type Happened =
+  & Pick<Telling, 'to' | 'words' | 'subject' | 'about' | 'by' | 'id'>
+  & { needs?: true; heard?: true; gather?: string }

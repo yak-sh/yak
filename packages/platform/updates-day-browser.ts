@@ -30,7 +30,7 @@ import {
   LINE,
   type Said,
 } from './updates-day.ts'
-import { VIEW, VIEWED } from './talk-views.ts'
+import { VIEW, VIEWED } from './names.ts'
 import { pageGraph } from './page-graph.ts'
 
 /** Draw the day's lines in the slot `root` from `graph`, once the view

@@ -11,12 +11,11 @@ import { caught } from '@yaks/workerd/defects'
 // read of the person (graph.ts `/person/ws`), so the side the page drew and
 // the one its rows redraw agree.
 import {
-  ALERTING,
   alertingRow,
   type Channel,
-  TEXTING,
   textingRows,
 } from '@yaks/platform/operator-settings'
+import { ALERTING, TEXTING } from '@yaks/platform/names'
 import { routeOf } from '@yaks/notify/alerts'
 import { targetEid } from '@yaks/push'
 import { type Level, writes } from '@yaks/member'
@@ -95,7 +94,8 @@ import {
 } from '@yaks/platform/payment-rows'
 import { donationAccountsFor, invoiceProgress } from './payment-reads.ts'
 import { provider } from './payments.ts'
-import { draftedApp, draftedRow } from '@yaks/platform/app-canvas'
+import { draftedRow } from '@yaks/platform/app-canvas'
+import { draftedApp } from '@yaks/platform/names'
 import { withLegacy } from '@yaks/platform/draft-choice'
 import { movedRow, movedSpace, pageOf } from '@yaks/platform/connections-page'
 import { connectionLinks, directoryLinks } from '@yaks/platform/directory-jump'

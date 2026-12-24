@@ -411,3 +411,12 @@ export let dialog = (
     ),
   )
 }
+
+// Name and voice usually arrive after paint. Load them with the page
+// when linked directly, before the browser follows the fragment.
+export let operatorSections = {
+  name: section('name', 'Operator name', 'rename', '?settings=full'),
+  voice: section('voice', 'Voice', 'speed pace', '?settings=full'),
+  alerts: section('alerts', 'Alerts', 'notifications push email'),
+  texts: section('texts', 'Texts and calls', 'phone number SMS'),
+}

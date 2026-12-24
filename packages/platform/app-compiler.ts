@@ -78,7 +78,7 @@ import { digest } from '@yaks/graph/sha256'
 import { type Config, sourceOf } from './app-worker-config.ts'
 import type { Fetcher } from './door.ts'
 import { url } from './host.ts'
-import { compilerStages } from './operator-timing.ts'
+import { compilerStages } from './stages.ts'
 import { fillable, noted, valid as sharedPath } from './package-files.ts'
 import {
   current,

@@ -8,13 +8,12 @@ import {
   type OperatorView,
 } from './operator-settings-view.ts'
 import {
-  ALERTING,
   alertingRow,
   operatorSettings,
   settingsRow,
-  TEXTING,
   textingRows,
 } from './operator-settings.ts'
+import { ALERTING, TEXTING } from './names.ts'
 import { ACCOUNT, accountRow } from './account-rows.ts'
 
 export let SPACE = 'space-ada'

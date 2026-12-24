@@ -36,6 +36,7 @@ import {
   modelFamilies,
   type ModelFamily,
 } from './app-models.ts'
+import { BASE, type Choice } from './app-models.ts'
 
 export const DESIGN_FAMILY = 'astra'
 export const DESIGN_PROVIDER = familyProvider(DESIGN_FAMILY)
@@ -188,25 +189,10 @@ export let designWork = async (
   throw new ModelError('provider', 'Operator work routing returned no decision')
 }
 
-/** The persona every Operator is worn on, kept in the directory. */
-export let BASE: Eid = derivedEid('operator-persona|base')
-
 /** The Operator is a persona; the space it works for is a topic. Their
  * contains edges serve different purposes. */
 export let personaFor = (space: Eid): Eid =>
   derivedEid('operator-persona|space|' + space)
-
-/** What reads rows by eid: a graph, or the directory as the Operator reads
- * it. */
-export type Rows = Pick<Storage, 'get'>
-
-type Choices = Rows & Partial<Pick<Graph, 'read'>>
-
-/** A model, by its provider's name and its own. */
-export type Choice = { provider: string; model: string }
-
-let comp = (b: Bundle | undefined, name: string) =>
-  b?.[name] as Comp | undefined | null
 
 /** Guide delegation using the last provider count, including cached tokens,
  * plus the text added since. A new checkpoint starts a new estimate. The cap
@@ -255,70 +241,6 @@ let OWN = [
   'output',
 ]
 
-/**
- * The model `persona` names in `rows`: the names of the provider and model
- * rows its `using` points at, or none where it names none.
- *
- * ```ts
- * import { BASE, choosing, namedBy } from '@yaks/platform/operator-model'
- * import { equal } from '@yaks/testing'
- *
- * let rows = choosing(
- *   { entity: { eid: 'O-1' }, model: { name: 'm' }, price: { input: 1 } },
- *   'p',
- * )
- * let get = (eids: string[]) =>
- *   rows.filter((b) => eids.includes(b.entity.eid))
- * equal(await namedBy({ get }, BASE), { provider: 'p', model: 'm' })
- * equal(await namedBy({ get }, 'nobody'), undefined)
- * ```
- */
-export let namedBy = async (
-  rows: Choices,
-  persona: Eid,
-): Promise<Choice | undefined> => {
-  let projected = await rows.read?.(
-    line`.entity.eid=${persona}&.fields=using,using.provider.provider.name,using.model.model.name`,
-  )
-  let held = projected
-    ? projected.find((row) => row.entity.eid == persona)
-    : (await rows.get([persona]))[0]
-  let using = comp(held, 'using')
-  if (!using?.provider || !using.model) return undefined
-  let found = projected ??
-    await rows.get([String(using.provider), String(using.model)])
-  let at = (eid: unknown) => found.find((b) => b?.entity.eid == eid)
-  let provider = comp(at(using.provider), PROVIDER)?.name
-  let model = comp(at(using.model), MODEL)?.name
-  return provider && model
-    ? { provider: String(provider), model: String(model) }
-    : undefined
-}
-
-/** What a model's own row in `rows` says of it, by its name, as a provider
- * lists a model (`Listed`): its label, price, window and longest reply. */
-export let listingOf = async (
-  rows: Rows,
-  name: string,
-): Promise<Listed | undefined> => {
-  let [row] = await rows.get([identityEid(MODEL, [name])])
-  let model = comp(row, MODEL)
-  if (!model) return undefined
-  let price = comp(row, 'price') as Price | undefined
-  let { label, context, output } = model as {
-    label?: string
-    context?: number
-    output?: number
-  }
-  return {
-    name,
-    ...label ? { label } : {},
-    ...context ? { context } : {},
-    ...output ? { output } : {},
-    ...price ? { price } : {},
-  }
-}
-
 /** What makes the model `row` holds (`model{}` with its `price{}`) the one
  * the base persona names, served by `provider`: the provider's row, the
  * model's own row whole, and the persona's `using`. */
@@ -344,6 +266,9 @@ export let choosing = (row: Bundle, provider: string): Bundle[] => {
  * serve it here, a model's row in the platform's catalogue (`listingOf`), what
  * a provider lists of a model, and the model a person's own machine answers
  * with where their words name none. */
+let comp = (b: Bundle | undefined, name: string) =>
+  b?.[name] as Comp | undefined | null
+
 export type Choosing = {
   models: Record<string, Model>
   available?: (provider: string) => boolean

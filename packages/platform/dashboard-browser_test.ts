@@ -9,7 +9,7 @@ import {
   drawDashboard,
 } from './dashboard-browser.ts'
 import { show } from './talk-views-browser.ts'
-import { VIEW as TALK_VIEW } from './talk-views.ts'
+import { VIEW as TALK_VIEW } from './names.ts'
 import {
   agentWork,
   dismissal,

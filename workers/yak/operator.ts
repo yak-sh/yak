@@ -270,11 +270,11 @@ import { type BrowsersLent, browserTools, PICTURE } from './operator-browser.ts'
 import { screenOf } from '@yaks/platform/operator-panel'
 import { based, bases, heldBases, spaced } from './operator-persona.ts'
 import {
-  BASE,
   DESIGN_PROVIDER,
   designModelSet,
   personaFor,
 } from '@yaks/platform/operator-model'
+import { BASE } from '@yaks/platform/app-models'
 import {
   oracleContext,
   oracleMap,
@@ -282,7 +282,7 @@ import {
   TOPIC,
   topicOf,
 } from './operator-oracles.ts'
-import { attachmentKey } from '@yaks/platform/attachment-key'
+import { attachmentKey } from '@yaks/platform/space-file'
 import { appConnections } from './connection-tools.ts'
 import { lastTexted } from '@yaks/platform/operator-arrival'
 

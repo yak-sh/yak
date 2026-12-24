@@ -7,14 +7,14 @@ import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { type Listed, listLabel, listPrice } from '@yaks/model'
 import { CallError } from '@yaks/tools/errors'
+import { choosing } from '@yaks/platform/operator-model'
 import {
   BASE,
   type Choice,
-  choosing,
   listingOf,
   namedBy,
   type Rows,
-} from '@yaks/platform/operator-model'
+} from '@yaks/platform/app-models'
 
 /** What the directory says every Operator runs on: the model, its provider,
  * and what its row says of it. */

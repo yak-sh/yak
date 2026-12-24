@@ -7,13 +7,13 @@ import { bindSave } from '@yaks/ux/save'
 import { bindSettings } from './operator-settings-browser.ts'
 import { SAVE_THROUGH, type SavingForm } from './page-parts.ts'
 import {
-  ALERTING,
   alertingEid,
   alertingRow,
   operatorSettings,
   settingsEid,
   settingsRow,
 } from './operator-settings.ts'
+import { ALERTING } from './names.ts'
 import { graph } from './page-graph_fixture_test.ts'
 import {
   ADA,

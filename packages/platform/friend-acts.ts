@@ -29,7 +29,7 @@ import type { Space } from './directory-types.ts'
 import { vouched, type Who } from './caller.ts'
 import { EID, refuse, text } from '@yaks/tools/arguments'
 import { commandRef, refusalWords } from '@yaks/tools/errors'
-import type { Update } from './operator-updates.ts'
+import type { Update } from './update-rows.ts'
 import {
   accepted,
   called,

@@ -48,7 +48,7 @@ import {
   SLOT,
   stepId,
 } from './blockers-view.ts'
-import { SIDECAR } from './sidecar-view.ts'
+import { SIDECAR } from './names.ts'
 
 /** The part of a window the pane keeps its address in. */
 export type Addressed = Pick<Window, 'location' | 'history'>

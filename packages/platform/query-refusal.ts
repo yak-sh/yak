@@ -1,4 +1,5 @@
 // Platform-specific advice for refused queries from app pages and agents.
+import type { VocabDoc } from '@yaks/vocab'
 import {
   type Clause,
   map,
@@ -283,6 +284,8 @@ export let queryRefusal = async (
   line: string,
   at?: string,
   page = false,
+  /** the words of a space's Operator store, for a host that has one */
+  operatorWords?: VocabDoc,
 ): Promise<Advice | undefined> => {
   if (!(error instanceof Error)) return
   let message = error.message
@@ -515,8 +518,7 @@ export let queryRefusal = async (
   }
   if (
     operator == 'session' || !page && operator &&
-      (await import('./operator-vocab.ts')).operatorDoc.$defs
-        ?.[operator]?.component
+      operatorWords?.$defs?.[operator]?.component
   ) {
     let here = space ?? '<space>'
     let hint = `.${operator} is a component in the space's Operator store. ` +

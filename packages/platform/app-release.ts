@@ -57,7 +57,7 @@ import {
   unwritten,
 } from './manifest-words.ts'
 import { type Join } from './manifest.ts'
-import { type Happened } from './operator-event.ts'
+import { type Happened } from './directory-types.ts'
 import { linkFor, seeding as seedsMoved } from './preview.ts'
 import {
   assetsIn,

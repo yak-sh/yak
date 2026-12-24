@@ -46,6 +46,8 @@ import type { Ask } from './operator-attachments.ts'
 import { rootAt } from './operator-root.ts'
 import { replyPreview } from './operator-replies.ts'
 import { ASKED, askedOf } from './operator-arrival.ts'
+import { type UpdateCounts } from './update-rows.ts'
+import { type Telling } from './directory-types.ts'
 
 type Store = Pick<OperatorStore, 'g' | 'vocab' | 'marks'>
 let comp = (b: Bundle | undefined, name: string) =>
@@ -53,26 +55,6 @@ let comp = (b: Bundle | undefined, name: string) =>
 
 /** The lanes a person's Updates show: what needs them, then what happened. */
 export let LANES = ['Needs you', 'Updates']
-
-/** Something to tell a space's people, shown alone in their Updates and
- * read later, out of any conversation. `to` is a person, or the space for
- * everyone in it; `subject` names the app and what happened; `words` say it
- * plainly to them; `via` is the conversation it came from and `from` the
- * entry there it was written from; `by` is whoever
- * did what it tells, who is not told it; `id` names the event, so telling it
- * twice tells it once. */
-export type Telling = {
-  to: string
-  words: string
-  subject?: string
-  about?: string
-  by?: string
-  via?: string
-  from?: string
-  /** the words it answers, when it is a reply (@yaks/notify `reply`) */
-  replies?: string
-  id?: string
-}
 
 /** A notification's row. A broadcast to its space stays in Updates. */
 export let notification = (
@@ -863,8 +845,6 @@ let acknowledge = async (store: Store, person: string, seen: string[]) => {
     )
   }
 }
-
-export type UpdateCounts = { waiting: number; needs: number }
 
 /** The Operator page's badge counts. Only unread notices need their chat
  * resolved when a person opens one, so the chat can mark those notices read. */

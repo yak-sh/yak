@@ -6,13 +6,7 @@ import { effectInvocation } from '@yaks/effects'
 import { ModelError } from '@yaks/model'
 import { line, sub } from '@yaks/query'
 import { nextMonth } from './meter.ts'
-
-/** A refusal from the space's reservation, before any provider was paid. */
-export class BudgetError extends ModelError {
-  constructor(message: string) {
-    super('limit', message)
-  }
-}
+import { BudgetError } from './meter.ts'
 
 export let waitForFunds = (error: BudgetError, now = new Date()) => {
   return new ModelError(error.code, error.message, {

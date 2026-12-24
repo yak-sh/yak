@@ -1,7 +1,9 @@
 // The names a platform and its clients both speak: its own host, the shape of
 // a space's or an app's slug, the store its directory lives in, and the paths
 // a client posts to that are not an app's.
+import type { Comp } from '@yaks/graph'
 import { CLOSE, score } from '@yaks/names'
+import { pick } from '@yaks/persona/name'
 import { refusalWords } from '@yaks/tools/errors'
 
 /** The platform's own host. A deployment may stand at another (workers/yak
@@ -293,3 +295,41 @@ export let ROOT: Set<string> = new Set([
   '503',
   '504',
 ])
+
+let DRAFTED = '.appDrafted.app='
+
+/** The line of where the app `eid`'s drafts stand. */
+export let appDrafted = (eid: string): string => DRAFTED + eid
+
+/** The app an `appDrafted` line asks about, or undefined for another line. */
+export let draftedApp = (line: string): string | undefined =>
+  line.startsWith(DRAFTED) ? line.slice(DRAFTED.length) : undefined
+
+/** The person's alerts. */
+export let ALERTING = '.alerting'
+
+/** The number the person agreed to texts at; none, and they did not. */
+export let TEXTING = '.texting'
+
+/** Whether the directory answers `line` as a read of the person. */
+export let reachedLine = (line: string): boolean =>
+  line == ALERTING || line == TEXTING
+
+/** The side-car's element. */
+export let SIDECAR = 'sidecar'
+
+/** The attribute on each view's element, holding its `TalkView`. */
+export let VIEW = 'data-talk-view'
+
+/** The event a view's element hears as it is shown or hidden. */
+export let VIEWED = 'yak-viewed'
+
+/** What a space's Operator is called: its `operator{name}`, or the name the
+ * store mover gives a space it has not reached yet. */
+export let calledOf = (
+  row: { entity: { eid: string }; operator?: unknown },
+): string =>
+  String((row.operator as Comp | undefined)?.name || pick(row.entity.eid))
+
+/** The platform's words a call may hear and say, whoever is on it. */
+export let PLATFORM_WORDS = [PLATFORM, 'yaks app', 'Operator']

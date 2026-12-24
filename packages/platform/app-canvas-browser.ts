@@ -22,7 +22,7 @@ import type { Client } from '@yaks/client'
 import { mint } from '@yaks/graph'
 import { afterPaint, leaving, morph, PAGE } from '@yaks/ui/navigate'
 import { sidecar } from '@yaks/ux/sidecar'
-import { SIDECAR } from './sidecar-view.ts'
+import { SIDECAR } from './names.ts'
 import { pageGraph } from './page-graph.ts'
 import { appsOf, sideApps, sideWords } from './side-rows.ts'
 import {

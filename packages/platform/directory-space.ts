@@ -1,5 +1,5 @@
 // Read a directory space, including the rows it shares with an app.
-import { calledOf } from './operator-name.ts'
+import { calledOf } from './names.ts'
 import { caught } from '@yaks/workerd/defects'
 import type { Tunnel } from '@yaks/tunnel/hosted'
 import type {

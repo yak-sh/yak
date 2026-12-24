@@ -63,3 +63,5 @@ export let offerRows: (
  * the directory's offers, in their page's order. */
 export let spaceUpdates = (rows: Bundle[], space: string): Update[] =>
   updatesIn<Update>(rows, space, 'updateOffer')
+
+export type UpdateCounts = { waiting: number; needs: number }
