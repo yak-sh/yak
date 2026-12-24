@@ -3,10 +3,11 @@ import { type Calling, operatorCalling } from '@yaks/operator/operator-calling'
 import type { HistoryAsked } from '@yaks/operator/operator-history'
 import { type Clock, system as runtimeClock } from '@yaks/fp'
 import type { Graph, Storage } from '@yaks/graph'
-import { ram } from '@yaks/ram'
-import { statusComputed } from '@yaks/session/status'
-import { attemptComputed } from '../../packages/session/attempt.ts'
-import { executionComputed } from '@yaks/tools'
+import { storage as sqlite } from '@yaks/sqlite'
+import { open } from '@yaks/sqlite/db'
+import type { Driver, Extension } from '@yaks/sql'
+import { indexed, schema as ftsSchema, search } from '@yaks/fts'
+import { sessionDerived } from '@yaks/session/status'
 import { memoryPlan, NUMBERS, operatorVocab } from './operator-store.ts'
 import {
   type Bound,
@@ -211,25 +212,40 @@ let clock: Clock = {
 
 let plan = await memoryPlan()
 
+let derived = sessionDerived(operatorVocab)
+let text = indexed(operatorVocab)
+
+// The file a store keeps, in memory: ordered, searched and numbered as the
+// live one is.
+let rowsIn = (sql: Driver, extend: Extension[]): Storage => {
+  let rows = sqlite(sql, operatorVocab, {
+    number: NUMBERS,
+    derived,
+    extend,
+    over: (layout) => ftsSchema(text, derived, layout),
+  })
+  rows.install()
+  return rows
+}
+
 /** Session decisions use the same graph composition over rows in memory,
  * lent `senders`, and `chatters` for the chat platforms it posts on. */
 export let operatorMemory = (
-  storage: Storage = ram(operatorVocab, {
-    number: NUMBERS,
-    computed: { ...statusComputed, ...attemptComputed, ...executionComputed },
-  }),
+  storage?: Storage,
   options: Bound['effects'] = {},
   senders: Bound['senders'] = {},
   chatters: Bound['chatters'] = {},
-) => ({
-  ...operatorGraph(plan, {
-    storage: () => storage,
+) => {
+  let sql = storage ? undefined : open(':memory:')
+  let made = operatorGraph(plan, {
+    storage: (extend) => storage ??= rowsIn(sql!, extend),
+    extend: sql ? [search(text, sql)] : [],
     senders,
     chatters,
     effects: { clock, ...options },
-  }),
-  storage,
-})
+  })
+  return { ...made, storage: storage! }
+}
 
 /** Someone else's letter, kept in an Operator's store, and the arguments of
  * the graph_query that reads it: a turn that has read it is steered, so its

@@ -1,5 +1,6 @@
 import type { Bundle, Comp } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
+import { stateOf } from '@yaks/task'
 
 export let breakTask = (app: string): string =>
   derivedEid('operator-task|error|' + app)
@@ -55,15 +56,7 @@ export let taskItem = (row: Bundle, person: string): TaskItem | undefined => {
     eid,
     title: title || (agent ? `Unnamed work by ${agent}` : 'Task'),
     kind: 'task',
-    state: row.blocked && (status == 'open' || status == 'wip')
-      ? 'Blocked'
-      : status == 'wip'
-      ? 'In progress'
-      : status == 'done'
-      ? 'Done'
-      : status == 'cancelled'
-      ? 'Cancelled'
-      : 'Open',
+    state: stateOf(taskWord(status), !!row.blocked),
     domains: [
       filed?.domain,
       taskPart(row, 'session_change')?.target,

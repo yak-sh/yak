@@ -151,6 +151,14 @@ await write('task_update', {
 let closed = await pass()
 await write('task_update', { task: two.entity.eid, status: 'open' })
 let reopened = await pass()
+let aside = (snoozed: { until: string } | null) =>
+  inbox.g.apply([{ entity: { eid: two.entity.eid }, snoozed }], {
+    trusted: true,
+  })
+await aside({ until: '2100-01-01T00:00:00.000Z' })
+let snoozed = await pass()
+await aside(null)
+let resurfaced = await pass()
 
 test('ordinary task writes wake once per burst, apart from the page’s own chat', () => {
   equal(direct, [])
@@ -169,6 +177,12 @@ test('finishing a prerequisite and reopening a task release work, closing alone 
   ok(JSON.stringify(released).includes(after.entity.eid))
   equal(closed, released)
   equal(reopened.length, 3)
+})
+
+test('a snoozed task is left alone, and handed over again once it is back', () => {
+  equal(snoozed, reopened)
+  equal(resurfaced.length, reopened.length + 1)
+  ok(resurfaced.at(-1)!.includes(two.entity.eid))
 })
 
 // A store that has yet to name its summaries shows a member no shared task.

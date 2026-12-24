@@ -55,3 +55,28 @@ export let statusComps = (v: Vocab): string[] => [
  * its absence. */
 export let settled = (status?: string | null): boolean =>
   status == 'done' || status == 'cancelled'
+
+let STATES: Record<string, string> = {
+  open: 'Open',
+  wip: 'In progress',
+  snoozed: 'Snoozed',
+  done: 'Done',
+  cancelled: 'Cancelled',
+}
+
+/** Where a task stands, as a person reads it: its status, or Blocked while
+ * something outside the graph stops unfinished work.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { stateOf } from '@yaks/task'
+ *
+ * equal(stateOf('wip'), 'In progress')
+ * equal(stateOf('open', true), 'Blocked')
+ * equal(stateOf('done', true), 'Done')
+ * ```
+ */
+export let stateOf = (status?: string | null, blocked = false): string =>
+  blocked && (status == 'open' || status == 'wip')
+    ? 'Blocked'
+    : STATES[status ?? 'open'] ?? 'Open'
