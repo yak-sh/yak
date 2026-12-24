@@ -75,26 +75,23 @@ export let owing = async (
 let DAY = 86_400_000
 
 /** Delete what erased owners named and nothing names now, answering the keys
- * deleted. `unnamed` is what a whole sweep found no referrer for. Content is
- * shared, so a key something else still names is left to that owner. The first
- * sweep to find the owner gone starts a day's wait, past the age below which a
- * sweep does not list a key; an owner still standing owes nothing yet. */
+ * deleted. `unnamed` is what a whole sweep found no referrer for, and `held`
+ * answers which keys something outside the directory still needs (a Git
+ * history): those stay owed, for a sweep after it goes. The first sweep to find
+ * the owner gone starts a day's wait, past the age below which a sweep does not
+ * list a key; an owner still standing owes nothing yet. */
 export let deleted = async (
   graph: Ledger,
   blobs: Pick<Objects, 'delete'>,
   unnamed: string[],
-  now: number = Date.now(),
+  now: number,
+  held: (keys: string[]) => Promise<Set<string>>,
 ): Promise<string[]> => {
   let loose = new Set(unnamed)
-  let gone: string[] = []
-  for (let { entity } of await pending(graph)) {
-    // Read again: a new referrer takes its key off the row as it is written.
-    let [row] = await graph.read(
-      line`.entity.eid=${entity.eid}&.file_retirement`,
-    ) as Retirement[]
-    let { owner, keys, at } = row?.file_retirement ?? { keys: [] }
-    let content = keys.filter((key) => key.startsWith(SHA))
-    if (!owner || !content.length) continue
+  let due: Retirement[] = []
+  for (let row of await pending(graph)) {
+    let { owner, keys, at } = row.file_retirement
+    if (!owner || !keys.some((key) => key.startsWith(SHA))) continue
     let eid = typeof owner == 'string' ? owner : (owner as { eid: string }).eid
     let standing = await graph.read(
       line`.entity.eid=${eid}&(.app|.space|.visit)`,
@@ -102,16 +99,32 @@ export let deleted = async (
     if (standing.length) continue
     if (!at) {
       await graph.apply([{
-        entity,
+        entity: row.entity,
         file_retirement: { at: new Date(now).toISOString() },
       }], { trusted: true })
-      continue
-    }
-    if (now - Date.parse(at) < DAY) continue
-    let due = content.filter((key) => loose.has(key))
-    await blobs.delete(due)
-    await graph.apply([{ entity, $delete: true }], { trusted: true })
-    gone.push(...due)
+    } else if (now - Date.parse(at) >= DAY) due.push(row)
+  }
+  let asked = new Set(
+    due.flatMap((r) => r.file_retirement.keys).filter((key) => loose.has(key)),
+  )
+  if (!due.length) return []
+  let needed = asked.size ? await held([...asked]) : new Set<string>()
+  let gone: string[] = []
+  for (let { entity } of due) {
+    // Read again: a new referrer takes its key off the row as it is written.
+    let [row] = await graph.read(
+      line`.entity.eid=${entity.eid}&.file_retirement`,
+    ) as Retirement[]
+    if (!row) continue
+    let { keys } = row.file_retirement
+    let going = keys.filter((key) => asked.has(key) && !needed.has(key))
+    let kept = keys.filter((key) => needed.has(key))
+    await blobs.delete(going)
+    await graph.apply([{
+      entity,
+      ...kept.length ? { file_retirement: { keys: kept } } : { $delete: true },
+    }], { trusted: true })
+    gone.push(...going)
   }
   return gone
 }

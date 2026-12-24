@@ -1,4 +1,4 @@
-import { equal, test } from '@yaks/testing'
+import { equal, test, throws } from '@yaks/testing'
 import { graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { loadVocab, pick } from '@yaks/vocab'
@@ -302,6 +302,26 @@ test('the app sweep retires a staged stream its process left a day ago', async (
   equal(candidates, [`${STAGING}left`])
 })
 
+let none = () => Promise.resolve(new Set<string>())
+
+test('content a Git history still reaches stays until that history goes', async () => {
+  let g = ledger(), blobs = bucketObjects(memoryBucket().bucket)
+  let [cloned, alone] = ['e', 'f'].map((c) => 'sha/' + c.repeat(64))
+  for (let key of [cloned, alone]) await blobs.put(key, bytes)
+  await owing(g, [cloned, alone], crypto.randomUUID())
+  let day = 86_400_000, loose = [cloned, alone]
+  let history = () => Promise.resolve(new Set([cloned]))
+  await deleted(g, blobs, loose, now, history)
+  await throws(() =>
+    deleted(g, blobs, loose, now + day, () => Promise.reject(new Error('down')))
+  )
+  equal(await blobs.has(alone), true)
+  equal(await deleted(g, blobs, loose, now + day, history), [alone])
+  equal(await blobs.has(cloned), true)
+  equal(await deleted(g, blobs, loose, now + 2 * day, none), [cloned])
+  equal(await g.read('.file_retirement'), [])
+})
+
 test('content an erased app named goes once nothing else names it', async () => {
   let g = ledger(), blobs = bucketObjects(memoryBucket().bucket)
   let [only, shared, swept] = ['b', 'c', 'd'].map((c) => 'sha/' + c.repeat(64))
@@ -316,11 +336,11 @@ test('content an erased app named goes once nothing else names it', async () => 
   let day = 86_400_000
   // `shared` is still named by another app, so a sweep never lists it.
   let loose = [only, swept]
-  equal(await deleted(g, blobs, loose, now + 400 * day), [])
+  equal(await deleted(g, blobs, loose, now + 400 * day, none), [])
   await g.apply([{ entity: { eid: app }, $delete: true }], { trusted: true })
-  equal(await deleted(g, blobs, loose, now), [])
-  equal(await deleted(g, blobs, loose, now + day - 1), [])
-  equal(await deleted(g, blobs, loose, now + day), [only])
+  equal(await deleted(g, blobs, loose, now, none), [])
+  equal(await deleted(g, blobs, loose, now + day - 1, none), [])
+  equal(await deleted(g, blobs, loose, now + day, none), [only])
   equal(await Promise.all([only, shared, swept].map((k) => blobs.has(k))), [
     false,
     true,

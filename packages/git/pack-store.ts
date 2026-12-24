@@ -85,6 +85,9 @@ export type StoredPacks = {
   refresh: (tip: string) => Promise<void>
   /** Drop the stored pack, and rebuild it for `tip` while the ref is there. */
   repack: (tip: string | null) => Promise<void>
+  /** Which of these objects the ref's history reaches, from the stored index.
+   * Throws where no index describes the ref's tip, never answering less. */
+  holds: (oids: string[]) => Promise<Set<string>>
   objects: (failed?: (error: unknown) => void) => Objects
 }
 
@@ -230,6 +233,23 @@ export let storedPacks = (
       alone(async () => {
         await bucket.delete([headKey, key, ...await bucket.list(archive)])
         if (tip && await current() == tip) await make(tip, null, null)
+      }),
+    holds: (oids) =>
+      anew(async () => {
+        let tip = await current()
+        if (!tip || !oids.length) return new Set<string>()
+        await refresh(tip)
+        let old = await saved()
+        if (old?.tip == tip) {
+          return await packIndex(bucket, archive + old.generation + '/')
+            .membership(old.index)(oids)
+        }
+        let prior = old ? null : await legacy()
+        if (prior?.tip != tip) {
+          throw new Error(`git: no stored index describes ${tip}`)
+        }
+        let links = await prior.catalog()
+        return new Set(oids.filter((oid) => links.has(oid)))
       }),
     objects: (failed): Objects => ({
       ...from,

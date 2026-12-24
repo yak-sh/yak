@@ -292,6 +292,34 @@ export let spacePacks = (
     () => refAt(dir, space.eid),
   )
 
+/** Which of these files' bytes, by SHA-256, the history of any of `spaces`
+ * still reaches: what a clone of one would ask for, whether or not an app
+ * names it now. */
+export let heldInGit = async (
+  env: Stored,
+  dir: Held,
+  spaces: { eid: Eid; store: string }[],
+  shas: string[],
+): Promise<Set<string>> => {
+  let git = graphOf(env.STORE)
+  let of = new Map<string, string>()
+  for (let at = 0; at < shas.length; at += 100) {
+    let rows = await git.read(
+      line`.gitobj.type=blob&.blob.sha=${shas.slice(at, at + 100)}`,
+    )
+    for (let row of rows) {
+      of.set(row.entity.eid, str((row.blob as Record<string, unknown>)?.sha))
+    }
+  }
+  let out = new Set<string>()
+  await lanes(4)(spaces, async (space) => {
+    for (let oid of await spacePacks(env, dir, space).holds([...of.keys()])) {
+      out.add(of.get(oid)!)
+    }
+  })
+  return out
+}
+
 export let refreshSpacePack = (
   env: Stored,
   dir: Held,

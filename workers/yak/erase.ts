@@ -108,7 +108,8 @@ import { refuse } from '@yaks/tools/arguments'
 import { returnNumber, returnWork } from './number-release.ts'
 import { caught } from '@yaks/workerd/defects'
 import { delivered, type Rows } from './trash.ts'
-import { eraseAppGit } from '@yaks/platform/git-objects'
+import { eraseAppGit, heldInGit } from '@yaks/platform/git-objects'
+import { SHA } from '@yaks/blob/pin'
 import {
   and,
   eq,
@@ -978,7 +979,22 @@ export let collected = async (
     async (keys) => {
       let blobs = r2RawObjects(env.BLOBS)
       let went = new Set(
-        await deleted(filesOf(env), blobs, keys, now.getTime()),
+        await deleted(
+          filesOf(env),
+          blobs,
+          keys,
+          now.getTime(),
+          async (keys) => {
+            let shas = keys.map((key) => key.slice(SHA.length))
+            let needed = await heldInGit(
+              lentStore(env),
+              held(meta(env), true),
+              await dir.all(),
+              shas,
+            )
+            return new Set([...needed].map((sha) => SHA + sha))
+          },
+        ),
       )
       await retiring(
         filesOf(env),

@@ -48,6 +48,7 @@ import {
 import {
   BODY,
   held,
+  heldInGit,
   importReleases,
   MAIN,
   pruneGit,
@@ -599,6 +600,32 @@ test('a fresh space clone after app erasure contains only the surviving apps’ 
     (await Promise.all(kept.map((body) => oid('blob', utf8.encode(body)))))
       .sort(),
   )
+})
+
+test("a space's stored index says which files its history still reaches", async () => {
+  await using p = platform(SECRET)
+  let { env } = p
+  let { dir, space, app } = await standing(env, 'public')
+  await deploy(p, app, 1, { 'index.html': 'First words' }, true)
+  await deploy(p, app, 2, { 'index.html': 'Second words' }, true)
+  let shas = await Promise.all(
+    ['First words', 'Second words', 'Never kept'].map((t) =>
+      digest(utf8.encode(t))
+    ),
+  )
+  let reached = async () =>
+    [
+      ...await heldInGit(
+        lentStore(env),
+        held(meta(env), true),
+        await dir.all(),
+        shas,
+      ),
+    ].sort()
+  assertEquals(await reached(), shas.slice(0, 2).sort())
+  await trash(env, dir, space, app, WHO)
+  await erased(env, dir, space, (await dir.binned(space, app.eid))!, WHO)
+  assertEquals(await reached(), [])
 })
 
 test('a history still holding an app erased before erasure rewrote it is pruned once', async () => {
