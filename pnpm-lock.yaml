@@ -6293,6 +6293,49 @@ importers:
         specifier: 0.2.43
         version: link:../testing
 
+  packages/steward:
+    dependencies:
+      '@yaks/graph':
+        specifier: 0.2.43
+        version: link:../graph
+      '@yaks/session':
+        specifier: 0.2.43
+        version: link:../session
+      '@yaks/tools':
+        specifier: 0.2.43
+        version: link:../tools
+      '@yaks/vocab':
+        specifier: 0.2.43
+        version: link:../vocab
+    devDependencies:
+      '@yaks/doc':
+        specifier: 0.2.43
+        version: link:../doc
+      '@yaks/edge':
+        specifier: 0.2.43
+        version: link:../edge
+      '@yaks/kernel':
+        specifier: 0.2.43
+        version: link:../kernel
+      '@yaks/notify':
+        specifier: 0.2.43
+        version: link:../notify
+      '@yaks/project':
+        specifier: 0.2.43
+        version: link:../project
+      '@yaks/provenance':
+        specifier: 0.2.43
+        version: link:../provenance
+      '@yaks/ram':
+        specifier: 0.2.43
+        version: link:../ram
+      '@yaks/task':
+        specifier: 0.2.43
+        version: link:../task
+      '@yaks/testing':
+        specifier: 0.2.43
+        version: link:../testing
+
   packages/store:
     dependencies:
       '@yaks/graph':

@@ -1,0 +1,93 @@
+{
+  "$id": "urn:uuid:a19479ea-4847-4611-8348-8442ed629b6f",
+  "title": "steward",
+  "$defs": {
+    "admin_request": {
+      "$id": "urn:uuid:a5ce1bf0-8d4b-4013-ba40-b0b8cc480672",
+      "component": true,
+      "type": "object",
+      "wire": false,
+      "description": "an administrative act asked of the steward, on the task that tracks it: a configured act and arguments that passed its schema. Only admin_request_new writes it",
+      "properties": {
+        "act": {
+          "$id": "urn:uuid:8674fddb-b18f-40b2-acb7-5669846925ba",
+          "type": "string",
+          "description": "the configured act's name, such as guest_reboot"
+        },
+        "args": {
+          "$id": "urn:uuid:ec200fc3-f4f8-4d27-97ea-ad28c27d4199",
+          "type": "object",
+          "additionalProperties": true,
+          "description": "the act's arguments, as its schema admitted them"
+        }
+      }
+    },
+    "admin_act_list": {
+      "tool": true,
+      "noun": "admin-act",
+      "verb": "list",
+      "title": "List admin acts",
+      "description": "The administrative acts the steward can be asked for, each with the JSON Schema its arguments must pass. Ask for one with admin_request_new.",
+      "input": {},
+      "readOnly": true
+    },
+    "admin_request_new": {
+      "tool": true,
+      "noun": "admin-request",
+      "verb": "new",
+      "title": "Ask for an admin act",
+      "description": "Ask the steward for an administrative act on a host, such as a guest reboot or a service restart. admin_act_list names the acts and their arguments. A request outside an act's schema is refused with the reason and files nothing; one inside it files a task for the steward, whose answer arrives on that task.",
+      "input": {
+        "act": {
+          "type": "string",
+          "description": "The act's name."
+        },
+        "args": {
+          "type": "object",
+          "additionalProperties": true,
+          "default": {},
+          "description": "The act's arguments."
+        }
+      },
+      "required": ["act"],
+      "destructive": false,
+      "positional": ["act"]
+    },
+    "admin_request_list": {
+      "tool": true,
+      "noun": "admin-request",
+      "verb": "list",
+      "title": "List open admin requests",
+      "description": "The admin requests not yet done or declined: each one's id, act, arguments, asker, asking session and answer, and whether the act's schema still admits it. It shows no task title, body or comment, which any writer can change.",
+      "input": {},
+      "readOnly": true
+    },
+    "admin_request_answer": {
+      "tool": true,
+      "noun": "admin-request",
+      "verb": "answer",
+      "title": "Answer an admin request",
+      "description": "The steward's yes or no to an admin request, with the reason, which the asker hears. The arguments are checked again before an approval. Declining cancels the task; an approved one stays open until the act is done and the task completed.",
+      "input": {
+        "request": {
+          "type": "string",
+          "ref": "admin_request",
+          "description": "The request's id."
+        },
+        "verdict": {
+          "type": "string",
+          "enum": ["approved", "declined"],
+          "description": "Yes or no."
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Why, in a sentence."
+        }
+      },
+      "required": ["request", "verdict", "reason"],
+      "destructive": false,
+      "positional": ["request", "verdict", "reason"]
+    }
+  }
+}

@@ -487,6 +487,9 @@ grouped approximately by function, **not** by dependency order.
   gates. Tracker regressions can start another fixer on completed work.
 - **[@yaks/monitor](./monitor)** — records infrastructure samples and files
   repair tasks that reach the configured operator.
+- **[@yaks/steward](./steward)** — takes requests for administrative acts, each
+  a configured act with arguments checked against its JSON Schema, and records
+  the steward's answer.
 - **[@yaks/context](./context)** — Build instruction entries with source ids and
   snapshot hashes so a transcript can record what a model was given.
   `promptEntry()` itself performs no writes; `outputView()` stores projection
