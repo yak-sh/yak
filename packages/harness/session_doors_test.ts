@@ -1,15 +1,22 @@
 import { equal, ok, test } from '@yaks/testing'
-import { transcript } from '@yaks/session'
+import { sessionDoc, transcript } from '@yaks/session'
+import { runs as sessionRuns } from '@yaks/session/tools'
 import { loadTools } from '@yaks/graph/tools'
 import { connect, result } from '../mcp/testing.ts'
-import type { Bundle } from '@yaks/graph'
+import type { Bundle, Graph } from '@yaks/graph'
 import { harness } from './testing.ts'
 import { docs } from './vocab.ts'
 import { runs } from './runs.ts'
 
+// The harness's tools beside @yaks/session's, as a host composes them.
+let tools = (g: Graph) => [
+  ...loadTools(docs, runs()),
+  ...loadTools(sessionDoc, sessionRuns({ vocab: g.vocab })),
+]
+
 test('MCP starts a native session and sends input without waiting for a runner', async () => {
   let host = await harness()
-  let client = await connect({ graph: host.g, tools: loadTools(docs, runs()) })
+  let client = await connect({ graph: host.g, tools: tools(host.g) })
   try {
     let listed = (await client.listTools()).tools.map((t: { name: string }) =>
       t.name
@@ -50,7 +57,7 @@ test('MCP starts a native session and sends input without waiting for a runner',
 
 test('a message to a session marked over clears the mark, so it runs', async () => {
   let host = await harness()
-  let client = await connect({ graph: host.g, tools: loadTools(docs, runs()) })
+  let client = await connect({ graph: host.g, tools: tools(host.g) })
   let status = async (eid: string) => {
     let [row] = await host.g.get([eid])
     return row.session as { ended?: boolean; status: string }

@@ -5,7 +5,7 @@
 // which is the answer.
 //
 // - `/yak:continue [provider/]model [words]` hands this conversation to that
-//   model in place (@yaks/harness `session_send`), which takes it over here
+//   model in place (./send.ts `session_send`), which takes it over here
 //   and goes on from the words, or from "Continue.".
 // - `/yak:continue S-12` writes another session into this Claude Code
 //   account (`session_open`, ./resume.ts), for `/resume` to continue here.

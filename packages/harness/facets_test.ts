@@ -24,10 +24,11 @@ import { inputSchemaOf } from '@yaks/mcp/tools'
 import { connect } from '../mcp/testing.ts'
 import { answers, textOf, transcript } from '@yaks/session'
 import { changes } from '@yaks/session/wait'
-import { selectedUsing } from './model_selection.ts'
+import { selectedUsing } from '@yaks/session/using'
 import { local } from './local.ts'
 import { runs } from './runs.ts'
-import { HARNESS } from './default.ts'
+import { send as sendWords } from '@yaks/session/send'
+import { HARNESS } from '@yaks/session/default'
 import { docs } from './vocab.ts'
 import { at, harness, working } from './testing.ts'
 import { counting } from '../session/testing.ts'
@@ -285,7 +286,7 @@ test('a send to a session running outside the graph knocks and returns at once',
         process: { pid: 1, command: 'claude' },
       },
     ], { trusted: true })
-    let [knock] = await runs().session_send!({
+    let [knock] = await sendWords({
       entity: { eid: mint() },
       call: { args: { session: s, text: 'cache the scripts too' } },
     }, h.g)
@@ -318,7 +319,7 @@ test('words sent to a run about the task it holds are kept on the task', async (
       },
       { entity: { eid: task }, task: {}, claim: { session: s } },
     ], { trusted: true })
-    let [knock] = await runs().session_send!({
+    let [knock] = await sendWords({
       entity: { eid: mint() },
       call: { args: { session: s, text: 'keep the gradient' } },
       $actor: { by: jeff, via: mint() },
@@ -367,7 +368,7 @@ let finished = async () => {
     },
   ], { trusted: true })
   let send = async (args: Record<string, unknown>) => {
-    await runs().session_send!({
+    await sendWords({
       entity: { eid: mint() },
       call: { args: { session: s, text: 'go on', wait: false, ...args } },
     }, h.g)
@@ -435,7 +436,7 @@ test('a follow-up to a long transcript reads its newest lines, not all of them',
 test('a follow-up to a finished spawned session answers once its run has started', async () => {
   let { h, s } = await finished()
   try {
-    let sent = runs().session_send!({
+    let sent = sendWords({
       entity: { eid: mint() },
       call: { args: { session: s, text: 'go on' } },
     }, h.g)
@@ -676,7 +677,7 @@ test('words sent to a failed transcript tell the sender it failed, and why', asy
         content: { body: 'Claude Code provider refused it' },
       },
     ], { trusted: true })
-    let [said] = await runs().session_send!({
+    let [said] = await sendWords({
       entity: { eid: mint() },
       call: { args: { session: s, text: 'are you there?', wait: false } },
     }, h.g)

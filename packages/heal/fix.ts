@@ -5,7 +5,7 @@
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { addressed } from '@yaks/graph/call'
 import { token } from '@yaks/graph/sha256'
-import { defaultUsing } from '@yaks/harness/default'
+import { defaultUsing } from '@yaks/session/default'
 import { human } from '@yaks/id'
 import {
   absent,
@@ -24,7 +24,7 @@ import { cheaply } from '@yaks/session/low-risk'
 import { findings } from './findings.ts'
 
 /** What config can set. A fixer asks the native harness's default model
- * (@yaks/harness/default), like every session that names none. */
+ * (@yaks/session/default), like every session that names none. */
 export type Options = {
   /** The clock used for periodic retries and plan resets (default `Date.now`). */
   now?: () => number

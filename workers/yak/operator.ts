@@ -110,6 +110,7 @@ import {
   administering,
   GENERIC,
   own as ownOf,
+  sending,
 } from '@yaks/operator/operator-own'
 import { bound as trackerAt } from '@yaks/tracker/remote'
 import { workNames } from '@yaks/operator/operator-work'
@@ -203,7 +204,7 @@ import { type Image, imagesIn } from '@yaks/tools/value'
 import { fromBase64 } from '@yaks/fp'
 import { HANDOFF } from '@yaks/operator/operator-handoff'
 import { handoffsTool } from './operator-handoff.ts'
-import { sessionSend } from './operator-send.ts'
+import { reaches, sendReach } from './operator-send.ts'
 import { spacesTool } from './operator-staff.ts'
 import {
   filesForCall,
@@ -2454,10 +2455,15 @@ export let operating = (
       ...member ? [...mine(), ...google] : [],
       // One tool speaks to any other session: a thread, a helper, or, from a
       // member's proven turn, another space's Operator (operator-send.ts).
-      sessionSend(env, store, space, ctx.person!, {
-        handoff: handing,
-        member,
-      }, give),
+      sending(store, { person: ctx.person!, member }, {
+        reach: sendReach(env, store, space, ctx.person!, {
+          handoff: handing,
+          member,
+        }, give),
+        by: space.eid,
+        also: reaches({ handoff: handing, member }),
+        spaces: handing,
+      }),
       ...member ? [stopFork(g, space.eid)] : [],
       ...handing
         ? [

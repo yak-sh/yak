@@ -77,10 +77,12 @@ export const ON = [
   'entry.session.spawned.parent.',
 ]
 /** What is another entity's owner's, by the property that names that entity:
- * a file by the message it came with, an answer by the request it answers. */
+ * a file by the message it came with, an answer by the request it answers, a
+ * comment by what it is on, so words kept on a person's task stay theirs. */
 export const HUNG: [string, string][] = [
   ['attachment', 'message'],
   ['operator_answer', 'request'],
+  ['comment', 'target'],
 ]
 // What says whom the session that made something works for.
 let WORKING = ['operator_session', 'works_for']
@@ -382,13 +384,15 @@ let found = (tx: Pick<Tx, 'read'>, qs: Built[]): Maybe<string[]> =>
       (rows) => [...out, ...rows.map((r) => r.entity.eid)],
     ))
 
-// The attachments of these messages, and the answers to these requests.
+// The attachments of these messages, the answers to these requests, and the
+// comments on these.
 let hung = (tx: Pick<Tx, 'read'>, eids: string[]): Maybe<string[]> =>
   found(
     tx,
     fifties(eids).flatMap((list) => [
       line`.attachment.message=${list}`,
       line`.operator_answer.request=${list}`,
+      line`.comment.target=${list}`,
     ]),
   )
 

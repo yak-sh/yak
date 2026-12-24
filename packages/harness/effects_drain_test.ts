@@ -6,7 +6,7 @@ import { equal, test } from '@yaks/testing'
 import { effects } from './effects.ts'
 import { seed } from './agent.ts'
 import { at } from './testing.ts'
-import { HARNESS } from './default.ts'
+import { HARNESS } from '@yaks/session/default'
 
 let observed = await (async () => {
   let config = at()

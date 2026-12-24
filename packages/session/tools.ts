@@ -72,6 +72,7 @@ import { marksOf } from './state.ts'
 import { entryStatus, newestOf } from './reach.ts'
 import { promptContext, promptHook } from './prompt.ts'
 import type { Options as Reading } from './service.ts'
+import type { Reach } from './send.ts'
 import { listen, QUIET } from './listen.ts'
 import { asksOn, asksSaid } from './asks.ts'
 import { planWait, waitsOnPlans } from './plan-wait.ts'
@@ -84,6 +85,9 @@ export type Options = Reading & {
   /** how long a transcript may be waiting on a turn or an answer before that
    * counts as a stall rather than work in progress (default 2 hours) */
   hours?: number
+  /** who `session_send` may reach, lent by a host whose graph several people
+   * share (./send.ts); any session of the graph where absent */
+  reach?: Reach
 }
 
 let HOURS = 2
@@ -109,6 +113,7 @@ let managing = () => import('./context-management.ts')
 let service = () => import('./service.ts')
 let personas = () => import('@yaks/persona')
 let help = () => import('./help.ts')
+let sending = () => import('./send.ts')
 
 let str = (v: unknown): string => v == null ? '' : String(v)
 
@@ -339,6 +344,12 @@ export let runs = (
       output: { source: call.entity.eid },
     }]
   },
+
+  session_send: async (call, graph): Promise<Bundle[]> =>
+    await (await sending()).send(call, graph, {
+      reach: options.reach,
+      stopping: host.stopping,
+    }),
 
   claim_take: async (call, graph): Promise<Bundle[]> => {
     let args = argsOf(call)

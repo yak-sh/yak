@@ -3,25 +3,20 @@
 // config lists it as a plugin (@yaks/cli `compose`), beside every other
 // package's.
 //
-// `session_new` and `session_send` write a line that asks a transcript for a
-// turn, and wait for the reply: the entry the transcript settles on. Neither
-// runs the transcript. A session whose run goes on outside the graph gives no
-// reply until that run ends, so a send to it knocks instead, and it hears the
-// knock at its next tool call (@yaks/session's bus); a send that starts such a
-// run again answers once it has started. The runner does, wherever the host's effects are
-// worked (./effects.ts): a box's `yak serve`, or another process explicitly
-// serving the effects role. Drawing the reply is the caller's: a line
-// on a command line, the harness itself under `--tui` (./view.ts).
+// `session_new` writes a line that asks a new transcript for a turn, and waits
+// for the reply: the entry the transcript settles on. It does not run the
+// transcript. The runner does, wherever the host's effects are worked
+// (./effects.ts): a box's `yak serve`, or another process explicitly serving
+// the effects role. Saying more to a session is @yaks/session's `session_send`.
+// Drawing the reply is the caller's: a line on a command line, the harness
+// itself under `--tui` (./view.ts).
 // `model_list` lists a configured provider's catalog, signed in as the
 // harness signs in to it, and `model_pin` pins the default to one routed
 // model or clears the pin. A tool answers, it does not write to a terminal.
 
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { argsOf, who } from '@yaks/graph/call'
-import { identityEid } from '@yaks/graph/identity'
 import { Refused } from '@yaks/graph/errors'
-import { edgeEid, linking } from '@yaks/edge'
-import { quoted } from '@yaks/memory'
 import { BEST, type Runs } from '@yaks/graph/tools'
 import type { Host } from '@yaks/host'
 
@@ -40,28 +35,18 @@ import {
   sub,
 } from '@yaks/query'
 import { bakeoff, told } from '@yaks/session/bakeoff'
-import {
-  ask,
-  askedOf,
-  handoffOf,
-  newestOf,
-  planWaitLine,
-  requested,
-  seqOf,
-  textOf,
-  usingOf,
-} from '@yaks/session'
+import { planWaitLine } from '@yaks/session'
 import { human } from '@yaks/id'
-import { changes } from '@yaks/session/wait'
-import { begin, seed, through } from './agent.ts'
+import { begin } from './agent.ts'
 import {
   defaultOffering,
   defaultUsing,
   pin,
   routing,
   usingFor,
-} from './default.ts'
-import { selectedUsing } from './model_selection.ts'
+} from '@yaks/session/default'
+import { usingNamed } from '@yaks/session/using'
+import { settled, WORKING } from '@yaks/session/reply'
 import { configured, lending } from './providers.ts'
 import { signins } from '@yaks/connections'
 import * as systemProcess from '@yaks/process/system'
@@ -80,164 +65,6 @@ let word = (args: Args, name: string): string | undefined => {
 
 let nameOf = (row: Bundle | undefined, comp: string) =>
   (row?.[comp] as Comp | undefined)?.name as string | undefined
-
-// The `using` a call asks for by provider and model name, its rows seeded. A
-// model named alone is asked wherever it is served, and only one nothing
-// serves yet goes to the default's provider (./default.ts); a
-// provider named alone takes the default model only where it is the
-// default's.
-export let usingNamed = async (
-  graph: Graph,
-  provider?: string,
-  model?: string,
-): Promise<Comp> => {
-  if (!provider && !model) return await defaultUsing(graph)
-  if (!provider) {
-    let eid = identityEid(MODEL, [model!])
-    let served = await graph.read(line`.serves .edge.to=${eid} .limit=1`)
-    if (served.length) return { model: eid }
-  }
-  let fallback = provider && model ? undefined : await defaultOffering(graph)
-  let [p, m] = fallback
-    ? await graph.get([String(fallback.provider), String(fallback.model)])
-    : []
-  provider ??= nameOf(p, PROVIDER)!
-  if (!model && provider == nameOf(p, PROVIDER)) model = nameOf(m, MODEL)
-  if (!model) throw new Refused(`Choose a model for ${provider}`)
-  if (!provider) throw new Refused(`Choose a provider for ${model}`)
-  await graph.apply(seed({ provider, model }), { trusted: true })
-  return {
-    provider: identityEid(PROVIDER, [provider]),
-    model: identityEid(MODEL, [model]),
-  }
-}
-
-// The `using` a follow-up asks with: the one in force, changed only by what
-// the send names. A provider named alone keeps the model in force, and a model
-// named alone keeps the provider in force while it serves that model, so a
-// session spawned on a command line goes on there.
-let following = async (
-  graph: Graph,
-  prior: Comp | undefined,
-  provider?: string,
-  model?: string,
-): Promise<Comp> => {
-  if (!prior) return await usingNamed(graph, provider, model)
-  let [p, m] = await graph.get([
-    String(prior.provider ?? ''),
-    String(prior.model ?? ''),
-  ])
-  let held = nameOf(p, PROVIDER)
-  if (!model && (!provider || provider == held && !prior.grade)) return prior
-  if (model && !provider && prior.provider) {
-    let edge = edgeEid(
-      String(prior.provider),
-      'serves',
-      identityEid(MODEL, [model]),
-    )
-    let [served] = await graph.get([edge], ['serves'])
-    if (served?.serves) provider = held
-  }
-  return await usingNamed(graph, provider, model ?? nameOf(m, MODEL))
-}
-
-// What a session is doing while it is still working: owing a turn, owing a
-// tool's answer, or waiting for a place to run.
-let WORKING = ['pending', 'running', 'queued']
-
-// A transcript's newest entry, read alone: a reply to a long transcript never
-// reads the rest of it.
-let newest = async (graph: Graph, s: Eid): Promise<Bundle[]> => {
-  let last = await newestOf(graph, s)
-  return last ? [last] : []
-}
-
-// Wait for the reply: once the session's own computed status (@yaks/session
-// status.ts, one statement over the store) says it is no longer working, where
-// it settled — the newest entry, which is the model's reply, or the error or
-// stop it ended on. A host winding down stops waiting and answers the newest
-// entry as it stands; the session goes on wherever it runs.
-let settled = async (
-  graph: Graph,
-  s: Eid,
-  stopping?: AbortSignal,
-): Promise<Bundle[]> => {
-  for await (let done of changes(graph, { signal: stopping })) {
-    let [self] = await graph.get([s], ['session'])
-    let status = (self?.session as Comp | undefined)?.status
-    if (!WORKING.includes(String(status)) || done) {
-      return await newest(graph, s)
-    }
-  }
-  throw new Error('wait ended without a final read')
-}
-
-// Wait for the run a send asked a command to start: once its process is
-// launched (@yaks/spawn stamps a pid and clears the last run's exit), the
-// session as it stands, for that run gives no reply until it ends; one that
-// failed to launch answers where it settled.
-let begun = async (
-  graph: Graph,
-  s: Eid,
-  request: Eid,
-  stopping?: AbortSignal,
-): Promise<Bundle[]> => {
-  let comps = ['process', 'exit', 'session', 'stop'].filter((c) =>
-    graph.vocab.comp(c)
-  )
-  for await (let done of changes(graph, { signal: stopping })) {
-    let [row] = await graph.get([s], comps)
-    let status = (row?.session as Comp | undefined)?.status
-    let process = row?.process as Comp | undefined
-    let active = process?.request
-    if (process?.pid != null && !row?.exit && typeof active == 'string') {
-      if (active == request) return await graph.get([s])
-      let [running, asked] = await graph.get([active, request], ['entry'])
-      if (running?.entry && asked?.entry && seqOf(running) >= seqOf(asked)) {
-        return await graph.get([s])
-      }
-    }
-    if (
-      done || row?.stop ||
-      (!WORKING.includes(String(status)) && !await requested(graph, s))
-    ) {
-      return await newest(graph, s)
-    }
-  }
-  throw new Error('wait ended without a final read')
-}
-
-// Whether a provider is a command its runs are processes of (@yaks/spawn).
-let commanded = async (graph: Graph, using?: Comp): Promise<boolean> => {
-  if (!using?.provider) return false
-  let [p] = await graph.get([String(using.provider)], [PROVIDER])
-  return (p?.[PROVIDER] as Comp | undefined)?.transport == 'process'
-}
-
-// A transcript's statuses once its run is over.
-let OVER = ['stopped', 'failed']
-
-// Whether a session's run goes on outside the graph: a command its provider
-// runs (@yaks/spawn), started or about to be, or a harness that reads its own
-// file. A command's run that has ended is asked for its next run instead; a
-// harness's file never is.
-export let outside = async (
-  graph: Graph,
-  s: Eid,
-  using?: Comp,
-): Promise<boolean> => {
-  if (!graph.vocab.comp('knock')) return false
-  let comps = ['native', 'process', 'exit', 'session']
-  let [row] = await graph.get([s], comps.filter((c) => graph.vocab.comp(c)))
-  let self = row?.session as Comp | undefined
-  // A harness's own file is never ours to run, over or not.
-  if (row && !row.process && self?.transcript) return true
-  if (
-    !row || row.native || row.exit || self?.ended == true ||
-    OVER.includes(String(self?.status))
-  ) return false
-  return !!row.process || !!self?.transcript || await commanded(graph, using)
-}
 
 // Who called: what they asked a session is theirs (@yaks/tools signs the call
 // with its caller).
@@ -403,107 +230,6 @@ export let runs = (host?: Host): Runs => ({
     return prompt && args.wait !== false
       ? await settled(graph, s, host?.stopping)
       : await graph.get([s])
-  },
-  session_send: async (call, graph) => {
-    let args = argsOf(call)
-    // The session arrives as its eid: @yaks/tools resolved what was typed (an
-    // eid, `S-81`, a run's own id) and refused one that names no session.
-    let s = String(args.session)
-    let prior = await usingOf(graph, s) ?? await selectedUsing(graph, s)
-    // Words about a task's work are kept on the task as well (@yaks/session
-    // ./asks.ts), so its next run starts from every ask, not the newest.
-    let actor = who(call)
-    let body = String(args.text)
-    let about = await askedOf(graph, s, word(args, 'task'))
-    let provider = word(args, 'provider')
-    let model = word(args, 'model')
-    let using = prior
-    if (provider || model || !prior) {
-      let chosen = await following(graph, prior, provider, model)
-      using = chosen.provider == prior?.provider && chosen.model == prior?.model
-        ? { ...prior, ...chosen }
-        : chosen
-    }
-    // A knock needs no model: the run going on chose its own. One that names
-    // a model this graph asks takes the conversation over here, whatever
-    // harness ran it so far: that harness may have run out.
-    let command = await commanded(graph, using)
-    let changed = (provider || model) &&
-      (using?.provider != prior?.provider || using?.model != prior?.model)
-    let over = (provider || model) && !command
-    // The words these come from are linked where they were said (`from`):
-    // a knock's are rendered when it is delivered (@yaks/session `owing`),
-    // and a native session reads its entry as written, so they are in it.
-    let from = (args.from ?? []) as string[]
-    let cites = (b: Bundle): Bundle[] => [
-      b,
-      ...linking(b.entity.eid, 'cites', from),
-    ]
-    if (!over && !changed && await outside(graph, s, prior)) {
-      return await graph.apply(cites({
-        ...about ? ask(s, about, body, actor?.by) : {
-          entity: { eid: crypto.randomUUID() },
-          doc: { body },
-          knock: { target: s, ...actor?.by ? { from: actor.by } : {} },
-        },
-        ...actor ? { $actor: actor } : {},
-      }))
-    }
-    // A transcript whose last turn failed runs again on these words; its
-    // sender is told it had failed, and why, so a run that fails the same
-    // way again is no surprise and a message is never sent into silence.
-    // The store's computed status, one read; the reason only where it failed.
-    let [named] = await graph.get([s], ['session'])
-    let failed = (named?.session as Comp | undefined)?.status == 'failed'
-      ? textOf(await newestOf(graph, s) ?? { entity: { eid: s } })
-      : undefined
-    let told = (rows: Bundle[]): Bundle[] =>
-      failed == undefined ? rows : [
-        text(
-          call,
-          `${named ? human(graph.vocab)(named) : s}'s last turn failed` +
-            (failed ? `: ${failed}` : '') +
-            '. These words open its next turn.',
-        ),
-        ...rows,
-      ]
-    let words = await quoted(graph, from)
-    // Taking over another harness's conversation, the model is told so.
-    let note = over ? await handoffOf(graph, s) : undefined
-    let request = crypto.randomUUID()
-    await graph.apply([
-      ...note
-        ? [{
-          entity: { eid: crypto.randomUUID() },
-          entry: { session: s },
-          content: { body: note },
-          notice: {},
-          $actor: through(s),
-        }]
-        : [],
-      ...cites({
-        entity: { eid: request },
-        entry: { session: s },
-        content: { body: [body, words].filter(Boolean).join('\n\n') },
-        ...using ? { using } : {},
-        $actor: through(s, caller(call)),
-      }),
-      // The request says it to the session, so its copy on the task is
-      // marked said: nothing hears it a second time.
-      ...about
-        ? cites({
-          ...ask(s, about, body, actor?.by),
-          ...graph.vocab.comp('notified') ? { notified: {} } : {},
-          ...actor ? { $actor: actor } : {},
-        })
-        : [],
-    ])
-    if (args.wait === false) return told(await graph.get([s]))
-    return told(
-      command
-        ? await begun(graph, s, request, host?.stopping)
-        : await settled(graph, s, host?.stopping),
-    )
   },
   model_list: async (call, graph) => {
     if (!host) throw new Error('model list needs a host')

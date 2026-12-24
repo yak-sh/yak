@@ -1,5 +1,5 @@
 // What a native session asks when nothing names a model, exported alone as
-// `@yaks/harness/default` so a package that requests sessions (@yaks/heal's
+// `@yaks/session/default` so a package that requests sessions (@yaks/heal's
 // fixers) reads the same default without loading the agent loop. A session
 // opened on a piece of work asks what that work's project says its work runs
 // on ({@link usingFor}), and the default where the project says nothing.
@@ -10,7 +10,7 @@ import type { Comp, Eid, Graph } from '@yaks/graph'
 import { line } from '@yaks/query'
 import { identityEid } from '@yaks/graph/identity'
 import { onward, type Reading, route } from '@yaks/model/route'
-import { offerings, type Reads, type Routing } from '@yaks/session/routing'
+import { offerings, type Reads, type Routing } from './routing.ts'
 
 export type { Routing }
 import { CallError } from '@yaks/tools/errors'

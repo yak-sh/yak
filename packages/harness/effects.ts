@@ -22,7 +22,7 @@ import { stopStarted } from '@yaks/machine/tools'
 import { SandboxReleased } from '@yaks/sandbox'
 
 import { recall, type Runner, running, starting, titling } from '@yaks/session'
-import { usingFor } from './default.ts'
+import { usingFor } from '@yaks/session/default'
 import { lend } from './agent.ts'
 import { here, type Opts } from './local.ts'
 import { hosted } from './store.ts'

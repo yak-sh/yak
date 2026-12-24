@@ -90,7 +90,7 @@ export let handOff = async (
   store: OperatorStore,
   from: Space,
   person: string,
-  context: ToolContext,
+  context: Pick<ToolContext, 'session' | 'call'>,
   o: { space?: string; sent?: Bundle; say: string },
 ) => {
   if (!await owns(store, context.session, { space: from.eid, person })) {

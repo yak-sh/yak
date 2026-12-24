@@ -23,7 +23,7 @@ import { passes, worded } from '@yaks/session/turn'
 import { derivedEid } from '@yaks/graph/identity'
 import { readInbox } from '@yaks/inbox/read'
 import { begin } from './agent.ts'
-import { defaultUsing } from './default.ts'
+import { defaultUsing } from '@yaks/session/default'
 
 let part = (b: Bundle | undefined, c: string): Comp => (b?.[c] ?? {}) as Comp
 let required = (args: Record<string, unknown>, key: string): string => {

@@ -138,7 +138,6 @@ and a runtime check.
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `@yaks/harness`               | `agent`, `lend`, `begin`, `seed`, `sessionTitle`, `titleOf`, `defaultUsing`, `usingFor`, `HARNESS`, `selectedUsing`; web platform only |
 | `@yaks/harness/local`         | `local`, `here`, `hosted`, `harnessTools`, `graphTools`, `artifactTools`                                                               |
-| `@yaks/harness/default`       | `defaultUsing`, `usingFor`, `routing`, `pin`, `movedOn`, `HARNESS`, alone, for packages that request sessions                          |
 | `@yaks/harness/worn`          | `openedAs`, `personaOf`, `offeredTo`, `dropsFor`: what a transcript's persona gives it                                                 |
 | `@yaks/harness/skills`        | `skillItems`, `skillRead`                                                                                                              |
 | `@yaks/harness/machine`       | `machineTools`, `workspaceTools`, `machineDeclared`, `rooted`, from [@yaks/machine](../machine/README.md)                              |
@@ -902,7 +901,7 @@ answers in place of the provider's API:
 import { compose } from '@yaks/cli/host'
 import { identityEid } from '@yaks/graph'
 import { seed } from '@yaks/harness'
-import { HARNESS } from '@yaks/harness/default'
+import { HARNESS } from '@yaks/session/default'
 import { effects } from '@yaks/harness/effects'
 import { at } from '@yaks/harness/testing'
 import { runs } from '@yaks/harness/tools'
@@ -1323,7 +1322,7 @@ started, keeps its own.
 import { link } from '@yaks/edge'
 import { identityEid } from '@yaks/graph'
 import { seed } from '@yaks/harness'
-import { defaultUsing, HARNESS, pin } from '@yaks/harness/default'
+import { defaultUsing, HARNESS, pin } from '@yaks/session/default'
 import { equal } from '@yaks/testing'
 import { harness } from '@yaks/harness/testing'
 
@@ -2251,22 +2250,19 @@ equal(['home', 'session_new'].every((name) => declared.includes(name)), true)
 equal(commands.map((c) => `${c.noun} ${c.verb}`), ['session tui'])
 ```
 
-`session_new` and `session_send` are offered through MCP and the command line.
-Pass `wait: false` to either tool to return the session immediately; the runner
+`session_new` is offered through MCP and the command line, beside
+@yaks/session's `session_send`
+([Sending a session words](../session/README.md#sending-a-session-words)). Pass
+`wait: false` to either tool to return the session immediately; the runner
 continues independently. For example, `session_new` with
-`{ "prompt": "Reply with ok", "wait": false }` returns the new session id. What
-`session_send` says to a session holding one task (or to the `task` it names) is
-also a comment on that task: for a running outside session that one comment is
-also the knock, and for a run it starts again the comment is marked said. The
-task keeps every ask in order, and a run that later starts, resumes or compacts
-on it reads them all with its brief (@yaks/session `asks.ts`). `model_list` is
-offered on a command line only (`surfaces`), because it reads that machine's
-model credentials; `model_pin` is offered on both. `session_list` is offered
-everywhere. With no arguments it answers the 20 newest live sessions (no
-`session.ended` mark), each with its status, and, when more match, a last result
-saying how to read on; `query` and `limit` ask for others (`.session` is every
-status). Each result carries `session`, `created`, `spawned`, `doc` and `exit`;
-a session's command line and context sizes are kilobytes each, read with
+`{ "prompt": "Reply with ok", "wait": false }` returns the new session id.
+`model_list` is offered on a command line only (`surfaces`), because it reads
+that machine's model credentials; `model_pin` is offered on both. `session_list`
+is offered everywhere. With no arguments it answers the 20 newest live sessions
+(no `session.ended` mark), each with its status, and, when more match, a last
+result saying how to read on; `query` and `limit` ask for others (`.session` is
+every status). Each result carries `session`, `created`, `spawned`, `doc` and
+`exit`; a session's command line and context sizes are kilobytes each, read with
 `graph_show` or a query naming `*`. Both word orders (`session list`,
 `list
 session`) derive from the same noun and verb, without alias declarations.
@@ -2467,7 +2463,7 @@ import { compose } from '@yaks/cli/host'
 import { link } from '@yaks/edge'
 import { identityEid } from '@yaks/graph'
 import { hosted, local } from '@yaks/harness/local'
-import { HARNESS } from '@yaks/harness/default'
+import { HARNESS } from '@yaks/session/default'
 import { routes } from '@yaks/harness/routes'
 import type { Model } from '@yaks/model'
 import { forwarding, TURN } from '@yaks/model/step'

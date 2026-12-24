@@ -34,8 +34,9 @@ let BEARS = joined(BEARING, '|')
 
 let HANGS = joined(HUNG.map(([name]) => line`.${name}`), '|')
 
-// Revisit attachments written by older code after the first hung pass.
-export let HUNG_REPAIR = 'operator:hung-owners/2'
+// Revisit what older code wrote after the first hung pass: attachments, and
+// comments, which had no owner before they took their target's.
+export let HUNG_REPAIR = 'operator:hung-owners/3'
 
 /** How many entities one batch reads. */
 export let BATCH = 200

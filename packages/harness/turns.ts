@@ -47,7 +47,7 @@ import {
 } from '@yaks/session'
 import { changes } from '@yaks/session/wait'
 import { begin } from './agent.ts'
-import { usingNamed } from './runs.ts'
+import { usingNamed } from '@yaks/session/using'
 
 /** Use the owner's existing native Operator session, or start a session for
  * each conversation with its own persona, project and model selection. */

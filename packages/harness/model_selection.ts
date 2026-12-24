@@ -2,6 +2,7 @@
  * model, its `serves` edge. */
 import { type Bundle, type Comp, type Graph } from '@yaks/graph'
 import { line, sub } from '@yaks/query'
+import { selectedUsing } from '@yaks/session/using'
 import { type Model, offerFor, offers } from '@yaks/model'
 
 export type ModelSelection = { choices: Bundle[]; current?: string }
@@ -25,32 +26,6 @@ export const modelUsing = async (
   )
   if (typeof found == 'string') throw new Error(found)
   return { model, provider: found.provider }
-}
-
-/** Read configuration metadata only, following a fork's bounded prefix. */
-export const selectedUsing = async (
-  g: Graph,
-  session: string,
-  before?: number,
-  seen: Set<string> = new Set<string>(),
-): Promise<Comp | undefined> => {
-  if (seen.has(session)) throw new Error('Cyclic session ancestry')
-  seen.add(session)
-  const rows = await g.read(
-    line`.entry.session=${session}&.using&!ask${
-      sub(before == null ? line`` : line`&.entry.seq<=${before}`)
-    }&.order=-entry.seq&.limit=1&.fields=using`,
-  )
-  if (rows.length) return rows[0].using as Comp
-  const [owner] = await g.get([session], ['using', 'fork'])
-  if (owner?.using) return owner.using as Comp
-  const from = (owner?.fork as Comp | undefined)?.from
-  if (!from) return undefined
-  const [anchor] = await g.get([String(from)])
-  const entry = anchor?.entry as Comp | undefined
-  return entry
-    ? selectedUsing(g, String(entry.session), Number(entry.seq), seen)
-    : undefined
 }
 
 /** Every offering, each as its edge's id wearing the model and the provider's

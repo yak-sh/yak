@@ -1632,6 +1632,66 @@
         "text"
       ]
     },
+    "session_send": {
+      "tool": true,
+      "noun": "session",
+      "verb": "send",
+      "applied": true,
+      "title": "Send a note to another session",
+      "step": {
+        "doing": "Sending a note…",
+        "done": "Sent a note",
+        "icon": "send"
+      },
+      "description": "Send a session words, which start its next turn: one of your helpers or conversations, or \"parent\" for the session that started this one. It works with its own person's permissions, never yours. Send only the context it needs. Words about a task the session holds are kept on that task as a comment, so its next run reads every ask. A session running outside the graph (a spawned agent, a Claude Code session) hears them at its next tool call, and the call returns at once with the knock that carries them; one whose run has ended runs again, and the call returns once that run has started; for any other it waits for the reply unless wait:false. Where the host answers with a receipt instead, the call returns at once, and the session answers here only by sending a note back.",
+      "input": {
+        "from": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "ref": "memory"
+          },
+          "description": "Memory ids (M-…) of the person's words these words come from. Each gets a cites edge, and an agent handed the work reads the words verbatim: link them here rather than pasting them into the text."
+        },
+        "wait": {
+          "type": "boolean",
+          "description": "wait for the reply (default true)"
+        },
+        "session": {
+          "type": "string",
+          "description": "the session, by its id or registered name, or \"parent\" for the session that started this one"
+        },
+        "space": {
+          "type": "string",
+          "description": "With no session: the slug or id of another space the person owns or administers, whose Operator starts a conversation on these words. operator_handoffs lists each one's session, which a follow-up names."
+        },
+        "text": {
+          "type": "string",
+          "description": "what to say: what it should know or do"
+        },
+        "say": {
+          "type": "string",
+          "description": "another name for text"
+        },
+        "task": {
+          "type": "string",
+          "ref": "task",
+          "description": "the task the words are about, kept on it as a comment (otherwise the one task the session holds)"
+        },
+        "model": {
+          "type": "string",
+          "description": "the model to ask, by name, where a session may change its own (otherwise the one it runs on, else the default: the using{provider, model} on the @yaks/harness package's row)"
+        },
+        "provider": {
+          "type": "string",
+          "description": "the provider that serves it, by name, one the config names (otherwise the default's)"
+        }
+      },
+      "positional": [
+        "session",
+        "text"
+      ]
+    },
     "session_open": {
       "tool": true,
       "noun": "session",

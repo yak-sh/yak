@@ -340,6 +340,29 @@ Any process working the `@yaks/effects` pool takes an owed step.
 limits it has; a transcript asking for a provider the host was lent nothing for,
 such as a command line `@yaks/spawn` launches, is left to whoever answers it.
 
+### Sending a session words
+
+`session_send` gives a session its next input, on every host (`./send.ts`). Name
+the session by its id, its registered name, or `parent` for the session that
+started the caller, and say the words in `text` (`say` is the same argument by
+its other name). Words about the one task the session holds, or the `task` the
+call names, are also a comment on that task, so a run that later starts, resumes
+or compacts on it reads every ask (`./asks.ts`).
+
+A session whose run goes on outside the graph is knocked, and that comment is
+the knock. Any other session takes the words as an entry, and the call waits for
+its reply unless `wait` is false. `provider` and `model` change what it asks.
+
+A host whose graph several people share lends the tool a `reach`: given a note,
+it refuses a session the caller may not wake, names the session the words enter
+and how they read there, or delivers them itself and answers a receipt. With a
+`reach` the call returns at once. yaks.app's Operator lends one that also
+reaches another person's thread and another `space`'s Operator.
+
+`@yaks/session/default` is the model a session asks when nothing names one,
+`@yaks/session/using` the one a call names or a follow-up keeps, and
+`@yaks/session/reply` the wait for a session's reply.
+
 ### Tools
 
 `sending.tools` names the tools a turn is offered: exactly those, found among

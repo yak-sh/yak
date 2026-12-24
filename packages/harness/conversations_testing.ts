@@ -9,7 +9,7 @@ import { runs } from './runs.ts'
 import { at } from './testing.ts'
 import { compose } from '@yaks/cli/host'
 import { hosted } from './store.ts'
-import { HARNESS } from './default.ts'
+import { HARNESS } from '@yaks/session/default'
 
 export let conversationFixture = async () => {
   let config = at()

@@ -39,5 +39,5 @@
 
 export * from './agent.ts'
 
-export { defaultUsing, HARNESS, usingFor } from './default.ts'
-export { selectedUsing } from './model_selection.ts'
+export { defaultUsing, HARNESS, usingFor } from '@yaks/session/default'
+export { selectedUsing } from '@yaks/session/using'

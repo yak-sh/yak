@@ -142,7 +142,7 @@ export type Seen = {
 /** Whether a session is a managed run: one @yaks/spawn launches, claiming
  * its `process` before the launch, and reads from the run's own stream, so
  * the transcript file the run also keeps is not read a second time. A model
- * taking a conversation over here (@yaks/harness `session_send`) makes none:
+ * taking a conversation over here (./send.ts `session_send`) makes none:
  * the harness that ran it may write to its file again. */
 export let managed = async (g: Graph, session: Eid): Promise<boolean> => {
   if (!g.vocab.comp('process')) return false

@@ -7,7 +7,8 @@ import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { platform } from './directory-rows-probe.ts'
 import { directoryOf } from './directory.ts'
-import { type Reach, sessionSend } from './operator-send.ts'
+import { sending } from '@yaks/operator/operator-own'
+import { type Reach, reaches, sendReach } from './operator-send.ts'
 import { wakeTools } from './operator-schedules.ts'
 import { operatorMemory } from './operator-testing.ts'
 
@@ -71,9 +72,14 @@ let send = (
   reach = MEMBER,
 ) =>
   Promise.resolve(
-    sessionSend(env, store, space, person, reach, (telling) => {
-      given.push(telling)
-      return Promise.resolve(true)
+    sending(store, { person, member: reach.member }, {
+      reach: sendReach(env, store, space, person, reach, (telling) => {
+        given.push(telling)
+        return Promise.resolve(true)
+      }),
+      by: space.eid,
+      also: reaches(reach),
+      spaces: reach.handoff,
     }).run(
       { say: 'The explainer has a new owner.', ...args },
       {

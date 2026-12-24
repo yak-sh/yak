@@ -108,7 +108,7 @@ workspace was selected, the first file or command call requires a configured
 default sandbox adapter and records its pending intention.
 
 Without model flags, the harness's default answers
-(packages/harness/default.ts): of the offerings its package row `routes`, the
+(packages/session/default.ts): of the offerings its package row `routes`, the
 pinned one, else the one whose plan has the most usage left (@yaks/model
 `route`, over the `rate_limit` readings), else that row's `using`. The
 session's first input records the choice and why as

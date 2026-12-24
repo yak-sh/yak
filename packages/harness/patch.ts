@@ -6,9 +6,9 @@ import { human } from '@yaks/id'
 import { settle, type Workspace } from '@yaks/machine'
 import { line } from '@yaks/query'
 import { handoffClaim, type Tool, workedOn } from '@yaks/session'
-import { defaultUsing } from './default.ts'
+import { defaultUsing } from '@yaks/session/default'
 import type { sandboxed } from './isolated.ts'
-import { outside } from './runs.ts'
+import { elsewhere } from '@yaks/session/reply'
 
 type Box = ReturnType<typeof sandboxed>
 
@@ -366,7 +366,7 @@ export let submitPatch = (
             recur: word('recur'),
           },
         }
-        : queued && await outside(g, target)
+        : queued && await elsewhere(g, target)
         ? {
           entity,
           knock: { target, about: task!.entity.eid },

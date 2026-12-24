@@ -1,6 +1,6 @@
 // The offerings a row routes: its `routes` edges (@yaks/model), read with the
 // provider whose plan meters each. A default chooses among them
-// (@yaks/harness/default), and so does the trial of small models
+// (@yaks/session/default), and so does the trial of small models
 // (./low-risk.ts).
 
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'

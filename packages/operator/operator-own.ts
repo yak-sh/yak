@@ -8,7 +8,8 @@ import type { Comp, Graph, NamedTool } from '@yaks/graph'
 import { textSearch } from '@yaks/graph/tools'
 import type { Host, View } from '@yaks/host'
 import type { Tool } from '@yaks/session'
-import { unreferenced } from '@yaks/tools'
+import { type Reach, sendTool } from '@yaks/session/send'
+import { resolveReferences, unreferenced } from '@yaks/tools'
 import { worded } from '@yaks/tools/result'
 import { inputSchemaOf } from '@yaks/tools/schema'
 import type { PlatformOptions } from '@yaks/tracker/platform-tools'
@@ -114,4 +115,57 @@ export let administering = (
         },
       }
     })
+}
+
+// What a session of the Operator's leaves to the host: how it runs, and
+// whether anyone waits on it.
+let HOSTED = ['wait', 'model', 'provider']
+
+/**
+ * @yaks/session's `session_send` for a turn of `reader`: made over the store
+ * as they read it, so a task or memory it names is one they may see, and lent
+ * whom its words may `reach`. `by` is the space the Operator writes as.
+ * `spaces` says it may open a conversation in another space, which `also`
+ * describes with whom else it reaches.
+ */
+export let sending = (
+  store: Store,
+  reader: Reader,
+  lent: { reach: Reach; by: string; also: string; spaces: boolean },
+): Tool => {
+  let graph = seenBy(store, reader)
+  let tool = sendTool({ reach: lent.reach })
+  let schema = unreferenced(inputSchemaOf(tool))
+  let hidden = lent.spaces ? HOSTED : [...HOSTED, 'space']
+  return {
+    name: tool.name,
+    title: tool.title,
+    step: tool.step,
+    description: `${tool.description} ${lent.also}`,
+    parameters: {
+      ...schema,
+      properties: Object.fromEntries(
+        Object.entries(schema.properties as Comp)
+          .filter(([name]) => !hidden.includes(name)),
+      ),
+    },
+    run: async (args, context) => {
+      let call = context?.call
+      return worded(
+        await tool.run({
+          entity: { eid: '$call' },
+          ...call,
+          call: {
+            ...call?.call as Comp | undefined,
+            args: await resolveReferences(tool, args, graph),
+            actor: {
+              by: lent.by,
+              ...context ? { via: context.session } : {},
+            },
+          },
+        }, graph),
+        Infinity,
+      )
+    },
+  }
 }

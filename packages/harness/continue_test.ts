@@ -15,7 +15,7 @@ import { look } from '@yaks/session/service'
 import { textOf } from '@yaks/session'
 import { harness } from './testing.ts'
 import { local } from './local.ts'
-import { runs } from './runs.ts'
+import { send } from '@yaks/session/send'
 
 let mint = () => crypto.randomUUID()
 let dir = Deno.makeTempDirSync()
@@ -82,7 +82,7 @@ let said = (i: Item) =>
     : `${i.kind} ${'text' in i ? i.text : ''}`
 
 let sent = await taken(async (a, grok) => {
-  let [reply] = await runs().session_send!({
+  let [reply] = await send({
     entity: { eid: mint() },
     call: {
       args: {
@@ -157,7 +157,7 @@ test('an explicit Codex send waits for the Claude process and starts a fresh thr
         content: { body: 'Remember the release is ready.' },
       },
     ])
-    await runs().session_send!({
+    await send({
       entity: { eid: mint() },
       call: {
         args: {

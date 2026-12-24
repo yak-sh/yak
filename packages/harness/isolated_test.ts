@@ -13,7 +13,7 @@ import { line } from '@yaks/query'
 import * as io from '@yaks/file/io'
 import { command } from '@yaks/process/command'
 import { identityEid } from '@yaks/graph/identity'
-import { HARNESS } from './default.ts'
+import { HARNESS } from '@yaks/session/default'
 import { exposed, isolate, layerKey, setupLayer, snapshot } from './isolated.ts'
 import { at } from './testing.ts'
 

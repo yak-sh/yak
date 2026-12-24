@@ -8,7 +8,7 @@ import { equal, test } from '@yaks/testing'
 import { compose } from '@yaks/cli/host'
 import { type Comp, identityEid } from '@yaks/graph'
 import { link } from '@yaks/edge'
-import { HARNESS } from './default.ts'
+import { HARNESS } from '@yaks/session/default'
 import { effects } from './effects.ts'
 import { at } from './testing.ts'
 

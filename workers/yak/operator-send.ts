@@ -1,6 +1,6 @@
-// How one of the Operator's sessions speaks to another: `session_send`, a
-// session id and a note. The session answers in its own voice, with its own
-// person's permissions, wherever it is:
+// Whom the Operator's `session_send` reaches (@yaks/session/send), lent to it
+// for one turn. The session answers in its own voice, with its own person's
+// permissions, wherever it is:
 //
 // - one of this person's own here (a helper of theirs, another of their
 //   conversations): the note is its next words, from the session that sent
@@ -21,8 +21,8 @@ import type { Bundle } from '@yaks/graph'
 import { noteToRoot } from '@yaks/operator/operator-replies'
 import { derivedEid } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
-import { parentOf, type Tool, type ToolContext, topOf } from '@yaks/session'
-import { take } from '@yaks/session/intake'
+import { topOf } from '@yaks/session'
+import type { Note, Reach as Reaching, Reached } from '@yaks/session/send'
 import { directoryOf } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
@@ -44,42 +44,39 @@ export type Reach = {
   member: boolean
 }
 
-// Words to one of the person's own sessions, from `own`: its next input.
+/** A note a session sent: only a conversation's turn may send one. */
+type Sent = Note & { from: string }
+
+// Words to one of the person's own sessions: its next input, from the sender.
 let toOwn = async (
   store: OperatorStore,
   space: Space,
-  context: ToolContext,
+  note: Sent,
   session: string,
-  say: string,
-) => {
-  let id = derivedEid(`session-send|${context.call.entity.eid}`)
-  if (await noteToRoot(store.g, context.session, session, id, say)) {
-    return { session, status: 'sent' }
+): Promise<Reached> => {
+  let id = derivedEid(`session-send|${note.call.entity.eid}`)
+  if (await noteToRoot(store.g, note.from, session, id, note.text)) {
+    return { receipt: { session, status: 'sent' } }
   }
-  let { withholds } = await withholdsIn(store.g, context.session)
-  await take(
-    store.g,
-    {
-      session,
+  return {
+    session,
+    as: {
       id,
       by: space.eid,
-      from: `your session ${context.session}`,
-      body: say,
+      from: `your session ${note.from}`,
       system: true,
       channel: {
         name: 'session',
         framing:
-          `From your session ${context.session}, working for the same person. Take it up as part of your work here; your answer goes back to it only if you send one with session_send.\n\n`,
+          `From your session ${note.from}, working for the same person. Take it up as part of your work here; your answer goes back to it only if you send one with session_send.\n\n`,
       },
     },
-    [{
+    beside: [{
       entity: { eid: session },
       completed: null,
-      ...withholds ? { withholds } : {},
+      ...await withholdsIn(store.g, note.from),
     }],
-    { trusted: true },
-  )
-  return { session, status: 'sent' }
+  }
 }
 
 // A note to another person's conversation `top`, waking it on the `thread`
@@ -89,13 +86,12 @@ let toThread = async (
   store: OperatorStore,
   space: Space,
   person: string,
-  context: ToolContext,
+  note: Sent,
   to: { session: string; person: string },
-  say: string,
   give: ReturnType<typeof giving>,
 ) => {
   let dir = directoryOf(env.STORE)
-  let own = await topOf(store.g, context.session)
+  let own = await topOf(store.g, note.from)
   // Named as the directory knows them, else as their thread goes by in a
   // room the two share.
   let [known, role, rooms] = await Promise.all([
@@ -109,14 +105,14 @@ let toThread = async (
       person: to.person,
       channel: THREAD,
       about: to.session,
-      from: context.session,
+      from: note.from,
       address: known?.name || named?.name || 'someone',
       ...role ? { role } : {},
     },
-    say,
+    note.text,
     {
-      entity: { eid: derivedEid(`session-send|${context.call.entity.eid}`) },
-      ...await withholdsIn(store.g, context.session),
+      entity: { eid: derivedEid(`session-send|${note.call.entity.eid}`) },
+      ...await withholdsIn(store.g, note.from),
     },
   )
   if (!given) {
@@ -125,127 +121,72 @@ let toThread = async (
   return { session: to.session, status: 'queued' }
 }
 
-/** The Operator's one tool for speaking to another session. */
-export let sessionSend = (
+/** What `session_send` says of whom this turn reaches beyond the person's own
+ * sessions. */
+export let reaches = ({ handoff }: Reach): string =>
+  `It also wakes another person's thread (its session is on its line among your other threads), which reads your note as your thread's words, not its person's${
+    handoff
+      ? ", and another space's Operator: a conversation you handed off to (operator_handoffs lists each one's session), or, with space and no session, a new one in a space the person owns or administers, such as after space_new to let its Operator set up the new space. That Operator's reply comes back to this conversation when ready, written for you to act on and never shown to the person"
+      : ''
+  }. Here it always returns a receipt at once; carry on with independent work.`
+
+/** Whom a turn for `person` may wake, and how its words get there. */
+export let sendReach = (
   env: Env,
   store: OperatorStore,
   space: Space,
   person: string,
   reach: Reach,
   give: ReturnType<typeof giving>,
-): Tool => ({
-  name: 'session_send',
-  title: 'Send a note to another session',
-  step: { doing: 'Sending a note…', done: 'Sent a note', icon: 'send' },
-  description:
-    `Wake another session with a note: another person's thread (its session is on its line among your other threads), one of your helpers or conversations${
-      reach.handoff
-        ? ", or another space's Operator: a conversation you handed off to (operator_handoffs lists each one's session), or, with space and no session, a new one in a space the person owns or administers, such as after space_new to let its Operator set up the new space"
-        : ''
-    }. The session takes a turn of its own and answers its own person itself, with their permissions, never yours; a thread reads your note as your thread's words, not its person's. Send only the context it needs. It answers here only when it sends you a note back${
-      reach.handoff
-        ? ", except another space's Operator, whose reply comes back to this conversation when ready, written for you to act on and never shown to the person"
-        : ''
-    }. Returns at once; carry on with independent work.`,
-  parameters: {
-    type: 'object',
-    properties: {
-      session: {
-        type: 'string',
-        description:
-          'The session to wake by id, or "parent" for the session that started this helper.',
-      },
-      ...reach.handoff
-        ? {
-          space: {
-            type: 'string',
-            description:
-              'For a new handoff, the slug or id of the space whose Operator starts a conversation; left out when you name a session.',
-          },
-        }
-        : {},
-      say: {
-        type: 'string',
-        description: 'The note: what it should know or do.',
-      },
-    },
-    required: ['say'],
-  },
-  run: async ({ session, space: to, say }, context) => {
-    let text = typeof say == 'string' ? say.trim() : ''
-    if (!text) throw refuse('arguments', 'Say what the note says.')
-    if (!context) throw refuse('access', 'Send it from a conversation.')
-    let id = typeof session == 'string' ? session.trim() : ''
-    if (id == 'parent') {
-      let parent = await parentOf(store.g, context.session)
-      if (!parent) {
-        throw refuse(
-          'arguments',
-          'This session has no parent. Name the session to wake by id.',
-        )
-      }
-      id = parent
+): Reaching =>
+async (note) => {
+  let { from, session: said, text } = note
+  if (!from) throw refuse('access', 'Send it from a conversation.')
+  let sent: Sent = { ...note, from }
+  let handing = async (to: { space?: string; sent?: Bundle }) => ({
+    receipt: await handOff(env, store, space, person, {
+      session: from,
+      call: note.call,
+    }, { ...to, say: text }),
+  })
+  if (!said) {
+    if (!reach.handoff || !note.space) {
+      throw refuse('arguments', 'Name the session to wake.')
     }
-    let answer = (value: unknown) => JSON.stringify(value)
-    if (!id) {
-      if (!reach.handoff || typeof to != 'string' || !to.trim()) {
-        throw refuse('arguments', 'Name the session to wake.')
-      }
-      return answer(
-        await handOff(env, store, space, person, context, {
-          space: to.trim(),
-          say: text,
-        }),
-      )
+    return handing({ space: note.space })
+  }
+  // The Operator reads an eid as its short id (operator-store.ts
+  // `readable`), so one is taken back.
+  let id = (await store.g.address([said])).get(said) ?? said
+  let owner = await ownerOf(store, id)
+  if (owner?.space == space.eid) {
+    if (id == from) {
+      throw refuse('arguments', 'That is this session; name another.')
     }
-    // The Operator reads an eid as its short id (operator-store.ts
-    // `readable`), so one is taken back.
-    let said = id
-    id = (await store.g.address([said])).get(said) ?? said
-    let own = await topOf(store.g, context.session)
-    let owner = await ownerOf(store, id)
-    if (owner?.space == space.eid) {
-      if (id == context.session) {
-        throw refuse('arguments', 'That is this session; name another.')
-      }
-      if (owner.person == person) {
-        return answer(await toOwn(store, space, context, id, text))
-      }
-      let top = await topOf(store.g, id)
-      let theirs = reach.member ||
-        (await threadsOf(store, context.session, false)).some((r) =>
-          r.threads.some((t) => t.session == top)
-        )
-      if (!theirs || top == own) {
-        throw refuse('access', `No session ${said} you may wake.`)
-      }
-      return answer(
-        await toThread(
-          env,
-          store,
-          space,
-          person,
-          context,
-          {
-            session: top,
-            person: owner.person,
-          },
-          text,
-          give,
-        ),
+    if (owner.person == person) return toOwn(store, space, sent, id)
+    let [own, top] = await Promise.all([
+      topOf(store.g, from),
+      topOf(store.g, id),
+    ])
+    let theirs = reach.member ||
+      (await threadsOf(store, from, false)).some((r) =>
+        r.threads.some((t) => t.session == top)
       )
+    if (!theirs || top == own) {
+      throw refuse('access', `No session ${said} you may wake.`)
     }
-    let [sent]: Bundle[] = reach.handoff
-      ? await store.g.read(
-        line`.operator_handoff.task=${id}&.operator_handoff.person=${person}&.order=-created.at&.limit=1&.fields=entity.eid,operator_handoff`,
-      )
-      : []
-    if (!sent) throw refuse('missing', `No session ${said} you may wake.`)
-    return answer(
-      await handOff(env, store, space, person, context, {
-        sent,
-        say: text,
-      }),
+    return {
+      receipt: await toThread(env, store, space, person, sent, {
+        session: top,
+        person: owner.person,
+      }, give),
+    }
+  }
+  let [handed]: Bundle[] = reach.handoff
+    ? await store.g.read(
+      line`.operator_handoff.task=${id}&.operator_handoff.person=${person}&.order=-created.at&.limit=1&.fields=entity.eid,operator_handoff`,
     )
-  },
-})
+    : []
+  if (!handed) throw refuse('missing', `No session ${said} you may wake.`)
+  return handing({ sent: handed })
+}
