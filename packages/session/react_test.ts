@@ -309,6 +309,24 @@ test('an input is asked, a tool call is run, the transcript settles', async () =
   }])
 })
 
+for (
+  let [kind, error, words] of [
+    ['defect', new Error('no such table'), 'Error: no such table'],
+    ['refusal', new ToolError('missing', 'No such file'), 'No such file'],
+  ] as const
+) {
+  test(`the model reads what a failed tool call said (${kind})`, async () => {
+    let g = world()
+    let { model, asked } = scripted([calls(['c1', 'hi']), says('r2', 'done')])
+    let broken = { ...echo, readOnly: true, run: () => Promise.reject(error) }
+    await rest(g, ids.s, { model, tools: [broken], mint })
+    let [answer] = asked[1].items.flatMap((i) =>
+      i.kind == 'result' ? [i.output] : []
+    )
+    assertStringIncludes(answer, `From the echo tool (call c1):\n${words}\n`)
+  })
+}
+
 test('a reply with nothing in it is kept as the ending of the turn', async () => {
   let g = world()
   let empty: Reply = { id: 'r1', model: 'fake-1', items: [] }
