@@ -26,15 +26,16 @@ export type Telling = {
 type Props = { e: Bundle; ctx: Telling }
 
 let part = (e: Bundle, name: string) => (e[name] ?? {}) as Comp
-let text = (v: unknown) => String(v ?? '').trim()
+let text = (v: unknown): string => String(v ?? '').trim()
 
 // Words written in Markdown, as elements the push host reads as text.
-let Words = ({ said }: { said: string }) => <>{blocks(markdown(said), h)}</>
+let Words = ({ said }: { said: string }): JSX.Element =>
+  <>{blocks(markdown(said), h)}</>
 
 // A notification about row `e`, opening where `ctx` says, titled `title`.
 let Told = (
   { e, ctx, title, children }: Props & { title: string; children?: unknown },
-) => (
+): JSX.Element => (
   <Notification
     title={title}
     tag={e.entity.eid}
@@ -47,7 +48,7 @@ let Told = (
 )
 
 /** Something the Operator tells them: its subject over its words. */
-export let Notice = ({ e, ctx }: Props) => (
+export let Notice = ({ e, ctx }: Props): JSX.Element => (
   <Told
     e={e}
     ctx={ctx}
@@ -59,14 +60,14 @@ export let Notice = ({ e, ctx }: Props) => (
 
 /** The Operator's answer to words they left before it came: its own
  * words, never the words it answers. */
-export let Reply = ({ e, ctx }: Props) => (
+export let Reply = ({ e, ctx }: Props): JSX.Element => (
   <Told e={e} ctx={ctx} title={`${ctx.operator} replied`}>
     <Words said={text(part(e, 'doc').body)} />
   </Told>
 )
 
 /** A question the Operator asks them. */
-export let Asked = ({ e, ctx }: Props) => (
+export let Asked = ({ e, ctx }: Props): JSX.Element => (
   <Told e={e} ctx={ctx} title={`${ctx.operator} asked`}>
     <Words said={text(part(e, 'decision').question)} />
   </Told>
@@ -77,7 +78,7 @@ let BUTTONS = 2
 
 /** Something the Operator needs their OK for, answered by its buttons
  * where the platform shows them. */
-export let Approval = ({ e, ctx }: Props) => {
+export let Approval = ({ e, ctx }: Props): JSX.Element => {
   let choices = (part(e, 'decision').choices ?? []) as { label: string }[]
   return (
     <Told e={e} ctx={ctx} title={`${ctx.operator} needs your OK`}>
@@ -99,7 +100,7 @@ export let Approval = ({ e, ctx }: Props) => {
 export type PushView = Registration & { Render: FunctionComponent<Props> }
 
 /** The Operator's notifications, by what they are about. */
-export let pushViews = define<PushView>([
+export let pushViews: Registry<PushView, Action, Bundle> = define<PushView>([
   { view: 'Push', match: parse('.notification'), Render: Notice },
   { view: 'Push', match: parse('.notification .reply'), Render: Reply },
   { view: 'Push', match: parse('.decision'), Render: Asked },

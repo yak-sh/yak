@@ -52,7 +52,10 @@ export let PART = 'data-talk-part'
 
 /** The attributes of a view's element: what it is, and hidden unless it is
  * the one `shown`. */
-export let viewAttrs = (view: TalkView, shown: boolean) => ({
+export let viewAttrs = (
+  view: TalkView,
+  shown: boolean,
+): { [VIEW]: string; hidden: true | undefined } => ({
   [VIEW]: JSON.stringify(view),
   hidden: !shown || undefined,
 })

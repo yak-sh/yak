@@ -53,7 +53,7 @@ export let removal = async (g: Reader, ids: string[]): Promise<string[]> => {
 }
 
 /** Removes `ids` and what goes with them; answers the eids removed. */
-export let remove = async ({ g }: Store, ids: string[]) => {
+export let remove = async ({ g }: Store, ids: string[]): Promise<string[]> => {
   let eids = await removal(g, ids)
   if (eids.length) {
     await g.apply(eids.map((eid) => ({ entity: { eid }, $delete: true })), {

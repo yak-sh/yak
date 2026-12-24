@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 /** How a piece of the Operator's work stands, wherever it is drawn: the
  * aside's helpers (workers/yak operator-aside.ts), the Activity list beside
  * the chat (./operator-activity-view.ts), and a call's voice. A word for it,
@@ -40,5 +41,5 @@ export let word = (standing: Standing) => WORD[standing][0]
 
 /** How a piece of work stands as a pip beside its title, whose shape says
  * it, and its word to a screen reader. */
-export let Mark = ({ standing }: { standing: Standing }) =>
+export let Mark = ({ standing }: { standing: Standing }): ReactNode =>
   h(Dot, { mod: MARK[standing], role: 'img', 'aria-label': word(standing) })

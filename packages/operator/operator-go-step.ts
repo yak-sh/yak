@@ -12,16 +12,19 @@ let release = {
   app_rollback: 'app',
   app_update: 'app',
 }
-let byTool = (names: Record<string, string>) =>
+let byTool = (names: Record<string, string>): Map<string, string> =>
   new Map(Object.entries(names).map(([name, arg]) => [toolEid(name), arg]))
-export let appChanges = byTool(release)
-export let appStarts = byTool({ app_new: 'slug' })
-export let appWork = byTool({
+export let appChanges: Map<string, string> = byTool(release)
+export let appStarts: Map<string, string> = byTool({ app_new: 'slug' })
+export let appWork: Map<string, string> = byTool({
   ...release,
   app_files: 'app',
   sandbox_ship: 'app',
 })
-export let appWrites = byTool({ app_files: 'app', sandbox_ship: 'app' })
+export let appWrites: Map<string, string> = byTool({
+  app_files: 'app',
+  sandbox_ship: 'app',
+})
 
 // The app_files operations that write nothing.
 let LOOKS = new Set(['read', 'list', 'history', 'discard'])

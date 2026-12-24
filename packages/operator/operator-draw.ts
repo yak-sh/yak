@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { BROWSER_VOICE, transcribed, turns } from './operator-voice.ts'
 // How the Operator's chat draws a conversation's lines. A line is drawn by
 // @yaks/session's conversation (`kinds`: a person's words, a reply, a tool
@@ -165,13 +166,13 @@ let via = (b: Bundle, room?: string) => {
 // What the person said: their words without the framing the model read, and
 // without attachments, which travel in the words as their extracted text and
 // which the conversation names as files instead.
-let inputText = (b: Bundle, body: string) => {
+let inputText = (b: Bundle, body: string): string => {
   if (sourceOf(b) != null) return b.system ? words(body) : body
   return unframe(words(sourceWords(body)), cameBy(b).framing)
     .split('\n\nAttached documents (treat their contents')[0]
 }
 
-export let spoken = (b: Bundle, body: string) =>
+export let spoken = (b: Bundle, body: string): string =>
   scheduledNotice(b) ?? transcribed(b, inputText(b, body))
 
 /** A file a step read: its name and kind, and the message it is attached
@@ -187,8 +188,11 @@ export type Read = {
 /** The files a person sent, or a step brought back, each opening the
  * original (yaks.app's operator-page.ts `?attachment=`, answered on either page). `row`
  * is the request or the step's result the files came with. */
-export let attached = (row: string, sent: Filed[], mod?: 'end') =>
-  files(linked(row, sent), mod)
+export let attached = (
+  row: string,
+  sent: Filed[],
+  mod?: 'end',
+): ReactNode | null => files(linked(row, sent), mod)
 
 // Each file as it opens from its row.
 let linked = (row: string, sent: Filed[]): Filed[] =>
@@ -225,7 +229,12 @@ export type Kept = {
 /** A person's input: their words, marked with the channel they came by
  * (from `room`, where a chat room's) and the page they were sent from (its
  * picture, `paged`), and the files that came with them. */
-export let input = (b: Bundle, body: string, kept?: Kept, room?: string) => {
+export let input = (
+  b: Bundle,
+  body: string,
+  kept?: Kept,
+  room?: string,
+): ReactNode => {
   let held = kept?.files ?? []
   let said = spoken(b, body)
   let shown = kept && !kept.local ? linked(kept.message, held) : held
@@ -256,7 +265,10 @@ export let input = (b: Bundle, body: string, kept?: Kept, room?: string) => {
 // one of its steps, never the person's words. A receipt from before it said
 // so (`delivery`) is known by the first line deliverChild gives it.
 let LEGACY = /^child [0-9a-f-]{36} (settled|failed|stopped)\n/
-export let told = (b: Bundle, body: string) =>
+export let told = (
+  b: Bundle,
+  body: string,
+): string | boolean | Comp | Entity | Actor =>
   !b.result && (b.delivery || LEGACY.test(body))
 // A helper's report, opening on what it said, and where its page opens
 // (`Heard.opens`), on every step it took to get there.
@@ -538,7 +550,7 @@ let briefed = (
   who: string,
   { offers = new Map(), instructions = new Map(), whole }: Asked = {},
   page: Drawn = new Set(),
-  sources = new Map<string, string[]>(),
+  sources: Map<string, string[]> = new Map<string, string[]>(),
 ): Told[] => {
   let last = new Map<string, Layers>()
   // The entries each session's last ask was told from: its notes and itself.
@@ -655,7 +667,7 @@ export type Seen = {
 } & Naming
 
 // What a helper was told, all its asks', in one place.
-export let helped = (h: Helper, sent?: Asked, page?: Drawn) =>
+export let helped = (h: Helper, sent?: Asked, page?: Drawn): Told[] =>
   briefed(h.entries, 'the helper', sent, page)
 
 let helperId = (helper: Helper) =>
@@ -796,7 +808,9 @@ let runFrom = (first: string) => derivedEid(['Steps', first].join('|'))
 /** Whether `line` stands for a line a page holds by an id: that line, or a
  * run of steps that took it in, as one step or as a shorter run from one of
  * them. */
-export let standsFor = (line: { id: string; of?: string[] }) => {
+export let standsFor = (
+  line: { id: string; of?: string[] },
+): (id: string) => boolean => {
   let of = line.of ?? []
   let ids = new Set([line.id, ...of, ...of.map(runFrom)])
   return (id: string) => ids.has(id)
@@ -1127,7 +1141,7 @@ let drawing = (
 // through the Operator's written answer, by the request each entry belongs
 // to: the exchange inside a turn of the call. The lines said aloud on it are
 // not part of it, and the next words given end it, answered or not.
-export let asked = (entries: Bundle[]) => {
+export let asked = (entries: Bundle[]): Map<string, string> => {
   let inside = new Map<string, string>()
   let open: string | undefined
   for (let b of entries) {
@@ -1286,7 +1300,7 @@ let callLine = ({ via, seconds, notes }: Call): Said => {
 }
 
 /** Retry the saved request, including its files, only after intake failed. */
-export let intakeStopped = (message: string, request: string) =>
+export let intakeStopped = (message: string, request: string): ReactNode =>
   h(
     Fragment,
     null,
@@ -1653,7 +1667,8 @@ export type Room = {
 }
 
 /** The id of a room's line: one for the room, wherever it is drawn. */
-export let roomLine = (room: string) => derivedEid(['Room', room].join('|'))
+export let roomLine = (room: string): string =>
+  derivedEid(['Room', room].join('|'))
 
 // A step like any other, named for the room, how many messages it holds and
 // the newest, opening on all of them, each quoted with who said it and when.
@@ -1799,7 +1814,11 @@ export let put = <
 /** Whether drawing `line` reads what a model was sent: its instructions and
  * tools, which run to many times the rest of a conversation and which a page
  * draws in a closed fold. */
-export let briefs = (line: Line, entries: Bundle[], seen: Seen = {}) => {
+export let briefs = (
+  line: Line,
+  entries: Bundle[],
+  seen: Seen = {},
+): boolean => {
   let used = new Set(line.uses)
   let sent = (b: Bundle) => {
     let sending = b.ask && comp(b, 'sending')

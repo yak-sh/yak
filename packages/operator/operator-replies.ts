@@ -18,7 +18,7 @@ import { ASKED, askedOf, newestFirst } from './operator-arrival.ts'
 let part = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
 
-export let intakeProgress = (run: Run, refused?: string) =>
+export let intakeProgress = (run: Run, refused?: string): Progress =>
   progress(run, {
     kept: 'Your message is saved.',
     pending: 'The Operator will start soon.',
@@ -52,7 +52,10 @@ export let replyNotice = async (
   }
 }
 
-export let chatRequest = async (g: Graph, input: Bundle) => {
+export let chatRequest = async (
+  g: Graph,
+  input: Bundle,
+): Promise<Bundle | undefined> => {
   let item = part(input, 'intake')?.item
   if (typeof item != 'string') return
   let [row] = await g.get([item], [...ASKED, 'doc', 'created'])

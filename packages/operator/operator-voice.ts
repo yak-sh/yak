@@ -45,7 +45,11 @@ export let callWords = (names: readonly string[] = []): string[] =>
 
 /** Voice directions belong to the recording. In writing brackets can be
  * Markdown or part of the person's message. */
-export let transcribed = (entry: Bundle, text: string, channel?: unknown) => {
+export let transcribed = (
+  entry: Bundle,
+  text: string,
+  channel?: unknown,
+): string => {
   let via = channel ?? cameBy(entry).name
   return entry.operator_call || via == 'voice' || via == BROWSER_VOICE
     ? spokenProse(text)

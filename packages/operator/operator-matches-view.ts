@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 /**
  * A space's Matches page (`/<space>/matches`, D-453): where its members tap
  * between the sides of a round of pair matches, most often drafts of one of
@@ -169,7 +170,7 @@ let standing = (t: Tapping) =>
     : null
 
 /** Search the rounds list. The pair picker stays independent of the filter. */
-export let matchesSearch = () =>
+export let matchesSearch = (): ReactNode =>
   h(Search, {
     label: 'Search matches',
     controls: 'matches',
@@ -179,7 +180,7 @@ export let matchesSearch = () =>
 
 /** The Matches page as `view` asks it, drawn from `read`: the rounds to pick
  * in, or one round's next pair and where its sides stand. */
-export let matchesView = (view: MatchesView, read: Matches) => {
+export let matchesView = (view: MatchesView, read: Matches): ReactNode => {
   let { space } = view
   if ('rounds' in read) {
     return h(

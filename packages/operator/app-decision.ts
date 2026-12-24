@@ -33,7 +33,10 @@ export let appDecision = (asking: AppAsking): Bundle => ({
 
 /** Keep the question in the Operator store `g`, asked of its person: a
  * workflow the Operator set up asks the person it set it up for. */
-export let askAppDecision = async (g: Graph, asking: AppAsking) => {
+export let askAppDecision = async (
+  g: Graph,
+  asking: AppAsking,
+): Promise<void> => {
   let [to] = await g.get([asking.to], ['person'])
   let person = !to?.person && asking.via
     ? (await workingAt(g, asking.via))?.person

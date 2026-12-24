@@ -171,7 +171,10 @@ export let show = (
 
 /** Draw the views of each page in `doc` in place when a press or Back
  * leads to one. */
-export let switching = (doc: Document, bind = canvases(doc)): void => {
+export let switching = (
+  doc: Document,
+  bind: (old: HTMLElement | null, root?: HTMLElement) => void = canvases(doc),
+): void => {
   doc.addEventListener(DRAW, (e) => {
     let asked = (e as CustomEvent<Drawing>).detail
     let to = new URL(asked.to)

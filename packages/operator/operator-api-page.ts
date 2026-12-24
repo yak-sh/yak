@@ -17,7 +17,7 @@ export let operatorAt = (url: string, signal?: AbortSignal) => ({
   apply: async (
     bundles: Bundle[],
     { wait = WAIT }: { wait?: number | null } = {},
-  ) => {
+  ): Promise<{ bundles: Bundle[] }> => {
     let response = await fetch(`${url}/apply`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },

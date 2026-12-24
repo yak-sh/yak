@@ -1,8 +1,9 @@
+import type { ReactNode } from 'react'
 /** The controls that stay available while the conversation's page moves. @module */
 import { createElement as h, Fragment } from 'react'
 import { Card, Meter } from '@yaks/ui/parts'
 
-export let VoiceControls = ({ operator }: { operator: string }) =>
+export let VoiceControls = ({ operator }: { operator: string }): ReactNode =>
   h(
     'template',
     { 'data-call-controls': '' },

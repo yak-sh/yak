@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { BROWSER_VOICE } from './operator-voice.ts'
 import { scheduledNotice } from './operator-source.ts'
 // What the Operator's chat app shows of its work (yaks.app's operator-page.ts
@@ -54,7 +55,9 @@ let comp = (b: Bundle | undefined, name: string) =>
 
 /** The screen's summary is page data. Its socket address stays with the
  * request, apart from the page's other context and the person's own words. */
-export let besideScreen = (context?: Record<string, unknown>) => {
+export let besideScreen = (
+  context?: Record<string, unknown>,
+): { hint: string; context: Record<string, unknown> | undefined } => {
   let screen = screenOf(context?.screen)
   if (!screen) return { hint: '', context }
   let { screen: _, ...other } = context!
@@ -113,7 +116,7 @@ export let paneOf = (tab: string, shown: string): string | undefined =>
     : tab
 
 // That tab in words: " on its Preview tab, showing the draft".
-let tabOf = (pane?: string) => {
+let tabOf = (pane?: string): string => {
   let [tab, shown] = (pane ?? '').split(':')
   return TABS[tab!]
     ? ` on its ${TABS[tab!]} tab${shown ? `, ${SHOWING[shown]}` : ''}`
@@ -317,7 +320,7 @@ let atWork = (entries: Bundle[]) =>
 /** What the session is doing now, in a line; nothing once it ended, however
  * it ended: its lines say how. Between calls `words` says the last step's
  * words ahead of thinking; without it, only that it thinks. */
-export let now = (entries: Bundle[], names: Names, words = true) => {
+export let now = (entries: Bundle[], names: Names, words = true): string => {
   if (!atWork(entries)) return ''
   let latest = entries.findLast((b) => b.ask || theirs(b))
   if (latest?.ask && latest.provisional) {
@@ -514,7 +517,10 @@ export let doingOf = (entries: Bundle[]): Doing => {
 
 // What it is doing now, in words, as the yak shows it, and as the aside
 // shows its turn.
-let doingNow = (entries: Bundle[], names: Names) => ({
+let doingNow = (
+  entries: Bundle[],
+  names: Names,
+): { now: string; doing: Doing; turn: Turn | null } => ({
   // The step line above already says the last step's words, so the status
   // says only that the turn goes on; its time is `turn.since`.
   now: now(entries, names, false),
@@ -561,7 +567,17 @@ export let frame = (
   line?: HelperLine,
   stands: Bundle[] = entries,
   finalized?: ReadonlySet<string>,
-) => ({
+): {
+  operator: {
+    helping?: HelperLine | undefined
+    now: string
+    doing: Doing
+    turn: Turn | null
+    task: string
+    lines: Lines
+    changed: Changed[]
+  }
+} => ({
   operator: {
     task,
     lines: wire(
@@ -589,7 +605,17 @@ export let helperFrame = (
   from: number,
   seen: Seen = {},
   stands: Bundle[] = entries,
-) => {
+): {
+  operator: {
+    helping?: HelperLine | undefined
+    now: string
+    doing: Doing
+    turn: Turn | null
+    task: string
+    lines: Lines
+    changed: Changed[]
+  }
+} => {
   let seq = (id: string) =>
     Number(
       comp(helper.entries.find((b) => b.entity.eid == id), 'entry')?.seq ?? 0,
@@ -652,7 +678,7 @@ export let talk = (
     more?: boolean
     from?: number
   } = {},
-) => {
+): string => {
   let turn = turnOf(entries, names)
   let working = turn?.what ?? ''
   let eid = task.entity.eid
@@ -772,7 +798,10 @@ export type Listed = Worked & { where?: string }
 
 /** The Operator's conversations as rows, newest first, each a link to the
  * page `href` gives it, saying first where it is and whose helper it is. */
-export let listed = <W extends Listed>(items: W[], href: (w: W) => string) =>
+export let listed = <W extends Listed>(
+  items: W[],
+  href: (w: W) => string,
+): string =>
   renderToString(h(
     Rows,
     null,
@@ -790,7 +819,10 @@ export let listed = <W extends Listed>(items: W[], href: (w: W) => string) =>
 
 /** The title bar searches a separate list beside the transcript so clearing
  * search restores the same messages and open folds. */
-export let conversationSearch = () => ({
+export let conversationSearch = (): {
+  search: ReactNode
+  results: ReactNode
+} => ({
   search: h(Search, {
     label: 'Search conversation',
     controls: CONVERSATION_RESULTS,

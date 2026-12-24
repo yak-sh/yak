@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { createElement as h } from 'react'
 import type { TurnPart } from '@yaks/timing/operator'
 import { linkedRow, listCard } from '@yaks/platform/page-parts'
@@ -20,7 +21,7 @@ export let operatorTimingView = (
   parts: TurnPart[],
   path: string,
   selected?: string,
-) => {
+): ReactNode => {
   if (!parts.length) return h('p', {}, 'No turn timings have arrived.')
   if (!selected) {
     let latest = new Map<string, TurnPart>()

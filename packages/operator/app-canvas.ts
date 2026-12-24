@@ -54,7 +54,10 @@ type Write = {
 }
 
 /** The app's draft author, or the writers remembered by the shared draft. */
-export let draftAuthors = (draft: AppDraft, rows: Pick<Write, 'by'>[]) =>
+export let draftAuthors = (
+  draft: AppDraft,
+  rows: Pick<Write, 'by'>[],
+): string[] =>
   draft.by ? [draft.by] : [...new Set(rows.flatMap((w) => w.by ? [w.by] : []))]
 
 /** Show the selected draft first, then the others by last edit. */

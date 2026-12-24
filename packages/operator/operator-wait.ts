@@ -8,7 +8,10 @@ import { line, sub } from '@yaks/query'
 import { nextMonth } from '@yaks/platform/meter'
 import { BudgetError } from '@yaks/platform/meter'
 
-export let waitForFunds = (error: BudgetError, now = new Date()) => {
+export let waitForFunds = (
+  error: BudgetError,
+  now: Date = new Date(),
+): ModelError => {
   return new ModelError(error.code, error.message, {
     defer: true,
     resume_on: 'funds',
@@ -62,7 +65,7 @@ export let resumeWaiting = async (
   g: Pick<Graph, 'read' | 'apply'>,
   on: 'machine' | 'funds',
   { person, except }: { person?: string; except?: string } = {},
-) => {
+): Promise<void> => {
   let scope = person
     ? line`&(.entry.session.works_for.person=${person}|.entry.session.operator_session.person=${person})`
     : line``

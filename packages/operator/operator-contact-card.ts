@@ -1,10 +1,11 @@
+import type { ReactNode } from 'react'
 import { createElement as h } from 'react'
 import { Button, Check, ErrorNotice, Field, Form, Notice } from '@yaks/ui/parts'
 import { CONSENT } from '@yaks/platform/consent'
 
 /** A proposed mobile number stays a proposal until the person submits the
  * same optional checkbox the Operator's settings page uses. */
-export let contactCard = (body: string) => {
+export let contactCard = (body: string): ReactNode | null => {
   let contact: { id?: string; number?: string; action?: string } | undefined
   try {
     contact = JSON.parse(body).contact

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 /**
  * The lists a person's MCP servers offer, as a space's Operator page draws
  * them: those that wait on them in their Updates, the others beside their
@@ -194,10 +195,10 @@ export type Slot = {
 export let ListsSlot = ({ part, slot }: {
   part: 'waits' | 'other'
   slot: Slot
-}) => h('div', { [PART]: part, [SLOT]: JSON.stringify(slot) })
+}): ReactNode => h('div', { [PART]: part, [SLOT]: JSON.stringify(slot) })
 
 /** What stands where the lists that wait could not be read. */
-export let Unread = () =>
+export let Unread = (): ReactNode =>
   h(
     'p',
     null,

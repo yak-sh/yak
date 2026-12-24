@@ -57,7 +57,7 @@ export let eventWords = (
 ) => subject ? `${subject}\n\n${words}` : words
 
 /** An event's name for one person: told again, it is the same row. */
-export let eventEid = (id: string, person: string) =>
+export let eventEid = (id: string, person: string): string =>
   derivedEid(`operator-event|${id}|${person}`)
 
 /** The line that waits in conversation `session`, written by the space. */
@@ -202,7 +202,7 @@ export let happened = async (
   space: string,
   event: Happened,
   teller: Teller,
-) => {
+): Promise<void> => {
   let { members, conversing } = teller
   let { to, by, id = crypto.randomUUID() } = event
   if (to != space) {

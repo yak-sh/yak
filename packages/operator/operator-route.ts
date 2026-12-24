@@ -33,7 +33,7 @@ export let needOf = (need?: Need): Need => need ?? 'editor'
 /** Everyone whose role allows what `need` asks, the act only the person may
  * do counted as an editor's: who may judge whether it should be done, as of a
  * request that looks odd for who asked it. */
-export let holders = (seats: Member[], need?: Need) => {
+export let holders = (seats: Member[], need?: Need): string[] => {
   let least = needOf(need)
   return seats.filter((s) => allows(s.role, least == 'self' ? 'editor' : least))
     .map((s) => s.person)

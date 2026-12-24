@@ -19,7 +19,7 @@ export let safetyRoute =
   'Use route "safety" for a persistent or credible threat. Repetition, concrete details, and whether it is walked back matter. Report promptly, quoting the original message in say and any retraction in retraction. If it is retracted after reporting, call again with the same original words and the retraction. This route sends one letter to the platform owner, with no investigation or feedback thread.'
 
 /** Find the original input, so the report uses its words and identity. */
-export let safetyInput = (rows: Bundle[], quote: string) =>
+export let safetyInput = (rows: Bundle[], quote: string): Bundle | undefined =>
   rows.findLast((row) => {
     let call = row.operator_call as Comp | undefined
     if (row.system || row.notice && (!call?.call || call.began || call.notes)) {
@@ -29,10 +29,10 @@ export let safetyInput = (rows: Bundle[], quote: string) =>
     return row.intake && typeof body == 'string' && sourceWords(body) === quote
   })
 
-export let safetyWords = (row: Bundle) =>
+export let safetyWords = (row: Bundle): string =>
   sourceWords(String((row.content as Comp).body))
 
-export let safetyChannel = (row: Bundle) => cameBy(row).name ?? ''
+export let safetyChannel = (row: Bundle): string => cameBy(row).name ?? ''
 
 type Source = { id: string; words: string; channel: string; proof: string }
 
@@ -44,7 +44,7 @@ export let safetyLetter = (
   space: string,
   source: Source,
   retraction?: Source,
-) => {
+): { eid: string; subject: string; body: string } => {
   let eid = derivedEid(`operator-safety|${source.id}`)
   return {
     eid,

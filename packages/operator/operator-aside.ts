@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 // What the chat is doing now (yaks.app's operator-page.ts `talkPage`), at the top of the
 // pane at the page's right (yaks.app's frame.ts `Aside`): what the conversation is
 // doing, and the helpers it set going, each with its title, how it stands
@@ -84,7 +85,7 @@ export let LONG = 20_000
  * equal(long({ turn: null, helpers: [{ ...helper, standing: 'done' }] }, now), false)
  * ```
  */
-export let long = (aside: Aside, now: number) =>
+export let long = (aside: Aside, now: number): boolean =>
   aside.helpers.some((x) => x.standing == 'running') ||
   !!aside.turn && now - Date.parse(aside.turn.since) >= LONG
 
@@ -140,7 +141,7 @@ export let Work = (
     fold?: boolean
     open?: boolean
   },
-) => {
+): ReactNode => {
   let recap = !report && x.recap && !going(x)
     ? h(Rows.Meta, { 'data-recap': '' }, h(MarkdownInline, { source: x.recap }))
     : null
@@ -191,7 +192,9 @@ export let Work = (
  * glance on a phone, breathing while it works and, once it ended, saying
  * what it came to. The same drawing is the web page's and the iOS app's
  * (operator-draw.ts `helperRow`). */
-export let Helping = ({ work, now }: { work: HelperLine; now?: number }) =>
+export let Helping = (
+  { work, now }: { work: HelperLine; now?: number },
+): ReactNode =>
   h(Card, null, h(Rows, null, h(Work, { work, now, report: work.report })))
 
 /** How many marks fit over the button that wears the summary, clear of the
@@ -242,7 +245,9 @@ export let DOTS = 3
  * )
  * ```
  */
-export let glanceOf = ({ turn, helpers, self }: Aside) => {
+export let glanceOf = (
+  { turn, helpers, self }: Aside,
+): { dots: (string | string[] | undefined)[]; more: number; label: string } => {
   let dots = [
     ...turn ? [tone('running')] : [],
     ...self ? [tone(self.standing)] : [],
@@ -278,7 +283,7 @@ export let glanceOf = ({ turn, helpers, self }: Aside) => {
 /** The summary the bar's button to the aside wears (yaks.app's frame.ts `Aside`'s
  * `mark`) where the aside is put away: dots and "+N" after the icon. Its
  * `data-label` describes the activity to screen readers. */
-export let Glance = ({ aside }: { aside: Aside }) => {
+export let Glance = ({ aside }: { aside: Aside }): ReactNode => {
   let { dots, more } = glanceOf(aside)
   return h(
     'span',
@@ -291,12 +296,18 @@ export let Glance = ({ aside }: { aside: Aside }) => {
   )
 }
 
-let AsideBody = withContents(el('div', 'Talk_Aside'))
-let HappeningBody = withContents(el('div', 'Talk_Happening'))
+let AsideBody: ReturnType<typeof withContents> = withContents(
+  el('div', 'Talk_Aside'),
+)
+let HappeningBody: ReturnType<typeof withContents> = withContents(
+  el('div', 'Talk_Happening'),
+)
 
 /** The aside's own cards: a helper's row on its page, then the helpers. The
  * page draws them again as the work goes (./operator-aside-browser.ts). */
-export let Happening = ({ aside, now }: { aside: Aside; now: number }) =>
+export let Happening = (
+  { aside, now }: { aside: Aside; now: number },
+): ReactNode =>
   h(
     Fragment,
     null,
@@ -335,7 +346,7 @@ export let Happening = ({ aside, now }: { aside: Aside; now: number }) =>
  * Hidden while no helper was started and there is nothing below them. */
 export let Aside = (
   { aside, now, reach }: { aside: Aside; now: number; reach?: Node },
-) =>
+): ReactNode =>
   h(
     AsideBody,
     {
@@ -352,8 +363,9 @@ export let Aside = (
   )
 
 /** A helper's own row on its own page, which opens nowhere: it is there. */
-export let Self = ({ self, now }: { self: HelperLine; now?: number }) =>
-  h(Work, { work: { ...self, href: undefined }, now })
+export let Self = (
+  { self, now }: { self: HelperLine; now?: number },
+): ReactNode[] => h(Work, { work: { ...self, href: undefined }, now })
 
 /** How long a helper stays listed once it ended, in milliseconds. */
 export let KEPT = 86_400_000
@@ -375,7 +387,11 @@ export let KEPT = 86_400_000
  * ], 8, now).map((h) => h.session), ['long', 'new'])
  * ```
  */
-export let ordered = (helpers: HelperLine[], most = 8, now = Date.now()) =>
+export let ordered = (
+  helpers: HelperLine[],
+  most = 8,
+  now: number = Date.now(),
+): HelperLine[] =>
   helpers.filter((x) =>
     going(x) || !x.until || !(now - Date.parse(x.until) >= KEPT)
   ).toSorted((a, b) =>

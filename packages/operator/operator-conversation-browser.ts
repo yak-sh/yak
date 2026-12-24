@@ -182,7 +182,28 @@ export let mountTalk = (
     }
     graph?: typeof pageGraph
   },
-) => {
+): {
+  close: () => void
+  focus: (next?: AppView | MarkedApp) => void
+  task: () => string | undefined
+  latestReply: () => string | undefined
+  working: () => boolean
+  doing: () => string | undefined
+  from: () => string | undefined
+  heard: (o: Stepped & { caption?: string; writing?: boolean }) => void
+  hearing: (heard: Hearing[]) => void
+  typed: (text: string, chat?: ChatMark, shown?: () => void) => void
+  read: (said: string | TalkRead) => string[]
+  removed: (ids: string[]) => void
+  sent: (
+    request: string,
+    text: string,
+    files?: string[],
+    shown?: Filed[],
+    replyTo?: ReplyReference,
+  ) => () => void
+  stopped: () => () => void
+} => {
   let app = threaded?.app
   let threads = (task: string) =>
     threaded && task == threaded.root && (threaded.enabled !== false || app)

@@ -70,7 +70,10 @@ export let goNotice = (
 
 /** Take one navigation per turn in this tab, across in-place view changes
  * and Back. A reconnect or replay of a frame cannot take it again. */
-export let goOnce = (win: Pick<Window, 'sessionStorage'>, space: string) => {
+export let goOnce = (
+  win: Pick<Window, 'sessionStorage'>,
+  space: string,
+): (turn: string) => boolean => {
   let key = `yaks:operator-go:${space}`
   let seen = new Set<string>()
   return (turn: string): boolean => {
@@ -101,7 +104,7 @@ export let pageGo = (
   showing: () => boolean,
   selected: () => string | undefined,
   follows: 'started' | 'worked' | null,
-) => {
+): (moves: Go[] | undefined, recovered?: boolean) => Promise<void> => {
   let win = doc.defaultView?.location ? doc.defaultView : globalThis
   let once = goOnce(win, space)
   let isEditing = editing(doc, signal)

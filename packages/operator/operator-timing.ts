@@ -278,7 +278,7 @@ let duration = (value: unknown): value is number =>
 
 export let browserPart = (
   value: unknown,
-  now = Date.now(),
+  now: number = Date.now(),
 ): SeenTurnPart | undefined => {
   if (!value || typeof value != 'object') return
   let { turn, ms, at, name, received } = value as Record<string, unknown>

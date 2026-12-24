@@ -36,7 +36,7 @@ export type Listed = {
 
 /** How many rows of `lists` wait on the person: those of the lists that
  * wait, on the side's one bell beside their Updates. */
-export let waitsOf = (lists: Listed[]) =>
+export let waitsOf = (lists: Listed[]): number =>
   lists.reduce((n, l) => n + (l.waits ? l.asks.length : 0), 0)
 
 let HEAD = '.operatorList.space='

@@ -69,7 +69,10 @@ export let intakeFailure = (
 
 /** The most recent run for each request, read only for messages that have
  * not reached a conversation. Never send raw effect data to the page. */
-export let intakeRuns = async (g: Graph, ids: string[]) => {
+export let intakeRuns = async (
+  g: Graph,
+  ids: string[],
+): Promise<Map<string, Progress>> => {
   let rows = await chatPart('intake progress', () =>
     g.read(
       line`.effect.target=${ids}&.effect.handler=operator_arrive&.fields=effect.target,effect.state,effect.next,effect.waiting&.order=effect.at`,
@@ -82,7 +85,10 @@ export let intakeRuns = async (g: Graph, ids: string[]) => {
 
 /** A message not yet admitted to a session keeps the line id it will have
  * there. Its progress travels with that line so admission replaces both. */
-export let arrivingLines = async (g: Graph, requests: Bundle[]) => {
+export let arrivingLines = async (
+  g: Graph,
+  requests: Bundle[],
+): Promise<{ lines: Bundle[]; waiting: Bundle[] }> => {
   let ids = requests.map((r) => r.entity.eid)
   let [answers, current] = await Promise.all([
     chatPart(

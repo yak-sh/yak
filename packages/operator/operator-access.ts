@@ -58,7 +58,7 @@ const OWNING = [
 export let ownerOf = async (
   store: Store,
   open: string,
-  seen = new Set<string>(),
+  seen: Set<string> = new Set<string>(),
 ): Promise<Owner | undefined> => {
   if (seen.has(open)) return
   seen.add(open)
@@ -141,7 +141,10 @@ let sessionsIn = async (store: Store, task: string) => {
 
 // A repair belongs to a person for tool access and billing. Its input and
 // transcript belong on the Operator's side of the chat.
-export let chatOwner = async (store: Store, open: string) => {
+export let chatOwner = async (
+  store: Store,
+  open: string,
+): Promise<Owner | undefined> => {
   let owner = await ownerOf(store, open)
   return owner?.channel == 'error' ? undefined : owner
 }
@@ -149,11 +152,17 @@ export let chatOwner = async (store: Store, open: string) => {
 let matches = (owner: Owner | undefined, who: Owner) =>
   !!owner && owner.person == who.person && owner.space == who.space
 
-export let inChat = async (store: Store, open: string, who: Owner) =>
-  matches(await chatOwner(store, open), who)
+export let inChat = async (
+  store: Store,
+  open: string,
+  who: Owner,
+): Promise<boolean> => matches(await chatOwner(store, open), who)
 
-export let owns = async (store: Store, open: string, who: Owner) =>
-  matches(await ownerOf(store, open), who)
+export let owns = async (
+  store: Store,
+  open: string,
+  who: Owner,
+): Promise<boolean> => matches(await ownerOf(store, open), who)
 
 // A store seen to have every owner written, which never goes back.
 let written = new WeakSet<Graph>()
@@ -161,7 +170,9 @@ let written = new WeakSet<Graph>()
 /** Whether `store` keeps every entity's owner: once its marks say the pass
  * has written them (@yaks/operator/operator-owner `OWNERS`), and always for a store kept
  * nowhere, which is made in memory with the rule. */
-export let owned = (store: { g: Graph; marks?: Pick<Meta, 'get'> }) => {
+export let owned = (
+  store: { g: Graph; marks?: Pick<Meta, 'get'> },
+): boolean => {
   if (written.has(store.g)) return true
   if (store.marks && store.marks.get(OWNERS) != 'done') return false
   written.add(store.g)
@@ -357,7 +368,11 @@ export class Denied extends Error {
 
 /** Whether `place` keeps a draft of `who`'s: their conversation, a new one,
  * or one of theirs by its key (`operator:<conversation>`). */
-export let placed = async (store: Store, draft: string, who: Owner) => {
+export let placed = async (
+  store: Store,
+  draft: string,
+  who: Owner,
+): Promise<boolean> => {
   let place = messagePlace(draft)
   return place == 'operator' || place == 'operator:new' ||
     place.startsWith('operator:') &&
@@ -378,7 +393,11 @@ let only = (b: Bundle, ...names: string[]) =>
  * mark on a line of a conversation of theirs. Anything else refuses the whole
  * batch, alike whether what it names is there or not.
  */
-export let mayWrite = async (store: Store, who: Owner, bundles: Bundle[]) => {
+export let mayWrite = async (
+  store: Store,
+  who: Owner,
+  bundles: Bundle[],
+): Promise<void> => {
   let one = async (b: Bundle) => {
     let draft = b.draft as { by?: unknown; place?: unknown } | undefined
     if (draft && only(b, 'draft', 'typed')) {

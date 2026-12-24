@@ -17,7 +17,15 @@ import {
 } from './operator-drafts.ts'
 
 /** `person`'s drafts in the Operator store of the space `space`. */
-export let pageDrafts = (space: string, person: string, open = pageGraph) => {
+export let pageDrafts = (
+  space: string,
+  person: string,
+  open = pageGraph,
+): {
+  store: Store
+  line: () => string
+  connected: (fn: (open: boolean) => void) => () => void
+} => {
   let graph = open([draftDoc, operatorDraftWords], person)
   return {
     store: draftStore(graph, space, person),

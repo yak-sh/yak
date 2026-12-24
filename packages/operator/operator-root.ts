@@ -17,12 +17,12 @@ export type Store = { g: Graph; marks?: Pick<Meta, 'get' | 'set'> }
 /** The one conversation a person has with a space's Operator: every message
  * they send it, by chat, email or text, is the next input of this session,
  * which forks for the work (D-137704). */
-export let rootOf = (space: string, person: string) =>
+export let rootOf = (space: string, person: string): string =>
   derivedEid(`operator-root|${space}|${person}`)
 
 /** The line saying what became of a request no session has taken yet: its
  * answer, that it waits, or that it failed. */
-export let outcomeOf = (request: string) =>
+export let outcomeOf = (request: string): string =>
   derivedEid('operator-outcome|' + request)
 
 /** What work `session` leaves behind (a wake, a note, a handoff) keeps: the
@@ -41,7 +41,21 @@ export let withholdsIn = async (
 export let whoseOf = async (
   store: Pick<Store, 'g'>,
   context?: ToolContext,
-) => {
+): Promise<
+  {
+    person: string
+    conversation?: boolean
+    administrative?: boolean
+    channel?: string
+    confirm?: string
+    signup?: string
+    record_app?: string
+    content_app?: string
+    proposal_review?: string
+    withholds?: Withholds
+    visitor?: string
+  }
+> => {
   let o = context && await workingAt(store.g, context.session)
   if (!o?.person) throw new Error('Operator session names no person')
   return { ...o, person: o.person }
@@ -62,7 +76,7 @@ let spaces = new WeakMap<object, string>()
 export let spacedAt = (
   store: Pick<Store, 'g' | 'marks'>,
   space: string,
-) => {
+): void => {
   if (!store.marks) spaces.set(store.g, space)
   else if (store.marks.get(SPACED) != space) store.marks.set(SPACED, space)
 }
@@ -92,7 +106,11 @@ export let spaceOf = (
 /** The person's one conversation in `store`: the one said to be theirs
  * (`main_conversation`), as a conversation handed to them is
  * (operator-channels.ts `handOver`), else the one `rootOf` begins for them. */
-export let rootAt = async (store: Store, space: string, person: string) => {
+export let rootAt = async (
+  store: Store,
+  space: string,
+  person: string,
+): Promise<string> => {
   let mine = rootOf(space, person)
   if (!person) return mine
   let [own] = await store.g.get([mine], [...WORKS, 'spawned'])
@@ -114,7 +132,7 @@ export let rootAt = async (store: Store, space: string, person: string) => {
 
 /** What the helper `session` was asked, in a line: the first sentence it
  * was started with, from its first lines (`briefly`). */
-export let askedAt = async (store: Store, session: string) => {
+export let askedAt = async (store: Store, session: string): Promise<string> => {
   let opening = await store.g.read(
     line`.entry.session=${session}&.order=entry.seq&.limit=3&*`,
   )
@@ -129,7 +147,7 @@ export let askedAt = async (store: Store, session: string) => {
 export let titleAt = async (
   store: Store,
   row: { entity: { eid: string }; doc?: unknown },
-) =>
+): Promise<string> =>
   String((row.doc as { title?: unknown } | undefined)?.title ?? '') ||
   await askedAt(store, row.entity.eid)
 
@@ -147,7 +165,7 @@ export let titleAt = async (
  * equal(briefly('  \n'), '')
  * ```
  */
-export let briefly = (text: string, most = 60) => {
+export let briefly = (text: string, most = 60): string => {
   let line = text.trim().split(/\n|(?<=[.!?])\s/)[0] ?? ''
   if (line.length <= most) return line
   let cut = line.slice(0, most + 1)
@@ -167,7 +185,7 @@ export let writerOf = async (
   dir: { known: (person: string) => Promise<{ name?: string | null } | null> },
   person: string,
   session: string,
-) => {
+): Promise<string> => {
   let name = (await dir.known(person))?.name
   if (name) return name
   let [entry] = await store.g.read(

@@ -55,7 +55,7 @@ export let attachedOf = (file: File): Attached => ({
 
 /** Whether a store's lines all find their files among its attachments. A
  * store kept nowhere was made in memory with the words that put them there. */
-export let moved = (store: { marks?: Pick<Meta, 'get'> }) =>
+export let moved = (store: { marks?: Pick<Meta, 'get'> }): boolean =>
   !store.marks || store.marks.get(FILES) == 'done'
 
 /** Each line's files as the conversation draws them (operator-draw.ts

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 // The Operator chat page's conversation, drawn by @yaks/ux's `Conversation`
 // on the server (./operator-view.ts `talk`) and again in the browser over what
 // the server drew, as part of `_talk.js` (operator-rows.ts).
@@ -167,7 +168,7 @@ export type TalkProps = {
 export let readerAt = (task: string): string => conversationAt('operator', task)
 
 /** The page address of a conversation fold. */
-export let replyFold = (task: string, key: string) =>
+export let replyFold = (task: string, key: string): string =>
   derivedEid(['Reply fold', task, key].join('|'))
 
 /** The conversation: its lines, and under them what it is doing now, in
@@ -195,7 +196,7 @@ export let Talk = (
     threaded,
     ...rest
   }: TalkProps,
-) => {
+): ReactNode => {
   let take = conversingOf(rest.e).take ?? TAKE
   let before = earlier +
     Math.max(0, lines.filter((l) => !l.transient).length - take)

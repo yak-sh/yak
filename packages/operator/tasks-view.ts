@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Search } from '@yaks/ui/Search'
 import { createElement as h, type ReactNode } from 'react'
 import { Button } from '@yaks/ui/Button'
@@ -118,7 +119,7 @@ let add = (
     draft.error ? h(Form.Hint, { role: 'alert' }, draft.error) : null,
   )
 
-export let tasksSearch = () =>
+export let tasksSearch = (): ReactNode =>
   h(Search, {
     label: 'Search tasks',
     items: '[data-search-text]',

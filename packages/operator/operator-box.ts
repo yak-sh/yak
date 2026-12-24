@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 // The Operator chat page's message box: @yaks/ux's `Conversation.Box`, with
 // what is the page's own handed to it. Drawn on the server into the page,
 // where it posts as a form when no script runs, and again in the browser
@@ -97,7 +98,10 @@ export let UNREAD =
   "The Operator can't read the attachment’s file type. The attachment stays with your message."
 
 /** Whether `kinds` (as `accept` names them) take `file`. */
-export let reads = (kinds: string[], file: { name: string; type: string }) => {
+export let reads = (
+  kinds: string[],
+  file: { name: string; type: string },
+): boolean => {
   let name = file.name.toLowerCase(), type = file.type.toLowerCase()
   return kinds.map((k) => k.trim().toLowerCase()).some((k) =>
     k.startsWith('.')
@@ -109,7 +113,7 @@ export let reads = (kinds: string[], file: { name: string; type: string }) => {
 }
 
 /** What is said of empty files left out of a message, by name. */
-export let emptied = (names: string[]) => {
+export let emptied = (names: string[]): string => {
   let named = new Intl.ListFormat('en', { type: 'conjunction' }).format(names)
   return names.length == 1
     ? `${named} is empty, so it was left out.`
@@ -164,7 +168,7 @@ export let Ask = (
     onFiles,
     onRemove = () => {},
   }: Partial<AskProps> & { asking: Asking; place: string },
-) => {
+): ReactNode => {
   let { at, here, operator, app, to, inline, base, thread, about, voice } =
     asking
   // On a helper's page the words still go to the person's conversation,

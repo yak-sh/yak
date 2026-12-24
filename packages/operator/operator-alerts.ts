@@ -142,7 +142,10 @@ export let updatesDismiss = (dismiss: Dismissing): Tool => ({
 
 /** A customer outside the space answers on the page the question links
  * to. Only the asking app's own pages can be alert destinations. */
-export let answerPage = (root: string, question: string) => {
+export let answerPage = (
+  root: string,
+  question: string,
+): string | undefined => {
   for (let ref of mentions(parse(question))) {
     if (ref.kind != 'link' || !ref.href.startsWith(root)) continue
     let page = appLink(root, ref.href.slice(root.length))

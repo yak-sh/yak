@@ -47,7 +47,7 @@ type Corner = {
 export let operatorCorner = (
   { pane, tab, side, host, api, at: mount, ask, context }: Corner,
   picture: Eye = camera(pane.ownerDocument, api),
-) => {
+): void => {
   let doc = pane.ownerDocument
   let win = doc.defaultView!
   let chat = new URL(ask)

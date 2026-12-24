@@ -12,7 +12,10 @@ export let lending = (
   open: (address: string, protocols: string[]) => WebSocket = (a, p) =>
     new WebSocket(a, p),
   screen?: string,
-) => {
+): {
+  connect: (address: string, protocols: string[]) => WebSocket
+  answered: (a: Answer['answer']) => void
+} => {
   let asked = new Map<string, WebSocket>()
   return {
     /** A socket for the chat's store, which lends the browser. Its listener

@@ -58,7 +58,10 @@ export let unread = async (
 
 // A turn answering someone by text or email reads first what they were sent
 // and said back, so its answer is written knowing it.
-export let heardFirst = async (store: OperatorStore, handles: string[]) => {
+export let heardFirst = async (
+  store: OperatorStore,
+  handles: string[],
+): Promise<string> => {
   let history = await heardBy(store, handles)
   return history.rows.length
     ? `Before you answer: everything this person was sent in the last week (or their last 10 messages), with their replies, oldest first. Do not repeat what they already have.\n\n${
@@ -71,21 +74,31 @@ export let heardFirst = async (store: OperatorStore, handles: string[]) => {
  * first text there is signed: after it, the person knows who is texting
  * ("no need to say 'Ayla, yaks.app' as I have already saved that information
  * into my phone"). */
-export let introduced = async (g: Source, number: string) =>
+export let introduced = async (g: Source, number: string): Promise<boolean> =>
   (await g.read(q`.text.to=${number}&.delivered .limit=1`)).length > 0
 
 /** `words`, then whatever ends them (a sign-off, a disclosure), each set off
  * on its own; none, and the words alone. */
-export let ended = (words: string, ...ends: (string | false)[]) =>
+export let ended = (words: string, ...ends: (string | false)[]): string =>
   [words, ends.filter(Boolean).join('\n')].filter(Boolean).join('\n\n')
 
 // A callback proves no identity beyond its own account and endpoints.
-export let lineSender = (connection: string, number: string, from: string) =>
+export let lineSender = (
+  connection: string,
+  number: string,
+  from: string,
+): string =>
   derivedEid(JSON.stringify(['line-sender', connection, number, from]))
 
 /** Check a pending text against the current account and sending number,
  * including a number the space leases directly. */
-export let senderFor = (row: Bundle) => {
+export let senderFor = (
+  row: Bundle,
+): {
+  matches: (account: string) => boolean
+  assigned: (line?: { number?: string; via: string }) => boolean
+  enabled: (line: { number: string; outbound?: boolean }) => boolean
+} => {
   let { from, to, via } = row.text as { from: string; to: string; via: string }
   let recipient = (row.deliver as Comp).to
   return {
@@ -152,7 +165,15 @@ export let textOutbox = (
   person: string,
   tool: 'text_send' | 'phone_send',
   context?: ToolContext,
-) => {
+): {
+  recover: () => Promise<string | undefined>
+  queue: (
+    body: string,
+    to: string,
+    line?: { from: string; via: string; recipient: string },
+    cut?: boolean,
+  ) => Promise<string>
+} => {
   let eid = context ? derivedEid(`${tool}|${context.call.entity.eid}`) : mint()
   let recover = async () => {
     let row = context && await stored(g, person, eid)

@@ -27,7 +27,7 @@ type People = {
 
 /** The person a helper investigating an odd request works as ({@link
  * oddReport}): nobody with a seat in the space, so it holds a guest's tools. */
-export let investigatorOf = (space: string) =>
+export let investigatorOf = (space: string): string =>
   derivedEid(`operator-investigator|${space}`)
 
 /** The odd requests one conversation may have looked into in a UTC day

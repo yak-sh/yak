@@ -22,7 +22,7 @@ export let standingBrief = async (
   g: Pick<Graph, 'read' | 'vocab'>,
   who: { person: string; session: string },
   store: Pick<Graph, 'read' | 'vocab'> = g,
-) => {
+): Promise<string> => {
   let { person, session } = who
   let [goals, talks, older, decisions, helpers, actions, tasks] = await Promise
     .all([

@@ -35,7 +35,17 @@ export let mountAsk = (
       drafts: BrowserDrafts
       root: Element
     },
-) => {
+): {
+  quote: (reply: ReplyReference) => void
+  spend: (request: string) => Promise<boolean>
+  flush: () => Promise<boolean[]>
+  close: () => void
+  set: (change: Held) => void
+  about: (choice: CanvasChoice) => void
+  hold: (files: File[]) => void
+  said: () => string
+  focus: (end?: boolean) => void
+} => {
   let now: Held = {}
   let { drafts, place } = given
   let prefix = replyPlace(place)

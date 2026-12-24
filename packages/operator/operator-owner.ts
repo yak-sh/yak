@@ -142,7 +142,7 @@ export let visibleOwner = (
   member: boolean,
   kept: boolean,
   named = true,
-) => {
+): Or => {
   let shared = member && named
   let readers = [
     eq('owner.person', person),

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 /** The person's Operator conversation beside an app or a tab they lend. @module */
 import { createElement as h, type ReactNode } from 'react'
 import {
@@ -46,7 +47,7 @@ body.OperatorPanel { --keyboard: fits; display: block; margin: 0; padding: 0; he
 export let panelProblem = (
   why: 'signin' | 'signedout' | 'connect',
   chat?: string,
-) =>
+): ReactNode =>
   h(
     'div',
     {
@@ -111,7 +112,7 @@ export let panelLink = (connected: boolean) => ({
  * only in its box's placeholder. */
 export let panelView = (
   { empty, chat, conversation, composer, closable = true, space }: PanelView,
-) =>
+): ReactNode =>
   h(
     Sidecar.Content,
     {

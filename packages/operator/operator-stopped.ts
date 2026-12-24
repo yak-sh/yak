@@ -16,7 +16,7 @@ let comp = (b: Bundle | undefined, name: string) =>
 export let sessionsOf = async (
   store: Pick<OperatorStore, 'g'>,
   task: string,
-) => {
+): Promise<Bundle[]> => {
   let links = await store.g.read(line`.contains .edge.from=${task}`)
   return (await store.g.get(links.map((b) => String(comp(b, 'edge')!.to))))
     .filter((b) => b?.session)

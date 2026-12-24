@@ -9,7 +9,10 @@ let address = (space: string, person: string) =>
 let vault = (person: string) => wireIdb({ name: pageDatabase(person) })
 
 /** The kept transcript for this person and space, if there is one. */
-export let keptChat = async (space: string, person: string) => {
+export let keptChat = async (
+  space: string,
+  person: string,
+): Promise<string | undefined> => {
   if (!globalThis.indexedDB) return
   let row = await vault(person).peek(PAGE_EPOCH, address(space, person))
   return (row?.comps.operatorCopy as { html?: string } | undefined)?.html
@@ -39,7 +42,7 @@ export let rememberChat = (
   space: string,
   person: string,
   signal: AbortSignal,
-) => {
+): () => void => {
   if (!globalThis.indexedDB) return () => {}
   let disk = vault(person), eid = address(space, person)
   let timer: ReturnType<typeof setTimeout> | undefined

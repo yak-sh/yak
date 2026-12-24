@@ -28,8 +28,11 @@ export let chatShowing = (app: string): string => {
 
 /** A person's content conversation for one app. */
 export let CONTENT_CHAT = 'app-content'
-export let contentThread = (space: string, app: string, person: string) =>
-  derivedEid(`operator-content|${space}|${app}|${person}`)
+export let contentThread = (
+  space: string,
+  app: string,
+  person: string,
+): string => derivedEid(`operator-content|${space}|${app}|${person}`)
 /** The name each message between the frame and its parent carries: an app's
  * page, or the yaks.app extension's side panel, whose half of them is
  * @yaks/extension/frame. */
@@ -56,7 +59,10 @@ export let ticketed = (
   // current fetch so it can distinguish an interrupted request from a bug.
   send: typeof fetch = (...args) => globalThis.fetch(...args),
   now = Date.now,
-) => {
+): {
+  due: () => boolean
+  fetch: (at: string | Request, init?: RequestInit) => Promise<Response>
+} => {
   let due = () => now() >= until * 1000 - RENEW_EARLY
   let ticketFetch = async (at: string | Request, init: RequestInit = {}) => {
     if (due()) spent()
@@ -73,7 +79,9 @@ export let ticketed = (
 
 /** What a page carries beside the person's words. Only the summary goes to
  * the model. The id routes its tools to that page's socket. */
-export let screenOf = (value: unknown) => {
+export let screenOf = (
+  value: unknown,
+): { id: string; summary: string } | undefined => {
   if (!value || typeof value != 'object') return
   let { id, summary } = value as Record<string, unknown>
   let screen = screenId(id)

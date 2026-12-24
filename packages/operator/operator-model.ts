@@ -38,8 +38,8 @@ import {
 import { BASE, type Choice } from '@yaks/platform/app-models'
 
 export const DESIGN_FAMILY = 'astra'
-export const DESIGN_PROVIDER = familyProvider(DESIGN_FAMILY)
-export const DESIGN_MODEL = identityEid(MODEL, [DESIGN_FAMILY])
+export const DESIGN_PROVIDER: string = familyProvider(DESIGN_FAMILY)
+export const DESIGN_MODEL: string = identityEid(MODEL, [DESIGN_FAMILY])
 let designModelRow = {
   entity: { eid: DESIGN_MODEL },
   model: { name: DESIGN_FAMILY },
@@ -135,7 +135,7 @@ export let workWords = async (
   g: Pick<Graph, 'read' | 'get'>,
   input: Bundle,
   entries: readonly Bundle[],
-) => {
+): Promise<{ request: string; previous: string[] }> => {
   let before = seqOf(input)
   let recent = entries.filter((row) => given(row) && seqOf(row) < before)
     .slice(-3)
@@ -299,7 +299,16 @@ export let chatModel = (model: Pick<Listed, 'name' | 'modalities'>): boolean =>
  */
 export let chooser = (
   { models, available, catalogued, listed, mine }: Choosing,
-) => {
+): {
+  chosen: (
+    own: Choice,
+    model?: string,
+    asked?: string,
+    served?: (from: string) => Promise<boolean>,
+    first?: () => Promise<string | undefined>,
+  ) => Promise<Choice>
+  unknown: (model: string, from: string) => Promise<CallError>
+} => {
   let catalogue = async <T>(
     from: string,
     read: () => T | Promise<T>,

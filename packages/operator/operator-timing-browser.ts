@@ -38,7 +38,21 @@ export let turnClock = (
   post: (part: SeenTurnPart) => void,
   win: Pick<Window, 'performance' | 'requestAnimationFrame' | 'document'> =
     window,
-) => {
+): {
+  start: (id: string) => Map<string, Send>
+  obscured: () => void
+  close: () => void
+  received: (id: string) => void
+  handoff: (id: string) => number | undefined
+  resume: (id: string, at: number) => void
+  heard: (id: string) => void
+  forget: (id: string) => boolean
+  visible: (
+    id: string,
+    name: 'acknowledgment' | 'reply',
+    showing?: () => boolean,
+  ) => Promise<void>
+} => {
   let pending = new Map<string, Send>()
   let now = () => win.performance.now()
   let shown = () => win.document.visibilityState == 'visible'

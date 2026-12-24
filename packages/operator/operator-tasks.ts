@@ -18,7 +18,7 @@ import type {
 } from './operator-tasks-page.ts'
 import { askedOf } from './operator-arrival.ts'
 
-export let conversationTasks = (links: Bundle[]) =>
+export let conversationTasks = (links: Bundle[]): Set<string> =>
   new Set(links.flatMap((link) => {
     let { from, to } = link.edge as { from: string; to: string }
     return from == conversationTask(to) ? [from] : []
@@ -52,7 +52,7 @@ export let opensItem = async (
 export let openTasks = async (
   store: Pick<Graph, 'read'>,
   reader: Pick<Graph, 'read'>,
-) => {
+): Promise<Bundle[]> => {
   let tasks = await reader.read(
     line`.task.status=open,wip&(!decision|!decided)&.fields=doc.title,task.status,decision.question,blocked.on,filed`,
   )
@@ -76,7 +76,7 @@ let ready = (b: Bundle) =>
 export let readyTasks = async (
   store: Pick<Graph, 'read'>,
   reader: Pick<Graph, 'read'>,
-) => {
+): Promise<Bundle[]> => {
   let tasks = (await openTasks(store, reader)).filter(ready)
   if (!tasks.length) return []
   let awaiting = await reader.read(
@@ -97,8 +97,8 @@ let seen = (marks: NonNullable<Store['marks']>) =>
 export let tasksChanged = (
   { marks }: Store,
   changes: Bundle[],
-  now = Date.now(),
-) => {
+  now: number = Date.now(),
+): number | undefined => {
   if (
     !marks ||
     !changes.some((b) =>
@@ -141,7 +141,7 @@ export let reviewTasks = async (
   store: Store,
   owner: (space: string) => Promise<string | undefined>,
   give: Give,
-  now = Date.now(),
+  now: number = Date.now(),
 ): Promise<number | null> => {
   let { g, marks } = store
   if (!marks) return null

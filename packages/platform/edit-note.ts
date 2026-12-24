@@ -1,9 +1,9 @@
 /** The Composer for feedback on a translation, which edit mode
  * (./edit-mode.ts) clones into a review out of the page's side-car. */
-import { createElement as h, type ReactElement } from 'react'
+import { createElement as h, type ReactNode } from 'react'
 import { Composer } from '@yaks/ui/Composer'
 
-export let translationNote = (): ReactElement =>
+export let translationNote = (): ReactNode =>
   h(
     'template',
     { 'data-translation-note': '' },

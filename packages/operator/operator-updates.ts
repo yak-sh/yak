@@ -147,7 +147,10 @@ let updateOf = (
 
 /** What each decision's choices show (@yaks/task `showing`): the `shows`
  * edges from it, and the entities they reach, as the page draws them. */
-export let shownOf = async (store: Store, rows: (Bundle | undefined)[]) => {
+export let shownOf = async (
+  store: Store,
+  rows: (Bundle | undefined)[],
+): Promise<Map<string, Shown[]>> => {
   let asks = rows.filter((b): b is Bundle => !!b?.decision)
   let edges = await Promise.all(
     asks.map((b) => store.g.read(line`${sub(showing(b.entity.eid))}&*`)),
@@ -279,7 +282,10 @@ let aboutsOf = async (store: Store, rows: (Bundle | undefined)[]) => {
 
 /** An entry's place: its session and seq, standing for the call it answers
  * where it is a result, which the chat draws as that call's line. */
-export let placed = async (store: Store, b: Bundle | undefined) => {
+export let placed = async (
+  store: Store,
+  b: Bundle | undefined,
+): Promise<{ chat: string; entry: string; seq: number } | undefined> => {
   let call = comp(b, 'result')?.call
   if (call) [b] = await store.g.get([String(call)], ['entry'])
   let entry = comp(b, 'entry')
@@ -719,7 +725,7 @@ export let alertUpdatesOf = async (
   store: Store,
   person: string,
   space: string,
-) => {
+): Promise<{ updates: { needs: boolean }[]; next: Bundle }> => {
   let { kept } = await keptOf(store, person, space, {})
   let waiting = kept.filter(({ t, row }) =>
     t.unread && !!row?.delivered &&
@@ -826,14 +832,31 @@ export let theirs = async (
   person: string,
   space: string,
   eid: string,
-) => {
+): Promise<Thread> => {
   let [found] = await threadsOf(store, person, space, true, [eid])
   if (!found) throw refuse('missing', 'That is not in your Updates.')
   return found
 }
 
 /** The rows marking `eid` opened by `person`, written as theirs. */
-export let opening = async (store: Store, person: string, eid: string) =>
+export let opening = async (
+  store: Store,
+  person: string,
+  eid: string,
+): Promise<
+  {
+    $actor: { by: string }
+    entity: Entity
+    $delete?: boolean
+    $prune?: boolean
+    $restore?: string
+    $partial?: boolean
+    $was?: Was
+    $at?: string
+    $alias?: Eid
+    $quiet?: boolean
+  }[]
+> =>
   (await markAttention(store.g, person, eid, 'opened'))
     .map((b) => ({ ...b, $actor: { by: person } }))
 
@@ -876,7 +899,7 @@ export let openedIn = async (
   person: string,
   read: { updates: Update[]; waiting: number },
   chat: string,
-) => {
+): Promise<{ updates: Update[]; waiting: number }> => {
   let seen = read.updates.filter((u) =>
     u.unread && !u.needs && u.from?.chat == chat
   )

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 /**
  * yaks.app's side-car as an app's page wears it (./app-sidecar.ts), drawn
  * from the kit once, as the deploy builds it: its markup (@yaks/ui
@@ -30,7 +31,7 @@ import { EDIT } from './app-sidecar.ts'
  * gift share one pane, as yaks.app's one frame of the person's friends
  * holds both the dock and the invite (@yaks/platform/friends-corner). The yak's
  * picture is the platform's, which the page names when it draws it. */
-export let appSidecarView = () =>
+export let appSidecarView = (): ReactNode =>
   h(
     Sidecar,
     { mod: 'held' },
@@ -94,7 +95,7 @@ export let appSidecarView = () =>
   )
 
 /** The feedback pill has a fold control when used by a signed-in visitor. */
-let visitor = () =>
+let visitor = (): ReactNode =>
   h(
     Sidecar,
     { mod: 'held' },
@@ -171,7 +172,7 @@ let WORN = [
 
 /** The chosen skin and the parts it holds, every sheet's `:root` the shadow
  * root's host. */
-export let appSidecarCss = async (name?: string) =>
+export let appSidecarCss = async (name?: string): Promise<string> =>
   kitAssets()(
     await stylesheet({
       kits: { base: Object.fromEntries(WORN.map((name) => [name, kit[name]])) },
@@ -183,7 +184,10 @@ export let appSidecarCss = async (name?: string) =>
 
 /** The markup and the look, as the deploy writes them beside the side-car's
  * script. */
-export let appSidecarLook = async (name?: string, guest = false) => ({
+export let appSidecarLook = async (
+  name?: string,
+  guest = false,
+): Promise<{ html: string; css: string }> => ({
   html: renderToStaticMarkup(guest ? visitor() : appSidecarView()),
   css: await appSidecarCss(name),
 })

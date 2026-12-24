@@ -73,7 +73,18 @@ export let browsers = <S extends Socket>(
   clock: Clock = system,
   wait = WAIT,
   arrive = ARRIVE,
-) => {
+): {
+  lends: (person: string) => boolean
+  ask: (
+    person: string,
+    tool: string,
+    args: Record<string, unknown>,
+    screen?: string,
+  ) => Promise<Said>
+  heard: (ws: S, data: unknown) => boolean
+  lent: (ws: S) => void
+  gone: (ws: S) => void
+} => {
   type Asked = {
     person: string
     ws: S

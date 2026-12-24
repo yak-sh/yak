@@ -44,7 +44,12 @@ export let pageTalk = (
   task?: string,
   { graph = pageGraph([operatorTalkWords], person), in: at, after }: Hearing =
     {},
-) => {
+): {
+  hear: (fn: (told: Heard) => void) => () => void
+  connected: (fn: (open: boolean) => void) => () => void
+  recover: () => void
+  close: () => void
+} => {
   let line = operatorTalk(space, task, after)
   let heard = new Set<(told: Heard) => void>()
   let watch: Watch | undefined, off: (() => void) | undefined

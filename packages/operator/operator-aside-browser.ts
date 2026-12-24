@@ -17,7 +17,16 @@ import { Mark } from './work-standing.ts'
 /** The aside of the page `doc`, drawn from `given` and again at each change:
  * the turn under way, a helper's line (its `own` page's, or one it lists),
  * or all of it as a read answered. */
-export let mountAside = (doc: Document, given: Aside) => {
+export let mountAside = (
+  doc: Document,
+  given: Aside,
+): {
+  now: () => Aside
+  set: (change: Partial<Aside>) => void
+  turn: (turn?: Aside['turn']) => void
+  helper: (line: HelperLine, own?: boolean) => void
+  close: () => void
+} => {
   let now = given
   let all = (at: string) => [...doc.querySelectorAll<HTMLElement>(at)]
   let cards = all('[data-aside] > [data-happening]')

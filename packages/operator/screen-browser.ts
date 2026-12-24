@@ -66,7 +66,14 @@ export let operatorScreen = (
   request: string | undefined,
   signal: AbortSignal,
   open?: (address: string, protocols: string[]) => WebSocket,
-) => {
+): {
+  send: (form: FormData, leaving?: boolean) => void
+  page: () => {
+    page: string
+    title: string
+    screen: { id: string; summary: string }
+  }
+} => {
   let sent = screenId(request)
   let id = sent ?? crypto.randomUUID()
   let lent = lending(

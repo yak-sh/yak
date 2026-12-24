@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 /** The Operator's Watching and Activity beside its chat: a card of rows
  * each, every row one line saying what the work did or found, how it stands
  * (the kit's dot, as the aside's helpers say it) and when, opening in place
@@ -30,7 +31,7 @@ export let activityActions = (row: ActivityItem, space: string): Actions => ({
   copy: { label: 'Copy report', copy: row.detail ?? row.title },
 })
 
-let Row = ({ row, space }: { row: ActivityItem; space: string }) => {
+let Row = ({ row, space }: { row: ActivityItem; space: string }): ReactNode => {
   let actions = activityActions(row, space)
   let menu = `activity-menu-${row.id}`
   return h(
@@ -84,7 +85,7 @@ let list = (
   purpose: string,
   rows: ActivityItem[],
   space: string,
-) =>
+): ReactNode =>
   h(
     Card,
     {
@@ -98,7 +99,19 @@ let list = (
 
 // Older watches described the person to the Operator. Address only a reader
 // we can identify, preserving references to anyone else.
-let addressed = (reader: string) => {
+let addressed = (
+  reader: string,
+): (
+  item: ActivityItem,
+) => {
+  title: string
+  detail: string | undefined
+  id: string
+  about?: string
+  at?: string
+  standing: Standing
+  open?: string
+} => {
   let first = reader.split(/\s+/)[0]
   let words = (text: string) =>
     text.replace(
@@ -128,7 +141,7 @@ export let ActivityLists = (
     space: string
     reader?: string | null
   },
-) => [
+): ReactNode[] => [
   list(
     'Watching',
     'Changes the Operator watches for and scheduled work. Open a row to see what triggers it and what happens next.',

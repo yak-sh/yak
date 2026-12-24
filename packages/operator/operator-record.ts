@@ -10,9 +10,10 @@ export let recordThread = (
   app: string,
   person: string,
   item: string,
-) => derivedEid(JSON.stringify(['operator-record', space, app, person, item]))
+): string =>
+  derivedEid(JSON.stringify(['operator-record', space, app, person, item]))
 
-export let recordInput = (thread: string, event: string) =>
+export let recordInput = (thread: string, event: string): string =>
   derivedEid(JSON.stringify(['operator-record-input', thread, event]))
 
 type RecordTurn = Bundle & {

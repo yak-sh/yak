@@ -28,7 +28,8 @@ export type SentHandoff = {
   report?: string
 }
 
-export let handoffTask = (id: string) => derivedEid('handoff-task|' + id)
+export let handoffTask = (id: string): string =>
+  derivedEid('handoff-task|' + id)
 
 export let handoffNote = (
   session: string,

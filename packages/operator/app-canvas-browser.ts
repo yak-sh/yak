@@ -263,7 +263,9 @@ export let bindCanvas = (
 }
 
 /** Keep a new canvas graph-bound after its opening frame has painted. */
-export let canvases = (doc: Document) => {
+export let canvases = (
+  doc: Document,
+): (old: HTMLElement | null, root?: HTMLElement) => void => {
   let bound = new WeakMap<Element, () => void>()
   let bind = (root: HTMLElement) => {
     if (bound.has(root)) return
@@ -300,7 +302,7 @@ export let canvases = (doc: Document) => {
 }
 
 /** The app a sidebar link would open, where the page already holds its row. */
-export let canvasAt = (doc: Document, here: string) => {
+export let canvasAt = (doc: Document, here: string): MarkedApp | undefined => {
   let link = [...doc.querySelectorAll<HTMLElement>('[data-side-app]')]
     .find((a) => a.getAttribute('href') == here)
   return link && JSON.parse(link.dataset.sideApp!) as CanvasRoot['app']
@@ -330,7 +332,7 @@ export let chooseCanvas = (
   app: CanvasRoot['app'] | undefined,
   bind: ReturnType<typeof canvases>,
   tab: string | null,
-) => {
+): void => {
   let old = doc.querySelector<HTMLElement>(VIEW)
   let same = old?.dataset.app == app?.slug
   if (old && same) {

@@ -65,7 +65,7 @@ export let chatTools = (
 
 // Foreground and streaming reads expose the same recent lines. The app
 // never receives provider requests, reasoning, raw tool results or traces.
-export let chatQuery = (session: string) =>
+export let chatQuery = (session: string): Built =>
   line`.entry.session=${session}&.order=-entry.seq&.limit=100&*`
 
 export let chatSnapshot = (

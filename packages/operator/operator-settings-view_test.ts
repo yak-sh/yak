@@ -7,7 +7,6 @@ import {
 } from './operator-settings_fixture_test.ts'
 import { parseHTML } from 'linkedom'
 import { operatorSections } from '@yaks/platform/page-parts'
-import { page } from './operator-settings_fixture_test.ts'
 
 let N = '+18663141594'
 let agreed = { number: '+12695550142', at: '2026-11-01T00:00:00Z' }

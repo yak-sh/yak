@@ -46,7 +46,7 @@ export type Opening = {
 
 /** Keep the side-car drawn in `root` moving: its chat, its friends, edit
  * mode, and edit mode kept on across a reload. */
-export let appSidecar = (o: Opening) => {
+export let appSidecar = (o: Opening): void => {
   let { root, host, at, api, ask } = o
   let doc = host.ownerDocument
   let win = doc.defaultView!

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { once } from '@yaks/fp'
 import { Select } from '@yaks/ui/parts'
 /**
@@ -109,12 +110,17 @@ export type OperatorRows = {
 
 let LIST = once(() => new Intl.ListFormat('en', { type: 'conjunction' }))
 
-let shown = (number: string) =>
+let shown = (number: string): string =>
   number.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, '$1-$2-$3')
 
 // The form's id names the setting, its fallback post and the card's anchor.
 // Changed fields join the page's Save bar.
-let setting = (at: string, id: string, card: Kids, status: Kids = null) =>
+let setting = (
+  at: string,
+  id: string,
+  card: Kids,
+  status: Kids = null,
+): ReactNode =>
   h(
     Form,
     {
@@ -163,7 +169,7 @@ let choices = (id: string, label: string, name: string, offers: Option[]) =>
  * all of it: the spaces it changes things in, then those it only looks at.
  * Each space's owner sets that on its People page; on a person's own space
  * (`pa`) it follows their role in each. */
-export let elsewhere = (beyond: Elsewhere[], pa: boolean) => {
+export let elsewhere = (beyond: Elsewhere[], pa: boolean): ReactNode | null => {
   if (!beyond.length) return null
   let named = (rs: Elsewhere[]) =>
     rs.length
@@ -270,7 +276,7 @@ export let alertsCard = (
   texting: Texting | null,
   email: string | null,
   key: string | null,
-) => {
+): ReactNode => {
   let current = alerting.channel ?? alerting.by
   let n = alerting.browsers
   let offers: Omit<Option, 'checked'>[] = [
@@ -349,13 +355,13 @@ export let alertsCard = (
 
 // The texts' terms, their addresses links to yaks.app's own pages.
 let TERMS = /https:\/\/yaks\.app\/(terms|privacy)/g
-let terms = (said: string) =>
+let terms = (said: string): ReactNode[] =>
   said.split(TERMS).map((part, i) =>
     i % 2 ? h('a', { href: `/${part}` }, `yaks.app/${part}`) : part
   )
 
 // The number to text and the words agreed to with it.
-let agreeing = (label: string) => [
+let agreeing = (label: string): ReactNode[] => [
   labeled(
     'texts-number',
     label,
@@ -395,7 +401,7 @@ let agreeing = (label: string) => [
 ]
 
 // These actions share one row that wraps on a narrow card.
-let textsActions = () =>
+let textsActions = (): ReactNode =>
   h(
     Card.Actions,
     null,
@@ -426,7 +432,7 @@ export let textsCard = (
   texting: Texting | null,
   from?: string,
   call?: string,
-) =>
+): ReactNode =>
   setting(
     at,
     operatorSections.texts.id,
@@ -491,7 +497,7 @@ export let chatCard = (
   connections: string,
   operator: string,
   offers: ChatOffer[],
-) =>
+): ReactNode[] =>
   offers.map(({ platform, bot, user, kept, servers }) => {
     let place = platform.place ?? 'server'
     let mark = platform.name == 'discord' ? discord : Plug
@@ -615,7 +621,10 @@ export let chatCard = (
   })
 
 /** The Operator settings page: `view`, drawn from `rows`. */
-export let operatorSettingsView = (view: OperatorView, rows: OperatorRows) => {
+export let operatorSettingsView = (
+  view: OperatorView,
+  rows: OperatorRows,
+): ReactNode => {
   let { settings } = rows
   let operator = settings?.name || view.operator
   let offer = settings?.offer ?? view.offer

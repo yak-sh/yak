@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 // An approval as a line of its person's conversation (yaks.app's operator-approvals.ts):
 // what its row holds, the digest its link and its card are bound to, and the
 // card the web draws of it. Pure, so the browser's conversation draws it too.
@@ -125,12 +126,12 @@ let sorted = (v: unknown): string =>
     : JSON.stringify(v ?? null)
 
 /** Whether `a` and `b` ask the same act of the same person. */
-export let sameAct = (a: Approval, b: Approval) =>
+export let sameAct = (a: Approval, b: Approval): boolean =>
   sorted([a.person, a.tool, a.args]) == sorted([b.person, b.tool, b.args])
 
 /** The act a link is bound to: everything its row says, in 128 bits,
  * which the seal's mac keeps anyone from choosing. */
-export let digestOf = (a: Approval) =>
+export let digestOf = (a: Approval): string =>
   sha256(
     sorted([a.person, a.session, a.tool, a.args, a.say, a.number, a.expires]),
   ).slice(0, 32)
@@ -150,7 +151,7 @@ let CARD = {
  * it would do, with Approve and Decline the page's script presses in place
  * (yaks.app's operator-page.ts), or, once answered here or anywhere else, how it
  * stands. It waits until it is answered. */
-export let approvalCard = (b: Bundle) => {
+export let approvalCard = (b: Bundle): ReactNode => {
   let a = b.operator_approval as Approval
   let choice = (b.decided as { choice?: string } | undefined)?.choice
   let state: keyof typeof CARD = b.verified

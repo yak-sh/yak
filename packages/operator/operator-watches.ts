@@ -21,7 +21,9 @@ export let watchTitle = {
     'Name the work in Watching. Address the reader as “you” or name nobody.',
 }
 
-export let titledWatch = (title: unknown) =>
+export let titledWatch = (
+  title: unknown,
+): { doc: { title: string } } | { doc?: undefined } =>
   typeof title == 'string' && title.trim()
     ? { doc: { title: title.trim() } }
     : {}
