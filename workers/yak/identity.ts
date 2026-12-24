@@ -315,7 +315,7 @@ import { qr } from '@yaks/platform/qr'
 import { asking, unauthorized, withAuth } from './asking.ts'
 import { instrumentEid } from '@yaks/platform/instrument'
 import * as oidc from './oidc.ts'
-import { identityRoute } from '@yaks/platform/routes'
+import { identityRoute } from '@yaks/platform/identity-routes'
 
 import { endpoints, forUs } from './oauth.ts'
 import { type Props, providerOptions } from '@yaks/cloudflare/oauth-provider'

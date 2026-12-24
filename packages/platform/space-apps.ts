@@ -16,6 +16,8 @@
  *
  * @module
  */
+import { CHAT } from './directory-types.ts'
+import type { ChatAccess } from './directory-types.ts'
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import type { VocabDoc } from '@yaks/vocab'
@@ -23,15 +25,6 @@ import type { Stamp, Writers } from './stamps.ts'
 import { refuse } from '@yaks/tools/arguments'
 import type { MarkedApp } from './routes.ts'
 import spaceAppsJson from './vocab/space-apps.vocab.json' with { type: 'json' }
-
-/** Who may use an app’s embedded chat among people who can open the app. */
-export let CHAT = {
-  off: 'Off',
-  'signed-in': 'Signed-in people',
-  anyone: 'Anyone, including guests',
-} as const
-
-export type ChatAccess = keyof typeof CHAT
 
 export let chatArgument = {
   type: 'string',
@@ -148,3 +141,6 @@ export let writersOf = (apps: Listed[]): Writers =>
       )
     ),
   )
+
+export { CHAT } from './directory-types.ts'
+export type { ChatAccess } from './directory-types.ts'

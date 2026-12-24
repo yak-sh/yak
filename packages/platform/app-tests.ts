@@ -2,6 +2,7 @@
 // into, the program each file runs as in its own Dynamic Worker, and a run of
 // the whole suite over doors the host supplies (a compiler, a branch of the
 // app's store, an evaluator). app_test and every deploy run the same suite.
+import type { OnFail } from './directory-types.ts'
 import { refuse } from '@yaks/tools/arguments'
 import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import { past } from '@yaks/benchmark/ratchet'
@@ -9,11 +10,6 @@ import { own } from './versions.ts'
 
 export type TestResult = { path: string; name: string; error?: string }
 
-/** What a failing run does to a deploy, the app's `tests` setting:
- * `report` (the default) puts the release live and reports the failure as
- * an app error, `gate` puts it live only when its tests pass, and
- * `rollback` puts it live and puts the version before it back on a failure. */
-export type OnFail = 'report' | 'gate' | 'rollback'
 export let ON_FAIL: readonly OnFail[] = ['report', 'gate', 'rollback']
 
 /** An app's setting, read as `report` where it says nothing known. */
@@ -380,3 +376,5 @@ export let gated = async (
   }
   if (run.failed) throw refuse('conflict', gateSaid(version, run))
 }
+
+export type { OnFail } from './directory-types.ts'

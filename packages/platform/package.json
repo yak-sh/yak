@@ -3,6 +3,8 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
+    "./release": "./release.ts",
+    "./identity-routes": "./identity-routes.ts",
     "./link": "./link.ts",
     "./graph-trash": "./graph-trash.ts",
     "./directory-copy": "./directory-copy.ts",

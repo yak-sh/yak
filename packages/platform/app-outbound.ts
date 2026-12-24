@@ -7,9 +7,6 @@ import { headed } from '@yaks/workerd/upgrade'
 import { jittered, retried } from '@yaks/durable-object/resets'
 import { type Clock, system } from '@yaks/fp'
 
-export let upgrading = (req: Request): boolean =>
-  req.headers.get('upgrade')?.toLowerCase() === 'websocket'
-
 let CALLER = 'x-yak-outbound-caller'
 
 type Outbound = { fetch(req: Request): Promise<Response> }
@@ -186,3 +183,5 @@ export let dispatchIn = <Caller>(
   )
   return ns.get(name, args, options).fetch(new Request(request, { headers }))
 }
+
+export { upgrading } from './routes.ts'

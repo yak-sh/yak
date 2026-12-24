@@ -7,30 +7,8 @@
  *
  * @module
  */
+import { LISTINGS } from './routes.ts'
 import type { Withholds } from '@yaks/model'
-
-// Each listing's path, and the outputs calls to it may start no model for.
-// Claude's directory takes no connector that generates images, video or audio
-// (https://claude.com/docs/connectors/building/review-criteria).
-let LISTINGS = new Map<string, Withholds>([
-  ['/mcp/claude', {
-    outputs: ['image', 'video', 'audio'],
-    why:
-      'Images, video and audio cannot be generated through this connector. ' +
-      'The person can do it on yaks.app, in their app or by asking their ' +
-      'Operator there.',
-  }],
-])
-
-/** Whether the connector answers at `path`.
- *
- * ```ts
- * import { assertEquals } from '@std/assert'
- * assertEquals(['/mcp', '/mcp/claude', '/mcp/other'].map(connectorPath), [true, true, false])
- * ```
- */
-export let connectorPath = (path: string): boolean =>
-  path == '/mcp' || LISTINGS.has(path)
 
 /** The outputs a call to the connector at `path` may start no model for. The
  * same agent connected at `/mcp` is withheld nothing.
@@ -43,3 +21,5 @@ export let connectorPath = (path: string): boolean =>
  */
 export let withholdsOf = (path: string): Withholds | undefined =>
   LISTINGS.get(path)
+
+export { connectorPath } from './routes.ts'

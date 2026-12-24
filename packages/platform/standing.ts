@@ -2,6 +2,7 @@
 // the line an agent hears near a ceiling, and every refusal a spend or a
 // write meets there. The arithmetic is ./meter.ts's and the figures
 // ./plans.ts's; each line ends at the page that describes the plans.
+import type { Ceiling } from './directory-types.ts'
 import { count, dollars } from '@yaks/text/money'
 import { size } from '@yaks/fp'
 import type { Host } from './host.ts'
@@ -19,7 +20,6 @@ import {
   FREE_OUTPUT,
   letters,
   LIMITED,
-  type Limited,
   paid,
   PAST_RATE,
   planName,
@@ -325,7 +325,6 @@ export let billing = (
 
 /** A ceiling a space answers to: what it has used and what it is allowed. */
 export type Gauge = { used: number; limit: number }
-export type Ceiling = 'apps' | 'requests' | 'bytes' | 'files' | Limited
 
 // What the space held at the sweep's last reading (workers/yak held.ts says
 // what it holds).
@@ -937,3 +936,5 @@ export let tooManySpaces = (
     `and pass space: "${held[0].slug}" to app_new. ` +
     `Compare paid plans in its settings: ${planSettings(held[0].slug, env)}`
 }
+
+export type { Ceiling } from './directory-types.ts'

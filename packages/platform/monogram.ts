@@ -8,35 +8,8 @@
  * @module
  */
 
+import { fill, letter } from './routes.ts'
 import { esc } from './escape.ts'
-
-// Inks muted enough to sit on paper and dark enough under a white letter.
-let FILLS = [
-  '#4a7356', // moss
-  '#3d6585', // slate blue
-  '#8a5236', // clay
-  '#74496e', // plum
-  '#8a6422', // ochre
-  '#566384', // dusk
-  '#8a3f4d', // berry
-  '#3f716f', // teal
-]
-
-/** The first letter or digit of `name`, as a capital. */
-/// letter('book club') -> 'B'
-/// letter('  2048') -> '2'
-/// letter('—') -> ''
-export let letter = (name: string) =>
-  (/[\p{L}\p{N}]/u.exec(name)?.[0] ?? '').toLocaleUpperCase()
-
-/** The square's colour for `seed`: a small, steady hash, so the same seed
- * always lands on the same colour. */
-/// fill('ad11278e') == fill('ad11278e') -> true
-export let fill = (seed: string) => {
-  let n = 0
-  for (let c of seed) n = (n * 31 + c.codePointAt(0)!) >>> 0
-  return FILLS[n % FILLS.length]
-}
 
 /** The SVG standing for `name`, its colour picked by `seed`. */
 export let monogram = (name: string, seed: string) =>
@@ -46,3 +19,6 @@ export let monogram = (name: string, seed: string) =>
   `font-size="30" font-weight="700" text-anchor="middle">${
     esc(letter(name))
   }</text></svg>`
+
+export { letter } from './routes.ts'
+export { fill } from './routes.ts'

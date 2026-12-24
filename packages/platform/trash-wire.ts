@@ -1,10 +1,9 @@
 // The retained-trash request and response wire shared by Store clients.
-import type { Bundle } from '@yaks/graph'
 import { trashLimit, type TrashPage } from '@yaks/graph/trash'
 import { Refused } from '@yaks/graph/errors'
 
 /** Applied restoration patches and names changed to avoid collisions. */
-export type Restored = { bundles: Bundle[]; notices: string[] }
+export type { Restored } from './directory-types.ts'
 
 export let trashSearch = (
   eids?: string[],

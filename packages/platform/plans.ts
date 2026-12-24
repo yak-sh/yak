@@ -2,10 +2,9 @@
 // answers to, its model and voice budget and what it costs. The space's month
 // is spent against these (./meter.ts) and said aloud (./standing.ts);
 // workers/yak counts it.
+import type { Dollars, Limited, Spend, Tier } from './directory-types.ts'
 import { platformSpace } from './names.ts'
 import type { Comp } from './comp.ts'
-
-export type Tier = 'free' | 'plus' | 'pro'
 
 /** The order of plans in a comparison. */
 export let TIERS: readonly Tier[] = ['free', 'plus', 'pro']
@@ -379,22 +378,8 @@ export let freeSpaces = (
   return first ? first.count ?? Infinity : SPACES
 }
 
-/** The monthly usage counters. Models, realtime, texts and the photos and
- * files held past the plan's allowance (`stored`) spend the same space
- * budget; their separate counters still say what each source cost. */
-export type Spend =
-  | 'emails'
-  | 'models'
-  | 'realtime'
-  | 'texts'
-  | 'stored'
-  | 'seconds'
-/** The spends counted in dollars against the space's one budget. */
-export type Dollars = 'models' | 'realtime' | 'texts' | 'stored'
 export let DOLLARS: Spend[] = ['models', 'realtime', 'texts', 'stored']
 export let budgeted = (what: Spend): what is Dollars => DOLLARS.includes(what)
-/** The spends each plan allows a number of. */
-export type Limited = Exclude<Spend, Dollars>
 
 let ALLOWANCE: Record<Limited, Record<Tier, number>> = {
   emails: LETTERS,
@@ -408,3 +393,8 @@ export let allowance = (what: Limited, tier: Tier | null): number =>
 
 /** The most sandbox seconds one build, or one call outside a build, may hold. */
 export let BUILD_SECONDS = 600
+
+export type { Tier } from './directory-types.ts'
+export type { Spend } from './directory-types.ts'
+export type { Dollars } from './directory-types.ts'
+export type { Limited } from './directory-types.ts'

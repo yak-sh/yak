@@ -2,6 +2,12 @@
 // let it spend, and the patches a spend makes. All of it is arithmetic on a
 // space as the directory reads it (`Metered`). ./counted-spend.ts writes the
 // spends through the host's directory, and ./standing.ts says where a space stands.
+import type {
+  Meter,
+  Metered,
+  MeteredLimits,
+  Overage,
+} from './directory-types.ts'
 import { type ByDay, kept, summed } from '@yaks/ui/chart'
 import {
   allowance,
@@ -22,115 +28,6 @@ import {
   WARN,
 } from './plans.ts'
 import { freeUntil, type Trial } from './trial.ts'
-
-// What a space or an app spent this calendar month (platform.rs `Meter`,
-// usage.ts writes it): on an app its own store's, on a space every app of it
-// summed plus the letters it sent and received. Null where nothing has been
-// metered yet.
-export type Meter = {
-  month: string
-  // GraphQL invocation requests include hibernated WebSocket messages.
-  requests: number
-  // All inbound messages, and the subset included in `requests`. Older rows
-  // without them remain conservative until the next hourly reading.
-  ws_messages?: number
-  ws_hibernated?: number
-  rows_read: number
-  rows_written: number
-  bytes: number
-  // An app's page views over the last 30 days, no month's figure.
-  visits?: number
-  // Stored R2 bytes, independent of the calendar month; absent before rollout.
-  files?: number
-  emails: number
-  // Dollars spent on models this month: the Operator's and the apps' calls,
-  // each weighed by its model's price (models.ts).
-  models: number
-  // Dollars an app's voices received this month (rtc.ts): Cloudflare
-  // Realtime's egress, weighed at each renewal of a session's lease. It spends
-  // the same space budget as `models` (`budget`).
-  realtime: number
-  // Dollars an app's texts cost this month (app-texts.ts), the same budget.
-  texts?: number
-  // Dollars this month's photos and files past the plan's allowance cost,
-  // charged by the hour (`storedDollars`), the same budget.
-  stored?: number
-  // The seconds the workbench spent awake (sandbox.ts, T-34264).
-  // Its own property beside `models` because a model call and a
-  // container-second are billed separately, and one number made of both is a
-  // number nobody can add up.
-  seconds: number
-  // Every dollar models, voice, texts and stored files have spent here, all months
-  // together: what the starter is drawn against (`starterOf`).
-  drawn?: number
-  // The dollars of models, voice and texts this month that were spent for
-  // the space's apps' visitors, already counted in each source's own.
-  visitors?: number
-  // The dollars of models, voice and texts this month that the platform's
-  // owner refunded (budget.ts): off what the month spent and off `drawn`,
-  // while each source's own still says what it cost.
-  refunded?: number
-  // The dollars of models, voice, texts and stored files this month past the
-  // space's budget, billed by use (`overdrawn`).
-  overage?: number
-  at: string
-}
-
-/** A space's use past its plan (`overageOf`): the hard cap its owner set
- * on a month of it, every dollar of it drawn, and the cents of that billed. */
-export type Overage = { cap: number; spent: number; billed: number }
-
-/** A space as its plan and its meter read it: what its month is spent
- * against. The directory's whole space (workers/yak directory.ts `Space`)
- * is one of these and more. */
-export type Metered = {
-  slug: string
-  store?: string | null
-  // What this space pays (D-32751), a comp or a trial read as the plan it
-  // gives (`tierOf`). Null for a space on no plan.
-  tier: Tier | null
-  // Its trial of the Plus plan (./trial.ts), where it was given one: a
-  // person's first space. Null on every other.
-  trial?: Trial | null
-  // Whether that trial is all that gives it the Plus plan now: while it
-  // does, the trial's AI use is the starter alone (`budgetOf`).
-  trialing?: boolean
-  // Its use past its plan, where its owner ever set a cap; null on every
-  // other space, which spends nothing past its budget.
-  overage?: Overage | null
-  // Whether its subscription can be billed for use past its plan now: there
-  // is one, and it is paid up (`billable`). A comp or a trial is not.
-  billable?: boolean
-  // The GB of photos and files its owner lets it hold past its plan's
-  // allowance (plans.ts `filesCeiling`), where they chose any.
-  extraFiles?: number | null
-  // The limits it is at whose owners were told (./limit-notices.ts).
-  limitsTold?: MeteredLimits | null
-  // An override in dollars for the space's model and voice budget. It renews
-  // monthly for an admin override and is one-time for a newcomer's build.
-  budget: number | null
-  // The platform's monthly Free plan allowance, where the owner set one.
-  freeMonthly?: number | null
-  // Whether that budget is a newcomer's one build (newcomer.ts `oneBuild`):
-  // what lifts it is keeping the app, so its refusals ask for their email
-  // rather than offering a plan (./standing.ts `UNKEPT`).
-  newcomer?: boolean
-  // The dollars this space holds once, before its monthly budget, where it
-  // holds other than `STARTER`: none for a person's later spaces
-  // (directory.ts `mint`). Absent on almost every space.
-  starter?: number | null
-  // The percent of that budget its apps' visitors may spend together, where
-  // its owner set one (`visiting`); none is `VISITORS`.
-  visitors?: number | null
-  // The model calls one visitor may ask its apps for in a day, where its
-  // owner set a number (`visitorCalls`); none is `VISITOR_CALLS`.
-  visitorCalls?: number | null
-  meter: Meter | null
-}
-
-/** The components of a space's directory row that say how it is
- * {@link Metered}, each optional, since a row is whichever of them it wears. */
-type MeteredLimits = import('./limit-notices.ts').Told
 
 export type MeteredRow = {
   space?: { slug: string; store?: string | null }
@@ -865,3 +762,7 @@ export let byPerson = (
 
 let negated = (days: ByDay): ByDay =>
   Object.fromEntries(Object.entries(days ?? {}).map(([d, n]) => [d, -n]))
+
+export type { Overage } from './directory-types.ts'
+export type { Meter } from './directory-types.ts'
+export type { Metered } from './directory-types.ts'

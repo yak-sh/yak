@@ -1,4 +1,6 @@
 // A space keeps the original and its display sizes under the same digest.
+import { logoSizes } from './routes.ts'
+import type { LogoSize } from './routes.ts'
 import {
   bodyOf,
   broken,
@@ -15,12 +17,6 @@ import { refuse } from '@yaks/tools/arguments'
 
 export let LOGO_TYPES = 'image/png,image/jpeg,image/webp,image/gif'
 
-export let logoSizes = {
-  avatar: { width: 128, format: 'image/webp', suffix: '.avatar.webp' },
-  icon: { width: 512, format: 'image/png', suffix: '.icon.png' },
-} as const
-
-export type LogoSize = keyof typeof logoSizes
 export type Logo = { sha: string; type: string }
 export type LogoInput = Streamed & { sha?: string }
 export type LogoSource = {
@@ -163,3 +159,6 @@ export let logoAt = async (
     ? { stream: res.body }
     : bodyOf(res)
 }
+
+export { logoSizes } from './routes.ts'
+export type { LogoSize } from './routes.ts'

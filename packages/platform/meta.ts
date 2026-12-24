@@ -1,3 +1,4 @@
+import type { Meta } from './directory-types.ts'
 import { applyBatches } from '@yaks/api'
 import { UNREAD } from '@yaks/api/headers'
 
@@ -21,7 +22,7 @@ import { UNREAD } from '@yaks/api/headers'
 // the ordinary door. It is never forwarded from anywhere a client can reach
 // (directory.ts vouch), so it cannot arrive from outside.
 import type { Bundle } from '@yaks/graph'
-import type { Trash, TrashPage } from '@yaks/graph/trash'
+import type { Trash } from '@yaks/graph/trash'
 import { type Restored, trashSearch } from '@yaks/platform/trash-wire'
 import { knownOptions, Stale, STATUS } from '@yaks/graph/errors'
 import { type QueryVocab, storeOf } from './door.ts'
@@ -38,46 +39,6 @@ import { setImmediate } from 'node:timers'
 import { waiting } from '@yaks/workerd/waits'
 import { recall } from '@yaks/workerd/hops'
 import type { Asked } from '@yaks/query'
-
-/** The meta store, in the graph's own wire. */
-export type Meta = {
-  /** The same transport for reads whose response carries serving metadata. */
-  door?: Door
-  trash?: (eids?: string[], page?: TrashPage) => Promise<Trash[]>
-  restoreTrash?: (
-    id: string,
-    eids: string[],
-    headers?: Record<string, string>,
-  ) => Promise<Restored>
-  purgeTrash?: (id: string, eids: string[]) => Promise<void>
-  purgeTrashEntities?: (eids: string[]) => Promise<void>
-  /** A filter line → the entities it selects, with canonical reference ids.
-   * Public page adapters request names explicitly. A listing asks the Store
-   * to screen platform bookkeeping using its authoritative vocabulary. */
-  query: <Q extends string>(
-    line: Q & Asked<Q>,
-    opts?: {
-      live?: boolean
-      listing?: boolean
-      trusted?: boolean
-      graves?: boolean
-      names?: boolean
-      signal?: AbortSignal
-    },
-  ) => Promise<Bundle[]>
-  /** a batch of bundles → the batch as applied, aliases resolved; with
-   * `check`, rehearsed and kept nowhere. `unread` hears how many deleted rows
-   * the batch as applied leaves out, this caller not one to read them. */
-  apply: (
-    bundles: Bundle[],
-    headers?: Record<string, string>,
-    opts?: {
-      stamp?: boolean
-      check?: boolean
-      unread?: (rows: number) => void
-    },
-  ) => Promise<Bundle[]>
-}
 
 export { KERNEL }
 
@@ -347,3 +308,5 @@ export let meta = (
   adapters.set(ns, held)
   return held
 }
+
+export type { Meta } from './directory-types.ts'

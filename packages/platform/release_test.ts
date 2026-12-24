@@ -1,7 +1,7 @@
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
-import { reloadLevel, status } from './mod.ts'
-import type { Release, Reload } from './mod.ts'
+import { reloadLevel, status } from './release.ts'
+import type { Release, Reload } from './release.ts'
 import type { Files, Version } from './versions.ts'
 import type { VocabDoc } from '@yaks/vocab'
 

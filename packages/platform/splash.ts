@@ -16,6 +16,7 @@
  *
  * @module
  */
+import type { Drawn } from './directory-types.ts'
 import { esc } from './escape.ts'
 import { declarationsPrefix } from './file-root.ts'
 import { MARK } from './opening.ts'
@@ -143,10 +144,6 @@ export let iconSvg = (icon: string): string =>
   `viewBox="0 0 512 512"><image width="512" height="512" href="${
     esc(icon)
   }"/></svg>`
-
-/** What an app's drawn set is recorded as: its key, and whether it holds a
- * dark half. */
-export type Drawn = { key: string; dark: boolean }
 
 /** Where an app's sets are kept: beside its generated icon, so they follow
  * it across releases and transfers. */
@@ -560,3 +557,5 @@ export let color = (value: string): string | null => {
     l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)))
   return '#' + [f(0), f(8), f(4)].map((x) => hex2(x * 255)).join('')
 }
+
+export type { Drawn } from './directory-types.ts'

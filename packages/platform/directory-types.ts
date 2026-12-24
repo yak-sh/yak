@@ -2,16 +2,12 @@
 // plan, seller, pins, gallery listing and the rest. These are the directory's
 // rows as every caller holds them, so a package that takes a space or an app
 // from its host names it in these words.
-import type { ChatAccess } from './space-apps.ts'
+import type { Asked } from '@yaks/query'
+import type { Door } from '@yaks/durable-object/door'
+import type { Bundle } from '@yaks/graph'
+import type { Trash, TrashPage } from '@yaks/graph/trash'
+export type Restored = { bundles: Bundle[]; notices: string[] }
 import type { Mode } from '@yaks/member'
-import type { Join } from './manifest.ts'
-import type { Comp } from './comp.ts'
-import type { Meter, Metered } from './meter.ts'
-import type { Tier } from './plans.ts'
-import type { Price } from './price.ts'
-import type { Sample } from './visits.ts'
-import type { Drawn } from './splash.ts'
-import type { OnFail } from './app-tests.ts'
 import type { Tunnel } from '@yaks/tunnel/hosted'
 import type { UsedCredit } from '@yaks/domains'
 import type { SidecarFold } from '@yaks/ux/sidecar-fold'
@@ -399,6 +395,247 @@ export type Texting = {
 export type GitStorage = {
   BLOBS?: import('@yaks/blob').Bucket
   STORE?: import('@yaks/durable-object/door').Namespace
-  META?: import('./meta.ts').Meta
+  META?: Meta
   APEX?: string
+}
+
+/** Who may use an app’s embedded chat among people who can open the app. */
+export let CHAT = {
+  off: 'Off',
+  'signed-in': 'Signed-in people',
+  anyone: 'Anyone, including guests',
+} as const
+
+export type ChatAccess = keyof typeof CHAT
+
+/** A revocable tier granted by the platform. */
+export type Comp = {
+  tier: 'plus' | 'pro'
+  reason: string
+  by: string
+  /** Ends when a paid subscription at this tier or higher starts. */
+  trial?: boolean
+}
+
+/** A space's use past its plan (`overageOf`): the hard cap its owner set
+ * on a month of it, every dollar of it drawn, and the cents of that billed. */
+export type Overage = { cap: number; spent: number; billed: number }
+
+// What a space or an app spent this calendar month (platform.rs `Meter`,
+// usage.ts writes it): on an app its own store's, on a space every app of it
+// summed plus the letters it sent and received. Null where nothing has been
+// metered yet.
+export type Meter = {
+  month: string
+  // GraphQL invocation requests include hibernated WebSocket messages.
+  requests: number
+  // All inbound messages, and the subset included in `requests`. Older rows
+  // without them remain conservative until the next hourly reading.
+  ws_messages?: number
+  ws_hibernated?: number
+  rows_read: number
+  rows_written: number
+  bytes: number
+  // An app's page views over the last 30 days, no month's figure.
+  visits?: number
+  // Stored R2 bytes, independent of the calendar month; absent before rollout.
+  files?: number
+  emails: number
+  // Dollars spent on models this month: the Operator's and the apps' calls,
+  // each weighed by its model's price (models.ts).
+  models: number
+  // Dollars an app's voices received this month (rtc.ts): Cloudflare
+  // Realtime's egress, weighed at each renewal of a session's lease. It spends
+  // the same space budget as `models` (`budget`).
+  realtime: number
+  // Dollars an app's texts cost this month (app-texts.ts), the same budget.
+  texts?: number
+  // Dollars this month's photos and files past the plan's allowance cost,
+  // charged by the hour (`storedDollars`), the same budget.
+  stored?: number
+  // The seconds the workbench spent awake (sandbox.ts, T-34264).
+  // Its own property beside `models` because a model call and a
+  // container-second are billed separately, and one number made of both is a
+  // number nobody can add up.
+  seconds: number
+  // Every dollar models, voice, texts and stored files have spent here, all months
+  // together: what the starter is drawn against (`starterOf`).
+  drawn?: number
+  // The dollars of models, voice and texts this month that were spent for
+  // the space's apps' visitors, already counted in each source's own.
+  visitors?: number
+  // The dollars of models, voice and texts this month that the platform's
+  // owner refunded (budget.ts): off what the month spent and off `drawn`,
+  // while each source's own still says what it cost.
+  refunded?: number
+  // The dollars of models, voice, texts and stored files this month past the
+  // space's budget, billed by use (`overdrawn`).
+  overage?: number
+  at: string
+}
+
+/** A space as its plan and its meter read it: what its month is spent
+ * against. The directory's whole space (workers/yak directory.ts `Space`)
+ * is one of these and more. */
+export type Metered = {
+  slug: string
+  store?: string | null
+  // What this space pays (D-32751), a comp or a trial read as the plan it
+  // gives (`tierOf`). Null for a space on no plan.
+  tier: Tier | null
+  // Its trial of the Plus plan (./trial.ts), where it was given one: a
+  // person's first space. Null on every other.
+  trial?: Trial | null
+  // Whether that trial is all that gives it the Plus plan now: while it
+  // does, the trial's AI use is the starter alone (`budgetOf`).
+  trialing?: boolean
+  // Its use past its plan, where its owner ever set a cap; null on every
+  // other space, which spends nothing past its budget.
+  overage?: Overage | null
+  // Whether its subscription can be billed for use past its plan now: there
+  // is one, and it is paid up (`billable`). A comp or a trial is not.
+  billable?: boolean
+  // The GB of photos and files its owner lets it hold past its plan's
+  // allowance (plans.ts `filesCeiling`), where they chose any.
+  extraFiles?: number | null
+  // The limits it is at whose owners were told (./limit-notices.ts).
+  limitsTold?: MeteredLimits | null
+  // An override in dollars for the space's model and voice budget. It renews
+  // monthly for an admin override and is one-time for a newcomer's build.
+  budget: number | null
+  // The platform's monthly Free plan allowance, where the owner set one.
+  freeMonthly?: number | null
+  // Whether that budget is a newcomer's one build (newcomer.ts `oneBuild`):
+  // what lifts it is keeping the app, so its refusals ask for their email
+  // rather than offering a plan (./standing.ts `UNKEPT`).
+  newcomer?: boolean
+  // The dollars this space holds once, before its monthly budget, where it
+  // holds other than `STARTER`: none for a person's later spaces
+  // (directory.ts `mint`). Absent on almost every space.
+  starter?: number | null
+  // The percent of that budget its apps' visitors may spend together, where
+  // its owner set one (`visiting`); none is `VISITORS`.
+  visitors?: number | null
+  // The model calls one visitor may ask its apps for in a day, where its
+  // owner set a number (`visitorCalls`); none is `VISITOR_CALLS`.
+  visitorCalls?: number | null
+  meter: Meter | null
+}
+
+/** The components of a space's directory row that say how it is
+ * {@link Metered}, each optional, since a row is whichever of them it wears. */
+export type MeteredLimits = Told
+
+export type Tier = 'free' | 'plus' | 'pro'
+
+/** The monthly usage counters. Models, realtime, texts and the photos and
+ * files held past the plan's allowance (`stored`) spend the same space
+ * budget; their separate counters still say what each source cost. */
+export type Spend =
+  | 'emails'
+  | 'models'
+  | 'realtime'
+  | 'texts'
+  | 'stored'
+  | 'seconds'
+
+/** The spends counted in dollars against the space's one budget. */
+export type Dollars = 'models' | 'realtime' | 'texts' | 'stored'
+
+/** The spends each plan allows a number of. */
+export type Limited = Exclude<Spend, Dollars>
+
+export type Ceiling = 'apps' | 'requests' | 'bytes' | 'files' | Limited
+
+/** What a space's owners have been told of: each limit it is still at, with
+ * when they were told (`limits_told`). */
+export type Told = Partial<Record<Ceiling, string | null>>
+
+/** A trial as the space wears it. `through` is the day it ends, moved later
+ * by each time away once its owner is back; `paused` is when its clock
+ * stopped, none while it runs; `told` the notes its owners were sent, by
+ * key ({@link due}), separated by spaces. */
+export type Trial = {
+  at: string
+  through: string
+  paused?: string | null
+  resumed?: string | null
+  subscribed?: string | null
+  told?: string | null
+}
+
+/** Who may join an app through its own rows (workers/yak join.ts): a
+ * manifest's `join` word, or the one its space's owner set on the app. */
+export type Join = {
+  emails?: string[]
+  phones?: string[]
+  where?: string
+  domain?: string
+  role?: 'viewer' | 'editor'
+}
+
+/** A price: whole cents, charged once (`interval` null) or each interval. */
+export type Price = { cents: number; interval: Interval | null }
+
+/** How often a recurring price is charged, in the payment provider's words. */
+export type Interval = 'month' | 'year'
+
+/** An app's sample: its store's handle, the sha it was made from
+ * ({@link seedOf}), and the version and release it was made at, which
+ * strangers are served. */
+export type Sample = {
+  store: string
+  seed: string
+  version: number | null
+  release: string | null
+}
+
+/** What an app's drawn set is recorded as: its key, and whether it holds a
+ * dark half. */
+export type Drawn = { key: string; dark: boolean }
+
+/** What a failing run does to a deploy, the app's `tests` setting:
+ * `report` (the default) puts the release live and reports the failure as
+ * an app error, `gate` puts it live only when its tests pass, and
+ * `rollback` puts it live and puts the version before it back on a failure. */
+export type OnFail = 'report' | 'gate' | 'rollback'
+
+/** The meta store, in the graph's own wire. */
+export type Meta = {
+  /** The same transport for reads whose response carries serving metadata. */
+  door?: Door
+  trash?: (eids?: string[], page?: TrashPage) => Promise<Trash[]>
+  restoreTrash?: (
+    id: string,
+    eids: string[],
+    headers?: Record<string, string>,
+  ) => Promise<Restored>
+  purgeTrash?: (id: string, eids: string[]) => Promise<void>
+  purgeTrashEntities?: (eids: string[]) => Promise<void>
+  /** A filter line → the entities it selects, with canonical reference ids.
+   * Public page adapters request names explicitly. A listing asks the Store
+   * to screen platform bookkeeping using its authoritative vocabulary. */
+  query: <Q extends string>(
+    line: Q & Asked<Q>,
+    opts?: {
+      live?: boolean
+      listing?: boolean
+      trusted?: boolean
+      graves?: boolean
+      names?: boolean
+      signal?: AbortSignal
+    },
+  ) => Promise<Bundle[]>
+  /** a batch of bundles → the batch as applied, aliases resolved; with
+   * `check`, rehearsed and kept nowhere. `unread` hears how many deleted rows
+   * the batch as applied leaves out, this caller not one to read them. */
+  apply: (
+    bundles: Bundle[],
+    headers?: Record<string, string>,
+    opts?: {
+      stamp?: boolean
+      check?: boolean
+      unread?: (rows: number) => void
+    },
+  ) => Promise<Bundle[]>
 }

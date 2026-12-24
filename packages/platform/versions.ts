@@ -20,6 +20,7 @@
 // This is the versions' data and the rules read from them. Where they are
 // kept and how a deploy writes one are the host's: yaks.app's directory
 // (release-record.ts `record`).
+import { UUID } from './routes.ts'
 import type { Blobs, Objects } from '@yaks/blob'
 import { addressed } from '@yaks/blob/pin'
 export { addressed, SHA } from '@yaks/blob/pin'
@@ -177,19 +178,8 @@ export let noFile = (
     }`
 }
 
-// A release is named by a UUID: its files live under `.releases/<…>/<id>`,
-// and a page of it loads each asset at `/assets/<id>/<path>` under the app's
-// `/api/`, an address no later release answers differently.
-let UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
-let RELEASE = new RegExp(`(?:^|/)\\.releases/[^/]+/(${UUID})$`)
 let ASSET = new RegExp(`^/assets/(${UUID})/(.+)$`)
 let FINGERPRINT = /^\/assets\/([a-f0-9]{64})\/(.+)$/
-
-/** The immutable release id, only where the app serves a release. */
-/// releaseId('apps/ada/.releases/7/0b6b4f8c-fdcc-4a38-bcbd-15bad97cee69') -> '0b6b4f8c-fdcc-4a38-bcbd-15bad97cee69'
-/// releaseId('apps/ada') -> null
-export let releaseId = (source: string | null | undefined): string | null =>
-  RELEASE.exec(source ?? '')?.[1] ?? null
 
 /** An app API path naming one asset in one release. */
 export let assetPath = (
@@ -388,3 +378,5 @@ export let backTo = <V extends Pick<Version, 'eid' | 'source' | 'version'>>(
   return (live && deployedOver(all, moves, live)) ??
     all.find((v) => v.version < now)
 }
+
+export { releaseId } from './routes.ts'

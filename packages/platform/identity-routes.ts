@@ -1,5 +1,14 @@
 // The identity endpoints the OAuth provider delegates to the platform.
 import { INVITE, LINK } from './names.ts'
+import {
+  HANDOFF,
+  INVITE_CODE,
+  LOGOUT,
+  OAUTH,
+  PASSKEY,
+  SEARCH,
+  WHO,
+} from './routes.ts'
 import { inviteAt } from './referral-link.ts'
 import type { SigninProvider } from './signin-rules.ts'
 
@@ -164,3 +173,14 @@ export let identityRouting = (
     return lost()
   }
 }
+
+/** Select and run a sign-in, handoff, consent, or space closing route. */
+export let identityRoute: IdentityRoute = identityRouting({
+  handoff: HANDOFF,
+  logout: LOGOUT,
+  passkey: PASSKEY,
+  authorize: OAUTH.authorize,
+  search: SEARCH,
+  who: WHO,
+  inviteCode: INVITE_CODE,
+})

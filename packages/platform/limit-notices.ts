@@ -4,6 +4,7 @@
  *
  * @module
  */
+import type { Told } from './directory-types.ts'
 import { size } from '@yaks/fp'
 import { type Metered, monthOf } from './meter.ts'
 import { planName, STORES_MORE, type Tier, WARN } from './plans.ts'
@@ -42,10 +43,6 @@ let REACHED: Record<
     `includes. Its apps keep working; a sandbox or a compile waits until ` +
     `the 1st`,
 }
-
-/** What a space's owners have been told of: each limit it is still at, with
- * when they were told (`limits_told`). */
-export type Told = Partial<Record<Ceiling, string | null>>
 
 /** A space as it stands, with the apps it keeps: what it holds now where the
  * caller has it in hand, and the limit a door just refused it at. */
@@ -145,3 +142,5 @@ export let tellLimits = async <S extends Metered & { eid: string }>(
   }
   return marks
 }
+
+export type { Told } from './directory-types.ts'

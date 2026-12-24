@@ -5,9 +5,7 @@
  */
 import type { Bucket } from '@yaks/blob'
 import { PICTURES } from '@yaks/session/conversation'
-import { attachmentKey } from './attachment-key.ts'
 import type { Space } from './directory-types.ts'
-import { browserImmutable } from './kept.ts'
 
 /** A file kept in the space, as a page shows it: a picture in place, and
  * anything else saved. One asked for by its bytes (`?sha=`) is kept by the
@@ -34,3 +32,27 @@ export let fileAnswer = async (
     },
   })
 }
+
+/** Where the space keeps the Operator's attachments in the bucket. */
+export let attachmentPrefix = (space: Pick<Space, 'store'>) =>
+  `${space.store}/.operator/`
+
+/** Where the attachment with this digest is kept in the space's bucket.
+ *
+ * ```ts
+ * import { attachmentKey } from './space-file.ts'
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(attachmentKey({ store: 'ada' }, 'c0ffee'), 'ada/.operator/c0ffee')
+ * ```
+ */
+export let attachmentKey = (space: Pick<Space, 'store'>, sha: string) =>
+  attachmentPrefix(space) + sha
+
+// A release source never changes. A new release gets a new key, so old
+// entries can expire on their own without a purge.
+export let YEAR = 31536000
+
+/** What the gateway tells a browser of the same bytes: it may keep the exact
+ * asset it fetched, while a shared cache must never retain the gateway's
+ * answer for a person. */
+export let browserImmutable: string = `private, max-age=${YEAR}, immutable`

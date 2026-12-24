@@ -27,7 +27,7 @@ import { record, releaseOf } from '@yaks/platform/release-record'
 import { addressed, pins } from '@yaks/platform/versions'
 import { decode, encode, META } from '@yaks/platform/release-index'
 import { digest } from '@yaks/graph/sha256'
-import type { Reload } from '@yaks/platform'
+import type { Reload } from '@yaks/platform/release'
 import { staged } from '@yaks/platform/release-files'
 import { CallError } from '@yaks/tools'
 

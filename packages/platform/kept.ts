@@ -57,6 +57,7 @@
  *
  * @module
  */
+import { YEAR } from './space-file.ts'
 import { FEEDBACK_PILL, sidecarScript, SKINS } from './skins.ts'
 import { CLIENT_MODULES } from './client-modules.ts'
 import { EDIT_CLIENT } from './edit-client-path.ts'
@@ -76,21 +77,12 @@ import { assetPath, fingerprintPath } from './versions.ts'
 
 // ── An app's bytes, at Files ───────────────────────────────────────────────
 
-// A release source never changes. A new release gets a new key, so old
-// entries can expire on their own without a purge.
-let YEAR = 31536000
-
 /** What Files says of bytes that cannot change under their key: source-named
  * files and content-addressed blobs. Metadata and access are decided by the
  * gateway, outside this cache. */
 export let immutable: { 'cache-control': string } = {
   'cache-control': `public, max-age=${YEAR}, immutable`,
 }
-
-/** What the gateway tells a browser of the same bytes: it may keep the exact
- * asset it fetched, while a shared cache must never retain the gateway's
- * answer for a person. */
-export let browserImmutable: string = `private, max-age=${YEAR}, immutable`
 
 /** Freshness of a file whose bare address follows the app's current release. */
 export let staticCaching = (shared: boolean): string =>
@@ -861,3 +853,5 @@ export let stranger = (req: Request): boolean =>
   !cookieValue(req.headers.get('cookie'), HOST_COOKIE) &&
   !req.headers.has('authorization') &&
   !new URL(req.url).searchParams.has('return')
+
+export { browserImmutable } from './space-file.ts'

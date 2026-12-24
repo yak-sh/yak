@@ -105,7 +105,7 @@ def read():
     for d, ds, fs in os.walk(ROOT):
         ds[:] = [x for x in ds if x not in ('node_modules', 'fixtures')]
         for f in fs:
-            if re.search(r'_test\.', f):
+            if f.startswith('.') or re.search(r'_test\.', f):
                 continue
             p = os.path.relpath(os.path.join(d, f), ROOT)
             try:

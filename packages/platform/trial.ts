@@ -4,6 +4,7 @@
 // resumed, subscribed, told}`, and whether it runs, waits or has ended is
 // computed from them here; workers/yak trial.ts writes the marks and sends
 // the letters this says are due.
+import type { Trial } from './directory-types.ts'
 import { priceTag } from './price.ts'
 import { STARTER, SUBSCRIBED, type Tier } from './plans.ts'
 
@@ -17,19 +18,6 @@ export let AWAY: number = 7 * DAY_MS
 
 /** The days of the clock at which a reminder is due, latest last. */
 export let REMIND: number[] = [21, 28]
-
-/** A trial as the space wears it. `through` is the day it ends, moved later
- * by each time away once its owner is back; `paused` is when its clock
- * stopped, none while it runs; `told` the notes its owners were sent, by
- * key ({@link due}), separated by spaces. */
-export type Trial = {
-  at: string
-  through: string
-  paused?: string | null
-  resumed?: string | null
-  subscribed?: string | null
-  told?: string | null
-}
 
 export type State = 'running' | 'paused' | 'ended'
 
@@ -468,3 +456,5 @@ export let trialsSince = async (
     since,
     now,
   )
+
+export type { Trial } from './directory-types.ts'

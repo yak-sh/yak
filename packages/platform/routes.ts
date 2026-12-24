@@ -1,5 +1,4 @@
-import { INVITE_CODE, SEARCH, WHO } from './identity-paths.ts'
-import { type IdentityRoute, identityRouting } from './identity-routes.ts'
+import type { Withholds } from '@yaks/model'
 /**
  * `@yaks/platform/routes` — where a request is going, read from its hostname
  * and path and nothing else (D-32318 §Routing). The apex `yaks.app` is the
@@ -23,13 +22,8 @@ import { type IdentityRoute, identityRouting } from './identity-routes.ts'
 import { live } from '@yaks/domains/sweep'
 import { knocks } from '@yaks/git/address'
 import { type Level, writes } from '@yaks/member/words'
-import { upgrading } from './app-outbound.ts'
 import { apex, type Host, spaceHost, url } from './host.ts'
-import { connectorPath } from './listings.ts'
-import { fill, letter } from './monogram.ts'
 import { PLATFORM, REACH, RESERVED, ROOT, SLUG } from './names.ts'
-import type { LogoSize } from './space-logo.ts'
-import { releaseId } from './versions.ts'
 
 /** A request before the router splits the hostname into an app path, in
  * the env `E` of whatever serves it. */
@@ -1829,13 +1823,87 @@ export let draftPreview = (
     ...at.path ? { path: at.path } : {},
   })}`
 
-/** Select and run a sign-in, handoff, consent, or space closing route. */
-export let identityRoute: IdentityRoute = identityRouting({
-  handoff: HANDOFF,
-  logout: LOGOUT,
-  passkey: PASSKEY,
-  authorize: OAUTH.authorize,
-  search: SEARCH,
-  who: WHO,
-  inviteCode: INVITE_CODE,
-})
+export let logoSizes = {
+  avatar: { width: 128, format: 'image/webp', suffix: '.avatar.webp' },
+  icon: { width: 512, format: 'image/png', suffix: '.icon.png' },
+} as const
+
+export type LogoSize = keyof typeof logoSizes
+
+// Each listing's path, and the outputs calls to it may start no model for.
+// Claude's directory takes no connector that generates images, video or audio
+// (https://claude.com/docs/connectors/building/review-criteria).
+export let LISTINGS = new Map<string, Withholds>([
+  ['/mcp/claude', {
+    outputs: ['image', 'video', 'audio'],
+    why:
+      'Images, video and audio cannot be generated through this connector. ' +
+      'The person can do it on yaks.app, in their app or by asking their ' +
+      'Operator there.',
+  }],
+])
+
+/** Whether the connector answers at `path`.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(['/mcp', '/mcp/claude', '/mcp/other'].map(connectorPath), [true, true, false])
+ * ```
+ */
+export let connectorPath = (path: string): boolean =>
+  path == '/mcp' || LISTINGS.has(path)
+
+// Inks muted enough to sit on paper and dark enough under a white letter.
+export let FILLS = [
+  '#4a7356', // moss
+  '#3d6585', // slate blue
+  '#8a5236', // clay
+  '#74496e', // plum
+  '#8a6422', // ochre
+  '#566384', // dusk
+  '#8a3f4d', // berry
+  '#3f716f', // teal
+]
+
+/** The first letter or digit of `name`, as a capital. */
+/// letter('book club') -> 'B'
+/// letter('  2048') -> '2'
+/// letter('—') -> ''
+export let letter = (name: string) =>
+  (/[\p{L}\p{N}]/u.exec(name)?.[0] ?? '').toLocaleUpperCase()
+
+/** The square's colour for `seed`: a small, steady hash, so the same seed
+ * always lands on the same colour. */
+/// fill('ad11278e') == fill('ad11278e') -> true
+export let fill = (seed: string) => {
+  let n = 0
+  for (let c of seed) n = (n * 31 + c.codePointAt(0)!) >>> 0
+  return FILLS[n % FILLS.length]
+}
+
+// The identity endpoints exposed in the site navigation.
+export let SEARCH = '/login/search'
+
+export let WHO = '/login/who'
+
+/** The person's own invite code, a QR code a friend scans to open their
+ * invite link, as an SVG. A page shows it to a person signed in in an
+ * `img` whose `data-signed-src` names it: the island fills the `src` only
+ * once it knows they are, so a stranger's browser never asks. */
+export let INVITE_CODE = '/login/invite.svg'
+
+export let upgrading = (req: Request): boolean =>
+  req.headers.get('upgrade')?.toLowerCase() === 'websocket'
+
+// A release is named by a UUID: its files live under `.releases/<…>/<id>`,
+// and a page of it loads each asset at `/assets/<id>/<path>` under the app's
+// `/api/`, an address no later release answers differently.
+export let UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
+
+export let RELEASE = new RegExp(`(?:^|/)\\.releases/[^/]+/(${UUID})$`)
+
+/** The immutable release id, only where the app serves a release. */
+/// releaseId('apps/ada/.releases/7/0b6b4f8c-fdcc-4a38-bcbd-15bad97cee69') -> '0b6b4f8c-fdcc-4a38-bcbd-15bad97cee69'
+/// releaseId('apps/ada') -> null
+export let releaseId = (source: string | null | undefined): string | null =>
+  RELEASE.exec(source ?? '')?.[1] ?? null

@@ -4,16 +4,11 @@
 // app. The app's page, its gallery card and the checkout that sells it all
 // say it through `priceTag`, so a buyer reads one price in all three; the
 // button that buys it says `buyWords`, and the gallery's JSON-LD `offerLd`.
+import type { Interval, Price } from './directory-types.ts'
 import { count } from '@yaks/text/money'
 import { PRICE, type Tier, YEARLY } from './plans.ts'
 
-/** How often a recurring price is charged, in the payment provider's words. */
-export type Interval = 'month' | 'year'
-
 export let INTERVALS: Interval[] = ['month', 'year']
-
-/** A price: whole cents, charged once (`interval` null) or each interval. */
-export type Price = { cents: number; interval: Interval | null }
 
 /** The price an offer's `published` row states, or null for a free app.
  *
@@ -180,3 +175,6 @@ export let offerLd = (price: Price | null): Record<string, unknown> => {
 
 /** A price in dollars, with two decimal places. */
 export let dollars = (n: number): string => `$${n.toFixed(2)}`
+
+export type { Price } from './directory-types.ts'
+export type { Interval } from './directory-types.ts'

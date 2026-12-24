@@ -1,11 +1,4 @@
-/** A revocable tier granted by the platform. */
-export type Comp = {
-  tier: 'plus' | 'pro'
-  reason: string
-  by: string
-  /** Ends when a paid subscription at this tier or higher starts. */
-  trial?: boolean
-}
+import type { Comp } from './directory-types.ts'
 
 /** The effective tier and any operational comp on a named space. */
 export type SpaceComp = {
@@ -13,3 +6,5 @@ export type SpaceComp = {
   tier: 'free' | 'plus' | 'pro' | null
   comp: Comp | null
 }
+
+export type { Comp } from './directory-types.ts'

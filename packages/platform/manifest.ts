@@ -144,16 +144,6 @@ export let OPENS: Record<string, string> = {
   rtc: 'speak and listen through its voice door',
 }
 
-/** Who may join an app through its own rows (workers/yak join.ts): a
- * manifest's `join` word, or the one its space's owner set on the app. */
-export type Join = {
-  emails?: string[]
-  phones?: string[]
-  where?: string
-  domain?: string
-  role?: 'viewer' | 'editor'
-}
-
 /** The shape shared by the directory and the app_set tool. */
 export let joinSchema: PropSchema = {
   type: 'object',
@@ -521,3 +511,5 @@ export let appDocs = (doc: VocabDoc): VocabDoc[] => [
   doc,
   noticeEffects(doc),
 ]
+
+export type { Join } from './directory-types.ts'

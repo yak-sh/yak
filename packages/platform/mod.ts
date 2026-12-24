@@ -12,5 +12,3 @@
  */
 
 export { platformDoc } from './vocab.ts'
-
-export * from './release.ts'

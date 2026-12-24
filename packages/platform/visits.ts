@@ -57,6 +57,7 @@
  *
  * @module
  */
+import type { Sample } from './directory-types.ts'
 import type { Level } from '@yaks/member'
 import type { Bundle, Comp } from '@yaks/graph'
 import { line } from '@yaks/query'
@@ -76,16 +77,6 @@ import { appReferralLink } from './app-referral.ts'
 import type { Files } from './versions.ts'
 
 // ── The sample ───────────────────────────────────────────────────────────
-
-/** An app's sample: its store's handle, the sha it was made from
- * ({@link seedOf}), and the version and release it was made at, which
- * strangers are served. */
-export type Sample = {
-  store: string
-  seed: string
-  version: number | null
-  release: string | null
-}
 
 /** An app as its offer reads: who it is open to, what it publishes, and its
  * sample. */
@@ -682,3 +673,5 @@ export let holding = async (
     tell: [STORES, ...held.map((g) => storeCookie(g.app))],
   }
 }
+
+export type { Sample } from './directory-types.ts'
