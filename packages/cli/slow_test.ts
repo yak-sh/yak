@@ -1,6 +1,6 @@
 import { measure, measured } from '@yaks/tools/measurements'
 import { equal, test, throws } from '@yaks/testing'
-import { shortLived, slow } from './slow.ts'
+import { shortLived, slow, waiting } from './slow.ts'
 
 test('only short-lived graph tools use completion-time telemetry', () => {
   equal(shortLived({}), true)
@@ -131,6 +131,15 @@ test('intentional waits complete without reporting slowness', async () => {
     )
   }
   equal(sent, ['session_peek', 'session_send'])
+})
+
+test('a remote read is no wait, so a running server answers it', () => {
+  equal(
+    ['admin_deploys', 'admin_errors', 'admin_logs', 'admin_query']
+      .map((name) => waiting(name, {})),
+    [false, false, false, false],
+  )
+  equal(waiting('admin_deploys', { live: 'de343e7b' }), true)
 })
 
 test('a remote store query is not reported as a slow command', async () => {

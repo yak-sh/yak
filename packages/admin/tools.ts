@@ -13,6 +13,7 @@ import type { Runs } from '@yaks/graph/tools'
 import { reveal, sealed, type Vault } from '@yaks/secrets'
 import { CallError } from '@yaks/tools/errors'
 import { Interrupted } from '@yaks/tools/errors'
+import { measured } from '@yaks/tools/measurements'
 import { said, told } from '@yaks/tools/result'
 import { valued } from '@yaks/tools/value'
 import type { Host } from '@yaks/host'
@@ -1632,10 +1633,11 @@ export let runs = (
 
     admin_deploys: verb(async (call) => {
       let args = argsOf(call)
-      await platform(args)
-      let from = await deployed()
+      await measured('account_ms', () => platform(args))
+      let from = await measured('token_ms', deployed)
       let history = () => deploys(from)
-      let observe = () => gateway(host.stopping, host.fetch)
+      let observe = () =>
+        measured('gateway_ms', () => gateway(host.stopping, host.fetch))
       let live = word(args, 'live')
       if (!live) {
         let report = await deploymentReport(

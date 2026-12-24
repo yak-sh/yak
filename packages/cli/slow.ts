@@ -6,8 +6,9 @@ import type { Declared } from './words.ts'
 export let shortLived = (tool: Pick<Declared, 'roles' | 'longRunning'>) =>
   !tool.longRunning && !tool.roles?.some((role) => role != 'graph')
 
-// These commands spend their duration waiting for a remote operation or for a
-// change to go live rather than doing local work themselves.
+/** Whether a command waits for something to happen, for as long as that takes:
+ * a session's turn, a commit going live, a drawing. It keeps a process of its
+ * own, which its caller can stop (./subcommands.ts). */
 export let waiting = (name: string, args: Record<string, unknown>): boolean => {
   switch (name) {
     case 'session_listen':
@@ -21,21 +22,8 @@ export let waiting = (name: string, args: Record<string, unknown>): boolean => {
     case 'session_send':
       return args.wait !== false
     case 'admin_deploys':
-      // With `live` it polls until that commit is served; without, it waits on
-      // Cloudflare's API, its own git reads done meanwhile in about 0.2 s.
-      return true
-    case 'admin_query':
-      // A query reads a remote app's store: its wait is the network's and the store's, not this command's.
-      return true
-    case 'admin_logs':
-      // Workers Logs and edge analytics are remote reads, not local command work.
-      return true
-    case 'admin_errors':
-      // The tracker report reads the platform and every space's remote tracker.
-      return true
-    case 'admin_support':
-      // Reads and answers go to yaks.app's remote support store.
-      return true
+      // With `live`, the command polls until that commit is served.
+      return typeof args.live == 'string' && args.live != ''
     case 'image_draw':
       // Drawing waits on a paid remote image model.
       return true
@@ -43,6 +31,18 @@ export let waiting = (name: string, args: Record<string, unknown>): boolean => {
       return false
   }
 }
+
+// Commands whose time is a remote service's answer, not local work: the
+// platform's stores, tracker and support store, Workers Logs, and Cloudflare's
+// API. They end as soon as it answers, so a running server answers them like
+// any other command; a process of their own costs them about 0.4 s.
+let REMOTE = new Set([
+  'admin_deploys',
+  'admin_errors',
+  'admin_logs',
+  'admin_query',
+  'admin_support',
+])
 
 /** Report completed short-lived commands that took over a second. The name
  * comes from the tool declaration, never the command's argument values. The
@@ -56,7 +56,7 @@ export let slow = async <T>(
   clock: () => number = () => performance.now(),
   start?: number,
 ): Promise<T> => {
-  if (waiting(name, args)) return run()
+  if (waiting(name, args) || REMOTE.has(name)) return run()
   let measurements: Measurements = {}
   let started = start ?? clock()
   // Startup is the time before the command began running; it is reported
