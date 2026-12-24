@@ -28,7 +28,7 @@ import { reporter } from './tool.ts'
 import { Unfenced } from '@yaks/directory/directory-copy'
 import { Pending } from '@yaks/api/log'
 import type { Ctx } from './tools.ts'
-import { Unsent } from '@yaks/host/senders'
+import { Undeliverable, Unsent } from '@yaks/host/senders'
 import { answered, written } from '@yaks/platform/meta'
 import { faults, refuse as answer } from '@yaks/api/refuse'
 import { type Own, replaced, Stopped } from '@yaks/durable-object'
@@ -160,6 +160,22 @@ test('a caught failure counts once per invocation, and refusals and stopped stor
     tags: { request_id: 'invocation', store: 'ada/notes' },
   })
   ok(rows.every((r) => batch(r).scope == platform))
+})
+
+test('a recipient the provider refused is no defect, and a refused key is', async () => {
+  let { rows, time, env } = recorded()
+  let told = (cause: Error, words: string) =>
+    said(new Error(words, { cause: said(cause) }))
+  await within(env, {}, () => {
+    defect(told(new Undeliverable('Not accepted.'), 'refused recipient'), {})
+    defect(told(new Unsent('Paused.'), 'refused key'), {})
+  }, time)
+  equal(
+    rows.flat().flatMap((row) =>
+      row.exception ? [(row.exception as { value: string }).value] : []
+    ),
+    ['refused key'],
+  )
 })
 
 test('a door keeps a refusal, a hung-up caller or relayed answer at its status and throws its own failure on, each reported once', async () => {

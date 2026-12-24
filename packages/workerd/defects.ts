@@ -26,6 +26,7 @@ import { fenced, killed, moved } from '@yaks/durable-object/resets'
 import { QUEUE_WAITS } from '@yaks/durable-object/binding-waits'
 import { type Clock, system, within as heard } from '@yaks/fp'
 import { stopped } from '@yaks/durable-object/ceiling'
+import { Undeliverable } from '@yaks/host/senders'
 
 export type Hit = { id: string; account: 'person' | 'test' }
 type Tags = Record<string, string | null | undefined>
@@ -516,6 +517,13 @@ let sent = (
   void pending.then(() => invocation.pending.delete(pending))
 }
 
+// A provider's refusal of a letter or text as written is its writer's to read
+// on it (@yaks/host/senders `Undeliverable`). A sender's effect reports the
+// provider's own words caused by it, for the log alone.
+let undeliverable = (error: unknown): boolean =>
+  error instanceof Undeliverable ||
+  error instanceof Error && error.cause instanceof Undeliverable
+
 /** {@link defect}, answering the occurrence it sent, whose fault
  * (@yaks/tracker `faultOf`) is the one its bug is filed under, or nothing
  * where it sent none. */
@@ -529,6 +537,10 @@ export let filed = (
     !invocation?.env.ERRORS || redone(error, invocation.replaced) ||
     stopped(error)
   ) return
+  if (undeliverable(error)) {
+    console.warn('yak undeliverable', (error as Error).message)
+    return
+  }
   if (error && typeof error == 'object') {
     if (invocation.seen.has(error)) return
     invocation.seen.add(error)
