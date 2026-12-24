@@ -61,9 +61,11 @@ export type Slots = Record<string, ReactElement>
  * as filling it.
  *
  * ```tsx
- * <p {...text('home.cost.limits', {
- *   plans: <a href='/pricing' {...text('home.cost.plans')} />,
- * })} />
+ * worded(COPY, () => (
+ *   <p {...text('home.cost.limits', {
+ *     plans: <a href='/pricing' {...text('home.cost.plans')} />,
+ *   })} />
+ * ))
  * ```
  */
 export let text = (key: string, slots: Slots = {}) => {
