@@ -1,11 +1,10 @@
 ---
 name: builders-and-builds
 description: >
-  Use for builder definitions, prompts, output slots, model/tool generation
-  per query match, builder_build, build/built reads, or builders that
-  rebuild, stall, cost too much or lose outputs. Covers @yaks/builders
-  locally and on yaks.app. Query syntax is query-grammar; other effects are
-  effects-and-rules.
+  Use for builder definitions, prompts, output slots, model/tool generation per
+  query match, builder_build, build/built reads, or builders that rebuild,
+  stall, cost too much or lose outputs. Covers @yaks/builders locally and on
+  yaks.app. Query syntax is query-grammar; other effects are effects-and-rules.
 ---
 
 # Builders and builds
@@ -30,10 +29,10 @@ every take as something worth keeping.
 
 ## The shape
 
-- `builder{query, to, immediate, floor, wiring}` with `content{body}`, the
-  `$var` template, and `using{provider, model, effort}` and
-  `sending{input, instructions, window, tools}`. `doc.body` documents the
-  builder and is never sent. `to` is a `tool`: `modelToolEid()`
+- `graph_schema` with `kind: "builder"` says a whole builder and its example.
+  `content.body` is the `$var` template, `using` chooses the model, and
+  `sending` is what else the model is sent. `doc.body` documents the builder
+  and is never sent. `to` is a `tool`: `modelToolEid()`
   (@yaks/builders/model) asks a model through an ordinary @yaks/session
   transcript, and a registered code tool answers the same contract.
 - Each outer binding of the query is one
