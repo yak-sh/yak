@@ -99,6 +99,15 @@ often, names them: `journal(log, vocab, { components: ['space'] })`, or
 `{"use": "@yaks/journal", "with": {"components": ["space"]}}` in a config. Every
 other component is left out as a `journal: false` one is.
 
+A host that keeps no history of some components its packages do journal names
+those instead:
+`{"use": "@yaks/journal", "with": {"without": ["call", "result"]}}` declares
+each `journal: false` in that host's vocabulary (`revise`), so the journal, the
+store's versions and the inspector agree. A branch's merge leaves them out too,
+as it does any `journal: false` component, so a store whose branches are merged
+keeps the history of whatever its branches write. What was recorded before stays
+recorded.
+
 ```ts
 import { assertEquals } from '@std/assert'
 import { graph } from '@yaks/graph'

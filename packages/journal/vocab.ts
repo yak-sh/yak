@@ -20,3 +20,36 @@ export let description: string = manifest.description
 
 /** Every document this plugin declares. */
 export let docs: VocabDoc[] = [journalDoc]
+
+/**
+ * The composed documents with each component `options.without` names declared
+ * `journal: false`: a host's own choice of what it keeps no history of, made
+ * in the vocabulary so the journal, the store's versions and every page read
+ * the one answer. A name no document declares changes nothing.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ *
+ * let note = { component: true, properties: {} }
+ * let [doc] = revise([{ $defs: { note, page: note } }], { without: ['note'] })
+ * equal([doc.$defs!.note.journal, doc.$defs!.page.journal], [false, undefined])
+ * ```
+ */
+export let revise = (
+  docs: VocabDoc[],
+  options: Record<string, unknown> = {},
+): VocabDoc[] => {
+  if (!Array.isArray(options.without)) return docs
+  let without = new Set(options.without.map(String))
+  return docs.map((d) => ({
+    ...d,
+    $defs: Object.fromEntries(
+      Object.entries(d.$defs ?? {}).map(([name, s]) => [
+        name,
+        without.has(name) && s.component === true && s.extends !== true
+          ? { ...s, journal: false }
+          : s,
+      ]),
+    ),
+  }))
+}

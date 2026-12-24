@@ -43,3 +43,22 @@ test('decoded vocabularies share their compilation across different graph declar
   equal(changed.prop('note', 'text')?.scalar, 'number')
   equal(first.prop('note', 'text')?.affinity, 'text')
 })
+
+test('a facet revises the composed words by its options, each choice its own vocabulary', () => {
+  let revise = (docs: VocabDoc[], options: Record<string, unknown>) =>
+    docs.map((d) => ({
+      ...d,
+      $defs: Object.fromEntries(
+        Object.entries(d.$defs ?? {}).map(([name, s]) => [
+          name,
+          name == options.quiet ? { ...s, journal: false } : s,
+        ]),
+      ),
+    }))
+  let facet = { revise }
+  let of = (quiet?: string) =>
+    wordsOf([...facets, [facet, { quiet }, 'quieter']], undefined, exact).vocab
+  equal(of('record').comp('record')?.journal, false)
+  equal(of().comp('record')?.journal, true)
+  equal(of('record'), of('record'))
+})

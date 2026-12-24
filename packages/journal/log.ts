@@ -39,7 +39,7 @@ import { comps, dead, TOMBSTONE } from '@yaks/graph/bundle'
 import { writers } from '@yaks/graph/provenance'
 import { minted } from '@yaks/graph/identity'
 import { Refused } from '@yaks/graph/errors'
-import { after } from '@yaks/fp'
+import { after, same } from '@yaks/fp'
 import type { Vocab } from '@yaks/vocab'
 import {
   among,
@@ -1262,7 +1262,15 @@ export let journal = (
       ) => {
         let writer = writers(bundles)
         let by = new Map<string, { actor: Actor; applied: Patch[] }>()
+        // The last patch to each component of each entity. A batch that says
+        // one again, with nothing to that component between, moved nothing.
+        let last = new Map<string, Patch>()
         let put = (actor: Actor, patch: Patch) => {
+          let at = `${patch.target} ${patch.comp}`
+          let was = last.get(at)
+          if (was && same(was.value, patch.value)) return
+          if (patch.comp == 'entity') last.clear()
+          last.set(at, patch)
           let key = `${actor.by ?? ''} ${actor.via ?? ''}`
           if (!by.has(key)) by.set(key, { actor, applied: [] })
           by.get(key)!.applied.push(patch)

@@ -43,6 +43,10 @@ export type VocabFacet = {
   /** the rows each computed component this plugin declares is read from
    * (@yaks/sql `Backing`), given the store's read overrides */
   backed?: (vocab: Vocab, derived: Derived) => Backings
+  /** Every document the host composed, as this plugin's options change them
+   * (@yaks/journal's `without`), before they load into the vocabulary. The
+   * documents given are shared, so what changes is copied. */
+  revise?: (docs: VocabDoc[], options: Options) => VocabDoc[]
 }
 
 /** `<plugin>/graph` — what a write means, what a query may ask for, and who

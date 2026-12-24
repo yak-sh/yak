@@ -97,10 +97,15 @@ export let wordsOf = (
   own?: VocabDoc[],
   opts: WordsOpts = defaults,
 ): Words => {
-  let at = vocabs.reduce((node, [v, , plugin, names]) => {
+  let at = vocabs.reduce((node, [v, options, plugin, names]) => {
     let named = node.next.get(v)
     if (!named) node.next.set(v, named = new Map())
-    let key = JSON.stringify([plugin, names && [...new Set(names)].sort()])
+    let key = JSON.stringify([
+      plugin,
+      names && [...new Set(names)].sort(),
+      // Options reach the words only through a facet that revises them.
+      v.revise && options,
+    ])
     let next = named.get(key)
     if (!next) named.set(key, next = { next: new WeakMap() })
     return next
@@ -164,6 +169,7 @@ let spoken = (
   if (own.length) {
     docs = [...beneath(docs, own), ...own]
   }
+  for (let [v, options] of vocabs) docs = v.revise?.(docs, options) ?? docs
   let vocab = loadVocab(docs, keywords)
   let by = vocabs.map(([v, , label]) => ({
     facet: v,

@@ -175,6 +175,15 @@ test('a journal given its components records those alone', () => {
   assertEquals(told(f), ['1 n1 note', '2 n1 entity'])
 })
 
+test('a component said twice alike in one batch is recorded once', () => {
+  let f = fixture()
+  let p1 = (title: string) => ({ entity: { eid: 'p1' }, page: { title } })
+  f.apply([p1('One'), p1('One')])
+  assertEquals(told(f), ['1 p1 page'])
+  f.apply([p1('Two'), p1('One'), p1('Two')])
+  assertEquals(f.j.history('p1').at(-1)!.deltas.at(-1)!.after, 'Two')
+})
+
 test('a cascade casualty is recorded, whole, under its own entity', () => {
   let f = fixture()
   f.apply([

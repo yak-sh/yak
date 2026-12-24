@@ -136,7 +136,8 @@ export let schema = (host: { vocab: Vocab }): Stmt[] => [
  * the journal before versions, attribution with every value as a
  * `journal_field` row, until the box's journal moves into versions.
  * `{"with": {"components": ["space", "member"]}}` keeps the history of those
- * components alone. `{"with": {"feed": false}}` writes no feed, for a store
+ * components alone, and `{"with": {"without": ["call"]}}` leaves those named
+ * out (./vocab.ts `revise`). `{"with": {"feed": false}}` writes no feed, for a store
  * no other host writes to (a Durable Object is its store's only host).
  */
 export type Aspects = {
