@@ -1,5 +1,9 @@
 {
   "$id": "urn:uuid:a19479ea-4847-4611-8348-8442ed629b6f",
+  "nouns": {
+    "admin-act": "An admin act is one the steward can be asked to do on a host.",
+    "admin-request": "An admin request asks the steward for one admin act."
+  },
   "title": "steward",
   "$defs": {
     "admin_request": {
