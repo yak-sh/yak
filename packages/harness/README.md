@@ -1555,8 +1555,20 @@ which holds the task's claim:
 
 The first step that stops is recorded as `patch_stopped{step, said}` and starts
 the lander's model on the small tier with the patch and the reason. A fix not
-seen live within 45 minutes stops too, its bug still open. A fixer whose work
-needs more than landing says so in `left`, and the lander's model takes it all.
+seen live within 45 minutes stops too, its bug still open.
+
+Two endings without a fix start no model either:
+
+- `missing` names the evidence a bug's cause still needs. The fixer's summary
+  becomes a comment on the task, the task is `blocked{on}` that evidence, and
+  the claim is released. Changes handed over with it, such as code that records
+  the evidence, land as above through step 3, and the bug stays open.
+- `fixed` names a commit on main that already fixed the bug. It is written as a
+  `patch` with no diff (`patch_fix{fixed}`), and once that commit is checked to
+  be on main, steps 4 and 5 follow a restart.
+
+A fixer whose work needs more than landing says so in `left`, and the lander's
+model takes it all.
 
 The sandbox is disposed when the transcript ends or hands off its patch. Its
 instructions are the runner's with a note on where it works. An exposed fixer

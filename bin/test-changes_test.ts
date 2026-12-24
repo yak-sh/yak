@@ -1,5 +1,5 @@
 import { equal, test } from '@yaks/testing'
-import { changes, edits, git, listed } from './test-changes.ts'
+import { base, changes, edits, git, listed } from './test-changes.ts'
 
 let changed = async (branch: string) => {
   let called: string[][] = []
@@ -31,6 +31,21 @@ test('branch selection includes committed, working and untracked changes once', 
     '-z',
     'base-sha',
   ])
+})
+
+test('a snapshot without main is measured from its own first commit', async () => {
+  let run = (main: string) => (args: string[]) =>
+    args[0] == 'merge-base'
+      ? Promise.reject(new Error('Not a valid object name main'))
+      : Promise.resolve(
+        args[0] == 'rev-list' ? 'first\n' : args[0] == 'branch' ? 'x\n' : main,
+      )
+  equal(await base(run('')), 'first')
+  // With a main, the refusal is a real one.
+  equal(
+    await base(run('ref')).catch((e) => e.message),
+    'Not a valid object name main',
+  )
 })
 
 test('main selects the latest commit and working changes', () => {

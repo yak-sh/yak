@@ -50,13 +50,18 @@ let diffed = async (
 }
 
 /** The commit this change is measured from. On main it is the latest
- * commit's parent. */
+ * commit's parent. A source snapshot has no main, so there it is the
+ * snapshot's own first commit. */
 export let base = async (run: Run = git): Promise<string> => {
   let branch = (await run(['branch', '--show-current'])).trim()
-  let compare = branch == 'main'
-    ? ['rev-parse', 'HEAD^']
-    : ['merge-base', 'main', 'HEAD']
-  return (await run(compare)).trim()
+  if (branch == 'main') return (await run(['rev-parse', 'HEAD^'])).trim()
+  try {
+    return (await run(['merge-base', 'main', 'HEAD'])).trim()
+  } catch (error) {
+    if ((await run(['for-each-ref', 'refs/heads/main'])).trim()) throw error
+    let roots = await run(['rev-list', '--max-parents=0', 'HEAD'])
+    return roots.trim().split('\n')[0]
+  }
 }
 
 /** What this branch changes in each module. Tests run for being changed.

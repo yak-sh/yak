@@ -81,8 +81,10 @@ export let LANDING = [
   'land',
   'admin_support',
   'mail_reply',
+  'admin_deploys',
   'bug_show',
   'bug_resolve',
+  'bug_archive',
   'session_handup',
 ]
 
@@ -598,7 +600,10 @@ let NOTE =
   'hand your change over with submit_patch: landing it, resolving bugs and ' +
   'sending mail are the lander’s. When you found a cause but cannot patch ' +
   'it, still submit_patch with your findings so the lander starts from ' +
-  'them. With nothing found, hand up what needs the operator in one line, ' +
+  'them. Told to comment on a bug’s task, mark it blocked or resolve the ' +
+  'bug, do it with submit_patch too: missing names the evidence a cause ' +
+  'still needs, and fixed, where offered, the commit that already fixed it. ' +
+  'With nothing found, hand up what needs the operator in one line, ' +
   'or end.'
 
 /** The runner an exposed session is answered with: the registry above in

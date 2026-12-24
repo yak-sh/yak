@@ -5,11 +5,16 @@
 // session holds the task's claim throughout. The first step that stops hands
 // that session the patch and the reason, which is its first model turn.
 //
+// A row can also carry no diff, only the commit on main that already fixed the
+// bug (`patch_fix.fixed`), which is seen live and resolved the same way. One
+// that names evidence still `missing` lands, and its bug stays open.
+//
 // Every step can run again after a crash: Git says whether the patch is
 // committed and landed, and `patch_landed` that the restart was queued.
 
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
+import { token } from '@yaks/graph/guard'
 import { human } from '@yaks/id'
 import type { Attempt, Handlers } from '@yaks/effects'
 import type { Ran, Run } from '@yaks/git/land'
@@ -127,12 +132,28 @@ export let patchLanding = (
     ])
   }
 
+  let rootOf = async (tree: string) =>
+    (await must('land', tree, ['worktree', 'list', '--porcelain']))
+      .split('\n')[0].replace(/^worktree /, '')
+
+  // The commit the fixer says already fixed the bug, once it is on main.
+  let already = async (patch: Comp, fixed: string) => {
+    let root = await rootOf(await doors.checkout(String(patch.lander)))
+    let sha = await must('land', root, [
+      'rev-parse',
+      '--verify',
+      `${fixed}^{commit}`,
+    ])
+    let on = await doors.git(['merge-base', '--is-ancestor', sha, 'HEAD'], root)
+    if (!on.ok) throw new Stopped('land', `${sha} is not on main.`)
+    return sha
+  }
+
   let publish = async (eid: Eid, patch: Comp, task: Bundle) => {
     let lander = String(patch.lander)
     let tree = await doors.checkout(lander)
     await commit(tree, eid, patch, task)
-    let root = (await must('land', tree, ['worktree', 'list', '--porcelain']))
-      .split('\n')[0].replace(/^worktree /, '')
+    let root = await rootOf(tree)
     let main = await must('land', root, ['rev-parse', 'HEAD'])
     let landed = await doors.git(
       ['merge-base', '--is-ancestor', 'HEAD', main],
@@ -169,7 +190,7 @@ export let patchLanding = (
         entry: { session: lander },
         content: {
           body: [
-            `This patch was being landed without an agent and stopped at the ${step} step:`,
+            `This work was being finished without an agent and stopped at the ${step} step:`,
             said.slice(-4000),
             sha
               ? `It is already on main as ${sha}. Do not apply it again; finish what is left.`
@@ -181,8 +202,10 @@ export let patchLanding = (
               String(patch.diff),
               fix?.bug as string | undefined,
             ),
-            `Why it broke, by the fixer: ${fix?.cause}\n` +
-            `Whether it can come back: ${fix?.recur}`,
+            fix?.missing
+              ? `The cause is not known, so the bug stays open. Missing evidence: ${fix.missing}`
+              : `Why it broke, by the fixer: ${fix?.cause}\n` +
+                `Whether it can come back: ${fix?.recur}`,
           ].join('\n\n'),
         },
         using: { grade: 'small', work: 'code' },
@@ -201,21 +224,36 @@ export let patchLanding = (
     let lander = String(patch.lander)
     let [[session], [task]] = await Promise.all([
       g.get([lander], ['session']),
-      g.get([String(patch.task)], ['task']),
+      g.get([String(patch.task)], ['task', 'claim']),
     ])
     if (!task || comp(session, 'session')?.ended) return
     let sha = comp(row, 'patch_landed')?.commit as string | undefined
     try {
       if (!sha) {
-        sha = await publish(row.entity.eid, patch, task)
+        sha = fix.fixed
+          ? await already(patch, String(fix.fixed))
+          : await publish(row.entity.eid, patch, task)
         let at = new Date(now()).toISOString()
         // It replaces only the units whose code changed, this one among them,
         // so the wait for live is left to whichever worker is up.
         await use('restart', lander, 'restart', {})
-        await g.apply([{
-          entity: row.entity,
-          patch_landed: { commit: sha, at },
-        }], { trusted: true })
+        let landed = { entity: row.entity, patch_landed: { commit: sha, at } }
+        if (fix.missing) {
+          // Nothing to resolve: the task already says what it waits on.
+          await g.apply([
+            landed,
+            ...comp(task, 'claim')?.session == lander
+              ? [{
+                entity: task.entity,
+                claim: null,
+                $was: { claim: { session: token(lander) } },
+              }]
+              : [],
+            { entity: { eid: lander }, session: { ended: true } },
+          ], { trusted: true })
+          return
+        }
+        await g.apply([landed], { trusted: true })
         await attempt?.defer?.(LOOK, 'waiting to see the fix live')
         return
       }

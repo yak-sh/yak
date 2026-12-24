@@ -25,6 +25,8 @@ let ran = (out = '', ok = true): Ran => ({
 })
 
 type World = {
+  fix?: Comp
+  landed?: boolean
   source?: string
   apply?: Ran
   check?: { ok: boolean; said: string }
@@ -53,14 +55,13 @@ let office = async (world: World = {}) => {
       patch_fix: {
         bug: BUG,
         source: world.source ?? 'yaks.app',
-        cause: 'No guard',
-        recur: 'No: it is guarded',
+        ...world.fix ?? { cause: 'No guard', recur: 'No: it is guarded' },
       },
     },
   ], { trusted: true })
   let calls: [string, Record<string, unknown>][] = []
   let did: string[] = []
-  let message = 'main', landed = false
+  let message = 'main', landed = !!world.landed
   let time = Date.parse('2026-12-23T12:00:00Z')
   let answers: Record<string, Answer> = {
     admin_deploys: { said: 'live', value: { live: true } },
@@ -158,6 +159,50 @@ test('a patch is tested, landed, restarted and its bug resolved once live, with 
     )
     equal(await o.turns(), [])
     let [lander] = await o.h.g.get(['lander'], ['session'])
+    equal((lander.session as Comp).ended, true)
+  } finally {
+    await o.h.close()
+  }
+})
+
+test('a bug a commit on main already fixed is resolved with it once live', async () => {
+  let fix = { cause: 'No guard', recur: 'No', fixed: 'bbbbbbb' }
+  let o = await office({ fix, landed: true })
+  try {
+    await o.step()
+    await o.step()
+    equal(o.did, ['restart', 'admin_deploys', 'bug_resolve'])
+    equal(o.calls.at(-1)![1].fix, MAIN)
+    equal(await o.turns(), [])
+  } finally {
+    await o.h.close()
+  }
+})
+
+test('a commit named as the fix that is not on main goes to a model', async () => {
+  let fix = { cause: 'No guard', recur: 'No', fixed: 'bbbbbbb' }
+  let o = await office({ fix })
+  try {
+    await o.step()
+    equal((await o.stopped())?.step, 'land')
+    equal((await o.turns()).length, 1)
+    equal(o.did, [])
+  } finally {
+    await o.h.close()
+  }
+})
+
+test('a patch whose bug still lacks evidence lands and leaves the bug open', async () => {
+  let o = await office({ fix: { missing: 'Which phase was slow' } })
+  try {
+    await o.step()
+    equal(o.did, ['apply', 'check', 'commit', 'land', 'restart'])
+    equal([o.deferred(), await o.turns()], [0, []])
+    let [task, lander] = await o.h.g.get(['task', 'lander'], [
+      'claim',
+      'session',
+    ])
+    ok(!task.claim)
     equal((lander.session as Comp).ended, true)
   } finally {
     await o.h.close()

@@ -252,9 +252,11 @@ never resolves the bug.
 
 A fixer handles other open bugs with the same confirmed cause in the same
 session. If the evidence runs out on a possible product failure, the fixer marks
-its task blocked with the missing evidence and ends its turn. The bug remains
-open for new reports. If the report needs no product change, the fixer archives
-it with the reason instead of marking it fixed.
+its task blocked with the missing evidence and ends its turn. From its sandbox
+it does that with `submit_patch`'s `missing`, and names a commit that already
+fixed the bug with `fixed`; neither starts a model where the host can check a
+patch. The bug remains open for new reports. If the report needs no product
+change, the fixer archives it with the reason instead of marking it fixed.
 
 The follower retries held tasks each pass while the tracker bug is open, even
 when the local task was completed without a newer regression. The continuation

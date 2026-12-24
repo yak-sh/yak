@@ -455,6 +455,78 @@ test('where the host checks patches, a fixer’s exact diff is recorded to land 
   }
 })
 
+for (let diff of ['', PATCH]) {
+  test(`missing evidence goes on the bug’s task with no model turn, ${diff ? 'beside a patch' : 'with nothing to land'}`, async () => {
+    let o = await office(diff)
+    try {
+      await o.g.apply([
+        { entity: { eid: 'fixer' }, fixer: { source: 'box' } },
+        { entity: { eid: 'task' }, task: {}, claim: { session: 'fixer' } },
+      ], { trusted: true })
+      let r = await isolate(o.g, { sandbox: o.sandbox, check: './check' })(
+        'fixer',
+        o.runner,
+      )
+      let submit = () =>
+        r.tools.find((t) => t.name == 'submit_patch')!.run(
+          { summary: 'Read x and y.', missing: 'Which phase was slow' },
+          {
+            session: 'fixer',
+            call: { entity: { eid: 'c1' } },
+            entries: () => Promise.resolve([]),
+          },
+        )
+      equal(await submit(), await submit())
+      let [task] = await o.g.get(['task'], ['claim', 'blocked'])
+      equal((task.blocked as Comp).on, 'Which phase was slow')
+      let notes = await o.g.read('.comment.target=task ?doc ?created')
+      equal(notes.map((n) => (n.doc as Comp).body), ['Read x and y.'])
+      equal((notes[0].created as Comp).via, 'fixer')
+      let patches = await o.g.read('.patch ?patch_fix')
+      equal(
+        patches.map((p) => (p.patch_fix as Comp).missing),
+        diff ? ['Which phase was slow'] : [],
+      )
+      let landers = await o.g.read('.lands.from=fixer')
+      equal(landers.length, diff ? 1 : 0)
+      equal((task.claim as Comp)?.session, landers[0]?.entity.eid)
+      equal(await o.g.read('.entry&.using'), [])
+    } finally {
+      await o.host.close()
+    }
+  })
+}
+
+test('a fixer names the commit that already fixed its bug, by sha', async () => {
+  let o = await office('')
+  try {
+    await o.g.apply([
+      { entity: { eid: 'fixer' }, fixer: { source: 'box' } },
+      { entity: { eid: 'task' }, task: {}, claim: { session: 'fixer' } },
+    ], { trusted: true })
+    let r = await isolate(o.g, { sandbox: o.sandbox, check: './check' })(
+      'fixer',
+      o.runner,
+    )
+    let submit = (eid: string, fixed: string) =>
+      r.tools.find((t) => t.name == 'submit_patch')!.run(
+        { summary: 'Fixed', cause: 'No guard', recur: 'No', fixed },
+        {
+          session: 'fixer',
+          call: { entity: { eid } },
+          entries: () => Promise.resolve([]),
+        },
+      )
+    await submit('c1', '--all')
+    equal(await o.g.read('.patch'), [])
+    await submit('c2', 'abcdef1')
+    let [row] = await o.g.read('.patch ?patch_fix')
+    equal((row.patch_fix as Comp).fixed, 'abcdef1')
+  } finally {
+    await o.host.close()
+  }
+})
+
 test('a fixer’s patch with work left beyond landing goes to a lander’s model', async () => {
   let o = await office()
   try {

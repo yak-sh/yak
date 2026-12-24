@@ -145,6 +145,18 @@
           "type": "string",
           "stamped": true,
           "description": "whether it can happen again, and why"
+        },
+        "fixed": {
+          "$id": "urn:uuid:35194c20-2ffd-42e9-aff8-e5bc150d1033",
+          "type": "string",
+          "stamped": true,
+          "description": "the commit on main that had already fixed it, where the patch has no diff"
+        },
+        "missing": {
+          "$id": "urn:uuid:bda18ef7-9d69-4ada-961e-a19b9e6e54a4",
+          "type": "string",
+          "stamped": true,
+          "description": "the evidence its cause still needs: the patch lands and the bug stays open"
         }
       }
     },

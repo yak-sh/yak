@@ -5,7 +5,7 @@ import { token } from '@yaks/graph/guard'
 import { human } from '@yaks/id'
 import { settle, type Workspace } from '@yaks/machine'
 import { line } from '@yaks/query'
-import { handoffClaim, type Tool, workedOn } from '@yaks/session'
+import { actorOf, handoffClaim, type Tool, workedOn } from '@yaks/session'
 import { defaultUsing } from '@yaks/session/default'
 import type { sandboxed } from './isolated.ts'
 import { elsewhere } from '@yaks/session/reply'
@@ -240,6 +240,9 @@ export let review = (
       : [],
   ].join('\n\n')
 
+let RECORDED = 'Your findings and what is missing are on the task, which ' +
+  'waits for that evidence. End your turn now.'
+
 let receipt = (target: Eid, queued: boolean) =>
   `${
     queued ? 'Work queued for claim holder' : 'Work handed to lander'
@@ -281,6 +284,8 @@ export let submitPatch = (
     let { session, call } = ctx!
     let lander = derivedEid(`lander ${call.entity.eid}`)
     let entity = { eid: derivedEid(`lander ${lander} patch`) }
+    let note = { eid: derivedEid(`lander ${lander} findings`) }
+    let word = (name: string) => String(args[name] ?? '').trim()
     let named = String(args.task ?? '').trim()
     let [owner] = await g.get(
       [session],
@@ -309,6 +314,10 @@ export let submitPatch = (
       if (typeof recipient === 'string') {
         return receipt(recipient, recipient !== lander)
       }
+      if (g.vocab.comp('comment')) {
+        let [noted] = await g.get([note.eid], ['comment'])
+        if (noted?.comment) return RECORDED
+      }
 
       let { at, patch } = await saved.save()
       let task = await taskFor(g, session, named, !!owner?.fixer)
@@ -329,11 +338,33 @@ export let submitPatch = (
       let target = from && from !== session ? from : lander
       let queued = target !== lander
       let fixer = comp(owner, 'fixer')
-      let word = (name: string) => String(args[name] ?? '').trim()
+      let fixed = fixer ? word('fixed').toLowerCase() : ''
+      if (fixed && !/^[0-9a-f]{7,40}$/.test(fixed)) {
+        return 'Nothing handed over: fixed is the sha of the commit on main ' +
+          'that already fixed the bug.'
+      }
+      if (fixed && text) {
+        return 'Nothing handed over: fixed says a commit on main already ' +
+          'fixed the bug, and /workspace holds changes too. Revert them, or ' +
+          'leave fixed out.'
+      }
+      // What the bug still lacks is kept on its task, in the fixer's words.
+      let missing = fixer && task && !queued &&
+          ['comment', 'blocked'].every((n) => g.vocab.comp(n))
+        ? word('missing')
+        : ''
+      if (missing && !word('summary')) {
+        return 'Nothing handed over: summary is the findings kept on the task.'
+      }
+      let whole = !word('left') && !(missing && fixed)
+      let recorded = !!missing && !text && whole
       // Landed step by step without a model, unless work beyond it is left.
-      let alone = lands && !queued && !!text && !!task && !!bug &&
-        !!fixer?.source && !word('left')
-      if (alone && !(word('cause') && word('recur') && word('summary'))) {
+      let alone = lands && !queued && !!(text || fixed) && !!task && !!bug &&
+        !!fixer?.source && whole
+      if (
+        alone && !missing &&
+        !(word('cause') && word('recur') && word('summary'))
+      ) {
         return 'Nothing handed over: this patch lands without an agent, and ' +
           'its bug is resolved in your words. Call submit_patch again with ' +
           'summary, cause and recur, or say in left what an agent must do.'
@@ -341,7 +372,12 @@ export let submitPatch = (
       let body = review(
         session,
         about,
-        [String(args.summary ?? ''), word('left') && `Left: ${word('left')}`]
+        [
+          String(args.summary ?? ''),
+          fixed && `Already fixed on main by: ${fixed}`,
+          word('missing') && `Missing evidence: ${word('missing')}`,
+          word('left') && `Left: ${word('left')}`,
+        ]
           .filter(Boolean).join('\n\n'),
         text,
         bug,
@@ -362,8 +398,10 @@ export let submitPatch = (
             source: fixer!.source,
             ...fixer!.scope ? { scope: fixer!.scope } : {},
             ...word('broke') ? { broke: word('broke') } : {},
-            cause: word('cause'),
-            recur: word('recur'),
+            ...missing
+              ? { missing }
+              : { cause: word('cause'), recur: word('recur') },
+            ...fixed ? { fixed } : {},
           },
         }
         : queued && await elsewhere(g, target)
@@ -384,8 +422,18 @@ export let submitPatch = (
           ...!queued || holder?.lands ? { sending: { tools: landing } } : {},
         }
       try {
+        let by = missing ? await actorOf(g, session) : undefined
         await g.apply([
-          ...queued ? [] : [{
+          ...missing
+            ? [{
+              entity: note,
+              comment: { target: task!.entity.eid },
+              doc: { body: word('summary') },
+              $was: { entity: { eid: token(null) } },
+              $actor: { ...by ? { by } : {}, via: session },
+            }]
+            : [],
+          ...queued || recorded ? [] : [{
             entity: { eid: lander },
             session: {
               operator: false,
@@ -395,20 +443,23 @@ export let submitPatch = (
             native: {},
             lands: { from: session },
           }],
-          {
+          ...recorded ? [] : [{
             ...input,
             $was: { entity: { eid: token(null) } },
-          },
+          }],
           ...task
-            ? [
-              from === session
+            ? [{
+              ...from === session && !recorded
                 ? handoffClaim(task.entity.eid, session, lander)
                 : {
                   entity: task.entity,
                   $was: guard,
-                  ...queued ? {} : { claim: { session: lander } },
+                  ...queued
+                    ? {}
+                    : { claim: recorded ? null : { session: lander } },
                 },
-            ]
+              ...missing ? { blocked: { on: missing } } : {},
+            }]
             : [],
           saved.clear(patch),
         ], { trusted: true })
@@ -417,7 +468,7 @@ export let submitPatch = (
         continue
       }
       await box.dispose(at)
-      return receipt(target, queued)
+      return recorded ? RECORDED : receipt(target, queued)
     }
   }
   return {
@@ -435,6 +486,8 @@ export let submitPatch = (
       'the files and lines, what you ruled out, the fix (made, or the one you would make), how you ' +
       'checked it and what is left. Name the task when you hold several, or none and it cannot be ' +
       'inferred. You may hand over a task without a patch; then the summary is the whole handoff. ' +
+      'For a tracker bug whose cause the evidence does not show, say in missing what would show it; ' +
+      'where the code could record that evidence, change it to and hand that over with missing. ' +
       'Each call hands over one task. End your turn after.',
     parameters: {
       type: 'object',
@@ -465,6 +518,24 @@ export let submitPatch = (
                 'another check. A search for related bugs is neither'
               : ''),
         },
+        missing: {
+          type: 'string',
+          description:
+            'for a tracker bug whose cause is not known: the evidence that would show it, and where to get it. ' +
+            'Your summary and this go on its task and the bug stays open for its next report. ' +
+            'Changes in /workspace, such as ones that record that evidence, are landed',
+        },
+        ...lands
+          ? {
+            fixed: {
+              type: 'string',
+              description:
+                'the sha of the commit on main that already fixed the bug, when nothing is left to change: ' +
+                'once it is seen live the bug is resolved with your cause and recur. ' +
+                'Check here that the failure is gone first',
+            },
+          }
+          : {},
         task: {
           type: 'string',
           description:
