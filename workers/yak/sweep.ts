@@ -81,6 +81,41 @@ export let STORE_COPY_PATH = '/api/store-copy'
 export let GRAVES_PATH = '/api/graves'
 export let USES_PATH = '/api/uses'
 
+/** The rehearsal that counts the Git objects erasing everything now in the
+ * trash would remove, a line for each type. The sweep does the removing. */
+export let GIT_COLLECT = 'yak/store/git-collect/1'
+
+let gitRehearsal = async (env: Env, dir: ReturnType<typeof dirOf>) => {
+  let { rehearsed } = await import('@yaks/git/app-collect')
+  let { gitLoan, held } = await import('@yaks/directory/directory-git')
+  let { lentStore } = await import('./machine.ts')
+  let spaces = await dir.all()
+  let binned = new Set(spaces.filter((s) => s.trashed).map((s) => s.eid))
+  let apps = (await dir.allApps(spaces)).filter((app) =>
+    app.trashed || binned.has(app.space)
+  )
+  let { standing, going } = await rehearsed(
+    gitLoan(lentStore(env))!,
+    held(meta(env), true),
+    { apps: apps.map((app) => app.eid), spaces: [...binned] },
+  )
+  let line = (what: string, rows: number) => ({
+    mark: `${GIT_COLLECT} ${what}`,
+    rows,
+    moved: 0,
+    batches: 0,
+  })
+  return Response.json({
+    store: GIT_STORE,
+    rules: [
+      line('standing', standing),
+      ...['commit', 'tree', 'blob'].map((type) =>
+        line(`going ${type}`, going[type] ?? 0)
+      ),
+    ],
+  })
+}
+
 let dirOf = (env: Env) => directory(bound(env.DIRECTORY, dirPart.fetch, env))
 
 let json = (status: number, code: string, message: string) =>
@@ -557,6 +592,10 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
   }
   let rehearse = url.searchParams.get('rehearse') == '1'
   await audit(stamping(env), who, { operation: 'move', store: name, rehearse })
+  if (
+    rehearse && name == GIT_STORE &&
+    url.searchParams.get('rule') == GIT_COLLECT
+  ) return await gitRehearsal(env, dir)
   let store = storeOf(env.STORE, { kind: named.kind ?? 'app', name })
   return rehearse
     ? await rehearsal(

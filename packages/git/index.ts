@@ -47,7 +47,8 @@ import {
 } from './commit.ts'
 import { sha1 } from './sha1.ts'
 import type { Obj } from './pack.ts'
-import { BLOB, COMPAT, GITOBJ, PARENT, TREE_ENTRY } from './comp.ts'
+import { Stale } from '@yaks/graph/errors'
+import { BLOB, COMPAT, GITOBJ, PARENT, TREE_ENTRY, UNREACHED } from './comp.ts'
 import {
   concat,
   framed,
@@ -394,6 +395,23 @@ export let index = (
     ...walk,
   ]
 
+  // Write objects' rows, guarded on none being marked for removal
+  // (./collect.ts). Where one is, its bytes may be going as this runs: the
+  // write clears the mark, which stops the removal, and then `again` stores
+  // the bytes once more.
+  let land = async (written: Bundle[], again: () => Promise<unknown>) => {
+    if (!written.length) return
+    let marking = (extra: Partial<Bundle>) =>
+      written.map((b) => b[GITOBJ] ? { ...b, ...extra } as Bundle : b)
+    try {
+      await g.apply(marking({ $was: { [UNREACHED]: { at: null } } }))
+    } catch (error) {
+      if (!(error instanceof Stale) || error.comp != UNREACHED) throw error
+      await g.apply(marking({ [UNREACHED]: null }))
+      await again()
+    }
+  }
+
   type Pending = {
     oid: string
     bytes: number
@@ -429,14 +447,14 @@ export let index = (
     else {
       let checks = batch.filter((p) => p.check).map((p) => p.oid)
       let found = checks.length
-        ? await g.read(line`.${GITOBJ}&.entity.eid=${checks}`)
+        ? await g.read(line`.${GITOBJ}&!${UNREACHED}&.entity.eid=${checks}`)
         : []
       let exists = new Set(found.map((b) => b.entity.eid))
       fresh = batch.filter((p) => !exists.has(p.oid))
       await save(fresh)
     }
     let written = fresh.flatMap((p) => saved.get(p.oid)!)
-    if (written.length) await g.apply(written)
+    await land(written, () => save(fresh))
     for (let p of batch) {
       pending.delete(p.oid)
       known.add(p.oid)
@@ -481,10 +499,11 @@ export let index = (
     }
     // The object and its links are one atomic graph write. Its digest names
     // immutable bytes, so finding it also means its keys and links stand.
-    if ((await g.read(line`.${GITOBJ}&.entity.eid=${oids.oid}`)).length) {
-      return oids
-    }
-    await g.apply(await save())
+    let stands = await g.read(
+      line`.${GITOBJ}&!${UNREACHED}&.entity.eid=${oids.oid}`,
+    )
+    if (stands.length) return oids
+    await land(await save(), save)
     return oids
   }
 
@@ -514,7 +533,9 @@ export let index = (
     }
     for (let i = 0; i < unique.length; i += 100) {
       let part = unique.slice(i, i + 100)
-      let found = await g.read(line`.gitobj.type=blob&.blob.sha=${part}`)
+      let found = await g.read(
+        line`.gitobj.type=blob&.blob.sha=${part}&!${UNREACHED}`,
+      )
       let byId = await names(g, found.map((b) => b.entity.eid))
       for (let b of found) {
         let sha = String((b[BLOB] as { sha: string }).sha)
@@ -544,10 +565,12 @@ export let index = (
             })
           }
         } else {
-          await g.apply(
+          // A file's bytes are the app's, so there are none to store again.
+          await land(
             fresh.flatMap(({ sha, size, oids }) =>
               rows(oids, 'blob', size, sha)
             ),
+            () => Promise.resolve(),
           )
         }
         for (let { sha, oids } of fresh) out.set(sha, oids)

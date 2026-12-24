@@ -36,6 +36,7 @@ export let gitLoan = (env: GitStorage = {}): GitLoan | undefined => {
   if (!STORE || !BLOBS) return undefined
   return {
     store: () => writes(held(metaOf(storeOf(STORE, GIT)))),
+    purge: (eids) => metaOf(storeOf(STORE, GIT)).purgeTrashEntities!(eids),
     blobs: () => r2Objects(BLOBS),
     raw: () => r2RawObjects(BLOBS),
     memory: STORE,

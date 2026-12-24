@@ -14,13 +14,16 @@ import {
 import { effectInvocation } from '@yaks/effects'
 import type { Comp } from '@yaks/graph'
 import { line } from '@yaks/query'
-import { r2Objects } from '@yaks/platform/bucket'
+import { r2Objects, r2RawObjects } from '@yaks/platform/bucket'
 import { directory, releaseOf } from './directory.ts'
 import { keepDeclaration } from './declaration.ts'
 import * as dirPart from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
-import { erased, trash } from './erase.ts'
+import { doomed, erase, erased, trash } from './erase.ts'
+import { collectGit, rehearsed, standingRoots } from '@yaks/git/app-collect'
+import { objects as objectReader } from '@yaks/git'
+import { reached } from '@yaks/git/collect'
 import { answer } from './git_door.ts'
 import { ledger, mint } from './grants.ts'
 import { deployDirectory, platform } from './testing.ts'
@@ -49,6 +52,7 @@ import {
 } from '@yaks/git'
 import { held } from '@yaks/directory/directory-git'
 import {
+  bodies,
   BODY,
   heldInGit,
   importReleases,
@@ -56,7 +60,8 @@ import {
   refAt,
   refreshSpacePack,
 } from '@yaks/git/app-source'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL, metaOf } from '@yaks/platform/meta'
+import { GIT } from '@yaks/platform/door'
 import { meta } from './speaks.ts'
 import { storeOf } from './speaks.ts'
 import { retryEffects } from '@yaks/platform/write-log'
@@ -118,6 +123,7 @@ let deploy = async (
   version: number,
   files: Record<string, string>,
   canonical = false,
+  message = 'Update the recipes page.',
 ) => {
   let dir = directory({ fetch: (r: Request) => dirPart.fetch(r, env) })
   let manifest: Record<string, string> = {}
@@ -138,7 +144,7 @@ let deploy = async (
     canonical
       ? {
         git: recordingIn(lentStore(env), () => meta(env)),
-        message: 'Update the recipes page.',
+        message,
       }
       : {},
   )
@@ -604,6 +610,132 @@ test('a fresh space clone after app erasure contains only the surviving apps’ 
     (await Promise.all(kept.map((body) => oid('blob', utf8.encode(body)))))
       .sort(),
   )
+})
+
+// Two apps released in one space, and everything kept for them that names a
+// file or says a release's message.
+let collecting = async () => {
+  let p = platform(SECRET)
+  let { env } = p
+  let { dir, space, app } = await standing(env, 'private')
+  await dir.apply({
+    entities: [{
+      entity: { eid: '$app' },
+      app: { slug: 'notes', space: space.eid, version: 0, access: 'private' },
+    }],
+  }, by)
+  let notes = (await dir.app(space, 'notes'))!
+  await deploy(p, notes, 1, { 'kept.txt': 'One' }, true, 'Kept words one')
+  await deploy(p, app, 1, { 'lost.txt': 'Two' }, true, 'Lost words one')
+  await deploy(p, notes, 2, { 'kept.txt': 'Three' }, true, 'Kept words two')
+  await deploy(p, app, 2, { 'lost.txt': 'Four' }, true, 'Lost words two')
+  let dirNow = () => held(meta(env), true)
+  let git = () => metaOf(storeOf(env.STORE, GIT))
+  let start = Date.now()
+  let pass = (days: number) =>
+    collectGit(
+      gitLoan(lentStore(env))!,
+      dirNow(),
+      start + days * 86_400_000 + 1000,
+    )
+  let says = async (words: string) => {
+    let raw = r2RawObjects(env.BLOBS)
+    let found: string[] = []
+    let text = new TextDecoder()
+    for (let key of await raw.list(BODY)) {
+      if (text.decode((await raw.read(key))!).includes(words)) found.push(key)
+    }
+    let rows = await meta(env).query(line`.commit`)
+    for (let row of rows) {
+      if (JSON.stringify(row).includes(words)) found.push(row.entity.eid)
+    }
+    return found
+  }
+  // The stored objects, and the ones a standing root reaches.
+  let kept = async () => {
+    let from = objectReader(gitLoan(lentStore(env))!.store(), {
+      get: bodies(r2Objects(env.BLOBS)).get,
+    })
+    let whole = await reached(from, await standingRoots(dirNow()))
+    let rows = await git().query(line`.gitobj&.fields=gitobj.type`)
+    return {
+      stored: rows.map((row) => row.entity.eid).sort(),
+      whole: [...whole.keys()].sort(),
+    }
+  }
+  return { p, env, dir, space, app, notes, pass, says, kept, git }
+}
+
+test('an erased app leaves no Git object, file name or message of its own', async () => {
+  let t = await collecting()
+  let { env, dir, space, app } = t
+  assert((await t.says('lost.txt')).length)
+  assert((await t.says('Lost words')).length)
+  await trash(env, dir, space, app, WHO)
+  // In the trash it can still be restored, so nothing of it goes.
+  assertEquals(await t.pass(0), null)
+  await erased(env, dir, space, (await dir.binned(space, app.eid))!, WHO)
+  assert((await t.pass(0))!.marked)
+  await t.pass(1)
+  assertEquals(await t.says('lost.txt'), [])
+  assertEquals(await t.says('Lost words'), [])
+  assert((await t.pass(2))!.removed)
+  assertEquals(await t.pass(3), null)
+  let { stored, whole } = await t.kept()
+  assertEquals(stored, whole)
+  assert((await t.says('Kept words one')).length)
+  let tip = (await refAt(held(meta(env), true), space.eid))!
+  let clone = await loadPack(env, await tokenFor(env, ADA), tip)
+  for (let words of ['One', 'Three']) {
+    assert(clone.has(await oid('blob', utf8.encode(words))))
+  }
+})
+
+test('a commit a standing app let go of keeps its objects when another app that shares them is erased', async () => {
+  let t = await collecting()
+  let { env, dir, space, app, notes } = t
+  let commit = (await refAt(held(meta(env), true), app.eid))!
+  await meta(env).apply([{
+    entity: { eid: '$let' },
+    git_retirement: { commits: [commit], owner: notes.eid },
+  }], KERNEL)
+  await trash(env, dir, space, app, WHO)
+  await erased(env, dir, space, (await dir.binned(space, app.eid))!, WHO)
+  for (let day of [0, 1, 2]) await t.pass(day)
+  let from = objectReader(gitLoan(lentStore(env))!.store(), {
+    get: bodies(r2Objects(env.BLOBS)).get,
+  })
+  let whole = await reached(from, { commits: [commit], trees: [] })
+  assert(whole.has(await oid('blob', utf8.encode('Four'))))
+})
+
+test('a rehearsal counts what erasing a space would remove and changes nothing', async () => {
+  let t = await collecting()
+  let { env, app, notes, space } = t
+  let before = await t.kept()
+  let { standing, going } = await rehearsed(
+    gitLoan(lentStore(env))!,
+    held(meta(env), true),
+    { apps: [app.eid, notes.eid], spaces: [space.eid] },
+  )
+  assertEquals(standing, 0)
+  assertEquals(
+    Object.values(going).reduce((a, b) => a + b, 0),
+    before.stored.length,
+  )
+  assertEquals(await t.kept(), before)
+  assertEquals(await t.git().query(line`.unreached`), [])
+})
+
+test('an erased space leaves no Git object of its own', async () => {
+  let t = await collecting()
+  let { env, dir, space } = t
+  await erase(env, dir, await doomed(dir, space), WHO)
+  await erase(env, dir, await doomed(dir, (await dir.space('ada'))!), WHO)
+  assertEquals(await dir.space('ada'), null)
+  for (let day of [0, 1, 2]) await t.pass(day)
+  assertEquals((await t.kept()).stored, [])
+  assertEquals(await r2RawObjects(env.BLOBS).list(BODY), [])
 })
 
 test("a space's stored index says which files its history still reaches", async () => {

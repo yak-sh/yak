@@ -15,6 +15,8 @@ export type Revision = ReturnType<typeof commitParts> & { bytes: Uint8Array }
 type Rewritten = ReturnType<typeof commitParts> & {
   before: string
   oid: string
+  /** whether its message was replaced, its own change all removed */
+  emptied: boolean
 }
 
 // A topological walk over every parent, including merged histories. Use a
@@ -59,13 +61,16 @@ export let rewrites = (): Rewrites => ({
 
 /** Remove selected entries from one root directory throughout a branch.
  * The selector sees the original snapshots in parent order. Commits whose
- * tree and parents stand keep their exact object IDs. */
+ * tree and parents stand keep their exact object IDs. A commit whose own
+ * change was all removed is given the message `emptied` answers for it, and
+ * keeps its own where that answers none. */
 export let rewriteDirectory = async (
   repo: Pick<Repo, 'objects' | 'bytes'>,
   tip: string,
   folder: string,
   remove: (snapshot: Snapshot) => Set<string>,
   memo: Rewrites = rewrites(),
+  emptied: (oid: string) => string | undefined = () => undefined,
 ): Promise<{ tip: string; rewritten: Rewritten[] }> => {
   let from = objects(repo.objects, repo.bytes)
   let { history, trees } = memo
@@ -132,6 +137,14 @@ export let rewriteDirectory = async (
       rooted.set(key, oid)
       return oid
     }
+    // Each commit's tree once rewritten, by the commit it was.
+    let after = new Map<string, string>()
+    let nothing = (rev: Revision, tree: string) => {
+      let [parent] = rev.parents
+      return parent
+        ? rev.tree != history.get(parent)!.tree && tree == after.get(parent)
+        : tree != rev.tree && !trees.get(tree)!.length
+    }
     for (let [oid, rev] of ordered(tip, history)) {
       let child = atFolder(trees.get(rev.tree)!)
       let discard = remove({
@@ -140,15 +153,17 @@ export let rewriteDirectory = async (
         entries: child ? trees.get(child.oid)! : [],
       })
       let tree = discard.size ? await filtered(rev.tree, discard) : rev.tree
+      after.set(oid, tree)
       let parents = rev.parents.map((parent) => moved.get(parent) ?? parent)
       if (tree == rev.tree && parents.every((p, i) => p == rev.parents[i])) {
         continue
       }
-      let key = [oid, tree, ...parents].join(' ')
+      let said = nothing(rev, tree) ? emptied(oid) : undefined
+      let key = JSON.stringify([oid, tree, parents, said])
       let commit = made.get(key)
       if (!commit) {
         let ids = await known([tree, ...parents])
-        let bytes = rewrittenCommit(rev.bytes, tree, parents)
+        let bytes = rewrittenCommit(rev.bytes, tree, parents, said)
         let receipt = await git.receive(
           { type: 'commit', bytes },
           new Map(ids.map((id) => [id.oid, id])),
@@ -164,7 +179,8 @@ export let rewriteDirectory = async (
         oid: commit,
         tree,
         parents,
-        message: rev.message,
+        message: history.get(commit)!.message,
+        emptied: said != null,
       })
     }
   })

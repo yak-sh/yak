@@ -64,6 +64,7 @@ import {
   type Held,
   keptManifest,
 } from '@yaks/git/app-source'
+import { retiringCommits } from '@yaks/git/app-history'
 import { type Line, line } from '@yaks/query'
 import { directoryPages } from '@yaks/directory/directory-pages'
 import { caught } from '@yaks/workerd/defects'
@@ -1286,6 +1287,7 @@ export let discarded = async (
         $delete: true as const,
         $was: { app_draft: { branch: token(d.branch) } },
       }],
+      ...retiringCommits([d.commit], app.eid),
     ],
   }, vouched(who))
 }
@@ -1560,22 +1562,26 @@ export let pruned = async (
       if (held) held.push(row)
       else paths.set(row.path, [row])
     }
-    let gone: string[] = []
+    let gone: Written[] = []
     let open = new Set(withLegacy(app, pins.drafts).map((d) => d.eid))
     for (let rows of paths.values()) {
       let all = newest(rows)
       let keep = new Set(kept(all, now, open))
       for (let row of all) {
-        if (!keep.has(row)) gone.push(row.eid)
+        if (!keep.has(row)) gone.push(row)
         else for (let sha of [row.sha, row.was]) if (sha) named.add(sha)
       }
     }
     for (let at = 0; at < gone.length; at += 200) {
+      let some = gone.slice(at, at + 200)
       await dir.stamp({
-        entities: gone.slice(at, at + 200).map((eid) => ({
-          entity: { eid },
-          $delete: true,
-        })),
+        entities: [
+          ...some.map(({ eid }) => ({
+            entity: { eid },
+            $delete: true as const,
+          })),
+          ...retiringCommits(some.map((row) => row.commit), app.eid),
+        ],
       })
     }
     // And every version the app can be put back to — all of them, since none

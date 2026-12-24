@@ -3221,7 +3221,7 @@ export let directoryRows = (rows: {
     marks: async (app: Pick<App, 'eid'>) =>
       (await directoryPages(
         query,
-        line`.written.app=${app.eid}&.fields=written.path,written.sha,written.was,written.at,written.draft`,
+        line`.written.app=${app.eid}&.fields=written.path,written.sha,written.was,written.at,written.draft,written.commit`,
         512,
       )).map(writtenOf),
     // An app's open drafts (written.ts `draftsOf`), each its `app_draft`

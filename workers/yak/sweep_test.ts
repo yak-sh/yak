@@ -114,6 +114,27 @@ test('the platform’s owner sweeps every store, one at a time', async () => {
   )
 })
 
+test('the Git rehearsal counts what the trash would take and marks nothing', async () => {
+  let { scenario, door } = await spaces()
+  await using _ = scenario
+  let query = `?store=yak/git&rehearse=1&rule=${
+    encodeURIComponent(sweep.GIT_COLLECT)
+  }`
+  let { status, body } = await door(JEFF, query, 'POST')
+  assertEquals(status, 200)
+  assertEquals(
+    body.rules.map((r: { mark: string; rows: number }) => [
+      r.mark.slice(sweep.GIT_COLLECT.length + 1),
+      r.rows,
+    ]),
+    [['standing', 0], ['going commit', 0], ['going tree', 0], [
+      'going blob',
+      0,
+    ]],
+  )
+  assertEquals((await door(ADA, query, 'POST')).status, 403)
+})
+
 // Each store the listing holds is found by its handle alone, said the same:
 // an app's own store, one named by its slugs, a sample and a visitor's.
 test('one store is looked up by its handle, as the listing says it', async () => {

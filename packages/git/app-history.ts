@@ -1,5 +1,6 @@
 import { groupBy } from '@yaks/fp'
 import type { Bundle, Eid } from '@yaks/graph/bundle'
+import { mint } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/sha256'
 import { type Built, line, sub } from '@yaks/query'
 import { directoryPages } from '@yaks/query/paged'
@@ -137,8 +138,28 @@ type Ledger = {
   releases: Release[]
   originals: Map<string, string>
   recorded: Set<string>
+  rows: Set<string>
   standing: Set<string>
 }
+
+/** The rows recording that `owner` let go of these commits, written with what
+ * let go of them. Without an owner they are due at once (./app-collect.ts). */
+export let retiringCommits = (
+  commits: (string | null | undefined)[],
+  owner?: Eid,
+): Bundle[] => {
+  let all = [...new Set(commits)].filter((sha): sha is string => !!sha)
+  return Array.from({ length: Math.ceil(all.length / 500) }, (_, i) => ({
+    entity: { eid: mint() },
+    git_retirement: {
+      commits: all.slice(i * 500, (i + 1) * 500),
+      ...owner ? { owner } : {},
+    },
+  }))
+}
+
+/** What a commit says once all it changed went with an erased app. */
+export let ERASED = 'Changed an app since erased\n'
 
 type Read = (query: Built) => Promise<Bundle[]>
 
@@ -222,21 +243,35 @@ let ledgerOf = async (repo: Repo, space: Eid): Promise<Ledger> => {
     recorded: new Set(
       commits.map(({ entity: { eid } }) => originals.get(eid) ?? eid),
     ),
+    rows: new Set(commits.map(({ entity: { eid } }) => eid)),
     standing: new Set([...slugs.keys(), ...releases.map(({ app }) => app)]),
   }
 }
 
-/** Replace the ref and record the rewritten snapshots together. */
+/** Replace the ref and record the rewritten snapshots together. A snapshot
+ * that changed only what goes loses its message, here and in the rows of the
+ * snapshots it replaces, unless a release of another app shows it. */
 let rewritten = async (
   repo: Repo,
   space: Eid,
   address: Bundle,
   tip: string,
-  originals: Map<string, string>,
+  { originals, releases, rows }: Ledger,
   remove: (snapshot: Snapshot) => Set<string>,
   memo: Rewrites,
+  erased?: string,
 ) => {
-  let changed = await rewriteDirectory(repo, tip, 'apps', remove, memo)
+  let shown = new Set(
+    releases.filter(({ app }) => app != erased).map(({ commit }) => commit),
+  )
+  let changed = await rewriteDirectory(
+    repo,
+    tip,
+    'apps',
+    remove,
+    memo,
+    (oid) => shown.has(originals.get(oid) ?? oid) ? undefined : ERASED,
+  )
   if (tip == changed.tip) return tip
   // Keep the release records attached to the original snapshots. The
   // directory links rewritten commits to those records for a later erasure.
@@ -253,6 +288,17 @@ let rewritten = async (
         message: commit.message,
       },
     })),
+    ...[
+      ...new Set(
+        changed.rewritten.filter((commit) => commit.emptied).flatMap((
+          { before },
+        ) => [before, originals.get(before) ?? before]),
+      ),
+    ].filter((eid) => rows.has(eid)).map((eid) => ({
+      entity: { eid },
+      commit: { message: ERASED },
+    })),
+    ...retiringCommits([tip], erased),
     advancing(space, MAIN, tip, changed.tip),
   ])
   return changed.tip
@@ -276,7 +322,11 @@ let cleaning = async <T>(
   packs: Pick<StoredPacks, 'repack'>,
   remove: (ledger: Ledger) => (snapshot: Snapshot) => Set<string>,
   done: (guard: Bundle, tip: string | null) => Promise<T>,
-  { landed, lost }: { landed?: () => void; lost?: (pass: number) => void } = {},
+  { landed, lost, erased }: {
+    landed?: () => void
+    lost?: (pass: number) => void
+    erased?: string
+  } = {},
 ): Promise<T> => {
   let eid = refEid(space, MAIN)
   let memo = rewrites()
@@ -292,9 +342,10 @@ let cleaning = async <T>(
           space,
           address,
           was,
-          ledger.originals,
+          ledger,
           remove(ledger),
           memo,
+          erased,
         )
         if (tip != was) landed?.()
       }
@@ -330,6 +381,7 @@ export let eraseAppHistory = <T>(
     packs,
     (ledger) => erasedPaths(app, ledger),
     erase,
+    { erased: app },
   )
 
 let PRUNED = 'history_pruned'

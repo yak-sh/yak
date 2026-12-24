@@ -1,3 +1,4 @@
+import { retiringCommits } from '@yaks/git/app-history'
 import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import { releasesPrefix } from '@yaks/platform/file-root'
 // An app's versions as yaks.app's directory keeps them: the `deploy` row each
@@ -425,6 +426,7 @@ export let releaseRecord = async (
           : {},
       }]
       : [],
+    ...retiringCommits([taken?.commit], app.eid),
     ...target ? [] : [{
       entity: { eid },
       deploy: {

@@ -92,6 +92,43 @@
       "key": true,
       "description": "Git's compat object id: the same object's SHA-256 id, keyed by its SHA-1 id, so a client may ask for either (Git's hash-function transition, stored as key rows)"
     },
+    "unreached": {
+      "$id": "urn:uuid:5a42e5d2-52ff-465f-9039-252da7df83ad",
+      "component": true,
+      "journal": false,
+      "type": "object",
+      "description": "an object no standing root reaches, marked for removal; writing the object again clears it",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:eaea84b5-5cd9-4ba9-bd00-4d536aff3106",
+          "type": "string",
+          "format": "date-time",
+          "description": "when a pass first found nothing standing reaching it"
+        },
+        "keys": {
+          "$id": "urn:uuid:f8680c14-9062-408f-afe4-061a2e5425d7",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "the bucket keys of its bytes, still to be deleted; set once its rows are gone"
+        },
+        "rows": {
+          "$id": "urn:uuid:b8d78ab6-ecff-4f72-893c-97ed144ad04b",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "the key and parent rows deleted with it, whose saved copies are still to be erased"
+        },
+        "emptied": {
+          "$id": "urn:uuid:2f9ac5af-712f-409c-8647-01de6af77270",
+          "type": "string",
+          "format": "date-time",
+          "description": "when its bytes were deleted; the entity goes a wait later, so a write under way still meets the mark"
+        }
+      }
+    },
     "ref": {
       "$id": "urn:uuid:44eb2972-6127-4937-981b-2518d5847a8d",
       "component": true,

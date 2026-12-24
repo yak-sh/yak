@@ -109,6 +109,8 @@ import { returnNumber, returnWork } from './number-release.ts'
 import { caught } from '@yaks/workerd/defects'
 import { delivered, type Rows } from '@yaks/directory/trash'
 import { eraseAppGit, heldInGit } from '@yaks/git/app-source'
+import { commitsOf } from '@yaks/git/app-collect'
+import { retiringCommits } from '@yaks/git/app-history'
 import { SHA } from '@yaks/blob/pin'
 import {
   and,
@@ -340,9 +342,15 @@ export let erase = async (
   let returns = (await Promise.all(d.lines.map((l) => returnWork(env, l.eid))))
     .flat()
   let at = new Date().toISOString()
+  let commits = await commitsOf(
+    held(meta(env), true),
+    d.apps.map((app) => app.eid),
+    [d.space.eid],
+  )
   let gone = await dir.stamp({
     entities: [
       ...returns,
+      ...retiringCommits(commits, d.space.eid),
       // In the same commit as the space's death, for place_domains to move.
       ...d.bought.map((b) => ({
         entity: { eid: b.eid },
@@ -801,10 +809,14 @@ export let erased = async (
     held(meta(env), true),
     space,
     app.eid,
-    (guard) =>
-      dir.stamp({
+    async (guard) =>
+      await dir.stamp({
         entities: [
           ...guard ? [guard] : [],
+          ...retiringCommits(
+            await commitsOf(held(meta(env), true), [app.eid]),
+            app.eid,
+          ),
           ...aliases.map((h) => ({
             entity: { eid: h.eid },
             hostname: { space: space.eid, to: null },

@@ -53,6 +53,8 @@ import {
 export type GitLoan = {
   /** the Git object store */
   store: () => Writes
+  /** erase the object store's saved copies of rows deleted from it */
+  purge: (eids: string[]) => Promise<void>
   /** the bytes by key, as files and bodies are read */
   blobs: () => Objects
   /** the same bytes, for the manifest index and clone packs */
@@ -97,9 +99,8 @@ let lent = (loan: GitLoan | undefined): GitLoan => {
  *
  * Not the app pins' `sha/` (@yaks/blob/pin, D-34942), and for one reason: that
  * key space is swept against what the apps name, and a tree is nobody's file.
- * A body under it would be deleted the day after it was written. Nothing
- * sweeps this space yet — an object graph's own retention is its own question,
- * for when a deleted app's orphaned objects are worth collecting.
+ * A body under it would be deleted the day after it was written. What only an
+ * erased app or space reaches is removed by ./app-collect.ts.
  *
  * Some blobs are here too: the bytes an old commit names for a file that was
  * later rewritten in every version (5d5c1682), which no manifest names any

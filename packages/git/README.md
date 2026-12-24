@@ -51,6 +51,8 @@ Entry points:
   through what a host lends.
 - `@yaks/git/app-history`: who held each path under `apps/`, and rewriting a
   space's history when an app is erased.
+- `@yaks/git/app-collect`: which commits an erased app or space let go of, and
+  the pass that removes the objects only they reach
 - `@yaks/git/prepare`: the commit origin's branch points at, and putting a
   commit in a new workspace on a branch of its own.
 - `@yaks/git/cites`: how a citation stands against the code it names, derived
@@ -708,6 +710,20 @@ streams the segments as one Git pack. A fetch from the immediately preceding tip
 can use the stored segment directly. Other fetches use the index to select the
 objects the client needs. A history rewrite can discard the old segments and
 rebuild from the rewritten ref.
+
+Objects are shared by content, so deleting a repository leaves its objects in
+place. `collect` from `@yaks/git/collect` removes the ones nothing else needs.
+The host passes `roots`, every commit and tree it still reads, and `owed`, the
+commits the deleted repository named. One call marks each object that only
+`owed` reaches as `unreached`. A later call, at least `wait` milliseconds on,
+walks the roots again, clears the mark of anything they now reach, and deletes
+the rest: rows first, then bytes. The marked entity is deleted by a call another
+`wait` later.
+
+A writer treats a marked object as absent and stores it again, which clears the
+mark, so a push that arrives during a removal keeps its objects. A root that
+cannot be read whole throws before anything is marked or deleted. A call that
+fails partway is finished by the next one.
 
 Only what is implemented is advertised: `ls-refs`, `fetch`, `object-format=sha1`
 and `server-option`. A client that is never told about shallow clones,

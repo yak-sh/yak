@@ -78,6 +78,10 @@ export let PARENT = 'parent'
  * object's id under the other hash function its compat oid. */
 export let COMPAT = 'compat'
 
+/** The mark on an object nothing standing reaches, on its way out
+ * (./collect.ts). A writer reads a marked object as absent. */
+export let UNREACHED = 'unreached'
+
 /** The component recording where one branch of one repository points. */
 export let REF = 'ref'
 

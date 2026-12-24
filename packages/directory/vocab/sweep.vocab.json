@@ -40,6 +40,32 @@
         }
       }
     },
+    "git_retirement": {
+      "$id": "urn:uuid:b756d335-76d2-47a9-b3d5-a4373ea3b6b0",
+      "component": true,
+      "fence": "keep",
+      "type": "object",
+      "wire": false,
+      "journal": false,
+      "description": "Git commits an app or space no longer names. Once their owner is erased, the objects only they reach are removed.",
+      "properties": {
+        "commits": {
+          "$id": "urn:uuid:7f3e84ab-953a-4498-b062-3134a85f2ec6",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "the commits' SHAs"
+        },
+        "owner": {
+          "$id": "urn:uuid:c3ab142d-3911-41ab-af35-2eeae08ed238",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "description": "the app or space that named them; absent where it was erased before they were recorded"
+        }
+      }
+    },
     "file_retirement": {
       "$id": "urn:uuid:c3712a10-6cc4-4987-888d-a12f1d3a2d9d",
       "component": true,
