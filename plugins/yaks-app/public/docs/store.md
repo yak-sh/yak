@@ -816,10 +816,11 @@ yaks.app's address, since a passkey is made for yaks.app and Google and Apple
 know yaks.app. The person comes back to the app signed in, at `<space>.yaks.app`
 or the app's own domain. An app builds nothing for any of them.
 
-The sign-in page shows the app's title and icon, `theme_color` on its button and
-`background_color` behind it (hex colours), and "on yaks.app" under the form.
-`app_set(app, signin_lead: 'Sign in to see your orders.')` puts one line under
-the title.
+The sign-in page shows the app icon for a publicly readable app and a generic
+platform icon for a private app. It uses `theme_color` on its button and
+`background_color` behind it (hex colours), and shows "on yaks.app" under the
+form. `app_set(app, signin_lead: 'Sign in to see your orders.')` puts one line
+under the title.
 
 - **Nothing to store.** The app keeps no password, passcode, PIN, session token
   or recovery question, and runs no recovery flow. Recovery is signing in again:
