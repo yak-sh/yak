@@ -333,6 +333,7 @@ export let merge = (
   return Object.keys(changes).length ? set(ours, changes, file) : ours
 }
 
+export * from './note.ts'
 export * from './locales.ts'
 export * from './translation.ts'
 export * from './cold.ts'

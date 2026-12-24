@@ -23,8 +23,10 @@
 // The panel beside the pencil counts the person's changes to this app and
 // discards them, which empties each draft (the journal keeps what it held).
 // Save sends them to the app's `api/save` (save.ts), which sets them in its
-// copy.json and releases it. The page takes them as its own words the moment
-// Save is pressed, and the panel says so; the drafts are spent only once the
+// copy.json and releases it. A note saying why is optional; without one the
+// release is described by the words it changed. The page takes them as its
+// own words the moment Save is pressed, and the panel says so; the drafts are
+// spent only once the
 // save answers, so a save refused or failed puts the page's words back,
 // leaves every draft as it was and says why. A Save pressed while one is on
 // its way goes after it. Done returns the page to browsing while waiting.
@@ -636,7 +638,7 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
   let panel = opts.panel
   let message = doc.createElement('textarea')
   message.rows = 2
-  message.placeholder = 'What changed and why?'
+  message.placeholder = 'What changed and why? (optional)'
   message.setAttribute(
     'aria-label',
     proposing ? 'Proposal message' : 'Release message',
@@ -813,13 +815,6 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
     let places = Object.keys(sent)
     if (!places.length) return
     let note = message.value
-    if (!note.trim()) {
-      said.textContent = proposing
-        ? 'Tell the reviewer what changed and why.'
-        : 'Write what changed and why for the next agent.'
-      message.focus()
-      return
-    }
     for (let place of places) {
       let values = pending.get(place)
       if (!values) pending.set(place, values = [])
@@ -851,7 +846,7 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
           : undefined
         let receipt: SaveReceipt = await post('save', {
           copy,
-          message: note,
+          ...note.trim() ? { message: note } : {},
           ...proposing ? { propose: true } : {},
           ...lang ? { locale: lang, source: seen } : {},
         })
@@ -860,7 +855,7 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
           version = receipt.version
         }
         if (message.value == note) message.value = ''
-        if (drafts.text(release) == note) drafts.spend(release)
+        if (note && drafts.text(release) == note) drafts.spend(release)
         for (let place of places) {
           if (!proposed) becomes(place, sent[place])
           // Spend only the last submission for this place and only its text.

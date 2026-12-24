@@ -9,6 +9,7 @@ import { releaseHost } from './release-host.ts'
 import { meta } from './speaks.ts'
 import { recordingIn } from '@yaks/platform/git-objects'
 import {
+  changeNote,
   compatible,
   COPY,
   type Feedback,
@@ -86,6 +87,21 @@ export let changing = (text: string, sent: Record<string, Value>) => {
   return Object.keys(sent).filter((key) => !same(valueAt(copy, key), sent[key]))
 }
 
+// What a release or proposal says: the person's note, or, where they left it
+// blank, the words that changed.
+let described = (
+  note: unknown,
+  text: string,
+  sent: Record<string, Value>,
+  keys: string[],
+) => {
+  if (note != null && (typeof note != 'string' || note.trim())) {
+    return releaseMessage(note)
+  }
+  let copy = deployedCopy(text)
+  return changeNote(keys.map((key) => [valueAt(copy, key), sent[key]]))
+}
+
 let text = (value: unknown) => typeof value == 'string'
 
 /** Snippets as a request sends them: an object of key to its text, or to a
@@ -141,7 +157,7 @@ let savedPrivately = async (
   who: Who,
   store: Door,
   sent: Record<string, Value>,
-  message: string,
+  note: unknown,
 ): Promise<Saved | undefined> => {
   let raw = r2RawObjects(ctx.env.BLOBS)
   let c = ctx.clock ?? clock()
@@ -157,6 +173,7 @@ let savedPrivately = async (
       (copy ? decoder.decode(await raw.get(copy.key)) : '')
     let keys = changing(text, sent)
     if (!keys.length) return { version: live.version ?? null, keys }
+    let message = described(note, text, sent, keys)
     let { file, next } = await changedCopy(text, sent)
     await roomFor(ctx, space, file)
     let source = releaseOf(space, live)
@@ -232,7 +249,7 @@ let editsOf = async (
   let path = lang ? localeFile(lang) : COPY
   let text = await copyText(raw, live, path)
   let keys = changing(text, sent)
-  if (!keys.length) return { keys, texts: {} }
+  if (!keys.length) return { keys, texts: {}, text }
   let texts = { [path]: set(text, sent, path) }
   if (lang && config) {
     let source = deployedCopy(await copyText(raw, live, COPY))
@@ -260,7 +277,7 @@ let editsOf = async (
     config.languages[lang].sources = Object.fromEntries(marks)
     texts[LOCALES] = JSON.stringify(config, null, 2) + '\n'
   }
-  return { keys, texts }
+  return { keys, texts, text }
 }
 
 /** Save the person's copy and translate changed source keys in that release. */
@@ -274,17 +291,16 @@ export let saved = async (
   note: unknown,
   edition: Edition = {},
 ): Promise<Saved> => {
-  let message = releaseMessage(note)
   if (edition.locale == null && app.access == 'private' && !app.published) {
-    let quick = await savedPrivately(ctx, space, app, who, store, sent, message)
+    let quick = await savedPrivately(ctx, space, app, who, store, sent, note)
     if (quick) return quick
   }
   let raw = r2RawObjects(ctx.env.BLOBS)
   let edits = (live: Files) => editsOf(raw, live, sent, edition)
-  let { keys } = await edits(await served(raw, app, ctx.env))
+  let { keys, text } = await edits(await served(raw, app, ctx.env))
   if (!keys.length) return { version: app.version ?? null, keys }
   let { version } = await released(releaseHost(ctx), space, app, who, store, {
-    message,
+    message: described(note, text, sent, keys),
     purgeInBackground: true,
     over: async (live) => {
       let draft = await edits(live)
@@ -307,7 +323,7 @@ export let proposedCopy = async (
 ) => {
   let raw = r2RawObjects(ctx.env.BLOBS)
   let live = await served(raw, app, ctx.env)
-  let { keys, texts } = await editsOf(raw, live, sent, edition)
+  let { keys, texts, text } = await editsOf(raw, live, sent, edition)
   if (!keys.length) return { version: app.version ?? null, keys }
   let files = Object.entries(texts).map(([path, content]) => ({
     path,
@@ -319,7 +335,7 @@ export let proposedCopy = async (
     {
       role: edition.role,
       copy: true,
-      request: releaseMessage(note),
+      request: described(note, text, sent, keys),
       files,
     },
   )

@@ -45,7 +45,6 @@ let first = await post('save', {
   copy: { hero: 'Hello' },
 })
 let second = await post('save', {
-  message: 'Update the visitor note.',
   copy: { note: 'New' },
 })
 let saved = await page()
@@ -91,8 +90,9 @@ test("it releases only the copy: the draft's other edits stay unreleased", () =>
   ok(!saved.includes('About'))
 })
 
-test('the release names the snippets it changed, and who saved it', () => {
-  ok(history.includes('Update the visitor note.'), history)
+test('a release says its note, or the words it changed, and who saved it', () => {
+  ok(history.includes('Welcome visitors with a new heading.'), history)
+  ok(history.includes('Changed “Old” to “New”.'), history)
   ok(/→ v3 \S+ by you/.test(history), history)
 })
 

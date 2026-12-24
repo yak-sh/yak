@@ -254,6 +254,8 @@ page. If the tabs are folded, select the yak to see them.
    of the whole list, `copy-list:<key>`, as it is typed: it is there after a
    reload and on their other devices. The pane counts the changes. Discard
    clears them. Typing a snippet back to its original words removes that change.
+   A note about what changed and why is optional. Without one, the release or
+   proposal is described by the words that changed, old and new.
 5. With build access, **Save** releases the changed snippets and lists in
    `copy.json` or the selected language's file. A source edit also updates its
    translations. Other unreleased files stay in the draft, and two people saving

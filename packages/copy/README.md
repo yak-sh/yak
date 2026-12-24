@@ -108,6 +108,7 @@ is the text `%{name}`, and a lone `%` is just a percent sign.
 | `withCopy(copy, changes)`    | a copy of the value with keys set                                  |
 | `format(copy, indent?)`      | a value as file text, one snippet per line                         |
 | `merge(ours, theirs, base?)` | the file with each key `theirs` changed from `base` laid over it   |
+| `changeNote(changes)`        | what an edit changed, said from each value before and after        |
 | `marks(attributes)`          | the keys and slot an element's attributes name                     |
 | `names`                      | the attribute names themselves                                     |
 

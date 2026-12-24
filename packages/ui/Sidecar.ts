@@ -258,7 +258,11 @@ let editPane = (changed: boolean) =>
     h(Sidecar.Words, null, 'Choose any outlined words to change them.'),
     changed && h('span', null, '2 changes'),
     changed &&
-      h(Field, { lines: true, rows: 2, placeholder: 'What changed and why?' }),
+      h(Field, {
+        lines: true,
+        rows: 2,
+        placeholder: 'What changed and why? (optional)',
+      }),
     changed && h(
       Sidecar.Actions,
       null,

@@ -373,6 +373,26 @@ test('Save sends the drafts, and the page then shows the saved words as its own'
   equal(p.q('footer span').textContent, 'Build it by asking')
 })
 
+test('Save and Send for review need no note', async () => {
+  for (let propose of [false, true]) {
+    let p = await load(
+      BODY,
+      { save: OK({ version: 4, keys: ['cta'] }) },
+      '',
+      propose,
+    )
+    p.heard(placeOf('cta'), 'Start cooking')
+    p.press(p.button('save'))
+    await p.settled()
+    equal(p.sent[0].body, {
+      copy: { cta: 'Start cooking' },
+      ...propose ? { propose: true } : {},
+    })
+    equal(p.drafts.places(), [])
+    await p.mode.stop()
+  }
+})
+
 test('sending a pencil draft for review leaves the page’s live words in place', async () => {
   let { held, answer } = later()
   let p = await load(BODY, { save: held }, '', true)

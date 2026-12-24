@@ -101,7 +101,6 @@ test('the configured Operator reviews and releases a content pencil proposal', a
     headers: { cookie: guest.cookie, 'content-type': 'application/json' },
     body: JSON.stringify({
       copy: { heading: 'Volunteer calendar' },
-      message: 'Use the title Volunteer calendar.',
       propose: true,
     }),
   })
