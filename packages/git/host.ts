@@ -1076,7 +1076,7 @@ export let restore = async (g: Graph, tree: Bundle): Promise<string> => {
     if (await io.stat(path).then(() => true, () => false)) return path
     throw new Error('nothing recorded to cut ' + path + ' again from')
   }
-  return locked(common, path, () => replace(g, path, w))
+  return locked(common, path, () => replace(g, path, w, true))
 }
 
 // Called with the checkout path locked by create or restore. A peer may have

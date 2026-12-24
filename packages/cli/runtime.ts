@@ -142,9 +142,24 @@ let live = async (cache: string, names: string[]): Promise<Set<string>> => {
   return used
 }
 
-// The commit a checkout stands at, its tracked edits as a binary patch, and
-// its untracked files' bytes. A clean checkout, the common case, costs one
-// status and nothing else.
+// An untracked file as a slot holds it. What isn't a file (git lists a checkout
+// nested in this one as a single path), has gone since, or can't be read is
+// left out: a stray path stops no command, and a source the command does import
+// fails there, by name.
+let stray = async (root: string, name: string) => {
+  try {
+    let { isFile, mode } = await disk.stat(`${root}/${name}`)
+    if (!isFile) return []
+    return [{ name, mode, bytes: await disk.readFile(`${root}/${name}`) }]
+  } catch {
+    return []
+  }
+}
+
+// The commit a checkout stands at, its tracked edits as a binary patch, and,
+// beside such edits, its untracked files' bytes. No committed source imports an
+// untracked file, so without an edit none of them changes what runs, and a
+// checkout with only strays costs one status, as a clean one does.
 let capture = async (root: string) => {
   // Besides naming the commit and every change, status refreshes the index's
   // record of each file's stat and writes it back when it can take the
@@ -166,17 +181,14 @@ let capture = async (root: string) => {
     .slice(13)
   let untracked = lines.filter((line) => line.startsWith('? '))
     .map((line) => line.slice(2))
-  let patch = lines.some((line) => /^[12u] /.test(line))
-    ? await git(root, 'diff', '--binary', commit)
-    : new Uint8Array()
+  if (!lines.some((line) => /^[12u] /.test(line))) {
+    return { commit, patch: new Uint8Array(), files: [] }
+  }
+  let patch = await git(root, 'diff', '--binary', commit)
   let files = await Promise.all(
-    untracked.sort().map(async (name) => ({
-      name,
-      bytes: await disk.readFile(`${root}/${name}`),
-      mode: (await disk.stat(`${root}/${name}`)).mode,
-    })),
+    untracked.sort().map((name) => stray(root, name)),
   )
-  return { commit, patch, files }
+  return { commit, patch, files: files.flat() }
 }
 
 /** Capture committed sources plus the worktree's edits into a runtime slot.

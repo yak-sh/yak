@@ -1,7 +1,7 @@
 // Connect existing workspace records through explicitly supplied bindings.
 // Sandbox adapters are injected by the host; this package never provisions.
 import { Refused } from '@yaks/graph/errors'
-import type { Comp, Graph } from '@yaks/graph'
+import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { computer } from './connectors.ts'
 import { executionWorkspace } from './execution.ts'
 import type { ComputerConnector, SessionEnv, Workspace } from './workspace.ts'
@@ -13,6 +13,9 @@ export type WorkspaceBindings = {
   /** the variables a session's commands on a computer are run with */
   env?: SessionEnv
   sandbox?: (id: string) => Promise<Workspace>
+  /** makes a computer workspace's root ready before a command or file call
+   * enters it, as a host puts back a checkout it had collected */
+  enter?: (workspace: Bundle) => Promise<unknown>
 }
 
 /** Unknown placement and unconfigured sandbox backends refuse, never go local. */
@@ -47,6 +50,7 @@ export let workspaces = (
       root: target.root,
       receipts: bindings.receipts,
       env: bindings.env,
+      enter: () => Promise.resolve(bindings.enter?.(row)),
     })
   },
 })

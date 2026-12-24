@@ -1084,10 +1084,12 @@ home change alone does not remove files. A worktree that still holds work
 its branch, a detached HEAD gets a `shelf/<name>` branch, and the checkout is
 removed while the branch stays. One holding an untracked file of a megabyte or
 more is kept. Managed observations remain available to `restore`, which cuts a
-shelved checkout again from its branch. The `idle`, `stale` and `every` options
-set the idle threshold, the shelving threshold and the pass interval. Each pass
-starts at a random checkout, so passes a restart cuts short still reach every
-checkout over time.
+shelved checkout again from its branch. The CLI host calls it when a session's
+command or file call next enters a collected checkout, so a session that settled
+and works on finds its home where it was. The `idle`, `stale` and `every`
+options set the idle threshold, the shelving threshold and the pass interval.
+Each pass starts at a random checkout, so passes a restart cuts short still
+reach every checkout over time.
 
 `locate(cwd)` reads the canonical checkout root, common Git directory and
 worktree Git directory without writing to the graph. It returns no observation

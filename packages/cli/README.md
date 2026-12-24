@@ -940,18 +940,19 @@ absent; an exported facet that fails still fails the load.
 
 A **runtime snapshot** is an immutable source tree a CLI command runs from. From
 a Git checkout, every `yak` command runs in a runtime snapshot containing the
-commit, tracked edits and untracked files, read while holding the checkout's
-land lock shared (`@yaks/git/land`), so a launch never captures a landing half
-done and never takes the index from one. The command runs in the process that
-took the snapshot: that process loads only the land lock and the launcher from
-the checkout, then imports the snapshot's own `yak.ts`, and Deno resolves the
-snapshot's workspace through the snapshot's own `node_modules`. Deferred tool
-imports read the snapshot too. A landing can add an export, change a tool or
-remove a dependency while the running command keeps its own code. The next
-launch uses the checkout's current code. Deno reads the checkout's `deno.json`
-as the process starts, before the land lock; when a landing has written it
-since, the command starts afresh from its snapshot in a process of its own. JSR
-releases already have immutable sources.
+commit, its tracked edits and, beside such edits, its untracked files (nothing
+committed imports one, so alone they change nothing), read while holding the
+checkout's land lock shared (`@yaks/git/land`), so a launch never captures a
+landing half done and never takes the index from one. The command runs in the
+process that took the snapshot: that process loads only the land lock and the
+launcher from the checkout, then imports the snapshot's own `yak.ts`, and Deno
+resolves the snapshot's workspace through the snapshot's own `node_modules`.
+Deferred tool imports read the snapshot too. A landing can add an export, change
+a tool or remove a dependency while the running command keeps its own code. The
+next launch uses the checkout's current code. Deno reads the checkout's
+`deno.json` as the process starts, before the land lock; when a landing has
+written it since, the command starts afresh from its snapshot in a process of
+its own. JSR releases already have immutable sources.
 
 Runtime snapshots live in numbered slots under `$XDG_CACHE_HOME/yak/runtime`
 (otherwise `$HOME/.cache/yak/runtime`); `YAK_RUNTIME_CACHE` selects another

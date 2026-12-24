@@ -10,6 +10,7 @@ import {
   processPaths,
   type Procs,
   reclaim,
+  restore,
 } from './host.ts'
 import { fixture } from './testing.ts'
 import type { Comp } from '@yaks/graph'
@@ -163,6 +164,31 @@ test('a clean checkout only brought forward along main holds nothing', async () 
     // Its own commit is work until main has it.
     await run(path, 'commit', '-q', '--allow-empty', '-m', 'mine')
     assertEquals(await holds(path, 'refs/heads/main', base), 'unlanded')
+  } finally {
+    close()
+  }
+})
+
+test('a collected checkout is restored on its branch where it stood, and one standing is left alone', async () => {
+  let { dir, source, close } = await repo()
+  try {
+    let g = fixture().g
+    let path = `${dir}/S1`
+    let tree = await createWorktree(g, source, {
+      path,
+      branch: 'session-S1',
+      base: 'refs/heads/main',
+    })
+    let base = String((tree.checkout as Comp).base)
+    assertEquals(await reclaim(path, 'refs/heads/main', base), undefined)
+    assertEquals(await restore(g, tree), path)
+    assertEquals(
+      Deno.readTextFileSync(`${source}/.git/worktrees/S1/HEAD`).trim(),
+      'ref: refs/heads/session-S1',
+    )
+    Deno.writeTextFileSync(`${path}/work`, 'mine')
+    await restore(g, tree)
+    assertEquals(Deno.readTextFileSync(`${path}/work`), 'mine')
   } finally {
     close()
   }

@@ -462,6 +462,12 @@ A command a session starts is run with the variables the host's `env(session)`
 binding answers, over the computer's own; the CLI host names the session in
 `TASKS_SESSION`, so a `yak` run in a session's shell writes as that session.
 
+The host's `enter(workspace)` binding makes a workspace's directory ready before
+a command starts there or a file is reached. The CLI host puts back a managed
+checkout that @yaks/git's service had collected, on the branch and commit it
+stood at. Looking at a process, reading its output or stopping it enters
+nothing.
+
 The receipts directory is interpreted on the target computer. Other connector
 modules export `connector(options)`. The host supplies credentials through its
 configured bindings, not through resource addresses.

@@ -181,6 +181,9 @@ export type WorkspaceTarget = {
   /** The variables a command `session` starts is run with, over the
    * computer's own; one that is undefined is unset. */
   env?: SessionEnv
+  /** Makes the root ready before a command starts there or a file is reached,
+   * never to look at or stop a process, which outlives its directory. */
+  enter?: () => Promise<unknown>
 }
 
 /** The variables a session's command is run with. */

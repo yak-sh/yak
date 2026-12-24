@@ -131,6 +131,7 @@ else printf 'pending'; fi`,
     path,
     content,
   ) => {
+    await target.enter?.()
     let file = fileAt(root, path),
       parent = file.slice(0, file.lastIndexOf('/')) || '/'
     // A path the workspace can't create or write is the caller's, answered
@@ -184,6 +185,8 @@ else printf 'pending'; fi`,
           ) throw error
         }
       }
+      // The record is down first: it is what keeps a directory in use.
+      await target.enter?.()
       let d = location(id)
       let vars = Object.entries(session ? target.env?.(session) ?? {} : {})
         .map(([name, value]) =>
@@ -273,6 +276,7 @@ fi`)
       )
     },
     read: async (path) => {
+      await target.enter?.()
       // Missing/unreadable user paths are an invocation result, not a broken
       // computer connector. Keep the control script successful in that case.
       let answer = await transport.execute(
@@ -292,6 +296,7 @@ fi`)
       return decode(answer.slice(3))
     },
     readBytes: async (path, max) => {
+      await target.enter?.()
       let answer = await transport.execute(
         `file=${
           quote(fileAt(root, path))
@@ -311,8 +316,12 @@ fi`)
       }
       return unbase64(answer.slice(3))
     },
-    stat: (paths) =>
-      shellStat(transport.execute)(paths.map((path) => fileAt(root, path))),
+    stat: async (paths) => {
+      await target.enter?.()
+      return shellStat(transport.execute)(
+        paths.map((path) => fileAt(root, path)),
+      )
+    },
     writeBytes,
     write: (path, content) =>
       writeBytes(path, new TextEncoder().encode(content)),

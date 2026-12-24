@@ -4,6 +4,7 @@ import { importing } from '@yaks/fp/imports'
 // No connector is enabled by the graph server's own launch directory.
 import type { Config, Host } from '@yaks/host'
 import type { ComputerConnector } from '@yaks/machine'
+import type { Comp } from '@yaks/graph'
 
 // Every command composes a host and few reach a workspace, so what connects
 // one loads when one is asked for.
@@ -62,6 +63,16 @@ export let workspaceCapabilities = (
         receipts: configured.receipts,
         // A `yak` a session's shell runs writes as that session (run.ts `via`).
         env: sessionVars,
+        // A checkout collected while its session was settled stands again
+        // where it was once the session, or a child sharing it, works on.
+        enter: async (row) => {
+          if (!(row.worktree as Comp | undefined)?.managed) return
+          let { localFilesystem, restore } = await import('@yaks/git/host')
+          let here = (await localFilesystem(host.graph)).workspace as Comp
+          // Another computer's checkouts are its own to put back.
+          if ((row.workspace as Comp).machine != here.machine) return
+          await restore(host.graph, row)
+        },
         sandbox: async (id) =>
           (await sandboxConnect(
             host.graph,

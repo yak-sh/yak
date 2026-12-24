@@ -92,7 +92,13 @@ test('a slot follows its checkout: a landing rewrites only what landed, edits ri
     equal(landed.found, { 'a.ts': 'a2', 'c.ts': 'c1', 'kept.ts': 'k' })
     equal((await disk.stat(`${landed.dir}/kept.ts`)).mtime, kept)
     equal(await disk.readTextFile(`${cache}/res.ts`), '')
-    await write({ 'a.ts': 'edited', 'new.ts': 'n' })
+    // Untracked paths change nothing alone. Beside an edit the files ride
+    // along, and a checkout nested in this one, or a link to nothing, doesn't.
+    await write({ 'new.ts': 'n' })
+    await git('init', '-q', 'nested')
+    await Deno.symlink('nowhere', `${root}/dangling`)
+    equal((await tree()).found, landed.found)
+    await write({ 'a.ts': 'edited' })
     equal((await tree()).found, {
       'a.ts': 'edited',
       'c.ts': 'c1',
@@ -100,7 +106,9 @@ test('a slot follows its checkout: a landing rewrites only what landed, edits ri
       'new.ts': 'n',
     })
     await git('checkout', '-q', '.')
-    await disk.remove(`${root}/new.ts`)
+    for (let name of ['new.ts', 'nested', 'dangling']) {
+      await disk.remove(`${root}/${name}`, { recursive: true })
+    }
     await commit({ 'c.ts': 'c2' })
     let held = await tree()
     equal(held.found, { 'a.ts': 'a2', 'c.ts': 'c2', 'kept.ts': 'k' })

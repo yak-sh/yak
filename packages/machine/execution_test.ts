@@ -251,3 +251,29 @@ test('a file over the limit is refused with its size and the fix', () => {
   ok(refused.message.includes('1000 byte limit'))
   ok(refused.message.includes('scale an image down'))
 })
+
+test('a command or a file call enters the workspace first; looking at a process never does', async () => {
+  let did: string[] = []
+  let entered = executionWorkspace(g, {
+    execute: (script) => {
+      let look = script.includes("printf 'exit '")
+      did.push(look ? 'look' : 'run')
+      return Promise.resolve(look ? 'pending' : 'ok\n')
+    },
+  }, {
+    ...target,
+    enter: () => {
+      did.push('enter')
+      return Promise.resolve()
+    },
+  })
+  let id = await entered.start('true')
+  equal(did.splice(0), ['enter', 'run', 'look'])
+  await entered.look(id)
+  await entered.tail(id, 1)
+  await entered.kill(id, 'SIGTERM')
+  equal(did.splice(0).includes('enter'), false)
+  await entered.read('a')
+  await entered.write('a', 'b')
+  equal(did, ['enter', 'run', 'enter', 'run'])
+})
