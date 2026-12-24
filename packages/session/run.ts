@@ -14,6 +14,7 @@ import {
   HOLD,
   holding,
 } from '@yaks/effects'
+import { after } from '@yaks/fp'
 import type { Bundle, Comp, Eid, Graph, ReadTx } from '@yaks/graph'
 import { guarded, token } from '@yaks/graph/guard'
 import { effectsIn } from '@yaks/vocab'
@@ -178,7 +179,7 @@ let closeTask = async (g: Graph, session: Eid, task: Eid, tail: Eid) => {
     {
       trusted: true,
       stamp: false,
-      when: async (tx) => await tailOf(tx, session) == tail,
+      when: (tx) => after(tailOf(tx, session), (last) => last == tail),
     },
   )
 }

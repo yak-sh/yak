@@ -1,3 +1,4 @@
+import { after } from '@yaks/fp'
 import {
   type Bundle,
   type Comp,
@@ -131,10 +132,11 @@ export let keepActivity = async (
   }
   await g.apply([row], {
     trusted: true,
-    when: async (tx) => {
-      let [held] = await tx.get([eid], ['connected_work'])
-      return newer(step, held?.connected_work as Comp | undefined)
-    },
+    when: (tx) =>
+      after(
+        tx.get([eid], ['connected_work']),
+        ([held]) => newer(step, held?.connected_work as Comp | undefined),
+      ),
   })
   return eid
 }

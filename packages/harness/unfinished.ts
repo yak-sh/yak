@@ -3,6 +3,7 @@
 // reminder is asked again, up to REMINDERS times a claim. Otherwise keep its
 // reply on the task and release the claim in one write.
 
+import { after } from '@yaks/fp'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
@@ -189,7 +190,7 @@ let handBack = async (
     }],
   ], {
     trusted: true,
-    when: async (tx) => await tailOf(tx, session) == tail,
+    when: (tx) => after(tailOf(tx, session), (last) => last == tail),
   })
   // An explicit blocker is a handoff, not an unfinished-session defect.
   if (!applied.length || task.blocked) return

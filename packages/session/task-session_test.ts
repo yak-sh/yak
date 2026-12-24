@@ -1,6 +1,7 @@
 import { edgeDoc, edgeKeywords } from '@yaks/edge'
 import { docDoc } from '@yaks/doc'
-import { type Bundle, graph, identityEid } from '@yaks/graph'
+import { storage as held } from '@yaks/durable-object'
+import { type Bundle, graph, identityEid, type Storage } from '@yaks/graph'
 import { human, idDoc } from '@yaks/id'
 import { ids } from '@yaks/id/graph'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel'
@@ -15,11 +16,13 @@ import { taskDoc } from '@yaks/task/vocab'
 import { equal, ok, test } from '@yaks/testing'
 import { toolsDoc } from '@yaks/tools/vocab'
 import { loadVocab } from '@yaks/vocab'
+import { durable } from '../durable-object/testing.ts'
 import { deliverChild } from './children.ts'
 import { sessionDoc } from './comp.ts'
 import { sessions } from './plugin.ts'
 import { settle } from './run.ts'
-import { statusComputed } from './state.ts'
+import { keepActivity } from './connected-work.ts'
+import { sessionDerived, statusComputed } from './status.ts'
 import { targets } from './watch.ts'
 
 let vocab = loadVocab([
@@ -51,10 +54,14 @@ let reply = (id: string, session = 'run'): Bundle => ({
   output: {},
   content: { body: id },
 })
-let setup = async (marks: Partial<Bundle>, legacy = false) => {
+let setup = async (
+  marks: Partial<Bundle>,
+  legacy = false,
+  storage: Storage = ram(vocab, { number: true, computed: statusComputed }),
+) => {
   let g = graph({
     vocab,
-    storage: ram(vocab, { number: true, computed: statusComputed }),
+    storage,
     plugins: [ids(vocab), sessions()],
   })
   await g.apply([
@@ -122,6 +129,32 @@ test('a completed spawn sends the task status to its last request and closes aft
   ok(await work.ended())
   await work.g.apply([input('please reopen')], { trusted: true })
   equal(await work.ended(), false)
+})
+
+// A Durable Object's transaction commits when its body returns, so a guard that
+// always answers a promise puts the write it guards outside the transaction.
+test('a task session closes inside a Durable Object transaction', async () => {
+  using db = durable()
+  let told: string[] = []
+  let s = held(db, vocab, {
+    number: true,
+    derived: sessionDerived(vocab),
+    report: (e) => void told.push(e.name),
+  })
+  s.install()
+  let hosted = await setup({ completed: {} }, false, s)
+  await hosted.run()
+  ok(await hosted.ended())
+  await keepActivity(hosted.g, 'operator', {
+    id: 'step',
+    conversation: 'chat',
+    agent: 'agent',
+    app: 'app',
+    target: 'target',
+    summary: 'Read a page',
+    started: '2026-01-01T00:00:00.000Z',
+  })
+  equal(told, [])
 })
 
 let onward = await setup({ completed: {} })

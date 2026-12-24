@@ -1,4 +1,5 @@
 // The assignment a native task session started with, independent of its claim.
+import { after } from '@yaks/fp'
 import type { Bundle, Comp, Eid, Graph, ReadTx } from '@yaks/graph'
 import { addressed, argsOf } from '@yaks/graph/call'
 import { Refused } from '@yaks/graph/errors'
@@ -120,10 +121,15 @@ export let readyToEnd = async (g: Graph, task: Eid): Promise<boolean> => {
   return !!row && (statusOf(g.vocab, row) == 'cancelled' || await done(g, task))
 }
 
-export let tailOf = async (
+/** The session's newest entry. Answered at once where the storage reads at
+ * once, so a write can ask it inside a synchronous transaction. */
+export let tailOf = (
   tx: Pick<ReadTx, 'read'>,
   session: Eid,
-): Promise<Eid | undefined> =>
-  (await tx.read(
-    line`.entry.session=${session}&.order=-entry.seq&.limit=1&.fields=entity.eid`,
-  ))[0]?.entity.eid
+): Eid | undefined | Promise<Eid | undefined> =>
+  after(
+    tx.read(
+      line`.entry.session=${session}&.order=-entry.seq&.limit=1&.fields=entity.eid`,
+    ),
+    ([last]) => last?.entity.eid,
+  )

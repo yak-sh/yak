@@ -253,7 +253,9 @@ export type ApplyOpts = {
   /** Hold observers until an enclosing transaction commits. */
   deferEffects?: (run: () => void | Promise<void>) => void
   /** Local only: check the transaction's starting rows after preparation.
-   * If false, skip the write phases and observers and return no rows. */
+   * If false, skip the write phases and observers and return no rows. Chain
+   * its reads with `after`: an async function always answers a promise, and a
+   * synchronous transaction (a Durable Object's) commits before it settles. */
   when?: (tx: ReadTx) => boolean | Promise<boolean>
   /** Additional patches decided from the transaction's starting rows, before
    * authorization and preconditions. Like a rule's output, these use final
