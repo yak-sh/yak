@@ -38,12 +38,24 @@ let workers = pool<Ask, Answer>(
   {
     name: 'grow.ts',
     size: capacity,
+    // A chunk can borrow ground and memos in three waves, then mesh.
+    timeout: 120_000,
     join: (send) => {
       if (!graph) return
       let { port1, port2 } = new MessageChannel()
       let link = serve(port1, graph)
-      send('graph', port2, [port2])
-      return () => link.close()
+      let close = () => {
+        link.close()
+        port1.close()
+      }
+      try {
+        send('graph', port2, [port2])
+      } catch (error) {
+        close()
+        port2.close()
+        throw error
+      }
+      return close
     },
   },
 )
@@ -53,7 +65,8 @@ let charts = chartbook<Uint8ClampedArray<ArrayBuffer>>(CHUNK)
 export let groundCoverage = coverage()
 
 // Keep what a worker worked out, unless a design changed since it was asked.
-let keepMade = ({ made }: Answer, version: number) => {
+let keepMade = ({ made, warning }: Answer, version: number) => {
+  if (warning !== undefined) reportError(new Error(`grow.ts: ${warning}`))
   if (made && version == chartVersion) fillMemos(memos, made)
 }
 
@@ -117,7 +130,7 @@ export let meshed = async (
     keepMade(a, version)
     drawn = a.drawn ?? chunk(vale(voxel), ci, ck, small)
   } catch {
-    // The pool reports why it stopped.
+    // The pool reports worker failures.
     drawn = chunk(vale(voxel), ci, ck, small)
   }
   if (version == chartVersion) {

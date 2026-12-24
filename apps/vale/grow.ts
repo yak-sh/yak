@@ -36,6 +36,7 @@ import {
   SHARED,
   type Shared,
 } from './kept.ts'
+import { type Cache, cached } from './grow-cache.ts'
 import ground from './ground-vocab.json' with { type: 'json' }
 
 /** What the page asks of a worker: one chunk, grown at a voxel edge, with
@@ -55,6 +56,7 @@ export type Answer = {
   template?: Packed
   /** what it had to work out that the page did not hold */
   made?: Rows
+  warning?: string
 }
 
 // The page's graph, where what is already grown and worked out is kept. A
@@ -101,7 +103,7 @@ let news = (): Rows =>
 let designs = 0
 let waiting = 0
 let lend = async (
-  from: Remote,
+  from: Cache,
   names: Partial<Record<Shared, string[]>>,
 ): Promise<void> => {
   let at = designs
@@ -120,7 +122,7 @@ let lend = async (
 // What the page holds that chunks (ci, ck) to (cj, cl) read, then the roads for
 // laying out what it does not hold.
 let lendWays = async (
-  from: Remote,
+  from: Cache,
   ...near: Parameters<typeof waysNear>
 ): Promise<void> => {
   await lend(from, waysNear(...near))
@@ -140,6 +142,12 @@ let borrowing = async <T>(work: () => Promise<T>): Promise<T> => {
   }
 }
 
+let withCache = (from: Cache, work: (cache: Cache) => Promise<Reply<Answer>>) =>
+  borrowing(async () => {
+    let { value: [reply, transfer], warning } = await cached(from, work)
+    return [{ ...reply, warning }, transfer] satisfies Reply<Answer>
+  })
+
 let draw = (
   a: Extract<Ask, { ci: number }>,
   held?: Chunk['patch'],
@@ -156,7 +164,7 @@ let draw = (
   ]]
 }
 
-let drawLent = async (from: Remote, a: Extract<Ask, { ci: number }>) => {
+let drawLent = async (from: Cache, a: Extract<Ask, { ci: number }>) => {
   let v = vale(a.voxel), at = designs
   let [held] = await Promise.all([
     borrow(from, a.voxel, a.ci, a.ck),
@@ -181,7 +189,7 @@ let paint = (a: Extract<Ask, { m: number }>): Reply<Answer> => {
   return [{ px, ...page && { made: news() } }, [px.buffer]]
 }
 
-let paintLent = async (from: Remote, a: Extract<Ask, { m: number }>) => {
+let paintLent = async (from: Cache, a: Extract<Ask, { m: number }>) => {
   let [x, z, size] = a.chart
   await lendWays(
     from,
@@ -213,13 +221,13 @@ answer<Ask, Answer>({
     }
     if ('chart' in a) {
       let from = page
-      return from ? borrowing(() => paintLent(from, a)) : paint(a)
+      return from ? withCache(from, (cache) => paintLent(cache, a)) : paint(a)
     }
     if ('fog' in a) {
       let fog = veil(a.fog, new Set(a.visited))
       return [{ fog }, [fog.buffer]]
     }
     let from = page
-    return from ? borrowing(() => drawLent(from, a)) : draw(a)
+    return from ? withCache(from, (cache) => drawLent(cache, a)) : draw(a)
   },
 })

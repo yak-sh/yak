@@ -1,8 +1,6 @@
-// A page's pool of workers, and the worker's side of it. The page asks, and
-// each ask goes to the worker with the fewest waiting; what it `set`s reaches
-// every worker, those started later too. A worker that fails takes the pool
-// with it: every ask still waiting fails, the failure is reported once, and the
-// next ask starts a fresh pool, so a caller falls back and carries on.
+// A page sends each ask to its least-busy worker and replays its latest set
+// values to replacements. A lost worker fails only its own asks.
+import { type Clock, system } from '@yaks/fp'
 
 /** How many workers a page runs at once: a core each, less the page's own, up
  * to `most`.
@@ -33,6 +31,9 @@ export type PoolOpts = {
    * called when the worker goes */
   join?: (send: Send) => (() => void) | void
   report?: (error: unknown) => void
+  /** Retire an unresponsive worker after this many milliseconds. */
+  timeout?: number
+  clock?: Clock
 }
 
 export type Pool<A, R> = {
@@ -51,63 +52,110 @@ export let pool = <A, R>(
     size = spare(),
     join,
     report = reportError,
+    timeout,
+    clock = system,
   }: PoolOpts = {},
 ): Pool<A, R> => {
-  type Hand = { w: Worker; load: number; leave?: (() => void) | void }
-  type Waiting = { done: (r: R) => void; fail: (e: unknown) => void }
+  type Waiting = {
+    done: (r: R) => void
+    fail: (e: unknown) => void
+    cancel?: () => void
+  }
+  type Hand = { w: Worker; asks: Map<number, Waiting>; leave?: () => void }
   let hands: Hand[] = []
   let values = new Map<string, unknown>()
-  let asks = new Map<number, Waiting>()
   let count = 0
   let sender = (w: Worker): Send => (set, value, transfer = []) =>
     w.postMessage({ set, value }, transfer)
-  let broke = (e: unknown) => {
-    for (let { fail } of asks.values()) {
-      fail(new Error(`${name}: its pool stopped`, { cause: e }))
+  let broke = (h: Hand, error: unknown) => {
+    if (!hands.includes(h)) return
+    hands = hands.filter((other) => other != h)
+    h.w.onmessage = h.w.onerror = h.w.onmessageerror = null
+    for (let { fail, cancel } of h.asks.values()) {
+      cancel?.()
+      fail(error)
     }
-    asks.clear()
-    for (let h of hands) {
+    h.asks.clear()
+    try {
       h.leave?.()
+    } catch (error) {
+      report(error)
+    } finally {
       h.w.terminate()
     }
-    hands = []
-    report(e)
+    report(error)
   }
   let start = () => {
-    let h: Hand = { w: spawn(), load: 0 }
+    let h: Hand = { w: spawn(), asks: new Map() }
     hands.push(h)
     h.w.onmessage = ({ data }) => {
-      h.load--
-      let a = asks.get(data.n)
-      asks.delete(data.n)
-      a?.done(data.answer)
+      let a = h.asks.get(data?.n)
+      if (!a) return
+      h.asks.delete(data.n)
+      a.cancel?.()
+      if ('error' in data) {
+        let error = new Error(`${name}: ${data.error}`)
+        a.fail(error)
+        report(error)
+      } else a.done(data.answer)
     }
     h.w.onerror = (e) => {
       e.preventDefault()
-      broke(new Error(`${name}: ${e.message || 'the worker did not start'}`))
+      broke(h, new Error(`${name}: ${e.message || 'the worker did not start'}`))
     }
-    h.leave = join?.(sender(h.w))
-    for (let [set, value] of values) sender(h.w)(set, value)
+    h.w.onmessageerror = () =>
+      broke(h, new Error(`${name}: a worker reply could not be read`))
+    try {
+      h.leave = join?.(sender(h.w)) || undefined
+      for (let [set, value] of values) sender(h.w)(set, value)
+    } catch (error) {
+      broke(h, error)
+    }
   }
   return {
     size,
     ask: (ask) =>
       new Promise((done, fail) => {
         try {
-          while (hands.length < size) start()
-          let h = hands.reduce((best, h) => h.load < best.load ? h : best)
-          let n = count++
+          let missing = size - hands.length
+          for (let i = 0; i < missing; i++) start()
+        } catch (error) {
+          report(error)
+        }
+        if (!hands.length) {
+          return fail(new Error(`${name}: no worker available`))
+        }
+        let h = hands.reduce((best, h) =>
+          h.asks.size < best.asks.size ? h : best
+        )
+        let n = count++
+        let a: Waiting = { done, fail }
+        h.asks.set(n, a)
+        if (timeout !== undefined) {
+          a.cancel = clock.after(timeout, () =>
+            broke(
+              h,
+              new Error(`${name}: a worker did not answer in ${timeout} ms`),
+            ))
+        }
+        try {
           h.w.postMessage({ n, ask })
-          asks.set(n, { done, fail })
-          h.load++
-        } catch (e) {
-          broke(e)
-          fail(e)
+        } catch (error) {
+          h.asks.delete(n)
+          a.cancel?.()
+          fail(error)
+          report(error)
         }
       }),
     set: (set, value) => {
       values.set(set, value)
-      for (let h of hands) sender(h.w)(set, value)
+      for (let h of hands) {
+        try {
+          sender(h.w)(set, value)
+        } catch (error) {
+          broke(h, error)
+        }
+      }
     },
   }
 }
@@ -126,7 +174,7 @@ export type Scope = {
 }
 
 /** The worker's side of a pool: take each value the page sets, by name, and
- * answer each ask. A throw reaches the page as the worker's failure. */
+ * answer each ask. A work failure rejects that ask on the page. */
 export let answer = <A, R>(
   does: {
     // deno-lint-ignore no-explicit-any
@@ -139,7 +187,19 @@ export let answer = <A, R>(
     if ('set' in data) return does.set?.[data.set]?.(data.value)
     let send = ([answer, transfer = []]: Reply<R>) =>
       scope.postMessage({ n: data.n, answer }, { transfer })
-    let got = does.work(data.ask)
-    if (got instanceof Promise) got.then(send).catch(reportError)
-    else send(got)
+    let failed = (error: unknown) =>
+      scope.postMessage({
+        n: data.n,
+        error: error instanceof Error
+          ? error.stack ?? error.message
+          : String(error),
+      }, { transfer: [] })
+    try {
+      let got = does.work(data.ask)
+      if (got instanceof Promise) {
+        got.then(send).catch(failed).catch(reportError)
+      } else send(got)
+    } catch (error) {
+      failed(error)
+    }
   })

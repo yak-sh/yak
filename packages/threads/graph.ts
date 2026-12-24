@@ -1,3 +1,4 @@
+import type { Clock } from '@yaks/fp'
 import type {
   Access,
   Bundle,
@@ -87,9 +88,14 @@ export let serve = (port: Port, graph: Access): PortLink =>
 export type Remote = Access & { close: () => void }
 
 /** A thread's graph access, without a replica or a second write pipeline.
- * Load the same vocabulary here as on the owning graph. */
-export let remote = (port: Port, vocab: Vocab): Remote => {
-  let link = portLink(port, { decodeError })
+ * Load the same vocabulary here as on the owning graph. Requests time out
+ * after 30 seconds unless `timeout` overrides the deadline in milliseconds. */
+export let remote = (
+  port: Port,
+  vocab: Vocab,
+  options: { timeout?: number; clock?: Clock } = {},
+): Remote => {
+  let link = portLink(port, { ...options, decodeError })
   let ask = <T>(method: string, args: unknown[]): Promise<T> =>
     link.request(method, args) as Promise<T>
   return {

@@ -7580,6 +7580,9 @@ importers:
       '@types/three':
         specifier: ^0.186.0
         version: 0.186.0
+      '@yaks/fp':
+        specifier: 0.2.43
+        version: link:../fp
       three:
         specifier: ^0.186.1
         version: 0.186.1
