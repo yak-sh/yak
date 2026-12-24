@@ -541,6 +541,8 @@ type Ctx = {
     /** how `arms` combine: an OR's may name one owner twice */
     merge?: 'union'
     keyed?: boolean
+    /** for a finished page, a few owners holding all of it (`fewOwners`) */
+    within?: Frag
   }
   shapeCandidates?: boolean
   numberedShapePage?: boolean
@@ -2811,7 +2813,14 @@ let intersection = (parts: Query[]): Query => {
 // itself). Each is the dialect's joined source and its on condition, and,
 // where that source is a component's stored relation, the table the renderer
 // writes it from (`storedAs`).
-type Link = { source: string; on: string; table?: Source; alias?: string }
+type Link = {
+  source: string
+  on: string
+  table?: Source
+  alias?: string
+  /** what `source` binds */
+  params?: Frag['params']
+}
 
 // A join source read from its component's own table, as one keyed by its
 // owner where the dialect has such a read (`Dialect.owned`): each named row is
@@ -2821,7 +2830,9 @@ let ownedJoin = (ctx: Ctx, source: string, must = true): string => {
   let comp = /^"[a-z_0-9]+"$/.test(source)
     ? source.slice(1, -1)
     : tablesOf(ctx.v).get(source)
-  return comp ? ctx.d.owned(comp) : source
+  // A compound has no key of its own: read `not indexed`, SQLite scans its
+  // whole copy for each row joined, where it would index the copy once.
+  return comp && !ctx.compounds?.includes(comp) ? ctx.d.owned(comp) : source
 }
 
 // Each component the vocabulary stores apart from its labels, by the text a
@@ -2913,7 +2924,7 @@ let reachedJoin = (
 let linked = (links: Link[]): Join[] =>
   links.map((j) => ({
     how: 'left',
-    src: j.table ?? raw(j.source),
+    src: j.table ?? raw(j.source, j.params),
     on: raw(j.on),
   }))
 
@@ -4794,6 +4805,81 @@ let rangeFirst = (
   }
 }
 
+// A few owners holding every row these clauses admit, as a selection of their
+// ids: the identities they name, or the holders of a component they require,
+// narrowed by an equality on it. Undefined where nothing bounds them. The
+// statement still screens each row it joins, so these are read unscreened:
+// SQLite carries no selection through a visibility policy into the compound.
+let fewOwners = (ctx: Ctx, clauses: Clause[]): Frag | undefined => {
+  if (ctx.candidates?.within) return ctx.candidates.within
+  let set = owners(ctx, clauses)
+  if (set && !set.numbered.length) {
+    return {
+      sql:
+        'select "id" from "entity" where "eid" in (select "value" from json_each(?))',
+      params: [JSON.stringify([...new Set(set.eids)])],
+    }
+  }
+  let equalities = (comp: string) =>
+    localValues(ctx, comp, clauses).filter((c) =>
+      opOf(c) == '' && !!literals(c.value)?.length &&
+      !ctx.v.prop(comp, c.path[1])?.computed
+    )
+  let required = [
+    ...new Set(clauses.flatMap((c) => requiredOwners(ctx, c))),
+  ].filter((comp) =>
+    comp != 'entity' && !computed(ctx.v, comp) && !ctx.compounds?.includes(comp)
+  )
+  let comp = required.find((comp) => equalities(comp).length) ??
+    (required.length > 1 ? ctx.rarest?.(required) : undefined) ?? required[0]
+  if (!comp) return
+  let probe = { ...ctx, tables: new Set<string>(), correlated: true }
+  return render(
+    select({
+      cols: [raw(ctx.d.ownerKey(comp))],
+      from: raw(
+        `${ctx.d.unscoped?.(comp) ?? source(ctx, comp)} as ${q(comp)}`,
+      ),
+      where: and(...equalities(comp).map((c) => clause(probe, c))),
+    }),
+    ctx.v,
+  )
+}
+
+// The joins, each compound (`BindOpts.compounds`) holding only the rows of
+// owners the clauses admit. SQLite copies a joined compound whole, and read
+// `not indexed` it scans that copy again for each row it joins: on a branch,
+// `.player&.created.by=P` read every creation stamp once a player, 2,073,096
+// rows for 14 (T-10441). `limit -1` keeps SQLite from flattening the
+// selection into the statement, which copies the compound before narrowing it:
+// 28,864 rows where 143 will do. A compound the statement may be driven from,
+// its presence spine, its walk or a marker, is left as it is. The owners are
+// those the clauses require, never a finished page's ids: a page read twice is
+// written out twice past the engine's cursor limit (render.ts `DEPTH`).
+let narrowJoins = (ctx: Ctx, clauses: Clause[], joins: Link[]): Link[] => {
+  let compound = (j: Link) =>
+    ctx.compounds?.find((c) =>
+      j.source == joining(ctx, c) && c != ctx.present &&
+      c != ctx.walk?.comp && ctx.v.props(c).length
+    )
+  if (!joins.some(compound)) return joins
+  let few = fewOwners(ctx, clauses)
+  if (!few) return joins
+  return joins.map((j) => {
+    let comp = compound(j)
+    return comp
+      ? {
+        ...j,
+        table: undefined,
+        source: `(select * from ${j.source} where ${
+          ctx.d.ownerKey(comp)
+        } in (${few.sql}) limit -1) as ${q(comp)}`,
+        params: few.params,
+      }
+      : j
+  })
+}
+
 let indexedRelation = (
   ctx: Ctx,
   clauses: Clause[],
@@ -4804,6 +4890,9 @@ let indexedRelation = (
   alternative = false,
 ): Select => {
   if (ctx.correlated) return rel(from, o)
+  if (from == ctx.d.spine) {
+    o = { ...o, joins: narrowJoins(ctx, clauses, o.joins) }
+  }
   // A finite identity selection is narrower than any component predicate.
   // Driving from the component's session/owner index re-sorts its entire
   // history before applying these ids, even when only three can be returned.
@@ -4850,7 +4939,7 @@ let indexedRelation = (
               )
               return {
                 how: must ? 'cross' : 'left',
-                src: raw(ownedJoin(ctx, j.source, must)),
+                src: raw(ownedJoin(ctx, j.source, must), j.params),
                 on: raw(j.on),
               }
             }),
@@ -5249,7 +5338,7 @@ let indexedRelation = (
               )
             ? 'cross'
             : 'left',
-          src: raw(ownedJoin(ctx, j.source, !root!.index)),
+          src: raw(ownedJoin(ctx, j.source, !root!.index), j.params),
           on: raw(j.on),
         })),
       ],
@@ -5306,7 +5395,7 @@ let indexedRelation = (
               )
               ? 'cross'
               : 'left',
-            src: raw(ownedJoin(ctx, j.source)),
+            src: raw(ownedJoin(ctx, j.source), j.params),
             on: raw(j.on),
           })),
         ],
@@ -5634,7 +5723,9 @@ let roads = (
         // inner. An outer one after a scoped spine is planned on a tiny
         // graph's statistics as a scan of the root's table per row.
         how: reads(ctx, j, comp) ? 'cross' : j.how,
-        src: j.src.t == 'raw' ? raw(ownedJoin(ctx, j.src.sql)) : j.src,
+        src: j.src.t == 'raw'
+          ? raw(ownedJoin(ctx, j.src.sql), j.src.params)
+          : j.src,
       })),
     ],
   }
@@ -7074,7 +7165,11 @@ let lower = (
       },
       {
         ...ctx,
-        candidates: { ...bounded, test: TRUE },
+        candidates: {
+          ...bounded,
+          test: TRUE,
+          within: ctx.compounds?.length ? fewOwners(ctx, cs) : undefined,
+        },
       },
       reads,
       scope,
@@ -7346,10 +7441,7 @@ let lower = (
           src: raw(ctx.d.spine, [], 'entity'),
           on: raw(`"__number_page"."id" = ${owner}`),
         },
-        ...fields
-          ? rel(ctx.d.spine, { cols: [], joins: joinsOf(ctx), where: TRUE })
-            .joins ?? []
-          : [],
+        ...fields ? linked(narrowJoins(ctx, cs, joinsOf(ctx))) : [],
       ],
     })
   // A first page of one component's owners in number order, which the roads
@@ -7548,7 +7640,7 @@ let lower = (
     ) {
       let projected = rel(ctx.d.spine, {
         cols,
-        joins: joinsOf(ctx),
+        joins: narrowJoins(ctx, cs, joinsOf(ctx)),
         where: cond({ sql: '1', params: [] }),
         order: ordered,
       })
