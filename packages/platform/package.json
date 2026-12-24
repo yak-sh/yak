@@ -198,6 +198,7 @@
     "./app-proposal-updates": "./app-proposal-updates.ts",
     "./app-errors": "./app-errors.ts",
     "./unseen": "./unseen.ts",
+    "./admission": "./admission.ts",
     "./app-files-tool": "./app-files-tool.ts",
     "./file-read": "./file-read.ts",
     "./app-list-tool": "./app-list-tool.ts",
