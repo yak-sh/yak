@@ -222,20 +222,39 @@ let neighbours = (id: string): Ends[] => {
     .map((to) => [id, to.id].sort() as Ends)
 }
 
-// The ends of the roads that may meet a box: a road strays no further than its
-// wobble from the straight line between its ends, so the rest are never laid.
-let endsIn = (x0: number, z0: number, x1: number, z1: number): Ends[] =>
+// A road that may be near: its ends, the box it cannot leave (it strays no
+// further than its wobble from the straight line between them), and the road
+// itself once something asks about ground inside that box.
+type Near = { ends: Ends; box: Course['box']; road?: Road }
+let nearOf = (ends: Ends): Near => {
+  let [ax, az] = arriveOf(ends[0]), [bx, bz] = arriveOf(ends[1])
+  return {
+    ends,
+    box: [
+      Math.min(ax, bx) - WOBBLE,
+      Math.min(az, bz) - WOBBLE,
+      Math.max(ax, bx) + WOBBLE,
+      Math.max(az, bz) + WOBBLE,
+    ],
+  }
+}
+let meets = (
+  box: Course['box'],
+  x0: number,
+  z0: number,
+  x1: number,
+  z1: number,
+) => box[0] < x1 && box[2] > x0 && box[1] < z1 && box[3] > z0
+
+// The roads that may meet a box, none of them laid for it.
+let nearIn = (x0: number, z0: number, x1: number, z1: number): Near[] =>
   [
     ...AUTHORED(),
     ...new Map(
       levelsIn(x0, z0, x1, z1).flatMap((lv) => neighbours(lv.id))
         .map((ends) => [nameOf(ends), ends]),
     ).values(),
-  ].filter(([from, to]) => {
-    let [ax, az] = arriveOf(from), [bx, bz] = arriveOf(to)
-    return Math.min(ax, bx) - WOBBLE < x1 && Math.max(ax, bx) + WOBBLE > x0 &&
-      Math.min(az, bz) - WOBBLE < z1 && Math.max(az, bz) + WOBBLE > z0
-  })
+  ].map(nearOf).filter(({ box }) => meets(box, x0, z0, x1, z1))
 
 /** The names, in the road memo, of the roads that may meet a box. */
 export let roadNames = (
@@ -243,14 +262,14 @@ export let roadNames = (
   z0: number,
   x1: number,
   z1: number,
-): string[] => endsIn(x0, z0, x1, z1).map(nameOf)
+): string[] => nearIn(x0, z0, x1, z1).map(({ ends }) => nameOf(ends))
 
 // A point's road candidates change only when its search box crosses a level
 // cell: the roads that come into the cells a cell round it. Ground generation
 // asks for many points inside the same cells, one after another.
-let nearRoads = new Map<string, Road[]>()
-let last = [NaN, NaN, NaN, NaN], lastRoads: Road[] = []
-let candidates = (x0: number, z0: number, x1: number, z1: number): Road[] => {
+let nearRoads = new Map<string, Near[]>()
+let last = [NaN, NaN, NaN, NaN], lastRoads: Near[] = []
+let candidates = (x0: number, z0: number, x1: number, z1: number): Near[] => {
   let gx0 = Math.floor(x0 / SIZE) - 1, gz0 = Math.floor(z0 / SIZE) - 1
   let gx1 = Math.floor(x1 / SIZE) + 1, gz1 = Math.floor(z1 / SIZE) + 1
   if (
@@ -260,9 +279,7 @@ let candidates = (x0: number, z0: number, x1: number, z1: number): Road[] => {
   let got = nearRoads.get(key)
   if (!got) {
     let [w, n, e, s] = [gx0, gz0, gx1 + 1, gz1 + 1].map((g) => g * SIZE)
-    got = endsIn(w, n, e, s).map(roadOf).filter(({ c: { box } }) =>
-      box[0] < e && box[2] > w && box[1] < s && box[3] > n
-    )
+    got = nearIn(w, n, e, s)
     if (nearRoads.size >= 128) {
       nearRoads.delete(nearRoads.keys().next().value!)
     }
@@ -298,10 +315,16 @@ export let roadsIn = (
   x1: number,
   z1: number,
   r: number,
-): Road[] =>
-  candidates(x0 - r, z0 - r, x1 + r, z1 + r).filter(({ c: { box } }) =>
-    box[0] - r < x1 && box[2] + r > x0 && box[1] - r < z1 && box[3] + r > z0
-  )
+): Road[] => {
+  let out: Road[] = []
+  x0 -= r, z0 -= r, x1 += r, z1 += r
+  for (let near of candidates(x0, z0, x1, z1)) {
+    if (!meets(near.box, x0, z0, x1, z1)) continue
+    let road = near.road ??= roadOf(near.ends)
+    if (meets(road.c.box, x0, z0, x1, z1)) out.push(road)
+  }
+  return out
+}
 
 /** Every signpost within `r` metres of (x, z). */
 export let signsNear = (x: number, z: number, r: number): Sign[] =>

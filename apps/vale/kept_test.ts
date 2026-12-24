@@ -8,10 +8,12 @@ import { remote, serve } from '@yaks/threads/graph'
 import { loadVocab } from '@yaks/vocab'
 import ground from './ground-vocab.json' with { type: 'json' }
 import { borrow, borrowMemos, fillMemos, packMemo, shelves } from './kept.ts'
-import { inMemory } from './memos.ts'
+import { inMemory, memos, useMemos } from './memos.ts'
+import { chunk } from './chunks.ts'
+import { seedDesigns } from './designs_fixture.ts'
 import { streets } from './streets.ts'
-import { flat } from './terrain.ts'
-import type { Road } from './ways.ts'
+import { flat, forget, vale, waysNear } from './terrain.ts'
+import { forgetWays, type Road } from './ways.ts'
 import { course } from '@yaks/game'
 
 let page = () => {
@@ -184,5 +186,37 @@ test('a thread borrows what the page worked out and hands back its own', async (
     port1.close()
     port2.close()
     c.close()
+  }
+})
+
+test('a chunk drawn with the roads borrowed for it lays no others', () => {
+  seedDesigns()
+  let was = memos, v = vale(2), own = inMemory(), laid: string[] = []
+  let draw = () => {
+    laid = []
+    forget(v)
+    forgetWays()
+    chunk(v, 60, 40, true)
+    return laid
+  }
+  useMemos({
+    ...own,
+    road: {
+      ...own.road,
+      put: (key, road) => {
+        laid.push(key)
+        return own.road.put(key, road)
+      },
+    },
+  })
+  try {
+    assertEquals(draw().length > 0, true)
+    let borrowed = new Set(waysNear(v, 60, 40).road)
+    own.road.drop((key) => !borrowed.has(key))
+    assertEquals(draw(), [])
+  } finally {
+    useMemos(was)
+    forget(v)
+    forgetWays()
   }
 })
