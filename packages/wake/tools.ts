@@ -12,8 +12,7 @@
 // session that asked, over the tools and the graph the host composed.
 
 import { addressed, type Bundle, type Eid, type Graph } from '@yaks/graph'
-import { argsOf } from '@yaks/graph/call'
-import { actorOf } from '@yaks/graph/provenance'
+import { argsOf, who } from '@yaks/graph/call'
 import type { NamedTool } from '@yaks/graph'
 import type { Runs } from '@yaks/graph/tools'
 import { short } from '@yaks/id'
@@ -150,7 +149,7 @@ export let runs = (host: Lending = {}, o: Options = {}): Runs => {
 
   // Whom a wake is for and what it wakes, for a call.
   let aimed = async (call: Bundle, graph: Graph, target: string) => {
-    let { by, via } = actorOf([call])
+    let { by, via } = who(call) ?? {}
     let person = o.person ?? await personOf(graph, by)
     let to = target || via && await (o.target?.(via) ?? via)
     if (!to) {
@@ -162,13 +161,13 @@ export let runs = (host: Lending = {}, o: Options = {}): Runs => {
   // The wakes a caller lists: their person's, or those set for or aimed at
   // whoever is asking.
   let mine = async (call: Bundle, graph: Graph, ...parts: string[]) => {
-    let { by, via } = actorOf([call])
-    let who = [by, via].filter((id): id is string => !!id)
-    if (!o.person && !who.length) return []
+    let { by, via } = who(call) ?? {}
+    let asking = [by, via].filter((id): id is string => !!id)
+    if (!o.person && !asking.length) return []
     return await graph.read(whole(conjoin(
       o.person
         ? line`.wake.for=${o.person}`
-        : line`(.wake.for=${who}|.wake.target=${who})`,
+        : line`(.wake.for=${asking}|.wake.target=${asking})`,
       ...parts,
       '*',
     )))

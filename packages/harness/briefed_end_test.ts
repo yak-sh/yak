@@ -33,7 +33,7 @@ let provider: typeof fetch = async (url, init) => {
   if (String(url).includes('/docs/models/')) {
     return new Response('Missing', { status: 404 })
   }
-  let asked = await new Request('https://provider.test', init).text()
+  let asked = await new Response(init?.body).text()
   return asked.includes('Refuse this brief')
     ? Response.json({ error: { message: 'no such brief' } }, { status: 400 })
     : answered('Checked.')
@@ -41,14 +41,12 @@ let provider: typeof fetch = async (url, init) => {
 
 let runs = await (async () => {
   let config = at()
-  config.plugins = [
-    ...config.plugins!.map((plugin) =>
-      plugin == '@yaks/harness'
-        ? { use: '@yaks/harness', facets: ['vocab', 'graph'] }
-        : plugin
-    ),
-    '@yaks/wake',
-  ]
+  config.plugins = config.plugins!.map((plugin) =>
+    plugin == '@yaks/harness'
+      ? { use: '@yaks/harness', facets: ['vocab', 'graph'] }
+      : plugin
+  )
+  config.plugins.push('@yaks/wake')
   let host = await compose(config, ['graph', 'effects'])
   let g = host.graph
   host.fx.handle(effects(host, {
