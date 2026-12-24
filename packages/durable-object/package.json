@@ -22,6 +22,8 @@
     "./alarm": "./alarm.ts",
     "./object": "./object.ts",
     "./door": "./door.ts",
+    "./children": "./children.ts",
+    "./graph": "./graph.ts",
     "./compose": "./compose.ts",
     "./server": "./server.ts",
     "./bookmarks": "./bookmarks.ts",

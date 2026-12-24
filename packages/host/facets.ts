@@ -24,6 +24,7 @@ import type {
   Sender,
   Texter,
 } from './senders.ts'
+import type { Children } from './children.ts'
 import type { Payments } from './payments.ts'
 import type { Keeper } from './keepers.ts'
 import type { Options } from './config.ts'
@@ -103,6 +104,9 @@ export type GraphFacet = {
   /** The payment providers this plugin lends, by name, for a host that takes
    * money itself (./payments.ts). */
   payments?: (host: Host, options: Options) => Record<string, Payments>
+  /** The child stacks this plugin's machine runs, by the machine's name, for
+   * a meta-stack to reach them (./children.ts). */
+  children?: (host: Host, options: Options) => Record<string, Children>
   /** who a request is from, or none where these options name nobody to ask */
   authenticate?: (host: Host, options: Options) => Identify | undefined
   /** the commits other hosts make to this store (@yaks/journal's feed), or

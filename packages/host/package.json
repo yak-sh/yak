@@ -11,6 +11,7 @@
     "./keepers": "./keepers.ts",
     "./vocabs": "./vocabs.ts",
     "./words": "./words.ts",
+    "./children": "./children.ts",
     "./config": "./config.ts",
     "./documents": "./documents.ts",
     "./keywords": "./keywords.ts",

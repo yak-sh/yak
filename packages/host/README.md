@@ -424,8 +424,8 @@ equal(await host.sandboxes!.request('s1'), 's1')
 
 `lending(graphs, host, kind, lent?)` (`@yaks/host/lending`) gathers what the
 plugins' graph facets lend of one kind: `senders`, `texters`, `chatters`,
-`embedders`, `keepers`, `notices`, `arrivals`, `mailDomains` or `payments`. One
-name has one lender: a second fails composition.
+`embedders`, `keepers`, `notices`, `arrivals`, `mailDomains`, `payments` or
+`children`. One name has one lender: a second fails composition.
 
 ```ts
 import { lending } from '@yaks/host/lending'
@@ -694,6 +694,33 @@ equal(held.get('team/mail-key'), 'k1')
 config names and answers what they lend, for a host that composes no graph for
 them. `lent(kind, config, borrow)` (`@yaks/host/lending`) picks the one the
 config chooses (`via`) and borrows once per environment.
+
+## Child stacks
+
+A meta-stack is a stack whose config names kinds of child in `stacks`. It
+reaches a child only through a `Children` loan (`@yaks/host/children`):
+`child(kind, name)` is a door whose `fetch(request)` the child answers, started
+where it was not running. The plugin that supplies the machine lends it from its
+graph facet's `children(host, options)`, as
+[@yaks/durable-object](../durable-object/README.md#child-stacks) does on
+Cloudflare, so nothing that asks for a child learns where it runs.
+
+```ts
+import type { Children } from '@yaks/host/children'
+import { lending } from '@yaks/host/lending'
+import { equal } from '@yaks/testing'
+
+let here: Children = {
+  child: (kind, name) => ({
+    fetch: () => Promise.resolve(new Response(`${kind} ${name}`)),
+  }),
+}
+let facet = { children: () => ({ here }) }
+let children = lending([[facet, {}, '@acme/machine']], {}, 'children')!
+let door = children.here.child('app', 'ada/recipes')
+let answer = await door.fetch(new Request('http://store/'))
+equal(await answer.text(), 'app ada/recipes')
+```
 
 ## Payment providers
 

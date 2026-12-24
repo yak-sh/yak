@@ -1084,6 +1084,28 @@ What a call says beyond that is the caller's: yaks.app's kernel names the
 headers only it may set as `scrub`, and its `send` stamps its deploy and the app
 on every request (workers/yak/door.ts).
 
+## Child stacks
+
+The graph facet lends the children named `durable-object`
+([@yaks/host](../host/README.md#child-stacks)): each child of a meta-stack is an
+object of one namespace, named by the child's name.
+
+```json
+{
+  "use": "@yaks/durable-object",
+  "with": {
+    "binding": { "binding": "STORE" },
+    "at": "enam",
+    "objects": { "home": "home/ord" }
+  }
+}
+```
+
+`at` is the location hint a new object is created with. `objects` names the
+object of a child that stands under another name: an object never moves, so a
+child that moved has a new one. `children(options)`
+(`@yaks/durable-object/children`) is the same loan without a config.
+
 ## API
 
 `@yaks/durable-object` exports everything below. A reader of the object's

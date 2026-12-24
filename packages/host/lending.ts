@@ -17,6 +17,7 @@ import type {
   Sender,
   Texter,
 } from './senders.ts'
+import type { Children } from './children.ts'
 import type { Payments } from './payments.ts'
 import type { Keeper } from './keepers.ts'
 import type { Taken } from './words.ts'
@@ -32,6 +33,7 @@ export type Lends = {
   mailDomains: MailDomains
   payments: Payments
   keepers: Keeper
+  children: Children
 }
 
 /** The loans of one kind the graph facets make, beside the host's own
@@ -57,7 +59,7 @@ export let lending = <K extends keyof Lends>(
   kind: K,
   lent?: Readonly<Record<string, Lends[K]>>,
 ): Readonly<Record<string, Lends[K]>> | undefined => {
-  let what = kind.slice(0, -1)
+  let what = kind == 'children' ? kind : kind.slice(0, -1)
   let by = new Map(Object.keys(lent ?? {}).map((name) => [name, 'the host']))
   let all: Record<string, Lends[K]> = { ...lent }
   for (let [r, options, plugin] of graphs) {
@@ -68,7 +70,9 @@ export let lending = <K extends keyof Lends>(
       if (by.has(name)) {
         throw new CallError(
           'config',
-          `the ${what} ${name} is lent by both ${by.get(name)} and ${plugin}`,
+          `the ${what} ${name} ${what == kind ? 'are' : 'is'} lent by both ${
+            by.get(name)
+          } and ${plugin}`,
         )
       }
       by.set(name, plugin)
