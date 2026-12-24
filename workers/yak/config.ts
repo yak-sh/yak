@@ -102,7 +102,7 @@ export let operatorConfig: Config = {
     '@yaks/effects',
     '@yaks/edge',
     // The releases a task shipped (@yaks/session/changes).
-    { use: '@yaks/git', facets: ['vocab'], words: ['commit'] },
+    '@yaks/git',
     // The letters its Operator writes, sent by @yaks/mail's `mail_post`
     // through the sender the store lends as `operator` (metered.ts
     // `operatorPost`).
@@ -659,5 +659,4 @@ export let domains = beside({
     effects: './facets/domains-effects.ts',
   },
   '@yaks/identity': { effects: './facets/attribution-effects.ts' },
-  '@yaks/git': { effects: './facets/git-effects.ts' },
 })

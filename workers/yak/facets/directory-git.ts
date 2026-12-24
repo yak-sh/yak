@@ -1,4 +1,6 @@
-// Mint deploy commits and import retained history when its wake fires.
+// The directory's Git work (@yaks/directory's git and sweep words): mint deploy
+// commits, pack and prune a space's history, and import retained history when
+// its wake fires. Part of ./directory-work.ts.
 import { childrenOf, lentStore } from '../machine.ts'
 import { meta } from '../speaks.ts'
 import { type Row } from '@yaks/platform/directory-row'
@@ -15,9 +17,8 @@ import { defect } from '@yaks/workerd/defects'
  * and releases keep winning its passes, before it is filed as a bug (ms). */
 let PRUNE_LATE = 60 * 60_000
 
-export let effects = (_host: unknown, options: Options): Handlers => {
-  let at = options.store
-  if (!at.meta) return {}
+/** The directory's Git handlers, by effect. */
+export let gitWork = (at: Options['store']): Handlers => {
   return {
     git_backfill: async (_event, _tx, _write, attempt) => {
       let { STORE, BLOBS, META, APEX, CLOCK } = at.env

@@ -54,7 +54,16 @@ let STORE = ['@yaks/effects', '@yaks/embedding', '@yaks/context']
 // is read and answered through the apps' tools.
 let HOST = ['@yaks/mail', '@yaks/phone']
 
-let apart = new Set([...CONNECTOR, ...ADMIN, ...STORE, ...HOST])
+// Whose tools work a checkout on the host's own disk.
+let CHECKOUT = ['@yaks/git']
+
+let apart = new Set([
+  ...CONNECTOR,
+  ...ADMIN,
+  ...STORE,
+  ...HOST,
+  ...CHECKOUT,
+])
 
 // Tools of a package a turn otherwise holds that work the host's own disk.
 let DISK = new Set(['persona_sync'])

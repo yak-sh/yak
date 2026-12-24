@@ -242,13 +242,16 @@ test("a turn's topic tools reach none of another person's topics", async () => {
 
 test('a turn holds none of the tools the store keeps for itself or a command line', () => {
   let names = own(store, { person: ada, member: true }).tools.map((t) => t.name)
+  let checkout = ['land', 'edit_list', 'cites_check', 'cites_verify']
   let kept = ['serve', 'effect_check', 'effect_retry', 'effect_drop']
     .concat('result_query', 'result_wait', 'vector_check')
+    .concat(checkout)
     .concat('mail_send', 'mail_reply', 'mail_show', 'mail_check', 'text_send')
   equal(kept.filter((name) => names.includes(name)), [])
   // They are composed, so it is the turn that leaves them out.
   let all = store.over({ graph: store.g }).list().map((t) => t.name)
   ok(all.includes('serve') && all.includes('effect_retry'))
+  equal(checkout.filter((name) => !all.includes(name)), [])
   ok(all.includes('mail_send') && all.includes('text_send'))
 })
 

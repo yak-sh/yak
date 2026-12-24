@@ -515,17 +515,18 @@ test('a deploy pass waits for no run, so a slow one holds up no other effect', a
   let held = Promise.withResolvers<void>()
   let packing = false, purged = false
   let controlled: Load = async (plugin, facet) =>
-    facet != 'effects' ? await load(plugin, facet) : plugin == '@yaks/git'
+    facet != 'effects'
+      ? await load(plugin, facet)
+      : plugin == '@yaks/directory'
       ? {
         effects: () => ({
+          purge_pages: () => void (purged = true),
           git_pack: async () => {
             packing = true
             await held.promise
           },
         }),
       }
-      : plugin == '@yaks/directory'
-      ? { effects: () => ({ purge_pages: () => void (purged = true) }) }
       : {}
   await using p = platform('deploy-effect-alarm')
   let ctx = state()
