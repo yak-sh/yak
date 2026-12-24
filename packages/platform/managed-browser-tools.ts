@@ -344,12 +344,14 @@ export let runs = (_host: unknown, { reach }: { reach: Lent }): Runs => ({
     )
     let run = await valid(host.start(lease, login.site, restore), advice)
     await host.watched(lease)
+    // The words name the run: a caller reading only them must still close it.
+    let named = `Its run is ${lease.id}: pass it to browser_act.`
     return saying(
       run.mode == 'challenge'
         ? `Waiting for sign-in or verification. ${advice.verify.text}`
         : login.row
-        ? 'Browser opened and signed in.'
-        : 'Browser opened with the extension loaded. Open its side panel with browser_act {kind:"extension"}.',
+        ? `Browser opened and signed in. ${named}`
+        : `Browser opened with the extension loaded. ${named} Open its side panel with action {kind:"extension"}.`,
       {
         run: lease.id,
         connection,

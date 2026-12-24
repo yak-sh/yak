@@ -518,7 +518,7 @@ export let queryRefusal = (
   }
   if (
     operator == 'session' || !page && operator &&
-      operatorWords?.$defs?.[operator]?.component
+      (operator == 'claim' || operatorWords?.$defs?.[operator]?.component)
   ) {
     let here = space ?? '<space>'
     let hint = `.${operator} is a component in the space's Operator store. ` +

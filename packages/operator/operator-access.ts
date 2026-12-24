@@ -128,15 +128,21 @@ export let ownerOf = async (
     : undefined
 }
 
-// The sessions a task holds, by the links it keeps to them.
+// The sessions a task is owned through: those it contains, and where it
+// contains none, those started on it (`session.task`), the only link to a
+// helper started on a task already there. Starting one never takes a task from
+// the person whose sessions it contains.
 let sessionsIn = async (store: Store, task: string) => {
   let to = (await store.g.read(line`.contains .edge.from=${task}`))
     .map((b) => String((b.edge as { to: string }).to))
-  return to.length
+  let kept = to.length
     ? await store.g.read(
       line`.entity.eid=${to}&.session&.fields=entity.eid`,
     )
     : []
+  return kept.length
+    ? kept
+    : await store.g.read(line`.session.task=${task}&.fields=entity.eid`)
 }
 
 // A repair belongs to a person for tool access and billing. Its input and

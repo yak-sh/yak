@@ -1,4 +1,4 @@
-import { equal, test } from '@yaks/testing'
+import { equal, ok, test } from '@yaks/testing'
 import { queryRefusal } from './query-refusal.ts'
 
 test('asking an app store for .connection points to connection_list and store_connection_list', async () => {
@@ -60,4 +60,15 @@ test('sort advice follows an order that names the unknown word, not any order', 
     ))?.message.includes('To sort by a property') ?? false
   equal(await advised('.app .order=-deployed'), true)
   equal(await advised('.app&.deployed&.order=-created.at'), false)
+})
+
+test('asking an app for .claim points to the Operator store, not vocab.json', async () => {
+  let advice = await queryRefusal(
+    Object.assign(new Error('unknown prop: .claim'), { name: 'Unknown' }),
+    '.task .claim',
+    'checks/notes',
+  )
+  let said = JSON.stringify(advice)
+  ok(said.includes("component in the space's Operator store"), said)
+  ok(!said.includes('vocab.json'), said)
 })

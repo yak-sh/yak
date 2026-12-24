@@ -542,8 +542,11 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
           idleAt(last) > time.now() &&
           (last.record.until ?? Infinity) > time.now()
         ) {
+          // The run is named only to the known conversation that may act on it.
           throw new BrowserActionError(
-            'Connection busy. It already has an active browser. Use status or close with your existing run reference, or wait for that run to end before starting another.',
+            lease.conversation && equal(last.record, lease)
+              ? `Connection busy. Your run ${last.record.id} still has this browser open. Call browser_act with that run to read its status or close it, or wait for it to end before starting another.`
+              : 'Connection busy. It already has an active browser. Use status or close with your existing run reference, or wait for that run to end before starting another.',
           )
         }
         if (!same && last) {

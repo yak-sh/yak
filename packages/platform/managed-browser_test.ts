@@ -204,6 +204,22 @@ test('browser access binds account, space, agent and conversation and charges on
   }])
 })
 
+test('a busy browser names its run to the conversation holding it alone', async () => {
+  let { run, lease, start } = fixture()
+  await start()
+  let again = (conversation: string) =>
+    run.start(
+      { ...lease, id: 'next', conversation },
+      pilotSite('test.example'),
+      false,
+    )
+  await throws(() => again(lease.conversation), `Your run ${lease.id} `)
+  await throws(
+    () => again('another conversation'),
+    'It already has an active browser.',
+  )
+})
+
 test('a run on a site with nothing to sign in to opens ready for the agent', async () => {
   let { run, lease } = fixture(undefined, Infinity, true)
   equal(await run.start(lease, extensionSite('test.example'), false), {

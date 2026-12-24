@@ -6,6 +6,7 @@ import type { Comp } from '@yaks/graph'
 import type { Request as ModelRequest } from '@yaks/model'
 import { deliverChild, statusOf, transcript } from '@yaks/session'
 import { helperParent } from '@yaks/operator/operator-helpers'
+import { owns } from '@yaks/operator/operator-access'
 import { CallError } from '@yaks/tools/errors'
 import { directoryOf } from './directory.ts'
 import { platform } from './directory-rows-probe.ts'
@@ -349,4 +350,35 @@ test('a failed helper reports once to its chat and immediately to the main threa
     (failureMain[0].content as Comp).body as string,
     'Schedule unavailable',
   )
+})
+
+// A task already there, naming nobody: only the helper's `session.task` says
+// whose it is.
+let plain = crypto.randomUUID()
+await service.store.g.apply([{
+  entity: { eid: plain },
+  task: {},
+  doc: { title: 'Monday check', body: 'Say whether Monday is free.' },
+}], { trusted: true })
+await call(ctx, 'helper_spawn', { space: 'home', chat: task, task: plain })
+let readPlain = (await call(ctx, 'operator_read', {
+  space: 'home',
+  task: plain,
+})).value!
+// Another person's run started on a chat's task takes nothing from its owner.
+await service.store.g.apply([{
+  entity: { eid: crypto.randomUUID() },
+  session: { id: crypto.randomUUID(), task },
+  operator_session: { person: stranger, space },
+}], { trusted: true })
+let holds = await Promise.all([
+  owns(service.store, plain, { person, space }),
+  owns(service.store, plain, { person: stranger, space }),
+  owns(service.store, task, { person, space }),
+  owns(service.store, task, { person: stranger, space }),
+])
+
+test("a task is read by whoever started its helper, while a chat task stays its owner's", () => {
+  assertEquals(readPlain.missing, undefined)
+  assertEquals(holds, [true, false, true, false])
 })
