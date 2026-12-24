@@ -18,9 +18,9 @@
  * @module
  */
 import type { Bundle, Eid, Graph } from '@yaks/graph'
-import { argsOf } from '@yaks/graph/call'
+import { argsOf, who } from '@yaks/graph/call'
 import { Refused } from '@yaks/graph/errors'
-import { actorOf, signed } from '@yaks/graph/provenance'
+import { signed } from '@yaks/graph/provenance'
 import type { Runs } from '@yaks/graph/tools'
 import { line } from '@yaks/query'
 import { said } from '@yaks/tools/result'
@@ -52,7 +52,7 @@ export type Options = {
 // Whoever picks: a pick is a person's own, so a call that names nobody makes
 // none.
 let picking = (call: Bundle, o: Options): Eid => {
-  let by = o.picker ?? actorOf([call]).by
+  let by = o.picker ?? who(call)?.by
   if (!by) throw new Refused('a pick needs whoever makes it')
   return by
 }
@@ -165,7 +165,7 @@ let person = async (graph: Graph, word: string) => {
 export let runs = (_host?: unknown, o: Options = {}): Runs => ({
   trial_plan: async (call, graph) => {
     let file = plan(argsOf(call).round)
-    let { round, removed } = await load(graph, file, actorOf([call]))
+    let { round, removed } = await load(graph, file, who(call) ?? {})
     let all = await gather(graph, round, true)
     let count = (name: string) => all.filter((b) => b[name]).length
     let line = `${file.key} is planned: ${count('writing')} attempts, ${
@@ -182,7 +182,7 @@ export let runs = (_host?: unknown, o: Options = {}): Runs => ({
   trial_match: async (call, graph) => {
     let m = match(argsOf(call))
     let made = matched(m)
-    await graph.apply(signed(made, actorOf([call])))
+    await graph.apply(signed(made, who(call)))
     let eid = await find(graph, m.key)
     let [row] = await graph.get([eid])
     let at = await o.page?.(row)
@@ -237,7 +237,7 @@ export let runs = (_host?: unknown, o: Options = {}): Runs => ({
       rubric,
       ...judging(args.judge, key),
     })
-    await graph.apply(signed(made, actorOf([call])))
+    await graph.apply(signed(made, who(call)))
     let round = await find(graph, key)
     let [row] = await graph.get([round])
     let at = await o.page?.(row) ?? `/trial/${key}`
@@ -301,7 +301,7 @@ export let runs = (_host?: unknown, o: Options = {}): Runs => ({
     // A mark is stamped when first written: one already set is taken off
     // first, so who set this cap and when are whoever set it now, and
     // setting it again runs the round again.
-    await graph.apply(signed([{ entity, capped: null }], actorOf([call])))
+    await graph.apply(signed([{ entity, capped: null }], who(call) ?? {}))
     return [
       { entity, capped: { dollars: n } },
       said(
@@ -315,7 +315,7 @@ export let runs = (_host?: unknown, o: Options = {}): Runs => ({
   trial_adopt: async (call, graph) => {
     let { round, variant } = argsOf(call)
     let a = await adopting(graph, String(round), variant as string | undefined)
-    await graph.apply(signed(a.clear, actorOf([call])))
+    await graph.apply(signed(a.clear, who(call) ?? {}))
     return [...a.rows, said(call, a.said)]
   },
   trial_revert: async (call, graph) => {
@@ -386,7 +386,7 @@ export let runs = (_host?: unknown, o: Options = {}): Runs => ({
     let entity = { eid: await find(graph, String(round)) }
     // A mark is stamped when first written, so one already set is taken off
     // first: who set the share and when are whoever set this one.
-    await graph.apply(signed([{ entity, passing: null }], actorOf([call])))
+    await graph.apply(signed([{ entity, passing: null }], who(call) ?? {}))
     return [
       { entity, passing: { share: n } },
       said(
@@ -407,7 +407,7 @@ export let runs = (_host?: unknown, o: Options = {}): Runs => ({
     await pick(graph, picking(call, o), String(round), Number(pair), {
       chose: String(chose),
       why: why ? String(why) : undefined,
-      via: actorOf([call]).via,
+      via: who(call)?.via,
     })
     return [said(call, `Recorded: ${chose} in pair ${pair}.`)]
   },

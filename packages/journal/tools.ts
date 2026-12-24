@@ -20,13 +20,12 @@
 
 import type { Bundle, Comp, Graph, GraphBranches } from '@yaks/graph'
 import type { Branch } from '@yaks/graph/storage'
-import { argsOf } from '@yaks/graph/call'
+import { argsOf, who } from '@yaks/graph/call'
 import { Refused } from '@yaks/graph/errors'
 import type { Runs } from '@yaks/graph/tools'
 import type { Batch } from './batch.ts'
 import { applied } from './undo.ts'
 import { type Choice, merge } from './merge.ts'
-import { actorOf } from '@yaks/graph/provenance'
 import { type Bound, logFor } from './graph.ts'
 
 // Which transaction it was: where it sits in the log, when it committed, whom
@@ -107,7 +106,7 @@ export let runs = (host: Bound): Runs => {
       let id = Number(args.id)
       await known(branches(graph), id)
       let picks = (args.pick ?? []) as Choice[]
-      return told(call, await merge(graph)(id, picks, actorOf([call])))
+      return told(call, await merge(graph)(id, picks, who(call) ?? {}))
     },
   }
 }
