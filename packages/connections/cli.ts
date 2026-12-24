@@ -7,6 +7,11 @@
 // same name.
 import type { CliCommand } from '@yaks/cli/host'
 
+let FILE = {
+  type: 'string',
+  description: 'the export: an age file made with @yaks/secrets, vault.age',
+}
+
 let APP = {
   type: 'string',
   description:
@@ -162,4 +167,75 @@ export let commands: CliCommand[] = [{
     context.note(`The service answered ${res.status}.`)
     return 1
   },
+}, {
+  name: 'vault_restore',
+  noun: 'vault',
+  verb: 'restore',
+  description:
+    "Put a vault's export back, every secret and the salt, under the key of the vault it goes into: this box's, or with --d1 the one yaks.app keeps in a Cloudflare D1 database. The age identity is pasted at a hidden prompt, then with --d1 the new VAULT_KEY and a Cloudflare token that may write to the database; piped in, they are one to a line in that order.\n\n  yak vault restore vault.age --d1 <account id>/<database id>",
+  inputSchema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['file'],
+    properties: {
+      file: FILE,
+      d1: {
+        type: 'string',
+        description:
+          'the D1 database to restore into, <account id>/<database id>',
+      },
+      replace: {
+        type: 'boolean',
+        description:
+          'restore even into a vault that keeps other secrets: they stay, and every sentinel handed out from it stops working',
+      },
+    },
+  },
+  positional: ['file'],
+  run: async (args, host, context) =>
+    (await import('./vault_command.ts')).restore(args, host, context),
+}, {
+  name: 'vault_open',
+  noun: 'vault',
+  verb: 'open',
+  description:
+    "Take a few keys out of a vault's export and keep them in this box's vault, for while yaks.app is down. The age identity is pasted at a hidden prompt or piped in. Lists the keys it kept, to replace once yaks.app is back.\n\n  yak vault open vault.age --only github --only cloudflare",
+  inputSchema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['file', 'only'],
+    properties: {
+      file: FILE,
+      only: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          "the keys to keep, each by its service's name or its secret's; repeat it, or separate names with commas",
+      },
+    },
+  },
+  positional: ['file'],
+  run: async (args, host, context) =>
+    (await import('./vault_command.ts')).open(args, host, context),
+}, {
+  name: 'vault_check',
+  noun: 'vault',
+  verb: 'check',
+  description:
+    "Whether a vault's export would do: open it, compare its names with the keys kept now, and try each key in it whose service has a check. Compares with this box's vault, or with --space the connections of a space on yaks.app. Prints names only. The age identity is pasted at a hidden prompt or piped in. Exits 1 when a key is missing from the export or its check fails.\n\n  yak vault check vault.age --space yak",
+  inputSchema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['file'],
+    properties: {
+      file: FILE,
+      space: {
+        type: 'string',
+        description: 'the space on yaks.app whose export this is',
+      },
+    },
+  },
+  positional: ['file'],
+  run: async (args, host, context) =>
+    (await import('./vault_command.ts')).check(args, host, context),
 }]

@@ -7,6 +7,7 @@
     "./app-resources": "./app-resources.ts",
     "./api": "./api.ts",
     "./app-account": "./app-account.ts",
+    "./d1": "./d1.ts",
     "./registrar": "./registrar.ts",
     "./analytics": "./analytics.ts",
     "./edge": "./edge.ts",
@@ -45,6 +46,7 @@
   "dependencies": {
     "@yaks/graph": "0.2.43",
     "@yaks/tools": "0.2.43",
+    "@yaks/d1": "0.2.43",
     "@yaks/domains": "0.2.43",
     "@yaks/file": "0.2.43",
     "@yaks/fp": "0.2.43",

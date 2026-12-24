@@ -11,7 +11,7 @@
 // deploy before the secret was put — the vault is shut: writing a key is
 // refused before anything commits, and a deleted connection has nothing to
 // drop.
-import { type D1Vault, d1Vault } from '@yaks/d1'
+import { type D1Vault, d1Vault, vaultKey } from '@yaks/d1'
 import type { Vault } from '@yaks/secrets'
 import type { D1Like } from '@yaks/d1'
 import { elapsed } from '@yaks/workerd/hops'
@@ -35,20 +35,6 @@ let shut: HostedVault = {
   purge: () => {},
   erase: async () => {},
   lock: (_, fn) => fn(),
-}
-
-// The key, from its base64. A key that is not one fails every use of the
-// vault, which is the configuration saying so.
-let keyOf = (text: string): Promise<CryptoKey> => {
-  let bytes = Uint8Array.from(atob(text.trim()), (c) => c.charCodeAt(0))
-  let key = crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, [
-    'encrypt',
-    'decrypt',
-  ])
-  // Awaited at every use; marked handled so a key nobody has used yet is not
-  // an unhandled rejection.
-  key.catch(() => {})
-  return key
 }
 
 // Each wait on the database a `vault_wait` (timing.ts), and each wait for a
@@ -100,7 +86,7 @@ export let vaultOf = (env: Vaulting): HostedVault => {
   if (!db || !key) return shut
   let keyed = vaults.get(db) ?? new Map<string, HostedVault>()
   vaults.set(db, keyed)
-  let held = keyed.get(key) ?? timed(d1Vault(db, keyOf(key)))
+  let held = keyed.get(key) ?? timed(d1Vault(db, vaultKey(key)))
   keyed.set(key, held)
   return held
 }

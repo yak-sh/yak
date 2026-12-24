@@ -1522,6 +1522,9 @@ importers:
       '@yaks/api':
         specifier: 0.2.43
         version: link:../api
+      '@yaks/d1':
+        specifier: 0.2.43
+        version: link:../d1
       '@yaks/domains':
         specifier: 0.2.43
         version: link:../domains
@@ -1670,6 +1673,12 @@ importers:
       '@yaks/cli':
         specifier: 0.2.43
         version: link:../cli
+      '@yaks/cloudflare':
+        specifier: 0.2.43
+        version: link:../cloudflare
+      '@yaks/d1':
+        specifier: 0.2.43
+        version: link:../d1
       '@yaks/edge':
         specifier: 0.2.43
         version: link:../edge
@@ -1749,6 +1758,9 @@ importers:
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing
+      age-encryption:
+        specifier: 0.4.0
+        version: 0.4.0
       linkedom:
         specifier: ^0.18.12
         version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)

@@ -1642,6 +1642,39 @@ equal(said.at(-1), "probe is no longer kept in this box's vault.")
 await host.close()
 ```
 
+### Exports
+
+`yak vault` works on an export of a vault, an age file holding every secret and
+the salt ([@yaks/secrets](../secrets/README.md), "Exports of a vault"). The age
+identity that opens it is pasted at a hidden prompt or piped in, and never an
+argument. An identity file from `age-keygen` can be piped in as it is. Each
+command prints names and never a value.
+
+```sh
+yak vault check vault.age --space yak
+yak vault open vault.age --only github --only cloudflare
+yak vault restore vault.age --d1 <account id>/<database id>
+```
+
+- `check` opens the export and compares its names with the keys kept now: this
+  box's, or with `--space` the connections of a space on yaks.app. It then tries
+  each key whose integration has a `check`, sending it only to a host the key
+  was given for. It exits 1 when a key is missing from the export or fails its
+  check. Sign-ins and keys of several fields are not tried.
+- `open` keeps the named keys in this box's vault while yaks.app is down, each
+  with the hosts it was given for and the calls it is limited to. It lists them
+  afterwards: replace each at its service once yaks.app is back. A name is the
+  service's, or the secret's own where a service has several keys. A sign-in is
+  refused, since `yak auth <name>` makes a new one, and so is a name this box
+  already keeps.
+- `restore` puts the whole export into this box's vault, or with `--d1` into the
+  D1 database yaks.app's vault is kept in, asking next for the new `VAULT_KEY`
+  and for a Cloudflare token that may write to that database. Piped in, the
+  three are one to a line in that order. After a lost key, restore into a new
+  database, before the Worker serves from it. A vault keeping other keys is
+  refused unless `--replace` is given, because its salt is replaced and the
+  sentinels made under it stop working.
+
 ## License
 
 Apache-2.0

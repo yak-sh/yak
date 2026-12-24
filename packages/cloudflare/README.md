@@ -118,6 +118,32 @@ let refused = await appAccount(
 equal(refused.status, 403)
 ```
 
+## D1 over HTTP
+
+`./d1`: `d1Over({account, database, token, fetch?})` is a D1 database for a
+program with no Worker binding to it, in the shape @yaks/d1 takes (`D1Like`).
+Each statement or batch is one request to D1's query endpoint. Values are sent
+as strings, as that endpoint documents them, and bytes are refused.
+
+```ts
+import { d1Over } from '@yaks/cloudflare/d1'
+import { equal } from '@yaks/testing'
+
+let sent: unknown
+let db = d1Over({
+  account: 'a',
+  database: 'b',
+  token: 't',
+  fetch: async (_url, init) => {
+    sent = JSON.parse(String(init?.body))
+    return Response.json({ success: true, result: [{ results: [{ n: 1 }] }] })
+  },
+})
+let { results } = await db.prepare('select ? as n').bind(1).all()
+equal(results, [{ n: 1 }])
+equal(sent, { sql: 'select ? as n', params: ['1'] })
+```
+
 ## Domains
 
 `./registrar`: Cloudflare Registrar on the account, as @yaks/domains asks for a

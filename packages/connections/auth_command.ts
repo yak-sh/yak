@@ -31,7 +31,8 @@ let git = async (
 type Host = Parameters<CliCommand['run']>[1]
 type Context = Parameters<CliCommand['run']>[2]
 
-let owning = async (host: Host) => {
+/** The person this graph keeps keys for. */
+export let owning = async (host: Host): Promise<string> => {
   let owner = await person(host)
   if (!owner) {
     throw new Refused('a configured person is required to keep a key')

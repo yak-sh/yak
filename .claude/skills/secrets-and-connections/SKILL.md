@@ -77,6 +77,12 @@ private vault trash so restoring the graph record can recover it.
   key (workers/yak/graph.ts). Without both bindings the vault is shut and a key
   is refused before anything commits.
 
+- **An export** of a vault is one age file holding every secret and the salt,
+  opened only by an identity its owners keep (D-529). `yak vault check`, `open
+  --only` and `restore` take one (packages/connections/README.md, "Exports").
+  They are a person's commands: the identity is pasted at a prompt, and an
+  agent never asks for it.
+
 ## Reading one
 
 `reveal(vault, name)` answers from the value the vault keeps, then the

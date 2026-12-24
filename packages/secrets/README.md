@@ -197,7 +197,9 @@ opens it, here or with the `age` command. `restored(vault, text, identity)` puts
 it all back into another vault, whatever key that vault encrypts under: each
 secret keeps its entity id, handle and terms, and the salt comes back, so
 sentinels already handed out keep working. `opened(text, identity)` reads an
-export without writing anything. Trash is not exported.
+export without writing anything. Trash is not exported. At a terminal these are
+`yak vault restore`, `open` and `check`
+([@yaks/connections](../connections/README.md), "Exports").
 
 Restore into an empty vault. When a vault's key is lost, that means a new
 database: rows the lost key encrypted can't be opened, so in the old one `all()`

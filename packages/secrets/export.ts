@@ -46,7 +46,12 @@ export let exported = async (
 /** An export read with an `identity` (`AGE-SECRET-KEY-…`) it was made for. */
 export let opened = async (text: string, identity: string): Promise<Export> => {
   let by = new Decrypter()
-  by.addIdentity(identity)
+  try {
+    by.addIdentity(identity)
+  } catch {
+    // What the decoder throws can quote the identity.
+    throw new Error('that is not an age identity (AGE-SECRET-KEY-…)')
+  }
   return JSON.parse(await by.decrypt(armor.decode(text), 'text'))
 }
 

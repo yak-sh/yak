@@ -243,6 +243,20 @@ let unbase64 = (text: string) =>
   Uint8Array.from(atob(text), (c) => c.charCodeAt(0))
 let utf8 = new TextEncoder()
 
+/** A vault's key from its base64, as a Worker secret holds it. One that is not
+ * a key fails every use of the vault, which is the configuration saying so. */
+export let vaultKey = (text: string): Promise<CryptoKey> => {
+  let bytes = unbase64(text.trim())
+  let key = crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, [
+    'encrypt',
+    'decrypt',
+  ])
+  // Awaited at every use; marked handled so a key nobody has used yet is not
+  // an unhandled rejection.
+  key.catch(() => {})
+  return key
+}
+
 /**
  * The vault in a D1 database, every value encrypted under `key` (AES-GCM),
  * which may still be on its way — a key imported from a Worker secret is. Its
