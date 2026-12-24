@@ -5,6 +5,7 @@
 //
 // Undo is app_rollback's path: the release Save made goes back to the one it
 // replaced, while it is still the live one.
+import { lentStore } from './machine.ts'
 import { releaseHost } from './release-host.ts'
 import { meta } from './speaks.ts'
 import { recordingIn } from '@yaks/platform/git-objects'
@@ -166,7 +167,9 @@ let savedPrivately = async (
     if (live.access != 'private' || live.published || !live.source) return
     let index = await atRelease(raw, live.source)
     if (!index || Object.hasOwn(index, LOCALES)) return
-    let files = live.commit ? await served(raw, live, ctx.env) : filesOf(index)
+    let files = live.commit
+      ? await served(raw, live, lentStore(ctx.env))
+      : filesOf(index)
     if (!carried(live, files)) return
     let copy = index[COPY]
     let text = copy?.text ??
@@ -199,7 +202,7 @@ let savedPrivately = async (
             accessWas: live.access,
             speaks: head.speaks,
             message,
-            git: recordingIn(ctx.env, meta),
+            git: recordingIn(lentStore(ctx.env), () => meta(ctx.env)),
           }),
       )
     } catch (error) {
@@ -297,7 +300,7 @@ export let saved = async (
   }
   let raw = r2RawObjects(ctx.env.BLOBS)
   let edits = (live: Files) => editsOf(raw, live, sent, edition)
-  let { keys, text } = await edits(await served(raw, app, ctx.env))
+  let { keys, text } = await edits(await served(raw, app, lentStore(ctx.env)))
   if (!keys.length) return { version: app.version ?? null, keys }
   let { version } = await released(releaseHost(ctx), space, app, who, store, {
     message: described(note, text, sent, keys),
@@ -322,7 +325,7 @@ export let proposedCopy = async (
   edition: Edition & { role?: unknown } = {},
 ) => {
   let raw = r2RawObjects(ctx.env.BLOBS)
-  let live = await served(raw, app, ctx.env)
+  let live = await served(raw, app, lentStore(ctx.env))
   let { keys, texts, text } = await editsOf(raw, live, sent, edition)
   if (!keys.length) return { version: app.version ?? null, keys }
   let files = Object.entries(texts).map(([path, content]) => ({
@@ -368,7 +371,7 @@ export let addLanguage = async (
     config.languages[lang] = {}
     return JSON.stringify(config, null, 2) + '\n'
   }
-  if (!await added(await served(raw, app, ctx.env))) {
+  if (!await added(await served(raw, app, lentStore(ctx.env)))) {
     return { version: app.version ?? null, lang }
   }
   let { version } = await released(releaseHost(ctx), space, app, who, store, {
@@ -420,7 +423,7 @@ export let suggested = async (
       )
     }
   }
-  await verify(await served(raw, app, ctx.env))
+  await verify(await served(raw, app, lentStore(ctx.env)))
   let owners = await ctx.dir.owners(space)
   let [owner] = owners
   if (!owner) {

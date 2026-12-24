@@ -1,3 +1,4 @@
+import { lentStore } from './machine.ts'
 import { paused } from '@yaks/directory/app-birth'
 import { releaseHost } from './release-host.ts'
 import { draftHost } from './draft-files.ts'
@@ -72,9 +73,9 @@ let stageApp = async (
   incoming: ReadonlyMap<string, Uint8Array<ArrayBuffer>>,
 ) => {
   let { app: standing, who } = await reacquire(ctx, space, app)
-  let { bytes } = objectsOf(ctx.env)
+  let { bytes } = objectsOf(lentStore(ctx.env))
   await refusing(app.slug, async () => {
-    let files = await filesOf(() => atCommit(ctx.env, update.after))
+    let files = await filesOf(() => atCommit(lentStore(ctx.env), update.after))
     await wroteGitDraft(
       draftHost(ctx.env, ctx.dir),
       space,
@@ -123,7 +124,7 @@ let releaseSpace = async (
   let reviving = time(
     'revived',
     () =>
-      revivedGit(ctx.env, held(meta(ctx.env), true), space, {
+      revivedGit(lentStore(ctx.env), held(meta(ctx.env), true), space, {
         tip: update.before,
         commits: [...objects]
           .filter(([, object]) => object.type == 'commit')
@@ -152,7 +153,7 @@ let releaseSpace = async (
     })),
   ]
   let advanced = advancing(space.eid, MAIN, update.before, update.after)
-  let storage = objectsOf(ctx.env)
+  let storage = objectsOf(lentStore(ctx.env))
   let clean: (() => Promise<unknown>)[] = []
   let finish: (() => Promise<unknown>)[] = []
   let wentLive: (() => void)[] = []
@@ -358,7 +359,7 @@ export let received = async (
     let time = timing(ctx)
     let importing = time('import', () =>
       importPush(
-        objectsOf(ctx.env),
+        objectsOf(lentStore(ctx.env)),
         push.update.after,
         push.objects,
         push.kind,

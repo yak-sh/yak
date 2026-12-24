@@ -1,3 +1,4 @@
+import { lentStore } from './machine.ts'
 import { connectorOf } from '@yaks/connector/connector-roster'
 import { permit, previewing } from './newcomer.ts'
 import type { Supporting } from '@yaks/connector/support-tools'
@@ -528,7 +529,8 @@ let appWork = (
       roles: (space, app) => appRoleRows(ctx.env, space, app),
       visits: ledgerOf(ctx.env),
       carried: (space, copy, source) => carried(ctx.env, space, copy, source),
-      imported: (app) => importReleases(ctx.env, held(meta(ctx.env)), app),
+      imported: (app) =>
+        importReleases(lentStore(ctx.env), held(meta(ctx.env)), app),
       first: async () =>
         step(
           ctx.env,
@@ -550,7 +552,8 @@ let appWork = (
           expectedVersion,
         }),
       source: async (version) => await versionSource(await lent(ctx), version),
-      serving: (app) => served(r2RawObjects(ctx.env.BLOBS), app, ctx.env),
+      serving: (app) =>
+        served(r2RawObjects(ctx.env.BLOBS), app, lentStore(ctx.env)),
     },
     trash: {
       bin: (args, over) => inBin(ctx, args, over),

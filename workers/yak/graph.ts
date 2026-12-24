@@ -479,7 +479,6 @@ import {
   HEED,
   HEED_OPERATOR,
   left,
-  placed,
   SENT,
   signedQuery,
   STATIC_QUERY,
@@ -526,6 +525,7 @@ import { recallFrom, type Shelf } from '@yaks/api/recall'
 import { FILED } from '@yaks/api/refuse'
 import { DIRECTORY, PLATFORM_SPACE, PLATFORM_STORE } from '@yaks/platform/names'
 import type { StoreKind } from '@yaks/platform/store-words'
+import { childrenOf, lentStore } from './machine.ts'
 import { KIND, settled } from '@yaks/durable-object/kind'
 import { type Mark, type Stamp, type Standing } from '@yaks/admin/mover'
 import { borrows, withBorrowedDocs } from '@yaks/reach'
@@ -3815,7 +3815,7 @@ export class Store extends Durable {
     let ns = this.#bind.STORE
     if (!ns) throw new Refused('directory unavailable')
     return directory({ fetch: (req) => directoryFetch(req, { STORE: ns }) }, {
-      git: this.#bind,
+      git: lentStore(this.#bind),
       copy: this.#bind.SERVING_COPY ? copyOf(this.#bind as Env) : undefined,
       time: clockOf(this.#time),
     })
@@ -6572,7 +6572,7 @@ export class Store extends Durable {
   #relocation = relocation({
     slots: KV,
     storage: () => this.#ctx.storage as unknown as Relocating,
-    object: (name) => placed(this.#bind.STORE!, name),
+    object: (name) => childrenOf(this.#bind.STORE!).child(this.kind, name),
     beforeHold: (store) => this.#forgetAppCopy(store),
     leave: async () => {
       await this.#sleep()

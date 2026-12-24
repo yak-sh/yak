@@ -3,6 +3,7 @@
 // vault and nowhere else, a seal's state reaches the page, an app calls out
 // with it only as its link allows, and a webhook lands in the app's store only
 // when its signature holds.
+import { PLATFORM_OBJECT } from './machine.ts'
 import {
   connectionsWords,
   pageOf,
@@ -58,7 +59,6 @@ import { operating } from './operator.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { appConnections } from './connection-tools.ts'
 import { directory, over, storeName } from './directory.ts'
-import { PLATFORM_OBJECT } from '@yaks/platform/door'
 import { db, named, platform, preparedPlatform, signedInAs } from './testing.ts'
 import { scan } from '@yaks/sql'
 import { KERNEL } from '@yaks/platform/meta'

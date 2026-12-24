@@ -9,6 +9,7 @@
 // because the whole claim is that a deploy mints a commit: the plugin list, the
 // registration, the cross-store write and the vocabulary all have to be right
 // for this file to pass.
+import { lentStore } from './machine.ts'
 import { recordingIn } from '@yaks/platform/git-objects'
 import { line } from '@yaks/query'
 import type { Comp } from '@yaks/graph'
@@ -128,7 +129,7 @@ let deploy = async (
   let current = (await dir.app(space, app.slug))!
   await record(dir, WHO, current, version, manifest, '', {
     message,
-    ...inline ? { git: recordingIn(env, meta) } : {},
+    ...inline ? { git: recordingIn(lentStore(env), () => meta(env)) } : {},
   })
   await settled()
   return manifest
@@ -164,7 +165,7 @@ test('one canonical space commit can release two app subtrees', async () => {
     let sha = await digest(text)
     await store.put(sha, text)
     let release = mint()
-    let split = await prepared(env, dir, {
+    let split = await prepared(lentStore(env), dir, {
       eid: release,
       app: id,
       version: 1,
@@ -175,7 +176,9 @@ test('one canonical space commit can release two app subtrees', async () => {
     }, null)
     return { id, release, split, sha }
   }))
-  let merged = await spaceCommit(env, dir, splits[0].split, [splits[1].split])
+  let merged = await spaceCommit(lentStore(env), dir, splits[0].split, [
+    splits[1].split,
+  ])
   await dir.write([
     ...merged.rows,
     ...splits.map(({ id, release, split }) => ({
@@ -190,13 +193,15 @@ test('one canonical space commit can release two app subtrees', async () => {
     })),
   ])
   assertEquals(await refAt(dir, space.eid), merged.sha)
-  assertEquals(await atCommit(env, merged.sha), {
+  assertEquals(await atCommit(lentStore(env), merged.sha), {
     'apps/recipes/index.html': splits[0].sha,
     'apps/pantry/index.html': splits[1].sha,
   })
   for (let { id, split, sha } of splits) {
     assertEquals(await refAt(dir, id), split.sha)
-    assertEquals(await atCommit(env, split.sha), { 'index.html': sha })
+    assertEquals(await atCommit(lentStore(env), split.sha), {
+      'index.html': sha,
+    })
   }
 })
 
@@ -211,7 +216,7 @@ test("an Operator's release is authored by the Operator, not its space's title",
   let page = utf8.encode('page')
   let sha = await digest(page)
   await pins(r2Objects(env.BLOBS)).put(sha, page)
-  let split = await prepared(env, dir, {
+  let split = await prepared(lentStore(env), dir, {
     eid: mint(),
     app: app.eid,
     version: 1,
@@ -385,7 +390,7 @@ test('a cold draft skips Git tree walks when its commits are indexed', async () 
   let edited = await digest(body)
   await pins(r2Objects(env.BLOBS)).put(edited, body)
   let tip = await draftCommit(
-    env,
+    lentStore(env),
     id,
     {
       'index.html': edited,
@@ -413,7 +418,7 @@ test('a cold draft skips Git tree walks when its commits are indexed', async () 
     let draft = await drafting(
       raw,
       {
-        git: cold,
+        git: lentStore(cold),
         written: () => Promise.resolve(rows),
       },
       { ...app, commit },
@@ -463,13 +468,13 @@ test("a cold isolate names a draft commit's parent from the index", async () => 
   let queries = asked(cold)
   let draft = await drafting(
     r2RawObjects(env.BLOBS),
-    { git: cold, written: () => Promise.resolve([]) },
+    { git: lentStore(cold), written: () => Promise.resolve([]) },
     { ...app, commit },
     null,
   )
   assertEquals(draft.files, live)
   let tip = await draftCommit(
-    cold,
+    lentStore(cold),
     mint(),
     { 'index.html': edited },
     '2026-12-01T00:00:00Z',
@@ -583,7 +588,7 @@ test('the Git wake answers before importing retained releases, once', async () =
       return result
     },
   }
-  assertEquals(await backfilled(env, firstPass, () => committed), 1)
+  assertEquals(await backfilled(lentStore(env), firstPass, () => committed), 1)
   assertEquals((await chain(env, git, app)).length, 1)
 
   let queued = () => dir.read(line`.effect.handler=git_backfill`)
@@ -618,7 +623,7 @@ test('the Git wake answers before importing retained releases, once', async () =
   assertEquals(purged, [])
   let head = await refAt(dir, space.eid)
   assert(head)
-  assertEquals(Object.keys(await atCommit(env, head)), [
+  assertEquals(Object.keys(await atCommit(lentStore(env), head)), [
     `apps/~${app.eid}/index.html`,
   ])
 
@@ -639,11 +644,11 @@ test('the git sweep keeps the manifest of a commit an app serves', async () => {
   // A commit made before the index, or whose keeping was cut off.
   await raw.delete(BODY + 'manifest-' + commit)
   let dir = held(meta(env))
-  assertEquals(await indexManifests(env, dir), 1)
+  assertEquals(await indexManifests(lentStore(env), dir), 1)
   assertEquals(
     JSON.parse(text.decode((await raw.read(BODY + 'manifest-' + commit))!)),
     live,
   )
   // Kept once: the next pass has nothing to do.
-  assertEquals(await indexManifests(env, dir), 0)
+  assertEquals(await indexManifests(lentStore(env), dir), 0)
 })

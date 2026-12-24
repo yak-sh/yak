@@ -1,3 +1,4 @@
+import { childrenOf } from '../machine.ts'
 import { clock, test } from '@yaks/testing'
 import {
   assert,
@@ -81,7 +82,7 @@ test('the front serves anonymous, authenticated and sandboxed queries through th
         },
       } as FrontEnv['SITE'],
       USES: { used: () => {} },
-      STORE: env.STORE!,
+      STORE: childrenOf(env.STORE!),
       ROUTE_MEMORY: { writeDataPoint: (point) => routes.push(point) },
       CLI: {
         fetch: () => {

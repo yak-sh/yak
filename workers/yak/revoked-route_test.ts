@@ -1,11 +1,11 @@
 // A signed-out reader's app data while neither the directory nor the app's
 // Store answers: the gateway, the directory, its serving copy and the kept
 // Store answers are the real ones, and only the pause is a fixture.
+import { PLATFORM_OBJECT } from './machine.ts'
 import { clock, equal, ok, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
-import { KEPT_WAIT, objectOf } from '@yaks/platform/door'
+import { KEPT_WAIT } from '@yaks/platform/door'
 import { KERNEL } from '@yaks/platform/meta'
-import { PLATFORM_STORE } from '@yaks/platform/names'
 import { within } from '@yaks/workerd/defects'
 import { fetch as gateway } from './apps.ts'
 import { appStore, storeName } from './directory.ts'
@@ -74,8 +74,8 @@ for (let [n, { name, patch, reread, open }] of cases.entries()) {
 
       let shelf = new Map<string, Response>(), held: Promise<unknown>[] = []
       let primary = p.env.STORE
-      let target = objectOf(storeName(space, app))
-      let stopped = [objectOf(PLATFORM_STORE), target]
+      let target = storeName(space, app)
+      let stopped = [PLATFORM_OBJECT, target]
       // An isolate fills a query's kept answer once a minute, whichever shelf
       // it goes to, so each case asks a query of its own.
       let path = `/cookbook/api/query?.doc&.limit=${n + 1}`

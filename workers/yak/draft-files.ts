@@ -1,5 +1,6 @@
 // What writing a draft's files (@yaks/platform/draft-files) is lent here: the
 // bucket, the directory, the drawing Worker, the space's room and its previews.
+import { lentStore } from './machine.ts'
 import { r2RawObjects } from '@yaks/platform/bucket'
 import type { Drafting } from '@yaks/release/draft-files'
 import { drawn } from '@yaks/platform/raster'
@@ -13,7 +14,7 @@ import { scheduleUse } from './used.ts'
 export let draftHost = (
   env: Env,
   dir: Directory = directory(bound(env.DIRECTORY, dirPart.fetch, env), {
-    git: env,
+    git: lentStore(env),
   }),
 ): Drafting => ({
   raw: r2RawObjects(env.BLOBS),

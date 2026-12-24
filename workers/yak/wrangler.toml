@@ -65,7 +65,7 @@ binding = "LOADER"
 # followed the tracker's minute probe to SEA and doubled every directory read.
 # Only the fetch handler moves: Site and Files run nearest the visitor, and no
 # existing Durable Object moves. Every new object is hinted to this side of the
-# continent (door.ts `STORES_AT`), and an older one placed far away moves through
+# continent (machine.ts `STORES_AT`), and an older one placed far away moves through
 # relocate.ts.
 [placement]
 region = "aws:us-east-2"

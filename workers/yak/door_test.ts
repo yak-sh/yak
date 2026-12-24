@@ -1,16 +1,12 @@
 // The kernel's door to a store: where its object stands, what it says on
 // every request, and what it counts. Its resends are @yaks/durable-object's
 // (packages/durable-object/door_test.ts).
+import { PLATFORM_OBJECT, STORES_AT } from './machine.ts'
 import { clock, test } from '@yaks/testing'
 import { IDEMPOTENCY } from '@yaks/durable-object/door'
 import { assertEquals, assertRejects } from '@std/assert'
 import { stub } from '@std/testing/mock'
-import {
-  ACCEPTED,
-  doorOf,
-  PLATFORM_OBJECT,
-  STORES_AT,
-} from '@yaks/platform/door'
+import { ACCEPTED, doorOf } from '@yaks/platform/door'
 import { storeOf as door } from './speaks.ts'
 import {
   type Answer,

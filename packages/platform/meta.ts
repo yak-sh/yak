@@ -25,8 +25,9 @@ import type { Bundle } from '@yaks/graph'
 import type { Trash } from '@yaks/graph/trash'
 import { type Restored, trashSearch } from '@yaks/platform/trash-wire'
 import { knownOptions, Stale, STATUS } from '@yaks/graph/errors'
+import type { Children } from '@yaks/host/children'
 import { type QueryVocab, storeOf } from './door.ts'
-import { coalesced, type Door, type Namespace } from '@yaks/durable-object/door'
+import { coalesced, type Door } from '@yaks/durable-object/door'
 import { DIRECTORY, PLATFORM_STORE } from '@yaks/platform/names'
 import { changingRoutes } from '@yaks/platform/route-memory'
 import { KERNEL } from '@yaks/platform/store-waking'
@@ -224,13 +225,13 @@ export let metaOf = (
 // seed and its isolate's route invalidation both follow that binding. A write
 // through the store's door forgets routes there (door.ts `storeOf`); the
 // directory asked in-process (`META`) has no door, so its adapter does.
-let doors = new WeakMap<object, WeakMap<Namespace, Meta>>()
+let doors = new WeakMap<object, WeakMap<Children, Meta>>()
 
 /** The directory transport for reads whose batch is owned by one invocation.
  * `vocab` is what the directory speaks (the host composes it from its config):
  * a refusal an older directory gave mid-deploy is checked against it. */
 export let directoryStore = (
-  env: { STORE: Namespace; CLOCK?: Clock },
+  env: { STORE: Children; CLOCK?: Clock },
   vocab?: QueryVocab,
 ): Door => {
   let pause = jittered(env.CLOCK)
@@ -243,21 +244,21 @@ export let directoryStore = (
   )
 }
 
-let invalidating = (ns: Namespace, live: Meta): Meta => ({
+let invalidating = (children: Children, live: Meta): Meta => ({
   ...live,
   apply: (bundles, headers, opts) =>
-    changingRoutes(ns, bundles, () => live.apply(bundles, headers, opts)),
+    changingRoutes(children, bundles, () => live.apply(bundles, headers, opts)),
   ...live.restoreTrash && {
     restoreTrash: (...args) =>
-      changingRoutes(ns, null, () => live.restoreTrash!(...args)),
+      changingRoutes(children, null, () => live.restoreTrash!(...args)),
   },
   ...live.purgeTrash && {
     purgeTrash: (...args) =>
-      changingRoutes(ns, null, () => live.purgeTrash!(...args)),
+      changingRoutes(children, null, () => live.purgeTrash!(...args)),
   },
   ...live.purgeTrashEntities && {
     purgeTrashEntities: (...args) =>
-      changingRoutes(ns, null, () => live.purgeTrashEntities!(...args)),
+      changingRoutes(children, null, () => live.purgeTrashEntities!(...args)),
   },
 })
 
@@ -271,17 +272,17 @@ let invalidating = (ns: Namespace, live: Meta): Meta => ({
  * on, and a sweep that asks the directory once per space ran out of depth
  * (T-34844). In-process, the question is a method call. */
 export let meta = (
-  env: { STORE: Namespace; META?: Meta; CLOCK?: Clock },
+  env: { STORE: Children; META?: Meta; CLOCK?: Clock },
   vocab?: QueryVocab,
 ): Meta => {
   if (env.META && !env.STORE) return env.META
-  let ns = env.STORE
-  let source = env.META ?? ns
+  let children = env.STORE
+  let source = env.META ?? children
   let adapters = doors.get(source)
   if (!adapters) doors.set(source, adapters = new WeakMap())
-  let held = adapters.get(ns)
+  let held = adapters.get(children)
   if (held) return held
-  held = env.META ? invalidating(ns, env.META) : metaOf(
+  held = env.META ? invalidating(children, env.META) : metaOf(
     coalesced(
       directoryStore(env, vocab),
       (request) => {
@@ -305,7 +306,7 @@ export let meta = (
     {},
     PLATFORM_STORE,
   )
-  adapters.set(ns, held)
+  adapters.set(children, held)
   return held
 }
 

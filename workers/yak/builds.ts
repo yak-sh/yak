@@ -23,6 +23,7 @@
 // names their commit when available. The box's deploy catch-up covers builds
 // that never announce a failure and leave main behind.
 
+import { childrenOf } from './machine.ts'
 import { line } from '@yaks/query'
 import { Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
@@ -239,7 +240,7 @@ let started = (env: Env) => {
   let dir = meta(env)
   return Promise.all([
     env.STORE && wakeRecentStores(
-      env.STORE,
+      childrenOf(env.STORE),
       (q) => dir.query(q),
       (error, store) => caught(error, { request: 'deploy store wake', store }),
       env.CLOCK?.now(),

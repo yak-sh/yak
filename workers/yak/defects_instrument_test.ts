@@ -1,10 +1,10 @@
 // Construction, lifecycle and RPC wrappers keep their invocation's reports.
+import { PLATFORM_OBJECT } from './machine.ts'
 import { equal, test, throws } from '@yaks/testing'
 import type { Bundle, Comp } from '@yaks/graph'
 import { instrument } from './defects-runtime.ts'
 import { caught } from '@yaks/workerd/defects'
 import { restart, type Restartable } from '@yaks/directory/running'
-import { PLATFORM_OBJECT } from '@yaks/platform/door'
 import { storeOf } from './speaks.ts'
 import { bounded, SCAN } from '@yaks/durable-object/ceiling'
 import { Durable, type State } from '@yaks/durable-object/object'

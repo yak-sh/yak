@@ -1,3 +1,4 @@
+import { PLATFORM_OBJECT } from './machine.ts'
 import { DIRECTORY } from '@yaks/platform/names'
 import { line } from '@yaks/query'
 import { clock, equal, ok, test, until } from '@yaks/testing'
@@ -16,7 +17,6 @@ import {
   wake,
 } from './used.ts'
 import { directory, fetch as directoryFetch } from './directory.ts'
-import { PLATFORM_OBJECT } from '@yaks/platform/door'
 import { storeOf } from './speaks.ts'
 import { IDEMPOTENCY, type Namespace } from '@yaks/durable-object/door'
 import { backoff } from '@yaks/durable-object/resets'

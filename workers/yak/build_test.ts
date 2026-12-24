@@ -2,6 +2,7 @@
 // A space's Operator's object (build.ts), on the stand-in: its doors, its
 // wake and its wipe, and the old builder door that forwards a line into the
 // person's conversation.
+import { PLATFORM_OBJECT } from './machine.ts'
 import { operatorCalling } from '@yaks/operator/operator-calling'
 import { operatorHistory } from '@yaks/operator/operator-history'
 import { operatorSettle } from '@yaks/operator/operator-open'
@@ -62,7 +63,7 @@ import {
   storeSupport,
   woken,
 } from './build-door.ts'
-import { PLATFORM_OBJECT, WAKE, WARM } from '@yaks/platform/door'
+import { WAKE, WARM } from '@yaks/platform/door'
 import { RETRY } from '@yaks/durable-object/alarm'
 import { driver } from '@yaks/durable-object/sql'
 import { tables } from '@yaks/sqlite/physical'

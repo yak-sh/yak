@@ -1,3 +1,4 @@
+import { lentStore, PLATFORM_OBJECT } from './machine.ts'
 import { type Row } from '@yaks/platform/directory-row'
 import { directoryDelivery } from './directory-delivery.ts'
 import { trashDoor } from './graph-trash.ts'
@@ -33,7 +34,7 @@ import { refusal } from '@yaks/api'
 import { status } from '@yaks/graph/errors'
 import { assertEquals } from '@std/assert'
 import { stale, useUntil } from './used.ts'
-import { doorOf, GIT_STORE, PLATFORM_OBJECT, WAKE } from '@yaks/platform/door'
+import { doorOf, GIT_STORE, WAKE } from '@yaks/platform/door'
 import { DIRECTORY, PLATFORM_STORE } from '@yaks/platform/names'
 import {
   EPOCH,
@@ -267,7 +268,7 @@ export let rows = (
   meta.purgeTrashEntities = retained.purgeTrashEntities
   let local = part(meta)
   let dir = directoryRows({
-    git: env,
+    git: lentStore(env),
     query: async (q) =>
       (await g.read(q) as Row[]).map((row) => ({
         ...row,

@@ -1,4 +1,5 @@
 // Mint deploy commits and import retained history when its wake fires.
+import { childrenOf, lentStore } from '../machine.ts'
 import { meta } from '../speaks.ts'
 import { type Row } from '@yaks/platform/directory-row'
 import { type Line } from '@yaks/query'
@@ -37,7 +38,7 @@ export let effects = (_host: unknown, options: Options): Handlers => {
         read: async (line: Line) => await tx.read(line),
         write: (bundles: Bundle[]) => Promise.resolve(write(bundles)),
       }
-      await minting(releases(at.env, dir))([row], tx)
+      await minting(releases(lentStore(at.env), dir))([row], tx)
     },
     git_pack: async (event, tx) => {
       let { STORE, BLOBS, META, CLOCK, GIT_PACKS } = at.env
@@ -57,7 +58,7 @@ export let effects = (_host: unknown, options: Options): Handlers => {
         '@yaks/platform/git-objects'
       )
       await refreshSpacePack(
-        { STORE, BLOBS, META },
+        { STORE: childrenOf(STORE), BLOBS, META },
         held(meta({ STORE, META, CLOCK }), true),
         repo,
         ref.commit,
@@ -105,7 +106,7 @@ export let effects = (_host: unknown, options: Options): Handlers => {
         )
       }
       let pruned = await pruneGit(
-        { STORE, BLOBS, META, APEX },
+        { STORE: childrenOf(STORE), BLOBS, META, APEX },
         held(meta({ STORE, META, CLOCK }), true),
         home,
         lost,

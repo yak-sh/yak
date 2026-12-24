@@ -31,6 +31,10 @@ import {
 import type { Env } from './env.ts'
 import type { DeclarationStorage } from './declaration.ts'
 import { directoryStore, meta, storeOf } from './speaks.ts'
+import { lentStore } from './machine.ts'
+
+/** What Git storage needs of this Worker's env, its STORE still the binding. */
+type GitEnv = Omit<GitStorage, 'STORE'> & { STORE?: Namespace }
 
 export let fetch = (
   req: Request,
@@ -210,10 +214,10 @@ export let draftStore = (
  * if the primary stalls, and an app's files through `git` when given. */
 export let directoryAt = (
   env: Pick<Env, 'DIRECTORY' | 'STORE' | 'META' | 'SERVING_COPY' | 'CLOCK'>,
-  git?: GitStorage,
+  git?: GitEnv,
 ): Directory =>
   directory(env.DIRECTORY ?? { fetch: (req) => fetch(req, env) }, {
-    ...git ? { git } : {},
+    ...git ? { git: lentStore(git) } : {},
     copy: copyOf(env),
     time: env.CLOCK,
   })
@@ -226,9 +230,11 @@ export let directoryAt = (
 // `accounted`), whether its app is in the trash (graph.ts `tick`) — must not be
 // a moment old.
 let reached = new WeakMap<Namespace, Directory>()
-export let directoryOf = (ns: Namespace, git?: GitStorage): Directory => {
+export let directoryOf = (ns: Namespace, git?: GitEnv): Directory => {
   if (git) {
-    return directory({ fetch: (req) => fetch(req, { STORE: ns }) }, { git })
+    return directory({ fetch: (req) => fetch(req, { STORE: ns }) }, {
+      git: lentStore(git),
+    })
   }
   let held = reached.get(ns)
   if (!held) {

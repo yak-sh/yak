@@ -1,6 +1,7 @@
 // A person's MCP server on their own machine, asked the way their Operator
 // asks it: through the tunnel of a space they own, to a stub machine behind a
 // stub gateway.
+import { PLATFORM_OBJECT } from './machine.ts'
 import { receive } from '@yaks/operator/operator-receive'
 import { call as callTool } from './tools.ts'
 import { line } from '@yaks/query'
@@ -43,7 +44,6 @@ import { platform as runtime, vaulted } from './testing.ts'
 import { d1 } from '../../packages/d1/testing.ts'
 import type { D1Like } from '@yaks/d1'
 import { vaultOf } from '@yaks/platform/vault'
-import { PLATFORM_OBJECT } from '@yaks/platform/door'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { spansOf, type Tally, tallying, traced } from '@yaks/workerd/hops'

@@ -1,5 +1,6 @@
 // yak-front: what it answers itself from Site's cache, and that everything else
 // and every failure of its own reach the kernel unchanged.
+import { children } from '@yaks/durable-object/children'
 import { clock, test } from '@yaks/testing'
 import {
   assert,
@@ -81,15 +82,17 @@ let front = (
         return Promise.resolve()
       },
     },
-    STORE: {
-      idFromName: (name) => name,
-      get: (store) => ({
-        fetch: (request) => {
-          warmed.push({ store: String(store), request })
-          return wake.promise
-        },
-      }),
-    },
+    STORE: children({
+      binding: {
+        idFromName: (name) => name,
+        get: (store) => ({
+          fetch: (request) => {
+            warmed.push({ store: String(store), request })
+            return wake.promise
+          },
+        }),
+      },
+    }),
     ADS: {
       told: (c) => {
         told.push(c)

@@ -1,3 +1,4 @@
+import { children } from '@yaks/durable-object/children'
 import { graph, mint } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { clock, equal, test } from '@yaks/testing'
@@ -43,20 +44,22 @@ test('deploy wakes released Stores in order of recent use', async () => {
   let calls: unknown[] = []
   let errors: unknown[] = []
   await wakeRecentStores(
-    {
-      idFromName: (name) => name,
-      get: (name) => ({
-        fetch: (request) => {
-          calls.push([
-            name,
-            new URL(request.url).pathname,
-            request.headers.get('x-store'),
-            request.headers.has('x-yak-person'),
-          ])
-          return Promise.resolve(new Response(null, { status: 204 }))
-        },
-      }),
-    },
+    children({
+      binding: {
+        idFromName: (name) => name,
+        get: (name) => ({
+          fetch: (request) => {
+            calls.push([
+              name,
+              new URL(request.url).pathname,
+              request.headers.get('x-store'),
+              request.headers.has('x-yak-person'),
+            ])
+            return Promise.resolve(new Response(null, { status: 204 }))
+          },
+        }),
+      },
+    }),
     (q) => dir.read(q),
     (error) => errors.push(error),
     now,
@@ -71,7 +74,7 @@ test('deploy wakes released Stores in order of recent use', async () => {
 test('a wake whose Store never answers cancels that hop and tries a fresh stub', async () => {
   let time = clock(), errors: unknown[] = [], signals: AbortSignal[] = []
   let stubs = 0, deadlines: (string | null)[] = []
-  let ns = {
+  let binding = {
     idFromName: (name: string) => name,
     get: () => {
       let stub = ++stubs
@@ -88,6 +91,7 @@ test('a wake whose Store never answers cancels that hop and tries a fresh stub',
       }
     },
   }
+  let ns = children({ binding })
   let wake = () =>
     wakeStore(ns, 'held/app', (e) => errors.push(e), time.now(), time)
   let first = wake()
@@ -109,13 +113,14 @@ test('a wake whose Store never answers cancels that hop and tries a fresh stub',
 
 test('one 504 wake is sent again and persistent 504s are reported once', async () => {
   let statuses = [504, 504, 504, 204], errors: string[] = []
-  let ns = {
+  let binding = {
     idFromName: (name: string) => name,
     get: () => ({
       fetch: () =>
         Promise.resolve(new Response(null, { status: statuses.shift() })),
     }),
   }
+  let ns = children({ binding })
   let wake = () =>
     wakeStore(ns, 'held/app', (e) => errors.push((e as Error).message))
   await wake()
@@ -125,7 +130,7 @@ test('one 504 wake is sent again and persistent 504s are reported once', async (
 
 test('a whole wake asks for the full start and is not held back by a page wake', async () => {
   let asked: (string | null)[] = []
-  let ns = {
+  let binding = {
     idFromName: (name: string) => name,
     get: () => ({
       fetch: (request: Request) => {
@@ -134,6 +139,7 @@ test('a whole wake asks for the full start and is not held back by a page wake',
       },
     }),
   }
+  let ns = children({ binding })
   let at = Date.now()
   await wakeStore(ns, 'held/forms', () => {}, at)
   await wakeStore(ns, 'held/forms', () => {}, at, undefined, { whole: true })

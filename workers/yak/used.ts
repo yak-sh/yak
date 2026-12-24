@@ -6,6 +6,7 @@
 // (T-3847). The same receipt
 // records each retired query spelling an app's code still sends, so a
 // translation in the grammar goes only once nothing sends it (T-123000).
+import { childrenOf } from './machine.ts'
 import { DIRECTORY } from '@yaks/platform/names'
 import type { Plugin } from '@yaks/graph'
 import { parse, retired } from '@yaks/query'
@@ -254,7 +255,7 @@ export let wake = (
       tags,
       () =>
         wakeStore(
-          ns,
+          childrenOf(ns),
           store,
           (error) => defect(error, tags),
           env.CLOCK?.now(),

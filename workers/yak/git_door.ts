@@ -26,6 +26,7 @@
 // the digest of its own bytes and the same file deployed twice is one row
 // (@yaks/platform/git-objects). So this reads a branch from the directory and hands @yaks/git a
 // reader over the other store.
+import { childrenOf, lentStore } from './machine.ts'
 import { DRAFT, objects, RECEIVE } from '@yaks/git'
 import { door, type Found } from '@yaks/git/door'
 import { writes } from '@yaks/member'
@@ -98,7 +99,7 @@ async (
 ): Promise<Found | null> => {
   if (!env.BLOBS || !env.STORE) return null
   let reopen = () =>
-    directory(bound(env.DIRECTORY, dirPart.fetch, env), { git: env })
+    directory(bound(env.DIRECTORY, dirPart.fetch, env), { git: lentStore(env) })
   let dir = reopen()
   // A clone made before the space or the app moved keeps its remote, so an
   // old address is served where it lands (directory.ts `answering`,
@@ -126,7 +127,10 @@ async (
   let writesHere = code && !space.trashed
   let head: Promise<string | null> | undefined
   let current = () => head ??= refAt(held(meta(env)), repository)
-  let from = objects(graphOf(env.STORE), bodies(r2Objects(env.BLOBS)))
+  let from = objects(
+    graphOf(childrenOf(env.STORE)),
+    bodies(r2Objects(env.BLOBS)),
+  )
   let draft = app && who.person
     ? async () => await refAt(held(meta(env)), repository, DRAFT)
     : null
@@ -183,7 +187,7 @@ async (
       : {},
     objects: app || pushing
       ? from
-      : spacePacks(env, held(meta(env), true), space, from).objects(
+      : spacePacks(lentStore(env), held(meta(env), true), space, from).objects(
         bindReport((error) =>
           caught(error, { request: 'stored Git pack', space: at })
         ),

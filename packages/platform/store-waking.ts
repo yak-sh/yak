@@ -1,11 +1,6 @@
-import {
-  doorOf,
-  type Namespace,
-  resending,
-  type Stub,
-  stubOf,
-} from '@yaks/durable-object/door'
-import { type Child, KIND } from '@yaks/durable-object/kind'
+import type { Children } from '@yaks/host/children'
+import { doorOf, resending } from '@yaks/durable-object/door'
+import type { Child } from '@yaks/durable-object/kind'
 import { jittered } from '@yaks/durable-object/resets'
 import { FILED } from '@yaks/api/headers'
 import { type Clock, system } from '@yaks/fp'
@@ -14,23 +9,9 @@ import { type Built, line } from '@yaks/query'
 import { answerBy } from '@yaks/workerd/fetch'
 import { PLATFORM_STORE } from './names.ts'
 
-/** The object that holds the platform directory, placed near Chicago. */
-export let PLATFORM_OBJECT: string = 'yak/platform/ord'
-
-/** The object a Store handle names. */
-export let objectOf = (store: string): string =>
-  store == PLATFORM_STORE ? PLATFORM_OBJECT : store
-
 /** A store as it is asked for: a bare name is an app's. */
 export let childOf = (store: string | Child): Child =>
   typeof store == 'string' ? { kind: 'app', name: store } : store
-
-/** Place new objects in eastern North America, beside the callers that
- * create them. A placed object keeps its location (T-149707). */
-export let STORES_AT: string = 'enam'
-
-export let placed = (ns: Namespace, store: string): Stub =>
-  stubOf(ns, objectOf(store), STORES_AT)
 
 /** Server-owned properties are admitted on a platform request. */
 export let KERNEL: Record<string, string> = { 'x-yak-kernel': '1' }
@@ -54,13 +35,13 @@ export let DEADLINE = 'x-yak-deadline'
 let FIRST_WAKE = 5_000
 let NEXT_WAKE = 20_000
 let REST = 10_000
-let recent = new WeakMap<Namespace, Map<string, { until: number }>>()
+let recent = new WeakMap<Children, Map<string, { until: number }>>()
 
 /** Boot a Store named by the directory, `whole` its full start ({@link WHOLE}).
  * The caller holds this work outside the page response. The wake sends no
  * visitor credentials and carries no authority to change the Store's route. */
 export let wakeStore = async (
-  ns: Namespace,
+  children: Children,
   child: string | Child,
   report: (error: unknown) => void,
   now: number = Date.now(),
@@ -68,8 +49,8 @@ export let wakeStore = async (
   { whole = false } = {},
 ): Promise<void> => {
   let { kind, name: store } = childOf(child)
-  let held = recent.get(ns)
-  if (!held) recent.set(ns, held = new Map())
+  let held = recent.get(children)
+  if (!held) recent.set(children, held = new Map())
   let key = whole ? `${store} ${WHOLE}` : store
   if (now < (held.get(key)?.until ?? -Infinity)) return
   let started = clock.now()
@@ -81,7 +62,9 @@ export let wakeStore = async (
   let reported: { error: unknown } | undefined
   try {
     let send = resending(
-      doorOf((req) => placed(ns, store).fetch(req, { signal: req.signal })),
+      doorOf((req) =>
+        children.child(kind, store).fetch(req, { signal: req.signal })
+      ),
       {
         wait: jittered(clock),
         report: (error) => {
@@ -110,7 +93,6 @@ export let wakeStore = async (
             {
               ...KERNEL,
               'x-store': store,
-              [KIND]: kind,
               ...whole ? { [WHOLE]: '1' } : {},
               ...told,
             },
@@ -145,7 +127,7 @@ let TOGETHER = 4
  * Usage receipts are hourly, so the last hour identifies apps in use.
  * Each deployment reads one bounded page and starts at most MOST Stores. */
 export let wakeRecentStores = async (
-  ns: Namespace,
+  children: Children,
   read: (query: Built) => Bundle[] | Promise<Bundle[]>,
   report: (error: unknown, store: string) => void,
   now: number = Date.now(),
@@ -163,7 +145,7 @@ export let wakeRecentStores = async (
     await Promise.all(
       stores.slice(at, at + TOGETHER).map((store) =>
         wakeStore(
-          ns,
+          children,
           store,
           (error) => report(error, store),
           clock.now(),

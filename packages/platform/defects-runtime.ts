@@ -9,7 +9,6 @@ import {
   directoryStalled,
   LOOP_HELD,
   loopHeld,
-  PLATFORM_OBJECT,
   stalledOn,
   STORE_TIMEOUT,
 } from './door.ts'
@@ -226,10 +225,11 @@ let costly = (kind: string, id?: { name?: string }): Report =>
  * reads it, so stopping it stops the platform, which costs more than its rows.
  * It is told, never refused, from before its first statement, since a new
  * instance goes on in the window an earlier one kept, and the statements that
- * start it write. Its id names it (`PLATFORM_OBJECT`), as it names the object
- * a report is filed under. */
+ * start it write. Its id names it (`spared`, said by the host that places it), as it
+ * names the object a report is filed under. */
 export let instrument =
-  (enter: Observing): <C>(Original: C) => C => <C>(Original: C): C =>
+  (enter: Observing, spared?: string): <C>(Original: C) => C =>
+  <C>(Original: C): C =>
     tracked(
       Original,
       ([state, env], name, run, http) =>
@@ -239,7 +239,7 @@ export let instrument =
         let { id } = state as { id?: { name?: string } }
         bounded(state.storage, {
           report: costly(name, id),
-          refuse: id?.name != PLATFORM_OBJECT,
+          refuse: !spared || id?.name != spared,
         })
       },
     )

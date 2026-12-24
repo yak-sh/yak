@@ -1,3 +1,4 @@
+import { PLATFORM_OBJECT } from './machine.ts'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { keyed } from '@yaks/sqlite/beside'
 import { secretEid } from '@yaks/secrets'
@@ -115,7 +116,6 @@ import { Store } from './graph.ts'
 import { RULES } from './mover.ts'
 import { sessionMove } from './session-move.ts'
 import { inProcess } from '@yaks/durable-object/door'
-import { PLATFORM_OBJECT } from '@yaks/platform/door'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 
 /** One Durable Object's state, as the Store constructor takes it: over an

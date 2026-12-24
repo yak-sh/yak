@@ -1,3 +1,4 @@
+import { lentStore } from './machine.ts'
 import { recordingIn } from '@yaks/platform/git-objects'
 import { meta } from './speaks.ts'
 import { BROWSER_UA } from './report-testing.ts'
@@ -107,7 +108,7 @@ let fixture = async (env: Env, dir: Directory) => {
         sourceWas: app.source,
         fenceWas: app.fence,
         reload,
-        git: recordingIn(env, meta),
+        git: recordingIn(lentStore(env), () => meta(env)),
         message: `Publish the ${text} recipe fixture.`,
       },
     )

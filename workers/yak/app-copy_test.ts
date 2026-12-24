@@ -1,6 +1,6 @@
 import { clock, equal, test, tick } from '@yaks/testing'
 import { KERNEL } from '@yaks/platform/meta'
-import { ACROSS, objectOf } from '@yaks/platform/door'
+import { ACROSS } from '@yaks/platform/door'
 import {
   ServingCopy,
   ServingCopyUnavailable,
@@ -108,7 +108,7 @@ test('paused signed Store reads keep their policy, identity and committed data',
       idFromName: (at) => primary.idFromName(at),
       get: (key, opts) => ({
         fetch: (req) =>
-          paused && key == objectOf(name)
+          paused && key == name
             ? new Promise<Response>((_, fail) => {
               req.signal.addEventListener(
                 'abort',

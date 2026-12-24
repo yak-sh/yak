@@ -1,7 +1,7 @@
 // An object's move to a new address. Cloudflare keeps a Durable Object where it
 // was first reached and never moves it (T-134094), so moving a store nearer is
 // a new object holding the old one's file. Any store moves this way: the
-// directory, whose new object its constant names (door.ts `PLATFORM_OBJECT`),
+// directory, whose new object its constant names (./children.ts `objects`),
 // and an app's, whose new object the directory's `app.store` then names
 // (sweep.ts `relocating`). It takes two steps.
 //

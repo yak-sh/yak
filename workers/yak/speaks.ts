@@ -19,6 +19,7 @@ import {
   meta as directory,
 } from '@yaks/platform/meta'
 import type { Child } from '@yaks/durable-object/kind'
+import { childrenOf } from './machine.ts'
 
 let speaks: QueryVocab = async () =>
   (await import('./vocab.ts')).platformVocab()
@@ -26,12 +27,19 @@ let speaks: QueryVocab = async () =>
 /** The directory's store (@yaks/platform/meta `meta`). */
 export let meta = (
   env: { STORE: Namespace; META?: Meta; CLOCK?: Clock },
-): Meta => directory(env, speaks)
+): Meta =>
+  directory({
+    // An env that carries META alone has no store to reach.
+    STORE: env.STORE && childrenOf(env.STORE),
+    META: env.META,
+    CLOCK: env.CLOCK,
+  }, speaks)
 
 /** The directory's transport (@yaks/platform/meta `directoryStore`). */
 export let directoryStore = (
   env: { STORE: Namespace; CLOCK?: Clock },
-): Door => directoryDoor(env, speaks)
+): Door =>
+  directoryDoor({ STORE: childrenOf(env.STORE), CLOCK: env.CLOCK }, speaks)
 
 /** The door to one store (@yaks/platform/door `storeOf`), the directory's
  * told what it speaks. */
@@ -46,7 +54,7 @@ export let storeOf = (
   signed?: SignedRead,
 ): Door =>
   door(
-    ns,
+    childrenOf(ns),
     store,
     app,
     wait,

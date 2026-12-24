@@ -6,6 +6,7 @@
 // it back"); a dispatch namespace has no local implementation, so the worker's
 // last hop is proved here against the same stubbed account API dispatch_test.ts
 // uses.
+import { PLATFORM_OBJECT } from './machine.ts'
 import { clock, test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 import { gathered, type Objects } from '@yaks/blob'
@@ -15,7 +16,6 @@ import type { Tally } from '@yaks/workerd/hops'
 import * as dirPart from './directory.ts'
 import type { Directory } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
-import { PLATFORM_OBJECT } from '@yaks/platform/door'
 import { type Namespace } from '@yaks/durable-object/door'
 import { carried } from '@yaks/release/app-worker-modules'
 import { upload } from '@yaks/release/app-worker-upload'

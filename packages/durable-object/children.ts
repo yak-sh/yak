@@ -2,6 +2,7 @@
 // name, over one namespace binding.
 import type { Children } from '@yaks/host/children'
 import { type Namespace, stubOf } from './door.ts'
+import { KIND } from './kind.ts'
 
 /** Where a stack's children stand. */
 export type Placing = {
@@ -28,8 +29,18 @@ export let objectOf = (
   objects: Placing['objects'] = {},
 ): string => Object.hasOwn(objects, name) ? objects[name] : name
 
+// A request that says the kind of child it opens. One that arrived from
+// elsewhere has headers nobody may set, so it is copied.
+let opening = (request: Request, kind: string): Request => {
+  if (request.headers.get(KIND) == kind) return request
+  let told = new Request(request)
+  told.headers.set(KIND, kind)
+  return told
+}
+
 /**
- * The children in one namespace. A stub is bound to the request that took it,
+ * The children in one namespace, each told its kind on every request
+ * (./kind.ts). A stub is bound to the request that took it,
  * so each fetch takes its own and a door may be kept. The options are read at
  * each fetch.
  *
@@ -40,20 +51,23 @@ export let objectOf = (
  *   idFromName: (name: string) => name,
  *   get: (...args: unknown[]) => {
  *     got.push(args)
- *     return { fetch: () => Promise.resolve(new Response('hello')) }
+ *     return {
+ *       fetch: (r: Request) =>
+ *         Promise.resolve(new Response(r.headers.get('x-yak-kind'))),
+ *     }
  *   },
  * }
  * let kids = children({ binding, at: 'enam', objects: { home: 'home/ord' } })
  * let home = kids.child('directory', 'home')
  * equal(got, [])
- * equal(await (await home.fetch(new Request('http://store/'))).text(), 'hello')
+ * equal(await (await home.fetch(new Request('http://store/'))).text(), 'directory')
  * equal(got, [['home/ord', { locationHint: 'enam' }]])
  * ```
  */
 export let children = (options: Placing): Children => ({
-  child: (_kind, name) => ({
+  child: (kind, name) => ({
     fetch: (request, init) =>
       stubOf(options.binding, objectOf(name, options.objects), options.at)
-        .fetch(request, init),
+        .fetch(opening(request, kind), init),
   }),
 })

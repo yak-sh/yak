@@ -48,6 +48,7 @@ import {
 } from '@yaks/platform/worker-version'
 import { confirmedRefusal } from '@yaks/platform/query-line'
 import { borrows } from '@yaks/reach'
+import type { Children } from '@yaks/host/children'
 import { type Refusal, refuse } from '@yaks/api'
 import type { Vocab } from '@yaks/vocab'
 import { FILED } from '@yaks/api/refuse'
@@ -58,8 +59,6 @@ import {
   childOf,
   DEADLINE,
   KERNEL,
-  objectOf,
-  placed,
   SENT,
   WAKE,
 } from '@yaks/platform/store-waking'
@@ -82,16 +81,7 @@ import {
   thrown,
 } from '@yaks/durable-object/door'
 
-export {
-  DEADLINE,
-  objectOf,
-  placed,
-  PLATFORM_OBJECT,
-  SENT,
-  STORES_AT,
-  WAKE,
-  WHOLE,
-} from '@yaks/platform/store-waking'
+export { DEADLINE, SENT, WAKE, WHOLE } from '@yaks/platform/store-waking'
 
 // A store reports the statements it ran for this fetch, including any store
 // it asked in turn, how long it waited to start when this fetch woke it, and
@@ -319,13 +309,12 @@ export let branchCosts = (
 
 // What the kernel says on every request to a store, whatever the caller set:
 // the deploy it runs, so a store still on older code answers a refusal as
-// skew this door sends again (running.ts `skewed`), the store's kind and
-// name, and the app.
-let vouched = (req: Request, { kind, name }: Child, app?: Served) => {
+// skew this door sends again (running.ts `skewed`), the store's name and the
+// app. Its kind is said by the loan that opens it (@yaks/host/children).
+let vouched = (req: Request, { name }: Child, app?: Served) => {
   stamp(req.headers)
   req.headers.set(SENT, String(Date.now()))
   req.headers.set('x-store', name)
-  req.headers.set(KIND, kind)
   if (!app) return
   req.headers.set('x-yak-app', app.eid)
   if (app.space) req.headers.set('x-yak-space', app.space)
@@ -407,7 +396,7 @@ export let fetchOf = (
         let req = stamped(make())
         let read = req.method == 'GET' || req.method == 'HEAD'
         safe = options.replayable ?? (read || options.readOnly === true)
-        let answer = await stubOf(ns, objectOf(name)).fetch(req)
+        let answer = await stubOf(ns, name).fetch(req)
         return safe ? received(await thrown(answer, options.readOnly)) : answer
       },
       options.replayable !== false,
@@ -878,7 +867,7 @@ let storeAnswer = async (
  * loses the call (@yaks/durable-object `resending`). Data calls come through
  * here, so this is the one place a deploy's move is
  * answered: no caller handles a reset, and none can miss one. The stub is
- * taken per call (`placed`), since a door memoized for the isolate (meta.ts
+ * taken per call (@yaks/host/children), since a door memoized for the isolate (meta.ts
  * `doors`) is reused on later requests and a stub is bound to the request
  * that took it ("cannot perform I/O on behalf of a different request"). A
  * kill for the store's limits or a refusal for memory is a defect, reported
@@ -890,7 +879,7 @@ let storeAnswer = async (
  * where an app's reads anybody may make keep their answers (`keptKey`): one
  * its store has not answered in {@link KEPT_WAIT} is answered from there. */
 export let storeOf = (
-  ns: Namespace,
+  children: Children,
   store: string | Child,
   app?: Served,
   wait?: (ms: number) => Promise<void>,
@@ -901,7 +890,7 @@ export let storeOf = (
 ): Door => {
   let child = childOf(store), { name } = child
   let send = (req: Request) => {
-    let stub = placed(ns, name)
+    let stub = children.child(child.kind, name)
     return req.method == 'GET' && new URL(req.url).pathname == '/query'
       ? stub.fetch(req, { signal: req.signal })
       : stub.fetch(req)
@@ -924,7 +913,7 @@ export let storeOf = (
   // heard on the next request, not up to 30 s later.
   let open = (req: Request) =>
     name == PLATFORM_STORE
-      ? routedWrite(ns, req, () => reached(req))
+      ? routedWrite(children, req, () => reached(req))
       : reached(req)
   let reached = (req: Request): Promise<Response> => {
     let answer = async (req: Request, received?: () => void) => {

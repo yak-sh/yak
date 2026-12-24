@@ -12,9 +12,9 @@ import {
   servingDirectory,
 } from '@yaks/directory/directory-copy'
 import { pageLine, routePage } from '@yaks/platform/directory-route'
-import { KIND } from '@yaks/durable-object/kind'
 import { doorOf, resending } from '@yaks/durable-object/door'
-import { KERNEL, placed } from '@yaks/directory/store-wake'
+import { KERNEL } from '@yaks/directory/store-wake'
+import { childrenOf } from '../machine.ts'
 import { DIRECTORY, PLATFORM_STORE } from '@yaks/platform/names'
 import {
   PAGE_ROUTE,
@@ -134,7 +134,9 @@ let routing = (env: ServingEnv, req: Request, region?: Region): ServingDir => {
   let views = new Map<string, ServingIndex>()
   let path = new URL(req.url).pathname
   let send = resending(
-    doorOf((req) => placed(env.STORE, PLATFORM_STORE).fetch(req)),
+    doorOf((req) =>
+      childrenOf(env.STORE).child(DIRECTORY.kind, DIRECTORY.name).fetch(req)
+    ),
     {
       report: failing('Site directory'),
     },
@@ -149,7 +151,6 @@ let routing = (env: ServingEnv, req: Request, region?: Region): ServingDir => {
       }
       headers['x-yak-static-query'] = '1'
       headers['x-store'] = PLATFORM_STORE
-      headers[KIND] = DIRECTORY.kind
       hop('hops')
       return elapsed('directory_wait', () =>
         send.consume(

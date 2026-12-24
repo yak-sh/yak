@@ -2,7 +2,7 @@
 // --move each app's store far from the kernel moved beside it. Cloudflare never
 // moves a Durable Object, and the kernel makes every call a store answers, so a
 // store an ocean away waits about 100 ms on each. Every new object is hinted to
-// eastern North America (workers/yak/door.ts `STORES_AT`), and Cloudflare puts
+// eastern North America (workers/yak/machine.ts `STORES_AT`), and Cloudflare puts
 // one there near the Worker that first reaches it: a birth's, from the kernel,
 // stands beside it. An older one moves to a new object (workers/yak/relocate.ts):
 // first reached from the kernel and kept only if it stands near, then copied

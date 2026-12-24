@@ -9,6 +9,7 @@
 // first imported: an isolate that wakes a Store evaluates the Store's code, one
 // that answers a page from Site evaluates Site's, and neither the other's.
 // The legacy module registry loads them (wrangler.toml, T-148980).
+import { lentStore } from '../machine.ts'
 import { meta } from '../speaks.ts'
 import { dispatchIn, incoming } from '@yaks/platform/app-outbound'
 import {
@@ -196,7 +197,7 @@ export let classes: Record<string, Deferred> = {
     let { held, refreshSpacePack } = await import('@yaks/platform/git-objects')
     return {
       refresh: (space: Parameters<typeof refreshSpacePack>[2], tip: string) =>
-        refreshSpacePack(env, held(meta(env), true), space, tip),
+        refreshSpacePack(lentStore(env), held(meta(env), true), space, tip),
     }
   }),
   Wire: {

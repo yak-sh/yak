@@ -1,3 +1,4 @@
+import { lentStore } from './machine.ts'
 import { held } from '@yaks/platform/git-objects'
 import {
   type Doomed,
@@ -717,7 +718,7 @@ export let erased = async (
   let aliases = (await dir.hosts(space))
     .filter((h) => h.serves == app.eid && !h.space)
   let gone = await eraseAppGit(
-    env,
+    lentStore(env),
     held(meta(env), true),
     space,
     app.eid,

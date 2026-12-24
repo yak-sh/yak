@@ -1,5 +1,6 @@
 // The kernel and its network boundaries, driven in process. Each fixture
 // owns a synthetic origin; requests to it dispatch directly to its handler.
+import { childrenOf, PLATFORM_OBJECT } from './machine.ts'
 import { markOf } from '@yaks/mail/sent'
 import './runtime-resolve.ts'
 import { settingsEid as spaceEid } from '@yaks/platform/space-pages'
@@ -34,7 +35,6 @@ import { domainsApi } from '../../packages/resend/testing.ts'
 import { Ajv } from 'ajv'
 import { run as jq } from '@gabrielbryk/jq-ts'
 import type { Checkpoint } from '../../packages/durable-object/testing.ts'
-import { PLATFORM_OBJECT } from '@yaks/platform/door'
 
 type Log = {
   mail: Map<string, Letter[]>
@@ -464,7 +464,7 @@ let boot = async (
       account: account(p.env, door.host),
       dir: directoryOf(p.env.STORE, p.env),
       env: p.env,
-      routes: routesOf<Route>(p.env.STORE),
+      routes: routesOf<Route>(childrenOf(p.env.STORE)),
       mailDomains: domains,
       views,
       reported,

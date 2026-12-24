@@ -1,9 +1,10 @@
 // A Store's initial private SQLite bytes, shared by object and graph hosts.
+import { PLATFORM_OBJECT } from './machine.ts'
 import { keyed } from '@yaks/sqlite/beside'
 import { writeLog } from '@yaks/sqlite/writes'
 import { durable as raw } from '../../packages/durable-object/testing.ts'
 import { imaged, type Snapshot } from '../../packages/sqlite/testing.ts'
-import { GIT_STORE, PLATFORM_OBJECT } from '@yaks/platform/door'
+import { GIT_STORE } from '@yaks/platform/door'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import type { StoreKind } from '@yaks/platform/store-words'
 import { fitOf, KV, passed, shapeOf } from './store-schema.ts'

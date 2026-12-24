@@ -42,7 +42,9 @@ import {
 import { immutable } from '@yaks/platform/answers'
 import { stored, through } from '@yaks/workerd/cache'
 import { elapsed, hop } from '@yaks/workerd/hops'
-import { placed, type Served } from '@yaks/platform/door'
+import type { Served } from '@yaks/platform/door'
+import { stubOf } from '@yaks/durable-object/door'
+import { STORES_AT } from './machine.ts'
 import { storeOf } from './speaks.ts'
 import { answered, KERNEL, metaOf } from '@yaks/platform/meta'
 import {
@@ -515,7 +517,7 @@ let permission = async (
   let answer = await retried(
     () => {
       asked.signal.throwIfAborted()
-      return placed(ns, store.name).fetch(new Request(asked))
+      return stubOf(ns, store.name, STORES_AT).fetch(new Request(asked))
     },
     true,
     (error) => unserved(error) || opaque(error),

@@ -3,6 +3,7 @@
 // two spaces that may not be deleted at all — then what the act takes with it
 // outside the graph over SQLite and Builder fixtures (T-34371). The whole act,
 // through the kernel, is erase_kernel_test.ts's.
+import { PLATFORM_OBJECT } from './machine.ts'
 import { operatorReading } from '@yaks/operator/operator-reading'
 import { asked } from '../../packages/durable-object/testing.ts'
 import { col, select, table } from '@yaks/sql'
@@ -42,7 +43,6 @@ import {
   overdue,
   ranked,
 } from './directory.ts'
-import { PLATFORM_OBJECT } from '@yaks/platform/door'
 import { MORE } from './wake.ts'
 import * as dirPart from './directory.ts'
 import type { Host } from './directory.ts'

@@ -395,7 +395,7 @@ export type Texting = {
 /** Host capabilities an app's Git history needs. */
 export type GitStorage = {
   BLOBS?: import('@yaks/blob').Bucket
-  STORE?: import('@yaks/durable-object/door').Namespace
+  STORE?: import('@yaks/host/children').Children
   META?: Meta
   APEX?: string
 }

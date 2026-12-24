@@ -1,3 +1,4 @@
+import { childrenOf } from './machine.ts'
 import { checksum, validateListing } from '@yaks/serving/site-validation'
 import { LANGUAGE, language } from '@yaks/copy'
 import { integrationDirectory } from '@yaks/platform/connection-catalog'
@@ -114,7 +115,7 @@ let atDomain = async (
   let asset = fixed(new URL(asked.url).pathname)
   let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env), {
     copy: copyOf(env),
-    memory: env.STORE,
+    memory: env.STORE && childrenOf(env.STORE),
     copyFirst: asset,
     time: env.CLOCK,
     public: true,

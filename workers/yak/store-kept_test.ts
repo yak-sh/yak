@@ -1,6 +1,6 @@
 import { clock, equal, ok, test, tick } from '@yaks/testing'
 import { stub } from '@std/testing/mock'
-import { ACROSS, GRAPH_WAIT, KEPT_WAIT, objectOf } from '@yaks/platform/door'
+import { ACROSS, GRAPH_WAIT, KEPT_WAIT } from '@yaks/platform/door'
 import { pageAt } from '@yaks/serving/kept'
 import { KERNEL } from '@yaks/platform/meta'
 import { within } from '@yaks/workerd/defects'
@@ -42,7 +42,7 @@ for (let route of ['Site', 'gateway', 'Query Worker'] as const) {
         return cache() as Promise<Cache>
       })
       : undefined
-    let primary = p.env.STORE, target = objectOf(storeName(space, app))
+    let primary = p.env.STORE, target = storeName(space, app)
     let env: Env = {
       ...p.env,
       SITE: undefined,
@@ -173,7 +173,7 @@ test('an abandoned gateway query stops waiting for a paused Store', async () => 
   let reached = Promise.withResolvers<Request>()
   let late = Promise.withResolvers<Response>(), canceled = false
   let reports: Bundle[] = []
-  let primary = p.env.STORE, target = objectOf(storeName(space, app))
+  let primary = p.env.STORE, target = storeName(space, app)
   let env: Env = {
     ...p.env,
     CLOCK: time,

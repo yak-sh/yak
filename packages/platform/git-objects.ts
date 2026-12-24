@@ -38,7 +38,7 @@ import { Stale } from '@yaks/graph/errors'
 import { type Line, line, stringify, whole } from '@yaks/query'
 import { r2Objects, r2RawObjects } from './bucket.ts'
 import { GIT, storeOf } from './door.ts'
-import { type Namespace } from '@yaks/durable-object/door'
+import type { Children } from '@yaks/host/children'
 import { spaceHost } from './host.ts'
 import { KERNEL, type Meta, metaOf } from './meta.ts'
 import { changeNote, own, pins, same } from './versions.ts'
@@ -108,11 +108,11 @@ export type Recording = { env: Stored; refs: Held }
  * the host's own directory. */
 export let recordingIn = (
   { STORE, BLOBS, ...rest }: Bound,
-  meta: (env: Stored) => Meta,
+  meta: () => Meta,
 ): Recording | undefined => {
   if (!STORE || !BLOBS) return undefined
   let env = { ...rest, STORE, BLOBS }
-  return { env, refs: held(meta(env)) }
+  return { env, refs: held(meta()) }
 }
 
 /** The directory as one of those, over its door. */
@@ -133,8 +133,8 @@ let writes = (dir: Held): Writes => ({
 })
 
 /** The git object store, as one of those, over its own door. */
-export let graphOf = (ns: Namespace): Writes =>
-  writes(held(metaOf(storeOf(ns, GIT))))
+export let graphOf = (children: Children): Writes =>
+  writes(held(metaOf(storeOf(children, GIT))))
 
 /** Bytes by their sha, looked for first where an object of `type` is kept. */
 export type Bodies = {
@@ -351,7 +351,7 @@ type Manifest = { files: Record<string, string>; root?: CommitTree }
 // Immutable things by their content address, the last few dozen of each
 // object store: what a process just made is what its next release starts from.
 let recent = <T>() => {
-  let by = new WeakMap<Namespace, Map<string, T>>()
+  let by = new WeakMap<Children, Map<string, T>>()
   return {
     get: (env: Bound, sha: string) => env.STORE && by.get(env.STORE)?.get(sha),
     set: (env: Bound, sha: string, value: T) => {

@@ -1,6 +1,7 @@
 // What a release (@yaks/platform/app-release) is lent here, as its caller.
 // tools.ts is first: it and the modules below load one another, and its roster
 // is made as it loads.
+import { lentStore } from './machine.ts'
 import { call } from './tools.ts'
 import { TOOLKIT } from '../../plugins/yaks-app/content.ts'
 import type { Releasing } from '@yaks/release/app-release'
@@ -38,8 +39,8 @@ export let releaseHost = (ctx: Ctx): Releasing => {
       : undefined,
     raw,
     files: r2Objects(env.BLOBS),
-    git: env,
-    recording: recordingIn(env, meta),
+    git: lentStore(env),
+    recording: recordingIn(lentStore(env), () => meta(env)),
     words,
     declarations: {
       of: (space, app) => declarationOf(env, space, app),

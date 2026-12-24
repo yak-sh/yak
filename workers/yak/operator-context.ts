@@ -1,4 +1,5 @@
 // The tool context shared by Operator turns and calls resumed by Outlast.
+import { lentStore } from './machine.ts'
 import type { Held } from './build-door.ts'
 import { type Directory, directory, fetch } from './directory.ts'
 import type { Reach, Role, Space } from '@yaks/platform/directory-types'
@@ -14,7 +15,7 @@ import { foresee } from './unseen.ts'
 // The directory an Operator reads through: the Worker's binding onto it.
 export let operatorDirectory = (env: Env) => () =>
   directory(bound(env.DIRECTORY, fetch, env), {
-    git: env,
+    git: lentStore(env),
     copy: copyOf(env),
     time: env.CLOCK,
   })

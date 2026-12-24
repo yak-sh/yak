@@ -1,6 +1,7 @@
 // The page graph's door (reach-door.ts): a signed-in tab reads and writes
 // across every store its person reaches, as its own session, and a tab drawn
 // for someone else writes nothing.
+import { PLATFORM_OBJECT } from './machine.ts'
 import { posted } from './operator-event-probe.ts'
 import { clock, equal, ok, test, until } from '@yaks/testing'
 import type { Frame } from '@yaks/api'
@@ -112,7 +113,6 @@ import { ADA, ADA_OWNS, as, platform, seeded } from './serving-probe.ts'
 import { manage } from './manage.ts'
 import { within } from '@yaks/workerd/defects'
 import { pageGraph, WHO } from './reach-door.ts'
-import { PLATFORM_OBJECT } from '@yaks/platform/door'
 import { SEAT, seated, seatOf } from './build-door.ts'
 import { blockers } from '@yaks/platform/blockers'
 import {

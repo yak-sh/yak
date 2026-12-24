@@ -1,3 +1,4 @@
+import { childrenOf, lentStore } from './machine.ts'
 import { meta } from './speaks.ts'
 import { noStore } from '@yaks/workerd/cache'
 import type { Given, Handed } from '@yaks/connector/app-command'
@@ -1000,7 +1001,7 @@ export let cornerAt = async (
   let person = await sessionPerson(req, env)
   if (!person) return none
   let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env), {
-    git: env,
+    git: lentStore(env),
     copy: copyOf(env),
     time: env.CLOCK,
   })
@@ -1521,7 +1522,7 @@ export let named = (
   }
   return titling(
     directory(bound(env.DIRECTORY, dirPart.fetch, env), {
-      git: env,
+      git: lentStore(env),
       copy: copyOf(env),
       time: env.CLOCK,
     }),
@@ -3311,10 +3312,10 @@ let routeApp = (
     ? regionalOf(env.SERVING_COPY, region)
     : undefined
   let dir = view ?? directory(direct, {
-    git: env,
+    git: lentStore(env),
     copy: serving,
     time: env.CLOCK,
-    memory: env.STORE,
+    memory: env.STORE && childrenOf(env.STORE),
     public: edge,
     // A versioned icon is read as a release asset is: a roster draws one per
     // app, and each read the space from the platform store, which queued
@@ -3351,12 +3352,12 @@ let routeApp = (
   // nobody at all stands on the copy's kept row through a directory pause.
   let strangers = (anonymous: boolean) =>
     directory(direct, {
-      git: env,
+      git: lentStore(env),
       copy: serving,
       time: env.CLOCK,
       copyFirst: true,
       public: anonymous,
-      memory: env.STORE,
+      memory: env.STORE && childrenOf(env.STORE),
     })
   let step = rung({
     host: hostOf(req, env),
@@ -4121,7 +4122,7 @@ let served = async (
     return appMcp(
       req,
       env,
-      directory(direct, { git: env }),
+      directory(direct, { git: lentStore(env) }),
       space,
       app,
       path,
@@ -4227,7 +4228,7 @@ let served = async (
         {
           req,
           env,
-          dir: directory(direct, { git: env }),
+          dir: directory(direct, { git: lentStore(env) }),
           space: space!,
           app: app!,
           at: bare,

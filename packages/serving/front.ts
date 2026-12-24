@@ -104,7 +104,7 @@ import { ANSWERS, pageKind } from '@yaks/platform/interaction'
 import { releaseFile, releaseScript } from '@yaks/web/release-assets'
 import { wakeStore } from '@yaks/platform/store-waking'
 import { visitorLocation } from '@yaks/platform/visitor-location'
-import type { Namespace } from '@yaks/durable-object/door'
+import type { Children } from '@yaks/host/children'
 import {
   browserRequestId,
   rayOf,
@@ -125,7 +125,7 @@ export type FrontEnv = Host & {
   SITE: Pick<Fetcher, 'fetch'>
   PUBLIC_SITE?: Pick<Fetcher, 'fetch'>
   PUBLIC_SITE_HOST?: string
-  STORE: Namespace
+  STORE: Children
   USES: {
     used(eid: string): Promise<void> | void
   }

@@ -50,8 +50,8 @@ export let regionalOf = (
   return copy as RegionalDoor
 }
 /** The copy's name. An object stands where it was first reached and never
- * moves (relocate.ts), so the copy beside the directory near Chicago (door.ts
- * `PLATFORM_OBJECT`) is a new name, first reached by the directory itself
+ * moves (relocate.ts), so the copy beside the directory near Chicago
+ * (./children.ts `objects`) is a new name, first reached by the directory itself
  * (`handover`). */
 export let COPY = 'public/ord'
 /** The copy the directory fenced before it held a mark of which (`handover`). */

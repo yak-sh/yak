@@ -1,3 +1,4 @@
+import { childrenOf } from './machine.ts'
 import { clock, test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { resolvers } from '@yaks/fp'
@@ -97,7 +98,7 @@ let reads = await (async () => {
     KERNEL: { fetch: (req: Request) => (forwarded++, apps.fetch(req, env)) },
     QUERY: { fetch: (req: Request) => (forwarded++, apps.query(req, env)) },
     USES: { used: () => {} },
-    STORE: env.STORE!,
+    STORE: childrenOf(env.STORE!),
   } as FrontEnv
   return {
     edge,
@@ -261,7 +262,7 @@ let fixture = async (access = 'public', published = false, purged = false) => {
     SITE: edge,
     KERNEL: { fetch: (req: Request) => (forwarded++, apps.fetch(req, env)) },
     USES: { used: () => {} },
-    STORE: env.STORE!,
+    STORE: childrenOf(env.STORE!),
   } as FrontEnv
   return {
     env,

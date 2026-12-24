@@ -1,6 +1,6 @@
 // A page and an agent invoke the same declared app command with their caller's
 // authority. The page door exercises the stored declaration and HTTP result.
-import { PLATFORM_OBJECT } from '@yaks/platform/door'
+import { PLATFORM_OBJECT } from './machine.ts'
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { parseTools } from '@yaks/tools/declared'

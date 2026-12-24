@@ -1,5 +1,6 @@
 // What the kernel's door says about a request ends in Workers Logs: the trace
 // of an Operator step, and a stalled request's pending waits.
+import { children } from '@yaks/durable-object/children'
 import { DIRECTORY } from '@yaks/platform/names'
 import { equal, test } from '@yaks/testing'
 import { spansOf, type Tally, tallying, traced } from '@yaks/workerd/hops'
@@ -34,7 +35,7 @@ test('a read no store answers is answered 504, not held', async () => {
   }
   let app = { eid: 'printbound', access: 'public' } as unknown as Served
   let door = storeOf(
-    ns,
+    children({ binding: ns }),
     'checks/printbound.c0b772',
     app,
     undefined,
@@ -61,7 +62,7 @@ test('a directory read no answer comes back for is answered 504', async () => {
     },
   }
   let directory = storeOf(
-    ns,
+    children({ binding: ns }),
     DIRECTORY,
     undefined,
     undefined,
@@ -88,7 +89,7 @@ test('a socket upgrade is sent on without a read deadline', async () => {
   let clock = { now: () => 0, after: () => () => {} }
   let app = { eid: 'printbound', access: 'public' } as unknown as Served
   let door = storeOf(
-    ns,
+    children({ binding: ns }),
     'checks/printbound.c0b772',
     app,
     undefined,
@@ -123,7 +124,7 @@ test('a read of an app pinned to a base release no store answers is answered 504
     base: '1',
   } as unknown as Served
   let door = storeOf(
-    ns,
+    children({ binding: ns }),
     'checks/printbound.c0b772',
     app,
     undefined,

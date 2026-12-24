@@ -152,7 +152,7 @@ package each area goes to; the move for your area is the one to do or to follow.
   T-163669; a new store behavior is a plugin's facet), a graph composed from
   the packages: `appVocab(manifest)`, @yaks/durable-object's storage over
   @yaks/sqlite, `graph()`, `api()` and sockets. It owns no behavior of its own.
-  Every object is hinted to eastern North America (door.ts `STORES_AT`), and
+  Every object is hinted to eastern North America (machine.ts `STORES_AT`), and
   Cloudflare puts it near the Worker that first reaches it there, so one the
   kernel reaches first stands beside it (ORD, IAD), since the kernel makes every
   call a store answers. Elsewhere in the region costs each call more (EWR about
@@ -164,7 +164,7 @@ package each area goes to; the move for your area is the one to do or to follow.
   it for every far app, and answers each store's line.
 - **The directory**: the store named `yak/platform` on the platform's own
   vocabulary (`directory.ts`, `meta.ts`, moving to @yaks/platform, T-163668): spaces, apps, members, deploys. Its
-  file stands in the object `PLATFORM_OBJECT` (`door.ts`), near Chicago; an
+  file stands in the object `PLATFORM_OBJECT` (`machine.ts`), near Chicago; an
   object can't move, so moving it is a new name there and a copy. Every door
   asks it who may do what before a request reaches an app's store. What its
   writes owe (a release's commit, a trash notice) is an effect its pool works

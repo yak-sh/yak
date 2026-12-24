@@ -1,3 +1,4 @@
+import { lentStore } from './machine.ts'
 import { ledgerOf } from './visit.ts'
 // The platform's own jobs, which only the directory runs: each sweep its wake
 // row's kind names, and a held number's month. A platform facet's rule asks
@@ -43,11 +44,13 @@ export let gitSweep = async (
   let { importDrafts } = await import('@yaks/release/written')
   let { r2RawObjects } = await import('@yaks/platform/bucket')
   let dir = held(meta(env))
-  let made = await backfilled(env, dir, spent)
+  let made = await backfilled(lentStore(env), dir, spent)
   if (made) console.log(`yak-git: ${made} deploys committed`)
-  if (!spent()) await importDrafts(r2RawObjects(env.BLOBS), env, dir, spent)
   if (!spent()) {
-    let kept = await indexManifests(env, dir, spent)
+    await importDrafts(r2RawObjects(env.BLOBS), lentStore(env), dir, spent)
+  }
+  if (!spent()) {
+    let kept = await indexManifests(lentStore(env), dir, spent)
     if (kept) console.log(`yak-git: ${kept} commit manifests kept`)
   }
   return spent()
