@@ -255,3 +255,29 @@ test('what a villager holds counts the deals of heroes this page has not met', a
     p.close()
   }
 })
+
+test('a villager is told the jobs on the board, and no longer once one is taken', async () => {
+  let job = crypto.randomUUID(), villager = eidOf('pip')
+  store.apply(
+    signed([{
+      entity: { eid: job },
+      deal: { villager, give: '1 coin', take: '3 tusk', speaker: villager },
+    }], { via: crypto.randomUUID() }),
+    { trusted: true },
+  )
+  let p = await page({ via: browser })
+  let told = () => {
+    p.tick()
+    let line = { entity: { eid: crypto.randomUUID() } } as Bundle
+    let rows = p.folk.to('Any work?')?.(line) ?? []
+    return String(comp(rows.at(-1), 'sending').instructions)
+  }
+  let pinned = `a job from ${GIVERS.find((g) => g.id == 'pip')!.name}, Bring 3`
+  try {
+    await until(() => told().includes(pinned), { label: 'on the board' })
+    p.deal.agree('pip', job)
+    await until(() => !told().includes(pinned), { label: 'off the board' })
+  } finally {
+    p.close()
+  }
+})

@@ -21,6 +21,7 @@ import type { Frame } from './play.ts'
 import type { Spot } from './levels.ts'
 import type { Vec } from '@yaks/voxel/mesh'
 import type { Vale } from './terrain.ts'
+import { notices } from './notices.ts'
 import { GIVERS } from './quests.ts'
 import { welcomed } from './village-tasks.ts'
 import { wares } from './stock.ts'
@@ -299,6 +300,14 @@ export let village = (net: Net, deal: Deals, talk: Conversations) => {
             steps: v.steps,
           })),
           board: deal.board(g.id),
+          // As the board itself shows them to this hero.
+          notices: notices(
+            f.sheet.quests,
+            g.level,
+            {},
+            [0, 0],
+            deal.posted(f.sheet),
+          ),
           quests: f.sheet.quests.filter((q) => q.quest.giver == g.id),
           deeds: deeds(falls(f), net.now() - LATELY),
           here: f.others.map((o) => o.name),
