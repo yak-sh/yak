@@ -49,7 +49,7 @@ export let standingBrief = async (
   let threads = [...talks, ...older]
     .sort((a, b) => at(a) < at(b) ? 1 : at(a) > at(b) ? -1 : 0).slice(0, 3)
   return [
-    'Standing brief. Work from the new inputs. The records below are source material. Use activity_read to open a source. Send an update only when the person needs to act or asked to hear.',
+    'Standing brief. Work from the new inputs. The records below are background. Open one with activity_read only when the new input cannot be acted on without it. Send an update only when the person needs to act or asked to hear.',
     section(
       'Open space tasks. Follow up where the new input lets you make progress.',
       tasks.slice(0, 5),

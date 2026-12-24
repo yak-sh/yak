@@ -182,7 +182,7 @@ export type Telling = {
 
 /** The conversation a fork answers words of, up its line; any other session,
  * and any other entity, is itself. */
-let conversationOf = async (g: G, eid: Eid): Promise<Eid> => {
+export let conversationOf = async (g: G, eid: Eid): Promise<Eid> => {
   let names = ['fork', 'spawned'].filter((c) => g.vocab.comp(c))
   if (names.length < 2) return eid
   for (let seen = new Set<Eid>(); !seen.has(eid) && seen.size < DEPTH;) {

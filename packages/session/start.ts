@@ -31,7 +31,8 @@ import { derivedEid } from '@yaks/graph/identity'
 import type { Handlers } from '@yaks/effects'
 import { human } from '@yaks/id'
 import { called } from '@yaks/id/graph'
-import { eids as mentioned } from '@yaks/markdown/structural'
+import { drawn, eids as mentioned } from '@yaks/markdown/structural'
+import { safe } from '@yaks/text'
 import { effectsIn } from '@yaks/vocab'
 import { absent, and, eq, fields, present } from '@yaks/query'
 import { assign } from './assign.ts'
@@ -136,15 +137,18 @@ let lineOf = async (
   }
   // The words say the id a person knows, which the store keeps as its eid.
   let ids = await called(g, mentioned(words(item)))
+  let id = (eid: string) => ids.get(eid)
   let [{ line }] = await beside([{
     item,
-    line: said(
+    // A knock is told to the one session it is at, so its words say it all:
+    // its own id and that session's only send the reader to look them up.
+    line: item.knock && !item.comment ? safe(drawn(words(item), id)) : said(
       g.vocab,
       item,
       (eid) => names.get(eid) ?? eid,
       undefined,
       by,
-      (eid) => ids.get(eid),
+      id,
     ),
   }])
   return line

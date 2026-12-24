@@ -86,6 +86,7 @@ export * from './run.ts'
 export * from './wake.ts'
 export { tailOf, underway } from './task-session.ts'
 export {
+  conversationOf,
   knocks,
   operatorOf,
   reported,

@@ -14,6 +14,7 @@ import { withheld } from '@yaks/model'
 import type { Reads } from '@yaks/persona'
 import { type Built, line } from '@yaks/query'
 import {
+  conversationOf,
   heard,
   inputOf,
   type Intake,
@@ -29,6 +30,8 @@ import {
   unreplied,
 } from '@yaks/session'
 import type { Fragment } from '@yaks/speech'
+import { called } from '@yaks/id/graph'
+import { statusOf } from '@yaks/task'
 import { taskText } from '@yaks/task/text'
 import { refuse } from '@yaks/tools/arguments'
 import { background as retain, caught } from '@yaks/workerd/defects'
@@ -216,11 +219,16 @@ export type Listens = {
   telling: Omit<Telling, 'answered'>
 }
 
-// What the Operator is told of a task that moved, before what moved.
-let NEWS =
-  'News of a task you filed, follow or spoke of. It asks nothing by itself: ' +
-  'go on with work that waited for it, and tell your person with ' +
-  'notification_send only what they would want to know. Otherwise pass: '
+// What the Operator is told before news of a task: its id, its title where the
+// news leaves it out, why this conversation hears it and where it stands, so
+// the news can be acted on as it is read.
+let newsOf = (id: string, why: string, status: string, title = '') =>
+  `News of ${id}${title && ` (“${title}”)`}, a task ${why}. ` +
+  `It is now ${status}. ` +
+  'The news is whole as it reads here. Go on with work of yours that waited ' +
+  `for it, ${title && 'answer on the task what it asks of you, '}and tell ` +
+  'your person with notification_send only what they would want to know. ' +
+  'When there is nothing to do, answer (listening): '
 
 /** What the host lends for words to be taken in. */
 export type Lent = {
@@ -1034,6 +1042,30 @@ export let listeningOf = ({
           steered(await reach(store.g, String(via), { call: true }), undefined),
     }
   }
+  // The framing of what `item` tells `session` of a task.
+  let framed = async (session: string, item: Bundle, person: string) => {
+    let on = comp(item, 'comment')?.target ?? comp(item, 'knock')?.about
+    let [task] = on ? await g.get([String(on)]) : []
+    let made = String(comp(task, 'created')?.via ?? '')
+    let why = made && await conversationOf(g, made) == session
+      ? 'this conversation filed'
+      : comp(task, 'filed')?.assignee == person
+      ? 'assigned to your person'
+      : 'this conversation follows or spoke of'
+    let id = task && (await called(g, [task.entity.eid])).get(task.entity.eid)
+    return newsOf(
+      id ?? 'work',
+      why,
+      task && statusOf(g.vocab, task) || 'open',
+      item.comment ? String(comp(task, 'doc')?.title ?? '') : '',
+    )
+  }
+  // Whether `session` holds the task `comment` is on.
+  let holds = async (session: string, comment: Bundle) => {
+    let on = comp(comment, 'comment')?.target
+    let [task] = on ? await g.get([String(on)], ['claim']) : []
+    return comp(task, 'claim')?.session == session
+  }
   // A session started on a comment works for whoever wrote it, with their
   // permissions. One already there works for its own person, so another
   // member's comment is hearsay to it, as a note from their thread is.
@@ -1068,9 +1100,14 @@ export let listeningOf = ({
       if (!own && await machineOf(g, session)) return
       // What moved on a task is the platform's word, whoever moved it.
       let news = !comment.comment
+      // An agent's comment is work for whoever holds the task, and news to
+      // anyone else: it comes as news does, so its turn reads the standing
+      // brief and not the whole conversation (./operator-source.ts `UNASKED`).
+      let told = news ||
+        own && from.agent && !await holds(session, comment)
       let channel = !own
         ? THREAD
-        : news
+        : told
         ? 'tasks'
         : from.agent
         ? 'session'
@@ -1079,8 +1116,8 @@ export let listeningOf = ({
         entry: {
           channel: channelOf(
             channel,
-            news
-              ? NEWS
+            told
+              ? await framed(session, comment, o.person)
               : !own
               ? 'Another member of the space commented: '
               : from.agent

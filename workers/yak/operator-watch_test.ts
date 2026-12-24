@@ -137,8 +137,43 @@ test('news names its task by id and an outside agent by its name', async () => {
     line`.entry.session=${chat.eid}&.intake&.order=entry.seq&*`,
   )).map((b) => String((b.content as Comp).body))
     .filter((body) => body.includes('Sweep the hall'))
-    .map((body) => body.replace(/^knock K-\d+ at S-\d+: T-\d+ /, ''))
+    .map((body) => body.replace(/^T-\d+ /, ''))
   equal(said, ['completed by ChatGPT: Sweep the hall'])
+})
+
+test('news says why its conversation hears it and where the task stands', async () => {
+  let asking = await conversation()
+  let task = await filed('Oil the hinges', asking.eid)
+  await write([{ entity: { eid: task }, completed: {} }], { by: ada })
+  await write([{ entity: { eid: task }, completed: null }], { by: ada })
+  await write([{ entity: { eid: task }, filed: { assignee: ada } }], {
+    by: cal,
+  })
+  let helper = await conversation()
+  await write([{
+    entity: { eid: crypto.randomUUID() },
+    comment: { target: task },
+    doc: { body: 'The hinges need graphite.' },
+  }], { by: space, via: helper.eid })
+  let framings = async (session: string) =>
+    (await store.g.read(
+      line`.entry.session=${session}&.intake&.order=entry.seq&*`,
+    )).filter((b) => String((b.content as Comp).body).includes('hinges'))
+      .map((b) =>
+        String((b.channel as Comp).framing).split('. ').slice(0, 2).join('. ')
+          .replace(/T-\d+/, 'T-1')
+      )
+  equal(await framings(asking.eid), [
+    'News of T-1, a task this conversation filed. It is now done',
+    'News of T-1, a task this conversation filed. It is now open',
+    'News of T-1 (“Oil the hinges”), a task this conversation filed. It is now open',
+  ])
+  // An agent's comment is news as a mark is, so its turn reads as little.
+  equal((await news(asking.eid, 'hinges')).map(([name]) => name), [
+    'tasks',
+    'tasks',
+    'tasks',
+  ])
 })
 
 test('a conversation is not told what it did to a task its fork filed', async () => {

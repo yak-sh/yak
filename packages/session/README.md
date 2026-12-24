@@ -2223,7 +2223,9 @@ A host says what differs there (`Telling`, given to `handling`): who stands for
 a person, who hears for a session that is over, which tasks its own effects tell
 of, and whether a session bus runs. Where none does, as on yaks.app,
 `session_knock` says each knock to its session as that session's next input,
-taken in as the host's `starts.admits` has it.
+taken in as the host's `starts.admits` has it. It says the knock's words alone,
+without the `knock K-10 at S-4:` a bus puts before them. A bus says an answer to
+carry out so:
 
 ```text
 knock K-10 at S-4: T-7 answered "Bus" by Ada: Which route? This answer is yours to carry out: …
