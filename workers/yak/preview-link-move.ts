@@ -11,7 +11,6 @@ import type { Line } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
 import type { VocabDoc } from '@yaks/vocab'
-import { PLATFORM_STORE } from '@yaks/platform/names'
 import type { Rule } from './mover.ts'
 
 /** The retired property, as the directory last declared it. */
@@ -65,7 +64,7 @@ export let previewUntilMove = (
 
 export let previewUntilRule: Rule = {
   mark: 'yak/store/preview-until/1',
-  stores: [PLATFORM_STORE],
+  stores: 'directory',
   live: 'all',
   find: line`.preview_link.until&*`,
   source: previewUntilSource,

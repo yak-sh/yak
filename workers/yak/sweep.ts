@@ -48,7 +48,7 @@ import { appStore, directory, stamping, storeName } from './directory.ts'
 import { mode } from '@yaks/member'
 import { GIT_STORE } from '@yaks/platform/door'
 import { storeOf } from './speaks.ts'
-import { PLATFORM_STORE } from '@yaks/platform/names'
+import { DIRECTORY, PLATFORM_STORE } from '@yaks/platform/names'
 import { rehearsal, type Swept } from '@yaks/admin/mover'
 import { bound, type Env } from './env.ts'
 import { KERNEL } from '@yaks/platform/meta'
@@ -111,8 +111,8 @@ export let stores = async (env: Env): Promise<Swept[]> => {
   let all = [
     ...apps,
     ...visited,
-    { store: GIT_STORE, at: 'git' },
-    { store: PLATFORM_STORE, at: 'directory' },
+    { store: GIT_STORE, at: 'git', kind: 'git' as const },
+    { store: PLATFORM_STORE, at: 'directory', kind: 'directory' as const },
   ]
   // A directory app can name the same physical handle as a platform store.
   // Keep its final listing so each handle is asked once, the directory last.
@@ -128,8 +128,10 @@ export let storeNamed = async (
   env: Env,
   name: string,
 ): Promise<Swept | null> => {
-  if (name == PLATFORM_STORE) return { store: name, at: 'directory' }
-  if (name == GIT_STORE) return { store: name, at: 'git' }
+  if (name == PLATFORM_STORE) {
+    return { store: name, at: 'directory', kind: 'directory' }
+  }
+  if (name == GIT_STORE) return { store: name, at: 'git', kind: 'git' }
   let dir = dirOf(env)
   let found = name ? await dir.stored(name) : null
   let named = (at: { space: { slug: string }; app: { slug: string } }) =>
@@ -230,7 +232,7 @@ let relocating = async (
     return json(404, 'no_store', `no app's store is ${store}`)
   }
   let leave = (query: [string, string][]) =>
-    storeOf(env.STORE, store)(
+    storeOf(env.STORE, app ? store : DIRECTORY)(
       `${LEAVE}?${new URLSearchParams(query)}`,
       { method: 'POST' },
       KERNEL,
@@ -393,7 +395,7 @@ let buried = async (req: Request, env: Env, who: Who): Promise<Response> => {
   try {
     let page = await graves({
       buried: async (w) =>
-        (await inspect(storeOf(env.STORE, PLATFORM_STORE), {
+        (await inspect(storeOf(env.STORE, DIRECTORY), {
           deletions: { ...w, eids: true },
         })).deletions!,
       query: (q) => dir.query(q as never),
@@ -549,12 +551,13 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
     return json(405, 'method_not_allowed', 'list the stores, or post to one')
   }
   let name = url.searchParams.get('store') ?? ''
-  if (!(await storeNamed(env, name))) {
+  let named = await storeNamed(env, name)
+  if (!named) {
     return json(404, 'no_store', `no store is named ${name || '(nothing)'}`)
   }
   let rehearse = url.searchParams.get('rehearse') == '1'
   await audit(stamping(env), who, { operation: 'move', store: name, rehearse })
-  let store = storeOf(env.STORE, name)
+  let store = storeOf(env.STORE, { kind: named.kind ?? 'app', name })
   return rehearse
     ? await rehearsal(
       (path) => store(path, { method: 'POST' }, KERNEL),

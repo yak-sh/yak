@@ -13,7 +13,6 @@ import { line } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
 import { agentEid, agentRow, UNNAMED } from '@yaks/platform/instrument'
-import { PLATFORM_STORE } from '@yaks/platform/names'
 import type { Rule } from './mover.ts'
 
 // The stamps that say who put a release out: its row's `created`, a pointer
@@ -53,7 +52,7 @@ export let releaserMove = (
 
 export let releaserRule: Rule = {
   mark: 'yak/store/releaser/1',
-  stores: [PLATFORM_STORE],
+  stores: 'directory',
   live: 'all',
   find:
     line`(.deploy&.created.by.person)|(.switched.by.person)|(.app&.last_deploy.by.person)&.fields=entity.eid,created.by,created.via,switched.by,switched.via,last_deploy.by,last_deploy.via`,

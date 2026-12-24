@@ -1,9 +1,9 @@
 // What the kernel's door says about a request ends in Workers Logs: the trace
 // of an Operator step, and a stalled request's pending waits.
+import { DIRECTORY } from '@yaks/platform/names'
 import { equal, test } from '@yaks/testing'
 import { spansOf, type Tally, tallying, traced } from '@yaks/workerd/hops'
 import { doorOf, type Served, storeOf } from './door.ts'
-import { PLATFORM_STORE } from '@yaks/platform/names'
 import { DEADLINE } from '../directory/store-wake.ts'
 import type { Namespace } from '@yaks/durable-object/door'
 
@@ -62,7 +62,7 @@ test('a directory read no answer comes back for is answered 504', async () => {
   }
   let directory = storeOf(
     ns,
-    PLATFORM_STORE,
+    DIRECTORY,
     undefined,
     undefined,
     undefined,

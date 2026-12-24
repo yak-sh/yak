@@ -9,7 +9,6 @@
 // which replaces the estimate. Only the directory holds model reservations.
 import { line } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
-import { PLATFORM_STORE } from '@yaks/platform/names'
 import type { Rule } from './mover.ts'
 import { CALL } from './meter.ts'
 
@@ -33,7 +32,7 @@ export let holdExpiryMove = (row: Bundle): Bundle[] => {
 
 export let holdExpiryRule: Rule = {
   mark: 'yak/store/hold-expiry/2',
-  stores: [PLATFORM_STORE],
+  stores: 'directory',
   core: ['model_reservation'],
   live: 'all',
   find:

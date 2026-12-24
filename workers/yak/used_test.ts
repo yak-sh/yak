@@ -1,3 +1,4 @@
+import { DIRECTORY } from '@yaks/platform/names'
 import { line } from '@yaks/query'
 import { clock, equal, ok, test, until } from '@yaks/testing'
 import { ownedBy } from './directory-fixture.ts'
@@ -19,7 +20,6 @@ import { PLATFORM_OBJECT } from '@yaks/platform/door'
 import { storeOf } from './speaks.ts'
 import { IDEMPOTENCY, type Namespace } from '@yaks/durable-object/door'
 import { backoff } from '@yaks/durable-object/resets'
-import { PLATFORM_STORE } from '@yaks/platform/names'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { platform } from './testing.ts'
@@ -345,7 +345,7 @@ let spoken = await (async () => {
   await until(async () => (await rows()).length == 2, {
     label: 'retired spellings recorded',
   })
-  let door = storeOf(p.env.STORE, PLATFORM_STORE)
+  let door = storeOf(p.env.STORE, DIRECTORY)
   let refused = await Promise.all(['.pulse', '.a! .b?'].map(async (s) => {
     let r = await door('/translated', {
       method: 'POST',
@@ -524,7 +524,7 @@ test('a write to an app stamps when its store changed, and an install does not',
   // Before the hour's end, it is the moment of the write, not the hour's end.
   equal(Date.parse(at) <= Date.now(), true)
   // A second report within the hour keeps the first.
-  let again = await storeOf(p.env.STORE, PLATFORM_STORE)('/used', {
+  let again = await storeOf(p.env.STORE, DIRECTORY)('/used', {
     method: 'POST',
     body: JSON.stringify({ eid: app.eid, word: 'changed' }),
   }, KERNEL)

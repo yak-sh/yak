@@ -9,7 +9,6 @@ import { type Line, line } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
 import type { VocabDoc } from '@yaks/vocab'
-import { PLATFORM_STORE } from '@yaks/platform/names'
 import type { Rule } from './mover.ts'
 
 /** The retired property, as @yaks/connections last declared it, added back
@@ -49,7 +48,7 @@ export let integrationFeaturedMove = (
 
 export let integrationFeaturedRule: Rule = {
   mark: 'yak/store/integration-featured/1',
-  stores: [PLATFORM_STORE],
+  stores: 'directory',
   live: 'all',
   find: line`.integration.featured&?featured&*`,
   source: integrationFeaturedSource,
@@ -96,7 +95,7 @@ export let demoFeaturedMove = (
 
 export let demoFeaturedRule: Rule = {
   mark: 'yak/store/demo-featured/1',
-  stores: [PLATFORM_STORE],
+  stores: 'directory',
   live: 'all',
   find: line`.app.slug=${SHOWN}&!featured&*`,
   move: (row, read) => {

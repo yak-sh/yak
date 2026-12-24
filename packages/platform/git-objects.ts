@@ -37,7 +37,7 @@ import { token } from '@yaks/graph/sha256'
 import { Stale } from '@yaks/graph/errors'
 import { type Line, line, stringify, whole } from '@yaks/query'
 import { r2Objects, r2RawObjects } from './bucket.ts'
-import { GIT_STORE, storeOf } from './door.ts'
+import { GIT, storeOf } from './door.ts'
 import { type Namespace } from '@yaks/durable-object/door'
 import { spaceHost } from './host.ts'
 import { KERNEL, type Meta, metaOf } from './meta.ts'
@@ -134,7 +134,7 @@ let writes = (dir: Held): Writes => ({
 
 /** The git object store, as one of those, over its own door. */
 export let graphOf = (ns: Namespace): Writes =>
-  writes(held(metaOf(storeOf(ns, GIT_STORE))))
+  writes(held(metaOf(storeOf(ns, GIT))))
 
 /** Bytes by their sha, looked for first where an object of `type` is kept. */
 export type Bodies = {

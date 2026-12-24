@@ -6,7 +6,6 @@ import { line } from '@yaks/query'
 import type { Bundle } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
 import { meteredOf, type MeteredRow, topUp } from '@yaks/billing/meter'
-import { PLATFORM_STORE } from '@yaks/platform/names'
 import { PRO_GRANT } from '@yaks/platform/plans'
 import type { Rule } from './mover.ts'
 
@@ -28,7 +27,7 @@ export let proGrantMove = (row: Bundle, now: Date = new Date()): Bundle[] => {
 
 export let proGrantRule: Rule = {
   mark: 'yak/store/pro-grant/1',
-  stores: [PLATFORM_STORE],
+  stores: 'directory',
   core: ['plan', 'comp', 'starter', 'pro_grant'],
   live: 'all',
   find: line`.space&!pro_grant.at&*`,

@@ -11,7 +11,6 @@ import {
 import type { Bundle, Comp } from '@yaks/graph'
 import { GMAIL } from '@yaks/mail/gmail'
 import { type Line, line } from '@yaks/query'
-import { PLATFORM_STORE } from '@yaks/platform/names'
 import type { Rule } from './mover.ts'
 
 // The integration's name, frozen here: it is history.
@@ -53,7 +52,7 @@ export let gmailMailboxMove = (
 
 export let gmailMailboxRule: Rule = {
   mark: 'yak/store/gmail-mailbox-connection/1',
-  stores: [PLATFORM_STORE],
+  stores: 'directory',
   live: 'all',
   find: line`.${CONNECTION}.integration=${RETIRED}&*|.entity.eid=${
     integrationEid(RETIRED)

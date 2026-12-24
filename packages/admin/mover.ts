@@ -66,5 +66,6 @@ export let rehearsal = async (
   }
 }
 
-/** One store a sweep asks: its name, and what a person calls it. */
-export type Swept = { store: string; at: string }
+/** One store a sweep asks: its name, what a person calls it, and its kind
+ * where it is not an app's. */
+export type Swept = { store: string; at: string; kind?: 'directory' | 'git' }

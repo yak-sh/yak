@@ -4,7 +4,6 @@
 // its own. Only the directory holds spaces.
 import { line } from '@yaks/query'
 import type { Bundle } from '@yaks/graph'
-import { PLATFORM_STORE } from '@yaks/platform/names'
 import type { Rule } from './mover.ts'
 
 // When the starter became $20, and what it was before.
@@ -19,7 +18,7 @@ export let starterMove = (row: Bundle): Bundle[] => [{
 
 export let starterRule: Rule = {
   mark: 'yak/store/starter-kept/1',
-  stores: [PLATFORM_STORE],
+  stores: 'directory',
   core: ['starter'],
   live: 'all',
   find: line`.space&!starter.dollars&.created.at<${BEFORE}&*`,

@@ -1,13 +1,13 @@
+import { DIRECTORY } from '@yaks/platform/names'
 import { equal, ok, test } from '@yaks/testing'
 import { STATIC_QUERY } from '@yaks/platform/door'
 import { storeOf } from './speaks.ts'
-import { PLATFORM_STORE } from '@yaks/platform/names'
 import { KERNEL } from '@yaks/platform/meta'
 import { platform, seeded } from './serving-probe.ts'
 
 let p = platform()
 let { dir, app } = await seeded(p.env)
-let door = storeOf(p.env.STORE, PLATFORM_STORE)
+let door = storeOf(p.env.STORE, DIRECTORY)
 let path = `/query?q=${encodeURIComponent(`.entity.eid=${app.eid}`)}`
 let read = () => door(path, {}, { [STATIC_QUERY]: '1' })
 let first = await read()

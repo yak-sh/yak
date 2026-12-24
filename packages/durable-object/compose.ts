@@ -152,6 +152,16 @@ export type Composing = {
   version?: string
 }
 
+// What an object composes: its kind's stack, or the config itself where that
+// has no kinds, or nobody said which the object is.
+let stackOf = (config: Config, object: Durable): Config => {
+  let kind = config.stacks && object.kind
+  if (!kind) return config
+  let stack = config.stacks![kind]
+  if (!stack) throw new Error(`no stack is of kind ${kind}`)
+  return stack
+}
+
 /**
  * The spec of an object composed from `config`, with facets from `load`: its
  * graph over the object's SQLite, schema and blobs installed as it opens; its
@@ -160,19 +170,22 @@ export type Composing = {
  * works, the wakes due (@yaks/wake `tick`) and the effects pool, each
  * answering when it is next owed. A write that moves a wake or owes a run arms
  * the alarm.
+ *
+ * A config with `stacks` makes each object of the kind its parent opens it as
+ * (`./kind.ts`), composed from that kind's own config.
  */
 export let composed = (
   config: Config,
   load: Load,
   options: Composing = {},
 ): Spec => {
-  let plan = planned(config, load, options.roles)
   let report = options.report ??
     ((error: unknown, entry: string) => console.error(entry, error))
   return {
     report,
     ...options.version ? { version: options.version } : {},
     open: async (object) => {
+      let plan = planned(stackOf(config, object), load, options.roles)
       let assembly = (await plan())(options.words)
       let { host } = bound(object, assembly, report, options)
       let g = host.graph, fx = host.fx

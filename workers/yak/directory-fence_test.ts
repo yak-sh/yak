@@ -240,7 +240,7 @@ let fixture = async (
     move: () => store.alarm(),
     source: (source: VocabDoc, rows: Bundle[]) => {
       let vocab = loadVocab([
-        ...shapeOf(PLATFORM_STORE, null).vocab.docs,
+        ...shapeOf('directory', null).vocab.docs,
         source,
       ], metaKeywords)
       return graph({ vocab, storage: sqliteStorage(db(ctx), vocab) })
@@ -1254,7 +1254,7 @@ await proof(
 
 let rule: Rule = {
   mark: 'yak/store/directory-fence-proof/1',
-  stores: [PLATFORM_STORE],
+  stores: 'directory',
   find: line`.doc.title=Before&*`,
   move: (row) => [{ entity: row.entity, doc: { title: 'Moved' } }],
 }

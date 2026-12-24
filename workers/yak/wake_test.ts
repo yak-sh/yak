@@ -19,7 +19,7 @@ import type { Load } from '@yaks/host'
 import { directoryConfig } from './config.ts'
 import { load } from './load.ts'
 import { API } from '@yaks/cloudflare/analytics'
-import { GIT_STORE, PLATFORM_OBJECT } from '@yaks/platform/door'
+import { GIT, GIT_STORE, PLATFORM_OBJECT } from '@yaks/platform/door'
 import { storeOf } from './speaks.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
@@ -695,7 +695,7 @@ test('an app arms its earliest wake according to its own clock', async () => {
 
 test('the git object store keeps a clock too, with nothing owed', async () => {
   let p = platform('git wake')
-  await metaOf(storeOf(p.env.STORE, GIT_STORE)).query('.gitobj')
+  await metaOf(storeOf(p.env.STORE, GIT)).query('.gitobj')
   assertEquals(await p.object(GIT_STORE).tick(Date.now()), {
     fired: [],
     refused: [],

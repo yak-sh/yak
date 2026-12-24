@@ -5,7 +5,6 @@
 // Only the directory holds spaces.
 import { joined, line, sub } from '@yaks/query'
 import type { Bundle } from '@yaks/graph'
-import { PLATFORM_STORE } from '@yaks/platform/names'
 import type { Rule } from './mover.ts'
 
 let EMPTY: Record<string, string[]> = {
@@ -22,7 +21,7 @@ let empty = (row: Bundle, comp: string) => {
 
 export let holdEmptyRule: Rule = {
   mark: 'yak/store/hold-empty/1',
-  stores: [PLATFORM_STORE],
+  stores: 'directory',
   live: 'all',
   find: line`${
     sub(joined(

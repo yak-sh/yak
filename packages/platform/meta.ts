@@ -27,7 +27,7 @@ import { type Restored, trashSearch } from '@yaks/platform/trash-wire'
 import { knownOptions, Stale, STATUS } from '@yaks/graph/errors'
 import { type QueryVocab, storeOf } from './door.ts'
 import { coalesced, type Door, type Namespace } from '@yaks/durable-object/door'
-import { PLATFORM_STORE } from '@yaks/platform/names'
+import { DIRECTORY, PLATFORM_STORE } from '@yaks/platform/names'
 import { changingRoutes } from '@yaks/platform/route-memory'
 import { KERNEL } from '@yaks/platform/store-waking'
 import { jittered } from '@yaks/durable-object/resets'
@@ -236,7 +236,7 @@ export let directoryStore = (
   let pause = jittered(env.CLOCK)
   return storeOf(
     env.STORE,
-    PLATFORM_STORE,
+    DIRECTORY,
     undefined,
     (ms) => waiting('directory_retry_wait', () => pause(ms)),
     vocab,

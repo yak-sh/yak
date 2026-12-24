@@ -6,7 +6,6 @@ import { type Line, line } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
 import { blobPrefix } from './blob-key.ts'
-import { PLATFORM_STORE } from '@yaks/platform/names'
 import type { Rule } from './mover.ts'
 
 /**
@@ -52,7 +51,7 @@ export let blobsMove = (
 
 export let blobsRule: Rule = {
   mark: 'yak/store/app-blobs/1',
-  stores: [PLATFORM_STORE],
+  stores: 'directory',
   live: 'all',
   find: line`.app !app.blobs&*`,
   move: blobsMove,

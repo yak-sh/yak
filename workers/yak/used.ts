@@ -6,13 +6,13 @@
 // (T-3847). The same receipt
 // records each retired query spelling an app's code still sends, so a
 // translation in the grammar goes only once nothing sends it (T-123000).
+import { DIRECTORY } from '@yaks/platform/names'
 import type { Plugin } from '@yaks/graph'
 import { parse, retired } from '@yaks/query'
 import { ahead, WARM } from '@yaks/platform/door'
 import { storeOf } from './speaks.ts'
 import { type Namespace } from '@yaks/durable-object/door'
 import { jittered, overloaded } from '@yaks/durable-object/resets'
-import { PLATFORM_STORE } from '@yaks/platform/names'
 import { wakeStore } from '@yaks/directory/store-wake'
 import { answered, KERNEL } from '@yaks/platform/meta'
 import { background, defect, within } from '@yaks/workerd/defects'
@@ -179,7 +179,7 @@ let receipt = (
     let colo = shelf && await glance(shelf, r, clock)
     if (colo) return hold(colo.at, colo.until)
     try {
-      let at = await storeOf(ns, PLATFORM_STORE, undefined, jittered(clock))
+      let at = await storeOf(ns, DIRECTORY, undefined, jittered(clock))
         .consume(
           r.door,
           async (response) => {

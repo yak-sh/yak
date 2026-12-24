@@ -8,7 +8,6 @@ import { line } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
 import type { VocabDoc } from '@yaks/vocab'
-import { PLATFORM_STORE } from '@yaks/platform/names'
 import type { Rule } from './mover.ts'
 
 /** The retired property, as @yaks/connections last declared it. */
@@ -47,7 +46,7 @@ export let connectionStatusMove = (row: Bundle): Bundle[] => {
 
 export let connectionStatusRule: Rule = {
   mark: 'yak/store/connection-status/1',
-  stores: [PLATFORM_STORE],
+  stores: 'directory',
   live: 'all',
   find: line`.connection.status&*`,
   source: connectionStatusSource,

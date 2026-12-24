@@ -7,7 +7,6 @@
 import { type Line, line } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
-import { PLATFORM_STORE } from '@yaks/platform/names'
 import type { Rule } from './mover.ts'
 
 export let draftMove = (
@@ -41,7 +40,7 @@ export let draftMove = (
 
 export let draftRule: Rule = {
   mark: 'yak/store/app-draft/1',
-  stores: [PLATFORM_STORE],
+  stores: 'directory',
   core: ['app', 'app_draft', 'written'],
   live: 'all',
   find: line`.app.draft&*`,

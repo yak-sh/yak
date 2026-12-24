@@ -21,7 +21,7 @@ import { within } from '@yaks/workerd/defects'
 import { tallying } from '@yaks/workerd/hops'
 import { answered, type Meta, metaOf } from '@yaks/platform/meta'
 import { doorOf, STATIC_QUERY } from '@yaks/platform/door'
-import { PLATFORM_STORE } from '@yaks/platform/names'
+import { DIRECTORY, PLATFORM_STORE } from '@yaks/platform/names'
 import { EPOCH } from '@yaks/directory/directory-copy'
 import { Pending } from '@yaks/api/log'
 
@@ -42,7 +42,7 @@ test('a typed directory read keeps the local transport and its revision', async 
   let META = metaOf(doorOf((req) => {
     requests.push(req)
     return Promise.resolve(Response.json([], { headers: { [EPOCH]: '17' } }))
-  }, PLATFORM_STORE))
+  }, DIRECTORY))
   let env = {
     META,
     STORE: {
@@ -403,7 +403,7 @@ test('a request asks the directory a line once, until it writes there', async ()
       let url = new URL(req.url)
       sent.push(`${req.method} ${url.pathname}`)
       return Promise.resolve(Response.json([]))
-    }, PLATFORM_STORE),
+    }, DIRECTORY),
     {},
     PLATFORM_STORE,
   )

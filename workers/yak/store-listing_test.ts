@@ -21,6 +21,7 @@ import { KV, slotsOf } from './store-schema.ts'
 import { requires } from '@yaks/sqlite'
 import { state } from './testing.ts'
 import { namespace } from '../../packages/workerd/testing.ts'
+import { KIND } from '@yaks/durable-object/kind'
 
 let name = 'ada/cookbook'
 let film = new Uint8Array(PIECE + 1)
@@ -1176,4 +1177,31 @@ test('a listing read keeps its reader when a write starts the full Store beside 
     await ctx.settled()
   }
   equal(told.map(String), [])
+})
+
+// What `/move` answers a store's kind is, asked of a new instance over `ctx`.
+let kindOf = async (ctx: ReturnType<typeof state>, at: string, kind?: string) =>
+  (await (await new Store(ctx).fetch(
+    new Request('http://store/move', {
+      method: 'POST',
+      headers: {
+        'x-store': at,
+        'x-yak-kernel': '1',
+        ...kind ? { [KIND]: kind } : {},
+      },
+    }),
+  )).json()).kind
+
+test('a store keeps the kind it was opened as, whatever its name', async () => {
+  let ctx = state('ada/objects')
+  equal(await kindOf(ctx, 'ada/objects', 'git'), 'git')
+  equal(await kindOf(ctx, 'ada/objects', 'app'), 'git')
+  equal(await kindOf(ctx, 'ada/objects'), 'git')
+})
+
+test('a store made before stores kept a kind takes the one its name gave it', async () => {
+  let ctx = state('yak/git')
+  await kindOf(ctx, 'yak/git')
+  keyed(driver(ctx.storage), KV).del('kind')
+  equal(await kindOf(ctx, 'yak/git', 'app'), 'git')
 })

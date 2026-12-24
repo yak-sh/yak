@@ -141,3 +141,21 @@ test('a sweep that stops names a --where that asks exactly the stores it never a
   )
   assertEquals(select(stores, where), stores.slice(1))
 })
+
+test('a sweep says which stores keep no kind', async () => {
+  let said: string[] = []
+  let summary = await sweep({
+    stores: [{ store: 'a.1', at: 'a' }, { store: 'b.1', at: 'b' }],
+    ask: (store) =>
+      Promise.resolve({
+        store,
+        kind: store == 'a.1' ? 'app' : null,
+        rules: [],
+      }),
+    pace: 0,
+    out: (l) => said.push(l),
+    stopping: new AbortController().signal,
+  })
+  assertEquals(said.map((l) => l.endsWith('no kind')), [false, true])
+  assertEquals(summary.includes('1 stores keep no kind'), true)
+})

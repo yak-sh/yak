@@ -1,7 +1,7 @@
 // The stores' own tools (@yaks/platform/store-roster), over this Worker's
 // configured plugins and one caller's way into its stores.
+import { DIRECTORY } from '@yaks/platform/names'
 import type { Bundle, NamedTool } from '@yaks/graph'
-import { PLATFORM_STORE } from '@yaks/platform/names'
 import { type Invoking, rosterOf } from '@yaks/platform/store-roster'
 import { worker } from './config.ts'
 import { ctxOf } from './connections.ts'
@@ -33,7 +33,7 @@ let invoking = (ctx: Ctx): Invoking => ({
   space: (args, write) => inSpace(ctx, args, write),
   missing: (space, slug, apps) => noApp(ctx, space, slug, apps),
   work: (name, args, write) => operatorWork(ctx, name, args, write),
-  store: () => storeOf(ctx.env.STORE, PLATFORM_STORE),
+  store: () => storeOf(ctx.env.STORE, DIRECTORY),
   connections: () => ctxOf(ctx.env).graph.read,
   icons: {
     bucket: ctx.env.BLOBS,

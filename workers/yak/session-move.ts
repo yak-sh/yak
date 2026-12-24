@@ -9,7 +9,7 @@ import type { Rule } from './mover.ts'
 export let sessionMove = (): Rule => ({
   mark: 'yak/store/session-sending/2' as Mark,
   live: 'apps',
-  stores: 'apps',
+  stores: 'app',
   source: sessionSource,
   drop: ['input', 'instructions', 'window', 'tools'].map((p) => `using.${p}`),
   find: sessionBridge().find(),

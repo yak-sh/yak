@@ -5,6 +5,7 @@ import {
   type Stub,
   stubOf,
 } from '@yaks/durable-object/door'
+import { type Child, KIND } from '@yaks/durable-object/kind'
 import { jittered } from '@yaks/durable-object/resets'
 import { FILED } from '@yaks/api/headers'
 import { type Clock, system } from '@yaks/fp'
@@ -19,6 +20,10 @@ export let PLATFORM_OBJECT: string = 'yak/platform/ord'
 /** The object a Store handle names. */
 export let objectOf = (store: string): string =>
   store == PLATFORM_STORE ? PLATFORM_OBJECT : store
+
+/** A store as it is asked for: a bare name is an app's. */
+export let childOf = (store: string | Child): Child =>
+  typeof store == 'string' ? { kind: 'app', name: store } : store
 
 /** Place new objects in eastern North America, beside the callers that
  * create them. A placed object keeps its location (T-149707). */
@@ -56,12 +61,13 @@ let recent = new WeakMap<Namespace, Map<string, { until: number }>>()
  * visitor credentials and carries no authority to change the Store's route. */
 export let wakeStore = async (
   ns: Namespace,
-  store: string,
+  child: string | Child,
   report: (error: unknown) => void,
   now: number = Date.now(),
   clock: Clock = system,
   { whole = false } = {},
 ): Promise<void> => {
+  let { kind, name: store } = childOf(child)
   let held = recent.get(ns)
   if (!held) recent.set(ns, held = new Map())
   let key = whole ? `${store} ${WHOLE}` : store
@@ -104,6 +110,7 @@ export let wakeStore = async (
             {
               ...KERNEL,
               'x-store': store,
+              [KIND]: kind,
               ...whole ? { [WHOLE]: '1' } : {},
               ...told,
             },

@@ -52,8 +52,10 @@ import { type Refusal, refuse } from '@yaks/api'
 import type { Vocab } from '@yaks/vocab'
 import { FILED } from '@yaks/api/refuse'
 import { PLATFORM_STORE } from '@yaks/platform/names'
+import { type Child, KIND } from '@yaks/durable-object/kind'
 import { ROUTE_MEMORY, routedWrite } from '@yaks/platform/route-memory'
 import {
+  childOf,
   DEADLINE,
   KERNEL,
   objectOf,
@@ -163,6 +165,9 @@ export type Calling = Caller & { until?: number; ran?: Version }
  * an app is decided there — so this object holds objects and nothing else. */
 export let GIT_STORE = 'yak/git'
 
+/** The git object graph as its parent opens it. */
+export let GIT: Child = { kind: 'git', name: GIT_STORE }
+
 /** Word names vouched for by a previously accepted immutable release. */
 export let ACCEPTED = 'x-yak-accepted'
 /** The header a door asks a store with to be answered across the homes of
@@ -207,6 +212,7 @@ let VOUCH = [
   ACCEPTED,
   STATIC_QUERY,
   'x-store',
+  KIND,
   'x-yak-app',
   'x-yak-space',
   'x-yak-access',
@@ -313,12 +319,13 @@ export let branchCosts = (
 
 // What the kernel says on every request to a store, whatever the caller set:
 // the deploy it runs, so a store still on older code answers a refusal as
-// skew this door sends again (running.ts `skewed`), the store's name, and
-// the app.
-let vouched = (req: Request, name: string, app?: Served) => {
+// skew this door sends again (running.ts `skewed`), the store's kind and
+// name, and the app.
+let vouched = (req: Request, { kind, name }: Child, app?: Served) => {
   stamp(req.headers)
   req.headers.set(SENT, String(Date.now()))
   req.headers.set('x-store', name)
+  req.headers.set(KIND, kind)
   if (!app) return
   req.headers.set('x-yak-app', app.eid)
   if (app.space) req.headers.set('x-yak-space', app.space)
@@ -356,11 +363,12 @@ let vouched = (req: Request, name: string, app?: Served) => {
  * it (hops.ts `writing`, directory.ts `directory`). */
 export let doorOf = (
   send: (req: Request) => Promise<Response>,
-  name: string,
+  child: string | Child,
   app?: Served,
-): Door =>
-  opened((req) => {
-    vouched(req, name, app)
+): Door => {
+  let store = childOf(child), { name } = store
+  return opened((req) => {
+    vouched(req, store, app)
     let read = req.method == 'GET' || req.method == 'HEAD'
     return metered(
       name == PLATFORM_STORE ? 'directory_wait' : STORE_WAIT,
@@ -368,6 +376,7 @@ export let doorOf = (
       asked(name, req),
     )
   }, VOUCH)
+}
 
 /** A POST that only reads may also be retried on opaque runtime failures. */
 export type FetchCall = Call
@@ -882,7 +891,7 @@ let storeAnswer = async (
  * its store has not answered in {@link KEPT_WAIT} is answered from there. */
 export let storeOf = (
   ns: Namespace,
-  name: string,
+  store: string | Child,
   app?: Served,
   wait?: (ms: number) => Promise<void>,
   vocab?: QueryVocab,
@@ -890,6 +899,7 @@ export let storeOf = (
   kept?: () => Promise<Stored>,
   signed?: SignedRead,
 ): Door => {
+  let child = childOf(store), { name } = child
   let send = (req: Request) => {
     let stub = placed(ns, name)
     return req.method == 'GET' && new URL(req.url).pathname == '/query'
@@ -897,7 +907,7 @@ export let storeOf = (
       : stub.fetch(req)
   }
   let uses = () =>
-    doorOf(send, name, app).consume<Record<string, string> | undefined>(
+    doorOf(send, child, app).consume<Record<string, string> | undefined>(
       '/uses',
       async (answer) => {
         if (answer.ok) return await answer.json()
@@ -1074,7 +1084,7 @@ export let storeOf = (
     }
     return bounded(req)
   }
-  return relaying(resending(doorOf(open, name, app), {
+  return relaying(resending(doorOf(open, child, app), {
     report: (e, path) =>
       defect(
         e,

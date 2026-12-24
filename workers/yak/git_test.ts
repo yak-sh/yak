@@ -25,7 +25,7 @@ import { r2Objects, r2RawObjects } from '@yaks/platform/bucket'
 import { directory } from './directory.ts'
 import * as dirPart from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
-import { GIT_STORE } from '@yaks/platform/door'
+import { GIT, GIT_STORE } from '@yaks/platform/door'
 import { storeOf } from './speaks.ts'
 import type { Env } from './env.ts'
 import {
@@ -92,7 +92,7 @@ let standing = async (env: Env) => {
     app,
     // The directory as git-objects.ts reads one, and the object store's own door.
     platform: held(meta(env)),
-    git: metaOf(storeOf(env.STORE, GIT_STORE)),
+    git: metaOf(storeOf(env.STORE, GIT)),
   }
 }
 
@@ -332,7 +332,7 @@ test('a release that says what it changed commits with those words', async () =>
 // `#broke`), through the kernel's door, and the git store is one of them.
 test('the git object store can write down a break of its own', async () => {
   let { env } = platform('a probe secret')
-  let git = metaOf(storeOf(env.STORE, GIT_STORE))
+  let git = metaOf(storeOf(env.STORE, GIT))
   let [noted] = await git.apply([{
     entity: { eid: crypto.randomUUID() },
     exception: {
@@ -478,7 +478,7 @@ test("a cold isolate names a draft commit's parent from the index", async () => 
   )
   let { body: made } = await bodyOf(
     env,
-    metaOf(storeOf(env.STORE, GIT_STORE)),
+    metaOf(storeOf(env.STORE, GIT)),
     tip.sha,
   )
   assertEquals(made.match(/^parent ([0-9a-f]{40})$/m)?.[1], commit)

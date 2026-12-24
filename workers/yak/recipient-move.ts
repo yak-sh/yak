@@ -20,7 +20,7 @@ export let recipientMove = (
 
 export let recipientRule: Rule = {
   mark: 'yak/store/recipient/1',
-  stores: 'apps',
+  stores: 'app',
   live: 'apps',
   core: ['email', 'deliver', 'recipient'],
   find: line`.email&!recipient&?*`,

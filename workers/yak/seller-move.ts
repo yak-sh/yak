@@ -12,7 +12,6 @@ import { line } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
 import type { VocabDoc } from '@yaks/vocab'
-import { PLATFORM_STORE } from '@yaks/platform/names'
 import { bool, owned, text } from '@yaks/platform/schema'
 import type { Rule } from './mover.ts'
 
@@ -60,7 +59,7 @@ export let sellerMove = (row: Bundle): Bundle[] => {
 
 export let sellerRule: Rule = {
   mark: 'yak/store/seller/1',
-  stores: [PLATFORM_STORE],
+  stores: 'directory',
   live: 'all',
   find: line`.stripe&*`,
   source: stripeSource,

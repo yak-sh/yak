@@ -5,6 +5,7 @@ import { durable as raw } from '../../packages/durable-object/testing.ts'
 import { imaged, type Snapshot } from '../../packages/sqlite/testing.ts'
 import { GIT_STORE, PLATFORM_OBJECT } from '@yaks/platform/door'
 import { PLATFORM_STORE } from '@yaks/platform/names'
+import type { StoreKind } from '@yaks/platform/store-words'
 import { fitOf, KV, passed, shapeOf } from './store-schema.ts'
 import { born, RULES } from './mover.ts'
 import { sessionMove } from './session-move.ts'
@@ -23,8 +24,13 @@ let schemas = new Map<string, Snapshot>()
 export let durable = (at = '', declaration: string | null = null) => {
   // The object the directory stands in holds the directory's words.
   let name = at == PLATFORM_OBJECT ? PLATFORM_STORE : at
-  let shape = shapeOf(name, declaration)
-  let key = JSON.stringify([shape.stamp, declaration, shape.own ? name : ''])
+  let kind: StoreKind = name == PLATFORM_STORE
+    ? 'directory'
+    : name == GIT_STORE
+    ? 'git'
+    : 'app'
+  let shape = shapeOf(kind, declaration)
+  let key = JSON.stringify([shape.stamp, declaration, kind])
   let from = schemas.get(key)
   if (!from) {
     let values = {
@@ -32,15 +38,15 @@ export let durable = (at = '', declaration: string | null = null) => {
       fitted: fitOf(null, shape.key, shape.stamp),
       ...(declaration ? { vocab: declaration } : {}),
     }
-    if (name == PLATFORM_STORE || name == GIT_STORE) {
-      Object.assign(values, { name })
+    if (shape.own) {
+      Object.assign(values, { name, kind })
     }
     let defs = meant(declaration).$defs ?? {}
     let at = new Date().toISOString()
     for (
       let [mark, stamp] of born(
         [...RULES, sessionMove()],
-        name,
+        kind,
         (comp) => defs[comp]?.component === true,
         at,
       )

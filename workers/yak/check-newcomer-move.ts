@@ -7,7 +7,6 @@
 import { line } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
-import { PLATFORM_STORE } from '@yaks/platform/names'
 import type { Rule } from './mover.ts'
 
 export let CHECKS = [
@@ -28,7 +27,7 @@ export let checkNewcomerMove = (row: Bundle): Bundle[] => {
 
 export let checkNewcomerRule: Rule = {
   mark: 'yak/store/check-newcomer/1',
-  stores: [PLATFORM_STORE],
+  stores: 'directory',
   core: ['newcomer'],
   live: 'all',
   find: line`.entity.eid=${CHECKS}&.newcomer`,

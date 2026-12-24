@@ -3,7 +3,6 @@
 import { line } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
-import { PLATFORM_STORE } from '@yaks/platform/names'
 import type { Rule } from './mover.ts'
 
 export let proMove = (row: Bundle): Bundle[] =>
@@ -17,7 +16,7 @@ export let proMove = (row: Bundle): Bundle[] =>
 
 export let proRule: Rule = {
   mark: 'yak/store/pro-plan/1',
-  stores: [PLATFORM_STORE],
+  stores: 'directory',
   core: ['plan'],
   live: 'all',
   find: line`.plan.tier=organization&*`,

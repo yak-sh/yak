@@ -9,7 +9,7 @@ import { type Bundle, type Comp, graph, Stale, token } from '@yaks/graph'
 import { loadVocab, pick, Unknown, type VocabDoc } from '@yaks/vocab'
 import { kernelDoc } from '@yaks/kernel/vocab'
 import { doorOf } from '@yaks/platform/door'
-import { PLATFORM_STORE } from '@yaks/platform/names'
+import { DIRECTORY, PLATFORM_STORE } from '@yaks/platform/names'
 import { type Rehearsal, rehearsal, type Standing } from '@yaks/admin/mover'
 import { commitRule } from './git-move.ts'
 import { lit, revision } from '@yaks/sql'
@@ -147,7 +147,7 @@ let movingStore = async (
     apply: (rows: Bundle[]) => meta.apply(rows, KERNEL),
     source: (rows: Bundle[], doc: VocabDoc) => {
       let vocab = loadVocab(
-        [...shapeOf(NAME, WORDS).vocab.docs, doc],
+        [...shapeOf('app', WORDS).vocab.docs, doc],
         metaKeywords,
       )
       let g = graph({
@@ -156,7 +156,7 @@ let movingStore = async (
         storage: sqliteStorage(driver(ctx.storage), vocab, {
           derived: blobRead(vocab),
           // A table comes with its search index, as the Store's own does.
-          over: () => shapeOf(NAME, WORDS).over,
+          over: () => shapeOf('app', WORDS).over,
         }),
       })
       return g.apply(rows, { trusted: true })
@@ -627,7 +627,7 @@ test('mover contraction waits for the last value and rehearsal restores the colu
   let ctx = state(PLATFORM_STORE)
   older(ctx)
   let own = new Store(ctx, {}, [commitRule])
-  let door = doorOf((r) => own.fetch(r), PLATFORM_STORE)
+  let door = doorOf((r) => own.fetch(r), DIRECTORY)
   let meta = metaOf(door)
   let eid = '0123456789012345678901234567890123456789'
   let repo = 'https://ada.yaks.app/notes.git'

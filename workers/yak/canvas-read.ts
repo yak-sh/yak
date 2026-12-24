@@ -16,12 +16,11 @@ import {
   makingRow,
   shownDrafts,
 } from '@yaks/operator/app-canvas'
-import { appDrafted } from '@yaks/platform/names'
+import { appDrafted, DIRECTORY } from '@yaks/platform/names'
 import { editedAt } from '@yaks/release/draft-choice'
 import { madeOf, pagesOf } from '@yaks/release/app-made'
 import { appStarter } from '@yaks/release/app-starter'
 import { VOCABS } from '@yaks/platform/manifest'
-import { PLATFORM_STORE } from '@yaks/platform/names'
 import { CallError } from '@yaks/tools/errors'
 import type { Kept } from '@yaks/api/reached'
 import type { Frame } from '@yaks/reach'
@@ -247,7 +246,7 @@ export let watchMaking = (
     let { app, store } = open.found
     stops.push(
       watching(
-        meta(env).door ?? storeOf(env.STORE, PLATFORM_STORE),
+        meta(env).door ?? storeOf(env.STORE, DIRECTORY),
         'directory',
         appDrafted(eid),
         moved(),

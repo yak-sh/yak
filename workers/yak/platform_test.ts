@@ -27,12 +27,12 @@ import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { minted } from '@yaks/platform/page-wire'
 import { mint, personOf, spend } from '@yaks/platform/signin'
 import { doorOf } from '@yaks/platform/door'
-import { PLATFORM_STORE } from '@yaks/platform/names'
+import { DIRECTORY, PLATFORM_STORE } from '@yaks/platform/names'
 
-let state = () => {
+let state = (name = PLATFORM_STORE) => {
   let live: Wire[] = []
   return {
-    storage: durable(PLATFORM_STORE),
+    storage: durable(name),
     live,
     acceptWebSocket: (ws: Wire) => void live.push(ws),
     getWebSockets: () => live,
@@ -43,7 +43,7 @@ let state = () => {
 // over it, and the part's door and typed client on top of that.
 let platform = () => {
   let store = new Store(state())
-  let door = doorOf((req) => Promise.resolve(store.fetch(req)), PLATFORM_STORE)
+  let door = doorOf((req) => Promise.resolve(store.fetch(req)), DIRECTORY)
   let at = metaOf(door)
   return { at, dir: directory({ fetch: over(at) }) }
 }
@@ -455,7 +455,7 @@ test('the directory speaks the platform, and not one app word', async () => {
 // The one bundle the app half writes to its own store today, proving the
 // header that picks a vocabulary picks the other one when the name is an app's.
 test('a store that is not the directory is still an app', async () => {
-  let store = new Store(state())
+  let store = new Store(state('ada/cookbook'))
   let eid = crypto.randomUUID()
   let no = await store.fetch(
     new Request('http://store/apply', {

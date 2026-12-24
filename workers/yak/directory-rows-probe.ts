@@ -34,7 +34,7 @@ import { status } from '@yaks/graph/errors'
 import { assertEquals } from '@std/assert'
 import { stale, useUntil } from './used.ts'
 import { doorOf, GIT_STORE, PLATFORM_OBJECT, WAKE } from '@yaks/platform/door'
-import { PLATFORM_STORE } from '@yaks/platform/names'
+import { DIRECTORY, PLATFORM_STORE } from '@yaks/platform/names'
 import {
   EPOCH,
   fenceTurns,
@@ -251,7 +251,7 @@ export let rows = (
     }
   }
   let meta: Meta = {
-    door: doorOf(fetch, PLATFORM_STORE),
+    door: doorOf(fetch, DIRECTORY),
     query: async (q) => await g.read(q as Line),
     apply: (entities, headers = {}, opts = {}) =>
       apply(

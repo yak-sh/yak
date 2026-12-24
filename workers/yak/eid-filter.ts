@@ -3,13 +3,13 @@
 // the directory its key (graph.ts `/eids`), with bytes for small filters. A
 // read across a reach asks the directory which filters the stores name as it
 // begins (`namedFilters`), so an invalidated filter costs a read, never an eid.
+import { DIRECTORY } from '@yaks/platform/names'
 import { within } from '@yaks/fp'
 import { mayHold, type Probe, probe } from '@yaks/reach/filter'
 import { minted } from '@yaks/graph'
 import { aliasEid, namedEid } from '@yaks/alias'
 import { storedBytes } from '@yaks/workerd/cache'
 import type { Namespace } from '@yaks/durable-object/door'
-import { PLATFORM_STORE } from '@yaks/platform/names'
 import { storeOf } from './speaks.ts'
 import { answered, KERNEL } from '@yaks/platform/meta'
 import { background, failing } from '@yaks/workerd/defects'
@@ -39,7 +39,7 @@ export let tell = async (
   store: string,
   filter: Published | null,
 ): Promise<boolean> => {
-  let call = storeOf(ns, PLATFORM_STORE).consume(
+  let call = storeOf(ns, DIRECTORY).consume(
     '/eids',
     async (res) => {
       if (!res.ok && res.status != 404) throw await answered(res)
@@ -74,7 +74,7 @@ export let tell = async (
  * An app whose store names none is absent. */
 export let namedFilters = (ns: Namespace, apps: string[]) =>
   apps.length
-    ? storeOf(ns, PLATFORM_STORE).consume(
+    ? storeOf(ns, DIRECTORY).consume(
       `/eids?apps=${apps.join(',')}&inline=1`,
       async (res) => {
         if (!res.ok) throw await answered(res)

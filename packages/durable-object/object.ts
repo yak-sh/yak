@@ -54,6 +54,7 @@ import {
   type Options as Timing,
   type Work,
 } from './alarm.ts'
+import { KIND, settled } from './kind.ts'
 import {
   bounded,
   type Ceiling,
@@ -198,6 +199,8 @@ export let running = (
 
 // Where the deploy an object last ran is kept, in its synchronous kv.
 let VERSION = '@yaks/durable-object:version'
+// Where its kind is, beside it.
+let KEPT = '@yaks/durable-object:kind'
 
 /** One Durable Object, of the kind its spec makes. */
 export class Durable {
@@ -212,6 +215,8 @@ export class Durable {
   #live?: Sockets
   #opening?: ReturnType<typeof openingRoom>
   #restarted = false
+  // The kind the first request that named one opened it as.
+  #said: string | null = null
   // Who waits for the alarm's next ring (`turn`).
   #turns = new Set<() => void>()
   // What the object runs now, each since when, and the timer timing it.
@@ -251,6 +256,17 @@ export class Durable {
   /** What makes this object. */
   get spec(): Spec {
     return this.#spec ??= this.specify()
+  }
+
+  /** Which of its parent's `stacks` the object is: the kind it keeps, or the
+   * one its first request says, kept from then on (`./kind.ts`). None where
+   * nobody has said. */
+  get kind(): string | undefined {
+    let { kv } = this.ctx.storage
+    return settled(this.#said, {
+      read: () => kv?.get(KEPT) as string | undefined,
+      write: (kind) => kv?.put(KEPT, kind),
+    })
   }
 
   /** The object's row ceiling, made at its first statement through the
@@ -429,6 +445,7 @@ export class Durable {
    * 503 for a failure the door did not answer, which is reported. */
   async fetch(request: Request): Promise<Response> {
     let { pathname } = new URL(request.url)
+    this.#said ??= request.headers.get(KIND)
     return await this.#enter(
       `${request.method} ${pathname}`,
       'fetch',

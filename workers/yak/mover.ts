@@ -52,9 +52,7 @@ import {
 } from '@yaks/query'
 import type { Settled } from '@yaks/sql'
 import { Unknown, type VocabDoc } from '@yaks/vocab'
-import { GIT_STORE } from '@yaks/platform/door'
-import { ownStore } from './store-schema.ts'
-import { PLATFORM_STORE } from '@yaks/platform/names'
+import type { StoreKind } from '@yaks/platform/store-words'
 import type { Mark, Rehearsal, Stamp } from '@yaks/admin/mover'
 import { deadMailInboxRule } from './migrate.ts'
 import { doneRun } from '../../packages/effects/cleanup.ts'
@@ -95,9 +93,9 @@ export type MoveContext = { store: string; app?: string; space?: string }
 
 export type Rule = {
   mark: Mark
-  /** Only these stores owe or rehearse this rule, or only the app stores;
-   * absent means every store. */
-  stores?: string[] | 'apps'
+  /** Only stores of this kind owe or rehearse this rule; absent means every
+   * store. */
+  stores?: StoreKind
   /** These components must belong to the platform, never this app's declaration. */
   core?: string[]
   /** The rows still in the old shape, naming what `move` reads. */
@@ -241,12 +239,12 @@ export let RULES: Rule[] = [
   returnedRule,
   {
     ...directoryIndexMove,
-    stores: [PLATFORM_STORE],
+    stores: 'directory',
     live: 'all',
   },
   {
     ...directoryHoldsMove,
-    stores: [PLATFORM_STORE],
+    stores: 'directory',
     core: ['holds'],
     live: 'all',
   },
@@ -254,7 +252,7 @@ export let RULES: Rule[] = [
   holdExpiryRule,
   {
     mark: 'yak/store/chat-dm-expiry/1',
-    stores: [PLATFORM_STORE],
+    stores: 'directory',
     core: ['chat_dm'],
     live: 'all',
     find:
@@ -268,7 +266,7 @@ export let RULES: Rule[] = [
   // T-5735). Only the directory holds them.
   {
     mark: 'yak/store/knock-at/1',
-    stores: [PLATFORM_STORE],
+    stores: 'directory',
     live: 'all',
     find: ql`.knock&!knock.at&.created.at&.fields=created.at`,
     move: (row) => [{
@@ -342,21 +340,17 @@ export let REHEARSED = 20
 export let SHARE = 0.5
 
 /** Whether a rule runs for real in this store. */
-export let runs = (rule: Rule, store: string) =>
-  rule.live == 'all' ||
-  (rule.live == 'apps' && store != PLATFORM_STORE && store != GIT_STORE)
+export let runs = (rule: Rule, kind: StoreKind) =>
+  rule.live == 'all' || (rule.live == 'apps' && kind == 'app')
 
-/** Whether `store` is one a rule is for: one it names, or any app's, and
- * never one whose app declares a component the rule keeps for the platform
+/** Whether a store of this kind is one a rule is for, and never one whose app declares a component the rule keeps for the platform
  * (`declared`). */
 export let owes = (
   rule: Rule,
-  store: string,
+  kind: StoreKind,
   declared: (comp: string) => boolean,
 ) =>
-  (rule.stores == 'apps'
-    ? !ownStore(store)
-    : !rule.stores || rule.stores.includes(store)) &&
+  (!rule.stores || rule.stores == kind) &&
   !rule.core?.some(declared)
 
 /** What a store this code raised holds for each of `rules` it owes and runs:
@@ -364,11 +358,11 @@ export let owes = (
  * that writes a receipt as it finishes (`finish`) runs, to write it. */
 export let born = (
   rules: Rule[],
-  store: string,
+  kind: StoreKind,
   declared: (comp: string) => boolean,
   at: string,
 ): [Mark, Stamp][] =>
-  rules.filter((r) => !r.finish && runs(r, store) && owes(r, store, declared))
+  rules.filter((r) => !r.finish && runs(r, kind) && owes(r, kind, declared))
     .map((r) => [
       r.mark,
       { moved: 0, ...r.forward ? { forwarded: 0 } : {}, at, done: at },

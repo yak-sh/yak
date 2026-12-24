@@ -21,7 +21,7 @@ import {
   served,
   storeAt,
 } from '@yaks/directory/directory'
-import { storeName } from '@yaks/platform/names'
+import { DIRECTORY, PLATFORM_STORE, storeName } from '@yaks/platform/names'
 import type { Host as HostEnv } from '@yaks/platform/host'
 import {
   fetch as door,
@@ -83,7 +83,8 @@ export let appStore = (
   })
   return storeOf(
     ns,
-    at.name,
+    // The directory is an app of the platform's own space too.
+    at.name == PLATFORM_STORE ? DIRECTORY : at.name,
     at.app,
     jittered(env?.CLOCK),
     vocab,

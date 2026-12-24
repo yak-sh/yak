@@ -6,7 +6,6 @@
 import { type Line, line } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
-import { PLATFORM_STORE } from '@yaks/platform/names'
 import type { Rule } from './mover.ts'
 
 /**
@@ -49,7 +48,7 @@ export let workerMove = (
 
 export let workerRule: Rule = {
   mark: 'yak/store/app-worker/1',
-  stores: [PLATFORM_STORE],
+  stores: 'directory',
   live: 'all',
   find: line`.app !app.worker&*`,
   move: workerMove,

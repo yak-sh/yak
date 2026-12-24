@@ -18,6 +18,7 @@
     "./binding-waits": "./binding-waits.ts",
     "./ceiling": "./ceiling.ts",
     "./keys": "./keys.ts",
+    "./kind": "./kind.ts",
     "./alarm": "./alarm.ts",
     "./object": "./object.ts",
     "./door": "./door.ts",

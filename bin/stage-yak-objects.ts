@@ -82,6 +82,7 @@ export default {async fetch(req, env) {
   headers.set('x-yak-person', ${JSON.stringify(by)})
   headers.set('x-yak-administrative', '1')
   headers.set('x-store', name)
+  headers.set('x-yak-kind', 'directory')
   headers.set('x-space-eid', name)
   headers.set('x-yak-access', 'public')
   let routed = new Request('http://stage/' + parts.join('/') + url.search, {method: req.method, headers, body: req.body})

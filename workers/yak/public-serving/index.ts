@@ -12,9 +12,10 @@ import {
   servingDirectory,
 } from '@yaks/directory/directory-copy'
 import { pageLine, routePage } from '@yaks/platform/directory-route'
+import { KIND } from '@yaks/durable-object/kind'
 import { doorOf, resending } from '@yaks/durable-object/door'
 import { KERNEL, placed } from '@yaks/directory/store-wake'
-import { PLATFORM_STORE } from '@yaks/platform/names'
+import { DIRECTORY, PLATFORM_STORE } from '@yaks/platform/names'
 import {
   PAGE_ROUTE,
   regionalLook,
@@ -148,6 +149,7 @@ let routing = (env: ServingEnv, req: Request, region?: Region): ServingDir => {
       }
       headers['x-yak-static-query'] = '1'
       headers['x-store'] = PLATFORM_STORE
+      headers[KIND] = DIRECTORY.kind
       hop('hops')
       return elapsed('directory_wait', () =>
         send.consume(

@@ -13,7 +13,6 @@ import {
   fitSchema,
   install,
   KV,
-  ownStore,
   reshapeSlots,
   type Shape,
   shapeOf,
@@ -525,7 +524,9 @@ import type { Payer } from '@yaks/durable-object/ceiling'
 import { beside, computed, type Reached, reached } from '@yaks/api/reached'
 import { recallFrom, type Shelf } from '@yaks/api/recall'
 import { FILED } from '@yaks/api/refuse'
-import { PLATFORM_SPACE, PLATFORM_STORE } from '@yaks/platform/names'
+import { DIRECTORY, PLATFORM_SPACE, PLATFORM_STORE } from '@yaks/platform/names'
+import type { StoreKind } from '@yaks/platform/store-words'
+import { KIND, settled } from '@yaks/durable-object/kind'
 import { type Mark, type Stamp, type Standing } from '@yaks/admin/mover'
 import { borrows, withBorrowedDocs } from '@yaks/reach'
 import { BEAT, onceRead, skewed, versionOf } from '@yaks/directory/running'
@@ -646,16 +647,7 @@ import { faceInput } from '@yaks/platform/face-input'
 import { IMAGE_INPUT_LIMIT, photoThumbnail } from '@yaks/platform/blob-images'
 import { appWordAdvice, inAppWords } from '@yaks/platform/app-words'
 
-import {
-  appDoc,
-  appVocab,
-  gitVocab,
-  grew,
-  lentDocs,
-  meant,
-  platformVocab,
-  taught,
-} from './vocab.ts'
+import { appDoc, grew, lentDocs, meant, taught } from './vocab.ts'
 import {
   appDerived,
   componentsOf,
@@ -664,24 +656,6 @@ import {
   teach,
   widened,
 } from '@yaks/platform/manifest-words'
-
-/**
- * Which words an object wakes with, from the one thing that decides it: which
- * object it is. Two names on this platform are not apps — the directory
- * (`yak/platform`) and the git object graph (`yak/git`, D-34943) — and each
- * speaks its own vocabulary instead of an app's `vocab.json`. Every other name
- * is an app.
- *
- * It is a function rather than branches because every place that builds a
- * store has to answer it the same way, and a third store would otherwise be a
- * word added in one of them and forgotten in the other.
- */
-export let vocabOfStore = (name: string, declared: unknown = {}): Vocab =>
-  name == PLATFORM_STORE
-    ? platformVocab()
-    : name == GIT_STORE
-    ? gitVocab()
-    : appVocab(declared)
 
 // The doors a store answers across the homes of the words its app borrows
 // (`#across`), and what each is answered with.
@@ -786,15 +760,15 @@ let unheld = (seq: number, done: 'dry-run' | 'retried') =>
       (done == 'dry-run' ? '; omit seq to inspect the store’s size' : ''),
   )
 
-let storeKind = (name: string): keyof typeof worker.stacks =>
+// The kind of an object made before objects kept theirs, or opened by a caller
+// that names none. Deleted once every store keeps one (T-10577).
+let kindNamed = (name: string): StoreKind =>
   name == PLATFORM_STORE ? 'directory' : name == GIT_STORE ? 'git' : 'app'
 // Which plan a store composes: its kind's, or, for an app store whose data
 // requires @yaks/journal, `versions` (config.ts `appVersionsConfig`).
-type PlanKind = keyof typeof worker.stacks | 'versions'
-let planKind = (name: string, versioned: boolean): PlanKind => {
-  let kind = storeKind(name)
-  return kind == 'app' && versioned ? 'versions' : kind
-}
+type PlanKind = StoreKind | 'versions'
+let planKind = (kind: StoreKind, versioned: boolean): PlanKind =>
+  kind == 'app' && versioned ? 'versions' : kind
 let configOf = (kind: PlanKind) =>
   kind == 'versions' ? appVersionsConfig : worker.stacks[kind]
 // Whether a composition meets what a store's data requires (@yaks/host `meet`).
@@ -1007,6 +981,8 @@ type Word =
   | 'serving-copy'
   | 'policy'
   | 'name'
+  // Which of the Worker's `stacks` it is (`kind`).
+  | 'kind'
   | 'vocab'
   | 'uses'
   | 'tools'
@@ -1342,7 +1318,7 @@ export class Store extends Durable {
     },
     write: (revision) => {
       try {
-        if (this.#get('name') != PLATFORM_STORE) return
+        if (this.kind != 'directory') return
         let before = Number(this.#get('directory-confirmed') ?? 0)
         this.#put('directory-confirmed', String(revision))
         this.#outlasted(before, revision)
@@ -1530,7 +1506,7 @@ export class Store extends Durable {
     if (
       !ns || !app ||
       this.#expires?.context ||
-      storeKind(this.#get('name') ?? '') != 'app' ||
+      this.kind != 'app' ||
       scope?.maintenance ||
       (!domain && (scope?.administrative || scope?.kernel || scope?.observe))
     ) return
@@ -1544,7 +1520,7 @@ export class Store extends Durable {
     let ns = this.#bind.STORE, app = this.#get('app')
     if (
       typeof line != 'string' || !ns || !app ||
-      storeKind(this.#get('name') ?? '') != 'app'
+      this.kind != 'app'
     ) return
     let old: string[]
     try {
@@ -1625,7 +1601,7 @@ export class Store extends Durable {
       // The directory has no app scope for a tracker trace. The operator who
       // asked for this capture can still see the statement costs in its log.
       requested: (name, spans, rowsRead) => {
-        if (this.#name() != PLATFORM_STORE || rowsRead < 10_000) return
+        if (this.kind != 'directory' || rowsRead < 10_000) return
         let costs = profile(({ total, statements }) =>
           console.log(
             'yak directory request rows',
@@ -1728,8 +1704,8 @@ export class Store extends Durable {
       ))
   }
 
-  #prepare(name: string): Promise<void> {
-    let kind = planKind(name, this.#versioned)
+  #prepare(): Promise<void> {
+    let kind = planKind(this.kind, this.#versioned)
     if (this.#plans.has(kind)) return Promise.resolve()
     return planned(configOf(kind), this.#load)().then((plan) =>
       void this.#plans.set(kind, plan)
@@ -1739,11 +1715,10 @@ export class Store extends Durable {
   // The shape of this store's words, `declared` (its own `vocab.json`, as
   // held), kept with versions where its data requires them.
   #shape(declared = this.#get('vocab')): Shape {
-    let name = this.#get('name') ?? ''
     return shapeOf(
-      name,
+      this.kind,
       declared,
-      planKind(name, this.#versioned) == 'versions',
+      planKind(this.kind, this.#versioned) == 'versions',
     )
   }
 
@@ -1843,6 +1818,9 @@ export class Store extends Durable {
     }
     this.#reshaping()
     this.#versioned = requirements(this.#sql).includes(versions.use)
+    // Before the name is learned: only an object that kept a name already is
+    // of the kind its name gave it.
+    this.#settle()
     let remembered = this.#get('name')
     let name = request?.headers.get('x-store') ?? remembered ?? ''
     if (!this.#dormant) this.#pendingRewind(name)?.catch(() => {})
@@ -1850,10 +1828,10 @@ export class Store extends Durable {
     // stopping it would stop the whole platform. The runtime's object is
     // spared before its first statement, by its id (defects-runtime.ts
     // `instrument`); an object whose id names nothing, as a platform in
-    // memory makes them, is spared here by the name its store answers to.
-    if (name == PLATFORM_STORE) this.ceiling.spare()
+    // memory makes them, is spared here by the kind it keeps.
+    if (this.kind == 'directory') this.ceiling.spare()
     else this.#paying(name)
-    await this.#prepare(name)
+    await this.#prepare()
     await this.#mutateApp('open app data', () =>
       this.#atomic(() => {
         // The waking request supplies the capabilities the first binding needs.
@@ -1989,7 +1967,7 @@ export class Store extends Durable {
   // queued past the gateway's deadline (bug 9e9b3e3e, 2026-12-21 16:10 UTC).
   #fittedHeld?: { said: string; shape: Shape }
   #fitted(shape: Shape): Shape {
-    if (storeKind(this.#name() ?? '') != 'app') return shape
+    if (this.kind != 'app') return shape
     let branches = this.#slots.branches()
     if (!branches.length) return shape
     let said = [shape.key, this.#get('vocab') ?? '{}', ...branches].join('\n')
@@ -2032,7 +2010,7 @@ export class Store extends Durable {
     let ctx = this.#ctx
     this.#people.clear()
     // Which words this object speaks is a question of which object it is
-    // (`vocabOfStore`). One store on the platform is the directory (the meta
+    // (`kind`). One store on the platform is the directory (the meta
     // space, T-33814); one is the git object graph (D-34943); every other
     // object is an app, and wakes with the core plus whatever its `vocab.json`
     // declared.
@@ -2049,7 +2027,7 @@ export class Store extends Durable {
       )
     }
     let observe = this.#profile?.observe
-    let meta = name == PLATFORM_STORE
+    let meta = this.kind == 'directory'
     // Neither of the platform's own two stores is an app, which is what the
     // app-shaped extras below are for: `task.status` is an expression over
     // words a git object graph does not have, and `vocab.json` is not a
@@ -2058,7 +2036,7 @@ export class Store extends Durable {
     let { vocab, own, derived, searchable } = shape
     let fencing = fences(vocab)
     let said = fieldsSaid(worded(searchable))
-    this.#lexis = this.#bind.LEXICON && !own && storeKind(name) == 'app' &&
+    this.#lexis = this.#bind.LEXICON && !own && this.kind == 'app' &&
         !name.startsWith('preview/')
       ? {
         searchable: worded(searchable),
@@ -2125,7 +2103,7 @@ export class Store extends Durable {
       singleOwner: true,
       // App effects can hold R2 ranges, parsed documents and model replies
       // across I/O. Bound them across alarm passes, including bulk imports.
-      max: name && storeKind(name) == 'app' ? 4 : undefined,
+      max: name && this.kind == 'app' ? 4 : undefined,
       startup: 'manual',
       // How a run ended is written while this object is stopped too, so a
       // run that finished never runs again (`#ceiling`).
@@ -2192,7 +2170,7 @@ export class Store extends Durable {
     // Where the directory keeps a connection's credential (vault.ts). A key
     // comes out of a write before anything else reads it, and is sealed once
     // the write commits, by the same plugin; an app's store keeps none.
-    let kind = planKind(name, this.#versioned), config = configOf(kind)
+    let kind = planKind(this.kind, this.#versioned), config = configOf(kind)
     let observed = workerAnatomy(config)
     let host!: PluginHost
     // Keep one env for the directory's key cache. The local door is ready
@@ -2307,7 +2285,7 @@ export class Store extends Durable {
         }
         if (
           plugin == '@yaks/builders' && app && env.STORE &&
-          storeKind(name) == 'app'
+          this.kind == 'app'
         ) {
           return {
             ...options,
@@ -2538,7 +2516,7 @@ export class Store extends Durable {
       ],
       effects: () => fx,
       operations: (made) => {
-        if (!app || !env.STORE || storeKind(name) != 'app') return {}
+        if (!app || !env.STORE || this.kind != 'app') return {}
         let graph = this.#kernelGraph(made.graph)
         return {
           fetch: async (args, context) => {
@@ -2984,7 +2962,7 @@ export class Store extends Durable {
       created: (e) => this.#armAt(e.comp?.until),
       changed: { until: (e) => this.#armAt(e.comp?.until) },
     })
-    if (this.#get('name') == PLATFORM_STORE) {
+    if (this.kind == 'directory') {
       fx.on('chat_dm', {
         created: (e) => this.#armAt(e.comp?.until),
         changed: { until: (e) => this.#armAt(e.comp?.until) },
@@ -3007,7 +2985,7 @@ export class Store extends Durable {
     // calls still open (@yaks/tools `OPEN`), never the ones that ended: a
     // store whose schedule fires every minute holds 100,000 of those
     // (bug 8c264d7a).
-    if (!this.#recovered && storeKind(name) == 'app') {
+    if (!this.#recovered && this.kind == 'app') {
       this.#ctx.waitUntil?.(
         Promise.resolve(
           g.read(line`${sub(OPEN)}&.execution.state=running&.limit=1`),
@@ -3036,15 +3014,13 @@ export class Store extends Durable {
           async (req) => await this.#ready(req) ?? this.#serve(req),
           yielded,
         ),
-        PLATFORM_STORE,
+        DIRECTORY,
       ),
     )
     let subs = subscriptions(g, {
       ...this.#time,
       refused: (error, query) => this.#mistook(error, query),
-      readWindow: storeKind(this.#name() ?? '') == 'app'
-        ? this.#subscriptionPages
-        : undefined,
+      readWindow: this.kind == 'app' ? this.#subscriptionPages : undefined,
       yieldRecovery: own ? undefined : yielded,
     })
     this.#subs = subs
@@ -3138,7 +3114,7 @@ export class Store extends Durable {
       afar,
       (line) => borrows(line, this.#uses()),
     )
-    let directory = branch == null && name == PLATFORM_STORE
+    let directory = branch == null && this.kind == 'directory'
     if (directory) {
       let pending = computed(g, {
         yieldRecovery: yielded,
@@ -3397,13 +3373,13 @@ export class Store extends Durable {
       return
     }
     let store = this.#get('name')
-    if (!store || storeKind(store) != 'app') return
+    if (!store || this.kind != 'app') return
     return appCopyOf(this.#bind.SERVING_COPY, store)
   }
 
   #copyClosed = false
   async #forgetAppCopy(store?: string) {
-    let copy = store && storeKind(store) == 'app'
+    let copy = store && this.kind == 'app'
       ? appCopyOf(this.#bind.SERVING_COPY, store)
       : !store
       ? this.#appCopy()
@@ -3476,7 +3452,7 @@ export class Store extends Durable {
       this.#fenceWaits.set(doing, waits = fenceWaits(this.#now))
     }
     waits?.mine(activity)
-    if (this.#get('name') != PLATFORM_STORE) {
+    if (this.kind != 'directory') {
       return this.#turns.fenced(
         copy,
         write,
@@ -3578,7 +3554,7 @@ export class Store extends Durable {
   /** The revision the directory holds committed, read past a rolled-back
    * write's memory of it. */
   #committed = () => {
-    let key: Word = this.#get('name') == PLATFORM_STORE
+    let key: Word = this.kind == 'directory'
       ? 'directory-revision'
       : 'app-copy-revision'
     this.#kv.delete(key)
@@ -3702,7 +3678,7 @@ export class Store extends Durable {
     }
     let standing = {
       read: (key: string) => this.#get(key as Word),
-      own: ownStore(this.#name() ?? ''),
+      own: this.kind != 'app',
       unselectable: this.#unselectable,
     }
     let select = () =>
@@ -4169,8 +4145,8 @@ export class Store extends Durable {
   #stored = (g: Graph): Stored => ({
     context: this.#expires?.context,
     env: this.#bind,
-    meta: this.#get('name') == PLATFORM_STORE,
-    ...(this.#get('name') == PLATFORM_STORE
+    meta: this.kind == 'directory',
+    ...(this.kind == 'directory'
       ? { directory: directoryDelivery(this.#bind) }
       : {}),
     app: this.#get('app'),
@@ -4248,7 +4224,7 @@ export class Store extends Durable {
   // space to pay from (none bound, or its app not in the directory) stops at
   // its windows, as every object does.
   #paying = (name: string | null) => {
-    if (name && storeKind(name) == 'app') this.ceiling.pays(this.#rowsBought)
+    if (name && this.kind == 'app') this.ceiling.pays(this.#rowsBought)
   }
 
   #rowsBought: Payer = (kind, rows) => {
@@ -4668,9 +4644,7 @@ export class Store extends Durable {
     earliest(
       await soonest(this.#graph, now),
       await this.#nextEffect(now),
-      this.#get('name') == PLATFORM_STORE
-        ? await nextDirect(this.#graph)
-        : null,
+      this.kind == 'directory' ? await nextDirect(this.#graph) : null,
       this.#credentialDraftsOwed() ? now : null,
       this.#eidsOwed(),
     )
@@ -4684,7 +4658,7 @@ export class Store extends Durable {
     JSON.parse(this.#get('eids-remake') ?? 'null')
 
   #credentialDraftsOwed = () =>
-    this.#get('name') == PLATFORM_STORE && vaulted(this.#bind) &&
+    this.kind == 'directory' && vaulted(this.#bind) &&
     !this.#draftMove().done
 
   #draftMove = (): CredentialDraftMove & { at?: string } =>
@@ -4949,7 +4923,7 @@ export class Store extends Durable {
     if ('subscribe' in message) this.#spoke(message.subscribe)
     if ('ask' in message) this.#spoke(message.ask)
     let held = ws.deserializeAttachment() as { read?: ReadOpts } | null
-    let active = storeKind(this.#get('name') ?? '') == 'app' &&
+    let active = this.kind == 'app' &&
       !held?.read?.administrative &&
       (('ask' in message && typeof message.ask == 'string') ||
         ('relay' in message && Array.isArray(message.relay) &&
@@ -4986,7 +4960,7 @@ export class Store extends Durable {
     await present(this.#bind as Env, {
       person,
       channel: 'apps',
-      ...app && storeKind(this.#name() ?? '') == 'app' ? { place: app } : {},
+      ...app && this.kind == 'app' ? { place: app } : {},
       state: tabsState(tabs),
     })
   }
@@ -5099,7 +5073,7 @@ export class Store extends Durable {
     // the next one (wake.ts `resumed`). Only a run begun before this
     // incarnation was born can have died, so one pass finds them all.
     resumed: this.#own(async () => {
-      if (this.#get('name') != PLATFORM_STORE || this.#resumed) return null
+      if (this.kind != 'directory' || this.#resumed) return null
       await resumed(
         this.#firing,
         this.#born,
@@ -5131,7 +5105,7 @@ export class Store extends Durable {
     // incarnation, every such call is run again (@yaks/tools `drive`), so no
     // call is left `running`.
     calls: this.#own(() => {
-      if (this.#recovered || storeKind(this.#get('name') ?? '') != 'app') {
+      if (this.#recovered || this.kind != 'app') {
         return null
       }
       this.#recovered = true
@@ -5144,8 +5118,7 @@ export class Store extends Durable {
     }),
     direct: this.#own(
       () => expireDirect(this.#graph, this.#now()),
-      () =>
-        this.#get('name') == PLATFORM_STORE && !this.#dormant && !this.#refused,
+      () => this.kind == 'directory' && !this.#dormant && !this.#refused,
     ),
     // An alarm sooner than a failed drain's retry leaves it armed.
     vectors: this.#own(() => {
@@ -5198,7 +5171,7 @@ export class Store extends Durable {
   // the same one. `#deployArmed` is the version this incarnation armed it for.
   #deploying = () => {
     let version = this.#version()
-    return ownStore(this.#name() ?? '') && !!version &&
+    return this.kind != 'app' && !!version &&
       this.#get('deployed') != version
   }
   #deployArmed: string | null = null
@@ -5285,7 +5258,7 @@ export class Store extends Durable {
     }
     // The pass's own rows are the release's (`#releasing`); the startup work
     // it queues below writes the app's data, and is charged.
-    if (!ownStore(this.#get('name') ?? '')) {
+    if (this.kind == 'app') {
       await this.#releasing(() => this.#installAppLenses())
     }
     // Ordinary requests record startup runs for the alarm. An explicit
@@ -5298,7 +5271,7 @@ export class Store extends Durable {
     if (startup == 'run') await this.#effects.idle()
     // A deployment stands up command identities. Recovery drains recorded
     // call_ready/call_woken effects, not a second derivation over all calls.
-    if (storeKind(this.#get('name') ?? '') == 'app') {
+    if (this.kind == 'app') {
       await this.#host.runner.ensure()
     }
     this.#effectsReady = true
@@ -5306,7 +5279,7 @@ export class Store extends Durable {
     this.#vectors.run()
     this.#put(
       'deployed',
-      (ownStore(this.#name() ?? '') ? this.#version() : null) ??
+      (this.kind != 'app' ? this.#version() : null) ??
         this.#get('release') ?? '0',
     )
   }
@@ -5399,7 +5372,7 @@ export class Store extends Durable {
   // none, and answers 503 with `retry-after`.
   #branching = async (request: Request, path: string): Promise<Response> => {
     let missing = () => json({ error: 'NotFound', message: 'no route' }, 404)
-    if (storeKind(this.#name() ?? '') != 'app') return missing()
+    if (this.kind != 'app') return missing()
     let [, id, door] = path.match(/^\/branches(?:\/(\d+))?(?:\/(\w+))?$/) ??
       []
     let branch = id == null ? undefined : Number(id)
@@ -5515,7 +5488,7 @@ export class Store extends Durable {
   ): Promise<Response> {
     let missing = () =>
       json({ error: 'NotFound', message: 'no such door on a branch' }, 404)
-    if (storeKind(this.#name() ?? '') != 'app') return missing()
+    if (this.kind != 'app') return missing()
     if (path == '/vocab') {
       if (request.method == 'POST') return await this.#branchWords(request, id)
       return Response.json(
@@ -5710,7 +5683,7 @@ export class Store extends Durable {
     this.#versioned = true
     let failed: unknown
     try {
-      await this.#prepare(this.#name() ?? '')
+      await this.#prepare()
       await this.#mutateApp('enable branch versions', () =>
         this.#atomic(() => {
           requires(this.#sql, [versions.use])
@@ -5733,8 +5706,7 @@ export class Store extends Durable {
   #bornMoved = () => {
     let at = new Date(this.#now()).toISOString()
     let code = [...this.#rules, sessionMove()]
-    let name = this.#get('name') ?? ''
-    let complete = born(code, name, this.#declares, at)
+    let complete = born(code, this.kind, this.#declares, at)
     this.#slots.writeAll(complete.map(([mark, stamp]) => [
       mark,
       JSON.stringify(stamp),
@@ -5757,23 +5729,21 @@ export class Store extends Durable {
   // The rules live here that are not done, less the ones this incarnation
   // saw fail. No rules is no read at all.
   #owing = (): Rule[] => {
-    let name = this.#get('name') ?? ''
     let active = this.#moves().filter((r) =>
-      runs(r, name) && !this.#halted.has(r.mark)
+      runs(r, this.kind) && !this.#halted.has(r.mark)
     )
     this.#slots.prefetch(active.map((r) => r.mark))
     return active.filter((r) => !this.#stamp(r)?.done)
   }
 
   #moves = (): Rule[] => {
-    let name = this.#get('name') ?? ''
     let declared = this.#declares
     return [
       ...this.#rules,
       sessionMove(),
       ...(this.#lensMove ? [this.#lensMove] : []),
       ...this.#privacyMoves,
-    ].filter((r) => owes(r, name, declared))
+    ].filter((r) => owes(r, this.kind, declared))
   }
 
   // The words a move's source still holds in this store, composed with the
@@ -5840,9 +5810,7 @@ export class Store extends Durable {
       let vocab = words = retired
       let derived = {
         ...blobRead(vocab),
-        ...(!ownStore(this.#get('name') ?? '')
-          ? appDerived(vocab, blobRead(vocab))
-          : {}),
+        ...(this.kind == 'app' ? appDerived(vocab, blobRead(vocab)) : {}),
       }
       g = graph({
         vocab,
@@ -5912,7 +5880,7 @@ export class Store extends Durable {
         }
         paths = paths.filter(declared)
         if (!paths.length) return
-        if (ownStore(this.#get('name') ?? '')) {
+        if (this.kind != 'app') {
           throw new Error(`cannot contract declared core property ${paths[0]}`)
         }
         let was = appDoc(this.#get('vocab') ?? '{}')
@@ -5976,7 +5944,7 @@ export class Store extends Durable {
         let vocabWas = this.#get('vocab')
         try {
           let m = this.#mover(held, rule)
-          let copy = name == PLATFORM_STORE ? this.#copy() : undefined
+          let copy = this.kind == 'directory' ? this.#copy() : undefined
           // Only forwarding takes its snapshot before the fence. Ordinary
           // moves read and write together so a live write cannot stale them.
           let plan = rule.forward
@@ -6284,7 +6252,7 @@ export class Store extends Durable {
   #wrote(bundles: Bundle[]): void {
     let ns = this.#bind.STORE, app = this.#get('app')
     if (
-      !ns || !app || storeKind(this.#get('name') ?? '') != 'app' ||
+      !ns || !app || this.kind != 'app' ||
       this.#useScope.getStore()?.maintenance ||
       !bundles.some((b) =>
         deleted(b) || comps(b).some(([name]) => !name.startsWith('_'))
@@ -6330,7 +6298,7 @@ export class Store extends Durable {
   #keepsEids(): boolean {
     if (!this.#sql || !this.#bind.STORE || !this.#bind.BLOBS) return false
     let name = this.#get('name') ?? ''
-    return !!this.#get('app') && storeKind(name) == 'app' &&
+    return !!this.#get('app') && this.kind == 'app' &&
       !name.startsWith('preview/') && !this.#get('copied') &&
       !this.#rewinding && !this.#rewound && !this.#dormant
   }
@@ -6468,6 +6436,12 @@ export class Store extends Durable {
    * sockets it inherited.
    */
   override fetch(request: Request): Promise<Response> {
+    if (!this.#openedAs?.kind && !this.#openedAs?.name) {
+      this.#openedAs = {
+        kind: request.headers.get(KIND),
+        name: request.headers.get('x-store'),
+      }
+    }
     return this.#useScope.run(
       {
         kernel: request.headers.get('x-yak-kernel') == '1',
@@ -6507,7 +6481,7 @@ export class Store extends Durable {
                     path == '/query' || path == '/apply',
                   ))
               }
-              if (this.#name() == PLATFORM_STORE && this.#bind.SERVING_COPY) {
+              if (this.kind == 'directory' && this.#bind.SERVING_COPY) {
                 let url = new URL(request.url)
                 if (
                   answer.status < 500 && !mending(request, url) &&
@@ -6623,7 +6597,7 @@ export class Store extends Durable {
       new URL(request.url).pathname == WARM &&
       request.headers.get('x-yak-kernel') == '1'
     ) {
-      await this.#prepare(request.headers.get('x-store') ?? '')
+      await this.#prepare()
       return new Response(null, { status: 204 })
     }
     // Each wait below is named, so a request held past its deadline says
@@ -6662,7 +6636,7 @@ export class Store extends Durable {
     let store = request.headers.get('x-store')
     let wake = path == WAKE && request.headers.get('x-yak-kernel') == '1'
     if (!store || (path != '/query' && path != '/apply' && !wake)) return
-    if (store == PLATFORM_STORE && mending(request, url)) return
+    if (this.kind == 'directory' && mending(request, url)) return
     let stands = standing()
     // How much of the wait to arrive was before this incarnation began: the
     // runtime making the object, not work queued in it. Live, a township read
@@ -6736,7 +6710,7 @@ export class Store extends Durable {
   // report a few seconds: the requests queued behind one stall all say the
   // same thing.
   #slow(request: Request): (() => void) | undefined {
-    if (request.headers.get('x-store') != PLATFORM_STORE) return
+    if (this.kind != 'directory') return
     let received = this.#now()
     // Sent before this incarnation began, a request waited first on the
     // runtime making it: a deploy's restart, or the reset after a storage
@@ -6825,7 +6799,7 @@ export class Store extends Durable {
   #borrowing(request: Request): Response | null {
     let name = request.headers.get('x-store')
     if (
-      !name || ownStore(name) || request.headers.has(BRANCH) ||
+      !name || this.kind != 'app' || request.headers.has(BRANCH) ||
       !this.#slotted() || this.#get('name') != name ||
       selectingDeclaration(request, {
           read: (key) => this.#get(key as Word),
@@ -6844,7 +6818,7 @@ export class Store extends Durable {
   ): Promise<Response | null> {
     if (this.#started.ran) return null
     let name = request.headers.get('x-store')
-    if (!name || ownStore(name)) return null
+    if (!name || this.kind != 'app') return null
     if (this.#ctx.getWebSockets().length) return this.#fell(name, 'sockets')
 
     if (!this.#slotted()) return this.#fell(name, 'new')
@@ -6878,7 +6852,7 @@ export class Store extends Durable {
       ? null
       : !this.#unmoved(fitted)
       ? 'schema moved'
-      : !composes(configOf(planKind(name, this.#versioned)), held)
+      : !composes(configOf(planKind(this.kind, this.#versioned)), held)
       ? 'plugins'
       : null
     why ??= shape.vocab.comp('_tx')
@@ -7085,7 +7059,7 @@ export class Store extends Durable {
     // name its payer.
     this.#paying(name)
     if (waking && !listing && !inspecting && name) {
-      this.#prepare(name).catch(() => {})
+      this.#prepare().catch(() => {})
     }
     let checked = this.#awake()
     let awake = typeof checked == 'boolean'
@@ -7094,7 +7068,7 @@ export class Store extends Durable {
     if (inspecting) {
       try {
         let sql = driver(this.#ctx.storage, undefined, this.#measure)
-        let state = inspectRetained(sql, name ?? '', !awake)
+        let state = inspectRetained(sql, this.kind, !awake)
         if (state) {
           return this.#physicalInspection(sql, url.searchParams, state) ??
             refuse(
@@ -7180,7 +7154,7 @@ export class Store extends Durable {
     }
     if (
       kernel && path == WAKE && request.method == 'GET' && name &&
-      !ownStore(name)
+      this.kind == 'app'
     ) {
       this.#warmStart(request, name)
       return new Response(null, { status: 204 })
@@ -7217,7 +7191,7 @@ export class Store extends Durable {
             // The runtime already holds the directory's response for SQLite.
             // Measure that wait here so it shows beside the apply and vault.
             if (
-              path == '/apply' && answer.ok && name == PLATFORM_STORE &&
+              path == '/apply' && answer.ok && this.kind == 'directory' &&
               this.#ctx.storage.sync
             ) {
               await this.#confirming(() =>
@@ -7328,9 +7302,9 @@ export class Store extends Durable {
    * it is. A refusal to start is the answer, when there is one. */
   async #ready(request: Request): Promise<Response | null> {
     if (this.#refused) return this.#stalled()
-    await this.#prepare(
-      request.headers.get('x-store') ?? this.#get('name') ?? '',
-    )
+    // One an alarm opened before anybody named it is told its kind here.
+    this.#settle()
+    await this.#prepare()
     await this.#learn(request)
     if (this.#refused) return this.#stalled()
     let selected = await this.#select(request)
@@ -7363,7 +7337,7 @@ export class Store extends Durable {
     if (request.headers.get(ACROSS) != '1' || !ACROSSED.includes(path)) {
       return null
     }
-    if (storeKind(this.#get('name') ?? '') != 'app') return null
+    if (this.kind != 'app') return null
     // The words it uses are the release it serves, selected as any request
     // finds one; a store that cannot start answers as it answers alone.
     let leave = await this.#enter(false)
@@ -7694,6 +7668,34 @@ export class Store extends Durable {
 
   #name = () => this.#said('name')
 
+  // What the first request here said of this object, until its storage does.
+  #openedAs?: { kind: string | null; name: string | null }
+  #kindKept?: StoreKind
+
+  /** Which of the Worker's `stacks` this object is: the kind it keeps; else,
+   * for one made before objects kept theirs, the one its name gave it; else
+   * the one its first request opens it as. */
+  override get kind(): StoreKind {
+    if (this.#kindKept) return this.#kindKept
+    let kept = this.#said('kind') as StoreKind | null
+    if (kept) return this.#kindKept = kept
+    let name = this.#name()
+    return name
+      ? kindNamed(name)
+      : this.#openedAs?.kind as StoreKind | null | undefined ??
+        kindNamed(this.#openedAs?.name ?? '')
+  }
+
+  // Keep the kind, once anything has said which object this is. An alarm that
+  // wakes one nobody has named keeps none.
+  #settle() {
+    if (!this.#name() && !this.#openedAs?.kind && !this.#openedAs?.name) return
+    settled(this.kind, {
+      read: () => this.#get('kind'),
+      write: (kind) => this.#put('kind', kind),
+    })
+  }
+
   // What this store's doors add to each failure they report (@yaks/api
   // `Tags`): which store it is, once it knows.
   #tags = (): Tags => {
@@ -7769,7 +7771,7 @@ export class Store extends Durable {
     let spokenRows = speaks
       ? rows.map((b) => ({ ...b, $speaks: speaks }))
       : rows
-    return this.#get('name') == PLATFORM_STORE
+    return this.kind == 'directory'
       ? prepareCredentialWrites(this.#graph, vaultOf(this.#bind), spokenRows)
       : spokenRows
   }
@@ -7819,7 +7821,7 @@ export class Store extends Durable {
     if (path == WAKE && kernel) return new Response(null, { status: 204 })
     if (
       path == MEND_PATH && kernel && request.method == 'POST' &&
-      this.#get('name') == PLATFORM_STORE
+      this.kind == 'directory'
     ) {
       let copy = this.#copy()
       if (copy) await this.#mend(copy)
@@ -7859,7 +7861,7 @@ export class Store extends Durable {
       return trashDoor(
         request,
         kernel ? this.#kernelGraph(this.#graph) : this.#graph,
-        this.#get('name') == PLATFORM_STORE,
+        this.kind == 'directory',
         (shas) => this.#dropUploads(shas),
         (write) => {
           if (!this.#appCopy()) return write()
@@ -7888,7 +7890,7 @@ export class Store extends Durable {
     if (path == '/notices' && kernel) {
       return subscription(request, this.#stored(this.#graph))
     }
-    if (path == '/person/ws' && kernel && this.#name() == PLATFORM_STORE) {
+    if (path == '/person/ws' && kernel && this.kind == 'directory') {
       let read = this.#callerRead(request)
       let person = read.person
       return this.#live.accept(
@@ -7917,7 +7919,7 @@ export class Store extends Durable {
       )
     }
     if (
-      path == '/whereabouts' && kernel && this.#name() == PLATFORM_STORE &&
+      path == '/whereabouts' && kernel && this.kind == 'directory' &&
       (request.method == 'GET' || request.method == 'POST')
     ) {
       let people = await whereaboutsAsked(request)
@@ -7929,7 +7931,7 @@ export class Store extends Durable {
     if (path == '/used') {
       if (
         !kernel || request.method != 'POST' ||
-        this.#get('name') != PLATFORM_STORE
+        this.kind != 'directory'
       ) {
         return json({ error: 'NotFound', message: 'no route' }, 404)
       }
@@ -7979,7 +7981,7 @@ export class Store extends Durable {
     // stores say now, however long ago the reach was read.
     if (
       path == '/eids' && request.method == 'GET' && kernel &&
-      this.#get('name') == PLATFORM_STORE
+      this.kind == 'directory'
     ) {
       let params = new URL(request.url).searchParams
       let apps = (params.get('apps') ?? '')
@@ -8020,7 +8022,7 @@ export class Store extends Durable {
     if (path == '/eids') {
       if (
         !kernel || request.method != 'POST' ||
-        this.#get('name') != PLATFORM_STORE
+        this.kind != 'directory'
       ) {
         return json({ error: 'NotFound', message: 'no route' }, 404)
       }
@@ -8066,7 +8068,7 @@ export class Store extends Durable {
     if (path == '/translated') {
       if (
         !kernel || request.method != 'POST' ||
-        this.#get('name') != PLATFORM_STORE
+        this.kind != 'directory'
       ) {
         return json({ error: 'NotFound', message: 'no route' }, 404)
       }
@@ -8427,10 +8429,10 @@ export class Store extends Durable {
       }
       let rules: Standing[] = this.#moves().map((r) => ({
         mark: r.mark,
-        live: runs(r, store),
+        live: runs(r, this.kind),
         ...this.#stamp(r),
       }))
-      if (store == PLATFORM_STORE) {
+      if (this.kind == 'directory') {
         let { moved, at, done } = this.#draftMove()
         rules.push({
           mark: CREDENTIAL_DRAFT_MOVE,
@@ -8445,7 +8447,13 @@ export class Store extends Durable {
       let held = await this.#ctx.storage.getAlarm()
       let alarm = held == null ? null : new Date(held).toISOString()
       let mourned = await this.#ctx.storage.get<string>?.(MOURNED) ?? null
-      return Response.json({ store, rules, alarm, mourned })
+      return Response.json({
+        store,
+        kind: this.#get('kind'),
+        rules,
+        alarm,
+        mourned,
+      })
     }
     // Only the connector's checked store boundary reaches this runner. The
     // request is recorded here as the caller, just like an app command.
@@ -8468,7 +8476,7 @@ export class Store extends Durable {
             space?: string
             withholds?: Comp
           }
-        let kind = storeKind(this.#get('name') ?? '')
+        let kind = this.kind
         if (kind == 'directory' && !space) {
           throw new Refused('a directory call needs space')
         }
@@ -8615,7 +8623,7 @@ export class Store extends Durable {
     // no app, so nobody has standing on its own socket (`#socketStanding`):
     // its person's reads are `/person/ws`, and this one is not opened only to
     // be refused on its first frame.
-    if (path == '/ws' && this.#name() == PLATFORM_STORE) {
+    if (path == '/ws' && this.kind == 'directory') {
       return json(
         { error: 'NotFound', message: 'the directory’s socket is /person/ws' },
         404,
@@ -8632,7 +8640,7 @@ export class Store extends Durable {
       return this.#live.accept(request, read, { actor, speaks: read.speaks })
     }
     if (path == '/query') {
-      if (storeKind(this.#get('name') ?? '') == 'app') {
+      if (this.kind == 'app') {
         let heed = request.headers.get(HEED)
         if (heed) this.#heed('borrowers', heed)
         let operator = request.headers.get(HEED_OPERATOR)
@@ -8640,7 +8648,7 @@ export class Store extends Durable {
       }
       return await this.#asked(request)
     }
-    if (path == READS && this.#get('name') == PLATFORM_STORE) {
+    if (path == READS && this.kind == 'directory') {
       return await readBatch(request, this.#asked, reset)
     }
     return await this.#route(request)
@@ -8656,17 +8664,17 @@ export class Store extends Durable {
   #asked = served(async (request) => {
     // Capture before any yield: a read begun before a mutation cannot fill the
     // copy at the newer revision, even if its response arrives afterwards.
-    let copy = this.#get('name') == PLATFORM_STORE ? this.#copy() : undefined
+    let copy = this.kind == 'directory' ? this.#copy() : undefined
     if (copy && new URL(request.url).searchParams.get('mend') == '1') {
       await this.#mend(copy)
     }
-    let revision = this.#get('name') == PLATFORM_STORE
+    let revision = this.kind == 'directory'
       ? this.#get('directory-revision') ?? '0'
       : null
     let keep = revision == null
       ? await this.#readForCopy(request, this.#graph)
       : undefined
-    let answer = await (this.#get('name') == PLATFORM_STORE &&
+    let answer = await (this.kind == 'directory' &&
         request.headers.get(STATIC_QUERY) == '1'
       ? this.#directoryRead(request)
       : this.#directoryAsked(request))
@@ -8705,7 +8713,7 @@ export class Store extends Durable {
     let store = this.#get('name')
     if (
       this.#copyClosed || !store || !this.#bind.SERVING_COPY ||
-      storeKind(store) != 'app' ||
+      this.kind != 'app' ||
       this.#get('app') !== request.headers.get('x-yak-app') ||
       this.#get('release') !== request.headers.get('x-yak-release')
     ) return
@@ -8757,7 +8765,7 @@ export class Store extends Durable {
     if (this.#copyClosed) return Promise.resolve()
     if (this.#mending) return this.#mending
     let work = this.#turns.mend(copy, this.#committed)
-    if (this.#name() == PLATFORM_STORE) {
+    if (this.kind == 'directory') {
       // A request may leave without its RPC returning. The next request can
       // send a repair of its own after that wait lapses.
       work = within(work, LOWERED, clockOf(this.#time)).then(() => {})
@@ -8877,7 +8885,7 @@ export class Store extends Durable {
       [this.#get('vocab') ?? '', this.#get('uses') ?? ''],
       line,
       () =>
-        storeKind(this.#get('name') ?? '') == 'app'
+        this.kind == 'app'
           ? this.#sharedRead(
             JSON.stringify([
               line,
@@ -8972,7 +8980,7 @@ export class Store extends Durable {
   // directory says nothing of the kind — its callers are the kernel's own —
   // and nor does a word no vocab.json can declare (`.$was`).
   async #taught(answer: Response, vocab: Vocab): Promise<Response> {
-    if (answer.status != 400 || this.#get('name') == PLATFORM_STORE) {
+    if (answer.status != 400 || this.kind == 'directory') {
       return answer
     }
     let said = await answer.json() as { error?: string; message?: string }
@@ -9095,6 +9103,7 @@ export class Store extends Durable {
         defect(e, { request: 'lexicon forget', store })
       )
     }
+    let kind = this.kind
     return await eraseStore(this.#get('name') ?? '', {
       pages: this.#ctx.getWebSockets() as Closable[],
       close: (page) => this.#live.close(page),
@@ -9108,6 +9117,7 @@ export class Store extends Durable {
         this.#slots.raise()
         this.#writes.raise()
         if (name) this.#put('name', name)
+        this.#put('kind', kind)
         this.#boot()
         return this.#refused ? this.#stalled() : Response.json({ ok: true })
       },
@@ -9120,7 +9130,7 @@ export class Store extends Durable {
   // words it never had, so the store is asked until its next write finds it
   // gone (`#telling`).
   async #recovery(request: Request): Promise<Response> {
-    if (request.method != 'GET' && this.#get('name') == PLATFORM_STORE) {
+    if (request.method != 'GET' && this.kind == 'directory') {
       return refuse(
         new Refused('The directory cannot be restored through the app door'),
       )
@@ -9161,7 +9171,7 @@ export class Store extends Durable {
 
   #rewindOf(name: string) {
     let bucket = this.#bind.BLOBS
-    return bucket && name && storeKind(name) == 'app'
+    return bucket && name && this.kind == 'app'
       ? handoff(bucket, name, clockOf(this.#time))
       : null
   }
@@ -9323,7 +9333,7 @@ export class Store extends Durable {
   // after the seed.
   #providing(): void {
     let rows = planting(this.#graph.read, {
-      meta: this.#get('name') == PLATFORM_STORE,
+      meta: this.kind == 'directory',
       app: this.#get('app'),
       env: this.#bind,
     })

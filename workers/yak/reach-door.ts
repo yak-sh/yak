@@ -43,6 +43,7 @@
 // space they own (space-pages.ts), are done here and answered with what they
 // came to, the way the page graph shows each at once and the server confirms
 // it.
+import { DIRECTORY } from '@yaks/platform/names'
 import { attach } from '@yaks/api'
 import type { Bundle } from '@yaks/graph'
 import { type Kept, watched } from '@yaks/api/reached'
@@ -54,7 +55,6 @@ import {
   waitingFrom,
   watchWaiting,
 } from '@yaks/platform/update-waiting'
-import { PLATFORM_STORE } from '@yaks/platform/names'
 import { PAGE_PRESENCE, personLine } from '@yaks/directory/person-lines'
 import { FRIENDS } from '@yaks/platform/account-rows'
 import { cardsSpace } from '@yaks/dashboard/update-rows'
@@ -855,7 +855,7 @@ let socketFor = (
         // A read of the person the directory answers live.
         let personal = (emit: (frame: Kept) => void, of = line) =>
           watching(
-            meta(env).door ?? storeOf(env.STORE, PLATFORM_STORE),
+            meta(env).door ?? storeOf(env.STORE, DIRECTORY),
             'directory',
             of,
             emit,

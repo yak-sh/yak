@@ -36,8 +36,7 @@ import {
 } from '@yaks/sqlite'
 import { keyed } from '@yaks/sqlite/beside'
 import type { Vocab } from '@yaks/vocab'
-import { GIT_STORE } from '@yaks/platform/door'
-import { PLATFORM_STORE } from '@yaks/platform/names'
+import type { StoreKind } from '@yaks/platform/store-words'
 import {
   documented,
   lifecycleColumns,
@@ -50,9 +49,6 @@ import { appDerived, numbered } from '@yaks/platform/manifest-words'
 import { texts } from './embedding-read.ts'
 import { versions } from '@yaks/platform/config'
 import { directoryDerived } from '@yaks/directory/directory-derived'
-
-let storeKind = (name: string) =>
-  name == PLATFORM_STORE ? 'directory' : name == GIT_STORE ? 'git' : 'app'
 
 /** What a store raises out of its words (`#build`): the words, whether it is
  * one of the platform's own two stores rather than an app, what its storage
@@ -98,21 +94,17 @@ let SHAPES = 16
 // holds.
 let BARE = /^\{("\$defs":\{\})?(,?"\$speaks":\{[^{}]*\})?\}$/
 
-// Whether a store is one of the platform's own two rather than an app's.
-export let ownStore = (name: string) =>
-  name == PLATFORM_STORE || name == GIT_STORE
-
 export let shapeOf = (
-  name: string,
+  kind: StoreKind,
   declared: string | null,
   versioned = false,
 ): Shape => {
   // Neither the directory nor the git object graph is an app: each speaks its
-  // own words whatever it holds, so its name is the whole key.
-  let own = ownStore(name)
+  // own words whatever it holds, so its kind is the whole key.
+  let own = kind != 'app'
   let fixed = own || declared == null || BARE.test(declared)
   let kept = !own && versioned
-  let key = (own ? name : fixed ? 'app' : `app ${declared}`) +
+  let key = (own ? kind : fixed ? 'app' : `app ${declared}`) +
     (kept ? ' versions' : '')
   let cache = fixed ? fixedShapes : shapes
   let held = cache.get(key)
@@ -126,7 +118,7 @@ export let shapeOf = (
   // Composed when first asked for: a wake whose store stands at its fitted
   // shape asks that shape's key alone (graph.ts `#stood`).
   let composed = once(() => {
-    let words = own ? storeWords(storeKind(name)) : appWords(declared ?? {})
+    let words = own ? storeWords(kind) : appWords(declared ?? {})
     let { vocab } = words
     let read = blobRead(vocab)
     // The directory says who is a test and when each was last active, which
@@ -134,7 +126,7 @@ export let shapeOf = (
     let derived = {
       ...words.derived,
       ...read,
-      ...(name == PLATFORM_STORE
+      ...(kind == 'directory'
         ? directoryDerived
         : own
         ? {}

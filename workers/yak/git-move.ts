@@ -2,12 +2,11 @@
 // Repository targets were prepared by yak/store/git-repositories/1.
 import { line } from '@yaks/query'
 import type { Comp } from '@yaks/graph'
-import { PLATFORM_STORE } from '@yaks/platform/names'
 import type { Rule } from './mover.ts'
 
 export let commitRule: Rule = {
   mark: 'yak/store/git-commit/1',
-  stores: [PLATFORM_STORE],
+  stores: 'directory',
   live: 'all',
   find: line`.commit&*`,
   move: (row, read) => {

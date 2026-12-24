@@ -688,6 +688,12 @@ differs from another only by its plugins, so its spec is data:
 - Its works are the wakes due (@yaks/wake `tick`) and the effects pool, and a
   write that moves a wake or owes a run arms the alarm.
 
+A config whose `stacks` name kinds of child makes each object of one kind. The
+parent says the kind on the request that opens the child, in the `KIND` header
+(`@yaks/durable-object/kind`), and the object keeps the first it is told. It
+composes that kind's config from then on, whatever it is named and whoever wakes
+it.
+
 `planned(config, load, roles?)` is the plan behind it: the facets imported once
 an isolate (@yaks/host `prepare`), then assembled once a vocabulary
 (`assemble`). An object that binds its plan to capabilities of its own asks it

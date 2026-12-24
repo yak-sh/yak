@@ -38,7 +38,7 @@ export let privacyRules = (vocab: Vocab): Rule[] => {
   }
   return p.stale.map((line, i) => ({
     mark: `${PRIVACY_MARK}/${p.hash}/${i}` as Mark,
-    stores: 'apps',
+    stores: 'app',
     live: 'apps',
     find: ql`${sub(line)}&*`,
     move: (row, read) => {

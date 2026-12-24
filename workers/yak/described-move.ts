@@ -13,7 +13,7 @@ import type { Rule } from './mover.ts'
 
 export let describedRule: Rule = {
   mark: 'yak/store/described/1',
-  stores: 'apps',
+  stores: 'app',
   live: 'apps',
   core: ROWS,
   find: line`${

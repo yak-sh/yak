@@ -3,7 +3,6 @@
 import { joined, line } from '@yaks/query'
 import type { Comp } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
-import { PLATFORM_STORE } from '@yaks/platform/names'
 import type { Rule } from './mover.ts'
 
 let words = [
@@ -18,7 +17,7 @@ let words = [
 
 export let platformRule: Rule = {
   mark: 'yak/store/platform-words/1',
-  stores: [PLATFORM_STORE],
+  stores: 'directory',
   live: 'all',
   find: joined(words.map((word) => line`.${word}`), '|'),
   move: (row) => {

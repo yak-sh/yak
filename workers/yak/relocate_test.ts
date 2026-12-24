@@ -4,7 +4,7 @@ import { evicted } from '@yaks/durable-object'
 import { appStore, directory, fetch as directoryFetch } from './directory.ts'
 import { PLATFORM_OBJECT } from '@yaks/platform/door'
 import { storeOf } from './speaks.ts'
-import { PLATFORM_STORE } from '@yaks/platform/names'
+import { DIRECTORY, PLATFORM_STORE } from '@yaks/platform/names'
 import type { Env } from './env.ts'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
 import {
@@ -17,7 +17,7 @@ import { platform as probe, seeded as ada } from './serving-probe.ts'
 import { platform, slot } from './testing.ts'
 
 let asked = (env: Env, query: string) =>
-  storeOf(env.STORE, PLATFORM_STORE)(
+  storeOf(env.STORE, DIRECTORY)(
     `${LEAVE}?${query}`,
     { method: 'POST' },
     KERNEL,

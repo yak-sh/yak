@@ -5,12 +5,11 @@
 // directory holds integrations.
 import { line } from '@yaks/query'
 import type { Comp } from '@yaks/graph'
-import { PLATFORM_STORE } from '@yaks/platform/names'
 import type { Rule } from './mover.ts'
 
 export let integrationOwnerRule: Rule = {
   mark: 'yak/store/integration-owner/1',
-  stores: [PLATFORM_STORE],
+  stores: 'directory',
   live: 'all',
   find: line`.integration&!integration.built&!integration.owner&*`,
   move: (row, read) => {

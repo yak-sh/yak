@@ -5,7 +5,6 @@ import { token } from '@yaks/graph/sha256'
 import { type Line, line } from '@yaks/query'
 import type { Options } from '@yaks/platform/lent'
 import type { Comp } from '@yaks/platform/comp'
-import { PLATFORM_STORE } from '@yaks/platform/names'
 import { type Tier, TIERS } from '@yaks/platform/plans'
 
 export let plugins = (
@@ -42,14 +41,14 @@ let locustTrial =
 
 export let trialCompMove: {
   mark: 'yak/store/trial-comp/1'
-  stores: string[]
+  stores: 'directory'
   core: string[]
   live: 'all'
   find: Line
   move: (row: Bundle) => Bundle[]
 } = {
   mark: 'yak/store/trial-comp/1',
-  stores: [PLATFORM_STORE],
+  stores: 'directory',
   core: ['space', 'comp'],
   live: 'all',
   find:

@@ -6,14 +6,13 @@
 import type { Comp } from '@yaks/graph'
 import { line } from '@yaks/query'
 import { christened } from '@yaks/persona/name'
-import { PLATFORM_STORE } from '@yaks/platform/names'
 import type { Rule } from './mover.ts'
 
 // Every space from before the word is named, clear of the Operators its
 // people reach: the spaces they hold seats in.
 export let operatorNameRule: Rule = {
   mark: 'yak/store/operator-name/1',
-  stores: [PLATFORM_STORE],
+  stores: 'directory',
   live: 'all',
   find: line`.space&!operator&*`,
   move: (row, read) => {

@@ -11,6 +11,7 @@ import { effectDoc } from '@yaks/effects/vocab'
 import { wakeDoc } from '@yaks/wake/vocab'
 import { Durable } from './object.ts'
 import { composed, planned } from './compose.ts'
+import { KIND } from './kind.ts'
 import { durable } from './testing.ts'
 
 let shelf = {
@@ -79,4 +80,50 @@ test('a kind is planned once an isolate, and imported again after a failure', as
   let plan = planned(config, failing)
   let failed = await plan().then(() => false, () => true)
   assertEquals([failed, typeof (await plan())], [true, 'function'])
+})
+
+// A config of two kinds of child, each speaking a word the other lacks.
+let word = (name: string) => ({
+  docs: [{
+    $defs: {
+      [name]: { component: true, properties: { title: { type: 'string' } } },
+    },
+  }],
+})
+let kinds = {
+  plugins: [],
+  stacks: { app: { plugins: ['recipe'] }, git: { plugins: ['blob_row'] } },
+}
+let loadKind: Load = (plugin, name) =>
+  Promise.resolve(name == 'vocab' ? word(plugin) : null)
+let child = (storage: ReturnType<typeof durable>, name: string) =>
+  new Durable(
+    { id: { name }, storage, acceptWebSocket() {}, getWebSockets: () => [] },
+    composed(kinds, loadKind),
+  )
+// The status each kind's word is answered with, opened as `kind` or as nothing.
+let speaks = async (o: Durable, kind?: string) => {
+  let ask = async (q: string) =>
+    (await o.fetch(
+      new Request(`https://do/query?q=${q}`, {
+        headers: kind ? { [KIND]: kind } : {},
+      }),
+    )).status
+  return { git: await ask('.blob_row'), app: await ask('.recipe') }
+}
+
+for (let name of ['yak/git', 'yak/platform', 'ada/cookbook']) {
+  test(`an object opened as git composes the git list, named ${name}`, async () => {
+    assertEquals(await speaks(child(durable(), name), 'git'), {
+      git: 200,
+      app: 400,
+    })
+  })
+}
+
+test('an object keeps the kind it was opened as', async () => {
+  let storage = durable(), git = { git: 200, app: 400 }
+  await speaks(child(storage, 'ada/cookbook'), 'git')
+  assertEquals(await speaks(child(storage, 'ada/cookbook')), git)
+  assertEquals(await speaks(child(storage, 'ada/cookbook'), 'app'), git)
 })

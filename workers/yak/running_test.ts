@@ -30,7 +30,7 @@ import { durable as raw } from '../../packages/durable-object/testing.ts'
 import { app as appFixture, space as spaceFixture, state } from './testing.ts'
 import { within } from '@yaks/workerd/defects'
 import { answered, KERNEL, metaOf } from '@yaks/platform/meta'
-import { PLATFORM_STORE } from '@yaks/platform/names'
+import { DIRECTORY, PLATFORM_STORE } from '@yaks/platform/names'
 import { type Bundle, mint, token } from '@yaks/graph'
 import {
   EPOCH,
@@ -338,7 +338,7 @@ let directoryBehind = async (
     } as never,
     {},
     () =>
-      storeOf(ns, PLATFORM_STORE, undefined, unpaused)(
+      storeOf(ns, DIRECTORY, undefined, unpaused)(
         `/query?q=${encodeURIComponent(q)}`,
         {},
         KERNEL,
@@ -578,7 +578,7 @@ let rollout = (
       idFromName: (name) => name,
       get: () => ({ fetch: previous }),
     },
-    PLATFORM_STORE,
+    DIRECTORY,
     undefined,
     (ms) => {
       if (time) return sleep(ms, undefined, time)
@@ -669,7 +669,7 @@ test('the trusted Directory read that wakes a restored app carries the kernel vo
       idFromName: (name) => name,
       get: () => ({ fetch: (req) => (sent++, old.fetch(req)) }),
     },
-    PLATFORM_STORE,
+    DIRECTORY,
     undefined,
     unpaused,
   )
@@ -696,7 +696,7 @@ test('a trusted query without the kernel vouch is refused once across a rollout'
         idFromName: (name) => name,
         get: () => ({ fetch: (req) => (sent++, first(req)) }),
       },
-      PLATFORM_STORE,
+      DIRECTORY,
       undefined,
       unpaused,
     )

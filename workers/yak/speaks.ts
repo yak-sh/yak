@@ -18,7 +18,7 @@ import {
   type Meta,
   meta as directory,
 } from '@yaks/platform/meta'
-import { PLATFORM_STORE } from '@yaks/platform/names'
+import type { Child } from '@yaks/durable-object/kind'
 
 let speaks: QueryVocab = async () =>
   (await import('./vocab.ts')).platformVocab()
@@ -37,7 +37,7 @@ export let directoryStore = (
  * told what it speaks. */
 export let storeOf = (
   ns: Namespace,
-  name: string,
+  store: string | Child,
   app?: Served,
   wait?: (ms: number) => Promise<void>,
   vocab?: QueryVocab,
@@ -47,10 +47,10 @@ export let storeOf = (
 ): Door =>
   door(
     ns,
-    name,
+    store,
     app,
     wait,
-    name == PLATFORM_STORE ? speaks : vocab,
+    typeof store != 'string' && store.kind == 'directory' ? speaks : vocab,
     clock,
     kept,
     signed,

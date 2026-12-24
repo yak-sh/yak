@@ -1,6 +1,7 @@
 // Which app a repository is and who is cloning it, through the in-memory
 // door. Its addresses, refusals and protocol are covered through @yaks/git's
 // own interface (door_test.ts, http_test.ts).
+import { DIRECTORY } from '@yaks/platform/names'
 import { recordingIn } from '@yaks/platform/git-objects'
 import { test, until } from '@yaks/testing'
 import {
@@ -26,7 +27,6 @@ import type { Who } from './session.ts'
 import { record } from '@yaks/release/release-record'
 import { pins } from '@yaks/platform/versions'
 import { unpruned } from '@yaks/platform/git-history'
-import { PLATFORM_STORE } from '@yaks/platform/names'
 import { digest } from '@yaks/graph/sha256'
 import {
   commitBody,
@@ -690,7 +690,7 @@ test('a history still holding an app erased before erasure rewrote it is pruned 
   run.effect = { ...run.effect as Comp, state: 'failed', attempts: 3 }
   await meta(env).apply([run], KERNEL)
   assertEquals(await unwalked(), [])
-  let store = storeOf(env.STORE, PLATFORM_STORE)
+  let store = storeOf(env.STORE, DIRECTORY)
   assertEquals(await retryEffects(store, 'git_prune'), 1)
   await p.settled()
   let marks = () => meta(env).query(line`.entity.eid=${ref}&.history_pruned`)
@@ -794,7 +794,7 @@ let busy = async (
         [{ entity: { eid: ref }, history_pruned: null }, run],
         KERNEL,
       )
-      let store = storeOf(env.STORE, PLATFORM_STORE)
+      let store = storeOf(env.STORE, DIRECTORY)
       assertEquals(await retryEffects(store, run.entity.eid), 1)
       await p.settled()
     },

@@ -24,8 +24,8 @@ let GROWN = JSON.stringify({
 
 // What a store raises out of each, as a wake does (`shapeOf`), and a graph in
 // memory over each one's words.
-let schemaShape = shapeOf('ada/cookbook', SCHEMA)
-let grownShape = shapeOf('ada/cookbook', GROWN)
+let schemaShape = shapeOf('app', SCHEMA)
+let grownShape = shapeOf('app', GROWN)
 let over = ({ vocab }: typeof schemaShape) => {
   let words = loadVocab({
     $defs: Object.fromEntries(

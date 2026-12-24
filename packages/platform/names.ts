@@ -1,6 +1,7 @@
 // The names a platform and its clients both speak: its own host, the shape of
 // a space's or an app's slug, the store its directory lives in, and the paths
 // a client posts to that are not an app's.
+import type { Child } from '@yaks/durable-object/kind'
 import type { Comp } from '@yaks/graph'
 import { CLOSE, score } from '@yaks/names'
 import { pick } from '@yaks/persona/name'
@@ -98,6 +99,9 @@ export let VOCABS: string[] = ['vocab.yml', 'vocab.json']
  * A store's name is addressing rather than vocabulary: consumers can name
  * the directory without importing its words or its store composition. */
 export let PLATFORM_STORE = 'yak/platform'
+
+/** The directory as its parent opens it (@yaks/durable-object/kind). */
+export let DIRECTORY: Child = { kind: 'directory', name: PLATFORM_STORE }
 
 /** The immutable handle on the space that owns the directory. */
 export let PLATFORM_SPACE = 'yak'

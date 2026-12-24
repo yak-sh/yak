@@ -25,7 +25,7 @@ import { d1 } from '../../packages/d1/testing.ts'
 import { platform as runtime, state } from './testing.ts'
 import { storeOf } from './speaks.ts'
 import { type Namespace } from '@yaks/durable-object/door'
-import { PLATFORM_STORE } from '@yaks/platform/names'
+import { DIRECTORY, PLATFORM_STORE } from '@yaks/platform/names'
 import { bounce, FROM, mail, mailable, REPLY_TO } from './mail.ts'
 import { posts } from './config.ts'
 import { setMailSender } from './mail-sender.ts'
@@ -237,7 +237,7 @@ let platform = async (
     idFromName: (name: string) => name,
     get: () => ({ fetch: (req: Request) => dir.fetch(req) }),
   }
-  let store = metaOf(storeOf(ns, PLATFORM_STORE))
+  let store = metaOf(storeOf(ns, DIRECTORY))
   await store.apply([{
     entity: { eid: SPACE },
     space: { slug: 'ada', store: 'ada' },
@@ -433,7 +433,7 @@ test("the from address is the platform's word, never the batch's", async () => {
 
 test('app and Operator letters use the verified custom domain and its scoped sender', async () => {
   let { ns } = await platform()
-  let meta = metaOf(storeOf(ns, PLATFORM_STORE))
+  let meta = metaOf(storeOf(ns, DIRECTORY))
   let domain = 'mail.ada.example'
   await meta.apply([{
     entity: { eid: crypto.randomUUID() },
@@ -519,7 +519,7 @@ test('app and Operator letters use the verified custom domain and its scoped sen
 
 test("a letter leaves from the app's own address it names, at a domain the account sends from", async () => {
   let { ns } = await platform()
-  let meta = metaOf(storeOf(ns, PLATFORM_STORE))
+  let meta = metaOf(storeOf(ns, DIRECTORY))
   let domain = 'books.example'
   await meta.apply([{
     entity: { eid: crypto.randomUUID() },
@@ -816,7 +816,7 @@ let directory = (bindings: ConstructorParameters<typeof Store>[1]) => {
     idFromName: (name: string) => name,
     get: () => ({ fetch: (req: Request) => dir.fetch(req) }),
   }
-  return { at: { STORE: ns }, store: metaOf(storeOf(ns, PLATFORM_STORE)) }
+  return { at: { STORE: ns }, store: metaOf(storeOf(ns, DIRECTORY)) }
 }
 
 // A letter's outcome, once the pool has written one.

@@ -14,11 +14,12 @@ import type { Event } from '@yaks/trace'
 import type { Inspection } from '@yaks/platform/store-inspect'
 import { KV, shapeOf, slotsOf } from './store-schema.ts'
 import { versions } from '@yaks/platform/config'
+import type { StoreKind } from '@yaks/platform/store-words'
 
 /** An unopened Store reads its layout from the declarations it already holds. */
 export let retained = (
   db: Driver,
-  name: string,
+  kind: StoreKind,
   dormant: boolean,
 ): Inspection['state'] => {
   let tables = mainTables(db)
@@ -26,7 +27,7 @@ export let retained = (
   if (dormant && metadata) {
     let { read } = slotsOf(() => db)
     let shape = shapeOf(
-      read('name') ?? name,
+      kind,
       read('vocab'),
       requirements(db).includes(versions.use),
     )
