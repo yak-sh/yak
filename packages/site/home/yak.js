@@ -30,7 +30,8 @@ export let run = (root) => {
   let slot = root.querySelector('.Story_Hero [data-wander]')
   let list = root.querySelector('[data-yak-run]')
   let box = root.querySelector('#say')
-  if (!slot || !list || !box) return
+  let link = root.querySelector('.Story_Hero a.Home_Build')
+  if (!slot || !list || !(box || link)) return
   let calm = matchMedia('(prefers-reduced-motion: reduce)')
   let steps = [...list.children].map((li) => ({
     pose: li.dataset.pose,
@@ -43,7 +44,7 @@ export let run = (root) => {
 
   // On a narrow page the bubble is hidden and its line is said beside the
   // box instead, where the person is already looking (T-8674)
-  let note = box.closest('form')?.querySelector('.Home_AskSays')
+  let note = root.querySelector('.Story_Hero .Home_AskSays')
   let bubble = document.createElement('span')
   bubble.className = 'Home_YakSays'
   bubble.setAttribute('aria-hidden', 'true')
@@ -109,7 +110,7 @@ export let run = (root) => {
   }
   let button = (field) => field.closest('form').querySelector('.Home_Build')
   let nudge = (field = box) => {
-    let go = button(field)
+    let go = link ?? button(field)
     if (!go) return
     delete go.dataset.nudge
     void go.offsetWidth
@@ -143,6 +144,11 @@ export let run = (root) => {
       poses.delete(step.pose)
       throw e
     })
+    if (link) {
+      say(step.say, step.ms)
+      if (step.act) nudge()
+      return
+    }
     let own = step.act == 'start' && box.value.trim()
     say(own && step.had || step.say, step.ms)
     if (step.act == 'start' && !own) type(step.type)
@@ -167,7 +173,7 @@ export let run = (root) => {
     say(step.say, step.ms)
   }
   let closing = root.ownerDocument?.querySelector('#join-say')
-  for (let field of closing ? [box, closing] : [box]) {
+  for (let field of [box, closing].filter(Boolean)) {
     button(field)?.addEventListener(
       'animationend',
       (e) => delete e.currentTarget.dataset.nudge,

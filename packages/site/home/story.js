@@ -167,6 +167,7 @@ let mascot = (root, calm, narrow) => {
 
 let ideas = (root) => {
   let box = root.querySelector('#say')
+  if (!box) return
   for (let button of root.querySelectorAll('[data-service-idea]')) {
     button.addEventListener('click', () => {
       if (!box.value) {

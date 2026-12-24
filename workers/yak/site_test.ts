@@ -135,10 +135,7 @@ let pages = [
 ]
 
 // The landing pages told with the home page's story (@yaks/site pages/home.tsx `Told`).
-let STORIES = ['games.html', 'clubs.html']
-
-// The pages whose hero holds a yak of its own, beside the header's mark.
-let HEROES = [...STORIES, 'superpowers.html']
+let STORIES = ['games.html', 'clubs.html', 'superpowers.html']
 
 let branded = [...pages, 'style-guide.html']
 for (let name of [...branded, 'style.css', 'connector.svg']) {
@@ -180,7 +177,7 @@ test('every page wears the raster yak', () => {
     let marks = document.querySelectorAll(
       '.Top_Name img[data-idle], .Hello_Yak img[data-idle], .Foot img[data-idle]',
     )
-    assertEquals(marks.length, HEROES.includes(page) ? 3 : 2, page)
+    assertEquals(marks.length, STORIES.includes(page) ? 3 : 2, page)
     assert(
       document.querySelector('script[src="idle.js"]'),
       `${page} has no idle.js`,

@@ -37,7 +37,6 @@ import { Change, People, type Pictures, Scene, Services } from './scenes.tsx'
 import type { Copy } from './words.ts'
 
 export { FEATURES } from './parts.ts'
-export { CONNECT, SUPERPOWERS, Superpowers } from './superpowers.tsx'
 
 /**
  * What a landing page's story tells: its features in order, `build` first
@@ -49,6 +48,7 @@ export { CONNECT, SUPERPOWERS, Superpowers } from './superpowers.tsx'
  * own says them in the home page's parts.
  */
 export type Landing = Told & {
+  link?: { href: string; cta: string }
   questions: readonly string[]
   offer?: boolean
 }
@@ -180,10 +180,11 @@ let Invite = ({ copy }: { copy: Copy }): ReactElement => (
 )
 
 let Hero = (
-  { copy, action, yak, works, offer }: {
+  { copy, action, yak, works, offer, link }: {
     copy: Copy
     action: string
     yak: ReactNode
+    link?: Landing['link']
     works: boolean
     offer?: boolean
   },
@@ -196,27 +197,46 @@ let Hero = (
     <div className='Hello_Copy Home_Words'>
       <p className='Hello_Kicker' {...copy.text('home.hello.kicker')} />
       <h1 className='Title Title-hero' id='hello'>
-        <Form.Label htmlFor='say' {...copy.text('home.hello.title')} />
+        {link
+          ? <span {...copy.text('home.hello.title')} />
+          : <Form.Label htmlFor='say' {...copy.text('home.hello.title')} />}
       </h1>
       <p
         className='Note Note-lead Home_Lead'
         {...copy.text('home.story.lead')}
       />
-      <Ask copy={copy} action={action} id='say' cta='start' />
-      <p
-        className='Note Note-small Home_Lead Hello_SignUp'
-        {...copy.text('home.hello.first', {
-          signup: (
-            <a
-              href='/login'
-              {...warmed('/login')}
-              data-cta='signup'
-              {...copy.text('home.hello.signup')}
+      {link
+        ? (
+          <div className='Home_Ask Home_Ask-hero'>
+            <p className='Home_AskSays' />
+            <Button
+              className='Home_Build'
+              mod='go'
+              href={link.href}
+              data-cta={link.cta}
+              {...copy.text('home.hello.go')}
             />
-          ),
-        })}
-      />
-      <Invite copy={copy} />
+          </div>
+        )
+        : (
+          <>
+            <Ask copy={copy} action={action} id='say' cta='start' />
+            <p
+              className='Note Note-small Home_Lead Hello_SignUp'
+              {...copy.text('home.hello.first', {
+                signup: (
+                  <a
+                    href='/login'
+                    {...warmed('/login')}
+                    data-cta='signup'
+                    {...copy.text('home.hello.signup')}
+                  />
+                ),
+              })}
+            />
+            <Invite copy={copy} />
+          </>
+        )}
       {offer && (
         <p className='Note Home_Lead'>
           <b {...copy.text('home.hello.offer')} />
@@ -291,7 +311,7 @@ let FeatureNav = (
     <Button
       className='Home_ToBox'
       mod='go'
-      href='#say'
+      href={landing.link?.href ?? '#say'}
       data-cta='tabs'
       {...copy.text('home.hello.go')}
     />
@@ -437,6 +457,7 @@ export let Story = (
         yak={yak}
         works={landing.features.includes('connect')}
         offer={landing.offer}
+        link={landing.link}
       />
       <FeatureNav copy={copy} landing={landing} />
       <aside className='Home_Demo' aria-label='Example' data-story-demo=''>
@@ -659,14 +680,28 @@ export let Plan = (
 }
 
 export let StoryFooter = (
-  { copy, action, yak }: { copy: Copy; action: string; yak: ReactNode },
+  { copy, action, yak, link }: {
+    copy: Copy
+    action: string
+    yak: ReactNode
+    link?: Landing['link']
+  },
 ): ReactElement => (
   <footer className='Foot Home_Foot'>
     <div className='Home_FootLead' id='join'>
       {yak}
       <div className='Home_Join'>
         <h2 className='Title' {...copy.text('home.join.title')} />
-        <Ask copy={copy} action={action} id='join-say' cta='join' />
+        {link
+          ? (
+            <Button
+              mod='go'
+              href={link.href}
+              data-cta='join'
+              {...copy.text('home.hello.go')}
+            />
+          )
+          : <Ask copy={copy} action={action} id='join-say' cta='join' />}
         <p className='Note Note-small' {...copy.text('home.join.note')} />
       </div>
     </div>

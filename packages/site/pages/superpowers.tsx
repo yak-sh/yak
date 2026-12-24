@@ -1,39 +1,34 @@
 /** @jsxImportSource react */
-// The landing page for people who already make things with Claude, ChatGPT
-// or another AI (variant.ts `superpowers`): @yaks/site/home's
-// `Superpowers` in the site's frame, with the site's yak, address and plans.
-// Only its own address shows it, which is where an ad for them points.
-import { SUPERPOWERS, Superpowers as Told } from '../home/mod.tsx'
-import { Sky, Walk } from '../home/sky.tsx'
-import { attr, text } from './copy.ts'
-import { Page, SiteYak, Yours } from './frame.tsx'
-import { Cost } from './home.tsx'
+import { managePath } from '@yaks/platform/routes'
+import { DEMOS, SCENES, TURNS, you } from '../home/demos.ts'
+import type { Landing } from '../home/mod.tsx'
+import { Told } from './home.tsx'
 
-/** Where the page lives. */
-export let PATH = SUPERPOWERS
+export let PATH = '/superpowers'
+
+let features = ['build', 'change', 'team', 'email', 'sell', 'domain'] as const
+let publish: Record<string, string> = {
+  menu: 'Put our bakery menu on yaks.app so I can send customers a link.',
+  trip: 'Put this Lisbon itinerary on yaks.app so we can all edit it.',
+  recipes: 'Put this recipe box on yaks.app and keep it private for my family.',
+}
+
+let landing: Landing = {
+  link: { href: managePath('agents'), cta: 'connect' },
+  features,
+  scenes: SCENES,
+  demos: DEMOS.filter((d) => publish[d.slug]).map((d) => ({
+    ...d,
+    turn: features.map((feature) => {
+      let lines = d.turn[TURNS.indexOf(feature)]
+      return feature == 'build'
+        ? [you(publish[d.slug]), ...lines.slice(1)]
+        : lines
+    }),
+  })),
+  questions: ['setup', 'existing', 'access', 'limits', 'data'],
+}
 
 export let Superpowers = () => (
-  <Page
-    copy='superpowers'
-    path={PATH}
-    kind='Home'
-    head={
-      <>
-        <script src='cta.js' defer />
-        <Walk />
-      </>
-    }
-    before={<Sky />}
-  >
-    <Told
-      copy={{ attr, text }}
-      yak={
-        <div className='Hello_Yak' data-wander=''>
-          <SiteYak className='Wander_Image' />
-        </div>
-      }
-      yours={<Yours />}
-      plans={<Cost />}
-    />
-  </Page>
+  <Told copy='superpowers' path={PATH} landing={landing} />
 )

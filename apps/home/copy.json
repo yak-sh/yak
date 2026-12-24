@@ -1194,53 +1194,58 @@
     }
   },
   "superpowers": {
-    "name": "Give your AI superpowers — yaks.app",
-    "title": "Give your AI superpowers — yaks.app",
-    "description": "Connect yaks.app to Claude, ChatGPT or another AI, and what it makes for you goes online at a web address of its own, with saved data and sign-in for the people you share it with.",
+    "name": "Put what you make with Claude online — yaks.app",
+    "title": "Put what you make with Claude online — yaks.app",
+    "description": "Connect Claude to yaks.app and ask for a link to your work. Share it with everyone or invite just the people you choose.",
     "hello": {
-      "kicker": "For what you make with Claude, ChatGPT or another AI",
-      "title": "Give your AI superpowers.",
-      "lead": "Connect yaks.app, and what your AI makes for you goes online at a web address of its own. It saves what people enter, and the people you invite sign in.",
-      "go": "Connect Claude, ChatGPT or another",
-      "paste": "Or paste %{agent} into your AI, and it follows the steps to connect.",
-      "note": "Free to start, no card, with $20 of building credit."
+      "kicker": "Web hosting for Claude and ChatGPT",
+      "title": "Put what you make with Claude online.",
+      "go": "Connect Claude"
     },
-    "how": {
-      "title": "From a chat to a link you can send.",
-      "connect": {
-        "name": "Connect your AI",
-        "detail": "Add yaks.app to Claude, Claude Code, Cursor, ChatGPT or another AI that takes connectors, and sign in with your email. Claude can build on every plan, its free plan included. ChatGPT can build only on its Business, Enterprise and Edu plans."
-      },
-      "say": {
-        "name": "Say “put this on yaks.app”",
-        "detail": "Open something your AI already made for you, or ask for something new. Your AI builds it on yaks.app and gives you its link."
-      },
-      "send": {
-        "name": "Send the link",
-        "detail": "The link opens on any phone or computer. Keep asking your AI for changes, and the link stays the same."
-      }
+    "yak": {
+      "thinking": "What did you two make?",
+      "plane": "Send a link. I’ll stay here with the menu.",
+      "typing": "Try asking Claude: “Put this on yaks.app.”",
+      "flag": "Connect Claude to get started."
     },
-    "gains": {
-      "title": "What your AI can build once yaks.app is connected.",
-      "address": {
-        "term": "A web address of its own",
-        "detail": "Like %{yours}/recipes, or a domain you own on the Plus plan."
+    "story": {
+      "lead": "Connect yaks.app, then ask Claude for a link your friends can open without Claude.",
+      "turn": {
+        "build": {
+          "short": "Publish"
+        },
+        "change": {
+          "heading": "Update the menu without sending a new link.",
+          "body": "When the last cinnamon roll sells, you want customers to know. Ask Claude to add a “Sold out” button you can tap from your phone. Everyone who opens the menu sees what’s left."
+        },
+        "team": {
+          "heading": "Choose who can see and change things.",
+          "body": "Let anyone see the menu, but invite only the bakers to change prices. Keep the recipe box private so only people you invite can read the recipes and add notes.",
+          "point1": "Your changes are saved for the next person who opens the link"
+        },
+        "email": {
+          "heading": "Let customers know when the rolls are back.",
+          "body": "Ask Claude to add a sign-up button beside sold-out items. When you put cinnamon rolls back on the menu, your site can email everyone who asked for a heads-up."
+        },
+        "sell": {
+          "heading": "Take orders before market day.",
+          "body": "Ask Claude to add Saturday pickup to your menu. On the Plus plan, connect Stripe so customers can pay ahead and get a receipt by email."
+        }
       },
-      "data": {
-        "term": "Data that stays",
-        "detail": "What you and the people you share it with enter is saved in one place, for all of you."
-      },
-      "people": {
-        "term": "Sign-in for the people you invite",
-        "detail": "Choose who can open it and who can change it. People you invite sign in with a code sent to their email, and inviting them is free on every plan."
-      },
-      "reach": {
-        "term": "Email and payments",
-        "detail": "It can send and receive email on every plan. On the Plus plan it can take payments with Stripe."
+      "faq": {
+        "setup": {
+          "question": "How do I connect Claude?",
+          "answer": "Choose Connect Claude, sign in to yaks.app and choose Claude on the Agents page. Follow the steps to add yaks.app in Claude, then start a new chat. You can also choose Claude Code or ChatGPT."
+        },
+        "existing": {
+          "question": "Can I use something I already made?",
+          "answer": "Yes. Give Claude the files in a connected chat and ask it to adapt them for yaks.app. Say who should be able to open the link and what the site should save."
+        }
       }
     },
     "join": {
-      "title": "Connect your AI and make something real."
+      "title": "Put your project online.",
+      "note": "Sign in to yaks.app, then choose your assistant."
     }
   },
   "terms": {

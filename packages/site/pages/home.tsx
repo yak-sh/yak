@@ -327,6 +327,7 @@ export let Told = (
       before={<Sky landscape />}
       foot={
         <StoryFooter
+          link={landing.link}
           copy={words}
           action={START}
           yak={<SiteYak className='Yak Yak-small' />}
