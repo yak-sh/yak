@@ -887,10 +887,14 @@ close it immediately. The return value is the quiet deadline the host should
 wake at, or `undefined`. The receipt's `delivery{child, outcome, through}`
 records its last covered entry. Delivery marks the child `completed{}`; a host
 clears that mark when accepting another input and schedules only children
-without it. Continuing the child refreshes that same notice after it closes
-again. A child that heard a stranger (an entry of its own carries `heard`)
-reports `heard`, by receipt, notice or `wait`, so its parent's host narrows the
-turn that reads it as it would its own.
+without it. A task that `contains` the chat is settled in the same write: done,
+or cancelled with the reason when the chat failed or was stopped. Each answer of
+a conversation a task contains is a comment on that task (`answered`), and so
+are the words that carry it on, which open the task again (`carriedOn`,
+`./conversation-task.ts`). Continuing the child refreshes that same notice after
+it closes again. A child that heard a stranger (an entry of its own carries
+`heard`) reports `heard`, by receipt, notice or `wait`, so its parent's host
+narrows the turn that reads it as it would its own.
 
 Sessions spawned by a passive child inherit `spawned.notice`, report to their
 immediate parent, and their reports are included in that parent's closing

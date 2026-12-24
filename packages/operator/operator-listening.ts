@@ -14,10 +14,13 @@ import { withheld } from '@yaks/model'
 import type { Reads } from '@yaks/persona'
 import { type Built, line } from '@yaks/query'
 import {
+  heard,
   inputOf,
   type Intake,
+  keptBy,
   reach,
   recall,
+  reopened,
   type Starting,
   steered,
   take,
@@ -736,7 +739,7 @@ export let listeningOf = ({
         // The task, its link and its session's channel are one commit, so the
         // task review never reads a repair as open work.
         await g.apply([
-          old ? { entity: { eid: task }, completed: null, cancelled: null } : {
+          old ? reopened(task) : {
             entity: { eid: task },
             task: {},
             doc: taskText(body),
@@ -780,16 +783,7 @@ export let listeningOf = ({
                 }).\n\n${body}`,
               )]
               : [],
-            ...old
-              ? [{
-                entity: { eid: derivedEid('operator-comment|' + input) },
-                comment: { target: task },
-                // Said to its session in this same write.
-                notified: {},
-                doc: { body },
-                $actor: { by },
-              }]
-              : [],
+            ...old ? heard(g, session, task, body, { by }) : [],
           ],
           { trusted: true },
         )
@@ -867,21 +861,6 @@ export let listeningOf = ({
   // with the files of theirs it names. Each begins as a fork of the
   // person's own conversation under a private task, which only its closing
   // notice reaches.
-  // Words carrying on a task's conversation open the task again, and are
-  // said on it.
-  let reopened = async ({ session, body, by }: Intake) => {
-    let [link] = await g.read(line`.contains .edge.to=${session}`)
-    let task = comp(link, 'edge')?.from as string | undefined
-    return task
-      ? [{ entity: { eid: task }, completed: null, cancelled: null }, {
-        entity: { eid: crypto.randomUUID() },
-        comment: { target: task },
-        notified: {},
-        doc: { body },
-        $actor: { by },
-      }]
-      : []
-  }
   let chats: Listens['chats'] = async (held, space, kept) => {
     // The space is the project it talks in, and the person its owner.
     await readying(held, space)
@@ -912,7 +891,9 @@ export let listeningOf = ({
         )
         // The agent's words are its own, said for the person (M-31958).
         let said = { ...words, by: held.actor ?? words.by }
-        let changes = await reopened(said)
+        // Carried on, its own reads are looked up again; a chat being begun
+        // looks its own up below.
+        let carries = !!await keptBy(g, words.session)
         let { embed, share } = textEmbedding(space, words.body)
         return {
           words: {
@@ -928,9 +909,8 @@ export let listeningOf = ({
           },
           beside: [
             await carrying(words.session, held, space, {}),
-            ...changes,
             ...await before(words.session, words.body, held, space, share),
-            ...changes.length
+            ...carries
               ? await readsBeside(
                 words.session,
                 words.body,

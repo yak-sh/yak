@@ -9,7 +9,7 @@
 // `knock.from`) or that a person wrote. A run's own report on the task is
 // neither.
 
-import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
+import type { Actor, Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { human } from '@yaks/id'
 import { line, sub } from '@yaks/query'
 import { CLAIM } from './comp.ts'
@@ -45,6 +45,25 @@ export let ask = (
   comment: { target: task },
   knock: { target: session, ...from ? { from } : {} },
 })
+
+/** The comment that keeps on `task` words `session` has already been given as
+ * its input, so nothing says them to it again. */
+export let heard = (
+  g: Pick<Graph, 'vocab'>,
+  session: Eid,
+  task: Eid,
+  text: string,
+  actor?: Actor | null,
+): Bundle[] => {
+  if (!g.vocab.comp('comment')) return []
+  let { knock, ...comment } = ask(session, task, text, actor?.by)
+  return [{
+    ...comment,
+    ...g.vocab.comp('knock') ? { knock } : {},
+    ...g.vocab.comp('notified') ? { notified: {} } : {},
+    ...actor ? { $actor: actor } : {},
+  } as Bundle]
+}
 
 /** Every ask on these tasks, oldest first, each as its task's eid and the row
  * with its author's title (`by`). */

@@ -4,6 +4,8 @@ import { type Built, line, sub } from '@yaks/query'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { human } from '@yaks/id'
+import { settled, statusComps, statusOf as taskStatus } from '@yaks/task'
+import { keptBy, settledAs } from './conversation-task.ts'
 import { kindOf, statusOf, textOf } from './state.ts'
 import { entryStatus, marksRead } from './reach.ts'
 
@@ -123,8 +125,14 @@ export let childNotice = async (
       ? []
       : [`Open: the chat ${status}; work may remain.`],
   ].join('\n\n')
+  let kept = await keptBy(g, child)
+  let [task] = kept ? await g.get([kept], statusComps(g.vocab)) : []
   await g.apply([
     { entity: { eid: child }, completed: {} },
+    // The task that keeps the chat is over with it.
+    ...task && !settled(taskStatus(g.vocab, task))
+      ? [{ entity: { eid: task.entity.eid }, ...settledAs(status) }]
+      : [],
     {
       entity: { eid },
       entry: { session: String(link.parent) },

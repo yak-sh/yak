@@ -2,7 +2,7 @@
 // lines of its conversation it may read.
 import type { Bundle, Comp } from '@yaks/graph'
 import { line } from '@yaks/query'
-import { kindOf, seqOf, topOf } from '@yaks/session'
+import { keptBy, kindOf, seqOf, topOf } from '@yaks/session'
 import type { Role } from '@yaks/platform/directory-types'
 import { lastAsked } from './operator-arrival.ts'
 import { spaceOf, type Store } from './operator-root.ts'
@@ -205,12 +205,7 @@ export let conversed = async (
 export let taskOf = async (
   store: Store,
   session: string,
-): Promise<string> => {
-  let [link] = await store.g.read(
-    line`.contains .edge.to=${await topOf(store.g, session)}`,
-  )
-  return String(comp(link, 'edge')?.from ?? '')
-}
+): Promise<string> => await keptBy(store.g, await topOf(store.g, session)) ?? ''
 
 /** The way a request is answered: its channel, and whom it reaches by it, the
  * same for every request said in one group text, whoever in it wrote it. */

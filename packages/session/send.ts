@@ -15,7 +15,7 @@ import { quoted } from '@yaks/memory'
 import { resolveReferences } from '@yaks/tools'
 import { refuse } from '@yaks/tools/arguments'
 import { valued } from '@yaks/tools/value'
-import { ask, askedOf } from './asks.ts'
+import { ask, askedOf, heard } from './asks.ts'
 import { parentOf } from './working.ts'
 import { handoffOf } from './handoff.ts'
 import { type Intake, take } from './intake.ts'
@@ -106,25 +106,14 @@ let through = (session: Eid, by?: Eid) => ({
   via: session,
 })
 
-// The comment that keeps the words on the task they are about, already said
-// to the session by its input.
+// The comment that keeps the words on the task they are about.
 let kept = (
   g: Graph,
   session: Eid,
   task: Eid | undefined,
   text: string,
   call: Bundle,
-): Bundle[] => {
-  if (!task) return []
-  let actor = who(call)
-  let { knock, ...comment } = ask(session, task, text, actor?.by)
-  return [{
-    ...comment,
-    ...g.vocab.comp('knock') ? { knock } : {},
-    ...g.vocab.comp('notified') ? { notified: {} } : {},
-    ...actor ? { $actor: actor } : {},
-  } as Bundle]
-}
+): Bundle[] => task ? heard(g, session, task, text, who(call)) : []
 
 // Words into a session the host let them reach, answered with a receipt.
 let entered = async (

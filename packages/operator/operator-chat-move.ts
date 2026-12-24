@@ -1,14 +1,14 @@
 // The tasks of chats that closed before closing settled them
-// (./operator-chat-close.ts): each is marked as its chat's closing notice says
-// it ended, at the time the chat closed. In bounded alarm batches, walking the
+// (@yaks/session `childNotice`): each is marked as its chat's closing notice
+// says it ended, at the time the chat closed. In bounded alarm batches, walking the
 // closed chats in eid order from where the last batch stopped. A task someone
 // finished or called off keeps its mark, so a second run writes nothing.
 import { type Bundle, type Comp, type Graph, Stale } from '@yaks/graph'
 import { token } from '@yaks/graph/guard'
 import { line, sub } from '@yaks/query'
-import { noticeEid } from '@yaks/session'
+import { noticeEid, settledAs } from '@yaks/session'
 import type { Meta } from '@yaks/sqlite'
-import { settledAs, unsettled } from './operator-chat-close.ts'
+import { settled as over, statusComps, statusOf } from '@yaks/task'
 import { conversationTask } from './task-rows.ts'
 
 /** Where a store says every closed chat's task is settled: the pass's cursor
@@ -36,10 +36,14 @@ export let closedBackfill = async (
   )
   let ids = chats.map((b) => b.entity.eid)
   let [tasks, notices] = await Promise.all([
-    g.get(ids.map(conversationTask), ['task', 'completed', 'cancelled']),
+    g.get(ids.map(conversationTask), statusComps(g.vocab)),
     g.get(ids.map(noticeEid), ['delivery']),
   ])
-  let open = new Set(tasks.filter(unsettled).map((b) => b.entity.eid))
+  let open = new Set(
+    tasks.filter((b) => b.task && !over(statusOf(g.vocab, b))).map((b) =>
+      b.entity.eid
+    ),
+  )
   let outcomes = new Map(
     notices.map((b) => b.delivery as Comp | undefined)
       .map((d) => [d?.child, d?.outcome]),

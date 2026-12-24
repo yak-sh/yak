@@ -1,12 +1,13 @@
 // How a turn's answer goes back: to each request it answers by the channel
-// that request came by, to the conversation a fork left, to its task as a
-// comment, and to the tracker where the turn could not finish. The host lends
-// how a channel's reply is written and what a finished scheduled run does.
+// that request came by, to the conversation a fork left, and to the tracker
+// where the turn could not finish. The host lends how a channel's reply is
+// written and what a finished scheduled run does.
 import type { Bundle, Comp } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
 import {
   type Answer,
+  answerEid,
   answerOf,
   forkAnswer,
   forkReceipt,
@@ -118,11 +119,12 @@ export let answeringOf = ({
     return true
   }
   // The session's answer, once its turn ends: an answer to each request the
-  // turn answers, which its channel delivers (operator_deliver), and on a
-  // task's session a comment on its task. A request's words, and a helper's
-  // result standing for the words that started it, are answered on the
-  // channel they came by: a quick word when the conversation forks, and the
-  // outcome when the fork comes back. A helper's end is told to the session
+  // turn answers, which its channel delivers (operator_deliver). The runner
+  // keeps it on the conversation's task after this (@yaks/session `answered`).
+  // A request's words, and a helper's result standing for the words that
+  // started it, are answered on the channel they came by: a quick word when
+  // the conversation forks, and the outcome when the fork comes back. A
+  // helper's end is told to the session
   // that started it, not to the person.
   // `carrying`: a reply said while newer words wait, whose turn goes on to
   // them; only the words it answers hear from it now.
@@ -216,9 +218,6 @@ export let answeringOf = ({
         ),
       )
     }
-    let comment = task
-      ? derivedEid('operator-answer|' + mark.entity.eid)
-      : undefined
     // The turn answers each request, and says so once each way it was asked
     // by: two calls' turns, or two texts, answered together hear it once.
     let carriers = new Map<string, string>()
@@ -278,7 +277,7 @@ export let answeringOf = ({
     )).flat()
     let ids = [
       ...receipt ? [receipt.entity.eid] : [],
-      ...comment ? [comment] : [],
+      ...task ? [answerEid(mark.entity.eid)] : [],
       derivedEid('operator-stopped|' + mark.entity.eid),
       ...answers.map((b) => b.entity.eid),
       ...sent.filter((b) => b.deliver).map((b) => b.entity.eid),
@@ -325,14 +324,6 @@ export let answeringOf = ({
         )
       })),
       ...stopped,
-      ...comment
-        ? [{
-          entity: { eid: comment },
-          comment: { target: task },
-          doc: { body: reply.text },
-          $actor: { by: space ?? task, via: session },
-        }]
-        : [],
       ...answers,
       ...sent,
       ...receipt ? [receipt] : [],

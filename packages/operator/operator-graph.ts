@@ -1,13 +1,11 @@
 // The `yak/operator` graph facet: the rule that keeps each entity's
 // `owner{person}` in the commit that makes or changes what it is read from
-// (./operator-owner.ts), the one that keeps what waits on a person's answer
-// the system's to write (`answering`), and the one that settles a chat's task
-// as the chat closes (./operator-chat-close.ts).
+// (./operator-owner.ts), and the one that keeps what waits on a person's
+// answer the system's to write (`answering`).
 import type { Plugin } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { dead } from '@yaks/graph/bundle'
 import { after } from '@yaks/fp'
-import { closing } from './operator-chat-close.ts'
 import { owning } from './operator-owner.ts'
 
 // What waits on a person's answer: an act waiting for their tap, the asks of
@@ -70,5 +68,4 @@ let refused = () =>
 export let plugins = (): Plugin[] => [
   owning(),
   answering(),
-  closing(),
 ]

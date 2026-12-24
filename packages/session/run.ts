@@ -36,7 +36,7 @@ import {
 } from './admission.ts'
 import { type ChildLimits, deliverChild } from './children.ts'
 import { workingChildren } from './working.ts'
-import { finished } from './finished.ts'
+import { answered, finished } from './finished.ts'
 import { occurred } from './occurred.ts'
 import { briefTask } from './opening.ts'
 import { assignment, readyToEnd, tailOf } from './task-session.ts'
@@ -62,7 +62,7 @@ import {
   type TranscriptStatus,
 } from './state.ts'
 import { UnknownSession } from './unknown.ts'
-import { replies, said } from './answer.ts'
+import { type Naming, replies, said } from './answer.ts'
 import { cleanEnd, requested, rouse, unlinked, waits, wake } from './wake.ts'
 import { watch } from './watch.ts'
 import { text } from './texted.ts'
@@ -99,6 +99,9 @@ export type Runner = Deps & ChildLimits & {
    * that finds it ended, so what it does is idempotent (./answer.ts
    * `answerOf` reads its answer). */
   ended?: (session: Eid) => Promise<void>
+  /** who a failed turn's words name, where its answer is kept on a task
+   * (./finished.ts `answered`) */
+  naming?: Naming
   /** a reply said while newer words wait, so the turn carries on to them:
    * what the reply answers goes back now, read as `ended`'s is (./answer.ts
    * `answerOf`), and the newer words are the next reply's */
@@ -208,6 +211,7 @@ let ended = async (g: Graph, session: Eid, r: Runner) => {
   // run's exit does (./finished.ts).
   if (task && tail) await closeTask(g, session, task, tail)
   await finished(g, session)
+  await answered(g, session, r.naming)
   if (g.vocab.comp('provisional')) {
     let owed = await g.read(
       line`.entry.session=${session}&.ask&.provisional`,
@@ -521,7 +525,9 @@ let carried = async (g: Graph, session: Eid, s: Step, r: Runner) => {
   let calls = asks.length
     ? await g.read(line`.call.source=${asks}&.fields=call`)
     : []
-  if (words.some(replies([...calls, ...s.added]))) await r.replied?.(session)
+  if (!words.some(replies([...calls, ...s.added]))) return
+  await r.replied?.(session)
+  await answered(g, session, r.naming, true)
 }
 
 // The steps a held transcript takes: until one does nothing, or it ends.

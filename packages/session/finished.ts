@@ -11,8 +11,12 @@ import { Stale } from '@yaks/graph/errors'
 import { signed } from '@yaks/graph/provenance'
 import { human } from '@yaks/id'
 import { settled, statusOf } from '@yaks/task'
+import { answerOf, type Naming } from './answer.ts'
+import { keptBy } from './conversation-task.ts'
+import { forkAnswer } from './fork.ts'
 import { briefTask } from './opening.ts'
-import { workingChildren } from './working.ts'
+import { passes } from './turn.ts'
+import { topOf, workingChildren } from './working.ts'
 import { endOf, entryStatus, saidOf } from './reach.ts'
 import { textOf } from './state.ts'
 import { parked } from './wake.ts'
@@ -138,6 +142,47 @@ export let kept = async (g: Graph, row: Bundle): Promise<void> => {
         },
         ...closes ? [{ entity: { eid: target }, completed: {} }] : [],
       ], await speaking(g, row)),
+      { trusted: true },
+    )
+  } catch (error) {
+    if (!(error instanceof Stale)) throw error
+  }
+}
+
+/** The comment that keeps the answer ending at `mark` on the task of its
+ * conversation: one for each time the conversation was given words. */
+export let answerEid = (mark: Eid): Eid => derivedEid('operator-answer|' + mark)
+
+/** Keep a conversation's answer on the task that keeps the conversation
+ * (./conversation-task.ts), once: its own, or that of a fork answering words
+ * said in it. A helper's report is kept on its own task instead ({@link kept}),
+ * and a turn that chose to say nothing leaves nothing. `replied` reads the
+ * reply said while newer words wait (./answer.ts `answerOf`). */
+export let answered = async (
+  g: Graph,
+  session: Eid,
+  naming?: Naming,
+  replied = false,
+): Promise<void> => {
+  let [row] = await g.get([session])
+  if (!row?.native || row.occurrence || !g.vocab.comp('comment')) return
+  let task = await keptBy(g, await topOf(g, session))
+  if (!task) return
+  let fork = row.fork ? await forkAnswer(g, row) : undefined
+  if (!fork && row.spawned && comp(row, 'spawned')?.quiet == null) return
+  let { text, mark } = await answerOf(g, session, naming, replied)
+  let end = fork?.mark ?? mark
+  if (!end || !text.trim() || passes(text)) return
+  let eid = answerEid(end.entity.eid)
+  if ((await g.get([eid], ['doc']))[0]?.doc) return
+  try {
+    await g.apply(
+      signed([{
+        entity: { eid },
+        doc: { body: text },
+        comment: { target: task },
+        $was: { doc: { body: null } },
+      }], await speaking(g, row)),
       { trusted: true },
     )
   } catch (error) {

@@ -81,11 +81,11 @@ Each name below is an export of `@yaks/operator`.
   `operator-machine`, `operator-machine-helper`, `operator-answering`,
   `operator-listening`, `operator-models`, `operator-offering`,
   `operator-reads`, `operator-telling`, `operator-receive`, `operator-trust`,
-  `operator-acting`, `operator-chat-fork`, `operator-chat-close`,
-  `operator-chat-move`, `operator-helpers`, `operator-skills`,
-  `operator-skill-copy`, `operator-decisions`, `operator-alerts`,
-  `operator-push`, `operator-schedule-move`, `operator-escalation-move`. The
-  shared build queue is `@yaks/platform/build-queue`.
+  `operator-acting`, `operator-chat-fork`, `operator-chat-move`,
+  `operator-helpers`, `operator-skills`, `operator-skill-copy`,
+  `operator-decisions`, `operator-alerts`, `operator-push`,
+  `operator-schedule-move`, `operator-escalation-move`. The shared build queue
+  is `@yaks/platform/build-queue`.
 
 ## Operator screen tools
 

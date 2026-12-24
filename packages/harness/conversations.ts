@@ -12,6 +12,7 @@ import { owed } from '@yaks/persona'
 import { lineage } from '@yaks/project'
 import { snapshot } from '@yaks/context'
 import {
+  carriedOn,
   humanCaller,
   type Intake,
   take,
@@ -500,11 +501,14 @@ export let conversations = (host: Conversing = {}): Runs => {
       let p = (await projectOf(g, args)).entity.eid
       let s = await sessionAt(g, args, owner, p, theirs)
       let text = required(args, 'text')
-      let { words: said, beside } = await given(
+      let { words: said, beside = [] } = await given(
         g,
         await words(g, args, s.entity.eid, text, owner),
       )
-      let { input } = await take(g, said, beside)
+      let { input } = await take(g, said, [
+        ...beside,
+        ...await carriedOn(g, said),
+      ])
       let [now] = await g.get([s.entity.eid], ['session'])
       return answer(call, { ...summary(now, p), input })
     },

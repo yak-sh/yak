@@ -1767,10 +1767,10 @@ or failing closes it immediately. The notice starts no model turn. The quiet
 interval is recorded as `spawned.quiet` in milliseconds; the object's alarm
 reconstructs its deadline from the newest input's timestamp after a reset.
 Closing marks the chat `completed{}` so later alarms skip it, and settles its
-task in the same commit (@yaks/operator/operator-chat-close): done, or cancelled
-with the reason when the chat failed or was stopped. A new input clears those
-marks; closing again updates its existing notice. Each turn uses the caller's
-current permissions.
+task in the same commit (@yaks/session `childNotice`): done, or cancelled with
+the reason when the chat failed or was stopped. A new input clears those marks;
+closing again updates its existing notice. Each turn uses the caller's current
+permissions.
 
 `helper_spawn({space, task, chat, model?, report?, machine?})` queues a helper
 on `task` under the private chat named by `chat` (its task or session id), and

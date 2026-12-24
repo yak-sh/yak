@@ -2843,6 +2843,7 @@ export let operating = (
         withholds: async (session) => (await workFor(session)).held.withholds,
         worksFor: (session) => worksFor(g, session),
         answered: (decision) => tellAnswer(give, decision),
+        naming: NAMING,
         resolveModel: async (using, row, prior) => {
           let selected = await family(using, row, prior)
           if (!selected) return runner.resolveModel!(using, row)
