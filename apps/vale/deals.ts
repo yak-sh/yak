@@ -8,10 +8,11 @@
 // Each write is named by its deal and its hero, so a second tab writing the
 // same writes nothing new.
 //
-// Only a person signed in deals, and only for a hero they made: a reply from
-// anyone else counts for nothing.
+// Whoever made a hero deals for it, signed in or not: a visitor's browser
+// stands for them until they sign in. A reply from anyone else counts for
+// nothing.
 import type { Watch } from '@yaks/client'
-import { writer } from './chat.ts'
+import { maker, writer } from './chat.ts'
 import { comp, num, str } from './bundle.ts'
 import type { Bundle, Me, Net } from './net.ts'
 import type { Sheet } from './play.ts'
@@ -47,7 +48,10 @@ let FRESH = 60_000
 let atOf = (b: Bundle) => Date.parse(str(comp(b, 'created').at)) || 0
 
 // Whether the store has taken a row: it names who wrote it.
-let stamped = (b: Bundle) => !!writer(b) && !!atOf(b)
+// A deal made in a visitor's talk names nobody, and says only which villager
+// made it.
+let stamped = (b: Bundle) =>
+  !!(maker(b) || str(comp(b, 'deal').speaker)) && !!atOf(b)
 
 // `speaker` names the villager whose own turn made the row, which the store
 // says and the rules ask (stock.ts).
@@ -65,17 +69,18 @@ let dealOf = (b: Bundle): Deal => {
   }
 }
 
-let replyOf = (did: Reply['did']) => (b: Bundle): Reply => {
-  let r = comp(b, did)
-  return {
-    eid: b.entity.eid,
-    deal: str(r.deal),
-    player: str(r.player),
-    did,
-    by: writer(b),
-    at: atOf(b),
+let replyOf =
+  (did: Reply['did'], whose: (b: Bundle) => string) => (b: Bundle): Reply => {
+    let r = comp(b, did)
+    return {
+      eid: b.entity.eid,
+      deal: str(r.deal),
+      player: str(r.player),
+      did,
+      by: whose(b),
+      at: atOf(b),
+    }
   }
-}
 
 /** The items a deal gives the hero, one row a thing and coin in a heap, each
  * named by the deal so writing them twice writes them once. */
@@ -152,7 +157,19 @@ export let deals = (net: Net, talk: Conversations) => {
   }
 
   // Who made a hero, off the rows village.ts watches.
-  let owner = (hero: string) => writer(net.client.ent(hero)) || null
+  let owner = (hero: string) => {
+    let b = net.client.ent(hero)
+    return b ? whose(b) || null : null
+  }
+
+  let me: Me | null = null
+  let self = () => me?.person ?? me?.via ?? null
+  // Whose a row is. What this browser wrote signed out is the person's as
+  // soon as they sign in, before the store has put their name to it.
+  let whose = (b: Bundle) => {
+    let by = maker(b)
+    return by && by == me?.via ? self()! : by
+  }
 
   // What each villager's rows come to, worked out again when a row changes
   // or a second passes.
@@ -173,9 +190,9 @@ export let deals = (net: Net, talk: Conversations) => {
     // place in the order yet.
     let deals = r.filter(stamped).map(dealOf)
     let replies = [
-      ...a.filter(stamped).map(replyOf('agreed')),
-      ...h.filter(stamped).map(replyOf('handed')),
-      ...x.filter(stamped).map(replyOf('declined')),
+      ...a.filter(stamped).map(replyOf('agreed', whose)),
+      ...h.filter(stamped).map(replyOf('handed', whose)),
+      ...x.filter(stamped).map(replyOf('declined', whose)),
     ]
     let ledgers = ledger(land, deals, replies, owner, t * 1000)
     books = new Map(
@@ -188,7 +205,6 @@ export let deals = (net: Net, talk: Conversations) => {
     return books
   }
 
-  let me: Me | null = null
   // The deals this page wrote for, or said something of.
   let done = new Set<string>()
   let told = new Set<string>()
@@ -197,13 +213,17 @@ export let deals = (net: Net, talk: Conversations) => {
   // are.
   let took = new Set<string>()
 
-  // Whether this page speaks for its hero: a person signed in, who made it,
+  // Whether this page speaks for its hero: whoever is looking made it,
   // and whose conversations the store has named, where what comes of a deal is
   // told.
   let mine = () => {
     let hero = net.hero
-    return hero && talk.ready() && owner(hero) == me?.person ? hero : null
+    return hero && talk.ready() && owner(hero) == self() ? hero : null
   }
+  // Whether a deal came of this page's own talk. A visitor's names nobody, but
+  // came through their conversation, which only they are told.
+  let asked = (d: Deal, id: string) =>
+    d.by ? d.by == me?.person : maker(net.client.ent(d.eid)) == talk.of(id)
   let nameOf = (hero: string, or = 'them') => net.who(hero)?.name ?? or
 
   // The creatures the hero felled, as a deed counts them.
@@ -244,7 +264,7 @@ export let deals = (net: Net, talk: Conversations) => {
   }
 
   return {
-    /** who is looking: only a person signed in deals */
+    /** who is looking */
     me: (who: Me) => {
       me = who
     },
@@ -274,7 +294,7 @@ export let deals = (net: Net, talk: Conversations) => {
             !done.has(d.eid)
           ) out.push({ text: take(g, d, terms.give, hero) })
           if (
-            d.by != me?.person || d.speaker != d.villager ||
+            !asked(d, g.id) || d.speaker != d.villager ||
             now - d.at >= FRESH || told.has(d.eid)
           ) continue
           let what = job ? 'post' : gift ? 'give' : 'offer'

@@ -2286,7 +2286,7 @@
       "type": "object",
       "floor": "person",
       "pace": "1s",
-      "description": "A line said aloud: the level it was said in, where everyone reads it in the chat, and the hero who said it, over whose head it shows to whoever is near. Its words are the row's doc body; who wrote it and when is its created stamp. The store takes a line only from a person signed in, and at most one a second from each (floor, pace); a page shows it only as a hero they made (chat.ts). A line said to a villager in conversation is also a line of the speaker's own transcript with them (talk; entry, content, using), which asks them to answer and makes the line the speaker's alone to read; a line that only names one stays in the chat.",
+      "description": "A line said aloud: the level it was said in, where everyone reads it in the chat, and the hero who said it, over whose head it shows to whoever is near. Its words are the row's doc body; who wrote it and when is its created stamp. The store takes a line only from a person signed in (floor); what a visitor says to a villager is never one, only a line of their transcript (talk); a page shows it only as a hero they made (chat.ts). A line said to a villager in conversation is also a line of the speaker's own transcript with them (talk; entry, content, using), which asks them to answer and makes the line the speaker's alone to read; a line that only names one stays in the chat.",
       "properties": {
         "level": {
           "type": "string",
@@ -2345,16 +2345,15 @@
       "component": true,
       "type": "object",
       "kind": false,
-      "floor": "person",
       "personal": "by",
-      "description": "One person's conversation with one villager: a transcript of its own (session, entry), which that person alone reads, lines and replies included, the app's editors included. News the villager is told in passing lands here too.",
+      "description": "One person's conversation with one villager: a transcript of its own (session, entry), which that person alone reads, lines and replies included, the app's editors included. A visitor who isn't signed in has theirs too: it names nobody and belongs to their browser (created.via) until they sign in, when it becomes theirs. News the villager is told in passing lands here too.",
       "properties": {
         "by": {
           "type": "string",
           "ref": "entity",
           "index": true,
           "death": "keep",
-          "description": "Whose conversation it is."
+          "description": "Whose conversation it is; nobody's while its browser is signed out."
         },
         "villager": { "type": "string", "description": "The villager's row." }
       }
@@ -2524,7 +2523,6 @@
       "component": true,
       "type": "object",
       "kind": false,
-      "floor": "person",
       "pace": "2s",
       "description": "What a villager promised a hero out of what they hold, and for what: nothing, which is a gift, or things to bring and creatures to fell; or a job pinned on their village's notice board, either made without naming a hero or pinned when the addressed hero declines, which the first hero to agree to it takes. The villager's model writes it (give, offer, post), as the person talking to them, and only a row that came through the villager's own turn counts (speaker); the hero agrees to it and hands it in once what it asks is done, and only then does anything change hands. Whether it counts is the rules' (stock.ts): a villager promises only what they hold, a gift only a little and never their own things, a deal asks only what their land has and never gives much more than that is worth, and a board holds a few jobs, each villager's one at a time and rarely. What they hold is counted from these rows and the heroes' replies, in the order the store took them.",
       "properties": {
@@ -2558,7 +2556,6 @@
       "component": true,
       "type": "object",
       "kind": false,
-      "floor": "person",
       "description": "A hero agreeing to a deal, written by their page: it stands a day from then rather than lapsing, a newer offer no longer takes its place, and the creatures it asks count from when it was agreed. For a job on the notice board, the first hero to agree takes it, and it is gone from the board. It counts only from the person who made the hero.",
       "properties": {
         "deal": {
@@ -2581,7 +2578,6 @@
       "component": true,
       "type": "object",
       "kind": false,
-      "floor": "person",
       "description": "A hero declining a villager's addressed offer of work. The offer becomes a job on the village notice board for the first hero to take, until the board job lapses. Only a reply by the person who made the offered hero counts.",
       "properties": {
         "deal": {
@@ -2601,7 +2597,6 @@
       "component": true,
       "type": "object",
       "kind": false,
-      "floor": "person",
       "description": "A deal handed in, written by the page of the hero it was made with: what the villager promised passes to the hero as items, and what the deal asked of the hero's bag passes to the villager. It counts once per deal, and only from the person who made the hero.",
       "properties": {
         "deal": {

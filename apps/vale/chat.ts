@@ -116,6 +116,25 @@ export let writer = (
 }
 
 /**
+ * Whose a row is: the person who wrote it, or for one written signed out, the
+ * browser it came through; nothing for a row the store has not stamped.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * import { maker } from './chat.ts'
+ * let row = (created: object) => ({ entity: { eid: 'r' }, created })
+ * assertEquals(maker(row({ by: 'p1', via: 'b1' })), 'p1')
+ * assertEquals(maker(row({ via: 'b1' })), 'b1')
+ * assertEquals(maker(row({})), '')
+ * ```
+ */
+export let maker = (b: Parameters<typeof writer>[0]): string => {
+  let via = part(b?.created).via
+  return writer(b) ||
+    (typeof via == 'string' ? via : String(part(via).eid ?? ''))
+}
+
+/**
  * The lines a page shows, oldest first: each said as a hero `owner` says is
  * its writer's.
  *

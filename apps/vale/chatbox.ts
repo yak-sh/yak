@@ -1,8 +1,9 @@
 // The chat box on the glass: the last lines said in the level the hero is in,
 // each fading a while after it was said and all shown while the box is open,
 // the line being written (Enter opens it, or the tray's chat button), and the
-// words over the heads of whoever said them nearby. A guest reads, and is
-// asked to sign in to speak. Which lines count is chat.ts's rule over the rows
+// words over the heads of whoever said them nearby. A guest reads, talks to
+// a villager they started a conversation with, and is asked to sign in to say
+// anything to everyone. Which lines count is chat.ts's rule over the rows
 // the store stamped; this only draws them.
 //
 // A line goes to the store with the rows the hero earns (net.ts `keep`), so
@@ -125,15 +126,17 @@ export let chatbox = (
 
   let me: Me | null = null
   let speaks = () => !!me?.person && me.writes
+  // A guest speaks only to the villager they are in conversation with.
+  let converses = () => speaks() || !!me?.writes && !!folk.near()
   let commands: ReturnType<Net['commands']> | null = null
-  let person = signal<string | undefined>(undefined)
+  let person = signal<string | null | undefined>(undefined)
   let place = 'mossvale.chat'
   let refs = commandLookup(net)
   let { fields, drafts, ready, close } = commandField(
     net,
     () => person.value,
     async (text, caret) => {
-      if (!text.startsWith('/')) {
+      if (!text.startsWith('/') || !speaks()) {
         return { from: caret, to: caret, cands: [], whole: false }
       }
       try {
@@ -158,18 +161,18 @@ export let chatbox = (
   })
   let unbind = fields.bind(place, input)
   render(h(fields.List, { id: place, anchor: { current: input } }), choices)
-  let submit =
-    (text: string, by: string | undefined) => (bundles: Bundle[] = []) => {
-      bundles = bundles.map((b) =>
-        b.call ? { ...b, content: { body: text } } : b
-      )
-      // A slow listing can finish after further typing or an account switch.
-      // Submit its snapshot without spending the person's newer words.
-      if (input.value != text || person.value != by) {
-        return Promise.resolve(net.client.mutate(bundles)).then(() => true)
-      }
-      return drafts.spend(place, bundles)
+  let submit = (text: string, by: string | null | undefined) =>
+  (
+    bundles: Bundle[] = [],
+  ) => {
+    bundles = bundles.map((b) => b.call ? { ...b, content: { body: text } } : b)
+    // A slow listing can finish after further typing or an account switch.
+    // Submit its snapshot without spending the person's newer words.
+    if (input.value != text || person.value != by) {
+      return Promise.resolve(net.client.mutate(bundles)).then(() => true)
     }
+    return drafts.spend(place, bundles)
+  }
 
   // What the store holds: the lines said in this level, newest first, and
   // who made each hero, which the rule asks.
@@ -216,7 +219,11 @@ export let chatbox = (
     notices = [...notices, n].slice(-ASKED)
     return n
   }
-  let run = async (cmd: Command, text: string, by: string | undefined) => {
+  let run = async (
+    cmd: Command,
+    text: string,
+    by: string | null | undefined,
+  ) => {
     let n = notice('Running command…')
     try {
       n.text = command
@@ -241,7 +248,10 @@ export let chatbox = (
       doc: { body: l.text },
     }
     void l.send(l.to ? l.to(line) : [line]).then((accepted) => {
-      if (!accepted) waiting = waiting.filter((row) => row.eid != l.eid)
+      if (accepted && l.by) return
+      waiting = waiting.filter((row) => row.eid != l.eid)
+      // A guest's line is in no chat to come back from: the log keeps it.
+      if (accepted && l.level == level) past = [...past, l]
     }).catch((e) => {
       waiting = waiting.filter((row) => row.eid != l.eid)
       notice(e instanceof Error ? e.message : String(e))
@@ -255,16 +265,14 @@ export let chatbox = (
 
   let open = false
   let asked = 0
+  let invite = (words = 'Sign in to chat') => {
+    render(h(Button, { href: me?.signIn ?? undefined }, words), ask)
+    ask.hidden = false
+    asked = performance.now()
+  }
+  let limit: string | null = null
   let show = () => {
-    if (!speaks()) {
-      render(
-        h(Button, { href: me?.signIn ?? undefined }, 'Sign in to chat'),
-        ask,
-      )
-      ask.hidden = false
-      asked = performance.now()
-      return
-    }
+    if (!converses()) return invite()
     open = true
     form.hidden = false
     opener.mark({ selected: true })
@@ -322,6 +330,8 @@ export let chatbox = (
     let before = input.value
     let by = person.value
     let text = clean(before)
+    // What a guest typed stays in the field when it is not for a villager.
+    if (!speaks() && (!converses() || text.startsWith('/'))) return invite()
     submitting = true
     let parsed
     try {
@@ -337,7 +347,7 @@ export let chatbox = (
     } finally {
       submitting = false
     }
-    if (closed || person.value != by || !speaks()) return
+    if (closed || person.value != by || !converses()) return
     if (parsed) {
       if ('error' in parsed) notice(parsed.error)
       else if ('help' in parsed) {
@@ -355,7 +365,9 @@ export let chatbox = (
     // returns to its compact log after sending.
     if (!folk.near()) hide()
     let hero = net.hero
-    if (!text || !hero || !level || !speaks()) return
+    if (!text || !hero || !level) return
+    let to = folk.to(text)
+    if (!speaks() && !to) return invite()
     outbox.push({
       eid: crypto.randomUUID(),
       player: hero,
@@ -363,7 +375,7 @@ export let chatbox = (
       text,
       at: net.now(),
       level,
-      to: folk.to(text),
+      to,
       send: submit(before, by),
     })
   }, { signal: listeners.signal })
@@ -515,11 +527,12 @@ export let chatbox = (
     get typing() {
       return open
     },
-    /** who is looking: a person signed in speaks, a guest is asked to */
+    /** who is looking: a person signed in speaks to everyone, a guest to a
+     * villager */
     me: (who: Me) => {
       if (who.person != me?.person) notices = []
       me = who
-      person.value = who.person || undefined
+      person.value = who.person
       opener.mark({ faded: !speaks() })
     },
     /** this frame: the level's lines, and the words over heads near me */
@@ -529,6 +542,12 @@ export let chatbox = (
       if (f.level != level) follow(f.level)
       if (!ask.hidden && performance.now() - asked > ASKING) ask.hidden = true
       send()
+      // A villager who can say no more to a guest asks them to sign in.
+      let spent = folk.spent()
+      if (spent != limit) {
+        limit = spent
+        if (spent && !speaks()) invite('Sign in')
+      }
       let now = net.now()
       let held = lines?.value ?? []
       for (let b of held) {
@@ -560,7 +579,9 @@ export let chatbox = (
       )
       let to = folk.near()
       let hint = to
-        ? `Say something to ${to} (everyone hears)…`
+        ? speaks()
+          ? `Say something to ${to} (everyone hears)…`
+          : `Say something to ${to}…`
         : 'Say something…'
       if (input.placeholder != hint) input.placeholder = hint
       let near = new Set([

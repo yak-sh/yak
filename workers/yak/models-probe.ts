@@ -2,7 +2,6 @@
 import type { Bundle } from '@yaks/graph'
 import type { Binding } from '@yaks/workers-ai'
 import { parseTools } from '@yaks/tools/declared'
-import type { VocabDoc } from '@yaks/vocab'
 import { assertEquals } from '@std/assert'
 import { until } from '@yaks/testing'
 import { platform } from './directory-probe.ts'
@@ -11,6 +10,7 @@ import type { Env } from './env.ts'
 import { monthOf } from '@yaks/platform/meter'
 import { embeds, preparedPlatform } from './testing.ts'
 import * as apps from './apps.ts'
+import { appVocab } from './vocab.ts'
 import { as as signedIn, visit } from './serving-probe.ts'
 import type { Inference } from '@yaks/model'
 import type { Grant } from '@yaks/egress'
@@ -132,8 +132,7 @@ export let vale = async (
       return rows.length ? rows : null
     }, { label: q })
   // Deployed the way app_deploy deploys: its words, then its commands.
-  let words = Object.entries((manifest as VocabDoc).$defs ?? {})
-    .filter(([, d]) => d.component).map(([name]) => name)
+  let words = appVocab(manifest).comps
   let deployed = async () => {
     assertEquals((await send('/vocab', manifest)).status, 200)
     assertEquals(

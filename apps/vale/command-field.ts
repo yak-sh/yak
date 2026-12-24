@@ -1,5 +1,7 @@
 // Unsent commands belong to the person in the app store. Choices and carets
 // last only as long as this page; the old browser vault is drained on receipt.
+// What a visitor types signed out (`by` answers null) is kept in the browser,
+// and handed to the person who signs in there.
 import { effect, signal, untracked } from '@preact/signals'
 import { idb, type Saved, type Vault } from '@yaks/client'
 import { desk, draftEid, type Drafts, type Stash } from '@yaks/draft'
@@ -96,6 +98,8 @@ export let commandField = (
     mutate: (bundles) => closed ? [] : local.mutate(bundles),
   }, { complete, drafts })
   let owner: string | null | undefined
+  let guests = scoped(store, 'guest', net.store ?? 'vale')
+  let guest: ReturnType<typeof desk> | undefined
   let stop = effect(() => {
     let next = enabled.value ? by() : undefined
     untracked(() => {
@@ -111,6 +115,17 @@ export let commandField = (
         })))
       }
       owner = next
+      if (next === null) {
+        // A desk naming nobody keeps its text in the stash alone.
+        if (!guest) {
+          guest = desk({
+            watch: net.client.watch,
+            mutate: (bundles) => closed ? [] : net.client.mutate(bundles),
+          }, { by: () => undefined, stash: guests, report })
+        }
+        active.value = guest
+        return
+      }
       let d = next ? desks.get(next) : undefined
       if (next && !d) {
         let account = next
@@ -228,6 +243,26 @@ export let commandField = (
           }
         }
       }
+      if (d) {
+        // What was typed here signed out goes on in the person's own draft.
+        for (
+          let key of Array.from(
+            { length: guests.length },
+            (_, i) => guests.key(i),
+          ).filter((k) => k?.startsWith('draft:'))
+        ) {
+          try {
+            let kept = JSON.parse(guests.getItem(key!)!)
+            if (d.restore(key!.slice('draft:'.length), String(kept.text))) {
+              guests.removeItem(key!)
+            }
+          } catch (err) {
+            report(err)
+          }
+        }
+        guest?.close()
+        guest = undefined
+      }
       active.value = d
     })
   })
@@ -241,6 +276,7 @@ export let commandField = (
     closed = true
     stop()
     for (let d of desks.values()) d.close()
+    guest?.close()
     fields.dispose()
   }
   return { fields, drafts, ready, close }

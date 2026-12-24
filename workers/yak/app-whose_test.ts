@@ -14,6 +14,7 @@ let rows: Bundle[] = [
   { entity: { eid: 'hers' }, session: {}, created: { by: 'ada' } },
   { entity: { eid: 'his' }, session: {}, created: { by: 'bo' } },
   { entity: { eid: 'tab' }, session: {}, created: { via: 'browser' } },
+  { entity: { eid: 'tab2' }, session: {}, created: { via: 'browser' } },
   { entity: { eid: 'scheduled' }, session: {} },
   { entity: { eid: 'own' }, session: {}, created: { by: 'vale' } },
 ]
@@ -30,7 +31,9 @@ test("a call is a visitor's only where the app opens its models to them", async 
   let open = async (transcript?: string) => await whose('open', transcript)
   equal(await open('hers'), { person: 'ada' })
   equal(await open('his'), { visitor: 'bo', person: 'bo' })
-  equal(await open('tab'), { visitor: 'tab' })
+  // One browser is one visitor, however many transcripts it starts.
+  equal(await open('tab'), { visitor: 'browser' })
+  equal(await open('tab2'), { visitor: 'browser' })
   for (let transcript of ['scheduled', 'own', undefined]) {
     equal(await open(transcript), {})
   }

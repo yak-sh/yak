@@ -56,6 +56,14 @@ export let CHAT = '@cf/zai-org/glm-5.3-flash'
 /** How many of a villager's newest lines a turn reads. */
 export let WINDOW = 16
 
+/** The most tokens one answer of a villager's may write, their thinking
+ * included: a few sentences and a deal take a few hundred. */
+export let TOKENS = 2048
+
+/** What a villager may do in a visitor's talk. `tell` needs a conversation the
+ * asker is signed in to. */
+export let GUEST_TOOLS = ['move', 'give', 'offer', 'post']
+
 /** How fast a villager walks, in metres a second. */
 let SPEED = 1.2
 
@@ -275,6 +283,8 @@ export type Facts = {
   welcomeDone?: boolean
   /** the villagers' lives as their rows in the store say them */
   people: Map<string, Person>
+  /** whether they talk with a visitor who isn't signed in */
+  guest?: boolean
   /** how this hero’s words reached the villager */
   heard?: 'addressed' | 'mentioned'
   /** what they hold free to give, by kind (stock.ts `ledger`) */
@@ -524,8 +534,11 @@ export let persona = (g: Giver, f: Facts): string => {
       ]
       : [],
     ...f.here.length ? [`Also here: ${f.here.join(', ')}.`] : [],
-    'When you hear something a neighbour would want to know, tell them with ' +
-    'tell, naming them by the id beside their name, and say it as you would.',
+    ...f.guest ? [] : [
+      'When you hear something a neighbour would want to know, tell them ' +
+      'with tell, naming them by the id beside their name, and say it as ' +
+      'you would.',
+    ],
     'You can change where you go for the next few minutes with move. If ' +
     'someone asks you to move out of the way and you agree, choose about: ' +
     'you will walk away from this spot. Your words alone do not move you.',
@@ -631,7 +644,8 @@ let drawn = (a: Record<string, unknown>, eid: string): Go | undefined => {
  * What came back from the villagers, off their transcripts' outputs: what
  * each said, as lines over their heads (`player` is the villager's giver id),
  * where each chose to go, oldest first, and how each feels now. `idOf` names
- * the villager whose transcript a row is in.
+ * the villager whose transcript a row is in. An answer the player's limit held
+ * back is no line of theirs: it is in `spent`, for the page to say.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
@@ -650,6 +664,11 @@ let drawn = (a: Record<string, unknown>, eid: string): Go | undefined => {
  * assertEquals(heard.lines, [{ eid: 'a', player: 'wren', by: '', text: 'Well met.', at: 2000 }])
  * assertEquals(heard.plans.get('wren'), [{ go: 'visit', at: 3000 }, { go: 'about', at: 4000 }])
  * assertEquals(heard.moods.get('wren'), 'glad')
+ * let held = answered([
+ *   row('e', { output: {}, refusal: { code: 'limit' }, content: { body: 'Spent.' } }, 5000),
+ * ], () => 'wren')
+ * assertEquals(held.lines, [])
+ * assertEquals(held.spent, [{ eid: 'e', id: 'wren', at: 5000 }])
  * ```
  */
 export let answered = (
@@ -657,11 +676,16 @@ export let answered = (
   idOf: (session: string) => string | null,
 ) => {
   let lines: Line[] = []
+  let spent: { eid: string; id: string; at: number }[] = []
   let plans = new Map<string, Plan[]>()
   let moods = new Map<string, Mood>()
   for (let b of [...rows].sort((a, b) => whenOf(a) - whenOf(b))) {
     let id = idOf(String(part(b.entry).session ?? ''))
     if (!id) continue
+    if (part(b.refusal).code == 'limit') {
+      spent.push({ eid: b.entity.eid, id, at: whenOf(b) })
+      continue
+    }
     let a = part(b.answer)
     if (b.answer) {
       let go = a.question == 'go' && drawn(a, b.entity.eid)
@@ -681,8 +705,17 @@ export let answered = (
       })
     }
   }
-  return { lines, plans, moods }
+  return { lines, plans, moods, spent }
 }
+
+/** What a villager says once a player's talk for now is used up. A visitor is
+ * asked to sign in, which keeps their hero and what was said; it promises no
+ * more than that, since the space's own budget may be what ran out. */
+export let farewell = (guest: boolean): string =>
+  guest
+    ? 'I have talked myself hoarse, friend, and I still don’t know your name. ' +
+      'Sign in, and I’ll remember you and all we’ve said.'
+    : 'I have talked myself hoarse, friend. Come and find me another day.'
 
 /** A villager's own movement choices: those their own model turn wrote, which
  * only the store can say (`going.speaker`). A row from a page, or from another

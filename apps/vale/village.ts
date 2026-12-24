@@ -7,8 +7,10 @@
 // land's people went lately; and the news of a quest handed in. What follows
 // their daily rhythm is derived by each page, without a store clock.
 //
-// A guest is not heard by them: only a person signed in speaks (chat.ts),
-// and what they say to a villager, with the reply, is theirs alone.
+// A visitor who isn't signed in talks to them too, once they start a
+// conversation: what they say is a line of their own transcript and never of
+// the open chat, which takes a person signed in (chat.ts). Either way what is
+// said to a villager, with the reply, is the speaker's alone to read there.
 import type { Watch } from '@yaks/client'
 import { EARSHOT, type Line } from './chat.ts'
 import type { Conversations } from './conversations.ts'
@@ -29,8 +31,10 @@ import {
   decided,
   deeds,
   eidOf,
+  farewell,
   goings,
   greeting,
+  GUEST_TOOLS,
   hears,
   looks,
   named,
@@ -39,6 +43,7 @@ import {
   persona,
   said,
   talks,
+  TOKENS,
   where,
   WINDOW,
 } from './villagers.ts'
@@ -129,7 +134,7 @@ export let village = (net: Net, deal: Deals, talk: Conversations) => {
     heard?.close()
     heard = hearing
       ? watch(
-        `.entry.session=${hearing}&.output&?content&?answer&?created&.order=-created.at&.limit=${HEARD}`,
+        `.entry.session=${hearing}&.output&?content&?answer&?refusal&?created&.order=-created.at&.limit=${HEARD}`,
       )
       : null
   }
@@ -158,6 +163,11 @@ export let village = (net: Net, deal: Deals, talk: Conversations) => {
   }
 
   let me: Me | null = null
+  // Who can be heard: a person, or a visitor's browser.
+  let heeded = () => !!(me?.person || me?.via) && me.writes
+  // Limits met before this page opened are old news: signing in lifts one.
+  let opened = net.now()
+  let limits = () => told().spent.filter((s) => s.at >= opened)
   let welcome = new Map<string, boolean>()
   let last: Frame | null = null
   let engaged: string | null = null
@@ -209,7 +219,7 @@ export let village = (net: Net, deal: Deals, talk: Conversations) => {
         return { words: line, done: null }
       }
     },
-    /** who is looking: a person signed in is heard */
+    /** who is looking */
     me: (who: Me) => {
       me = who
     },
@@ -229,16 +239,18 @@ export let village = (net: Net, deal: Deals, talk: Conversations) => {
     },
     near: (): string | null => {
       let g = engaged && byId.get(engaged)
-      return g && held(g.id) && me?.person ? g.name : null
+      return g && held(g.id) && heeded() ? g.name : null
     },
     /** Address the engaged villager, or a nearby villager whose actual name
      * was said aloud: what to write for a chat line so that they hear it, or
      * null where no villager does, which means no model call. A line said to
      * one is theirs and the speaker's; a line that only names one stays in
-     * the chat, and their copy of it is the speaker's. */
+     * the chat, and their copy of it is the speaker's. A visitor's line is
+     * heard only in conversation, and never joins the chat. */
     to: (words: string): ((line: Bundle) => Bundle[]) | null => {
       let f = last
-      if (!f || !me?.person || !talk.ready()) return null
+      if (!f || !heeded() || !talk.ready()) return null
+      let guest = !me?.person
       let heard = listener(
         engaged && f.talk?.id == engaged ? engaged : null,
         f.givers,
@@ -246,6 +258,7 @@ export let village = (net: Net, deal: Deals, talk: Conversations) => {
       )
       let g = heard && byId.get(heard.id)
       if (!g || !held(g.id)) return null
+      if (guest && heard!.heard != 'addressed') return null
       let has = wares(g.level), bag = new Map<string, number>()
       for (let h of f.sheet.bag) {
         if (has.has(h.kind)) bag.set(h.kind, (bag.get(h.kind) ?? 0) + h.n)
@@ -255,6 +268,7 @@ export let village = (net: Net, deal: Deals, talk: Conversations) => {
         talk: talk.of,
         people: people(),
         heard: heard!.heard,
+        guest,
         holds: deal.holds(g.id),
         bag,
         dealt: deal.standing(f.sheet, g.id).map((v) => ({
@@ -276,11 +290,17 @@ export let village = (net: Net, deal: Deals, talk: Conversations) => {
         content: { body: said(f.sheet.name, words) },
         // By name: a page holds no model rows, so the store places it.
         using: { model: CHAT, effort: 'low' },
-        sending: { instructions, window: WINDOW },
+        sending: {
+          instructions,
+          window: WINDOW,
+          tokens: TOKENS,
+          ...guest ? { tools: GUEST_TOOLS } : {},
+        },
       }
       // Their neighbours' conversations too, so that `tell` has somewhere to
       // go.
       let open = talks([g.id, ...neighbours(g).map((n) => n.id)], talk.of)
+      if (guest) return ({ entity }) => [...open, { entity, ...ask }]
       return heard!.heard == 'addressed'
         ? (line) => [...open, { ...line, ...ask }]
         : (line) => [
@@ -291,12 +311,23 @@ export let village = (net: Net, deal: Deals, talk: Conversations) => {
     },
     /** a villager hears news without answering it: a quest handed in */
     news: (id: string, text: string) => {
-      if (!me?.person || !me.writes || !held(id) || !talk.ready()) return
+      if (!heeded() || !held(id) || !talk.ready()) return
       write(hears(id, talk.of, text))
     },
     /** what the level's villagers said, oldest first, as lines over their
      * heads */
-    lines: (): Line[] => told().lines,
+    lines: (): Line[] => [
+      ...told().lines,
+      ...limits().map(({ eid, id, at }) => ({
+        eid,
+        player: id,
+        by: '',
+        text: farewell(!me?.person),
+        at,
+      })),
+    ],
+    /** the newest answer the player's limit held back, by its row */
+    spent: (): string | null => limits().at(-1)?.eid ?? null,
     /** how a villager's feeling shows, when they have decided one */
     looks: (id: string): string | null => {
       let mood = told().moods.get(id)

@@ -394,7 +394,8 @@ export let stockOf = (g: Giver): Shelf[] => {
 }
 
 /** A deal as the store holds it: the villager's row, the hero's, what the
- * villager gives and what for, in words (`goods`), who wrote it, the villager
+ * villager gives and what for, in words (`goods`), who wrote it (nobody, for a
+ * visitor's talk), the villager
  * whose own turn wrote it, or nothing (`deal.speaker`, which the store says
  * and no page can write) and when the store took it, in ms. A deal naming no
  * hero is a job the villager posted on their village's notice board, open to
@@ -582,7 +583,7 @@ export let ledger = (
         ? 'a gift that large is more than you can spare'
         : give.some((x) => st.shelves.get(x.kind)?.own)
         ? 'your own things are not for giving away'
-        : d.at - (st.gifted.get(d.by) ?? -Infinity) < GAP
+        : d.at - (st.gifted.get(d.by || d.player) ?? -Infinity) < GAP
         ? 'you gave them something a short while ago'
         : null
       : null
@@ -661,7 +662,7 @@ export let ledger = (
         board.add(d.eid)
         st.post = d.eid
         st.posted = d.at
-      } else if (!take.length) st.gifted.set(d.by, d.at)
+      } else if (!take.length) st.gifted.set(d.by || d.player, d.at)
       else {
         let was = byEid.get(st.offered.get(d.player) ?? '')
         if (was && states.get(was.eid) == 'open') back(st, was)

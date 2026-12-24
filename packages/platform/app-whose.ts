@@ -18,7 +18,8 @@ import type { VocabDoc } from '@yaks/vocab'
  * elsewhere `using` is an editor's to write (app-authority.ts `FLOORS`). There,
  * the starter is a visitor unless it is someone whose vouched level here writes
  * (app-writes.ts `vouching` keeps it); nobody signed in is a visitor too, named
- * by the transcript, since the store never learns their address. A transcript
+ * by the browser they came through, so every transcript they start counts
+ * against the same calls of the day. A transcript
  * nobody wrote, not even through a browser's vouched via, or the app wrote
  * itself, is the app's own automation (a scheduled call's): no person's, and
  * spent as a member's.
@@ -42,7 +43,9 @@ export let whoseOf = async (
   }
   let { by, via } = (session?.created ?? {}) as Comp
   let open = at.manifest().models == 'open'
-  if (typeof by != 'string') return open && via ? { visitor: transcript } : {}
+  if (typeof by != 'string') {
+    return open && typeof via == 'string' ? { visitor: via } : {}
+  }
   if (by == at.app) return {}
   if (!open) return { person: by }
   let [grant] = await at.graph.get([grantEid(at.app!, by)])

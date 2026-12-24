@@ -205,6 +205,7 @@ let setup = (
     lines: () => [],
     who: () => null,
     to: () => null,
+    spent: () => null,
   } as unknown as Village
   let marks = {
     plate: (...args: unknown[]) => plates.push(args),
@@ -758,6 +759,66 @@ test('chat commands close the input and return the keyboard to play', async () =
     assertEquals(h.chat.typing, false)
   } finally {
     done.resolve('Done.')
+    await h.close()
+  }
+})
+
+test('a guest talks to a villager they are in conversation with, and nobody else', async () => {
+  let h = setup()
+  try {
+    await h.ready()
+    let heard: unknown[] = [], near: string | null = null
+    let spent: string | null = null
+    Object.assign(h.folk, {
+      near: () => near,
+      spent: () => spent,
+      to: () =>
+        near && ((line: { entity: object }) => {
+          heard.push(line)
+          return [{ entity: line.entity, doc: { body: 'to a villager' } }]
+        }),
+    })
+    h.chat.me({
+      person: null,
+      name: null,
+      role: null,
+      reads: true,
+      writes: true,
+      signIn: '/signin',
+      via: 'browser',
+    })
+    h.draw()
+    let ask = () => h.glass.querySelector<HTMLElement>('.Chat_Ask')!
+    h.press(h.document.body, 'Enter')
+    assertEquals(h.focused, false)
+    assertEquals(ask().hidden, false)
+
+    near = 'Elder Wren'
+    h.chat.converse()
+    assertEquals(h.focused, true)
+    h.type('Any work?')
+    h.event(h.form, 'submit')
+    await until(() => h.draw().includes('Any work?') && heard.length == 1, {
+      label: 'said to the villager',
+    })
+    assertEquals(h.writes, [])
+    await until(() => h.input.value == '', { label: 'sent' })
+    assertStringIncludes(h.draw(), 'Any work?')
+
+    // Walking off keeps what was typed, and asks them to sign in.
+    h.type('Anyone about?')
+    near = null
+    h.event(h.form, 'submit')
+    await tick()
+    assertEquals(heard.length, 1)
+    assertEquals(h.input.value, 'Anyone about?')
+
+    ask().hidden = true
+    spent = 'refused'
+    h.draw()
+    assertEquals(ask().hidden, false)
+    assertEquals(ask().textContent, 'Sign in')
+  } finally {
     await h.close()
   }
 })

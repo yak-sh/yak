@@ -128,7 +128,7 @@ test('binding before hydration cannot replace a saved draft with empty input', a
   }
 })
 
-test('switching accounts isolates held drafts and clears choices and signed-out input', async () => {
+test('switching accounts isolates held drafts, and signing in keeps what was typed signed out', async () => {
   let net = remote(), a = mint(), b = mint(), by = signal<string | null>(a)
   let host = commandField(net, () => by.value, (text) => ({
     from: 0,
@@ -148,8 +148,9 @@ test('switching accounts isolates held drafts and clears choices and signed-out 
     by.value = null
     equal(input.value, '')
     host.fields.type('chat', 'not signed in')
+    equal(input.value, 'not signed in')
     by.value = a
-    equal(input.value, 'A held')
+    ok(input.value.includes('A held') && input.value.includes('not signed in'))
     by.value = b
     equal(input.value, 'B held')
   } finally {
