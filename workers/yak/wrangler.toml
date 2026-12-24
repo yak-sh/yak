@@ -561,7 +561,7 @@ bucket_name = "yak-maps"
 # purge those pages by tag. Files uses the separate local Cache API inside its
 # entrypoint: a miss reaches Files immediately, with no tier routing or fill
 # lock holding another request's answer (T-1116). Its tenant-keyed entries also
-# survive versions; @yaks/platform/kept's generation moves changed answers.
+# survive versions; @yaks/serving/kept's generation moves changed answers.
 [cache]
 enabled = true
 cross_version_cache = true
@@ -581,15 +581,15 @@ cross_version_cache = true
 # So the default entrypoint is the gateway and never cached: it runs on every
 # request yak-front hands it, resolves the space and app, and decides who is
 # asking. `Files` is
-# behind it, addressed by the app's EID (@yaks/platform/kept `fileAt`), and
+# behind it, addressed by the app's EID (@yaks/serving/kept `fileAt`), and
 # holds only bytes.
 # `Site` is behind it too, and receives only the apex's public pages and the
 # pages an app serves to anyone, each under a path naming the hostname that
-# answers it (site.ts `at`, @yaks/platform/kept `pageAt`), and never a
+# answers it (site.ts `at`, @yaks/serving/kept `pageAt`), and never a
 # credential.
 #
 # Turning `enabled` on for `default` is the one edit in this file that would
-# leak one tenant's pages to another. @yaks/platform/kept `sealed` is the
+# leak one tenant's pages to another. @yaks/serving/kept `sealed` is the
 # second line of
 # defence if it ever happens.
 [exports.default]

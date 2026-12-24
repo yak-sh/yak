@@ -4,7 +4,7 @@
 import { equal, ok, test } from '@yaks/testing'
 import { connector, kernel, seed, unique } from './probe.ts'
 import { draftEid } from '@yaks/draft'
-import { placeOf } from '@yaks/platform/edit-mode'
+import { placeOf } from '@yaks/serving/edit-mode'
 import { chatPath } from '@yaks/platform/routes'
 
 let k = await kernel()

@@ -2,7 +2,7 @@
 // square out (512 when it names none), on white. An icon is opaque because iOS
 // fills a transparent one with black. Asked for `?width=&height=` instead, it
 // draws a picture of exactly that size, on nothing but what the SVG paints: an
-// app's splash, an icon embedded in it as a `data:` PNG (@yaks/platform/splash).
+// app's splash, an icon embedded in it as a `data:` PNG (@yaks/serving/splash).
 //
 // Drawing has no fonts here, so `<text>` would come out as nothing at all: a
 // blank icon, and nobody told. An SVG that cannot be drawn as asked (it does not
@@ -10,7 +10,7 @@
 // the kernel hands its author as a refusal (raster.ts). Anything else that
 // goes wrong is this Worker's fault and answers 500.
 import { Resvg } from '@resvg/resvg-wasm'
-import { framedIcon } from './install-icons.ts'
+import { framedIcon } from './app-icon.ts'
 
 let MAX = 2048
 // The largest screen a splash is drawn for is 2868 pixels tall.

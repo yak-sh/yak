@@ -1,4 +1,4 @@
-import { listen } from '../../packages/platform/release-browser.js'
+import { listen } from '../../packages/serving/release-browser.js'
 import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { handler } from './kernel.ts'

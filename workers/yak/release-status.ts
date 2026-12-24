@@ -2,7 +2,7 @@
 // read from the directory's deploy rows and the bucket's pinned bytes, by
 // @yaks/platform's `status`. Immutable release pairs are shared across an
 // isolate's requests; the app row in the gateway stays fresh.
-import { type Status, status } from '@yaks/platform/release'
+import { type Status, status } from '@yaks/serving/release'
 import { pins, type Version } from '@yaks/platform/versions'
 import { VOCABS } from '@yaks/platform/manifest'
 import { type Directory } from './directory.ts'

@@ -1,6 +1,6 @@
 import { esc } from '@yaks/platform/escape'
 
-export { appSpecimens } from '@yaks/platform/app-style-guide'
+export { appSpecimens } from '@yaks/serving/app-style-guide'
 export { APP_GUIDE_CSS, APP_SPECIMENS_JS } from '@yaks/platform/routes'
 
 export let APP_SHELL_CSS = '/_app-shell.css'
@@ -23,7 +23,7 @@ let page = (title: string): string =>
 
 // The page asks for the kit itself: `wearStock` links @yaks/ui's sheet ahead
 // of theme.css before anything is drawn. A served release links that sheet in
-// the page's head already (@yaks/platform/asset-url `withSheets`), so the
+// the page's head already (@yaks/serving/asset-url `withSheets`), so the
 // first paint wears it.
 let kitModule = `import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'

@@ -4,7 +4,7 @@ import { type Clock } from '@yaks/fp'
 import { type Shelving, type Stored, stored } from '@yaks/workerd/cache'
 import { before, hedged } from '@yaks/workerd/fetch'
 import type { Asset } from './fingerprint.ts'
-import { immutable } from './kept.ts'
+import { immutable } from './answers.ts'
 
 type Bytes = {
   whole: (sha: string) => Promise<

@@ -1,11 +1,11 @@
 import {
   pageScript as script,
   scriptsName as named,
-} from '@yaks/platform/page-script'
+} from '@yaks/serving/page-script'
 import { failing } from '@yaks/workerd/defects'
 import { sharing } from '@yaks/workerd/shared'
 
-export type { Scripts } from '@yaks/platform/page-script'
+export type { Scripts } from '@yaks/serving/page-script'
 
 export let pageScript = (
   assets: Parameters<typeof script>[0],

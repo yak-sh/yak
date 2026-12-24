@@ -14,7 +14,7 @@
 // address. Where the integration names a signature scheme, the connection's
 // key is the secret it is checked against, and a request that fails is
 // refused rather than kept.
-import { decodedPath } from './release-file.ts'
+import { decodedPath } from './routes.ts'
 import { domainOf } from './routes.ts'
 import { accessOf, whyOf } from '@yaks/connections/why'
 import { appReads } from './app-authority.ts'

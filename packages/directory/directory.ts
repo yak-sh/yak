@@ -164,7 +164,7 @@ import {
   regionalLook,
   regionalSpace,
   regionOf,
-} from '@yaks/platform/regional-route'
+} from '@yaks/serving/regional-route'
 import type { Row as WhereaboutsRow } from '@yaks/notify/whereabouts'
 import type { RecordedReferral as Referral } from '@yaks/platform/referral'
 export type { RecordedReferral as Referral } from '@yaks/platform/referral'

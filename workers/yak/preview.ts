@@ -82,18 +82,14 @@ import {
   hashedRelease,
   hashing,
   pageInputs,
-  pagesPacked,
 } from '@yaks/platform/app-compiler'
+import { pagesPacked } from '@yaks/serving/page-packs'
 import { configured, sourceOf } from '@yaks/platform/app-worker-config'
-import { baseOf } from '@yaks/platform/woven'
-import {
-  page as pagePath,
-  pageMove,
-  sitemapPath,
-  sitemapResponse,
-} from '@yaks/platform/files'
-import { assetAtPage, moduleAt } from '@yaks/platform/kept'
-import { moduleNamed, moduleServed } from '@yaks/platform/app-file'
+import { baseOf } from '@yaks/serving/woven'
+import { pageMove, sitemapPath, sitemapResponse } from '@yaks/serving/files'
+import { page as pagePath } from '@yaks/platform/file-rules'
+import { assetAtPage, moduleAt } from '@yaks/serving/kept'
+import { moduleNamed, moduleServed } from '@yaks/serving/app-file'
 import { CLEAN_PAGE, door as filesDoor, fileBytes, prefixOf } from './files.ts'
 import { spaceHost } from '@yaks/platform/host'
 import { appCodes, appStanding } from '@yaks/platform/app-authority'
@@ -1524,7 +1520,7 @@ let serve = async (
   if (pass) worker = null
   let res = worker ?? await read()
   if (guide) {
-    let { guidePage } = await import('@yaks/platform/app-style-guide')
+    let { guidePage } = await import('@yaks/serving/app-style-guide')
     res = await guidePage(
       res,
       partialsFor(env, space, app),

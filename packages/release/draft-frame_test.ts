@@ -1,7 +1,7 @@
 import { equal, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { draftFrame } from './draft-frame.ts'
-import { pageScript } from '@yaks/platform/page-script'
+import { pageScript } from '@yaks/serving/page-script'
 
 let mount = '/messages/~k3f9x2ab7q1z/'
 let origin = 'https://locustgrove.yaks.app'

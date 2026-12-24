@@ -12,7 +12,7 @@ import {
 } from './sheets.ts'
 import { ADDRESS } from '@yaks/platform/routes'
 
-/** The data editor's skin beside its page, by `name` (@yaks/platform/ladder
+/** The data editor's skin beside its page, by `name` (@yaks/serving/ladder
  * `door`): SVG filters must share its origin. */
 export let dataAsset = async (
   req: Request,

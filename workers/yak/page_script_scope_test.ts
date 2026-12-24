@@ -3,7 +3,7 @@
 import { equal, test } from '@yaks/testing'
 import { createContext, runInContext } from 'node:vm'
 import { make } from '@yaks/web/assets'
-import { pageScript } from '@yaks/platform/page-script'
+import { pageScript } from '@yaks/serving/page-script'
 import { ASSETS } from './assets.ts'
 import { PUBLIC } from './site-assets-probe.ts'
 

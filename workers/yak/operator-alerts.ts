@@ -47,7 +47,7 @@ import {
   refreshed,
   said,
 } from '@yaks/push/notice'
-import { pushAddress } from '@yaks/platform/open-script'
+import { pushAddress } from '@yaks/serving/open-script'
 import { resolve } from '@yaks/render'
 import { createElement as h } from 'react'
 import { pushViews, type Telling } from '@yaks/operator/operator-push'

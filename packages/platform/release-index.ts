@@ -4,7 +4,7 @@
 // holding no index reads one object for it, not the index and then the bytes.
 
 import type { Asset } from './fingerprint.ts'
-import { inside, rootOf, type Serving, WORKER } from './files.ts'
+import { inside, rootOf, type Serving, WORKER } from './file-rules.ts'
 import { holding, type Objects } from '@yaks/blob'
 import { fromBase64, lanes, toBase64 } from '@yaks/fp'
 import { CallError } from '@yaks/tools'

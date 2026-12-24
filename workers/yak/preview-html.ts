@@ -1,1 +1,1 @@
-export * from '@yaks/platform/preview-html'
+export * from '@yaks/serving/preview-html'

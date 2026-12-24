@@ -4,7 +4,7 @@
 // declares its worker's routes answers an address it never made with a 404.
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { clock, test } from '@yaks/testing'
-import { KEEP } from '@yaks/platform/kept'
+import { KEEP } from '@yaks/serving/kept'
 import {
   ServingCopy,
   type ServingCopyState,

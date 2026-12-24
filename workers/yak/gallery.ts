@@ -69,7 +69,7 @@ import {
   type Verdict,
 } from '@yaks/gallery/gallery-review'
 import { configOf, keyed, prefixOf } from './files.ts'
-import { rootOf } from '@yaks/platform/files'
+import { rootOf } from '@yaks/platform/file-rules'
 import { type Letter } from './mail.ts'
 import { INTERNAL } from './mail-config.ts'
 import { createElement as h, Fragment, type ReactNode } from 'react'

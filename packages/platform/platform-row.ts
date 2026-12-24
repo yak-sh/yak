@@ -20,7 +20,7 @@ import type { MeteredRow } from './meter.ts'
 import type { Payment } from './plan-payment.ts'
 import type { Door } from './platform-arrival.ts'
 import type { Allowance } from './plans.ts'
-import type { Reload } from './release.ts'
+import type { Reload } from './versions.ts'
 import type { Upstream } from './upstream.ts'
 
 /** How far a hostname's provisioning has come. */

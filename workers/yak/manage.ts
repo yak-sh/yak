@@ -12,7 +12,7 @@ import { AGAIN, NAVIGATE } from '@yaks/ui/navigate'
 import { FRESH } from '@yaks/web/picture'
 import { lookingAhead } from '@yaks/ui/ahead'
 import { apex, spaceHost, url as hostUrl } from '@yaks/platform/host'
-import { browserImmutable } from '@yaks/platform/kept'
+import { browserImmutable } from '@yaks/serving/kept'
 import { heard, type Said, telling, unsaid } from '@yaks/platform/cookie'
 import {
   directory,

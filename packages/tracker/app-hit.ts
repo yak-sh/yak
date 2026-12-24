@@ -65,7 +65,7 @@ export let trackedHit = (row: Bundle): Hit => {
 // which for a route that threw is the useful half anyway.
 let AT = /([^\s()]+?):(\d+)(?::\d+)?(?=[^\d/]|$)/
 
-// A release serves its files below `api/assets/<release>/` (@yaks/platform/asset-url), and
+// A release serves its files below `api/assets/<release>/` (@yaks/serving/asset-url), and
 // the person wrote `app.js`, not that: the place names the file they open.
 let RELEASED = /\/api\/assets\/[0-9a-f-]{36}\//
 

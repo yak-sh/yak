@@ -1,7 +1,7 @@
 import { type Catalog, toolkitText } from '@yaks/esbuild'
 import { addressOf, keptIn, MODULES_AT } from '@yaks/esbuild/file'
 import { bare, resolver, textImports } from '@yaks/esbuild/link'
-import { rootOf, serving } from './files.ts'
+import { rootOf, serving } from './file-rules.ts'
 import { browserFiles } from './fingerprint.ts'
 import type { Modules } from './hashed.ts'
 import type { Files } from './versions.ts'

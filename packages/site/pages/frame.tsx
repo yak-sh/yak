@@ -11,14 +11,14 @@
 // `sheeted`). The mark in both is the seated yak,
 // idling (mascot.ts `Idle`, idle.js); the home page's hero is its own.
 import type { ReactElement, ReactNode } from 'react'
-import type { CopyJSON } from '@yaks/platform/page-copy'
+import type { CopyJSON } from '@yaks/serving/page-copy'
 import { SiteHeader } from '@yaks/platform/site-header'
 import { Address } from '@yaks/ui'
 import { url } from '@yaks/platform/host'
 import {
   PLATFORM_BACKGROUND,
   PLATFORM_DARK_BACKGROUND,
-} from '@yaks/platform/woven'
+} from '@yaks/serving/woven'
 import { Idle } from '../mascot.ts'
 import { fields } from '@yaks/platform/link-preview'
 import { attr, json, said, text } from './copy.ts'

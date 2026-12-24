@@ -204,7 +204,7 @@ of, the first time a deploy names it (@yaks/platform/hashed `packageEntries`).
 The record also says what each module imports statically (`links`), and
 `scriptLinks` says the same of an app's own script; `packageLinks` puts the two
 in one graph by address, which a page walks to preload every module it reaches
-beside its first (@yaks/platform/asset-url `reached`).
+beside its first (@yaks/serving/asset-url `reached`).
 
 ```ts
 import { keptPackage, packageKey, servedModule } from '@yaks/esbuild/file'

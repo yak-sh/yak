@@ -303,7 +303,7 @@ export let classes: Record<string, Deferred> = {
   // The default entrypoint is the gateway: it runs on every request, because
   // the cache key does not include the hostname and every space is a
   // hostname. This one is addressed by the app's eid and answers bytes, so it
-  // is safe to share and worth caching (@yaks/platform/kept). It is reached
+  // is safe to share and worth caching (@yaks/serving/kept). It is reached
   // only through the `FILES` service binding (env.ts).
   Files: entered(WorkerEntrypoint, ['fetch'], async (_ctx, env) => {
     let { stored } = await import('@yaks/workerd/cache')

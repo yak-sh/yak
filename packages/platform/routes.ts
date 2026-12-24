@@ -2018,3 +2018,27 @@ export let releaseId = (source: string | null | undefined): string | null =>
 
 /** Where the page for calling the MCP tools by hand is. */
 export let MCP_REPL = '/repl'
+
+/** A compiler-owned public resource, named by its package's content hash: a
+ * pack's file under `/__packages/`, or a package module or its resource
+ * under `/__m/` (@yaks/esbuild/file `MODULES_AT`). */
+/// packagePath(`/__packages/${'a'.repeat(64)}/pack.js`) -> true
+/// packagePath(`/__m/${'a'.repeat(64)}.js`) -> true
+/// packagePath(`/__m/${'a'.repeat(64)}/fonts/a.woff2`) -> true
+/// packagePath(`/__m/${'a'.repeat(64)}.html`) -> false
+/// packagePath(`/__m/${'a'.repeat(64)}/../x.js`) -> false
+export let packagePath = (path: string): boolean =>
+  /^\/__(?:packages\/[a-f0-9]{64}\/.+|m\/[a-f0-9]{64}(?:\.(?:js|css)|\/.+))$/
+    .test(path) &&
+  !/[\\?#%]/.test(path) &&
+  !path.slice(1).split('/').some((p) => !p || p == '.' || p == '..')
+
+// Request paths are untrusted: incomplete escapes and invalid UTF-8 name no
+// file. Keep valid decoding strict and single-pass, including a literal %25.
+export let decodedPath = (path: string): string | null => {
+  try {
+    return decodeURIComponent(path)
+  } catch {
+    return null
+  }
+}

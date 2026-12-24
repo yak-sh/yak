@@ -149,7 +149,7 @@ export let isPage = (req: Request, res: Response): boolean =>
 
 /** The app whose badge, or whose paid space's line "Website by yaks.app",
  * was followed to this page at the apex: the app its own address names
- * (`?app=`, @yaks/platform/woven `badgeOf` and `bylineOf`), where it is a
+ * (`?app=`, @yaks/serving/woven `badgeOf` and `bylineOf`), where it is a
  * page opened (`opened`); else null. Whose follow it counts as, a person's, a
  * test's or nobody's, is the funnel's to say (./funnel-step.ts `step`), as for
  * a home page's visit (`isHome`). A step for it names the app where a click

@@ -11,7 +11,7 @@ import {
   Worn,
 } from '@yaks/ui'
 import type { CSSProperties, ReactNode } from 'react'
-import { UI_GUIDE } from '@yaks/platform/kept-page'
+import { UI_GUIDE } from '@yaks/serving/kept-page'
 import { attr, said, type Slots, text } from './copy.ts'
 import { Page, Yours } from './frame.tsx'
 import { esc } from '@yaks/platform/escape'

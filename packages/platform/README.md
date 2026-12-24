@@ -181,34 +181,6 @@ equal(whatChanged(null, was), '2 files')
 equal(nextVersion([{ version: 3 }, { version: 2 }]), 4)
 ```
 
-## Reload levels
-
-`reloadLevel(was, next, crossed)` compares two releases (`files` and `vocab`)
-and intervening deploy marks. Identical files produce no notice, even for a
-rollback. Otherwise a dropped or retyped definition/property, or any crossed
-`reload: 'required'` mark, requires reload; all other changes are optional.
-`deploy.reload` can raise the reload level, never lower it. `source` keeps the
-source release of an installed copy. Neither this rule nor a required notice
-reloads pages automatically.
-
-`status(kept, was, now)` is what an open page built with version `was` is told
-while `now` serves (yaks.app's `/api/release`): the version now, and the reload
-it owes, read from the versions a host keeps (`Kept`). It reads no version where
-the two are one, no manifest where their files are the same, and is null where
-either is not kept.
-
-```ts
-import { reloadLevel } from '@yaks/platform/release'
-import { equal } from '@yaks/testing'
-
-let text = { properties: { text: { type: 'string' } } } as const
-let was = { files: 'a', vocab: { $defs: { note: text } } }
-
-equal(reloadLevel(was, was), undefined)
-equal(reloadLevel(was, { ...was, files: 'b' }), 'optional')
-equal(reloadLevel(was, { files: 'b', vocab: {} }), 'required')
-```
-
 ## Shared rules
 
 The kernel and `yak admin` (@yaks/admin) both import these, so neither restates
@@ -252,50 +224,18 @@ equal(cookieValue('a=1; b=2', 'b'), '2')
 
 ### Serving an app's files
 
-`@yaks/platform/asset-url` resolves a release's static references under its
-mount. `assetUrl` and `assetMaps` produce versioned addresses for assets and
-imports, `apiOut` redirects module requests back to the app's API, and `unfound`
-follows page and module references using a supplied file reader.
-
-- `files`: which of an app's files answers a request:
-  `resolve(path, load, notFound)` (a folder's index.html, `/about` as
-  about.html, Cloudflare's `assets.not_found_handling`, `nearest`), `rootOf` and
-  `servedAt` for the folder `assets.directory` serves, `inside` and `seedy`, the
-  app's inside no address answers, `decoded`, a request path read safely, and
-  `serving`, what serving honors of a wrangler config
 - `page-wire`: the `/api/*` wire an app's pages speak and its translation to the
   store's: `lineOf`, the line a page's `query` route was asked; `lined`, a
   page's filter line in the store's grammar; `batched`, a page's batch either
   way it was sent; `receipt`, the batch as applied in the wire it was sent in;
   `minted`, a batch's aliases; `resend`, a write's resend identity
-- `woven`: what a host weaves into an app's page as it serves it: `based`, its
-  `<base href>` at its own folder (`baseOf`); `pinned`, the home-screen tags it
-  did not write, in its colours, and `manifesting`, the manifest they link;
-  `inline` and `tagged`, the platform's scripts inline, and `admitted`, a page's
-  own policy given their hashes; `badgeOf` and `badged`, what the badge on a
-  free space's page opens
 - `refused`: what an app's routes answer when they refuse: `SAYS`, the sentence
   each code says to a stranger, `MEMBER` to someone signed in, `WAITING` to
   someone whose invitation waits, and `json`, a refusal as a route answers it
-- `kept`: what a shared cache may keep of a hosted app, under which address and
-  for how long: an app's bytes at Files (`fileAt`, `blobAt`, `keptAt`,
-  `servableAt`, `packageAt`, `immutable`, `browserImmutable`), the gateway's
-  answer as it leaves (`sealed`) and a deploy's public pages (`publicPage`); an
-  app's pages at Site (`keepable`, `keep`, `kept`, `passed`, `pageAt`,
-  `visitor`, `personal`, `shareable`, `fixed`, `opens`, `SHORT`, `KEPT`,
-  `UNKEPT`, the headers between them and their purge tags `appTag`, `spaceTag`,
-  `hostTag`, `cardTag`, `SITE_TAG`); the apex's listings (`listingAt`,
-  `stranger`, `FRESH`)
 
 ```ts
-import { resolve } from '@yaks/platform/files'
 import { lined } from '@yaks/platform/page-wire'
 import { equal } from '@yaks/testing'
-
-let held = new Set(['/docs/index.html'])
-let load = (path: string) =>
-  Promise.resolve(held.has(path) ? { body: null, headers: {} } : null)
-equal(await resolve('/docs', load), { to: 'docs/' })
 
 // a page's query string as the store's query line
 equal(lined('.doc.title~=two%20words'), '.doc.title~="two words"')
@@ -685,13 +625,6 @@ its callers use. Three documents only point at another package's words:
   (./asset-url `withPack`); `Modules` is how a host compiles and keeps them
   (yaks.app's compiler Worker and bucket, `./app-compiler` `compiling`; this
   machine's sucrase, native esbuild and a folder, `./released` `modulesOf`)
-- `files-routes`: the `yak/files` routes facet: the release's files at its own
-  addresses by `./files`' rules, read through the `file` its host lends
-  (`Lent.file`), its pages dressed by `./woven` with their base and the
-  tracker's page reporter, whose `./api/report` it answers, and, where the host
-  lends `modules` (`Lent.modules`), with the import map and preloads of the
-  release's modules, each script beside its own path as `.js` with `?v=` and
-  each package module at `/__m/`; a host that lends no `file` gets no route
 - `publishing-graph`: the `yak/publishing` graph facet: the paths an app
   published files at, kept on its row as `publishing{paths}` in the transaction
   that writes its `public_file` rows (`pathsOf`)
@@ -794,11 +727,6 @@ throws(() => manifest('[]'), 'vocab.json is an object')
 Each runs in a small Worker of its own, whose entry in workers/yak only hands it
 the runtime's bindings and compiled WebAssembly.
 
-- `./front`: `serve(req, env, ctx)` answers what Site's cache holds and forwards
-  everything else to the kernel. It opens no graph and holds no secret, so what
-  it imports must stay small. `./kept-page` asks Site for a kept page or
-  listing, `./view-point` writes the page view as an analytics point, and
-  `./site-data` clears an origin's storage when its address changes spaces.
 - `./raster-draw`: `draw(req)` turns a posted SVG into a PNG, or answers 422
   with the reason it cannot. `./raster` is the caller's side, over the `RASTER`
   binding.
@@ -865,43 +793,39 @@ that draws them and a `-browser` module that runs it in the browser.
   read and answered across their spaces, through a `Desk` the host hands in),
   `updates-day`, `update-rows`, `update-waiting`.
 - Sidebar and the panes beside an app: `side-rows`, `side-parts`, `side-tree`,
-  `side-browser`, `app-window-view`, `edit-mode`. The friends dock and sidecar
-  are in [@yaks/friends](../friends/README.md).
+  `side-browser`, `app-window-view`. The friends dock and sidecar are in
+  [@yaks/friends](../friends/README.md).
 - Site search: `jump`, `jump-browser`, `jump-docs`, `jump-listings`,
   `jump-pages`, `jump-updates`, `directory-jump`.
-- Public site and page frame: `home-router`, `hosted-page`, `link-preview`,
-  `public-site`, `public-site-choice`, `site-assets`, `site-header`, `site-nav`,
-  `site-validation`, `still`, `hold`, `ui`, `skins`, `skin-assets`, `icons`,
-  `monogram`, `app-icon`, `install-icons`, `opening`, `splash`, `dates`,
-  `dates-browser`, `page-parts`, `page-copy`, `page-script`, `page-graph`,
-  `page-links`, `partials`, `open-script`, `early-report`. The public pages
-  themselves and the brand they share are [@yaks/site](../site/README.md), which
-  this package does not import.
-- Releases, drafts and routing: `app-file`, `file-redirects`, `file-root`,
-  `bucket`, `release-asset`, `release-file`, `release-files`, `release-record`,
-  `written`, `git-objects`, `app-bindings`, `app-birth`, `ship`, `raster`,
-  `release-index`, `release-seed`, `release-reads`, `asset-bytes`,
-  `asset-response`, `fingerprint`, `preview-html`, `preview-audit`,
-  `preview-fit`, `draft-choice`, `app-release`, `draft-files`, `draft-merge`,
-  `copy-files`, `declaration`, `manifest-words`, `store-words`, `draft-frame`,
-  `framed-draft`, `ladder`, `directory-copy`, `regional-route`, `route-memory`,
-  `reseed`, `store-merge`, `parts`, `object-hosts`, `directory-route`.
+- Public site and page frame: `link-preview`, `site-assets`, `site-header`,
+  `site-nav`, `ui`, `skins`, `skin-assets`, `icons`, `monogram`, `app-icon`,
+  `opening`, `dates`, `dates-browser`, `page-parts`, `page-graph`,
+  `early-report`. The public pages themselves and the brand they share are
+  [@yaks/site](../site/README.md), which this package does not import.
+- Releases, drafts and routing: `file-root`, `bucket`, `release-files`,
+  `release-record`, `written`, `git-objects`, `app-bindings`, `app-birth`,
+  `ship`, `raster`, `release-index`, `release-seed`, `release-reads`,
+  `asset-bytes`, `fingerprint`, `preview-audit`, `preview-fit`, `draft-choice`,
+  `app-release`, `draft-files`, `draft-merge`, `copy-files`, `declaration`,
+  `manifest-words`, `store-words`, `draft-frame`, `directory-copy`,
+  `route-memory`, `reseed`, `store-merge`, `parts`, `object-hosts`,
+  `directory-route`.
 - Files and media: `blob-routes`, `blob-images`, `blob-posters`,
   `poster-backfill`, `stream-posters`, `face-input`, `uploads`, `upload-erase`,
-  `connector-upload`, `drawing`, `reference-read`, `git-history`. Document OCR
-  is in `@yaks/documents/document-ocr`.
+  `connector-upload`, `reference-read`, `git-history`. Document OCR is in
+  `@yaks/documents/document-ocr`.
 - Apps and agents: `agent-page`, `app-patch`, `app-worker`, `app-outbound`,
   `app-models`, `app-roles`, `app-role-tools`, `app-role-vocab`, `app-proposal`,
   `app-recovery`, `app-referral`, `app-transfer`, `app-tile`, `app-link`,
-  `app-starter`, `app-style-guide`, `passes`, `toolkit`, `platform-credentials`,
+  `app-starter`, `passes`, `toolkit`, `platform-credentials`,
   `provider-credits`.
 - Managed browser: `managed-browser`, `managed-browser-wire`,
   `managed-browser-pilot`, `managed-browser-sites`, `browser-visit`,
   `browser-viewer`, `browser-mockup`, `browser-wire`.
 - Requests and visitors: `arrival`, `signed-in`, `place`, `local-time`,
   `located`, `visitor-location`, `report-audience`, `interaction`,
-  `interaction-browser`, `interaction-report`, `install-browser`,
-  `socket-bearer`, `query-refusal`, `write-owner`, `eid-keeper`.
+  `interaction-browser`, `interaction-report`, `socket-bearer`, `query-refusal`,
+  `write-owner`, `eid-keeper`.
 - Directory reads and upkeep: `directory-index`, `directory-index-move`,
   `directory-derived`, `directory-eid-filter`, `directory-pages`, `store-wake`,
   `store-listing`, `newcomer-builds`, `sweep-vocab`, `outreach-vocab`,

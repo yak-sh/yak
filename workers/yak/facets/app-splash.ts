@@ -1,4 +1,4 @@
-// An app's splash images (@yaks/platform/splash), drawn by yak-raster when a
+// An app's splash images (@yaks/serving/splash), drawn by yak-raster when a
 // release, the app's colours or its generated icon change, and kept beside
 // its generated icon. Never drawn on a request: a page names a set only once
 // it is recorded on the app.
@@ -11,7 +11,7 @@ import { r2RawObjects } from '@yaks/platform/bucket'
 import { pictured } from '@yaks/platform/raster'
 import { generatedIconKey, ICON_PNG } from '@yaks/platform/app-icon'
 import { MANIFEST } from '@yaks/platform/routes'
-import { ensureSplash, pageSheets, palette } from '@yaks/platform/splash'
+import { ensureSplash, pageSheets, palette } from '@yaks/serving/splash'
 import { singleFlight } from '@yaks/fp'
 import { defect } from '@yaks/workerd/defects'
 
@@ -91,7 +91,7 @@ let inputs = async (
   }
 }
 
-// Each app's set is drawn one image at a time (@yaks/platform/splash
+// Each app's set is drawn one image at a time (@yaks/serving/splash
 // `ensureSplash`), so the directory's pool, which bounds how many runs go at
 // once, bounds how many drawings do: sixteen apps drawing six images each held
 // the directory's connections, and its own requests waited behind them for up

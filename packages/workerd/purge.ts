@@ -26,7 +26,7 @@
  * answer keeps its own short lifetime as the bound.
  *
  * A caller can ask to hear when the bucket holds its purge back (`held`).
- * App pages kept at the edge live only seconds (@yaks/platform/kept
+ * App pages kept at the edge live only seconds (@yaks/serving/kept
  * `SHORT`), and a wait for the bucket keeps them serving for every visitor
  * whatever the caller does, so a caller that would only wait to answer
  * answers once it hears that, and the purge goes on behind it

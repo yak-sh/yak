@@ -2,15 +2,15 @@
 // (T-124419): the gateway's side. Every page view used to read the directory
 // twice before a byte was sent; a kept page is answered with none of that.
 // What Site may keep, under which key and for how long is
-// @yaks/platform/kept's; this binds it to the directory and the Worker.
+// @yaks/serving/kept's; this binds it to the directory and the Worker.
 //
 // yak-front (front/) asks Site first for a page any visitor could be sent,
-// so a kept page waits on no kernel to start (@yaks/platform/kept-page holds that path).
+// so a kept page waits on no kernel to start (@yaks/serving/kept-page holds that path).
 // It asks a customer's own domain by its hostname, and Site reads whose it is
 // on a miss (site.ts `atDomain`). The gateway (apps.ts `served`) asks where
 // the front has not already tried the document. On a miss Site serves the address as an
 // anonymous visitor would be served it (apps.ts `edged`), and keeps it only
-// where @yaks/platform/kept `keepable` and `keep` say it is the same answer
+// where @yaks/serving/kept `keepable` and `keep` say it is the same answer
 // for everyone.
 //
 // The gateway remembers, as briefly, every address Site passed and every app
@@ -35,15 +35,15 @@ import {
   type Alone,
   dataAtEdge,
   keep as keeping,
-  opens,
   type PublicRead,
   publicRead,
   recordsUse,
   scope,
   type Seen,
   UNKEPT_AT,
-} from '@yaks/platform/kept'
-import { asked as askedOf, remember } from '@yaks/platform/kept-page'
+} from '@yaks/serving/kept'
+import { opens } from '@yaks/platform/answers'
+import { asked as askedOf, remember } from '@yaks/serving/kept-page'
 import { apex } from '@yaks/platform/host'
 import { hostOf, MOUNT, platform, spaceDoor } from '@yaks/platform/routes'
 import type { Clock } from '@yaks/workerd/timing'
@@ -78,7 +78,7 @@ export let shown = (
   return page
 }
 
-/** An answer Site may keep (@yaks/platform/kept `keep`), saying which app it
+/** An answer Site may keep (@yaks/serving/kept `keep`), saying which app it
  * was a page of (none, for a space's own 404 or index) for the gateway's
  * count, and tagged for its purge. */
 export let keep = (

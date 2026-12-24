@@ -14,7 +14,7 @@
   // A walled page (no origin of its own: a draft in its frame page) does for
   // its framer what the framer cannot do across the wall: draws itself,
   // outlines its screen, answers the Operator's screen calls, and says where
-  // its pinned controls stand (@yaks/platform/framed-draft, from the page's
+  // its pinned controls stand (@yaks/serving/framed-draft, from the page's
   // own `api/`, which a draft's link serves too).
   let walled = globalThis.origin == 'null'
   let at = page?.currentScript?.dataset?.yakAt || '/'

@@ -121,7 +121,7 @@ import {
   unspaced,
 } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
-import { installVersion } from '@yaks/platform/install-icons'
+import { installVersion } from '@yaks/serving/install-icons'
 import {
   type Asked,
   awayPage,

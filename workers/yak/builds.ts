@@ -10,7 +10,7 @@
 // kernel, warms recently used app Stores, compiles the toolkit packages its
 // catalog names that nobody has compiled yet (@yaks/platform/app-compiler `toolkitCompiled`),
 // and takes the apex's pages the old kernel drew out of Site's cache, which
-// keeps them a day (@yaks/platform/kept `APEX`). Reading the directory's current rows works
+// keeps them a day (@yaks/serving/kept `APEX`). Reading the directory's current rows works
 // while its object is still serving the previous code.
 //
 // Every failed build goes to the tracker before the event is acknowledged.
@@ -38,7 +38,7 @@ import {
   workerBuildLogs,
 } from '@yaks/cloudflare/builds'
 import { purge } from '@yaks/workerd/purge'
-import { SITE_TAG } from '@yaks/platform/kept'
+import { SITE_TAG } from '@yaks/serving/kept'
 import { toolkitCompiled } from '@yaks/platform/app-compiler'
 
 /** The part of a Workers Builds event this reads. */

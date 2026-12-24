@@ -55,7 +55,7 @@ export type Lent = {
   job?: (name: string, row: Bound) => Promise<undefined>
   /** a file of the app's release by its path from the release's root
    * (`/index.html`), or null where it has none, lent by a host that serves
-   * the release's files beside its store (./files-routes.ts); yaks.app
+   * the release's files beside its store (@yaks/serving/files-routes); yaks.app
    * serves them from R2 at its gateway instead */
   file?: (path: string) => Promise<Loaded | null>
   /** the release's scripts as modules of their own (./hashed.ts), lent by a
@@ -70,7 +70,7 @@ export type Lent = {
     pack?: (roots: string[], assets: Assets) => Promise<Packing | null>
   }
   /** the release's own worker, lent by a host that runs it where it serves
-   * the release's files (./worker-routes.ts) */
+   * the release's files (@yaks/serving/worker-routes) */
   worker?: LocalWorker
   /** the graph this package's own effects write the store's bookkeeping
    * through, the host's own where it lends none */

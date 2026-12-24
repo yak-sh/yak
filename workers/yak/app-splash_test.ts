@@ -1,9 +1,9 @@
-// An app's splash (@yaks/platform/splash): drawn when it is released, from
+// An app's splash (@yaks/serving/splash): drawn when it is released, from
 // its icon and its sheets' background, named in its pages and manifest, and
 // served for good to anyone holding the address.
 import { assert, assertStringIncludes } from '@std/assert'
 import { equal, test } from '@yaks/testing'
-import { splashes, startup } from '@yaks/platform/splash'
+import { splashes, startup } from '@yaks/serving/splash'
 import { connector, fresh, seed } from './probe.ts'
 
 let PNG = new Uint8Array([137, 80, 78, 71])

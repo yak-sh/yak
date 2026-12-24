@@ -10,7 +10,7 @@ import { type Clock, clock, timed } from '@yaks/workerd/timing'
 // cacheable as a public one: the cache holds the bytes, and the gateway holds
 // the question of who may have them.
 //
-// Its requests use internal addresses from @yaks/platform/kept. Both the
+// Its requests use internal addresses from @yaks/serving/kept. Both the
 // gateway and the named Files entrypoint use the same local cache.
 import {
   r2RawObjects,
@@ -30,15 +30,16 @@ import {
   uploadPermissions,
   uploads,
 } from '@yaks/platform/uploads'
-import { inside, rootOf, servedAt } from '@yaks/platform/files'
+import { servedAt } from '@yaks/serving/files'
+import { inside, rootOf } from '@yaks/platform/file-rules'
 import {
   blobAt,
-  immutable,
   keptAt,
   moduleAsked,
   SERVABILITY_AGE,
   servableAt,
-} from '@yaks/platform/kept'
+} from '@yaks/serving/kept'
+import { immutable } from '@yaks/platform/answers'
 import { stored, through } from '@yaks/workerd/cache'
 import { elapsed, hop } from '@yaks/workerd/hops'
 import { placed, type Served } from '@yaks/platform/door'
@@ -68,16 +69,16 @@ import {
   PREFIX,
   releaseFile,
   STORE,
-} from '@yaks/platform/release-file'
+} from '@yaks/serving/release-file'
 export {
   CLEAN_PAGE,
   FILE,
   keyed,
   PREFIX,
-  prefixOf,
   STORE,
   VERSION,
-} from '@yaks/platform/release-file'
+} from '@yaks/serving/release-file'
+export { prefixOf } from '@yaks/platform/file-root'
 export { mimeOf } from '@yaks/blob'
 
 import { releaseReads } from '@yaks/release/release-reads'
@@ -173,7 +174,7 @@ let unanswered = (cached: Response, req: Request) =>
   })
 
 // The local cache keys an app file by eid, path and release
-// (@yaks/platform/kept `fileAt`). The gateway checks access before asking
+// (@yaks/serving/kept `fileAt`). The gateway checks access before asking
 // for the file, so public and private apps use the same cache.
 //
 // A seek or HEAD goes to the same file door without that cache; ordinary
@@ -309,7 +310,7 @@ export let blobBytes = (
   )
 
 /** What the platform keeps about an app at `prefix` + `name`, a name written
- * once (@yaks/platform/kept `keptAt`), through the cache, or null where
+ * once (@yaks/serving/kept `keptAt`), through the cache, or null where
  * nothing is. */
 export let keptBytes = async (
   env: FileRoutes & Pick<Env, 'BLOBS'>,
@@ -659,7 +660,7 @@ let blob = async (req: Request, env: Env, path: string) => {
   })
 }
 
-// `/kept/<app eid>/<name>` (@yaks/platform/kept `keptAt`): the object at the
+// `/kept/<app eid>/<name>` (@yaks/serving/kept `keptAt`): the object at the
 // told prefix and the name, kept whole. Nothing kept is not kept either, so the object
 // written moments later is found.
 let kept = async (req: Request, env: Pick<Env, 'BLOBS'>, path: string) => {

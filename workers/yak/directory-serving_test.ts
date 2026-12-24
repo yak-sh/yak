@@ -14,12 +14,12 @@ import {
 } from '@yaks/directory/directory-copy'
 import type { Env } from './env.ts'
 import { memoryBucket } from '@yaks/blob/memory'
-import { pageAt, SEEN } from '@yaks/platform/kept'
+import { pageAt, SEEN } from '@yaks/serving/kept'
 import { sign } from '@yaks/platform/token'
 import { fetch as siteFetch } from './site.ts'
-import { asked } from '@yaks/platform/kept-page'
+import { asked } from '@yaks/serving/kept-page'
 import { wrap } from './kernel.ts'
-import { EDGE_REGION } from '@yaks/platform/regional-route'
+import { EDGE_REGION } from '@yaks/serving/regional-route'
 import { REGIONAL_CLOCK_SKEW_MS } from '@yaks/durable-object/regional-serving-copy'
 import {
   PAUSED,

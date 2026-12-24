@@ -14,7 +14,7 @@ import { Button, Empty, Notice, Rows } from '@yaks/ui/parts'
 import { read } from '@yaks/yaml'
 import { readOnly, titleOf } from '@yaks/data-editor'
 import type { Step } from '@yaks/builders/workflow'
-import { servedAt } from '@yaks/platform/files'
+import { servedAt } from '@yaks/serving/files'
 
 // How the Operator writes a new app so this column shows it being made, in
 // order and in plain words, is the base persona's

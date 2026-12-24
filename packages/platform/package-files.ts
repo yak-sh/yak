@@ -14,7 +14,8 @@
 // again. Only a home a compile named is ever filled.
 import { type Bucket, mimeOf, type Objects, rangedOpen } from '@yaks/blob'
 import { REGISTRY } from '@yaks/esbuild'
-import { immutable, packagePath } from './kept.ts'
+import { immutable } from './answers.ts'
+import { packagePath } from './routes.ts'
 import { r2RawObjects } from './bucket.ts'
 import { openShared } from './shared-files.ts'
 

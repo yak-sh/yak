@@ -587,7 +587,7 @@ export let scriptLinks = (
  * origin's root (`/lib/a.ts`), as written. An `import()` of a computed
  * specifier is `*`: it may load anything. A module that does not lex is `*`
  * too. What a page's map names is read off these and the static links
- * (@yaks/platform/asset-url `assetMaps`).
+ * (@yaks/serving/asset-url `assetMaps`).
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
@@ -717,3 +717,41 @@ export let packageLinks = (
       ])
     ),
   )
+
+/** Every module `from` reaches by static imports in a release's module
+ * graph (fingerprint.ts `Asset.graph`), `from` among them: a script by
+ * `./<path>`, a package module by its address (on the page's own origin, a
+ * path from its root), and a bare specifier
+ * followed to where `imports` maps it. One the map does not resolve is
+ * left out.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(
+ *   reached(
+ *     { './a.ts': ['./b.ts', 'p'], './b.ts': ['./a.ts'], 'https://y/p.js': ['https://y/c.js', 'q'] },
+ *     { p: 'https://y/p.js' },
+ *     ['./a.ts'],
+ *   ),
+ *   ['./a.ts', './b.ts', 'https://y/p.js', 'https://y/c.js'],
+ * )
+ * ```
+ */
+export let reached = (
+  graph: Readonly<Record<string, readonly string[]>>,
+  imports: Readonly<Record<string, string>>,
+  from: readonly string[],
+): string[] => {
+  let seen = new Set<string>()
+  let visit = (node: string) => {
+    let at = node.startsWith('./') || node.startsWith('/') ||
+        node.includes('://')
+      ? node
+      : imports[node]
+    if (!at || seen.has(at)) return
+    seen.add(at)
+    for (let next of graph[at] ?? []) visit(next)
+  }
+  for (let node of from) visit(node)
+  return [...seen]
+}

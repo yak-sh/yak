@@ -600,7 +600,7 @@ export let signedIn = async (k: Kernel, person: string) =>
 
 /**
  * A page as this checkout draws it, written to `file` as one still document
- * (@yaks/platform/still) for `yak admin browse <path> --html <file>` to show
+ * (@yaks/serving/still) for `yak admin browse <path> --html <file>` to show
  * at its live address in Cloudflare's browser: a UI change seen before it
  * lands. Its styles come from the in-process asset binding.
  *
@@ -631,7 +631,7 @@ export let stillPage = async (
     r = await get(at.href)
   }
   if (!r.ok) throw new Error(`${at.pathname} answered ${r.status}`)
-  let { still } = await import('@yaks/platform/still')
+  let { still } = await import('@yaks/serving/still')
   await Deno.writeTextFile(file, await still(await r.text(), at.href, get))
 }
 

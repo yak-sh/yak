@@ -140,7 +140,7 @@ package each area goes to; the move for your area is the one to do or to follow.
   `defects.ts` `refusing`: a refusal or a relayed answer keeps its status, and a
   failure raised there is reported and thrown on, never answered as a 4xx.
 - **The front** (`front/`): yak-front holds the routes and answers what Site's
-  cache holds (@yaks/platform/front and `kept-page`), so a request answered from the edge doesn't wait
+  cache holds (@yaks/serving/front and `kept-page`), so a request answered from the edge doesn't wait
   for the kernel to start: its upload is 11 KB against the kernel's 3.7 MB, and
   a hit through a service binding runs no code of the Worker behind it. It holds
   no secret and opens no store: everything else, and every failure of its own,

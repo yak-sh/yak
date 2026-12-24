@@ -1,7 +1,7 @@
 // What a copy takes of a publication, how it is pinned, whether it may leave
 // the sandbox, and which release an update moves it to.
 import { sandboxing } from '@yaks/platform/installs'
-import type { Reload } from '@yaks/platform/release'
+import type { Reload } from '@yaks/platform/versions'
 import {
   BUILT,
   type Files,

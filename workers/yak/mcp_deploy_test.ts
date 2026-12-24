@@ -762,7 +762,7 @@ test('deploy keeps every break open until explicitly fixed', async () => {
 // every visitor until one of them reported it. The deploy reads what its pages
 // load and refuses the release that lacks one, naming the file and the
 // reference, and what was live keeps serving. What it says of each file is
-// asset-url.ts `unfoundSaid`'s (packages/platform/asset-url_test.ts); here,
+// asset-url.ts `unfoundSaid`'s (packages/serving/asset-url_test.ts); here,
 // that the deploy reads the live release and the other drafts for it.
 test('a deploy whose page loads a file it lacks is refused, and the live release serves on', async () => {
   let space = unique('unfound')

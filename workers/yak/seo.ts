@@ -16,7 +16,7 @@
 // its own (@yaks/platform/routes): what a person publishes there is theirs to
 // say. The door in kernel.ts calls `answer` only at the apex. Where a space's
 // apps say nothing at `/robots.txt`, the platform's `spaceRobots` answers
-// (@yaks/platform/ladder `last`).
+// (@yaks/serving/ladder `last`).
 import {
   AGENT,
   DOCS,
@@ -31,8 +31,8 @@ import { type Host, hosted, replyTo, spaceHost, url } from '@yaks/platform/host'
 import { asset } from '@yaks/platform/site-assets'
 import { PITCH, PLATFORM } from '@yaks/platform/names'
 import { VERSION } from '@yaks/directory/running'
-import { publicPage } from '@yaks/platform/kept'
-import { SITEMAP, sitemap as sitemapXml } from '@yaks/platform/files'
+import { publicPage } from '@yaks/serving/kept'
+import { SITEMAP, sitemap as sitemapXml } from '@yaks/serving/files'
 import { cleanPageHref } from '@yaks/client/router'
 
 export let SITE_URL = url({})

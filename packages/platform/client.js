@@ -3,7 +3,7 @@ import { metadata as readMetadata } from '@yaks/client'
 import { WriteRefused } from '@yaks/sync'
 import { STATUS } from '@yaks/graph/errors'
 import { appClient } from './app-client.ts'
-import { held } from './hold.ts'
+import { held } from './held.ts'
 import { router as routes } from '@yaks/client/router'
 import { mint } from '@yaks/graph/identity'
 import { decode, stringify } from '@yaks/vocab/wire'
@@ -355,7 +355,7 @@ export let store = (base, {
   // the connection drops, or as its store starts after a deploy, gets its
   // rows once they come, not an empty page.
   // A read asked while the page is held for its first paint holds it until
-  // its answer is in (@yaks/platform/hold `held`), so the page first shows
+  // its answer is in (@yaks/serving/hold `held`), so the page first shows
   // drawn from it, never from defaults that its answer then replaces.
   let rawAsk = (path, init, read = READ) =>
     init ? once(path, init) : held(again(() => once(path), read))

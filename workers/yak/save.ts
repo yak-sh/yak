@@ -24,7 +24,7 @@ import {
   valueAt,
 } from '@yaks/copy'
 import { visitorKey } from '@yaks/workerd/rate'
-import { seedy } from '@yaks/platform/files'
+import { seedy } from '@yaks/platform/file-rules'
 import { appCodes } from '@yaks/platform/app-authority'
 import {
   addressed,

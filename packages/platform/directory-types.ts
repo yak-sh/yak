@@ -105,7 +105,7 @@ export type Space = Metered & {
   // T-160642): everything it shares shows the mark.
   featured?: boolean
   // Whether its apps' pages say "Website by yaks.app" at their foot on a
-  // paid plan (`byline`, @yaks/platform/woven `badged`).
+  // paid plan (`byline`, @yaks/serving/woven `badged`).
   byline?: boolean
   badgeHidden?: boolean
   faceRecognition?: { by: string; at: string; terms: string }
@@ -263,7 +263,7 @@ export type AppInfo = {
   // The app's uploaded image chosen by its owner for listings.
   screenshot: string | null
   generatedIcon?: string
-  // The splash images drawn for it, by their set's key (@yaks/platform/splash).
+  // The splash images drawn for it, by their set's key (@yaks/serving/splash).
   splash?: Drawn
   // The site somebody else may own that this app was rebuilt from
   // (newcomer.ts `previewing`): until its domain is verified here the app is

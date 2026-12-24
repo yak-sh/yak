@@ -2,7 +2,7 @@
 import { clock, test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
 import { door, servableOf, servedAs } from './files.ts'
-import { SERVABILITY_AGE } from '@yaks/platform/kept'
+import { SERVABILITY_AGE } from '@yaks/serving/kept'
 import type { Env } from './env.ts'
 import { within } from '@yaks/workerd/defects'
 

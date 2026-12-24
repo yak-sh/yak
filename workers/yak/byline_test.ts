@@ -1,5 +1,5 @@
 // A paid space's line at the foot of its pages, "Website by yaks.app"
-// (@yaks/platform/woven `bylineOf`): off unless its owner turns it on, with
+// (@yaks/serving/woven `bylineOf`): off unless its owner turns it on, with
 // space_set or on the Settings page.
 import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'

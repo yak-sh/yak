@@ -36,10 +36,10 @@
 // Bounded, because the notes are handed to every agent that reaches the app:
 // the file is refused over CAP at the write rather than truncated at the read
 // — half of what somebody wrote is worse than a pointer to all of it.
-import { NOTES } from '@yaks/platform/files'
+import { NOTES } from '@yaks/serving/files'
 import { once } from '@yaks/fp'
 import { commandLine, signature } from '@yaks/connector/command-tools'
-import { NOTES_LIMIT as CAP } from '@yaks/platform/files'
+import { NOTES_LIMIT as CAP } from '@yaks/serving/files'
 import { clock } from '@yaks/workerd/timing'
 import { r2RawObjects, servedObjects } from '@yaks/platform/bucket'
 import { META_STORE, releaseOf, url } from './directory.ts'

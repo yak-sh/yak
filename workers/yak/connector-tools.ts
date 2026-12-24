@@ -120,7 +120,7 @@ import { acceptsOf, belowFloor, uploaded } from './uploads.ts'
 import { statsFor, statsOf, trail } from './views.ts'
 import { appVocab } from './vocab.ts'
 import { served } from '@yaks/release/written'
-import type { LinkRewriter } from '@yaks/platform/page-links'
+import type { LinkRewriter } from '@yaks/serving/page-links'
 import { spaceToolReach } from './space-tool-reach.ts'
 import type { SpaceReach } from '@yaks/directory/space-mutations-tools'
 

@@ -44,7 +44,7 @@ export let drawn = async (
 }
 
 /** The PNG yak-raster draws of `svg` at `width` by `height` pixels, an
- * app's splash (@yaks/platform/splash). Its SVG is the platform's, so a
+ * app's splash (@yaks/serving/splash). Its SVG is the platform's, so a
  * refusal is ours, and thrown like any failure for the effect drawing it to
  * report and retry. */
 export let pictured = async (

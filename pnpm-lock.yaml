@@ -295,6 +295,9 @@ importers:
       '@types/three':
         specifier: ^0.186.0
         version: 0.186.0
+      '@yaks/serving':
+        specifier: 0.2.43
+        version: link:packages/serving
       ajv:
         specifier: ^8.17.1
         version: 8.20.0
@@ -1748,6 +1751,9 @@ importers:
       '@yaks/react':
         specifier: 0.2.43
         version: link:../react
+      '@yaks/serving':
+        specifier: 0.2.43
+        version: link:../serving
       '@yaks/session':
         specifier: 0.2.43
         version: link:../session
@@ -2082,6 +2088,9 @@ importers:
       '@yaks/selling':
         specifier: 0.2.43
         version: link:../selling
+      '@yaks/serving':
+        specifier: 0.2.43
+        version: link:../serving
       '@yaks/sql':
         specifier: 0.2.43
         version: link:../sql
@@ -5035,6 +5044,9 @@ importers:
       '@yaks/secrets':
         specifier: 0.2.43
         version: link:../secrets
+      '@yaks/serving':
+        specifier: 0.2.43
+        version: link:../serving
       '@yaks/session':
         specifier: 0.2.43
         version: link:../session
@@ -6242,6 +6254,9 @@ importers:
       '@yaks/selling':
         specifier: 0.2.43
         version: link:../selling
+      '@yaks/serving':
+        specifier: 0.2.43
+        version: link:../serving
       '@yaks/sqlite':
         specifier: 0.2.43
         version: link:../sqlite
@@ -6611,6 +6626,106 @@ importers:
         specifier: 19.3.0
         version: 19.3.0(react@19.3.0)
 
+  packages/serving:
+    dependencies:
+      '@yaks/api':
+        specifier: 0.2.43
+        version: link:../api
+      '@yaks/blob':
+        specifier: 0.2.43
+        version: link:../blob
+      '@yaks/client':
+        specifier: 0.2.43
+        version: link:../client
+      '@yaks/copy':
+        specifier: 0.2.43
+        version: link:../copy
+      '@yaks/durable-object':
+        specifier: 0.2.43
+        version: link:../durable-object
+      '@yaks/effects':
+        specifier: 0.2.43
+        version: link:../effects
+      '@yaks/esbuild':
+        specifier: 0.2.43
+        version: link:../esbuild
+      '@yaks/extension':
+        specifier: 0.2.43
+        version: link:../extension
+      '@yaks/feedback':
+        specifier: 0.2.43
+        version: link:../feedback
+      '@yaks/fp':
+        specifier: 0.2.43
+        version: link:../fp
+      '@yaks/graph':
+        specifier: 0.2.43
+        version: link:../graph
+      '@yaks/member':
+        specifier: 0.2.43
+        version: link:../member
+      '@yaks/platform':
+        specifier: 0.2.43
+        version: link:../platform
+      '@yaks/timing':
+        specifier: 0.2.43
+        version: link:../timing
+      '@yaks/tools':
+        specifier: 0.2.43
+        version: link:../tools
+      '@yaks/trace':
+        specifier: 0.2.43
+        version: link:../trace
+      '@yaks/tracker':
+        specifier: 0.2.43
+        version: link:../tracker
+      '@yaks/ui':
+        specifier: 0.2.43
+        version: link:../ui
+      '@yaks/ux':
+        specifier: 0.2.43
+        version: link:../ux
+      '@yaks/vocab':
+        specifier: 0.2.43
+        version: link:../vocab
+      '@yaks/web':
+        specifier: 0.2.43
+        version: link:../web
+      '@yaks/workerd':
+        specifier: 0.2.43
+        version: link:../workerd
+      entities:
+        specifier: 6.0.1
+        version: 6.0.1
+      es-module-lexer:
+        specifier: 2.3.2
+        version: 2.3.2
+      idiomorph:
+        specifier: 0.8.0
+        version: 0.8.0
+      react-dom:
+        specifier: 19.3.0
+        version: 19.3.0(react@19.3.0)
+    devDependencies:
+      '@std/assert':
+        specifier: npm:@jsr/std__assert@^1.0.0
+        version: '@jsr/std__assert@1.0.19'
+      '@yaks/draft':
+        specifier: 0.2.43
+        version: link:../draft
+      '@yaks/release':
+        specifier: 0.2.43
+        version: link:../release
+      '@yaks/testing':
+        specifier: 0.2.43
+        version: link:../testing
+      linkedom:
+        specifier: ^0.18.12
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
+
   packages/session:
     dependencies:
       '@yaks/api':
@@ -6779,6 +6894,9 @@ importers:
       '@yaks/selling':
         specifier: 0.2.43
         version: link:../selling
+      '@yaks/serving':
+        specifier: 0.2.43
+        version: link:../serving
       '@yaks/text':
         specifier: 0.2.43
         version: link:../text
@@ -9055,6 +9173,9 @@ importers:
       '@yaks/selling':
         specifier: 0.2.43
         version: link:../../packages/selling
+      '@yaks/serving':
+        specifier: 0.2.43
+        version: link:../../packages/serving
       '@yaks/session':
         specifier: 0.2.43
         version: link:../../packages/session

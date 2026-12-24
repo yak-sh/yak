@@ -32,7 +32,7 @@ import {
   sown,
   STINT,
 } from '@yaks/platform/seed'
-import { seedy } from '@yaks/platform/files'
+import { seedy } from '@yaks/platform/file-rules'
 import { fits, ROOM } from '@yaks/api/log'
 
 let file = (path: string, bundles: unknown[]) => ({

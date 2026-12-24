@@ -1,6 +1,6 @@
 import type { Objects } from '@yaks/blob'
 import type { Kept } from '@yaks/fp'
-import { type Serving, serving } from '@yaks/platform/files'
+import { type Serving, serving } from '@yaks/platform/file-rules'
 
 type Share = <K, T>(
   kept: Kept<K, T>,

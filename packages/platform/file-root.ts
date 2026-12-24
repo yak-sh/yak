@@ -22,3 +22,8 @@ export let declarationsPrefix = (
   space: { store: string },
   app: { eid: string; slug: string; files?: string | null },
 ) => `${bucketRoot(space, app)}/.declarations/${app.eid}/`
+
+export let prefixOf = (
+  space: { store: string },
+  app: { slug: string; source?: string | null; files?: string | null },
+) => app.source ?? ownedPrefix(space, app)

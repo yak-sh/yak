@@ -32,7 +32,7 @@ import type { H } from '@yaks/render'
 import { markup } from '@yaks/html'
 import { type Page, PAGES } from './guide.ts'
 import { apex, type Host, hosted, url } from '@yaks/platform/host'
-import { publicPage } from '@yaks/platform/kept'
+import { publicPage } from '@yaks/serving/kept'
 
 export let PATH = '/docs'
 

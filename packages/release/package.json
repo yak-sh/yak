@@ -85,6 +85,7 @@
     "@yaks/platform": "0.2.43",
     "@yaks/query": "0.2.43",
     "@yaks/selling": "0.2.43",
+    "@yaks/serving": "0.2.43",
     "@yaks/sqlite": "0.2.43",
     "@yaks/tools": "0.2.43",
     "@yaks/tunnel": "0.2.43",

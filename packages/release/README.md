@@ -44,22 +44,22 @@ manifest declares, and the two each of its kinds is worth (`app-commands`
 called through its runner like any host's. Its commands run through @yaks/tools
 and its effects through @yaks/effects, and its own files answer at their
 addresses through the `yak/files` routes facet, read from the directory as it
-stands, by the rules yaks.app serves them by (`@yaks/platform/files`): its
-inside (vocab.json, worker.js, seeds) and `.yak/` answer nothing. Each page is
-given its base and the tracker's page reporter (`@yaks/platform/woven`), told it
-is release 0, as yaks.app gives an app's pages theirs, and what the reporter
-posts to `./api/report` reaches the host's telemetry. Its pages import
-`@yaks/client` from `./api/client.js`, which the `yak/client` routes facet
-bundles as the host warms. The same facet answers the client's `query`, `apply`
-and `vocab.json` in the page's wire (`@yaks/platform/page-wire`), asking each of
-the store's own route, and the store's own routes answer beside it under `/api`
-as well as at the root (@yaks/api `under`), so `ws` and `who` are the store's
-own and a page's `query`, `apply` and `subscribe` reach this store. The forms
-its pages link answer at `./api/form/<name>` through @yaks/forms/routes, as on
-yaks.app, though nobody here is known as one of the app's own people and a
-form's file question takes no upload (no `./api/blob`). The store is kept in
-`.yak/store.db` in the directory unless `--db` names another file or `:memory:`;
-`--port` and `--hostname` say where it listens.
+stands, by the rules yaks.app serves them by (`@yaks/serving/files`): its inside
+(vocab.json, worker.js, seeds) and `.yak/` answer nothing. Each page is given
+its base and the tracker's page reporter (`@yaks/serving/woven`), told it is
+release 0, as yaks.app gives an app's pages theirs, and what the reporter posts
+to `./api/report` reaches the host's telemetry. Its pages import `@yaks/client`
+from `./api/client.js`, which the `yak/client` routes facet bundles as the host
+warms. The same facet answers the client's `query`, `apply` and `vocab.json` in
+the page's wire (`@yaks/platform/page-wire`), asking each of the store's own
+route, and the store's own routes answer beside it under `/api` as well as at
+the root (@yaks/api `under`), so `ws` and `who` are the store's own and a page's
+`query`, `apply` and `subscribe` reach this store. The forms its pages link
+answer at `./api/form/<name>` through @yaks/forms/routes, as on yaks.app, though
+nobody here is known as one of the app's own people and a form's file question
+takes no upload (no `./api/blob`). The store is kept in `.yak/store.db` in the
+directory unless `--db` names another file or `:memory:`; `--port` and
+`--hostname` say where it listens.
 
 `@yaks/release/released` is the same in code: `release(dir)`, the directory's
 app name and manifest; `releaseConfig`, what its store composes; `reader(dir)`,

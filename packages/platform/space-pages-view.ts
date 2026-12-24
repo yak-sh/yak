@@ -199,7 +199,7 @@ let logoCard = (s: SpaceSettings, note?: Note) =>
 // What came of a press, under the button pressed.
 let noteOf = (note?: Note) => said(note?.words, note?.refused)
 
-// Settings' line at the foot of a paid space's pages (./woven.ts
+// Settings' line at the foot of a paid space's pages (@yaks/serving/woven
 // `bylineOf`). The hidden field says the box was on the form, so leaving it
 // unticked takes the line off.
 let bylineCheck = (s: SpaceSettings) =>

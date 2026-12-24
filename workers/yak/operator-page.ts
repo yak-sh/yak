@@ -114,7 +114,7 @@ import { OPERATOR_CONTEXT_LIMIT } from '@yaks/operator/operator-door'
 import {
   PLATFORM_BACKGROUND,
   PLATFORM_DARK_BACKGROUND,
-} from '@yaks/platform/woven'
+} from '@yaks/serving/woven'
 import type { Request as Intake } from '@yaks/operator/operator-receive'
 import { type Clock, clock } from '@yaks/workerd/timing'
 import { attachmentKey } from '@yaks/platform/space-file'

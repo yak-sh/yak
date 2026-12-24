@@ -2,7 +2,7 @@
 import { modules } from '@yaks/esbuild'
 import { refuse } from '@yaks/tools/arguments'
 import { WRAPPER } from '@yaks/platform/app-worker-config'
-import { WORKER } from '@yaks/platform/files'
+import { WORKER } from '@yaks/platform/file-rules'
 
 /**
  * The modules the script carries: the app source (default `worker.js`), its

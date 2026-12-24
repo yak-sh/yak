@@ -1,7 +1,7 @@
-import { checksum, validateListing } from '@yaks/platform/site-validation'
+import { checksum, validateListing } from '@yaks/serving/site-validation'
 import { LANGUAGE, language } from '@yaks/copy'
 import { integrationDirectory } from '@yaks/platform/connection-catalog'
-import { EDGE_REGION, regionOf } from '@yaks/platform/regional-route'
+import { EDGE_REGION, regionOf } from '@yaks/serving/regional-route'
 import { copyOf } from '@yaks/directory/directory-copy'
 // The pages the Site entrypoint keeps in Cloudflare's cache (wrangler.toml):
 // the apex's pages drawn from directory listings (the gallery and the
@@ -9,7 +9,7 @@ import { copyOf } from '@yaks/directory/directory-copy'
 // answered stale while they render again), the app pictures those listings
 // show (gallery.ts `image`), each app's visitor counts (views.ts `counted`),
 // and every public page an
-// app serves (page-cache.ts, @yaks/platform/kept), keyed by the address it
+// app serves (page-cache.ts, @yaks/serving/kept), keyed by the address it
 // answers. The uncached gateway sends only canonical,
 // uncredentialed requests here.
 import { FEEDBACK_PILL, sidecarScript } from '@yaks/platform/skins'
@@ -23,7 +23,7 @@ import {
   listing,
   LOGIN,
   STATICS,
-} from '@yaks/platform/kept-page'
+} from '@yaks/serving/kept-page'
 import {
   cardTag,
   fixed,
@@ -32,7 +32,6 @@ import {
   kept,
   listingAt,
   NOW,
-  packagePath,
   passed,
   personal,
   SEEN,
@@ -41,10 +40,11 @@ import {
   siteLifetime,
   TAGS,
   visitor,
-} from '@yaks/platform/kept'
+} from '@yaks/serving/kept'
+import { packagePath } from '@yaks/platform/routes'
 import { matches } from '@yaks/blob/serve'
 import { caught } from '@yaks/workerd/defects'
-import { compatibleDrawing } from '@yaks/platform/drawing'
+import { compatibleDrawing } from '@yaks/serving/drawing'
 import {
   aim,
   API_AT,

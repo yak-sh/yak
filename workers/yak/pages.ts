@@ -13,7 +13,7 @@ export {
   type Said,
   said,
 } from '@yaks/platform/page-presentation'
-import { openHeadStart } from '@yaks/platform/open-script'
+import { openHeadStart } from '@yaks/serving/open-script'
 import type { Picked } from '@yaks/platform/side-rows'
 import type { Bundle } from '@yaks/graph'
 import {
@@ -90,7 +90,7 @@ import { Site } from '@yaks/markdown/site'
 import {
   PLATFORM_BACKGROUND,
   PLATFORM_DARK_BACKGROUND,
-} from '@yaks/platform/woven'
+} from '@yaks/serving/woven'
 
 import { versionOf } from '@yaks/directory/running'
 

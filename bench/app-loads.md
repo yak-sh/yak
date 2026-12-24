@@ -67,7 +67,7 @@ Church-website, 190 package modules and 2 of its own, now loads hashed as fast
 as bundled. Vale's 252 package modules do too; its 190 own modules are what is
 left:
 
-- Site keeps an app's answers `SHORT` (30 s, @yaks/platform/kept), so a purge an
+- Site keeps an app's answers `SHORT` (30 s, @yaks/serving/kept), so a purge an
   access change missed is brief. A visit more than 30 s after the last finds
   every one of Vale's modules `EXPIRED` or `MISS`.
 - Each is drawn again in 220 ms of Site's own time (`site_total`), but 190 at

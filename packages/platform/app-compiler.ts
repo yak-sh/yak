@@ -29,10 +29,6 @@ import type { Bucket, Objects } from '@yaks/blob'
 import { type Assets, IMPORTS } from './fingerprint.ts'
 import { assetsIn } from './release-objects.ts'
 import { keptPack, pagePacks, Unpacked } from './packs.ts'
-import { pageRoots } from './asset-url.ts'
-import { baseOf, hasBase } from './woven.ts'
-import { platformPath } from './home-router.ts'
-import { rootOf, type Serving } from './files.ts'
 import { type Catalog, pins, plan, Unplanned } from '@yaks/esbuild'
 import { resolved } from '@yaks/esbuild/resolve'
 import { toolkits } from '@yaks/esbuild/plan'
@@ -66,7 +62,7 @@ import {
 } from '@yaks/esbuild/container'
 import type { App, Space } from './directory-types.ts'
 import { ESM, type Module } from '@yaks/cloudflare/app-scripts'
-import { prefixOf } from './release-file.ts'
+import { prefixOf } from './file-root.ts'
 import { r2Objects } from './bucket.ts'
 import { refusedSpend } from './standing.ts'
 import { background, caught } from '@yaks/workerd/defects'
@@ -590,7 +586,7 @@ export let packed = async (
 
 // Pages' packs, each by its roots, made in one compile unless kept
 // (@yaks/platform/hashed `packsFor`).
-let packedPages = (
+export let packedPages = (
   env: Env,
   pages: string[][],
   assets: Assets,
@@ -600,41 +596,6 @@ let packedPages = (
     if (e instanceof Unready) return pages.map(() => null)
     throw e
   })
-
-/** The packs of a built state's pages, made now in one compile unless kept:
- * a draft's preview build makes them beside its files, so the state's first
- * page loads its pack, not every module it reaches one request at a time (a
- * fresh browser took 5–8 s over ~100 of them). `paths` are the state's files,
- * `read` their bytes. A pack that fails leaves its page on its modules.
- * `time` hears each stage of packing (@yaks/platform/hashed `packsFor`). */
-export let pagesPacked = async (
-  env: Env,
-  source: string,
-  config: Serving,
-  paths: string[],
-  read: (path: string) => Promise<Uint8Array | null>,
-  assets: Assets,
-  time: Timer = untimed,
-): Promise<void> => {
-  if (!env.ESBUILD || !assets[IMPORTS]?.graph) return
-  let root = rootOf('', config).replace(/^\//, '')
-  let under = root ? `${root}/` : ''
-  let sets = new Map<string, string[]>()
-  await Promise.all(
-    paths.filter((p) => p.startsWith(under) && /\.html?$/.test(p)).map(
-      async (path) => {
-        let html = new TextDecoder().decode(await read(path) ?? undefined)
-        if (hasBase(html)) return
-        let base = baseOf('/', path.slice(under.length), false)
-        let roots = pageRoots(html, '/', '/', platformPath, base, assets)
-        if (roots.length) sets.set(roots.join('\n'), roots)
-      },
-    ),
-  )
-  await packedPages(env, [...sets.values()], assets, time).catch((e) =>
-    caught(e, { request: 'esbuild pack', source })
-  )
-}
 
 /** A package version's entries, compiled once for the platform by the
  * compiler's container the first time anything names it (D-499). */

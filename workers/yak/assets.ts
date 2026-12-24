@@ -55,7 +55,7 @@ import {
   CLIENT_IMPORTS,
   CLIENT_MODULES,
 } from '../../packages/platform/client-modules.ts'
-import { cornerTools, pinned } from '../../packages/platform/corner.js'
+import { cornerTools, pinned } from '../../packages/serving/corner.js'
 
 let here = (path: string) => new URL(path, import.meta.url)
 let of = (specifier: string) => new URL(import.meta.resolve(specifier))
@@ -65,7 +65,7 @@ let cornerPiece = (name: string): Asset => ({
   name,
   named: true,
   body: async () => {
-    let piece = await Deno.readTextFile(here('../../packages/platform/' + name))
+    let piece = await Deno.readTextFile(here('../../packages/serving/' + name))
     return `;(() => {\nlet pinned = (${pinned})\nlet { inCorner, previewed, shade, withBody } = (${cornerTools})()\n${piece}\n})()\n`
   },
 })
@@ -148,11 +148,11 @@ export let ASSETS: Asset[] = [
     file: here('../../packages/operator/operator-voice.css'),
     named: true,
   },
-  classic('release.js', here('../../packages/platform/release-entry.js')),
+  classic('release.js', here('../../packages/serving/release-entry.js')),
   cornerPiece('badge.js'),
   cornerPiece('edit.js'),
   // Edit mode on an app's page, loaded by its pencil.
-  { name: '_edit.js', bundle: of('@yaks/platform/edit-mode') },
+  { name: '_edit.js', bundle: of('@yaks/serving/edit-mode') },
   // Each native download and each hosted side-car carries one skin.
   ...SKINS.map(({ name }): Asset => ({
     name: nativeSkin(name),
@@ -183,7 +183,7 @@ export let ASSETS: Asset[] = [
   },
   // A walled draft's own drawing, outline, screen answers and controls, for
   // the frame page around it (public/location.js).
-  { name: '_framed-draft.js', bundle: of('@yaks/platform/framed-draft') },
+  { name: '_framed-draft.js', bundle: of('@yaks/serving/framed-draft') },
   {
     name: '_operator-panel.js',
     bundle: of('@yaks/operator/operator-panel-browser'),
@@ -413,7 +413,7 @@ export let ASSETS: Asset[] = [
     bundle: of('@yaks/platform/interaction-browser'),
     named: true,
   },
-  classic('_install.js', of('@yaks/platform/install-browser')),
+  classic('_install.js', of('@yaks/serving/install-browser')),
   // Session replay (@yaks/replay): the gate every platform page loads
   // (sheets.ts `replay`), the recorder it loads for a tab it records, and
   // the admin's player and heatmap with the player's sheet.

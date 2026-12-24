@@ -1,4 +1,4 @@
-import type { LinkRewriter } from '@yaks/platform/page-links'
+import type { LinkRewriter } from '@yaks/serving/page-links'
 import { paused } from '@yaks/directory/app-birth'
 import {
   closedDeployDraft,
@@ -16,8 +16,8 @@ import { draftArg } from './draft-files.ts'
 import { type Rows } from './draft-merge.ts'
 import { appUrl, type Host } from '@yaks/platform/host'
 import { repairManifest, VOCABS } from '@yaks/platform/manifest'
-import { type Reload } from '@yaks/platform/release'
-import { pageLinks } from '@yaks/platform/page-links'
+import { type Reload } from '@yaks/platform/versions'
+import { pageLinks } from '@yaks/serving/page-links'
 import { latest, releaseMessage, TURN, unheld } from './release-record.ts'
 import { type Reach } from '@yaks/platform/tool-reach'
 import { addressed, own } from '@yaks/platform/versions'

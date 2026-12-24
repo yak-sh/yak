@@ -4,7 +4,7 @@
 import { createElement as h, type FunctionComponent } from 'react'
 import { markup as renderToString } from '@yaks/html'
 import { createHash } from 'node:crypto'
-import { DRAWING } from '@yaks/platform/drawing'
+import { DRAWING } from '@yaks/serving/drawing'
 import type { Composition } from '@yaks/ui'
 import type { Copy } from '@yaks/copy'
 import { worded } from './copy.ts'
@@ -61,7 +61,7 @@ export type Site = {
   /** Each page by the file it is served from. */
   PAGES: Record<string, FunctionComponent>
   /** A page's file, as a browser is sent it, naming its drawing
-   * (@yaks/platform/drawing), with the words of `words` or of the site's copy.
+   * (@yaks/serving/drawing), with the words of `words` or of the site's copy.
    */
   page: (name: string, words?: Copy) => string
   /** The home app's pages, each by its file's name. Its copy.json is the

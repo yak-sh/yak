@@ -19,7 +19,7 @@ export type IconPage = {
     space: string
     app: string
     icon: 'authored' | 'generated' | 'missing'
-    // Whether its splash images are drawn (./splash.ts).
+    // Whether its splash images are drawn (@yaks/serving/splash).
     splash: boolean
   }[]
   next: string | null
@@ -118,4 +118,21 @@ export let drawIcon = async (
   }
   if (!png) throw new Error('The rasterizer returned no icon')
   return png
+}
+
+export type IconArt = { type: string; bytes: Uint8Array<ArrayBuffer> }
+
+/** An opaque square with the mark contained, including within Android's
+ * safe circle for a maskable icon. The embedded image never loads a URL. */
+export let framedIcon = (
+  { type, bytes }: IconArt,
+  size: number,
+  maskable: boolean,
+): string => {
+  let inset = maskable ? Math.ceil(size * .22) : 0
+  let width = size - 2 * inset
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}">` +
+    `<rect width="100%" height="100%" fill="white"/>` +
+    `<image x="${inset}" y="${inset}" width="${width}" height="${width}" ` +
+    `href="data:${type};base64,${bytes.toBase64()}"/></svg>`
 }

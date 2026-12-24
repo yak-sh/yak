@@ -25,7 +25,7 @@ import {
   possiblePerson,
   regionalOf,
 } from '@yaks/directory/directory-copy'
-import type { Region } from '@yaks/platform/regional-route'
+import type { Region } from '@yaks/serving/regional-route'
 import { APP } from './link-preview.ts'
 // The app-serving part: `<space>.yaks.app/<app>/…` — the deploy seam's first
 // hosted implementation (D-32318 §v1 sequencing). One fetch handler: it
@@ -67,14 +67,15 @@ import {
   iconPath,
   installFile,
   isInstallPath,
-} from '@yaks/platform/install-icons'
+} from '@yaks/serving/install-icons'
 import { installOut, installVersion } from './installed-icons.ts'
-import { splashAsked, splashPrefix } from '@yaks/platform/splash'
+import { splashAsked, splashPrefix } from '@yaks/serving/splash'
 import { monogram } from '@yaks/platform/monogram'
 import { reportAudience } from '@yaks/platform/report-audience'
 import { forwarded, NOBODY, NOT_A_WRITER } from './build-door.ts'
 import { asset as siteAsset, client } from './sheets.ts'
-import { apiOut, assetUrl, cssUrls } from '@yaks/platform/asset-url'
+import { apiOut, assetUrl } from '@yaks/serving/asset-url'
+import { cssUrls } from '@yaks/platform/css-urls'
 import { appReferralLink, spaceReferralLink } from '@yaks/platform/app-referral'
 import {
   appPreview,
@@ -85,7 +86,7 @@ import {
   released,
   reported as reportPage,
   weavePage,
-} from '@yaks/platform/hosted-page'
+} from '@yaks/serving/hosted-page'
 import {
   appFile,
   fileCache,
@@ -94,8 +95,8 @@ import {
   pageTag,
   reporting,
   unchanged,
-} from '@yaks/platform/app-file'
-export { folderMove } from '@yaks/platform/app-file'
+} from '@yaks/serving/app-file'
+export { folderMove } from '@yaks/serving/app-file'
 import {
   addressed as pinnedAsset,
   assetPath,
@@ -104,20 +105,21 @@ import {
   SHA,
 } from '@yaks/platform/versions'
 import { type Assets, publicPath } from '@yaks/platform/fingerprint'
-import { etagOf, otherThanAsset } from '@yaks/platform/asset-response'
+import { etagOf, otherThanAsset } from '@yaks/serving/asset-response'
 import {
   assetRedirect,
   releaseAsset,
   releasedAlias,
   versionedAsset,
-} from '@yaks/platform/release-asset'
+} from '@yaks/serving/release-asset'
 import { assetsIn, keptAsset, servingIn } from '@yaks/release/release-files'
 import * as files from './files.ts'
-import * as fence from '@yaks/platform/files'
+import * as fileRules from '@yaks/platform/file-rules'
+import * as fence from '@yaks/serving/files'
 import { readView, type ServingIndex } from '@yaks/platform/release-index'
 import { prefixOf } from './files.ts'
 import { appCopy, copyHeaders, copyPage, type PageCopy } from './page-copy.ts'
-import { included, type ReadPartial } from '@yaks/platform/partials'
+import { included, type ReadPartial } from '@yaks/serving/partials'
 import { languageAt, LANGUAGES } from '@yaks/copy'
 import { door as publicDoor, served as publicFile } from './public-files.ts'
 import {
@@ -211,9 +213,9 @@ import {
   signInAt,
   styleGuideRead,
 } from '@yaks/platform/routes'
-import { platformPath } from '@yaks/platform/home-router'
+import { platformPath } from '@yaks/serving/home-router'
 import { APP_SIDECAR_FOLD, HOME_APP, platformSpace } from '@yaks/platform/names'
-import { covered } from '@yaks/platform/home-router'
+import { covered } from '@yaks/serving/home-router'
 import {
   browsing,
   newcomer,
@@ -248,7 +250,7 @@ import {
   last,
   rung,
   webPath,
-} from '@yaks/platform/ladder'
+} from '@yaks/serving/ladder'
 import type { Scripts } from './page-script.ts'
 import {
   badged,
@@ -258,7 +260,7 @@ import {
   paintedColors,
   paintedManifest,
   pinnedPage,
-} from '@yaks/platform/woven'
+} from '@yaks/serving/woven'
 import { json, MEMBER, SAYS, WAITING } from '@yaks/platform/refused'
 import { mint, minted as generated } from '@yaks/graph/identity'
 import { Refused } from '@yaks/graph/errors'
@@ -274,7 +276,7 @@ import {
   told,
   unkept,
 } from './page-cache.ts'
-import { SITE_CHECKED } from '@yaks/platform/kept-page'
+import { SITE_CHECKED } from '@yaks/serving/kept-page'
 import {
   type Alone,
   assetKept,
@@ -282,7 +284,6 @@ import {
   CLIENT,
   dataAtEdge,
   fixed,
-  immutable,
   keepable,
   loadsAsset,
   moduleAt,
@@ -293,7 +294,8 @@ import {
   uploaded,
   versionedIcon,
   workerMaxAge,
-} from '@yaks/platform/kept'
+} from '@yaks/serving/kept'
+import { immutable } from '@yaks/platform/answers'
 import { sessionCookie } from './browser-cookie.ts'
 import { noted, serving } from './unseen.ts'
 import { refusal } from '@yaks/tracker/unseen'
@@ -780,7 +782,7 @@ let iconAsked = async (req: Request, env: Env, space: Space, app: App) => {
 // Hashing what is sent is what keeps a refresh from being told it already
 // holds a page it does not.
 // The two addresses the kernel answers for an app that wrote neither file
-// (T-34493), so the links @yaks/platform/woven `pinned` wove in are never
+// (T-34493), so the links @yaks/serving/woven `pinned` wove in are never
 // dead. Both are the fallback and nothing more: an app with its own `icon.png`
 // or its own `manifest.webmanifest` is served that, and one with an icon.svg
 // is served its drawing (files.ts `icon`), because this is only reached where
@@ -889,7 +891,7 @@ let storefront = async (
 // The platform's scripts a page wears as the files door hands it: none when
 // an app's worker asked for it, since what the worker answers is woven on its
 // way out (`reported`), and the browser would run each script twice.
-// Otherwise its badge is @yaks/platform/woven `badgeOf` and its bar `barOf`.
+// Otherwise its badge is @yaks/serving/woven `badgeOf` and its bar `barOf`.
 export let worn = (
   req: Request,
   space: Space,
@@ -1092,7 +1094,7 @@ export let refresh = (
 // not a page at the address asked.
 let held = async (env: Env, space: Space, app: App, path: string) => {
   let decoded = decodedPath(path)
-  if (decoded == null || fence.inside(decoded)) return false
+  if (decoded == null || fileRules.inside(decoded)) return false
   let got = await files.fileBytes(
     env,
     app.eid,
@@ -1284,7 +1286,7 @@ export let pageLinksAt = async (
   assets?: Assets,
 ): Promise<fence.PageHref> => {
   let [serving, files] = await Promise.all([
-    app.source ? releaseServing(env, app.source) : {} as fence.Serving,
+    app.source ? releaseServing(env, app.source) : {} as fileRules.Serving,
     assets ??
       (app.source
         ? assetsIn(
@@ -1304,7 +1306,7 @@ export let pageLinksAt = async (
 }
 
 /** What an app's release says of the paths its worker is asked about
- * (@yaks/platform/files `workerFirst`): read only for an app with a worker,
+ * (@yaks/serving/files `workerFirst`): read only for an app with a worker,
  * from the index its release's files are read by. */
 let declaredOf = async (env: Env, app: App) =>
   app.worker !== '' && releaseId(app.source)
@@ -1471,7 +1473,7 @@ let flooding = (space: Space, app: App) => over(`${space.eid}/${app.eid}`)
 /** Whether a request reads one of the app's files by its address: an upload
  * (`/api/blob/<sha>` or `/api/blob/<sha>/<representation>`), a release's
  * asset (`/api/assets/<release>/<path>`), a platform module its pages
- * import (@yaks/platform/kept `fixed`) or an image of its splash, which an
+ * import (@yaks/serving/kept `fixed`) or an image of its splash, which an
  * iPhone asks for a few dozen of at once. Bytes, not the app's data. */
 let fileRead = (req: Request, path: string) =>
   (req.method == 'GET' || req.method == 'HEAD') &&
@@ -1634,8 +1636,8 @@ let appDoor = async (
     if (req.method != 'GET' && req.method != 'HEAD') {
       return json(405, 'method_not_allowed')
     }
-    let decoded = fence.decoded(fingerprint.path)
-    if (!decoded || fence.inside(decoded)) return json(404, 'no_such_file')
+    let decoded = fileRules.decoded(fingerprint.path)
+    if (!decoded || fileRules.inside(decoded)) return json(404, 'no_such_file')
     let name = decoded.slice(1)
     let raw = r2RawObjects(env.BLOBS)
     let sha = fingerprint.sha
@@ -1728,14 +1730,14 @@ let appDoor = async (
     // and its files are the worker's to give or refuse at their own path, as
     // that page would have asked before its addresses were the release's.
     // The release a published app offers is anyone's, as installing it hands
-    // it out (`offered`), so Site can keep it (@yaks/platform/kept
+    // it out (`offered`), so Site can keep it (@yaks/serving/kept
     // `keepable`). Every other release is its own people's, a stranger's
     // sample visit included, but for the files the live release's config
     // makes public (wrangler's `assets.public`), here as at their hashes: a
     // module that could not be named by its hash (it resolves paths as it
     // runs) is loaded only here, and has no hash's entry to say so.
     let open = async () => {
-      let name = fence.decoded(versioned.path)?.slice(1)
+      let name = fileRules.decoded(versioned.path)?.slice(1)
       return source == app.source && !!name &&
         publicPath(await releaseServing(env, source), name)
     }
@@ -1780,7 +1782,7 @@ let appDoor = async (
       sharedFiles(app) ? immutable['cache-control'] : browserImmutable,
     )
   }
-  // An image of the app's splash (@yaks/platform/splash), named by its set's
+  // An image of the app's splash (@yaks/serving/splash), named by its set's
   // key it was drawn from. It carries the app's icon and uses its access.
   let splash = splashAsked(path)
   if (splash) {
@@ -3171,7 +3173,7 @@ export let edged = async (
 // A release check (public/release.js, `/api/release`) reads which release is
 // out and uses no instrument, so it hands none out: the home app's is asked
 // at the apex (apex.ts), where a cookie would make every visitor one Site no
-// longer treats as a stranger (@yaks/platform/kept `stranger`).
+// longer treats as a stranger (@yaks/serving/kept `stranger`).
 let checking = (path: string) => /^(?:\/[^/]+)?\/api\/release$/.test(path)
 
 let appFetch = (
@@ -3199,7 +3201,7 @@ let appFetch = (
     // runs. Page tokens and machine credentials have their own instrument
     // and may arrive with the ambient cookie stripped: never replace that
     // unseen cookie with a signed-out one, even on a failed token or redirect.
-    // Bytes the same for everyone (@yaks/platform/kept `fixed`) set none
+    // Bytes the same for everyone (@yaks/serving/kept `fixed`) set none
     // either: a cookie would keep them out of every cache, and no door of
     // theirs uses the instrument.
     // Nor does a release check (`checking`).
@@ -3326,7 +3328,7 @@ let routeApp = (
   })
   // The person the cookie names, and a machine's bearer at an `/api/` door,
   // read once, when a hostname names a space. Site's request carries a cookie
-  // only at a session's own key (@yaks/platform/kept `visitor`), where it
+  // only at a session's own key (@yaks/serving/kept `visitor`), where it
   // serves the person their own copy of a stranger's page.
   let ids: ReturnType<typeof identify> | undefined
   let identify = () =>
@@ -3388,7 +3390,8 @@ let routeApp = (
         : dir
       // Public data and addressed uploads use the same directory question at
       // Site and the gateway. Only a page render needs its release view.
-      let views = edge && !upload && !publicDataRead && fence.page(url.pathname)
+      let views = edge && !upload && !publicDataRead &&
+        fileRules.page(url.pathname)
       let data = !edge && appApi(url.pathname) &&
         (path.startsWith('/api/') || url.pathname.startsWith('/api/'))
       let remember = data && !checking(url.pathname) &&
@@ -3922,7 +3925,7 @@ let aheadOfApp = async (
 // went — the directory, the app's own worker, the bytes — instead of leaving
 // a second to guess at (T-33176).
 //
-// The order is a rule rather than an accident (@yaks/platform/ladder, which
+// The order is a rule rather than an accident (@yaks/serving/ladder, which
 // decides where an address stops from what this reads for it). One rung is
 // opted into, between 1 and 2: the paths the home app named in `home.first`
 // are its worker's before they are the owning app's (`firstly` above). Empty
@@ -4001,12 +4004,12 @@ let served = async (
   let identified = await identity()
   let { person } = identified
   let seatOf = seatOn(dir, step, person)
-  // Site keeps what is the same for everyone (@yaks/platform/kept
+  // Site keeps what is the same for everyone (@yaks/serving/kept
   // `keepable`): the own files of an app anyone may read (public or open),
   // and the release
   // files of one anyone may install. From a directory copy a moment old it
   // keeps only a public app's.
-  let keeps = (app: App, path: string, assets?: fence.Assets) =>
+  let keeps = (app: App, path: string, assets?: fileRules.Assets) =>
     keepable(app, path, assets) && !(dir.stale && app.access != 'public')
   if (step.to == 'closed') return closed(req, env, dir, space)
   // The space's old builder door, still posted to by a page drawn before
@@ -4073,7 +4076,7 @@ let served = async (
     // following one waits on no directory read and is given no cookie, and
     // the visitor's query is put back on as it is served (kept-page.ts
     // `asked`).
-    // The forward may come from nobody's reading (@yaks/platform/ladder
+    // The forward may come from nobody's reading (@yaks/serving/ladder
     // `anyone`), so the person's seat is read behind it where only a seat
     // reads the app.
     let slash = redirect(step.href)
@@ -4217,7 +4220,7 @@ let served = async (
   // leaves its serving copy alone. The file's own row is read fresh. Only
   // HTML varies by sign-in, for its badge and feedback pill.
   let open = walls || !app.publishing?.length || !!agentPage(req, path) ||
-      (!sharedFiles(app) && iconPath(fence.decoded(path) ?? ''))
+      (!sharedFiles(app) && iconPath(fileRules.decoded(path) ?? ''))
     ? null
     : await c.time('public', () =>
       publicFile(
@@ -4584,12 +4587,12 @@ let served = async (
     if (found) return json(found, 'not_found')
   }
   let mayRead = to.seen == 'page'
-  if (!mayRead && iconPath(fence.decoded(path) ?? '')) {
+  if (!mayRead && iconPath(fileRules.decoded(path) ?? '')) {
     if (path == '/favicon.ico') return platformIcon(env)
     return nothingAt(path, env)
   }
   // A compiled module or a page's pack, named by its content (`?v=`), is the
-  // same bytes at every app's address (@yaks/platform/kept `moduleAt`), so
+  // same bytes at every app's address (@yaks/serving/kept `moduleAt`), so
   // neither the app's access nor its worker has anything to decide about it:
   // a page a private app's worker hands a guest loads its scripts. A name
   // nothing is kept under goes on to the worker and the files, as does every
@@ -4621,7 +4624,7 @@ let served = async (
   // where the worker would be asked for them or the visitor refused; the
   // files door serves them as they are to everyone else.
   if (
-    !itself && path != '/icon.png' && !fence.page(path) &&
+    !itself && path != '/icon.png' && !fileRules.page(path) &&
     (!mayRead || path != `/${MANIFEST}` || !url.search) &&
     ['GET', 'HEAD'].includes(req.method) && (app.worker !== '' || !mayRead)
   ) {
@@ -4651,7 +4654,7 @@ let served = async (
   // The page's copy, read once for whichever answers it: the files' page, or
   // the worker's, while it runs. A page the worker asked for is filled with
   // the worker's answer, so it is read none.
-  let copy = !itself && fence.page(path)
+  let copy = !itself && fileRules.page(path)
     ? copyFor(env, space, app, copyReq, bare)
     : null
   let readFile = () =>
@@ -4675,7 +4678,7 @@ let served = async (
       : null
   let file = edgeWorker ? null : readFile()
   file?.catch(() => {})
-  // The worker runs ahead of the page's gate (@yaks/platform/ladder `behind`).
+  // The worker runs ahead of the page's gate (@yaks/serving/ladder `behind`).
   // What it may do as the app is `env.APP` and nothing else; its `env.STORE`
   // is still the visitor, so a worker that only passes a store read on
   // refuses exactly what the page would have.
@@ -4684,7 +4687,7 @@ let served = async (
   if (
     who.person && mayRead && !itself && app.worker && working &&
     req.method == 'GET' &&
-    fence.page(path)
+    fileRules.page(path)
   ) {
     // The worker can query its store before the page is sent.
     wake(env, storeName(space, app))
@@ -4808,7 +4811,7 @@ let served = async (
       page,
     )
   }
-  if (worker && iconPath(fence.decoded(path) ?? '') && !sharedFiles(app)) {
+  if (worker && iconPath(fileRules.decoded(path) ?? '') && !sharedFiles(app)) {
     page = new Response(page.body, page)
     page.headers.set('cache-control', 'private, no-store')
   }

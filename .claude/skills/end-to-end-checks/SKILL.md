@@ -340,7 +340,7 @@ Jeff's own sign-in into a browser.
 A page from your checkout is seen the same way before it lands, with no
 deploy. `stillPage(k, path, cookie, file)` (workers/yak/probe.ts), called
 from a scratch test, draws the page through the in-process kernel (following a moved address) and writes
-it as one document (@yaks/platform/still): the site's files built as the
+it as one document (@yaks/serving/still): the site's files built as the
 deploy builds them, each stylesheet and what it imports written in, scripts
 dropped, and the kernel's own addresses made relative. `--html <file>` then
 opens the live address, and the browser answers the page's first load with

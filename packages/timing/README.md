@@ -440,7 +440,7 @@ layout (`settled`, counted under `<page> → <target> settled`), with the parts
 that moved as an open's are (`moved`, `moves`). A press is judged by the later
 of the two.
 
-The watch is the page's inline open observer (@yaks/platform/open-script
+The watch is the page's inline open observer (@yaks/serving/open-script
 `settleProgram`). It compares the page's parts frame by frame until nothing has
 moved for a second and nothing is still coming (an Operator conversation or a
 person's lists, `stillComing`); the person's own input ends it. A part moved

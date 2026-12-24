@@ -30,7 +30,7 @@ import {
 } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { pageScript } from './page-script.ts'
-import { badged, badgeOf } from '@yaks/platform/woven'
+import { badged, badgeOf } from '@yaks/serving/woven'
 import { CLIENT_SCRIPT, readAsset } from './site-assets-probe.ts'
 import * as dirPart from './directory.ts'
 import { scriptName } from '@yaks/cloudflare/app-scripts'
@@ -68,13 +68,13 @@ import { addressed } from '@yaks/platform/versions'
 import { APP_WARM, appMark, iconAt } from '@yaks/platform/routes'
 import { REACH, TAB_PERSON } from '@yaks/platform/page-graph'
 import { generatedIconKey } from '@yaks/platform/app-icon'
-import { splashPrefix, startup } from '@yaks/platform/splash'
+import { splashPrefix, startup } from '@yaks/serving/splash'
 import { digest } from '@yaks/graph/sha256'
 import { r2RawObjects } from '@yaks/platform/bucket'
 import { handler as gateway } from './kernel.ts'
 import { WAKE } from '@yaks/platform/door'
-import { SITE_CHECKED } from '@yaks/platform/kept-page'
-import { pageAt, SEEN } from '@yaks/platform/kept'
+import { SITE_CHECKED } from '@yaks/serving/kept-page'
+import { pageAt, SEEN } from '@yaks/serving/kept'
 import { fetch as siteFetch } from './site.ts'
 import { instrumentEid } from '@yaks/platform/instrument'
 import { IDEMPOTENCY } from '@yaks/api/headers'
@@ -316,7 +316,7 @@ test('a paid space can show its optional byline alongside the badge', async () =
   assert(!lineOnly.includes('data-yak-badge="https://yaks.app/?app=a"'))
 })
 
-// A deployed page names its module under its release (@yaks/platform/asset-url), and the
+// A deployed page names its module under its release (@yaks/serving/asset-url), and the
 // module imports the client the way the guide writes it. The browser resolves
 // that import against the module's own address, so it has to arrive at the
 // client, and at the client's own address, which is where the client reads its
@@ -3067,7 +3067,7 @@ test('an open visitor cannot choose generated media, and the editor browser can'
 
 // A build's pages (T-124410): every HTML file answers at the address a static
 // host gives it, and a page that is not there is the app's own 404.html. The
-// files door says which file answered (`FILE`), and @yaks/platform/woven
+// files door says which file answered (`FILE`), and @yaks/serving/woven
 // `baseOf` where its relative URLs start from.
 let site = (written: Record<string, string>) => {
   let b = memoryBucket()

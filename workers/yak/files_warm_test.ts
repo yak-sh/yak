@@ -3,7 +3,7 @@
 import { test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { assertEquals } from '@std/assert'
-import { fileAt } from '@yaks/platform/kept'
+import { fileAt } from '@yaks/serving/kept'
 import { warm } from './files.ts'
 import { platform } from './serving-probe.ts'
 

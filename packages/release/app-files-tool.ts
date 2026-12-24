@@ -29,7 +29,7 @@ import {
 } from '@yaks/blob'
 import { viewOf } from './release-files.ts'
 import { CallError } from '@yaks/tools'
-import { entryPages, sourceOnly, whereIn } from '@yaks/platform/files'
+import { entryPages, sourceOnly, whereIn } from '@yaks/serving/files'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { overBudget } from '@yaks/directory/directory-pages'
 import { styleGuideRead } from '@yaks/platform/routes'

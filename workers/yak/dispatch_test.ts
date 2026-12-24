@@ -44,7 +44,7 @@ import {
   owning,
 } from '@yaks/release/app-worker-grant'
 import { SHIM, shim, WARMING } from '@yaks/release/app-worker-shim'
-import { WORKER } from '@yaks/platform/files'
+import { WORKER } from '@yaks/platform/file-rules'
 import { AppWorkerTimeout, stalledBy } from '@yaks/platform/app-worker'
 import { CallError } from '@yaks/tools/errors'
 import { commandAt } from './app-command.ts'

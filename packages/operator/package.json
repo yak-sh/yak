@@ -227,6 +227,7 @@
     "@yaks/release": "0.2.43",
     "@yaks/render": "0.2.43",
     "@yaks/secrets": "0.2.43",
+    "@yaks/serving": "0.2.43",
     "@yaks/session": "0.2.43",
     "@yaks/site": "0.2.43",
     "@yaks/spawn": "0.2.43",

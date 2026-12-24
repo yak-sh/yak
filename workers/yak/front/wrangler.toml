@@ -1,4 +1,4 @@
-# yak-front (@yaks/platform/front): answers what Site's cache holds and forwards requests
+# yak-front (@yaks/serving/front): answers what Site's cache holds and forwards requests
 # to the query Worker or the kernel by service binding. The kernel's deploy
 # deploys it last, to the same environment (../wrangler.ts `siblings`).
 name = "yak-front"

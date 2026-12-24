@@ -3,7 +3,7 @@
 import { createRequire } from 'node:module'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { initWasm } from '@resvg/resvg-wasm'
-import { framedIcon } from './install-icons.ts'
+import { framedIcon } from './app-icon.ts'
 import { decode, encode } from 'fast-png'
 import { broken, sizeOf } from '@yaks/blob'
 import { test } from '@yaks/testing'

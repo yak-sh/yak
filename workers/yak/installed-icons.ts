@@ -2,21 +2,20 @@ import { generatedIconKey } from '@yaks/platform/app-icon'
 import { holding, sizeOf } from '@yaks/blob'
 import { spaceHost } from '@yaks/platform/host'
 import {
-  framedIcon,
   hasArtwork,
   ICON_NAMES,
-  type IconArt,
   type IconRender,
   installFile,
   installIcon,
   installManifest,
   manifestIcons,
-} from '@yaks/platform/install-icons'
+} from '@yaks/serving/install-icons'
+import { framedIcon, type IconArt } from '@yaks/platform/app-icon'
 import { MANIFEST, shownRoot } from '@yaks/platform/routes'
-import { manifesting, paintedColors } from '@yaks/platform/woven'
+import { manifesting, paintedColors } from '@yaks/serving/woven'
 import { releaseId } from '@yaks/platform/versions'
 import { mode, reads } from '@yaks/member'
-import { immutable } from '@yaks/platform/kept'
+import { immutable } from '@yaks/platform/answers'
 import { caught } from '@yaks/workerd/defects'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
@@ -25,7 +24,7 @@ import { r2RawObjects, releaseIndex } from '@yaks/platform/bucket'
 import { pictured } from '@yaks/platform/raster'
 import { assetsIn } from '@yaks/release/release-files'
 
-import { installVersion } from '@yaks/platform/install-icons'
+import { installVersion } from '@yaks/serving/install-icons'
 export { installVersion }
 
 let installRead = async (env: Env, space: Space, app: App, at: URL) => {

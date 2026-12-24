@@ -20,7 +20,7 @@ import {
   IMPORTS,
 } from '@yaks/platform/fingerprint'
 import { type Hashed, ownAddress } from '@yaks/platform/hashed'
-import { rootOf, script, type Serving } from '@yaks/platform/files'
+import { rootOf, script, type Serving } from '@yaks/platform/file-rules'
 import {
   type Drafting,
   linkFor,
@@ -185,7 +185,7 @@ let sourceText = async (raw: Objects, sha: string) => {
 }
 
 // A page script a compile kept, served at its source's own address
-// (@yaks/platform/release-file): not the compile's own records, nor a
+// (@yaks/serving/release-file): not the compile's own records, nor a
 // package's files.
 let builtScript = (path: string) =>
   path.startsWith(BUILT) && script.test(path) &&

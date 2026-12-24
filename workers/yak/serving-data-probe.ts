@@ -7,7 +7,7 @@ import { type Directory, directory } from './directory.ts'
 import * as dirPart from './directory.ts'
 import type { Env } from './env.ts'
 import { declared } from './directory-fixture.ts'
-import type { Serving } from '@yaks/platform/files'
+import type { Serving } from '@yaks/platform/file-rules'
 import { staged } from '@yaks/release/release-files'
 import { r2RawObjects } from '@yaks/platform/bucket'
 

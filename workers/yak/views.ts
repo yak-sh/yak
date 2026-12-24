@@ -77,7 +77,7 @@ import {
 } from '@yaks/platform/view-point'
 import { all, isPerson, kindOf, split } from '@yaks/platform/visitor'
 import type { Tallied } from '@yaks/platform/admin-visits'
-import { appTag, type Seen } from '@yaks/platform/kept'
+import { appTag, type Seen } from '@yaks/serving/kept'
 import {
   countRows,
   type Day,
@@ -93,7 +93,7 @@ import { storeName } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import { arrivalOf, heard, told } from '@yaks/platform/arrival'
 import { ADDRESS } from '@yaks/platform/routes'
-import { SEEN } from '@yaks/platform/ladder'
+import { SEEN } from '@yaks/serving/ladder'
 import { browserOf } from './session.ts'
 
 /** One page view's identity: which app it was a page of, and the address it

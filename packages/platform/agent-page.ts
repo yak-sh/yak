@@ -1,5 +1,5 @@
 import { esc } from './escape.ts'
-import { decoded, page } from './files.ts'
+import { decoded, page } from './file-rules.ts'
 
 export type AgentFormat = 'markdown' | 'json'
 

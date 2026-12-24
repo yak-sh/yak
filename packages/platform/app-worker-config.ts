@@ -13,7 +13,7 @@ import {
   NOT_FOUND,
   publicAssets,
   WORKER,
-} from './files.ts'
+} from './file-rules.ts'
 // The upload wrapper is platform-owned, never the app's `main`.
 export let WRAPPER: string = '__yak_entry.js'
 // The server source an app wrote in TypeScript, which app_deploy compiles
@@ -353,7 +353,7 @@ export let allowlist = (value: unknown): Parsed => {
         }
       }
       // The app's routes: the paths its worker is asked about, every other
-      // one its files' (@yaks/platform/files `workerFirst`).
+      // one its files' (@yaks/serving/files `workerFirst`).
       if ('run_worker_first' in assets) {
         let first = firsts(assets.run_worker_first)
         if (first == null) {

@@ -15,7 +15,7 @@ import {
 import { carried } from './app-worker-modules.ts'
 import type { Uploaded } from './app-worker-upload.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
-import { WORKER } from '@yaks/platform/files'
+import { WORKER } from '@yaks/platform/file-rules'
 
 /** A compiled worker's source names and upload parts. */
 export type WorkerSource = {

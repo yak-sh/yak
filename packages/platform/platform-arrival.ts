@@ -7,7 +7,7 @@
 // A home page opened (variant.ts) is kept in the same cookie, beside the
 // tags, so the click, the build and the sign-up that follow a visit to
 // /churches count under the church page; the home page opened last is the one
-// kept. A link from an app's badge names that app (`?app=`, @yaks/platform/woven
+// kept. A link from an app's badge names that app (`?app=`, @yaks/serving/woven
 // `badgeOf`), kept the same way.
 //
 // A referral link (a personal share or invite, a space invitation, or a link

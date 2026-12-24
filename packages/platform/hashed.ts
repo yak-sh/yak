@@ -54,12 +54,12 @@ import {
   type Upload,
 } from '@yaks/esbuild/link'
 import type { Packed, PackJob } from '@yaks/esbuild/pack'
-import { reached } from './asset-url.ts'
+import { reached } from '@yaks/esbuild/file'
 import { type Assets, IMPORTS, type Pack, type Packing } from './fingerprint.ts'
 import { keptPack, packKey, PACKS, Unpacked } from './packs.ts'
 import { publicTextModules, TEXT } from './text-modules.ts'
 export type { Pack, Packing } from './fingerprint.ts'
-import { script } from './files.ts'
+import { script } from './file-rules.ts'
 import { type Files, LOCK, own } from './versions.ts'
 import { refuse } from '@yaks/tools/arguments'
 
@@ -142,7 +142,7 @@ export type Hashed = {
   lock?: string
   /** Each stylesheet a toolkit module links when it runs, by the module's
    * address in the map (`sheetsOf`), which a page reaching it links in its
-   * head (./asset-url.ts `assetMaps`). */
+   * head (@yaks/serving/asset-url `assetMaps`). */
   sheets?: Record<string, string[]>
 }
 
@@ -888,7 +888,7 @@ export let hashedModules = async (
   })
 }
 
-/** A release's modules as its pages' maps read them (./asset-url.ts
+/** A release's modules as its pages' maps read them (@yaks/serving/asset-url
  * `assetMaps`): each script under `folder`, the folder the app serves, by
  * its path from there, and what the maps name at `IMPORTS`. A host that
  * fingerprints its release's other files too (yaks.app) writes the same.

@@ -3,7 +3,7 @@
  * (public/edit.js loads this, apps.ts `editOf`): the yak, the Operator's
  * chat in its pane (./operator-corner.ts), the person's friends and the
  * gift that adds one sharing theirs (@yaks/platform/friends-corner), and the edit tab.
- * Opening the pencil loads edit mode (@yaks/platform/edit-mode, at the app's
+ * Opening the pencil loads edit mode (@yaks/serving/edit-mode, at the app's
  * `./api/_edit.js`) and the app's store client. Its pane counts changes
  * and holds Save and Done while the person edits the page behind it.
  *

@@ -7,7 +7,7 @@ import {
 } from '@yaks/api/read-batches'
 import { reset } from '@yaks/durable-object/door'
 import { MEND } from '@yaks/durable-object/directory-copy'
-import { PAGE_ROUTE } from '@yaks/platform/regional-route'
+import { PAGE_ROUTE } from '@yaks/serving/regional-route'
 export { EPOCH, type ReadAnswer, READS } from '@yaks/api/read-batches'
 import {
   type Confirmed,
@@ -25,7 +25,7 @@ import { apart, elapsed, spanned } from '@yaks/workerd/hops'
 import { waiting } from '@yaks/workerd/waits'
 import { setImmediate } from 'node:timers'
 import { cookieValue, HOST_COOKIE } from '@yaks/platform/cookie'
-import type { Region, RegionalDoor } from '@yaks/platform/regional-route'
+import type { Region, RegionalDoor } from '@yaks/serving/regional-route'
 
 export {
   COPY,

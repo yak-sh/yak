@@ -1,8 +1,8 @@
 import { createRequire } from 'node:module'
 import { JSDOM } from 'jsdom'
 import { equal, ok, test, throws } from '@yaks/testing'
-import { pageUpdates } from '../../packages/platform/release-page.js'
-import { reloadState } from '../../packages/platform/release-state.js'
+import { pageUpdates } from '../../packages/serving/release-page.js'
+import { reloadState } from '../../packages/serving/release-state.js'
 import { tick } from './page-release_fixture.ts'
 
 let resolve = createRequire(import.meta.resolve('@yaks/platform')).resolve

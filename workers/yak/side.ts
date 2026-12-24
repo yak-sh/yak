@@ -85,7 +85,7 @@ import { offerRows, offersSpace } from '@yaks/platform/update-rows'
 import { updatesDesk } from './updates.ts'
 import { offersIn } from '@yaks/platform/updates-across'
 import { shelf } from './apps.ts'
-import { kernels } from '@yaks/platform/ladder'
+import { kernels } from '@yaks/serving/ladder'
 import { part as readPart } from '@yaks/effects/progress'
 import {
   allowancesRow,

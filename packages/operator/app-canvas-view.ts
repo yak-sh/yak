@@ -5,7 +5,7 @@
  * it is made of: Preview, Data, Commands, and Workflow when it has one.
  * Preview shows the live app and its draft when it has unreleased changes.
  * The draft follows each write and is named for when it was last written. The app's
- * host lets the platform frame it (@yaks/platform/kept `sealed`). On a phone it takes
+ * host lets the platform frame it (@yaks/serving/kept `sealed`). On a phone it takes
  * the screen in the chat's place while chosen (`#app`), and Chat goes back.
  *
  * Its head and live preview are drawn from the side's row of the app at once;

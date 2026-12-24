@@ -48,8 +48,8 @@ export let facets: Record<string, Specifiers> = {
   'yak/toolkit': { graph: at('toolkit-graph') },
   'yak/kills': { graph: '@yaks/directory/kills-graph' },
   'yak/plan-trial': { graph: at('plan-trial-graph') },
-  'yak/files': { routes: at('files-routes') },
-  'yak/worker': { routes: at('worker-routes') },
+  'yak/files': { routes: '@yaks/serving/files-routes' },
+  'yak/worker': { routes: '@yaks/serving/worker-routes' },
   'yak/blob': { routes: at('blob-routes') },
   'yak/publishing': { graph: at('publishing-graph') },
   // A space's Operator, and its tools, are @yaks/operator's.

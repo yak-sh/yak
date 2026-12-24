@@ -46,7 +46,7 @@ import {
 import { read } from '@yaks/yaml'
 import { type Sheet, sheet, type Sown } from './csv.ts'
 import { refuse } from '@yaks/tools/arguments'
-import { seedy } from './files.ts'
+import { seedy } from './file-rules.ts'
 import { Pending } from '@yaks/api/log'
 import { CARRIES, cut, PART } from './parts.ts'
 

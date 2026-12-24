@@ -18,7 +18,7 @@
 // after the commit takes the row away once Cloudflare confirms it, and one
 // lost to a crash between the two, or refused past the Purger's last try, is
 // purged again by the run until it lands. Until then a page or asset kept at
-// the edge stands no longer than its short lifetime (@yaks/platform/kept
+// the edge stands no longer than its short lifetime (@yaks/serving/kept
 // `SHORT`).
 //
 // A release is the exception (T-124483). It purges its app's pages as it
@@ -73,7 +73,7 @@ import {
   SITE_TAG,
   spaceTag,
   uploadTag,
-} from '@yaks/platform/kept'
+} from '@yaks/serving/kept'
 
 // What a row is made of (directory.ts) is what its pages can show, except
 // these: an app's draft, its counters, the mark of its last withdrawn upload

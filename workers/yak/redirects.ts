@@ -1,1 +1,1 @@
-export * from '@yaks/platform/file-redirects'
+export * from '@yaks/serving/file-redirects'

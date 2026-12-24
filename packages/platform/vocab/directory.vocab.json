@@ -467,7 +467,7 @@
     },
     "app_splash": {
       "$id": "urn:uuid:8f670216-f342-48f3-add1-e8ab2b55d5ea",
-      "description": "The splash images drawn for an app, by the key of the set its pages name (@yaks/platform/splash): its icon on its background, for every iPhone and iPad screen, dark too where the app has a dark background. requested asks for the set again.",
+      "description": "The splash images drawn for an app, by the key of the set its pages name (@yaks/serving/splash): its icon on its background, for every iPhone and iPad screen, dark too where the app has a dark background. requested asks for the set again.",
       "component": true,
       "fence": "keep",
       "type": "object",
@@ -1118,7 +1118,7 @@
       "type": "object",
       "description": "A paid space's choice to show \"Website by yaks.app\" at the foot of its apps' pages. Its owner turns it on in the space's settings or with space_set.",
       "properties": {},
-      "$comment": "@yaks/platform/woven `badged`, public/badge.js. It links to yaks.app's page for organizations."
+      "$comment": "@yaks/serving/woven `badged`, public/badge.js. It links to yaks.app's page for organizations."
     },
     "badge_hidden": {
       "$id": "urn:uuid:6176d80f-a988-45d8-85b0-1d27ed64dfd9",

@@ -1,7 +1,7 @@
 import { sha256 } from '@yaks/graph/sha256'
 import { TIME_LEFT } from '@yaks/workerd/fetch'
 import { STALLED, uploadLimits } from '@yaks/platform/app-worker'
-import { WORKER } from '@yaks/platform/files'
+import { WORKER } from '@yaks/platform/file-rules'
 import { GRANT } from '@yaks/platform/routes'
 
 /** Header carrying the app's own request-scoped grant into the wrapper. */

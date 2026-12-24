@@ -2,7 +2,7 @@ import { CallError, refused as toolRefusal } from '@yaks/tools/errors'
 import { FILED } from '@yaks/api/refuse'
 import { AppWorkerTimeout } from '@yaks/platform/app-worker'
 import { apex } from '@yaks/platform/host'
-import { sealed } from '@yaks/platform/kept'
+import { sealed } from '@yaks/serving/kept'
 import {
   admitted,
   apexMark,

@@ -8,7 +8,7 @@
 import { assertEquals, assertMatch } from '@std/assert'
 import { clock, test } from '@yaks/testing'
 import { FIXED, FIXING } from '@yaks/platform/app-recovery'
-import { followRepair } from '../../packages/platform/repair-browser.js'
+import { followRepair } from '../../packages/serving/repair-browser.js'
 import { broken } from '@yaks/tracker/report'
 import { parseHTML } from 'linkedom'
 import { client, connector, kernel, seed, unique } from './probe.ts'
@@ -68,7 +68,7 @@ test('a page whose module will not link or load reports it, tagged with the page
     await files.put('/main.js', 'import { show } from "./answer.js"\nshow()\n')
     await files.put('/answer.js', 'export let said = 1\n')
     // A page adding a script the release never shipped, by an address it
-    // computes, which the deploy cannot read (@yaks/platform/asset-url `unfound`).
+    // computes, which the deploy cannot read (@yaks/serving/asset-url `unfound`).
     await files.put(
       '/gone.html',
       '<!doctype html><script>document.head.append(Object.assign(' +

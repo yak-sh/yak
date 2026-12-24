@@ -1,0 +1,118 @@
+# @yaks/serving
+
+Answers a request for a hosted app: which of its files answers, what is woven
+into its page, what a cache may keep of the answer, and the scripts every hosted
+page carries. A host lends it the bytes, the directory's reading of an address
+and the cache; yaks.app is one host, and `yak release serve` another. The words,
+names and addresses it reads are [@yaks/platform](../platform/README.md)'s,
+which does not import it.
+
+## Which file answers
+
+- `ladder`: what an address under a space answers, decided rung by rung, the
+  first rung that answers winning
+- `files`: which of an app's files answers a request:
+  `resolve(path, load, notFound)` (a folder's index.html, `/about` as
+  about.html, Cloudflare's `assets.not_found_handling`, `nearest`), `rootOf` and
+  `servedAt` for the folder `assets.directory` serves, `inside` and `seedy`, the
+  app's inside no address answers, `decoded`, a request path read safely, and
+  `serving`, what serving honors of a wrangler config
+- `file-redirects`: an app's `_redirects` file
+- `home-globs`, `home-router`: which paths a space's home app sees first
+- `app-file`, `release-file`, `release-asset`, `asset-response`: one release
+  file, read and answered
+- `public-site`, `public-site-choice`: a signed-out visitor's page, answered
+  without the kernel
+- `files-routes`: the `yak/files` routes facet: the release's files at its own
+  addresses by `./files`' rules, read through the `file` its host lends
+  (`Lent.file`), its pages dressed by `./woven` with their base and the
+  tracker's page reporter, whose `./api/report` it answers, and, where the host
+  lends `modules` (`Lent.modules`), with the import map and preloads of the
+  release's modules, each script beside its own path as `.js` with `?v=` and
+  each package module at `/__m/`; a host that lends no `file` gets no route
+- `worker-routes`: the `yak/worker` routes facet: a release's files with its own
+  worker asked ahead of them
+
+`@yaks/serving/asset-url` resolves a release's static references under its
+mount. `assetUrl` and `assetMaps` produce versioned addresses for assets and
+imports, `apiOut` redirects module requests back to the app's API, and `unfound`
+follows page and module references using a supplied file reader.
+
+```ts
+import { resolve } from '@yaks/serving/files'
+import { equal } from '@yaks/testing'
+
+let held = new Set(['/docs/index.html'])
+let load = (path: string) =>
+  Promise.resolve(held.has(path) ? { body: null, headers: {} } : null)
+equal(await resolve('/docs', load), { to: 'docs/' })
+```
+
+## What is woven into a page
+
+- `woven`: what a host weaves into an app's page as it serves it: `based`, its
+  `<base href>` at its own folder (`baseOf`); `pinned`, the home-screen tags it
+  did not write, in its colours, and `manifesting`, the manifest they link;
+  `inline` and `tagged`, yaks.app's scripts inline, and `admitted`, a page's own
+  policy given their hashes; `badgeOf` and `badged`, what the badge on a free
+  space's page opens
+- `hosted-page`: `weavePage`, an app's page as it is served
+- `page-script`: the scripts an app's page carries
+- `page-copy`, `partials`, `page-links`, `preview-html`: an app's copy, shared
+  HTML, links and link preview filled into its pages
+- `install-icons`, `install-browser`, `splash`, `hold`: the home-screen icons
+  and splash of an installed app, and what holds a page's first paint
+- `page-packs`: the packs of a built state's pages, made beside its files
+- `edit-mode`, `edit-note`, `screen-answer`, `framed-draft`: what a page runs
+  for a member editing it, and for the Operator's screen calls
+- `app-style-guide`, `still`, `drawing`: an app's style guide, a page as one
+  self-contained document, and which drawing of a page a file holds
+
+## What a cache may keep
+
+- `kept`: what a shared cache may keep of a hosted app, under which address and
+  for how long: an app's bytes at Files (`fileAt`, `blobAt`, `keptAt`,
+  `servableAt`, `packageAt`, `immutable`, `browserImmutable`), the gateway's
+  answer as it leaves (`sealed`) and a deploy's public pages (`publicPage`); an
+  app's pages at Site (`keepable`, `keep`, `kept`, `passed`, `pageAt`,
+  `visitor`, `personal`, `shareable`, `fixed`, `opens`, `SHORT`, `KEPT`,
+  `UNKEPT`, the headers between them and their purge tags `appTag`, `spaceTag`,
+  `hostTag`, `cardTag`, `SITE_TAG`); the apex's listings (`listingAt`,
+  `stranger`, `FRESH`)
+- `kept-page`: asking Site for a kept page or listing, and turning what its
+  cache holds into a visitor's answer
+- `site-validation`: what a cache revalidates a page by
+- `regional-route`: the directory's route, read near the visitor
+- `./front`: `serve(req, env, ctx)` answers what Site's cache holds and forwards
+  everything else to the kernel. It opens no graph and holds no secret, so what
+  it imports must stay small. `./kept-page` asks Site for a kept page or
+  listing, `./view-point` writes the page view as an analytics point, and
+  `./site-data` clears an origin's storage when its address changes spaces.
+
+## Reload levels
+
+`reloadLevel(was, next, crossed)` compares two releases (`files` and `vocab`)
+and intervening deploy marks. Identical files produce no notice, even for a
+rollback. Otherwise a dropped or retyped definition/property, or any crossed
+`reload: 'required'` mark, requires reload; all other changes are optional.
+`deploy.reload` can raise the reload level, never lower it. `source` keeps the
+source release of an installed copy. Neither this rule nor a required notice
+reloads pages automatically.
+
+`status(kept, was, now)` is what an open page built with version `was` is told
+while `now` serves (yaks.app's `/api/release`): the version now, and the reload
+it owes, read from the versions a host keeps (`Kept`). It reads no version where
+the two are one, no manifest where their files are the same, and is null where
+either is not kept.
+
+```ts
+import { reloadLevel } from '@yaks/serving/release'
+import { equal } from '@yaks/testing'
+
+let text = { properties: { text: { type: 'string' } } } as const
+let was = { files: 'a', vocab: { $defs: { note: text } } }
+
+equal(reloadLevel(was, was), undefined)
+equal(reloadLevel(was, { ...was, files: 'b' }), 'optional')
+equal(reloadLevel(was, { files: 'b', vocab: {} }), 'required')
+```

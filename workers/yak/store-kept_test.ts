@@ -1,7 +1,7 @@
 import { clock, equal, ok, test, tick } from '@yaks/testing'
 import { stub } from '@std/testing/mock'
 import { ACROSS, GRAPH_WAIT, KEPT_WAIT, objectOf } from '@yaks/platform/door'
-import { pageAt } from '@yaks/platform/kept'
+import { pageAt } from '@yaks/serving/kept'
 import { KERNEL } from '@yaks/platform/meta'
 import { within } from '@yaks/workerd/defects'
 import { appStore, storeName } from './directory.ts'

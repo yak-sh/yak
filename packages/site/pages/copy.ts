@@ -2,10 +2,10 @@
 // (@yaks/copy) its host hands in, the home app's copy.json on yaks.app, and
 // the element showing it names that key. A page is drawn with the copy's words
 // in it, and a served page is filled again from the copy as released
-// (@yaks/platform/page-copy), so a word changed on the page needs no commit and
+// (@yaks/serving/page-copy), so a word changed on the page needs no commit and
 // no deploy.
 import { type Copy, fill, items, names, read } from '@yaks/copy'
-import { type CopyJSON, copyJSON } from '@yaks/platform/page-copy'
+import { type CopyJSON, copyJSON } from '@yaks/serving/page-copy'
 import { cloneElement, type ReactElement } from 'react'
 
 // The copy a page is being drawn from, and whether it is drawing its outline;

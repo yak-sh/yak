@@ -42,7 +42,7 @@ import {
 import {
   RegionalAuthority,
   type RegionalJournal,
-} from '@yaks/platform/regional-route'
+} from '@yaks/serving/regional-route'
 import { queryCache } from './query-cache.ts'
 import { answers, recalling } from './answered.ts'
 import {

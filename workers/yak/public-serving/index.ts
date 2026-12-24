@@ -1,5 +1,5 @@
 import { apex, url } from '@yaks/platform/host'
-import { validateListing } from '@yaks/platform/site-validation'
+import { validateListing } from '@yaks/serving/site-validation'
 // The service-bound runtime for public pages and release bytes.
 import { waitUntil, WorkerEntrypoint } from 'cloudflare:workers'
 import type { Env } from '../env.ts'
@@ -19,7 +19,7 @@ import {
   PAGE_ROUTE,
   regionalLook,
   regionalSpace,
-} from '@yaks/platform/regional-route'
+} from '@yaks/serving/regional-route'
 import { elapsed, hop } from '@yaks/workerd/hops'
 import {
   background,
@@ -42,24 +42,21 @@ import { asset, client } from '@yaks/platform/site-assets'
 import { clock, timed } from '@yaks/workerd/timing'
 
 import { type EntryCache, purging, stored } from '@yaks/workerd/cache'
-import { appCopy } from '@yaks/platform/page-copy'
-import { fixed, immutable, moduleAt } from '@yaks/platform/kept'
+import { appCopy } from '@yaks/serving/page-copy'
+import { fixed, moduleAt } from '@yaks/serving/kept'
+import { immutable } from '@yaks/platform/answers'
 import { addressed, releaseId } from '@yaks/platform/versions'
 import { readView, type ServingIndex } from '@yaks/platform/release-index'
-import { passSite } from '@yaks/platform/public-site-choice'
-import { publicPage, type Site as Serving } from '@yaks/platform/public-site'
-import { fileRequest, releaseFile } from '@yaks/platform/release-file'
+import { passSite } from '@yaks/serving/public-site-choice'
+import { publicPage, type Site as Serving } from '@yaks/serving/public-site'
+import { fileRequest, releaseFile } from '@yaks/serving/release-file'
 import { servedAppModule } from '@yaks/esbuild/file'
 import { keptPack, pagePacks } from '@yaks/platform/packs'
 import type { Assets, Packing } from '@yaks/platform/fingerprint'
-import { releasedAlias } from '@yaks/platform/release-asset'
-import { type Region } from '@yaks/platform/regional-route'
-import {
-  loopedFromRoot,
-  page,
-  pageHrefs,
-  type Serving as ReleaseConfig,
-} from '@yaks/platform/files'
+import { releasedAlias } from '@yaks/serving/release-asset'
+import { type Region } from '@yaks/serving/regional-route'
+import { loopedFromRoot, pageHrefs } from '@yaks/serving/files'
+import { page, type Serving as ReleaseConfig } from '@yaks/platform/file-rules'
 import { origin } from '@yaks/tracker/report'
 
 type Bindings =

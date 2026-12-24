@@ -48,7 +48,7 @@ import {
   packFor,
 } from '@yaks/platform/hashed'
 import { Unpacked } from '@yaks/platform/packs'
-import { script } from '@yaks/platform/files'
+import { script } from '@yaks/platform/file-rules'
 import { LOCK } from '@yaks/platform/versions'
 import { addressOf } from '@yaks/esbuild/file'
 import type { Catalog } from '@yaks/esbuild'

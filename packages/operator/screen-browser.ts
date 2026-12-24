@@ -4,7 +4,7 @@ import { camera, report } from '@yaks/feedback/capture'
 import { redacted } from '@yaks/tracker/report'
 import { wire } from '@yaks/sync/socket'
 import { screenSummary } from '@yaks/ux/screen'
-import { answerScreen } from '@yaks/platform/screen-answer'
+import { answerScreen } from '@yaks/serving/screen-answer'
 import { lending } from './operator-lend-browser.ts'
 
 /** The same calls work in a chat page and in an app around a framed chat. */

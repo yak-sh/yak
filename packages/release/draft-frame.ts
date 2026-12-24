@@ -41,7 +41,7 @@ export type Frame = {
   /** The open draft's id, which the side-car tells the chat the page
    * shows; none for a link to a release. */
   draft?: string
-  /** The side-car's tags (@yaks/platform/page-script, `frame`). */
+  /** The side-car's tags (@yaks/serving/page-script, `frame`). */
   tags: string
   lang?: string
 }

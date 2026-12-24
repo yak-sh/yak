@@ -4,7 +4,7 @@ let code = await Deno.readTextFile(
   new URL('./public/location.js', import.meta.url),
 )
 
-// The draft's own module (@yaks/platform/framed-draft) as a page at `at`
+// The draft's own module (@yaks/serving/framed-draft) as a page at `at`
 // imports it: here one whose picture fails as a walled page's can, and whose
 // outline, screen answer and controls are known. The address the script
 // appends to `at` becomes a comment in its source.

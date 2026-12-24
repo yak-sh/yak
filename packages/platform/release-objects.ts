@@ -2,7 +2,7 @@
 import { type Objects, openedOf } from '@yaks/blob'
 import { type Assets, IMPORTS, PACKAGES, plainAssets } from './fingerprint.ts'
 import { ownAddress } from './hashed.ts'
-import { type Serving, serving } from './files.ts'
+import { type Serving, serving } from './file-rules.ts'
 import { BUILT, type Files } from './versions.ts'
 import {
   decode,

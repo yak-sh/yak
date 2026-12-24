@@ -3,7 +3,7 @@
 // so that purge is stored work written with the write: one lost to a crash
 // between the commit and the purge, or refused past the Purger's last try, is
 // purged again until it lands (pages-effects.ts), and what Site kept stands
-// no longer than its short lifetime meanwhile (@yaks/platform/kept `SHORT`).
+// no longer than its short lifetime meanwhile (@yaks/serving/kept `SHORT`).
 import { system } from '@yaks/fp'
 import { equal, test, throws } from '@yaks/testing'
 import { type Bundle, type Graph, graph, type Plugin } from '@yaks/graph'
@@ -12,7 +12,7 @@ import { ram } from '@yaks/ram'
 import { storage as durableStorage } from '@yaks/durable-object/store'
 import { durable } from '../../packages/durable-object/testing.ts'
 import { Unpurged } from '@yaks/workerd/purge'
-import { keep, kept } from '@yaks/platform/kept'
+import { keep, kept } from '@yaks/serving/kept'
 import { platformVocab } from './vocab.ts'
 import { plugins as pages, PURGING } from './facets/pages-graph.ts'
 import { AGAIN, effects as pagesEffects, LATE } from './facets/pages-effects.ts'

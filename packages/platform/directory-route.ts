@@ -1,8 +1,7 @@
 import { type Built, joined, line, sub } from '@yaks/query'
-import { meteredOf, type MeteredRow } from './meter.ts'
+import { type Metered, meteredOf, type MeteredRow } from './meter.ts'
 import { firstOf } from './routes.ts'
 import type { ReleaseView } from './release-index.ts'
-import type { Site } from './public-site.ts'
 
 let NONE = line``
 let parts = (names: string[]): Built =>
@@ -144,10 +143,41 @@ type Row = MeteredRow & {
   badge_hidden?: unknown
 }
 
-export type RoutePage = Awaited<
-  ReturnType<ReturnType<Site['directory']>['page']>
->
-type PageApp = NonNullable<RoutePage['app']>
+/** An app as the directory's route names it: what a host serves its pages by. */
+export type PageApp = Omit<NonNullable<Row['app']>, 'slug' | 'access'> & {
+  eid: string
+  slug: string
+  access: string
+  title: string
+  home: boolean
+  first: string[]
+  preview?: { site: string }
+  installed?: Row['installed']
+  published?: Row['published']
+  theme: {
+    themeColor: string | null
+    backgroundColor: string | null
+  } | null
+  generatedIcon?: string | null
+  screenshot?: string | null
+  rooted: boolean
+  publishing?: boolean
+  trashed?: unknown
+}
+
+export type RoutePage = {
+  space: {
+    eid: string
+    slug: string
+    store: string
+    tier: Metered['tier']
+    trashed?: unknown
+    byline: boolean
+    badgeHidden: boolean
+  } | null
+  app: PageApp | null
+  home: PageApp | null
+}
 
 /** The directory's public route projection. The ladder selects the mount. */
 export let pageApp = (row: Row): PageApp | null => {

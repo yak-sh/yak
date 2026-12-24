@@ -3,10 +3,10 @@
 import type { PendingRetirement } from '@yaks/platform/app-migrations'
 import type { Deployment } from './app-worker-deploy.ts'
 import type { Clock } from '@yaks/workerd/timing'
-import { keepable } from '@yaks/platform/kept'
+import { keepable } from '@yaks/serving/kept'
 import { componentsOf } from '@yaks/platform/manifest-words'
 import { VOCABS } from '@yaks/platform/manifest'
-import { prefixOf } from '@yaks/platform/release-file'
+import { prefixOf } from '@yaks/platform/file-root'
 import { bindings } from '@yaks/directory/app-bindings'
 import { commandsOf } from '@yaks/connector/app-commands'
 import {
@@ -30,7 +30,7 @@ import {
   type Read,
   sourceOf,
 } from '@yaks/platform/app-worker-config'
-import { type Unfound, unfound, unfoundSaid } from '@yaks/platform/asset-url'
+import { type Unfound, unfound, unfoundSaid } from '@yaks/serving/asset-url'
 import { isFleetAddress } from '@yaks/platform/bots'
 import { vouched, type Who } from '@yaks/platform/caller'
 import { type Copies } from './copy-files.ts'
@@ -41,11 +41,12 @@ import { ACCEPTED } from '@yaks/platform/door'
 import { deployDraftRefusal, previewRowsId } from './draft-choice.ts'
 import { type Merges, type Rows } from './draft-merge.ts'
 import { releasesPrefix } from '@yaks/platform/file-root'
-import { seedy, servesSaid } from '@yaks/platform/files'
+import { servesSaid } from '@yaks/serving/files'
+import { seedy } from '@yaks/platform/file-rules'
 import { atTree, type Recording } from '@yaks/platform/git-objects'
-import { platformPath } from '@yaks/platform/home-router'
+import { platformPath } from '@yaks/serving/home-router'
 import { sandboxed } from '@yaks/platform/installs'
-import { appTag, SHORT, spaceTag } from '@yaks/platform/kept'
+import { appTag, SHORT, spaceTag } from '@yaks/serving/kept'
 import { kitSaid } from '@yaks/connector/kit-advice'
 import { latestSpeaks, ownSpeaks } from '@yaks/platform/lenses'
 import {
@@ -123,7 +124,7 @@ import { Stale } from '@yaks/graph/errors'
 import { digest } from '@yaks/graph/sha256'
 import { mode, reads } from '@yaks/member'
 import { unlike } from '@yaks/people'
-import { type Reload } from '@yaks/platform/release'
+import { type Reload } from '@yaks/platform/versions'
 import { CallError } from '@yaks/tools'
 import { refuse, rejected } from '@yaks/tools/arguments'
 import { commandRef, type RefusalText, refusalWords } from '@yaks/tools/errors'
@@ -1759,7 +1760,7 @@ export let released = async (
   // cached 404s, and waits only for that to be acknowledged, not to spread,
   // which held an install's answer about 0.9 s (T-8452). Site may keep an
   // app's files whatever its worker, at the paths its release leaves the
-  // files (@yaks/platform/kept `keepable`), so its worker decides nothing.
+  // files (@yaks/serving/kept `keepable`), so its worker decides nothing.
   let tags = reviewing ? [] : [
     ...keepable({ ...standing, worker: '' }) ? [appTag(standing.eid)] : [],
     ...standing.version ? [] : [spaceTag(space.eid)],

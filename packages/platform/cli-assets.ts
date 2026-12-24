@@ -1,5 +1,5 @@
 // The sandbox runs the CLI sources yak-front serves at the apex's `/_cli/`
-// (@yaks/platform/front). Each release serves a content-addressed workspace and
+// (@yaks/serving/front). Each release serves a content-addressed workspace and
 // a small current descriptor; changing CLI source never changes the sandbox's
 // toolchain image, nor the kernel's version.
 import * as io from '@yaks/file/io'

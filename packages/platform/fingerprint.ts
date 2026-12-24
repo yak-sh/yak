@@ -1,6 +1,6 @@
 import { mimeOf } from '@yaks/blob'
 import { parse } from 'es-module-lexer/js'
-import { cssUrls } from './asset-url.ts'
+import { cssUrls } from './css-urls.ts'
 import {
   decoded,
   inside,
@@ -8,7 +8,7 @@ import {
   script,
   type Serving,
   WORKER,
-} from './files.ts'
+} from './file-rules.ts'
 import { BUILT, type Files } from './versions.ts'
 
 /** The bytes a browser receives at a served path, and the original file

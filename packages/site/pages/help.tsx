@@ -5,7 +5,7 @@
 import type { ReactNode } from 'react'
 import { Chip, Chips } from '@yaks/ui'
 import { Data, Page, Yours } from './frame.tsx'
-import type { CopyJSON } from '@yaks/platform/page-copy'
+import type { CopyJSON } from '@yaks/serving/page-copy'
 import { field, type Slots, text } from './copy.ts'
 
 // Where support mail goes: an address, not words.

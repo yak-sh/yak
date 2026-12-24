@@ -1,1 +1,1 @@
-export { decodedPath } from '@yaks/platform/release-file'
+export { decodedPath } from '@yaks/platform/routes'

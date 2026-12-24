@@ -5,7 +5,7 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import type { App, Space } from '@yaks/platform/directory-types'
-import { NOTES_LIMIT as CAP } from '@yaks/platform/files'
+import { NOTES_LIMIT as CAP } from '@yaks/serving/files'
 import {
   type Entry,
   HAS_NOTES,
@@ -14,7 +14,7 @@ import {
   passage,
   picked,
 } from './standing.ts'
-import { tooLong } from '@yaks/platform/files'
+import { tooLong } from '@yaks/serving/files'
 import { memoryBucket } from '@yaks/blob/memory'
 import { app as fixture, space as home } from './testing.ts'
 import type { Ctx } from './tools.ts'

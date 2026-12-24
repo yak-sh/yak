@@ -7,7 +7,7 @@ import {
   assertNotEquals,
   assertStringIncludes,
 } from '@std/assert'
-import { blobAt } from '@yaks/platform/kept'
+import { blobAt } from '@yaks/serving/kept'
 import { blobBytes, fetch } from './files.ts'
 import { platform } from './serving-probe.ts'
 import { within } from '@yaks/workerd/defects'

@@ -3,7 +3,7 @@
 import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 
-import { listen } from '../../packages/platform/release-browser.js'
+import { listen } from '../../packages/serving/release-browser.js'
 import { tick } from './page-release_fixture.ts'
 let AT = 'https://ada.yaks.app/cookbook/_preview/t/'
 

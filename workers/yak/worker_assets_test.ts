@@ -7,7 +7,7 @@ import { assertMatch } from '@std/assert'
 import { digest } from '@yaks/graph/sha256'
 import { parseHTML } from 'linkedom'
 import { KERNEL } from '@yaks/platform/meta'
-import { inline } from '@yaks/platform/woven'
+import { inline } from '@yaks/serving/woven'
 import { connector, seed, unique } from './probe.ts'
 import { serverSource, workerKernel } from './worker-probe.ts'
 

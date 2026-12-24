@@ -576,7 +576,7 @@ an app, use its draft and `app_preview`. Use `--as admin` for read-only
 investigation of production reports on `/admin` pages. App store commands
 targeting `checks` also default to `checks@bot.yak.sh`. `--html <file>` shows a
 page as a checkout draws it, before it deploys: the browser answers the page's
-first load with the file (@yaks/platform/still makes one), and everything else
+first load with the file (@yaks/serving/still makes one), and everything else
 comes from yaks.app.
 
 Use `--mockup <directory>` to open a mockup with its own stylesheets, scripts,

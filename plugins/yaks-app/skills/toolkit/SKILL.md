@@ -258,6 +258,9 @@ To inspect an app's store, a space owner calls `store_inspect`.
   handle in its place.
 - **@yaks/selling**: Selling through yaks.app: seller accounts, sales, purchases
   of priced apps, giving and fundraising, quotes and refunds.
+- **@yaks/serving**: Answering a request for a hosted app: which file answers,
+  what is woven into its page, what a cache may keep, and the scripts its pages
+  carry.
 - **@yaks/session**: Represents sessions as graph transcripts, derives status
   from their entries, manages claims, and runs a transcript wherever its effects
   are worked.
