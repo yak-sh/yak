@@ -305,13 +305,16 @@ export let cornerTools = () => {
         subtree: true,
         attributeFilter: ['data-open'],
       })
-      // Whether the page wears its own side-car is answered in the same turn
-      // that changed it, so the two never share the screen. Where the corner
-      // stands otherwise waits for the page to settle.
+      // Keep the current spot clear before paint, including when a button
+      // appears during an animation frame without resizing the page. Finding
+      // a new spot can still wait for the page to settle.
       new MutationObserver((changes) => {
         if (changes.every(({ target }) => target == host)) return
         if (away() != gone) place()
-        else again()
+        else {
+          if (!gone) aside()
+          again()
+        }
       }).observe(page, { childList: true, subtree: true, attributes: true })
       place()
     }

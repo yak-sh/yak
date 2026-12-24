@@ -203,7 +203,17 @@ let drawn = (
     at = to
     heard.scroll()
   }
-  return { doc, host, root: roots.get(host)!, roots, changed, run, scroll }
+  return {
+    doc,
+    host,
+    root: roots.get(host)!,
+    roots,
+    changed,
+    run,
+    scroll,
+    pageChanged: (change: Partial<MutationRecord>) =>
+      observed.at(-1)!([change]),
+  }
 }
 
 test('it draws beside the body, where a page redrawing its body leaves it', () => {
@@ -270,6 +280,34 @@ test('the corner is unseen while a button of the page is under it, unless its pa
   scroll(box(300, 700, 390, 745))
   seen.push(aside())
   equal(seen, [true, false, true, false])
+  equal(host.getAttribute('at'), 'br')
+})
+
+test('a newly shown button takes the corner out of its way before placement runs', () => {
+  let { doc, host, scroll, pageChanged } = drawn()
+  let aside = () => host.hasAttribute('aside')
+  scroll(box(300, 300, 390, 345))
+  let seen = [aside()]
+
+  let card = doc.createElement('section')
+  card.innerHTML = '<button>I’ll do it</button>'
+  let accept = card.querySelector('button')!
+  // The badge overlaps only the right edge of Accept.
+  accept.getClientRects = () => [box(201, 755, 298, 800)] as never
+  doc.body.append(card)
+  pageChanged({
+    type: 'childList',
+    target: doc.body,
+    addedNodes: [card] as never,
+    removedNodes: [] as never,
+  })
+  seen.push(aside())
+
+  card.hidden = true
+  accept.getClientRects = () => [] as never
+  pageChanged({ type: 'attributes', target: card })
+  seen.push(aside())
+  equal(seen, [false, true, false])
   equal(host.getAttribute('at'), 'br')
 })
 
