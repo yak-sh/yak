@@ -39,6 +39,9 @@ export type Kind = {
   detail?: boolean
   glow?: { at: [number, number, number]; size: number; color?: number }
   aside?: boolean
+  /** How high its roof starts, in metres: from there up it fades while it
+   * lies between the camera and the hero. */
+  roof?: number
 }
 
 /** Split each authored voxel without moving its faces or changing its seed. */

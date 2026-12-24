@@ -6,7 +6,7 @@ import { assert, assertAlmostEquals, assertEquals } from '@std/assert'
 import * as THREE from 'three'
 import { depth, moveLook, NEAR, steer } from '@yaks/stage/cam'
 import type { Intent } from './input.ts'
-import { flat } from './terrain.ts'
+import { canopies, flat } from './terrain.ts'
 
 let cameraState = () => ({
   yaw: 0,
@@ -128,4 +128,13 @@ test('free orbit keeps keys and dodges on the hero heading', () => {
   for (let n = 0; n < 120; n++) steer(cam, still, yaw, 1 / 60)
   assertEquals(cam.orbiting, false)
   assertAlmostEquals(moveLook(cam, still, yaw, 0.1), cam.yaw)
+})
+
+test('a stall roof between the camera and the hero fades, and one behind them stays', () => {
+  let v = flat(5, [], [{ kind: 'stall.plaster', x: 64, z: 64, seed: 0 }])
+  let [roof, ...more] = canopies(v, [64, 5, 58], [64, 11, 67])
+  assertEquals(more, [])
+  // The posts and the table under it stay.
+  assertAlmostEquals(roof.from, 7.45)
+  assertEquals(canopies(v, [64, 5, 72], [64, 11, 81]), [])
 })

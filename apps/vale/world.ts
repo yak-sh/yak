@@ -31,7 +31,7 @@ import type { Packed, Vec } from '@yaks/voxel/mesh'
 import { KINDS } from './props.ts'
 import { lerp } from '@yaks/game'
 import { blend } from './regions.ts'
-import { type Building, cutaway } from './solid.ts'
+import { type Cut, cutaway } from './solid.ts'
 import { cut, CUTS, geometry, night, sight, soft } from '@yaks/voxel/three'
 import { day } from './day.ts'
 import { streamer } from '@yaks/voxel/stream'
@@ -39,6 +39,7 @@ import {
   adoptProps,
   type Affects,
   buildingOf,
+  canopies,
   CHUNK,
   groundAt,
   hearthNear,
@@ -434,9 +435,8 @@ export let world = (v: Vale, mesh: Mesher): World => {
   let nearby = new THREE.PointLight(0xffb45c, 0, 7, 1.8)
   scene.add(nearby)
   let drift = airOf(scene, AIRS)
-  // How far each building's roof and upper floors have faded, from the
-  // height they fade over.
-  let fades = new Map<Building, { from: number; k: number }>()
+  // How far each roof, and the floors under it, have faded.
+  let fades = new Map<string, { cut: Cut; k: number }>()
   let leans = new THREE.Color(0xffffff), lean = 0
   // The look at the focus: each of the two regions' own, blended.
   let looks = () => {
@@ -483,26 +483,28 @@ export let world = (v: Vale, mesh: Mesher): World => {
           fade: 1,
         }],
       )
-      let want = cutaway(v, [feet.x, feet.y, feet.z], [from.x, from.y, from.z])
+      let at: Vec = [feet.x, feet.y, feet.z],
+        eye: Vec = [from.x, from.y, from.z]
+      let want = [...cutaway(v, at, eye), ...canopies(v, at, eye)]
       for (let c of want) {
-        let f = fades.get(c.b)
-        if (f) f.from = c.from
-        else fades.set(c.b, { from: c.from, k: 0 })
+        let f = fades.get(c.id)
+        if (f) f.cut = c
+        else fades.set(c.id, { cut: c, k: 0 })
       }
       // A fifth of a second to go, and all the way, so nothing is left.
-      for (let [b, f] of fades) {
-        let on = want.some((c) => c.b == b)
+      for (let [id, f] of fades) {
+        let on = want.some((c) => c.id == id)
         f.k = Math.min(1, Math.max(0, f.k + (on ? dt : -dt) * 5))
-        if (!on && !f.k) fades.delete(b)
+        if (!on && !f.k) fades.delete(id)
       }
       cut(
         ground,
-        [...fades].sort((a, b) => b[1].k - a[1].k).slice(0, CUTS).map((
-          [b, f],
+        [...fades.values()].sort((a, b) => b.k - a.k).slice(0, CUTS).map((
+          { cut: { box, from, top }, k },
         ) => ({
-          lo: [b.box[0], f.from, b.box[1]],
-          hi: [b.box[2], b.top + 1, b.box[3]],
-          fade: f.k,
+          lo: [box[0], from, box[1]],
+          hi: [box[2], top, box[3]],
+          fade: k,
         })),
       )
     },

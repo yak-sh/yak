@@ -83,7 +83,15 @@ import {
   placesOf,
   refreshRegions,
 } from './regions.ts'
-import { type Building, near, placed, type Station, within } from './solid.ts'
+import {
+  type Building,
+  type Cut,
+  near,
+  placed,
+  type Station,
+  veils,
+  within,
+} from './solid.ts'
 import { EDGE, type Street, streets } from './streets.ts'
 import {
   along,
@@ -1758,6 +1766,25 @@ export let propsNear = (v: Vale, x: number, z: number, r: number): Prop[] => {
     }
   }
   return out
+}
+
+/** The roofs on posts (props/kit.ts `roof`) that hide the ground before a
+ * hero whose feet are at `feet`, seen from `eye` (solid.ts `veils`). */
+export let canopies = (v: Vale, feet: Vec, eye: Vec): Cut[] => {
+  let mx = (feet[0] + eye[0]) / 2, mz = (feet[2] + eye[2]) / 2
+  let r = Math.hypot(feet[0] - eye[0], feet[2] - eye[2]) / 2 + 4
+  return propsNear(v, mx, mz, r).flatMap((p) => {
+    let { roof } = KINDS[p.kind]
+    if (roof == null) return []
+    let [w, d] = halfOf(p.kind, p.turn), y = standAt(v, p) + roof
+    let cut: Cut = {
+      id: `${p.kind}/${p.x}/${p.z}`,
+      box: [p.x - w, p.z - d, p.x + w, p.z + d],
+      from: y - 0.05,
+      top: y + 1,
+    }
+    return veils(cut, feet, eye) ? [cut] : []
+  })
 }
 
 /** A structure's foundation: stone from the lowest ground under it up to the

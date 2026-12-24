@@ -31,7 +31,8 @@ import {
 } from './compare.ts'
 import { glyphText } from './glyphs.ts'
 import { ITEMS } from './items.ts'
-import type { Panel } from './panel.ts'
+import { keysOf } from './input.ts'
+import { byKey, type Panel } from './panel.ts'
 import { type PageState, pageState } from './page-state.ts'
 import {
   GEAR_STATS,
@@ -252,7 +253,7 @@ export let menu = (
             Tile.Sub,
             {},
             item.heals
-              ? `Drink it to mend ${item.heals} (Q)`
+              ? `Drink it to mend ${item.heals}${byKey(keysOf('drink')[0])}`
               : `${sortOf(item)} · tier ${tierName(r.tier)}`,
           ),
           shut(r),

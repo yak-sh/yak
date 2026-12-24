@@ -3,6 +3,7 @@
 // private vale asks you to sign in. Each is drawn whole in place of the one
 // before.
 import { type ComponentChildren, h, render } from 'preact'
+import { signal } from '@preact/signals'
 import { Button } from '@yaks/ui'
 import { fields, type Look, picks } from './make.ts'
 import type { Hero, Me } from './net.ts'
@@ -36,6 +37,39 @@ export type Making = {
 /** The gate's card, drawn into `card`. */
 export let gateCard = (card: HTMLElement) => {
   let made = 0
+  let entering = signal(false)
+  // The way in says it was pressed: a hero takes a moment to make ready.
+  let Enter = () =>
+    h(
+      Button,
+      { mod: 'go', 'aria-busy': entering.value ? 'true' : undefined },
+      entering.value ? 'Entering the vale…' : 'Enter the vale',
+    )
+  let Heroes = (
+    { heroes, pick }: { heroes: Hero[]; pick: (o: Hero) => void },
+  ) =>
+    h(
+      'div',
+      {
+        class: 'Gate_Heroes',
+        'aria-busy': entering.value ? 'true' : undefined,
+      },
+      heroes.map((o) =>
+        h(
+          'button',
+          {
+            key: o.eid,
+            type: 'button',
+            class: 'Hero',
+            disabled: entering.value,
+            style: { '--tint': o.tint, '--hair': o.hair, '--skin': o.skin },
+            onClick: () => pick(o),
+          },
+          h('i', { class: 'Hero_Face' }),
+          h('b', { class: 'Hero_Name' }, o.name),
+        )
+      ),
+    )
   let show = (...kids: ComponentChildren[]) => render(kids, card)
   return {
     graphicsUnavailable: () =>
@@ -55,6 +89,10 @@ export let gateCard = (card: HTMLElement) => {
           onClick: () => location.reload(),
         }, 'Try again'),
       ),
+    /** whether a hero is on the way in */
+    entering: (on: boolean) => {
+      entering.value = on
+    },
     /** a vale only its people may see: the sign-in, where there is one */
     closed: (signIn: string | null) =>
       show(
@@ -76,24 +114,7 @@ export let gateCard = (card: HTMLElement) => {
             who.name ? `, ${who.name.split(/\s/)[0]}` : ''
           }. Who walks the vale today?`,
         ),
-        h(
-          'div',
-          { class: 'Gate_Heroes' },
-          heroes.map((o) =>
-            h(
-              'button',
-              {
-                key: o.eid,
-                type: 'button',
-                class: 'Hero',
-                style: { '--tint': o.tint, '--hair': o.hair, '--skin': o.skin },
-                onClick: () => pick(o),
-              },
-              h('i', { class: 'Hero_Face' }),
-              h('b', { class: 'Hero_Name' }, o.name),
-            )
-          ),
-        ),
+        h(Heroes, { heroes, pick }),
         h(Button, { type: 'button', onClick: more }, 'A new hero'),
         !who.person && who.signIn ? keeping(who.signIn) : NOTE,
       ),
@@ -117,7 +138,7 @@ export let gateCard = (card: HTMLElement) => {
             },
           },
           fields(look),
-          who.writes ? h(Button, { mod: 'go' }, 'Enter the vale') : h(
+          who.writes ? h(Enter, {}) : h(
             Button,
             { mod: 'go', href: who.signIn || location.href },
             'Sign in to play',

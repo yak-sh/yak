@@ -63,6 +63,7 @@ import { pack } from './pack.ts'
 import { pace } from '@yaks/stage/pace'
 import { LINK, parties } from './party.ts'
 import { partybox } from './partybox.ts'
+import { byKey } from './panel.ts'
 import { character } from './character.ts'
 import { anyLook, anyName } from './make.ts'
 import { portrait } from './portrait.ts'
@@ -454,9 +455,14 @@ let dress = () => {
 }
 
 // Play a hero at their saved position, or a new one at Mossvale's fire.
-let begin = async (eid: string, stored: Place | null = null) => {
+let begin = async (
+  eid: string,
+  stored: Place | null = null,
+  welcome = '',
+) => {
   if (starting) return
   starting = true
+  card.entering(true)
   try {
     net.choose(eid)
     await net.settle()
@@ -475,11 +481,13 @@ let begin = async (eid: string, stored: Place | null = null) => {
     cam.orbiting = false
     gate.remove()
     glass.hidden = false
+    if (welcome) h.toast(welcome, { tone: 'big' })
     canvas.focus()
   } catch (e) {
     reportError(e)
   } finally {
     starting = false
+    card.entering(false)
   }
 }
 
@@ -490,10 +498,10 @@ let make = (who: Me, back: (() => void) | null) => {
     changed: dress,
     typing: (on) => typing = on,
     enter: () => {
+      if (starting) return
       look.name ||= anyName()
       typing = false
-      begin(net.create(look))
-      h.toast(`Welcome to Mossvale, ${look.name}.`, { tone: 'big' })
+      begin(net.create(look), null, `Welcome to Mossvale, ${look.name}.`)
     },
     back,
   })
@@ -503,8 +511,7 @@ let make = (who: Me, back: (() => void) | null) => {
 // Choose one of your heroes, or make another.
 let choose = (who: Me, heroes: Hero[]) =>
   card.choose(who, heroes, (o) => {
-    begin(o.eid, o.position)
-    h.toast(`Welcome back, ${o.name}.`, { tone: 'big' })
+    begin(o.eid, o.position, `Welcome back, ${o.name}.`)
   }, () => make(who, () => choose(who, heroes)))
 
 let clockOf = (d: number): Clock =>
@@ -1098,7 +1105,9 @@ let loop = frameLoop((t, dt, elapsed) => {
       chat.tick(f, stage.headOf)
       for (let invite of party.tick(f)) {
         h.toast(
-          `${party.name(invite.from)} invited you to a party. Open Party (O).`,
+          `${party.name(invite.from)} invited you to a party. Open Party${
+            byKey('KeyO')
+          }.`,
         )
       }
       h.partyBadge(party.invites.length)

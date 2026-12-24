@@ -76,7 +76,14 @@ import { fullscreen } from '@yaks/game/screen'
 import { ITEMS } from './items.ts'
 import { next, type Task, told, toward } from './journal.ts'
 import type { Spot } from './levels.ts'
-import { cap, type Page, panels, type Spec, type TabSpec } from './panel.ts'
+import {
+  byKey,
+  cap,
+  type Page,
+  panels,
+  type Spec,
+  type TabSpec,
+} from './panel.ts'
 import type { Quest } from './quests.ts'
 import { type PageState, pageState } from './page-state.ts'
 import { type Rarity, tint } from './rarity.ts'
@@ -933,9 +940,9 @@ export let hud = (
       if (bare && !nudged) {
         nudged = true
         toast(
-          `The rack by the fire has arms to try. Open your bag (${
-            cap(TABS.bag.keys[0])
-          }).`,
+          `The rack by the fire has arms to try. Open your bag${
+            byKey(TABS.bag.keys[0])
+          }.`,
         )
       }
       // Whatever mends, which drinking takes (play.ts), the first first.

@@ -36,7 +36,8 @@ import { ITEMS, type Thing } from './items.ts'
 import { Grid } from '@yaks/game/hud'
 import { type Piece, piece, RARITIES, tint } from './rarity.ts'
 import { icon } from './sprites.ts'
-import type { Page } from './panel.ts'
+import { keysOf } from './input.ts'
+import { byKey, type Page } from './panel.ts'
 import type { Frame, Sheet } from './play.ts'
 import type { Held } from './rules.ts'
 import { formOf } from './skills.ts'
@@ -284,7 +285,7 @@ export let pack = (panel: Page, acts: Acts) => {
     let what = t.slot
       ? `${sortLine(t)}${both}`
       : t.heals
-      ? `Drink it to mend ${t.heals} (Q)`
+      ? `Drink it to mend ${t.heals}${byKey(keysOf('drink')[0])}`
       : 'Carried'
     // The rack gives one of each, and a second of a blade for the other hand.
     let held = s.bag.filter((b) => b.kind == kind).length >=

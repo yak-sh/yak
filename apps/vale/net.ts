@@ -455,7 +455,11 @@ export let connect = (
       !!chosen?.ready && Object.values(own).every((w) => w.ready),
     /** Wait for the selected hero and every row that shapes their sheet. */
     settle: async (): Promise<void> => {
-      if (chosen) await Promise.all([chosen, ...Object.values(own)].map(ready))
+      if (!chosen) return
+      let watches = [chosen, ...Object.values(own)]
+      // A hero back in this tab is known by their look too.
+      if (lookWatch && !lookBy.has(hero!)) watches.push(lookWatch)
+      await Promise.all(watches.map(ready))
     },
     /** the falls everyone has written */
     falls: (): Bundle[] => rows('slain'),
@@ -479,10 +483,13 @@ export let connect = (
     create: (look: Look) => {
       let eid = crypto.randomUUID()
       net.choose(eid)
-      keep({ entity: { eid }, player: {} }, {
+      let worn = {
         entity: { eid: crypto.randomUUID() },
         look: { player: eid, ...lookOf(look), at: now() },
-      })
+      }
+      // Known at once: the looks' watch has yet to answer for a new hero.
+      lookBy.set(eid, worn)
+      keep({ entity: { eid }, player: {} }, worn)
       return eid
     },
     /** change how the hero this tab plays looks: a row of its own, sent

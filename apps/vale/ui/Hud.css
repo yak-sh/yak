@@ -79,11 +79,11 @@
 
   /* A panel takes the glass: while one is open the scene's controls hide,
      except the hero's vitals beside their own sheet. */
-  &:has(> .Panel:not([hidden])) > :not(.Panel, .Hud_Layer) {
+  &:has(> .Panel_Mount > .Panel:not([hidden])) > :not(.Panel_Mount, .Hud_Layer) {
     visibility: hidden;
   }
 
-  &:has(> .Panel-hero:not([hidden])) > .Vitals {
+  &:has(> .Panel_Mount > .Panel-hero:not([hidden])) > .Vitals {
     z-index: 4;
     visibility: visible;
   }

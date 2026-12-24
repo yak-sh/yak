@@ -434,3 +434,15 @@ test('a gathering refused locally or by the store does not break later writes', 
     )
   }
 })
+
+test('a hero just made has their name before the store answers', () => {
+  using client = storePage()
+  let { net } = client
+  let eid = net.create({
+    name: 'Quill',
+    tint: '#444444',
+    hair: '#555555',
+    skin: '#666666',
+  })
+  assertEquals(net.who(eid)?.name, 'Quill')
+})

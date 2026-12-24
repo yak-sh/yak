@@ -368,8 +368,22 @@ export let walls = (b: Building, x: number, y: number, z: number) =>
     }
   })
 
-/** A building to fade, from height `from` up. */
-export type Cut = { b: Building; from: number }
+/** What to fade: everything over `box` (west, north, east, south) from height
+ * `from` up to `top`, in metres. `id` names what it is part of, the same each
+ * frame. */
+export type Cut = {
+  id: string
+  box: [number, number, number, number]
+  from: number
+  top: number
+}
+
+let cutFrom = (b: Building, from: number): Cut => ({
+  id: `${b.kind}/${b.x}/${b.z}`,
+  box: b.box,
+  from,
+  top: b.top + 1,
+})
 
 /** What of `b` fades for a hero whose feet are at `feet`, seen from `eye`:
  * over the storey they stand in, the floors above and the roof, if they are
@@ -379,13 +393,14 @@ export let cutOf = (b: Building, feet: Vec, eye: Vec): Cut | null => {
   if (holds(b, ...feet)) {
     let f = b.floors, s = 0
     while (s + 1 < f.length - 1 && f[s + 1] <= feet[1] + 0.3) s++
-    return {
+    return cutFrom(
       b,
-      from: s + 1 < f.length - 1 ? f[s + 1] - b.size : f[f.length - 1],
-    }
+      s + 1 < f.length - 1 ? f[s + 1] - b.size : f[f.length - 1],
+    )
   }
   let head: Vec = [feet[0], feet[1] + 1.2, feet[2]]
-  return crosses(b, eye, head) ? { b, from: ceiling(b) } : null
+  let lo: Vec = [b.box[0], b.y, b.box[1]], hi: Vec = [b.box[2], b.top, b.box[3]]
+  return crosses(lo, hi, eye, head) ? cutFrom(b, ceiling(b)) : null
 }
 
 /** Whether anything of a building within `r` metres of (x, z) is solid
@@ -479,10 +494,37 @@ export let cutaway = (v: Vale, feet: Vec, eye: Vec): Cut[] => {
   return v.buildings(mx, mz, r).flatMap((b) => cutOf(b, feet, eye) ?? [])
 }
 
-// Whether the segment from `a` to `c` passes through a building's box, from
-// its foot to its top.
-let crosses = (b: Building, a: Vec, c: Vec) => {
-  let lo = [b.box[0], b.y, b.box[1]], hi = [b.box[2], b.top, b.box[3]]
+/** Whether a roof on posts hides the ground before a hero whose feet are at
+ * `feet`, seen from `eye`: it is under the eye, and on the way from it to them
+ * or within a metre of that way. A roof the hero stands before, on its far
+ * side from the eye, hides nothing.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let roof = { id: 'stall', box: [-2, 4, 2, 7], from: 2.5, top: 3 } as Cut
+ * assertEquals(veils(roof, [0, 0, 0], [0, 7, 9]), true)
+ * assertEquals(veils(roof, [0, 0, 5], [0, 7, 14]), true) // beneath it
+ * assertEquals(veils(roof, [0, 0, 8.5], [0, 7, 17]), false) // before it
+ * assertEquals(veils(roof, [6, 0, 0], [6, 7, 9]), false) // off to one side
+ * assertEquals(veils(roof, [0, 0, 0], [0, 2, 9]), false) // seen from below
+ * ```
+ */
+export let veils = (roof: Cut, feet: Vec, eye: Vec): boolean => {
+  if (eye[1] < roof.from) return false
+  let dx = eye[0] - feet[0], dz = eye[2] - feet[2]
+  let far = Math.hypot(dx, dz)
+  if (far < 1e-6) return false
+  let near = Math.min(1, 1 / far), [w, n, e, s] = roof.box
+  return crosses(
+    [w - 1, 0, n - 1],
+    [e + 1, 0, s + 1],
+    [eye[0], 0, eye[2]],
+    [feet[0] + dx * near, 0, feet[2] + dz * near],
+  )
+}
+
+// Whether the segment from `a` to `c` passes through the box `lo` to `hi`.
+let crosses = (lo: Vec, hi: Vec, a: Vec, c: Vec) => {
   let t0 = 0, t1 = 1
   for (let i = 0; i < 3; i++) {
     let d = c[i] - a[i]

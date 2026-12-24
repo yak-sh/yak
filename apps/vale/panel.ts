@@ -18,6 +18,11 @@ import { mark } from './tile.ts'
 
 export { cap }
 
+/** The key that does what was just said, in brackets, or nothing on a touch
+ * screen, which has no keys to press. */
+export let byKey = (code: string): string =>
+  globalThis.matchMedia?.('(pointer: coarse)').matches ? '' : ` (${cap(code)})`
+
 /** Where an owner draws, and whether it shows: a panel, or one tab of one. */
 export type Page = {
   /** where its owner draws */

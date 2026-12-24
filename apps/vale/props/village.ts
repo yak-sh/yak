@@ -192,6 +192,7 @@ export let VILLAGE: Record<string, Kind> = {
         make: (s: number) => stall(dress, s),
         span: [3.25, 2.75],
         foot: 2,
+        roof: 2.5,
       }],
       [`retaining.${name}`, {
         make: (s: number) => retaining(dress, s),
