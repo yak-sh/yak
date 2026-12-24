@@ -11,10 +11,10 @@ import type { Listed } from '@yaks/platform/app-list-tool'
 import { digest } from '@yaks/graph/sha256'
 import { short } from '@yaks/id'
 import { validateToolInput } from '@yaks/vocab/tools'
-import { draftsOf, theirs } from '@yaks/platform/written'
+import { draftsOf, theirs } from '@yaks/release/written'
 import { making } from './canvas-read.ts'
 import { makingOf } from '@yaks/operator/app-canvas'
-import { type AppDraft, toolDraft } from '@yaks/platform/draft-choice'
+import { type AppDraft, toolDraft } from '@yaks/release/draft-choice'
 import { parseHTML } from 'linkedom'
 
 let runtime = platform(SECRET)

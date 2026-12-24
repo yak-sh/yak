@@ -16,7 +16,7 @@ import { held, retained, tags } from './rewrap.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { WRAPPER } from '@yaks/platform/app-worker-config'
-import { fenced, unfenced, waiting } from '@yaks/platform/release-record'
+import { fenced, unfenced, waiting } from '@yaks/release/release-record'
 import { type Who } from './session.ts'
 import { vouched } from '@yaks/platform/caller'
 

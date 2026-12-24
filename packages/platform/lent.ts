@@ -12,7 +12,7 @@ import type { PdfMetadata } from './pdf-metadata.ts'
 import type { Hashed } from './hashed.ts'
 import type { Assets, Packing } from './fingerprint.ts'
 import type { Kept } from '@yaks/esbuild/file'
-import type { LocalWorker } from './local-worker.ts'
+import type { LocalWorker } from './local-worker-type.ts'
 import type { AppModels } from './model-effects.ts'
 import type { Asked as ModelRequest } from './model-routes.ts'
 

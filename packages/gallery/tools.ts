@@ -2,7 +2,7 @@
 // one, installing and updating a copy, and the gallery's reviews.
 import type { Runs } from '@yaks/graph/tools'
 import { argsOf } from '@yaks/graph/call'
-import { answer, type AppWork } from '@yaks/platform/app-tools'
+import { answer, type AppWork } from '@yaks/release/app-tools'
 import type { Reach } from '@yaks/platform/tool-reach'
 import { saying } from '@yaks/tools/value'
 import { installed } from './app-install-tool.ts'

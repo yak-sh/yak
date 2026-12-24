@@ -4,19 +4,19 @@ import {
   homesIn,
   releaseFiles,
   type Releasing,
-} from '@yaks/platform/app-release'
-import type { Making } from '@yaks/platform/app-tools'
+} from '@yaks/release/app-release'
+import type { Making } from '@yaks/release/app-tools'
 import { type Who } from '@yaks/platform/caller'
 import { type App, type Space } from '@yaks/platform/directory-types'
 import { type Directory } from '@yaks/platform/directory'
-import { type Drafting } from '@yaks/platform/draft-files'
+import { type Drafting } from '@yaks/release/draft-files'
 import { DEMO } from './gallery-listings.ts'
 import { ours } from './gallery-review.ts'
 import { copying, taken, vetted } from './copy-rules.ts'
 import { heldWords, homed } from '@yaks/platform/manifest-words'
 import { VOCABS, withoutJoin } from '@yaks/platform/manifest'
-import { filesAt } from '@yaks/platform/release-files'
-import { releaseMessage } from '@yaks/platform/release-record'
+import { filesAt } from '@yaks/release/release-files'
+import { releaseMessage } from '@yaks/release/release-record'
 import {
   addressed,
   crossed,
@@ -29,7 +29,7 @@ import {
   type Change,
   modifying,
   NEW,
-} from '@yaks/platform/written'
+} from '@yaks/release/written'
 import { type Objects } from '@yaks/blob'
 import { type Door } from '@yaks/durable-object/door'
 import { digest } from '@yaks/graph/sha256'

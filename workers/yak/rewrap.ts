@@ -28,7 +28,7 @@ import {
   moduleType,
   sent,
 } from '@yaks/cloudflare/app-scripts'
-import { shim, WRAP, wrapping } from '@yaks/platform/app-worker-shim'
+import { shim, WRAP, wrapping } from '@yaks/release/app-worker-shim'
 import { observability, WRAPPER } from '@yaks/platform/app-worker-config'
 import { uploadLimits } from '@yaks/platform/app-worker'
 import { Unavailable } from '@yaks/cloudflare/api'

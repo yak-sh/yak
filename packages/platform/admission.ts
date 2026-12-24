@@ -16,7 +16,7 @@ import { type Directory, type Page, trashAdvice } from './directory.ts'
 import { EID, refuse, text } from '@yaks/tools/arguments'
 import { Refused } from '@yaks/graph/errors'
 import { nearest } from '@yaks/vocab'
-import { restoreDrafts } from './draft-choice.ts'
+import { restoreDrafts } from './draft-row.ts'
 import { addressOf } from './query-line.ts'
 import {
   closestApps,

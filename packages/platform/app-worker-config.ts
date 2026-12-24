@@ -608,3 +608,11 @@ export let configured = async (read: Read): Promise<Parsed> => {
   }
   return parsed
 }
+
+export let bindingLines = (bound: Bound[]): string[] =>
+  bound.map((b) =>
+    `binding: ${b.name} (${b.type}) — ${b.resource}${
+      b.id ? '' : '; creation pending'
+    }`
+  )
+

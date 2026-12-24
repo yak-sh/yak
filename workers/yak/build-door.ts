@@ -22,7 +22,7 @@ import { copiedOf, operatorSkillCopy } from '@yaks/operator/operator-skill-copy'
 import type { Copy } from '@yaks/operator/operator-skills'
 import { audit } from '@yaks/admin/action'
 import { appStore, type Directory, directoryOf, stamping } from './directory.ts'
-import type { Asking, Merges } from '@yaks/platform/draft-merge'
+import type { Asking, Merges } from '@yaks/release/draft-merge'
 import { jittered, retried } from '@yaks/durable-object/resets'
 import { type Level, level } from '@yaks/member'
 import {

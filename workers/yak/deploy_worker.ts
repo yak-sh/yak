@@ -2,11 +2,11 @@
 // capabilities are checked before any upload, so a refused resource never
 // publishes a worker with only half of its requested bindings.
 import { line } from '@yaks/query'
-import { deployWorker as deploy } from '@yaks/platform/app-worker-deploy'
+import { deployWorker as deploy } from '@yaks/release/app-worker-deploy'
 import { scriptOf, storeName } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { answering } from './dispatch.ts'
-import { NEEDS_TOKEN, upload } from '@yaks/platform/app-worker-upload'
+import { NEEDS_TOKEN, upload } from '@yaks/release/app-worker-upload'
 import { drop, hasAppAccount, scriptName } from '@yaks/cloudflare/app-scripts'
 import type { Env } from './env.ts'
 import { bindings, provision } from '@yaks/platform/app-bindings'

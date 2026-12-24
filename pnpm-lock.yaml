@@ -2880,6 +2880,9 @@ importers:
       '@yaks/platform':
         specifier: 0.2.43
         version: link:../platform
+      '@yaks/release':
+        specifier: 0.2.43
+        version: link:../release
       '@yaks/tools':
         specifier: 0.2.43
         version: link:../tools
@@ -4775,6 +4778,9 @@ importers:
       '@yaks/react':
         specifier: 0.2.43
         version: link:../react
+      '@yaks/release':
+        specifier: 0.2.43
+        version: link:../release
       '@yaks/render':
         specifier: 0.2.43
         version: link:../render
@@ -5893,6 +5899,142 @@ importers:
         specifier: 0.28.0
         version: 0.28.0
 
+  packages/release:
+    dependencies:
+      '@yaks/api':
+        specifier: 0.2.43
+        version: link:../api
+      '@yaks/benchmark':
+        specifier: 0.2.43
+        version: link:../benchmark
+      '@yaks/blob':
+        specifier: 0.2.43
+        version: link:../blob
+      '@yaks/builders':
+        specifier: 0.2.43
+        version: link:../builders
+      '@yaks/cli':
+        specifier: 0.2.43
+        version: link:../cli
+      '@yaks/client':
+        specifier: 0.2.43
+        version: link:../client
+      '@yaks/cloudflare':
+        specifier: 0.2.43
+        version: link:../cloudflare
+      '@yaks/copy':
+        specifier: 0.2.43
+        version: link:../copy
+      '@yaks/data-editor':
+        specifier: 0.2.43
+        version: link:../data-editor
+      '@yaks/durable-object':
+        specifier: 0.2.43
+        version: link:../durable-object
+      '@yaks/effects':
+        specifier: 0.2.43
+        version: link:../effects
+      '@yaks/egress':
+        specifier: 0.2.43
+        version: link:../egress
+      '@yaks/esbuild':
+        specifier: 0.2.43
+        version: link:../esbuild
+      '@yaks/extension':
+        specifier: 0.2.43
+        version: link:../extension
+      '@yaks/file':
+        specifier: 0.2.43
+        version: link:../file
+      '@yaks/fp':
+        specifier: 0.2.43
+        version: link:../fp
+      '@yaks/git':
+        specifier: 0.2.43
+        version: link:../git
+      '@yaks/graph':
+        specifier: 0.2.43
+        version: link:../graph
+      '@yaks/host':
+        specifier: 0.2.43
+        version: link:../host
+      '@yaks/id':
+        specifier: 0.2.43
+        version: link:../id
+      '@yaks/inbox':
+        specifier: 0.2.43
+        version: link:../inbox
+      '@yaks/journal':
+        specifier: 0.2.43
+        version: link:../journal
+      '@yaks/lens':
+        specifier: 0.2.43
+        version: link:../lens
+      '@yaks/member':
+        specifier: 0.2.43
+        version: link:../member
+      '@yaks/model':
+        specifier: 0.2.43
+        version: link:../model
+      '@yaks/native':
+        specifier: 0.2.43
+        version: link:../native
+      '@yaks/platform':
+        specifier: 0.2.43
+        version: link:../platform
+      '@yaks/query':
+        specifier: 0.2.43
+        version: link:../query
+      '@yaks/sqlite':
+        specifier: 0.2.43
+        version: link:../sqlite
+      '@yaks/tools':
+        specifier: 0.2.43
+        version: link:../tools
+      '@yaks/tunnel':
+        specifier: 0.2.43
+        version: link:../tunnel
+      '@yaks/ui':
+        specifier: 0.2.43
+        version: link:../ui
+      '@yaks/ux':
+        specifier: 0.2.43
+        version: link:../ux
+      '@yaks/vocab':
+        specifier: 0.2.43
+        version: link:../vocab
+      '@yaks/workerd':
+        specifier: 0.2.43
+        version: link:../workerd
+      '@yaks/yaml':
+        specifier: 0.2.43
+        version: link:../yaml
+      entities:
+        specifier: 6.0.1
+        version: 6.0.1
+      react-dom:
+        specifier: 19.3.0
+        version: 19.3.0(react@19.3.0)
+    devDependencies:
+      '@std/assert':
+        specifier: npm:@jsr/std__assert@^1.0.0
+        version: '@jsr/std__assert@1.0.19'
+      '@yaks/ram':
+        specifier: 0.2.43
+        version: link:../ram
+      '@yaks/sync':
+        specifier: 0.2.43
+        version: link:../sync
+      '@yaks/testing':
+        specifier: 0.2.43
+        version: link:../testing
+      linkedom:
+        specifier: ^0.18.12
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
+
   packages/render:
     dependencies:
       '@yaks/graph':
@@ -5978,6 +6120,9 @@ importers:
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
+      '@yaks/release':
+        specifier: 0.2.43
+        version: link:../release
       '@yaks/vocab':
         specifier: 0.2.43
         version: link:../vocab

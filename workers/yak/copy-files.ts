@@ -1,8 +1,8 @@
 // What an app's copy (@yaks/platform/copy-files) is lent here: the bucket, the
 // space's room, the files it serves and the model its budget pays for.
 import { r2RawObjects } from '@yaks/platform/bucket'
-import type { Copies } from '@yaks/platform/copy-files'
-import { served } from '@yaks/platform/written'
+import type { Copies } from '@yaks/release/copy-files'
+import { served } from '@yaks/release/written'
 import type { Env } from './env.ts'
 import { metered } from './metered.ts'
 import { keyed } from './platform-keys.ts'

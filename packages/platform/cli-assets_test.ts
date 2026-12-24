@@ -1,5 +1,5 @@
 import { equal, test } from '@yaks/testing'
-import { serialized, sources } from './cli-assets.ts'
+import { serialized, sources } from '@yaks/platform/cli-assets'
 
 test('sandbox CLI workspace keeps runtime source and every member config', () => {
   equal(

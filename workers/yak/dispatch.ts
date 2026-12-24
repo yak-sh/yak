@@ -14,7 +14,7 @@ import {
   start as warm,
   timeoutReport,
   workerError,
-} from '@yaks/platform/app-worker-run'
+} from '@yaks/release/app-worker-run'
 import type { Who } from '@yaks/platform/caller'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { pageRequest } from '@yaks/platform/routes'

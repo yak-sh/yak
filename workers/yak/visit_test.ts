@@ -14,7 +14,7 @@ import { meta, storeOf } from './speaks.ts'
 import { metaOf } from '@yaks/platform/meta'
 import { line } from '@yaks/query'
 import { GRANT } from '@yaks/platform/routes'
-import { SELF } from '@yaks/platform/app-worker-shim'
+import { SELF } from '@yaks/release/app-worker-shim'
 import {
   adopt,
   crowded,

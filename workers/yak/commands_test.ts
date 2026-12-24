@@ -9,7 +9,7 @@ import { call, type Ctx } from './tools.ts'
 import { commandLine } from '@yaks/platform/command-tools'
 import { withKinds } from '@yaks/platform/app-commands'
 import { appDoc } from './vocab.ts'
-import { staged } from '@yaks/platform/release-files'
+import { staged } from '@yaks/release/release-files'
 import { r2RawObjects } from '@yaks/platform/bucket'
 
 let { env, dir } = platform('commands-app-entry')

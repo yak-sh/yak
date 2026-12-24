@@ -80,7 +80,7 @@ import {
   type Paging,
 } from './directory-pages.ts'
 import { RECENT } from './versions.ts'
-import { onFail } from './app-tests.ts'
+import { onFail } from './app-test-setting.ts'
 import type { CensusFields, CensusKind } from './directory-types.ts'
 import type { GitStorage } from './directory-types.ts'
 import type { Written } from './directory-types.ts'
@@ -169,7 +169,7 @@ import { principals, type Stamp, stampOf, writers } from './stamps.ts'
 import { agentName, instrumentEid } from './instrument.ts'
 import { type Id, idOf, unnamed } from './listing.ts'
 import type { Payment } from './plan-payment.ts'
-import { type AppDraft, withLegacy } from './draft-choice.ts'
+import { type AppDraft, withLegacy } from './draft-row.ts'
 import type { BrowserSession } from './browser-session-rows.ts'
 
 /** One app a person is a guest of, and what the grant lets them do. */

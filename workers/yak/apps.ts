@@ -111,7 +111,7 @@ import {
   releasedAlias,
   versionedAsset,
 } from '@yaks/platform/release-asset'
-import { assetsIn, keptAsset, servingIn } from '@yaks/platform/release-files'
+import { assetsIn, keptAsset, servingIn } from '@yaks/release/release-files'
 import * as files from './files.ts'
 import * as fence from '@yaks/platform/files'
 import { readView, type ServingIndex } from '@yaks/platform/release-index'
@@ -137,7 +137,7 @@ import {
   grantedStore,
   itsApp,
   type Visitor,
-} from '@yaks/platform/app-worker-grant'
+} from '@yaks/release/app-worker-grant'
 import { bound, type Env } from './env.ts'
 import { warmable, warmApp } from './app-warm.ts'
 import { pilled, standing } from './gallery-row.ts'
@@ -2038,7 +2038,7 @@ let appDoor = async (
     if (file == null) return nothingHere(env)
     try {
       let [{ drafted }, { draftHost }, { fullAt }] = await Promise.all([
-        import('@yaks/platform/draft-files'),
+        import('@yaks/release/draft-files'),
         import('./draft-files.ts'),
         import('./usage.ts'),
       ])
@@ -2142,7 +2142,7 @@ let appDoor = async (
     try {
       let [{ edited }, { copyNote }, { copies }] = await Promise.all([
         import('@yaks/copy'),
-        import('@yaks/platform/copy-files'),
+        import('@yaks/release/copy-files'),
         import('./copy-files.ts'),
       ])
       let edit = edited(await req.json().catch(() => null))

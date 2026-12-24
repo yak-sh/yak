@@ -35,7 +35,7 @@ import ArrowLeft from 'lucide/dist/esm/icons/arrow-left.mjs'
 // @ts-types="@yaks/ui/lucide"
 import ExternalLink from 'lucide/dist/esm/icons/external-link.mjs'
 import { Time } from '@yaks/ui/Time'
-import { does, keeps, runs } from '@yaks/platform/app-made'
+import { does, keeps, runs } from '@yaks/release/app-made'
 import { type Making, type ShownDraft } from './app-canvas.ts'
 import { appMark, draftPreview, type MarkedApp } from '@yaks/platform/routes'
 

@@ -36,7 +36,7 @@
 // reads and the sentence a door says no with — is meter.ts, which this half
 // reads and the Store object reads too.
 import { addressed } from '@yaks/platform/versions'
-import type { Change } from '@yaks/platform/written'
+import type { Change } from '@yaks/release/written'
 import { patient } from '@yaks/blob'
 import { type ByDay, series, summed } from '@yaks/ui/chart'
 import type { Bundle } from '@yaks/graph'

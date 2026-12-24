@@ -18,7 +18,7 @@ import { destination, goUrl, type Home } from './operator-go.ts'
 import { managed, spaced } from '@yaks/platform/routes'
 import { snapshotOf, viewportOf } from './operator-page-context.ts'
 import { screenAnswer } from './screen-browser.ts'
-import type { Eye } from '@yaks/platform/draft-frame-browser'
+import type { Eye } from '@yaks/release/draft-frame-browser'
 import {
   CHAT_OPEN,
   type PageContext,

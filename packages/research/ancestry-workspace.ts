@@ -1,4 +1,4 @@
-import { APP_SHELL_CSS } from '@yaks/platform/app-starter'
+import { APP_SHELL_CSS } from '@yaks/release/app-starter'
 
 let legacyMap = /<a class="Ancestry_MapLink"[^>]*>Map<\/a>/
 let tab = '<button data-tab="map">Map</button>'

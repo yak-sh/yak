@@ -14,7 +14,7 @@ import { platformVocab } from './vocab.ts'
 import { numbered } from '@yaks/platform/manifest-words'
 import { directoryRows } from './directory.ts'
 import type { App } from '@yaks/platform/directory-types'
-import { pruned } from '@yaks/platform/written'
+import { pruned } from '@yaks/release/written'
 
 let vocab = platformVocab()
 let id = (kind: number, i: number) =>

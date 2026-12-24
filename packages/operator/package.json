@@ -246,7 +246,8 @@
     "@yaks/workerd": "0.2.43",
     "lucide": "1.31.0",
     "react-dom": "19.3.0",
-    "@yaks/friends": "0.2.43"
+    "@yaks/friends": "0.2.43",
+    "@yaks/release": "0.2.43"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

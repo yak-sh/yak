@@ -1,14 +1,25 @@
 import type { Comp } from '@yaks/graph'
 import { mint } from '@yaks/graph/mint'
 import { flag, refuse, text } from '@yaks/tools/arguments'
-import type { Answer, AppWork } from './app-tools.ts'
+import type { Answer } from './app-answer.ts'
+import type { Directory } from './directory.ts'
+import type { Restorable } from './store-recovery.ts'
+import type { Bundle } from '@yaks/graph'
 import type { App, Space } from './directory-types.ts'
 import { mark, moment, oldest, putBack, recorded } from './store-recovery.ts'
 import { owner, type Reach } from './tool-reach.ts'
 
+type RestoreWork = {
+  person: string
+  directory: Pick<Directory, 'restores'>
+  operatorRecovery: (space: string) => Restorable
+  recordRestore: (rows: Bundle[]) => Promise<void>
+  refreshServing: (app: string) => Promise<unknown>
+}
+
 let restorable = async (
   reach: Reach,
-  work: AppWork,
+  work: RestoreWork,
   args: Comp,
   operator: boolean,
 ) => {
@@ -38,7 +49,7 @@ let restorable = async (
 /** Restore an app's store or a space's Operator while recording the way back. */
 export let restore = async (
   reach: Reach,
-  work: AppWork,
+  work: RestoreWork,
   args: Comp,
 ): Promise<Answer> => {
   let operator = args.operator != null && flag(args.operator, 'operator')

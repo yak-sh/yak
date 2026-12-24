@@ -1,7 +1,7 @@
 import type { Comp } from '@yaks/graph'
 import { folds, line, type Seen } from '@yaks/tracker/unseen'
 import { errorSelection } from './app-tools-vocab.ts'
-import type { Answer } from './app-tools.ts'
+import type { Answer } from './app-answer.ts'
 import type { AppAt, Reach } from './tool-reach.ts'
 
 const STORE_WAKING =

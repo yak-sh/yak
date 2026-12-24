@@ -4,7 +4,7 @@
 import { afterAll, equal, match, ok, test } from '@yaks/testing'
 import { queried, servedAppModule } from '@yaks/esbuild/file'
 import { fileAt } from './files-routes.ts'
-import { folder, modulesOf, reader } from './released.ts'
+import { folder, modulesOf, reader } from '@yaks/release/released'
 
 let dir = new URL('./fixtures/modules', import.meta.url).pathname
 let kept = Deno.makeTempDirSync({ prefix: 'yaks-modules-' })

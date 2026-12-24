@@ -30,7 +30,6 @@ import { conjoin, parse, stringify, whole } from '@yaks/query'
 import { corrections, nearestFirst } from '@yaks/query/corrections'
 import { addressed, wordish } from '@yaks/alias'
 import { edges } from '@yaks/edge'
-import { gathered } from '@yaks/blob'
 import { writes } from '@yaks/member'
 import { hexOf, SHORT } from '@yaks/id'
 import { starting } from '@yaks/id/graph'
@@ -52,9 +51,7 @@ import { QUERY_GUIDE, queryProperty, queryRefusal } from './query-refusal.ts'
 import { type Host, url as hostUrl } from './host.ts'
 import { refuse } from '@yaks/tools/arguments'
 import { caught } from '@yaks/workerd/defects'
-import { manifest, VOCABS } from './manifest.ts'
 import { r2RawObjects } from './bucket.ts'
-import { drafting, draftsOf, guessed } from './written.ts'
 import type { App, Space } from './directory-types.ts'
 import { type Directory, ranked, releaseOf } from './directory.ts'
 import { META_STORE } from './directory-names.ts'
@@ -91,6 +88,8 @@ export type ComposingHost<E, C> = {
       | 'directoryAdvice'
     >
     & { operatorDoc?: VocabDoc }
+  /** Describe a query word in the caller's selected draft. */
+  draftWord: (ctx: C, target: Reach, word: string) => Promise<import('@yaks/tools/errors').RefusalText | undefined>
   /** every app the caller can read */
   inReach: (ctx: C) => Promise<Reach[]>
   /** the app a call names, open to its guests too */
@@ -344,66 +343,6 @@ export let compositionOf = <E extends ComposingEnv, C extends Composing<E>>(
       ? Object.entries(value.tally).map(([v, n]) => ({ value: v, n }))
       : value.distinct.map((v) => ({ value: v }))
 
-  // Check the draft selected for this editor only after a live query refuses it.
-  let draftWord = async (ctx: C, target: Reach, word: string) => {
-    let { app, who } = target
-    let draft = await guessed(ctx.dir, app, await draftsOf(ctx.dir, app), who)
-    if (!draft) return
-    let { files, root, view } = await drafting(
-      r2RawObjects(ctx.env.BLOBS),
-      ctx.dir,
-      app,
-      draft,
-    )
-    let path = VOCABS.find((name) => Object.hasOwn(files, name))
-    if (!path) return
-    let targetArgs = { app: at(target), draft: draft.eid }
-    let inspect = refusalWords(
-      'Read the draft with ',
-      commandRef('app_files', {
-        ...targetArgs,
-        op: 'read',
-        path,
-      }),
-      '.',
-    )
-    let source = await view.open(`${root}/${path}`)
-    if (!source || source.size > 1_048_576) {
-      return refusalWords(
-        `.${word} is missing from the live vocabulary. `,
-        inspect,
-      )
-    }
-    let bytes = await gathered({
-      stream: await source.read(),
-      size: source.size,
-    })
-    try {
-      let doc = manifest(new TextDecoder().decode(bytes), path)
-      let def = Object.hasOwn(doc.$defs ?? {}, word)
-        ? doc.$defs?.[word]
-        : undefined
-      if (
-        def && def.tool !== true && def.lens !== true && def.effect !== true &&
-          def.rule !== true ||
-        Object.hasOwn(doc.kinds ?? {}, word)
-      ) {
-        return refusalWords(
-          `.${word} is declared in the draft's ${path}. Release it with `,
-          commandRef('app_deploy', targetArgs),
-          ', then retry the query.',
-        )
-      }
-    } catch (error) {
-      if (!(error instanceof CallError)) throw error
-      return refusalWords(`The draft's ${path} could not be parsed. `, inspect)
-    }
-    return refusalWords(
-      `.${word} is missing from the draft's ${path}. `,
-      inspect,
-    )
-  }
-
   // The one read `graph_show` makes, and the only reason this Graph carries a
   // storage at all: these eids, whole, out of every store that holds a piece of
   // one (@yaks/reach `composed`).
@@ -508,7 +447,7 @@ export let compositionOf = <E extends ComposingEnv, C extends Composing<E>>(
             !app.version && !who.guest && writes(who.role)
           )
           if (drafts.length == 1) {
-            let detail = await draftWord(ctx, drafts[0], word).catch(
+            let detail = await lent.draftWord(ctx, drafts[0], word).catch(
               (error) => {
                 caught(error, { request: 'read draft vocabulary' })
               },

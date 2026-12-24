@@ -38,7 +38,7 @@ import {
   restoring,
   shipping,
   type Written,
-} from '@yaks/platform/written'
+} from '@yaks/release/written'
 import { draftMove } from './draft-move.ts'
 
 let ADA = 'a0000000-0000-4000-8000-0000000000ad'

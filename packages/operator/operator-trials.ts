@@ -32,7 +32,7 @@ import { spaceOf } from './operator-root.ts'
 import type { OperatorStore } from './operator-store.ts'
 import { workingAt } from './operator-working.ts'
 import { skillPageAt, talkPath } from '@yaks/platform/routes'
-import { drafting } from '@yaks/platform/written'
+import { drafting } from '@yaks/release/written'
 
 type Store = Pick<OperatorStore, 'g' | 'marks'>
 

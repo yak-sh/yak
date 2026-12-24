@@ -2,7 +2,7 @@
 // the tool through the connector, over a release and over a draft.
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
-import { peruse } from '@yaks/platform/file-read'
+import { peruse } from '@yaks/release/file-read'
 import { FILE_BYTES } from '@yaks/code-mode'
 import { digest } from '@yaks/graph/sha256'
 import { connector, kernel, seed, suggested, unique } from './probe.ts'

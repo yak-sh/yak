@@ -1,6 +1,6 @@
 // Proposing and reviewing app changes (@yaks/platform/app-proposal-tool), over
 // this Worker's directory, releases and Operator.
-import type { Proposing } from '@yaks/platform/app-proposal-tool'
+import type { Proposing } from '@yaks/release/app-proposal-tool'
 import { appRoleFor, appRoleReviewer, appRoleRows } from './directory.ts'
 import type { Ctx } from './tool.ts'
 

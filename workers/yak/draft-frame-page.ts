@@ -1,9 +1,9 @@
 // A draft's preview link opened in a tab by a signed-in member of its app:
 // the platform's frame page around the walled draft, wearing the side-car the
 // app's live pages give the person, its chat the app's (@yaks/platform/draft-frame).
-import { draftFrame } from '@yaks/platform/draft-frame'
+import { draftFrame } from '@yaks/release/draft-frame'
 import type { App, Space } from '@yaks/platform/directory-types'
-import { PRIVATE } from '@yaks/platform/preview'
+import { PRIVATE } from '@yaks/release/preview'
 import { cornerAt } from './apps.ts'
 import type { Env } from './env.ts'
 import { pageScript } from './page-script.ts'

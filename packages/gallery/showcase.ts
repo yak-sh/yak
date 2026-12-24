@@ -1,6 +1,6 @@
 // The gallery as the app tools ask for it (@yaks/platform/app-tools
 // `Showcase`): `app_set` lists and withdraws, `app_files` reads a submission.
-import type { Showcase } from '@yaks/platform/app-tools'
+import type { Showcase } from '@yaks/release/app-tools'
 import { ask, type Asking, skipping } from './gallery-ask.ts'
 import { drop, expecting, saying, standing } from './gallery-review.ts'
 import type { decider } from './gallery-tools.ts'

@@ -28,7 +28,7 @@ import { paging } from './page-token.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { space as spaceOf } from './directory-fixture.ts'
 import { ahead, commandWorker, ran, workerBreak } from './dispatch.ts'
-import { carried } from '@yaks/platform/app-worker-modules'
+import { carried } from '@yaks/release/app-worker-modules'
 import {
   dropSecret,
   moduleType,
@@ -36,14 +36,14 @@ import {
   secrets,
   setSecret,
 } from '@yaks/cloudflare/app-scripts'
-import { upload } from '@yaks/platform/app-worker-upload'
+import { upload } from '@yaks/release/app-worker-upload'
 import {
   granted,
   granting,
   itsApp,
   owning,
-} from '@yaks/platform/app-worker-grant'
-import { SHIM, shim, WARMING } from '@yaks/platform/app-worker-shim'
+} from '@yaks/release/app-worker-grant'
+import { SHIM, shim, WARMING } from '@yaks/release/app-worker-shim'
 import { WORKER } from '@yaks/platform/files'
 import { AppWorkerTimeout, stalledBy } from '@yaks/platform/app-worker'
 import { CallError } from '@yaks/tools/errors'

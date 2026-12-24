@@ -30,9 +30,9 @@ import * as dirPart from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
-import { recompileRelease } from '@yaks/platform/app-rerelease'
+import { recompileRelease } from '@yaks/release/app-rerelease'
 import { releaseHost } from './release-host.ts'
-import { drawn } from '@yaks/platform/release-record'
+import { drawn } from '@yaks/release/release-record'
 
 /** What a remake remakes: an app, and the release of it to make again; and
  * the fence its last run took. */

@@ -24,7 +24,7 @@ import {
   verify,
 } from '@yaks/platform/token'
 import { GRANT as VISIT } from '@yaks/platform/routes'
-import { granted, granting } from '@yaks/platform/app-worker-grant'
+import { granted, granting } from '@yaks/release/app-worker-grant'
 import { GRANT, tokenOf } from './grants.ts'
 import {
   browserOf,

@@ -4,7 +4,7 @@
 import { equal, test } from '@yaks/testing'
 import { platform } from './deploy-probe.ts'
 import { ADA, seeded } from './serving-data-probe.ts'
-import { takenBack } from '@yaks/platform/app-rerelease'
+import { takenBack } from '@yaks/release/app-rerelease'
 import { call, type Ctx } from './tools.ts'
 import { releaseHost } from './release-host.ts'
 import { reacquire } from './tool.ts'

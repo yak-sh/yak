@@ -4,8 +4,13 @@ import { flag, refuse, text } from '@yaks/tools/arguments'
 import { commandRef, refusalWords } from '@yaks/tools/errors'
 import { forgotten, fresh, lost, slug, titled } from './address-arguments.ts'
 import { access, taking, told } from './app-address.ts'
-import { ON_FAIL, onFail, testsSaid } from './app-tests.ts'
-import type { Answer, AppWork } from './app-tools.ts'
+import { ON_FAIL, onFail, testsSaid } from './app-test-setting.ts'
+import type { Answer } from './app-answer.ts'
+import type { Directory } from './directory.ts'
+import type { Host } from './host.ts'
+import type { Who } from './caller.ts'
+import type { Trash } from './app-trash-tools.ts'
+import type { Actor } from '@yaks/graph'
 import { vouched } from './caller.ts'
 import { homing, kept } from './directory.ts'
 import { addresses, META } from './directory-names.ts'
@@ -20,6 +25,19 @@ import { HELD } from './site-preview.ts'
 import { chatAccess } from './space-apps.ts'
 import type { Reach } from './tool-reach.ts'
 import { shaOf, unshot } from './upload-address.ts'
+
+type SettingsWork = {
+  directory: Pick<Directory, 'home' | 'apply' | 'stamp' | 'app' | 'apps' | 'claimApp' | 'former'>
+  site: Host
+  trash: Pick<Trash, 'discard'>
+  definitions: (space: Space, app: App) => Promise<Parameters<typeof joinErrors>[1]>
+  reacquire?: (space: Space, app: Pick<App, 'eid'>, over: boolean) => Promise<{ space: Space; app?: App; who: Who }>
+  showcase: {
+    skipping: (reach: Pick<Reach, 'admin'>, args: Comp) => Promise<Actor | null>
+    ask: (space: Space, app: App, skip: Actor | null) => Promise<string>
+    withdraw: (app: App) => Promise<string | null>
+  }
+}
 
 // A CSS colour (apps.ts `manifesting`/`pinned`, T-33055) — a hex triple like
 // `#4c773e`, an `rgb()`/`hsl()` function, or a named colour. Loose enough for
@@ -37,7 +55,7 @@ let color = (v: unknown, what: string) => {
 // The `join` app_set was given, checked against the words the app declares,
 // or null for {}: what the row's component becomes.
 let joining = async (
-  { definitions }: Pick<AppWork, 'definitions'>,
+  { definitions }: Pick<SettingsWork, 'definitions'>,
   space: Space,
   app: App,
   given: unknown,
@@ -55,7 +73,7 @@ let joining = async (
  * it looks. */
 export let settings = async (
   reach: Reach,
-  work: AppWork,
+  work: SettingsWork,
   args: Comp,
 ): Promise<Answer> => {
   let skip = await work.showcase.skipping(reach, args)

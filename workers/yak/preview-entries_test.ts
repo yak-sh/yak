@@ -8,7 +8,7 @@ import { broadcast, drafted } from './page-notice.ts'
 import { handler } from './kernel.ts'
 import { tools as previews } from './preview-tools.ts'
 import { type Ctx, TOOLS } from './tools.ts'
-import type { Drafted } from '@yaks/platform/written'
+import type { Drafted } from '@yaks/release/written'
 import type { Env } from './env.ts'
 
 let fixture = async () => {

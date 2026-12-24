@@ -27,7 +27,7 @@ import { addressed } from '@yaks/blob/pin'
 export { addressed, SHA } from '@yaks/blob/pin'
 import { score } from '@yaks/names'
 import { VOCABS } from './names.ts'
-import type { Reload } from './release.ts'
+export type Reload = 'optional' | 'required'
 
 /** A version's file set: the path the app serves it at, and the name of its
  * bytes. */

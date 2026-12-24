@@ -40,7 +40,7 @@ export let gitSweep = async (
   let { backfilled, held, indexManifests } = await import(
     '@yaks/platform/git-objects'
   )
-  let { importDrafts } = await import('@yaks/platform/written')
+  let { importDrafts } = await import('@yaks/release/written')
   let { r2RawObjects } = await import('@yaks/platform/bucket')
   let dir = held(meta(env))
   let made = await backfilled(env, dir, spent)
@@ -58,7 +58,7 @@ let compiles = {
   toolkit: async (env: Env) => {
     let { compiling } = await import('@yaks/platform/app-compiler')
     let { keptToolkit } = await import('@yaks/platform/hashed')
-    let { appStarter } = await import('@yaks/platform/app-starter')
+    let { appStarter } = await import('@yaks/release/app-starter')
     await keptToolkit(compiling(env), appStarter('')['package.json'])
   },
   remake: async (env: Env, asked?: Remake) => {

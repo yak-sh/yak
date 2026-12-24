@@ -17,7 +17,7 @@ import {
   releaseIndex,
   servedObjects,
 } from '@yaks/platform/bucket'
-import { filesIn } from '@yaks/platform/release-files'
+import { filesIn } from '@yaks/release/release-files'
 import { MODULES_AT, servedAppModule, servedModule } from '@yaks/esbuild/file'
 import { rangedOpen, type Representation } from '@yaks/blob'
 import { servable } from '@yaks/blob/upload'
@@ -80,7 +80,7 @@ export {
 } from '@yaks/platform/release-file'
 export { mimeOf } from '@yaks/blob'
 
-import { releaseReads } from '@yaks/platform/release-reads'
+import { releaseReads } from '@yaks/release/release-reads'
 import { releaseId } from '@yaks/platform/versions'
 import { sharing } from '@yaks/workerd/shared'
 export let { configOf, ofRelease } = releaseReads(sharing)

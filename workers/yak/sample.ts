@@ -23,7 +23,7 @@ import { type Door } from '@yaks/durable-object/door'
 import type { Env } from './env.ts'
 import { r2RawObjects } from '@yaks/platform/bucket'
 import { KERNEL } from '@yaks/platform/meta'
-import { filesAt } from '@yaks/platform/release-files'
+import { filesAt } from '@yaks/release/release-files'
 import { applying, seedFiles } from '@yaks/platform/release-seed'
 import { resampled, type Sample, sampleAt, seedOf } from '@yaks/platform/visits'
 

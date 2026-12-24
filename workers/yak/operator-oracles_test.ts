@@ -20,7 +20,7 @@ import {
   oracleTopic,
 } from './operator-oracles.ts'
 import { NOTES } from '@yaks/platform/files'
-import { staged } from '@yaks/platform/release-files'
+import { staged } from '@yaks/release/release-files'
 import { r2RawObjects } from '@yaks/platform/bucket'
 import { conversationOf } from './operator-host.ts'
 import { rootOf } from '@yaks/operator/operator-root'

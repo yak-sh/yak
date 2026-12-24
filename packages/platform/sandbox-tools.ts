@@ -5,15 +5,22 @@ import type { Comp } from '@yaks/graph'
 import { machineTools, shellReceipt } from '@yaks/machine/tools'
 import { CWD, TIMEOUT } from '@yaks/sandbox/cloudflare'
 import { refuse, text } from '@yaks/tools/arguments'
-import type { Answer, AppWork } from './app-tools.ts'
+import type { Answer } from './app-answer.ts'
+import type { Opened } from './workbench.ts'
 import type { Who } from './caller.ts'
 import type { Space } from './directory-types.ts'
 import type { Reach } from './tool-reach.ts'
 
-type Work = Pick<
-  AppWork,
-  'sandbox' | 'attachmentBytes' | 'making' | 'deploying'
->
+type Work = {
+  sandbox: {
+    open: <T>(space: Space, body: (box: Opened) => Promise<T>) => Promise<T>
+    ran: <T>(work: () => Promise<T>) => Promise<T>
+    doing?: (step: string) => void
+  }
+  attachmentBytes: (space: Space, id: string, who: Who) => Promise<Uint8Array>
+  making: { call?: string }
+  deploying: { beforeEffect?: () => Promise<void> }
+}
 type Spaces = Pick<Reach, 'space'>
 
 // What a call still running says it is doing.

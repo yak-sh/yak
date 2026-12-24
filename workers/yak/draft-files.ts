@@ -1,7 +1,7 @@
 // What writing a draft's files (@yaks/platform/draft-files) is lent here: the
 // bucket, the directory, the drawing Worker, the space's room and its previews.
 import { r2RawObjects } from '@yaks/platform/bucket'
-import type { Drafting } from '@yaks/platform/draft-files'
+import type { Drafting } from '@yaks/release/draft-files'
 import { drawn } from '@yaks/platform/raster'
 import * as dirPart from './directory.ts'
 import { type Directory, directory } from './directory.ts'

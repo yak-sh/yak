@@ -2386,7 +2386,7 @@ export let handleChannels = (
     // A question of a released draft's merge answered: once all are, the
     // merge runs with their picks (draft-merge.ts `settled`).
     draft_merge: async (event) => {
-      let { settled } = await import('@yaks/platform/draft-merge')
+      let { settled } = await import('@yaks/release/draft-merge')
       let { merges } = await import('./build-door.ts')
       await settled(merges(env), g, event.entity.eid)
     },

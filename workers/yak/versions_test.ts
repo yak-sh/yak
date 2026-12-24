@@ -10,19 +10,19 @@ import { clock, test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 import { gathered, type Objects } from '@yaks/blob'
 import { counted } from '@yaks/platform/bucket'
-import { releaseFiles, staged } from '@yaks/platform/release-files'
+import { releaseFiles, staged } from '@yaks/release/release-files'
 import type { Tally } from '@yaks/workerd/hops'
 import * as dirPart from './directory.ts'
 import type { Directory } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { PLATFORM_OBJECT } from '@yaks/platform/door'
 import { type Namespace } from '@yaks/durable-object/door'
-import { carried } from '@yaks/platform/app-worker-modules'
-import { upload } from '@yaks/platform/app-worker-upload'
+import { carried } from '@yaks/release/app-worker-modules'
+import { upload } from '@yaks/release/app-worker-upload'
 import type { Env } from './env.ts'
 import type { Who } from './session.ts'
 import { lasting } from './testing.ts'
-import { GRACE, type Pinner, record } from '@yaks/platform/release-record'
+import { GRACE, type Pinner, record } from '@yaks/release/release-record'
 import {
   addressed,
   type Files,
@@ -31,8 +31,8 @@ import {
   type Version,
 } from '@yaks/platform/versions'
 import { digest } from '@yaks/graph/sha256'
-import { newest } from '@yaks/platform/draft-choice'
-import { pruned as unreferenced, type Written } from '@yaks/platform/written'
+import { newest } from '@yaks/release/draft-choice'
+import { pruned as unreferenced, type Written } from '@yaks/release/written'
 
 // Existing mark-set cases exercise candidate selection; deletion is a separate
 // deferred effect, checked in file-retirement_test.ts.

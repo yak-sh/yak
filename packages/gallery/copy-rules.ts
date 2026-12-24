@@ -9,7 +9,7 @@ import {
   owned,
   type Version,
 } from '@yaks/platform/versions'
-import type { Change } from '@yaks/platform/written'
+import type { Change } from '@yaks/release/written'
 
 // ── What an install takes ────────────────────────────────────────────────
 

@@ -29,7 +29,7 @@ import { homesOf } from './homes.ts'
 import { fetch as serve } from './apps.ts'
 import { fetch as preview } from './preview.ts'
 import { GRANT } from '@yaks/platform/routes'
-import { owning } from '@yaks/platform/app-worker-grant'
+import { owning } from '@yaks/release/app-worker-grant'
 
 let runtime = platform(SECRET, { BUILDER: operators })
 let { env } = runtime

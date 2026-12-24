@@ -1,4 +1,4 @@
-import { previewStage, shownDraft } from '@yaks/platform/app-preview-tool'
+import { previewStage, shownDraft } from '@yaks/release/app-preview-tool'
 // A draft's private preview link (D-136180, D-453): the app as one of its
 // drafts stands at each request, the draft's newest `written` rows over the
 // release (written.ts), on a branch of the app's own store (graph.ts
@@ -18,7 +18,7 @@ import { previewStage, shownDraft } from '@yaks/platform/app-preview-tool'
 // seed rows are set up again only by the write that changed them. Each write
 // is told to the link's pages (`watching`); public/release.js takes it there.
 //
-// The rules are @yaks/platform/preview's: where a link is mounted, whom its
+// The rules are @yaks/release/preview's: where a link is mounted, whom its
 // ticket admits, which door a request goes to, where a state is kept and
 // what building it sets up again. This file does the reading and building
 // they name: the directory, the draft's rows, R2 and the dispatch namespace.
@@ -55,11 +55,11 @@ import type { App, Shown, Space } from '@yaks/platform/directory-types'
 import * as directoryPart from './directory.ts'
 import { copyOf } from '@yaks/platform/directory-copy'
 import { background, caught, defect } from '@yaks/workerd/defects'
-import { carried } from '@yaks/platform/app-worker-modules'
+import { carried } from '@yaks/release/app-worker-modules'
 import { drop, hasAppAccount, type Module } from '@yaks/cloudflare/app-scripts'
 import { ran } from './dispatch.ts'
-import { grantee } from '@yaks/platform/app-worker-run'
-import { upload } from '@yaks/platform/app-worker-upload'
+import { grantee } from '@yaks/release/app-worker-run'
+import { upload } from '@yaks/release/app-worker-upload'
 import {
   bearing,
   cors,
@@ -69,10 +69,10 @@ import {
   previewWaiting,
   styleGuideRead,
 } from '@yaks/platform/routes'
-import { granted } from '@yaks/platform/app-worker-grant'
+import { granted } from '@yaks/release/app-worker-grant'
 import { bound, type Env } from './env.ts'
 import { answered } from '@yaks/platform/meta'
-import { newest } from '@yaks/platform/draft-choice'
+import { newest } from '@yaks/release/draft-choice'
 import { writes } from '@yaks/member'
 import { ours } from '@yaks/platform/authorization'
 import { admin, type Args, type Ctx, reacquire } from './tool.ts'
@@ -109,7 +109,7 @@ import {
   filesIn,
   filesOf,
   staged,
-} from '@yaks/platform/release-files'
+} from '@yaks/release/release-files'
 import { loaded, pinned } from '@yaks/platform/seed'
 import {
   admits,
@@ -136,7 +136,7 @@ import {
   type Ticket,
   undone,
   viewer,
-} from '@yaks/platform/preview'
+} from '@yaks/release/preview'
 import type { Who } from './session.ts'
 import { vouched } from '@yaks/platform/caller'
 import { clock } from '@yaks/workerd/timing'
@@ -159,7 +159,7 @@ import {
   served,
   type Tell,
   withLegacy,
-} from '@yaks/platform/written'
+} from '@yaks/release/written'
 import { walled } from '@yaks/platform/installs'
 import { screen as screenAt } from '@yaks/operator/screen-pair'
 import { sharing } from '@yaks/workerd/shared'
@@ -291,7 +291,7 @@ let previewing = (
 export let branches = (env: Env, space: Space, app: App): Branches => ({
   make: () => branching(env, space, app),
   drop: async (branch) => {
-    let { dropBranch } = await import('@yaks/platform/draft-merge')
+    let { dropBranch } = await import('@yaks/release/draft-merge')
     await dropBranch(appStore(env.STORE, space, app, env), branch).catch((e) =>
       caught(e, { request: 'drop branch', space: space.slug, app: app.slug })
     )
@@ -353,7 +353,7 @@ export let unbranched = async (
   d: AppDraft,
 ) => {
   if (d.branch != null) {
-    let { dropBranch } = await import('@yaks/platform/draft-merge')
+    let { dropBranch } = await import('@yaks/release/draft-merge')
     await dropBranch(appStore(env.STORE, space, app, env), d.branch)
   }
   if (hasAppAccount(env)) {

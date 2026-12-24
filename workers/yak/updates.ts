@@ -10,7 +10,7 @@ import {
 import {
   answerProposal,
   proposalUpdates,
-} from '@yaks/platform/app-proposal-updates'
+} from '@yaks/release/app-proposal-updates'
 import { proposalHost } from './app-proposals.ts'
 import {
   answerFriend,
@@ -34,7 +34,7 @@ import { actedOf, updateAct } from '@yaks/platform/updates-act'
 import { fileAnswer } from '@yaks/platform/space-file'
 import { type Directory, directory, directoryOf, fetch } from './directory.ts'
 import { inApp } from './tool.ts'
-import { draftsOf, theirs } from '@yaks/platform/written'
+import { draftsOf, theirs } from '@yaks/release/written'
 import { CallError } from '@yaks/tools/errors'
 
 // One read of their Updates, asked of the space's Operator store.

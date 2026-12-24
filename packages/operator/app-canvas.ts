@@ -22,14 +22,14 @@ import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import type { VocabDoc } from '@yaks/vocab'
 import type { Step } from '@yaks/builders/workflow'
-import type { Made, Page } from '@yaks/platform/app-made'
+import type { Made, Page } from '@yaks/release/app-made'
 import {
   type AppDraft,
   crossedPaths,
   draftPaths,
   draftWords,
   editedAt,
-} from '@yaks/platform/draft-choice'
+} from '@yaks/release/draft-choice'
 import type { Version } from '@yaks/platform/versions'
 import appCanvasJson from './vocab/app-canvas.vocab.json' with { type: 'json' }
 

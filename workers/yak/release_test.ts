@@ -10,12 +10,12 @@ import {
   keptAsset,
   releaseFiles,
   staged,
-} from '@yaks/platform/release-files'
+} from '@yaks/release/release-files'
 import { fileBytes } from './files.ts'
 import { memoryBucket } from '@yaks/blob/memory'
 import type { Env } from './env.ts'
 import { r2RawObjects } from '@yaks/platform/bucket'
-import { holding } from '@yaks/platform/written'
+import { holding } from '@yaks/release/written'
 import type { Directory } from './directory.ts'
 import type { App } from '@yaks/platform/directory-types'
 import { addressed, BUILT } from '@yaks/platform/versions'

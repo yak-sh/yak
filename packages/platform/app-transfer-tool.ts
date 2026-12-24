@@ -20,7 +20,7 @@ import type { Space } from './directory-types.ts'
 import { vouched, type Who } from './caller.ts'
 import { owner, type Reach } from './tool-reach.ts'
 import type { Comp } from '@yaks/graph'
-import type { Answer as Said, AppWork } from './app-tools.ts'
+import type { Answer as Said } from './app-answer.ts'
 import { EID, flag, refuse } from '@yaks/tools/arguments'
 import type { Update } from './update-rows.ts'
 import { recipientOf } from './friend-recipient.ts'
@@ -81,7 +81,7 @@ export let transferEmail = async (
  * spaces. */
 export let transferred = async (
   reach: Pick<Reach, 'app'>,
-  { person, transfers: dir }: Pick<AppWork, 'person' | 'transfers'>,
+  { person, transfers: dir }: { person: string; transfers: Directory },
   args: Comp,
 ): Promise<Said> => {
   let { space, app, who } = owner(await reach.app(args, true))

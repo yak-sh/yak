@@ -390,7 +390,7 @@ import { mailRequest } from '@yaks/platform/mail-request'
 import { bound as boundService } from './env.ts'
 import { fromApp } from './outbound.ts'
 import { GRANT } from '@yaks/platform/routes'
-import { owning } from '@yaks/platform/app-worker-grant'
+import { owning } from '@yaks/release/app-worker-grant'
 import { storeWorkspace } from './sandbox.ts'
 import { heldBy } from '@yaks/mail/mailboxes'
 import { posting } from '@yaks/mail/posting'
@@ -3886,7 +3886,7 @@ export class Store extends Durable {
     let [{ targetOf }, { screen }, { reading, shows }] = await Promise.all([
       import('./preview.ts'),
       import('@yaks/operator/screen-pair'),
-      import('@yaks/platform/preview'),
+      import('@yaks/release/preview'),
     ])
     let [current, paired, drafts] = await Promise.all([
       targetOf(dir, link.space, link.person, app),
@@ -3904,7 +3904,7 @@ export class Store extends Durable {
       screen: link.screen ?? undefined,
       version: link.version ?? undefined,
     }
-    let { withLegacy } = await import('@yaks/platform/draft-choice')
+    let { withLegacy } = await import('@yaks/release/draft-choice')
     let draft = shows(ticket, withLegacy(current.app, drafts))
     let role = reading(ticket, !!draft) ? 'viewer' : current.role
     if ((draft?.branch ?? undefined) != branch || role != held.level) {

@@ -3,7 +3,7 @@
 // is made as it loads.
 import { call } from './tools.ts'
 import { TOOLKIT } from '../../plugins/yaks-app/content.ts'
-import type { Releasing } from '@yaks/platform/app-release'
+import type { Releasing } from '@yaks/release/app-release'
 import { r2Objects, r2RawObjects } from '@yaks/platform/bucket'
 import { recordingIn } from '@yaks/platform/git-objects'
 import { suiteRan, testsLanded } from './app-test.ts'

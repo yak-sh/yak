@@ -46,11 +46,11 @@ import { recording } from './probe.ts'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import type { Who } from './session.ts'
-import { record } from '@yaks/platform/release-record'
+import { record } from '@yaks/release/release-record'
 import { pins } from '@yaks/platform/versions'
 import { digest } from '@yaks/graph/sha256'
 import { mint } from '@yaks/graph/identity'
-import { drafting, type Written } from '@yaks/platform/written'
+import { drafting, type Written } from '@yaks/release/written'
 
 let ADA = 'a0000000-0000-4000-8000-0000000000ad'
 let by = { 'x-yak-person': ADA, 'x-yak-role': 'owner' }

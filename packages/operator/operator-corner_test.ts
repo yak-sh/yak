@@ -8,7 +8,7 @@ import { entityReference } from './entry-actions.ts'
 import { CHAT, operatorCorner } from './operator-corner.ts'
 import { pageContext, PANEL_MESSAGE, pictured } from './operator-panel.ts'
 import { viewportOf } from './operator-page-context.ts'
-import { type Eye, frameCamera } from '@yaks/platform/draft-frame-browser'
+import { type Eye, frameCamera } from '@yaks/release/draft-frame-browser'
 
 test("a page's picture keeps its size before it is made", () => {
   let page = { page: 'https://a.yaks.app/', title: '' }

@@ -1,6 +1,6 @@
 // Bind app tests to the deploy compiler and one private branch of the app's
 // store. The Dynamic Worker gets the branch's query and apply operations.
-import type { Ran, Source } from '@yaks/platform/app-tests'
+import type { Ran, Source } from '@yaks/release/app-tests'
 import { type Evaluate, HOSTED_LIMITS } from '@yaks/code-mode'
 import { mint } from '@yaks/graph'
 import { branchCosts } from '@yaks/platform/door'
@@ -16,7 +16,7 @@ import {
   type Run,
   runSuite,
   slowerSaid,
-} from '@yaks/platform/app-tests'
+} from '@yaks/release/app-tests'
 import { caught } from '@yaks/workerd/defects'
 import { noted } from './unseen.ts'
 import { RAN } from '@yaks/operator/operator-timing'

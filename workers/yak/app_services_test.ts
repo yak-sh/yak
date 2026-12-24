@@ -10,7 +10,7 @@ import { platform } from './directory-probe.ts'
 import * as apps from './apps.ts'
 import { answer as apex } from './apex.ts'
 import { parseHTML } from 'linkedom'
-import { granting } from '@yaks/platform/app-worker-grant'
+import { granting } from '@yaks/release/app-worker-grant'
 
 test('app service catalog follows the declaration without copying a command schema', async () => {
   await using p = platform(SECRET)

@@ -5,7 +5,8 @@ import type { Version } from './versions.ts'
 
 /** The files and vocabulary a page was built with. */
 export type Release = { files: string; vocab: VocabDoc }
-export type Reload = 'optional' | 'required'
+export type { Reload } from './versions.ts'
+import type { Reload } from './versions.ts'
 
 /** Same files are the same page, including a rollback. A caller supplies the
  * marks on every release crossed; a mark may raise, never lower, the reload level. */

@@ -18,7 +18,7 @@ import {
 import { sleep } from '@yaks/fp'
 import { storedBytes } from '@yaks/workerd/cache'
 import { apart, elapsed, hop, type Tally } from '@yaks/workerd/hops'
-import { releaseFiles } from './release-files.ts'
+import { releaseFiles } from './release-objects.ts'
 import type { Stored } from '@yaks/workerd/cache'
 import type { Clock } from '@yaks/fp'
 import type { ServingIndex } from './release-index.ts'

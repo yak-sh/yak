@@ -23,7 +23,7 @@ import type { Env } from './env.ts'
 import { fileBytes, prefixOf } from './files.ts'
 import { r2RawObjects, releaseIndex } from '@yaks/platform/bucket'
 import { pictured } from '@yaks/platform/raster'
-import { assetsIn } from '@yaks/platform/release-files'
+import { assetsIn } from '@yaks/release/release-files'
 
 import { installVersion } from '@yaks/platform/install-icons'
 export { installVersion }

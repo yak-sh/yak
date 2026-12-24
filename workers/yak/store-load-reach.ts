@@ -6,7 +6,7 @@ import { applying } from '@yaks/platform/release-seed'
 import { byCaller, type Ctx, inApp } from './tool.ts'
 import { appDoc, coreDocs } from './vocab.ts'
 import { teach, wordsOf } from '@yaks/platform/manifest-words'
-import { drafting, draftsOf, guessed } from '@yaks/platform/written'
+import { drafting, draftsOf, guessed } from '@yaks/release/written'
 
 export let storeLoadReach = (ctx: Ctx): Loading => ({
   loadAt: async (args) => {

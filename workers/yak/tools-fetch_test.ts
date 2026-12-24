@@ -1,6 +1,6 @@
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
-import { fetched } from '@yaks/platform/app-files-tool'
+import { fetched } from '@yaks/release/app-files-tool'
 
 for (
   let [from, saying] of [

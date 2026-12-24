@@ -13,8 +13,8 @@ import {
   retiring,
   retiringPrefix,
 } from '@yaks/blob/retirement'
-import { pruned } from '@yaks/platform/written'
-import { GRACE } from '@yaks/platform/release-record'
+import { pruned } from '@yaks/release/written'
+import { GRACE } from '@yaks/release/release-record'
 import { spineDoc } from '@yaks/kernel/vocab'
 import { reclaimFiles, referenced } from '@yaks/blob/retirement-graph'
 import { WINDOW } from '@yaks/platform/store-recovery'

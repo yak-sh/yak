@@ -12,7 +12,7 @@ import { bearerFor, connector, fresh, signIn } from '../probe.ts'
 import { fetch, QUERY_VERSION } from './worker.ts'
 import outbound from '../outbound/worker.ts'
 import { GRANT } from '@yaks/platform/routes'
-import { granting } from '@yaks/platform/app-worker-grant'
+import { granting } from '@yaks/release/app-worker-grant'
 import { storeName } from '../directory.ts'
 
 test('the front serves anonymous, authenticated and sandboxed queries through the query Worker', async () => {

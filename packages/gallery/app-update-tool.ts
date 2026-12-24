@@ -9,8 +9,8 @@ import {
   UNVETTED,
   vetting,
 } from './app-copies.ts'
-import { released } from '@yaks/platform/app-release'
-import { type Answer } from '@yaks/platform/app-tools'
+import { released } from '@yaks/release/app-release'
+import { type Answer } from '@yaks/release/app-tools'
 import type { Publishing } from './tools.ts'
 import { vouched } from '@yaks/platform/caller'
 import { sandboxed } from '@yaks/platform/installs'

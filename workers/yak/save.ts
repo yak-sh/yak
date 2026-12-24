@@ -39,10 +39,10 @@ import { declarationOf, keepDeclaration } from './declaration.ts'
 import { background, caught } from '@yaks/workerd/defects'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { r2RawObjects } from '@yaks/platform/bucket'
-import { copyText, writeCopyFiles } from '@yaks/platform/copy-files'
-import { hashed } from '@yaks/platform/written'
+import { copyText, writeCopyFiles } from '@yaks/release/copy-files'
+import { hashed } from '@yaks/release/written'
 import { copies } from './copy-files.ts'
-import { atRelease, filesOf, staged } from '@yaks/platform/release-files'
+import { atRelease, filesOf, staged } from '@yaks/release/release-files'
 import type { Who } from './session.ts'
 import { clock } from '@yaks/workerd/timing'
 import { type Ctx } from './tool.ts'
@@ -52,7 +52,7 @@ import {
   released,
   releaseNotice,
   releaseUpdate,
-} from '@yaks/platform/app-release'
+} from '@yaks/release/app-release'
 import { fullAt } from './usage.ts'
 import {
   overtaken,
@@ -61,9 +61,9 @@ import {
   releaseOf,
   versions,
   waiting,
-} from '@yaks/platform/release-record'
-import { served } from '@yaks/platform/written'
-import { proposeAppChange } from '@yaks/platform/app-proposal-tool'
+} from '@yaks/release/release-record'
+import { served } from '@yaks/release/written'
+import { proposeAppChange } from '@yaks/release/app-proposal-tool'
 import { proposalHost } from './app-proposals.ts'
 
 /** What a save answers: the version it released, or the live one where

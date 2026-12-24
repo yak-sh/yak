@@ -17,9 +17,9 @@ import {
   shownDrafts,
 } from '@yaks/operator/app-canvas'
 import { appDrafted } from '@yaks/platform/names'
-import { editedAt } from '@yaks/platform/draft-choice'
-import { madeOf, pagesOf } from '@yaks/platform/app-made'
-import { appStarter } from '@yaks/platform/app-starter'
+import { editedAt } from '@yaks/release/draft-choice'
+import { madeOf, pagesOf } from '@yaks/release/app-made'
+import { appStarter } from '@yaks/release/app-starter'
 import { VOCABS } from '@yaks/platform/manifest'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { CallError } from '@yaks/tools/errors'
@@ -44,7 +44,7 @@ import {
   draftsOf,
   theirs,
   type Written,
-} from '@yaks/platform/written'
+} from '@yaks/release/written'
 
 type Found = NonNullable<Awaited<ReturnType<typeof inAppCode>>>
 

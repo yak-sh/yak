@@ -13,6 +13,7 @@
     "@yaks/graph": "0.2.43",
     "@yaks/platform": "0.2.43",
     "@yaks/query": "0.2.43",
-    "@yaks/workflow": "0.2.43"
+    "@yaks/workflow": "0.2.43",
+    "@yaks/release": "0.2.43"
   }
 }

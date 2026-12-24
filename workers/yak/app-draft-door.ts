@@ -1,16 +1,16 @@
 import type { Bundle } from '@yaks/graph'
 import type { App, Space } from '@yaks/platform/directory-types'
-import { memberRelease } from '@yaks/platform/draft-choice'
-import { within } from '@yaks/platform/preview'
+import { memberRelease } from '@yaks/release/draft-choice'
+import { within } from '@yaks/release/preview'
 import { caught } from '@yaks/workerd/defects'
 import { noted } from './unseen.ts'
 import type { DraftAction } from '@yaks/operator/app-canvas'
 import { issued, unbranched } from './preview.ts'
 import { type Ctx, inAppCode } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
-import { discardOpen } from '@yaks/platform/app-files-tool'
+import { discardOpen } from '@yaks/release/app-files-tool'
 import { call } from './tools.ts'
-import { openDraft } from '@yaks/platform/written'
+import { openDraft } from '@yaks/release/written'
 
 // The app by its id, or by its slug in `space`.
 let draftIn = async (

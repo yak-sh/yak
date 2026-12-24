@@ -27,7 +27,7 @@
 import type { Answer, Ask, Plan, Strip } from '@yaks/esbuild'
 import type { Bucket, Objects } from '@yaks/blob'
 import { type Assets, IMPORTS } from './fingerprint.ts'
-import { assetsIn } from './release-files.ts'
+import { assetsIn } from './release-objects.ts'
 import { keptPack, pagePacks, Unpacked } from './packs.ts'
 import { pageRoots } from './asset-url.ts'
 import { baseOf, hasBase } from './woven.ts'

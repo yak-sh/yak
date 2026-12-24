@@ -7,7 +7,7 @@ import { compiler } from '../../packages/esbuild/testing.ts'
 import type { PackJob } from '@yaks/esbuild/pack'
 import { PACKER } from '@yaks/esbuild/file'
 import { PACKED_BY } from '@yaks/esbuild/container'
-import { RECORD } from '@yaks/platform/preview'
+import { RECORD } from '@yaks/release/preview'
 import { decode, META } from '@yaks/platform/release-index'
 import { memoryBucket } from '@yaks/blob/memory'
 

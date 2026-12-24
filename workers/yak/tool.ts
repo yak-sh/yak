@@ -12,7 +12,7 @@ export {
   unavailable,
 } from '@yaks/platform/admission'
 export type { Entered }
-import type { Answer as Out } from '@yaks/platform/app-tools'
+import type { Answer as Out } from '@yaks/release/app-tools'
 export type { Out }
 // What a connector tool IS, and the small kit for saying one: the shape of a
 // row, what a running tool is handed, and the three questions every row asks

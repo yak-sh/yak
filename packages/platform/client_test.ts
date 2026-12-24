@@ -12,12 +12,12 @@ import { ram } from '@yaks/ram'
 import { clock, equal, lend, test, throws } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
 import { parseHTML } from 'linkedom'
-import { pair } from '../sync/testing.ts'
-import * as engine from './_client-replica.js'
-import { appClient } from './app-client.ts'
-import { appOutbox } from './app-outbox.ts'
-import { wordsOf } from './client-words.ts'
-import { modelFamilies, morph, store } from './client.js'
+import { pair } from '@yaks/platform/../sync/testing'
+import * as engine from '@yaks/platform/_client-replica'
+import { appClient } from '@yaks/platform/app-client'
+import { appOutbox } from '@yaks/platform/app-outbox'
+import { wordsOf } from '@yaks/platform/client-words'
+import { modelFamilies, morph, store } from '@yaks/platform/client'
 
 test('a sandboxed page can recover its outbox without asking who is signed in', async () => {
   let globals = { origin: 'null', indexedDB: {} }

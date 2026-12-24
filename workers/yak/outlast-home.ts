@@ -1,6 +1,6 @@
 // Which Outlast object a run is kept in (outlast.ts), apart from the door so
 // a facet that only routes to the object loads nothing else.
-import type { PreviewWork } from '@yaks/platform/preview'
+import type { PreviewWork } from '@yaks/release/preview'
 
 /** The object a run's key is kept in: the key without its last part, the
  * run of those arguments (agent.ts `running`, tool.ts `runOf`). A caller's

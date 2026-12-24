@@ -20,7 +20,7 @@ import {
   APP_SHELL_CSS,
   APP_SPECIMENS_JS,
   appSpecimens,
-} from '@yaks/platform/app-starter'
+} from '@yaks/release/app-starter'
 import {
   SKINS,
   skinSheet,

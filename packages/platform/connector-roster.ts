@@ -23,7 +23,7 @@ import {
   validateToolInput,
 } from '@yaks/vocab/tools'
 import { aimed } from './aim.ts'
-import type { Answer, AppWork } from './app-tools.ts'
+import type { Answer } from './app-answer.ts'
 import type { Space } from './directory-types.ts'
 import type { Need } from './directory-types.ts'
 
@@ -59,7 +59,7 @@ export type ConnectorTool<C> = Omit<ToolDefinition, 'inputSchema'> & {
   recover?: (ctx: C, args: Comp) => Promise<Answer | undefined>
 }
 
-type Reported = AppWork['reported']
+type Reported = (space?: Space) => void
 
 /** What a host lends the roster. */
 export type ConnectorHost<C> = {

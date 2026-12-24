@@ -27,7 +27,7 @@ import {
 } from '@yaks/esbuild/plan'
 import type { Fetcher } from './door.ts'
 import { type Host, url } from './host.ts'
-import { atRelease } from './release-files.ts'
+import { atRelease } from './release-objects.ts'
 import { IMPORTS } from './fingerprint.ts'
 import { pinnedToolkit, repairable } from './hashed.ts'
 import {

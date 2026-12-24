@@ -3,7 +3,7 @@ import { accepted, connector, fresh, signIn, unique } from './probe.ts'
 import { operatorOn } from './operator-testing.ts'
 import { ai, type Turn } from './testing.ts'
 import type { Env } from './env.ts'
-import type { Proposal } from '@yaks/platform/app-proposal'
+import type { Proposal } from '@yaks/release/app-proposal'
 
 let call = (name: string, args = {}): Turn => ({
   calls: [{ name, arguments: args }],
