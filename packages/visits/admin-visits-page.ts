@@ -9,12 +9,17 @@ import { createElement as h } from 'react'
 import { line } from '@yaks/query'
 import { Form } from '@yaks/ui/Form'
 import { caught } from '@yaks/workerd/defects'
-import { type AdminView, adminView } from './admin-nav.ts'
+import { type AdminView, adminView } from '@yaks/platform/admin-nav'
 import { type Places, platformVisits, type Tallied } from './admin-visits.ts'
 import { adminVisitsSearch, adminVisitsView } from './admin-visits-view.ts'
-import type { Row } from './platform-row.ts'
-import { appSpace, byEid, keyed, type Reads } from './directory-types.ts'
-import { ADMIN } from './routes.ts'
+import type { Row } from '@yaks/platform/directory-row'
+import {
+  appSpace,
+  byEid,
+  keyed,
+  type Reads,
+} from '@yaks/platform/directory-types'
+import { ADMIN } from '@yaks/platform/routes'
 import { botTabs } from './visits-view.ts'
 
 /** Every space's and app's visits together (./admin-visits.ts), from `read`,

@@ -1,5 +1,5 @@
 /**
- * `@yaks/platform/arrival` — how a visitor first came to a yaks app: the
+ * `@yaks/visits/arrival` — how a visitor first came to a yaks app: the
  * site that linked them, the page they landed on, and the campaign tags and
  * ad click ids their link carried (T-7201).
  *
@@ -22,7 +22,7 @@
  * nothing more, so a search's terms never are.
  *
  * ```ts
- * import { arrivalOf, arrived, heard, told } from '@yaks/platform/arrival'
+ * import { arrivalOf, arrived, heard, told } from '@yaks/visits/arrival'
  * import { equal } from '@yaks/testing'
  *
  * let a = arrivalOf({
@@ -45,7 +45,8 @@
  *
  * @module
  */
-import { cookieValue } from './cookie.ts'
+import { ARRIVED_HEADER } from '@yaks/platform/names'
+import { cookieValue } from '@yaks/platform/cookie'
 
 /** How a visitor first came: when, the path they landed on, the host that
  * linked them (empty for none), and the campaign tags and click ids their
@@ -62,10 +63,6 @@ export type Arrived = Arrival & { source: string }
 
 /** The name of the cookie an arrival at the app `app` (its eid) rides in. */
 export let cookieOf = (app: string) => `yak_arrived_${app}`
-
-/** The header yaks.app hands an arrival on in, to an app's worker and store:
- * a client's own is always stripped first. */
-export let ARRIVED_HEADER = 'x-yak-arrived'
 
 /** How long the cookie is kept: the longest a browser keeps one. */
 export let KEPT_DAYS = 400

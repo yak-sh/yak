@@ -148,7 +148,7 @@ let jobs: Record<string, Job> = {
       await met.settle(env, now.getTime())
       let { expireReferences } = await import('@yaks/selling/reference-files')
       await expireReferences(env.BLOBS, now.getTime())
-      let { forgotten } = await import('@yaks/platform/arrivals')
+      let { forgotten } = await import('@yaks/visits/arrivals')
       await forgotten(ledgerOf(env), now)
     }),
   phone_release: async (env, row) => {

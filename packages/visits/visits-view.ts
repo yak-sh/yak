@@ -17,11 +17,15 @@ import { Report } from '@yaks/ui/Report'
 import { Tabs } from '@yaks/ui/Tabs'
 import { columns } from '@yaks/ui/chart'
 import { day } from '@yaks/ui/relative'
-import type { MarkedApp } from './routes.ts'
+import type { MarkedApp } from '@yaks/platform/routes'
 import { count } from '@yaks/text/money'
-import { empty } from './page-parts.ts'
-import { type Counted, type Line, NOT_ON } from './visit-counts.ts'
-import type { Split } from './visitor.ts'
+import { empty } from '@yaks/platform/page-parts'
+import {
+  type Counted,
+  type Line,
+  NOT_ON,
+  type Split,
+} from '@yaks/platform/visit-counts'
 
 /** What the Visits page says about itself beside the rows: whose page it is,
  * the space it counts (its eid), where its apps are served, and whether it
@@ -34,11 +38,11 @@ export type VisitsView = {
 }
 
 /** How many of a window's visits were people's, likely bots' and verified
- * bots' (@yaks/platform/visitor), in a line, and how many from before they
+ * bots' (@yaks/visits/visitor), in a line, and how many from before they
  * were told apart are unknown, where any are. */
 /// says({ people: 1, bots: 1200, verified: 3, unknown: 0 }) -> '1 person, 1,200 likely bots, 3 verified bots'
 /// says({ people: 3, bots: 39, verified: 0, unknown: 120 }) -> '3 people, 39 likely bots, 0 verified bots, 120 unknown'
-export let says = (s: Split) =>
+export let says = (s: Split): string =>
   [
     `${count(s.people)} ${s.people == 1 ? 'person' : 'people'}`,
     `${count(s.bots)} likely bot${s.bots == 1 ? '' : 's'}`,
@@ -49,7 +53,11 @@ export let says = (s: Split) =>
 /** The two ways visits are counted, each a link: people alone, the
  * default, or every visit with bots'. The Visits page and the admin's pages
  * draw the same tabs. */
-export let botTabs = (bots: boolean, mod?: 'page', hidden = false) =>
+export let botTabs = (
+  bots: boolean,
+  mod?: 'page',
+  hidden = false,
+): ReactElement =>
   h(
     Tabs,
     {
@@ -72,11 +80,11 @@ export let botTabs = (bots: boolean, mod?: 'page', hidden = false) =>
   )
 
 // Short enough for the ends of an axis.
-let axisDay = (iso: string) => day(iso, 'UTC')
+let axisDay = (iso: string): string => day(iso, 'UTC')
 
 /** A bar a day over `days`, the first and last day under it: the chart every
  * visits report draws, a space's and the platform's (./admin-visits-view.ts). */
-export let chart = (days: Counted['daily']) =>
+export let chart = (days: Counted['daily']): ReactElement =>
   h(
     Report.Plot,
     null,
@@ -98,7 +106,7 @@ export type Linked = Line & { href?: string }
 
 /** A short list under its heading, a name and its views a line; nothing for
  * an empty list. */
-export let column = (head: string, rows: Linked[]) =>
+export let column = (head: string, rows: Linked[]): ReactElement | null =>
   rows.length
     ? h(
       Report.Column,
@@ -125,8 +133,21 @@ export let column = (head: string, rows: Linked[]) =>
     )
     : null
 
+/** What heads a report: its title and its total. */
+export type VisitHeading = {
+  'aria-labelledby': string
+  titleId: string
+  title: ReactNode
+  actions: ReactElement
+  empty: true
+}
+
 /** A report still shows its total when there are no visits to plot. */
-export let visitHeading = (id: string, title: ReactNode, total: number) => ({
+export let visitHeading = (
+  id: string,
+  title: ReactNode,
+  total: number,
+): VisitHeading => ({
   'aria-labelledby': `visits-${id}`,
   titleId: `visits-${id}`,
   title,
@@ -143,7 +164,11 @@ export let visitHeading = (id: string, title: ReactNode, total: number) => ({
  * as `c` counts them, the split of people and bots, a bar per day and the
  * pages, sites and countries, served at `site`. The admin's page of the app
  * draws the same block (yaks.app's admin.ts). */
-export let appVisits = (app: MarkedApp, c: Counted, site: string) =>
+export let appVisits = (
+  app: MarkedApp,
+  c: Counted,
+  site: string,
+): ReactElement =>
   h(
     Report,
     {
@@ -173,7 +198,7 @@ export let appVisits = (app: MarkedApp, c: Counted, site: string) =>
       : null,
   )
 
-export let visitsSearch = (hidden = false) =>
+export let visitsSearch = (hidden = false): ReactNode =>
   h(Search, {
     label: 'Search visits',
     items: '[aria-labelledby^="visits-"]',
@@ -188,7 +213,7 @@ export let visitsView = (
   view: VisitsView,
   apps: MarkedApp[],
   counts: Map<string, Counted> | null,
-) => ({
+): { hideTabs: boolean; reports: ReactElement | ReactElement[] } => ({
   hideTabs: !apps.length || counts == null,
   reports: !apps.length
     ? empty(

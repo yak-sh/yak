@@ -19,7 +19,8 @@ import {
   workerLimits,
   workerWaits,
 } from '@yaks/platform/app-worker'
-import { ARRIVED_HEADER, heard, packed } from '@yaks/platform/arrival'
+import { ARRIVED_HEADER } from '@yaks/platform/names'
+import { heard, packed } from '@yaks/visits/arrival'
 import type { Who } from '@yaks/platform/caller'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Calling } from '@yaks/platform/door'
@@ -29,7 +30,7 @@ import { ADDRESS, aim, GRANT, MOUNT } from '@yaks/platform/routes'
 import { running } from '@yaks/directory/running'
 import { COOKIE } from '@yaks/platform/token'
 import { ours } from '@yaks/platform/authorization'
-import { atApp } from '@yaks/platform/visits'
+import { atApp } from '@yaks/visits/visits'
 
 /** Capabilities the serving host lends to the app-worker call. */
 export type AppWorkers = {
@@ -44,7 +45,7 @@ export type AppWorkers = {
 
 // The app the request is for, so the shim can spell its own doors, and who
 // is looking, so the app's code can greet them, and how their browser first
-// came to the app (@yaks/platform/arrival), so what they do can keep it. A
+// came to the app (@yaks/visits/arrival), so what they do can keep it. A
 // client cannot send these either.
 let VOUCH = [
   'x-yak-app',
@@ -199,7 +200,7 @@ let hostOnly = (res: Response): Response => {
 
 /** Who an app's worker calls out as (@yaks/egress `Caller`): the app from the
  * directory's row, and the visitor and their role on it from the kernel's own
- * vouch, which a stranger's visit holds none of (@yaks/platform/visits
+ * vouch, which a stranger's visit holds none of (@yaks/visits/visits
  * `atApp`). An app serving a declared service command calls out as itself, at
  * `editor` as `owning` acts, so its own connections answer whoever called;
  * the customer still rides along as the person, so a connection of their own

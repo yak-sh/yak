@@ -36,7 +36,7 @@ import {
   linkedRow,
   listCard,
 } from '@yaks/platform/page-parts'
-import { funnelSearch, funnelView } from '@yaks/platform/admin-funnel-view'
+import { funnelSearch, funnelView } from '@yaks/visits/admin-funnel-view'
 // The platform admin's directory (T-124291): every person, space and app on
 // yaks.app and what each uses, at /admin on the apex. A person's row says
 // what the spaces they own spent this month (each against its own budget), the
@@ -137,16 +137,16 @@ import {
 import { type Host, spaceHost, url } from '@yaks/platform/host'
 import { NOT_ON, platformOf, statsFor, statsOf } from './views.ts'
 import { DAYS } from '@yaks/cloudflare/view-queries'
-import { appVisits, botTabs } from '@yaks/platform/visits-view'
+import { appVisits, botTabs } from '@yaks/visits/visits-view'
 import {
   type FunnelDoor,
   funnelDoor as funnelAnswer,
   funnelOf,
-} from '@yaks/platform/admin-funnel'
+} from '@yaks/visits/admin-funnel'
 import { lettersAt } from '@yaks/admin/admin-letters-view'
 import { replayEvents, replaysAt } from '@yaks/admin/admin-replays-view'
 import { OPERATORS, receipted, spendingPage } from '@yaks/admin/admin-spending'
-import { visitsPage } from '@yaks/platform/admin-visits-page'
+import { visitsPage } from '@yaks/visits/admin-visits-page'
 import { GRAPH } from './operator-graph.ts'
 import { caught } from '@yaks/workerd/defects'
 import { keyed as withPlatformKeys } from './platform-keys.ts'
@@ -370,7 +370,7 @@ export let possessions = (d: Reading, r: Row) => {
 }
 
 // Who visited these apps of one space, each drawn as its owner's Visits page
-// draws it (@yaks/platform/visits-view), read as the admin.
+// draws it (@yaks/visits/visits-view), read as the admin.
 let visiting = async (env: Env, d: Reading, apps: Row[], bots: boolean) => {
   if (!apps.length) return null
   let eids = apps.map((a) => a.entity.eid)
@@ -679,7 +679,7 @@ let sessionsPage = async (
   )
 }
 
-// What the funnel is read with (@yaks/platform/admin-funnel).
+// What the funnel is read with (@yaks/visits/admin-funnel).
 let funnelAt = (env: Env, dir: Directory): FunnelDoor => ({
   env,
   dir,

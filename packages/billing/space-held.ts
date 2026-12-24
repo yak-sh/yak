@@ -16,7 +16,7 @@ import {
 // under `<handle>/` (the space's own, directory.ts `spaceHandle`), each counted
 // for the app whose prefix holds it (file-root.ts `ownedPrefix`): its files,
 // uploads, kept versions and history. An app installed over a visit
-// (@yaks/platform/visits) keeps its uploads where the visit put them, outside
+// (@yaks/visits/visits) keeps its uploads where the visit put them, outside
 // the space (`app.blobs`), and they count for it and its space too
 // (`prefixes`). A key under no app's prefix still counts for the space, so the
 // apps' files can sum to less than the space's. The shapes, `Held` and

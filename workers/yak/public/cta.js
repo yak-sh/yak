@@ -1,4 +1,4 @@
-// A page's own steps, counted from the page (@yaks/platform/funnel-step): its
+// A page's own steps, counted from the page (@yaks/visits/funnel-step): its
 // visit, once the page runs, posts its path to /api/loaded (`loaded`), so a
 // fetch that never runs the page is no visitor, on a home page and on an app's
 // own page, where an app's badge or line may have led; and a click on an

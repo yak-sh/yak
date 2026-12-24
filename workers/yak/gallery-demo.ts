@@ -10,7 +10,7 @@ export let copyOf = (apps: App[], source: App) =>
 
 /** Install code into the demo space, private and published, so each stranger
  * there reads its sample and writes in a store of their own
- * (@yaks/platform/visits); the source store is never read. */
+ * (@yaks/visits/visits); the source store is never read. */
 export let demonstrate = async (
   ctx: Ctx,
   space: Space,

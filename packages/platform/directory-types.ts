@@ -273,7 +273,7 @@ export type AppInfo = {
   // until it has been. A release reads it to know the seed has already run.
   seeded: Sowed | null
   // The sample a stranger at a private published app reads
-  // (@yaks/platform/visits, D-134327): a store of its own holding the
+  // (@yaks/visits/visits, D-134327): a store of its own holding the
   // published version's seed and nothing else. Null for every app that keeps
   // none.
   demo?: Sample | null
@@ -768,3 +768,23 @@ export type Kinds = { models: number; realtime: number; texts: number }
 
 /** A month's open holds, and the estimates of its calls nothing measured. */
 export type Unmeasured = { held: Kinds; estimated: Kinds }
+
+/** The directory as visits read and write it, lent by the host: a query in
+ * the graph's grammar, and a write vouched as the platform's own. */
+export type Ledger = {
+  query: (line: string, opts?: { live?: boolean }) => Promise<Bundle[]>
+  apply: (bundles: Bundle[]) => Promise<unknown>
+}
+
+/** An app as its offer reads: who it is open to, what it publishes, and its
+ * sample. */
+export type Offered = {
+  access: string
+  published?: { name: string; version: number } | null
+  demo?: Sample | null
+}
+
+/** Whether an app keeps a sample: a private app on offer. An open or public
+ * app is one store everyone already shares. */
+export let sampling = (app: Pick<Offered, 'access' | 'published'>) =>
+  app.access == 'private' && !!app.published

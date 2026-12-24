@@ -10,7 +10,7 @@ import {
   personNamePatch,
 } from './person-naming.ts'
 import type { SessionSeed } from './browser-session-rows.ts'
-import type { Arrived as SignupArrival } from './platform-arrival.ts'
+import type { Arrived as SignupArrival } from './platform-row.ts'
 
 /** Identity providers whose verified address can sign a person in. */
 export type SigninProvider = Extract<NameSource, 'google' | 'apple'>

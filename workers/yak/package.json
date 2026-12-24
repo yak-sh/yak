@@ -143,6 +143,7 @@
     "@yaks/ui": "0.2.43",
     "@yaks/ux": "0.2.43",
     "@yaks/vertex-ai": "0.2.36",
+    "@yaks/visits": "0.2.43",
     "@yaks/visualize": "0.2.43",
     "@yaks/vocab": "0.2.43",
     "@yaks/voipms": "0.2.43",

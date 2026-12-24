@@ -9,7 +9,7 @@ import type {
   Crediting,
   Renewing,
 } from '@yaks/platform/billing-host'
-import type { Step } from '@yaks/platform/funnel'
+import type { Step } from '@yaks/visits/funnel'
 import type { Host } from '@yaks/platform/host'
 import type { News, Row } from '@yaks/platform/owner-news'
 import type { Address } from '@yaks/platform/person-location'

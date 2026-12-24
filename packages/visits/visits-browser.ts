@@ -14,9 +14,9 @@ import { fragment } from '@yaks/html/dom'
 import type { Bundle } from '@yaks/graph'
 import type { Client } from '@yaks/client'
 import { leaving, morph, PAGE } from '@yaks/ui/navigate'
-import { pageGraph } from './page-graph.ts'
-import { appsOf, sideApps, sideWords } from './side-rows.ts'
-import { countsOf, visitCounts, visitWords } from './visit-counts.ts'
+import { pageGraph } from '@yaks/platform/page-graph'
+import { appsOf, sideApps, sideWords } from '@yaks/platform/side-rows'
+import { countsOf, visitCounts, visitWords } from '@yaks/platform/visit-counts'
 import { type VisitsView, visitsView } from './visits-view.ts'
 
 /** The Visits view. */

@@ -43,7 +43,7 @@ import type { Host } from '@yaks/platform/host'
 import type { Releasing } from './app-release.ts'
 import type { Drafting } from './draft-files.ts'
 import type { Offered } from '@yaks/selling/purchases'
-import type { Ledger } from '@yaks/platform/visits'
+import type { Ledger } from '@yaks/platform/directory-types'
 import type { Clock } from '@yaks/fp'
 
 export type { Answer } from '@yaks/platform/app-answer'

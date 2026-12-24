@@ -23,7 +23,7 @@
 // `arrived` on each person's row (workers/yak arrivals.ts), named by the most
 // telling thing it holds (`cameFrom`).
 import { type Built, line } from '@yaks/query'
-import { type Account, BOT, testIs } from './bots.ts'
+import { type Account, BOT, testIs } from '@yaks/platform/bots'
 import { doorSays, type SignupSourceCounts } from './funnel.ts'
 
 type Row = { entity: { eid: string } } & Account & Record<string, unknown>
@@ -319,7 +319,7 @@ let DAY = 86_400_000
 /// monday('2026-11-19T12:00:00Z') -> '2026-11-16'
 /// monday('2026-11-16T00:00:00Z') -> '2026-11-16'
 /// monday('2026-11-15T23:59:59Z') -> '2026-11-09'
-export let monday = (at: string) => {
+export let monday = (at: string): string => {
   let t = Date.parse(at)
   let back = (new Date(t).getUTCDay() + 6) % 7
   return new Date(t - back * DAY).toISOString().slice(0, 10)
@@ -379,7 +379,7 @@ let MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')
 
 /// weekSays('2026-09-14') -> 'Sep 14 to 20'
 /// weekSays('2026-09-28') -> 'Sep 28 to Oct 4'
-export let weekSays = (week: string) => {
+export let weekSays = (week: string): string => {
   let day = (t: number) => new Date(t)
   let start = day(Date.parse(week)), end = day(start.getTime() + 6 * DAY)
   let month = (d: Date) => MONTHS[d.getUTCMonth()]

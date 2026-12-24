@@ -22,7 +22,7 @@ import { DAILY as WRAP, forward, ROW } from '../rewrap.ts'
 import { CLEAR_FACE_TEMPLATES } from '@yaks/platform/space-pages'
 import { appStore, directoryRows, idOf } from '../directory.ts'
 import { KERNEL, type Meta } from '@yaks/platform/meta'
-import { sampleEffects } from '@yaks/platform/visits'
+import { sampleEffects } from '@yaks/visits/visits'
 import { cleared, sampled } from '../sample.ts'
 import { titling } from '../session.ts'
 import { vouched } from '@yaks/platform/caller'
@@ -163,12 +163,19 @@ export let effects = (_host: unknown, options: Options): Handlers => {
   return {
     sign_up: async ({ entity }) => {
       let env = at.env as Env
-      let [{ signedUp, signupOf }, { step }, { told }, { hear }] = await Promise
+      let [
+        { signedUp, signupOf },
+        { step },
+        { told },
+        { hear },
+        { cameSays },
+      ] = await Promise
         .all([
-          import('@yaks/platform/arrivals'),
-          import('@yaks/platform/funnel-step'),
-          import('@yaks/platform/ads'),
+          import('@yaks/visits/arrivals'),
+          import('@yaks/visits/funnel-step'),
+          import('@yaks/visits/ads'),
           import('../owner-news.ts'),
+          import('@yaks/visits/funnel'),
         ])
       let store = ledgerOf(env)
       await signedUp(store, entity.eid, {
@@ -179,7 +186,8 @@ export let effects = (_host: unknown, options: Options): Handlers => {
           ? (person) =>
             hear(env, [person], async (rows) => {
               let row = rows.get(person)!
-              return joined(person, namedOf(row), await signupOf(store, row))
+              let came = await signupOf(store, row)
+              return joined(person, namedOf(row), came && cameSays(came))
             }, { dir: dir() })
           : undefined,
       })

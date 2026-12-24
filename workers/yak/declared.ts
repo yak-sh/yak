@@ -293,7 +293,7 @@ let canva = async (): Promise<Built> => {
 }
 let facebook = async (): Promise<Built> => {
   let [{ syncPosts }, { filed }, { KERNEL, metaOf }] = await Promise.all([
-    import('@yaks/platform/facebook'),
+    import('@yaks/visits/facebook'),
     import('./uploads.ts'),
     import('@yaks/platform/meta'),
   ])

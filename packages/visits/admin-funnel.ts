@@ -8,11 +8,11 @@
 import { type Built, line } from '@yaks/query'
 import { caught } from '@yaks/workerd/defects'
 import { arrivals } from './arrivals.ts'
-import type { Who } from './caller.ts'
-import { byEid, keyed } from './directory-types.ts'
-import type { Directory } from './directory-client.ts'
-import type { Row } from './platform-row.ts'
-import type { Role } from './directory-types.ts'
+import type { Who } from '@yaks/platform/caller'
+import { byEid, keyed } from '@yaks/platform/directory-types'
+import type { Directory } from '@yaks/platform/directory-client'
+import type { Row } from '@yaks/platform/directory-row'
+import type { Role } from '@yaks/platform/directory-types'
 import { firstAppRows, signupSourceCounts } from './firsts.ts'
 import {
   type BadgeReferralCount,
@@ -21,9 +21,9 @@ import {
   type SignupSourceCounts,
 } from './funnel.ts'
 import { type Counted, funnel } from './funnel-read.ts'
-import { idOf } from './listing.ts'
-import { trialsSince } from './trial-state.ts'
-import type { Ledger } from './visits.ts'
+import { idOf } from '@yaks/platform/listing'
+import { trialsSince } from '@yaks/platform/trial-state'
+import type { Ledger } from '@yaks/platform/directory-types'
 
 /** What the funnel is read with. */
 export type FunnelHost = {

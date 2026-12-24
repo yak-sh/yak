@@ -39,7 +39,7 @@ import {
   standingOf,
 } from '@yaks/billing/standing'
 import type { Reach } from '@yaks/platform/tool-reach'
-import { sampleProgress } from '@yaks/platform/visits'
+import { sampleProgress } from '@yaks/visits/visits'
 
 /** What a host lends the listing of a caller's spaces. */
 export type Listings = {

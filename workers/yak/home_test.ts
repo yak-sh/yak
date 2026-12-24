@@ -472,7 +472,7 @@ test('new app tells an agent with no web link what to ask, not an empty list', a
   assertStringIncludes(page, 'chat history')
 })
 
-// Who visited (@yaks/platform/visits-view): the owner's page, drawn from the
+// Who visited (@yaks/visits/visits-view): the owner's page, drawn from the
 // rows it carries for the page graph, and nowhere on the front door.
 test('who visited is drawn from the rows the page carries, and only for the owner', async () => {
   let space = 'b0a2c5e1-0000-4000-8000-0000000000a5'

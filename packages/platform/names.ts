@@ -375,3 +375,7 @@ export let ADDRESS_RESERVED: Set<string> = new Set([
  * (@yaks/platform/names `ROOT`). */
 export let unspaced = (slug: string): boolean =>
   ADDRESS_RESERVED.has(slug) || ROOT.has(slug)
+
+/** The header yaks.app hands an arrival on in, to an app's worker and store:
+ * a client's own is always stripped first. */
+export let ARRIVED_HEADER = 'x-yak-arrived'

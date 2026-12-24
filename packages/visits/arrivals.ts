@@ -22,10 +22,11 @@ import type { Bundle } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { and, eq, every, list, stringify } from '@yaks/query'
 import { line } from '@yaks/query'
-import { type Arrived, type Conversion, joinedBy } from './platform-arrival.ts'
-import { type Account, testIs } from './bots.ts'
-import { type Id, idOf } from './listing.ts'
-import type { Ledger } from './visits.ts'
+import { type Conversion, joinedBy } from './platform-arrival.ts'
+import type { Arrived } from '@yaks/platform/directory-row'
+import { type Account, testIs } from '@yaks/platform/bots'
+import { type Id, idOf } from '@yaks/platform/listing'
+import type { Ledger } from '@yaks/platform/directory-types'
 
 type Row = Account & {
   entity: { eid: string }
@@ -92,7 +93,10 @@ let KEPT = 23 * 60 * 60_000
  * ad more than a day ago: it is kept for what the ad's network is told of a
  * sign-up (`signedUp`), and no sign-up followed. Run by the hourly meter
  * (jobs.ts). */
-export let forgotten = async (store: Ledger, now = new Date()) => {
+export let forgotten = async (
+  store: Ledger,
+  now: Date = new Date(),
+): Promise<void> => {
   let rows = await store.query(
     line`.person&.arrived.agent&.arrived.at<${
       new Date(now.getTime() - KEPT).toISOString()

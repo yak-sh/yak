@@ -23,7 +23,6 @@ import type {
 import type { Id } from './listing.ts'
 import type { Join } from './manifest.ts'
 import type { MeteredRow } from './space-row.ts'
-import type { Door } from './platform-arrival.ts'
 import type { Allowance } from './plans.ts'
 import type { Reload } from './versions.ts'
 import type { Upstream } from './upstream.ts'
@@ -445,3 +444,35 @@ export type Row = MeteredRow & {
 export let newcomerIs = (
   r?: Pick<Row, 'newcomer' | 'email' | 'phone'>,
 ): boolean => !!r?.newcomer && !r.email && !r.phone
+
+/** The way somebody first came in: the home page's box, the sign-in page, an
+ * assistant's connector, an invitation's link, a letter or a text to the
+ * platform, or an app's own sign-in. */
+export type Door =
+  | 'box'
+  | 'login'
+  | 'connector'
+  | 'invitation'
+  | 'email'
+  | 'text'
+  | 'app'
+
+/** Where a person came from when they first came in, as the directory keeps
+ * it (`arrived`), from the door, the arrival their browser carried, if any,
+ * and the assistant, inviter or app the door names. `agent` is their browser's
+ * user agent, kept when an ad's click brought them, for what the ad network
+ * is told if they sign up (`joinedBy`): for a day at most (arrivals.ts
+ * `forgotten`). */
+export type Arrived = {
+  at: string
+  door: Door
+  page?: string
+  campaign?: string
+  said?: Record<string, string>
+  app?: string
+  assistant?: string
+  inviter?: string
+  client?: string
+  agent?: string
+  clicked?: string
+}

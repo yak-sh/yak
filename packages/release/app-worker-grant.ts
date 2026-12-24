@@ -25,7 +25,7 @@ type Grant = {
 
 /** The visitor a worker's grant was minted while answering: their browser
  * (`via`), the person signed in on it, and how that browser first came to
- * the app (@yaks/platform/arrival `packed`). */
+ * the app (@yaks/visits/arrival `packed`). */
 export type Visitor = { via: string; person: string | null; arrived?: string }
 
 // The visitor an app's worker acts as, for one minute, on one store.
@@ -98,7 +98,7 @@ let held = async (req: Request, secret: string | undefined) => {
 /** The store a worker's grant was minted for and the visitor it answered,
  * whoever the grant names: the door asks it before `granted`, since a
  * stranger's visit is served from a store that is not the app's own
- * (@yaks/platform/visits `revisited`), and their first write there gives them
+ * (@yaks/visits/visits `revisited`), and their first write there gives them
  * one (visit.ts `born`). */
 export let grantedStore = async (
   req: Request,

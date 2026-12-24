@@ -552,7 +552,7 @@ test('a public app keeps the address its own letter is for from visitors, and sh
 })
 
 // A stranger at a private published app is served its sample
-// (@yaks/platform/visits), and still meets the app's own forms at its form
+// (@yaks/visits/visits), and still meets the app's own forms at its form
 // door.
 let gallery = `formsdemo${crypto.randomUUID().slice(0, 6)}`
 await agent.answer('app_new', {

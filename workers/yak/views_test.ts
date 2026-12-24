@@ -25,10 +25,10 @@ import {
   topPages,
 } from '@yaks/cloudflare/view-queries'
 import { point } from '@yaks/cloudflare/view-point'
-import { referred } from '@yaks/platform/arrival'
+import { referred } from '@yaks/visits/arrival'
 import type { Env } from './env.ts'
 import { fetch as siteFetch } from './site.ts'
-import { SINCE } from '@yaks/platform/visitor'
+import { SINCE } from '@yaks/visits/visitor'
 import { seal } from '@yaks/platform/token'
 import {
   cut,
@@ -117,7 +117,7 @@ let CHROME =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 ' +
   '(KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36'
 // What a visit is, by its word and when it was written
-// (@yaks/platform/visitor `kindOf`).
+// (@yaks/visits/visitor `kindOf`).
 let EARLY = `timestamp < toDateTime('${SINCE}')`
 let KIND = `if(blob6 = 'browser' AND ${EARLY}, 'early', ` +
   `if(blob6 = 'person' AND ${EARLY}, 'ran', blob6))`

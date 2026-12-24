@@ -21,11 +21,12 @@
 // The funnel counts its steps by the campaign and the home page
 // (./funnel-step.ts), and an ad network is told of a visit its click brought
 // (conversions.ts). The edge front uses the same arrival and referral handling.
+import type { Arrived, Door } from '@yaks/platform/directory-row'
 import { classed, isPerson } from './visitor.ts'
 import { lookingAhead } from '@yaks/ui/ahead'
-import { CHECK } from './bots.ts'
-import { shown, VARIANTS } from './variant.ts'
-import { cookieValue } from './cookie.ts'
+import { CHECK } from '@yaks/platform/bots'
+import { shown, VARIANTS } from '@yaks/platform/variant'
+import { cookieValue } from '@yaks/platform/cookie'
 import {
   appIn,
   inviteAt,
@@ -33,7 +34,7 @@ import {
   type Referred,
   referred as referralOf,
   refKept,
-} from './referral-link.ts'
+} from '@yaks/platform/referral-link'
 import { attributionTag } from './arrival.ts'
 
 /** The cookie an arrival is kept in, apart from the session's. */
@@ -84,7 +85,7 @@ export type Came = {
  * })
  * ```
  */
-export let cameFrom = (url: URL, now = Date.now()): Came | null => {
+export let cameFrom = (url: URL, now: number = Date.now()): Came | null => {
   let said: Record<string, string> = {}
   for (let [k, v] of url.searchParams) {
     if (attributionTag(k) && v) said[k] = v.slice(0, CAP)
@@ -255,7 +256,7 @@ export let keep = (req: Request, res: Response): Response => {
  * assertEquals(campaign(null), '')
  * ```
  */
-export let campaign = (came: Came | null) => {
+export let campaign = (came: Came | null): string => {
   let s = came?.said ?? {}
   let parts = [s.utm_source, s.utm_medium, s.utm_campaign]
   return parts.some(Boolean) ? parts.map((p) => p ?? '').join('/') : ''
@@ -275,10 +276,11 @@ export let campaign = (came: Came | null) => {
  * assertEquals(checked(at('/')), false)
  * ```
  */
-export let checked = (came: Came | null) => came?.said.utm_source == CHECK
+export let checked = (came: Came | null): boolean =>
+  came?.said.utm_source == CHECK
 
 /** Whether an arrival carries any ad network's click id. */
-export let clicked = (came: Came | null) =>
+export let clicked = (came: Came | null): boolean =>
   Object.keys(came?.said ?? {}).some((k) =>
     !k.startsWith('utm_') && attributionTag(k)
   )
@@ -302,13 +304,13 @@ export type Conversion = {
 /**
  * What this request tells an ad network, or null when no ad network's click
  * brought it or no person sent it: a visit nobody's ad sent is told to nobody,
- * and nor is a crawler following an ad's link (@yaks/platform/visitor), the network's
+ * and nor is a crawler following an ad's link (@yaks/visits/visitor), the network's
  * own among them.
  */
 export let conversionOf = (
   told: Told,
   req: Request,
-  now = Date.now(),
+  now: number = Date.now(),
 ): Conversion | null => {
   let came = isPerson(req) ? arrival(req) : null
   if (!came || !clicked(came)) return null
@@ -324,39 +326,7 @@ export let conversionOf = (
   }
 }
 
-/** The way somebody first came in: the home page's box, the sign-in page, an
- * assistant's connector, an invitation's link, a letter or a text to the
- * platform, or an app's own sign-in. */
-export type Door =
-  | 'box'
-  | 'login'
-  | 'connector'
-  | 'invitation'
-  | 'email'
-  | 'text'
-  | 'app'
-
-/** Where a person came from when they first came in, as the directory keeps
- * it (`arrived`), from the door, the arrival their browser carried, if any,
- * and the assistant, inviter or app the door names. `agent` is their browser's
- * user agent, kept when an ad's click brought them, for what the ad network
- * is told if they sign up (`joinedBy`): for a day at most (arrivals.ts
- * `forgotten`). */
-export type Arrived = {
-  at: string
-  door: Door
-  page?: string
-  campaign?: string
-  said?: Record<string, string>
-  app?: string
-  assistant?: string
-  inviter?: string
-  client?: string
-  agent?: string
-  clicked?: string
-}
-
-/** What kind of client `req` is (@yaks/platform/visitor `classed`), or `test`
+/** What kind of client `req` is (@yaks/visits/visitor `classed`), or `test`
  * for one whose arrival names an agent's check. */
 export let clientOf = (req: Request, came: Came | null): string =>
   checked(came) ? 'test' : classed(req)

@@ -19,7 +19,7 @@ import { unfound } from '@yaks/serving/asset-url'
 import { aim } from '@yaks/platform/routes'
 import { ACCOUNT_SIDECAR_FOLD } from '@yaks/platform/names'
 import { FEEDBACK_PILL } from '@yaks/platform/skins'
-import { FUNNEL } from '@yaks/platform/view-point'
+import { FUNNEL } from '@yaks/visits/view-point'
 import { dataset } from '../../packages/cloudflare/testing.ts'
 
 // A page, of the drawing `drawn` where one is given (drawing.ts).

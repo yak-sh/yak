@@ -1,7 +1,7 @@
 // Expose Cloudflare's coarse location on the outgoing navigation response,
 // after the shared page has been read. The browser reads its own response.
-import { CHECK } from './bots.ts'
-import { opens } from './answers.ts'
+import { CHECK } from '@yaks/platform/bots'
+import { opens } from '@yaks/platform/answers'
 
 type Location = { country?: string | null; continent?: string | null }
 

@@ -95,7 +95,7 @@ let DAY = as(fn('toStartOfInterval', TIMESTAMP, interval(1, 'DAY')), 'day')
 let CLIENT_COL = col(CLIENT)
 
 /** What kind of visit a data point is, for counting
- * (@yaks/platform/visitor `kindOf`). */
+ * (@yaks/visits/visitor `kindOf`). */
 let kind = (kindOf: ViewKind) => as(kindOf(CLIENT_COL, TIMESTAMP), 'kind')
 
 /** The data points a list counts: every visit where bots are shown, else
@@ -224,7 +224,7 @@ let everyApp = (days: number, dataset: string, funnel: string) => ({
 export let PLATFORM_ROWS: number = 10_000
 
 /** Every app's views by day, the space they were served under and the kind
- * of visit (@yaks/platform/visitor `kindOf`): the platform's chart, test
+ * of visit (@yaks/visits/visitor `kindOf`): the platform's chart, test
  * spaces told apart by their slug. */
 export let platformDays = (
   kindOf: ViewKind,

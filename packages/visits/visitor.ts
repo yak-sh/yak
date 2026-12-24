@@ -1,5 +1,5 @@
 /**
- * `@yaks/platform/visitor` — who asked for a page: a person, a likely bot, a
+ * `@yaks/visits/visitor` — who asked for a page: a person, a likely bot, a
  * bot Cloudflare verified, or, before visits were told apart, unknown
  * (T-4012, T-4019). One classification for every count of
  * visits: an app's Who visited, the admin's pages and yaks.app's own funnel.
@@ -39,7 +39,7 @@
  *   visit never does.
  *
  * ```ts
- * import { classed, split } from '@yaks/platform/visitor'
+ * import { classed, split } from '@yaks/visits/visitor'
  * import { equal } from '@yaks/testing'
  *
  * let asked = (ua: string, cf = {}) =>
@@ -63,6 +63,7 @@
  * @module
  */
 import { isbot } from 'isbot'
+import type { Split } from '@yaks/platform/visit-counts'
 import { and, eq, type Expr, fn, lit, lt } from '@yaks/sql/core'
 
 /** A request as the runtime hands it over, with Cloudflare's own facts on
@@ -150,7 +151,7 @@ export let classed = (req: Request): Kind => {
 }
 
 /** Whether a person's browser may have asked. */
-export let isPerson = (req: Request) => classed(req) == 'browser'
+export let isPerson = (req: Request): boolean => classed(req) == 'browser'
 
 /** When pages began saying they ran. Before it a `browser` request no page
  * answers for is unknown; from it, a likely bot's. */
@@ -177,15 +178,6 @@ export let kindOf = (client: Expr, timestamp: Expr): Expr =>
       client,
     ),
   )
-
-/** How many visits were people's, likely bots' and verified bots', and how
- * many from before {@link SINCE} nothing tells apart. */
-export type Split = {
-  people: number
-  bots: number
-  verified: number
-  unknown: number
-}
 
 // The kinds that are not a likely bot's request.
 let NOT_BOTS = new Set([

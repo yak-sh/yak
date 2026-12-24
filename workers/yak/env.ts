@@ -21,7 +21,7 @@ import type { Bucket, Multipart } from '@yaks/blob'
 import type { D1Like } from '@yaks/d1'
 import type { Calling, Dispatch, Fetcher } from '@yaks/platform/door'
 import type { Namespace } from '@yaks/durable-object/door'
-import type { AdSettings } from '@yaks/platform/ads'
+import type { AdSettings } from '@yaks/visits/ads'
 import type { Meta } from '@yaks/platform/meta'
 import type { Purgers, Purges } from '@yaks/workerd/purge'
 import type { Outlasts } from './outlast.ts'
@@ -83,7 +83,7 @@ export type Images = {
  * `phoneConfig`). */
 export type Vars = Partial<Env> & Record<string, unknown>
 
-// The ad networks' settings (@yaks/platform/ads) are the package's to name.
+// The ad networks' settings (@yaks/visits/ads) are the package's to name.
 export type Env = AdSettings & AiBindings & {
   commerceRestricted?: true
   // Connected account used for test-mode donations alongside live payments.
@@ -231,7 +231,7 @@ export type Env = AdSettings & AiBindings & {
   // requests, OAuth client registration, anonymous connector calls, anonymous
   // feedback, and anonymous requests for an app's data (its `/api/` doors), and
   // a visitor's knocks on an app's voice door (rtc.ts), and a stranger's first
-  // write at a published app, which makes them a store (@yaks/platform/visits).
+  // write at a published app, which makes them a store (@yaks/visits/visits).
   // Absent in the in-process harness, where nothing is limited.
   SIGNIN_RATE?: Limiter
   REGISTER_RATE?: Limiter

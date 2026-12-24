@@ -13,7 +13,7 @@ import { languageCookie, LANGUAGES } from '@yaks/copy'
 import { FRONT_VERSION, type FrontEnv, serve, settled } from './front.ts'
 import { packageAt, pageAt, SEEN } from './kept.ts'
 import { immutable } from '@yaks/platform/answers'
-import type { Conversion } from '@yaks/platform/platform-arrival'
+import type { Conversion } from '@yaks/visits/platform-arrival'
 import {
   ADMIN_BROWSE,
   BROWSE,
@@ -24,7 +24,7 @@ import { BROWSE_ID, WIRE } from '@yaks/platform/browser-wire'
 import { routes, VERSION } from '@yaks/workerd/worker'
 import { TIME_LEFT } from '@yaks/workerd/fetch'
 import { SITE_CHECKED } from './kept-page.ts'
-import { FRONT_VIEW } from '@yaks/platform/view-point'
+import { FRONT_VIEW } from '@yaks/visits/view-point'
 
 let body = (claims: unknown) => `${btoa(JSON.stringify(claims))}.mac`
 let days = (n: number) => Date.now() / 1000 + n * 24 * 60 * 60

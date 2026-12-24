@@ -1,9 +1,9 @@
-// What an ad network is told of a visit its click brought (@yaks/platform/conversions),
+// What an ad network is told of a visit its click brought (@yaks/visits/conversions),
 // through the kernel's own doors: a page of the site, then a sign-up.
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { kernel, mailed, toldMeta, unique } from './probe.ts'
-import { COOKIE } from '@yaks/platform/platform-arrival'
+import { COOKIE } from '@yaks/visits/platform-arrival'
 
 let BROWSER =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15'

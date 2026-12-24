@@ -25,7 +25,7 @@ import { type Env, type Inbound } from '../env.ts'
 import type { Lent } from '../kernel.ts'
 import type { EntryCache } from '@yaks/workerd/cache'
 import type { Assets } from '@yaks/platform/fingerprint'
-import type { Conversion } from '@yaks/platform/platform-arrival'
+import type { Conversion } from '@yaks/visits/platform-arrival'
 import type { builds } from '../builds.ts'
 import type { Compiles } from '../jobs.ts'
 import type { Remake } from '../remake.ts'
@@ -368,9 +368,9 @@ export let classes: Record<string, Deferred> = {
     }
   }),
   // What yak-front owes an ad network for a page it answered from the edge:
-  // the conversion it saw (@yaks/platform/ads).
+  // the conversion it saw (@yaks/visits/ads).
   Ads: entered(WorkerEntrypoint, ['told'], async (_ctx, env) => {
-    let { told } = await import('@yaks/platform/ads')
+    let { told } = await import('@yaks/visits/ads')
     return { told: (c: Conversion) => told(env, c) }
   }),
   // An app's worker calling out (outbound.ts): the namespace's outbound

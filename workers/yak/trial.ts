@@ -34,7 +34,7 @@ import type { Space } from '@yaks/platform/directory-types'
 import { bound, type Env } from './env.ts'
 import { meta } from './speaks.ts'
 import { owe } from './mail.ts'
-import { step } from '@yaks/platform/funnel-step'
+import { step } from '@yaks/visits/funnel-step'
 import { caught } from '@yaks/workerd/defects'
 
 /** When yaks.app began giving trials (`TRIALS`, an ISO time), or none while

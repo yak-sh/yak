@@ -9,7 +9,7 @@ import {
 import { rootedPrefix } from '@yaks/platform/file-root'
 import { type Host } from '@yaks/platform/host'
 import { buildPaused } from '@yaks/billing/standing'
-import { type Visit } from '@yaks/platform/visits'
+import { type Visit } from '@yaks/visits/visits'
 import { type Bundle } from '@yaks/graph'
 import { refuse } from '@yaks/tools/arguments'
 
@@ -20,7 +20,7 @@ import { refuse } from '@yaks/tools/arguments'
  * named by is made out of it (directory.ts `handle`) and there is no second
  * moment to write it in. `former` opens at the slug it is born at: the first
  * line of an address history, which is all that word is now (T-34657). An app
- * installed over a visit (@yaks/platform/visits) takes that visit's store and
+ * installed over a visit (@yaks/visits/visits) takes that visit's store and
  * uploads, so nothing moves.
  */
 // Born in a space the box was given a site's address for, an app is that

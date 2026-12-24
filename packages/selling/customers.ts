@@ -29,7 +29,7 @@ import { line } from '@yaks/query'
 import type { Tools } from '@yaks/tools/declared'
 import { appReads } from '@yaks/platform/app-authority'
 import { admits, type Caller } from '@yaks/connector/app-command'
-import type { Ledger } from '@yaks/platform/visits'
+import type { Ledger } from '@yaks/platform/directory-types'
 
 /** Who used an app, as its door vouched for them. */
 export type Using = {

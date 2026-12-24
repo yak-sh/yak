@@ -28,7 +28,7 @@ import { offerRefusal } from '@yaks/selling/offer'
 import { priceTag } from '@yaks/text/money'
 import { listable } from './shelf.ts'
 import { owner, type Reach } from '@yaks/platform/tool-reach'
-import { sampleOrder } from '@yaks/platform/visits'
+import { sampleOrder } from '@yaks/visits/visits'
 
 /** The same acts on a shared skill, which the host keeps with a space's
  * Operator. */

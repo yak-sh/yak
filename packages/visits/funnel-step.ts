@@ -13,12 +13,12 @@
  */
 import { type Dataset, write } from '@yaks/cloudflare/analytics-engine'
 import { caught } from '@yaks/workerd/defects'
-import { isFleetAddress } from './bots.ts'
+import { isFleetAddress } from '@yaks/platform/bots'
 import { CTAS, type Step } from './funnel.ts'
-import { fromOurs, type Host } from './host.ts'
+import { fromOurs, type Host } from '@yaks/platform/host'
 import { arrival, cameFrom, checked } from './platform-arrival.ts'
-import { PAGE } from './routes.ts'
-import { VARIANTS } from './variant.ts'
+import { PAGE } from '@yaks/platform/routes'
+import { VARIANTS } from '@yaks/platform/variant'
 import { stepOf, type Taker, type Visited } from './view-point.ts'
 import { isPerson } from './visitor.ts'
 

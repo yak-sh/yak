@@ -58,7 +58,7 @@ import {
   visitsSearch,
   type VisitsView,
   visitsView,
-} from '@yaks/platform/visits-view'
+} from '@yaks/visits/visits-view'
 import { countsOf } from '@yaks/platform/visit-counts'
 import { addressBox, fieldsOf, saving } from '@yaks/platform/page-parts'
 import {
@@ -401,7 +401,7 @@ let friendsPage = (at: DeskPage) => {
 }
 
 // Visits (a space's), drawn from its apps and their views as the browser
-// draws it again (@yaks/platform/visits-view), which the page carries for its
+// draws it again (@yaks/visits/visits-view), which the page carries for its
 // first paint (`data-view`).
 let visitsPage = (at: DeskPage, site: string) => {
   let view: VisitsView = {

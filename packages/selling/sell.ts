@@ -45,7 +45,7 @@ import { instrumentEid } from '@yaks/platform/instrument'
 import { line } from '@yaks/query'
 import { sha256 } from '@yaks/graph/sha256'
 import { derivedEid } from '@yaks/graph/identity'
-import { arrived, unpacked as arrival } from '@yaks/platform/arrival'
+import { arrived, unpacked as arrival } from '@yaks/visits/arrival'
 import type {
   Line,
   Paid,
@@ -648,7 +648,7 @@ export let buying = async (
     source?: string
     merchant?: boolean
     /** how the buyer's browser first came to the app
-     * (@yaks/platform/arrival `fitted`), for the order to keep */
+     * (@yaks/visits/arrival `fitted`), for the order to keep */
     arrived?: string
   },
   body: unknown,
@@ -928,7 +928,7 @@ export let orderEid = (session: string): string => {
  * is the fee those sales were charged.
  */
 /** How the buyer's browser first came to the app, as its checkout's tags
- * carried it (@yaks/platform/arrival): the order's `arrived`, or nothing. */
+ * carried it (@yaks/visits/arrival): the order's `arrived`, or nothing. */
 export let cameBy = (
   o: Pick<Paid, 'tags'>,
 ): { arrived?: ReturnType<typeof arrived> } => {

@@ -157,7 +157,7 @@ WORKER_NAME = "yak"
 DISPATCH_NAMESPACE = "yak-apps"
 VIEWS_DATASET = "yak_views"
 # The Meta dataset (pixel) "yaks.app — Website" a visit an ad's click brought
-# is told of (@yaks/platform/meta-ads); its token is the secret META_CONVERSIONS_TOKEN.
+# is told of (@yaks/visits/meta-ads); its token is the secret META_CONVERSIONS_TOKEN.
 META_DATASET = "2229428124636727"
 # The tracker records the environment beside each captured failure.
 ENVIRONMENT = "production"
@@ -503,7 +503,7 @@ dataset = "yak_views"
 #   RTC_RATE        60 requests a minute to an app's voice door (rtc.ts), per
 #                   visitor per app; members are not counted
 #   BIRTH_RATE      10 stores of their own a minute, made by strangers'
-#                   first writes at published apps (@yaks/platform/visits)
+#                   first writes at published apps (@yaks/visits/visits)
 [[ratelimits]]
 name = "SIGNIN_RATE"
 namespace_id = "1001"

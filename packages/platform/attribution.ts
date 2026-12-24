@@ -8,7 +8,7 @@ import { Stale } from '@yaks/graph/errors'
 import { guarded } from '@yaks/graph/guard'
 import { token } from '@yaks/graph/sha256'
 import { instrumentEid } from './instrument.ts'
-import type { Ledger } from './visits.ts'
+import type { Ledger } from './directory-types.ts'
 
 export type Browser = { via: string; source?: string }
 type Owner = { person: string | null; browsers?: string[] }

@@ -3742,6 +3742,7 @@
             "npm:@yaks/tracker@0.2.43",
             "npm:@yaks/tunnel@0.2.43",
             "npm:@yaks/ui@0.2.43",
+            "npm:@yaks/visits@0.2.43",
             "npm:@yaks/vocab@0.2.43",
             "npm:@yaks/workerd@0.2.43",
             "npm:linkedom@~0.18.12",
@@ -3838,6 +3839,7 @@
             "npm:@yaks/text@0.2.43",
             "npm:@yaks/tools@0.2.43",
             "npm:@yaks/ui@0.2.43",
+            "npm:@yaks/visits@0.2.43",
             "npm:@yaks/vocab@0.2.43",
             "npm:@yaks/workerd@0.2.43"
           ]
@@ -4428,6 +4430,7 @@
             "npm:@yaks/tools@0.2.43",
             "npm:@yaks/ui@0.2.43",
             "npm:@yaks/ux@0.2.43",
+            "npm:@yaks/visits@0.2.43",
             "npm:@yaks/vocab@0.2.43",
             "npm:@yaks/workerd@0.2.43"
           ]
@@ -4886,6 +4889,7 @@
             "npm:@yaks/testing@0.2.43",
             "npm:@yaks/text@0.2.43",
             "npm:@yaks/tools@0.2.43",
+            "npm:@yaks/visits@0.2.43",
             "npm:@yaks/vocab@0.2.43",
             "npm:@yaks/workerd@0.2.43"
           ]
@@ -5984,7 +5988,6 @@
             "npm:exifreader@4.56.0",
             "npm:fast-png@8.0.0",
             "npm:idiomorph@0.8.0",
-            "npm:isbot@5.2.4",
             "npm:linkedom@~0.18.12",
             "npm:lucide@1.31.0",
             "npm:pdf-lib@1.17.1",
@@ -6218,6 +6221,7 @@
             "npm:@yaks/tunnel@0.2.43",
             "npm:@yaks/ui@0.2.43",
             "npm:@yaks/ux@0.2.43",
+            "npm:@yaks/visits@0.2.43",
             "npm:@yaks/vocab@0.2.43",
             "npm:@yaks/workerd@0.2.43",
             "npm:@yaks/yaml@0.2.43",
@@ -6367,6 +6371,7 @@
             "npm:@yaks/tools@0.2.43",
             "npm:@yaks/ui@0.2.43",
             "npm:@yaks/ux@0.2.43",
+            "npm:@yaks/visits@0.2.43",
             "npm:@yaks/vocab@0.2.43",
             "npm:@yaks/workerd@0.2.43",
             "npm:linkedom@~0.18.12",
@@ -6402,6 +6407,7 @@
             "npm:@yaks/tracker@0.2.43",
             "npm:@yaks/ui@0.2.43",
             "npm:@yaks/ux@0.2.43",
+            "npm:@yaks/visits@0.2.43",
             "npm:@yaks/vocab@0.2.43",
             "npm:@yaks/web@0.2.43",
             "npm:@yaks/workerd@0.2.43",
@@ -6485,6 +6491,7 @@
             "npm:@yaks/text@0.2.43",
             "npm:@yaks/ui@0.2.43",
             "npm:@yaks/ux@0.2.43",
+            "npm:@yaks/visits@0.2.43",
             "npm:linkedom@~0.18.12",
             "npm:lucide@1.31.0",
             "npm:react-dom@19.3.0",
@@ -7114,6 +7121,36 @@
           ]
         }
       },
+      "packages/visits": {
+        "packageJson": {
+          "dependencies": [
+            "npm:@jsr/std__assert@1",
+            "npm:@yaks/client@0.2.43",
+            "npm:@yaks/cloudflare@0.2.43",
+            "npm:@yaks/edge@0.2.43",
+            "npm:@yaks/effects@0.2.43",
+            "npm:@yaks/fp@0.2.43",
+            "npm:@yaks/graph@0.2.43",
+            "npm:@yaks/html@0.2.43",
+            "npm:@yaks/member@0.2.43",
+            "npm:@yaks/platform@0.2.43",
+            "npm:@yaks/query@0.2.43",
+            "npm:@yaks/ram@0.2.43",
+            "npm:@yaks/sql@0.2.43",
+            "npm:@yaks/testing@0.2.43",
+            "npm:@yaks/text@0.2.43",
+            "npm:@yaks/tools@0.2.43",
+            "npm:@yaks/tracker@0.2.43",
+            "npm:@yaks/ui@0.2.43",
+            "npm:@yaks/vocab@0.2.43",
+            "npm:@yaks/workerd@0.2.43",
+            "npm:isbot@5.2.4",
+            "npm:linkedom@~0.18.12",
+            "npm:react-dom@19.3.0",
+            "npm:react@19.3.0"
+          ]
+        }
+      },
       "packages/visualize": {
         "packageJson": {
           "dependencies": [
@@ -7451,6 +7488,7 @@
             "npm:@yaks/ui@0.2.43",
             "npm:@yaks/ux@0.2.43",
             "npm:@yaks/vertex-ai@0.2.36",
+            "npm:@yaks/visits@0.2.43",
             "npm:@yaks/visualize@0.2.43",
             "npm:@yaks/vocab@0.2.43",
             "npm:@yaks/voipms@0.2.43",

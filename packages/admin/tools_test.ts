@@ -9,7 +9,7 @@ import { integrationEid } from '@yaks/connections/identity'
 import { ramVault, reveal, secretEid } from '@yaks/secrets'
 import { CallError, Interrupted } from '@yaks/tools'
 import { ADMIN } from '@yaks/platform/bots'
-import { firstsLines, weekly } from '@yaks/platform/firsts'
+import { firstsLines, weekly } from '@yaks/visits/firsts'
 import { door as trackerDoor } from '../tracker/hosted/door.ts'
 import {
   options as trackerOptions,

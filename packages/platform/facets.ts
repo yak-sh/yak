@@ -118,10 +118,6 @@ export let facets: Record<string, Specifiers> = {
     vocab: '@yaks/directory/space-mutations-vocab',
     tools: '@yaks/directory/space-mutations-tools',
   },
-  'yak/stats': {
-    vocab: at('stats-tools-vocab'),
-    tools: at('stats-tools'),
-  },
   'yak/stores': {
     vocab: at('store-tools-vocab'),
     tools: at('store-tools'),

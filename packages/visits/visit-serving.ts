@@ -1,13 +1,8 @@
 import { type Hold, type Scope, sharing } from '@yaks/fp'
-import type { App } from './directory-types.ts'
-import {
-  holder,
-  holding,
-  type Ledger,
-  storeCookie,
-  type Visit,
-} from './visits.ts'
-import { offered } from './installs.ts'
+import type { App } from '@yaks/platform/directory-types'
+import { holder, holding, storeCookie, type Visit } from './visits.ts'
+import type { Ledger } from '@yaks/platform/directory-types'
+import { offered } from '@yaks/platform/installs'
 
 type Deployments = {
   deployAt: (app: App, version: number) => Promise<Release | null>
@@ -29,7 +24,7 @@ let tell = (req: Request, via: string, names: string[]) => {
 }
 
 /**
- * This browser's own store of the app (@yaks/platform/visits `holding`), its
+ * This browser's own store of the app (@yaks/visits/visits `holding`), its
  * cookies read and what they are to say remembered for its answer. `req` is
  * the request as the browser sent it: its cookies are what it says.
  */
@@ -54,7 +49,7 @@ export let ownOf = async (
 }
 
 /** The store just made for this browser, told to it on the answer. */
-export let tellBorn = (req: Request, via: string, app: string) =>
+export let tellBorn = (req: Request, via: string, app: string): void =>
   tell(req, via, [storeCookie(app)])
 
 /** The answer to `req`, carrying the cookies it has to tell its browser. */

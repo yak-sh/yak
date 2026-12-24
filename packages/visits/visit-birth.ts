@@ -1,8 +1,9 @@
-import { instrumentEid } from './instrument.ts'
-import { claim, type Ledger, settled, type Visit, visitAt } from './visits.ts'
-import { storeName } from './names.ts'
-import type { App, Space } from './directory-types.ts'
-import { grantEid } from './app-writes.ts'
+import { instrumentEid } from '@yaks/platform/instrument'
+import { claim, settled, type Visit, visitAt } from './visits.ts'
+import type { Ledger } from '@yaks/platform/directory-types'
+import { storeName } from '@yaks/platform/names'
+import type { App, Space } from '@yaks/platform/directory-types'
+import { grantEid } from '@yaks/platform/app-writes'
 import type { Bundle } from '@yaks/graph'
 import type { singleFlight } from '@yaks/fp'
 
@@ -21,7 +22,7 @@ let births = {}
 
 /**
  * A store of this browser's own, copied from the app's sample at one instant,
- * then written on its edge (@yaks/platform/visits `settled`). Answers the
+ * then written on its edge (@yaks/visits/visits `settled`). Answers the
  * store the edge holds, which is another birth's where one won the race; the
  * loser's copy is emptied. A browser someone is signed in on is theirs before
  * the copy is made (`claim`, the way attribution.ts `claimed` writes it at
@@ -35,7 +36,7 @@ export let born = (
   app: App,
   via: string,
   by: string | null,
-  now = new Date(),
+  now: Date = new Date(),
 ): Promise<Visit> => {
   let key = `${app.eid} ${instrumentEid(via)}`
   return host.inFlight(births, key, () => bear(host, space, app, via, by, now))

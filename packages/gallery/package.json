@@ -32,6 +32,7 @@
     "@yaks/selling": "0.2.43",
     "@yaks/text": "0.2.43",
     "@yaks/tools": "0.2.43",
+    "@yaks/visits": "0.2.43",
     "@yaks/vocab": "0.2.43",
     "@yaks/workerd": "0.2.43"
   },

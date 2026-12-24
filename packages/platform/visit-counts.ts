@@ -9,7 +9,7 @@
  * the platform cannot say. People's visits alone, or every visit with bots'
  * too (`bots`), as the line asks; the split of people, likely bots,
  * verified bots and visits from before any were told apart either way
- * (@yaks/platform/visitor).
+ * (@yaks/visits/visitor).
  *
  * The visits of the last day alone, which a space's Updates say at their head
  * (./updates-day.ts), are the line `dayVisits(space)`, answered the same way
@@ -20,10 +20,18 @@
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import type { VocabDoc } from '@yaks/vocab'
-import type { Split } from './visitor.ts'
 import visitsJson from './vocab/visits.vocab.json' with { type: 'json' }
 
 /** A day's views, or a name (a page, a site, a country) and its views. */
+/** How many visits were people's, likely bots' and verified bots', and how
+ * many from before visits were told apart nothing tells apart. */
+export type Split = {
+  people: number
+  bots: number
+  verified: number
+  unknown: number
+}
+
 export type Day = { day: string; views: number }
 export type Line = { name: string; views: number }
 
@@ -38,7 +46,7 @@ export type Counted = {
   pages: Line[]
   from: Line[]
   /** where the browsers that first came in the window came from, a source
-   * a line (@yaks/platform/arrival `sourceOf`); none from a reader older
+   * a line (@yaks/visits/arrival `sourceOf`); none from a reader older
    * than first arrivals */
   arrived?: Line[]
   countries: Line[]

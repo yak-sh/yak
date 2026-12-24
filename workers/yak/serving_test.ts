@@ -3298,7 +3298,7 @@ test('only a signed-out page visitor is offered the app badge', () => {
 })
 
 // A stranger served a published app's sample, or their own store of it, wears
-// the bar that keeps it (@yaks/platform/visits `barOf`), beside the badge.
+// the bar that keeps it (@yaks/visits/visits `barOf`), beside the badge.
 test("a visitor's page wears the bar that keeps what they made", async () => {
   let { tags, hashes } = await pageScript(ASSETS, '/notes/', 1, {
     badge: null,

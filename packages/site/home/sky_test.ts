@@ -1,6 +1,6 @@
 import { assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
-import { CTAS } from '@yaks/platform/funnel'
+import { CTAS } from '@yaks/visits/funnel'
 
 test('each call to action a home page script adds is one the funnel counts', async () => {
   let sky = await Deno.readTextFile(new URL('./sky.js', import.meta.url))

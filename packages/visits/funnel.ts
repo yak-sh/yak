@@ -1,7 +1,7 @@
 // yaks.app's own funnel as the platform answers it (./admin-funnel.ts)
 // and as a person reads it, the same on the box's admin_funnel and wherever
 // else it is shown in lines.
-import { type Tally, tallyLines } from './trial-state.ts'
+import { type Tally, tallyLines } from '@yaks/platform/trial-state'
 
 /** One step's count over the window, and its share of the step it is
  * measured against (`of`), where that step was taken. */
@@ -45,7 +45,7 @@ export type FunnelFollowed = { space: string; n: number; loaded?: number }
  * assertEquals(followedSays({ space: 'church', n: 5 }), '5')
  * ```
  */
-export let followedSays = ({ n, loaded }: FunnelFollowed) =>
+export let followedSays = ({ n, loaded }: FunnelFollowed): string =>
   loaded == null ? String(n) : `${n} (${loaded} by the landing's script)`
 
 /** Steps taken by somebody other than a person, by which: `bot`, `agent` or

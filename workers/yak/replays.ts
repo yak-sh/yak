@@ -2,12 +2,12 @@
 // their recorder posts to, at the apex's `/api/replay`, and the platform
 // store and bucket the admin's Replays pages read (admin.ts). A post counts
 // only from a page of ours in a person's browser, as a page's report does
-// (page-report.ts `fromOurs`, @yaks/platform/visitor `isPerson`): any other
+// (page-report.ts `fromOurs`, @yaks/visits/visitor `isPerson`): any other
 // is answered alike and kept nowhere. Each page view is a `replay` row in the
 // platform store and its chunks are blobs under `replay/` in the platform's
 // bucket, forgotten 90 days on (facets/replay-effects.ts).
 import { answer, type Keeping, type Rows } from '@yaks/replay'
-import { isPerson } from '@yaks/platform/visitor'
+import { isPerson } from '@yaks/visits/visitor'
 import type { Env } from './env.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'

@@ -1,13 +1,13 @@
 // One page view as Analytics Engine keeps it: what views.ts counts and reads
 // back, and what yak-front (front/) writes for a page it answers from the edge.
-// Nothing here imports past arrival.ts, @yaks/platform/arrival,
-// @yaks/platform/visitor and
+// Nothing here imports past arrival.ts, @yaks/visits/arrival,
+// @yaks/visits/visitor and
 // variant.ts, which import at most @yaks/platform/cookie, isbot and
 // @yaks/sql/core, and @yaks/ui/ahead, so the front Worker can hold it.
 import { arrival, cameFrom, campaign } from './platform-arrival.ts'
 import { type Arrival, referred, sourceOf } from './arrival.ts'
 import { classed, isPerson, type Visited } from './visitor.ts'
-import { PATHS } from './variant.ts'
+import { PATHS } from '@yaks/platform/variant'
 import { lookingAhead } from '@yaks/ui/ahead'
 import { clipped, point } from '@yaks/cloudflare/view-point'
 export { point, type View } from '@yaks/cloudflare/view-point'
@@ -49,7 +49,7 @@ export let pointOf = (
  * campaign its browser first arrived by (`CAMPAIGN`), on that browser's first
  * page alone; then the browser it ran in (`VISITOR`, its instrument), so one
  * visitor's pages are joined across visits, and, on its first page, where
- * it first came from (`SOURCE`, @yaks/platform/arrival `sourceOf`).
+ * it first came from (`SOURCE`, @yaks/visits/arrival `sourceOf`).
  */
 export let ranOf = (
   req: Visited,

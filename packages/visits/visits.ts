@@ -1,5 +1,5 @@
 /**
- * `@yaks/platform/visits` — a stranger at a private published app (D-134327).
+ * `@yaks/visits/visits` — a stranger at a private published app (D-134327).
  * They are served the app itself, furnished from its sample, and their first
  * write gives them a store of their own, a copy of the sample, which their
  * browser alone reaches. Signing up and installing makes that store theirs.
@@ -43,7 +43,7 @@
  * {@link holding} says to tell.
  *
  * ```ts
- * import { visiting } from '@yaks/platform/visits'
+ * import { visiting } from '@yaks/visits/visits'
  * import { assertEquals } from '@std/assert'
  * let app = {
  *   access: 'private', store: 'ada/notes.1f',
@@ -57,7 +57,12 @@
  *
  * @module
  */
-import type { Sample } from './directory-types.ts'
+import {
+  type Ledger,
+  type Offered,
+  type Sample,
+  sampling,
+} from '@yaks/platform/directory-types'
 import type { Level } from '@yaks/member'
 import type { Bundle, Comp } from '@yaks/graph'
 import { line } from '@yaks/query'
@@ -65,31 +70,18 @@ import { Stale } from '@yaks/graph/errors'
 import { sha256, token } from '@yaks/graph/sha256'
 import { mint } from '@yaks/graph/mint'
 import type { Handlers } from '@yaks/effects'
-import { progress, type Run } from '@yaks/effects/progress'
+import { type Progress, progress, type Run } from '@yaks/effects/progress'
 import { edgeEid, link } from '@yaks/edge'
-import { cookieValue } from './cookie.ts'
-import { seedy } from './file-rules.ts'
-import { type Host, url } from './host.ts'
-import { instrumentEid } from './instrument.ts'
-import { json } from './refused.ts'
-import { installAt, signInAt } from './routes.ts'
-import { appReferralLink } from './app-referral.ts'
-import type { Files } from './versions.ts'
+import { cookieValue } from '@yaks/platform/cookie'
+import { seedy } from '@yaks/platform/file-rules'
+import { type Host, url } from '@yaks/platform/host'
+import { instrumentEid } from '@yaks/platform/instrument'
+import { json } from '@yaks/platform/refused'
+import { installAt, signInAt } from '@yaks/platform/routes'
+import { appReferralLink } from '@yaks/platform/app-referral'
+import type { Files } from '@yaks/platform/versions'
 
 // ── The sample ───────────────────────────────────────────────────────────
-
-/** An app as its offer reads: who it is open to, what it publishes, and its
- * sample. */
-export type Offered = {
-  access: string
-  published?: { name: string; version: number } | null
-  demo?: Sample | null
-}
-
-/** Whether an app keeps a sample: a private app on offer. An open or public
- * app is one store everyone already shares. */
-export let sampling = (app: Pick<Offered, 'access' | 'published'>) =>
-  app.access == 'private' && !!app.published
 
 /** The publisher's byline follows the seed into the sample store. */
 export type Publisher = {
@@ -102,7 +94,17 @@ type SampleRequest = Publisher & { id: string }
 
 /** Attach this to the offer's write. Withdrawing a sample takes effect at
  * commit, even when the store that must be emptied is unavailable. */
-export let sampleOrder = (who: Publisher | null) =>
+export type SampleOrder = {
+  sample_request: {
+    id: string
+    person: string | null
+    actor: string | null
+    via: string | null
+  } | null
+  demo?: null
+}
+
+export let sampleOrder = (who: Publisher | null): SampleOrder =>
   who
     ? {
       sample_request: {
@@ -114,7 +116,7 @@ export let sampleOrder = (who: Publisher | null) =>
     }
     : { sample_request: null, demo: null }
 
-export let sampleProgress = (run: Run) =>
+export let sampleProgress = (run: Run): Progress =>
   progress(run, {
     pending: 'We’re preparing the sample visitors can try.',
     retrying:
@@ -174,13 +176,13 @@ export let sampleEffects = <A extends { app: Offered }>(host: {
 
 /** Whether a stranger can open the app: one everyone shares, or a private
  * one that keeps a sample for them. */
-export let opens = (app: Offered) =>
+export let opens = (app: Offered): boolean =>
   (app.access == 'public' || app.access == 'open') ||
   (sampling(app) && !!app.demo)
 
 /** What a sample is made from, as one sha: the declaration and the seed
  * files' own shas, so a republish that changed neither is the same sample. */
-export let seedOf = (declared: unknown, files: Files) =>
+export let seedOf = (declared: unknown, files: Files): string =>
   sha256(JSON.stringify([
     declared,
     Object.keys(files).filter(seedy).sort().map((path) => [path, files[path]]),
@@ -260,7 +262,7 @@ export let visitAt = (handle: string, id: string) => ({
 
 /** Whether this caller is a stranger the app keeps a sample for, signed in or
  * not: their browser is who they are. */
-export let visitable = (app: Offered, who: Stranger) =>
+export let visitable = (app: Offered, who: Stranger): boolean =>
   !who.role && !!who.via && sampling(app) && !!app.demo
 
 /** The caller as the app's own doors read them: a visit's level is in its
@@ -413,20 +415,13 @@ export let barOf = (
 
 /** Whether a visit's last use is old enough to write down again: at most
  * once an hour. */
-export let due = (seen: string | null, now = new Date()) =>
+export let due = (seen: string | null, now: Date = new Date()): boolean =>
   !seen || now.getTime() - Date.parse(seen) >= 3_600_000
 
 // ── The directory ────────────────────────────────────────────────────────
 
-/** The directory as visits read and write it, lent by the host: a query in
- * the graph's grammar, and a write vouched as the platform's own. */
-export type Ledger = {
-  query: (line: string, opts?: { live?: boolean }) => Promise<Bundle[]>
-  apply: (bundles: Bundle[]) => Promise<unknown>
-}
-
 /** The edge a browser's visits to an app are kept on. */
-export let visitEdge = (via: string, app: string) =>
+export let visitEdge = (via: string, app: string): string =>
   edgeEid(instrumentEid(via), 'worked', app)
 
 /** A browser's visit as its edge's `visit` component holds it. */
@@ -481,7 +476,11 @@ let given = (rows: Bundle[]): Given[] =>
 
 /** The browser `via` made `by`'s, unless it is somebody's already: the first
  * person to hold a browser keeps it, as at sign-in. */
-export let claim = async (l: Ledger, via: string, by: string) => {
+export let claim = async (
+  l: Ledger,
+  via: string,
+  by: string,
+): Promise<void> => {
   try {
     await l.apply([{
       entity: { eid: instrumentEid(via) },
@@ -522,7 +521,11 @@ export let settled = async (
 }
 
 /** Whether the app's strangers hold as many stores as it keeps. */
-export let crowded = async (l: Ledger, app: string, cap = CAP) => {
+export let crowded = async (
+  l: Ledger,
+  app: string,
+  cap = CAP,
+): Promise<boolean> => {
   let { count } = await l.query(
     `.visit .edge.to=${app} !visit.adopted .count`,
   ) as unknown as { count: number }
@@ -554,7 +557,10 @@ export let visits = async (
  * without installing it. `by` keeps a dead person's id, so a closed account is
  * a `by` with no person behind it.
  */
-export let lapsed = async (l: Ledger, now = new Date()): Promise<Given[]> => {
+export let lapsed = async (
+  l: Ledger,
+  now: Date = new Date(),
+): Promise<Given[]> => {
   let since = new Date(now.getTime() - KEPT).toISOString()
   return given([
     ...await l.query(
@@ -576,7 +582,7 @@ export let adopt = async (
   app: string,
   store: string,
   eid: string,
-) => {
+): Promise<void> => {
   await l.apply([
     {
       entity: { eid: instrumentEid(via) },
@@ -600,7 +606,7 @@ export let unadopt = async (
   via: string,
   app: string,
   eid: string,
-) => {
+): Promise<void> => {
   await l.apply([{
     entity: { eid: visitEdge(via, app) },
     visit: { adopted: null },
@@ -609,7 +615,12 @@ export let unadopt = async (
 }
 
 /** This visit's last use written down. */
-export let used = (l: Ledger, via: string, app: string, now = new Date()) =>
+export let used = (
+  l: Ledger,
+  via: string,
+  app: string,
+  now: Date = new Date(),
+): Promise<void> =>
   l.apply([{
     entity: { eid: visitEdge(via, app) },
     visit: { seen: now.toISOString() },
@@ -634,11 +645,11 @@ export let used = (l: Ledger, via: string, app: string, now = new Date()) =>
  * holds has a cookie of its own. */
 export let STORES = 'yak_stores'
 
-let tag = (eid: string) => eid.replaceAll('-', '').slice(0, 16)
+let tag = (eid: string): string => eid.replaceAll('-', '').slice(0, 16)
 
 /** What every one of a browser's store cookies holds: the browser it speaks
  * for. */
-export let holder = (via: string) => tag(instrumentEid(via))
+export let holder = (via: string): string => tag(instrumentEid(via))
 
 /** The cookie naming a browser's store of one app. */
 export let storeCookie = (app: string) => `yak_store_${tag(app)}`
@@ -674,4 +685,4 @@ export let holding = async (
   }
 }
 
-export type { Sample } from './directory-types.ts'
+export type { Sample } from '@yaks/platform/directory-types'

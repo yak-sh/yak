@@ -1,6 +1,6 @@
 // The scripts an app's page carries include the reporter, release listener
 // and frame's address reporter. Signed-out visitors can see the badge and,
-// for a published app, a bar for keeping their copy (@yaks/platform/visits).
+// for a published app, a bar for keeping their copy (@yaks/visits/visits).
 // Signed-in readers get feedback in the corner (edit.js). Writers also get
 // the Operator's chat and the pencil.
 //
@@ -17,7 +17,7 @@
 // A page with a Content-Security-Policy of its own is given the scripts'
 // hashes (@yaks/serving/woven `admitted`).
 import { part } from '@yaks/effects/progress'
-import type { Bar } from '@yaks/platform/visits'
+import type { Bar } from '@yaks/visits/visits'
 import { type Kept, sharing } from '@yaks/fp'
 import { inline, type Script, type Sourced, tagged } from '@yaks/serving/woven'
 import { INTERACTION_PATH } from '@yaks/timing/interaction'

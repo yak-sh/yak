@@ -22,16 +22,17 @@ import {
   visitHeading,
 } from './visits-view.ts'
 import { counted, type Place, type PlatformVisits } from './admin-visits.ts'
-import { all, type Split } from './visitor.ts'
-import { NOT_ON } from './visit-counts.ts'
-import type { Day } from './visit-counts.ts'
+import { all } from './visitor.ts'
+import type { Split } from '@yaks/platform/visit-counts'
+import { NOT_ON } from '@yaks/platform/visit-counts'
+import type { Day } from '@yaks/platform/visit-counts'
 
 let sum = (days: Day[]) => days.reduce((n, d) => n + d.views, 0)
 
 let report = (id: string, title: string, total: number, ...body: ReactNode[]) =>
   h(Report, visitHeading(id, title, total), ...body)
 
-export let adminVisitsSearch = () =>
+export let adminVisitsSearch = (): ReactNode =>
   h(Search, {
     label: 'Search spaces and apps',
     items: '.Report_Item',
@@ -45,8 +46,8 @@ export let adminVisitsView = (
   v: PlatformVisits | null,
   base: string,
   bots = false,
-  now = Date.now(),
-) => {
+  now: number = Date.now(),
+): ReactNode => {
   if (!v) return h(Form.Hint, null, NOT_ON)
   let lines = (places: Place[], views: (p: Place) => number): Linked[] =>
     places.map((p) => ({

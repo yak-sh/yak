@@ -1,8 +1,9 @@
 import { equal, test } from '@yaks/testing'
 import { door } from '@yaks/tracker/report'
-import { reportAudience } from './report-audience.ts'
-import { CHECK } from './bots.ts'
-import { GRANT } from './routes.ts'
+import { reportAudience } from '@yaks/platform/report-audience'
+import { CHECK } from '@yaks/platform/bots'
+import { GRANT } from '@yaks/platform/routes'
+import { classed } from './visitor.ts'
 
 let chrome = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 ' +
   '(KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36'
@@ -22,9 +23,12 @@ test('automated app reports count apart before filing and lookup', async () => {
   let reads = 0, checks = 0
   let handle = (req: Request) =>
     door({
-      ...reportAudience(req, 'app', (count) => counts.push({ ...count })),
-      file: (b, index) => filed.push([b.message, index]),
-      serving: () => ++reads,
+      ...reportAudience(req, 'app', classed, (count) =>
+        counts.push({ ...count })),
+      file: (b, index) =>
+        filed.push([b.message, index]),
+      serving: () =>
+        ++reads,
       flooding: () => (++checks, false),
     })(req)
   for (
@@ -65,6 +69,7 @@ test('what a page our own check opened says broke files nothing, but a server fa
       ...reportAudience(
         post([thrown, failed, known], agent, cf),
         'app',
+        classed,
         (count) => counts.push({ ...count }),
       ),
       file: (b) => filed.push(b.message),
@@ -82,7 +87,7 @@ test('the apex still accepts native shell reports without requiring a user agent
   let counts: object[] = [], filed: string[] = []
   let handle = (req: Request, at: 'platform' | 'app' = 'platform') =>
     door({
-      ...reportAudience(req, at, (count) => counts.push({ ...count })),
+      ...reportAudience(req, at, classed, (count) => counts.push({ ...count })),
       file: (b) => filed.push(b.request),
     })(req)
   let page = { ...report, type: 'shell', page: 'https://example.test/app/' }
@@ -103,7 +108,12 @@ test("an app's own worker reporting through env.APP is filed, whatever its user 
   let worker = post(report)
   worker.headers.set(GRANT, 'sealed')
   await door({
-    ...reportAudience(worker, 'app', (count) => counts.push({ ...count })),
+    ...reportAudience(
+      worker,
+      'app',
+      classed,
+      (count) => counts.push({ ...count }),
+    ),
     file: (b) => filed.push(b.message),
   })(worker)
   equal([counts, filed], [[], [report.message]])

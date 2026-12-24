@@ -369,7 +369,7 @@
       "type": "object",
       "description": "How the person behind a row first came to the app: when their browser first opened it, the page it landed on, the site that linked it (a host, empty for none), where that was in a word (`source`: the link's utm_source, else the ad network its click id names, else the site, else `direct`), and the campaign tags and ad click ids the link carried (`said`). Kept by the platform from the app's own first-party cookie on what that browser later does: an order, a registration through a form.",
       "readers": "editor",
-      "$comment": "@yaks/platform/arrival, T-7201. The browser itself is the row's `created.via` (an order's writer), the same instrument a page that ran is counted with (views.ts `pageRan`), so the visits it made join up with it while the counts are kept.",
+      "$comment": "@yaks/visits/arrival, T-7201. The browser itself is the row's `created.via` (an order's writer), the same instrument a page that ran is counted with (views.ts `pageRan`), so the visits it made join up with it while the counts are kept.",
       "properties": {
         "at": {
           "$id": "urn:uuid:3a85b07a-0881-43e6-a33d-ae57b8ad68aa",

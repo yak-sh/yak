@@ -35,7 +35,7 @@ import { ceilings } from './plans.ts'
 import { enabling, integrationLogo, manageAt } from './routes.ts'
 import { connectionsRefused } from './plan-words.ts'
 import { type Vaulting, vaultOf } from './vault.ts'
-import { sampling } from './visits.ts'
+import { sampling } from './directory-types.ts'
 
 /** What the reads take from a host's environment: its address, its vault, its
  * clock and, in a test, the services a call reaches. */

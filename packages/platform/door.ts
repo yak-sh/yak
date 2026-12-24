@@ -14,7 +14,7 @@ import { APP_ROLES, FRIEND_READER, PASSES } from '@yaks/platform/app-authority'
 // (metered.ts `metering`). This is why the door was lifted out of the store that
 // graph.ts replaced: living beside that class dragged src/db.ts into the
 // object's graph and failed that check. That class is gone (T-33807).
-import { ARRIVED_HEADER } from '@yaks/platform/arrival'
+import { ARRIVED_HEADER } from './names.ts'
 import type { Caller } from '@yaks/egress'
 import { type Clock, system } from '@yaks/fp'
 import { sha256 } from '@yaks/graph/sha256'

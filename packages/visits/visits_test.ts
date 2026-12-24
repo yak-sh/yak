@@ -9,7 +9,6 @@ import {
   due,
   holder,
   holding,
-  type Ledger,
   opens,
   resampled,
   revisited,
@@ -24,6 +23,7 @@ import {
   visiting,
   visitorRole,
 } from './visits.ts'
+import type { Ledger } from '@yaks/platform/directory-types'
 
 let handle = 'ada/notes.1f'
 let demo: Sample = {

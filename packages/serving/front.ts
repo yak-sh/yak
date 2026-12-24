@@ -55,12 +55,12 @@ import {
   pointOf,
   stepOf,
   type Visited,
-} from '@yaks/platform/view-point'
+} from '@yaks/visits/view-point'
 import {
   type Conversion,
   conversionOf,
   keep,
-} from '@yaks/platform/platform-arrival'
+} from '@yaks/visits/platform-arrival'
 import {
   ADMIN_BROWSE,
   apexMark,
@@ -103,7 +103,7 @@ import { gzipped } from '@yaks/workerd/gzip'
 import { ANSWERS, pageKind } from '@yaks/platform/interaction'
 import { releaseFile, releaseScript } from '@yaks/web/release-assets'
 import { wakeStore } from '@yaks/platform/store-waking'
-import { visitorLocation } from '@yaks/platform/visitor-location'
+import { visitorLocation } from '@yaks/visits/visitor-location'
 import type { Children } from '@yaks/host/children'
 import {
   browserRequestId,
@@ -334,7 +334,7 @@ export let kept = (
           )
         }
         // The ad network whose click brought this visit is the kernel's to tell
-        // (@yaks/platform/ads), behind this answer; the arrival is kept here (arrival.ts).
+        // (@yaks/visits/ads), behind this answer; the arrival is kept here (arrival.ts).
         let c = env.ADS && isPage(req, page) && conversionOf('view', req)
         if (c) {
           ctx.waitUntil(

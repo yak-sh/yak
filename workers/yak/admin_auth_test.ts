@@ -66,7 +66,7 @@ test('OAuth names the account and opens admin doors without a website cookie', a
         cookie: k.owner.cookie,
       }, 403)
     }
-    // The funnel's door lets in whom the fee's does (@yaks/platform/admin-funnel):
+    // The funnel's door lets in whom the fee's does (@yaks/visits/admin-funnel):
     // the owner gets as far as the window asked.
     await status('/api/funnel', bearer(token), 403)
     await status('/api/funnel', {}, 403)

@@ -98,8 +98,8 @@ import { directory } from './directory.ts'
 import { anonymousPage, copyOf } from '@yaks/directory/directory-copy'
 import { bound, type Env, type Inbound } from './env.ts'
 import { lost, provisioning } from './pages.ts'
-import { conversionOf, keep } from '@yaks/platform/platform-arrival'
-import { badgeFollowed, isPage } from '@yaks/platform/view-point'
+import { conversionOf, keep } from '@yaks/visits/platform-arrival'
+import { badgeFollowed, isPage } from '@yaks/visits/view-point'
 import {
   aim,
   appGuideRead,
@@ -124,14 +124,14 @@ let seen = (req: Request, env: Env, page: Response) => {
   let conversion = isPage(req, page) && conversionOf('view', req)
   if (conversion) {
     background(
-      import('@yaks/platform/ads').then(({ told }) => told(env, conversion))
+      import('@yaks/visits/ads').then(({ told }) => told(env, conversion))
         .catch((error) => caught(error, { request: 'apex view conversion' })),
     )
   }
   let app = badgeFollowed(req, page)
   if (app) {
     background(
-      import('@yaks/platform/funnel-step').then(({ step }) =>
+      import('@yaks/visits/funnel-step').then(({ step }) =>
         step(env, 'badge', req, { button: app })
       )
         .catch((error) => caught(error, { request: 'apex badge visit' })),

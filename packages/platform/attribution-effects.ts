@@ -5,7 +5,7 @@ import { effectsIn } from '@yaks/vocab'
 import { contributed } from './attribution.ts'
 import { maintenance } from './lent.ts'
 import type { Graph } from '@yaks/graph'
-import type { Ledger } from './visits.ts'
+import type { Ledger } from './directory-types.ts'
 import type { App, Space } from './directory-types.ts'
 
 type Target = { app: App; space: Space }
@@ -50,7 +50,7 @@ export let attributionEffects = (at: Host): Handlers => {
       let [browser] = await tx.get([edge.from])
       let by = (browser?.browser as Comp | undefined)?.by
       if (typeof by != 'string' || !by) return
-      // A browser given a store of its own at the app (@yaks/platform/visits)
+      // A browser given a store of its own at the app (@yaks/visits/visits)
       // wrote its rows there, not in the app's: the store as a stranger is
       // served it, or the app it became, which is the only app it may be told
       // it holds.

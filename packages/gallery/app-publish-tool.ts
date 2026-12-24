@@ -13,7 +13,8 @@ import { amount, priceTag } from '@yaks/text/money'
 import { pricing, refusedPrice } from '@yaks/selling/pricing'
 import { pageAt } from '@yaks/platform/routes'
 import { owner, type Reach } from '@yaks/platform/tool-reach'
-import { sampleOrder, sampleProgress, sampling } from '@yaks/platform/visits'
+import { sampling } from '@yaks/platform/directory-types'
+import { sampleOrder, sampleProgress } from '@yaks/visits/visits'
 
 /** Offer the serving release, or a skill, for any space to install. */
 export let publish = async (

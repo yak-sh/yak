@@ -31,6 +31,7 @@
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
     "@yaks/testing": "0.2.43",
+    "@yaks/visits": "0.2.43",
     "linkedom": "^0.18.12",
     "react-dom": "19.3.0"
   },

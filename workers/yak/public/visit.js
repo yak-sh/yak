@@ -1,4 +1,4 @@
-// The bar a stranger's page wears at a published app (@yaks/platform/visits,
+// The bar a stranger's page wears at a published app (@yaks/visits/visits,
 // D-134327): what they change goes to a store of their own, which this browser
 // alone reaches, and keeping it is installing the app. Its button opens the
 // page that does (`data-yak-keep`, page-script.ts), saying

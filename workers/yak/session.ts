@@ -341,7 +341,7 @@ let sets = (res: Response) =>
 
 // The instrument each request's browser was given on it, where it came with
 // none: nothing has been written with it, so it holds nothing
-// (@yaks/platform/visits `ownOf` asks the directory nothing for it).
+// (@yaks/visits/visits `ownOf` asks the directory nothing for it).
 let born = new WeakMap<Request, string>()
 
 /** Whether `via` was minted for this request, which `browsing` served. */

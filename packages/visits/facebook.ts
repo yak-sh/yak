@@ -316,9 +316,9 @@ let storyOf = (page: string, post: Post, photos: Photo[]): Story => ({
 export let syncPosts = async (
   host: Feed,
   page: string,
-  now = Date.now(),
+  now: number = Date.now(),
   options: { originalMedia?: boolean; onImport?: string } = {},
-) => {
+): Promise<number> => {
   if (!/^\d{1,30}$/.test(page)) {
     throw new CallError('input', 'Give the Facebook Page ID.')
   }

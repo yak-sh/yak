@@ -1,6 +1,6 @@
 // A private published app's sample store (D-134327), as yaks.app's Worker
 // makes one: what a sample is, who reads it and when a publish keeps it are
-// @yaks/platform/visits'; this reads what was published and stages the store.
+// @yaks/visits/visits'; this reads what was published and stages the store.
 //
 // It is made at app_publish from the version's declaration, kept in the
 // bucket beside its release (declaration.ts), and its seed files. The owner's
@@ -25,7 +25,7 @@ import { r2RawObjects } from '@yaks/platform/bucket'
 import { KERNEL } from '@yaks/platform/meta'
 import { filesAt } from '@yaks/release/release-files'
 import { applying, seedFiles } from '@yaks/platform/release-seed'
-import { resampled, type Sample, sampleAt, seedOf } from '@yaks/platform/visits'
+import { resampled, type Sample, sampleAt, seedOf } from '@yaks/visits/visits'
 
 // A store's answer, or the store's own sentence thrown: every refusal here is
 // of something the app's own deploy already accepted, so it is ours.

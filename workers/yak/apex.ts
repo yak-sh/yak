@@ -75,9 +75,9 @@ import { MODULES_AT } from '@yaks/esbuild/file'
 import * as sweep from './sweep.ts'
 import * as tunnel from './tunnel.ts'
 import * as site from './site.ts'
-import * as funnel from '@yaks/platform/funnel-step'
-import { takerOf } from '@yaks/platform/own-network'
-import { isHome } from '@yaks/platform/view-point'
+import * as funnel from '@yaks/visits/funnel-step'
+import { takerOf } from '@yaks/visits/own-network'
+import { isHome } from '@yaks/visits/view-point'
 import { clock, timed } from '@yaks/workerd/timing'
 
 // Doors loaded when a request first reaches one (T-37977). What they import,
@@ -442,7 +442,7 @@ export let answer = async (req: Request, env: Env, path: string) => {
   if (path == INTERACTION_PATH) {
     return pageReport.interactions(req, env)
   }
-  // A click on a home-page call to action (@yaks/platform/funnel-step), before
+  // A click on a home-page call to action (@yaks/visits/funnel-step), before
   // the connector for the same reason.
   if (path == funnel.CLICKED) return funnel.clicked(req, stepping(env))
   // A home page's visit, counted by its script (`loaded`).

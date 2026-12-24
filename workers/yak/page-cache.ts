@@ -53,7 +53,7 @@ import { browserOf } from './session.ts'
 import { possiblePerson } from '@yaks/directory/directory-copy'
 import { background, caught } from '@yaks/workerd/defects'
 import { readWithFallback } from '@yaks/workerd/fetch'
-import { FRONT_VIEW, isView } from '@yaks/platform/view-point'
+import { FRONT_VIEW, isView } from '@yaks/visits/view-point'
 
 /** What a page of an app owes as the gateway answers it: its count
  * (views.ts), and its store booted where a browser goes on to run it, since

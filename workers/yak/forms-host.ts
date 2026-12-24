@@ -2,13 +2,14 @@
 // sign-up and its letters as, where the app's pages are, the address an app's
 // own people keep (@yaks/people), which of them a signed-in person is
 // (recognized.ts), and how the sender first came to the app, which the edge
-// hands on (@yaks/platform/arrival).
+// hands on (@yaks/visits/arrival).
 import { type Bundle, signed } from '@yaks/graph'
 import type { Options } from '@yaks/forms/graph'
 import { emailOf } from '@yaks/people/row'
 import type { Stored } from './graph.ts'
 import { stamp } from './directory.ts'
-import { arrived, ARRIVED_HEADER, unpacked } from '@yaks/platform/arrival'
+import { ARRIVED_HEADER } from '@yaks/platform/names'
+import { arrived, unpacked } from '@yaks/visits/arrival'
 
 /** Where an app's pages are served, from the address its letters leave under:
  * `<space>.<app>@<apex>`, or `<space>@<apex>` for the app that is the

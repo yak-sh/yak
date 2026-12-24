@@ -744,6 +744,10 @@ grouped approximately by function, **not** by dependency order.
   level on top of it is its `grant` — two separate facts, not one enum. It reads
   uploaded documents into cited pages (`./document-*`) and a CSV into rows
   (`./csv`).
+- **[@yaks/visits](./visits)** — who came: visitors and bots, where a visit came
+  from, the funnel, visit counts and telling ad networks of conversions.
+  `./visits` gives a stranger a store of their own at a private app, and
+  `./tools` offers `app_stats`.
 - **[@yaks/esbuild](./esbuild)** — compiles a web app's TypeScript and npm
   imports at deploy: `plan` reads an app's files and says what must be compiled
   (the server source, each page's module scripts), or nothing, and `./compile`

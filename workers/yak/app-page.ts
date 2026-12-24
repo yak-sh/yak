@@ -50,7 +50,7 @@ export let page = (a: Shown, env: Host = {}) => {
       listed,
       shot,
     ) +
-      // Its visit, counted by its own script (@yaks/platform/funnel-step
+      // Its visit, counted by its own script (@yaks/visits/funnel-step
       // `loaded`).
       `\n<script src="${asset(env, 'cta.js')}" defer></script>`,
     h(

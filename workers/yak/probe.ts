@@ -385,7 +385,7 @@ let boot = async (
           ? domains.fetch(url, init)
           : fetch(url, init),
       // The Visits dataset, kept in memory: what the kernel counts (views.ts,
-      // @yaks/platform/funnel-step) is read off `views`.
+      // @yaks/visits/funnel-step) is read off `views`.
       VIEWS: views,
       // A connected domain's site, which answers (domain-zone.ts `answers`).
       SITE_FETCH: () => Promise.resolve(new Response(null)),
@@ -826,7 +826,7 @@ export type Letter = {
 export let letters = (k: Pick<Kernel, 'log'>, to: string): Letter[] =>
   (logs.get(k.log)?.mail.get(to) ?? []).map((l) => structuredClone(l))
 
-/** Every event Meta's Conversions API was sent (@yaks/platform/meta-ads), with the token
+/** Every event Meta's Conversions API was sent (@yaks/visits/meta-ads), with the token
  * it came with. */
 export let toldMeta = (k: Pick<Kernel, 'log'>) =>
   structuredClone(logs.get(k.log)?.conversions ?? [])

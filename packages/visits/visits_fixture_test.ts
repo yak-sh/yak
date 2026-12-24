@@ -1,15 +1,15 @@
 import { createElement as h, Fragment } from 'react'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { parseHTML } from 'linkedom'
-import { appRows } from './side-rows.ts'
-import { type Counted, countRows } from './visit-counts.ts'
+import { appRows } from '@yaks/platform/side-rows'
+import { type Counted, countRows } from '@yaks/platform/visit-counts'
 import {
   botTabs,
   visitsSearch,
   type VisitsView,
   visitsView,
 } from './visits-view.ts'
-import type { MarkedApp } from './routes.ts'
+import type { MarkedApp } from '@yaks/platform/routes'
 
 export let ADA = 'a1d0c6e8-0000-4000-8000-000000000001'
 export let SPACE = 'a1d0c6e8-0000-4000-8000-0000000000a5'

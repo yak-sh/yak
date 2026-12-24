@@ -780,7 +780,7 @@
       done && done()
       // This browser's store for the app moved at this answer: a stranger's
       // first write, the page's own or one the app's worker made for them, gave
-      // them a store of their own (@yaks/platform/visits). Every answer the
+      // them a store of their own (@yaks/visits/visits). Every answer the
       // page sees passes here, so this is where ./api/client.js hears it
       // (`yak-moved`), and opens its socket again on the new store.
       if (local && r.headers.has('x-yak-moved')) {

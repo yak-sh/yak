@@ -451,13 +451,13 @@ one opened by someone signed out, or one of a test account (@yaks/platform/bots
 
 `funnel` leads with the customer goal's number: outside people who built a first
 app, for each week from the one the window starts in, counted from the
-platform's directory (@yaks/platform/firsts), an app a space's Operator made
+platform's directory (@yaks/visits/firsts), an app a space's Operator made
 credited to the person its session was for, read from that space's Operator
 store, with where that week's people came from: the campaign, the app's badge,
 the inviter, the assistant, the home page or the way they signed up (`arrived`
 on their row; `unknown` for anyone who signed up before it was kept). Then it
 reads yaks.app's own funnel through the query /admin/funnel shows
-(@yaks/platform/admin-funnel): first how far strangers got, from a home page
+(@yaks/visits/admin-funnel): first how far strangers got, from a home page
 visit, through a connector or a build begun in the home page's box, a first
 sign-in and a first app, to coming back, and the stage most of them stop after;
 then each step people took from a time or a duration back, with its share of the

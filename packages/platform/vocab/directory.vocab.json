@@ -2184,7 +2184,7 @@
           ]
         }
       },
-      "$comment": "newcomer.ts, directory.ts `newcomer`, erase.ts `vacated`, arrival.ts `campaign`, directory.ts `stepper`, @yaks/platform/visitor `classed`, @yaks/platform/bots `CHECK`, @yaks/platform/bots `testIs`."
+      "$comment": "newcomer.ts, directory.ts `newcomer`, erase.ts `vacated`, arrival.ts `campaign`, directory.ts `stepper`, @yaks/visits/visitor `classed`, @yaks/platform/bots `CHECK`, @yaks/platform/bots `testIs`."
     },
     "test": {
       "$id": "urn:uuid:18d41815-2927-48de-8549-23f11399e053",

@@ -19,7 +19,7 @@ import {
 } from '@yaks/platform/app-authority'
 import { appAbout, directory } from './directory.ts'
 import { STATIC_QUERY } from '@yaks/platform/door'
-import { visitEdge, visitOfRow, visitorRole } from '@yaks/platform/visits'
+import { visitEdge, visitOfRow, visitorRole } from '@yaks/visits/visits'
 import { inFlight } from '@yaks/workerd/shared'
 
 type Word =
@@ -169,7 +169,7 @@ export let servingAuthority = (host: Host) => {
 
   // Reread metadata and standing in one directory snapshot; never carry an
   // old role into a newly accepted revision. A stranger with no seat stands
-  // by their browser's visit to the app (@yaks/platform/visits `visitorRole`),
+  // by their browser's visit to the app (@yaks/visits/visits `visitorRole`),
   // and one holding nothing at all by the passes the kernel checked they hold,
   // while one of them works (@yaks/member/passes): as a viewer, whose reads
   // the passes scope.
@@ -182,7 +182,7 @@ export let servingAuthority = (host: Host) => {
     let via = req.headers.get('x-yak-via')
     let edge = via ? visitEdge(via, app!) : null
     // A query returns only what it names, and a visitor's standing is read from
-    // the app's offer and its sample (@yaks/platform/visits `visitorRole`).
+    // the app's offer and its sample (@yaks/visits/visits `visitorRole`).
     let at = app ?? ''
     let itself = !!app && person === app
     let seat = person && !itself

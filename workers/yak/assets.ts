@@ -337,10 +337,10 @@ export let ASSETS: Asset[] = [
     ...paged,
     named: true,
   },
-  // A space's Visits kept current (@yaks/platform/visits-browser).
+  // A space's Visits kept current (@yaks/visits/visits-browser).
   {
     name: '_visits.js',
-    bundle: of('@yaks/platform/visits-browser'),
+    bundle: of('@yaks/visits/visits-browser'),
     ...paged,
     named: true,
   },

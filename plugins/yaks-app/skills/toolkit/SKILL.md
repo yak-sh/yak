@@ -309,6 +309,8 @@ To inspect an app's store, a space owner calls `store_inspect`.
   guide.
 - **@yaks/ux**: Controlled components for editing, navigation, fields and
   submissions.
+- **@yaks/visits**: Who came to a site: visitors and bots, where a visit came
+  from, the funnel, visit counts and telling ad networks of conversions.
 - **@yaks/visualize**: Shows what a serving platform is composed of and the
   activity running through it, on /visualize and through agent tools, without
   reading stored values.

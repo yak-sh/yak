@@ -57,7 +57,7 @@ import { adminWho } from './asking.ts'
 import { type Who } from './session.ts'
 import { vouched } from '@yaks/platform/caller'
 import { LEAVE, WHERE } from '@yaks/durable-object/relocate-paths'
-import { visits } from '@yaks/platform/visits'
+import { visits } from '@yaks/visits/visits'
 import { ledgerOf } from './visit.ts'
 import { builderOf } from './build-door.ts'
 import { type Asked, COPY } from './store-copy.ts'
@@ -88,7 +88,7 @@ let json = (status: number, code: string, message: string) =>
 
 /** Every store there is, trashed apps' included: a restore brings one back
  * holding whatever shape it was left in. An app's sample and the stores its
- * visitors were given (@yaks/platform/visits) hold its words too, so a
+ * visitors were given (@yaks/visits/visits) hold its words too, so a
  * migration reaches them as well. */
 export let stores = async (env: Env): Promise<Swept[]> => {
   let dir = dirOf(env)

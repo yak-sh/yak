@@ -261,16 +261,6 @@ equal(lined('.doc.title~=two%20words'), '.doc.title~="two words"')
   refuses; `SETTLE`, how long a write's build waits for the next write; `undone`
   and `entered`, the states a draft passed through and the page entries a file
   is in
-- `visits`: a stranger at a private published app: its `Sample` (`sampling`,
-  `opens`, `seedOf`, and `resampled`, what a republish does with it);
-  `visiting`, which store and level a stranger is served (`Visit`, `Visiting`),
-  `revisited` for its worker coming back, `visitorRole` for a socket, `births`
-  and `unborn` for the write that gives them a store of their own, and `barOf`,
-  the bar that keeps it; the directory's `visit` edges through a host's `Ledger`
-  (`visitOf`, `holding` with the cookies that spare it, `settled`, `claim`,
-  `crowded`, `visits`, `lapsed`, `adopt`, `unadopt`, `used`). `visit-birth`
-  creates the visitor store using the host’s copy and write operations;
-  `visit-serving` handles its cookies and published release.
 - `installs`: what every door knows of an installed copy: whether anyone may
   have a published app's release files (`offered`), where a copy lands
   (`landing`), the sandbox it can be put in (`sandboxed`, `sandboxing`), its
@@ -324,38 +314,19 @@ equal(allowance('emails', 'plus') > allowance('emails', null), true)
   `envelope`, its name and the space's own address; `signed` and `signedFor`,
   its sign-off; `invitation`, `confirmation`, `contactCode` and `alerted`, the
   letters' words
-- `funnel`: `Funnel`, yaks.app's own funnel as its admin route answers it,
-  `funnelLines`, the lines a person reads it in, and `doorSays`, the way in
-  apart from a home page opened earlier
-- `funnel-step`: `step` counts one step of it where it happens; `clicked` and
-  `loaded` answer what a page's own script posts, given whose the post is
-- `own-network`: `takerOf` says whose a step is: somebody signed in, a
-  signed-out browser on a network the platform's owner was signed in on within a
-  day, or, with neither, a stranger's
-- `funnel-read`: `funnel` reads the counts back over a window
-- `admin-funnel`: `funnelOf`, those counts with the directory's badge referrals
-  and verified sources, and `funnelDoor`, which answers them as data to an owner
-  of the platform's space
-- `firsts`: `firstApps`, when each outside person made their first app, from the
-  directory's rows and the Operator sessions `asking` names, `cameFrom`, where
-  each came from, and `weekly` and `firstsLines`, that count by week with its
-  sources
 - `launcher`: the `yak` a sandbox runs: `LAUNCHER` and its `LAUNCHER_PATH`;
   `INSTALL`, the one command that installs it as a container starts; `WARM`,
   what fetches the CLI ahead of the first command
 
-A letter is sent from the space's own address under its Operator's name, and the
-funnel says which way in a person took:
+A letter is sent from the space's own address under its Operator's name:
 
 ```ts
 import { envelope, signed } from '@yaks/platform/letters'
-import { doorSays } from '@yaks/platform/funnel'
 import { equal } from '@yaks/testing'
 
 let space = { slug: 'ada', title: 'Garden', operator: 'Nova' }
 equal(envelope(space), { from: 'ada@yaks.app', name: 'Nova' })
 equal(signed(space), 'Nova\nGarden’s Operator')
-equal(doorSays('login', 'ask'), 'login, had opened home page variant ask')
 ```
 
 ## Sessions and sealed values
@@ -376,15 +347,9 @@ equal(await verify(session, 'secret', (exp + 1) * 1000), null)
 
 ## Attribution and sign-up referrals
 
-`@yaks/platform/platform-arrival` reads campaign and referral information from
-URLs and cookies. `./arrivals` records the first arrival and marks sign-up once
-the person has an email address or phone number and a space. The host supplies
-the directory and delivers the funnel event, ad conversion and owner
-notification. `./ads` tells the ad network whose click brought a visit about a
-page seen or a sign-up, using the settings the host passes it. `./conversions`
-sends to any list of networks, and `./meta-ads` is Meta's. `./attribution` and
-`./attribution-effects` record and reconcile browser guest writes after sign-in.
-The host verifies the browser and supplies the directory and app stores.
+`./attribution` and `./attribution-effects` record and reconcile browser guest
+writes after sign-in. The host verifies the browser and supplies the directory
+and app stores.
 
 `@yaks/platform/referral` issues personal invite and public share codes and
 records who brought each new account in. `./referral-link` carries the most
@@ -749,16 +714,15 @@ that draws them and a `-browser` module that runs it in the browser.
 
 - Space pages: `dashboard`, `dashboard-view`, `dashboard-browser`, `space-apps`,
   `space-apps-view`, `space-apps-browser`, `people-rows`, `people-view`,
-  `people-browser`, `visit-counts`, `visits-view`, `visits-browser`,
-  `connections-page`, `connections-view`, `connections-browser`,
-  `connections-rows`, `connection-settling`, `connection-signin`,
-  `connection-acts`, `connection-doors`, `connection-install`, `connected-mcp`,
-  `connection-reads`, `connection-apps`, `connection-catalog`,
-  `connection-icons`, `credential-trash`, `attempts`, `confirm-kind`, `theirs`,
-  `connect-parts`, `integration-icons`, `space-file`, `space-pages`,
-  `space-pages-view`, `space-pages-browser`, `domain-pages`, `domain-settings`,
-  `domain-transfer`, `space-logo`, `space-pick`, `space-switch`, `app-made`,
-  `version-view`.
+  `people-browser`, `visit-counts`, `connections-page`, `connections-view`,
+  `connections-browser`, `connections-rows`, `connection-settling`,
+  `connection-signin`, `connection-acts`, `connection-doors`,
+  `connection-install`, `connected-mcp`, `connection-reads`, `connection-apps`,
+  `connection-catalog`, `connection-icons`, `credential-trash`, `attempts`,
+  `confirm-kind`, `theirs`, `connect-parts`, `integration-icons`, `space-file`,
+  `space-pages`, `space-pages-view`, `space-pages-browser`, `domain-pages`,
+  `domain-settings`, `domain-transfer`, `space-logo`, `space-pick`,
+  `space-switch`, `app-made`, `version-view`.
 - Billing: `billing`, `billing-host`, `plan-billing`, `domain-billing`,
   `domain-renewal`, `plan-details`, `plan-invoice`, `plan-given`,
   `plan-payment`, `trial`, `comp`, `leave`.
@@ -770,9 +734,8 @@ that draws them and a `-browser` module that runs it in the browser.
   `recovery` (a space's recovery keys and the export they open),
   `recovery-browser`, `consent`.
 - Administration: `admin-nav` (the admin's page addresses and what a page is
-  drawn as), `admin-funnel-view`, `admin-visits`, `admin-visits-view`,
-  `admin-visits-page`, `directory-row`, `directory-view`, `stamps`. The
-  directory census, spending, letters and replays pages are
+  drawn as), `directory-row`, `directory-view`, `stamps`. The directory census,
+  spending, letters and replays pages are
   [@yaks/admin's](../admin/README.md#the-platform-admins-reads).
 - Updates and tasks: `update-cards` (yaks.app's own cards and where cards lead,
   over `@yaks/dashboard/updates-view`), `updates-across` (a person's Updates
@@ -808,16 +771,15 @@ that draws them and a `-browser` module that runs it in the browser.
 - Managed browser: `managed-browser`, `managed-browser-wire`,
   `managed-browser-pilot`, `managed-browser-sites`, `browser-visit`,
   `browser-viewer`, `browser-mockup`, `browser-wire`.
-- Requests and visitors: `arrival`, `signed-in`, `place`, `local-time`,
-  `located`, `visitor-location`, `report-audience`, `interaction`,
-  `interaction-browser`, `interaction-report`, `socket-bearer`, `query-refusal`,
-  `write-owner`, `eid-keeper`.
+- Requests and visitors: `bots`, `signed-in`, `place`, `local-time`, `located`,
+  `report-audience`, `interaction`, `interaction-browser`, `interaction-report`,
+  `socket-bearer`, `query-refusal`, `write-owner`, `eid-keeper`.
 - Directory reads and upkeep: `directory-index`, `directory-index-move`,
   `directory-derived`, `directory-eid-filter`, `directory-pages`, `store-wake`,
   `store-listing`, `newcomer-builds`, `sweep-vocab`, `outreach-vocab`,
   `toolkit-graph`.
-- Email, feeds and support: `facebook`, `mail-request`, `mail-senders`,
-  `gmail-mailbox`, `gmail-outbox`, `owner-news`.
+- Email, feeds and support: `mail-request`, `mail-senders`, `gmail-mailbox`,
+  `gmail-outbox`, `owner-news`.
 
 ### Space pages
 

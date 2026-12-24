@@ -22,9 +22,9 @@ import { fromOurs, type Host, onApex } from '@yaks/platform/host'
 import { refusal } from '@yaks/tracker/unseen'
 import { reportInteractions } from '@yaks/platform/interaction-report'
 import { INTERACTION_PATH } from '@yaks/timing/interaction'
-import { isPerson } from '@yaks/platform/visitor'
+import { classed, isPerson } from '@yaks/visits/visitor'
 import { reportAudience } from '@yaks/platform/report-audience'
-import { arrival, checked } from '@yaks/platform/platform-arrival'
+import { arrival, checked } from '@yaks/visits/platform-arrival'
 import { sessionPerson } from './session.ts'
 import { bound, type Env } from './env.ts'
 import { directory, fetch as directoryFetch } from './directory.ts'
@@ -94,7 +94,7 @@ export let answer = (
   let viewer: Promise<string | null> | undefined
   return door({
     refusal,
-    ...reportAudience(req, 'platform'),
+    ...reportAudience(req, 'platform', classed),
     file: async (broke) => {
       let said = shell(broke)
       if (!(said || page && ours(broke, env)) || over('platform')) return

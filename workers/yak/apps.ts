@@ -4,7 +4,7 @@ import { noStore } from '@yaks/workerd/cache'
 import type { Given, Handed } from '@yaks/connector/app-command'
 import { appRoleStanding } from './directory.ts'
 import { releasesPrefix } from '@yaks/platform/file-root'
-import { carried, fitted, unpacked } from '@yaks/platform/arrival'
+import { carried, fitted, unpacked } from '@yaks/visits/arrival'
 import { browsersOf } from '@yaks/platform/attribution'
 import {
   firstImport,
@@ -334,14 +334,15 @@ import {
   type Visiting,
   visiting,
   visitOf,
-} from '@yaks/platform/visits'
+} from '@yaks/visits/visits'
 import {
   offeredSource,
   ownOf,
   releaseFor,
   tellBorn,
   toldStores,
-} from '@yaks/platform/visit-serving'
+} from '@yaks/visits/visit-serving'
+import { classed } from '@yaks/visits/visitor'
 import { ledgerOf } from './visit.ts'
 import { born } from './visit-birth.ts'
 import { MOVED } from '@yaks/sync'
@@ -2471,7 +2472,7 @@ export let storeApi = async (
     }
     return reportDoor({
       refusal,
-      ...reportAudience(visitor, 'app'),
+      ...reportAudience(visitor, 'app', classed),
       flooding: () => flooding(space, app),
       serving: () => serving(env, space, app),
       file: (broke, index) =>
@@ -4456,8 +4457,8 @@ let served = async (
       platformSpace(space) && app.slug == HOME_APP
     ) {
       if (edge) return passed()
-      let funnel = await import('@yaks/platform/funnel-step')
-      let { takerOf } = await import('@yaks/platform/own-network')
+      let funnel = await import('@yaks/visits/funnel-step')
+      let { takerOf } = await import('@yaks/visits/own-network')
       let count = path == funnel.CLICKED ? funnel.clicked : funnel.loaded
       return count(req, {
         env,

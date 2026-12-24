@@ -787,12 +787,12 @@ export let refund = (
 ): Promise<SpaceBudget> =>
   said(posted(apex(BUDGET), { space, refund: dollars, why }, session))
 
-/** yaks.app's own funnel (@yaks/platform/admin-funnel `funnelDoor`), the counts
+/** yaks.app's own funnel (@yaks/visits/admin-funnel `funnelDoor`), the counts
  * /admin/funnel shows, from `since`, an ISO time. Only an owner of the `yak`
  * space is answered. */
-export type { Funnel } from '@yaks/platform/funnel'
-import type { Funnel } from '@yaks/platform/funnel'
-import { type Directory, firstAppRows } from '@yaks/platform/firsts'
+export type { Funnel } from '@yaks/visits/funnel'
+import type { Funnel } from '@yaks/visits/funnel'
+import { type Directory, firstAppRows } from '@yaks/visits/firsts'
 import type { Graves, Window } from '@yaks/admin/graves'
 
 export let FUNNEL = '/api/funnel'
@@ -801,7 +801,7 @@ export let funnelNow = (session: string, since: string): Promise<Funnel> =>
   said(sent(apex(`${FUNNEL}?since=${encodeURIComponent(since)}`), session))
 
 /** The directory's rows outside people's first apps are counted from
- * (@yaks/platform/firsts), read from the platform's store, which answers only
+ * (@yaks/visits/firsts), read from the platform's store, which answers only
  * a seat in the `yak` space, and the Operator sessions that made apps in
  * spaces with an outside owner (`asking`), each read from its space's
  * Operator store with the person it is owned by. */

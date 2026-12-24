@@ -7,13 +7,13 @@
  * visit, and each app's views by the kind of visit. No store is read.
  *
  * Here those answers are told apart, as an app's Who visited tells them
- * (@yaks/platform/visitor `split`): people, likely bots, verified bots and
+ * (@yaks/visits/visitor `split`): people, likely bots, verified bots and
  * the visits from before they were told apart;
  * and the platform's own test spaces (their every member a test account) from
  * everyone's.
  *
  * ```ts
- * import { platformVisits } from '@yaks/platform/admin-visits'
+ * import { platformVisits } from '@yaks/visits/admin-visits'
  * import { equal } from '@yaks/testing'
  *
  * let v = platformVisits({
@@ -49,11 +49,12 @@
  * @module
  */
 import { type ByDay, series } from '@yaks/ui/chart'
-import type { Day } from './visit-counts.ts'
-import { all, type Split, split } from './visitor.ts'
+import type { Day } from '@yaks/platform/visit-counts'
+import { all, split } from './visitor.ts'
+import type { Split } from '@yaks/platform/visit-counts'
 
 /** One day's views of one space by one kind of visit
- * (@yaks/platform/visitor `kindOf`), as Cloudflare answers it: the day a
+ * (@yaks/visits/visitor `kindOf`), as Cloudflare answers it: the day a
  * DateTime, `2026-11-26 00:00:00`. */
 export type DayTally = {
   day: string
@@ -201,7 +202,7 @@ export let platformVisits = (
 /// counted('2026-11-26T12:00:00Z', Date.parse('2026-11-26T12:00:30Z')) -> 'counted just now'
 /// counted('2026-11-26T12:00:00Z', Date.parse('2026-11-26T12:04:00Z')) -> 'counted 4 minutes ago'
 /// counted('2026-11-26T12:00:00Z', Date.parse('2026-11-26T15:00:00Z')) -> 'counted 3 hours ago'
-export let counted = (at: string, now = Date.now()) => {
+export let counted = (at: string, now: number = Date.now()): string => {
   let minutes = Math.floor((now - Date.parse(at)) / 60_000)
   return minutes < 1
     ? 'counted just now'

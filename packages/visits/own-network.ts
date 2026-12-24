@@ -15,8 +15,8 @@ import { identityEid } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
 import { caught } from '@yaks/workerd/defects'
 import { source } from '@yaks/workerd/rate'
-import type { Directory } from './directory-client.ts'
-import { visitor } from './signin.ts'
+import type { Directory } from '@yaks/platform/directory-client'
+import { visitor } from '@yaks/platform/signin'
 import type { Taker } from './view-point.ts'
 
 /** How long an owner's network is remembered after a signed-in page. */

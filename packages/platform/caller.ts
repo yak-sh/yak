@@ -36,7 +36,7 @@ export type Who = {
   /** The instrument the kernel verified, independent of the person's level. */
   via?: string
   /** How that instrument first came to the app, as its cookie said when the
-   * app's worker was handed the visit (@yaks/platform/arrival `packed`). */
+   * app's worker was handed the visit (@yaks/visits/arrival `packed`). */
   arrived?: string
   /** The role above is held by a grant on the one app this request is for,
    * not by a seat on the space's roster (T-37615). A guest of one app reads
@@ -45,7 +45,7 @@ export type Who = {
    * app's bytes stays a member's act (apps.ts, public/docs/sharing.md). */
   guest?: boolean
   /** A stranger at a private published app, served it from its sample or
-   * from a store of their own (@yaks/platform/visits): `kept` once that store
+   * from a store of their own (@yaks/visits/visits): `kept` once that store
    * became an app of theirs. Their role is that store's, and it never reaches
    * the floors only an owner stands on (graph.ts `VISITING`). */
   visit?: { kept: boolean }

@@ -12,10 +12,11 @@ import { appStore } from './directory.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { ADDRESS } from '@yaks/platform/routes'
 import { resend } from '@yaks/platform/page-wire'
-import { ARRIVED_HEADER, heard, packed } from '@yaks/platform/arrival'
+import { ARRIVED_HEADER } from '@yaks/platform/names'
+import { heard, packed } from '@yaks/visits/arrival'
 
 // How the sender first came to the app, off its own cookie, for the store to
-// keep on their registration (@yaks/platform/arrival).
+// keep on their registration (@yaks/visits/arrival).
 let arrivedOf = (req: Request, app: string): Record<string, string> => {
   let came = heard(req.headers.get('cookie'), app)
   return came ? { [ARRIVED_HEADER]: packed(came) } : {}

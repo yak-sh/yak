@@ -25,7 +25,7 @@ import {
   unadopt,
   visitOf,
   visits,
-} from '@yaks/platform/visits'
+} from '@yaks/visits/visits'
 import { MOVED } from '@yaks/sync'
 import { ledgerOf } from './visit.ts'
 import { stores } from './sweep.ts'

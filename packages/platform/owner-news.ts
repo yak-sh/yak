@@ -18,7 +18,6 @@
  * @module
  */
 import { isFleetAddress, testIs } from './bots.ts'
-import { cameSays } from './funnel.ts'
 import { amount, perUnit } from '@yaks/text/money'
 import type { PlanPayment } from '@yaks/host/payments'
 import { NAMES, paid as paidTier, planName } from './plans.ts'
@@ -79,17 +78,18 @@ export let called = ({ name, who }: Named): string =>
   name && name != who && name != who.split('@')[0] ? `${name} (${who})` : who
 
 /**
- * Someone signed up, and where they came from: their door and whatever
- * brought them, their inviter among it.
+ * Someone signed up, and where they came from, in the words the
+ * funnel says it (`came`): their door and whatever brought them.
  *
  * ```ts
  * import { equal } from '@yaks/testing'
  * import { joined } from './owner-news.ts'
  * equal(
- *   joined('p1', { name: 'Bo', who: 'bo@example.com' }, {
- *     door: 'invitation',
- *     invited: 'ann@example.com',
- *   }),
+ *   joined(
+ *     'p1',
+ *     { name: 'Bo', who: 'bo@example.com' },
+ *     'invitation, invited by ann@example.com',
+ *   ),
  *   {
  *     id: 'joined|p1',
  *     subject: 'Bo (bo@example.com) joined yaks.app',
@@ -101,11 +101,11 @@ export let called = ({ name, who }: Named): string =>
 export let joined = (
   person: string,
   who: Named,
-  came: Parameters<typeof cameSays>[0] | null,
+  came: string | null,
 ): News => ({
   id: `joined|${person}`,
   subject: `${called(who)} joined yaks.app`,
-  words: `${called(who)} signed up${came ? `: ${cameSays(came)}` : ''}.`,
+  words: `${called(who)} signed up${came ? `: ${came}` : ''}.`,
 })
 
 /**

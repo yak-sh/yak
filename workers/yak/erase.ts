@@ -54,7 +54,7 @@ import {
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { MORE } from './wake.ts'
-import { type Given, VISITS, visits } from '@yaks/platform/visits'
+import { type Given, VISITS, visits } from '@yaks/visits/visits'
 import { ledgerOf } from './visit.ts'
 import type { Kind } from './confirm.ts'
 import { purgeTunnel } from './tunnel-trash.ts'
@@ -167,7 +167,7 @@ let swept = (
 let under = (space: Space, app?: App) =>
   app ? `${ownedPrefix(space, app)}/` : `${space.store}/`
 
-// A visitor's store gone (@yaks/platform/visits): what it saved, its uploads,
+// A visitor's store gone (@yaks/visits/visits): what it saved, its uploads,
 // and the record on its browser's edge that sent them there, last, so a purge
 // that dies halfway remains available for an explicit retry. Their next write
 // at the app starts a store afresh from its sample.

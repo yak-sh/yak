@@ -26,7 +26,7 @@ import { HELD } from '@yaks/release/site-preview'
 import { appsFull } from '@yaks/billing/standing'
 import { type Reach } from '@yaks/platform/tool-reach'
 import { addressed, own } from '@yaks/platform/versions'
-import { adopt, installableVisit, unadopt } from '@yaks/platform/visits'
+import { adopt, installableVisit, unadopt } from '@yaks/visits/visits'
 import { type Bundle, type Comp } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { flag, refuse } from '@yaks/tools/arguments'
@@ -63,7 +63,7 @@ export let installed = async (
     )
   }
   // The store this browser was given at the published app
-  // (@yaks/platform/visits), which the copy takes over rather than starting
+  // (@yaks/visits/visits), which the copy takes over rather than starting
   // from the seed. The directory must also name this person as its claimant.
   let via = visiting ? work.instrument : undefined
   let kept = via

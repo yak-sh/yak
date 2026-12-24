@@ -13,7 +13,7 @@ import { Search } from '@yaks/ui/Search'
 import { Stack } from '@yaks/ui/Stack'
 import { NAMES } from '@yaks/ui/navigate'
 import { day } from '@yaks/ui/relative'
-import { empty, facts } from './page-parts.ts'
+import { empty, facts } from '@yaks/platform/page-parts'
 import {
   badgeReferralSays,
   followedSays,
@@ -24,8 +24,8 @@ import {
   stopped,
   untold,
 } from './funnel.ts'
-import { ADMIN } from './routes.ts'
-import { NOT_ON } from './visit-counts.ts'
+import { ADMIN } from '@yaks/platform/routes'
+import { NOT_ON } from '@yaks/platform/visit-counts'
 
 // The windows the funnel is read over, in days.
 let WINDOWS = [1, 7, 30, 90]

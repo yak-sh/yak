@@ -9,7 +9,7 @@ import { type Row } from '@yaks/platform/directory-row'
 import { events } from './operator-event-probe.ts'
 import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
-import { cameSays, type Funnel } from '@yaks/platform/funnel'
+import { cameSays, type Funnel } from '@yaks/visits/funnel'
 import {
   accepted,
   authorizing,
@@ -20,10 +20,10 @@ import {
   signIn,
 } from './probe.ts'
 import type { Env } from './env.ts'
-import { arrivals, forgotten } from '@yaks/platform/arrivals'
+import { arrivals, forgotten } from '@yaks/visits/arrivals'
 import { KERNEL } from '@yaks/platform/meta'
 import { line } from '@yaks/query'
-import { COOKIE as CAME } from '@yaks/platform/platform-arrival'
+import { COOKIE as CAME } from '@yaks/visits/platform-arrival'
 import { REFERRAL } from '@yaks/platform/referral-link'
 import { COOKIE } from '@yaks/platform/token'
 import { START } from '@yaks/platform/routes'

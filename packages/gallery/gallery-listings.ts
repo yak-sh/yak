@@ -6,7 +6,7 @@ import {
 import type { App, Space } from '@yaks/platform/directory-types'
 import { appUrl as url, type Host, url as siteUrl } from '@yaks/platform/host'
 import { type Reputation, reputation, reputed } from './gallery-reputation.ts'
-import { opens } from '@yaks/platform/visits'
+import { opens } from '@yaks/visits/visits'
 
 /** Space whose public copies demonstrate otherwise private apps. */
 export let DEMO: string = 'yourname'

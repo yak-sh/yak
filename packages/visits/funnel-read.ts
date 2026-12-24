@@ -9,7 +9,7 @@ import { type Engine, KEPT_DAYS, ran } from '@yaks/cloudflare/analytics-engine'
 import { PER, PER_CAMPAIGN, queries } from '@yaks/cloudflare/funnel-queries'
 import { DATASET, whole } from '@yaks/cloudflare/view-queries'
 import { elapsed } from '@yaks/workerd/hops'
-import { CHECK } from './bots.ts'
+import { CHECK } from '@yaks/platform/bots'
 import {
   CTAS,
   type Funnel,
@@ -49,7 +49,7 @@ let DAY = 86_400_000
  * @example
  * ```ts
  * import { assertEquals } from '@std/assert'
- * import { start } from '@yaks/platform/funnel-read'
+ * import { start } from '@yaks/visits/funnel-read'
  * let now = Date.parse('2026-11-10T00:00:00Z')
  * let at = (window: number | Date) => start(window, now).toISOString()
  * assertEquals(at(2), '2026-11-08T00:00:00.000Z')
@@ -83,7 +83,7 @@ export type SpaceOfApp = (app: string) => Promise<string | null>
  * @example
  * ```ts
  * import { assertEquals } from '@std/assert'
- * import { bySpace } from '@yaks/platform/funnel-read'
+ * import { bySpace } from '@yaks/visits/funnel-read'
  * let spaces: Record<string, string> = { a: 'church', b: 'church', c: 'garden' }
  * let rows = [
  *   { app: 'a', step: 'badge', n: 2 },

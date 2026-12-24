@@ -7,12 +7,12 @@
 // What a data point carries is the whole privacy rule, and it is short on
 // purpose: the app it was a page of, the space and app it was served under,
 // the path, the visitor's country, the site that linked them here, and one
-// word for what kind of client asked (@yaks/platform/visitor): a request's,
+// word for what kind of client asked (@yaks/visits/visitor): a request's,
 // as the page is answered, and `person` once more where the page ran in a
 // browser (`pageRan`). A page that ran also names the browser it ran in, the
 // anonymous instrument the app's own cookie already gives every browser
 // (session.ts `browsing`), and, on that browser's first page, where it first
-// came from (@yaks/platform/arrival), so one visitor's pages join up across
+// came from (@yaks/visits/arrival), so one visitor's pages join up across
 // visits and to what that browser later wrote, an order or a sign-up, which
 // carries the same instrument (T-7201). Never the IP, never the user-agent
 // string itself — a UA is a fingerprint and a class is a word — and never a
@@ -74,9 +74,9 @@ import {
   pointOf,
   ranOf,
   type Visited,
-} from '@yaks/platform/view-point'
-import { all, isPerson, kindOf, split } from '@yaks/platform/visitor'
-import type { Tallied } from '@yaks/platform/admin-visits'
+} from '@yaks/visits/view-point'
+import { all, isPerson, kindOf, split } from '@yaks/visits/visitor'
+import type { Tallied } from '@yaks/visits/admin-visits'
 import { appTag, type Seen } from '@yaks/serving/kept'
 import {
   countRows,
@@ -91,7 +91,7 @@ import {
 import type { Bundle } from '@yaks/graph'
 import { storeName } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
-import { arrivalOf, heard, told } from '@yaks/platform/arrival'
+import { arrivalOf, heard, told } from '@yaks/visits/arrival'
 import { ADDRESS } from '@yaks/platform/routes'
 import { SEEN } from '@yaks/serving/ladder'
 import { browserOf } from './session.ts'
@@ -136,7 +136,7 @@ export let viewed = (
  * A page of an app saying it ran (public/seen.js): one person's visit, counted
  * beside the request `viewed` counted, where a browser posted it, with the
  * browser it ran in. A browser saying so for the first time is told its
- * arrival (@yaks/platform/arrival), from what the page said: the cookie keeps
+ * arrival (@yaks/visits/arrival), from what the page said: the cookie keeps
  * it for the app, and its point says where it came from. Whatever else posts
  * is answered alike and counts nothing.
  */
@@ -246,7 +246,7 @@ let YMD = (t: number) => new Date(t).toISOString().slice(0, 10)
  * anybody came, so a chart's flat stretches are quiet days rather than gaps.
  * Cloudflare answers a DateTime (`2026-09-01 00:00:00`) and the day is its
  * date part; a day's rows, one a kind of visit, are split
- * (@yaks/platform/visitor `split`) and counted as people's, or every visit
+ * (@yaks/visits/visitor `split`) and counted as people's, or every visit
  * where `bots`.
  */
 export let daily = (
@@ -525,7 +525,7 @@ export let statsOf = (
 /** Every app's views over the last `days`, as Cloudflare's analytics answer
  * them across the platform at once: by day, space and kind of client, and by
  * app and kind of client. The admin's Visits page tells them apart
- * (@yaks/platform/admin-visits). */
+ * (@yaks/visits/admin-visits). */
 export let tallied = async (
   env: Env,
   days = DAYS,
