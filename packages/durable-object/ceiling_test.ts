@@ -595,7 +595,7 @@ test('free work is never bought', async () => {
 
 test("a meter counts its own work's rows, not what the object ran meanwhile", async () => {
   let { c, ran } = bound()
-  let outer = { read: 0, written: 0 }, inner = { read: 0, written: 0 }
+  let outer = meter(), inner = meter()
   let other = Promise.resolve().then(() => ran(500))
   await c.metered(async () => {
     ran(10)
@@ -606,8 +606,8 @@ test("a meter counts its own work's rows, not what the object ran meanwhile", as
     await other
   }, outer)
   ran(1000)
-  equal(inner, { read: 3, written: 2 })
-  equal(outer, { read: 13, written: 2 })
+  equal(inner, { read: 3, written: 2, bytes: 0 })
+  equal(outer, { read: 13, written: 2, bytes: 0 })
   equal(c.spent().at(-1)?.read, 1513)
 })
 
@@ -619,7 +619,7 @@ test('the counted rows never turn back to zero with a window', () => {
     ran(5)
     c.resume()
     ran(7)
-  }, { read: 0, written: 0 })
+  }, meter())
   equal(c.counted().read - before, 12)
 })
 
@@ -644,7 +644,7 @@ test('a named meter keeps the shapes of the statements that read its rows', asyn
     { shape: 'select "tiny"', calls: 1, read: 10 },
   ])
   equal(outer.read, 505_010)
-  equal(plain, { read: 105_010, written: 0 })
+  equal(plain, { read: 105_010, written: 0, bytes: 0 })
   equal(heaviest(plain), [])
 })
 

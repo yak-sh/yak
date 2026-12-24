@@ -5,10 +5,12 @@
 
 import { clock, test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
+import { as, select, val } from '@yaks/sql'
 import { tick } from './alarm.ts'
 import { Durable, type Opened, running, type Spec } from './object.ts'
 import type { Bill } from './bill.ts'
 import { Stopped } from './ceiling.ts'
+import { driver } from './sql.ts'
 import { durable } from './testing.ts'
 
 // An object at instant 1000 over the stand-in's storage, whose spec is
@@ -309,6 +311,51 @@ test('what the isolate runs names each object’s entry until it ends', async ()
   release()
   await answer
   assertEquals(running().filter((r) => r.object == 'jeff'), [])
+})
+
+test('what the isolate runs says what each work’s statements loaded', async () => {
+  let release = () => {}
+  let held = new Promise<void>((r) => release = r)
+  let storage = durable(), exec = storage.sql.exec
+  // The runtime's cursor counts its rows; the stand-in's does not.
+  storage.sql.exec = (q, ...bindings) => ({
+    ...exec(q, ...bindings),
+    rowsRead: 1,
+    rowsWritten: 0,
+  })
+  let ctx = {
+    id: { name: 'loads' },
+    storage,
+    acceptWebSocket() {},
+    getWebSockets: () => [],
+  }
+  let made = new Durable(ctx, {
+    report: () => {},
+    open: (o) =>
+      Promise.resolve({
+        serve: async (request) => {
+          if (request.url.endsWith('/big')) {
+            driver(o.ctx.storage).query(
+              select({ cols: [as(val('x'.repeat(1000)), 'body')] }),
+            )
+          }
+          await held
+          return new Response('ok')
+        },
+      }),
+    alarm: { now: () => 1000 },
+  })
+  let answers = ['big', 'small'].map((path) =>
+    made.fetch(new Request(`https://do/${path}`))
+  )
+  await new Promise((r) => setTimeout(r, 0))
+  let loaded = Object.fromEntries(
+    running().filter((r) => r.object == 'loads').map((r) => [r.name, r.bytes]),
+  )
+  release()
+  await Promise.all(answers)
+  // A row, its one column, and two bytes a character.
+  assertEquals(loaded, { 'GET /big': 64 + 16 + 2000, 'GET /small': 0 })
 })
 
 test('an object says which work and statement wrote its rows', async () => {

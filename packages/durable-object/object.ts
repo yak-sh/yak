@@ -59,6 +59,8 @@ import {
   bounded,
   type Ceiling,
   type Kv,
+  type Meter,
+  meter,
   type Options as Limits,
   stopped,
 } from './ceiling.ts'
@@ -157,11 +159,12 @@ export type Lag = {
   /** How often the timer is set while anything runs; {@link PROBE}. */
   every?: number
   /** A late timer: by how much, and what was running, each by how long
-   * it had run, and the entries and works that ended since the timer was last
-   * heard, the latest last; logged as `yak durable lag` by default. */
+   * it had run and the estimated bytes its statements had answered, and the
+   * entries and works that ended since the timer was last heard, the latest
+   * last; logged as `yak durable lag` by default. */
   heard?(
     ms: number,
-    during: { name: string; ms: number }[],
+    during: { name: string; ms: number; bytes: number }[],
     ended: string[],
   ): unknown
   /** The object's clock; `Date.now` by default. */
@@ -182,19 +185,22 @@ let ENDED = 8
 // kills the isolate, not the object, for its memory, and the report of the
 // kill names them all (`running`).
 let isolate = new Set<Doing>()
-type Doing = { object?: string; name: string; at: number }
+type Doing = { object?: string; name: string; at: number; spent: Meter }
 
 /** What every object in this isolate runs now: its entries, alarm works and
- * whatever a subclass names through `timed`, each by how long it has run. A
- * frame the runtime kills never reaches its own `finally`, so the report of
- * the kill asks this instead (bug 8274f114). */
+ * whatever a subclass names through `timed`, each by how long it has run and
+ * the estimated `bytes` its statements have answered, those of the work inside
+ * it too. The bytes are what it loaded, not what it still holds: the runtime
+ * tells no isolate its memory. A frame the runtime kills never reaches its own
+ * `finally`, so the report of the kill asks this instead (bug 8274f114). */
 export let running = (
   now: number = Date.now(),
-): { object?: string; name: string; ms: number }[] =>
-  [...isolate].map(({ object, name, at }) => ({
+): { object?: string; name: string; ms: number; bytes: number }[] =>
+  [...isolate].map(({ object, name, at, spent }) => ({
     ...object ? { object } : {},
     name,
     ms: now - at,
+    bytes: spent.bytes,
   }))
 
 // Where the deploy an object last ran is kept, in its synchronous kv.
@@ -374,12 +380,16 @@ export class Durable {
   // `work`, named as running while it runs, with the timer set meanwhile.
   async #timed<T>(name: string, work: () => Promise<T>): Promise<T> {
     this.#late()
-    let doing = { object: this.ctx.id?.name, name, at: this.#now() }
+    let spent = meter()
+    let doing = { object: this.ctx.id?.name, name, at: this.#now(), spent }
     this.#running.add(doing)
     isolate.add(doing)
     this.#time()
     try {
-      return await this.#bill.run(name, work)
+      return await this.ceiling.metered(
+        () => this.#bill.run(name, work),
+        spent,
+      )
     } finally {
       this.#late()
       this.#running.delete(doing)
@@ -420,7 +430,11 @@ export class Durable {
     if (late < over) return
     this.#due = now
     let during = [...this.#running]
-      .map(({ name, at }) => ({ name, ms: now - at }))
+      .map(({ name, at, spent }) => ({
+        name,
+        ms: now - at,
+        bytes: spent.bytes,
+      }))
     let ended = this.#ended
     this.#ended = []
     try {

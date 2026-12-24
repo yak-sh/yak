@@ -11,14 +11,30 @@ let spending = new AsyncLocalStorage<{
   active: boolean
 }>()
 
+/** What a row is charged, in estimated bytes: its object and a slot per
+ * column; a string up to two bytes a character (V8 keeps one wider than
+ * Latin-1 so), which leaves room for its decoded copy and the reply's JSON
+ * beside it. The column names are the statement's own, interned once, not
+ * copied per row. Charged at 6 bytes a character and 80 a column, one
+ * 10,000-row listing of jeff/youtube-archive came to 34 MB for 2.9 MB of
+ * heap: past the 12 MiB page, so it was read once for nothing and again in
+ * five windows. */
+export let weigh = (row: Row): number => {
+  let bytes = 64
+  for (let key in row) {
+    let value = row[key]
+    bytes += 16 +
+      (typeof value == 'string'
+        ? 2 * value.length
+        : value instanceof ArrayBuffer || ArrayBuffer.isView(value)
+        ? 2 * value.byteLength
+        : 0)
+  }
+  return bytes
+}
+
 // Charge the cursor as it yields, before SQLite rows become decoded graph
-// bundles and a response. A row costs its object and a slot per column; a
-// string up to two bytes a character (V8 keeps one wider than Latin-1 so),
-// which leaves room for its decoded copy and the reply's JSON beside it. The
-// column names are the statement's own, interned once, not copied per row.
-// Charged at 6 bytes a character and 80 a column, one 10,000-row listing of
-// jeff/youtube-archive came to 34 MB for 2.9 MB of heap: past the 12 MiB
-// page, so it was read once for nothing and again in five windows.
+// bundles and a response.
 export let queryRows = (
   cursor: Iterable<Row>,
   connection: object,
@@ -27,17 +43,7 @@ export let queryRows = (
   if (!page?.active || page.connection !== connection) return
   let rows: Row[] = []
   for (let row of cursor) {
-    let bytes = 64
-    for (let key in row) {
-      let value = row[key]
-      bytes += 16 +
-        (typeof value == 'string'
-          ? 2 * value.length
-          : value instanceof ArrayBuffer || ArrayBuffer.isView(value)
-          ? 2 * value.byteLength
-          : 0)
-    }
-    page.spend(bytes, rows.length)
+    page.spend(weigh(row), rows.length)
     rows.push(row)
   }
   return rows

@@ -60,18 +60,19 @@ import type { Sample } from './sql.ts'
 /** Rows read and written, as a meter adds them up ({@link Ceiling.metered}). */
 export type Rows = { read: number; written: number }
 
-/** What a meter adds up ({@link Ceiling.metered}): its rows, and, where it
- * keeps `shapes`, the statements that spent them by shape, so a heavy piece
- * of work names what it read ({@link heaviest}). */
-export type Meter = Rows & { shapes?: Group }
+/** What a meter adds up ({@link Ceiling.metered}): its rows, the estimated
+ * `bytes` its answers brought into the isolate (all of them, held still or
+ * not), and, where it keeps `shapes`, the statements that spent them by
+ * shape, so a heavy piece of work names what it read ({@link heaviest}). */
+export type Meter = Rows & { bytes: number; shapes?: Group }
 
 /** An empty meter, keeping the shapes of its statements when `named`, each
  * long enough to show its condition: cut at 240, a heavy drain's line lost
  * the `where` that tells which code sent it (bug 39d70e26). */
 export let meter = (named = false): Meter =>
   named
-    ? { read: 0, written: 0, shapes: group(SHOWN) }
-    : { read: 0, written: 0 }
+    ? { read: 0, written: 0, bytes: 0, shapes: group(SHOWN) }
+    : { read: 0, written: 0, bytes: 0 }
 
 /** The `n` statements that read the most rows under a named meter, by shape:
  * the 0.5M rows a cold Operator's first socket frame read named none (bug
@@ -261,6 +262,8 @@ export type Counted = {
   returned: number
   /** Selected input rows represented by aggregate answers, when known. */
   matched?: number
+  /** What its answer is estimated to weigh in memory, when known. */
+  bytes?: number
 }
 
 export type Ceiling = {
@@ -629,7 +632,7 @@ export let ceiling = (
     }
   }
   let count = (
-    { shape, rowsRead, rowsWritten, returned, matched }: Counted,
+    { shape, rowsRead, rowsWritten, returned, matched, bytes = 0 }: Counted,
   ) => {
     let at = now()
     let meters = metering.getStore() ?? []
@@ -652,6 +655,7 @@ export let ceiling = (
     for (let m of meters) {
       m.read += rowsRead
       m.written += rowsWritten
+      m.bytes += bytes
       if (!m.shapes) continue
       if (shaped) {
         tally(m.shapes, { shape: shaped, rowsRead, rowsWritten }, METERED)

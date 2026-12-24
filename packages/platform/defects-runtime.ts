@@ -57,12 +57,22 @@ let own = (state: unknown): state is { storage: Own } =>
   typeof (state as { storage?: Own } | undefined)?.storage?.transactionSync ==
     'function'
 
-// What the isolate runs, as a kill's report tells it: each object's work by
-// how long it has run, the longest first.
-let holding = (): string | undefined =>
-  running().sort((a, b) => b.ms - a.ms).slice(0, 20)
-    .map(({ object, name, ms }) => `${object ?? '?'} ${name} ${ms}ms`)
-    .join(', ') || undefined
+/** What the isolate runs, as a kill's report tells it: each object's work by
+ * how long it has run and what its statements loaded, the heaviest first. An
+ * object is named once: the tracker keeps 500 characters of a tag, and a
+ * space's id on each work left room for six. */
+export let holding = (work = running()): string | undefined => {
+  let objects = new Map<string, string[]>()
+  for (
+    let { object = '?', name, ms, bytes } of work
+      .sort((a, b) => b.bytes - a.bytes || b.ms - a.ms).slice(0, 20)
+  ) {
+    let said = `${name} ${ms}ms ${(bytes / 1024 / 1024).toFixed(1)}MiB`
+    objects.set(object, [...objects.get(object) ?? [], said])
+  }
+  return [...objects].map(([object, said]) => `${object}: ${said.join(', ')}`)
+    .join('; ') || undefined
+}
 
 // An object's invocation can ask whether the runtime moved it off this
 // instance (@yaks/durable-object `replaced`).
@@ -91,7 +101,7 @@ export let observed = (retain: Retain): Observing =>
         replaced: own(state)
           ? () => restarting(state) || replaced(state.storage)
           : undefined,
-        running: own(state) ? holding : undefined,
+        running: own(state) ? () => holding() : undefined,
       },
     )
   if (!http) return invoke(run)

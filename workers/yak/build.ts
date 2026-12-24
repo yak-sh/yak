@@ -1790,6 +1790,7 @@ export class Builder extends Durable {
           name,
           ms,
           read: own.read,
+          bytes: own.bytes,
           object,
           ...statements.length ? { statements } : {},
         })
