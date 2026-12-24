@@ -28,6 +28,7 @@ import {
   carrying,
   planWait,
   planWaits,
+  reported,
   sessionDoc,
   sessions,
   startedBy,
@@ -501,6 +502,51 @@ test('a spawn lands the session, the request and the lease', async () => {
   let [held] = await g.read('.claim&*')
   assertEquals(held.entity.eid, 'the-task')
   assertEquals(comp(held, 'claim')?.session, session.entity.eid)
+})
+
+let filedHost = host()
+await filedHost.g.apply(shelf)
+
+test('a spawn given a title files the task and starts its run in one write', async () => {
+  let { g } = filedHost
+  let said = await through(g, 'session_spawn', {
+    title: 'Fix the parser',
+    body: 'It drops the last token.',
+    provider: P,
+    model: M,
+  })
+  let [task] = await g.read('.claim&*')
+  let [session] = await g.read('.session&*')
+  let id = human(g.vocab)
+  assertEquals(body(said), `${id(session)} spawned on ${id(task)}`)
+  assertEquals(comp(task, 'doc')?.title, 'Fix the parser')
+  assertEquals(comp(task, 'claim')?.session, session.entity.eid)
+  let [entry] = await g.read('.using&*')
+  assertStringIncludes(
+    String(comp(entry, 'content')?.body),
+    'It drops the last token.',
+  )
+  // Its report goes to the task, though the call that started it named none.
+  await g.apply([{ entity: { eid: task.entity.eid }, claim: null }])
+  assertEquals((await reported(g, session.entity.eid)).tasks, [
+    task.entity.eid,
+  ])
+})
+
+let refusing = host()
+await refusing.g.apply(shelf)
+
+test('a spawn that is refused files no task', async () => {
+  let { g } = refusing
+  for (
+    let args of [
+      { title: 'Fix the parser' },
+      { body: 'No title.', provider: P },
+      { task: 'the-task', title: 'Both', provider: P },
+    ]
+  ) await assertRejects(() => through(g, 'session_spawn', args))
+  assertEquals((await g.read('.task&*')).map((b) => b.entity.eid), ['the-task'])
+  assertEquals(await g.read('.session&*'), [])
 })
 
 test('a spawn sets its alerts and limits on the run it starts', async () => {

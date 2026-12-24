@@ -172,8 +172,13 @@ Start it with `session_spawn`. It runs in the native harness, on whichever
 subscription has room:
 
 ```text
-task_new({title: "<outcome>", project: "Task Graph", body: "<brief>"})
-task_update({task: "T-123", body: "<revised brief>"})
+session_spawn({title: "<outcome>", project: "Task Graph", body: "<brief>", tier: "small"})
+```
+
+That files the task and starts its agent in one write, and answers with both
+ids; a refused start files nothing. A task that already exists is started by id:
+
+```text
 session_spawn({task: "T-123", tier: "small"})
 ```
 
@@ -183,7 +188,7 @@ even in large work; one run on `strong` reviews the result and lands it. Copy,
 CSS and moving a control skip the review. Work with no plan, such as a bug whose
 cause is unknown, runs on `strong`. The session that designed never builds.
 
-The edit is optional. `provider: "claude"` or `provider: "codex"` holds it to
+`provider: "claude"` or `provider: "codex"` holds it to
 one subscription, still in the native harness; `model` names one model, for a
 trial or when Jeff named it, and `effort` its reasoning setting. Effort is paid
 for on every request: on 2026-12-23 Sonnet 5.6 wrote about 13,700 tokens a

@@ -147,6 +147,15 @@ yak task update T-123 --body @revised-brief.md
 yak session spawn T-123 --tier strong --effort high
 ```
 
+One call does both. Given a title instead of a task, `session_spawn` files the
+task (`title`, `body`, `project`, citing `from`) in the write that starts its
+run, and answers with both ids (`S-41 spawned on T-124`). A start that is
+refused, such as when every plan is past its pace, files nothing:
+
+```sh
+yak session spawn --title "Fix the parser" --body @brief.md --project "Task Graph" --tier small
+```
+
 `session_spawn` puts the task body into the request, so a provider with no graph
 tools has it too. With it come the words the task cites, the tasks it requires
 and what those came to, and its newest comments (@yaks/session `opening`), then

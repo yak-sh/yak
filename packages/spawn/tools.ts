@@ -71,6 +71,7 @@ import { graded, spelling } from './asked.ts'
 import { type Grade, WORK, type Work } from '@yaks/model/route'
 import { adapters } from './adapters.ts'
 import { linking } from '@yaks/edge'
+import { taskText } from '@yaks/task/text'
 import { quoted } from '@yaks/memory'
 import { importing } from '@yaks/fp/imports'
 import { ENDED, over } from './over.ts'
@@ -188,6 +189,32 @@ export let every = (said: unknown, dflt: number): number => {
     )
   }
   return Math.round(n * scale * 1000)
+}
+
+// The task a spawn files itself, where its call describes the work instead of
+// naming a task. It is written with the run, so a refused start files nothing.
+let filing = (args: Record<string, unknown>): Bundle | undefined => {
+  let title = str(args.title).trim()
+  if (args.task) {
+    if (title || args.body != null || args.project != null) {
+      throw new CallError(
+        'task',
+        'name a task, or give a title, body and project to file one, not both',
+      )
+    }
+    return
+  }
+  if (!title) {
+    throw new CallError('task', 'name a task, or give a title to file one')
+  }
+  let body = [args.body, args.instruction].map((v) => str(v).trim())
+    .filter(Boolean).join('\n\n')
+  return {
+    entity: { eid: uuid() },
+    task: {},
+    doc: taskText(title, body || undefined),
+    ...args.project ? { filed: { project: args.project } } : {},
+  }
 }
 
 let one = async (g: Graph, eid: string): Promise<Bundle | undefined> =>
@@ -385,11 +412,12 @@ export let runs = (
       // reference); what is left to ask is whether this provider serves this
       // model.
       let args = argsOf(call)
-      let task = str(args.task)
+      let filed = filing(args)
+      let task = filed?.entity.eid ?? str(args.task)
       let provider = str(args.provider)
       let model = str(args.model)
       let persona = str(args.persona)
-      let on = (await one(graph, task))!
+      let on = filed ?? (await one(graph, task))!
       if (provider && model && await spelling(graph, provider, model) == null) {
         throw new CallError(
           'model',
@@ -406,7 +434,7 @@ export let runs = (
       let from = (args.from ?? []) as string[]
       let words = await quoted(graph, from)
       // Words sent beside the task, as callers did before, are kept on it.
-      let extra = str(args.instruction).trim()
+      let extra = filed ? '' : str(args.instruction).trim()
       let handed = async (): Promise<string | undefined> => {
         let run = await carrying(graph, task)
         if (!run) return
@@ -442,7 +470,7 @@ export let runs = (
           return await handed()
         }
       }
-      let run = await handed()
+      let run = filed ? undefined : await handed()
       if (run) {
         let rows = await spendAlerts(graph, run, who(call), args)
         if (rows.length) await graph.apply(rows)
@@ -572,11 +600,12 @@ export let runs = (
         await graph.apply(
           signed([
             ...alerts,
+            ...filed ? [filed, ...linking(task, 'cites', from)] : [],
             {
               entity: { eid: session },
               [SESSION]: {
                 source: call.entity.eid,
-                ...outside ? {} : { task },
+                task,
                 operator: false,
                 ...(persona ? { persona } : {}),
                 // A native run is no child of its starter's, so it speaks as
@@ -620,13 +649,12 @@ export let runs = (
           { trusted: true },
         )
       })
-      let row = (await one(graph, session))!
-      return [said(
-        call,
-        args.wait
-          ? await watched(graph, session, patience(args.timeout))
-          : `${human(graph.vocab)(row)} spawned`,
-      )]
+      let id = human(graph.vocab)
+      let spawned = `${id((await one(graph, session))!)} spawned`
+      if (filed) spawned += ` on ${id((await one(graph, task))!)}`
+      if (!args.wait) return [said(call, spawned)]
+      let ended = await watched(graph, session, patience(args.timeout))
+      return [said(call, filed ? `${spawned}\n${ended}` : ended)]
     },
 
     session_wait: async (call, graph): Promise<Bundle[]> => {

@@ -265,6 +265,7 @@ let placed = async (g: G, eid: Eid): Promise<Bundle | undefined> =>
         `${SESSION}.operator`,
         `${SESSION}.persona`,
       ]
+        .concat(g.vocab.prop(SESSION, 'task') ? [`${SESSION}.task`] : [])
         .concat(g.vocab.comp('spawned') ? ['spawned.parent'] : [])
         .concat(g.vocab.comp('helping') ? ['helping.project'] : [])
         .concat(g.vocab.comp('created') ? ['created.via'] : [])
@@ -376,8 +377,10 @@ export let reported = async (
   let call = await sourceOf(g, row)
   // Claims may already have been released by the terminal-entry effect, or
   // by the agent itself. The originating spawn call still names its task, as
-  // its caller wrote it (`T-12`).
-  let task = call?.call ? await named(g, str(argsOf(call).task)) : ''
+  // its caller wrote it (`T-12`), and a call that filed its task has the run
+  // name it.
+  let task = (call?.call ? await named(g, str(argsOf(call).task)) : '') ||
+    str(comp(row, SESSION).task)
   let tasks = task
     ? [task]
     : g.vocab.comp('task')
