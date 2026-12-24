@@ -356,7 +356,7 @@ type Sub = {
 // them: a page's whole set of watches on a large app store (peterson/ancestry's
 // 22 listings and their neighbours, about 40,000 rows).
 type Shared = { key: string; rows: Map<Eid, Bundle>; users: Set<Sub> }
-const HELD = 512, KEPT = 8192, KEEP = 256, OPENED = 32_768
+const HELD = 512, KEPT = 8192, KEEP = 256, OPENED = 512
 
 // Membership and projection use storage's vocabulary; delivery uses the caller's.
 // A subscriber's line is its own whole query (@yaks/query `whole`).
@@ -942,7 +942,18 @@ export let subscriptions = (graph: Graph, opts: {
   }
   // Policies read dependencies without changing what the caller selected or
   // requiring their private components on otherwise public members.
-  let dependencies = (reads: Interest | null, readOpts?: ReadOpts) => {
+  // Dependency sets are read-only; their contents, not the reader, determine
+  // whether a commit can affect the subscription.
+  let interests = pool<Interest>(() => true)
+  let internInterest = (i: Interest | null) =>
+    i && interests(
+      JSON.stringify(i, (_, value) =>
+        value instanceof Set || value instanceof Map ? [...value] : value),
+      i,
+    )
+  let dependencies = (reads: Interest | null, readOpts?: ReadOpts) =>
+    internInterest(depending(reads, readOpts))
+  let depending = (reads: Interest | null, readOpts?: ReadOpts) => {
     let visibility = graph.scope(readOpts).visibility
     let policies = [
       visibility?.entity,
@@ -1128,6 +1139,9 @@ export let subscriptions = (graph: Graph, opts: {
     sub.sink({ id: sub.id, refused: refusal(err) })
   }
 
+  let seenAlike = pool<ReadonlySet<Eid>>((a, b) =>
+    a.size == b.size && Array.from(a).every((eid) => b.has(eid))
+  )
   let delivery = (
     sink: Sink,
     id: string,
@@ -1169,8 +1183,8 @@ export let subscriptions = (graph: Graph, opts: {
       return sink(out)
     }
     if (!graph.rewrites(readOpts)) return sendPublished
-    let seen = new Set<Eid>()
-    let riders = new Set<Eid>()
+    let seen: ReadonlySet<Eid> = new Set()
+    let riders: Set<Eid> | undefined
     let patchOpts = { ...readOpts, patch: true }
     let waiting: Promise<void> | undefined
     // A stored subscription's own rows were read under this reader's scopes,
@@ -1265,25 +1279,36 @@ export let subscriptions = (graph: Graph, opts: {
               })
             }),
             () => {
-              for (
-                let b of [...rewritten.bundles ?? [], ...rewritten.relay ?? []]
-              ) seen.add(b.entity.eid)
-              for (let b of rewritten.peers ?? []) riders.add(b.entity.eid)
-              if (frame.gone) {
-                rewritten.gone = frame.gone.filter((eid) => seen.has(eid))
+              // The set records what was actually sent after rewriting, not
+              // what the query matched. Equal audiences can share it, but
+              // never change it in place or use another reader's answer.
+              let current: Set<Eid> | undefined
+              let edit = () => current ??= new Set(seen)
+              for (let rows of [rewritten.bundles, rewritten.relay]) {
+                for (let b of rows ?? []) {
+                  if (!seen.has(b.entity.eid)) edit().add(b.entity.eid)
+                }
               }
+              let visible = (eid: Eid) => (current ?? seen).has(eid)
+              for (let b of rewritten.peers ?? []) {
+                ;(riders ??= new Set()).add(
+                  b.entity.eid,
+                )
+              }
+              if (frame.gone) rewritten.gone = frame.gone.filter(visible)
               if (frame.peerGone) {
                 rewritten.peerGone = frame.peerGone.filter((eid) =>
-                  riders.has(eid)
+                  riders?.has(eid)
                 )
               }
               if (frame.transientReset) {
-                rewritten.transientReset = frame.transientReset.filter((eid) =>
-                  seen.has(eid)
-                )
+                rewritten.transientReset = frame.transientReset.filter(visible)
               }
-              for (let eid of rewritten.gone ?? []) seen.delete(eid)
-              for (let eid of rewritten.peerGone ?? []) riders.delete(eid)
+              for (let eid of rewritten.gone ?? []) edit().delete(eid)
+              if (current) {seen = sub?.raw
+                  ? current
+                  : seenAlike(sub?.query ?? id, current)}
+              for (let eid of rewritten.peerGone ?? []) riders?.delete(eid)
               if (!frame.transient?.length) return sendPublished(rewritten)
               let rows: Bundle[] = frame.transient.map((f) => ({
                 entity: { eid: f.entity },
@@ -1520,7 +1545,8 @@ export let subscriptions = (graph: Graph, opts: {
       }
       let keep = (answer: Projected) => {
         if (opts.revision) return release()
-        entry.rows = answer.found.length + answer.reached.length
+        entry.rows = 1 + answer.found.length + answer.reached.length
+        if (entry.rows > OPENED) return release()
         let rows = 0
         for (let o of opened.values()) rows += o.rows
         // Past the bound, the latest asked before this one go first: openings
@@ -1617,13 +1643,15 @@ export let subscriptions = (graph: Graph, opts: {
       abort,
       policyDependencies: visibility?.dependencies,
       loading: query !== true,
-      policy: visibility?.entity === undefined ? undefined : interest(
-        typeof visibility.entity == 'string'
-          ? parse(visibility.entity)
-          : visibility.entity,
-        graph.vocab,
-        graph.worn,
-      ),
+      policy: visibility?.entity === undefined
+        ? undefined
+        : internInterest(interest(
+          typeof visibility.entity == 'string'
+            ? parse(visibility.entity)
+            : visibility.entity,
+          graph.vocab,
+          graph.worn,
+        )),
       id,
       sink,
       raw: query === true,
@@ -2045,11 +2073,11 @@ export let subscriptions = (graph: Graph, opts: {
       if (!s.policyDependencies?.length) continue
       let visibility = graph.scope(s.opts).visibility
       let query = visibility?.entity
-      s.policy = query === undefined ? undefined : interest(
+      s.policy = query === undefined ? undefined : internInterest(interest(
         typeof query == 'string' ? parse(query) : query,
         graph.vocab,
         graph.worn,
-      )
+      ))
       s.reads = dependencies(
         interest(parse(s.query), graph.vocab, graph.worn),
         s.opts,

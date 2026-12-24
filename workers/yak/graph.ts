@@ -4846,6 +4846,7 @@ export class Store extends Durable {
   // ran none of our code and is reported from Cloudflare's own record of it
   // (kills.ts).
   protected override specify = (): Spec => ({
+    socketOpenings: 1,
     open: () =>
       Promise.resolve({
         serve: (request: Request) => this.fetch(request),

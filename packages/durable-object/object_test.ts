@@ -340,3 +340,32 @@ test('an object says which work and statement wrote its rows', async () => {
     }],
   }])
 })
+
+test('a store waits for the previous snapshot without blocking its ACK', async () => {
+  let { promise: held, resolve: ack } = Promise.withResolvers<void>()
+  let { promise: waiting, resolve: entered } = Promise.withResolvers<void>()
+  let messages: string[] = []
+  let live = {
+    ...heard([]),
+    drained: () => (entered(), held),
+    message: (_ws: unknown, data: unknown) => {
+      messages.push(JSON.parse(String(data)).id)
+      if (JSON.parse(String(data)).ack) ack()
+    },
+  }
+  let { made } = object({
+    socketOpenings: 1,
+    open: () => Promise.resolve({ live: () => live }),
+  })
+  let { ws } = socket()
+  let first = made.webSocketMessage(ws, '{"subscribe":".book","id":"open"}')
+  await waiting
+  let second = made.webSocketMessage(ws, '{"unsubscribe":"open","id":"close"}')
+  let other = made.webSocketMessage(
+    socket().ws,
+    '{"subscribe":".book","id":"other"}',
+  )
+  await made.webSocketMessage(ws, '{"ack":"snapshot","id":"ack"}')
+  await Promise.all([first, second, other])
+  assertEquals(messages, ['ack', 'open', 'close', 'other'])
+})

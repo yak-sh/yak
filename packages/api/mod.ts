@@ -123,9 +123,11 @@ export {
 } from './subs.ts'
 export {
   attach,
+  BEHIND,
   clockReply,
   decode,
   type Incoming,
+  PATIENCE,
   queue,
   receive,
   sink,

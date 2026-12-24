@@ -199,6 +199,7 @@ export let queue = (
   close: () => void
   /** whether the queue closed, by its owner or because its page fell behind */
   closed: () => boolean
+  busy: () => boolean
   enable: (frames?: boolean) => void
   ack: (token: string) => void
 } => {
@@ -321,6 +322,7 @@ export let queue = (
     },
     close,
     closed: () => closed,
+    busy: () => !!owed,
   }
 }
 

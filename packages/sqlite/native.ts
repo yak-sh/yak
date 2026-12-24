@@ -45,6 +45,10 @@ export let prepared = (
   db: Handle,
 ): ((sql: string, params?: Param[]) => Row[]) & { forget: () => void } => {
   let cache = new Map<string, Statement>()
+  let bytes = 0
+  // Large reader-specific statements can fill the cache long before its
+  // entry limit. Account for the key as UTF-16, including ASCII statements.
+  let budget = 1024 * 1024
   let run = (sql: string, params: Param[] = []): Row[] => {
     // A statement kept past its database's close is not every engine's to
     // refuse. Refuse at the boundary, with the one message.
@@ -52,6 +56,7 @@ export let prepared = (
     let statement = cache.get(sql)
     if (statement) {
       cache.delete(sql)
+      bytes -= 2 * sql.length
     } else {
       statement = db.prepare(sql)
       if (statement.several) {
@@ -62,21 +67,32 @@ export let prepared = (
         db.exec(sql)
         return []
       }
-      if (cache.size >= 1024) {
-        let oldest = cache.keys().next().value!
-        cache.get(oldest)!.finalize()
-        cache.delete(oldest)
+    }
+    let weight = 2 * sql.length
+    if (weight > budget) {
+      try {
+        return statement.all(params, meter)
+      } finally {
+        statement.finalize()
       }
+    }
+    while (cache.size >= 1024 || bytes + weight > budget) {
+      let oldest = cache.keys().next().value!
+      cache.get(oldest)!.finalize()
+      cache.delete(oldest)
+      bytes -= 2 * oldest.length
     }
     // A statement that fails stays kept: one that fails, as a refused write
     // does, is often asked again.
     cache.set(sql, statement)
+    bytes += weight
     return statement.all(params, meter)
   }
   // Restoring an image finishes every statement the handle prepared.
   let forget = () => {
     for (let statement of cache.values()) statement.finalize()
     cache.clear()
+    bytes = 0
   }
   return Object.assign(run, { forget })
 }

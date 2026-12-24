@@ -33,9 +33,10 @@ import {
   type Revision,
   type Sink,
 } from '@yaks/api'
+import { BEHIND, PATIENCE } from '@yaks/api'
 import type { ReadOpts } from '@yaks/graph'
 import { sha256 } from '@yaks/graph/sha256'
-import { after, isPromise, over } from '@yaks/fp'
+import { after, isPromise, over, resolvers } from '@yaks/fp'
 import { stringify } from '@yaks/vocab/wire'
 import type { DurableStorage } from './sql.ts'
 import { checkpoints, holds, MissingSubscriptions } from './holds.ts'
@@ -87,6 +88,8 @@ export type Sockets = {
     writer?: PeerWriter,
     socket?: { tags: string[]; opened: (ws: Wire) => void },
   ): Response
+  /** Wait for the last acknowledged frame before reading another opening. */
+  drained?(ws: Wire): void | Promise<void>
   /** a frame arrived — the object's `webSocketMessage` */
   message(
     ws: Wire,
@@ -308,7 +311,7 @@ let asked = (
 /** The finite protocol label a host may use for aggregate socket costs.
  * Frame ids, queries, relay values and malformed input never become labels. */
 export type SocketKind = 'ack' | 'subscribe' | 'unsubscribe' | 'relay' | 'other'
-let messageKind = (msg: unknown): SocketKind => {
+export let messageKind = (msg: unknown): SocketKind => {
   if (msg && typeof msg == 'object') {
     if ('ack' in msg && typeof msg.ack == 'string') return 'ack'
     if (
@@ -394,7 +397,10 @@ export let sockets = (
 ): LiveSockets => {
   let sinks = new Map<
     Wire,
-    ReturnType<typeof queue> & { forget: (id: string) => void }
+    ReturnType<typeof queue> & {
+      forget: (id: string) => void
+      sent: () => void | Promise<void>
+    }
   >()
   let closed = new WeakSet<Wire>()
   // Sockets this incarnation accepted, and those any check has let through:
@@ -728,6 +734,14 @@ export let sockets = (
           ctx.waitUntil?.(pending)
         },
       }
+    let idle: ReturnType<typeof resolvers<void>> | undefined
+    let cancelIdle: (() => void) | undefined
+    let ready = () => {
+      cancelIdle?.()
+      cancelIdle = undefined
+      idle?.resolve()
+      idle = undefined
+    }
     let fresh = queue(transport, timer, () => open(ws), {
       owed: held?.owed,
       sent: (frames, token) => {
@@ -741,6 +755,7 @@ export let sockets = (
       // An ACK that let the next frame out was recorded by `sent` already.
       acked: (owed) => {
         if (owed) return
+        ready()
         seen.clear()
         delivery(ws)
       },
@@ -774,8 +789,21 @@ export let sockets = (
       }
       fresh.send(frame)
     }
+    let sent = () => {
+      if (!fresh.busy()) return
+      if (!idle) {
+        idle = resolvers<void>()
+        cancelIdle = timer(() => close(BEHIND, 'fell behind'), PATIENCE)
+      }
+      return idle.promise
+    }
     sinks.set(ws, {
       ...fresh,
+      close: () => {
+        fresh.close()
+        ready()
+      },
+      sent,
       send,
       forget: (id) => {
         skip.delete(id)
@@ -962,6 +990,8 @@ export let sockets = (
     },
 
     close: drop,
+
+    drained: (ws) => sinks.get(ws)?.sent(),
 
     renew: async () => {
       if (!opts.renewals) return null

@@ -1291,6 +1291,7 @@ let flat = (r: Raw, cap: number, most: number): Raw => {
 }
 
 let keep = <V>(held: Map<string, V>, key: string, value: V) => {
+  if (key.length > 16_384) return
   if (held.size >= 512) held.clear()
   held.set(key, value)
 }
@@ -1326,6 +1327,7 @@ let flattened = (r: Raw, cap: number, most: number, key: string): Raw => {
 }
 
 let settle = (key: string) => {
+  if (key.length > 16_384) return
   if (settled.size >= 512) settled.clear()
   settled.add(key)
 }

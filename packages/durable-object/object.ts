@@ -45,7 +45,7 @@
  */
 
 import { refuse } from '@yaks/api/refuse'
-import type { RecoverableListening } from '@yaks/api'
+import { decode, type RecoverableListening } from '@yaks/api'
 import { type Clock as Time, system } from '@yaks/fp'
 import {
   type Alarms,
@@ -65,11 +65,13 @@ import { type Bill, billing } from './bill.ts'
 import { type Keys, keys } from './keys.ts'
 import {
   type Hibernation,
+  messageKind,
   REFUSED_CLOSE,
   type Sockets,
   type Wire,
 } from './sockets.ts'
 import type { DurableStorage } from './sql.ts'
+import { openingRoom } from './socket-openings.ts'
 
 /** The slice of `DurableObjectState` the class uses. */
 export type State = Hibernation & {
@@ -127,6 +129,8 @@ export type Spec = {
   >
   /** The deploy the object runs, whose first entry arms the alarm. */
   version?: string
+  /** Concurrent subscription changes before entering the socket runtime. */
+  socketOpenings?: number
   /** Each entry's work, run inside what the object measures it by. */
   around?<T>(entry: string, work: () => Promise<T>): Promise<T>
   /** How the object's event loop is timed while it runs anything (`LAG`). */
@@ -206,6 +210,7 @@ export class Durable {
   #opened?: Promise<Opened>
   #held?: Opened
   #live?: Sockets
+  #opening?: ReturnType<typeof openingRoom>
   #restarted = false
   // Who waits for the alarm's next ring (`turn`).
   #turns = new Set<() => void>()
@@ -533,28 +538,38 @@ export class Durable {
    * they read runs inside `around`, as `ws <kind>`. */
   webSocketMessage(ws: Wire, data: string | ArrayBuffer): void | Promise<void> {
     let received = Date.now()
-    return this.#around('socket', async () => {
-      try {
-        let opened = await this.#admitted(ws)
-        if (!opened) return
-        let { probed } = await import('./sockets.ts')
-        if (probed(ws, data, received)) return
-        let take = async () => {
-          let live = await this.#sockets(opened, ws)
-          if (!live) return hangUp(ws)
-          await live.message(
-            ws,
-            data,
-            (kind, work) =>
-              this.#around(`ws ${kind}`, async () => await work()),
-          )
-          return true
+    let most = this.spec.socketOpenings
+    let input = most ? decode(data) : undefined
+    let kind = input && 'value' in input ? messageKind(input.value) : undefined
+    let work = () =>
+      this.#around('socket', async () => {
+        try {
+          let opened = await this.#admitted(ws)
+          if (!opened) return
+          let { probed } = await import('./sockets.ts')
+          if (probed(ws, data, received)) return
+          let take = async () => {
+            let live = await this.#sockets(opened, ws)
+            if (!live) return hangUp(ws)
+            if (kind == 'subscribe') await live.drained?.(ws)
+            await live.message(
+              ws,
+              data,
+              (kind, work) =>
+                this.#around(`ws ${kind}`, async () => await work()),
+            )
+            return true
+          }
+          await (opened.frame ? opened.frame(ws, data, take) : take())
+        } catch (error) {
+          await this.spec.report(error, 'webSocketMessage')
         }
-        await (opened.frame ? opened.frame(ws, data, take) : take())
-      } catch (error) {
-        await this.spec.report(error, 'webSocketMessage')
-      }
-    })
+      })
+    if (most && (kind == 'subscribe' || kind == 'unsubscribe')) {
+      this.#opening ??= openingRoom(most)
+      return this.#opening(ws, work)
+    }
+    return work()
   }
 
   /** One of its sockets went away. */

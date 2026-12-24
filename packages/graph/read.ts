@@ -127,7 +127,7 @@ let cursorRefusal = (message: string): Refused =>
   )
 
 /** How many addressed ids a reader keeps for one revision of its store. */
-let ANSWERED = 10_000
+let ANSWERED = 2_048
 
 /** Read through the graph's projection and addressing rules. An owning host
  * can supply its traced committed transaction; otherwise only reads are

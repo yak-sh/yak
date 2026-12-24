@@ -135,7 +135,7 @@ type Begin = (ast: And, opts: BindOpts, heard: Heard) => Prepared
 // meets hundreds, one or more a file, each kept alive by its module, and kept
 // a full shelf for every one of them, with the text of every statement's
 // nodes (./render.ts `seen`), until it exited.
-let SHELF = 512
+let SHELF = 128
 let SHELVES = 16
 let VARIANTS = 8
 // The most rows an open write moves for its reads to be kept. Each count is a

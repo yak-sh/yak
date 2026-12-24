@@ -191,7 +191,7 @@ export type Spines = {
 /** What a store's memory of whole entities keeps, in bytes, unless its opener
  * says otherwise (./mod.ts `Opts.memory`): what a Durable Object can spare. */
 export const MEMORY = 4 << 20
-const SPINES = 8192, CLASSES = 256
+const SPINES = 4096, CLASSES = 256
 // Answers are bounded by count, and one too large to keep is read every time.
 const ANSWERS = 256, ANSWER = 16 << 10
 // How many queries asked once are remembered, waiting to be asked again.
