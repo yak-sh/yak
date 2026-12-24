@@ -116,6 +116,12 @@ export type Work = {
   /** A person waits on it (the tracker's `bug.waited`, an Operator's
    * platform_bug report): its fixer starts past the cap too. */
   waiting?: boolean
+  /** A fast-growing bug may use the incident slot above the ordinary cap. */
+  urgent?: boolean
+  /** A store failure cannot use a low-risk trial or its old account. */
+  storeFailure?: boolean
+  /** The operator notice to write if this pass cannot put anyone on it. */
+  alert?: () => Promise<Bundle[]>
   writes?: Bundle[]
   /** The knocks telling of this opening, which also tell whether a fixer
    * starts on it, so whoever hears one knows whether the work waits for them. */
@@ -279,12 +285,12 @@ export let fixing = (g: Graph, options: Options = {}) => {
           : 'No fixer starts: fixers are off for its project.'
       }
     }
-    let now = Date.now()
+    let now = (options.now ?? Date.now)()
     if (history.some((f) => young(f, options.cooldown ?? 30 * 60_000, now))) {
       return 'Its fixer starts once the last one for it has cooled down.'
     }
-    let cap = options.cap ?? 2
     if (work.waiting) return
+    let cap = (options.cap ?? 2) + Number(!!work.urgent)
     let running = (await pass.unexited()).filter((f) => active(f, now))
     if (running.length >= cap) {
       return `Its fixer starts when one of the ${cap} running ends.`
@@ -295,7 +301,7 @@ export let fixing = (g: Graph, options: Options = {}) => {
   let request = async (
     work: Work,
     pass: Pass,
-  ): Promise<{ asked: Bundle[]; said?: string }> => {
+  ): Promise<{ asked: Bundle[]; said?: string; started?: boolean }> => {
     let none: { asked: Bundle[]; said?: string } = { asked: [] }
     let { task, bug, hits, reopen, opening, open, last, handed } = work
     if (
@@ -444,8 +450,10 @@ export let fixing = (g: Graph, options: Options = {}) => {
     // Keep a legacy fixer's warm account while its legacy default has room.
     // A tier request uses the current subscription policy even for old fixers.
     let prior = comp(woke, 'using')
-    let own = prior && backgroundUsing(prior)
-    let trial = continuing ? undefined : await cheaply(g, task.entity.eid, now)
+    let own = prior && !work.storeFailure ? backgroundUsing(prior) : undefined
+    let trial = continuing || work.storeFailure
+      ? undefined
+      : await cheaply(g, task.entity.eid, now)
     let { using, full } = trial
       ? { using: trial.using, full: await accountFull(g, trial.using, now) }
       : own?.only
@@ -525,7 +533,30 @@ export let fixing = (g: Graph, options: Options = {}) => {
         },
       },
     ]
-    return { asked, said: continuing ? undefined : 'A fixer starts on it.' }
+    return {
+      asked,
+      started: true,
+      said: continuing ? undefined : 'A fixer starts on it.',
+    }
+  }
+
+  // A parked claim may prevent takeover, but it is not work in progress.
+  let working = async (work: Work, pass: Pass): Promise<boolean> => {
+    if ((await pass.fixers(work.bug)).some((f) => active(f))) return true
+    let task = work.task.entity.eid
+    if (await underway(g, task)) return true
+    let holder = str(comp(work.task, 'claim')?.session)
+    if (!holder) return false
+    let [row] = await g.get([holder], [
+      ...marks,
+      ...g.vocab.comp('process') ? ['process'] : [],
+    ])
+    if (row?.exit || row?.stop) return false
+    if (row?.process) return true
+    let [session] = await g.read(
+      line`.entity.eid=${holder}&.fields=session.status,session.ended`,
+    )
+    return active({ ...session, entity: { eid: holder }, native: {} })
   }
 
   /** A pass over some tracker bugs. Its decisions share what they read: the
@@ -591,15 +622,20 @@ export let fixing = (g: Graph, options: Options = {}) => {
       serial(async () => {
         let work = await read()
         if (!work) return false
-        let { asked, said } = await request(work, pass)
+        let { asked, said, started } = await request(work, pass)
+        let alert = !started && work.alert && !work.handed &&
+            !await working(work, pass)
+          ? await work.alert()
+          : []
         if (asked.length) {
           held.delete(work.bug)
           requests++
         }
         let rows = [
           ...(work.writes ?? []),
-          ...(work.knocks ?? []).map((k) => told(k, said)),
+          ...(!alert.length ? work.knocks ?? [] : []).map((k) => told(k, said)),
           ...asked,
+          ...alert.map((k) => told(k, said)),
         ]
         if (rows.length) await g.apply(rows, { trusted: true })
         return rows.length > 0

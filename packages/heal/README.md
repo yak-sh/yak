@@ -182,8 +182,10 @@ Only the platform tracker uses `--source yaks.app`; resolving the same bug in
 another tracker does not complete the authoritative tracker's work.
 
 A new bug with a culprit or a source spot, that nobody waits on and that is not
-a regression or a CI failure, has its task marked `low_risk`. Its first fixer is
-then a small model on trial (@yaks/session `cheaply`): one of the models the
+a regression, a CI failure or a store failure, has its task marked `low_risk`.
+An existing store-failure task loses that mark when Heal reconciles it. Its
+fixer uses the default route rather than a trial. A low-risk task’s first fixer
+is then a small model on trial (@yaks/session `cheaply`): one of the models the
 low-risk routing row routes, at max effort, asked alone, so it waits for that
 plan and is never moved to another. Its lander asks for the small tier.
 `model_bakeoff` compares the runs.
@@ -196,6 +198,17 @@ Three gates precede the request; a gate refusing it still leaves the task filed:
   `running` or `queued`, or managed fixers with no `exit` and a process or a
   start under five minutes old;
 - cooling down: a fixer for the bug started within `cooldown`.
+
+Heal measures hits per minute from the tracker’s first and latest report, with a
+one-minute minimum interval. The latest report must be less than five minutes
+old. At five hits per minute Heal raises the priority of its task to `0.5`; at
+ten it raises it to `0`. It never lowers a task’s urgency. Bugs at ten hits per
+minute or more go ahead of routine bugs, fastest first, and can use one extra
+fixer slot. A person waiting on a bug still goes first. The extra slot does not
+bypass subscription pace, `nofix`, cooldown, or task ownership. If nobody is
+working on an incident and Heal cannot start a fixer, it knocks the operator
+once per bug opening. With no operator session to tell, it leaves the knock at
+the home project for the next operator, not its routine helper.
 
 A native fixer remains active beyond five minutes without a process. A `settled`
 fixer with an open bug waits for another tracker report or a newer

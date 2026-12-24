@@ -13,6 +13,13 @@ import { handing } from '@yaks/session'
 import { remoteBug } from '@yaks/tracker'
 import { active, backgroundUsing, fixing, live, type Options } from './fix.ts'
 import { attempts } from './outcomes.ts'
+import {
+  incidentKnock,
+  priority,
+  rate,
+  storeFailure,
+  urgent,
+} from './pressure.ts'
 
 // Only the platform's tracker records failures in people's apps (tagged
 // `source: app`); archiving the bug there leaves the owner's record alone.
@@ -166,6 +173,7 @@ export let follow = (
     'completed',
     'cancelled',
     'blocked',
+    'low_risk',
   ]
     .filter((name) => g.vocab.comp(name))
   // A tracker graph has a page per bug. The platform's Worker answers only
@@ -404,6 +412,26 @@ export let follow = (
     // Whether the decision wrote the box.
     let reconcile = async (bug: Bundle, eids: string[]) => {
       let closed = false
+      let pace = rate(bug, (options.now ?? Date.now)())
+      let store = storeFailure(bug)
+      let rank = priority(pace)
+      let pressure = (task: Bundle) => ({
+        urgent: urgent(pace),
+        storeFailure: store,
+        ...(urgent(pace)
+          ? {
+            alert: async () =>
+              incidentKnock(
+                g,
+                bug,
+                task,
+                await home(),
+                pace,
+                command('show', bug.entity.eid, url, scope),
+              ),
+          }
+          : {}),
+      })
       return await fix(async () => {
         let evidence = bug.entity.eid
         let eid = taskEid(evidence)
@@ -431,6 +459,7 @@ export let follow = (
                   : {},
               },
               ...(close == 'cancelled' ? { completed: null } : {}),
+              ...(store && task.low_risk ? { low_risk: null } : {}),
               $was: {
                 started: { at: token(comp(task, 'started')?.at) },
                 completed: { at: token(comp(task, 'completed')?.at) },
@@ -471,13 +500,19 @@ export let follow = (
           let repair = task.entity.eid == eid && title != cleanTitle &&
             title == str(comp(bug, 'doc')?.title).split('\n')[0]
           let writes: Bundle[] = []
-          if (reopen || repair) {
+          let filed = comp(task, 'filed')?.priority
+          let raise = rank < 1 && (filed == null || rank < Number(filed))
+          let unmark = store && !!task.low_risk
+          if (reopen || repair || raise || unmark) {
             writes.push({
               entity: task.entity,
               ...reopen ? { [closing]: null } : {},
               ...session ? { claim: { session } } : {},
               ...repair ? { doc: { title: cleanTitle } } : {},
+              ...raise ? { filed: { priority: rank } } : {},
+              ...unmark ? { low_risk: null } : {},
               $was: {
+                ...raise ? { filed: { priority: token(filed) } } : {},
                 ...reopen
                   ? {
                     completed: { at: token(comp(task, 'completed')?.at) },
@@ -493,6 +528,7 @@ export let follow = (
           }
           return {
             task,
+            ...pressure(task),
             bug: evidence,
             hits: Number(comp(bug, 'bug')?.hits ?? 0),
             reported: String(comp(bug, 'bug')?.last ?? ''),
@@ -525,7 +561,7 @@ export let follow = (
         let during = comp(bug, 'during')
         // A CI failure's spot is the watcher that reported it, not the fault.
         let clear = !!g.vocab.comp('low_risk') && !waited(bug) &&
-          !bug.regressed && during?.kind != 'ci' &&
+          !store && !bug.regressed && during?.kind != 'ci' &&
           !!(comp(bug, 'bug')?.culprit || comp(bug, 'bug')?.spot)
         let cause = during?.kind == 'ci' && g.vocab.comp('blamed')
           ? str(during.session)
@@ -541,12 +577,13 @@ export let follow = (
               /^https?:/.test(url) ? '' : ` ${APP}`
             }`,
           },
-          filed: { ...(project ? { project } : {}), priority: 1 },
+          filed: { ...(project ? { project } : {}), priority: rank },
           ...held,
           $was: { doc: { title: null } },
         }
         return {
           task,
+          ...pressure(task),
           bug: evidence,
           hits: Number(comp(bug, 'bug')?.hits ?? 0),
           reported: String(comp(bug, 'bug')?.last ?? ''),

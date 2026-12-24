@@ -43,6 +43,7 @@ import {
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
 import { follow, owed, type Settle, waited } from './follow.ts'
 import type { Options as FixOptions } from './fix.ts'
+import { priority, rate } from './pressure.ts'
 
 export { follow, taskEid } from './follow.ts'
 
@@ -430,6 +431,7 @@ export let service = async (
         key: string
         row: string
         turn: string
+        pace: number
         settle: Settle
       }[] = []
       for (let name of urls()) {
@@ -480,6 +482,8 @@ export let service = async (
             let row = JSON.stringify([
               tracked.fault,
               tracked.hits,
+              tracked.first,
+              tracked.last,
               bug.doc,
               bug.regressed,
               bug.taken,
@@ -494,7 +498,12 @@ export let service = async (
             scope,
           )
           for (let each of due) {
-            queue.push({ ...each, settle, turn: await settle.turn(each.bug) })
+            queue.push({
+              ...each,
+              settle,
+              turn: await settle.turn(each.bug),
+              pace: rate(each.bug, began),
+            })
           }
         } catch (error) {
           covered = false
@@ -505,9 +514,10 @@ export let service = async (
       // one whose turn was longest ago, so a fixer that fails again, or wakes
       // at each deploy, cannot keep the rest of the bugs waiting. Among equals
       // the trackers' order stands.
-      // A bug a person waits on goes before all of them.
+      // Waiting people go first, then active incidents by their hit rate.
       queue.sort((a, b) =>
         Number(waited(b.bug)) - Number(waited(a.bug)) ||
+        (priority(Math.max(a.pace, b.pace)) < 1 ? b.pace - a.pace : 0) ||
         (a.turn < b.turn ? -1 : a.turn > b.turn ? 1 : 0)
       )
       for (let { bug, key, row, settle } of queue) {

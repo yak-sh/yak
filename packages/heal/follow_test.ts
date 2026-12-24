@@ -80,7 +80,7 @@ let vocab = loadVocab([
   pick(docDoc, 'doc'),
   pick(taskDoc, 'task', 'started', 'requires', 'blocked', 'low_risk'),
   pick(projectDoc, 'project', 'filed'),
-  pick(personaDoc, 'person'),
+  pick(personaDoc, 'person', 'persona'),
   pick(sessionDoc, 'session', 'entry', 'claim', 'using', 'native', 'stop'),
   pick(toolsDoc, 'content', 'output', 'exception', 'refusal'),
   pick(modelDoc, 'provider', 'model', 'account', 'rate_limit'),
@@ -3077,6 +3077,132 @@ test('a replacement inherits the previous findings and the tracker records its l
       ),
     )
     equal(await count(f.g, 'comment'), 1)
+  } finally {
+    f.close()
+  }
+})
+
+let incidentFirst = '2026-10-02T00:00:00.000Z'
+let incidentLast = '2026-10-02T00:02:00.000Z'
+let storageFault = 'a versioned write outside a unit of the store'
+let incident = async (available: boolean) => {
+  let f = await fixture({
+    cap: 1,
+    now: () => Date.parse(incidentLast),
+    subscriptionAvailable: () => Promise.resolve(available),
+  })
+  let busy = crypto.randomUUID()
+  let operator = crypto.randomUUID()
+  let persona = crypto.randomUUID()
+  await put(f.g, [
+    { entity: { eid: HARNESS }, using: { grade: 'strong', work: 'code' } },
+    { entity: { eid: operator }, session: { persona, operator: true } },
+    { entity: { eid: persona }, persona: { home: project } },
+    {
+      entity: { eid: busy },
+      native: {},
+      session: {},
+      fixer: { bug: identityEid('bug', [busy]) },
+    },
+    {
+      entity: { eid: crypto.randomUUID() },
+      entry: { session: busy },
+      using: { provider, model },
+      content: { body: 'Already working on another bug' },
+    },
+  ])
+  let record = (hits: number, fault = storageFault) =>
+    put(f.tracker, [{
+      entity: { eid: bug },
+      bug: {
+        fault,
+        hits,
+        first: incidentFirst,
+        last: incidentLast,
+        spot: 'packages/example/mod.ts:7',
+      },
+    }])
+  let task = async () => (await f.g.get([taskEid(bug)]))[0]
+  let alerts = () => f.g.read(and(present('knock'), every()))
+  return { ...f, operator, record, task, alerts }
+}
+let incidentStart = await incident(true)
+test('an escalating store bug gets the incident slot while the ordinary cap is full', async () => {
+  let f = incidentStart
+  try {
+    await f.record(3, 'ordinary bug')
+    await f.run()
+    let initial = await f.task()
+    equal(comp(initial, 'filed').priority, 1)
+    ok(initial.low_risk && !initial.claim)
+    await f.record(13)
+    await f.run()
+    let raised = await f.task()
+    equal(comp(raised, 'filed').priority, 0.5)
+    ok(!raised.low_risk && !raised.claim)
+    await f.record(51)
+    await f.run()
+    let urgent = await f.task()
+    equal(comp(urgent, 'filed').priority, 0)
+    ok(urgent.claim)
+    let session = comp(urgent, 'claim').session
+    let [fixer] = await f.g.get([String(session)], ['fixer', 'native'])
+    equal(comp(fixer, 'fixer').bug, bug)
+    ok(fixer.native)
+    await f.record(100)
+    await f.run()
+    equal((await f.alerts()).map((row) => comp(row, 'knock').target), [project])
+  } finally {
+    f.close()
+  }
+})
+let incidentAlert = await incident(false)
+test('an unattended store incident knocks the operator once when subscriptions have no room', async () => {
+  let f = incidentAlert
+  try {
+    await f.record(51)
+    await f.run()
+    let task = await f.task()
+    ok(!task.low_risk && !task.claim)
+    equal(comp(task, 'filed').priority, 0)
+    // Each call starts another service with no in-memory acknowledgement.
+    await f.record(101)
+    await f.run()
+    let alerts = await f.alerts()
+    equal(alerts.map((row) => comp(row, 'knock')), [
+      { target: f.operator, about: task.entity.eid },
+    ])
+    equal(await count(f.g, 'fixer'), 1)
+  } finally {
+    f.close()
+  }
+})
+
+let incidentQueue = await incident(true)
+test('the fastest incident gets the one extra slot and the other knocks the operator', async () => {
+  let f = incidentQueue
+  let faster = identityEid('bug', ['faster incident'])
+  try {
+    await f.record(51)
+    await put(f.tracker, [{
+      entity: { eid: faster },
+      bug: {
+        fault: 'another store write failed',
+        hits: 101,
+        first: incidentFirst,
+        last: incidentLast,
+      },
+    }])
+    await f.run()
+    let [fastest] = await f.g.get([taskEid(faster)])
+    ok(fastest.claim && !fastest.low_risk)
+    let unattended = await f.task()
+    ok(!unattended.claim)
+    equal(await count(f.g, 'fixer'), 2)
+    equal(
+      (await f.alerts()).map((row) => comp(row, 'knock').target).sort(),
+      [f.operator, project].sort(),
+    )
   } finally {
     f.close()
   }
