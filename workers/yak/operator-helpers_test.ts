@@ -6,7 +6,7 @@ import type { Comp } from '@yaks/graph'
 import type { Request as ModelRequest } from '@yaks/model'
 import { deliverChild, statusOf, transcript } from '@yaks/session'
 import { helperParent } from '@yaks/operator/operator-helpers'
-import { owns } from '@yaks/operator/operator-access'
+import { ownerOf, owns } from '@yaks/operator/operator-access'
 import { CallError } from '@yaks/tools/errors'
 import { directoryOf } from './directory.ts'
 import { platform } from './directory-rows-probe.ts'
@@ -371,6 +371,12 @@ await service.store.g.apply([{
   session: { id: crypto.randomUUID(), task },
   operator_session: { person: stranger, space },
 }], { trusted: true })
+// A repair's run on it leaves how the task came unsaid.
+await service.store.g.apply([{
+  entity: { eid: crypto.randomUUID() },
+  session: { id: crypto.randomUUID(), task: plain },
+  operator_session: { person, space, channel: 'error' },
+}], { trusted: true })
 let holds = await Promise.all([
   owns(service.store, plain, { person, space }),
   owns(service.store, plain, { person: stranger, space }),
@@ -378,7 +384,10 @@ let holds = await Promise.all([
   owns(service.store, task, { person: stranger, space }),
 ])
 
+let plainOwner = await ownerOf(service.store, plain)
+
 test("a task is read by whoever started its helper, while a chat task stays its owner's", () => {
   assertEquals(readPlain.missing, undefined)
   assertEquals(holds, [true, false, true, false])
+  assertEquals(plainOwner, { person, space })
 })

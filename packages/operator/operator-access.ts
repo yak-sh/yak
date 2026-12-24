@@ -111,21 +111,23 @@ export let ownerOf = async (
   }
   // A task is its sessions' owner's, and a deleted wake-up or subscription
   // the owner's of what it fired, when they all agree.
-  let by = row.task
-    ? await sessionsIn(store, open)
-    : row.tombstone
+  let held = row.task ? await sessionsIn(store, open) : undefined
+  let by = held?.sessions ?? (row.tombstone
     ? await store.g.read(
       line`(.operator_request.about=${open}|.operator_arrival.about=${open}|.intake.item=${open})`,
     )
-    : []
+    : [])
   let owners = await Promise.all(
     by.map((b) => ownerOf(store, b.entity.eid, new Set(seen))),
   )
   let first = owners[0]
-  return first &&
-      owners.every((o) => o?.person == first.person && o.space == first.space)
-    ? first
-    : undefined
+  if (
+    !first ||
+    !owners.every((o) => o?.person == first.person && o.space == first.space)
+  ) return
+  // A run started on a task says whose it is, never how the task came: a
+  // repair's run on a person's task leaves it on their Tasks page.
+  return held?.started ? { person: first.person, space: first.space } : first
 }
 
 // The sessions a task is owned through: those it contains, and where it
@@ -140,9 +142,11 @@ let sessionsIn = async (store: Store, task: string) => {
       line`.entity.eid=${to}&.session&.fields=entity.eid`,
     )
     : []
-  return kept.length
-    ? kept
-    : await store.g.read(line`.session.task=${task}&.fields=entity.eid`)
+  if (kept.length) return { sessions: kept, started: false }
+  let sessions = await store.g.read(
+    line`.session.task=${task}&.fields=entity.eid`,
+  )
+  return { sessions, started: true }
 }
 
 // A repair belongs to a person for tool access and billing. Its input and
