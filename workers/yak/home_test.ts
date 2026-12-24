@@ -48,7 +48,6 @@ let face = (at: Partial<Parameters<typeof spaceIndex>[0]> = {}) =>
     space: 'dana',
     title: 'dana',
     apps: [],
-    hidden: 0,
     role: null,
     person: false,
     signIn: 'https://yaks.app/login',

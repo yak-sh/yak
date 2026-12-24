@@ -408,7 +408,9 @@ test('an app-only editor writes the same rows from MCP and the app page', async 
   })
 
   let trash = (await agent.answer('graph_trash', { ids: [eid] })).value
-  await agent.tool('graph_restore', { id: trash[0].id })
+  assert(Array.isArray(trash))
+  let [deletion] = trash as { id: string }[]
+  await agent.tool('graph_restore', { id: deletion.id })
   await agent.tool('graph_apply', {
     ...at,
     bundles: [{ entity: { eid }, $delete: true }],
