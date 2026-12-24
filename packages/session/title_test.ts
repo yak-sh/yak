@@ -86,3 +86,55 @@ test('a small model titles a session that works no task', async () => {
   equal((free.doc as Comp).title, 'Fix the tray')
   equal(held.doc, undefined)
 })
+
+test('a worker that leaves hands back a title its model never answers', async () => {
+  let small = identityEid('model', ['small'])
+  let asked = Promise.withResolvers<void>()
+  let signal: AbortSignal | undefined
+  let oops: unknown[] = []
+  let fx = effects(vocab, { report: (error) => void oops.push(error) })
+  let g = graph({ vocab, storage: ram(vocab), plugins: [sessions(), fx] })
+  fx.handle(titling(g, {
+    account: () => Promise.resolve({ using: { model: small }, home: '/h' }),
+    resolveModel: () =>
+      Promise.resolve({
+        name: 'small',
+        // Deaf to its signal, as a call stuck before its request is.
+        model: (req) => {
+          signal = req.signal
+          asked.resolve()
+          return new Promise(() => {})
+        },
+      }),
+  }))
+  await g.apply([
+    { entity: { eid: small }, model: { name: 'small' } },
+    { entity: { eid: 's' }, session: { id: 's' } },
+    {
+      entity: { eid: 'asks' },
+      entry: { session: 's' },
+      content: { body: 'Fix the tray' },
+    },
+  ], { trusted: true })
+  await g.apply([{
+    entity: { eid: 'r' },
+    entry: { session: 's' },
+    output: {},
+    content: { body: 'Looking.' },
+  }], { trusted: true })
+  let up = new AbortController()
+  let working = fx.work(g, up.signal)
+  await asked.promise
+  up.abort()
+  await working
+  await fx.stop()
+  equal(signal?.aborted, true)
+  let run = (await g.read('.effect.handler=session_title'))[0].effect as Comp
+  // Still owed, with no try spent and no failure told.
+  equal([run.state, run.attempts, run.lease_owner ?? null], [
+    'pending',
+    0,
+    null,
+  ])
+  equal(oops, [])
+})

@@ -966,6 +966,21 @@ export let sleep = (
     if (signal?.aborted) done()
   })
 
+/** `work`, until `signal` aborts: the wait then ends at once with the signal's
+ * reason, whether or not the work heeds it. The work itself goes on, and what
+ * it later answers or fails with is dropped. */
+/// await unless(undefined, Promise.resolve(1)) -> 1
+export let unless = <T>(
+  signal: AbortSignal | undefined,
+  work: Promise<T>,
+): Promise<T> =>
+  !signal ? work : new Promise<T>((ok, no) => {
+    let quit = () => no(signal.reason)
+    signal.addEventListener('abort', quit, { once: true })
+    if (signal.aborted) quit()
+    work.then(ok, no).finally(() => signal.removeEventListener('abort', quit))
+  })
+
 /** A retry's wait of `ms` before it asks again: the clock's own `pause`,
  * else a {@link sleep} on it. */
 /// let skipped = { ...system, pause: () => Promise.resolve() }

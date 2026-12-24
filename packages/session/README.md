@@ -1220,7 +1220,8 @@ equal(report.groups.session.map((s) => s.key), ['chat'])
 `session_title`: at a session's first reply or tool call, a small model writes a
 few words from that exchange, kept as the session's `doc.title`, unless a task
 or a title names it already. Only a host that registers the handler asks, as the
-harness does, at one small request a session.
+harness does, at one small request a session. A worker leaving the pool gives up
+the wait and hands the title to the next one.
 
 ```ts
 import { docDoc } from '@yaks/doc'

@@ -29,7 +29,7 @@ import type { Refusal } from '@yaks/tools'
 export { CallError as ToolError } from '@yaks/tools/errors'
 import { argsOf } from '@yaks/graph/call'
 import { derivedEid, identityEid } from '@yaks/graph/identity'
-import { after, type Clock } from '@yaks/fp'
+import { after, type Clock, unless } from '@yaks/fp'
 import { Refused, Stale } from '@yaks/graph/errors'
 import { sha256, token } from '@yaks/graph/sha256'
 import { instructionsOf, toldOf, toldRow } from './told.ts'
@@ -205,16 +205,6 @@ let halting = (deps: Pick<Deps, 'signal' | 'stopping'>) =>
   deps.signal && deps.stopping
     ? AbortSignal.any([deps.signal, deps.stopping])
     : deps.signal ?? deps.stopping
-
-// The work, until the signal aborts: a withdrawn step stops waiting on a tool
-// call at once, whether or not the tool heeds its signal.
-let unless = <T>(signal: AbortSignal | undefined, work: Promise<T>) =>
-  !signal ? work : new Promise<T>((ok, no) => {
-    let quit = () => no(signal.reason)
-    if (signal.aborted) return quit()
-    signal.addEventListener('abort', quit, { once: true })
-    work.then(ok, no).finally(() => signal.removeEventListener('abort', quit))
-  })
 
 /** A refused tool invocation: expected, recorded as its result carrying
  * `refusal{code}`. */

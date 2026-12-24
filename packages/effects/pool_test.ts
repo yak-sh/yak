@@ -1183,6 +1183,30 @@ test('a host can pause between effect passes and resume newly owed work', async 
   assertEquals(paced.ran, ['first', 'second'])
 })
 
+test('a worker that is leaving still beats while it waits on a run', async () => {
+  let s = store(), beats = 0
+  let held = Promise.withResolvers<void>()
+  let started = Promise.withResolvers<void>()
+  let a = proc(s, { owner: 'server', lease: 8, beat: () => void beats++ })
+  a.fx.handle({
+    post_note: () => {
+      started.resolve()
+      return held.promise
+    },
+  })
+  await a.g.apply([post('p1')])
+  let up = new AbortController()
+  let serving = a.fx.work(a.g, up.signal)
+  await started.promise
+  up.abort()
+  await serving
+  let before = beats
+  let stopped = a.fx.stop()
+  await until(() => beats > before + 1)
+  held.resolve()
+  await stopped
+})
+
 test('a run hears its worker leave and may answer early', async () => {
   let s = store()
   let server = proc(s, { owner: 'server' })
