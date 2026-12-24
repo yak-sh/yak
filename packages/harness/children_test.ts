@@ -343,7 +343,7 @@ test('tool admission serializes competing parents, replays a call once, and free
   assertEquals((await h.g.read('.model.name=alternate&*')).length, 1)
   h.g.apply([{
     entity: { eid: 'done' },
-    entry: { session: eid, seq: 2 },
+    entry: { session: eid },
     content: { body: 'done' },
     output: { source: 'call1' },
   }])

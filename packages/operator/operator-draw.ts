@@ -495,6 +495,7 @@ let RECALL_LABEL = 'What the person said before on this'
 let NOTES: Record<string, string> = {
   'harness:fork': 'That it is a fork of the conversation',
   'delegation:instructions': 'The guidance it was started with',
+  'harness:task': 'That the task is its own',
   [RECALL_SOURCE]: RECALL_LABEL,
   'operator:reads': 'Reads opened for these words',
   'operator:decisions': 'The decisions waiting on the person',

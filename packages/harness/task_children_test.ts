@@ -57,6 +57,10 @@ let setup = async () => {
   }
 }
 
+// What a helper was asked: its first line that is no standing instruction.
+let asked = async (g: Parameters<typeof transcript>[0], child: unknown) =>
+  textOf((await transcript(g, String(child))).find((b) => !b.prompt)!)
+
 test('task spawn snapshots doc and commits claim before first entry effect; replay and lease collision', async () => {
   let { h, ctx, spawn } = await setup()
   let observations: string[] = []
@@ -70,7 +74,8 @@ test('task spawn snapshots doc and commits claim before first entry effect; repl
   let child = await spawn.run({ task: work.entity.eid }, ctx)
   assertEquals((await h.g.read('.spawned&*'))[0].entity.num, undefined)
   assertEquals(child, derivedEid('child:call'))
-  assertEquals(observations, [child])
+  // Its instructions and its request, each written with the claim.
+  assertEquals(observations, [child, child])
   assertEquals(
     (await h.g.read('.task.status=wip&*')).map((b) => b.entity.eid),
     [
@@ -78,14 +83,14 @@ test('task spawn snapshots doc and commits claim before first entry effect; repl
     ],
   )
   assert(
-    textOf((await transcript(h.g, String(child)))[0]).endsWith(
+    (await asked(h.g, child)).endsWith(
       'Title\n\nBody',
     ),
   )
   await h.g.apply([{ entity: { eid: 'work' }, doc: { title: 'Edited' } }])
   assertEquals(await spawn.run({ task: 'work' }, ctx), child)
   assert(
-    textOf((await transcript(h.g, String(child)))[0]).endsWith(
+    (await asked(h.g, child)).endsWith(
       'Title\n\nBody',
     ),
   )
@@ -146,7 +151,7 @@ test('a spawn with a task and a prompt claims the task and carries both', async 
   let [task] = await h.g.read('.task&*')
   assertEquals((task.claim as Comp).session, child)
   assert(
-    textOf((await transcript(h.g, String(child)))[0]).endsWith(
+    (await asked(h.g, child)).endsWith(
       'Title\n\nBody\n\nLook here',
     ),
   )
@@ -240,7 +245,7 @@ test('task completion receipt is idempotent, keeps final message, and incomplete
     { entity: { eid: 'work' }, completed: {} },
     {
       entity: { eid: 'final' },
-      entry: { session: child, seq: 2 },
+      entry: { session: child },
       content: { body: 'Final answer' },
       output: { source: 'call' },
     },
@@ -278,7 +283,7 @@ for (let finish of ['complete', 'unlink']) {
       },
       {
         entity: { eid: 'final' },
-        entry: { session: child, seq: 2 },
+        entry: { session: child },
         content: { body: 'Finished my part' },
         output: { source: 'call' },
       },
@@ -379,7 +384,7 @@ test('cancelled task returns cancelled; stopped parents do not receive deliverie
     { entity: { eid: 'work' }, cancelled: {} },
     {
       entity: { eid: 'final' },
-      entry: { session: child, seq: 2 },
+      entry: { session: child },
       content: { body: 'Cancelled safely' },
       output: { source: 'call' },
     },
@@ -414,7 +419,7 @@ for (let writer of ['p', 'child', 'other', 'external']) {
       let child = String(await spawn.run({ task: 'work' }, ctx))
       await h.g.apply([{
         entity: { eid: 'answer' },
-        entry: { session: child, seq: 2 },
+        entry: { session: child },
         content: { body: 'Finished' },
         output: { source: 'call' },
       }])
@@ -506,7 +511,7 @@ test('parent completion does not suppress a later child response', async () => {
   )
   await h.g.apply([{
     entity: { eid: 'later-answer' },
-    entry: { session: child, seq: 2 },
+    entry: { session: child },
     content: { body: 'New response' },
     output: { source: 'call' },
   }])

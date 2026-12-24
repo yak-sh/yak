@@ -193,7 +193,10 @@ test('the conversation shows the context the Operator and each helper were given
   let whoOf = (m: string) =>
     first(m).instructions!.split(' Who you are\n')[1].split(PART)[0].trim()
   for (let [d, m] of [[operator, SOL], [helper, OTHER]] as const) {
-    let all = layers(d)
+    let given = layers(d)
+    let own = (l: Element) => named(l) == 'That the task is its own'
+    assertEquals(given.filter(own).length, d == helper ? 1 : 0)
+    let all = given.filter((l) => !own(l))
     assertEquals(
       [all[0], ...all.slice(-3)].map(named),
       [

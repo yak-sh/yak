@@ -241,7 +241,7 @@ test('queued cancellation skips expensive prep; prep failure has one terminal re
     }
     await h.g.apply([{
       entity: { eid: 'stop-cancel' },
-      entry: { session: derivedEid('child:cancel'), seq: 2 },
+      entry: { session: derivedEid('child:cancel') },
       stop: {},
     }])
     await a.close()

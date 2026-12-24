@@ -38,7 +38,7 @@ import { planWaits, unwait } from './plan-wait.ts'
 import { spendAlerts, spendSaid } from './spend-alert.ts'
 import { outside } from './providers.ts'
 import { taking } from './takeover.ts'
-import { adding, briefTask, opening } from './opening.ts'
+import { adding, briefing, briefTask, holding } from './opening.ts'
 import { CLAIM } from './comp.ts'
 import { workingChildren } from './working.ts'
 
@@ -461,7 +461,7 @@ let delegation = (
         : minted
         ? doc?.body || doc?.title || ''
         : assigns
-        ? (await opening(seen, [task!]))[0]
+        ? (await briefing(seen, [task!]))[0]
         : task
         ? [doc?.title, doc?.body, args.prompt].filter(Boolean).join('\n\n')
         : args.prompt
@@ -575,6 +575,15 @@ let delegation = (
           entity: { eid: derivedEid(eid + ':guidance') },
           prompt: { scope: 'local', source: 'delegation:instructions' },
           content: { body: String(args.instructions) },
+        })
+      }
+      // Apart from the input, which is the task's words alone: what reads a
+      // helper's request (its model's choice, its chat's notice) reads that.
+      if (assigns) {
+        context.push({
+          entity: { eid: derivedEid(eid + ':task') },
+          prompt: { scope: 'local', source: 'harness:task' },
+          content: { body: await holding(seen, task!) },
         })
       }
       context = context.map((b) => ({

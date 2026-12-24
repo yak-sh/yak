@@ -527,7 +527,9 @@ test('a helper of the conversation the machine answers is answered by the hosted
     await drain(store)
     let entries = await transcript(store.g, child)
     return {
-      using: entries[0].using as { provider?: string } | undefined,
+      using: entries.find((b) => !b.prompt)!.using as
+        | { provider?: string }
+        | undefined,
       said: entries.findLast((b) => b.output && b.content)?.content,
     }
   }
