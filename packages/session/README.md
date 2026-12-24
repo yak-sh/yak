@@ -1263,7 +1263,13 @@ import { identityEid } from '@yaks/graph/identity'
 import { kernelDoc } from '@yaks/kernel/vocab'
 import { modelDoc } from '@yaks/model'
 import { ram } from '@yaks/ram'
-import { sessionDoc, sessionName, sessions, titling } from '@yaks/session'
+import {
+  onAccount,
+  sessionDoc,
+  sessionName,
+  sessions,
+  titling,
+} from '@yaks/session'
 import { taskDoc } from '@yaks/task/vocab'
 import { equal } from '@yaks/testing'
 import { toolsDoc } from '@yaks/tools/vocab'
