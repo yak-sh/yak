@@ -107,6 +107,14 @@ test('an owner transfers the same private app on the named recipient’s accepta
   })
   let accepted = await accept(recipient.cookie, 'accept-with-editor')
   assertEquals(accepted.status, 303, await accepted.text())
+  // Answered, the offer leaves their Updates, and a search still finds it.
+  let shows = async (at: string) =>
+    (await (await k.at(k.host, at, { headers: { cookie: recipient.cookie } }))
+      .text()).includes(transfer)
+  assertEquals(
+    [await shows(updates), await shows(`${updates}?q=accepted`)],
+    [false, true],
+  )
   assertEquals(await attachments(), [sibling.eid])
   assertEquals(
     (await accept(recipient.cookie, 'accept-with-editor')).status,

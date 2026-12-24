@@ -157,10 +157,13 @@ let offered = (dir: Directory, walk: Walk, person: string) =>
     dir.domainTransfersTo(walk),
   ])
 
+// The offers to show, newest first: those still waiting, and where `history`
+// the answered ones too, which a search of their Updates finds.
 let newest = (rows: Row[], history: boolean) =>
-  rows.toSorted((a, b) =>
-    (b.created?.at ?? '').localeCompare(a.created?.at ?? '')
-  ).slice(0, history ? undefined : 40)
+  rows.filter((r) =>
+    history || !(r.app_transfer_answer || r.domain_transfer_answer)
+  ).toSorted((a, b) => (b.created?.at ?? '').localeCompare(a.created?.at ?? ''))
+    .slice(0, history ? undefined : 40)
 
 let appUpdates = async (
   dir: Directory,
@@ -238,7 +241,8 @@ let domainUpdates = async (
   }))).filter((row) => row != null)
 }
 
-/** The offers waiting on, or answered by, this space's owner. */
+/** The offers waiting on this space's owner, and where `history` the ones
+ * they answered. */
 export let transferUpdates = async (
   dir: Directory,
   space: Space,
