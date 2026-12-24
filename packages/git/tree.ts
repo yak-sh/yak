@@ -64,8 +64,14 @@ export let treeBody = (entries: Entry[]): Uint8Array<ArrayBuffer> =>
   )
 
 /** A tree body's children, in their stored order. `width` is the number of
- * bytes in each raw object id: 20 for SHA-1, 32 for SHA-256. */
-export let treeEntries = (body: Uint8Array, width = 20): Entry[] => {
+ * bytes in each raw object id: 20 for SHA-1, 32 for SHA-256. An entry with an
+ * empty name is refused unless `nameless`, for a reader that follows only the
+ * ids: Git allows none, but a few were stored for apps that had no slug. */
+export let treeEntries = (
+  body: Uint8Array,
+  width = 20,
+  nameless = false,
+): Entry[] => {
   let bad = () => new Error('git: malformed tree body')
   if (!Number.isInteger(width) || width <= 0) throw bad()
   let text = new TextDecoder('utf-8', { fatal: true })
@@ -73,7 +79,11 @@ export let treeEntries = (body: Uint8Array, width = 20): Entry[] => {
   for (let at = 0; at < body.length;) {
     let space = body.indexOf(32, at)
     let end = body.indexOf(0, at)
-    if (space <= at || end <= space + 1 || end + 1 + width > body.length) {
+    let named = end - space - 1
+    if (
+      space <= at || named < (nameless ? 0 : 1) ||
+      end + 1 + width > body.length
+    ) {
       throw bad()
     }
     let mode: string, name: string

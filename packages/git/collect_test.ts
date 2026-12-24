@@ -15,6 +15,7 @@ import {
 } from './collect.ts'
 import { index, type Writes } from './index.ts'
 import { objects } from './objects.ts'
+import { DIR, FILE, treeBody } from './tree.ts'
 import { AUTHOR, COMMITTER, file, fixture } from './testing.ts'
 
 let DAY = 86_400_000
@@ -279,5 +280,22 @@ test('a walk that cannot read an object names it', async () => {
     () => reached(from, { commits: [t.kept], trees: [] }),
     Error,
     'stored as a tree of 2 bytes',
+  )
+})
+
+test('a walk follows a tree entry stored with an empty name', async () => {
+  let [top, app, blob] = ['a', 'b', 'c'].map((c) => c.repeat(40))
+  let trees: Record<string, Uint8Array<ArrayBuffer>> = {
+    [top]: treeBody([{ mode: DIR, name: '', oid: app }]),
+    [app]: treeBody([{ mode: FILE, name: 'a.txt', oid: blob }]),
+  }
+  let from = {
+    read: async function* (oids: string[]) {
+      for (let oid of oids) yield { type: 'tree' as const, bytes: trees[oid] }
+    },
+  }
+  assertEquals(
+    [...(await reached(from, { commits: [], trees: [top] })).keys()].sort(),
+    [top, app, blob],
   )
 })

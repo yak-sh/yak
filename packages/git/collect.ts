@@ -106,7 +106,7 @@ let stride = async (
         enter(walk, { commits: parents, trees: [tree] }, except)
         continue
       }
-      for (let { oid, mode } of treeEntries(bytes)) {
+      for (let { oid, mode } of treeEntries(bytes, 20, true)) {
         if (mode == DIR) walk.trees.push(...take(walk, 'tree', [oid], except))
         else blobs.push(...take(walk, 'blob', [oid], except))
       }
