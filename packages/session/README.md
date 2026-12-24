@@ -2684,9 +2684,14 @@ comment in (`starts.admits`): on yaks.app another member's comment arrives as
 someone else's words (`heard`), and the session goes on working for its own
 person.
 
-An agent's comment on a claimed record reaches an outside session only, never a
-native transcript, which its inputs wake for a model turn. A comment at a
-session itself stays a message in its thread, and no bus delivers it.
+An agent's comment reaches the holder too, never the session that wrote it.
+Where the graph has `knock`, as the box does, the holder is knocked as a watcher
+of its task. Where it has none, as in yaks.app's Operator store,
+`session_comment` gives a native holder the comment as its next input. There it
+keeps what the writing session withholds, and is `heard` when its words may be
+someone else's. A comment on a task nobody holds waits there for the next run,
+which opens on the task's newest comments. A comment at a session itself stays a
+message in its thread, and no bus delivers it.
 
 ```sh
 yak claim take <task> --session <outside-session>
