@@ -1,11 +1,11 @@
 // Child stacks as Durable Objects: one object per child, named by the child's
-// name, over one namespace binding.
+// name, in the namespace its kind stands in.
 import type { Children } from '@yaks/host/children'
 import { type Namespace, stubOf } from './door.ts'
 import { KIND } from './kind.ts'
 
-/** Where a stack's children stand. */
-export type Placing = {
+/** Where the children of one kind stand. */
+export type Standing = {
   /** the namespace whose objects are the children */
   binding: Namespace
   /** the location hint a new object is created with, such as `'enam'` */
@@ -13,6 +13,13 @@ export type Placing = {
   /** the object a child stands in, by the child's name, where the two names
    * differ: an object never moves, so a child that moved has a new object */
   objects?: Readonly<Record<string, string>>
+}
+
+/** Where a stack's children stand: every kind in one namespace, but for the
+ * `kinds` that stand in another, as one whose objects are of a class of their
+ * own does. */
+export type Placing = Standing & {
+  kinds?: Readonly<Record<string, Standing>>
 }
 
 /** The object a child of this name stands in.
@@ -26,7 +33,7 @@ export type Placing = {
  */
 export let objectOf = (
   name: string,
-  objects: Placing['objects'] = {},
+  objects: Standing['objects'] = {},
 ): string => Object.hasOwn(objects, name) ? objects[name] : name
 
 // A request that says the kind of child it opens. One that arrived from
@@ -39,7 +46,7 @@ let opening = (request: Request, kind: string): Request => {
 }
 
 /**
- * The children in one namespace, each told its kind on every request
+ * The children where `options` place them, each told its kind on every request
  * (./kind.ts). A stub is bound to the request that took it,
  * so each fetch takes its own and a door may be kept. The options are read at
  * each fetch.
@@ -62,12 +69,22 @@ let opening = (request: Request, kind: string): Request => {
  * equal(got, [])
  * equal(await (await home.fetch(new Request('http://store/'))).text(), 'directory')
  * equal(got, [['home/ord', { locationHint: 'enam' }]])
+ *
+ * let kinds = { space: { binding: { ...binding, idFromName: (n: string) => `space:${n}` } } }
+ * await children({ binding, at: 'enam', kinds }).child('space', 'ada')
+ *   .fetch(new Request('http://store/'))
+ * equal(got[1], ['space:ada'])
  * ```
  */
 export let children = (options: Placing): Children => ({
   child: (kind, name) => ({
-    fetch: (request, init) =>
-      stubOf(options.binding, objectOf(name, options.objects), options.at)
-        .fetch(opening(request, kind), init),
+    fetch: (request, init) => {
+      let kinds = options.kinds ?? {}
+      let { binding, objects, at } = Object.hasOwn(kinds, kind)
+        ? kinds[kind]
+        : options
+      return stubOf(binding, objectOf(name, objects), at)
+        .fetch(opening(request, kind), init)
+    },
   }),
 })

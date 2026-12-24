@@ -48,7 +48,7 @@ import {
 } from '@yaks/platform/worker-version'
 import { confirmedRefusal } from '@yaks/platform/query-line'
 import { borrows } from '@yaks/reach'
-import type { Children } from '@yaks/host/children'
+import type { ChildDoor, Children } from '@yaks/host/children'
 import { type Refusal, refuse } from '@yaks/api'
 import type { Vocab } from '@yaks/vocab'
 import { FILED } from '@yaks/api/refuse'
@@ -386,6 +386,14 @@ export let fetchOf = (
   name: string,
   wait?: (ms: number) => Promise<void>,
   as?: string,
+) => callOf({ fetch: (req) => stubOf(ns, name).fetch(req) }, wait, as)
+
+/** The same calls through any door that finds its object again at each
+ * request, as a child stack's does (@yaks/host/children). */
+export let callOf = (
+  door: ChildDoor,
+  wait?: (ms: number) => Promise<void>,
+  as?: string,
 ) =>
 (make: () => Request, options: FetchCall = {}): Promise<Response> => {
   // A read, or a POST its caller says reads or is idempotent.
@@ -396,7 +404,7 @@ export let fetchOf = (
         let req = stamped(make())
         let read = req.method == 'GET' || req.method == 'HEAD'
         safe = options.replayable ?? (read || options.readOnly === true)
-        let answer = await stubOf(ns, name).fetch(req)
+        let answer = await door.fetch(req)
         return safe ? received(await thrown(answer, options.readOnly)) : answer
       },
       options.replayable !== false,

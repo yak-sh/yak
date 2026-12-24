@@ -5,6 +5,7 @@ import { clock, test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
 import { heard, reseated, SEATED, woken } from './build-door.ts'
 import { WAKE } from '@yaks/platform/door'
+import { KIND } from '@yaks/durable-object/kind'
 import type { Env } from './env.ts'
 
 /** A Builder answering each of its calls with the next of `answers`, a
@@ -28,6 +29,24 @@ let builder = (answers: (number | Error)[]) => {
   } as unknown as Pick<Env, 'BUILDER' | 'CLOCK'>
   return { env, paths, time }
 }
+
+test("a space's Operator is opened as its space's stack, named by the space's eid", async () => {
+  let opened: unknown[] = []
+  let env = {
+    CLOCK: clock(),
+    BUILDER: {
+      idFromName: (name: string) => name,
+      get: (name: string) => ({
+        fetch: (req: Request) => {
+          opened.push([name, req.headers.get(KIND)])
+          return Promise.resolve(new Response(null, { status: 204 }))
+        },
+      }),
+    },
+  } as unknown as Pick<Env, 'BUILDER' | 'CLOCK'>
+  await heard(env, 'space-eid')
+  assertEquals(opened, [['space-eid', 'space']])
+})
 
 test('a seat moving is sent again while the Builder answers a failure', async () => {
   let { env, paths, time } = builder([503, 500])

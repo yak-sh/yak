@@ -1431,8 +1431,9 @@ guide and prompts in `plugins/yaks-app/`, and its remaining connector rows in
 the assembly and the Worker's host hooks, commands and effect registrations in
 `anatomy.ts`.
 
-`config.ts` `worker.stacks` selects the directory, app and git stores' plugins,
-facets and words, one config for each kind the Store object serves. `gen.ts`
+`config.ts` `worker.stacks` selects the plugins, facets and words of each kind
+of child: the directory, app and git stores, which the Store object serves, and
+a space's stack, its Operator's store, which the Builder object serves. `gen.ts`
 writes `load.ts` from those configs and package exports, using literal imports
 for bundled graph, effects and tool facets. `load.ts`, `operator-load.ts`,
 `worker-facets.ts`, `content.ts` (tool words and the Operator's base persona),

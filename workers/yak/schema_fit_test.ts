@@ -9,9 +9,8 @@ import { tier } from '@yaks/graph/tools'
 import type { Vocab } from '@yaks/vocab'
 import { errorsText, toolCheck } from '@yaks/vocab/tools'
 import { saying } from '@yaks/tools/schema'
-import { worker } from './config.ts'
 import { operatorVocab } from './operator-store.ts'
-import { type StoreKind, storeWords } from './vocab.ts'
+import { storeWords } from './vocab.ts'
 
 let unfit = (v: Vocab): string[] => {
   let listed = tier({ keywords: v.keywords })
@@ -32,9 +31,9 @@ let unfit = (v: Vocab): string[] => {
 }
 
 let stores: [string, Vocab][] = [
-  ...(Object.keys(worker.stacks) as StoreKind[])
+  ...(['app', 'directory', 'git'] as const)
     .map((kind): [string, Vocab] => [kind, storeWords(kind).vocab]),
-  ['operator', operatorVocab],
+  ['space', operatorVocab],
 ]
 for (let [store, vocab] of stores) {
   test(`graph_schema's answers in the ${store} store fit its output schema`, () =>

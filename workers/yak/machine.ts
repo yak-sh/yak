@@ -1,7 +1,8 @@
 // The machine this Worker's stacks run on: @yaks/durable-object, which lends the
 // kernel its child stacks (@yaks/host/children) as objects of the STORE
-// namespace. Where those objects stand is said here and nowhere else.
-import type { Children } from '@yaks/host/children'
+// namespace, and a space's as an object of BUILDER's. Where those objects stand
+// is said here and nowhere else.
+import type { ChildDoor, Children } from '@yaks/host/children'
 import { type Config, configured, holding, overlaid } from '@yaks/host/config'
 import { lending } from '@yaks/host/lending'
 import type { Namespace } from '@yaks/durable-object/door'
@@ -24,12 +25,13 @@ export let machine: Config = {
       binding: { binding: 'STORE' },
       at: STORES_AT,
       objects: { [PLATFORM_STORE]: PLATFORM_OBJECT },
+      kinds: { space: { binding: { binding: 'BUILDER' } } },
     },
   }],
 }
 
-let lend = (STORE: Namespace): Children => {
-  let [[plugin, options]] = configured(machine, holding({ STORE }))
+let lend = (held: { STORE?: Namespace; BUILDER?: Namespace }): Children => {
+  let [[plugin, options]] = configured(machine, holding(held))
   return lending([[durable, options, plugin]], {}, 'children')![
     'durable-object'
   ]
@@ -41,11 +43,16 @@ let lent = new WeakMap<Namespace, Children>()
  * remembers of its children is kept by the loan. An env with no namespace,
  * as a part run alone has, gets a loan that fails when a child is asked. */
 export let childrenOf = (STORE: Namespace): Children => {
-  if (!STORE) return lend(STORE)
+  if (!STORE) return lend({})
   let held = lent.get(STORE)
-  if (!held) lent.set(STORE, held = lend(STORE))
+  if (!held) lent.set(STORE, held = lend({ STORE }))
   return held
 }
+
+/** A space's stack (config.ts `operatorConfig`), named by the space's eid,
+ * which never moves. */
+export let spaceOf = (env: { BUILDER: Namespace }, eid: string): ChildDoor =>
+  lend(env).child('space', eid)
 
 /** An env whose STORE is the loan, required where the env's own is. */
 export type LentStore<E extends { STORE?: Namespace }> =

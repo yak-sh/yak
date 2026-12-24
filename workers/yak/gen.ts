@@ -45,7 +45,6 @@ import {
   domains,
   embedding,
   mailDomains,
-  operatorConfig,
   payments,
   phoneConfig,
   posts,
@@ -400,7 +399,9 @@ for (let [name, facets] of Object.entries(domains)) {
   if (!at) manifests.push({ name, exports })
   else at.exports = { ...at.exports as Record<string, string>, ...exports }
 }
-let stacks = Object.values(worker.stacks)
+// A space's stack has a loader of its own (OPERATED).
+let { space, ...stores } = worker.stacks
+let stacks = Object.values(stores)
 let transport = [
   ...Object.values(posts),
   phoneConfig,
@@ -450,7 +451,7 @@ await put(
 )
 // The Operator's store loads only its own config's facets (operator-store.ts),
 // not load.ts's every vocabulary: a chat page's first visit wakes it.
-await put(OPERATED, loader(imports([operatorConfig], manifests), local))
+await put(OPERATED, loader(imports([space], manifests), local))
 await put(
   WORKER,
   written(

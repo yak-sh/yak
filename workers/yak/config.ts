@@ -513,7 +513,8 @@ export let embedding: Config = {
 
 /** The Worker itself (index.ts, @yaks/workerd `compose`): each plugin's
  * `./worker` facet, in the order the router asks them, and the kinds of child
- * stack its Store object serves, each by its own plugins (graph.ts `kind`).
+ * stack it keeps, each by its own plugins: a space's is its Builder object's
+ * (operator-store.ts), and the rest its Store objects' (graph.ts `kind`).
  * The deploy's version answers first, before the kernel's router is loaded. */
 export let worker = {
   plugins: [
@@ -527,6 +528,7 @@ export let worker = {
     app: appConfig,
     directory: directoryConfig,
     git: gitConfig,
+    space: operatorConfig,
   },
 } satisfies Config
 

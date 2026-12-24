@@ -206,6 +206,11 @@ export class Builder extends Durable {
     )
   }
 
+  /** The class serves one kind of the Worker's `stacks`, so none is kept. */
+  override get kind() {
+    return 'space'
+  }
+
   /**
    * The Operator's store, gone, and the object born again on the spot
    * (T-34371). This is what a deleted space takes with it: what its Operator

@@ -125,12 +125,11 @@ export type StoreWords = {
 
 /** The stores' words over what the host lends. */
 export let storesOf = ({ stacks, facets }: StoreHost): StoreWords => {
-  let configured = Object.fromEntries(
-    Object.entries(stacks).map(([kind, config]) => [
-      kind,
-      vocabsOf(config, facets),
-    ]),
-  ) as Record<StoreKind, Taken<'vocab'>>
+  let configured: Record<StoreKind, Taken<'vocab'>> = {
+    app: vocabsOf(stacks.app, facets),
+    directory: vocabsOf(stacks.directory, facets),
+    git: vocabsOf(stacks.git, facets),
+  }
   /** The configured declarations, with an optional graph-owned vocabulary. */
   let storeWords = (kind: StoreKind, own?: VocabDoc[]): Words =>
     composed(configured[kind], own, kind == 'app' ? appOptions : metaOptions)

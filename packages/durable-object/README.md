@@ -1088,7 +1088,7 @@ on every request (workers/yak/door.ts).
 
 The graph facet lends the children named `durable-object`
 ([@yaks/host](../host/README.md#child-stacks)): each child of a meta-stack is an
-object of one namespace, named by the child's name.
+object of a namespace, named by the child's name.
 
 ```json
 {
@@ -1096,15 +1096,18 @@ object of one namespace, named by the child's name.
   "with": {
     "binding": { "binding": "STORE" },
     "at": "enam",
-    "objects": { "home": "home/ord" }
+    "objects": { "home": "home/ord" },
+    "kinds": { "space": { "binding": { "binding": "SPACES" } } }
   }
 }
 ```
 
 `at` is the location hint a new object is created with. `objects` names the
 object of a child that stands under another name: an object never moves, so a
-child that moved has a new one. `children(options)`
-(`@yaks/durable-object/children`) is the same loan without a config.
+child that moved has a new one. `kinds` places a kind in a namespace of its own,
+with its own `at` and `objects`, for objects of another class.
+`children(options)` (`@yaks/durable-object/children`) is the same loan without a
+config.
 
 ## API
 

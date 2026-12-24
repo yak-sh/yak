@@ -20,6 +20,7 @@ import type { Open } from '@yaks/operator/operator-settle'
 import { operatorRemove } from '@yaks/operator/operator-removing'
 import { copiedOf, operatorSkillCopy } from '@yaks/operator/operator-skill-copy'
 import type { Copy } from '@yaks/operator/operator-skills'
+import { spaceOf } from './machine.ts'
 import { audit } from '@yaks/admin/action'
 import { appStore, type Directory, directoryOf, stamping } from './directory.ts'
 import type { Asking, Merges } from '@yaks/release/draft-merge'
@@ -27,8 +28,8 @@ import { jittered, retried } from '@yaks/durable-object/resets'
 import { type Level, level } from '@yaks/member'
 import {
   ahead,
+  callOf,
   type FetchCall,
-  fetchOf,
   HEARD,
   WAKE,
   WARM,
@@ -225,7 +226,7 @@ export let OWED = 'x-yak-owed'
  * arrived as it is answered; a file, never held whole (door.ts `finite`),
  * once its last byte has passed. */
 export let builderOf = (env: Env, space: string) => {
-  let ask = fetchOf(env.BUILDER, space, jittered(env.CLOCK), 'operator_wait')
+  let ask = callOf(spaceOf(env, space), jittered(env.CLOCK), 'operator_wait')
   return async (
     make: () => Request,
     options?: FetchCall,
@@ -258,9 +259,9 @@ type Wiring = Pick<Env, 'BUILDER' | 'CLOCK'>
 // A signal awaited is a wait on the Operator, named so a stall says so. Each
 // says only "look again" (wake, warm, heard, seated, revive), so one sent
 // twice does what one did, and a reset under it is sent again whatever object
-// met it first (door.ts `fetchOf`).
+// met it first (door.ts `callOf`).
 let signal = (env: Wiring, space: string, path: string) =>
-  fetchOf(env.BUILDER, space, jittered(env.CLOCK), 'operator_wait')(
+  callOf(spaceOf(env, space), jittered(env.CLOCK), 'operator_wait')(
     () =>
       new Request('https://builder' + path, {
         method: 'POST',
@@ -398,7 +399,7 @@ class Unseated extends Error {
  * its pages' sockets hold their people's seats as they are now (build.ts
  * `SEATED`). Sent again while the Builder answers a failure, as when it
  * cannot read a seat; a reset for a deploy is sent again by the door itself
- * (door.ts `fetchOf`). Any other failure is a fault, reported at once rather
+ * (door.ts `callOf`). Any other failure is a fault, reported at once rather
  * than sent again for seconds. One lost all the same costs a socket's held
  * seat operator-api.ts `FRESH`. */
 export let reseated = (env: Wiring, space: string): Promise<void> =>
