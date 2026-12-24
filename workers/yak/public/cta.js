@@ -3,17 +3,21 @@
 // fetch that never runs the page is no visitor, on a home page and on an app's
 // own page, where an app's badge or line may have led; and a click on an
 // element carrying `data-cta` posts that name to /api/click (`clicked`).
-// Nothing else is sent. A beacon outlives the page it leaves, so a click that
+// Nothing else is sent. Both go to the page's own mount (`data-yak-at`): the
+// home app at its space's address has a `<base>` naming the apex, which refuses
+// another origin's post. A beacon outlives the page it leaves, so a click that
 // opens /login is counted too; where there is no beacon, or the browser will
 // not queue one, as an app's in-app browser may not, a keepalive fetch outlives
 // it alike. A block, so its names stay out of the page's other classic scripts.
 {
+  let at = document.querySelector('script[data-yak-at]')?.dataset.yakAt || '/'
+  let door = (name) => new URL(`${at}api/${name}`, location.href).href
   let send = (to, body) =>
     navigator.sendBeacon?.(to, body) ||
     fetch(to, { method: 'POST', body, keepalive: true }).catch(() => {})
-  send('/api/loaded', location.pathname)
+  send(door('loaded'), location.pathname)
   addEventListener('click', (e) => {
     let name = e.target.closest?.('[data-cta]')?.dataset.cta
-    if (name) send('/api/click', name)
+    if (name) send(door('click'), name)
   })
 }

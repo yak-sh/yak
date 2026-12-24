@@ -86,11 +86,29 @@ let tested = (who: Who = []) => {
 export let CLICKED = '/api/click'
 
 /** What the doors a page's script posts to are answered with: where steps are
- * written, the apex, and whose a post is (./own-network.ts `takerOf`), nobody
- * named for a stranger's. A beacon carries the page's cookies. */
+ * written, the apex, whose a post is (./own-network.ts `takerOf`), nobody
+ * named for a stranger's, and where the home pages are mounted: `/` at the
+ * apex, the home app's own path on its space's hostname. A beacon carries the
+ * page's cookies. */
 export type StepDoor = {
   env: Steps & Host
   taker: (req: Request) => Promise<Taker | undefined>
+  mount?: string
+}
+
+// Whether a page of ours sent a post: the apex's, or one at the address the
+// post was sent to, which a browser with no `Sec-Fetch-Site` says by `Origin`.
+let ours = (req: Request, env: Host) =>
+  fromOurs(req, env) || req.headers.get('origin') == new URL(req.url).origin
+
+// A page's path as the apex has it, from its path under `mount`.
+let unmounted = (path: string, mount = '/') =>
+  path.startsWith(mount) ? '/' + path.slice(mount.length) : path
+
+// The home page at a path under `mount`.
+let homeAt = (path: string, mount?: string) => {
+  let at = unmounted(path, mount)
+  return VARIANTS.find((v) => v.path == at)
 }
 
 /**
@@ -100,15 +118,17 @@ export type StepDoor = {
  */
 export let clicked = async (
   req: Request,
-  { env, taker }: StepDoor,
+  { env, taker, mount }: StepDoor,
 ): Promise<Response> => {
   if (req.method != 'POST') {
     return Response.json({ error: 'method_not_allowed' }, { status: 405 })
   }
   let name = (await req.text()).slice(0, 64)
-  if (CTAS.some((c) => c.name == name) && fromOurs(req, env)) {
+  if (CTAS.some((c) => c.name == name) && ours(req, env)) {
+    let on = URL.parse(req.headers.get('referer') ?? '')
     step(env, 'click', req, {
       button: name,
+      page: arrival(req)?.page ?? (on ? homeAt(on.pathname, mount)?.name : ''),
       taker: await taker(req),
     })
   }
@@ -145,14 +165,14 @@ let badgeOf = (req: Request, path: string) => {
  */
 export let loaded = async (
   req: Request,
-  { env, taker }: StepDoor,
+  { env, taker, mount }: StepDoor,
 ): Promise<Response> => {
   if (req.method != 'POST') {
     return Response.json({ error: 'method_not_allowed' }, { status: 405 })
   }
   let path = (await req.text()).slice(0, 80)
-  let page = VARIANTS.find((v) => v.path == path)
-  if ((page || listing(path)) && fromOurs(req, env)) {
+  let page = homeAt(path, mount)
+  if ((page || listing(path)) && ours(req, env)) {
     let them = await taker(req)
     if (page) {
       step(env, 'home_loaded', req, { page: page.name, taker: them })

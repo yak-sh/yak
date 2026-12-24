@@ -208,7 +208,7 @@ import {
   styleGuideRead,
 } from '@yaks/platform/routes'
 import { platformPath } from '@yaks/platform/home-router'
-import { APP_SIDECAR_FOLD } from '@yaks/platform/names'
+import { APP_SIDECAR_FOLD, HOME_APP, platformSpace } from '@yaks/platform/names'
 import { covered } from '@yaks/platform/home-router'
 import {
   browsing,
@@ -4431,6 +4431,26 @@ let served = async (
   let wall = (res: Response) => walls ? walled(res) : res
   if (to.to == 'api') {
     let apiPath = to.door
+    // The home app's pages at its own address count the funnel's steps as they
+    // do at the apex (apex.ts).
+    if (
+      (path == '/api/click' || path == '/api/loaded') &&
+      platformSpace(space) && app.slug == HOME_APP
+    ) {
+      if (edge) return passed()
+      let funnel = await import('@yaks/platform/funnel-step')
+      let { takerOf } = await import('@yaks/platform/own-network')
+      let count = path == funnel.CLICKED ? funnel.clicked : funnel.loaded
+      return count(req, {
+        env,
+        taker: (req) =>
+          takerOf(req, who.person ?? null, {
+            dir,
+            secret: env.SESSION_SECRET,
+          }),
+        mount: bare,
+      })
+    }
     if (apiPath == '/query') {
       if (!edge) return queryAnswer(env, dir, c, step, access, visitor)
       if (!data) return passed(true)

@@ -102,6 +102,9 @@ export let PLATFORM_STORE = 'yak/platform'
 /** The immutable handle on the space that owns the directory. */
 export let PLATFORM_SPACE = 'yak'
 
+/** The app in the platform's space whose pages are the apex's own. */
+export let HOME_APP = 'home'
+
 /** The app's immutable store handle. Before the handle was added, the
  * store's name was the app's original space and slug. */
 export let storeName = (

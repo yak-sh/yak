@@ -13,7 +13,7 @@ import { copyOf } from '@yaks/platform/directory-copy'
 // answers. The uncached gateway sends only canonical,
 // uncredentialed requests here.
 import { FEEDBACK_PILL, sidecarScript } from '@yaks/platform/skins'
-import { ACCOUNT_SIDECAR_FOLD } from '@yaks/platform/names'
+import { ACCOUNT_SIDECAR_FOLD, HOME_APP } from '@yaks/platform/names'
 import { sidecarFoldAttrs } from '@yaks/ux/sidecar-fold'
 import { cornerAt, edged } from './apps.ts'
 import {
@@ -145,7 +145,7 @@ let atDomain = async (
  * `aim`). So its page wears the platform's scripts, whose doors are the
  * apex's own (its reporter's `/api/report` is page-report.ts), and the copy
  * its release holds. */
-let HOME = { slug: 'home' }
+let HOME = { slug: HOME_APP }
 
 export let homeTarget = async (dir: Pick<dirPart.Directory, 'platform'>) => {
   let space = await dir.platform()

@@ -19,6 +19,8 @@ import { unfound } from '@yaks/platform/asset-url'
 import { aim } from '@yaks/platform/routes'
 import { ACCOUNT_SIDECAR_FOLD } from '@yaks/platform/names'
 import { FEEDBACK_PILL } from '@yaks/platform/skins'
+import { FUNNEL } from '@yaks/platform/view-point'
+import { dataset } from '../../packages/cloudflare/testing.ts'
 
 // A page, of the drawing `drawn` where one is given (drawing.ts).
 let html = (body: string, drawn?: string) =>
@@ -246,6 +248,80 @@ test("a page based at another origin names its install files at the app's own", 
     alias,
     'href="https://yak.yaks.app/home/_web/install/favicon.png?v=',
   )
+})
+
+test("a home page at the app's own address counts its visit and its clicks", async () => {
+  let views = dataset()
+  let env = { ...based.env, VIEWS: views } as unknown as Env
+  let { document } = parseHTML(alias)
+  let href = 'https://yak.yaks.app/home/'
+  let sent: [string, string][] = []
+  let click: (e: unknown) => void = () => {}
+  new Function(
+    'addEventListener',
+    'navigator',
+    'fetch',
+    'location',
+    'document',
+    await Deno.readTextFile(new URL('./public/cta.js', import.meta.url)),
+  )(
+    (_: string, fn: typeof click) => click = fn,
+    { sendBeacon: (to: string, body: string) => !!sent.push([to, body]) },
+    fetch,
+    { pathname: '/home/', href },
+    document,
+  )
+  click({ target: { closest: () => ({ dataset: { cta: 'start' } }) } })
+  assertEquals(sent, [
+    [`${href}api/loaded`, '/home/'],
+    [`${href}api/click`, 'start'],
+  ])
+  let post = async (
+    to: string,
+    body: string,
+    headers: Record<string, string>,
+  ) => {
+    let got = await appsFetch(
+      new Request(to, {
+        method: 'POST',
+        body,
+        headers: {
+          'user-agent':
+            'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15',
+          referer: href,
+          ...headers,
+        },
+      }),
+      env,
+    )
+    assertEquals(got.status, 204)
+  }
+  let steps = () =>
+    views.points.splice(0).filter((p) => p.indexes?.[0] == FUNNEL)
+      .map((p) => [1, 5, 7, 8].map((i) => p.blobs![i]))
+  let counted = [
+    ['home_loaded', 'browser', '', 'ask'],
+    ['click', 'browser', 'start', 'ask'],
+  ]
+  // A browser that says the site, and one that says only its origin.
+  for (
+    let from of [
+      { 'sec-fetch-site': 'same-origin' },
+      { origin: 'https://yak.yaks.app' },
+    ] as Record<string, string>[]
+  ) {
+    for (let [to, body] of sent) await post(to, body, from)
+    assertEquals(steps(), counted)
+  }
+  await post(`${href}api/loaded`, '/home/churches', {
+    'sec-fetch-site': 'same-origin',
+  })
+  assertEquals(steps(), [['home_loaded', 'browser', '', 'church']])
+  // Another site's page counts nothing.
+  for (let [to, body] of sent) {
+    await post(to, body, { 'sec-fetch-site': 'cross-site' })
+  }
+  assertEquals(steps(), [])
 })
 
 // A visit to the apex as the gateway forwards it, by whoever `cookie` signs in.

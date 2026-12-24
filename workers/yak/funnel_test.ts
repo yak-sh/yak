@@ -28,6 +28,9 @@ let BROWSER =
 let HEADLESS =
   'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.0.0 Safari/537.36'
 
+// What public/cta.js reads of the page it runs on.
+let SCRIPT = ['addEventListener', 'navigator', 'fetch', 'location', 'document']
+
 // The doors a page's script posts to, as the apex lends them a session.
 let door = (env: Env) => ({
   env,
@@ -91,16 +94,17 @@ test('every home page, opened and run in a browser, counts its visit twice, by i
     let cookie = opened.headers.get('set-cookie')!.split(';')[0]
     // What the page's script sends as it runs, sent as a browser sends it.
     let sent: [string, string][] = []
-    new Function('addEventListener', 'navigator', 'fetch', 'location', code)(
+    new Function(...SCRIPT, code)(
       () => {},
       {
         sendBeacon: (to: string, body: string) => (sent.push([to, body]), true),
       },
       () => Promise.resolve(),
-      { pathname: path },
+      { pathname: path, href: `https://${k.host}${path}` },
+      document,
     )
     for (let [to, body] of sent) {
-      let r = await k.at(k.host, to, {
+      let r = await k.at(k.host, new URL(to).pathname, {
         method: 'POST',
         body,
         headers: {
@@ -155,17 +159,18 @@ test("a badge's link, opened and run in a browser on a home page or an app's own
     assertEquals([path, !!src], [path, true])
     let cookie = opened.headers.get('set-cookie')!.split(';')[0]
     let sent: [string, string][] = []
-    new Function('addEventListener', 'navigator', 'fetch', 'location', code)(
+    new Function(...SCRIPT, code)(
       () => {},
       {
         sendBeacon: (to: string, body: string) => (sent.push([to, body]), true),
       },
       () => Promise.resolve(),
-      { pathname: path },
+      { pathname: path, href: `https://${k.host}${path}` },
+      document,
     )
     // Sent as a browser sends it, with the landing's address as its referer.
     for (let [to, body] of sent) {
-      let r = await k.at(k.host, to, {
+      let r = await k.at(k.host, new URL(to).pathname, {
         method: 'POST',
         body,
         headers: {
@@ -203,7 +208,7 @@ test("each of the home page's calls to action sends its name when clicked", asyn
   let clicks = (queues?: boolean) => {
     let on: (e: unknown) => void = () => {}
     let sent: string[][] = []
-    new Function('addEventListener', 'navigator', 'fetch', 'location', code)(
+    new Function(...SCRIPT, code)(
       (_: string, fn: (e: unknown) => void) => on = fn,
       queues == undefined ? {} : {
         sendBeacon: (to: string, name: string) => (
@@ -214,7 +219,8 @@ test("each of the home page's calls to action sends its name when clicked", asyn
         sent.push([keepalive ? 'keepalive' : 'fetch', to, String(body)])
         return Promise.resolve()
       },
-      { pathname: '/' },
+      { pathname: '/', href: 'https://yaks.app/' },
+      document,
     )
     for (let b of named) on({ target: b.querySelector('*') ?? b })
     on({ target: document.querySelector('h1') })
@@ -222,15 +228,17 @@ test("each of the home page's calls to action sends its name when clicked", asyn
   }
   // The page's visit is sent once, as it runs, before any click.
   let each = (...how: string[]) => [
-    ...how.map((h) => [h, LOADED, '/']),
-    ...names.flatMap((name) => how.map((h) => [h, '/api/click', name])),
+    ...how.map((h) => [h, `https://yaks.app${LOADED}`, '/']),
+    ...names.flatMap((name) =>
+      how.map((h) => [h, 'https://yaks.app/api/click', name])
+    ),
   ]
   assertEquals(clicks(true), each('beacon'))
   assertEquals(clicks(false), each('beacon', 'keepalive'))
   assertEquals(clicks(), each('keepalive'))
   let views = dataset()
   for (let [, to, name] of clicks(true)) {
-    if (to == '/api/click') {
+    if (to == 'https://yaks.app/api/click') {
       await clicked(beacon(name), { VIEWS: views } as never)
     }
   }
