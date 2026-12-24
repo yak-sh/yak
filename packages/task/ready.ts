@@ -80,3 +80,51 @@ export let ready = async (
   let held = await waiting(all, rows.map((b) => b.entity.eid))
   return rows.filter((b) => !held.has(b.entity.eid))
 }
+
+/** Work a host hands over: which ready tasks, in what order, and which of them
+ * it has handed over before or leaves to someone's judgement. */
+export type Offer = {
+  /** narrows and orders the ready tasks */
+  query?: And
+  /** the graph that sees what they wait on, where the reader's does not */
+  all?: Asked
+  /** those of the ready tasks to pass over */
+  passed?: (tasks: Bundle[]) => Set<Eid> | Promise<Set<Eid>>
+}
+
+/** The ready tasks an {@link Offer} would hand over now, in its order. */
+export let offered = async (
+  graph: Asked,
+  { query, all, passed }: Offer,
+): Promise<Bundle[]> => {
+  let tasks = await ready(graph, query, all)
+  if (!passed || !tasks.length) return tasks
+  let over = await passed(tasks)
+  return tasks.filter((b) => !over.has(b.entity.eid))
+}
+
+/**
+ * Hand ready work over. The host says who takes it: `take` is given the tasks,
+ * none included, and its answer is returned. When to look is the host's too: a
+ * sweep, or an alarm set by a commit.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { handOver } from '@yaks/task'
+ * import { teamGraph } from './testing.ts'
+ *
+ * let { g } = teamGraph()
+ * g.install()
+ * g.apply([
+ *   { entity: { eid: 'bake' }, task: {} },
+ *   { entity: { eid: 'shop' }, task: {} },
+ * ])
+ * let offer = { passed: () => new Set(['shop']) }
+ * equal(await handOver(g, offer, (ts) => ts.map((b) => b.entity.eid)), ['bake'])
+ * ```
+ */
+export let handOver = async <T>(
+  graph: Asked,
+  offer: Offer,
+  take: (tasks: Bundle[]) => T | Promise<T>,
+): Promise<T> => await take(await offered(graph, offer))

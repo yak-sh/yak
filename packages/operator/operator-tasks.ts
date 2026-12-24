@@ -1,7 +1,7 @@
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { derivedEid, minted } from '@yaks/graph/identity'
 import { line, parse } from '@yaks/query'
-import { type Asked, ready } from '@yaks/task'
+import { type Asked, handOver, type Offer, ready } from '@yaks/task'
 import { type Level, writes } from '@yaks/member'
 import { ownerOf, seenBy } from './operator-access.ts'
 import { SUMMARIES } from './operator-summary-move.ts'
@@ -175,22 +175,33 @@ export let reviewTasks = async (
   let space = await spaceOf(store)
   if (!space) return null
   let previous = seen(marks)
-  let tasks = await readyTasks(g, g)
-  let ids = tasks.map((b) => b.entity.eid)
-  let fresh = ids.filter((id) => !previous.has(id))
-  if (fresh.length) {
+  let ids: string[] = []
+  let offer: Offer = {
+    query: QUEUED,
+    passed: (tasks) => {
+      ids = tasks.map((b) => b.entity.eid)
+      return previous
+    },
+  }
+  let moved = () => marks.get(NEXT) != next
+  // The space's Operator takes it, as one input in its owner's conversation.
+  let given = await handOver(g, offer, async (tasks) => {
+    if (!tasks.length) return true
     let person = await owner(space)
-    if (!person) return null
-    let reader = seenBy(store, { person, member: true })
+    if (!person) return false
+    let fresh = tasks.map((b) => b.entity.eid)
     let shown = new Set(
-      (await reader.get(fresh, ['task'])).filter((b) => b?.task)
-        .map((b) => b.entity.eid),
+      (await seenBy(store, { person, member: true }).get(fresh, ['task']))
+        .filter((b) => b?.task).map((b) => b.entity.eid),
     )
     let work = fresh.filter((id) => shown.has(id))
-    if (marks.get(NEXT) != next) return Number(marks.get(NEXT))
+    if (moved()) return false
     if (work.length) await askReview(give, space, person, next, work)
-  }
-  if (marks.get(NEXT) == next) {
+    return true
+  })
+  // A task written meanwhile is due a look of its own.
+  if (moved()) return Number(marks.get(NEXT)) || null
+  if (given) {
     marks.set(SEEN, JSON.stringify(ids))
     marks.set(NEXT, 'idle')
   }

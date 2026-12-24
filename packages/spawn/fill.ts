@@ -28,7 +28,7 @@ import {
   subscriptionUsing,
 } from '@yaks/session/subscription'
 import { cached } from '@yaks/session/usage'
-import { ready as open } from '@yaks/task'
+import { handOver, type Offer, offered } from '@yaks/task'
 import { type Call, Fault } from './call.ts'
 
 /** The board whose tasks may start by themselves. */
@@ -52,18 +52,20 @@ let comp = (b: Bundle | undefined, name: string): Comp =>
   (b?.[name] ?? {}) as Comp
 let login = (cli: string) => accountHome(cli as Cli, env.get)
 
-/** The tasks that may start now, in the board's order; nothing where the
- * graph keeps no {@link READY} board. */
-export let ready = async (g: Graph): Promise<Bundle[] | undefined> => {
+// The board's work as an offer (@yaks/task `Offer`): its query, passing over a
+// task that came from a letter or already had a run.
+let queued = async (g: Graph): Promise<Offer | undefined> => {
   if (!g.vocab.comp('board') || !g.vocab.comp('task')) return
   let query = comp((await g.get([READY], ['board']))[0], 'board').query
   if (!query) return
-  let rows = await open(
-    g,
-    parse(`${query} .limit=${PAGE} .fields=doc.title,low_risk`),
-  )
-  let ids = rows.map((b) => b.entity.eid)
-  if (!ids.length) return []
+  return {
+    query: parse(`${query} .limit=${PAGE} .fields=doc.title,low_risk`),
+    passed: (tasks) => judged(g, tasks.map((b) => b.entity.eid)),
+  }
+}
+
+// Those of `ids` that want someone's judgement before a run.
+let judged = async (g: Graph, ids: Eid[]): Promise<Set<Eid>> => {
   let about = g.vocab.comp('about') && g.vocab.comp('mail')
   let [ran, said] = await Promise.all([
     g.read(line`.session.task=${ids} .fields=session.task`),
@@ -75,12 +77,18 @@ export let ready = async (g: Graph): Promise<Bundle[] | undefined> => {
       ? await g.get([...new Set(said.map((b) => end(b, 'to')))], ['mail'])
       : []).filter((b) => b?.mail).map((b) => b.entity.eid),
   )
-  let passed = new Set([
+  return new Set([
     ...ran.map((b) => String(comp(b, 'session').task)),
     ...said.filter((b) => letters.has(end(b, 'to')))
       .map((b) => end(b, 'from')),
   ])
-  return rows.filter((b) => !passed.has(b.entity.eid))
+}
+
+/** The tasks that may start now, in the board's order; nothing where the
+ * graph keeps no {@link READY} board. */
+export let ready = async (g: Graph): Promise<Bundle[] | undefined> => {
+  let offer = await queued(g)
+  return offer && await offered(g, offer)
 }
 
 let hoursTo = (ends: string, now: number) =>
@@ -206,7 +214,8 @@ export let fill = async (
   if (!board?.board) return
   let { open } = await gate(g, { ...o, now: () => now })
   if (!open.length) return
-  let queue = await ready(g) ?? []
+  let offer = await queued(g)
+  if (!offer) return
   // The router chooses the account. Where it would not choose one of these,
   // starting work would spend some other plan.
   let routed = async (using: Comp) => {
@@ -230,18 +239,20 @@ export let fill = async (
       if (!(error instanceof Fault && error.code == 'account')) throw error
     }
   }
-  if (queue.length < (o.thin ?? 10)) {
-    let burn = await routed({ grade: 'frontier', work: 'design' })
-    let plan = burn && await planning(g, burn, project)
-    if (plan) return await start(plan, { work: 'design' })
-  }
-  let [next] = queue
-  if (!next) return
-  let tier = next.low_risk ? 'small' : 'strong'
-  let burn = await routed({ grade: tier })
-  if (!burn) return
-  return await start(next.entity.eid, {
-    tier,
-    instruction: `${BRIEF}\n\n${losing(burn, now)}.`,
+  return await handOver(g, offer, async (queue) => {
+    if (queue.length < (o.thin ?? 10)) {
+      let burn = await routed({ grade: 'frontier', work: 'design' })
+      let plan = burn && await planning(g, burn, project)
+      if (plan) return await start(plan, { work: 'design' })
+    }
+    let [next] = queue
+    if (!next) return
+    let tier = next.low_risk ? 'small' : 'strong'
+    let burn = await routed({ grade: tier })
+    if (!burn) return
+    return await start(next.entity.eid, {
+      tier,
+      instruction: `${BRIEF}\n\n${losing(burn, now)}.`,
+    })
   })
 }
