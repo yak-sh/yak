@@ -573,6 +573,7 @@
     "./connector-serving": "./connector-serving.ts",
     "./connector-roster": "./connector-roster.ts",
     "./connector-request": "./connector-request.ts",
+    "./tool-by-name": "./tool-by-name.ts",
     "./connector-upload": "./connector-upload.ts",
     "./kept": "./kept.ts",
     "./drawing": "./drawing.ts",

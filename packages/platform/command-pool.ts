@@ -17,6 +17,7 @@ import type { Who } from './caller.ts'
 import type { App, Space } from './directory-types.ts'
 import { type Host, spaceHost } from './host.ts'
 import { closestApps } from './names.ts'
+import { PLATFORM, toolAt } from './tool-by-name.ts'
 
 /** One app, as a command names it: `recipes`, or `yourname/recipes` where two
  * spaces spell one slug. */
@@ -136,6 +137,16 @@ export let runCommand = async <A extends AppPlace>(
       'at names a source, mcp:, service: or connection:; leave it out for this app’s own commands',
     )
   }
+  // The connector serves these as the tool's own call before `command` runs
+  // (tool-by-name.ts); a caller with no cached list has the tool itself.
+  if (toolAt(said) != null) {
+    throw refuse(
+      'arguments',
+      said == PLATFORM
+        ? `call ${name} itself here: it is one of your tools`
+        : `app is "${PLATFORM}", with the tool in name and its arguments in args`,
+    )
+  }
   let all = await reach.apps()
   let seated = await reach.seated(picked(all, said))
   let declaring = (of: Offering[]) =>
@@ -185,7 +196,8 @@ export let runCommand = async <A extends AppPlace>(
         there.length
           ? `your apps offer ${there.join('; ')}`
           : 'no app you can reach declares one'
-      }. commands lists them with their arguments.`,
+      }. commands lists them with their arguments. A yaks.app tool missing ` +
+        `from your tool list runs with app "${PLATFORM}".`,
     )
   }
   let { space, app, who, guest, customer, tool } = found[0]

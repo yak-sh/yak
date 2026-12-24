@@ -751,7 +751,11 @@ equal(refused, ['Refused'])
 Clients may cache tool lists. `roster(opts)` returns the names a server lists;
 `rosterVersion(names, release)` hashes those names and an optional release ID.
 `rosterLine(previousNames, currentNames)` returns a notice naming added and
-removed tools, or `undefined` when the names are unchanged.
+removed tools, or `undefined` when the names are unchanged. A third argument is
+a sentence saying how to call a new tool before the client lists it, included
+when a tool was added; `log` takes it as `how`. A host that serves one tool's
+call as another's passes the name the client used as `asked`, and the answer
+takes the shape that tool is listed with.
 
 Pass a `roster` callback to append a notice as a separate text block after a
 tool result. The lookup starts alongside the tool. The result appends a `Notice`

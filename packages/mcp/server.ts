@@ -237,6 +237,10 @@ export type Options = {
   /** the request is a `yak` command's, which may also run the command-line
    * tools declared `served`; they are listed to nobody */
   command?: boolean
+  /** the tool the client named, where the host serves its call as another
+   * tool's: the answer is given in the shape that tool is listed with, which
+   * is what the client checks it against */
+  asked?: string
   /** whether this server adds the generic tier itself (default: yes). Supply
    * tools to replace that tier in the same position in the roster. A
    * calling program that already has the tier in `tools` — one whose CLI runs
@@ -799,6 +803,7 @@ export let server = (
       data[REFUSAL_COMMANDS] = message.commands
       throw err
     }
+    let shown = opts.asked && tools().find((t) => t.name == opts.asked) || t
     // A refusal carries news too. Start the lookup beside the tool and
     // report its failures independently of the tool's outcome.
     let notice: Notice | undefined
@@ -835,7 +840,7 @@ export let server = (
       let mark = fault?.refusal as
         | { code?: string; commands?: CommandRef[] }
         | undefined
-      out = said(t, answer, isError, mark?.commands)
+      out = said(shown, answer, isError, mark?.commands)
       if (isError) out = { ...out, isError: true }
       if (opts.text && !isError) {
         out = {
@@ -870,7 +875,7 @@ export let server = (
         ? { state: 'refused', code: refusal.code }
         : { state: 'failed' }
     }
-    let unfit = misfit(t, out)
+    let unfit = misfit(shown, out)
     if (unfit) await report(unfit, asked, t.name)
     settled(invocation, unfit ? { state: 'failed' } : outcome)
     if (refusal) {

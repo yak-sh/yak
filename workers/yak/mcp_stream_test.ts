@@ -4,6 +4,7 @@ import {
   assert,
   assertEquals,
   assertMatch,
+  assertRejects,
   assertStringIncludes,
 } from '@std/assert'
 import { opened } from '@yaks/platform/token'
@@ -351,3 +352,74 @@ test(
     }
   },
 )
+
+// T-8090: a client's cached list is older than the release, so the tool it was
+// told about is called through `command`, which every list has.
+test(
+  'a tool the client has not listed runs through command as its own call',
+  async () => {
+    let k = await kernel()
+    try {
+      let jeff = await signIn(k)
+      let agent = connector(k, jeff.cookie)
+      await agent.call('initialize', HELLO)
+      let at = 'yaks.app'
+      let through = (name: string, args: unknown = {}) =>
+        agent.tool('command', { app: at, name, args })
+      // The call writes as a direct one does, and its answer fits the listing
+      // of `command`, which the connector here checks as a client would.
+      let made = await through('app_new', {
+        blank: true,
+        slug: 'late',
+        title: 'Late',
+      })
+      assertStringIncludes(made, '/late')
+      assertStringIncludes(await agent.tool('app_list'), 'late')
+      // A tool with an output schema of its own answers in `command`'s.
+      await through('graph_schema')
+      // Its arguments are held to that tool's current schema.
+      let short = await assertRejects(() => through('app_transfer'), Error)
+      assertStringIncludes(short.message, 'app')
+      await assertRejects(() => through('no_such_tool'), Error, 'not found')
+      // What there is, and what one takes, without the client's list.
+      assertStringIncludes(
+        await agent.tool('commands', { app: at }),
+        'app_transfer',
+      )
+      let one = await agent.tool('commands', { app: `${at}/app_transfer` })
+      assertStringIncludes(one, 'app_transfer(')
+      assertStringIncludes(one, 'to?: string')
+    } finally {
+      await k.stop()
+    }
+  },
+)
+
+test('a header naming command agrees with the call it carries', async () => {
+  let k = await kernel()
+  try {
+    let jeff = await signIn(k)
+    let r = await k.at('yaks.app', '/mcp', {
+      method: 'POST',
+      headers: {
+        cookie: jeff.cookie,
+        'content-type': 'application/json',
+        'mcp-name': 'command',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: {
+          name: 'command',
+          arguments: { app: 'yaks.app', name: 'app_list' },
+        },
+      }),
+    })
+    let reply = await r.json()
+    assertEquals(reply.error, undefined)
+    assertEquals(!!reply.result.isError, false)
+  } finally {
+    await k.stop()
+  }
+})

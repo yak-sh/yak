@@ -447,14 +447,20 @@ let decoded = (value: string): string | undefined => {
 // The `Mcp-Name` header against the body it mirrors. ChatGPT sends the body
 // alone, so a missing header is read off the body; one that was sent and
 // disagrees is refused.
-let named = (request: Request, message: Record<string, unknown>) => {
+let named = (
+  request: Request,
+  message: Record<string, unknown>,
+  asked?: string,
+) => {
   let field = Object.hasOwn(NAMED, message.method as string)
     ? NAMED[message.method as string]
     : undefined
   let header = ows(request.headers.get('mcp-name'))
   if (!field || header === undefined) return undefined
   let params = object(message.params) ? message.params : {}
-  let value = typeof params[field] == 'string' ? params[field] : undefined
+  // A call the host serves as another tool's was sent under the one it named.
+  let sent = field == 'name' && asked || params[field]
+  let value = typeof sent == 'string' ? sent : undefined
   let said = decoded(header)
   if (said === undefined) {
     return mismatch(
@@ -761,7 +767,7 @@ export let mcp = (opts: MountOptions): Mount => {
     }
     let asking = isRequest(message) ? message : undefined
     if (asking) {
-      let off = named(request, asking)
+      let off = named(request, asking, opts.asked)
       if (off?.kind == 'reject') {
         return rejected(off.status, off.code, off.message, off.data, message.id)
       }

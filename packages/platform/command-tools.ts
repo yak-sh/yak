@@ -2,9 +2,10 @@
 // sources may change without changing an MCP connector's published roster.
 import { addressed } from '@yaks/connections'
 import { argsOf } from '@yaks/graph/call'
-import type { Comp } from '@yaks/graph'
+import type { Comp, NamedTool } from '@yaks/graph'
 import type { Runs } from '@yaks/graph/tools'
-import { text } from '@yaks/tools/arguments'
+import { refuse, text } from '@yaks/tools/arguments'
+import { inputSchemaOf } from '@yaks/tools/schema'
 import { saying } from '@yaks/tools/value'
 import {
   type Command,
@@ -14,12 +15,15 @@ import {
   runCommand,
 } from './command-pool.ts'
 import type { App, Space } from './directory-types.ts'
+import { CARRIER, PLATFORM, toolAt } from './tool-by-name.ts'
 
 /** The command pool and the host's account of a named app. */
 export type ReachingCommands<A extends { space: Space; app: App }> = {
   commands: CommandReach<A> & {
     entry: (space: Space, app: App, commands: Command[]) => Promise<string>
     workedIn: (space: Space) => void
+    /** the tools this door lists now, which `command` runs by name */
+    platform?: () => NamedTool[]
   }
 }
 
@@ -67,10 +71,52 @@ export let commandLine = (one: Command): string =>
     one.readOnly ? 'reads' : 'writes'
   } — ${one.description}`
 
+/** The platform's own tools, for a client whose list is older: every name, or
+ * one tool whole. */
+export let platformListing = (
+  tools: NamedTool[],
+  name: string,
+): CommandAnswer => {
+  let run = `Run one with ${CARRIER}(app: "${PLATFORM}", name, args)`
+  if (!name) {
+    return {
+      value: {
+        commands: tools.map((t) => ({
+          at: PLATFORM,
+          name: t.name,
+          title: t.title ?? t.name,
+        })),
+      },
+      text: tools.map((t) => `${t.name}: ${t.title ?? t.name}`).join('\n') +
+        `\n\ncommands(app: "${PLATFORM}/<name>") says what one takes. ${run}.`,
+    }
+  }
+  let t = tools.find((t) => t.name == name)
+  if (!t) {
+    throw refuse(
+      'missing',
+      `yaks.app has no tool ${name}. commands with app "${PLATFORM}" lists them.`,
+    )
+  }
+  let one: Command = {
+    at: PLATFORM,
+    name: t.name,
+    title: t.title ?? t.name,
+    description: t.description ?? '',
+    readOnly: !!t.readOnly,
+    input: inputSchemaOf(t),
+  }
+  return { value: { commands: [one] }, text: `${commandLine(one)}\n\n${run}.` }
+}
+
 let list = async <A extends { space: Space; app: App }>(
   reach: ReachingCommands<A>['commands'],
   said: string,
 ): Promise<CommandAnswer> => {
+  let tool = toolAt(said)
+  if (tool != null && reach.platform) {
+    return platformListing(reach.platform(), tool)
+  }
   let { commands: all, uses, named, heard } = await commandListing(reach, said)
   // Each command whole, for a program: the words below are the same list
   // said for a model, grouped and shortened.

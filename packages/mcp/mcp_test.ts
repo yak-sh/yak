@@ -645,6 +645,10 @@ test('the line names what moved, and says nothing when nothing did', () => {
     'The tool list changed since you connected (new: mail_list, mail_send; ' +
       'gone: vocab). Reconnect to see them, or ask `about`.',
   )
+  // How to call one before the client lists it is said where one is new.
+  let how = 'Call it by name.'
+  assert(rosterLine(['about'], ['about', 'mail_send'], how)?.includes(how))
+  assert(!rosterLine(['about', 'vocab'], ['about'], how)?.includes(how))
 })
 
 test('a tool offered only on a command line is not listed here', () => {

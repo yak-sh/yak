@@ -254,6 +254,7 @@ export let reachOf = (
     ...commandReach(ctx),
     entry: (space, app, commands) => appEntry(ctx, space, app, commands),
     workedIn,
+    platform: ctx.listed,
   },
   ...peopleReach(ctx),
   ...domainReach(ctx),

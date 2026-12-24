@@ -89,6 +89,7 @@ import {
   door,
   erred,
   type Exchange,
+  listing,
   mcp,
   misread,
   roster,
@@ -107,6 +108,7 @@ import { ledger } from './ledger.ts'
 import { instructions, pageFor } from '../../plugins/yaks-app/guide.ts'
 import { asking, type Caller, unauthorized } from './asking.ts'
 import { narrowed } from './grants.ts'
+import { carried, CARRIER } from '@yaks/platform/tool-by-name'
 import { connectorPath, withholdsOf } from '@yaks/platform/listings'
 import { inReach, listViews, readView } from './declared.ts'
 import { answer, docs, guideText, SIGNIN } from './preauth.ts'
@@ -117,6 +119,7 @@ import { connector } from './seo.ts'
 import { VERSION } from '@yaks/platform/running'
 import { type Ctx, TOOLS } from './tools.ts'
 import { tier } from '@yaks/graph/tools'
+import { toolName } from '@yaks/graph/call'
 import {
   activityFinished,
   knocksAt,
@@ -219,6 +222,7 @@ let serving = async (
   session: string,
   rpc: Rpc,
   observation?: ReturnType<typeof observing>,
+  asked?: string,
 ) => {
   // Each read made before any tool runs is a named stage on the call's
   // `Server-Timing` (@yaks/workerd/timing): this runs on every call, so what it costs is
@@ -318,6 +322,7 @@ let serving = async (
   let names = roster(shared)
   let listed = { version: rosterVersion(names, markOf(ctx.env)), names }
   ctx.roster = listed
+  ctx.listed = () => listing(shared).map((t) => ({ ...t, name: toolName(t) }))
   return {
     listed,
     // Every result carries a line when this session connected against an older
@@ -326,6 +331,7 @@ let serving = async (
     // and the platform's answers this agent is owed (stream.ts `Reply`).
     handle: mcp({
       ...shared,
+      ...asked ? { asked } : {},
       // The person's own words, which their assistant passes on with a call.
       personSaid: ctx.person ? hears(ctx, rpc) : undefined,
       settled: observation &&
@@ -515,7 +521,7 @@ let answered = async (
               ? narrowed(base, who.space ?? undefined, who.spaceEid)
               : base,
             who.person,
-            rpc,
+            carried(rpc) ?? rpc,
           ).catch(() => {})
         }
       }, base))
@@ -589,6 +595,10 @@ let served = async (
   rpc: Rpc,
 ): Promise<Response> => {
   let url = new URL(req.url)
+  // A tool this client has not listed, called through `command`, is that
+  // tool's call from here on, answered as `command` is listed.
+  let through = carried(rpc)
+  if (through) rpc = through
   let knockRecipient = knockLane(auth, req.headers.get(VIA) ?? '')
   // A prompt picked with nothing filled in is a prompt with no arguments, not
   // a malformed call: every one of them still reads correctly that way
@@ -686,7 +696,14 @@ let served = async (
     try {
       built = await c.time(
         'door',
-        () => serving(ctx, session, rpc, observation),
+        () =>
+          serving(
+            ctx,
+            session,
+            rpc,
+            observation,
+            through && CARRIER,
+          ),
       )
     } catch (error) {
       if (error instanceof CallError) {

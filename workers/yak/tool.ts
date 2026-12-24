@@ -1,3 +1,4 @@
+import type { NamedTool } from '@yaks/graph'
 import type { ConnectorTool } from '@yaks/platform/connector-roster'
 export { runOf, type Shape } from '@yaks/platform/connector-roster'
 import { admissionOf, type Entered } from '@yaks/platform/admission'
@@ -108,6 +109,9 @@ export type Ctx = {
   // T-34277). Set after the tools are assembled, since it is made of them, so
   // only a tool running sees it — which `about` is.
   roster?: { version: string; names: string[] }
+  // The same tools whole, which `commands` says to a client whose list is
+  // older (@yaks/platform/command-tools `platformListing`).
+  listed?: () => NamedTool[]
   // What the apps in reach say about themselves (standing.ts), read when it
   // is asked for, by the door that also puts the roster in
   // `initialize.instructions` (mcp.ts). `about` says it again, because a

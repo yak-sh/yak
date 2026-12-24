@@ -230,6 +230,18 @@ not. A tool name added by a deploy after the submission would never appear in
 that snapshot. The `commands` and `command` tools let an app's own actions reach
 an agent through a tool list that does not change.
 
+**A yaks.app tool the client has not listed yet runs through `command`.** A
+client keeps the list it read when it connected, so a tool or an argument added
+since is missing from it. Pass `yaks.app` as `app`, the tool's name as `name`
+and its arguments as `args`. The call is the tool's own, checked against its
+current schema:
+
+    command { app: 'yaks.app', name: 'app_transfer',
+      args: { app: 'recipes', to: 'yournewspace' } }
+
+`commands {app: 'yaks.app'}` lists the tools by name, and
+`commands {app: 'yaks.app/app_transfer'}` says what one takes.
+
 The deploy reports the command names it registered: the commands `vocab.json`
 declares, in the order it declares them, and then the generated `add_` and
 `find_` commands of each component. The run club app below declares `log_run`,
@@ -306,9 +318,10 @@ Schema.
 A deploy does not change any caller's tool list, and neither does joining a
 space or trashing an app. Only a platform release changes the tool list, and
 then an MCP client that has already listed the tools is told to list them again
-(`notifications/tools/list_changed`, and a line on its next reply). A deploy can
-change the view pages that commands' answers are rendered in; those are MCP
-resources, and `notifications/resources/list_changed` announces the change.
+(`notifications/tools/list_changed`, and a line on its next reply, which names
+the new tools and says to call them through `command`). A deploy can change the
+view pages that commands' answers are rendered in; those are MCP resources, and
+`notifications/resources/list_changed` announces the change.
 
 ## Entry keys
 

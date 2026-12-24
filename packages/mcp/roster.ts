@@ -36,7 +36,8 @@ export let rosterVersion = (names: string[], mark = ''): string => {
  * cached it. It names the tools that came and went, since an agent can act on
  * a tool name and not on "something changed". A release that changed no tool
  * name changes the version but produces no sentence: there is nothing for the
- * agent to do about it.
+ * agent to do about it. A server whose tools can be called before a client
+ * lists them says how in `how`, which is said where a tool is new.
  *
  * ```ts
  * rosterLine(['about'], ['about', 'mail_send'])
@@ -46,6 +47,7 @@ export let rosterVersion = (names: string[], mark = ''): string => {
 export let rosterLine = (
   was: string[],
   now: string[],
+  how?: string,
 ): string | undefined => {
   let fresh = now.filter((n) => !was.includes(n))
   let gone = was.filter((n) => !now.includes(n))
@@ -55,5 +57,6 @@ export let rosterLine = (
     gone.length ? `gone: ${gone.join(', ')}` : '',
   ].filter(Boolean).join('; ')
   return `The tool list changed since you connected (${said}). ` +
+    (how && fresh.length ? `${how} ` : '') +
     'Reconnect to see them, or ask `about`.'
 }

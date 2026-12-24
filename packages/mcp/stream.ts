@@ -126,8 +126,12 @@ export let append = (
  * equal(stale(was, { version: 'b', names: ['about', 'search'] })?.includes('new: search'), true)
  * ```
  */
-export let stale = (was: Roster, now: Roster): string | undefined =>
-  was.version == now.version ? undefined : rosterLine(was.names, now.names)
+export let stale = (
+  was: Roster,
+  now: Roster,
+  how?: string,
+): string | undefined =>
+  was.version == now.version ? undefined : rosterLine(was.names, now.names, how)
 
 /**
  * The replies held with `r` owed too: once, however often it is sent, and the
@@ -173,6 +177,9 @@ export type LogOptions = {
   /** names the release being served, so a stream resuming on another hears
    * that the lists may have moved */
   mark: string
+  /** how an agent calls a new tool its client has not listed, said with the
+   * news of one ({@link rosterLine}) */
+  how?: string
   /** what the keepalive is timed by (default: the runtime's) */
   clock?: Clock
 }
@@ -202,7 +209,7 @@ export type Log = {
 }
 
 /** One person's log, over the storage its host lends. */
-export let log = ({ keys, mark, clock = system }: LogOptions): Log => {
+export let log = ({ keys, mark, how, clock = system }: LogOptions): Log => {
   // Only the open streams, oldest first, are lost with the process.
   let streams = new Set<Held>()
   let kept: Kept | undefined
@@ -325,7 +332,7 @@ export let log = ({ keys, mark, clock = system }: LogOptions): Log => {
       let line = await lock('listed', async () => {
         let all = await listed()
         let was = all[session]
-        let moved = was && !init ? stale(was, asked) : undefined
+        let moved = was && !init ? stale(was, asked, how) : undefined
         if (init || !moved && was?.version != version) {
           await keys.put('listed', newest(all, session, { version, names }))
         }

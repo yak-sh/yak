@@ -131,6 +131,15 @@ test('a session is told which tools moved until a result carries it', async () =
   equal(await far.roster({ ...moved, session: 'unseen' }), {})
 })
 
+test('news of a new tool says how to call it before it is listed', async () => {
+  let own = log({ keys: storage(), mark: 'r1', how: 'Call it by name.' })
+  let asked = { session: 'a', version: '1', names: ['about'] }
+  await own.roster({ ...asked, init: true })
+  let moved = { ...asked, version: '2', names: ['about', 'mail_send'] }
+  equal((await own.roster(moved)).line?.includes('Call it by name.'), true)
+  own.close()
+})
+
 test('a notice rides the next result, and is kept until one carries it', async () => {
   let first = started()
   await first.far.tell({ method: 'news', reply: 'rolled back' })
