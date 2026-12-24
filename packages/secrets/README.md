@@ -201,6 +201,12 @@ export without writing anything. Trash is not exported. At a terminal these are
 `yak vault restore`, `open` and `check`
 ([@yaks/connections](../connections/README.md), "Exports").
 
+`packed({secrets, salt?, worker?}, recipients)` encrypts an export a host puts
+together itself: one owner's part of a vault several share, without the salt, or
+a whole one with the credentials the host was started with (`worker`), which
+`restored` answers and never seals into the vault. `accepts(recipients)` says
+whether an export can be encrypted to them together.
+
 Restore into an empty vault. When a vault's key is lost, that means a new
 database: rows the lost key encrypted can't be opened, so in the old one `all()`
 and `trash()` would keep failing. In a vault already in use, a secret the export
@@ -314,7 +320,7 @@ equal(render(views, row, 'Title', loadVocab([secretsDoc])), 'stripe')
 | `@yaks/secrets/graph`   | `plugins(host)`, the plugin over the host's vault.                               |
 | `@yaks/secrets/sealed`  | `sealed`, `unsealed`, `secretEid`, without loading anything that reads values.   |
 | `@yaks/secrets/vault`   | `Vault`, `Local`, `ramVault`, `queue`.                                           |
-| `@yaks/secrets/export`  | `exported`, `opened`, `restored`, `Export`.                                      |
+| `@yaks/secrets/export`  | `exported`, `packed`, `accepts`, `opened`, `restored`, `Export`.                 |
 | `@yaks/secrets/op`      | `opRead`, `opRun`, `opKeep`, `opKeeper`. Needs an operating system.              |
 | `@yaks/secrets/signed`  | `signed`, `opened`, `claimed`, `signedWith`, `openedWith`, key functions.        |
 | `@yaks/secrets/session` | `session`.                                                                       |

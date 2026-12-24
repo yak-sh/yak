@@ -45,6 +45,8 @@ export type Kept = Passkey & {
   person: string
   agent?: string
   used?: string
+  /** when it was added, where its row was read with its stamp */
+  made?: string
 }
 
 /** yaks.app as the relying party: passkeys are made for the apex domain and
@@ -96,7 +98,15 @@ let held = async (req: Request, secret: string) => {
 let rowsOf = (rows: Bundle[]): Kept[] =>
   rows.flatMap((r) => {
     let p = r.passkey as Omit<Kept, 'eid'> | undefined
-    return p ? [{ ...p, signs: p.signs ?? 0, eid: r.entity.eid }] : []
+    let made = (r.created as { at?: string } | undefined)?.at
+    return p
+      ? [{
+        ...p,
+        signs: p.signs ?? 0,
+        eid: r.entity.eid,
+        ...made ? { made } : {},
+      }]
+      : []
   })
 
 /** The passkeys `person` holds, newest use first. */
@@ -150,6 +160,36 @@ let parsed = <T>(said: string): T | null => {
   }
 }
 
+/** The passkey whose answer `said` signs `challenge`, as it stood before, its
+ * counter and last use now kept; or why it proves nobody. */
+export let proved = async (
+  env: Host,
+  store: Store,
+  said: string,
+  challenge: string,
+  now: number = Date.now(),
+): Promise<{ kept: Kept } | { why: string }> => {
+  let answer = parsed<Parameters<typeof asserted>[0]>(said)
+  if (!answer?.id) return { why: NOT_SIGNED_IN }
+  let [kept] = rowsOf(
+    await store.query(
+      line`.passkey.credential=${String(answer.id)}&?created`,
+    ),
+  )
+  if (!kept) return { why: UNKNOWN }
+  try {
+    let signs = await asserted(answer, kept, relying(env), challenge)
+    await store.apply([{
+      entity: { eid: kept.eid },
+      passkey: { signs, used: new Date(now).toISOString() },
+    }])
+    return { kept }
+  } catch (e) {
+    if (e instanceof PasskeyError) return { why: NOT_SIGNED_IN }
+    throw e
+  }
+}
+
 /** Whom the passkey answer `said` signs in, its counter and last use kept;
  * or why it signs in nobody. */
 export let signedIn = async (
@@ -160,23 +200,9 @@ export let signedIn = async (
   said: string,
 ): Promise<{ person: string } | { why: string }> => {
   let h = await held(req, secret)
-  let answer = parsed<Parameters<typeof asserted>[0]>(said)
-  if (!h || h.person || !answer?.id) return { why: NOT_SIGNED_IN }
-  let [kept] = rowsOf(
-    await store.query(line`.passkey.credential=${String(answer.id)}`),
-  )
-  if (!kept) return { why: UNKNOWN }
-  try {
-    let signs = await asserted(answer, kept, relying(env), h.challenge)
-    await store.apply([{
-      entity: { eid: kept.eid },
-      passkey: { signs, used: new Date().toISOString() },
-    }])
-    return { person: kept.person }
-  } catch (e) {
-    if (e instanceof PasskeyError) return { why: NOT_SIGNED_IN }
-    throw e
-  }
+  if (!h || h.person) return { why: NOT_SIGNED_IN }
+  let one = await proved(env, store, said, h.challenge)
+  return 'kept' in one ? { person: one.kept.person } : one
 }
 
 /** The write that keeps `made` as `person`'s new passkey. It only ever

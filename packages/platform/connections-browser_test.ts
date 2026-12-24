@@ -3,7 +3,11 @@ import { DRAW, type Drawing } from '@yaks/ui/navigate'
 import { clock, equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { WriteRefused } from '@yaks/client'
-import { bindConnections, drawConnections } from './connections-browser.ts'
+import {
+  type Asks,
+  bindConnections,
+  drawConnections,
+} from './connections-browser.ts'
 import {
   actedRow,
   type Connections,
@@ -76,13 +80,21 @@ let windowAt = (at: string) => {
 // The page bound to a page graph holding `c` on its line, each press
 // answered by `answer`, its address `at`.
 let bound = (
-  { c = connections(), answer = ok, at = '', places = [], seeded = false }: {
+  {
+    c = connections(),
+    answer = ok,
+    at = '',
+    places = [],
+    seeded = false,
+    asks,
+  }: {
     c?: Connections
     answer?: (b: Bundle[]) => Promise<Bundle[]>
     at?: string
     /** the ids of the page's places beside the view: its side, its body */
     places?: string[]
     seeded?: boolean
+    asks?: Asks
   } = {},
 ) => {
   let root = page(connectionsViewOf(), c)
@@ -127,7 +139,7 @@ let bound = (
   let watch = g.watch
   g.watch = ((line: string) => (asked.push(line), watch(line))) as typeof watch
   let time = clock()
-  bindConnections(root, g, win, time.after)
+  bindConnections(root, g, win, time.after, asks)
   let doc = root.ownerDocument
   let shownBody = () =>
     root.querySelector('dialog .Modal_Body:not([hidden]) h2')?.textContent ??
@@ -704,4 +716,77 @@ test('closing a dialog takes back the entry its card pushed, so Back never reope
   ])
   win.history.back()
   equal(shownBody(), null)
+})
+
+test('a recovery key made in the browser is shown there, and only its public half is sent', async () => {
+  let turn = () => new Promise((done) => setTimeout(done))
+  let recovery = { recipients: [] as string[] }
+  let signed: object[] = []
+  let b = bound({
+    c: connections({ recovery }),
+    at: '#recovery%3Akeys',
+    asks: {
+      recoveryKey: () =>
+        Promise.resolve({ identity: 'AGE-SECRET', recipient: 'age1public' }),
+      passkey: (
+        options,
+      ) => (signed.push(options), Promise.resolve({ id: 'k' })),
+    },
+    answer: ([w]) => {
+      let { form } = w.connectionAct as { form: Record<string, string> }
+      return Promise.resolve([
+        actedRow(
+          w.entity.eid,
+          form.do == 'recovery-ask'
+            ? { passkey: { options: { challenge: 'c' }, held: 'sealed' } }
+            : { say: 'Recovery key saved.' },
+        ),
+      ])
+    },
+  })
+  equal(b.shownBody(), 'Recovery keys')
+  b.click(b.root.querySelector('[data-recovery-make]')!)
+  await turn()
+  let made = () => b.root.querySelector<HTMLElement>('[data-recovery-made]')
+  equal(made()?.querySelector('.Copy_Text')?.textContent, 'AGE-SECRET')
+  // It stays while the page is drawn again: it is shown only the once.
+  b.held('', connections({ recovery, list: [] }))
+  equal(made()?.querySelector('.Copy_Text')?.textContent, 'AGE-SECRET')
+
+  // As a browser would send it: linkedom's forms have no method or FormData.
+  let form = Object.assign(made()!, { method: 'post' })
+  let native = globalThis.FormData
+  globalThis.FormData = class extends native {
+    constructor(form?: HTMLFormElement) {
+      super()
+      for (let f of form?.querySelectorAll('input[name]') ?? []) {
+        this.set(f.getAttribute('name')!, f.getAttribute('value')!)
+      }
+    }
+  } as typeof FormData
+  try {
+    form.dispatchEvent(
+      new (b.root.ownerDocument.defaultView!.Event)('submit', {
+        bubbles: true,
+        cancelable: true,
+      }),
+    )
+  } finally {
+    globalThis.FormData = native
+  }
+  await turn()
+  let sent = (b.g.wrote as Bundle[][]).map(([w]) =>
+    (w.connectionAct as { form: object }).form
+  )
+  equal(sent, [
+    { do: 'recovery-ask', add: 'age1public' },
+    { do: 'recovery-change', held: 'sealed', passkey: '{"id":"k"}' },
+  ])
+  equal(signed, [{ challenge: 'c' }])
+  equal(JSON.stringify(b.g.wrote).includes('AGE-SECRET'), false)
+  equal(made(), null)
+  equal(
+    b.root.querySelector('form[data-recovery] [data-said]')?.textContent,
+    'Recovery key saved.',
+  )
 })

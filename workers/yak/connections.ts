@@ -22,8 +22,12 @@ import {
 import { connectionActs } from '@yaks/platform/connection-acts'
 import { connectionDoors } from '@yaks/platform/connection-doors'
 import { connectionApps } from '@yaks/platform/connection-apps'
+import { spaceExport } from '@yaks/platform/recovery'
+import type { Space } from '@yaks/platform/directory-types'
+import type { Who } from '@yaks/platform/caller'
+import { workerKeys } from './platform-keys.ts'
 import { meta } from './speaks.ts'
-import { mail } from './mail.ts'
+import { letterRows, mail } from './mail.ts'
 import { lapsed, whoIs } from './session.ts'
 import { held as live } from './browser-sessions.ts'
 import { EID } from '@yaks/tools/arguments'
@@ -78,6 +82,24 @@ export let { connectionsAsked, connectionsOf, connectionsRow } = connectionRows<
 /** What an app gets from its connections (@yaks/platform/connection-apps). */
 export let { connectedEnv, rebind, carried, usedBy } = connectionApps(reads)
 
+/** The space's keys as the file its recovery keys open, for an owner to keep
+ * (@yaks/platform/recovery); null for anyone else, or a space with no key. */
+export let exportOf = async (
+  env: Env,
+  space: Space,
+  who: Who,
+): Promise<Response | null> => {
+  if (who.role != 'owner') return null
+  let text = await spaceExport(env, readOf(env), space, () => workerKeys(env))
+  return text == null ? null : new Response(text, {
+    headers: {
+      'content-type': 'text/plain; charset=utf-8',
+      'content-disposition': `attachment; filename="${space.slug}.age"`,
+      'cache-control': 'no-store',
+    },
+  })
+}
+
 /** The directory the connections' doors ask, as apps.ts asks it. */
 export let dirOf = (env: Env) =>
   directory(bound(env.DIRECTORY, dirPart.fetch, env))
@@ -117,6 +139,7 @@ export let { connecting, ended } = connectionActs<Env>({
   ...signs,
   meta: (env) => meta(env),
   directory: (env) => dirOf(env),
+  letterRows: (env, letter) => letterRows(letter, env),
   pageServers: async (env, dir, who, space) =>
     (await import('./connected-mcp.ts')).pageServers(env, dir, who, space),
   sourceActed: async (env, dir, who, act, field) =>

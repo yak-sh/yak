@@ -309,6 +309,12 @@ export let ASSETS: Asset[] = [
     ...paged,
     named: true,
   },
+  // A recovery key made in the browser, loaded when one is asked for
+  // (@yaks/platform/recovery-browser).
+  {
+    name: '_recovery.js',
+    bundle: of('@yaks/platform/recovery-browser'),
+  },
   // A space's Operator settings kept current
   // (@yaks/operator/operator-settings-browser).
   {

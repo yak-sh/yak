@@ -8,6 +8,10 @@
 // and machines already hold.
 //
 // Trash is left out. An export is what the vault answers with now.
+//
+// A host whose vault is shared by several owners exports one owner's part
+// (`packed`): their secrets, without the salt, which would let its holder work
+// out the sentinels of everyone else's.
 
 import { armor, Decrypter, Encrypter } from 'age-encryption'
 import type { Eid } from '@yaks/graph'
@@ -18,13 +22,51 @@ import type { Sealed, Vault } from './vault.ts'
 export type Export = {
   /** when it was made, as an ISO time */
   at: string
-  /** the vault's salt, in base64 */
-  salt: string
+  /** the vault's salt, in base64; none in an export of part of a vault */
+  salt?: string
   secrets: [Eid, Sealed][]
+  /** the credentials its host was started with, by name, among them the key
+   * its vault encrypts under: never sealed into a vault by `restored` */
+  worker?: Record<string, string>
 }
 
 // How many secrets are sealed in one trip.
 let TRIP = 50
+
+let sealedTo = async (text: string, recipients: readonly string[]) => {
+  let to = new Encrypter()
+  for (let one of recipients) to.addRecipient(one)
+  return armor.encode(await to.encrypt(text))
+}
+
+/** Whether an export can be encrypted to `recipients` together: each one is an
+ * age recipient, and all are of one sort, since age refuses to mix
+ * post-quantum (`age1pq1…`) and classic (`age1…`) ones. */
+export let accepts = async (
+  recipients: readonly string[],
+): Promise<boolean> => {
+  if (!recipients.length) return false
+  try {
+    await sealedTo('', recipients)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** What an export holds, as armored age text any one of `recipients`
+ * (`age1…`) can open. */
+export let packed = (
+  whole: Omit<Export, 'at'>,
+  recipients: readonly string[],
+  clock: Pick<Clock, 'now'> = system,
+): Promise<string> =>
+  sealedTo(
+    JSON.stringify(
+      { at: new Date(clock.now()).toISOString(), ...whole } satisfies Export,
+    ),
+    recipients,
+  )
 
 /** Everything `vault` keeps, as armored age text any one of `recipients`
  * (`age1…`) can open. */
@@ -32,16 +74,12 @@ export let exported = async (
   vault: Vault,
   recipients: readonly string[],
   clock: Clock = system,
-): Promise<string> => {
-  let to = new Encrypter()
-  for (let one of recipients) to.addRecipient(one)
-  let whole: Export = {
-    at: new Date(clock.now()).toISOString(),
-    salt: toBase64(await vault.salt()),
-    secrets: await vault.all(),
-  }
-  return armor.encode(await to.encrypt(JSON.stringify(whole)))
-}
+): Promise<string> =>
+  packed(
+    { salt: toBase64(await vault.salt()), secrets: await vault.all() },
+    recipients,
+    clock,
+  )
 
 /** An export read with an `identity` (`AGE-SECRET-KEY-…`) it was made for. */
 export let opened = async (text: string, identity: string): Promise<Export> => {
@@ -66,7 +104,7 @@ let sealAll = async (vault: Vault, entries: [Eid, Sealed][]) => {
   }
 }
 
-/** Put an export back into `vault`: its salt, then each secret under its own
+/** Put an export back into `vault`: its salt where it has one, then each secret under its own
  * entity id with its handle and terms. Answers what it restored. Meant for an
  * empty vault, so after a lost key a new database: rows the lost key encrypted
  * would still fail `all` and `trash`. Running it again after a failure is
@@ -77,7 +115,7 @@ export let restored = async (
   identity: string,
 ): Promise<Export> => {
   let whole = await opened(text, identity)
-  await vault.resalt(fromBase64(whole.salt))
+  if (whole.salt) await vault.resalt(fromBase64(whole.salt))
   await sealAll(vault, whole.secrets)
   return whole
 }

@@ -767,7 +767,8 @@ that draws them and a `-browser` module that runs it in the browser.
   `shared-view`, `shared-browser`, `agents`, `invite-view`, `invite-binding`,
   `invite-browser`, `settings-drafts`, `settings-drafts-browser`,
   `credential-drafts`, `credential-draft-move`, `passkeys`, `passkey-browser`,
-  `consent`.
+  `recovery` (a space's recovery keys and the export they open),
+  `recovery-browser`, `consent`.
 - Administration: `admin-nav` (the admin's page addresses and what a page is
   drawn as), `admin-funnel-view`, `admin-visits`, `admin-visits-view`,
   `admin-visits-page`, `directory-row`, `directory-view`, `stamps`. The

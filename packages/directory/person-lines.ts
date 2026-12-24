@@ -252,6 +252,8 @@ export let personChanges = (bundles: Bundle[]): PersonChanges => {
         'why',
         'mcp_server',
         'app_permission',
+        'recovery',
+        'recovery_next',
       ].some((key) => key in b)
     )
   let homed = bundles.filter((b) => 'home' in b).map((b) => b.entity.eid)

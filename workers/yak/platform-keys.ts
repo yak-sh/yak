@@ -77,6 +77,15 @@ export let workerKey = (env: Env, name: string): string | undefined => {
   return typeof value == 'string' ? value : undefined
 }
 
+/** Every string the Worker was started with, by name: its secrets, and its
+ * `[vars]` beside them, so a secret added later is never left out. */
+export let workerKeys = (env: object): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(overlay(env).base).filter((e): e is [string, string] =>
+      typeof e[1] == 'string'
+    ),
+  )
+
 let overlay = (env: object): Held => {
   let h = held.get(env)
   if (h) return h

@@ -105,6 +105,21 @@ export let make = async (url: string): Promise<Json> => {
   return jsonOf(made as PublicKeyCredential)
 }
 
+/** Answer the request `options` with a passkey, as JSON to post back. Null
+ * when nobody chose one. */
+export let answer = async (
+  options: Json,
+  mediation: CredentialMediationRequirement = 'optional',
+  signal?: AbortSignal,
+): Promise<Json | null> => {
+  let used = await navigator.credentials.get({
+    publicKey: requestOf(options),
+    mediation,
+    signal,
+  })
+  return used ? jsonOf(used as PublicKeyCredential) : null
+}
+
 /** Sign in with a passkey, from the options at `url`: in the page's
  * autofill when `mediation` is `conditional`, else in the browser's own
  * sheet. Null when nobody chose one. */
@@ -112,18 +127,11 @@ export let use = async (
   url: string,
   mediation: CredentialMediationRequirement = 'optional',
   signal?: AbortSignal,
-): Promise<Json | null> => {
-  let used = await navigator.credentials.get({
-    publicKey: requestOf(await optionsAt(url)),
-    mediation,
-    signal,
-  })
-  return used ? jsonOf(used as PublicKeyCredential) : null
-}
+): Promise<Json | null> => answer(await optionsAt(url), mediation, signal)
 
-// Whether a failure is the person's own no: cancelled, timed out, or a
-// ceremony we aborted to start another.
-let declined = (e: unknown) =>
+/** Whether a failure is the person's own no: cancelled, timed out, or a
+ * ceremony we aborted to start another. */
+export let declined = (e: unknown): boolean =>
   e instanceof DOMException &&
   (e.name == 'NotAllowedError' || e.name == 'AbortError')
 
@@ -183,12 +191,12 @@ export let bind = (root: ParentNode = document): () => void => {
       if (form.dataset.passkey == 'add') {
         return await added(form, await make(url))
       }
-      let answer = await use(
+      let used = await use(
         url,
         conditional ? 'conditional' : 'optional',
         mine.signal,
       )
-      if (answer) return filled(form, answer).submit()
+      if (used) return filled(form, used).submit()
     } catch (e) {
       if (!declined(e)) say(form, e instanceof Error ? e.message : String(e))
     }

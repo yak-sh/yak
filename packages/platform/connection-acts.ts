@@ -4,7 +4,9 @@ import { discoverIcon, suppliedIcon } from './connection-icons.ts'
 import { credentialAt, restoreCredential } from './credential-trash.ts'
 import { line } from '@yaks/query'
 import { CallError } from '@yaks/tools/errors'
-import { UNCONFIRMED } from './connections-page.ts'
+import { type Confirming, UNCONFIRMED } from './connections-page.ts'
+import * as recovery from './recovery.ts'
+import type { Letter } from './directory-letter.ts'
 import {
   ABOUT,
   attach,
@@ -70,6 +72,8 @@ export type Said = {
   upload?: import('@yaks/blob/browser').Uploaded
   /** the occurrence a failure of ours was filed as (manage.ts `refusal`) */
   filed?: string
+  /** the passkey request that must sign the act first */
+  passkey?: Confirming
 }
 
 // Why a press did not work, and the occurrence it was filed as when the
@@ -143,6 +147,8 @@ export type Acts<E extends ActsEnv> =
   & {
     meta: (env: E) => Meta
     directory: (env: E) => Directory
+    /** the rows that send a letter from the platform */
+    letterRows: (env: E, letter: Letter) => Bundle[]
     /** a person's MCP servers in a space */
     pageServers: (
       env: E,
@@ -207,6 +213,7 @@ export let connectionActs = <E extends ActsEnv>({
   signingIn,
   meta,
   directory,
+  letterRows,
   pageServers,
   sourceActed,
   mailboxFor,
@@ -307,6 +314,10 @@ export let connectionActs = <E extends ActsEnv>({
     if ((act == 'limit' || calls.length) && (who.agent || who.render)) {
       return no('Only an owner signed in to yaks.app can limit a connection.')
     }
+    // Whoever chooses a recovery key can read every key of the space.
+    if (act.startsWith('recovery-') && (who.agent || who.render)) {
+      return no('Only an owner signed in to yaks.app can change recovery keys.')
+    }
     if (act == 'mcp-tools' && (who.agent || who.render)) {
       return no('Only a person signed in to yaks.app can choose these tools.')
     }
@@ -361,6 +372,38 @@ export let connectionActs = <E extends ActsEnv>({
       }
     }
     try {
+      if (act.startsWith('recovery-')) {
+        let dir = directory(env)
+        let person = who.person!
+        let owner = {
+          person,
+          name: await dir.nameAt(person) || await dir.emailAt(person) ||
+            'An owner',
+        }
+        let lent: recovery.Recovering = {
+          read: c.graph.read,
+          apply: async (rows) => await host.graph.apply(rows),
+          addresses: async () => {
+            let owners = await dir.owners(space)
+            let all = await Promise.all(owners.map((p) => dir.emailAt(p)))
+            return all.filter((to): to is string => !!to)
+          },
+          letterRows: (letter) => letterRows(env, letter),
+        }
+        if (act == 'recovery-ask') {
+          return await recovery.ask(env, lent, space, owner, {
+            add: field('add') || undefined,
+            remove: field('remove') || undefined,
+          })
+        }
+        if (act == 'recovery-change') {
+          let [held, said] = [field('held'), field('passkey')]
+          return await recovery.change(env, lent, space, owner, held, said)
+        }
+        if (act == 'recovery-cancel') {
+          return await recovery.cancel(env, lent, space, owner)
+        }
+      }
       if (act == 'restore-credential') {
         let dir = directory(env)
         let one = await credentialAt(

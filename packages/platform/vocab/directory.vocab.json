@@ -2700,6 +2700,46 @@
         "at"
       ]
     },
+    "recovery": {
+      "$id": "urn:uuid:b6802405-3cdc-42b5-bfc8-6e0b0b04ee25",
+      "component": true,
+      "type": "object",
+      "wire": false,
+      "fence": "keep",
+      "description": "On a space, who can open an export of its keys: the public halves of the recovery keys its owners keep outside yaks.app. The private halves are made in an owner's browser and never sent here.",
+      "properties": {
+        "recipients": {
+          "$id": "urn:uuid:a9fea6f6-30bc-4d7f-b1da-cef25ad2ca3c",
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Each key's age recipient, all post-quantum (age1pq1...) or all classic (age1...)."
+        }
+      },
+      "$comment": "@yaks/platform/recovery writes it."
+    },
+    "recovery_next": {
+      "$id": "urn:uuid:1000e611-2051-4635-8ad9-953c10ee9936",
+      "component": true,
+      "type": "object",
+      "wire": false,
+      "fence": "keep",
+      "description": "On a space, a change of its recovery keys that is waiting, so an owner who did not make it has time to cancel it. From starts on, its recipients stand in place of recovery's.",
+      "properties": {
+        "recipients": {
+          "$id": "urn:uuid:2c1f5416-1d4b-4ca9-9bf9-b0c81274f377",
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Every age recipient the space will have, not only the ones that change."
+        },
+        "starts": {
+          "$id": "urn:uuid:6aed6f1c-499f-4d2f-afc1-768ca21f9ea9",
+          "type": "string",
+          "format": "date-time",
+          "description": "When exports begin to use them."
+        }
+      },
+      "$comment": "@yaks/platform/recovery writes it."
+    },
     "platform_news": {
       "$id": "urn:uuid:4080f652-8cd1-4506-95b8-c5485b7e28ad",
       "component": true,

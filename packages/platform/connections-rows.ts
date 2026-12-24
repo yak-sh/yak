@@ -4,6 +4,7 @@
 // person and the page of their MCP servers.
 import { accessOf, whyOf } from '@yaks/connections/why'
 import { personalSpace, retainedCredentials } from './credential-trash.ts'
+import { recoveryAt } from './recovery.ts'
 import { type Built, line, sub } from '@yaks/query'
 import { GMAIL } from '@yaks/mail/gmail'
 import { gmailMailboxOf, mailboxQuery, mailboxReady } from './gmail-mailbox.ts'
@@ -400,6 +401,10 @@ export let connectionRows = <E extends RowsEnv>(
         read,
         out.filter((l) => ours.has(String(comp(l, 'edge').from))),
       ).then((loans) => reached('connections_loans', loans)))
+    let recoveryRead = optional(
+      'recovery keys',
+      () => recoveryAt(env, read, here.eid),
+    )
     // The live apps of this space, which a connection of its own may be given.
     let available = roster.filter((app) => !app.trashed)
       .map((app) => ({ app: app.eid, title: app.title || app.slug }))
@@ -696,12 +701,14 @@ export let connectionRows = <E extends RowsEnv>(
         () => retainedCredentials(env, dir, here, own ? person : undefined),
       )
     let servers = await mcp
+    let recovery = await recoveryRead
     let authorized = own ? await services : []
     if (!own) unavailable.delete('authorized services')
     return reached('connections_drawn', {
       ...unavailable.size ? { unavailable: [...unavailable].sort() } : {},
       ...updates.length ? { updates } : {},
       on: vaulted(env),
+      ...recovery ? { recovery } : {},
       ...trash
         ? {
           trash: trash.map(({ id, integration, at }) => ({

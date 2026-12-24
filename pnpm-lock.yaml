@@ -5794,6 +5794,9 @@ importers:
       '@yaks/yaml':
         specifier: 0.2.43
         version: link:../yaml
+      age-encryption:
+        specifier: 0.4.0
+        version: 0.4.0
       csv-parse:
         specifier: ^7.0.3
         version: 7.0.3
@@ -9460,6 +9463,9 @@ importers:
       '@yaks/preact':
         specifier: 0.2.43
         version: link:../../packages/preact
+      age-encryption:
+        specifier: 0.4.0
+        version: 0.4.0
       es-module-lexer:
         specifier: 2.3.2
         version: 2.3.2

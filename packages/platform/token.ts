@@ -106,6 +106,7 @@ export type Use =
   | 'screen' // a TV's code and the pairing it finds by it (screen.ts)
   | 'oidc' // a sign-in at another provider, on its way back (oidc.ts)
   | 'passkey' // a passkey ceremony's challenge, between its two posts (passkeys.ts)
+  | 'recovery' // a change of a space's recovery keys, until its passkey answers (recovery.ts)
   | 'approval' // a tap approving one act asked for by text (operator-approvals.ts)
   | 'machine' // a linked machine's own token (machine-link.ts)
   | 'pass' // the passes a browser holds on one app (passes.ts)

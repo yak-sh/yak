@@ -352,6 +352,18 @@ code and consent pages and reads the code from the box's mail
 with `yak auth yaks.app --as <name>@bot.yak.sh`; a standing one goes in
 `PROTECTED` (workers/yak/idle-spaces.ts) so the idle sweep keeps its seats.
 
+## Recovery keys and exports
+
+A space's owner keeps a copy of its keys with an export encrypted to age
+recipients, `recovery{recipients}` on the space, and a change that waits 72
+hours, `recovery_next{recipients, starts}` (@yaks/platform/recovery, D-529). The
+identity is made in the owner's browser and never sent. An ordinary space's
+export holds its own connections, with what each was given for and is limited
+to, and no salt, since every space shares the vault's one salt. The `yak`
+space's export also has the salt, the OAuth clients, the broker keys and every
+string the Worker was started with (`worker`), so a new Worker secret is in it
+without a list to update. An agent can't change recovery keys.
+
 ## yaks.app: calling out without holding the key
 
 An app never holds a key. It says what it needs with `connection_need`; the

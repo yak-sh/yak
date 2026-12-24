@@ -286,6 +286,7 @@ export type Section =
   | 'borrowed connections'
   | 'saved credentials in the trash'
   | 'app updates'
+  | 'recovery keys'
 
 /** Optional reads fail independently. A failed section has no data to draw
  * and stays distinguishable from a successful empty read. */
@@ -317,6 +318,19 @@ export let bindingProgress = (
     failed:
       `${app} couldn’t receive the update after several attempts. We’ve reported the problem.`,
   })
+
+/** A space's recovery keys as they stand (./recovery.ts): the age recipients
+ * its exports are encrypted to, and the change that waits, if one does. */
+export type Recovery = {
+  recipients: string[]
+  next?: { recipients: string[]; starts: string }
+}
+
+/** What the page's address and dialog call the recovery keys. */
+export let RECOVERY = 'recovery:keys'
+
+/** The end of a recipient, which is what tells two apart. */
+export let ending = (recipient: string): string => recipient.slice(-8)
 
 /** What the Connections page is drawn from. */
 export type Connections = {
@@ -353,6 +367,8 @@ export type Connections = {
   /** where its plan limits its connections (./plans.ts `connections`): its
    * tier, and how many it holds with a key or a grant */
   plan?: { tier: Tier | null; held: number }
+  /** who can open an export of the space's keys */
+  recovery?: Recovery
 }
 
 /** The page's address asks the read: the search (`q`), the service or
@@ -521,7 +537,17 @@ export let actOf = (bundles: Bundle[]): (Act & { eid: string }) | undefined => {
 
 /** What came of a press: what the page says, refused where `no`, or where
  * the person goes to sign in. */
-export type Acted = { say?: string; no?: boolean; go?: string }
+export type Acted = {
+  say?: string
+  no?: boolean
+  go?: string
+  /** the passkey request that must sign what was asked before it is done, and
+   * the sealed request to send back with the answer */
+  passkey?: Confirming
+}
+
+/** A passkey request an act waits on. */
+export type Confirming = { options: object; held: string }
 
 /** The act `eid`, answered with what came of it. */
 export let actedRow = (eid: string, acted: Acted): Bundle => ({

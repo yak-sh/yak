@@ -905,6 +905,13 @@ with the key stops working. Only the owner sets a limit, on that page; no tool
 does. If a call is refused as outside the limit, tell the owner which method and
 address the app needs.
 
+An owner can keep a copy of the space's saved credentials outside yaks.app:
+**Recovery keys** on the connections page makes a key in their browser, shown
+once, and downloads an export only that key opens (an
+[age](https://age-encryption.org) file). Saving a key takes the owner's passkey
+and emails every owner; a later change waits 72 hours before exports use it. No
+tool does any of this, so send the owner to that page.
+
 A connection that is made or attached is available to the app immediately,
 whatever release it is running: there is nothing to redeploy.
 

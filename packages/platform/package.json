@@ -223,6 +223,8 @@
     "./attribution-vocab": "./attribution-vocab.ts",
     "./refusals-vocab": "./refusals-vocab.ts",
     "./passkeys": "./passkeys.ts",
+    "./recovery": "./recovery.ts",
+    "./recovery-browser": "./recovery-browser.ts",
     "./passkey-browser": "./passkey-browser.ts",
     "./outreach": "./outreach.ts",
     "./outreach-trial": "./outreach-trial.ts",
@@ -425,6 +427,9 @@
     "./operator-chat": "@yaks/operator/operator-chat"
   },
   "runs": {
+    "./recovery-browser": [
+      "browser"
+    ],
     "./jump-browser": [
       "browser"
     ],
@@ -543,6 +548,7 @@
     "@yaks/web": "0.2.43",
     "@yaks/workerd": "0.2.43",
     "@yaks/yaml": "0.2.43",
+    "age-encryption": "0.4.0",
     "csv-parse": "^7.0.3",
     "entities": "6.0.1",
     "es-module-lexer": "2.3.2",

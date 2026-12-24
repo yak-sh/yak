@@ -121,6 +121,7 @@ export {
   limitCalls,
   reachOf,
   unlimitCalls,
+  vaultEids,
 } from './limits.ts'
 export {
   allowMinting,

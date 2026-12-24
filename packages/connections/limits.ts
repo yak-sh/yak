@@ -194,6 +194,15 @@ export let VAULTED: string =
 export let limitsEid = (connection: Eid): Eid =>
   identityEid(LIMITED, [connection])
 
+/** Every address the vault keeps something of a connection at: its credential,
+ * what that was given for, the calls it is limited to and what it may mint. */
+export let vaultEids = (connection: Eid): Eid[] => [
+  connection,
+  givenEid(connection),
+  limitsEid(connection),
+  boundsEid(connection),
+]
+
 /** The only calls a connection's credential may be sent on, or undefined for
  * one with no limit. The vault's list holds whether or not the graph still
  * marks the connection, and one marked whose list the vault lacks has none. */

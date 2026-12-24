@@ -33,6 +33,7 @@ import {
   connecting,
   connectionsAsked,
   connectionsRow,
+  exportOf,
 } from './connections.ts'
 import { reachableSpaces } from '@yaks/friends/friend-reads'
 import { invoiceProgress, paymentRead } from './payment-reads.ts'
@@ -946,6 +947,9 @@ export let manage = async (
     )
   }
   if (view == 'connections') {
+    if (url.searchParams.has('export')) {
+      return await exportOf(env, space, who) ?? nothingHere(env)
+    }
     let old = url.searchParams.get('add') ?? url.searchParams.get('connect')
     if (old) {
       url.searchParams.delete('add')

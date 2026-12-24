@@ -682,6 +682,10 @@ export let reachDoor = async (
           ])
         }
         if (said.no) throw new CallError('arguments', said.say)
+        // Nothing moved yet: a passkey has to sign it first.
+        if (said.passkey) {
+          return Response.json([actedRow(act.eid, { passkey: said.passkey })])
+        }
         return Response.json([
           actedRow(act.eid, { say: said.say }),
           ...await c.time(

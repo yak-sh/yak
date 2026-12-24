@@ -173,6 +173,7 @@
     "@std/testing": "npm:@jsr/std__testing@^1.0.0",
     "@yaks/client": "0.2.43",
     "@yaks/preact": "0.2.43",
+    "age-encryption": "0.4.0",
     "es-module-lexer": "2.3.2",
     "react-dom": "19.3.0"
   },

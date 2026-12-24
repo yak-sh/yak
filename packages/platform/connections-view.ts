@@ -28,6 +28,7 @@ import { Cards } from '@yaks/ui/Cards'
 import { Check } from '@yaks/ui/Check'
 import { Chip } from '@yaks/ui/Chip'
 import { Chips } from '@yaks/ui/Chips'
+import { Copy } from '@yaks/ui/Copy'
 import { Empty } from '@yaks/ui/Empty'
 import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import { Field } from '@yaks/ui/Field'
@@ -87,9 +88,11 @@ import {
   technical,
 } from './connect-parts.ts'
 import {
+  ending,
   integrationsOf,
   mcpKey,
   openedOn,
+  RECOVERY,
   serverOf,
   serviceKey,
 } from './connections-page.ts'
@@ -101,6 +104,7 @@ import type {
   Grantee,
   McpPage,
   Offered as Offer,
+  Recovery,
   Service,
   Shown,
   Using,
@@ -1297,6 +1301,125 @@ let retainedLine = (one: Retained) => [
   '. Kept privately until restored or permanently erased.',
 ]
 
+// A space's recovery keys: what they are for, who can open its exports, and
+// the change that waits. The slot holds a key just made in this browser
+// (`recoveryMade`), which no drawing of the page knows of.
+let recoveryKeys = (r: Recovery, action: string, download: string) => {
+  let stands = r.next?.recipients ?? r.recipients
+  let named = (keys: string[]) =>
+    `the ${keys.length == 1 ? 'key' : 'keys'} ending in ${
+      keys.map(ending).join(' and ')
+    }`
+  return [
+    h(
+      Card.Sub,
+      null,
+      'A recovery key opens an export of the credentials saved for the space, even when yaks.app is unavailable. The key is made in this browser and shown once. yaks.app keeps only its public half, so nobody at yaks.app can open an export or replace a lost key.',
+    ),
+    r.next
+      ? h(
+        ConnectionForm,
+        { method: 'post', action, 'data-key': 'recovery-next' },
+        held('do', 'recovery-cancel'),
+        h(
+          Notice,
+          null,
+          r.recipients.length
+            ? `Exports use ${named(r.recipients)} now. They will use ${
+              named(r.next.recipients)
+            } from `
+            : `Exports can be downloaded, using ${
+              named(r.next.recipients)
+            }, from `,
+          h(Time, { at: r.next.starts, written: true }),
+          '.',
+        ),
+        h(
+          Form.Actions,
+          null,
+          h(Button, { type: 'submit' }, 'Cancel the change'),
+        ),
+      )
+      : null,
+    stands.length
+      ? h(
+        Rows,
+        null,
+        stands.map((key) =>
+          h(
+            Rows.Item,
+            { key, 'data-key': key },
+            h(
+              Rows.Main,
+              null,
+              h(Rows.Name, null, `Key ending in ${ending(key)}`),
+              r.recipients.includes(key) ? null : h(Rows.Meta, null, 'Waiting'),
+            ),
+            stands.length > 1
+              ? h(
+                Rows.Actions,
+                { as: ConnectionForm, mod: 'compact', method: 'post', action },
+                held('do', 'recovery-ask'),
+                held('remove', key),
+                h(Button, { type: 'submit' }, 'Remove'),
+              )
+              : null,
+          )
+        ),
+      )
+      : null,
+    h(
+      ConnectionForm,
+      { method: 'post', action, 'data-recovery': '' },
+      h(
+        Form.Hint,
+        null,
+        stands.length
+          ? 'Adding or removing a key takes a passkey, emails every owner, and starts after 72 hours.'
+          : 'Saving a key takes a passkey and emails every owner.',
+      ),
+      h(
+        Form.Actions,
+        null,
+        h(
+          Button,
+          { type: 'button', 'data-recovery-make': '' },
+          stands.length ? 'Make another key' : 'Make a recovery key',
+        ),
+        r.recipients.length
+          ? h(Button, { href: download, download: '' }, 'Download an export')
+          : null,
+      ),
+    ),
+    h('div', { 'data-recovery-slot': '', 'data-replay-block': '' }),
+  ]
+}
+
+/** A recovery key just made in the browser, shown the once, with the form that
+ * saves its public half. Only the browser draws it: the key itself is in no
+ * field, so nothing sends it. */
+export let recoveryMade = (
+  key: { identity: string; recipient: string },
+  action: string,
+) =>
+  h(
+    ConnectionForm,
+    { method: 'post', action, 'data-recovery-made': '' },
+    held('do', 'recovery-ask'),
+    held('add', key.recipient),
+    h(
+      Notice,
+      null,
+      'Save the recovery key now, in a password manager or on paper. It is not shown again.',
+    ),
+    h(Copy, { what: 'the recovery key' }, key.identity),
+    h(
+      Form.Actions,
+      null,
+      h(Button, { type: 'submit', mod: 'go' }, 'The key is saved'),
+    ),
+  )
+
 let credentialTrash = (
   href: string,
   open: boolean,
@@ -1831,6 +1954,7 @@ let CUSTOM_CONNECTION = 'new:custom'
 export let holds = (c: Connections, opened: string): boolean => {
   let name = c.standIns?.[opened] ?? opened
   return name == NEW_MCP || name == CUSTOM_CONNECTION || c.open == opened ||
+    name == RECOVERY && !!c.recovery ||
     c.list.some((one) => one.eid == name || one.integration == name) ||
     c.borrowed.some((b) => b.eid == name) ||
     !!c.mcp?.servers.some((s) => mcpKey(s) == name) ||
@@ -1882,6 +2006,8 @@ export let chosen = (
       ? 'Add an MCP server'
       : key == CUSTOM_CONNECTION
       ? 'Add an API key'
+      : key == RECOVERY
+      ? 'Recovery keys'
       : 'Manage connection',
   }
 }
@@ -2427,6 +2553,24 @@ export let connectionsView = (
     }),
     ...additions,
   ]
+  let recovery = c.on ? c.recovery : undefined
+  if (recovery) {
+    let download = new URL(ordinary, context)
+    download.searchParams.set('export', '1')
+    bodies.push([
+      RECOVERY,
+      h(
+        Modal.Body,
+        null,
+        h(Modal.Head, { title: 'Recovery keys', close }),
+        h(
+          Modal.Main,
+          null,
+          ...recoveryKeys(recovery, action, pathOf(download)),
+        ),
+      ),
+    ])
+  }
   if (opened && !holds(c, opened)) {
     bodies.push([
       opened,
@@ -2551,6 +2695,25 @@ export let connectionsView = (
           null,
           h(More.Summary, null, 'MCP servers in the trash'),
           h(More.Body, null, grid(trashedServers.map(serverTile))),
+        )
+        : null,
+      recovery
+        ? group(
+          'Recovery',
+          grid([
+            card(
+              env,
+              serviceFace('Recovery keys'),
+              'Keep a copy of the space’s saved credentials that only its owners can open',
+              RECOVERY,
+              opens('Open', opening(action, RECOVERY)),
+              recovery.next
+                ? status('Change waiting')
+                : recovery.recipients.length
+                ? status('Set up', 'positive')
+                : undefined,
+            ),
+          ]),
         )
         : null,
       (c.on || trashOpen) &&

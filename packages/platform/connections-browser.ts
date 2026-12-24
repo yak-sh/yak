@@ -30,6 +30,9 @@ import { type Address, navigable } from '@yaks/ui/navigable'
  */
 import { type Clock, system } from '@yaks/fp'
 import { fragment } from '@yaks/html/dom'
+import { able, answer as signed, declined } from '@yaks/passkey/browser'
+import { copying, shown as copyable } from '@yaks/ui/copy-browser'
+import type { RecoveryKey } from './recovery-browser.ts'
 import { searchFor } from '@yaks/ux/search'
 import type { Bundle } from '@yaks/graph'
 import type { Client } from '@yaks/client'
@@ -59,6 +62,7 @@ import {
   connectionsView,
   connectionWords,
   holds,
+  recoveryMade,
 } from './connections-view.ts'
 
 /** The Connections view. */
@@ -71,6 +75,7 @@ let KEPT = {
     let e = n as Element
     return e.localName == 'script' || e.hasAttribute?.('data-said') ||
       e.hasAttribute?.('data-save-mounted') ||
+      e.hasAttribute?.('data-recovery-made') ||
       e.hasAttribute?.('data-error-notice')
   },
   keeps: (e: Element, name: string) =>
@@ -157,6 +162,32 @@ export let chooseConnection = (
   return true
 }
 
+// The script that makes a recovery key, at its own address: a variable, so the
+// bundler leaves it out of this one.
+let RECOVERY_SCRIPT = '/_recovery.js'
+
+/** What the page asks of the browser beyond its document: a passkey's answer
+ * to a request, null where the person chose none, and a new recovery key. */
+export type Asks = {
+  passkey: (options: object) => Promise<object | null>
+  recoveryKey: () => Promise<RecoveryKey>
+}
+
+let asks: Asks = {
+  passkey: async (options) => {
+    if (!able()) {
+      throw new CallError('arguments', 'This browser cannot use passkeys.')
+    }
+    try {
+      return await signed(options as Record<string, unknown>)
+    } catch (e) {
+      if (declined(e)) return null
+      throw e
+    }
+  },
+  recoveryKey: async () => (await import(RECOVERY_SCRIPT)).recoveryKey(),
+}
+
 /** Keep the Connections view `root` drawn from `graph`, following the
  * address it is at, and send its presses through it. The answer lets go of
  * it all. */
@@ -167,6 +198,7 @@ export let bindConnections = (
     & Pick<Window, 'location' | 'history' | 'addEventListener'>
     & Partial<Pick<Window, 'removeEventListener' | 'open'>> = globalThis,
   after: Clock['after'] = system.after,
+  { passkey, recoveryKey }: Asks = asks,
 ): () => void => {
   let view = JSON.parse(root.dataset.connectionsView!) as ConnectionsView
   overlays(root.ownerDocument)
@@ -336,6 +368,16 @@ export let bindConnections = (
         acted.say ?? UNCONFIRMED,
       )
     }
+    if (acted?.passkey) {
+      let { options, held } = acted.passkey
+      let used = await passkey(options)
+      if (!used) return ''
+      let next = new FormData()
+      next.set('do', 'recovery-change')
+      next.set('held', held)
+      next.set('passkey', JSON.stringify(used))
+      return press(next)
+    }
     if (acted?.go) (tab ?? win).location.assign(acted.go)
     return acted?.say ?? ''
   }
@@ -361,8 +403,30 @@ export let bindConnections = (
     }
     button.disabled = false
   }
+  // A recovery key made here and shown in the page's slot for it, in place of
+  // one made before and not saved. It is never sent, only its public half is.
+  let making = async (button: HTMLButtonElement) => {
+    let form = button.closest('form')
+    tell(form, '')
+    button.disabled = true
+    try {
+      let key = await recoveryKey()
+      let slot = root.querySelector<HTMLElement>('[data-recovery-slot]')
+      slot?.replaceChildren(
+        fragment(root.ownerDocument, recoveryMade(key, form?.action ?? '')),
+      )
+      if (slot) copyable(slot)
+    } catch (error) {
+      tell(form, actionFailure(error, 'No key was made. Try again.'), true)
+    }
+    button.disabled = false
+  }
   let click = (e: Event) => {
     let event = e as MouseEvent
+    let make = (e.target as Element).closest<HTMLButtonElement>(
+      '[data-recovery-make]',
+    )
+    if (make) return void making(make)
     if ((e.target as Element).closest('[data-error-dismiss]')) {
       refused = undefined
     }
@@ -439,7 +503,13 @@ export let bindConnections = (
     tell(said, '')
     by?.setAttribute('aria-busy', 'true')
     try {
-      tell(said, await press(body, tab))
+      let words = await press(body, tab)
+      // A recovery key saved is put away, and said beside where it was made.
+      if (words && form.hasAttribute('data-recovery-made')) {
+        form.remove()
+        said = root.querySelector<HTMLElement>('form[data-recovery]')
+      }
+      tell(said, words)
     } catch (error) {
       tab?.close()
       let words = error instanceof CallError ? error.message : actionFailure(
@@ -467,6 +537,7 @@ export let bindConnections = (
   let nav = navigable(win, 'connection', { show: draw, hide: draw }, address)
   nav.start()
   root.ownerDocument.addEventListener(DRAW, drawing)
+  let uncopy = copying(root)
   root.addEventListener('click', click)
   root.addEventListener('cancel', cancel, true)
   find?.addEventListener('input', typed)
@@ -478,6 +549,7 @@ export let bindConnections = (
   draw()
   return () => {
     stopSearch?.()
+    uncopy()
     root.removeEventListener('click', click)
     root.removeEventListener('cancel', cancel, true)
     find?.removeEventListener('input', typed)

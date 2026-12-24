@@ -73,6 +73,10 @@
         "plan": {
           "$id": "urn:uuid:3d02430a-98d1-4958-967e-40a2625248ea",
           "type": "object"
+        },
+        "recovery": {
+          "$id": "urn:uuid:fc328fb5-e075-4a6c-8239-1cb5a2b3d153",
+          "type": "object"
         }
       },
       "required": [
@@ -129,6 +133,10 @@
         "no": {
           "$id": "urn:uuid:b561b2b9-ad63-472e-9d98-2bb39394aac9",
           "type": "boolean"
+        },
+        "passkey": {
+          "$id": "urn:uuid:376cefd4-33fb-4d51-a4ef-e791e3c00d6a",
+          "type": "object"
         },
         "go": {
           "$id": "urn:uuid:1a6a25ee-3a08-4bdd-a08c-018181cdb78b",
