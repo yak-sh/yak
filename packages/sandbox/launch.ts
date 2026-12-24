@@ -115,6 +115,8 @@ let args = (path: string) => [
   '--allow-env',
   '--allow-read',
   '--allow-write',
+  // A tool call names the machine it came from (@yaks/cli rpc.ts).
+  '--allow-sys=hostname',
   '--config',
   `${path}/deno.json`,
 ]
