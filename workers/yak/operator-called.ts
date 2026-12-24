@@ -7,6 +7,8 @@ import { conversant, owns } from '@yaks/operator/operator-access'
 import { writes } from '@yaks/member'
 import { refuse } from '@yaks/tools/arguments'
 import { commandRef, refusalWords } from '@yaks/tools/errors'
+import { worded } from '@yaks/tools/result'
+import { valueIn } from '@yaks/tools/value'
 import { addressed, type Bundle } from '@yaks/graph'
 import { WORK, worked } from '@yaks/operator/app-working'
 import type { Held } from './build-door.ts'
@@ -107,6 +109,15 @@ export let calledIn = async (
     )
   }
   if (to == 'operator_chat') return chatting(host, held, args)
+  if (to == 'helper_spawn') {
+    let { helperAsked } = await import('@yaks/operator/operator-helpers')
+    let rows = await working(host, held, space, {
+      ...calling,
+      to: 'session_spawn',
+      args: helperAsked(args),
+    })
+    return { ...valueIn(rows), text: worded(rows) }
+  }
   if (READS.has(to)) return reading(host, held, to, args)
   if (TALKS.has(to)) {
     let { converse } = await import('./operator-conversations.ts')

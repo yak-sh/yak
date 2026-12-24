@@ -7,8 +7,7 @@ import type { Runs } from '@yaks/graph/tools'
 import { writes } from '@yaks/member'
 import { refuse, rejected } from '@yaks/tools/arguments'
 import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
-import { worded } from '@yaks/tools/result'
-import { saying, valueIn } from '@yaks/tools/value'
+import { saying } from '@yaks/tools/value'
 import type { Who } from '@yaks/platform/caller'
 import type { Directory } from '@yaks/directory/directory'
 import type { Space } from '@yaks/platform/directory-types'
@@ -215,19 +214,10 @@ export let runs = (
     conversation_send: conversing('conversation_send', true),
     conversation_read: conversing('conversation_read', false),
     conversation_recent: conversing('conversation_recent', false),
-    // The older name of `session_spawn` with a chat, answered as it was.
-    helper_spawn: async (call) => {
-      let { helperAsked } = await import('./operator-helpers.ts')
-      let asked = helperAsked(argsOf(call))
-      return await told(
-        calling('session_spawn', asked, true).then(({ space, value }) => {
-          let rows = value as unknown as Bundle[]
-          let started = valueIn(rows)
-          if (!started) throw new Error(`helper_spawn: ${worded(rows)}`)
-          return { space, text: worded(rows), value: started }
-        }),
-      )
-    },
+    // The older name of `session_spawn` with a chat, translated in the
+    // Operator's own object: one still on the code before a deploy answers the
+    // name it knows.
+    helper_spawn: (call) => told(calling('helper_spawn', argsOf(call), true)),
     operator_read: async (call) => {
       let args = argsOf(call)
       if (args.since != null && !args.task) {
