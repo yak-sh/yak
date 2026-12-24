@@ -18,7 +18,7 @@ import { marked } from '@yaks/cloudflare/alarm-logs'
 import { evicted } from '@yaks/durable-object/resets'
 import { Unsent } from '@yaks/host/senders'
 import type { Env } from './env.ts'
-import { reporting, waits } from './wake.ts'
+import { MORE, reporting, waits } from './wake.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { idOf } from './directory.ts'
@@ -61,7 +61,16 @@ export let gitSweep = async (
   return spent()
 }
 
-// The jobs the kernel runs, by name, each given what its row asks for.
+// How long the kernel walks Git objects before it answers that there is more:
+// short, since the directory's other due jobs wait for it.
+let WALK = 45_000
+let walkSpent = () => {
+  let start = Date.now()
+  return () => Date.now() - start >= WALK
+}
+
+// The jobs the kernel runs, by name, each given what its row asks for. One
+// that answers true has more to do.
 let kernelJobs = {
   toolkit: async (env: Env) => {
     let { compiling } = await import('@yaks/platform/app-compiler')
@@ -79,7 +88,16 @@ let kernelJobs = {
     let loan = gitLoan(lentStore(env))
     if (!loan) return
     let now = env.CLOCK?.now() ?? Date.now()
-    let done = await collectGit(loan, held(meta(env), true), now)
+    let done = await collectGit(
+      loan,
+      held(meta(env), true),
+      now,
+      walkSpent(),
+    )
+    if (done?.more) {
+      console.log(`yak-git: objects: ${done.standing} found so far`)
+      return true
+    }
     if (done) {
       console.log(
         `yak-git: objects: ${done.standing} standing, ${done.marked} marked, ` +
@@ -90,7 +108,11 @@ let kernelJobs = {
   git_rehearse: async (env: Env) => {
     let { gitRehearsal } = await import('./sweep.ts')
     let start = Date.now()
-    let { standing, going } = await gitRehearsal(env)
+    let { standing, going, more } = await gitRehearsal(env, walkSpent())
+    if (more) {
+      console.log(`yak-git: rehearsal so far: ${standing} found`)
+      return true
+    }
     let { commit = 0, tree = 0, blob = 0 } = going
     console.log(
       `yak-git: rehearsal: ${standing} standing, going ${commit} commits, ` +
@@ -106,6 +128,8 @@ export type KernelJob = keyof typeof kernelJobs
  * ended it. An error crossing an RPC loses its name, which says whether the
  * job is tried again (wake.ts `waits`), so it is answered as data. */
 export type Ended = {
+  /** it stopped with more to do, its progress kept */
+  more?: boolean
   error?: { name: string; message: string; stack?: string }
 }
 
@@ -117,8 +141,7 @@ export let worked = async (
   asked?: Remake,
 ): Promise<Ended> => {
   try {
-    await kernelJobs[name](env, asked)
-    return {}
+    return { more: await kernelJobs[name](env, asked) === true }
   } catch (e) {
     let { name, message, stack } = e instanceof Error ? e : Error(String(e))
     return { error: { name: waits(e) ? 'Unsent' : name, message, stack } }
@@ -130,7 +153,7 @@ export let worked = async (
 // from before this door has no such method, since the Store's Worker goes live
 // first: both are `Unsent`, and the job's next run asks again.
 let inKernel = async (env: Env, name: KernelJob, asked?: Remake) => {
-  if (!env.SITE?.job) return await kernelJobs[name](env, asked)
+  if (!env.SITE?.job) return await kernelJobs[name](env, asked) === true
   let ended: Ended
   try {
     ended = await env.SITE.job(name, asked)
@@ -143,7 +166,13 @@ let inKernel = async (env: Env, name: KernelJob, asked?: Remake) => {
   if (ended.error) {
     throw Object.assign(new Error(ended.error.message), ended.error)
   }
+  return !!ended.more
 }
+
+// One step of a job whose progress is kept. The directory fires its due wakes
+// in batches, so a job with more to do answers MORE and lets the others run.
+let step = async (env: Env, name: KernelJob) =>
+  await inKernel(env, name) ? MORE : undefined
 
 let jobs: Record<string, Job> = {
   // The trash sweep: abandonments with no person and unreferenced file pins.
@@ -247,11 +276,11 @@ let jobs: Record<string, Job> = {
   // The daily pass that removes the Git objects erased apps and spaces leave
   // (@yaks/git/app-collect). One that fails is finished by the next.
   git_collect: (env, row) =>
-    reporting(env, row, () => inKernel(env, 'git_collect')),
+    reporting(env, row, () => step(env, 'git_collect')),
   // The count of what that pass would remove were the trash erased now, asked
   // for by the platform's owner (sweep.ts `GIT_COLLECT`).
   git_rehearse: (env, row) =>
-    reporting(env, row, () => inKernel(env, 'git_rehearse')),
+    reporting(env, row, () => step(env, 'git_rehearse')),
   // The remake sweep, fired by a release's remake row (remake.ts).
   remake: (env, row) =>
     reporting(env, row, () => {

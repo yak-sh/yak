@@ -45,52 +45,179 @@ let bites = <T>(items: T[]): T[][] =>
     (_, i) => items.slice(i * BITE, (i + 1) * BITE),
   )
 
-/** Every object `roots` reach, with its type: commits, then trees, then blobs.
- * What `except` holds is left out with all it reaches. `present` picks the
- * objects of a frontier that are still stored; without it a missing object
- * throws, so a walk that answers has read everything. */
+/** A walk part way: every object found, those of them still to be read, and
+ * the ids of what was owed when it began. */
+export type Walk = {
+  owed: string[]
+  found: Map<string, Kind>
+  commits: string[]
+  trees: string[]
+}
+
+type Has = { has: (oid: string) => boolean }
+type Present = (oids: string[]) => Promise<string[]>
+
+// How many objects a walk reads between chances to save or stop.
+let STRIDE = 600
+
+let fresh = (owed: string[] = []): Walk => ({
+  owed,
+  found: new Map(),
+  commits: [],
+  trees: [],
+})
+
+// Those of `oids` this walk had not met, now found.
+let take = (walk: Walk, type: Kind, oids: string[], except?: Has) =>
+  oids.filter((oid) =>
+    !except?.has(oid) && !walk.found.has(oid) && !!walk.found.set(oid, type)
+  )
+
+let enter = (walk: Walk, roots: Roots, except?: Has) => {
+  walk.commits.push(...take(walk, 'commit', roots.commits, except))
+  walk.trees.push(...take(walk, 'tree', roots.trees, except))
+}
+
+// Read the next objects of a walk; false once none is left. Between two
+// strides the walk is whole: whatever it found and has not read is listed.
+let stride = async (
+  from: Pick<Objects, 'read'>,
+  walk: Walk,
+  except?: Has,
+  present?: Present,
+): Promise<boolean> => {
+  let still = async (oids: string[]) => {
+    if (!present) return oids
+    let kept = new Set(await present(oids))
+    for (let oid of oids) if (!kept.has(oid)) walk.found.delete(oid)
+    return oids.filter((oid) => kept.has(oid))
+  }
+  let commits = walk.commits.length > 0
+  let left = commits ? walk.commits : walk.trees
+  if (!left.length) return false
+  let blobs: string[] = []
+  let batch = await still(left.splice(-STRIDE))
+  let at = 0
+  for await (let { type, bytes } of from.read(batch)) {
+    let oid = batch[at++]
+    try {
+      if (commits) {
+        let { tree, parents } = commitParts(bytes)
+        enter(walk, { commits: parents, trees: [tree] }, except)
+        continue
+      }
+      for (let { oid, mode } of treeEntries(bytes)) {
+        if (mode == DIR) walk.trees.push(...take(walk, 'tree', [oid], except))
+        else blobs.push(...take(walk, 'blob', [oid], except))
+      }
+    } catch (cause) {
+      throw new Error(
+        `git: cannot read ${commits ? 'commit' : 'tree'} ${oid}, stored as ` +
+          `a ${type} of ${bytes.length} bytes: ${cause}`,
+        { cause },
+      )
+    }
+  }
+  await still(blobs)
+  return true
+}
+
+/** Every object `roots` reach, with its type. What `except` holds is left out
+ * with all it reaches. `present` picks the objects of a batch that are still
+ * stored; without it a missing object throws, so a walk that answers has read
+ * everything. */
 export let reached = async (
   from: Pick<Objects, 'read'>,
   roots: Roots,
-  except: { has: (oid: string) => boolean } = new Set(),
-  present: (oids: string[]) => Promise<string[]> = (oids) =>
-    Promise.resolve(oids),
+  except?: Has,
+  present?: Present,
 ): Promise<Map<string, Kind>> => {
-  let found = new Map<string, Kind>()
-  let take = (type: Kind, oids: string[]) =>
-    oids.filter((oid) =>
-      !except.has(oid) && !found.has(oid) && !!found.set(oid, type)
-    )
-  let still = async (oids: string[]) => {
-    let kept = new Set(await present(oids))
-    for (let oid of oids) if (!kept.has(oid)) found.delete(oid)
-    return oids.filter((oid) => kept.has(oid))
-  }
-  let front = await still(take('commit', roots.commits))
-  let tops = [...roots.trees]
-  while (front.length) {
-    let next: string[] = []
-    for await (let { bytes } of from.read(front)) {
-      let { tree, parents } = commitParts(bytes)
-      tops.push(tree)
-      next.push(...take('commit', parents))
-    }
-    front = await still(next)
-  }
-  let blobs: string[] = []
-  front = await still(take('tree', tops))
-  while (front.length) {
-    let next: string[] = []
-    for await (let { bytes } of from.read(front)) {
-      for (let { oid, mode } of treeEntries(bytes)) {
-        if (mode == DIR) next.push(...take('tree', [oid]))
-        else blobs.push(oid)
+  let walk = fresh()
+  enter(walk, roots, except)
+  while (await stride(from, walk, except, present));
+  return walk.found
+}
+
+/** Where a walk is kept between the runs that take it further. */
+export type Saved = {
+  load: () => Promise<Walk | null>
+  save: (walk: Walk) => Promise<void>
+  clear: () => Promise<void>
+}
+
+/** A walk kept under one key of a bucket, as object ids alone. */
+export let savedWalk = (
+  bucket: Pick<Bucket, 'read' | 'put' | 'delete'>,
+  key: string,
+): Saved => {
+  let types: Kind[] = ['commit', 'tree', 'blob']
+  let split = (ids: string) => ids.match(/.{40}/g) ?? []
+  return {
+    load: async () => {
+      let bytes = await bucket.read(key)
+      if (!bytes) return null
+      let { owed, commits, trees, found } = JSON.parse(
+        new TextDecoder().decode(bytes),
+      )
+      return {
+        owed,
+        commits: split(commits),
+        trees: split(trees),
+        found: new Map(
+          types.flatMap((type, i) =>
+            split(found[i]).map((oid): [string, Kind] => [oid, type])
+          ),
+        ),
       }
-    }
-    front = await still(next)
+    },
+    save: ({ owed, commits, trees, found }) => {
+      let of: Record<string, string[]> = { commit: [], tree: [], blob: [] }
+      for (let [oid, type] of found) of[type].push(oid)
+      return bucket.put(
+        key,
+        new TextEncoder().encode(JSON.stringify({
+          owed,
+          commits: commits.join(''),
+          trees: trees.join(''),
+          found: types.map((type) => of[type].join('')),
+        })),
+      )
+    },
+    clear: () => bucket.delete(key),
   }
-  await still(take('blob', blobs))
-  return found
+}
+
+/** Walk everything `roots` answers, from where the saved walk stopped, saving
+ * it every `every` ms. `more` says `spent` stopped it first. The roots are read
+ * again until they add nothing, so the walk covers what came to stand while it
+ * ran. What stopped standing meanwhile stays found, so a caller acts only on
+ * what the walk itself says was `owed` when it began. */
+export let walked = async (
+  from: Pick<Objects, 'read'>,
+  saved: Saved,
+  { owed, roots, spent = () => false, every = 30_000 }: {
+    owed: string[]
+    roots: () => Promise<Roots>
+    spent?: () => boolean
+    every?: number
+  },
+): Promise<{ walk: Walk; more: boolean }> => {
+  let walk = await saved.load() ?? fresh(owed)
+  let last = Date.now()
+  for (;;) {
+    enter(walk, await roots())
+    if (!walk.commits.length && !walk.trees.length) break
+    while (await stride(from, walk)) {
+      let stop = spent()
+      if (stop || Date.now() - last >= every) {
+        await saved.save(walk)
+        last = Date.now()
+      }
+      if (stop) return { walk, more: true }
+    }
+  }
+  await saved.save(walk)
+  return { walk, more: false }
 }
 
 /** What a pass did, in objects. */
@@ -99,6 +226,8 @@ export type Collected = {
   marked: number
   cleared: number
   removed: number
+  /** the walk of what stands stopped early, so nothing else was done */
+  more?: boolean
 }
 
 /** The store to collect from. `keys` names every bucket key holding an
@@ -304,20 +433,19 @@ let forget = async (
   return removed
 }
 
-/** One pass: mark what only `owed` reaches, and remove what an earlier pass,
+/** One pass, given all that `standing` roots reach: mark what only `owed` reaches, and remove what an earlier pass,
  * `wait` ms ago or more, marked and nothing standing reaches still. Once it
  * answers, `owed` is marked and need not be given again. */
 export let collect = async (
   at: Collecting,
-  { roots, owed, now, wait }: {
-    roots: Roots
+  { standing, owed, now, wait }: {
+    standing: ReadonlyMap<string, Kind>
     owed: string[]
     now: number
     wait: number
   },
 ): Promise<Collected> => {
   let g = at.objects
-  let standing = await reached(at.from, roots)
   let marked = await markedRows(g)
   let back = marked.filter((row) => standing.has(row.entity.eid))
   for (let bite of bites(back)) {
@@ -330,8 +458,8 @@ export let collect = async (
   }
   let gone = await loose(at, owed, standing)
   let was = new Set(marked.map((row) => row.entity.eid))
-  let fresh = [...gone.keys()].filter((oid) => !was.has(oid))
-  for (let bite of bites(fresh)) {
+  let added = [...gone.keys()].filter((oid) => !was.has(oid))
+  for (let bite of bites(added)) {
     await g.apply(
       bite.map((eid) => ({
         entity: { eid },
@@ -368,7 +496,7 @@ export let collect = async (
   }
   return {
     standing: standing.size,
-    marked: fresh.length,
+    marked: added.length,
     cleared: back.length,
     removed,
   }

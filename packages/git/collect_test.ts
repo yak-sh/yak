@@ -6,7 +6,13 @@ import { type Blobs, bucketObjects, type Objects as Bucket } from '@yaks/blob'
 import { purgeEntities } from '@yaks/graph/trash'
 import { line } from '@yaks/query'
 import { memoryBucket } from '../blob/testing.ts'
-import { collect, type Collecting } from './collect.ts'
+import {
+  collect,
+  type Collecting,
+  reached,
+  savedWalk,
+  walked,
+} from './collect.ts'
 import { index, type Writes } from './index.ts'
 import { objects } from './objects.ts'
 import { AUTHOR, COMMITTER, file, fixture } from './testing.ts'
@@ -82,7 +88,9 @@ let setup = async (over: (bucket: Bucket) => Partial<Bucket> = () => ({})) => {
     },
     later: (ms: number) => now += ms,
     pass: (owed: string[] = [], commits = [kept]) =>
-      collect(at, { roots: { commits, trees: [] }, owed, now, wait: DAY }),
+      reached(at.from, { commits, trees: [] }).then((standing) =>
+        collect(at, { standing, owed, now, wait: DAY })
+      ),
   }
 }
 
@@ -219,4 +227,57 @@ test('a standing history that cannot be read whole stops the pass', async () => 
   t.later(DAY)
   await assertRejects(() => t.pass([], [t.kept, 'f'.repeat(40)]))
   assert(await t.whole(t.gone))
+})
+
+test('a walk cut off goes on from where it was saved, for what was owed when it began', async () => {
+  let t = await setup()
+  let read: string[] = []
+  let from = {
+    read: (oids: string[]) => (read.push(...oids), t.at.from.read(oids)),
+  }
+  let saved = savedWalk(t.raw, 'walk')
+  let commits = [t.kept]
+  let run = (owed: string[]) =>
+    walked(from, saved, {
+      owed,
+      roots: () => Promise.resolve({ commits, trees: [] }),
+      spent: () => true,
+    })
+  assertEquals((await run(['first'])).more, true)
+  // What comes to stand part way is walked too.
+  commits = [t.kept, t.gone]
+  let runs = 1
+  for (;;) {
+    let { walk, more } = await run(['later'])
+    runs++
+    if (more) continue
+    assertEquals(walk.owed, ['first'])
+    assertEquals(
+      new Map([...walk.found].sort()),
+      new Map([
+        ...await reached(t.at.from, { commits, trees: [] }),
+      ].sort()),
+    )
+    break
+  }
+  assert(runs > 2)
+  assertEquals(read.length, new Set(read).size)
+})
+
+test('a walk that cannot read an object names it', async () => {
+  let t = await setup()
+  let from = {
+    read: async function* (oids: string[]) {
+      for await (let object of t.at.from.read(oids)) {
+        yield object.type == 'tree'
+          ? { ...object, bytes: new Uint8Array([1, 2]) }
+          : object
+      }
+    },
+  }
+  await assertRejects(
+    () => reached(from, { commits: [t.kept], trees: [] }),
+    Error,
+    'stored as a tree of 2 bytes',
+  )
 })

@@ -109,7 +109,7 @@ let queueGitRehearsal = async (env: Env) => {
 }
 
 /** Count what erasing everything now in the trash would remove. */
-export let gitRehearsal = async (env: Env) => {
+export let gitRehearsal = async (env: Env, spent?: () => boolean) => {
   let { rehearsed } = await import('@yaks/git/app-collect')
   let { gitLoan, held } = await import('@yaks/directory/directory-git')
   let { lentStore } = await import('./machine.ts')
@@ -123,6 +123,7 @@ export let gitRehearsal = async (env: Env) => {
     gitLoan(lentStore(env))!,
     held(meta(env), true),
     { apps: apps.map((app) => app.eid), spaces: [...binned] },
+    spent,
   )
 }
 

@@ -12,8 +12,9 @@ import {
   type Collected,
   type Collecting,
   loose,
-  reached,
   type Roots,
+  savedWalk,
+  walked,
 } from './collect.ts'
 import { objects as objectReader } from './objects.ts'
 
@@ -183,26 +184,47 @@ let withHeld = (roots: Roots, held: Bundle[]): Roots => ({
   commits: [...new Set([...roots.commits, ...retiredBy(held)])],
 })
 
+// The walk of everything standing, kept in the bucket under this name.
+let walking = (loan: GitLoan, name: string) =>
+  savedWalk(loan.raw(), `${BODY}walk-${name}`)
+
 /** One pass over what erased apps and spaces left, null where nothing is owed
- * or marked. A retirement is forgotten once its commits are marked, so a pass
- * that fails is made again whole. */
+ * or marked. Its walk is saved as it goes, so one cut off or `spent` (`more`)
+ * goes on from there next time. A retirement is forgotten once its commits are
+ * marked, so a pass that fails is made again. */
 export let collectGit = async (
   loan: GitLoan,
   dir: Held,
   now: number,
+  spent?: () => boolean,
 ): Promise<Collected | null> => {
   let at = collecting(loan)
-  let { due: rows, held } = await retirements(dir)
-  if (!rows.length) {
+  let { due } = await retirements(dir)
+  if (!due.length) {
     let marked = await at.objects.read(line`.unreached&.limit=1`)
     if (!marked.length) return null
   }
+  let saved = walking(loan, 'collect')
+  let { walk, more } = await walked(at.from, saved, {
+    owed: due.map((row) => row.entity.eid),
+    roots: async () =>
+      withHeld(await standingRoots(dir), (await retirements(dir)).held),
+    spent,
+  })
+  if (more) {
+    let standing = walk.found.size
+    return { standing, marked: 0, cleared: 0, removed: 0, more }
+  }
+  // An owner erased since the walk began stood for part of it: the next walk's.
+  let began = new Set(walk.owed)
+  let rows = due.filter((row) => began.has(row.entity.eid))
   let done = await collect(at, {
-    roots: withHeld(await standingRoots(dir), held),
+    standing: walk.found,
     owed: retiredBy(rows),
     now,
     wait: WAIT,
   })
+  await saved.clear()
   for (let some of bites(rows, SOME)) {
     await dir.write(
       some.map(({ entity }) => ({
@@ -214,24 +236,34 @@ export let collectGit = async (
   return done
 }
 
-/** What erasing these apps and spaces would remove, writing nothing: how many
- * objects of each type, beside how many stay. An app's folders in the history
- * of a space that stays count as staying, since only the erasure's own rewrite
- * takes them out, so the first pass after it marks more than this says. */
+/** What erasing these apps and spaces would remove: how many objects of each
+ * type, beside how many stay. It writes only its own saved walk, and `more`
+ * says that `spent` stopped it. An app's folders in the history of a space
+ * that stays count as staying, since only the erasure's own rewrite takes them
+ * out, so the first pass after it marks more than this says. */
 export let rehearsed = async (
   loan: GitLoan,
   dir: Held,
   { apps, spaces }: { apps: Eid[]; spaces: Eid[] },
-): Promise<{ standing: number; going: Record<string, number> }> => {
+  spent?: () => boolean,
+): Promise<
+  { standing: number; going: Record<string, number>; more?: boolean }
+> => {
   let at = collecting(loan)
   let going = new Set([...apps, ...spaces])
   let { due, held } = await retirements(dir, going)
+  let saved = walking(loan, 'rehearse')
+  let { walk, more } = await walked(at.from, saved, {
+    owed: [],
+    roots: async () => withHeld(await standingRoots(dir, going), held),
+    spent,
+  })
+  if (more) return { standing: walk.found.size, going: {}, more }
   let owed = [...await commitsOf(dir, apps, spaces), ...retiredBy(due)]
-  let roots = withHeld(await standingRoots(dir, going), held)
-  let standing = await reached(at.from, roots)
   let counts: Record<string, number> = {}
-  for (let type of (await loose(at, owed, standing)).values()) {
+  for (let type of (await loose(at, owed, walk.found)).values()) {
     counts[type] = (counts[type] ?? 0) + 1
   }
-  return { standing: standing.size, going: counts }
+  await saved.clear()
+  return { standing: walk.found.size, going: counts }
 }
