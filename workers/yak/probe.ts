@@ -369,6 +369,7 @@ let boot = async (
     env.SESSION_SECRET == secret &&
     env.CF_VERSION_METADATA?.id == PROBE_DEPLOY
   let prepared = (env: Env) => standard(env) && (signed?.directory ?? true)
+  let reportClock = clock()
   let p = lasting(
     secret,
     {
@@ -397,10 +398,13 @@ let boot = async (
     },
     load,
     prepared,
+    (env, run) =>
+      within(env, { request: 'alarm' }, run, reportClock, {
+        retain: (work) => p.hold(work),
+      }),
   )
   prepare?.(p.env)
   let reported: Bundle[] = []
-  let reportClock = clock()
   let send = p.env.ERRORS?.send.bind(p.env.ERRORS)
   if (send) {
     p.env.ERRORS = {

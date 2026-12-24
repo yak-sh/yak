@@ -318,11 +318,24 @@ test('Messages texts a list from the church’s voip.ms line, hears the replies,
     m = await picture()
     assertEquals([asked.length, reach(m, later).withdrawn.length], [0, 4])
 
-    // A failure nobody expected is said in words (the pool reports it).
+    // A failure nobody expected is said in words, and the tracker hears it
+    // with voip.ms's own; the failures above were all expected.
+    let raised = () =>
+      k.reported.flatMap((row) =>
+        row.exception
+          ? [String((row.exception as { value: string }).value)]
+          : []
+      )
+    await k.flushReports()
+    assertEquals(raised(), [])
     faults[ten(ANA)] = 'sms_failed'
     let odd = await send('Choir is at 6.')
     assertEquals(odd.bounced.map((x) => x.person?.eid), [ana])
     assertStringIncludes(odd.bounced[0].text.reason, 'reported')
+    await k.flushReports()
+    assertEquals(raised().length, 1, JSON.stringify(k.reported))
+    assertStringIncludes(raised()[0], 'sms_failed')
+    let heard = k.reported.length
     delete faults[ten(ANA)]
 
     // A reply comes in by voip.ms's callback, to the person and the thread.
@@ -468,7 +481,8 @@ test('Messages texts a list from the church’s voip.ms line, hears the replies,
     env.BUILDER = builder
 
     // No text from here went to anyone but the people listed.
-    assert(!k.reported.length, JSON.stringify(k.reported))
+    await k.flushReports()
+    assertEquals(k.reported.slice(heard), [])
   } finally {
     globalThis.fetch = real
     await k.stop()

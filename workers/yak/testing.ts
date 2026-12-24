@@ -301,12 +301,16 @@ let seededDirectory = (version: string | undefined): Promise<Checkpoint> => {
 }
 
 /** A platform that lasts until its holder closes it, as the kernel a test
- * process shares does (probe.ts). */
+ * process shares does (probe.ts). `enter` runs each alarm it delivers inside
+ * an invocation, as the runtime's entry does (defects-runtime.ts), so what an
+ * alarm's work reports is heard. */
 export let lasting = (
   secret: string,
   vars: Partial<Env> = {},
   load?: Load,
   prepared: boolean | ((env: Env) => boolean | Checkpoint) = false,
+  enter: (env: Env, run: () => Promise<void>) => Promise<void> = (_env, run) =>
+    run(),
 ) => {
   let stores: ReturnType<typeof state>[] = []
   let retained = new Set<Promise<unknown>>()
@@ -503,7 +507,7 @@ export let lasting = (
       let at = await ctx.storage.getAlarm()
       if (at == null || at > time.now()) return
       await ctx.storage.deleteAlarm()
-      await alarms.get(name)!()
+      await enter(env, alarms.get(name)!)
     })().finally(async () => {
       ringing.delete(name)
       if (disposed) return
