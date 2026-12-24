@@ -29,7 +29,7 @@ import type { Fetcher } from './door.ts'
 import { type Host, url } from './host.ts'
 import { atRelease } from './release-files.ts'
 import { IMPORTS } from './fingerprint.ts'
-import { pinnedToolkit } from './hashed.ts'
+import { pinnedToolkit, repairable } from './hashed.ts'
 import {
   r2RawObjects,
   type ReleaseEnv,
@@ -125,8 +125,9 @@ export let behind = (
   )
 
 /** Whether the release at `source` compiled anything with a toolkit this
- * platform has moved on from. A release that compiled nothing serves its
- * files as written, and has no toolkit to fall behind. */
+ * platform has moved on from, or holds two versions of React that making it
+ * again would bring to one (./hashed.ts `repairable`). A release that compiled
+ * nothing serves its files as written, and has no toolkit to fall behind. */
 export let stale = async (
   env: ToolkitEnv & ReleaseEnv,
   source: string,
@@ -142,6 +143,7 @@ export let stale = async (
   // takes another publication or its owner deploys it.
   if (pinned) return false
   if (basis) {
+    if (repairable(basis)) return true
     let packages = Object.entries(pinnedToolkit(basis))
     if (!packages.length) return false
     let kit = await current(env)

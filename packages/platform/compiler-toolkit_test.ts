@@ -23,6 +23,22 @@ let one = (version: string): Toolkits => ({
   '@yaks/store': { version, uses: [] },
 })
 
+// Whether a release of this basis is stale beside the toolkit serving now.
+let outdated = (basis: unknown[], pinned = false) => {
+  let env = kernel({ now: one('sha256:new') })
+  let asset = { basis: JSON.stringify(basis), pinned }
+  let views = new Map([['app/release', { index: { [IMPORTS]: { asset } } }]])
+  return within(
+    {},
+    {},
+    () =>
+      stale(
+        { ...env, RELEASE_VIEWS: views } as unknown as ToolkitEnv & ReleaseEnv,
+        'app/release',
+      ),
+  )
+}
+
 test('each invocation reads the toolkit of the kernel serving it now', async () => {
   let kit = { now: one('sha256:old') }
   let env = kernel(kit)
@@ -33,23 +49,19 @@ test('each invocation reads the toolkit of the kernel serving it now', async () 
 })
 
 test('a release holding a publication’s packages is not made again', async () => {
-  let env = kernel({ now: one('sha256:new') })
-  let read = (pinned: boolean) => {
-    let basis = JSON.stringify([['@yaks/store@sha256:old'], null])
-    let asset = { basis, pinned }
-    let views = new Map([['app/release', { index: { [IMPORTS]: { asset } } }]])
-    return within(
-      {},
-      {},
-      () =>
-        stale(
-          { ...env, RELEASE_VIEWS: views } as unknown as
-            & ToolkitEnv
-            & ReleaseEnv,
-          'app/release',
-        ),
-    )
-  }
+  let read = (pinned: boolean) =>
+    outdated([['@yaks/store@sha256:old'], null], pinned)
   equal(await read(false), true)
   equal(await read(true), false)
+})
+
+test('a release holding two versions of React is made again, once', async () => {
+  let split = ['@yaks/store@sha256:new', 'react@19.3.0', 'react-dom@19.3.1']
+  equal(await outdated([split, null]), true)
+  equal(await outdated([split, null, 'apart']), false)
+  equal(await outdated([split, null], true), false)
+  equal(
+    await outdated([[...split.slice(0, 2), 'react-dom@19.3.0'], null]),
+    false,
+  )
 })

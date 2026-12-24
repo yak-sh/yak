@@ -9,6 +9,7 @@ import {
   hashedModules,
   type Modules,
   packsFor,
+  repairable,
   serverModules,
 } from './hashed.ts'
 import { Unpacked } from './packs.ts'
@@ -227,6 +228,64 @@ test('a copy of a release takes its packages as that release compiled them', asy
   // Nor does a package the platform has since dropped reach the copy.
   catalog = {} as typeof catalog
   equal(await release(copy), published.imports)
+})
+
+test('a release that locked two versions of React is made again at one', async () => {
+  let kept = new Map<string, Uint8Array>()
+  let asked: Record<string, string>[] = []
+  let modules: Modules = {
+    compile: (_, code) => code,
+    store: {
+      read: (key) => Promise.resolve(kept.get(key) ?? null),
+      has: (key) => Promise.resolve(kept.has(key)),
+      put: (key, bytes) => Promise.resolve(void kept.set(key, bytes)),
+    },
+    catalog: () => Promise.resolve({}),
+    resolve: (want) => (asked.push(want), Promise.resolve(want)),
+    pack: async ({ name, version }) => {
+      let file = `${await addressOf(`${name}@${version}`)}.js`
+      return {
+        entries: { [name]: file },
+        modules: { [file]: `export let v = '${version}'` },
+        imports: [],
+        links: {},
+      }
+    },
+    origin: 'https://platform.test',
+  }
+  let make = async (dependencies: Record<string, string>) => {
+    let sources: Record<string, string> = {
+      'package.json': JSON.stringify({ dependencies }),
+      'package-lock.json': JSON.stringify({
+        packages: {
+          'node_modules/react': { version: '19.3.0' },
+          'node_modules/react-dom': { version: '19.3.1' },
+        },
+      }),
+      'main.js': `import 'react'\nimport 'react-dom'`,
+    }
+    let files = Object.fromEntries(
+      await Promise.all(
+        Object.entries(sources).map(
+          async ([path, code]) => [path, await addressOf(code)],
+        ),
+      ),
+    )
+    return (await hashedModules(
+      modules,
+      files,
+      (path) => Promise.resolve(sources[path] ?? null),
+    ))!
+  }
+  let one = await make({ react: '^19.3.0', 'react-dom': '^19.3.0' })
+  equal(asked, [{ 'react-dom': '19.3.0' }])
+  equal(JSON.parse(one.basis)[0], ['react-dom@19.3.0', 'react@19.3.0'])
+  let lock = JSON.parse(one.lock!).packages
+  equal(lock['node_modules/react-dom'].version, '19.3.0')
+  equal(repairable(one.basis), false)
+  // Ranges the app itself keeps apart are not made again on every page.
+  let apart = await make({ react: '19.3.0', 'react-dom': '19.3.1' })
+  equal(repairable(apart.basis), false)
 })
 
 test('a script that does not parse refuses its compile as the app’s to fix', async () => {

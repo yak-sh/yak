@@ -39,7 +39,7 @@ export {
   Unplanned,
 } from './plan.ts'
 export { homeOf, REGISTRY, type Tarball } from './home.ts'
-export { lockfile, type Pins, pins, wanted } from './lock.ts'
+export { lockfile, type Pins, pins, REACT, wanted } from './lock.ts'
 export {
   type Catalog,
   packageFor,

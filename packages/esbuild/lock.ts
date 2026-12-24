@@ -15,6 +15,10 @@ import { satisfies } from 'semver'
 /** Package name to exact version. */
 export type Pins = Record<string, string>
 
+/** React and its renderer, which throws unless both are exactly the same
+ * version (React error #527). */
+export let REACT = ['react', 'react-dom'] as const
+
 let TOP = /^node_modules\/((?:@[^/]+\/)?[^/]+)$/
 
 /** The npm versions a package-lock.json pins; toolkit provenance is not an
@@ -50,7 +54,8 @@ export let pins = (text: string | null): Pins => {
 }
 
 /** What to install: every pinned version, and each declared range the pins
- * do not satisfy.
+ * do not satisfy. React and React DOM asked for at one range (`seed` gives
+ * them one) are installed at one version: a pin either holds, else the range.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
@@ -61,6 +66,10 @@ export let pins = (text: string | null): Pins => {
  * assertEquals(wanted({ three: '^0.181.0' }, { three: '0.180.1' }), {
  *   three: '^0.181.0',
  * })
+ * assertEquals(
+ *   wanted({ react: '^19.3.0', 'react-dom': '^19.3.0' }, { react: '19.3.0' }),
+ *   { react: '19.3.0', 'react-dom': '19.3.0' },
+ * )
  * ```
  */
 export let wanted = (ranges: Record<string, string>, pinned: Pins): Pins => {
@@ -77,6 +86,13 @@ export let wanted = (ranges: Record<string, string>, pinned: Pins): Pins => {
     }
     let pin = out[name]
     if (!pin || !safely(pin, range)) out[name] = range
+  }
+  let [react, dom] = REACT.map((name) => ranges[name])
+  if (react && react == dom) {
+    let pin = REACT.map((name) => pinned[name]).find((v) =>
+      v && safely(v, react)
+    )
+    for (let name of REACT) out[name] = pin ?? react
   }
   return out
 }

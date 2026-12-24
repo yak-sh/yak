@@ -13,6 +13,7 @@ import {
   packageFor,
   packageOf,
   pins,
+  REACT,
   type Seed,
   seed,
   toolkitText,
@@ -488,6 +489,32 @@ let heldSetup = (basis: string, pkg: string | null): Seed => {
   }
 }
 
+// Whether these packages hold React and React DOM at two versions, which
+// React refuses to draw with.
+let splitReact = (versions: Record<string, string>) => {
+  let [react, dom] = REACT.map((name) => versions[name])
+  return !!react && !!dom && react != dom
+}
+
+/** Whether a release's `basis` holds React and React DOM at two versions that
+ * making it again would bring to one. A release made since installs put the
+ * two at one version says in its basis when the app's own ranges keep them
+ * apart, so it is not made again for nothing.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let split = ['react@19.3.0', 'react-dom@19.3.1']
+ * assertEquals(repairable(JSON.stringify([split, null])), true)
+ * assertEquals(repairable(JSON.stringify([split, null, 'apart'])), false)
+ * assertEquals(
+ *   repairable(JSON.stringify([['react@19.3.0', 'react-dom@19.3.0'], null])),
+ *   false,
+ * )
+ * ```
+ */
+export let repairable = (basis: string): boolean =>
+  JSON.parse(basis)[2] != 'apart' && splitReact(packagesIn(basis))
+
 /** Toolkit packages pinned in a release's import map. */
 export let pinnedToolkit = (basis: string): Record<string, string> =>
   Object.fromEntries(
@@ -683,6 +710,7 @@ export let hashedModules = async (
   let basis = held?.basis ?? JSON.stringify([
     packages.map(([name, version]) => packageKey(name, version)).sort(),
     setup.aliases,
+    ...splitReact(pinned) ? ['apart'] : [],
   ])
   let standing = previous?.basis == basis ? previous : null
   let keep = () => keptPackages(modules, packages)

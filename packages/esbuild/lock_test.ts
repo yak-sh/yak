@@ -23,6 +23,24 @@ test('a range the lock no longer satisfies is resolved again', () => {
   assertEquals(wanted({ three: 'latest' }, held), { three: 'latest' })
 })
 
+test('React and React DOM are installed at one version', () => {
+  let ranges = { react: '^19.3.0', 'react-dom': '^19.3.0' }
+  let both = (v: string) => ({ react: v, 'react-dom': v })
+  // A lock written before the renderer was needed, and one that split them.
+  assertEquals(wanted(ranges, { react: '19.3.0' }), both('19.3.0'))
+  assertEquals(
+    wanted(ranges, { react: '19.3.0', 'react-dom': '19.3.1' }),
+    both('19.3.0'),
+  )
+  // Only the renderer's pin meets the range, then neither.
+  assertEquals(
+    wanted(ranges, { react: '19.2.0', 'react-dom': '19.3.1' }),
+    both('19.3.1'),
+  )
+  assertEquals(wanted(ranges, both('19.2.0')), ranges)
+  assertEquals(wanted({}, { react: '19.3.0' }), { react: '19.3.0' })
+})
+
 test('old toolkit pins never become npm requests', () => {
   let old = lockfile('app', { '@yaks/client': 'platform' }, {
     '@yaks/client': '0.2.10',

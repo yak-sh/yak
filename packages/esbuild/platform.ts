@@ -7,6 +7,7 @@ import { resolve } from 'resolve.exports'
 import { packageOf, script } from './graph.ts'
 import { dependencies, Unplanned } from './dependencies.ts'
 import { moved } from './module-url.ts'
+import { REACT } from './lock.ts'
 
 /** A compiler's toolkit package: paths relative to its package root, including
  * package.json, normalized source imports, runtime dependencies and source SHA. */
@@ -314,6 +315,16 @@ export let seed = (files: Record<string, string>, catalog: Catalog): Seed => {
       out.dependencies[name] = together(name, prior, version, noted)
     } catch (e) {
       throw apart(name, [prior, askedBy[name]], [version, from], e as Error)
+    }
+  }
+  // React refuses a renderer of any other version, so the two share one range.
+  let [react, dom] = REACT.map((name) => out.dependencies[name])
+  if (react && dom) {
+    try {
+      let range = together(REACT.join(' and '), react, dom, noted)
+      for (let name of REACT) out.dependencies[name] = range
+    } catch {
+      // Ranges no one version meets stay as asked: the app may never load both.
     }
   }
   return out

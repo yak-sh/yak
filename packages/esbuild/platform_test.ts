@@ -222,6 +222,29 @@ test('seed refuses incompatible flat npm versions, naming who asked and the fix'
   assertEquals(faulty instanceof Unplanned, false)
 })
 
+test('React and the React DOM a toolkit brings share one range and one version', () => {
+  let toolkit = (dom: string) => ({
+    '@yaks/ui': pkg({ react: '^18.3.0 || ^19.0.0', 'react-dom': dom }),
+  })
+  let ask = (react: string, dom: string) =>
+    seed(files({ '@yaks/ui': 'platform', react }), toolkit(dom)).dependencies
+  let open = ask('^19.3.0', '^18.3.0 || ^19.0.0')
+  assertEquals(open['react-dom'], open.react)
+  assertEquals(satisfies('19.3.1', open.react), true)
+  assertEquals(satisfies('18.3.1', open['react-dom']), false)
+  // The app's lock from before the toolkit needed the renderer.
+  assertEquals(wanted(open, { react: '19.3.0' }), {
+    react: '19.3.0',
+    'react-dom': '19.3.0',
+  })
+  // A renderer pinned by the toolkit holds React to its version.
+  let exact = ask('^19.3.0', '19.3.0')
+  assertEquals(exact['react-dom'], exact.react)
+  assertEquals(satisfies('19.3.1', exact.react), false)
+  // No one version meets both: each stays as asked.
+  assertEquals(ask('18.3.1', '19.3.0')['react-dom'], '19.3.0')
+})
+
 test('toolkit locks retain current source provenance and external package pins', () => {
   let ranges = { '@yaks/client': 'platform' }
   let old = lockfile('app', ranges, {
