@@ -14,6 +14,9 @@
 // one looked, and one that ends mid-start leaves a session taken that nothing
 // launched. Both are this duty's to take up.
 //
+// Between looks it starts queued work on an account about to lose plan use
+// (./fill.ts), where the graph keeps a board of what may start.
+//
 // A one-shot command is handed the pass with a signal that has already
 // aborted, and adopts nothing. Its tails would outlive the lease it gives back
 // on its way out, and the next process to take the lease would tail the same
@@ -29,6 +32,9 @@ import {
   revealing,
 } from './effects.ts'
 import { type Opts, resume, takeUp } from './run.ts'
+import type { Runner } from '@yaks/tools'
+import { caller } from './call.ts'
+import { fill } from './fill.ts'
 
 /** How often the duty looks again for runs nobody reads (ms). */
 export let SWEEP = 30_000
@@ -46,7 +52,9 @@ export let SWEEP = 30_000
  */
 export let adopting = (o: Opts & { sweep?: number } = {}) =>
 async (
-  host: Pick<Host, 'graph' | 'vault' | 'report' | 'defer'>,
+  host: Pick<Host, 'graph' | 'vault' | 'report' | 'defer'> & {
+    runner?: Runner
+  },
   options: Options = {},
   signal: AbortSignal = AbortSignal.abort(),
 ): Promise<void> => {
@@ -63,7 +71,13 @@ async (
   await resume(host.graph, opts).catch(report)
   while (!signal.aborted) {
     await sleep(o.sweep ?? SWEEP, signal)
-    if (!signal.aborted) await takeUp(host.graph, opts).catch(report)
+    if (signal.aborted) return
+    await takeUp(host.graph, opts).catch(report)
+    if (signal.aborted) return
+    await fill(host.graph, (by) => {
+      if (!host.runner) throw new Error('this host runs no tools')
+      return caller(host.runner, by ? { by } : {})
+    }).catch(report)
   }
 }
 

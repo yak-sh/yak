@@ -173,11 +173,15 @@ let operated = async (g: Graph, homes: Map<string, string>) => {
 // or been asked to, this recently.
 const ASKING = 10 * 60_000
 
-// Count the most recent account request once per session: of each command run not
-// over, and of each native session asking or asked to in the last ten
-// minutes. A request committed before its process or first step starts takes
-// a share too, so a burst sees its own assignments.
-let assigned = async (g: Graph, now: number) => {
+/** How many sessions each account has at work: of each command run not over,
+ * and of each native session asking or asked to in the last ten minutes, the
+ * most recent account request, once per session. A request committed before
+ * its process or first step starts takes a share too, so a burst sees its own
+ * assignments. */
+export let assigned = async (
+  g: Graph,
+  now: number,
+): Promise<Map<string, number>> => {
   let since = new Date(now - ASKING).toISOString()
   let [runs, native] = await Promise.all([
     // Command runs are @yaks/process's, where the graph declares them.

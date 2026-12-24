@@ -267,6 +267,22 @@ The check includes the memory limits and pressure of the application's systemd
 slice and its parents. A start with no room waits 15 seconds (`WAIT`) before
 checking again, and a start whose task is more urgent goes before it.
 
+### Work started by itself
+
+While an account is about to lose plan use (its week resets within a day well
+under pace, or a held reset expires within a day; @yaks/model/route `burning`),
+the duty at `@yaks/spawn/service` starts queued work on it. The queue is a
+board, `READY` (`@yaks/spawn/fill`): its query and order choose the tasks, and
+its project is who the runs are started as. Without that board nothing starts by
+itself.
+
+A pass, every 30 seconds, starts at most one run, through `session_spawn` and
+only where the router would choose that account. It passes over a task that
+waits on open work, came from a letter or already had a run. An account takes no
+more while four sessions work on it, or while its five hours are nearly used;
+starts go on once those reset. When fewer than ten tasks are ready, one planning
+run for each such account files more steps from the goals that lag.
+
 ## CLI runs
 
 The `@yaks/spawn/effects` handlers run after the request commits. They read the

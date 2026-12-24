@@ -1,6 +1,13 @@
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
-import { GRADES, subscriptionRoute, WORK, type Work } from '@yaks/model/route'
+import {
+  type Burn,
+  burning,
+  GRADES,
+  subscriptionRoute,
+  WORK,
+  type Work,
+} from '@yaks/model/route'
 import { line, sub } from '@yaks/query'
 import {
   nameOf,
@@ -27,6 +34,28 @@ export const NATIVE_SUBSCRIPTIONS: readonly SubscriptionProvider[] = [
   { name: 'claude', plan: 'claude' },
   { name: 'codex', plan: 'codex' },
 ]
+
+/** The subscriptions about to lose use they paid for, the soonest first
+ * (@yaks/model/route `burning`). */
+export let burns = async (
+  g: Graph,
+  now: number,
+  readUsage?: ReadUsage,
+  login?: (runner: string) => string | undefined,
+): Promise<Burn[]> => {
+  if (!g.vocab.comp('account') || !g.vocab.comp('rate_limit')) return []
+  let rows = (await Promise.all(
+    NATIVE_SUBSCRIPTIONS.map(({ plan }) =>
+      offeredTo(g, plan, now, login?.(plan))
+    ),
+  )).flat()
+  if (!rows.length) return []
+  return burning({
+    accounts: await ranked(g, rows, await reserved(g, rows), now),
+    readings: await readingsOf(g, rows, readUsage),
+    now,
+  })
+}
 
 /** Resolve a tier on the subscription transports the caller can use. A
  * request `continuing` on the model and account an earlier step routed may

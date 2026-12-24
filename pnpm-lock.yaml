@@ -5940,6 +5940,9 @@ importers:
       '@yaks/session':
         specifier: 0.2.43
         version: link:../session
+      '@yaks/task':
+        specifier: 0.2.43
+        version: link:../task
       '@yaks/text':
         specifier: 0.2.43
         version: link:../text
@@ -5980,9 +5983,6 @@ importers:
       '@yaks/sqlite':
         specifier: 0.2.43
         version: link:../sqlite
-      '@yaks/task':
-        specifier: 0.2.43
-        version: link:../task
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing

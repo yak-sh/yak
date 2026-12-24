@@ -19,13 +19,12 @@
 import type { Authenticate, Route } from '@yaks/api'
 import { fault } from '@yaks/api/refuse'
 import type { Actor, Bundle, Comp, Graph } from '@yaks/graph'
-import { mint } from '@yaks/graph/identity'
 import { human } from '@yaks/id'
 import { labelOf } from '@yaks/model'
 import { line } from '@yaks/query'
 import { startedBy } from '@yaks/session'
 import type { Runner } from '@yaks/tools'
-import { answerOf, faultOf, toolEid } from '@yaks/tools/result'
+import { type Call, caller, Fault } from './call.ts'
 import {
   type Asked,
   PATH,
@@ -87,15 +86,6 @@ export let routes = (host: Hosting, options: Options = {}): Route[] => [{
   }),
 }]
 
-class Fault extends Error {
-  constructor(readonly code: string, message: string) {
-    super(message)
-  }
-}
-
-// A tool called as whoever asked, answered with what it wrote.
-type Call = (tool: string, args: Record<string, unknown>) => Promise<Bundle[]>
-
 // A request answered with what it sent, its tools called as whoever the host
 // says asks; a tool's refusal is the request's.
 let asking = <T>(
@@ -115,26 +105,6 @@ async (request: Request) => {
     if (!(e instanceof Fault)) throw e
     return refused(422, e.code, e.message)
   }
-}
-
-// A tool called through `runner` as `actor`, answered with what it wrote, or
-// a {@link Fault} saying why it refused.
-let caller = (runner: Runner, actor: Actor): Call => async (tool, args) => {
-  await runner.ensure([tool])
-  let id = mint()
-  let landed = await runner.call({
-    entity: { eid: id },
-    call: { to: toolEid(tool), args },
-    $actor: { ...actor },
-  })
-  let fault = faultOf(landed, id)
-  if (fault) {
-    throw new Fault(
-      String((fault.refusal as Comp | undefined)?.code ?? tool),
-      String((fault.content as Comp | undefined)?.body ?? tool),
-    )
-  }
-  return answerOf(landed, id)
 }
 
 let spawn = async (

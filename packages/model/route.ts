@@ -473,6 +473,79 @@ let spends = (r: Reading, now: number) =>
   !(r.resets && Date.parse(r.resets) <= now) &&
   r.used >= (r.window == WEEK ? 100 : FULL)
 
+/** Use an account is about to lose: the points `unused`, when they are lost,
+ * and whether that is a held `reset` expiring rather than its week ending.
+ * `open` while its five hours have room to spend some of it now. */
+export type Burn = {
+  account: Eid
+  name: string
+  unused: number
+  ends: string
+  reset: boolean
+  open: boolean
+}
+
+/**
+ * The accounts about to lose use they paid for, the soonest first: a week
+ * resetting within a day well under pace ({@link expiring}), or a held reset
+ * expiring within a day while the week it would refill has room left. A
+ * `paced` account's reserve is not counted against a held reset.
+ *
+ * ```ts
+ * import { burning } from './route.ts'
+ * import { equal } from '@yaks/testing'
+ *
+ * let now = Date.parse('2026-11-14T00:00:00Z')
+ * let read = (account: string, window: number, used: number, resets: string) =>
+ *   ({ provider: 'claude', account, window, used, resets })
+ * let accounts = [
+ *   { account: 'a', name: 'a' },
+ *   { account: 'b', name: 'b', resets: ['2026-11-14T09:00:00Z'] },
+ *   { account: 'c', name: 'c' },
+ * ]
+ * let weeks = [
+ *   read('a', 10080, 20, '2026-11-14T05:00:00Z'),
+ *   read('b', 10080, 70, '2026-11-18T00:00:00Z'),
+ *   read('c', 10080, 20, '2026-11-18T00:00:00Z'),
+ * ]
+ * let at = (hours: number) =>
+ *   burning({ accounts, now, readings: [...weeks, read('a', 300, hours, '2026-11-14T02:00:00Z')] })
+ * equal(at(40), [
+ *   { account: 'a', name: 'a', unused: 80, ends: '2026-11-14T05:00:00.000Z', reset: false, open: true },
+ *   { account: 'b', name: 'b', unused: 30, ends: '2026-11-14T09:00:00.000Z', reset: true, open: true },
+ * ])
+ * // Near its five-hour cap it takes no more until those reset.
+ * equal(at(95)[0].open, false)
+ * ```
+ */
+export let burning = (
+  { accounts, readings, now }: {
+    accounts: Account[]
+    readings: Reading[]
+    now: number
+  },
+): Burn[] =>
+  accounts.flatMap((a): Burn[] => {
+    let week = newestOf(readings, a.account, WEEK)
+    let hours = newestOf(readings, a.account, HOURS)
+    let ends = Date.parse(week?.resets ?? '')
+    if (!week || !(ends > now) || spends(week, now)) return []
+    let burn = (unused: number, at: number, reset: boolean): Burn[] => [{
+      account: a.account,
+      name: a.name,
+      unused: Math.round(unused),
+      ends: new Date(at).toISOString(),
+      reset,
+      open: !(hours && spends(hours, now)),
+    }]
+    let held = Math.min(...heldUntil(a.resets, now))
+    let left = 100 - (a.paced ? RESERVE : 0) - week.used
+    if (held < ends && expiring(left, held - now)) return burn(left, held, true)
+    return expiring(elapsed(WEEK, ends, now) - week.used, ends - now)
+      ? burn(100 - week.used, ends, false)
+      : []
+  }).sort((x, y) => x.ends.localeCompare(y.ends))
+
 type SubscriptionOffer = Served & { plan: Eid; runner: 'claude' | 'codex' }
 type SubscriptionAccount = Account & { plan: Eid }
 
