@@ -202,6 +202,36 @@ test('news quotes what its task says and the request it was filed for', async ()
   }
 })
 
+test('news quotes a request kept as a memory', async () => {
+  let asking = await conversation()
+  let task = await filed('Polish the bell', asking.eid)
+  let kept = crypto.randomUUID()
+  await write([
+    {
+      entity: { eid: kept },
+      memory: {},
+      feedback: { by: ada },
+      operator_memory: { person: ada },
+      doc: { body: 'Have the bell shine by Easter.' },
+    },
+    {
+      entity: { eid: crypto.randomUUID() },
+      edge: { from: task, to: kept },
+      cites: {},
+    },
+  ], { by: space, via: asking.eid })
+  await write([{ entity: { eid: task }, completed: {} }], { by: ada })
+  let [told] = (await store.g.read(
+    line`.entry.session=${asking.eid}&.intake&.order=entry.seq&*`,
+  )).filter((b) => String((b.content as Comp).body).includes('Polish'))
+  equal(
+    String((told.channel as Comp).framing).includes(
+      'filed for this request: “Have the bell shine by Easter.”',
+    ),
+    true,
+  )
+})
+
 test("news quoting a task that is someone else's words is heard, as reading it is", async () => {
   let asking = await conversation()
   let task = await filed('Mend the gate', asking.eid)

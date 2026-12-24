@@ -1060,7 +1060,9 @@ export let listeningOf = ({
           steered(await reach(store.g, String(via), { call: true }), undefined),
     }
   }
-  // A task and the person's words it was filed for, as `person` may read them.
+  // A task and the person's words it was filed for, as `person` may read them:
+  // the entry they were said in, or the memory that keeps words found in none
+  // (@yaks/task `requested`).
   let quoted = async (task: string, person: string, space: Space) => {
     let [role, cited] = await Promise.all([
       dir().role(space, person),
@@ -1068,11 +1070,14 @@ export let listeningOf = ({
     ])
     let rows = await seenBy(store, { person, member: writes(role) }).get(
       [task, ...cited.map((b) => String(comp(b, 'edge')?.to))],
-      ['doc', 'task_request', 'content'],
+      ['doc', 'task_request', 'content', 'memory', 'feedback'],
     )
     return {
       task: rows.find((b) => b.entity.eid == task),
-      request: rows.find((b) => b.task_request && b.content),
+      request: rows.find((b) =>
+        b.entity.eid != task &&
+        (b.task_request && b.content || b.memory && b.feedback)
+      ),
     }
   }
   // The framing of what `item` tells `session` of a task, and whether what it
@@ -1096,7 +1101,10 @@ export let listeningOf = ({
     let quotes = task && await quoted(task.entity.eid, person, space)
     let says = String(comp(quotes?.task, 'doc')?.body ?? '')
     let body = says.trim() == title.trim() ? '' : brief(says)
-    let asked = brief(String(comp(quotes?.request, 'content')?.body ?? ''))
+    let asked = brief(String(
+      comp(quotes?.request, 'content')?.body ??
+        comp(quotes?.request, 'doc')?.body ?? '',
+    ))
     let framing = newsOf(
       id ?? 'work',
       why,
