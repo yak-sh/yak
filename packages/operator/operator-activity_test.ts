@@ -1,6 +1,6 @@
 import { mint } from '@yaks/graph'
 import { equal, test } from '@yaks/testing'
-import { titledWatch, watchRecords } from './operator-watches.ts'
+import { watchRecords } from './operator-watches.ts'
 import { activitySource, operatorActivity } from './operator-activity.ts'
 
 let person = mint()
@@ -21,7 +21,7 @@ let rows = [
   watch('.task', 'The daily pass over his Asks board.'),
   {
     ...watch('.meeting', 'Tell them when the meeting changes.'),
-    ...titledWatch('Updates to your next meeting'),
+    doc: { title: 'Updates to your next meeting' },
     wake: { for: person, brief: 'Check their private calendar.' },
   },
 ]

@@ -14,20 +14,6 @@ type Firing = Bundle & {
  * it names none of them. */
 export let WATCHED = 'Watch changes'
 
-/** The label a person sees is separate from the instructions a wake runs. */
-export let watchTitle = {
-  type: 'string',
-  description:
-    'Name the work in Watching. Address the reader as “you” or name nobody.',
-}
-
-export let titledWatch = (
-  title: unknown,
-): { doc: { title: string } } | { doc?: undefined } =>
-  typeof title == 'string' && title.trim()
-    ? { doc: { title: title.trim() } }
-    : {}
-
 /** Tell local watches about commits beyond the scheduler's own. The graph
  * emits stamps separately from the changes they describe. */
 export let ownCommits = (stirred: (changes: Bundle[]) => void): Plugin => ({
