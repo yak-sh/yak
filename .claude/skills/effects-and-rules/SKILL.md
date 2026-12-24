@@ -93,8 +93,8 @@ role claims and runs it.
 
 A declared effect with no registered handler owes no row. Composition registers
 only the code the process has, including conditional handlers, and supplies no
-no-op for a missing one. A conditional declaration names its boolean plugin
-`option`, so graph-only writers and workers agree about what is enabled without
+no-op for a missing one. A conditional declaration names its plugin's
+`option` (on when it is true, a non-empty list or an object), so graph-only writers and workers agree about what is enabled without
 loading effects code into writers. Disabled names do not count against a
 worker serving every enabled effect when it holds the pool's presence lease; a
 store's alarm ignores pending rows for handlers it doesn't compose.
@@ -163,7 +163,9 @@ What any errand runner that can't lose work lives with:
 - **In a Worker, work is bounded by rows,** since the clock stands still while
   code runs (`yaks-app`).
 - **A failure is seen** (M-37965): the pool reports it, and `effect_check`
-  lists failed and overdue runs.
+  lists failed and overdue runs. A run that gives up is reported as a plain
+  error even when a refusal (`NotFound`, a `CallError`) or a 503 ended it, since
+  no caller heard that answer.
 
 A **lease** (`holding`, `take` in packages/effects/lease.ts) is for a duty
 exactly one process should run, like a poll. The effect pool needs none.
