@@ -11,7 +11,7 @@
 //
 // How they are ranked. By meaning, in @yaks/memory's own recall: the directory
 // keeps a vector beside every text it holds, a memory's sentence among them,
-// and lends its host the ranking over them (graph.ts `meaning`, embedding.ts).
+// and @yaks/embedding ranks them over the model the store lends (embedding.ts).
 // A save writes the row and nothing else; the store makes the vector once the
 // write has committed. Words no vector answers — a memory saved a moment ago, a
 // directory with no model bound (`wrangler dev`, the workerd probes) — select

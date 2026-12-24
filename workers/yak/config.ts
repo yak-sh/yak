@@ -170,6 +170,9 @@ export let operatorConfig: Config = {
     { use: 'yak/admin', facets: ['vocab', 'tools'] },
     // Bodies kept once by their address, in the store's own file.
     { use: '@yaks/blob', facets: ['vocab', 'graph'] },
+    // What was said, embedded and ranked by meaning. Its readers see different
+    // rows, so a write is not answered with neighbours.
+    { use: '@yaks/embedding', facets: ['graph'], with: { reply: false } },
   ],
 }
 

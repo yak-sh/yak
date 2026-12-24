@@ -121,7 +121,8 @@ export let ahead: Plug[] = [
 // commit hooks (@yaks/api/graph).
 export let behind: Plug[] = [
   { use: 'yak/rouse', facets: ['graph'] },
-  { use: 'yak/embed', facets: ['graph'] },
+  // Its readers see different rows, so a write is not answered with neighbours.
+  { use: '@yaks/embedding', facets: ['graph'], with: { reply: false } },
   { use: '@yaks/api', facets: ['graph'] },
 ]
 

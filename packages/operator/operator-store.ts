@@ -7,7 +7,6 @@
  * @module
  */
 import type { Graph, Storage } from '@yaks/graph'
-import { graph } from '@yaks/graph'
 import type { Vocab } from '@yaks/vocab'
 import type { Meta } from '@yaks/sqlite'
 import type { Extension } from '@yaks/sql'
@@ -19,6 +18,7 @@ import { type Blobs, memoryBlobs } from '@yaks/blob'
 import { called, type Held, held } from '@yaks/id/graph'
 import { drawing } from '@yaks/tools/readable'
 import type { Embedder, Sleeper } from '@yaks/embedding'
+import type { Options as Embedding } from '@yaks/embedding/graph'
 import type { Bundle } from '@yaks/graph'
 import { caught } from '@yaks/workerd/defects'
 import { apart } from '@yaks/workerd/hops'
@@ -88,10 +88,11 @@ export type Bound = {
   chatter?: Host['chatter']
   fit?: () => void
   effects?: Parameters<typeof effects>[1]
-  /** the drains of its vectors, which a committed write starts */
-  vectors?: Sleeper
-  /** words ranked by meaning among its texts (@yaks/host `meaning`) */
-  meaning?: Meaning
+  /** what @yaks/embedding is given beside its config: the embedder its vectors
+   * are made by, and their drains, which a committed write starts */
+  embedding?: Pick<Embedding, 'embedder' | 'sleeper'>
+  /** the embedders that names (@yaks/host `embedders`) */
+  embedders?: Host['embedders']
 }
 
 /** The Operator's work graph, independent of its durable storage boundary:
@@ -105,21 +106,12 @@ export let operatorGraph = (plan: Assembly, bound: Bound): Graphed => {
       senders: bound.senders ?? {},
       chatters: bound.chatters ?? {},
       chatter: bound.chatter,
-      ...bound.meaning ? { meaning: bound.meaning } : {},
+      ...bound.embedders ? { embedders: bound.embedders } : {},
     },
-    // A text a write changed is embedded once it has committed.
-    ...bound.vectors
-      ? {
-        graph: (options: Parameters<typeof graph>[0]) =>
-          graph({
-            ...options,
-            plugins: [
-              ...options.plugins ?? [],
-              { name: 'yak/embed', hooks: { effect: bound.vectors!.wrote } },
-            ],
-          }),
-      }
-      : {},
+    options: (plugin, options) =>
+      plugin == '@yaks/embedding'
+        ? { ...options, ...bound.embedding }
+        : options,
     storage: (_host, extend) => bound.storage(extend),
     extend: () => bound.extend ?? [],
     schema: () => bound.fit?.(),

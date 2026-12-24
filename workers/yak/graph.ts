@@ -254,6 +254,7 @@ import {
   populated,
   type Raw,
   revision,
+  type Selection,
   type Settled,
   type Statements,
   statements as storageStatements,
@@ -314,7 +315,6 @@ import {
   type ImageIndex,
   imageIndex,
   remodel,
-  semantic,
   type Sleeper,
   sleeper,
 } from '@yaks/embedding'
@@ -581,7 +581,8 @@ import {
   step,
 } from './mover.ts'
 import { weighed } from './meter.ts'
-import { embedder, ranking, SPACE, texts, withheld } from './embedding.ts'
+import { EMBEDDER, embedder, texts, withheld } from './embedding.ts'
+import { meaning, type Options as Embedding } from '@yaks/embedding/graph'
 import {
   directory,
   directoryRows,
@@ -1389,7 +1390,7 @@ export class Store extends Durable {
   #texts!: {
     statements: Statements
     fields: Text[]
-    screen: (line: string, opts?: ReadOpts) => Raw | null
+    screen: (line: string, opts?: ReadOpts) => Selection | null
   }
   // What this app store's lexicon is read under and off (lexicon.ts): its
   // searchable fields, as fields and as one word, the text each index is
@@ -2272,8 +2273,11 @@ export class Store extends Durable {
       return { held, person, level }
     }
     // What each plugin is given beside its configured options, the store's
-    // own given `stored`.
-    let optionsOf = (stored: Stored): Lend => {
+    // own given `stored`, and its vectors what embeds them.
+    let optionsOf = (
+      stored: Stored,
+      vectors: Pick<Embedding, 'embedder' | 'sleeper'> = {},
+    ): Lend => {
       let lend = lends(stored)
       return (plugin, options) => {
         if (plugin == '@yaks/api') return { ...options, log: stored.log }
@@ -2300,6 +2304,13 @@ export class Store extends Durable {
                 use: (run) => storeWorkspace(env as Env, held.space, app, run),
               }
             }),
+          }
+        }
+        if (plugin == '@yaks/embedding') {
+          return {
+            ...options,
+            ...vectors,
+            image: () => this.#faceReads.getStore(),
           }
         }
         if (plugin == '@yaks/forms') return { ...options, ...formsOptions(at) }
@@ -2337,13 +2348,13 @@ export class Store extends Durable {
     // `moded`, one mode a driver), each plugin bound to it, and no effect
     // run, since nothing outside the branch acts on what it holds until it
     // is merged. Its writes still grow the file, so they are weighed; they
-    // rouse no wake, embed no text and keep no keyed answer of main's.
+    // rouse no wake and keep no keyed answer of main's, and it is lent no
+    // embedder: no text on it is embedded or ranked by meaning.
     // Its pages observe commits through the branch's subscription registry.
     let forks = this.#forks = new Map<number, Graph>()
     this.#branchDoors = new Map()
     let onBranch: Stored = Object.assign(Object.create(at) as Stored, {
       rouse: (bundles: Bundle[]) => Promise.resolve(bundles),
-      embed: (bundles: Bundle[]) => bundles,
       tell: undefined,
       log: { name: '@yaks/api/log', hooks: {} },
     })
@@ -2381,9 +2392,6 @@ export class Store extends Durable {
             () => storageStatements(host.storage),
             words.derived,
           ),
-          semantic(statements(drive), null, {
-            image: () => this.#faceReads.getStore(),
-          }),
         ],
         effects: () => quiet,
         graph: (options) =>
@@ -2479,11 +2487,14 @@ export class Store extends Durable {
           request: context?.during?.request ?? 'plugin',
           store: name,
         }),
-      meaning: ranking(() => this.#embedder(), this.#texts),
+      embedders: this.#embedders,
     }
     let composed = plan.bind({
       observed: observed.composition,
-      options: optionsOf(at),
+      options: optionsOf(at, {
+        embedder: EMBEDDER,
+        sleeper: this.#vectors,
+      }),
       host: lending,
       storage: (_host, extend, _words, history) => {
         store = sqliteStorage(
@@ -2510,10 +2521,6 @@ export class Store extends Durable {
       },
       extend: () => [
         search(searchable, drive),
-        semantic(statements(drive), { model: SPACE }, {
-          fields: this.#texts.fields,
-          image: () => this.#faceReads.getStore(),
-        }),
       ],
       effects: () => fx,
       operations: (made) => {
@@ -4176,12 +4183,6 @@ export class Store extends Durable {
     name: this.#get('name') ?? '',
     weigh: this.#weigh,
     rouse: this.#rouse,
-    embed: (bundles) => {
-      // Its triggers queued the text in the write's own statement, so finding
-      // whether anything is owed is a single-row seek, asked only of a write
-      // that names what a trigger watches.
-      return this.#vectors.wrote(bundles)
-    },
     ...(this.#lexis ? { tell: this.#telling } : {}),
     log: this.#log.plugin,
   })
@@ -6169,6 +6170,9 @@ export class Store extends Durable {
     })
   }
 
+  // What @yaks/embedding asks for by name, made as it is asked.
+  #embedders = { [EMBEDDER.provider]: () => this.#embedder() }
+
   // ---- the vectors (@yaks/embedding, T-59101) -------------------------------
   //
   // A vector beside each text the vocabulary marks searched, made by the model
@@ -6176,8 +6180,9 @@ export class Store extends Durable {
   // memory once a search asks, which is what `.near` ranks; each drain folds
   // what it wrote into that copy. Triggers queue a text in the write's own
   // statement; @yaks/embedding `sleeper` drains the queue once a write has
-  // committed and from the alarm. An object whose schema is not standing yet,
-  // or that sleeps for good, drains nothing.
+  // committed, started by the package's own hook, and from the alarm. An
+  // object whose schema is not standing yet, or that sleeps for good, drains
+  // nothing.
   #vectors: Sleeper = sleeper({
     texts: () =>
       this.#texts && this.#get('schema') && !this.#refused && !this.#dormant
@@ -8593,7 +8598,13 @@ export class Store extends Durable {
                 screen: within ? screen(within) ?? undefined : undefined,
               })),
             meaning: semantic
-              ? ranking(() => this.#embedder(), { ...this.#texts, screen })
+              ? meaning({
+                storage: { statements: this.#texts.statements, screen },
+                vocab: this.#vocab,
+                derived: this.#host.derived,
+                graph: this.#graph,
+                embedders: this.#embedders,
+              }, { embedder: EMBEDDER })
               : undefined,
           },
           words,

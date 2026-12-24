@@ -16,7 +16,7 @@ import {
 } from '@yaks/sql'
 import { add } from '@yaks/sqlite'
 import { open } from '@yaks/sqlite/db'
-import { extend, meaning, plugins, schema } from './graph.ts'
+import { extend, meaning, plugins, reply, schema } from './graph.ts'
 import { TABLE } from './ddl.ts'
 import { hashEmbedder } from './embedder.ts'
 import { mem, none, shop, stocked } from './testing.ts'
@@ -32,6 +32,48 @@ add(raised, schema())
 test('the schema raises the vectors, and plugins add no rule to apply()', () => {
   assertEquals(plugins(), [])
   assertEquals(tally(raised, TABLE), 0)
+})
+
+test('a host that lends its drains has them told of each committed write', () => {
+  let told: unknown[] = []
+  let sleeper = {
+    wrote: <T>(bundles: T) => (told.push(bundles), bundles),
+  }
+  let [plugin] = plugins(undefined, { sleeper })
+  let wrote = [{ entity: { eid: 'book-1' }, book: { title: 'Emma' } }]
+  let effect = plugin.hooks!.effect as unknown as (
+    b: typeof wrote,
+  ) => unknown
+  assertEquals(effect(wrote), wrote)
+  assertEquals(told, [wrote])
+})
+
+test('a lender with no embedder yet ranks nothing, and is asked again', async () => {
+  let lent: ReturnType<typeof hashEmbedder> | null = null
+  let host = {
+    storage: { statements: db },
+    vocab: shop,
+    graph: none,
+    embedders: { later: () => lent },
+  }
+  let options = { embedder: { provider: 'later', model: 'later' } }
+  let find = meaning(host, options), [near] = extend(host, options)
+  assertEquals(await find('dragon'), [])
+  lent = hashEmbedder()
+  assert((await find('dragon')).length > 0)
+  let q = compile(parse('.near=book-1&.order=similar'), shop, {
+    extend: [near],
+  })
+  assertEquals(db.query(q).map((r) => String(r.eid))[0], 'book-2')
+})
+
+test('a config that turns the reply off answers a write with nothing', async () => {
+  let made = { entity: { eid: 'book-1' }, book: {} }
+  let answer = reply(
+    { storage: {}, vocab: shop, graph: none as never },
+    { ...hash, reply: false },
+  )
+  assertEquals(await answer(made, [], [made]), [])
 })
 
 test('adding the schema again changes nothing', () => {

@@ -40,8 +40,6 @@ export type Lent = {
   weigh: (bundles: Bundle[]) => Bundle[]
   /** the sleeping wakes a committed write makes hold, roused */
   rouse: (bundles: Bundle[]) => Promise<Bundle[]>
-  /** the texts a committed write changed, embedded */
-  embed: (bundles: Bundle[]) => Bundle[]
   /** the words a committed write brought, told to the Lexicon, in a store
    * that keeps one */
   tell?: (bundles: Bundle[]) => Bundle[]
@@ -97,7 +95,6 @@ export let bare = (name: string, manifest: VocabDoc): Lent => ({
   name,
   weigh: (bundles) => bundles,
   rouse: (bundles) => Promise.resolve(bundles),
-  embed: (bundles) => bundles,
   manifest: () => manifest,
 })
 

@@ -45,6 +45,8 @@ import type { Embedder } from './embedder.ts'
 import { hashEmbedder } from './embedder.ts'
 import { type Field, fields, searched, unembedded } from './fields.ts'
 import { type Api, type Fetch, remote } from './remote.ts'
+import type { ImageIndex } from './image.ts'
+import type { Sleeper } from './sleeper.ts'
 
 /** An embedder, as a config names one: a provider and the model it serves. */
 export type Named = {
@@ -94,6 +96,17 @@ export type Options = {
   /** the clock the service times a model's outage by (default `Date.now`):
    * a test's */
   now?: () => number
+  /** whether a tool call that made something is answered with its neighbours
+   * (./neighbours.ts; default true). They are read with no reader's scope, so
+   * a store whose readers see different rows says false. */
+  reply?: boolean
+  /** the drains of a host that sleeps between requests (./sleeper.ts), lent by
+   * that host, which a committed write starts. A host that stays up runs
+   * `./service` instead. */
+  sleeper?: Pick<Sleeper, 'wrote'>
+  /** the private image index in a read that has authorized its use, lent by
+   * the host that keeps one */
+  image?: () => ImageIndex | undefined
 }
 
 /** Where the rows a config names are read: the graph's `get`, which leaves
@@ -116,9 +129,10 @@ export type Ready = {
 }
 
 /** The embedders a host lends by name, each made from the `model` and `dim` a
- * config names; the embedder's `model` names its space. */
+ * config names; the embedder's `model` names its space. One that answers null
+ * has none to lend yet, and is asked again at the next use. */
 export type Lent = Readonly<
-  Record<string, (said: { model: string; dim?: number }) => Embedder>
+  Record<string, (said: { model: string; dim?: number }) => Embedder | null>
 >
 
 // The provider this package runs in its own process.
@@ -128,10 +142,15 @@ let HASH = 'hash'
 let APIS: Api[] = ['ollama', 'openai']
 
 // The lent embedder a config names, made from its model and width.
-let lentOf = (said: Named, lent?: Lent): Embedder | undefined =>
+let lentOf = (said: Named, lent?: Lent): Embedder | null | undefined =>
   said.model && Object.hasOwn(lent ?? {}, said.provider)
     ? lent![said.provider]({ model: said.model, dim: said.dim })
     : undefined
+
+/** Whether a config names a vector space, asked without making a lent
+ * embedder: a host may lend one only once it is open. */
+export let named = (said?: Named): boolean =>
+  !!said?.provider && (said.provider == HASH || !!said.model)
 
 /** The space a config's vectors live in, from the config alone: the model,
  * and its width when it is cut. `undefined` where the config names none. */
@@ -205,6 +224,9 @@ export let embedderOf = async (
   if (said.provider == HASH) return { model, embedder: hashEmbedder(said.dim) }
   let own = lentOf(said, lent)
   if (own) return { model, embedder: own }
+  if (own === null) {
+    return { model, waiting: `the host has no ${said.provider} to lend yet` }
+  }
   // A config that names a key but has no value for it is waiting: the
   // environment does not have one yet, and every request until it does would
   // be a 401 paid for once per entity. A config that names no key never
