@@ -116,7 +116,7 @@ let Contents = ({ e, io, notes }: Of): JSX.Element => {
       ? null
       : text
       ? h(ui.Body, {}, h(Markdown, { source: text }))
-      : h(ui.Rows.More, {}, 'nothing is written here yet'),
+      : h(ui.Rows.More, {}, 'no text is written here yet'),
   )
 }
 

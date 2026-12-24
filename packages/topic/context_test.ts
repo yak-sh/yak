@@ -100,6 +100,7 @@ let read = async (eid: string) => compile(vocab)((await gather(g)(eid))!)
 let data = await read('data')
 let big = await read('big')
 let naming = await read('naming')
+let deep = await read('deep')
 // A section's text, from its heading to the next.
 let section = (text: string, heading: string) =>
   (text.split(`## ${heading}\n\n`)[1]?.split(/\n\n(## |---)/)[0] ?? '').trim()
@@ -116,7 +117,14 @@ test('a topic opens with its title, its cover, where it sits and its contents', 
   ok(data.includes(JSON.stringify({
     content: { body: token('An entity is its id.') },
   })))
-  ok(naming.includes('Nothing is written here yet.'))
+  equal(section(naming, 'Contents'), 'No text is written here yet.')
+})
+
+test('a topic with no text of its own says so apart from what it holds', () => {
+  let said = 'No text is written here yet. What this topic holds follows.'
+  equal(section(big, 'Contents'), said)
+  // Deep holds only a subtopic, which the outline below names.
+  equal(section(deep, 'Contents'), said)
 })
 
 test('what it holds is carried in full, in edge order, a subtopic only below', () => {

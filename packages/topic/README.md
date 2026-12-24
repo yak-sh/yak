@@ -233,7 +233,7 @@ let said = compile(vocab)({
   sources: [],
 })
 equal(said.split('\n\n---\n\n').slice(0, 2), [
-  '# #q1 Data model\n\nHow data is shaped.\n\n## Contents\n\nNothing is written here yet.',
+  '# #q1 Data model\n\nHow data is shaped.\n\n## Contents\n\nNo text is written here yet. What this topic holds follows.',
   '# #m1 Ids\n\nAn eid.\n',
 ])
 equal(cut('one two\n\nthree four', 12), { text: 'one two', left: 12 })

@@ -285,7 +285,13 @@ export let compile = (vocab: Vocab): (got: Gathered) => string => {
             JSON.stringify({ content: { body: token(stored) } })
           }`,
         ]
-        : ['## Contents\n\nNothing is written here yet.'],
+        : [
+          `## Contents\n\nNo text is written here yet.${
+            got.holds.length || got.below.length
+              ? ' What this topic holds follows.'
+              : ''
+          }`,
+        ],
     ].filter(Boolean).join('\n\n')
     let spent = 0
     let carried: string[] = []

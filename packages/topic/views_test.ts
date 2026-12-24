@@ -211,7 +211,7 @@ test('a topic reads cover first, drawn as every doc is, then its contents', () =
     'What belongs under Data.',
   )
   equal(part(data, 'Contents')?.querySelector('strong')?.textContent, 'id')
-  ok(text(naming, 'Contents').includes('nothing is written'))
+  ok(text(naming, 'Contents').includes('no text is written'))
 })
 
 test('what it holds, needs, relates to and cites, each by its own face', () => {
