@@ -1,4 +1,4 @@
-import { CONTRACTS } from '@yaks/platform/support-contract'
+import { CONTRACTS } from '@yaks/selling/support-contract'
 import { NEWS } from '@yaks/platform/platform-news'
 import type { Checked } from '@yaks/speech'
 // yaks.app as a client speaks it: the sign-in card, the connector, an app's

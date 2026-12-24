@@ -6,7 +6,7 @@ import { receiveCheckout } from '@yaks/print/shared-checkout'
 import { appsDoc } from '@yaks/platform/app-vocab'
 import { drawingFixture, png, upload } from './photos_fixture.ts'
 import { sequencing } from '../../packages/session/append.ts'
-import { referenceProbe } from '@yaks/platform/reference-probe'
+import { referenceProbe } from '@yaks/selling/reference-probe'
 import { seller } from './request.ts'
 import { memory } from './storefront_fixture.ts'
 import vocab from './vocab.json' with { type: 'json' }

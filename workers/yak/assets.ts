@@ -115,12 +115,12 @@ export let ASSETS: Asset[] = [
   { name: '_wire.js', bundle: of('@yaks/vocab/wire') },
   {
     name: '_giving.js',
-    bundle: of('@yaks/platform/giving-browser'),
+    bundle: of('@yaks/selling/giving-browser'),
     named: true,
   },
   {
     name: '_embedded-payment.js',
-    bundle: of('@yaks/platform/embedded-payment'),
+    bundle: of('@yaks/selling/embedded-payment'),
     named: true,
   },
   { name: '_overlays.js', bundle: here('./overlay-browser.ts'), named: true },
@@ -339,10 +339,10 @@ export let ASSETS: Asset[] = [
     named: true,
   },
   // A space's Selling and Billing kept current
-  // (@yaks/platform/payment-browser).
+  // (@yaks/selling/payment-browser).
   {
     name: '_payment.js',
-    bundle: of('@yaks/platform/payment-browser'),
+    bundle: of('@yaks/selling/payment-browser'),
     ...paged,
     named: true,
   },

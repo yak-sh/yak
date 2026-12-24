@@ -1,7 +1,7 @@
 // Bind refund recovery to the app effect pool and merchant provider.
 import type { Line } from '@yaks/query'
 import type { Meta } from '@yaks/platform/meta'
-import { recoverRefund } from '@yaks/platform/service-refunds'
+import { recoverRefund } from '@yaks/selling/service-refunds'
 import type { Stored } from './graph.ts'
 import { shops } from './payments.ts'
 import type { Handler } from '@yaks/effects'

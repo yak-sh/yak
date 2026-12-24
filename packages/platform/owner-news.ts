@@ -19,7 +19,7 @@
  */
 import { isFleetAddress, testIs } from './bots.ts'
 import { cameSays } from './funnel.ts'
-import { amount, perUnit } from './price.ts'
+import { amount, perUnit } from '@yaks/text/money'
 import type { PlanPayment } from '@yaks/host/payments'
 import { NAMES, paid as paidTier, planName } from './plans.ts'
 import type { Plan } from './directory-types.ts'

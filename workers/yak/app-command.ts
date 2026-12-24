@@ -15,7 +15,7 @@ import { commandWorker, workerBreak } from './dispatch.ts'
 import type { Env } from './env.ts'
 import { declarationOf, toolsOf } from './declaration.ts'
 import { callableTools } from '@yaks/platform/app-guide'
-import { remember } from '@yaks/platform/customers'
+import { remember } from '@yaks/selling/customers'
 import { caught } from '@yaks/workerd/defects'
 import { ledgerOf } from './visit.ts'
 import type { Who } from './session.ts'
@@ -26,7 +26,7 @@ export { toolsOf } from './declaration.ts'
 let kept = new WeakMap<object, Set<string>>()
 
 /** Somebody with no seat used the app: keep them as its customer
- * (@yaks/platform/customers), so their assistant is offered what it opens to
+ * (@yaks/selling/customers), so their assistant is offered what it opens to
  * them. What they did has happened, so a failure here is only reported. */
 export let usedBy = async (env: Env, app: App, who: Who) => {
   if (!env.STORE) return

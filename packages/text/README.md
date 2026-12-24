@@ -142,12 +142,14 @@ mounted through React with the same renderer emitted as Markdown.
 ## Counts and dollars
 
 `@yaks/text/money` writes numbers as a person reads them. A sum under a cent
-keeps two figures.
+keeps two figures. A price in whole cents is `amount`, and `priceTag` says it
+with the interval it is charged over.
 
 ```ts
-import { count, dollars } from '@yaks/text/money'
+import { count, dollars, priceTag } from '@yaks/text/money'
 import { equal } from '@yaks/testing'
 
+equal(priceTag({ cents: 500, interval: 'month' }), '$5 per month')
 equal([count(12345), dollars(4.216), dollars(0.00123)], [
   '12,345',
   '$4.22',

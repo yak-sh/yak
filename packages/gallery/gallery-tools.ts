@@ -24,8 +24,8 @@ import {
   type Verdict,
 } from './gallery-review.ts'
 import type { Host } from '@yaks/platform/host'
-import { offerRefusal } from '@yaks/platform/offer'
-import { priceTag } from '@yaks/platform/price'
+import { offerRefusal } from '@yaks/selling/offer'
+import { priceTag } from '@yaks/text/money'
 import { listable } from './shelf.ts'
 import { owner, type Reach } from '@yaks/platform/tool-reach'
 import { sampleOrder } from '@yaks/platform/visits'

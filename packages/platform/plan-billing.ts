@@ -62,7 +62,7 @@ import type {
 } from '@yaks/host/payments'
 import { invoiceKey, invoicing, requestInvoice } from './plan-invoice.ts'
 import { planSettings } from './routes.ts'
-import type { Want } from './payment-rows.ts'
+import type { Want } from './billing.ts'
 import {
   alreadyPaid,
   awaiting,

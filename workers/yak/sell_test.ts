@@ -1,4 +1,4 @@
-import { priced, type Product } from '@yaks/platform/sales'
+import { priced, type Product } from '@yaks/selling/sales'
 // Selling, at its seams (sell.ts, T-34523): the fee arithmetic, the seller
 // row a provider's account makes, the one word the page, the tool and the
 // checkout door all read, and the cart priced and filed as an order. What the
@@ -27,7 +27,7 @@ import {
   selling,
 } from './sell.ts'
 import { packed, type Paid, unpacked } from '@yaks/host/payments'
-import { fee, rate } from '@yaks/platform/fee'
+import { fee, rate } from '@yaks/selling/fee'
 import type { Space } from '@yaks/platform/directory-types'
 import { space as spaceOf } from './directory-fixture.ts'
 import { page as drawn } from './site/mod.ts'

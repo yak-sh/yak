@@ -15,7 +15,7 @@ import {
   SUBSCRIBED,
   type Tier,
 } from './plans.ts'
-import { amount, perUnit } from './price.ts'
+import { amount, perUnit } from '@yaks/text/money'
 import { OVERAGE } from './meter.ts'
 import { count } from '@yaks/text/money'
 import { FILE_PRICE_SAID } from './standing.ts'

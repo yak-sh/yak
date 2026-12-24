@@ -1,7 +1,7 @@
 import { spaceMachines } from './browser-machines.ts'
 import { mint } from '@yaks/graph'
-import { contactCard } from '@yaks/platform/support-contract-view'
-import { fundsLater } from '@yaks/platform/payment-view'
+import { contactCard } from '@yaks/selling/support-contract-view'
+import { fundsLater } from '@yaks/selling/payment-view'
 import { markup } from './html.ts'
 import { supportFor } from './support-contracts.ts'
 // The dashboard, at the apex: the person's own pages and each space's, drawn
@@ -36,7 +36,7 @@ import {
 } from './connections.ts'
 import { reachableSpaces } from '@yaks/friends/friend-reads'
 import { invoiceProgress, paymentRead } from './payment-reads.ts'
-import { allowancesLine, type Part } from '@yaks/platform/payment-rows'
+import { allowancesLine, type Part } from '@yaks/selling/payment-rows'
 import { monthOf } from '@yaks/platform/meter'
 import { type DeskPage, nothingHere, page, sentence } from './pages.ts'
 import { appWindow } from '@yaks/platform/app-window-view'
@@ -886,7 +886,7 @@ export let manage = async (
     if (donations != null && !legacy) return nothingHere(env)
     // The page answers before its funds are read, since that asks every
     // app's own store; its browser reads them from `?funds`
-    // (@yaks/platform/payment-view `fundsLater`).
+    // (@yaks/selling/payment-view `fundsLater`).
     if (reading && !url.searchParams.has('funds')) {
       let from = new URL(url)
       from.searchParams.set('funds', '1')

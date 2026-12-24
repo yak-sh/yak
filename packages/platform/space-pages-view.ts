@@ -11,7 +11,7 @@ import { Select } from '@yaks/ui/parts'
  *
  * @module
  */
-import { perUnit } from './price.ts'
+import { perUnit } from '@yaks/text/money'
 import { createElement as h } from 'react'
 import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'

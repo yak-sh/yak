@@ -13,7 +13,7 @@ import {
 import { monthlyBudget, STARTER } from '@yaks/platform/plans'
 import { reserved } from './model-spend.ts'
 import { personRows } from './side.ts'
-import { allowancesLine } from '@yaks/platform/payment-rows'
+import { allowancesLine } from '@yaks/selling/payment-rows'
 import { ADA, as, SECRET } from './serving-data-probe.ts'
 
 let { dir, env } = platform(SECRET)

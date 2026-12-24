@@ -61,7 +61,7 @@ import { enabling, integrationLogo, managePath } from './routes.ts'
 import { count } from '@yaks/text/money'
 import { aiUse, connectionsFull } from './standing.ts'
 import { ceilings, NAMES, planName, SUBSCRIBED, type Tier } from './plans.ts'
-import { planPrice } from './price.ts'
+import { planPrice } from './plans.ts'
 import { choice } from './side-parts.ts'
 import type { Picked } from './side-rows.ts'
 import {

@@ -71,7 +71,7 @@ import {
   allowancesOf,
   planLine,
   planOf,
-} from '@yaks/platform/payment-rows'
+} from '@yaks/selling/payment-rows'
 import type { AppsView } from '@yaks/platform/space-apps-view'
 import { chatPath, managePath, talkPath } from '@yaks/platform/routes'
 import { paneUrl } from '@yaks/friends/friends-pane'

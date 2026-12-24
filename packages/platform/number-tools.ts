@@ -48,7 +48,7 @@ import type { near } from './person-location.ts'
 import { platformSpace } from './names.ts'
 import { numberPrice, uses } from './numbers.ts'
 import { legacySeat, ownerSeats } from './owner-seats.ts'
-import { dollars, perUnit } from './price.ts'
+import { dollars, perUnit } from '@yaks/text/money'
 import { manageAt } from './routes.ts'
 import type { Reach } from './tool-reach.ts'
 

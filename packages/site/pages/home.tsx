@@ -25,7 +25,8 @@ import {
   type Tier,
   TIERS,
 } from '@yaks/platform/plans'
-import { amount, planPrice } from '@yaks/platform/price'
+import { amount } from '@yaks/text/money'
+import { planPrice } from '@yaks/platform/plans'
 import { BUILD, DEMO_AT, type Example, HOME } from '../examples.ts'
 
 // A plan's offer: its name, its card's price, and what it is for.

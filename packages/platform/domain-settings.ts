@@ -2,7 +2,7 @@ import type { Bundle } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
 import { day } from '@yaks/ui/relative'
 import type { Domain, DomainApp } from './domain-pages.ts'
-import { amount } from './price.ts'
+import { amount } from '@yaks/text/money'
 
 /** What a person asks the space's Operator to begin setting up `domain`. */
 export let connectAsk = (domain: string, nameservers = false): string =>

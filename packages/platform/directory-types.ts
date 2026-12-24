@@ -326,7 +326,7 @@ export type Access = Mode
 // The offer an app stands as while it is published (T-32888): the
 // platform-wide name another space installs it by, the deploy on offer, when
 // it was offered, the line a browsing agent reads, and what a copy costs
-// (null for free, @yaks/platform/price).
+// (null for free, @yaks/selling/price).
 export type Offer = {
   name: string
   version: number

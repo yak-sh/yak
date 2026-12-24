@@ -34,7 +34,7 @@ RULES = [
     ('friends', r'^(sidecar-view|feedback-corner|friend|Friends|presence|located|app-friends|vocab/(app-friends|friend-tools|presence))'),
     ('billing', r'^(plan|meter|metered|budget|standing|billing|trial|comp\.|provider-credits|limit-notices|counted|model-spend|model-accounting|newcomer|space-held|referral-reward|app-whose|vocab/(meter|use))'),
     ('member', r'^(app-session-access|invite|Invite|open-invite|sharing|people-|space-people|app-roles|app-role-|app-authority|passes|shared-view|shared-browser|owner-seats|referral|app-referral|vocab/(app-permissions|app-roles|people|referral))'),
-    ('selling', r'^(sell|sale|payment|purchases|price|pricing|fee|giving|fundraising|donation|gift|service-|support-contract|embedded-payment|offer|Offer|reference-|space-selling|customers|vocab/(payment|purchase|fundraising|referenced))'),
+    ('selling', r'^(sell|sale|payment|purchases|price|pricing|fee|giving|fundraising|donation|gift|service-|support-contract|embedded-payment|offer|reference-(files|probe)|space-selling|customers|vocab/(payment|purchase|fundraising))'),
     ('domains', r'^domain-'),
     ('connections', r'^(theirs|settings-drafts|connection|connections|connect-parts|integration-icons|credential|platform-credentials|vault|_client-vault|attempts|connected-mcp|machine-link|app-outbound|outbound|vocab/(connection|credential|needs))'),
     ('mail', r'^(gmail|mail-|letters|member-letters|directory-letter|outreach|owner-news|platform-news|vocab/(gmail|letters|outreach|notices)|notices-vocab)'),

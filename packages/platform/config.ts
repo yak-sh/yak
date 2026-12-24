@@ -316,6 +316,8 @@ export let appConfig: Config = {
     { use: '@yaks/effects', words: ['provisional', 'effect', 'lease'] },
     '@yaks/rtc',
     'yak/app',
+    // Fundraising's words, which an app's store holds.
+    { use: '@yaks/selling', facets: ['vocab'] },
     { use: 'yak/documents', facets: ['graph', 'effects'] },
     { use: 'yak/trash', words: [] },
     { use: 'yak/meter', words: [] },

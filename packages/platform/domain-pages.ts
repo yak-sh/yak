@@ -15,7 +15,7 @@ import { Answer } from '@yaks/ux'
 import { foundWords, MAIL_TOO } from '@yaks/domains/setup'
 import { copyable, section } from './page-parts.ts'
 import { DOMAIN_RENEWAL } from './plans.ts'
-import { amount } from './price.ts'
+import { amount } from '@yaks/text/money'
 import { chatPath, managePath } from './routes.ts'
 import { type SpaceChoice, spacePick } from './space-pick.ts'
 

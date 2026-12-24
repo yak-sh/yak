@@ -22,7 +22,7 @@ import {
   type Images,
   transformImage,
 } from './blob-images.ts'
-import { isReference, referenceBytes } from './reference-files.ts'
+import { isReference, referenceBytes } from './reference-read.ts'
 import { requirePrivateImages } from './private-model-images.ts'
 import { SHOWN, shownCost } from './shown.ts'
 

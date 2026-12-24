@@ -6,12 +6,6 @@ import { pageDestinations } from './jump-pages.ts'
 import { page as agents, viewAt } from './agents_fixture_test.ts'
 import { page as connections } from './connections_fixture_test.ts'
 import { friendsView } from '@yaks/friends/friends-view'
-import {
-  page as payment,
-  paymentRows,
-  paymentShown,
-} from './payment_fixture_test.ts'
-import { donationFunds } from './payment-view.ts'
 import { page as people } from './people_fixture_test.ts'
 import { profileView } from './profile-view.ts'
 import { page as space, spaceView } from './space-pages_fixture_test.ts'
@@ -84,27 +78,6 @@ let pages: Record<string, string> = {
   '/manage/ada/connections': connections().outerHTML,
   '/manage/ada/settings': space().outerHTML,
   '/manage/ada/domains': space(spaceView('domains')).outerHTML,
-  '/manage/ada/billing': payment(
-    paymentShown(),
-    paymentRows({
-      allowances: {
-        limits: {},
-        budget: { spent: 0, held: 0, estimated: 0, limit: 1 },
-        read: null,
-      },
-    }),
-  ).outerHTML,
-  '/manage/ada/selling': payment(
-    paymentShown({ view: 'selling' }),
-    paymentRows({
-      selling: {
-        state: 'none',
-        house: false,
-        linkable: false,
-        provider: 'Paybox',
-      },
-    }),
-  ).outerHTML + renderToStaticMarkup(donationFunds('Loading…')),
 }
 let rendered = new Map(
   Object.entries(pages).map(([path, html]) => [

@@ -3,7 +3,7 @@ import { filled, parseTools } from '@yaks/tools/declared'
 import seed from './seed.json' with { type: 'json' }
 import { equal, test } from '@yaks/testing'
 import { uploading } from '@yaks/blob/browser'
-import { referenceProbe } from '@yaks/platform/reference-probe'
+import { referenceProbe } from '@yaks/selling/reference-probe'
 import { clearPhotos, readPhoto } from '@yaks/print/photos'
 import { encode } from 'fast-png'
 import { parseHTML } from 'linkedom'

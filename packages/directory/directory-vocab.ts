@@ -13,7 +13,7 @@ import servingJson from './vocab/serving.vocab.json' with { type: 'json' }
 import referralJson from '@yaks/platform/vocab/referral.vocab.json' with {
   type: 'json',
 }
-import purchaseJson from '@yaks/platform/vocab/purchase.vocab.json' with {
+import purchaseJson from '@yaks/selling/vocab/purchase.vocab.json' with {
   type: 'json',
 }
 import previewJson from '@yaks/platform/vocab/preview.vocab.json' with {

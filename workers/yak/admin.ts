@@ -22,7 +22,7 @@ import { platformSpace, SLUG } from '@yaks/platform/names'
 import {
   contractAdmin,
   supportHours,
-} from '@yaks/platform/support-contract-view'
+} from '@yaks/selling/support-contract-view'
 import {
   allSupport,
   setupWaiting,

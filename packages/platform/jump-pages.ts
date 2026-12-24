@@ -19,9 +19,12 @@ import { connectAgent, newSections } from './agents-view.ts'
 import { availableSection } from './connections-view.ts'
 import { domainSections } from './domain-pages.ts'
 import { presenceSection } from './person-presence-view.ts'
-import { operatorSections } from './page-parts.ts'
+import {
+  billingSections,
+  operatorSections,
+  sellingSections,
+} from './page-parts.ts'
 import type { PageSection } from './page-parts.ts'
-import { billingSections, sellingSections } from './payment-view.ts'
 import { inviteSection } from './people-view.ts'
 import { openFirst, profileSections } from './profile-view.ts'
 import { settingsSections } from './space-pages-view.ts'

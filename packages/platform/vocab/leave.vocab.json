@@ -1,0 +1,36 @@
+{
+  "$id": "urn:uuid:8de5e10e-8f21-44c0-9123-03534b28586b",
+  "$defs": {
+    "leave": {
+      "$id": "urn:uuid:adfdabd9-0a95-49f7-aa4c-ced46162c826",
+      "component": true,
+      "type": "object",
+      "properties": {
+        "space": {
+          "$id": "urn:uuid:d0bc9688-37d6-4987-b885-a4a6422d2e90",
+          "type": "string"
+        },
+        "door": {
+          "$id": "urn:uuid:749e91e7-73b7-40b1-ac12-cf506209deba",
+          "type": "string"
+        },
+        "tier": {
+          "$id": "urn:uuid:dea54a5f-97a6-4be3-a41f-b4eaa93a9cbb",
+          "type": "string"
+        },
+        "per": {
+          "$id": "urn:uuid:631fff97-d5d7-4b91-997b-c41d599029e2",
+          "type": "string"
+        },
+        "url": {
+          "$id": "urn:uuid:29b7732d-8d2b-44fe-a66d-d99b097e1983",
+          "type": "string"
+        }
+      },
+      "required": [
+        "space",
+        "door"
+      ]
+    }
+  }
+}

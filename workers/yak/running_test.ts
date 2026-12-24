@@ -39,7 +39,7 @@ import {
   servingDirectory,
 } from '@yaks/directory/directory-copy'
 import { appVocab, platformVocab } from './vocab.ts'
-import { oneContract } from '@yaks/platform/support-contract-service'
+import { oneContract } from '@yaks/selling/support-contract-service'
 import { appStore, releaseOf, walkTo } from './directory.ts'
 import { keepDeclaration } from './declaration.ts'
 

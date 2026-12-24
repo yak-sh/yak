@@ -4,7 +4,7 @@
 import { clock, test } from '@yaks/testing'
 import { tips } from '@yaks/ui/parts'
 import { bindPalette } from '@yaks/ux/palette-keys'
-import { planRow } from '@yaks/platform/payment-rows'
+import { planRow } from '@yaks/selling/payment-rows'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import { spaceIndex } from './pages.ts'

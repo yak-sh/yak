@@ -132,7 +132,7 @@ import type {
 import { MODES } from '@yaks/member'
 import { ownerFriend } from '@yaks/platform/friend-relationship'
 import { appStanding } from '@yaks/platform/app-authority'
-import { offerBlock } from '@yaks/platform/offer'
+import { offerBlock } from '@yaks/selling/offer'
 import {
   batching,
   byId,
@@ -197,7 +197,7 @@ import {
   SUBSCRIBED,
 } from '@yaks/platform/plans'
 import { inTrial } from '@yaks/platform/trial'
-import { priceOf } from '@yaks/platform/price'
+import { priceOf } from '@yaks/selling/price'
 import { token } from '@yaks/graph/sha256'
 import type { Release, Uses } from '@yaks/platform/dashboard'
 import type { Host as HostEnv } from '@yaks/platform/host'

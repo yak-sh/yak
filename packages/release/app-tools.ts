@@ -42,7 +42,7 @@ import type { Restorable } from '@yaks/platform/store-recovery'
 import type { Host } from '@yaks/platform/host'
 import type { Releasing } from './app-release.ts'
 import type { Drafting } from './draft-files.ts'
-import type { Offered } from '@yaks/platform/purchases'
+import type { Offered } from '@yaks/selling/purchases'
 import type { Ledger } from '@yaks/platform/visits'
 import type { Clock } from '@yaks/fp'
 

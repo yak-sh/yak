@@ -515,6 +515,9 @@ importers:
       '@yaks/secrets':
         specifier: 0.2.43
         version: link:../secrets
+      '@yaks/selling':
+        specifier: 0.2.43
+        version: link:../selling
       '@yaks/speech':
         specifier: 0.2.43
         version: link:../speech
@@ -1973,6 +1976,9 @@ importers:
       '@yaks/render':
         specifier: 0.2.43
         version: link:../render
+      '@yaks/selling':
+        specifier: 0.2.43
+        version: link:../selling
       '@yaks/sql':
         specifier: 0.2.43
         version: link:../sql
@@ -3007,6 +3013,12 @@ importers:
       '@yaks/release':
         specifier: 0.2.43
         version: link:../release
+      '@yaks/selling':
+        specifier: 0.2.43
+        version: link:../selling
+      '@yaks/text':
+        specifier: 0.2.43
+        version: link:../text
       '@yaks/tools':
         specifier: 0.2.43
         version: link:../tools
@@ -6115,6 +6127,9 @@ importers:
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
+      '@yaks/selling':
+        specifier: 0.2.43
+        version: link:../selling
       '@yaks/sqlite':
         specifier: 0.2.43
         version: link:../sqlite
@@ -6405,6 +6420,82 @@ importers:
         specifier: 0.2.43
         version: link:../tools
 
+  packages/selling:
+    dependencies:
+      '@yaks/blob':
+        specifier: 0.2.43
+        version: link:../blob
+      '@yaks/client':
+        specifier: 0.2.43
+        version: link:../client
+      '@yaks/effects':
+        specifier: 0.2.43
+        version: link:../effects
+      '@yaks/fp':
+        specifier: 0.2.43
+        version: link:../fp
+      '@yaks/graph':
+        specifier: 0.2.43
+        version: link:../graph
+      '@yaks/host':
+        specifier: 0.2.43
+        version: link:../host
+      '@yaks/html':
+        specifier: 0.2.43
+        version: link:../html
+      '@yaks/mail':
+        specifier: 0.2.43
+        version: link:../mail
+      '@yaks/member':
+        specifier: 0.2.43
+        version: link:../member
+      '@yaks/platform':
+        specifier: 0.2.43
+        version: link:../platform
+      '@yaks/query':
+        specifier: 0.2.43
+        version: link:../query
+      '@yaks/secrets':
+        specifier: 0.2.43
+        version: link:../secrets
+      '@yaks/text':
+        specifier: 0.2.43
+        version: link:../text
+      '@yaks/tools':
+        specifier: 0.2.43
+        version: link:../tools
+      '@yaks/ui':
+        specifier: 0.2.43
+        version: link:../ui
+      '@yaks/vocab':
+        specifier: 0.2.43
+        version: link:../vocab
+      '@yaks/workerd':
+        specifier: 0.2.43
+        version: link:../workerd
+    devDependencies:
+      '@std/assert':
+        specifier: npm:@jsr/std__assert@^1.0.0
+        version: '@jsr/std__assert@1.0.19'
+      '@yaks/ram':
+        specifier: 0.2.43
+        version: link:../ram
+      '@yaks/testing':
+        specifier: 0.2.43
+        version: link:../testing
+      '@yaks/ux':
+        specifier: 0.2.43
+        version: link:../ux
+      linkedom:
+        specifier: ^0.18.12
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
+      react-dom:
+        specifier: 19.3.0
+        version: 19.3.0(react@19.3.0)
+
   packages/session:
     dependencies:
       '@yaks/api':
@@ -6570,6 +6661,12 @@ importers:
       '@yaks/platform':
         specifier: 0.2.43
         version: link:../platform
+      '@yaks/selling':
+        specifier: 0.2.43
+        version: link:../selling
+      '@yaks/text':
+        specifier: 0.2.43
+        version: link:../text
       '@yaks/ui':
         specifier: 0.2.43
         version: link:../ui
@@ -8837,6 +8934,9 @@ importers:
       '@yaks/secrets':
         specifier: 0.2.43
         version: link:../../packages/secrets
+      '@yaks/selling':
+        specifier: 0.2.43
+        version: link:../../packages/selling
       '@yaks/session':
         specifier: 0.2.43
         version: link:../../packages/session

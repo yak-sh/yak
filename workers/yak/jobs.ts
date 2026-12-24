@@ -143,7 +143,7 @@ let jobs: Record<string, Job> = {
       await allowed(env, now, met)
       await pointed(env, met)
       await met.settle(env, now.getTime())
-      let { expireReferences } = await import('@yaks/platform/reference-files')
+      let { expireReferences } = await import('@yaks/selling/reference-files')
       await expireReferences(env.BLOBS, now.getTime())
       let { forgotten } = await import('@yaks/platform/arrivals')
       await forgotten(ledgerOf(env), now)

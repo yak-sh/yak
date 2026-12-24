@@ -83,7 +83,8 @@ import {
   State,
   Toolbar,
 } from '@yaks/ui/parts'
-import { buyWords, offerLd, priceTag } from '@yaks/platform/price'
+import { buyWords, offerLd } from '@yaks/selling/price'
+import { priceTag } from '@yaks/text/money'
 import { markup } from './html.ts'
 import { GALLERY } from './seo.ts'
 import { type Shown, shownOf } from '@yaks/gallery/gallery-listings'

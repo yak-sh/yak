@@ -25,7 +25,7 @@
 //
 // Which commands a caller sees is which apps they can reach: every app in
 // every space they belong to. Past those come the apps they use as a customer
-// (@yaks/platform/customers), with the commands each opens to them, and any app
+// (@yaks/selling/customers), with the commands each opens to them, and any app
 // they name as <space>/<app>, which opens the same ones at its own address.
 // Using a page is enough to be a customer, so an app of somebody else's is
 // unasked listed by its address and command names alone, and its own words are
@@ -35,7 +35,7 @@ import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { type Host, spaceHost } from '@yaks/platform/host'
 import { platformSpace } from '@yaks/platform/names'
-import { customerCaller, offeredTo } from '@yaks/platform/customers'
+import { customerCaller, offeredTo } from '@yaks/selling/customers'
 import { part } from '@yaks/effects/progress'
 import { based } from '@yaks/platform/woven'
 import { acting } from './apps.ts'

@@ -28,7 +28,7 @@
 // are reads of its owner the directory answers too.
 //
 // A space's plan card, where it stands with selling and whom it is billed to
-// (@yaks/platform/payment-rows) no store holds: each is read of the space and
+// (@yaks/selling/payment-rows) no store holds: each is read of the space and
 // its payment provider (payment-reads.ts), and read again whenever the
 // directory says the space's row moved. Its owner's acts on them are done
 // here as them.
@@ -80,7 +80,7 @@ import { repairRows, repairsSpace } from '@yaks/platform/space-apps'
 import { repairStatus } from './app-errors.ts'
 import { AGENTS, disconnecting, GRANTS } from '@yaks/platform/agents'
 import { agentsIn, disconnected } from './agent-rows.ts'
-import { paymentPart, paymentWrite } from '@yaks/platform/payment-rows'
+import { paymentPart, paymentWrite } from '@yaks/selling/payment-rows'
 import { ownedSpace, paymentApply, paymentRead } from './payment-reads.ts'
 import { needDo, needWrite } from '@yaks/platform/blockers'
 import { shareDonationAccount } from './payments.ts'

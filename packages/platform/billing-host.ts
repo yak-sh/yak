@@ -12,12 +12,20 @@ import type { Host } from './host.ts'
 import type { Address } from './person-location.ts'
 import type { Happened } from './directory-types.ts'
 import type { News, Row } from './owner-news.ts'
-import type { SpaceDomain } from './payments.ts'
 
 export type DomainPurchase = Purchase
 
 /** When a registered domain expires, and whether the registrar renews it. */
 export type DomainTerm = { expires_at: string | null; auto_renew: boolean }
+
+/** A domain attached to a space, as registering a wallet reads it. */
+export type SpaceDomain = {
+  name: string
+  serves: string | null
+  stage: string | null
+  to: string | null
+  trashed?: unknown
+}
 
 /** The directory reads and writes billing decides over. */
 export type BillingDirectory = {

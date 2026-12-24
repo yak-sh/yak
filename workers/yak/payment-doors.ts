@@ -4,7 +4,7 @@ import {
   applied as apply,
   paymentDoor as door,
   type PaymentHost,
-} from '@yaks/platform/payment-doors'
+} from '@yaks/selling/payment-doors'
 import { billingAt } from './billing.ts'
 import type { Env } from './env.ts'
 import { via } from './payments.ts'

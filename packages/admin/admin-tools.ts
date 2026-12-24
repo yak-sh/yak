@@ -13,9 +13,9 @@ import {
   freePlan,
   standing,
 } from '@yaks/platform/budget-door'
-import { rate } from '@yaks/platform/fee'
-import { perUnit } from '@yaks/platform/price'
-import { feeOf } from '@yaks/platform/sell'
+import { rate } from '@yaks/selling/fee'
+import { perUnit } from '@yaks/text/money'
+import { feeOf } from '@yaks/selling/sell'
 
 /** What the host lends: the directory an admin's view reads. */
 export type AdminOptions = { directory?: BudgetDirectory }

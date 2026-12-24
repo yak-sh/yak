@@ -1,5 +1,5 @@
 import type { Binding, Store } from '@yaks/store'
-import type { ReferenceProbe } from '@yaks/platform/reference-probe'
+import type { ReferenceProbe } from '@yaks/selling/reference-probe'
 import { digest, uploading } from '@yaks/blob/browser'
 import { released } from './storefront_fixture.ts'
 import { example } from './samples.ts'

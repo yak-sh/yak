@@ -10,7 +10,7 @@ import {
   stuck,
 } from '@yaks/domains'
 import { domainCredit, planTier } from './plans.ts'
-import { amount, perUnit } from './price.ts'
+import { amount, perUnit } from '@yaks/text/money'
 import { managePath } from './routes.ts'
 import { day } from '@yaks/ui/relative'
 import type { Bundle } from '@yaks/graph'

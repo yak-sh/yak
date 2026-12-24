@@ -19,6 +19,8 @@
     "@yaks/copy": "0.2.43",
     "@yaks/html": "0.2.43",
     "@yaks/platform": "0.2.43",
+    "@yaks/selling": "0.2.43",
+    "@yaks/text": "0.2.43",
     "@yaks/ui": "0.2.43",
     "@yaks/ux": "0.2.43",
     "lucide": "1.31.0",

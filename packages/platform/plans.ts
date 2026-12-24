@@ -2,7 +2,14 @@
 // answers to, its model and voice budget and what it costs. The space's month
 // is spent against these (./meter.ts) and said aloud (./standing.ts);
 // workers/yak counts it.
-import type { Dollars, Limited, Spend, Tier } from './directory-types.ts'
+import type {
+  Dollars,
+  Interval,
+  Limited,
+  Spend,
+  Tier,
+} from './directory-types.ts'
+import { priceTag } from '@yaks/text/money'
 import { platformSpace } from './names.ts'
 import type { Comp } from './comp.ts'
 
@@ -336,6 +343,33 @@ export let PRICE: Record<Tier, number> = { free: 0, plus: 12, pro: 49 }
 export let YEARLY: Partial<Record<Tier, number>> = { plus: 120, pro: 490 }
 
 export let CURRENCY: string = 'USD'
+
+/** The list price of a plan at its billing interval, in cents. */
+export let planAmount = (tier: Tier, interval: Interval = 'month'): number =>
+  (interval == 'year' ? YEARLY[tier] ?? 0 : PRICE[tier]) * 100
+
+/** What paying a plan by the year saves on twelve months of it, in cents.
+ *
+ * ```ts
+ * import { planSaving } from '@yaks/platform/plans'
+ * import { equal } from '@yaks/testing'
+ * equal(planSaving('plus'), 12 * 1200 - 12000)
+ * equal(planSaving('pro'), 12 * 4900 - 49000)
+ * equal(planSaving('free'), 0)
+ * ```
+ */
+export let planSaving = (tier: Tier): number =>
+  YEARLY[tier] ? 12 * planAmount(tier) - planAmount(tier, 'year') : 0
+
+/** The list price of a paid plan at its billing interval. */
+export let planPrice = (
+  tier: 'plus' | 'pro',
+  interval: Interval = 'month',
+): string =>
+  priceTag({
+    cents: planAmount(tier, interval),
+    interval,
+  })
 
 let DOMAIN_CAP = 1200
 

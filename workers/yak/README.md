@@ -1158,7 +1158,7 @@ receipt.
 @yaks/platform/plan-billing is the platform's own plan: Stripe sells to us, and
 tells us at `POST /stripe/webhook`. @yaks/stripe serves that door (its `webhook`
 door, lent through config.ts `payments`, which names this secret beside the key
-and price ids above, and served by @yaks/platform/payment-doors): it verifies
+and price ids above, and served by @yaks/selling/payment-doors): it verifies
 each event and reads six v1 events and nothing else, and passes the house's
 sales, refunds and disputes to sell.ts (below). Use past a plan is a metered
 line on the plan's own subscription (@yaks/platform/plan-billing `setCap`), told

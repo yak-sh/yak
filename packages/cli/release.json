@@ -97,6 +97,7 @@
   "@yaks/rtc": "0.2.43",
   "@yaks/sandbox": "0.2.43",
   "@yaks/secrets": "0.2.43",
+  "@yaks/selling": "0.2.43",
   "@yaks/session": "0.2.43",
   "@yaks/spawn": "0.2.43",
   "@yaks/speech": "0.2.43",

@@ -3,7 +3,7 @@
 // A priced app is bought on the way (D-464): an install refused for want of a
 // purchase opens a checkout on the maker's payment account, which hands the
 // buyer back here with the checkout's id. The payment is read then, recorded
-// (@yaks/platform/purchases) and the copy installed. What was paid for is
+// (@yaks/selling/purchases) and the copy installed. What was paid for is
 // found from the checkout, so a buyer whose maker renamed or withdrew the
 // offer meanwhile still gets the release they bought; one whose app is gone is
 // told a refund is due, and so are the maker's owners.
@@ -33,8 +33,8 @@ import {
   returned,
   soldOffer,
   Unbought,
-} from '@yaks/platform/purchases'
-import { bought, buyWords, type Price } from '@yaks/platform/price'
+} from '@yaks/selling/purchases'
+import { bought, buyWords, type Price } from '@yaks/selling/price'
 import type { Step } from '@yaks/platform/funnel'
 import { step } from '@yaks/platform/funnel-step'
 import { installableVisit } from '@yaks/platform/visits'

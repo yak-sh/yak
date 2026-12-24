@@ -6,7 +6,6 @@ import type { Letter } from './directory-letter.ts'
 import type { Directory } from './directory-client.ts'
 import type { Space } from './directory-types.ts'
 import type { Host } from './host.ts'
-import type { Selling } from './sell.ts'
 import type { LogoInput } from './space-logo.ts'
 import type { Reach } from './tool-reach.ts'
 
@@ -59,5 +58,4 @@ export type SpaceReach = {
   eraseTicket?: (space: Space, forever: boolean) => Promise<string>
   mail: (letter: Letter) => Promise<unknown>
   payments: () => Promise<Payments>
-  selling: () => Selling
 }

@@ -21,7 +21,7 @@ import { type Address, navigable } from '@yaks/ui/navigable'
  * button was pressed, and a sign-in sends the person to the service. A
  * sign-in into another tab (a broker's) is the form's own post. A space at
  * its plan's connections is offered the Plus plan, whose button writes a
- * `leave` as the Billing page's does (./payment-rows.ts `leaveTo`).
+ * `leave` as the Billing page's does (./leave.ts `leaveTo`).
  *
  * The view is `[data-view="connections"]`, saying what it draws for in
  * `data-connections-view` (`ConnectionsView`).
@@ -40,7 +40,7 @@ import { DRAW, type Drawing, leaving, morph, PAGE } from '@yaks/ui/navigate'
 import { actionFailure, tell } from './account-browser.ts'
 import { bindConnectionIcon } from './connection-icon-browser.ts'
 import { drawn, pageGraph } from './page-graph.ts'
-import { leaveTo, paymentWords } from './payment-rows.ts'
+import { leaveTo, leaveWords } from './leave.ts'
 import { SAVE_THROUGH, type SavingForm } from './page-parts.ts'
 import {
   actedOf,
@@ -504,7 +504,7 @@ let start = (doc: Document = document) => {
       ) as ConnectionsView
       let stop = bindConnections(
         root,
-        pageGraph([connectionsWords, paymentWords], person),
+        pageGraph([connectionsWords, leaveWords], person),
       )
       leaving(doc).addEventListener('abort', () => {
         bound.delete(root)

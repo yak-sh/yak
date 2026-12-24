@@ -1,5 +1,5 @@
 // Bind the Worker directory, payment provider, and app store to platform selling.
-import * as sell from '@yaks/platform/sell'
+import * as sell from '@yaks/selling/sell'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { adminWho } from './asking.ts'
@@ -61,7 +61,7 @@ export {
   sale,
   selling,
   stateOf,
-} from '@yaks/platform/sell'
+} from '@yaks/selling/sell'
 export let sellerOf = (shop: Parameters<typeof sell.sellerOf>[0]) =>
   sell.sellerOf(shop, via)
 export let callback: import('@yaks/platform/routes').Door<Env> = (at) =>

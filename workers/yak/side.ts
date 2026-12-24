@@ -5,7 +5,7 @@ import { caught } from '@yaks/workerd/defects'
 // spaces and apps (@yaks/platform/side-rows), their account, browsers and
 // friends (@yaks/platform/account-rows), the apps a space's Apps page lists
 // (@yaks/platform/space-apps), a space's month against its allowances
-// (@yaks/platform/payment-rows), and what an owner must set up in a space
+// (@yaks/selling/payment-rows), and what an owner must set up in a space
 // before something works (@yaks/platform/blockers). A page asks it as it is
 // drawn (manage.ts `beside`), and the directory answers the same as a live
 // read of the person (graph.ts `/person/ws`), so the side the page drew and
@@ -91,7 +91,7 @@ import {
   allowancesRow,
   missingRow,
   paymentPart,
-} from '@yaks/platform/payment-rows'
+} from '@yaks/selling/payment-rows'
 import { donationAccountsFor, invoiceProgress } from './payment-reads.ts'
 import { provider } from './payments.ts'
 import { draftedRow } from '@yaks/operator/app-canvas'

@@ -1,5 +1,5 @@
 // The app host lends its stores, blob bindings, and page renderer to selling.
-import * as sale from '@yaks/platform/sale-routes'
+import * as sale from '@yaks/selling/sale-routes'
 import { imageVariant } from '@yaks/platform/blob-images'
 import type { Answer, Asked } from './apps.ts'
 import { blobPrefix } from './blob-key.ts'

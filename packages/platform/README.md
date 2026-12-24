@@ -331,14 +331,6 @@ equal(lined('.doc.title~=two%20words'), '.doc.title~="two words"')
   `crowded`, `visits`, `lapsed`, `adopt`, `unadopt`, `used`). `visit-birth`
   creates the visitor store using the host’s copy and write operations;
   `visit-serving` handles its cookies and published release.
-- `purchases`: a space's purchase of a priced app,
-  `purchase{of, space, buyer, checkout, subscription, until, version}`: which
-  spaces still have to buy it (`owing`), the checkout on the maker's account
-  (`buyCopy`), the row a paid one leaves (`boughtCopy`), kept to its
-  subscription's paid term (`renew`), and what a buyer coming back is given
-  (`returned`), the release they bought where the offer is withdrawn
-  (`soldOffer`); what the maker is told of a second payment that bought nothing
-  (`paidTwice`)
 - `installs`: what every door knows of an installed copy: whether anyone may
   have a published app's release files (`offered`), where a copy lands
   (`landing`), the sandbox it can be put in (`sandboxed`, `sandboxing`), its
@@ -656,10 +648,6 @@ its callers use. Three documents only point at another package's words:
   app's store speaks beside its plugins' words
 - `notices-vocab`: `noticesDoc`, an app's notice subscriptions and letters, and
   `noticeEffects`, the effects an app that keeps them runs
-- `offer`: whether a published app is on offer: `offerBlock`, the one rule the
-  offer listing and the gallery verbs' refusals read; and `offerRefusal`, the
-  words a refusal gives for an app that is not on offer: the state it is off the
-  offer by, and the calls that clear it, each with whose call it is
 - `schema`: the scalar and ownership property shapes a retired declaration is
   written with (workers/yak seller-move.ts)
 - `lent`, `admit-graph`, `describe-graph`, `embed-graph`, `weigh-graph`,
@@ -764,10 +752,6 @@ its callers use. Three documents only point at another package's words:
   (`Acts`): `commandReply`, its floor checked and its answer said; `listed`, the
   commands a caller can discover; `workerReply`, the app worker's answer as a
   command's
-- `customers`: the people an app serves who hold nothing in it: `isCustomer`,
-  `remember`, which keeps one as `app_customer{app, person}` through a host's
-  `Ledger`, and `customerCaller` with `offeredTo`, the commands the app opens to
-  them
 - `instrument`: `instrumentEid` and `instrumentActor`, a credential's one graph
   identity; `agentEid` and `agentRow`, an agent writing for a person
 - `running`: which deploy an isolate runs and whether a caller's is newer:
@@ -907,13 +891,9 @@ that draws them and a `-browser` module that runs it in the browser.
   `space-pages-view`, `space-pages-browser`, `domain-pages`, `domain-settings`,
   `domain-transfer`, `space-logo`, `space-pick`, `space-switch`, `app-made`,
   `version-view`.
-- Selling, billing and giving: `payments`, `billing`, `billing-host`,
-  `plan-billing`, `domain-billing`, `domain-renewal`, `payment-doors`,
-  `payment-rows`, `payment-view`, `payment-browser`, `embedded-payment`,
-  `plan-details`, `plan-invoice`, `plan-given`, `plan-payment`, `trial`, `comp`,
-  `fee`, `sales`, `sale-routes`, `sale-recovery`, `donation-loans`,
-  `fundraising`, `fundraising-orders`, `giving`, `giving-view`, `giving-pages`,
-  `giving-browser`.
+- Billing: `billing`, `billing-host`, `plan-billing`, `domain-billing`,
+  `domain-renewal`, `plan-details`, `plan-invoice`, `plan-given`,
+  `plan-payment`, `trial`, `comp`, `leave`.
 - Account pages: `account-rows`, `account-browser`, `person-lines`,
   `profile-view`, `profile-browser`, `account-view`, `customer-view`,
   `shared-view`, `shared-browser`, `agents`, `agent-guide`, `agents-view`,
@@ -957,9 +937,8 @@ that draws them and a `-browser` module that runs it in the browser.
   `directory-route`.
 - Files and media: `blob-routes`, `blob-images`, `blob-posters`,
   `poster-backfill`, `stream-posters`, `face-input`, `uploads`, `upload-erase`,
-  `connector-upload`, `file-operation`, `drawing`, `reference-files`,
-  `reference-probe`, `git-history`. Document OCR is in
-  `@yaks/documents/document-ocr`.
+  `connector-upload`, `file-operation`, `drawing`, `reference-read`,
+  `git-history`. Document OCR is in `@yaks/documents/document-ocr`.
 - Apps and agents: `app-mcp`, `app-agent`, `agent-page`, `agent-token`,
   `agent-consent`, `app-guide`, `guide-door`, `app-patch`, `app-worker`,
   `app-outbound`, `app-models`, `app-roles`, `app-role-tools`, `app-role-vocab`,
@@ -979,8 +958,7 @@ that draws them and a `-browser` module that runs it in the browser.
   `store-listing`, `newcomer-builds`, `sweep-vocab`, `outreach-vocab`,
   `authorship-graph`, `toolkit-graph`.
 - Email, feeds and support: `facebook`, `mail-request`, `mail-senders`,
-  `gmail-mailbox`, `gmail-outbox`, `owner-news`, `support-contract`,
-  `support-contract-service`, `support-contract-view`.
+  `gmail-mailbox`, `gmail-outbox`, `owner-news`.
 
 ### Space pages
 
@@ -1008,32 +986,18 @@ equal(visitCounts('s1'), '.visitCount.space=s1&.visitCount.bots=false')
 equal(countsOf(countRows('s1', null), 's1'), null)
 ```
 
-### Selling, billing and giving
+### Billing and trials
 
-`@yaks/platform/sale-routes` serves customer receipts, subscriptions, private
-artifacts, merchant quote and refund requests, and donation settings. The app
-host supplies the authenticated caller, the seller's app store, payment and blob
-operations, image resizing, and the page renderer. The routes check the caller's
-authority before returning seller or buyer data.
-
-The arithmetic a checkout, a page and a letter share is pure, so no payment
-provider is called here. `fee` is the platform's share of a sale, `giving` is
-what a donor is charged, and `trial` is a space's 30-day trial of the Plus plan,
-whose clock pauses once its owners have been away for a week:
+`trial` is a space's 30-day trial of the Plus plan, whose clock pauses once its
+owners have been away for a week. Selling, giving and the sale routes are
+[@yaks/selling's](../selling/README.md), which this package does not import.
+What the two share is here: `leave`, the button that leaves for the payment
+provider's page, and `reference-read`, where a reference photo's bytes are kept
+and how they are read.
 
 ```ts
-import { kept, rate } from '@yaks/platform/fee'
-import { charge } from '@yaks/platform/giving'
 import { begun, trialOf } from '@yaks/platform/trial'
 import { equal } from '@yaks/testing'
-
-let card = { bps: 290, cents: 30 }
-equal(rate(100), '1%')
-equal(kept(2000, 100, card), { provider: 88, platform: 20, seller: 1892 })
-equal(charge({ cents: 10000, cover: true }, card, 50), {
-  asked: { cents: 10000, monthly: false, cover: true },
-  charge: { cents: 10000, covered: 330, total: 10330 },
-})
 
 let day = 86_400_000
 let at = Date.parse('2026-01-01')
@@ -1196,8 +1160,5 @@ portal and invoice, applies what a subscription changing does to the plan, and
 bills use past it. `@yaks/platform/domain-billing` sells and renews domains.
 Both take a `Billing` host (`@yaks/platform/billing-host`): the payment
 provider's plans, the directory, the registrar and the signed-in buyer.
-`@yaks/platform/payments` chooses the account a gift goes to, keeps live and
-test money apart, and opens a sale's checkout. `@yaks/platform/payment-doors`
-verifies webhooks through the provider and applies them to billing and selling.
 `@yaks/platform/budget-door` reads and updates the space budget using the host's
 identity check and directory.

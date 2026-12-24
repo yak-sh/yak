@@ -32,6 +32,7 @@
     "@yaks/cloudflare": "0.2.43",
     "@yaks/connections": "0.2.43",
     "@yaks/copy": "0.2.43",
+    "@yaks/directory": "0.2.43",
     "@yaks/durable-object": "0.2.43",
     "@yaks/effects": "0.2.43",
     "@yaks/file": "0.2.43",
@@ -51,6 +52,7 @@
     "@yaks/render": "0.2.43",
     "@yaks/replay": "0.2.0",
     "@yaks/secrets": "0.2.43",
+    "@yaks/selling": "0.2.43",
     "@yaks/speech": "0.2.43",
     "@yaks/spend": "0.2.43",
     "@yaks/sql": "0.2.43",
@@ -63,8 +65,7 @@
     "@yaks/vocab": "0.2.43",
     "@yaks/workerd": "0.2.43",
     "node-diff3": "4.0.0",
-    "react": "19.3.0",
-    "@yaks/directory": "0.2.43"
+    "react": "19.3.0"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

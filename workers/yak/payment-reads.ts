@@ -1,5 +1,5 @@
 // A space's payments as its Selling and Billing pages draw them
-// (@yaks/platform/payment-rows): its plan card, where it stands with selling
+// (@yaks/selling/payment-rows): its plan card, where it stands with selling
 // and whom it is billed to, which no store holds, read of the space's row
 // and its payment provider for the page graph's door (reach-door.ts) and the
 // page's first paint (manage.ts). The door reads them again each time the
@@ -18,9 +18,9 @@ import {
   type PaymentAct,
   planRow,
   sellingRow,
-} from '@yaks/platform/payment-rows'
+} from '@yaks/selling/payment-rows'
 import { CallError } from '@yaks/tools/errors'
-import { type Donations, donationsOf } from '@yaks/platform/donation-loans'
+import { type Donations, donationsOf } from '@yaks/selling/donation-loans'
 import { billedTo, planCard } from '@yaks/platform/billing'
 import { checkout, invoice, portal, setCap, setFilesExtra } from './billing.ts'
 import { caught, defect } from '@yaks/workerd/defects'

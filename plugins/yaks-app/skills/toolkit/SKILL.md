@@ -253,6 +253,8 @@ To inspect an app's store, a space owner calls `store_inspect`.
 - **@yaks/secrets**: Secrets that flow through the graph and are kept somewhere
   else: a write's value is sealed into a vault and the graph keeps a random
   handle in its place.
+- **@yaks/selling**: Selling through yaks.app: seller accounts, sales, purchases
+  of priced apps, giving and fundraising, quotes and refunds.
 - **@yaks/session**: Represents sessions as graph transcripts, derives status
   from their entries, manages claims, and runs a transcript wherever its effects
   are worked.

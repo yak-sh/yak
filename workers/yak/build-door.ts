@@ -824,7 +824,7 @@ export let storeSettle = async (
   opensOf(await storeKept(env, space, who, operatorSettle({ ids, reason })))
 
 /** A support request filed with `who`, who provides it, once however often it
- * is sent (@yaks/platform/support-contract `requestAsk`). */
+ * is sent (@yaks/selling/support-contract `requestAsk`). */
 export let storeSupport = (
   env: Env,
   space: Space,

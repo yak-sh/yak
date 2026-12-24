@@ -6,7 +6,7 @@ import {
   entryOf,
   requestAsk,
   termsOf,
-} from '@yaks/platform/support-contract'
+} from '@yaks/selling/support-contract'
 import {
   allContracts,
   billingOf,
@@ -15,7 +15,7 @@ import {
   oneContract,
   pendingSetup,
   saveContract,
-} from '@yaks/platform/support-contract-service'
+} from '@yaks/selling/support-contract-service'
 import { apex } from '@yaks/platform/host'
 import { managePath } from '@yaks/platform/routes'
 import { CallError } from '@yaks/tools/errors'

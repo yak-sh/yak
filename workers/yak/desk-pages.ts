@@ -103,7 +103,7 @@ import {
   paymentOf,
   type PaymentView,
   paymentView,
-} from '@yaks/platform/payment-view'
+} from '@yaks/selling/payment-view'
 import { brand, Yak } from '@yaks/site/mascot'
 
 import {
@@ -484,7 +484,7 @@ let spacePage = (at: DeskPage) => {
 }
 
 // Selling and Billing, drawn from the space's rows as the browser draws them
-// again (@yaks/platform/payment-view), which the page carries for its first
+// again (@yaks/selling/payment-view), which the page carries for its first
 // paint (`data-view`).
 let payment = (at: DeskPage, env: Host, view: 'selling' | 'billing') => {
   let rows = at.drawn ?? []

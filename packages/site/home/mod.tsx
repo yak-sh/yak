@@ -18,13 +18,9 @@ import chevronRight from 'lucide/dist/esm/icons/chevron-right.mjs'
 import { WARM } from '@yaks/ui/ahead'
 import { buildingCredit, planFacts } from '@yaks/platform/plan-details'
 import { domainCredit, NAMES, type Tier } from '@yaks/platform/plans'
-import {
-  amount,
-  type Interval,
-  planAmount,
-  planPrice,
-  planSaving,
-} from '@yaks/platform/price'
+import { amount } from '@yaks/text/money'
+import { type Interval } from '@yaks/selling/price'
+import { planAmount, planPrice, planSaving } from '@yaks/platform/plans'
 import { GET_PLAN, managePath } from '@yaks/platform/routes'
 import { INVITE_CODE } from '@yaks/platform/site-nav'
 import { CLUB_DEMOS, CLUB_FEATURES, CLUB_SCENES } from './clubs.ts'

@@ -1,6 +1,6 @@
 // Each published app's own page on yaks.app (T-131911, D-131886 item 21):
 // what it is, who made it, a way to open it and a way to make your own copy,
-// which a priced app sells (D-464, @yaks/platform/price),
+// which a priced app sells (D-464, @yaks/selling/price),
 // at https://yaks.app/apps/<name> (gallery.ts `pageAt`), where <name> is the platform-wide name it
 // is published under (tools.ts app_publish), the one `app_install` takes.
 //
@@ -24,7 +24,8 @@ import { PAGE, pageAt, publisherAt } from '@yaks/platform/routes'
 import { reputationOf } from './gallery-row.ts'
 import { createElement as h, type ReactNode } from 'react'
 import { Button, Card, Form, State } from '@yaks/ui/parts'
-import { bought, buyWords, priceTag } from '@yaks/platform/price'
+import { bought, buyWords } from '@yaks/selling/price'
+import { priceTag } from '@yaks/text/money'
 import { type Host, spaceHost, url } from '@yaks/platform/host'
 import { appReferralLink } from '@yaks/platform/app-referral'
 import { at as installAt } from './install.ts'

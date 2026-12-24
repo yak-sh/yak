@@ -4,7 +4,7 @@ import {
   artifactPermit,
   artifactTicket,
   mayReceive,
-} from '@yaks/platform/sale-private'
+} from '@yaks/selling/sale-private'
 import { seal } from '@yaks/platform/token'
 
 test('customer authority follows the person, with guest browser continuation', () => {

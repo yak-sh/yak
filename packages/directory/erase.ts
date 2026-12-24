@@ -16,7 +16,7 @@ import {
 import { apex, appUrl, type Host as HostEnv } from '@yaks/platform/host'
 import { confirmation, envelope } from '@yaks/platform/letters'
 import { platformSpace, protectedSpace } from '@yaks/platform/names'
-import { dollars, perUnit } from '@yaks/platform/price'
+import { dollars, perUnit } from '@yaks/text/money'
 import { planSettings } from '@yaks/platform/routes'
 import { opened, seal } from '@yaks/platform/token'
 

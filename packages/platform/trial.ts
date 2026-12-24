@@ -5,7 +5,7 @@
 // computed from them here; workers/yak trial.ts writes the marks and sends
 // the letters this says are due.
 import type { Trial } from './directory-types.ts'
-import { priceTag } from './price.ts'
+import { priceTag } from '@yaks/text/money'
 import { STARTER, SUBSCRIBED, type Tier } from './plans.ts'
 
 let DAY_MS = 86_400_000

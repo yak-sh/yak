@@ -1,0 +1,81 @@
+{
+  "name": "@yaks/selling",
+  "version": "0.2.43",
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Selling through yaks.app: seller accounts, sales, purchases of priced apps, giving and fundraising, quotes and refunds.",
+  "exports": {
+    "./reference-files": "./reference-files.ts",
+    "./reference-probe": "./reference-probe.ts",
+    "./payment-rows": "./payment-rows.ts",
+    "./donation-loans": "./donation-loans.ts",
+    "./payment-view": "./payment-view.ts",
+    "./payment-browser": "./payment-browser.ts",
+    "./support-contract": "./support-contract.ts",
+    "./support-contract-service": "./support-contract-service.ts",
+    "./support-contract-view": "./support-contract-view.ts",
+    "./price": "./price.ts",
+    "./fee": "./fee.ts",
+    "./sell": "./sell.ts",
+    "./sale-routes": "./sale-routes.ts",
+    "./pricing": "./pricing.ts",
+    "./sale-private": "./sale-private.ts",
+    "./service-quotes": "./service-quotes.ts",
+    "./service-refunds": "./service-refunds.ts",
+    "./sales": "./sales.ts",
+    "./purchases": "./purchases.ts",
+    "./sale-recovery": "./sale-recovery.ts",
+    "./fundraising": "./fundraising.ts",
+    "./fundraising-orders": "./fundraising-orders.ts",
+    "./giving": "./giving.ts",
+    "./giving-browser": "./giving-browser.ts",
+    "./embedded-payment": "./embedded-payment.ts",
+    "./giving-view": "./giving-view.ts",
+    "./giving-pages": "./giving-pages.ts",
+    "./payments": "./payments.ts",
+    "./payment-doors": "./payment-doors.ts",
+    "./customers": "./customers.ts",
+    "./offer": "./offer.ts",
+    "./vocab/purchase.vocab.json": "./vocab/purchase.vocab.json",
+    "./space-selling-tools": "./space-selling-tools.ts",
+    "./vocab": "./vocab.ts",
+    "./vocab/fundraising.vocab.json": "./vocab/fundraising.vocab.json",
+    "./vocab/payment.vocab.json": "./vocab/payment.vocab.json"
+  },
+  "runs": {
+    "./vocab": [
+      "browser"
+    ]
+  },
+  "dependencies": {
+    "@yaks/blob": "0.2.43",
+    "@yaks/client": "0.2.43",
+    "@yaks/effects": "0.2.43",
+    "@yaks/fp": "0.2.43",
+    "@yaks/graph": "0.2.43",
+    "@yaks/host": "0.2.43",
+    "@yaks/html": "0.2.43",
+    "@yaks/mail": "0.2.43",
+    "@yaks/member": "0.2.43",
+    "@yaks/platform": "0.2.43",
+    "@yaks/query": "0.2.43",
+    "@yaks/secrets": "0.2.43",
+    "@yaks/text": "0.2.43",
+    "@yaks/tools": "0.2.43",
+    "@yaks/ui": "0.2.43",
+    "@yaks/vocab": "0.2.43",
+    "@yaks/workerd": "0.2.43"
+  },
+  "devDependencies": {
+    "@std/assert": "npm:@jsr/std__assert@^1.0.0",
+    "@yaks/ram": "0.2.43",
+    "@yaks/testing": "0.2.43",
+    "@yaks/ux": "0.2.43",
+    "linkedom": "^0.18.12",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "peerDependencies": {
+    "react": "^18.3.0 || ^19.0.0"
+  }
+}

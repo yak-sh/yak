@@ -7,12 +7,53 @@ import type {
   Subscription,
   Tags,
 } from '@yaks/host/payments'
+import type { Progress } from '@yaks/effects/progress'
 import { sendable } from '@yaks/mail'
 import type { Plan, Space } from './directory-types.ts'
 import { FILES, paid, planTier, STORES_MORE, type Tier } from './plans.ts'
 import { likely, OVERAGE, overages, owedOf } from './meter.ts'
 import { freeUntil } from './trial.ts'
-import type { Payer, PlanCard, Want } from './payment-rows.ts'
+
+/** A plan a person can buy, and how often it is paid for. */
+export type Want = { tier: 'plus' | 'pro'; per: Per }
+
+/** What the plan card shows: the space's tier, the day it lapses if it is
+ * leaving, whether the provider has ever known it (which is what makes
+ * Manage billing worth offering), how each paid plan is sold here, and the
+ * provider's name. */
+export type PlanCard = {
+  tier: Tier
+  ends: string
+  /** the day a plan given for a period, with no subscription, runs through */
+  through?: string
+  known: boolean
+  /** the day the Plus plan given free runs through, while it does */
+  free?: string
+  /** a trial grant, possibly alongside a subscription to a lower tier */
+  trial?: boolean
+  subscribed?: boolean
+  sold: Record<Want['tier'], Per[]>
+  /** the days an invoice gives to pay, where the yearly plan may be paid by
+   * invoice */
+  invoice?: number
+  /** whether its subscription is made and waits on its first payment */
+  awaiting?: boolean
+  /** The saved request until its provider confirms the subscription. */
+  invoicing?: Progress
+  /** its use past the plan, where its plan spends past its budget or it
+   * has a cap: the hard monthly cap its owner set, what this month's use
+   * past the budget is billed so far, what it will likely come to, and whether its
+   * subscription can be billed for it now */
+  overage?: { cap: number; drawn: number; likely: number; billable: boolean }
+  /** where its plan holds photos and files past its allowance: the GB more
+   * its owner chose, and the plan's allowance in bytes */
+  files?: { extra: number; allowance: number }
+  /** the payment provider that bills it, as the card names it */
+  provider?: string
+}
+
+/** Whom a space is billed to, as the provider holds its payer. */
+export type Payer = { email: string; name: string }
 
 // ---- the plan, derived from one subscription -----------------------------
 

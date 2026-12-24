@@ -35,6 +35,28 @@ export let section = (
   query = '',
 ): PageSection => ({ id, title, keywords, query })
 
+/** The Billing and Selling pages' sections, which site search lists. */
+export let billingSections = {
+  plan: section(
+    'plan',
+    'Plan',
+    'subscription upgrade invoice receipts overage storage',
+  ),
+  month: section(
+    'this-month',
+    'This month',
+    'usage budget limits models voice',
+  ),
+}
+export let sellingSections = {
+  donations: section('donation-funds', 'Donation funds', 'giving'),
+  products: section(
+    'what-you-can-sell',
+    'What you can sell',
+    'products subscriptions payments',
+  ),
+}
+
 export let heading = ({ id, title }: PageSection) => ({ titleId: id, title })
 
 /** A sentence out of a lowercase line: what a failed seal wrote beside it.

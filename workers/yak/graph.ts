@@ -132,7 +132,7 @@ import {
 } from '@yaks/durable-object/bookmarks'
 import { handoff } from '@yaks/durable-object/rewind'
 import { mint, minted as mintedEid } from '@yaks/graph/mint'
-import { replaySales, salesForRestore } from '@yaks/platform/sale-recovery'
+import { replaySales, salesForRestore } from '@yaks/selling/sale-recovery'
 import { embeddings } from './metered.ts'
 import { attributed } from '@yaks/platform/attribution'
 import { backed as journalBacked, type Choice, merge } from '@yaks/journal'

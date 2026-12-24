@@ -4,7 +4,7 @@
 // a letter. The hourly sweep reads a settled hour and keeps sent levels. A
 // letter is all a spike earns: no visitor is ever refused to keep a bill down.
 
-import { perUnit } from '@yaks/platform/price'
+import { perUnit } from '@yaks/text/money'
 
 // What the Workers Paid plan includes each month, and what a million more of
 // each costs (workers/yak/README.md, What a million views cost). A row written

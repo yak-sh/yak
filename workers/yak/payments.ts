@@ -1,11 +1,11 @@
 // Bind the payment providers config.ts names, and this Worker's directory, to
-// the platform's payment policy (@yaks/platform/payments).
+// the platform's payment policy (@yaks/selling/payments).
 import type { Payments, Plans, Shops } from '@yaks/host/payments'
 import { type Borrow, lent } from '@yaks/host/lending'
 import type { Crediting } from '@yaks/platform/billing-host'
 import type { Provider } from '@yaks/platform/blockers'
 import type { Space } from '@yaks/platform/directory-types'
-import * as policy from '@yaks/platform/payments'
+import * as policy from '@yaks/selling/payments'
 import { payments as config, sandboxPayments as sandbox } from './config.ts'
 import { type Directory, directory, fetch } from './directory.ts'
 import { bound, type Env } from './env.ts'

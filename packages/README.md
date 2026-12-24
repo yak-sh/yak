@@ -48,6 +48,8 @@ grouped approximately by function, **not** by dependency order.
 
 - **[@yaks/directory](./directory)** composes the directory store, reads and
   writes space and app rows, and serves space and app management tools.
+- **[@yaks/selling](./selling)** sells through yaks.app: seller accounts, sales,
+  purchases of priced apps, giving, fundraising, quotes and refunds.
 - **[@yaks/release](./release)** manages app drafts, previews, releases and
   rollback.
 

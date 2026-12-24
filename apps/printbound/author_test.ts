@@ -5,7 +5,7 @@ import { script } from '@yaks/print/illustration'
 import seed from './seed.json' with { type: 'json' }
 import { drawingFixture, png, upload } from './photos_fixture.ts'
 import { digest } from '@yaks/blob/browser'
-import { referenceProbe } from '@yaks/platform/reference-probe'
+import { referenceProbe } from '@yaks/selling/reference-probe'
 import { equal, match, ok, test } from '@yaks/testing'
 import { sequencing } from '../../packages/session/append.ts'
 import type { Author } from './author.ts'

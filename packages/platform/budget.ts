@@ -2,7 +2,7 @@ import type { Compute } from './directory-types.ts'
 // A space's monthly model and voice budget as a person reads it, the same on
 // the box's admin_budget and the platform admin's Operator (workers/yak
 // budget.ts).
-import { perUnit } from './price.ts'
+import { perUnit } from '@yaks/text/money'
 import { PLATFORM_SPACE } from './names.ts'
 import { type Built, line, sub } from '@yaks/query'
 import type { Bundle } from '@yaks/graph'
