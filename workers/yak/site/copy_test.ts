@@ -2,8 +2,8 @@
 // filled from a release of it (page-copy.ts): the two agree, so a snippet
 // changed on the page is what a visitor reads.
 import { test } from '@yaks/testing'
-import { assertEquals, assertStringIncludes } from '@std/assert'
-import { parse, read, set } from '@yaks/copy'
+import { assert, assertEquals, assertStringIncludes } from '@std/assert'
+import { parse, read, set, slots } from '@yaks/copy'
 import { parseHTML } from 'linkedom'
 import '../binding-probe.ts'
 import { type Copy, filled } from '../page-copy.ts'
@@ -42,6 +42,35 @@ test('a page is one drawing whatever day and zone it is drawn in', () => {
       'time.Time:not([data-zone])',
     )
     assertEquals([...unzoned].map(String), [], name)
+  }
+})
+
+// Every snippet reworded, its slots turned round.
+let reworded = (copy: Copy): Copy =>
+  Object.fromEntries(
+    Object.entries(copy).map(([key, value]) => [
+      key,
+      typeof value == 'string'
+        ? ['New words', ...slots(value).reverse().map((s) => `%{${s}}`)]
+          .join(' ')
+        : Array.isArray(value)
+        ? [...value.map((item) => `New ${item}`), 'One more']
+        : reworded(value),
+    ]),
+  )
+let drawingOf = (html: string) =>
+  parseHTML(html).document.querySelector('meta[name="yak-drawing"]')
+    ?.getAttribute('content')
+
+// A word saved with the pencil is carried into git as copy.json alone, and the
+// next deploy draws it while the release's page is as it was.
+test('new words leave a page the same drawing', () => {
+  let copy = reworded(COPY)
+  for (let name of Object.keys(PAGES)) {
+    let redrawn = page(name, copy)
+    assert(drawingOf(redrawn), name)
+    assertEquals(drawingOf(redrawn), drawingOf(page(name)), name)
+    assert(redrawn != page(name), name)
   }
 })
 

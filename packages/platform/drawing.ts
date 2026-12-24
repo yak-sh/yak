@@ -1,11 +1,12 @@
 import { KEEP } from './kept.ts'
 
-// Which drawing of a page of the site a file holds: a
-// hash of its markup, in its head, alike in the Worker's own file and in the
-// home app's. A deploy's scripts and sheet are made beside its own files, so
-// the app's page goes with them only where it is the same drawing (site.ts
-// `sitePage`), and a release of either never meets the other's previous
-// markup.
+// Which drawing of a page of the site a file holds: a hash of its markup and
+// copy keys, without its words, in its head, alike in the Worker's own file
+// and in the home app's. A deploy's scripts and sheet are made beside its own
+// files, so the app's page goes with them only where it is the same drawing
+// (site.ts `sitePage`), and a release of either never meets the other's
+// previous markup. Words are filled in as a page is served (page-copy.ts), so
+// new words are no new drawing.
 
 /** The meta tag's name. */
 export let DRAWING = 'yak-drawing'

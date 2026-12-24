@@ -58,7 +58,7 @@ let lead = (id: string, slots: Record<string, CopyJSON> = {}) =>
   field(`help.${id}.lead`, slots)
 let quoted = (key: string) => ({ $join: ['“', field(key), '”'] })
 
-let ANSWERS: Record<string, CopyJSON[]> = {
+let answers = (): Record<string, CopyJSON[]> => ({
   make: [lead('make')],
   start: [lead('start', { 'sign-in': field('help.start.sign-in') })],
   ask: [lead('ask', { said: quoted('help.ask.says.app') })],
@@ -86,14 +86,14 @@ let ANSWERS: Record<string, CopyJSON[]> = {
       technical: field('help.under.technical'),
     }),
   ],
-}
+})
 
 // What an engine reads of the page.
-let data = {
+let data = () => ({
   '@context': 'https://schema.org',
   '@type': 'FAQPage',
   'url': 'https://yaks.app/help',
-  'mainEntity': Object.entries(ANSWERS).map(([id, answer]) => ({
+  'mainEntity': Object.entries(answers()).map(([id, answer]) => ({
     '@type': 'Question',
     'name': field(`help.${id}.title`),
     'acceptedAnswer': {
@@ -101,7 +101,7 @@ let data = {
       'text': { $join: answer.flatMap((part, i) => i ? [' ', part] : [part]) },
     },
   })),
-}
+})
 
 // The sections the head jumps to.
 let JUMPS = [
@@ -120,7 +120,7 @@ export let Help = () => (
   <Page
     copy='help'
     path='/help'
-    head={<Data of={data} />}
+    head={<Data of={data()} />}
   >
     <div className='Prose_Head'>
       <h1 className='Title Title-page' {...text('help.head.title')} />

@@ -25,7 +25,7 @@ let PREVIEW_KEY = 'style-guide.components.window.preview'
 
 // The sentence is also editable in the parent document. Visitors see it in
 // the frame, whose document is filled on the server before any script runs.
-let PREVIEW =
+let preview = () =>
   `<!doctype html><html lang='en'><meta name='color-scheme' content='dark'><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#33493c;color:#f1e6d8;font:600 1rem/1.5 system-ui,sans-serif}p{padding:2rem;text-align:center}</style><body><p><!--copy-->${
     esc(said(PREVIEW_KEY))
   }<!--/copy--></p></body></html>`
@@ -499,7 +499,7 @@ export let StyleGuide = () => (
               {...attr('title', 'style-guide.components.window.title')}
               data-yak-copy-frame={PREVIEW_KEY}
               sandbox='allow-same-origin'
-              srcDoc={PREVIEW}
+              srcDoc={preview()}
             />
             <p className='Window_FrameCopy' {...text(PREVIEW_KEY)} />
           </div>

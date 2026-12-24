@@ -14,7 +14,7 @@ import { asset, links, styleHint } from './sheets.ts'
 import { importMap } from './page-imports.ts'
 import { island } from '@yaks/platform/site-nav'
 import { SiteHeader } from '@yaks/platform/site-header'
-import { said } from './site/copy.ts'
+import { COPY, said, worded } from './site/copy.ts'
 import { Idle } from '@yaks/platform/mascot'
 import { tags as previewTags } from './link-preview.ts'
 
@@ -52,11 +52,12 @@ ${links(env, SHEET, { beforeSheet: island(asset(env, '_ready.js')) })}
 // The yak at the site's top and foot (mascot.ts `Idle`).
 let yak = markup(h(Idle, { className: 'Yak Yak-small' }))
 
-export let top = markup(h(SiteHeader, {
-  mark: h(Idle, { className: 'Yak Yak-small' }),
-  text: (key) => ({ children: said(key) }),
-  attr: (name, key) => ({ [name]: said(key) }),
-}))
+export let top = worded(COPY, () =>
+  markup(h(SiteHeader, {
+    mark: h(Idle, { className: 'Yak Yak-small' }),
+    text: (key) => ({ children: said(key) }),
+    attr: (name, key) => ({ [name]: said(key) }),
+  })))
 
 export let foot = `<footer class="Foot">
 ${yak}

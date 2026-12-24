@@ -4,18 +4,36 @@
 // filled again from the copy as released (page-copy.ts), so a word changed on
 // the page needs no commit and no deploy.
 import { type Copy, fill, items, names, parse, read } from '@yaks/copy'
-import type { CopyJSON } from '@yaks/platform/page-copy'
+import { type CopyJSON, copyJSON } from '@yaks/platform/page-copy'
 import { cloneElement, type ReactElement } from 'react'
 import file from '../../../apps/home/copy.json' with { type: 'json' }
 
 /** The home app's copy, as committed. */
 export let COPY: Copy = parse(JSON.stringify(file), 'apps/home/copy.json')
 
+// The copy a page is being drawn from, null while its outline is, and
+// undefined outside a draw: a word read as a module loads would be in both.
+let words: Copy | null | undefined
+
+/** What `draw` draws with the words of `copy`, or, given null, its outline:
+ * each snippet's key where its words go, and every slot's element. `draw`
+ * finishes before this returns. */
+export let worded = <T>(copy: Copy | null, draw: () => T): T => {
+  let before = words
+  words = copy
+  try {
+    return draw()
+  } finally {
+    words = before
+  }
+}
+
 // A page naming a key the file lacks is a page no one wrote the words of.
 let snippet = (key: string) => {
-  let value = read(COPY, key)
+  if (words === undefined) throw new Error(`${key} is read outside a draw`)
+  let value = read(words ?? COPY, key)
   if (value == null) throw new Error(`apps/home/copy.json has no ${key}`)
-  return value
+  return words ? value : key
 }
 
 /** The snippet at `key` as text, for an attribute, a title or structured
@@ -29,6 +47,10 @@ export let field = (key: string, slots: Record<string, CopyJSON> = {}) => ({
   fallback: snippet(key),
   slots,
 })
+
+/** A JSON-LD template of `field`s, filled. */
+export let json = (template: CopyJSON): string =>
+  copyJSON(words ?? {}, template)
 
 /** The element filling each slot of a snippet, by the slot's name. */
 export type Slots = Record<string, ReactElement>
@@ -55,7 +77,11 @@ export let text = (key: string, slots: Slots = {}) => {
       }),
     ]),
   )
-  return { [names.text]: key, children: fill(snippet(key), marked) }
+  let says = snippet(key)
+  return {
+    [names.text]: key,
+    children: words ? fill(says, marked) : Object.values(marked),
+  }
 }
 
 /**
@@ -68,11 +94,11 @@ export let text = (key: string, slots: Slots = {}) => {
  * ```
  */
 export let list = (key: string, item: (says: string) => ReactElement) => {
-  let all = items(COPY, key)
+  let all = items(words ?? COPY, key)
   if (!all) throw new Error(`apps/home/copy.json has no list ${key}`)
   return {
     [names.list]: key,
-    children: all.map((value) => item(fill(value).join(''))),
+    children: (words ? all : [key]).map((value) => item(fill(value).join(''))),
   }
 }
 

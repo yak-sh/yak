@@ -16,6 +16,7 @@ import { createElement as h, type FunctionComponent } from 'react'
 import { markup as renderToString } from '@yaks/html'
 import { createHash } from 'node:crypto'
 import { DRAWING } from '@yaks/platform/drawing'
+import { COPY, worded } from './copy.ts'
 import { AcceptableUse } from './acceptable-use.tsx'
 import { Churches } from './churches.tsx'
 import { Cookies } from './cookies.tsx'
@@ -56,10 +57,15 @@ export let PAGES: Record<string, FunctionComponent> = {
 /** Where the home app's files are kept. */
 export let HOME = new URL('../../../apps/home/', import.meta.url)
 
-/** A page's file, as a browser is sent it, naming its drawing (drawing.ts). */
-export let page = (name: string) => {
-  let html = renderToString(h(PAGES[name], {}))
-  let hash = createHash('sha256').update(html).digest('hex').slice(0, 10)
+/** A page's file, as a browser is sent it, naming its drawing (drawing.ts).
+ * The drawing is of its outline, never its words: a served page is filled
+ * from the released copy, so a word saved on the page and carried into git
+ * leaves the deploy's page and the release's one drawing. */
+export let page = (name: string, copy = COPY) => {
+  let draw = () => renderToString(h(PAGES[name], {}))
+  let html = worded(copy, draw)
+  let hash = createHash('sha256').update(worded(null, draw)).digest('hex')
+    .slice(0, 10)
   return `<!doctype html>\n${
     html.replace('<head>', `<head><meta name="${DRAWING}" content="${hash}">`)
   }\n`

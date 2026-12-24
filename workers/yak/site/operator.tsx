@@ -20,7 +20,7 @@ import type { ReactElement } from 'react'
 type By = 'text' | 'email'
 
 // What each way in asks for: its box, and the links its hint names.
-let ASK: Record<By, { field: ReactElement; hint: Slots }> = {
+let asks = (): Record<By, { field: ReactElement; hint: Slots }> => ({
   text: {
     field: (
       <Field
@@ -53,10 +53,10 @@ let ASK: Record<By, { field: ReactElement; hint: Slots }> = {
     ),
     hint: {},
   },
-}
+})
 
 export let Operator = ({ by }: { by: By }) => {
-  let ask = ASK[by]
+  let ask = asks()[by]
   let own = (key: string) => `operator.${by}.${key}`
   return (
     <Page

@@ -64,7 +64,7 @@ import { paymentView } from '@yaks/platform/payment-view'
 import { createElement as h, Fragment } from 'react'
 import { markup } from './html.ts'
 import * as site from './site/mod.ts'
-import { said as copied } from './site/copy.ts'
+import { COPY, said as copied, worded } from './site/copy.ts'
 import {
   ADDRESSES,
   CLOSED,
@@ -1101,7 +1101,7 @@ test('the split home pages quote the free apps and the Plus plan price the code 
       ['operator.cost.note', `with ${apps}`],
       ['operator.cost.note', `The Plus plan is ${plus}`],
     ]
-  ) assertStringIncludes(copied(key), said, key)
+  ) assertStringIncludes(worded(COPY, () => copied(key)), said, key)
 })
 
 test('the plan pages quote the prices the offers name, and no other', () => {

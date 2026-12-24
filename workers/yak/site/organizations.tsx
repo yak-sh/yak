@@ -39,7 +39,7 @@ let sample = (slug: string, key: string) => (
   />
 )
 
-let domain = <b {...text('organizations.example')} />
+let domain = () => <b {...text('organizations.example')} />
 
 // The exchange the page shows took place: an email sent to the demo space's
 // assistant on 2026-11-11 about its visitor card
@@ -242,7 +242,7 @@ export let Organizations = () => (
         {Object.entries<Slots>({
           start: {},
           ask: {},
-          online: { domain },
+          online: { domain: domain() },
         }).map(([step, slots]) => (
           <li className='Steps_Item'>
             <h3
@@ -308,7 +308,7 @@ export let Organizations = () => (
             {Object.entries<Slots>({
               asks: {},
               people: {},
-              domain: { domain },
+              domain: { domain: domain() },
               ai: {},
               emails: {},
               support: {},

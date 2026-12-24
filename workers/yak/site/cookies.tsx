@@ -6,7 +6,7 @@ import { mail, Section, Top } from './prose.tsx'
 // A cookie's name, as the browser keeps it.
 let cookie = (name: string) => <code className='Prose_Code'>{name}</code>
 
-let privacy = (
+let privacy = () => (
   <a className='Prose_Link' href='/privacy' {...text('cookies.privacy')} />
 )
 
@@ -24,18 +24,18 @@ export let Cookies = () => (
           cookie: cookie('yak_came'),
           tags: cookie('utm_source'),
           click: cookie('fbclid'),
-          privacy,
+          privacy: privacy(),
         },
       }}
     />
     <Section
       at='cookies.referral'
-      says={{ text: { cookie: cookie('yak_ref'), privacy } }}
+      says={{ text: { cookie: cookie('yak_ref'), privacy: privacy() } }}
     />
-    <Section at='cookies.other' says={{ text: { privacy } }} />
+    <Section at='cookies.other' says={{ text: { privacy: privacy() } }} />
     <Section
       at='cookies.replay'
-      says={{ text: { key: cookie('yak-replay'), privacy } }}
+      says={{ text: { key: cookie('yak-replay'), privacy: privacy() } }}
     />
     <Section at='cookies.apps' says={{ text: {} }} />
     <Section at='cookies.contact' says={{ text: { email: mail } }} />

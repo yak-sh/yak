@@ -57,7 +57,7 @@ let free = planFacts('free')
 let pro = planFacts('pro')
 
 let yours = <Yours name='yourchurch' />
-let domain = <b {...text('churches.cost.example')} />
+let domain = () => <b {...text('churches.cost.example')} />
 
 export let Churches = () => (
   <Page
@@ -144,7 +144,10 @@ export let Churches = () => (
     </section>
     <section className='Cost' aria-labelledby='cost'>
       <h2 className='Title' id='cost' {...text('churches.cost.title')} />
-      <p className='Note' {...text('churches.cost.note', { yours, domain })} />
+      <p
+        className='Note'
+        {...text('churches.cost.note', { yours, domain: domain() })}
+      />
       <Plans>
         <Plan
           plan='free'

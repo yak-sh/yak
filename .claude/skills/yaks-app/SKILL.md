@@ -232,9 +232,13 @@ package each area goes to; the move for your area is the one to do or to follow.
   `HOME`, `aim` with the mount `/`), keeps it tagged with the app so a release
   purges it, and answers the Worker's own copy in `public/` where the app has
   none to give. The variant split, the funnel and the front run before Site and
-  are unchanged by it. A person signed in who may write the app is served its
-  page as themselves, wearing the pencil and never kept (site.ts `forward`,
-  apps.ts `editing`). The pencil's doors and every open tab's release check are
+  are unchanged by it. Everyone is served the same kept page; its
+  sign-in check (`/login/who?pencil`, site.ts `pencil`) answers the pencil's
+  tag for a person who may write the app. Only the app's own page asks for it,
+  so a page answered from the Worker's copy has no pencil. The app's page is
+  served where its drawing matches the deploy's, a hash of markup and copy keys
+  that leaves out the words (site/mod.ts `page`), so read no word outside a
+  draw. The pencil's doors and every open tab's release check are
   the app's own `api/` at the apex's `/home/api/` (site.ts `HOME_API`, the tags'
   `data-yak-api`), since `/api/` there is the apex's. A release check sets no
   cookie (apps.ts `checking`), so it leaves a stranger a stranger at `/login`.
