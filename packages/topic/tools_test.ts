@@ -131,6 +131,20 @@ test("a name holding another topic's words, or held by them, is refused", async 
   assertEquals(part(ui, 'topic'), { name: 'ui design' })
 })
 
+test('a one-word topic leaves longer names free, and is still one topic', async () => {
+  let g = await topical([['checks', 'the checks space']])
+  let [checks] = eids(await g.read('.topic'))
+  for (let name of ['T-10564 check topic', 'C-1 plan']) {
+    let [made] = await ask('topic_new', { name, body: 'its own' }, g)
+    equal(part(made, 'topic'), { name: name.toLowerCase() })
+  }
+  await assertRejects(
+    () => ask('topic_new', { name: 'Check', body: 'the same' }, g),
+    Refused,
+    checks,
+  )
+})
+
 test('find answers the topics holding the words, else every one by name', async () => {
   let g = subjects
   let names = (bs: Bundle[]) => bs.map((b) => part(b, 'topic').name)

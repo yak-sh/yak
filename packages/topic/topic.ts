@@ -10,8 +10,8 @@
 // (./graph.ts), so a name said twice is one topic, and the second of two builds at once is refused; whoever
 // makes one is shown the topics that exist, nearest its words by meaning,
 // first, so it reuses a subject already named; and `topic_new` refuses a name
-// that is taken, or whose words hold another topic's or are held by them
-// ("economic market design" beside "market design"), and says which topic to
+// that is taken, or whose words name another topic's subject (`overlaps`:
+// "economic market design" beside "market design"), and says which topic to
 // use. The name is not the topic's identity: any entity may wear `topic`, a
 // project to be its own topic, and keeps its eid when its name changes.
 
@@ -68,20 +68,25 @@ export let cover = (t: Bundle): string =>
   prop(t, 'doc', 'body').trim().split(/\n\s*\n/)[0]
 
 /**
- * Whether two names name one subject by their words: every word of one starts
- * a word of the other, or is started by one.
+ * Whether a new name names a held topic's subject by their words, compared by
+ * stem: the held name has every word of the new one, or the new one has every
+ * word of a held name of two words or more. A held name of one word is a broad
+ * subject, and a longer name with that word in it is a narrower one.
  *
  * ```ts
  * overlaps('economic market design', 'market design') // true
- * overlaps('tests', 'testing and ci') // false
- * overlaps('test', 'testing and ci') // true
+ * overlaps('markets', 'market design') // true
+ * overlaps('tests', 'testing') // true
+ * overlaps('recipe ideas', 'recipes') // false
  * overlaps('ui design', 'cover design') // false
  * ```
  */
-export let overlaps = (a: string, b: string): boolean => {
-  let holds = (xs: string[], ys: string[]) =>
-    ys.every((y) => xs.some((x) => x.startsWith(y) || y.startsWith(x)))
-  return holds(tokens(a), tokens(b)) || holds(tokens(b), tokens(a))
+export let overlaps = (name: string, held: string): boolean => {
+  let stems = (s: string) => [...new Set(tokens(s).map((t) => stemmer(t)))]
+  let a = stems(name)
+  let b = stems(held)
+  return a.length > 0 && a.every((w) => b.includes(w)) ||
+    b.length > 1 && b.every((w) => a.includes(w))
 }
 
 /**

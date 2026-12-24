@@ -62,7 +62,7 @@ export let runs = (): Runs => ({
       throw new Refused(
         `${named(title)} names the subject of ${
           same.map(brief).join(', ')
-        }; use it, or a name that holds none of its words`,
+        }; use it, or a name whose words tell the two apart`,
       )
     }
     // The graph mints its id, and the answer names it, so a model reading the

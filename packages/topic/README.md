@@ -100,11 +100,13 @@ equal(refused.startsWith('data names the subject of'), true)
 
 ## Names and words
 
-`named` folds a title to a name. `overlaps` says whether two names name one
-subject by their words, which `topic_new` refuses. A topic is **found** by what
-somebody says (`fits`): each word said starts one of the topic's words (its
-name's, title's and cover's, which `about` joins), as it is typed, or shares its
-stem with one, so "data modeling" finds data model and "tests" finds testing.
+`named` folds a title to a name. `overlaps` says whether a new name names a held
+topic's subject by their words, which `topic_new` refuses. A topic of one word
+is a broad subject, so a longer name with that word in it is a new topic:
+"recipe ideas" stands beside "recipes". A topic is **found** by what somebody
+says (`fits`): each word said starts one of the topic's words (its name's,
+title's and cover's, which `about` joins), as it is typed, or shares its stem
+with one, so "data modeling" finds data model and "tests" finds testing.
 `found({ near })` is the query that reads every topic, ranked by meaning to
 `near` or else in order of name.
 
@@ -114,6 +116,7 @@ import { equal } from '@yaks/testing'
 
 equal(named('  Data   Model '), 'data model')
 equal(overlaps('economic market design', 'market design'), true)
+equal(overlaps('recipe ideas', 'recipes'), false)
 equal(overlaps('ui design', 'cover design'), false)
 equal(fits('Data Modeling', 'data model'), true)
 equal(
