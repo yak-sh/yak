@@ -286,10 +286,13 @@ that reaches no bare specifier needs no linking and keeps its name.
   worker reaches linked: an app's script at its own path with `?v=` naming its
   linked module, a package module at its address. It answers a `Linking`, which
   the next release passes back as `previous`, so only what changed is read and
-  only what nobody kept is written. yaks.app serves the worker's own address as
-  `import "./grow.ts?v=<linked>"` (packages/platform/release-files.ts), and
-  `yak release serve` answers it with the linked module (@yaks/platform
-  files-routes.ts).
+  only what nobody kept is written. A script that starts a worker is kept again
+  naming it at `?v=<linked>` (`Linking.starters`), which pages load in its
+  place, so a page never starts another release's worker from a cache. For pages
+  that name a worker without its module, yaks.app serves the worker's own
+  address as `import "./grow.ts?v=<linked>"`
+  (packages/platform/release-files.ts), and `yak release serve` answers it with
+  the linked module (@yaks/platform files-routes.ts).
 - `serverUpload(main, release, files, read, source)` is a Worker's upload of
   what its server source reaches, each file compiled on its own: an app's script
   under its path, a package module under `__m/`, every specifier written as the
@@ -322,7 +325,14 @@ let linking = await linkWorkers(
   },
 )
 equal(Object.keys(linking.starts), ['./main.js'])
-equal([...held.values()], ['export let n = 1'])
+let { 'main.js': main } = linking.starters!
+equal(held.get(linking.workers['grow.js']), 'export let n = 1')
+equal(
+  held.get(main.named),
+  `new Worker(new URL("./grow.js?v=${
+    linking.workers['grow.js']
+  }", import.meta.url))`,
+)
 ```
 
 ## The compile

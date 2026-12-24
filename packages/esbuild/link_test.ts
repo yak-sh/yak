@@ -81,6 +81,37 @@ test('a worker links every module it reaches to the addresses a map would give',
   assertEquals(Object.keys(linked.starts), ['./main.ts'])
 })
 
+test('a script names the workers it starts by their linked modules, and so does a worker', async () => {
+  let scripts = {
+    'main.ts': "import './x.ts'\n" +
+      "new Worker(new URL('./w/grow.ts?a=1#b', import.meta.url))",
+    'x.ts': '',
+    'w/grow.ts': "new Worker(new URL('./more.ts', import.meta.url))",
+    'w/more.ts': 'postMessage(1)',
+  }
+  let m = made(scripts)
+  let was = await link(m)
+  let { compiled, named } = was.starters!['main.ts']
+  assertEquals(compiled, m.release.modules['main.ts'])
+  assertEquals(
+    m.held.get(named),
+    `import './x.ts'\nnew Worker(new URL("./w/grow.ts?v=${
+      was.workers['w/grow.ts']
+    }&a=1#b", import.meta.url))`,
+  )
+  assertEquals(
+    m.held.get(was.workers['w/grow.ts']),
+    `new Worker(new URL("./more.ts?v=${
+      was.workers['w/more.ts']
+    }", import.meta.url))`,
+  )
+  // An edit to what a worker starts reaches the page's script.
+  let edited = made({ ...scripts, 'w/more.ts': 'postMessage(2)' })
+  let now = await link(edited, { modules: m.release.modules, linking: was })
+  assertEquals(now.starters!['main.ts'].compiled, compiled)
+  assertNotEquals(now.starters!['main.ts'].named, named)
+})
+
 test('an edit relinks only what reaches it, and reads only what changed', async () => {
   let first = made(app, pkgs, map)
   let was = await link(first)
@@ -89,7 +120,7 @@ test('an edit relinks only what reaches it, and reads only what changed', async 
   let now = await link(edited, { modules: first.release.modules, linking: was })
   assertEquals(
     edited.reads.sort(),
-    ['./lib/b.ts', './lib/a.ts', './w/grow.ts', 'lib/b.ts'].sort(),
+    ['./lib/b.ts', './lib/a.ts', './w/grow.ts', './main.ts', 'lib/b.ts'].sort(),
   )
   assertEquals(now.linked[`${M}p.js`], was.linked[`${M}p.js`])
   assertNotEquals(now.workers['w/grow.ts'], was.workers['w/grow.ts'])

@@ -24,9 +24,9 @@ let one = (version: string): Toolkits => ({
 })
 
 // Whether a release of this basis is stale beside the toolkit serving now.
-let outdated = (basis: unknown[], pinned = false) => {
+let outdated = (basis: unknown[], pinned = false, linking?: unknown) => {
   let env = kernel({ now: one('sha256:new') })
-  let asset = { basis: JSON.stringify(basis), pinned }
+  let asset = { basis: JSON.stringify(basis), pinned, linking }
   let views = new Map([['app/release', { index: { [IMPORTS]: { asset } } }]])
   return within(
     {},
@@ -64,4 +64,13 @@ test('a release holding two versions of React is made again, once', async () => 
     await outdated([[...split.slice(0, 2), 'react-dom@19.3.0'], null]),
     false,
   )
+})
+
+test('a release starting a worker at its bare address is made again, once', async () => {
+  let basis = [['@yaks/store@sha256:new'], null]
+  let workers = { 'grow.ts': 'a' }
+  equal(await outdated(basis, false, { workers }), true)
+  equal(await outdated(basis, false, { workers, starters: {} }), false)
+  equal(await outdated(basis, false, { workers: {} }), false)
+  equal(await outdated(basis, true, { workers }), false)
 })

@@ -400,3 +400,51 @@ export default () => import('./late.js').then(() => style + secret)`,
     ],
   )
 })
+
+test('an edit to a worker renames the script that starts it, and compiles only the worker', async () => {
+  let sources: Record<string, string> = {
+    'main.js': "new Worker(new URL('./grow.js', import.meta.url))",
+    'grow.js': 'postMessage(1)',
+  }
+  let kept = new Map<string, Uint8Array>()
+  let compiled: string[] = []
+  let modules: Modules = {
+    compile: (path, code) => (compiled.push(path), code),
+    store: {
+      read: (key) => Promise.resolve(kept.get(key) ?? null),
+      has: (key) => Promise.resolve(kept.has(key)),
+      put: (key, bytes) => Promise.resolve(void kept.set(key, bytes)),
+    },
+    catalog: () => Promise.resolve({}),
+    pack: () => Promise.reject(new Error('no packages')),
+    origin: 'https://platform.test',
+  }
+  let release = async (previous?: Hashed) => {
+    compiled.length = 0
+    let files = Object.fromEntries(
+      await Promise.all(
+        Object.entries(sources).map(
+          async ([path, code]) => [path, await addressOf(code)],
+        ),
+      ),
+    )
+    let hashed = (await hashedModules(
+      modules,
+      files,
+      (path) => Promise.resolve(sources[path] ?? null),
+      previous,
+    ))!
+    let main = await appModules(modules.store)(
+      heldIn(hashed.batches, hashed.modules['main.js']),
+    )
+    ok(main!.includes(`./grow.js?v=${hashed.linking!.workers['grow.js']}`))
+    return hashed
+  }
+  let one = await release()
+  let same = await release(one)
+  equal([compiled, same.modules], [[], one.modules])
+  sources['grow.js'] = 'postMessage(2)'
+  let two = await release(same)
+  equal(compiled, ['grow.js'])
+  ok(two.modules['main.js'] != one.modules['main.js'])
+})

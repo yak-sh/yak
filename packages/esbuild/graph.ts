@@ -66,6 +66,30 @@ let STARTS =
 export let startsIn = (code: string): string[] =>
   [...code.matchAll(STARTS)].map((m) => m[2])
 
+/** `code` with each script it starts as a Web Worker that `to` answers for
+ * named as its answer, and every other one as it was.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let code = "new Worker(new URL('./a.ts', import.meta.url), {})"
+ * assertEquals(
+ *   restarted(code, (spec) => `${spec}?v=1`),
+ *   'new Worker(new URL("./a.ts?v=1", import.meta.url), {})',
+ * )
+ * assertEquals(restarted(code, () => undefined), code)
+ * ```
+ */
+export let restarted = (
+  code: string,
+  to: (spec: string) => string | undefined,
+): string =>
+  code.replace(STARTS, (whole, quote, spec) => {
+    let next = to(spec)
+    return next == null
+      ? whole
+      : whole.replace(quote + spec + quote, () => JSON.stringify(next))
+  })
+
 /** Where a static import's attributes (`with { type: 'text' }`) open in
  * `code`, the lexer's import `imported`, or -1 where it has none. The lexer
  * reads attributes that end in a comma (`with {\n  type: 'text',\n}`, as

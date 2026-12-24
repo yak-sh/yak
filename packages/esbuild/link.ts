@@ -11,7 +11,7 @@
 // needs no linking: it is itself.
 import { type ImportSpecifier, parse } from 'es-module-lexer/js'
 import type { Keep } from './file.ts'
-import { attributesEnd, found, startsIn } from './graph.ts'
+import { attributesEnd, found, restarted, startsIn } from './graph.ts'
 import { moved } from './module-url.ts'
 
 // A module's imports as the lexer reads them; null when it does not parse.
@@ -92,7 +92,7 @@ let sha256 = async (text: string) =>
 
 /** What linking makes, as a number: raise it whenever the same graph would
  * link to other bytes. */
-export let LINKER = 1
+export let LINKER = 2
 
 /**
  * Each module `roots` reach, by node, and the name of it linked: a digest of
@@ -404,6 +404,10 @@ export type Linking = {
   specs: Record<Node, string[]>
   /** Each linked module's name, by node. */
   linked: Record<Node, string>
+  /** Each script that starts a worker, by its path from the app's root: its
+   * compiled module's name, and the name of the same module naming each
+   * worker by its linked module, which a page loads in its place. */
+  starters?: Record<string, { compiled: string; named: string }>
 }
 
 /** A release's scripts as `linkWorkers` reads them. */
@@ -415,6 +419,10 @@ export type Release = {
   imports: Readonly<Record<string, string>>
   linking?: Linking
 }
+
+// What a worker's specifier says after its path, put after the query naming
+// its module: `?a=1#b` is `&a=1#b`.
+let rest = (spec: string) => spec.replace(/^[^?#]*/, '').replace(/^\?/, '&')
 
 // A package module's name: its file's, as it is kept and served.
 let stem = (address: Node) =>
@@ -428,6 +436,11 @@ let stem = (address: Node) =>
  * app's script at its own path with `?v=` naming its linked module, a
  * package module at its own address. So a worker imports what its page
  * can.
+ *
+ * What starts a worker names it the same way, by its linked module: a page's
+ * script is kept again so (`Linking.starters`), its imports as they were. So
+ * a page starts its own release's worker, never one a cache held at the
+ * worker's bare address.
  *
  * What the release before (`previous`) linked is taken at its word: a
  * script whose module is the same starts and imports what it did, a package
@@ -478,8 +491,11 @@ export let linkWorkers = async (
   }
   let { edges, specs } = await graphOf(entries, async (node) => {
     let kept = was?.specs[node]
-    if (kept && (!own(node) || same(node.slice(2)))) return kept
-    return specifiersOf(await text(node))
+    let imported = kept && (!own(node) || same(node.slice(2)))
+      ? kept
+      : specifiersOf(await text(node))
+    // A worker this one starts is named in it too, so it is an edge.
+    return [...new Set([...imported, ...starts[node] ?? []])]
   }, resolve)
   let names = await linkNames(entries, edges, nameOf, own)
   let linked: Linking['linked'] = {}
@@ -498,9 +514,40 @@ export let linkWorkers = async (
       ? `${relativeTo(from.slice(2), to.slice(2))}?v=${name}`
       : `${to.slice(0, to.lastIndexOf('/') + 1)}${name}.js`
   }
+  // Where `from` starts the worker it names `spec`: its linked module.
+  let startAt = (from: Node, spec: string) => {
+    let to = resolve(from, spec)
+    if (!to || !own(to)) return undefined
+    let path = relativeTo(from.slice(2), to.slice(2))
+      .split('/').map(encodeURIComponent).join('/')
+    return `${path}?v=${linked[to]}${rest(spec)}`
+  }
   let written = await linkedTexts(missing, edges, text, address)
   await Promise.all(
-    [...written].map(([node, code]) => keep(node).put(linked[node], code)),
+    [...written].map(([node, code]) =>
+      keep(node).put(
+        linked[node],
+        restarted(code, (spec) => startAt(node, spec)),
+      )
+    ),
+  )
+  let starters: NonNullable<Linking['starters']> = {}
+  await Promise.all(
+    Object.entries(starts).map(async ([node, specs]) => {
+      let at = specs.map((spec) => startAt(node, spec))
+      if (at.every((to) => to == null)) return
+      let path = node.slice(2), compiled = modules[path]
+      let named = await sha256(
+        JSON.stringify([LINKER, 'starts', compiled, specs, at]),
+      )
+      starters[path] = { compiled, named }
+      if (was?.starters?.[path]?.named == named) return
+      if (await keep(node).has(named)) return
+      await keep(node).put(
+        named,
+        restarted(await text(node), (spec) => startAt(node, spec)),
+      )
+    }),
   )
   return {
     workers: Object.fromEntries(
@@ -509,6 +556,7 @@ export let linkWorkers = async (
     starts,
     specs,
     linked,
+    starters,
   }
 }
 

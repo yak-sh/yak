@@ -53,6 +53,7 @@ export type Asset = {
     starts: Record<string, string[]>
     specs: Record<string, string[]>
     linked: Record<string, string>
+    starters?: Record<string, { compiled: string; named: string }>
   }
   /** At `IMPORTS`: where the modules its server source reached are kept
    * together (./hashed.ts `serverModules`), which the next release reads. */

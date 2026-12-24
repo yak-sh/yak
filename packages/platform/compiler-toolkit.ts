@@ -125,8 +125,9 @@ export let behind = (
   )
 
 /** Whether the release at `source` compiled anything with a toolkit this
- * platform has moved on from, or holds two versions of React that making it
- * again would bring to one (./hashed.ts `repairable`). A release that compiled
+ * platform has moved on from, holds two versions of React that making it
+ * again would bring to one (./hashed.ts `repairable`), or starts a module
+ * worker at its bare address, where a cache can hold another release's. A release that compiled
  * nothing serves its files as written, and has no toolkit to fall behind. */
 export let stale = async (
   env: ToolkitEnv & ReleaseEnv,
@@ -138,10 +139,13 @@ export let stale = async (
     })
   // Hashed modules carry their package digests in the import map itself.
   // They never write the bundle compiler's record.
-  let { basis, pinned } = files?.[IMPORTS]?.asset ?? {}
+  let { basis, pinned, linking } = files?.[IMPORTS]?.asset ?? {}
   // A copy keeps the packages its publication was compiled with until it
   // takes another publication or its owner deploys it.
   if (pinned) return false
+  if (linking && !linking.starters && Object.keys(linking.workers).length) {
+    return true
+  }
   if (basis) {
     if (repairable(basis)) return true
     let packages = Object.entries(pinnedToolkit(basis))

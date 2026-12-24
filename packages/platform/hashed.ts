@@ -642,6 +642,19 @@ let packagesOf = (graph: Record<string, string[]> = {}) =>
     Object.entries(graph).filter(([key]) => !key.startsWith('./')),
   )
 
+// A release with each script by its compiled module's name, as the next one
+// compares them, where its pages load one that names the workers it starts.
+let asCompiled = (hashed: Hashed): Hashed => ({
+  ...hashed,
+  modules: {
+    ...hashed.modules,
+    ...Object.fromEntries(
+      Object.entries(hashed.linking?.starters ?? {})
+        .map(([path, { compiled }]) => [path, compiled]),
+    ),
+  },
+})
+
 /** Compile `files`' scripts one at a time, read by path with `read`, those
  * compiled now kept as one batch, and the packages its lock pins and the
  * toolkit packages it names, each once for the platform. `previous` is what
@@ -660,8 +673,9 @@ export let hashedModules = async (
   modules: Modules,
   files: Files,
   read: (path: string) => Promise<string | null>,
-  previous: Hashed | null = null,
+  before: Hashed | null = null,
 ): Promise<Hashed | null> => {
+  let previous = before && asCompiled(before)
   let text = async (path: string) => {
     if (!Object.hasOwn(files, path)) return null
     let got = await read(path)
@@ -785,19 +799,30 @@ export let hashedModules = async (
     })),
   )
   // Each module worker its scripts start, linked, since no map reaches one.
-  let linked = async (hashed: Hashed): Promise<Hashed> => ({
-    ...hashed,
-    loose,
-    batches,
-    ...made ? { lock: made } : {},
-    linking: await linkWorkers(hashed, {
+  // Its pages load what starts one as the module naming it so.
+  let linked = async (hashed: Hashed): Promise<Hashed> => {
+    let linking = await linkWorkers(hashed, {
       source: async (path) => texts.get(path) ?? (await text(path))!,
       read: moduleTexts(modules, batches),
       keep: (node) =>
         keptIn(modules.store, node.startsWith('./') ? APP_MODULES : MODULES),
       previous,
-    }),
-  })
+    })
+    let starters = Object.entries(linking.starters ?? {})
+    return {
+      ...hashed,
+      modules: {
+        ...hashed.modules,
+        ...Object.fromEntries(
+          starters.map(([path, { named }]) => [path, named]),
+        ),
+      },
+      loose,
+      batches,
+      ...made ? { lock: made } : {},
+      linking,
+    }
+  }
   // The release keeps the graph its scripts reach, every module in it with
   // its own entry, a leaf's empty, so one missing was never reached.
   let reach = (graph: Record<string, string[]>, imports: Hashed['imports']) =>
