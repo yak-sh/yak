@@ -8,7 +8,7 @@ import * as system from '@yaks/process/system'
 import { command as spawnCommand } from '@yaks/process/command'
 import { join } from 'node:path'
 import { parse } from 'smol-toml'
-import { type Account, accountUrl, resent } from './api.ts'
+import { type Account, accountUrl, answered, resent } from './api.ts'
 
 /** A Worker's version, as far as a deploy reads one. */
 export type Version = { id?: string; annotations?: Record<string, string> }
@@ -116,41 +116,46 @@ export let credentials = async (
     : { Authorization: `Bearer ${auth.token}` }
 }
 
-/** {@link Reads} through Cloudflare's API, each config read from `root`;
- * `WORKERS_API` aims them at a stand-in, as it does every account call. */
-export let reads = (
+/** Ask Cloudflare's API about the Worker a config under `root` names, by the
+ * path under its script. An answer Cloudflare or the credentials refuse is
+ * thrown; `WORKERS_API` aims it at a stand-in, as it does every account call. */
+export let asking = (
   root: string,
   headers: () => Promise<Record<string, string>>,
   send: (url: string, init: RequestInit) => Promise<Response> = resent,
   { WORKERS_API }: Pick<Account, 'WORKERS_API'> = {},
-): Reads => {
-  let get = async (config: string, env: string[], path: string) => {
-    try {
-      let { account, name } = script(
-        io.readTextFileSync(join(root, config)),
-        environment(env),
-      )
-      let r = await send(
-        accountUrl(
-          { CF_ACCOUNT: account, WORKERS_API },
-          `/workers/scripts/${name}${path}`,
-        ),
-        { headers: await headers() },
-      )
-      if (!r.ok) {
-        await r.body?.cancel()
-        return
-      }
-      return (await r.json()).result
-    } catch {
-      return
-    }
-  }
+) =>
+async (config: string, path: string, env: string[] = []): Promise<unknown> => {
+  let { account, name } = script(
+    io.readTextFileSync(join(root, config)),
+    environment(env),
+  )
+  return answered(
+    await send(
+      accountUrl(
+        { CF_ACCOUNT: account, WORKERS_API },
+        `/workers/scripts/${name}${path}`,
+      ),
+      { headers: await headers() },
+    ),
+  )
+}
+
+/** {@link Reads} through Cloudflare's API ({@link asking}), a failed one
+ * unread. */
+export let reads = (...to: Parameters<typeof asking>): Reads => {
+  let ask = asking(...to)
+  let get = (config: string, env: string[], path: string) =>
+    ask(config, path, env).catch(() => undefined)
   return {
     deployments: async (config, env = []) =>
-      (await get(config, env, '/deployments'))?.deployments,
-    version: (config, id, env = []) =>
-      get(config, env, `/versions/${encodeURIComponent(id)}`),
+      (await get(config, env, '/deployments') as
+        | { deployments?: unknown }
+        | undefined)?.deployments,
+    version: async (config, id, env = []) =>
+      await get(config, env, `/versions/${encodeURIComponent(id)}`) as
+        | Version
+        | undefined,
   }
 }
 

@@ -15,13 +15,14 @@ import {
   compilerRefusal,
   type Deploy,
   type Deployment,
-  deploymentLists,
   deploymentReport,
+  deploys,
   deploysIn,
   marksIn,
   rollbackTarget,
   rowsIn,
   servedWith,
+  type Sources,
   table,
   type Version,
   wrangler,
@@ -381,21 +382,106 @@ test('main history keeps a data boundary after Wrangler ages its deployment out'
   assert(boundaries(rows, null).every((r) => r.refusal?.includes('unknown')))
 })
 
-test('deployment history never overlaps Wrangler OAuth refreshes', async () => {
-  let active = false
-  let called: string[][] = []
-  let read = async (args: string[]) => {
-    assert(!active, 'Wrangler reads overlapped')
-    active = true
-    called.push(args)
-    await Promise.resolve()
-    active = false
-    return args[0]
+let NEW = 'a'.repeat(40), OLD = 'b'.repeat(40)
+let source = (...marks: string[]) =>
+  `let BOUNDARIES = [${marks.map((m) => `'yak/store/${m}'`).join(', ')}]\n`
+
+// A box's sources in memory: what Cloudflare lists, main's log and its files.
+let box = (o: {
+  versions: Version[]
+  deployments: Deployment[]
+  aged?: Version[]
+  files?: Record<string, string>
+  tree?: string
+  shallow?: boolean
+}) => {
+  let reads: string[][] = []
+  let from: Sources = {
+    ask: (path) =>
+      Promise.resolve(
+        path.startsWith('/versions?')
+          ? { items: o.versions }
+          : path == '/deployments'
+          ? { deployments: o.deployments }
+          : o.aged?.find((v) => path == `/versions/${v.id}`),
+      ),
+    run: (args) =>
+      Promise.resolve(
+        args[0] == 'rev-parse'
+          ? String(!!o.shallow)
+          : args[0] == 'ls-tree'
+          ? o.tree ?? ''
+          : args.includes('--')
+          ? [NEW, OLD].join('\n')
+          : [`${NEW}\t${at(2)}\tnew`, `${OLD}\t${at(1)}\told`].join('\n'),
+      ),
+    read: (specs) => {
+      reads.push(specs)
+      return Promise.resolve(
+        specs.map((s) =>
+          o.files?.[s] == null
+            ? undefined
+            : new TextEncoder().encode(o.files[s])
+        ),
+      )
+    },
   }
-  assertEquals(await deploymentLists(read), ['versions', 'deployments'])
-  assertEquals(called, [
-    ['versions', 'list', '--json'],
-    ['deployments', 'list', '--json'],
+  return { from, reads }
+}
+let two = {
+  versions: [version(2, `${NEW} new`), version(1, `${OLD} old`)],
+  deployments: [deployment(2, 'v2'), deployment(1, 'v1')],
+}
+let migrate = (sha: string) => `${sha}:workers/yak/migrate.ts`
+let compiler = (sha: string) => `${sha}:packages/platform/app-compiler.ts`
+let ask1 = `{ 'x-yak-compiler-job': '1' }`
+
+test('the deployment history reads every file it needs in one git run', async () => {
+  let { from, reads } = box({
+    ...two,
+    files: {
+      [migrate(NEW)]: source('one'),
+      [migrate(OLD)]: source('one'),
+      [compiler(NEW)]: ask1,
+      [compiler(OLD)]: ask1,
+    },
+  })
+  assertEquals(
+    (await deploys(from)).map((r) => [r.id, r.commit?.subject, r.refusal]),
+    [['v2', 'new', undefined], ['v1', 'old', undefined]],
+  )
+  assertEquals(reads.length, 1)
+})
+
+test('a commit before migrate.ts has no passes, and one git cannot read is unknown', async () => {
+  let files = { [migrate(NEW)]: source('one') }
+  let marks = async (tree: string) =>
+    (await deploys(box({ ...two, files, tree }).from))[1].marks
+  assertEquals([await marks(''), await marks('100644 blob')], [[], null])
+})
+
+test('a shallow history proves no rollback safe', async () => {
+  let { from } = box({
+    ...two,
+    shallow: true,
+    files: { [migrate(NEW)]: source(), [migrate(OLD)]: source() },
+  })
+  assertEquals((await deploys(from)).map((r) => r.refusal), [
+    'no rollback: migration history unknown',
+    'no rollback: migration history unknown',
+  ])
+})
+
+test('the history keeps ten uploads and every version a deployment serves', async () => {
+  let { from } = box({
+    versions: Array.from({ length: 30 }, (_, i) => version(i + 10)),
+    deployments: [deployment(50, 'v12'), deployment(49, 'v1')],
+    aged: [version(1)],
+  })
+  assertEquals((await deploys(from)).map((r) => r.id), [
+    ...Array.from({ length: 10 }, (_, i) => `v${39 - i}`),
+    'v12',
+    'v1',
   ])
 })
 

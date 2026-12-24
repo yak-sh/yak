@@ -14,9 +14,16 @@ import {
   type StepResult,
   WRANGLER,
 } from '@yaks/cloudflare/wrangler'
-import { type Deployment as Cloudflare, shaIn } from '@yaks/cloudflare/deployed'
+import { resent } from '@yaks/cloudflare/api'
+import {
+  asking,
+  type Deployment as Cloudflare,
+  shaIn,
+} from '@yaks/cloudflare/deployed'
+import { measured } from '@yaks/tools/measurements'
 import { Refused } from './refusal.ts'
 import { output } from './subprocess.ts'
+import { blobs } from './git-files.ts'
 import { type Gateway, GatewayUnavailable } from './gateway.ts'
 
 // One git run in `cwd`, answered as it came — the runner @yaks/git lands with.
@@ -538,114 +545,131 @@ export let wrangler = async (
   return r.stdout
 }
 
-/** The two deployment-history reads, in order and never at once. Wrangler's
- * rotating OAuth refresh rewrites one shared credential file without a lock;
- * concurrent processes can read it between truncate and write and falsely say
- * this already-signed-in box is not logged in. */
-export let deploymentLists = async (
-  read: (args: string[]) => Promise<string>,
-): Promise<[string, string]> => [
-  await read(['versions', 'list', '--json']),
-  await read(['deployments', 'list', '--json']),
-]
+/** What the deployment history is read from: Cloudflare's API by a path under
+ * the kernel's script, git's output, and blobs by `commit:path`. */
+export type Sources = {
+  ask: (path: string) => Promise<unknown>
+  run: (args: string[]) => Promise<string>
+  read: (specs: string[]) => Promise<(Uint8Array | undefined)[]>
+}
 
-export let deploys = async (
+/** The {@link Sources} of this box: one checkout, and Cloudflare's API with the
+ * scoped token. Asking it directly spares a Wrangler process per read, each
+ * over a second, and never touches Wrangler's own sign-in. */
+export let sources = (
   root: string,
   stopping: AbortSignal,
-  login: Login,
-): Promise<Deploy[]> => {
-  // Git has no credential store in common with Wrangler and can still read
-  // beside it. Only the two Wrangler processes must not overlap.
-  let [[vs, ds], log] = await Promise.all([
-    deploymentLists((args) => wrangler(root, args, stopping, { login })),
-    needGit(root, [
-      'log',
-      'main',
-      '--first-parent',
-      '--format=%H%x09%cI%x09%s',
-    ], stopping),
-  ])
-  let versions = rowsIn<Version>(JSON.parse(vs), 'versions')
-  let deployments = rowsIn<Deployment>(JSON.parse(ds), 'deployments')
-  // The most recent ten uploads may omit an old version deployed by rollback.
-  for (
-    let id of new Set(
-      deployments.flatMap((d) => d.versions.map((v) => v.version_id)),
-    )
-  ) {
-    if (versions.some((v) => v.id == id)) continue
-    let raw = JSON.parse(
-      await wrangler(root, ['versions', 'view', id, '--json'], stopping, {
-        login,
-      }),
-    )
-    versions.push(raw.result ?? raw)
-  }
-  let rows = deploysIn(versions, deployments, commitsIn(log))
-  let marks = new Map<string, string[] | null>()
-  let markers = async (sha: string) => {
-    if (!marks.has(sha)) {
-      let file = await git(
-        root,
-        ['show', `${sha}:workers/yak/migrate.ts`],
-        stopping,
-      )
-      if (file.ok) marks.set(sha, marksIn(file.out))
-      else {
-        // A commit predating migrate.ts has no passes; a missing commit is
-        // unknown. Ask git about the tree, not about its error wording.
-        let tree = await git(root, [
-          'ls-tree',
-          sha,
-          '--',
-          'workers/yak/migrate.ts',
-        ], stopping)
-        marks.set(sha, tree.ok && !tree.out.trim() ? [] : null)
+  token: string,
+  go: typeof fetch = fetch,
+): Sources => {
+  let ask = asking(
+    root,
+    () => Promise.resolve({ Authorization: `Bearer ${token}` }),
+    (url, init) =>
+      resent(
+        url,
+        { ...init, signal: stopping },
+        { fetch: go },
+        (ms) => sleep(ms, stopping),
+      ),
+  )
+  return {
+    ask: async (path) => {
+      try {
+        return await ask('workers/yak/wrangler.toml', path)
+      } catch (error) {
+        if (!stopping.aborted) throw error
+        throw new Interrupted('the deployment read was interrupted', 'signal')
       }
+    },
+    run: (args) => needGit(root, args, stopping),
+    read: blobs(root, stopping),
+  }
+}
+
+let MIGRATE = 'workers/yak/migrate.ts'
+
+// How many uploads the history shows beside every version a retained
+// deployment serves. Cloudflare lists a hundred.
+let RECENT = 10
+
+export let deploys = async ({ ask, run, read }: Sources): Promise<Deploy[]> => {
+  let lines = async (...args: string[]) =>
+    (await run(['log', 'main', '--first-parent', ...args]))
+      .split('\n').filter(Boolean)
+  let [vs, ds, log, moves, shallow] = await Promise.all([
+    measured('versions_ms', () => ask('/versions?deployable=true')),
+    measured('deployments_ms', () => ask('/deployments')),
+    measured('log_ms', () => lines('--format=%H%x09%cI%x09%s')),
+    measured('moves_ms', () => lines('--format=%H', '--', MIGRATE)),
+    run(['rev-parse', '--is-shallow-repository']),
+  ])
+  let versions = rowsIn<Version>(vs, 'versions')
+  let deployments = rowsIn<Deployment>(ds, 'deployments')
+  // The listed uploads may omit an old version deployed by rollback.
+  let served = new Set(
+    deployments.flatMap((d) => d.versions.map((v) => v.version_id)),
+  )
+  let listed = new Set(versions.map((v) => v.id))
+  versions = [
+    ...versions,
+    ...await Promise.all(
+      [...served].filter((id) => !listed.has(id)).map(async (id) =>
+        await ask(`/versions/${encodeURIComponent(id)}`) as Version
+      ),
+    ),
+  ]
+  let rows = deploysIn(versions, deployments, commitsIn(log.join('\n')))
+    .filter((r, i) => i < RECENT || served.has(r.id))
+
+  // Every file the rules read, at every commit they read it, in one git run.
+  let shas = [...new Set(rows.flatMap((r) => r.commit?.sha ?? []))]
+  let specs = [
+    ...new Set([
+      ...[...shas, ...moves].map((sha) => `${sha}:${MIGRATE}`),
+      ...shas.flatMap((sha) => COMPILERS.map((path) => `${sha}:${path}`)),
+    ]),
+  ]
+  let text = new TextDecoder()
+  let found = await measured('files_ms', () => read(specs))
+  let files = new Map(
+    specs.map((spec, i) => [spec, found[i] && text.decode(found[i])]),
+  )
+  // A commit predating migrate.ts has no passes; a missing commit is
+  // unknown. Ask git about the tree, not about its error wording.
+  let without = async (sha: string): Promise<string[] | null> => {
+    try {
+      return await run(['ls-tree', sha, '--', MIGRATE]) ? null : []
+    } catch (error) {
+      if (error instanceof GitFailure) return null
+      throw error
     }
-    return marks.get(sha)!
+  }
+  let marks = new Map<string, string[] | null>()
+  for (let sha of new Set([...shas, ...moves])) {
+    let source = files.get(`${sha}:${MIGRATE}`)
+    marks.set(sha, source != null ? marksIn(source) : await without(sha))
   }
   for (let row of rows) {
-    if (row.commit) row.marks = await markers(row.commit.sha)
+    if (row.commit) row.marks = marks.get(row.commit.sha)!
   }
-  // Wrangler retains a short deployment window. A past migration must not
+  // Cloudflare retains a short deployment window. A past migration must not
   // disappear from the safety rule when its version ages out of that window.
   // Main always deploys: conservatively include every boundary it has carried,
   // even if that particular build failed. A shallow history cannot prove this.
-  let floor: string[] | null = []
-  if (
-    await needGit(root, ['rev-parse', '--is-shallow-repository'], stopping) ==
-      'true'
-  ) {
-    floor = null
-  } else {
-    let history = await needGit(root, [
-      'log',
-      'main',
-      '--first-parent',
-      '--format=%H',
-      '--',
-      'workers/yak/migrate.ts',
-    ], stopping)
-    for (let sha of history.split('\n').filter(Boolean)) {
-      let found = await markers(sha)
-      if (found == null) {
-        floor = null
-        break
-      }
-      floor.push(...found)
-    }
-  }
+  let carried = moves.map((sha) => marks.get(sha) ?? null)
+  let floor = shallow == 'true' || carried.includes(null)
+    ? null
+    : carried.flatMap((m) => m!)
   let guarded = boundaries(rows, floor)
   for (let row of guarded) {
     if (row.refusal) continue
     let sha = row.commit?.sha
     row.refusal = compilerRefusal(
       sha
-        ? await compilerProtocolAt(async (path) => {
-          let source = await git(root, ['show', `${sha}:${path}`], stopping)
-          return source.ok ? source.out : undefined
-        })
+        ? await compilerProtocolAt((path) =>
+          Promise.resolve(files.get(`${sha}:${path}`))
+        )
         : null,
     )
   }
@@ -711,8 +735,9 @@ export let rollback = async (
   out: (line: string) => void,
   stopping: AbortSignal,
   login: Login,
+  from: Sources,
 ) => {
-  let target = rollbackTarget(await deploys(root, stopping, login), want)
+  let target = rollbackTarget(await deploys(from), want)
   out(
     await wrangler(
       root,

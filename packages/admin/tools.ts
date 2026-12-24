@@ -106,6 +106,7 @@ import {
   needGit,
   rollback,
   servedWith,
+  sources,
   table,
   workersLogin,
 } from './deploys.ts'
@@ -475,6 +476,15 @@ export let runs = (
     if ((await platform(a)).address != ADMIN) return {}
     return workersLogin(host.vault)
   }
+  // The deployment history is read with the scoped token, whoever asks:
+  // getting Wrangler's sign-in takes a process of its own, over a second.
+  let deployed = async () =>
+    sources(
+      checkout,
+      host.stopping,
+      (await workersLogin(host.vault)).CLOUDFLARE_API_TOKEN,
+      host.fetch,
+    )
   let verb = (run: Verb) => async (call: Bundle, graph: Graph) => {
     let keep: Bundle[] = []
     try {
@@ -1622,8 +1632,9 @@ export let runs = (
 
     admin_deploys: verb(async (call) => {
       let args = argsOf(call)
-      let login = await cloudflare(args)
-      let history = () => deploys(checkout, host.stopping, login)
+      await platform(args)
+      let from = await deployed()
+      let history = () => deploys(from)
       let observe = () => gateway(host.stopping, host.fetch)
       let live = word(args, 'live')
       if (!live) {
@@ -1758,6 +1769,7 @@ export let runs = (
           out,
           host.stopping,
           login,
+          await deployed(),
         ),
       )
     }),

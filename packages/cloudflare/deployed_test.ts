@@ -11,7 +11,9 @@ Deno.writeTextFileSync(
 let sent: string[] = []
 let answer = (status: number, result?: unknown) => (url: string) => {
   sent.push(url)
-  return Promise.resolve(Response.json({ result }, { status }))
+  return Promise.resolve(
+    Response.json({ success: status < 400, result }, { status }),
+  )
 }
 let headers = () => Promise.resolve({ Authorization: 'Bearer t' })
 

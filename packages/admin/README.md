@@ -197,11 +197,18 @@ requests send the chosen connection's bearer. The platform checks that account's
 existing permissions. Infrastructure operations (`deploys`, `errors`, `tail`,
 `rollback`, `revert`) use this box's credentials and require the selected
 account to be the platform admin or the configured person's own email. The
-Cloudflare ones (`deploys`, `tail`, `rollback`) run Wrangler with the person's
-own sign-in as that person; as the admin they run it with the secret
+Cloudflare ones (`tail`, `rollback`) run Wrangler with the person's own sign-in
+as that person; as the admin they run it with the secret
 `CLOUDFLARE_ADMIN_TOKEN` from this box's vault, an account-owned token holding
 Workers Scripts read and write and Workers Tail read, so Cloudflare's audit log
 names that token rather than the person.
+
+`deploys`, and the history `rollback` chooses from, ask Cloudflare's API
+directly with that token, whoever asks. Finding the commits that moved data is
+the slowest part of the read in a checkout with a long history; Git answers it
+several times faster with changed-path filters:
+`git config commitGraph.changedPaths true`, then
+`git commit-graph write --reachable --changed-paths`.
 
 ## Errors and logs
 
