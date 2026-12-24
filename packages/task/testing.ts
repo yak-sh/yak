@@ -38,6 +38,7 @@ let doc: VocabDoc = {
       type: 'object',
       properties: {
         person: { type: 'string', ref: 'person', death: 'cascade' },
+        session: { type: 'string', ref: 'entity', death: 'release' },
       },
     },
   },

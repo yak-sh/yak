@@ -6,6 +6,8 @@ import { Refused } from '@yaks/graph/errors'
 import { store, team, teamGraph } from './testing.ts'
 import { listing, PAGE, runs } from './tools.ts'
 import { line } from '@yaks/query'
+import { TOLD } from '@yaks/graph/call'
+import { human } from '@yaks/id'
 
 // The runs, built the way a host builds them: a facet is a factory.
 let tools = runs()
@@ -83,9 +85,8 @@ test('a status is the marks that mean it', async () => {
   storage.tx((tx) => tx.patch(task))
   let { g } = teamGraph(storage)
   let move = async (status: string) => {
-    let said = await tools.task_update!(
-      ...asked({ task: 't', status }),
-    ) as Bundle[]
+    let [call] = asked({ task: 't', status })
+    let said = await tools.task_update!(call, g) as Bundle[]
     await g.apply(said)
     return statusOf(g.vocab, (await g.get(['t']))[0])
   }
@@ -436,4 +437,44 @@ test('a listing with no limit answers the newest page and says how many match', 
   assertEquals((await list({ limit: 1000 })).length, PAGE + 3)
   let more = PAGE + 2
   assertEquals((await list({ query: `.task .limit=${more}` })).length, more)
+})
+
+// A task held by another session, and the words `via` is told on moving it.
+let claimed = teamGraph().g
+await claimed.apply([
+  { entity: { eid: 'holder' }, person: { name: 'holder' } },
+  { entity: { eid: 't' }, task: {}, claim: { session: 'holder' } },
+  { entity: { eid: 'free' }, task: {} },
+])
+let moving = async (args: Record<string, unknown>, via: string) => {
+  let made = await tools.task_update!({
+    entity: { eid: 'call' },
+    call: { args },
+    created: { via },
+  }, claimed) as Bundle[]
+  return {
+    started: made.some((b) => b.entity.eid == 't' && b.started),
+    told: made.filter((b) => b.entity.eid == TOLD)
+      .map((b) => comp(b, 'content').body),
+  }
+}
+
+test('starting a task another session holds is written and names the holder', async () => {
+  let id = human(team)
+  let [t, holder] = await claimed.get(['t', 'holder'])
+  assertEquals(await moving({ task: 't', status: 'wip' }, 'other'), {
+    started: true,
+    told: [`${id(t)} is claimed by another session, ${id(holder)}.`],
+  })
+})
+
+test('a batch names the holder of each held task it starts', async () => {
+  let updates = [{ task: 't' }, { task: 'free' }]
+  let { told } = await moving({ status: 'wip', updates }, 'other')
+  assertEquals(told.length, 1)
+})
+
+test('the holder, and an update that starts nothing, are told nothing', async () => {
+  assertEquals((await moving({ task: 't', status: 'wip' }, 'holder')).told, [])
+  assertEquals((await moving({ task: 't', title: 'x' }, 'other')).told, [])
 })

@@ -6236,6 +6236,7 @@
             "npm:@yaks/edge@0.2.43",
             "npm:@yaks/fp@0.2.43",
             "npm:@yaks/graph@0.2.43",
+            "npm:@yaks/id@0.2.43",
             "npm:@yaks/inspect@0.2.43",
             "npm:@yaks/kernel@0.2.43",
             "npm:@yaks/markdown@0.2.43",

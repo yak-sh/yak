@@ -17,7 +17,8 @@
 // the door for arbitrary vocabulary.
 
 import type { Bundle, Comp, Graph } from '@yaks/graph'
-import { argsOf } from '@yaks/graph/call'
+import { argsOf, TOLD, who } from '@yaks/graph/call'
+import { human } from '@yaks/id'
 import { reduced } from '@yaks/graph/read'
 import { answer, check, type Choice, shows } from './decision.ts'
 import { type Edit, edited, type Runs, type TextEdit } from '@yaks/graph/tools'
@@ -288,7 +289,39 @@ let required = (task: Args): Link[] =>
     to,
   }))
 
-let updates = async (args: Args, graph: Graph): Promise<Bundle[]> => {
+// Words for a caller who started tasks other sessions hold: which task, and who
+// holds it. The write stands. A graph whose claims name no session has none.
+let held = async (
+  ids: string[],
+  call: Bundle,
+  graph: Graph,
+): Promise<Bundle[]> => {
+  if (!ids.length || !graph.vocab.prop('claim', 'session')) return []
+  let holder = (b: Bundle) => (b.claim as Comp | undefined)?.session
+  let mine = who(call)?.via
+  let theirs = (await graph.get(ids, ['claim']))
+    .filter((b) => holder(b) && holder(b) != mine)
+  if (!theirs.length) return []
+  let sessions = await graph.get(
+    [...new Set(theirs.map((b) => String(holder(b))))],
+    ['entity'],
+  )
+  let id = human(graph.vocab)
+  let names = new Map(sessions.map((b) => [b.entity.eid, id(b)]))
+  let named = (eid: string) => names.get(eid) ?? id({ entity: { eid } })
+  return [{
+    entity: { eid: TOLD },
+    content: {
+      body: theirs.map((b) =>
+        `${id(b)} is claimed by another session, ${named(String(holder(b)))}.`
+      ).join('\n'),
+    },
+    output: { source: call.entity.eid },
+  }]
+}
+
+let updates = async (call: Bundle, graph: Graph): Promise<Bundle[]> => {
+  let args: Args = argsOf(call)
   let items = args.updates as Args[] | undefined
   let rows = (items ?? [args]).map((item) => {
     let task = items ? { ...args, ...item } : item
@@ -337,6 +370,11 @@ let updates = async (args: Args, graph: Graph): Promise<Bundle[]> => {
   return [
     ...await edited(graph, edits),
     ...links.map((l, n) => link(l, `$task-link-${n}`)),
+    ...await held(
+      rows.filter((t) => t.status == 'wip').map((t) => String(t.task)),
+      call,
+      graph,
+    ),
   ]
 }
 
@@ -399,5 +437,5 @@ export let runs = (): Runs => ({
 
   task_list: listed,
 
-  task_update: (call, graph) => updates(argsOf(call), graph),
+  task_update: updates,
 })

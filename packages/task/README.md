@@ -385,6 +385,9 @@ yak task new "Take donations" --steps "Connect Stripe" --steps "Verify the bank"
 
 ### Edit tasks
 
+Setting `status: wip` on a task another session has claimed is written, and the
+answer also says which session holds the claim.
+
 One `task_update` call can change `title`, `body`, `status`, filing fields,
 `accept` (completion conditions), `blocked` (an external obstacle), `deadline`
 (the day it is due by), and `reason` (why the task is cancelled). `reason` is
