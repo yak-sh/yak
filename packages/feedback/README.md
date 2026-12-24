@@ -173,7 +173,7 @@ import { capture } from '@yaks/feedback/capture'
 
 let doc = {
   baseURI: 'https://example.org/list/',
-  location: { pathname: '/list/items' },
+  location: { href: 'https://example.org/list/items', pathname: '/list/items' },
   defaultView: {
     [Symbol.for('yaks.report-context')]: () => [
       { category: 'press', message: 'Save' },
