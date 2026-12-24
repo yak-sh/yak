@@ -447,6 +447,23 @@ test('a hero just made has their name before the store answers', () => {
   assertEquals(net.who(eid)?.name, 'Quill')
 })
 
+test('a hero just made is ready to play before the store answers', async () => {
+  using client = storePage()
+  let { net } = client
+  let look = {
+    name: 'Quill',
+    tint: '#444444',
+    hair: '#555555',
+    skin: '#666666',
+  }
+  net.choose(net.create(look))
+  let ready = false
+  net.settle().then(() => ready = true)
+  await Promise.resolve()
+  await Promise.resolve()
+  assertEquals([ready, net.settled()], [true, false])
+})
+
 test('a villager beside the forge takes the prompt but not the forge', () => {
   seedDesigns()
   using client = storePage()

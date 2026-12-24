@@ -231,6 +231,8 @@ export let connect = (
   }
   let own: Record<string, Watch> = {}
   let chosen: Watch | null = null
+  // The hero made in this tab last.
+  let born: string | null = null
   let spawnFailures: Watch | null = null
   let followHero = (eid: string) => {
     for (let w of Object.values(own)) w.close()
@@ -392,6 +394,7 @@ export let connect = (
     played: tab.get,
     /** play this hero in this tab */
     choose: (eid: string) => {
+      if (chosen && hero == eid) return
       hero = eid
       tab.set(eid)
       chosen?.close()
@@ -455,7 +458,8 @@ export let connect = (
       !!chosen?.ready && Object.values(own).every((w) => w.ready),
     /** Wait for the selected hero and every row that shapes their sheet. */
     settle: async (): Promise<void> => {
-      if (!chosen) return
+      // A hero made in this tab has no rows for the store to answer with.
+      if (!chosen || hero == born) return
       let watches = [chosen, ...Object.values(own)]
       // A hero back in this tab is known by their look too.
       if (lookWatch && !lookBy.has(hero!)) watches.push(lookWatch)
@@ -481,7 +485,7 @@ export let connect = (
     },
     /** make a hero and play it in this tab */
     create: (look: Look) => {
-      let eid = crypto.randomUUID()
+      let eid = born = crypto.randomUUID()
       net.choose(eid)
       let worn = {
         entity: { eid: crypto.randomUUID() },
