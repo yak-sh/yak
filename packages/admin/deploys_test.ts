@@ -436,7 +436,7 @@ let migrate = (sha: string) => `${sha}:workers/yak/migrate.ts`
 let compiler = (sha: string) => `${sha}:packages/platform/app-compiler.ts`
 let ask1 = `{ 'x-yak-compiler-job': '1' }`
 
-test('the deployment history reads every file it needs in one git run', async () => {
+test('the deployment history reads its files in two git runs, however many commits', async () => {
   let { from, reads } = box({
     ...two,
     files: {
@@ -450,7 +450,7 @@ test('the deployment history reads every file it needs in one git run', async ()
     (await deploys(from)).map((r) => [r.id, r.commit?.subject, r.refusal]),
     [['v2', 'new', undefined], ['v1', 'old', undefined]],
   )
-  assertEquals(reads.length, 1)
+  assertEquals(reads.length, 2)
 })
 
 test('a commit before migrate.ts has no passes, and one git cannot read is unknown', async () => {

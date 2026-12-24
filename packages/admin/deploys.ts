@@ -593,17 +593,35 @@ let MIGRATE = 'workers/yak/migrate.ts'
 // deployment serves. Cloudflare lists a hundred.
 let RECENT = 10
 
+// How much of main's log names the uploads. One made before it keeps the
+// commit its own message names, or has none, which no rollback may choose.
+let LOGGED = 1000
+
 export let deploys = async ({ ask, run, read }: Sources): Promise<Deploy[]> => {
   let lines = async (...args: string[]) =>
     (await run(['log', 'main', '--first-parent', ...args]))
       .split('\n').filter(Boolean)
-  let [vs, ds, log, moves, shallow] = await Promise.all([
+  let text = new TextDecoder()
+  let filesAt = async (specs: string[]) => {
+    let found = await read(specs)
+    return specs.map((spec, i) =>
+      [spec, found[i] && text.decode(found[i])] as const
+    )
+  }
+  // The commits that moved data, and what each declared, wait on nothing
+  // Cloudflare says, so they are read while it answers.
+  let moving = async () => {
+    let shas = await lines('--format=%H', '--', MIGRATE)
+    return { shas, files: await filesAt(shas.map((s) => `${s}:${MIGRATE}`)) }
+  }
+  let [vs, ds, log, moved, shallow] = await Promise.all([
     measured('versions_ms', () => ask('/versions?deployable=true')),
     measured('deployments_ms', () => ask('/deployments')),
-    measured('log_ms', () => lines('--format=%H%x09%cI%x09%s')),
-    measured('moves_ms', () => lines('--format=%H', '--', MIGRATE)),
+    measured('log_ms', () => lines(`-n${LOGGED}`, '--format=%H%x09%cI%x09%s')),
+    measured('moves_ms', moving),
     run(['rev-parse', '--is-shallow-repository']),
   ])
+  let moves = moved.shas
   let versions = rowsIn<Version>(vs, 'versions')
   let deployments = rowsIn<Deployment>(ds, 'deployments')
   // The listed uploads may omit an old version deployed by rollback.
@@ -622,19 +640,20 @@ export let deploys = async ({ ask, run, read }: Sources): Promise<Deploy[]> => {
   let rows = deploysIn(versions, deployments, commitsIn(log.join('\n')))
     .filter((r, i) => i < RECENT || served.has(r.id))
 
-  // Every file the rules read, at every commit they read it, in one git run.
+  // Every file the rules read of the commits shown, in one git run.
   let shas = [...new Set(rows.flatMap((r) => r.commit?.sha ?? []))]
-  let specs = [
-    ...new Set([
-      ...[...shas, ...moves].map((sha) => `${sha}:${MIGRATE}`),
-      ...shas.flatMap((sha) => COMPILERS.map((path) => `${sha}:${path}`)),
-    ]),
-  ]
-  let text = new TextDecoder()
-  let found = await measured('files_ms', () => read(specs))
-  let files = new Map(
-    specs.map((spec, i) => [spec, found[i] && text.decode(found[i])]),
-  )
+  let files = new Map([
+    ...moved.files,
+    ...await measured(
+      'files_ms',
+      () =>
+        filesAt(
+          shas.flatMap((sha) =>
+            [MIGRATE, ...COMPILERS].map((path) => `${sha}:${path}`)
+          ),
+        ),
+    ),
+  ])
   // A commit predating migrate.ts has no passes; a missing commit is
   // unknown. Ask git about the tree, not about its error wording.
   let without = async (sha: string): Promise<string[] | null> => {
