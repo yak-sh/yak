@@ -94,13 +94,7 @@ import { stopAsked } from '@yaks/platform/operator-stop'
 import { stopped } from '@yaks/platform/operator-stopped'
 import { talkAsked } from '@yaks/platform/operator-talk'
 import { sendAsked, type Sending } from '@yaks/platform/operator-send'
-import {
-  type Matches,
-  matchesAsked,
-  matchesRow,
-  type Pick,
-  pickOf,
-} from '@yaks/platform/operator-matches'
+import { matchesAsked, pickOf } from '@yaks/platform/operator-matches'
 import { repairsSpace } from '@yaks/platform/space-apps'
 import {
   type Kept,
@@ -354,19 +348,10 @@ export let operatorApi = (
   // the Matches page draws them (@yaks/platform/operator-matches): read again
   // when a trial's rows move, a pick in the chat or the page among them.
   let trials = ['$delete', ...Object.keys(trialDoc.$defs ?? {})]
-  let matchesAt = async (
-    person: string,
-    space: string,
-    round: string,
-    pick: Partial<Pick> = {},
-  ) => {
-    let { matching } = await import('./operator-trials.ts')
-    let got = await matching(store, person, {
-      ...pick,
-      ...round ? { round } : {},
-    })
-    return [matchesRow(space, round, got as Matches)]
-  }
+  // The reads load on the first ask: few stores hold a round.
+  let picking = () => import('@yaks/platform/operator-matches-answer')
+  let matchesAt = async (person: string, space: string, round: string) =>
+    (await picking()).matchesRead(store.g, person, space, round)
   let matches = computed(store.g, {
     affects: (bundles) => bundles.some((b) => trials.some((key) => key in b)),
     hold,
@@ -842,9 +827,8 @@ export let operatorApi = (
     }
     let picked = pickOf(bundles)
     if (picked?.space != who.space) return as(who)(request)
-    let { space, round, pair, chose, why } = picked
     return Response.json(
-      await matchesAt(who.person, space, round, { pair, chose, why }),
+      await (await picking()).matchesPicked(store.g, who.person, picked),
     )
   }
   let as = (who: Asker): Handler =>

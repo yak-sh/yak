@@ -86,7 +86,8 @@ import { upgrading } from './protocol.ts'
 import { writes } from '@yaks/member'
 import { rayOf } from '@yaks/trace/browser'
 import { type Clock, clock } from '@yaks/workerd/timing'
-import { foreseen, noting, prepared, woken } from './build-door.ts'
+import type { Bundle } from '@yaks/graph'
+import { foreseen, noting, prepared, storeQuery, woken } from './build-door.ts'
 import { DAYS } from '@yaks/cloudflare/view-queries'
 import { admin } from './tool.ts'
 import { reachOf } from './operator-reach.ts'
@@ -729,11 +730,18 @@ export let manage = async (
       ),
     )
   }
-  // Its Matches are its members' to pick in (matches.ts).
+  // Its Matches are its members' to pick in (@yaks/platform/operator-matches-view).
   if (view == 'matches' && gate == 'page') {
     if (!reading) return nothingHere(env)
-    let { sideAnswer } = await import('./matches.ts')
-    let side = await sideAnswer(req, env, space, who)
+    let { sideAnswer } = await import(
+      '@yaks/platform/operator-matches-answer'
+    )
+    let side = await sideAnswer(
+      req,
+      env.BLOBS,
+      space,
+      (q) => storeQuery(env, space, who, q) as Promise<Bundle[]>,
+    )
     if (side) return side
     let { matchesPage } = await import('./operator-page.ts')
     return matchesPage(req, env, space, who, await beside(env, dir, space, who))

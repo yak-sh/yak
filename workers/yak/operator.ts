@@ -153,6 +153,7 @@ import { needed } from './tools.ts'
 import type { Held } from './build-door.ts'
 import { HEED_OPERATOR } from '@yaks/platform/door'
 import { accountOf } from './meter.ts'
+import { r2RawObjects } from '@yaks/platform/bucket'
 import {
   background as retain,
   caught,
@@ -254,14 +255,7 @@ import { imageNew } from './operator-images.ts'
 import { voiceTools } from './operator-voices.ts'
 import { googleAccounts, googleTold, googleTools } from './operator-google.ts'
 import { apiCall, integrationsTold } from './operator-integrations.ts'
-import {
-  type Lending,
-  pickTools,
-  publicity,
-  roundAsking,
-  tappingAt,
-  trialRunning,
-} from './operator-trials.ts'
+import { spaceTrials } from '@yaks/platform/operator-trials'
 import {
   finished as workFinished,
   fired,
@@ -970,7 +964,7 @@ export let operatorRoster = async (
   // Its own tools are its store's composed ones, each over the store as the
   // person reads it: none of them reads a row they could not.
   let kept = ownOf(work, { person: ctx.person, member }, {
-    with: { '@yaks/trial': trials ?? {} },
+    with: { '@yaks/trial': { ...trials, picker: ctx.person ?? undefined } },
   })
   let self = kept.graph
   let packaged = kept.tools.filter((t) => kept.from(t.name) != GENERIC)
@@ -1899,19 +1893,17 @@ export let operating = (
     return at
   })
   // A space's trials are asked of its providers, charged to it.
-  let lending: Lending = { models: implementations, priced, provider, name }
-  trialRunning(
+  let { handlers, tools: trials } = spaceTrials({
     store,
-    env,
-    lending,
-    (space, person) =>
+    directory: dir,
+    account: accountOf(env),
+    objects: () => r2RawObjects(env.BLOBS),
+    site: env,
+    lent: { models: implementations, priced, provider, name },
+    conversing: (space, person) =>
       beginning(env, space, () => Promise.resolve({ conversing }))(person),
-  )
-  let trials: Trials = {
-    asking: (round) => roundAsking(env, store, lending, round),
-    notice: (round) => publicity(dir(), env, round),
-    page: (round) => tappingAt(env, dir(), store, round),
-  }
+  })
+  fx.handle(handlers)
   // The base persona as plugins/yaks-app/persona says it, kept in the
   // directory once per wake; one that could not be written is reported and
   // tried again on the next ask, while the Operator wears the base the
@@ -2281,7 +2273,6 @@ export let operating = (
       phoneNumbers(env, ctx, space, store),
       imageNew(env, space, store, ctx.person),
       ...voiceTools(env, ctx, space, store),
-      ...pickTools(store, ctx.person!),
       ...wakeTools(store, steers),
       memberList(dir(), space, ctx.person!, ctx.role ?? null),
       ...subscriptionTools(store, watching, hold, firing),

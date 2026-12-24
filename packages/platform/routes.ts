@@ -561,6 +561,13 @@ export let PAGE = '/apps/'
 export let pageAt = (name: string, env: Host = {}): string =>
   url(env, `${PAGE}${encodeURIComponent(name)}`)
 
+// Where each listed skill's own page lives (workers/yak skill-page.ts).
+export let SKILLS = '/skills/'
+/** A published skill's own page on the platform. */
+/// skillPageAt('pitching') -> 'https://yaks.app/skills/pitching'
+export let skillPageAt = (name: string, env: Host = {}): string =>
+  url(env, `${SKILLS}${encodeURIComponent(name)}`)
+
 // Where the page of a space that shares anything in public lives
 // (workers/yak publisher-page.ts): one address per space slug.
 export let PUBLISHER = '/spaces/'

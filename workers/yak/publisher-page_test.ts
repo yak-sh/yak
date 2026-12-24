@@ -8,8 +8,7 @@ import { keepListings } from '@yaks/platform/connection-catalog'
 import type { Directory, Host, SkillOffer } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
-import { pageAt, publisherAt } from '@yaks/platform/routes'
-import { skillAt } from './skill-page.ts'
+import { pageAt, publisherAt, skillPageAt } from '@yaks/platform/routes'
 import { app, space } from './testing.ts'
 import { parseHTML } from 'linkedom'
 
@@ -138,7 +137,7 @@ test('a publisher page shows what the space shares, with its installs and its ow
     [...document.querySelectorAll('h3 a')].map((a) => a.getAttribute('href')),
     [
       'https://jeff.yaks.app/recipes/',
-      skillAt('pitch-copy'),
+      skillPageAt('pitch-copy'),
       'https://yaks.app/integrations#acme',
     ],
   )
@@ -199,7 +198,7 @@ test('the sitemap lists each listed app, skill and publisher', async () => {
       pageAt('recipes'),
       pageAt('diary'),
       'https://jeff.yaks.app/recipes/',
-      skillAt('pitch-copy'),
+      skillPageAt('pitch-copy'),
       publisherAt('jeff'),
       publisherAt('acme'),
     ],
@@ -228,6 +227,6 @@ test('public search opens listed pages and omits private app URLs and unlisted o
   )
   assertEquals(await hits('"keep recipes"'), [pageAt('recipes')])
   assertEquals(await hits('"somewhere recipes"'), [])
-  assertEquals(await hits('pitch'), [skillAt('pitch-copy')])
+  assertEquals(await hits('pitch'), [skillPageAt('pitch-copy')])
   assertEquals(await hits('acme'), [publisherAt('acme'), '/integrations#acme'])
 })

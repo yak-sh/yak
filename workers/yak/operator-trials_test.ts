@@ -3,17 +3,20 @@
 // conversation it was capped from told once it is over, and a member's pick
 // written as theirs.
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
-import { mint } from '@yaks/graph'
+import { type Bundle, mint } from '@yaks/graph'
 import type { Model } from '@yaks/model'
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { load } from '@yaks/trial/round'
 import type { RoundFile } from '@yaks/trial/skill'
+import { own } from '@yaks/platform/operator-own'
 import { directoryOf, stamp } from './directory.ts'
 import { monthOf } from '@yaks/platform/meter'
 import { operatorMemory } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
-import { pickTools, publicity, trialRunning } from './operator-trials.ts'
+import { publicity, spaceTrials } from '@yaks/platform/operator-trials'
+import { r2RawObjects } from '@yaks/platform/bucket'
+import { accountOf } from './meter.ts'
 import { platform } from './testing.ts'
 
 let p = platform('operator trials')
@@ -75,12 +78,22 @@ let ran = async (dollars: number) => {
   })
   let store = operatorMemory()
   let [session, person] = [mint(), mint()]
-  trialRunning(store, p.env, {
-    models: { fake },
-    priced: () => Promise.resolve(price),
-    provider: 'fake',
-    name: 'fake-1',
-  }, () => Promise.resolve({ session }))
+  store.fx.handle(
+    spaceTrials({
+      store,
+      directory: () => dir,
+      account: accountOf(p.env),
+      objects: () => r2RawObjects(p.env.BLOBS),
+      site: p.env,
+      lent: {
+        models: { fake },
+        priced: () => Promise.resolve(price),
+        provider: 'fake',
+        name: 'fake-1',
+      },
+      conversing: () => Promise.resolve({ session }),
+    }).handlers,
+  )
   await store.g.apply([{
     entity: { eid: session },
     session: {},
@@ -124,17 +137,27 @@ test('a space whose budget is spent asks nothing, and its conversation hears why
   )
 })
 
-test('a pick is the member’s own, and picking again changes it', async () => {
-  let { store, round } = await ran(1)
+test('a member picks through the tools as themselves, though the space writes the calls, and picking again changes it', async () => {
+  let { store, eid, round } = await ran(1)
   let person = mint()
-  let [pairs, pick] = pickTools(store, person)
-  let shown = String(
-    (await pairs.run({ round }, undefined) as { text: string }).text,
-  )
+  let kept = own(store, { person, member: true }, {
+    with: { '@yaks/trial': { picker: person } },
+  })
+  let use = async (name: string, args: Record<string, unknown>) => {
+    let out = await kept.tools.find((t) => t.name == name)!.run({
+      entity: { eid: mint() },
+      call: { args },
+      $actor: { by: eid },
+    }, kept.graph) as Bundle[]
+    return String(
+      (out.find((b) => b.content)?.content as { body: string }).body,
+    )
+  }
+  let shown = await use('trial_pairs', { round })
   assertStringIncludes(shown, 'Pair 1 of 1 (Bakery)')
   assert(!shown.includes('Shorter'), 'a pair never says which variant wrote it')
   for (let chose of ['first', 'second']) {
-    await pick.run({ round, pair: 1, chose, why: 'clearer' }, undefined)
+    await use('trial_pick', { round, pair: 1, chose, why: 'clearer' })
   }
   let taps = await store.g.read('.preference *')
   assertEquals(taps.length, 1)
@@ -144,10 +167,7 @@ test('a pick is the member’s own, and picking again changes it', async () => {
     (tap.preference as { chose: string }).chose,
     (tap.preference as { second: string }).second,
   )
-  assertStringIncludes(
-    String((await pairs.run({ round }, undefined) as { text: string }).text),
-    'every pair',
-  )
+  assertStringIncludes(await use('trial_pairs', { round }), 'every pair')
 })
 
 test("whoever brings a round's cases hears they go public, on the skill's page once it has one", async () => {

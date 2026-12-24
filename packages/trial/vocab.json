@@ -1257,6 +1257,80 @@
         "share"
       ]
     },
+    "trial_pairs": {
+      "tool": true,
+      "noun": "trial",
+      "verb": "pairs",
+      "title": "Show the next pairs to pick between",
+      "step": {
+        "doing": "Picking the next pairs for you to compare…",
+        "done": "Picked the next pairs for you to compare",
+        "icon": "list"
+      },
+      "description": "The next pairs in a trial's round that this person has not picked between, each numbered for trial_pick: the ones their earlier picks leave closest, so a pair those already settle is not shown. Show them to the person as they are, never saying which variant wrote which, and ask the pair's question where it asks one, otherwise which they would rather read on from, or neither.",
+      "input": {
+        "round": {
+          "type": "string",
+          "description": "the round: its key as planned, its id or its eid"
+        },
+        "few": {
+          "type": "integer",
+          "description": "how many pairs (default 3)"
+        }
+      },
+      "required": [
+        "round"
+      ],
+      "readOnly": true,
+      "positional": [
+        "round"
+      ]
+    },
+    "trial_pick": {
+      "tool": true,
+      "noun": "trial",
+      "verb": "pick",
+      "title": "Record a pick between two outputs",
+      "step": {
+        "doing": "Recording the pick…",
+        "done": "Recorded the pick",
+        "icon": "edit"
+      },
+      "description": "Record this person's pick in one pair trial_pairs showed them: first, second or neither, and why if they said. Only their own words: never pick for them. Picking again in a pair changes the pick.",
+      "input": {
+        "round": {
+          "type": "string",
+          "description": "the round: its key as planned, its id or its eid"
+        },
+        "pair": {
+          "type": "integer",
+          "description": "the pair's number"
+        },
+        "chose": {
+          "type": "string",
+          "enum": [
+            "first",
+            "second",
+            "neither"
+          ],
+          "description": "the side they chose, or neither"
+        },
+        "why": {
+          "type": "string",
+          "description": "why, in their words"
+        }
+      },
+      "required": [
+        "round",
+        "pair",
+        "chose"
+      ],
+      "positional": [
+        "round",
+        "pair",
+        "chose"
+      ]
+    },
     "trial_tally": {
       "tool": true,
       "noun": "trial",

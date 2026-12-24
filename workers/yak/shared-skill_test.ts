@@ -16,7 +16,7 @@ import { skillText } from '@yaks/platform/operator-skills'
 import { roundsMeasured } from '@yaks/trial/round'
 import * as skillPage from './skill-page.ts'
 import * as publisherPage from './publisher-page.ts'
-import { publisherAt } from '@yaks/platform/routes'
+import { publisherAt, skillPageAt, SKILLS } from '@yaks/platform/routes'
 import { SPACE } from './build-door.ts'
 import { replyTo } from '@yaks/platform/host'
 import { INTERNAL } from './mail-config.ts'
@@ -143,7 +143,7 @@ let installedSkill = async (name: string) => {
 let copy = async (title: string) =>
   skillText(await repoSkills(storeOf(shop).g), title)
 let page = async (name: string) => {
-  let path = `${skillPage.PATH}${name}`
+  let path = `${SKILLS}${name}`
   let answer = await skillPage.answer(
     new Request(`https://yaks.app${path}`),
     env,
@@ -275,7 +275,7 @@ test("a listed skill's page shows its text, and what a person picked in the plat
 
   // Every listed skill's page is in the sitemap, and so is its publisher's.
   let addresses = await publisherPage.addresses(dir, env)
-  assertEquals(addresses.includes(skillPage.skillAt('page-copy', env)), true)
+  assertEquals(addresses.includes(skillPageAt('page-copy', env)), true)
   assertEquals(addresses.includes(publisherAt('kitchen', env)), true)
 })
 

@@ -31,9 +31,7 @@ import {
 } from '@yaks/platform/updates-read'
 import { storeApply, storeQuery } from './build-door.ts'
 import { actedOf, updateAct } from '@yaks/platform/updates-act'
-import { browserImmutable } from '@yaks/platform/kept'
-import { PICTURES } from '@yaks/session/conversation'
-import { attachmentKey } from '@yaks/platform/attachment-key'
+import { fileAnswer } from '@yaks/platform/space-file'
 import { type Directory, directory, directoryOf, fetch } from './directory.ts'
 import { inApp } from './tool.ts'
 import { draftsOf, theirs } from '@yaks/platform/written'
@@ -115,35 +113,6 @@ export let updatesDesk = (env: Env, held?: Directory): Desk<Who> => {
   }
 }
 
-/** A file kept in the space, as a page shows it: a picture in place, and
- * anything else saved. */
-export let fileAnswer = async (
-  env: Env,
-  space: Space,
-  file: { address: string; media_type: string },
-  req?: Request,
-) => {
-  let kept = await env.BLOBS.get(attachmentKey(space, file.address))
-  if (!kept) {
-    return new Response('The requested file is missing.', { status: 404 })
-  }
-  let shows = PICTURES.includes(file.media_type)
-  return new Response(kept.body, {
-    headers: {
-      'content-type': shows ? file.media_type : 'application/octet-stream',
-      'content-disposition': shows ? 'inline' : 'attachment',
-      'x-content-type-options': 'nosniff',
-      'content-security-policy': "sandbox; default-src 'none'",
-      'cache-control': named(req, file)
-        ? browserImmutable
-        : 'private, no-store',
-    },
-  })
-}
-
-let named = (req: Request | undefined, file: { address: string }) =>
-  !!req && new URL(req.url).searchParams.get('sha') == file.address
-
 /** What a choice of a person's question shows, read from their Updates
  * (`?shown=<question>&eid=<file>`): a file kept in the space, a picture
  * opening in place and anything else saved; or an app's draft
@@ -164,7 +133,7 @@ export let shownAnswer = async (
       shown: q.get('shown') ?? '',
       eid: q.get('eid') ?? '',
     }))?.file
-    return file ? fileAnswer(env, space, file, req) : missing('file')
+    return file ? fileAnswer(env.BLOBS, space, file, req) : missing('file')
   }
   if (!q.has('draft')) return undefined
   if (!env.SESSION_SECRET) return missing('draft')

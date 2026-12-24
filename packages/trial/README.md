@@ -53,7 +53,7 @@ equal(tally([row], [c]), {
 | `@yaks/trial/vocab`                                   | the components                                                                           |
 | `./moment`, `./arrive`                                | [rebuilding the front](#reconstructing-the-front) and [added doors](#added-doors)        |
 | `./skill`, `./round`, `./run`                         | [round files](#skill-trials), loading them and [running a round](#running-a-round)       |
-| `./rating`, `./match`                                 | [rating sides](#rating) and [match rounds](#match-rounds)                                |
+| `./rating`, `./match`, `./pick`                       | [rating sides](#rating), [match rounds](#match-rounds) and [picking](#picking)           |
 | `./measured`, `./grid`                                | [a round's results](#measured-round-results) and the [Trials page](#trials-page)'s table |
 | `./verdict`                                           | [the bar](#standing-suite-and-bar) a behavior round is held to                           |
 | `./contest`                                           | [qualitative cases](#qualitative-cases)                                                  |
@@ -1089,6 +1089,8 @@ show on the skill's public page.
 | --------------- | ---------------------------------------------------------------------------------------------------------- |
 | `trial_plan`    | plans a round from its file, refusing any attempt or guess with results: only a run writes those           |
 | `trial_match`   | plans a round of matches between any sides, with a judge to compare them where one is given                |
+| `trial_pairs`   | shows a person the next pairs to pick between, numbered, the closest by their own picks first              |
+| `trial_pick`    | records their pick in one of those pairs, as theirs; picking again changes it                              |
 | `trial_contest` | sets a result against a qualitative case's standing best, one pair per dimension, and asks a person to tap |
 | `trial_cap`     | says what the round owes and has cost so far; with a cap above that, sets `capped` and the round runs      |
 | `trial_adopt`   | makes a variant the skill's text (`content{body}`) and marks it `adopted{skill}`: the skill's next version |
@@ -1158,6 +1160,18 @@ equal(
   'First of 2 by its rating, 131: chosen in 1 of 1 pick by 1 person',
 )
 ```
+
+### Picking
+
+`@yaks/trial/pick` is a round as one person taps through it, for a host with a
+page of its own. `rounds(graph, person)` lists the rounds with pairs and how
+many are left for them. `tapping(graph, person, round)` answers the pair to pick
+in next, how many are left, and where each side stands.
+`pick(graph, person,
+round, n, {chose, why})` writes their pick in pair `n` as
+one `preference` row of theirs, so picking again changes it. `trial_pairs` and
+`trial_pick` do the same in a conversation; a host whose calls are written by
+someone acting for the person lends the tools `picker`, the person's eid.
 
 ### Known answers
 

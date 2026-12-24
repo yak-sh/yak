@@ -19,7 +19,7 @@ import {
   type Tapping,
 } from '@yaks/platform/operator-matches'
 import { matched } from '@yaks/trial/match'
-import { matching } from './operator-trials.ts'
+import { pick as picked } from '@yaks/trial/pick'
 import type { Level } from '@yaks/member'
 import { type Bundle, transient } from '@yaks/graph'
 import { draftEid } from '@yaks/draft'
@@ -310,11 +310,7 @@ test('the Matches page’s lines are live: a round planned and a pick made in th
       [['Covers', 1]],
     )
     await until(() => tapped()?.left == 1)
-    await matching(store, ada.person, {
-      round: 'covers',
-      pair: 1,
-      chose: 'first',
-    })
+    await picked(store.g, ada.person, 'covers', 1, { chose: 'first' })
     await until(() => tapped()?.left == 0)
     equal([tapped()?.picked, tapped()?.card], [1, undefined])
   } finally {

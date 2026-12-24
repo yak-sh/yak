@@ -5013,6 +5013,9 @@ importers:
       '@yaks/tracker':
         specifier: 0.2.43
         version: link:../tracker
+      '@yaks/trial':
+        specifier: 0.2.23
+        version: link:../trial
       '@yaks/tunnel':
         specifier: 0.2.43
         version: link:../tunnel

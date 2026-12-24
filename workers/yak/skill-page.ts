@@ -23,7 +23,7 @@ import type { Directory, SkillOffer } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { caught } from '@yaks/workerd/defects'
-import { publisherAt } from '@yaks/platform/routes'
+import { publisherAt, skillPageAt, SKILLS } from '@yaks/platform/routes'
 import {
   type Reputation,
   reputation,
@@ -34,7 +34,7 @@ import { builderOf, SPACE } from './build-door.ts'
 import { createElement as h, type ReactNode } from 'react'
 import { Card, More, Rows } from '@yaks/ui/parts'
 import { detailRow } from '@yaks/platform/page-parts'
-import { type Host, spaceHost, url as siteUrl } from '@yaks/platform/host'
+import { type Host, spaceHost } from '@yaks/platform/host'
 import { lost } from './pages.ts'
 import { drawn, head } from './shell.ts'
 import { type Measured, versions } from '@yaks/trial/measured'
@@ -43,11 +43,6 @@ import { linked } from '@yaks/platform/upstream'
 /** The Builder's route answering what a skill's rounds measured, the kernel's
  * to ask for its public page. */
 export let RESULTS = '/skill/results'
-
-/** Where a skill's page is, under its platform-wide name. */
-export let PATH = '/skills/'
-export let skillAt = (name: string, env: Host = {}) =>
-  siteUrl(env, `${PATH}${encodeURIComponent(name)}`)
 
 /** The skills that have a page: every one listed, newest first. */
 export let paged = async (dir: Directory) =>
@@ -202,7 +197,7 @@ export let page = (
       env,
       `${skill.title}, a skill shared on yaks.app`,
       skill.published.about || skill.description,
-      skillAt(skill.published.name, env),
+      skillPageAt(skill.published.name, env),
     ),
     h(
       'main',
@@ -288,7 +283,7 @@ export let answer = async (
     return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } })
   }
   // A published name is a slug (shared-skill.ts), its own address.
-  let name = path.slice(PATH.length)
+  let name = path.slice(SKILLS.length)
   let found = name && !name.includes('/')
     ? await dir.skillOffered({ name })
     : null

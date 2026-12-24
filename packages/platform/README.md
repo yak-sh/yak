@@ -1186,6 +1186,7 @@ module that draws them and a `-browser` module that runs it in the browser.
   `connection-icons`, `credential-trash`, `attempts`, `confirm-kind`, `theirs`,
   `connect-parts`, `integration-icons`, `operator-settings`,
   `operator-settings-view`, `operator-settings-browser`, `operator-matches`,
+  `operator-matches-answer`, `operator-trials`, `space-file`,
   `operator-matches-view`, `operator-matches-browser`, `space-pages`,
   `space-pages-view`, `space-pages-browser`, `domain-pages`, `domain-settings`,
   `domain-transfer`, `space-logo`, `space-pick`, `space-switch`, `app-made`,

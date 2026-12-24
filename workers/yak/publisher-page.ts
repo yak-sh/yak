@@ -17,12 +17,17 @@ import { type Directory, NO_UPTAKE, type SkillOffer } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { card, listed, openable, type Shown } from './gallery.ts'
-import { integrationLogo, PUBLISHER, publisherAt } from '@yaks/platform/routes'
+import {
+  integrationLogo,
+  PUBLISHER,
+  publisherAt,
+  skillPageAt,
+} from '@yaks/platform/routes'
 import { type Reputation, reputation, reputationOf } from './gallery-row.ts'
 import { INTEGRATIONS, type Rated, rating } from './integrations.ts'
 import { integrationDirectory } from '@yaks/platform/connection-catalog'
 import { listingResults, publishedPages } from '@yaks/platform/jump-listings'
-import { paged, skillAt } from './skill-page.ts'
+import { paged } from './skill-page.ts'
 import { createElement as h, type ReactNode } from 'react'
 import { Card, Logo, Rows } from '@yaks/ui/parts'
 import { type Host, spaceHost, url as siteUrl } from '@yaks/platform/host'
@@ -128,7 +133,7 @@ let publications = async (
     env,
     { apps, skills, spaces: [...spaces.values()] },
     openable,
-    skillAt,
+    skillPageAt,
   )
   return { pages, integrations }
 }
@@ -252,7 +257,7 @@ export let page = (p: Published, env: Host = {}) => {
               p.skills.map(({ skill, reputation }) =>
                 item(
                   skill.title,
-                  skillAt(skill.published.name, env),
+                  skillPageAt(skill.published.name, env),
                   skill.published.about || skill.description,
                   reputationOf(reputation),
                 )

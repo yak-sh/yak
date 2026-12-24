@@ -6,7 +6,9 @@
  * (./effects.ts), `trial_tally` reads a round's rows and says what they say
  * (./skill.ts `tally`, or for a match round where each side stands), `trial_pass` sets how much of the known answers a
  * judge of the round must get right, `trial_hold` marks the pairs whose tap
- * is kept from selectors (./skill.ts `hold`), `trial_adopt` makes a
+ * is kept from selectors (./skill.ts `hold`), `trial_pairs` shows a person
+ * the next pairs to pick between and `trial_pick` records their pick
+ * (./pick.ts), `trial_adopt` makes a
  * variant its skill's next version, or a contest's candidate its case's best,
  * and records it (./adopt.ts), `trial_revert` undoes one and `trial_adopted`
  * says what was adopted since a moment. Those that write a mark answer their
@@ -28,6 +30,7 @@ import { adopted, adopting } from './adopt.ts'
 import { reverting } from './adoption.ts'
 import { contested, outcome, rubricOf, standing, told } from './contest.ts'
 import { type Match, matched, ranking } from './match.ts'
+import { deckOf, pairsSaid, pick } from './pick.ts'
 import { address, find, gather, keyed, load } from './round.ts'
 import { type Asking, owes, owing, spent } from './run.ts'
 import { hold, loaded, named, type RoundFile, tally } from './skill.ts'
@@ -41,6 +44,17 @@ export type Options = {
   notice?: (round: Bundle) => string | undefined | Promise<string | undefined>
   /** where people tap through a round's pairs, which a match's answer names */
   page?: (round: Bundle) => string | undefined | Promise<string | undefined>
+  /** whose picks these are, where a call's writer acts for them; else the
+   * call's own writer */
+  picker?: Eid
+}
+
+// Whoever picks: a pick is a person's own, so a call that names nobody makes
+// none.
+let picking = (call: Bundle, o: Options): Eid => {
+  let by = o.picker ?? actorOf([call]).by
+  if (!by) throw new Refused('a pick needs whoever makes it')
+  return by
 }
 
 // The host's notice, after an answer that comes before a round runs.
@@ -382,6 +396,20 @@ export let runs = (_host?: unknown, o: Options = {}): Runs => ({
         }% of the known answers it sat`,
       ),
     ]
+  },
+  trial_pairs: async (call, graph) => {
+    let { round, few } = argsOf(call)
+    let d = await deckOf(graph, String(round), picking(call, o))
+    return [said(call, pairsSaid(d, Number(few ?? 3)))]
+  },
+  trial_pick: async (call, graph) => {
+    let { round, pair, chose, why } = argsOf(call)
+    await pick(graph, picking(call, o), String(round), Number(pair), {
+      chose: String(chose),
+      why: why ? String(why) : undefined,
+      via: actorOf([call]).via,
+    })
+    return [said(call, `Recorded: ${chose} in pair ${pair}.`)]
   },
   trial_hold: async (call, graph) => {
     let { round, share } = argsOf(call)

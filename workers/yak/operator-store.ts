@@ -309,7 +309,7 @@ export let operatorStore = async (
  * then makes the Operator (`made`) and runs on its handler.
  */
 export let owing = (fx: Effects, made: () => Promise<unknown>) => {
-  // A trial round's run is the Operator's too (operator-trials.ts), and so
+  // A trial round's run is the Operator's too (@yaks/platform/operator-trials), and so
   // is what a wake set for a person asks (operator-schedules.ts).
   let own = [
     ...[operatorDoc, trialDoc].flatMap((doc) =>

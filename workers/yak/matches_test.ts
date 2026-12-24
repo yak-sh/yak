@@ -12,8 +12,10 @@ import { platform } from './directory-probe.ts'
 import { operators } from './operator-service-probe.ts'
 import { type Ctx, TOOLS } from './tools.ts'
 import { operatorMemory } from './operator-testing.ts'
-import { matching, seeing } from './operator-trials.ts'
-import type { Tapping } from '@yaks/platform/operator-matches'
+import { seeing } from '@yaks/platform/operator-trials'
+import { r2RawObjects } from '@yaks/platform/bucket'
+import { pick, rounds, type Tapping, tapping } from '@yaks/trial/pick'
+import { directoryOf } from './directory.ts'
 import { matchesView } from '@yaks/platform/operator-matches-view'
 
 let runtime = platform(SECRET, { BUILDER: operators })
@@ -58,7 +60,11 @@ await store.g.apply(
 
 test("a judge sees the space's own drafts as their files hold them, and nothing else", async () => {
   let elsewhere = mint()
-  let seen = await seeing(env, store)([warm, plain, elsewhere])
+  let host = {
+    directory: () => directoryOf(env.STORE),
+    objects: () => r2RawObjects(env.BLOBS),
+  }
+  let seen = await seeing({ ...host, store })([warm, plain, elsewhere])
   equal([...seen.keys()].sort(), [warm, plain].sort())
   ok(seen.get(warm)!.startsWith('index.html:\n<html><body>Warm'))
   let other = operatorMemory()
@@ -67,13 +73,12 @@ test("a judge sees the space's own drafts as their files hold them, and nothing 
     session: {},
     operator_session: { space: mint(), person: ADA },
   }], { trusted: true })
-  equal((await seeing(env, other)([warm])).size, 0)
+  equal((await seeing({ ...host, store: other })([warm])).size, 0)
 })
 
 test('a member picks between two drafts, and the page says where each stands', async () => {
-  let open = await matching(store, ADA, {}) as { rounds: { left: number }[] }
-  equal(open.rounds.map((r) => r.left), [1])
-  let read = await matching(store, ADA, { round: 'c1' }) as Tapping
+  equal((await rounds(store.g, ADA)).map((r) => r.left), [1])
+  let read = await tapping(store.g, ADA, 'c1')
   equal(read.card!.n, 1)
   let page = parseHTML(renderToString(matches(space, read))).document
   let frames = [...page.querySelectorAll('.Update_Draft iframe')]
@@ -87,12 +92,8 @@ test('a member picks between two drafts, and the page says where each stands', a
     ['first', 'second', 'neither'],
   )
   let first = read.card!.first.entity.eid
-  let after = await matching(store, ADA, {
-    round: 'c1',
-    pair: 1,
-    chose: 'first',
-    why: 'warmer',
-  }) as Tapping
+  await pick(store.g, ADA, 'c1', 1, { chose: 'first', why: 'warmer' })
+  let after = await tapping(store.g, ADA, 'c1')
   equal([after.card, after.left, after.picked], [undefined, 0, 1])
   equal(after.places[0].eid, first)
   ok(

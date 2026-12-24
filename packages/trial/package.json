@@ -20,6 +20,7 @@
     "./main": "./main.ts",
     "./arrive": "./arrive.ts",
     "./match": "./match.ts",
+    "./pick": "./pick.ts",
     "./verdict": "./verdict.ts",
     "./contest": "./contest.ts",
     "./ablate": "./ablate.ts",

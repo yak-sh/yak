@@ -19,38 +19,13 @@
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { line } from '@yaks/query/core'
+import type { Round, Tapped, Tapping } from '@yaks/trial/pick'
 import type { VocabDoc } from '@yaks/vocab'
 import operatorMatchesJson from './vocab/operator-matches.vocab.json' with {
   type: 'json',
 }
 
-/** A round a member may pick in, with how many of its pairs are left for
- * them, of how many. */
-export type Round = { round: string; title: string; left: number; of: number }
-
-/** One side as the page draws it: what the round shows of it (an attempt's
- * parts, an image, a document), or only its eid, a draft of one of the
- * space's apps. */
-export type Tapped = Bundle
-
-/** A round as a person taps through it: the pair to pick in next, numbered
- * as `trial_pairs` numbers it, how many pairs are left worth picking in and
- * how many they picked in, and where each side stands so far, with what was
- * measured of it. */
-export type Tapping = {
-  round: string
-  title: string
-  parts: string[]
-  card?: {
-    n: number
-    question?: string
-    first: Tapped & { label: string }
-    second: Tapped & { label: string }
-  }
-  left: number
-  picked: number
-  places: { eid: string; label: string; shown: Tapped; measured: string }[]
-}
+export type { Round, Tapped, Tapping }
 
 /** What the page shows: the rounds to pick in, or one round. */
 export type Matches = { rounds: Round[] } | Tapping
@@ -109,6 +84,25 @@ export let matchesOf = (rows: Bundle[]): Matches | undefined => {
   let { space: _, ...read } = row
   if ('rounds' in read) return { rounds: read.rounds }
   return read as Tapping
+}
+
+/** The file the side `eid` is, among those the page draws: the pair to pick
+ * in, and each side already placed. */
+export let sideFile = (
+  read: Matches | undefined,
+  eid: string | null,
+): { address: string; media_type: string } | undefined => {
+  if (!read || 'rounds' in read) return undefined
+  let sides: Tapped[] = [
+    ...read.card ? [read.card.first, read.card.second] : [],
+    ...read.places.map((p) => p.shown),
+  ]
+  let file = sides.find((s) => s.entity.eid == eid)?.artifact as
+    | { address?: string; media_type?: string }
+    | undefined
+  return file?.address
+    ? { address: file.address, media_type: String(file.media_type ?? '') }
+    : undefined
 }
 
 /** The pick `bundles` write, when they are one, else undefined. */

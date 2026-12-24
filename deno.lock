@@ -5650,6 +5650,7 @@
             "npm:@yaks/topic@0.2.43",
             "npm:@yaks/trace@0.2.43",
             "npm:@yaks/tracker@0.2.43",
+            "npm:@yaks/trial@0.2.23",
             "npm:@yaks/tunnel@0.2.43",
             "npm:@yaks/ui@0.2.43",
             "npm:@yaks/ux@0.2.43",

@@ -50,6 +50,7 @@ import {
   MANAGE,
   PAGE,
   PUBLISHER,
+  SKILLS,
   spaced,
   SPEECH_SETUP,
   wholed,
@@ -489,7 +490,7 @@ export let answer = async (req: Request, env: Env, path: string) => {
     return appPage.answer(req, env, path, dir)
   }
   // A listed skill's page (skill-page.ts), read the same way.
-  if (path.startsWith(skillPage.PATH)) {
+  if (path.startsWith(SKILLS)) {
     return skillPage.answer(req, env, path, dir)
   }
   // A publisher's page (publisher-page.ts): what a space shares in public.
