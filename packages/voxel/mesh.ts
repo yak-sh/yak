@@ -263,11 +263,13 @@ export let fights = (p: Packed): [number, number][] => {
 
 /** What a face is made of, besides its colour: matte, the soft look of
  * everything in the vale, or metal, which mirrors the sky and catches the sun
- * (soft.ts). A colour carries its material in the byte above its 24 bits of
- * sRGB, so a model says what each box or voxel is made of where it says its
- * colour; the byte has room for more materials than these. */
+ * (soft.ts), or land, matte ground that is never seen through (surface.ts). A
+ * colour carries its material in the byte above its 24 bits of sRGB, so a
+ * model says what each box or voxel is made of where it says its colour; the
+ * byte has room for more materials than these. */
 export let MATTE = 0
 export let METAL = 1
+export let LAND = 2
 
 /** A colour, in metal.
  *
@@ -283,7 +285,7 @@ export let METAL = 1
  */
 export let metal = (hex: number) => hex % 0x1000000 + METAL * 0x1000000
 
-/** What a colour is made of: `MATTE` or `METAL`. */
+/** What a colour is made of: `MATTE`, `METAL` or `LAND`. */
 export let materialOf = (hex: number): number => Math.floor(hex / 0x1000000)
 
 /** A face's two in-plane axes, by the axis its normal lies on: x → (z, y),

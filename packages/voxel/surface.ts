@@ -10,7 +10,7 @@
 // hang a skirt a few metres down, so a neighbour drawn at a coarser voxel
 // (stream.ts) never shows a crack between them.
 import { NONE, type Patch, SPAN_UNIT } from './ground.ts'
-import { type Out, quad, rgb, type Vec } from './mesh.ts'
+import { LAND, type Out, quad, rgb, type Vec } from './mesh.ts'
 
 /** A region's colours, by what tops a column: its top, the band under that,
  * the earth under the band, and the rock beneath. */
@@ -51,7 +51,7 @@ let drift = ([r, g, b]: Vec, hue: number): Vec => {
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
- * import { out } from './mesh.ts'
+ * import { LAND, out } from './mesh.ts'
  * // One column 1 m up: its top is a quad, its four sides hang as a skirt.
  * let p = {
  *   ci: 0, ck: 0, voxel: 1, n: 3,
@@ -64,10 +64,14 @@ let drift = ([r, g, b]: Vec, hue: number): Vec => {
  *   tops: { 0: 0x55aa44 }, band: { 0: 0x448833 }, earth: { 0: 0x885533 },
  *   rock: () => 0x888888,
  * }
- * assertEquals(groundMesh(p, { paint: () => green }, out()).idx.length, 5 * 6)
+ * let mesh = groundMesh(p, { paint: () => green }, out())
+ * assertEquals(mesh.idx.length, 5 * 6)
+ * // Every face is land, which is never seen through.
+ * assertEquals(mesh.edge.every((e, n) => n % 4 != 3 || e == LAND), true)
  * ```
  */
 export let groundMesh = (p: Patch, skin: Skin, o: Out, roof = o): Out => {
+  let first = o.edge.length
   let V = p.voxel, N = p.n, C = N - 2
   let pals = p.regions.map(skin.paint)
   // Column (i, k) of the chunk, from -1 to C, as its patch has it.
@@ -398,5 +402,7 @@ export let groundMesh = (p: Patch, skin: Skin, o: Out, roof = o): Out => {
       }
     }
   }
+  // Seen through, land would show the sky under it (mesh.ts `LAND`).
+  for (let n = first + 3; n < o.edge.length; n += 4) o.edge[n] = LAND
   return o
 }

@@ -20,7 +20,7 @@
 //
 //   A flash. A mesh glows for a moment when struck.
 //
-//   A line of sight. The ground and what stands on it thin away where, as the
+//   A line of sight. What stands on the ground thins away where, as the
 //   camera sees them, they cover the subject or nearby attackers, and right
 //   around the camera (`see`). The clearance is round but ends above the
 //   ground, so a tree in the way shows the fight without hollowing the land.
@@ -183,7 +183,8 @@ let SIGHT = /* glsl */ `
   }
   float near = 1. - smoothstep(1.2, 2., length(vAt - seeFrom));
   thin = max(thin, near * smoothstep(seeFrom.y - 1., seeFrom.y - .5, vAt.y));
-  float gone = thin * .8;
+  // Land (mesh.ts LAND) stays whole: the camera comes in when it is in the way.
+  float gone = vMaterial > 1.5 ? 0. : thin * .8;
   for (int i = 0; i < CUTS; i++) {
     vec3 lo = cutLo[i].xyz;
     if (all(greaterThanEqual(vAt, lo)) && all(lessThanEqual(vAt, cutHi[i]))) {
