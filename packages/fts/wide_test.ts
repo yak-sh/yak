@@ -49,6 +49,12 @@ test('a search over seven indexes answers within five compound terms', () => {
   assertEquals(found('"woven basket" .limit=2').length, 2)
 })
 
+test('a word beside alternatives answers within five compound terms', () => {
+  assertEquals(found('ceramic (mug|basket) .limit=20').sort(), mugs)
+  assertEquals(found('ceramic (basket|(mug|woven)) .limit=20').sort(), mugs)
+  assertEquals(found('ceramic (woven|basket) .limit=20'), [])
+})
+
 let scope = {
   visibility: {
     entity: kinds.map((k) => `.entity.eid!=${k}2`).join(' ') +

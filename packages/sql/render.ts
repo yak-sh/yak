@@ -719,6 +719,13 @@ let written = (list: readonly Param[], c: Ctx): string | undefined =>
     ? `values ${list.map((v) => `(${literal(v)})`).join(', ')}`
     : undefined
 
+// One term of a compound. SQL has no parentheses around a term, so a compound
+// among the terms is read from as a subquery: written bare, its terms would
+// join the outer chain, regrouping mixed operators and passing the engine's
+// limit on terms (./compound.ts) however the caller had cut them.
+let term = (s: Query, c: Ctx): string =>
+  s.t == 'compound' ? `select * from (${query(s, c)})` : query(s, c)
+
 let query: (s: Query, c: Ctx) => string = kept((s: Query, c: Ctx) => {
   if (s.t == 'raw') return expr(s, c)
   if (s.t == 'each') {
@@ -733,7 +740,7 @@ let query: (s: Query, c: Ctx) => string = kept((s: Query, c: Ctx) => {
   c = within(c, s.with)
   if (s.t == 'compound') {
     return withs(s.with, c) +
-      s.parts.map((p) => query(p, c)).join(` ${s.op} `) + tail(s, c)
+      s.parts.map((p) => term(p, c)).join(` ${s.op} `) + tail(s, c)
   }
   let from = s.from == null ? [] : Array.isArray(s.from) ? s.from : [s.from]
   c = shadowed(c, from, s.joins)

@@ -4,6 +4,7 @@
 import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { textSearch } from '@yaks/graph/tools'
+import { line } from '@yaks/query'
 import { operatorStore } from './operator-store.ts'
 import { durable } from '../../packages/durable-object/testing.ts'
 import { seenBy } from '@yaks/operator/operator-access'
@@ -64,4 +65,19 @@ test('a person finds their own conversation by what was said in it', async () =>
   let found = await seenBy(store, { person, member: true })
     .read('.session (canary|secret)')
   equal(found.map((b) => b.entity.eid), [root])
+})
+
+test('a person’s search for words beside the id of a task they have answers', async () => {
+  let g = seenBy(store, { person, member: true })
+  let task = one({ task: {}, doc: { title: 'Roses' } })
+  await store.g.apply([task], { trusted: true })
+  let [{ entity }] = await store.g.read(line`.entity.eid=${task.entity.eid}`)
+  let id = `${entity.prefix}-${entity.num}`
+  let body = `Please report and investigate ${id}`
+  await store.g.apply([
+    one({ entry: { session: root }, content: { body } }),
+    one({ task: {}, decision: { question: 'Which roses?' } }),
+  ], { trusted: true })
+  let found = await textSearch(g)(`report investigate ${id}`, { limit: 10 })
+  equal(found.map(said), [body])
 })

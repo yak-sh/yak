@@ -18,7 +18,7 @@ import {
   val,
   when,
 } from './mod.ts'
-import { type Cte, type Expr, raw, type Stmt } from './ast.ts'
+import { type Cte, type Expr, type Query, raw, type Stmt } from './ast.ts'
 import { deep, DEPTH, inline, LENGTH, VARIABLES } from './render.ts'
 
 test('compiled fragments inline values outside quoted text and names', () => {
@@ -470,6 +470,31 @@ test('a subquery nested in subqueries reads within workerd’s expression depth'
     equal(
       run(select({ cols: [col('id')], from: table('t'), where: inner })),
       [{ id: 1 }],
+    )
+  } finally {
+    db.close()
+  }
+})
+
+test('a compound among the terms of another keeps its own rows and its own count of terms', () => {
+  let db = textual({ compoundSelect: 3 })
+  try {
+    let one = (n: number) => select({ cols: [as(lit(n), 'n')] })
+    let of = (op: 'union' | 'intersect', ...parts: Query[]): Query => ({
+      t: 'compound',
+      op,
+      parts,
+    })
+    let run = (q: Query) => {
+      let { sql, params } = render(q)
+      return db.run(sql, params).map((r) => r.n)
+    }
+    let either = of('union', one(1), one(2))
+    equal(run(of('intersect', one(1), either)), [1])
+    equal(run(of('intersect', one(3), either)), [])
+    equal(
+      run(of('union', either, of('union', one(3), one(4)), one(5))),
+      [1, 2, 3, 4, 5],
     )
   } finally {
     db.close()
