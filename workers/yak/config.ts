@@ -14,8 +14,6 @@ import { beside } from '@yaks/platform/facets'
 import type { Lends } from '@yaks/model/machine'
 import { directoryConfigWith } from '@yaks/directory/directory-config'
 import { words as operatorWords } from '@yaks/operator/vocab'
-import { spawnDoc } from '@yaks/spawn/vocab'
-import { toolsIn } from '@yaks/vocab/tools'
 import { bindingOptions } from '@yaks/workers-ai/bindings'
 import { NANO_BANANA, PROVIDER as VERTEX } from '@yaks/vertex-ai'
 
@@ -78,15 +76,10 @@ export let operatorConfig: Config = {
     '@yaks/machine',
     '@yaks/process',
     // The tools those sessions are asked for and run by, called through the
-    // connector (@yaks/operator/operator-work). Its effects start a run on the host's own
-    // machine, which this store has none of.
-    {
-      use: '@yaks/spawn',
-      facets: ['vocab', 'tools'],
-      words: toolsIn([spawnDoc]).map((d) => d.name!),
-      // A Worker answers at once: a spawn asked to wait says where the run is.
-      with: { holds: false },
-    },
+    // connector (@yaks/operator/operator-work). A person's own machine takes and
+    // runs them, so the store starts none, and a Worker answers at once: a spawn
+    // asked to wait says where the run is.
+    { use: '@yaks/spawn', with: { holds: false, starts: false } },
     // Its model calls, and the replies of the providers that answer them
     // (`operatorProviders`); a model an input names is a row from then on
     // (`requesting`).

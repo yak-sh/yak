@@ -312,6 +312,13 @@ test("a session asked of a developer's machine runs there and reports on its tas
     pid: 10,
     exit: 0,
   })
+  // The machine ran it: the store itself owed no start, stop or report.
+  let runs = await store.g.read('.effect&*')
+  equal(
+    runs.map((b) => String((b.effect as Comp).handler))
+      .filter((name) => name.startsWith('spawn_')),
+    [],
+  )
   let peeked = body(await work('session_peek', { session: job.session }))
   equal(peeked.includes('Tuned.'), true)
   equal(peeked.includes('Pedals checked.'), true)

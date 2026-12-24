@@ -58,7 +58,7 @@ async (
   options: Options = {},
   signal: AbortSignal = AbortSignal.abort(),
 ): Promise<void> => {
-  if (signal.aborted) return
+  if (signal.aborted || options.starts === false) return
   let report = reporting(o, host)
   let opts: Opts = {
     ...options,

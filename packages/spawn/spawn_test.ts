@@ -254,6 +254,28 @@ test('a request made beside a server is started by the server, not the command',
   }
 })
 
+test('a host that starts no runs owes none for a request or a stop', async () => {
+  let owed = async (options: { starts?: boolean }) => {
+    let vocab = loadVocab([...host.docs, effectDoc], [edgeKeywords])
+    let fx = effects(vocab, { write: (b) => g.apply(b, { trusted: true }) })
+    let g = graph({
+      storage: ram(vocab, { number: true }),
+      vocab,
+      plugins: [sessions(), processes(), fx],
+    })
+    // Every start waits for room, so nothing is launched either way.
+    let admit = () => Promise.resolve(false)
+    fx.handle(spawning({ adapters: { fake }, admit })({ graph: g }, options))
+    await g.apply(asking('S1', 'E1', 'do the thing'))
+    await g.apply([{ entity: { eid: 'S1' }, stop: {} }])
+    return (await g.read('.effect&*'))
+      .map((b) => String(comp(b, 'effect')?.handler))
+      .filter((name) => name.startsWith('spawn_')).sort()
+  }
+  assertEquals(await owed({}), ['spawn_start', 'spawn_stop'])
+  assertEquals(await owed({ starts: false }), [])
+})
+
 test('a run speaks as its own session, never its launcher’s', () => {
   let env = sessionEnv('S1', {
     PATH: '/bin',

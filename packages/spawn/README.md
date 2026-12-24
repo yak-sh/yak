@@ -656,6 +656,10 @@ CLI and Antigravity CLI have no flag for a run's servers: each connects the ones
 its own configuration names, and refuses a run asked to connect a remote server
 or go without one.
 
+`starts: false` says the host starts no runs itself. Its effects and service
+then do nothing, and each session waits for the machine it was asked of to take
+it with `session_take`.
+
 `without` names the MCP servers of a CLI's own configuration its runs go
 without, by the provider's name and then the names that CLI lists them under
 (`claude mcp list`, `codex mcp list`), since each server's tools cost every run

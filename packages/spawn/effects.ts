@@ -98,6 +98,10 @@ export let reporting = (o: Opts, host: { report?: Report }): Report =>
 
 /** What config can set — the JSON-expressible half of {@link Opts}. */
 export type Options = {
+  /** whether this host starts, stops and reports runs itself (default
+   * true). With `false` a session waits for the machine it was asked of to
+   * take it (./machines.ts), and no commit owes a run here. */
+  starts?: boolean
   /** where an agent runs (default the server's own cwd), or with `worktrees`
    * the checkout each run's own is cut from */
   cwd?: string
@@ -162,6 +166,7 @@ let priority: Rank = async (runs, tx) => {
  */
 export let spawning =
   (o: Opts = {}) => (host: Host, options: Options = {}): Handlers => {
+    if (options.starts === false) return {}
     let report = reporting(o, host)
     let opts: Opts = {
       ...options,
