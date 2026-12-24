@@ -759,6 +759,9 @@ test('a draft preview keeps the state it built when its serving release is made 
       { path: 'main.ts', content: 'let n: number = 1' },
     ],
   })
+  // The first write's build ends before `written` is made again, so that only
+  // the second write's build settles the new one.
+  await written.promise
   await agent.answer('app_deploy', { ...scope, draft: first.value?.draft })
   written = Promise.withResolvers()
   let wrote = await agent.answer('app_files', {
