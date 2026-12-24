@@ -1348,9 +1348,13 @@ test('a domain whose own nameservers answer SERVFAIL waits, and no bug is filed'
   let step = await look.step()
   assertEquals([step.title, step.state], [`Connect ${bare}`, 'unpointed'])
   await k.flushReports()
-  // Nothing filed says the domain, in its words or its tags.
+  // Whatever names the domain, in its words or its tags, is a warning, which
+  // the tracker files under no bug (@yaks/tracker group_test.ts).
   assertEquals(
-    k.reported.filter((r) => JSON.stringify(r).includes(bare)),
+    k.reported.filter((r) =>
+      JSON.stringify(r).includes(bare) &&
+      (r.error as { level?: string } | undefined)?.level != 'warning'
+    ),
     [],
   )
 })
