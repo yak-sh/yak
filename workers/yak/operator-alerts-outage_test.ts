@@ -143,7 +143,8 @@ test('a push outage with no fallback is recorded and retried without bouncing or
   equal([recovered.calls(), recovered.reports.length], [2, 0])
 })
 
-test('an exhausted push outage stays recorded as a known refusal without a new bug', async () => {
+// Nobody was told and nothing will try again, so the run's end is a failure.
+test('an exhausted push outage stays recorded and is reported once, as it gives up', async () => {
   for (let i = 0; i < 3; i++) {
     await exhausted.work()
     await exhausted.time.advance(7000)
@@ -155,7 +156,11 @@ test('an exhausted push outage stays recorded as a known refusal without a new b
     true,
   )
   equal((await exhausted.read()).bounced, undefined)
-  equal([exhausted.calls(), exhausted.reports.length], [3, 0])
+  equal(exhausted.calls(), 3)
+  let errors = exhausted.reports.flatMap((row) =>
+    row.error ? [(row.error as Comp).level] : []
+  )
+  equal(errors, ['error'])
 })
 
 test('a permanent push refusal without another route bounces without retrying', async () => {
