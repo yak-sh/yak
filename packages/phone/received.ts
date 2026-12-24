@@ -6,12 +6,14 @@
 import { token } from '@yaks/graph/sha256'
 import type { Bundle, Comp } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
+import { type Line, line } from '@yaks/query'
 import {
   type Arrival,
   consentEid,
   consentRemoved,
   keyword,
   type Outcome,
+  stoppedBy,
 } from './text.ts'
 
 /** The eid of a text that arrived, derived from the provider's id for it and
@@ -19,12 +21,32 @@ import {
 export let arrivalEid = (id: string, via?: string): string =>
   derivedEid(via ? `text|${via}|${id}` : `text|${id}`)
 
+/** Whether the number `from` last said STOP, by the texts from it that `read`
+ * finds: to the number `to` where one is named, else to any here. `except` is
+ * the text being kept, which a provider may have posted before. */
+export let hasStopped = async (
+  read: (query: Line) => Bundle[] | Promise<Bundle[]>,
+  { from, to, except }: { from: string; to?: string; except?: Arrival },
+): Promise<boolean> => {
+  let texts = await read(
+    to
+      ? line`.text.from=${from}&.text.to=${to}&.order=text.at&?doc`
+      : line`.text.from=${from}&.order=text.at&?doc`,
+  )
+  let own = except && arrivalEid(except.id, except.via)
+  return stoppedBy(
+    texts.filter((t) => t.entity.eid != own)
+      .map((t) => String((t.doc as Comp | undefined)?.body ?? '')),
+  )
+}
+
 /**
  * The bundles that keep a text that arrived from the people at `people`
  * (everyone here with its number, often one, none when nobody has it): the
  * text itself, which stays as the record of what they said; the removal of
  * their consent when it says STOP; and their consent, in the words they sent,
- * when it says JOIN or START (or YES, from someone who is `stopped`).
+ * when it says JOIN or START (or YES, from someone who is `stopped`, which
+ * `hasStopped` reads).
  *
  * ```ts
  * import { equal } from '@yaks/testing'
@@ -39,7 +61,7 @@ export let arrivalEid = (id: string, via?: string): string =>
 export let kept = (
   arrival: Arrival,
   people: string[],
-  stopped = true,
+  stopped = false,
 ): Bundle[] => {
   let word = keyword(arrival.text, stopped)
   return [

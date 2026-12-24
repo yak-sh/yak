@@ -350,6 +350,26 @@ test('the door keeps a signed text, takes STOP as the end of consent and START a
   assertEquals((await one(g, ana))?.phone, { number: ANA })
 })
 
+test('a YES at the door opts in only a number that said STOP, and leaves other consent as it was given', async () => {
+  let g = rig(stash())
+  await g.apply(person)
+  let [door] = routes('acme', acme())({ graph: g }, { door: { key: SECRET } })
+  let say = async (id: string, text: string, at: string) => {
+    let { arrival } = received(id, text)
+    await door.handle(posted({ arrival: { ...arrival!, at } }))
+    return (await one(g, consentEid(ana)))?.sms_consent
+  }
+  assertEquals(
+    await say('m1', 'YES', '2026-11-05T00:00:00.000Z'),
+    { ...agreed.sms_consent, at: '2026-11-04T00:00:00.000Z' },
+  )
+  assertEquals(await say('m2', 'STOP', '2026-11-06T00:00:00.000Z'), undefined)
+  let back = { person: ana, consent: 'YES', at: '2026-11-07T00:00:00.000Z' }
+  assertEquals(await say('m3', 'YES', back.at), back)
+  assertEquals(await say('m3', 'YES', back.at), back)
+  assertEquals(await say('m4', 'yes', '2026-11-08T00:00:00.000Z'), back)
+})
+
 test('a door is served only where the options name one', () => {
   assertEquals(routes('acme', acme())({ graph: rig() }, {}), [])
 })

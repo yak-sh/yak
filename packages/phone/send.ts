@@ -20,11 +20,10 @@
 
 import type { Bundle, Comp, Entity, ReadTx } from '@yaks/graph'
 import { claim, early, record, release, unclaimed } from '@yaks/mail/delivery'
-import { line } from '@yaks/query'
 import type { Attempt, Handler } from '@yaks/effects'
 import { Undeliverable, Unsent, Unsure } from '@yaks/host/senders'
 import { OPTED_OUT } from './recipients.js'
-import { confirmed } from './received.ts'
+import { confirmed, hasStopped } from './received.ts'
 import { returnPath } from './reply.ts'
 import {
   Blocked,
@@ -32,7 +31,6 @@ import {
   Denied,
   type Receipt,
   type Sender,
-  stoppedBy,
 } from './text.ts'
 
 /** How the effect is built. */
@@ -53,15 +51,6 @@ let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
 
 let get = async (tx: ReadTx, eid: string) => (await tx.get([eid]))[0]
-
-let stopped = async (tx: ReadTx, number: string, from?: string) => {
-  let replies = await tx.read(
-    from
-      ? line`.text.from=${number}&.text.to=${from}&.order=text.at&?doc`
-      : line`.text.from=${number}&.order=text.at&?doc`,
-  )
-  return stoppedBy(replies.map((r) => String(comp(r, 'doc')?.body ?? '')))
-}
 
 /** Whether a text is still owed a send: it asks to go, was never handed to
  * a sender, and has no outcome. */
@@ -191,7 +180,10 @@ async (event, tx, write, attempt) => {
   }
   // Sending requires consent. One direct answer can use the incoming text
   // itself, and a STOP on its line still leaves it bounced.
-  if (!control && !agreed && said.to && await stopped(tx, to, path?.from)) {
+  if (
+    !control && !agreed && said.to &&
+    await hasStopped((q) => tx.read(q), { from: to, to: path?.from })
+  ) {
     return await bounce(OPTED_OUT)
   }
   if (!control && !agreed && !path && !await consented(tx, person)) {

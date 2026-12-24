@@ -31,11 +31,11 @@ import {
   type Arrival,
   Blocked,
   confirmation,
+  hasStopped,
   kept,
   keyword,
   replies,
   type Sender,
-  stoppedBy,
   type Text,
 } from '@yaks/phone'
 import { appStore, directoryOf } from './directory.ts'
@@ -203,16 +203,10 @@ export let appArrived = async (
     trusted: true,
   })
   // What this number said before this text decides whether a YES opts it in.
-  let before =
-    (await graph.query(line`.text.from=${from}&?doc`, { trusted: true }))
-      .map((t) => ({
-        ...t.text as { message_id?: string; at?: string },
-        body: (t.doc as { body?: string } | undefined)?.body,
-      }))
-      .filter((t) => t.message_id != arrival.id)
-      .sort((a, b) => String(a.at).localeCompare(String(b.at)))
-      .map((t) => String(t.body ?? ''))
-  let stopped = stoppedBy(before)
+  let stopped = await hasStopped((q) => graph.query(q, { trusted: true }), {
+    from,
+    except: arrival,
+  })
   // A provider posts a text again until it is answered; the keyword's answer
   // goes once, with the first.
   let again = (await graph.query(

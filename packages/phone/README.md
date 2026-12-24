@@ -364,11 +364,12 @@ number answers each with: its own `keyword_replies`, and defaults naming `name`
 for any it lacks. A host answers a keyword at once, before anything else reads
 the text. `echo(arrival)` says a text reached the number that sent it, which a
 host that answers texts leaves unread: its answer would come back the same way.
-`kept(arrival, people)` records the message and updates consent using the same
-shapes for every provider. `settled(outcome, sent)` records a failed delivery.
-An opaque `text.message_id` is scoped by `text.via`, so different providers
-cannot settle each other's texts. `arrivalEid(id, via)` derives a text's
-identity from both.
+`kept(arrival, people, stopped)` records the message and updates consent using
+the same shapes for every provider; `hasStopped(read, { from, except })` reads
+whether the number had said STOP before it, which decides what a YES means.
+`settled(outcome, sent)` records a failed delivery. An opaque `text.message_id`
+is scoped by `text.via`, so different providers cannot settle each other's
+texts. `arrivalEid(id, via)` derives a text's identity from both.
 
 ```ts
 import { arrivalEid, echo, kept, keyword, othersIn, thread } from '@yaks/phone'

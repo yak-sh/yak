@@ -18,7 +18,7 @@ import { fault, json, refuse } from '@yaks/api/refuse'
 import { Refused } from '@yaks/graph/errors'
 import { line } from '@yaks/query'
 import type { Transport } from './options.ts'
-import { kept, settled } from './received.ts'
+import { hasStopped, kept, settled } from './received.ts'
 import {
   type Heard,
   listens,
@@ -159,9 +159,12 @@ let keep = async (graph: Graph, via: string, heard: Heard): Promise<void> => {
   let { arrival, outcome } = heard
   if (arrival) {
     let people = await graph.read(line`.phone.number=${arrival.from}`)
-    await graph.apply(
-      kept({ ...arrival, via }, people.map((p) => p.entity.eid)),
-    )
+    let text = { ...arrival, via }
+    let stopped = await hasStopped((q) => graph.read(q), {
+      from: text.from,
+      except: text,
+    })
+    await graph.apply(kept(text, people.map((p) => p.entity.eid), stopped))
   }
   if (outcome) {
     let [sent] = await graph.read(
