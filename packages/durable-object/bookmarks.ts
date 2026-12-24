@@ -67,7 +67,10 @@ export let bookmarks = async (
       if (!s.getBookmarkForTime) throw new Refused(NO_PITR)
       // A moment before the store's first write is the caller asking for
       // nothing to go back to, not a failure.
-      let to = await s.getBookmarkForTime(new Date(at)).catch((e) => {
+      let to: string
+      try {
+        to = await s.getBookmarkForTime(new Date(at))
+      } catch (e) {
         if (e instanceof Error && /has no history/.test(e.message)) {
           throw new Refused(UNWRITTEN(at))
         }
@@ -79,7 +82,7 @@ export let bookmarks = async (
           )
         }
         throw e
-      })
+      }
       return Response.json({ from, to })
     }
     let said = JSON.parse(await request.text()) as { bookmark?: string }
