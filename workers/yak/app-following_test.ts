@@ -2,6 +2,8 @@
 // what the task lacks is asked for on the answer, and a release needs it.
 import { equal, test } from '@yaks/testing'
 import { assertStringIncludes } from '@std/assert'
+import type { Bundle } from '@yaks/graph'
+import { storeQuery } from './build-door.ts'
 import { bearerFor, connector, kernel, signIn } from './probe.ts'
 import { CONVERSATION_META } from '@yaks/connector/connected-activity'
 
@@ -29,7 +31,7 @@ let opened = async () => {
       }
     }
   }
-  return { k, browser, space, chat }
+  return { k, browser, space, chat, person: owner.person }
 }
 
 let page = (words: string) => ({
@@ -113,7 +115,7 @@ test('a client with an older tool list has its words cited, its timing answered'
 })
 
 test('every task of a batch cites its request, from a client that names no conversation', async () => {
-  let { chat } = await opened()
+  let { chat, k, person } = await opened()
   let agent = chat()
   let request = 'Can the farm have a map and a shop?'
   let made = await agent('task_new', {
@@ -121,11 +123,12 @@ test('every task of a batch cites its request, from a client that names no conve
     request,
   })
   equal(made.failed, false, made.text)
-  let cites = await agent('graph_query', {
-    self: true,
-    q: '.cites&.edge&*',
-  })
-  equal(cites.failed, false, cites.text)
-  let to = [...cites.text.matchAll(/"to":\s*"([^"]+)"/g)].map((m) => m[1])
-  equal([to.length, new Set(to).size], [2, 1], cites.text)
+  let cites = await storeQuery(
+    k.env,
+    (await k.dir.own(person))!,
+    { person, role: 'owner' },
+    '.cites&.edge&*',
+  ) as Bundle[]
+  let to = cites.map((b) => (b.edge as { to: string }).to)
+  equal([to.length, new Set(to).size], [2, 1])
 })
