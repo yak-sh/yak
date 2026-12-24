@@ -1,3 +1,5 @@
+import { servingOf } from '@yaks/platform/connector-serving'
+import { type Entry, names, picked, section, standing } from './standing.ts'
 import {
   early,
   observing,
@@ -16,9 +18,6 @@ import { CallError } from '@yaks/tools/errors'
 import { DEPLOY_RECEIPTS, IDEMPOTENCY } from '@yaks/api/headers'
 import { VIA } from '@yaks/api'
 import { minted as isEid } from '@yaks/graph/identity'
-import type { Refusal } from '@yaks/tools'
-import { digest } from '@yaks/graph/sha256'
-import { refusalSignature, STOP_RETRY } from '@yaks/platform/refusal-loop'
 import { copyOf } from '@yaks/platform/directory-copy'
 // The connector (D-32318 §The agent door): `POST /mcp` at the apex, an MCP
 // server over Streamable HTTP — one JSON-RPC request in, one JSON reply out,
@@ -90,10 +89,8 @@ import {
   door,
   erred,
   type Exchange,
-  type Invocation,
   mcp,
   misread,
-  type Notice,
   roster,
   rosterVersion,
   type Rpc,
@@ -101,42 +98,27 @@ import {
 } from '@yaks/mcp'
 import { coded } from './agent-code.ts'
 import { connectedTools } from './connected-mcp.ts'
-import { translated } from '@yaks/mcp/tools'
 import { connected, named, reaching, ROWS, searching } from './agent.ts'
 import { asked, opened, READS, scope } from './anon.ts'
 import * as dirPart from './directory.ts'
-import type { Space } from '@yaks/platform/directory-types'
-import { directory, url } from './directory.ts'
+import { directory } from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { ledger } from './ledger.ts'
 import { instructions, pageFor } from '../../plugins/yaks-app/guide.ts'
 import { asking, type Caller, unauthorized } from './asking.ts'
 import { narrowed } from './grants.ts'
 import { connectorPath, withholdsOf } from '@yaks/platform/listings'
-import {
-  activityAgent,
-  binding,
-  CONVERSATION_META,
-} from '@yaks/platform/connected-activity'
-import { argsOf, type Bundle } from '@yaks/graph'
 import { inReach, listViews, readView } from './declared.ts'
 import { answer, docs, guideText, SIGNIN } from './preauth.ts'
-import { type Reach } from './reach.ts'
+import type { Reach } from './reach.ts'
 import { PROMPTS, WORK } from '../../plugins/yaks-app/prompts.ts'
 import { says } from '@yaks/platform/routes'
 import { connector } from './seo.ts'
 import { VERSION } from '@yaks/platform/running'
-import { names, picked, section, type Standing, standing } from './standing.ts'
-import { appAdminStanding } from '@yaks/platform/app-tools-vocab'
 import { type Ctx, TOOLS } from './tools.ts'
-import { keeping } from '@yaks/platform/person-said'
-import { writes } from '@yaks/member'
-import type { Who } from './session.ts'
 import { tier } from '@yaks/graph/tools'
-import { VIEW_MIME } from '@yaks/tools/app-view'
 import {
   activityFinished,
-  type Asked,
   knocksAt,
   listen,
   repeatedRefusal,
@@ -160,159 +142,46 @@ import { scheduleUse } from './used.ts'
 
 let json = (status: number, body: unknown) => Response.json(body, { status })
 
-// Everything this connector serves that is not a tool, registered on the same
-// server the package built (@yaks/mcp `extend`).
-//
-// The resources are the guide and its deep pages, which anybody may read, and
-// the pages an app declares (declared.ts, T-32687), which only someone who can
-// reach that app is told about. The platform contributes none of its own. The
-// prompts are the ones a person picks by name (prompts.ts, T-32981).
-//
-// What is read for them is read only for an exchange that reads it (@yaks/mcp
-// `Exchange`): an app's pages for a `resources/` request, its notes for a
-// `prompts/` one. A server is built for every call, and a `tools/call` lists
-// neither, so it reads no app for them (T-35479). A server serving a whole
-// connection has no one exchange, and is given everything.
-let reads = (exchange: Exchange | undefined, kind: string) =>
-  !exchange || exchange.method.startsWith(`${kind}/`)
-let extend = (ctx: Ctx, stood: Standing) =>
-async (
-  server: Server,
-  exchange?: Exchange,
-) => {
-  for (let doc of docs(ctx.env)) {
-    server.resource(doc.name, doc.uri, {
-      title: doc.title,
-      description: doc.description,
-      mimeType: doc.mimeType,
-    }, async () => ({
-      contents: [{
-        uri: doc.uri,
-        mimeType: doc.mimeType,
-        text: await guideText(ctx.env, doc.uri),
-      }],
-    }))
-  }
-  for (let view of reads(exchange, 'resources') ? await listViews(ctx) : []) {
-    server.resource(view.name, view.uri, {
-      title: view.title,
-      description: view.description,
-      mimeType: view.mimeType,
-      _meta: view._meta,
-    }, async () => {
-      let page = await readView(ctx, view.uri)
-      if (!page) throw refuse('missing', `no resource ${view.uri}`)
-      return { contents: [{ ...page, mimeType: VIEW_MIME }] }
+// What it serves beside its tools (@yaks/platform/connector-serving), over the
+// guide, the person's stores and their Wire.
+let { current, extend, ahead, hears, retryAdvice, noticed } = servingOf<
+  Ctx,
+  Entry
+>({
+  docs,
+  guideText,
+  listViews,
+  readView,
+  PROMPTS,
+  WORK,
+  names,
+  picked,
+  section,
+  inApp,
+  apart,
+  seatIn,
+  defaultSpace,
+  repeatedRefusal,
+  rostered,
+  said,
+  keep: async (ctx, { space, role }, said) => {
+    let { storeSaid } = await import('./build-door.ts')
+    let agent = ctx.who?.agent
+    return await storeSaid(
+      ctx.env,
+      space,
+      { person: ctx.person, role, ...agent ? { agent } : {} },
+      said,
+    )
+  },
+  machine: async (ctx, space) => {
+    let { machine } = await import('./tunnel.ts')
+    return await machine(ctx.env, space.eid, ctx.person, {
+      caller: 'connector',
+      own: true,
     })
-  }
-  // What this person has already made, for the prompt that is about that
-  // (prompts.ts `app-ideas`): the apps in reach by name and address, taken
-  // from what the door gathers rather than read a second time, and only when
-  // a prompt is asked for.
-  let made = async () =>
-    (await stood.listed()).map((e) => ({
-      title: e.app.title || e.app.slug,
-      url: url(e.space, e.app, ctx.env),
-    }))
-  for (let p of PROMPTS) {
-    server.prompt(p.name, {
-      title: p.title,
-      description: p.description,
-      arguments: p.arguments.map((a) => ({
-        name: a.name,
-        description: a.description,
-        required: !!a.required,
-      })),
-    }, async (args) => ({
-      description: p.description,
-      messages: [{
-        role: 'user' as const,
-        content: {
-          type: 'text' as const,
-          text: p.say(
-            Object.fromEntries(
-              Object.entries(args ?? {})
-                .filter(([name]) => p.arguments.some((a) => a.name == name))
-                .map(([k, v]) => [k, String(v ?? '')]),
-            ),
-            await made(),
-            ctx.env,
-          ),
-        },
-      }],
-    }))
-  }
-  // And the one that works on an app of theirs (prompts.ts `WORK`): listed
-  // the same for everyone, the person's apps offered as its argument is
-  // typed, and the app picked read back with its notes.
-  server.prompt(WORK.name, {
-    title: WORK.title,
-    description: WORK.description,
-    arguments: WORK.arguments.map((a) => ({ ...a, required: !!a.required })),
-  }, async (args) => {
-    let apps = await stood.apps()
-    let app = String(args.app ?? '')
-    let found = picked(apps, app)
-    if (!found.length) {
-      throw refuse(
-        'missing',
-        apps.length
-          ? `No app of yours is called ${app}. Your apps: ${
-            names(apps).join(', ')
-          }.`
-          : `No app of yours is called ${app}: you have no apps yet.`,
-      )
-    }
-    return {
-      description: WORK.description,
-      messages: [{
-        role: 'user' as const,
-        content: {
-          type: 'text' as const,
-          text: WORK.say({ app }, null, ctx.env, {
-            about: found.map((e) => section(e, ctx.env)).join('\n\n'),
-          }),
-        },
-      }],
-    }
-  }, async (argument) => argument == 'app' ? names(await stood.apps()) : [])
-  // Declaring `logging` invites `logging/setLevel`, so it is answered rather
-  // than refused. There is nothing to set: the one thing this connector ever
-  // logs is a break, at `error`, and nothing quieter is ever sent (unseen.ts
-  // `noted`).
-  server.capable({ logging: {} })
-  server.handle('logging/setLevel', () => ({}))
-}
-
-// An old caller is answered, never corrected (C-32607 item 2). A connector
-// configured against the generic tier's former argument names is somebody's,
-// already installed; @yaks/mcp `translated` renames them at every door, and
-// here first, so what follows reads the current names.
-//
-// On a query the app and space become an `.in=` filter here so the door
-// reads only that app's reach. On a write they stay on the call until it
-// has produced its bundles (attachment-core.ts `targeted`).
-// Signed out the pair is the call's scope,
-// read off the arguments before any graph exists (anon.ts `opened`), so
-// `scoped` tells us whether this caller has a reach for an app to be narrowed
-// out of.
-let SCOPED = new Set(['graph_apply', 'graph_query', 'search'])
-
-let heard = (
-  name: string,
-  args: Record<string, unknown>,
-  scoped: boolean,
-) => {
-  if (!SCOPED.has(name)) return args
-  let out = translated(name, args)
-  // Signed out, the pair stays exactly where the caller put it: it is the
-  // call's own scope there, declared on the tool (anon.ts scope) and read
-  // here, not a narrowing of a reach nobody has.
-  if (!scoped) return out
-  if (name != 'search') return inApp(name, out)
-  let { app: _, space: __, ...rest } = out
-  return rest
-}
+  },
+})
 
 // The release this connector is serving: Cloudflare's per-deploy version id, which
 // the runtime mints on every deploy — so a release moves the roster version
@@ -336,144 +205,6 @@ let knockInbox = (
   ) return json(400, { error: 'Give the IDs of the notices you received.' })
   return knocksAt(env, who.person, recipient, ids)
 }
-
-// These are reads only. Authentication still finishes before any tool runs.
-let ahead = async (
-  base: ReturnType<typeof directory>,
-  who: Caller,
-  rpc: Rpc,
-) => {
-  let dir = who.space || who.spaceEid
-    ? narrowed(base, who.space ?? undefined, who.spaceEid)
-    : base
-  let name = String(rpc.params?.name ?? '')
-  let args = rpc.params?.arguments
-  let input = args && typeof args == 'object' && !Array.isArray(args)
-    ? heard(name, args as Record<string, unknown>, true)
-    : {}
-  let call = { ...rpc, params: { ...rpc.params, arguments: input } }
-  let scope = scopeFor(call)
-  let [space, app] = scope?.split('/') ?? []
-  if (scope) {
-    await (app
-      ? dir.page(space, app, who.person, true, true)
-      : dir.reachable(who.person, true))
-  } else if (needsReach(call)) {
-    await dir.reachable(who.person, true)
-  } else if (name == 'app_list') {
-    await dir.listing(who.person)
-  } else if (typeof input.app == 'string') {
-    let target = { ...input }
-    apart(target)
-    let app = String(target.app)
-    let over = appAdminStanding(name, target)
-    let every = name != 'app_files' || !over
-    await (typeof target.space == 'string'
-      ? dir.page(target.space, app, who.person, over, every)
-      : dir.holding(app, who.person, over, every))
-  }
-}
-
-// The space a call acts in where it names one, by space or by an app only one
-// of the person's spaces holds, else their own, with their seat there: where
-// the words it passes on are kept, in a space they write in.
-let actsIn = async (ctx: Ctx, args: Record<string, unknown>) => {
-  let target = { ...args }
-  let named: Space | undefined
-  try {
-    apart(target)
-    if (typeof target.space == 'string' && target.space) {
-      named = (await seatIn(ctx, target.space))[0]?.space
-    } else if (typeof target.app == 'string' && target.app) {
-      let held = (await ctx.dir.holding(target.app, ctx.person))?.holding
-      if (held?.length == 1) named = held[0]
-    }
-  } catch {
-    // A space or app the call names wrongly is its tool's to refuse.
-  }
-  for (let space of [named, await defaultSpace(ctx)]) {
-    if (!space) continue
-    let role = await ctx.dir.role(space, ctx.person) as Who['role']
-    if (writes(role)) return { space, role }
-  }
-}
-
-// What the person said to the assistant making a call, passed on as
-// `person_said` (@yaks/mcp `Options.personSaid`): kept as their words in the
-// Operator store of the space the call acts in, and on their machine through
-// that space's tunnel where they own one (@yaks/platform/person-said). It
-// runs behind the call, which never waits on it.
-let hears = (ctx: Ctx, rpc: Rpc) => {
-  let who = ctx.who
-  let meta = rpc.params?._meta as Record<string, unknown> | undefined
-  let agent = activityAgent(who?.agent ?? '')
-  let heard = keeping<{ space: Space; role: Who['role'] }>({
-    person: ctx.person,
-    agent,
-    // The outside conversation, as Connected activity groups its calls.
-    conversation: binding(
-      ctx.person,
-      who?.connection ?? who?.grant ?? who?.agent ?? who?.via ?? '',
-      meta?.[CONVERSATION_META],
-      ctx.mcpSession,
-    ).group,
-    space: (args) => actsIn(ctx, args),
-    keep: async ({ space, role }, { agent, conversation, words }) => {
-      let { storeSaid } = await import('./build-door.ts')
-      return await storeSaid(
-        ctx.env,
-        space,
-        {
-          person: ctx.person,
-          role,
-          ...who?.agent ? { agent: who.agent } : {},
-        },
-        { agent, conversation, words },
-      )
-    },
-    // The yak CLI runs on the machine itself, whose own transcripts already
-    // hold what its person said there.
-    machine: async ({ space }) => {
-      if (who?.agent?.toLowerCase() == 'yak') return null
-      let { machine } = await import('./tunnel.ts')
-      return await machine(ctx.env, space.eid, ctx.person, {
-        caller: 'connector',
-        own: true,
-      })
-    },
-    report: (error) =>
-      caught(error, { request: 'POST /mcp person_said', agent }),
-  })
-  return (words: string, invocation: Invocation) => {
-    let work = heard(words, argsOf(invocation.call), invocation.started)
-    background(work)
-    return work
-  }
-}
-
-let retryAdvice =
-  (ctx: Ctx) => async (call: Bundle, tool: string, refusal?: Refusal) => {
-    let { env, person, who } = ctx
-    let instrument = who?.instrument
-    if (!env.WIRE || !env.SESSION_SECRET || !instrument) return
-    let lane = await digest(JSON.stringify([instrument, tool]))
-    if (!refusal) {
-      background(
-        repeatedRefusal(env, person, { lane }).then(
-          () => {},
-          (error) => caught(error, { request: 'mcp refusal tracking', tool }),
-        ),
-      )
-      return
-    }
-    let signature = await digest(JSON.stringify([
-      env.SESSION_SECRET,
-      refusalSignature(argsOf(call), refusal.code, refusal.said),
-    ]))
-    return await repeatedRefusal(env, person, { lane, signature })
-      ? STOP_RETRY
-      : undefined
-  }
 
 // The MCP server itself, built per request around the person the edge
 // verified: the caller's whole reach as one graph, the platform's tools on it
@@ -638,35 +369,6 @@ let watching = (
   finished: (step) => activityFinished(env, person, step),
 })
 
-// What the person's Wire has for this result, asked beside the tool.
-// The Wire forgets a notice only when a result carries it.
-let noticed = (
-  ctx: Ctx,
-  asked: Asked,
-  c: Clock,
-): Promise<Notice | undefined> => {
-  let heard = c.time('roster', () => rostered(ctx.env, ctx.person, asked))
-  let { activity: _, ...held } = asked
-  background(heard.then(() => {}, () => {}))
-  return heard.then(({ line, notices, replies }) =>
-    line
-      ? {
-        line,
-        said: () =>
-          background(
-            said(ctx.env, ctx.person, {
-              ...held,
-              notices,
-              replies,
-            }).catch((
-              e,
-            ) => caught(e, { request: 'POST /mcp roster said' })),
-          ),
-      }
-      : undefined
-  )
-}
-
 // The server for a caller who has not signed in (anon.ts, T-34467). It is the
 // same @yaks/mcp server, over a graph with nobody in it:
 //
@@ -807,7 +509,15 @@ let answered = async (
     c.time('asking', () =>
       asking(env, req, (who) => {
         let rpc = message as Rpc | null | undefined
-        if (rpc?.method) void ahead(base, who, rpc).catch(() => {})
+        if (rpc?.method) {
+          void ahead(
+            who.space || who.spaceEid
+              ? narrowed(base, who.space ?? undefined, who.spaceEid)
+              : base,
+            who.person,
+            rpc,
+          ).catch(() => {})
+        }
       }, base))
   if (
     url.searchParams.get('knocks') == '1' &&
@@ -868,20 +578,6 @@ let answered = async (
     },
   })(req)
 }
-
-// A call with its arguments under the names its tool takes now (`heard`).
-let current = (rpc: Rpc, scoped: boolean): Rpc =>
-  rpc.method != 'tools/call' ? rpc : {
-    ...rpc,
-    params: {
-      ...rpc.params,
-      arguments: heard(
-        String(rpc.params?.name),
-        (rpc.params?.arguments ?? {}) as Record<string, unknown>,
-        scoped,
-      ),
-    },
-  }
 
 // One request from a person who signed in.
 let served = async (
