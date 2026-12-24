@@ -422,11 +422,18 @@ export let versionsIn = (
     }),
     lit(false),
   )]
+  // A version may name a text that has since gone to an archive (@yaks/sql
+  // `kept`), which SQL cannot read: its address comes along to ask there.
+  let archived = vocab.props(comp).flatMap((prop) => {
+    let d = opts.derived?.[`${comp}.${prop}`]
+    return d?.kept && d.text ? [{ prop, kept: d.kept }] : []
+  })
   let rows = driver.query(select({
     with: tagging(p, opts.tags),
     cols: [
       as(col('entity', comp), '@id'),
       ...also.map((c) => as(col(c, comp), `@${c}`)),
+      ...archived.map(({ prop }) => as(col(field(prop), comp), `#${prop}`)),
       ...p.sel,
     ],
     from: table(name, comp),
@@ -442,6 +449,11 @@ export let versionsIn = (
     for (let c of also) {
       beside[c] = row[`@${c}`]
       delete row[`@${c}`]
+    }
+    for (let { prop, kept } of archived) {
+      let address = row[`#${prop}`]
+      delete row[`#${prop}`]
+      if (address != null) row[prop] ??= kept(String(address)) ?? null
     }
     return [
       Number(id),

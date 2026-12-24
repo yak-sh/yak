@@ -88,6 +88,10 @@ export type DerivedProp = {
   // the owner row may already have changed or been deleted, so an expression
   // that starts from the owner cannot safely maintain their index.
   text?: (stored: Expr) => Expr
+  // The value for what history or trash recorded, once it has left the tables
+  // `text` reads for an archive outside the database. A reader that resolves
+  // recorded values asks it where `text` answers nothing.
+  kept?: (stored: string) => string | undefined
   // Whether the entity must have the component for this expression to return a
   // value. A qualified path names its component as much as its property, so by
   // default the binder reads this property as NULL for an entity without the

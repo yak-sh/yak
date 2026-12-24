@@ -13,6 +13,7 @@ import {
   mkdir,
   open,
   readFile,
+  readFileSync,
   remove,
   rename,
   SeekMode,
@@ -129,12 +130,20 @@ export let fileBlobs = (
     exact: true,
     has: async (sha) => !!await found(at(sha)),
     get: async (sha) => await found(at(sha)) ? readFile(at(sha)) : undefined,
+    now: (sha) => {
+      try {
+        return readFileSync(at(sha))
+      } catch (e) {
+        if (!isNotFound(e)) throw e
+      }
+    },
     file: (sha) => source(dir, name(sha)),
     open: async (sha) => {
       let path = at(sha), info = await found(path)
       if (!info) return null
       return { size: info.size, version: sha, read: reading(path, info.size) }
     },
+    remove: (sha) => remove(at(sha), { force: true }),
     publish: save,
     put: (sha, bytes) => save(sha, streamOf(bytes), () => Promise.resolve()),
     stage: async (sent: Streamed, most) => {

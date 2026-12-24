@@ -1,7 +1,8 @@
 {
   "$id": "urn:uuid:1c8dcb0e-55e7-4a02-8ea4-c399495fa792",
   "$vocabulary": {
-    "https://yak.sh/vocab/core": true
+    "https://yak.sh/vocab/core": true,
+    "https://yak.sh/vocab/blob": true
   },
   "title": "file",
   "$defs": {
@@ -33,6 +34,7 @@
     "lines": {
       "$id": "urn:uuid:fdae8002-a72f-48f2-b587-e25c7b3ac2dc",
       "component": true,
+      "archive": true,
       "journal": false,
       "type": "object",
       "description": "where in a file this entity sits: lines `start` through `end`. An entry read from a transcript wears the line it was read from; a citation of some lines is a `cites` edge to an entity wearing them, with the text it quoted as `content.body`",

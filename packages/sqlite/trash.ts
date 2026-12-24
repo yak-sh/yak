@@ -22,8 +22,10 @@ import {
   gt,
   iff,
   type Insert,
+  isNull,
   lit,
   lt,
+  not,
   or,
   type Row,
   type Select,
@@ -33,6 +35,7 @@ import {
   table,
   val,
 } from '@yaks/sql'
+import { unlist } from '@yaks/blob/packed'
 import { after, each as fold } from '@yaks/fp'
 import type { Bundle, Comp } from '@yaks/graph'
 import { sha256 } from '@yaks/graph/sha256'
@@ -237,6 +240,33 @@ export let trashSql = (eids?: string[], page: TrashPage = {}): Select => {
 
 type Ask = (s: Stmt) => Row[] | Promise<Row[]>
 
+// What an archive outside the database holds under an address (@yaks/sql
+// `kept`). It is content-addressed, so any property's read answers for all.
+let archived = (
+  derived: Derived | undefined,
+  address: Address,
+): string | undefined =>
+  Object.values(derived ?? {}).find((d) => d.kept)?.kept?.(String(address))
+
+/** The key of a saved row whose whole body went to the archive, naming it
+ * there by its address: `{"$kept": "<sha>"}`. */
+export let KEPT = '$kept'
+
+/** A saved row's body as it was written, read back from the archive where it
+ * went there. One the archive does not hold fails the read. */
+export let savedBody = (
+  derived: Derived | undefined,
+  body: string,
+): Bundle => {
+  let saved = JSON.parse(body)
+  if (typeof saved[KEPT] != 'string') return saved
+  let text = archived(derived, saved[KEPT])
+  if (text == null) {
+    throw new Error(`trash names a row not in the archive: ${saved[KEPT]}`)
+  }
+  return JSON.parse(text)
+}
+
 // Every text these saved rows name by address, by path and then address. A
 // property the vocabulary has retired is read through another pooled one, and
 // trusted only where the text hashes to its address. A text nothing answers
@@ -277,6 +307,11 @@ let textsOf = (
               texts.set(r.address as Address, text)
             }
           }
+          for (let a of addresses) {
+            if (texts.has(a)) continue
+            let text = archived(derived, a)
+            if (text != null) texts.set(a, text)
+          }
           return found
         },
       )
@@ -302,7 +337,7 @@ export let trashRows = (
   rows: Row[],
   ask: Ask,
 ): Trash[] | Promise<Trash[]> => {
-  let saved = rows.map((row): Bundle => JSON.parse(String(row.body)))
+  let saved = rows.map((row) => savedBody(derived, String(row.body)))
   return after(textsOf(vocab, derived, saved, ask), (texts) => {
     let found = new Map<string, Trash>()
     rows.forEach((row, i) => {
@@ -355,6 +390,31 @@ export let purgeTrashSql = (id: string | string[]): Delete => ({
     }),
   ),
 })
+
+/** Purge saved rows, and let go of each body the archive holds for one that no
+ * other saved row names. A body names its entity, so only that entity's other
+ * rows can. Runs in the caller's transaction. */
+export let purgeSaved = (driver: Driver, id: string | string[]): void => {
+  let gone = purgeTrashSql(id)
+  let key = fn('json_extract', col('body'), val(`$.${KEPT}`))
+  let keys = (where: Expr) =>
+    driver.query(select({
+      cols: [col('entity'), as(key, 'key')],
+      from: table(TRASH),
+      where: and(where, not(isNull(key))),
+    }))
+  let had = keys(gone.where!)
+  driver.query(gone)
+  if (!had.length) return
+  let left = new Set(
+    keys(among(col('entity'), array(had.map((r) => Number(r.entity)))))
+      .map((r) => r.key),
+  )
+  unlist(
+    driver,
+    had.filter((r) => !left.has(r.key)).map((r) => String(r.key)),
+  )
+}
 
 /** Cleanup candidates still held by retained before-images. */
 export let trashTargetsSql = (eids: string[]): Select =>

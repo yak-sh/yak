@@ -34,7 +34,7 @@ let present = (store: Blobs, removed: Bundle[]) =>
         if (bytes) {
           values.add(decode(bytes))
           found.set(sha, values)
-        }
+        } else if (store.packed?.(sha)) found.set(sha, values)
         return found
       }),
   )

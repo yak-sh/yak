@@ -1,6 +1,6 @@
 import { purgeHistory, retained } from './purge.ts'
 import { preserving, type Trash, type TrashPage } from '@yaks/graph/trash'
-import { pooled, purgeTrashSql, retainSql, trashed } from './trash.ts'
+import { pooled, purgeSaved, retainSql, trashed } from './trash.ts'
 import { cardinality, population, torn } from './population.ts'
 // @yaks/sqlite — a storage adapter that turns the yaks query/vocabulary/SQL
 // stack into a working SQLite-backed store. It composes three sibling packages:
@@ -1783,7 +1783,7 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
     retained: (values) => unit(driver, () => retained(driver, values), 'read'),
     purgeTrash: (id) =>
       unit(driver, () => {
-        driver.query(purgeTrashSql(id))
+        purgeSaved(driver, id)
       }),
     trash: (eids, page) =>
       unit(

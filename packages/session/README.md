@@ -1849,6 +1849,11 @@ stay. Provider/model selections and compaction summaries stay too, so an older
 transcript can still resume, and so does an entry that records what a turn cost,
 since the session's cost is their sum.
 
+A stripped entry is in the trash like any deleted row. Imported entries wear
+`lines`, whose vocabulary declares `archive: true`, so their saved copies and
+the texts only they named then move out of the database into
+[packs](../sqlite/README.md#archive), where a restore still reads them.
+
 | Option  | Default | Meaning                                                 |
 | ------- | ------- | ------------------------------------------------------- |
 | `every` | `1000`  | milliseconds between looks                              |

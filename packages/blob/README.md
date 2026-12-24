@@ -82,7 +82,7 @@ host records that, and refuses the store to a config without @yaks/blob
 
 | Root export                                                                                                | Purpose                                                  |
 | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `blobKeywords`, `BLOB_URI`                                                                                 | Register the `store` and `address` keywords              |
+| `blobKeywords`, `BLOB_URI`                                                                                 | Register the `store`, `address` and `archive` keywords   |
 | `Body`, `bodies`, `isBody`, `holders`                                                                      | Select marked properties                                 |
 | `blobs`, `BlobOpts`, `Reference`                                                                           | Graph write plugin and optional stored-reference mapping |
 | `Blobs`, `memoryBlobs`, `address`, `encode`, `decode`                                                      | Store interface and text addressing                      |
@@ -307,6 +307,18 @@ equal(await new Response(await opened.read({ from: 1, to: 3 })).text(), 'ell')
 await files.delete('page.txt')
 equal(await files.read('page.txt'), null)
 ```
+
+## Packs
+
+Text nobody reads day to day can leave the blob table for a pack: many texts,
+each under its address, gzipped together as one object in a byte store.
+`@yaks/blob/packs` writes them (`storePack`, `recordPack`), finds a text by its
+address (`packedText`) and rewrites a pack after a purge (`repack`). Two tables,
+`blob_pack` and `blob_packed` (`packSchema`), say which pack holds which text.
+
+`keptInPacks` adds the lookup to a store's read overrides, for what resolves
+text outside SQL: trash, history and undo. A live row's text is never only in a
+pack. @yaks/sqlite's [archive](../sqlite/README.md#archive) decides what goes.
 
 ## Streaming files
 

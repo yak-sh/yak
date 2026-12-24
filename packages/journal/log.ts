@@ -488,9 +488,10 @@ export let log = (opts: LogOpts): Log => {
   // form is read back through that property's `text`, and one it cannot read
   // back stays as recorded.
   let read = (comp: string, prop: string, stored: unknown): unknown => {
-    let text = derived[`${comp}.${prop}`]?.text
+    let { text, kept } = derived[`${comp}.${prop}`] ?? {}
     if (!text || typeof stored != 'string') return stored
-    return one(select({ cols: [as(text(val(stored)), 'v')] }))?.v ?? stored
+    return one(select({ cols: [as(text(val(stored)), 'v')] }))?.v ??
+      kept?.(stored) ?? stored
   }
 
   let rebuild = (found: Row[]): Patch[] => {

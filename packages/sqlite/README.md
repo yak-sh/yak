@@ -1629,8 +1629,28 @@ rows. The snapshots use the graph's JSON wire format, including binary values.
 A text the store keeps under an address (@yaks/blob's `store: "blob"`) is saved
 as that address, in the snapshot's `$text`: `{"content.body": "<sha>"}`. Reading
 trash puts the text back, and a text that can't be found fails the read. So
-whatever deletes from the blob table counts the addresses trash names as
-holders; `store.retained(values)` finds them.
+whatever deletes from the blob table either counts the addresses trash names as
+holders (`store.retained(values)` finds them) or first puts those texts in an
+archive the store reads (@yaks/sql `kept`, @yaks/blob `keptInPacks`). A whole
+snapshot can go there too, leaving `{"$kept": "<sha>"}` in its row.
+
+#### Archive
+
+A component declaring `archive: true` (@yaks/blob's keyword) sends its deleted
+rows out of the database. `archiving(o, {signal})` from `@yaks/sqlite/archive`
+takes the saved rows in the order they were written and puts each, with the
+texts it names, in a gzipped pack in the host's byte store. It reads the pack
+back before it changes the database. One transaction then leaves a stub in the
+row's place and deletes each packed text that no live row names from the blob
+table. `archive(o)` is one step of it.
+
+Trash, restore, `history` and undo read a packed text as they read any other. A
+`_change` queried from a journal that records values shows the text's address
+instead, because SQL cannot open a pack. A pack that is missing fails the read.
+
+A confirmed purge unlists what it erases in its own transaction. The archiver's
+next look rewrites the pack without it and removes the old object. A backup that
+already copied that object keeps its copy.
 
 `store.trash(eids, {after, id, limit})` reads complete retained transactions as
 `{id, at, bundles}`; `restoreTrash(graph, entry, options)` from

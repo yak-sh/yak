@@ -3,16 +3,17 @@
 // source (the keyword's schema and its prose); this module gives it a URI and
 // wraps it in the shape `loadVocab(docs, [blobKeywords])` accepts.
 //
-// One keyword, on a property rather than a component, because what varies from
-// application to application is which values are too big — or too repeated — to
-// keep in the row. The schema language itself has no opinion about that; it
+// `store` and `address` sit on a property rather than a component, because what
+// varies from application to application is which values are too big — or too
+// repeated — to keep in the row. `archive` sits on a component: which deleted
+// rows leave the database for a pack (@yaks/sqlite/archive). The schema language itself has no opinion about that; it
 // only carries the keyword.
 
 import type { Keywords } from '@yaks/vocab'
 import doc from './meta/blob.vocab.json' with { type: 'json' }
 
-/** The URI a vocabulary file lists under `$vocabulary` to use `store` and
- * `address`. */
+/** The URI a vocabulary file lists under `$vocabulary` to use `store`,
+ * `address` and `archive`. */
 export let BLOB_URI = 'https://yak.sh/vocab/blob'
 
 /**
@@ -23,6 +24,7 @@ export let BLOB_URI = 'https://yak.sh/vocab/blob'
  */
 export let blobKeywords: Keywords = {
   uri: BLOB_URI,
+  comp: ['archive'],
   prop: ['store', 'address'],
   doc,
 }

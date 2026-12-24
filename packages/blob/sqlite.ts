@@ -41,6 +41,7 @@ import {
   table,
   val,
 } from '@yaks/sql/core'
+import { packedAmong, unlist } from './packed.ts'
 import { bodies, type Body } from './props.ts'
 import { type Blobs, encode } from './store.ts'
 
@@ -172,6 +173,7 @@ export let sqliteBlobs = (
         })
       })
     },
+    packed: (sha) => packedAmong(db, [sha]).size > 0,
     drop: (shas, held) => {
       if (!shas.length) return
       return db.atomic(() => {
@@ -181,6 +183,7 @@ export let sqliteBlobs = (
         )
         let named = held.filter(({ comp }) => tables.has(comp))
         db.query(dropSql(shas, named, layout))
+        unlist(db, shas)
       })
     },
   }

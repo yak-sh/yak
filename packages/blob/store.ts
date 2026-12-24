@@ -40,6 +40,9 @@ export type Blobs = {
   get: (
     sha: string,
   ) => Uint8Array | undefined | Promise<Uint8Array | undefined>
+  /** Stores that can answer at once, whatever `get` does, answer here: for a
+   * read inside a synchronous one (./packs.ts). */
+  now?: (sha: string) => Uint8Array | undefined
   /** Stores that can stream a requested span expose it here. */
   open?: (sha: string) => Promise<Opened | null>
   /** store these bytes under this hash; storing the same pair twice is a
@@ -59,6 +62,12 @@ export type Blobs = {
    * what an expired value leaves behind. A store that cannot tell which rows
    * name an object leaves this out and keeps everything. */
   drop?: (shas: string[], held: Body[]) => void | Promise<void>
+  /** Whether an object that left this store for a pack is still in one
+   * (./packs.ts). `has` says no of it, so a live write keeps its own copy;
+   * `drop` lets go of both. */
+  packed?: (sha: string) => boolean
+  /** Remove one object nothing names any more. */
+  remove?: (sha: string) => void | Promise<void>
 }
 
 let utf8 = new TextEncoder()
@@ -88,6 +97,8 @@ export let memoryBlobs = (): Blobs => {
   return {
     has: (sha) => held.has(sha),
     get: (sha) => held.get(sha),
+    now: (sha) => held.get(sha),
     put: (sha, bytes) => void held.set(sha, bytes),
+    remove: (sha) => void held.delete(sha),
   }
 }
