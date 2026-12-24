@@ -5,6 +5,13 @@
 // nothing — is mcp_test.ts.
 import { test } from '@yaks/testing'
 import {
+  CallError,
+  commandRef,
+  refusalWords,
+  renderCommands,
+} from '@yaks/tools/errors'
+import { applying } from '@yaks/platform/release-seed'
+import {
   assert,
   assertEquals,
   assertRejects,
@@ -334,4 +341,23 @@ test('a refused bundle is named by its file and index', async () => {
   assert(asked.slice(1).every((a) => a.check), 'the narrowing never writes')
   // And it is a binary search, not a walk: six bundles cost far fewer than six.
   assert(asked.length <= 5, `${asked.length} asks`)
+})
+
+test('a refused part keeps the commands its store suggested', async () => {
+  let advice = refusalWords('no provider. Use ', commandRef('integration_list'))
+  let store = {
+    consume: (_: string, read: (r: Response) => unknown) =>
+      read(Response.json(
+        { error: 'Refused', message: advice.text, commands: advice.commands },
+        { status: 400 },
+      )),
+  } as unknown as Parameters<typeof applying>[0]
+  let error = await assertRejects(
+    () => loadParts(three, 1, applying(store, {})),
+    CallError,
+  )
+  assertStringIncludes(
+    renderCommands(error.message, error.commands, (c) => `<${c.name}>`),
+    'was refused: no provider. Use <integration_list>',
+  )
 })

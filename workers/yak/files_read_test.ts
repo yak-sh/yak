@@ -5,7 +5,7 @@ import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { peruse } from '@yaks/platform/file-read'
 import { FILE_BYTES } from '@yaks/code-mode'
 import { digest } from '@yaks/graph/sha256'
-import { connector, kernel, seed, unique } from './probe.ts'
+import { connector, kernel, seed, suggested, unique } from './probe.ts'
 import type { Bundle } from '@yaks/graph'
 
 let encode = (s: string) => new TextEncoder().encode(s)
@@ -187,8 +187,7 @@ test('the base64 refusal gives a range call that can finish reading the same dra
     Error,
   )
   assertStringIncludes(error.message, `${content.length} bytes`)
-  let [json] = error.message.match(/\{[^\n]+\}/)!
-  let retry = JSON.parse(json)
+  let retry = suggested(error.message, 'app_files')
   assertEquals(retry.offset, 0)
   let first = await agent.answer('app_files', retry)
   assertEquals(first.value?.size, FILE_BYTES)

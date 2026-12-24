@@ -37,7 +37,12 @@
 // one is written a part per batch, each whole or not at all.
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
-import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
+import {
+  CallError,
+  commandRef,
+  type RefusalText,
+  refusalWords,
+} from '@yaks/tools/errors'
 import { read } from '@yaks/yaml'
 import { type Sheet, sheet, type Sown } from './csv.ts'
 import { refuse } from '@yaks/tools/arguments'
@@ -173,14 +178,17 @@ export { CARRIES, PART }
 export let parts = (all: Sown[]): Sown[][] => cut(all, (one) => one.bundle)
 
 /** The door a seed is written through: a batch in, the refusal's own sentence
- * out, or null when the store took it. `check` asks only whether it would —
- * every phase runs and the transaction rolls back. A batch the store kept but
+ * (with the commands it suggests, where it has any) out, or null when the
+ * store took it. `check` asks only whether it would — every phase runs and the transaction rolls back. A batch the store kept but
  * has not applied yet throws (@yaks/api/log `Pending`): it is neither taken nor
  * refused, and sending it again would only wait beside it. */
 export type Applying = (
   bundles: Bundle[],
   check: boolean,
-) => Promise<string | null>
+) => Promise<string | RefusalText | null>
+
+let textOf = (no: string | RefusalText | null) =>
+  no && typeof no != 'string' ? no.text : no
 
 // Which bundle the store refused. The refusal names the word that was wrong,
 // never the entry that carried it, so the batch is asked again as prefixes —
@@ -203,7 +211,7 @@ let blamed = async (
   while (lo < hi) {
     let mid = (lo + hi) >> 1
     let no = await apply(all.slice(0, mid).map((s) => s.bundle), true)
-    if (no == said) hi = mid
+    if (textOf(no) == said) hi = mid
     else lo = mid + 1
   }
   return all[lo - 1]
@@ -221,7 +229,10 @@ export let load = async (all: Sown[], apply: Applying): Promise<Sown[]> => {
   if (no == null) return all
   throw refuse(
     'arguments',
-    `${at(await blamed(all, apply, no))} was refused: ${no}`,
+    refusalWords(
+      `${at(await blamed(all, apply, textOf(no)!))} was refused: `,
+      no,
+    ),
   )
 }
 
@@ -285,7 +296,13 @@ export let loadParts = async (
         )
       }
       if (e instanceof CallError) {
-        throw refuse(e.code, e.message + said(`fix it and part: ${n} goes on`))
+        throw refuse(
+          e.code,
+          refusalWords(
+            { text: e.message, commands: e.commands ?? [] },
+            said(`fix it and part: ${n} goes on`),
+          ),
+        )
       }
       throw e
     }

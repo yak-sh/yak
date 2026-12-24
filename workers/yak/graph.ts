@@ -245,7 +245,7 @@ import { FACE_MODEL } from '@yaks/face/protocol'
 import { RECOGNITION_TERMS } from '@yaks/platform/space-pages'
 import type { Access as FaceAccess } from '@yaks/face/tools'
 import { roomFor, Untaken } from '@yaks/blob/upload'
-import { CallError } from '@yaks/tools/errors'
+import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import { ModelError } from '@yaks/model'
 import { blobKey, filed as fileUpload, keptAt } from './uploads.ts'
 import { tabbed } from './model-spend.ts'
@@ -9289,12 +9289,19 @@ export class Store extends Durable {
         ? `${JSON.stringify(name)} (${entity.eid})`
         : entity.eid
     }).sort()
-    error.message += providers.length
-      ? `\nProviders available to this seed: ${providers.join(', ')}.`
-      : '\nNo providers are available to this seed.'
-    error.message += ' To use a provider this space has not connected, first ' +
-      'find it in the list of integrations and ask for its connection.'
-    return error
+    let advice = refusalWords(
+      error.message +
+        (providers.length
+          ? `\nProviders available to this seed: ${providers.join(', ')}.`
+          : '\nNo providers are available to this seed.'),
+      ' To use a provider this space has not connected, first find it with ',
+      commandRef('integration_list'),
+      ' and add it with ',
+      commandRef('connection_need'),
+      '.',
+    )
+    error.message = advice.text
+    return Object.assign(error, { commands: advice.commands })
   }
 
   // Check a draft seed with its candidate vocabulary and hold it for the

@@ -13,6 +13,7 @@ import { seedy } from './files.ts'
 import { Pending, said } from '@yaks/api/log'
 import type { Left } from './reseed.ts'
 import type { Bundle } from '@yaks/graph'
+import type { RefusalText } from '@yaks/tools/errors'
 
 /** What a store said it will do with a staged seed: the rows it writes and
  * the rows it leaves because a person changed them (@yaks/platform/reseed
@@ -26,6 +27,16 @@ export type Routing = (
   bundles: Bundle[],
 ) => Promise<{ app: App; entities: Bundle[] }[]>
 
+// A store's refusal, with the commands its body marks in the sentence.
+let refusedBy = async (r: Response): Promise<string | RefusalText> => {
+  let body = await r.clone().json().catch(() => null) as
+    | { message?: unknown; commands?: RefusalText['commands'] }
+    | null
+  return typeof body?.message == 'string' && Array.isArray(body.commands)
+    ? { text: body.message, commands: body.commands }
+    : await said(r)
+}
+
 /** Write a seed's batch to a store, or rehearse it. */
 export let applying = (
   store: Door,
@@ -38,7 +49,7 @@ export let applying = (
     `${path}${check ? (path.includes('?') ? '&check=1' : '?check=1') : ''}`,
     async (r) => {
       if (r.status == 202) throw new Pending(await said(r))
-      if (!r.ok) return await said(r)
+      if (!r.ok) return await refusedBy(r)
       let text = await r.text()
       if (heard && !check) heard(JSON.parse(text))
       return null
