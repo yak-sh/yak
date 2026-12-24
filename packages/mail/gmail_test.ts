@@ -1,5 +1,6 @@
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { test } from '@yaks/testing'
+import PostalMime from 'postal-mime'
 import { fromBase64url, toBase64url } from '@yaks/fp'
 import { AwaitingSender } from '@yaks/host/senders'
 import {
@@ -133,4 +134,24 @@ test('Gmail waits for reconnection when a personal grant is refused', async () =
       ),
     AwaitingSender,
   )
+})
+
+test('Gmail carries files beside the words', async () => {
+  let bytes = new Uint8Array(200).map((_, i) => i)
+  let read = await PostalMime.parse(fromBase64url(gmailLetter({
+    from: primary,
+    to: mailFrom,
+    subject: 'Form',
+    text: 'Attached.',
+    html: '<p>Attached.</p>',
+    attachments: [{ name: 'Reçu (1).pdf', type: 'application/pdf', bytes }],
+  })))
+  assertEquals(read.text?.trim(), 'Attached.')
+  assertEquals(read.html?.trim(), '<p>Attached.</p>')
+  let [file] = read.attachments
+  assertEquals([file.filename, file.mimeType], [
+    'Reçu (1).pdf',
+    'application/pdf',
+  ])
+  assertEquals(new Uint8Array(file.content as ArrayBuffer), bytes)
 })

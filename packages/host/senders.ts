@@ -29,6 +29,8 @@ export type Message = {
   replyTo?: string
   /** the address replies go to, when different from the sender */
   replyAddress?: string
+  /** the files it carries, held whole */
+  attachments?: MailSource[]
   /** HTTPS URL to unsubscribe this recipient with one click (RFC 8058) */
   unsubscribe?: string
 }
@@ -245,7 +247,8 @@ export class Undeliverable extends Error {
   }
 }
 
-/** An original part of a delivery, retained without interpreting its bytes. */
+/** A file with its bytes: one a letter carries, or an original part of a
+ * delivery, retained without interpreting its bytes. */
 export type MailSource = {
   name: string
   type: string

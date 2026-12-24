@@ -239,6 +239,19 @@ let MailField = (
   </>
 )
 
+// The files a letter carries, each drawn as any attached file is.
+let MailFiles = ({ eid }: { eid: string }) => {
+  let ids = useQueryEids(
+    vocab.prop('attachment', 'message') ? `.attachment.message=${eid}` : '',
+  )
+  if (!ids.length) return null
+  return (
+    <MailField name='attached'>
+      {ids.map((f) => <Entity key={f} eid={f} view='Media' />)}
+    </MailField>
+  )
+}
+
 // A letter says its envelope and receipt before its prose. Transport ids
 // remain in the inspector; Full carries the fields used to read and trust it.
 export let Mail = ({ e }: { e: Ent }) => {
@@ -280,6 +293,7 @@ export let Mail = ({ e }: { e: Ent }) => {
           </MailField>
         )
         : <MailField name='status'>pending</MailField>}
+      <MailFiles eid={e.eid} />
     </MailEl>
   )
 }

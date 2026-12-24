@@ -55,7 +55,7 @@ import { shown } from './shown.ts'
 import { type Config, exported, pluginViews, read, used } from './config.ts'
 import { asides, hosts } from './held.ts'
 import type { Listing } from './subcommands.ts'
-import { fileFields, receive } from '@yaks/blob/files'
+import { filesGiven, receive } from '@yaks/blob/files'
 import { uploads } from './files.ts'
 import { VIA } from './rpc.ts'
 import type { Ctx } from './run.ts'
@@ -492,7 +492,7 @@ export let tool = async (
   // What the answer names is drawn as the branch it was read on holds it.
   let on = branch === undefined ? undefined : { branch }
   let host = await opening(c, declared, listing)
-  let fields = fileFields(declared.inputSchema ?? {})
+  let fields = filesGiven(declared.inputSchema ?? {}, args)
   if (Object.keys(fields).length) {
     let { upload } = await import('./uploads.ts')
     let at = new URL('http://localhost/blob')

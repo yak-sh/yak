@@ -19,8 +19,32 @@
 // 429 is the API declining to take it yet. Both reject as `Unsent`, so the
 // letter is tried again; anything else may have left, and is a bounce.
 
+import { toBase64 } from '@yaks/fp'
 import { mailHeaders, Unsent } from '@yaks/host/senders'
 import type { Message, Receipt, Sender } from '@yaks/host/senders'
+
+/** A file as Email Sending takes it, over REST and through the binding. */
+export type Enclosure = {
+  filename: string
+  /** its media type */
+  type: string
+  disposition: 'attachment'
+  /** its bytes, as base64 */
+  content: string
+}
+
+/** The files a message carries, as Email Sending takes them. */
+export let enclosures = (m: Message): { attachments?: Enclosure[] } =>
+  m.attachments?.length
+    ? {
+      attachments: m.attachments.map(({ name, type, bytes }) => ({
+        filename: name,
+        type,
+        disposition: 'attachment',
+        content: toBase64(bytes),
+      })),
+    }
+    : {}
 
 /** The Email Sending payload, as the API takes it. */
 export type Payload = {
@@ -42,6 +66,8 @@ export type Payload = {
   html: string
   /** extra headers from the portable sender */
   headers?: Record<string, string>
+  /** the files it carries */
+  attachments?: Enclosure[]
 }
 
 /**
@@ -62,6 +88,7 @@ export let payload = (m: Message): Payload => {
     // an empty visible body, not an invalid request (T-64121's real probe).
     html: m.html || (m.text ? '' : '<div></div>'),
     ...(headers ? { headers } : {}),
+    ...enclosures(m),
   }
 }
 

@@ -28,6 +28,7 @@ import { stash } from './stash.ts'
 import { post } from './transport.ts'
 export { post } from './transport.ts'
 import { work } from './work.ts'
+import { carries, filesFrom } from './files.ts'
 import { copying } from './copy.ts'
 
 /** Keep the request owed while its sender is unavailable. */
@@ -41,10 +42,16 @@ export let waiting = (reason: string): Handler => (event, tx, write, attempt) =>
  * sender cannot be built, nothing is sent and the letters wait in the graph
  * rather than the server refusing to start. */
 export let effects = (
-  host?: Pick<Host, 'senders'> & Partial<Pick<Host, 'vocab' | 'report'>> | null,
+  host?:
+    | Pick<Host, 'senders'>
+      & Partial<Pick<Host, 'vocab' | 'report' | 'artifacts'>>
+    | null,
   options: Options = {},
 ): Handlers => {
   let kept: Sender | undefined
+  let files = host?.artifacts && carries(host.vocab)
+    ? { files: filesFrom(host.artifacts) }
+    : {}
   let transport = (): Built => {
     let said = options.sender
     if (!said) return { waiting: 'waiting for a configured sender' }
@@ -65,6 +72,7 @@ export let effects = (
         ...(options.bcc?.length ? { bcc: options.bcc } : {}),
         ...(options.internal?.length ? { internal: options.internal } : {}),
         ...(host?.report ? { report: host.report } : {}),
+        ...files,
       })
       : waiting(reason!)
     return run(event, tx, write, attempt)

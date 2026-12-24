@@ -25,7 +25,7 @@
 // this package's `bounced{reason}` is what records the answer arriving the
 // hard way.
 
-import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
+import { type Bundle, type Comp, type Eid, type Graph, mint } from '@yaks/graph'
 import { addressed, argsOf, who } from '@yaks/graph/call'
 import { BODY, DOC, TITLE } from '@yaks/doc'
 import { human } from '@yaks/id'
@@ -37,6 +37,8 @@ import { CallError } from '@yaks/tools/errors'
 import { checked } from '@yaks/tools/check'
 import { said } from '@yaks/tools/result'
 import type { Runs } from '@yaks/graph/tools'
+import { type Attached, attachedTo } from '@yaks/blob/attachment'
+import { carries, carrying, filesIn, sized } from './files.ts'
 import { recipientOf } from './recipient.ts'
 import { review, seen, sentTo } from './sent.ts'
 import { post } from './effects.ts'
@@ -93,8 +95,21 @@ let unseen = async (
     : [said(call, review(history, draft, human(graph.vocab)))]
 }
 
-let drafted = (to: string, subject: string, body: string) =>
-  `to ${to} · ${subject}\n\n${body}`
+let drafted = (
+  to: string,
+  subject: string,
+  body: string,
+  files: Attached[],
+) => [`to ${to} · ${subject}`, ...enclosed(files), '', body].join('\n')
+
+// A letter's files as a line each: what they are called, how big they are and
+// where they open.
+let enclosed = (files: Attached[] = []): string[] =>
+  files.map((f) =>
+    `attached ${f.name}${
+      f.size == null ? '' : ` (${sized(f.size)})`
+    } /blob/${f.address}`
+  )
 
 /** A letter's two sides as a reply to it sees them. An arrival — a letter
  * with a Message-ID that never asked to be sent; one of ours carries
@@ -214,20 +229,24 @@ let attentionOf = async (
 
 // One letter as a line: who it is from, what it is about, and whether it has
 // been read — `●` unread, `·` read, `×` archived, the way a mail client does.
-let line =
-  (id: (b: Bundle) => string, attention?: Bundle) => (b: Bundle): string => {
-    let mail = comp(b, MAIL)
-    let at = prop(mail, 'at') || prop(comp(b, 'created'), 'at')
-    let marked = (name: string) => {
-      let mark = comp(attention, name)
-      return !!mark && (!mark.at || str(mark.at) >= at)
-    }
-    let dot = marked('archived') ? '×' : marked('opened') ? '·' : '●'
-    let who = prop(mail, 'from')
-    return `${dot} ${id(b)}${who ? ` ${who}` : ''} — ${
-      prop(comp(b, DOC), TITLE) || '(no subject)'
-    }`
+let line = (
+  id: (b: Bundle) => string,
+  attention?: Bundle,
+  files?: Map<Eid, Attached[]>,
+) =>
+(b: Bundle): string => {
+  let mail = comp(b, MAIL)
+  let at = prop(mail, 'at') || prop(comp(b, 'created'), 'at')
+  let marked = (name: string) => {
+    let mark = comp(attention, name)
+    return !!mark && (!mark.at || str(mark.at) >= at)
   }
+  let dot = marked('archived') ? '×' : marked('opened') ? '·' : '●'
+  let who = prop(mail, 'from')
+  return `${dot} ${id(b)}${who ? ` ${who}` : ''} — ${
+    prop(comp(b, DOC), TITLE) || '(no subject)'
+  }${(files?.get(b.entity.eid) ?? []).map((f) => ` [${f.name}]`).join('')}`
+}
 
 // One letter whole: the envelope a person reads, then the words, then the rest
 // of the thread with this one marked.
@@ -236,6 +255,7 @@ let page = (
   letter: Bundle,
   thread: Bundle[],
   attention?: Bundle,
+  files?: Map<Eid, Attached[]>,
 ) => {
   let mail = comp(letter, MAIL)
   let doc = comp(letter, DOC)
@@ -247,6 +267,7 @@ let page = (
       prop(mail, 'at'),
       mail?.verified === false && 'UNSIGNED',
     ].filter(Boolean).join(' · '),
+    ...enclosed(files?.get(letter.entity.eid)),
     '',
     prop(doc, BODY),
   ]
@@ -256,7 +277,7 @@ let page = (
       '## Thread',
       ...thread.map((t) =>
         `${t.entity.eid == letter.entity.eid ? '▶' : ' '} ${
-          line(id, attention)(t)
+          line(id, attention, files)(t)
         }`
       ),
     )
@@ -280,6 +301,9 @@ export let runs = (
     let letter = await letterIn(graph, args.letter)
     let thread = await threadOf(graph, letter)
     let attention = await attentionOf(graph, call, thread, letter)
+    let files = carries(graph.vocab)
+      ? await attachedTo(graph, thread.map((b) => b.entity.eid))
+      : undefined
     return [
       ...await markAttention(
         graph,
@@ -289,7 +313,13 @@ export let runs = (
       ),
       said(
         call,
-        page(human(graph.vocab), letter, thread, attention.subscription),
+        page(
+          human(graph.vocab),
+          letter,
+          thread,
+          attention.subscription,
+          files,
+        ),
       ),
     ]
   },
@@ -312,20 +342,24 @@ export let runs = (
       )
     }
     let title = reSubject(prop(comp(letter, DOC), TITLE))
+    let files = await filesIn(graph, args.attachments)
     let held = await unseen(
       graph,
       call,
       [far.to, answered],
-      drafted(answered, title, str(args.body)),
+      drafted(answered, title, str(args.body), files),
     )
     if (held) return held
     let attention = arrived
       ? await attentionOf(graph, call, await threadOf(graph, letter), letter)
       : undefined
+    // A file's row is named by its letter, so a letter with files has its eid
+    // now; any other is named as it lands.
+    let eid = files.length ? mint() : '$reply'
     return [
       ...far.made,
       {
-        entity: { eid: '$reply' },
+        entity: { eid },
         [DOC]: {
           [TITLE]: title,
           [BODY]: str(args.body),
@@ -337,6 +371,7 @@ export let runs = (
         [MAIL]: { ...(from ? { from } : {}), reply_to: letter.entity.eid },
         [DELIVER]: { to: far.to },
       },
+      ...carrying(eid, files),
       // Answering an arrival puts its thread away: a thread you have replied
       // to is not one waiting on you. Only an arrival — following up on your
       // own letter left nothing waiting, so there is nothing to put away.
@@ -374,17 +409,19 @@ export let runs = (
           'something with an `email.address`, or give whoever is asking one',
       )
     }
+    let files = await filesIn(graph, args.attachments)
     let held = await unseen(
       graph,
       call,
       [far.to, str(args.to)],
-      drafted(str(args.to), str(args.subject), str(args.body)),
+      drafted(str(args.to), str(args.subject), str(args.body), files),
     )
     if (held) return held
+    let eid = files.length ? mint() : '$letter'
     return [
       ...far.made,
       {
-        entity: { eid: '$letter' },
+        entity: { eid },
         [DOC]: {
           [TITLE]: str(args.subject),
           [BODY]: str(args.body),
@@ -392,6 +429,7 @@ export let runs = (
         [MAIL]: { from, ...(target ? { target } : {}) },
         [DELIVER]: { to: far.to },
       },
+      ...carrying(eid, files),
     ]
   },
 

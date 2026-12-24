@@ -8,7 +8,7 @@
 // (./warm.ts), and only where none can answer it imports the code that opens
 // the graph here (./local.ts).
 
-import { fileFields } from '@yaks/blob/fields'
+import { filesGiven } from '@yaks/blob/fields'
 import { type Config, implied, read, subpath } from './config.ts'
 import type { CliFacet } from './host.ts'
 import { type Declarations, declarations } from './declarations.ts'
@@ -49,7 +49,8 @@ export let commands = async (c: Ctx): Promise<Command[]> => {
   ) => prepare(config, command, selected, !c.json)
   let tools = said.tools.map((declared) => {
     let run = async (args: Record<string, unknown>): Promise<number> => {
-      let files = Object.keys(fileFields(declared.inputSchema ?? {})).length
+      let files =
+        Object.keys(filesGiven(declared.inputSchema ?? {}, args)).length
       // A file is its reader's to open, and a wait keeps the process its
       // caller can stop.
       if (

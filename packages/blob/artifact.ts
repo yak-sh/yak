@@ -12,6 +12,7 @@
 // does — which is why the digest here returns a promise, and why ./store.ts
 // keeps a separate synchronous one for text properties.
 
+import { digest as digestOf } from '@yaks/graph/sha256'
 import type { Blobs } from './store.ts'
 import type { VocabDoc } from '@yaks/vocab'
 import doc from './vocab.json' with { type: 'json' }
@@ -46,6 +47,11 @@ export let addressOf = async (bytes: Uint8Array): Promise<string> => {
     (b) => b.toString(16).padStart(2, '0'),
   ).join('')
 }
+
+/** The eid of the use of the bytes at `sha`: the row saying what they are
+ * called and what they are. */
+export let useOf = (sha: string): Promise<string> =>
+  digestOf(`attachment:${sha}`)
 
 /** Put bytes under their address, once, and verify the store kept them. Writing
  * the same pair twice is a no-op — the second copy is the first one — and a

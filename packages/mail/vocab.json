@@ -329,6 +329,14 @@
           "description": "the text of the reply",
           "short": "b"
         },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "file": true,
+          "description": "files to send with it, each an @path on the command line (repeat the option for more) or the link a blob upload answered; at most 18 MB together"
+        },
         "seen": {
           "type": "string",
           "description": "the mark the first call returned with the recipient's history, once you have read it; without it, or when something new reached them since, the history is shown and nothing is sent"
@@ -368,6 +376,14 @@
           "type": "string",
           "description": "the text of the message",
           "short": "b"
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "file": true,
+          "description": "files to send with it, each an @path on the command line (repeat the option for more) or the link a blob upload answered; at most 18 MB together"
         },
         "seen": {
           "type": "string",

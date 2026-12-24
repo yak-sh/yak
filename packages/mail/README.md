@@ -659,6 +659,8 @@ as `mail_send`:
 yak mail show E-12
 yak mail reply E-12 --body @answer.md
 yak mail send ana@books.example 'Thursday' --body 'We meet at seven.'
+yak mail send ana@books.example 'The form' --body 'Attached.' \
+  --attachments @form.pdf --attachments @license.pdf
 ```
 
 ```ts
@@ -688,6 +690,15 @@ await g.apply(
 equal((await g.read('.mail&.deliver')).length, 1)
 equal((await g.read('.email.address=ana@books.example')).length, 1)
 ```
+
+`mail send` and `mail reply` take `attachments`: an `@path` on the command line,
+or the link or address of bytes already in the graph's
+[blob store](../blob/README.md). Each file is an `attachment` row whose
+`message` is the letter, so `mail show` lists it and a page draws it. The
+sending handler reads the bytes before it claims the letter and hands them to
+the sender as `Message.attachments`. One letter's files are at most 18 MB
+together, and a letter whose file is gone bounces rather than leaving without
+it. A graph whose vocabulary has no `attachment.message` refuses files.
 
 A **thread** is a letter and the letters that answer it, through `reply_to`. `●`
 means unread, `·` read, and `×` archived. Each mark is removed and added again

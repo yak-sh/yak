@@ -43,7 +43,12 @@ import {
   runner,
 } from '@yaks/tools'
 import { answerSchema, saying } from '@yaks/tools/schema'
-import { fileFields, fileParams, type Receive } from '@yaks/blob/files'
+import {
+  fileless,
+  fileParams,
+  filesGiven,
+  type Receive,
+} from '@yaks/blob/files'
 import {
   CallError,
   type CommandRef,
@@ -812,7 +817,7 @@ export let server = (
     let outcome: Outcome
     let refusal: Refusal | undefined
     try {
-      let fields = fileFields(t.inputSchema ?? {})
+      let fields = filesGiven(t.inputSchema ?? {}, input)
       if (Object.keys(fields).length) {
         request.args = {}
         if (!opts.file) {
@@ -906,7 +911,8 @@ export let server = (
     nouns: opts.nouns ??
       nounsIn(opts.graph.vocab.docs, (error) => void report(error)),
     tools: tools().map((t) => {
-      let files = fileParams(inputSchemaOf(t), true)
+      let taken = inputSchemaOf(t)
+      let files = fileParams(opts.file ? taken : fileless(taken), true)
       let input = opts.personSaid
         ? listening(files.inputSchema)
         : files.inputSchema

@@ -467,6 +467,41 @@ test('mail Full section shows its envelope and delivery receipt', () => {
   cache.value = {}
 })
 
+test('mail Full section lists the files the letter carries', () => {
+  let bytes = 'a'.repeat(64)
+  cache.value = {
+    mail: {
+      entity: { eid: 'mail', num: 1, prefix: 'E' },
+      doc: { eid: 'mail', title: 'Hello', body: '' },
+      mail: { eid: 'mail', from: 'sender@x.test', to: 'desk@x.test' },
+    },
+    file: {
+      entity: { eid: 'file' },
+      attachment: {
+        eid: 'file',
+        name: 'form.pdf',
+        media_type: 'application/pdf',
+        artifact: bytes,
+        message: 'mail',
+      } as Ent['attachment'],
+    },
+    [bytes]: {
+      entity: { eid: bytes },
+      artifact: {
+        eid: bytes,
+        address: bytes,
+        media_type: 'application/pdf',
+        size: 2048,
+      },
+    },
+  }
+  let a = mount(h(resolve(ent('mail'), 'Mail').Render, { e: ent('mail') }))
+  let file = a.root.querySelector('.Show_Mail .MediaFile')
+  assertEquals(file?.getAttribute('href'), `/blob/${bytes}`)
+  assertEquals(file?.textContent, 'form.pdf2 KB')
+  a.free()
+})
+
 test('document meta names its creator and editor after their ages', () => {
   let jeff = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
   let robin = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'

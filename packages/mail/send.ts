@@ -32,7 +32,8 @@ import { at, within } from './addr.ts'
 import { human } from '@yaks/id'
 import { eids, escape, html, type Names, text } from './md.ts'
 import { BOUNCED, DELIVER, DELIVERED, EMAIL, MAIL } from './comp.ts'
-import type { Message, Sender } from '@yaks/host/senders'
+import type { Files } from './files.ts'
+import type { MailSource, Message, Sender } from '@yaks/host/senders'
 import { Undeliverable, Unsent } from '@yaks/host/senders'
 export type { Message, Receipt, Sender } from '@yaks/host/senders'
 export { Undeliverable, Unsent }
@@ -59,6 +60,9 @@ export type Post = {
   /** where a provider's own words about a refused letter go, for the log; the
    * letter's outcome, which a person reads, never carries them */
   report?: (error: unknown) => unknown
+  /** how the files a letter carries are read (./files.ts); with none, a
+   * letter leaves as its words alone */
+  files?: Files
 }
 
 // What a person reads when a letter did not leave for a reason no sender
@@ -244,7 +248,7 @@ export let blind = (
  * graph is only the record.
  */
 export let sending = (
-  { sender, now = clock, local, mentions, bcc, internal, report }: Post,
+  { sender, now = clock, local, mentions, bcc, internal, report, files }: Post,
 ): Handler =>
 (event, tx, write, attempt) =>
   after(letterOf(tx, event.entity), (letter) => {
@@ -311,6 +315,16 @@ export let sending = (
             mail.public ? [] : bcc,
             internal,
           )
+          // Read before the letter is claimed, so a store that cannot answer
+          // leaves it owed and the run is tried again.
+          let attachments: MailSource[] = []
+          try {
+            attachments = await files?.(tx, event.entity.eid) ?? []
+          } catch (err) {
+            if (err instanceof Undeliverable) return fail(err.message, err)
+            throw err
+          }
+          if (attachments.length) outgoing = { ...outgoing, attachments }
           if (!await tried()) return
           let receipt
           try {

@@ -68,3 +68,43 @@ test('the HTTP door lists the supplied schema without local file controls', asyn
     echo.inputSchema,
   )
 })
+
+let optional: NamedTool = {
+  ...echo,
+  name: 'echo_files',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      body: { type: 'string' },
+      files: { type: 'array', items: { type: 'string' }, file: true },
+    },
+  },
+}
+let bare = routes({
+  graph: shopGraph(),
+  config: {},
+  tools: [optional],
+  who: () => null,
+})[0]
+let asked = async (method: string, params?: unknown) =>
+  (await (await bare.handle(
+    new Request('http://local/mcp', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'mcp-protocol-version': '2025-06-18',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    }),
+  )).json()).result
+
+test('a server that receives no files lists no file input, and answers calls that give none', async () => {
+  let { tools } = await asked('tools/list')
+  let listed = tools.find((t: NamedTool) => t.name == optional.name)
+  equal(Object.keys(listed.inputSchema.properties), ['body'])
+  let out = await asked('tools/call', {
+    name: optional.name,
+    arguments: { body: 'hi' },
+  })
+  equal(JSON.parse(out.content[0].text), { body: 'hi' })
+})

@@ -158,3 +158,29 @@ test('the lent sender waits for its account and token, read at every letter', as
   assertEquals(await lent.send(m), { id: 'b' })
   assertEquals(seen.length, 2)
 })
+
+test("Cloudflare carries a letter's files through REST and the binding", async () => {
+  let letter = {
+    ...m,
+    attachments: [{
+      name: 'form.pdf',
+      type: 'application/pdf',
+      bytes: new Uint8Array([104, 105]),
+    }],
+  }
+  let files = [{
+    filename: 'form.pdf',
+    type: 'application/pdf',
+    disposition: 'attachment',
+    content: 'aGk=',
+  }]
+  assertEquals(payload(letter).attachments, files)
+  let seen: unknown
+  await bound({
+    send: (sent) => {
+      seen = sent.attachments
+      return Promise.resolve({})
+    },
+  }).send(letter)
+  assertEquals(seen, files)
+})

@@ -2,6 +2,7 @@
 // owns authorization; a rate-limit refusal knows no message was accepted.
 import type { Sender } from '@yaks/host/senders'
 import { mailHeaders, Unsent } from '@yaks/host/senders'
+import { type Enclosure, enclosures } from './sender.ts'
 
 /** A sender or recipient, named or bare — the runtime's `EmailAddress`. */
 export type Address = string | { name: string; email: string }
@@ -19,6 +20,7 @@ export type Binding = {
     text?: string
     html?: string
     headers?: Record<string, string>
+    attachments?: Enclosure[]
   }): Promise<{ messageId?: string }>
 }
 
@@ -41,6 +43,7 @@ export let bound = (mail?: Binding): Sender => ({
       text: m.text,
       html: m.html,
       ...(headers ? { headers } : {}),
+      ...enclosures(m),
     }).catch((err) => {
       throw limited(err)
         ? new Unsent(`not sent: ${(err as Error).message}`)

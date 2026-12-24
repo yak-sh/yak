@@ -19,10 +19,11 @@
 
 import { type Built, line, sub } from '@yaks/query'
 import type { Bundle, Comp, Reads } from '@yaks/graph'
-import { digest, token } from '@yaks/graph/sha256'
+import { token } from '@yaks/graph/sha256'
 import { size as said } from '@yaks/fp'
 import { type Accepts, fits, taken, takes } from './accepts.ts'
 import type { Listing } from './archive.ts'
+import { useOf } from './artifact.ts'
 import { mediaType } from './content_type.ts'
 import { contentType } from './identify.ts'
 import { type Size, sizeOf } from './image.ts'
@@ -76,9 +77,7 @@ export let sentType = (declared: unknown, name: string): string => {
 /** The scope of a representation where a store names none. */
 export let SCOPE = 'blob'
 
-/** The eid of the use of the bytes at `sha`: the row saying what they are
- * called and what they are. */
-export let useOf = (sha: string): Promise<string> => digest(`attachment:${sha}`)
+export { useOf }
 
 /** Kept bytes, as the rows that name them are made from: their address, the
  * eid of their use, their media type and name, how many there are, and what

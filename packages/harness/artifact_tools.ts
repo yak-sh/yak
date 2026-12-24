@@ -5,7 +5,14 @@ import { line } from '@yaks/query'
 import { type Item, type Model, modelReads } from '@yaks/model'
 import { type Tool, ToolError } from '@yaks/session'
 import { CallError } from '@yaks/tools/errors'
-import { artifactBytes, type Blobs, mediaTypeOf, sizeOf } from '@yaks/blob'
+import {
+  artifactBytes,
+  type Blobs,
+  mediaTypeOf,
+  mimeOf,
+  sizeOf,
+  useOf,
+} from '@yaks/blob'
 import { artifactStore } from '@yaks/blob/identify'
 import { attachedTo } from '@yaks/blob/attachment'
 import type { WorkspaceFile } from './session_machines.ts'
@@ -108,10 +115,19 @@ export let artifactTools = (
       }
       let artifact = await artifactStore(opts.artifacts)(
         bytes,
-        imageType(bytes) ?? 'application/octet-stream',
+        imageType(bytes) ?? mimeOf(path),
       )
       let eid = artifact.address
-      await g.apply([{ entity: { eid }, artifact }])
+      // Its name rides on its use, as an upload's does, so what attaches the
+      // file later (a letter) calls it what it was called here.
+      await g.apply([{ entity: { eid }, artifact }, {
+        entity: { eid: await useOf(eid) },
+        attachment: {
+          artifact: eid,
+          media_type: artifact.media_type,
+          name: path.split('/').pop()!,
+        },
+      }])
       return JSON.stringify({ artifact: eid, ...artifact })
     },
   },

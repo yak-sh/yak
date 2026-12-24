@@ -5,7 +5,7 @@ import { type ChatFile, downloadChatFile } from './chat.ts'
 import { addressed } from './representation.ts'
 import { type Streamed, streamOf } from './stream.ts'
 import { fileFields } from './fields.ts'
-export { fileFields } from './fields.ts'
+export { fileFields, fileless, filesGiven } from './fields.ts'
 
 type Fields = Record<string, Record<string, unknown>>
 type Args = Record<string, unknown>

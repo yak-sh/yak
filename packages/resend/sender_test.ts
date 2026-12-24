@@ -180,3 +180,24 @@ test('the lent sender waits for its token, read at every letter', async () => {
   equal(await lent.send(message), {})
   equal(seen, ['Bearer set-later'])
 })
+
+test("Resend takes a letter's files as base64 with their names and types", async () => {
+  let body: Record<string, unknown> = {}
+  await resend({
+    token: 'sending-only',
+    fetch: (_url, init) => {
+      body = JSON.parse(String(init.body))
+      return Promise.resolve(Response.json({ id: 'api-id' }))
+    },
+  }).send({
+    ...message,
+    attachments: [{
+      name: 'form.pdf',
+      type: 'application/pdf',
+      bytes: new Uint8Array([104, 105]),
+    }],
+  })
+  equal(body.attachments, [
+    { filename: 'form.pdf', content_type: 'application/pdf', content: 'aGk=' },
+  ])
+})

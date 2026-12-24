@@ -113,4 +113,5 @@ export {
   artifactDoc,
   type ArtifactStore,
   keep,
+  useOf,
 } from './artifact.ts'

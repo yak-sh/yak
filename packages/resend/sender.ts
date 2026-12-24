@@ -3,6 +3,7 @@
 // The API's `id` is not the RFC Message-ID, so it never becomes a thread id.
 import { mailHeaders, Undeliverable, Unsent } from '@yaks/host/senders'
 import type { Message, Sender } from '@yaks/host/senders'
+import { toBase64 } from '@yaks/fp'
 import { type Fetch, root, said as error } from './api.ts'
 
 /** Credentials and the HTTP boundary, supplied by the host. */
@@ -26,6 +27,15 @@ let payload = (m: Message, tags: Record<string, string>) => ({
   text: m.text,
   html: m.html || (m.text ? '' : '<div></div>'),
   headers: mailHeaders(m),
+  ...(m.attachments?.length
+    ? {
+      attachments: m.attachments.map(({ name, type, bytes }) => ({
+        filename: name,
+        content_type: type,
+        content: toBase64(bytes),
+      })),
+    }
+    : {}),
 })
 
 // Whether Resend's message is about the letter's readers: it names the `to`

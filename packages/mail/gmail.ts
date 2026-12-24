@@ -59,7 +59,6 @@ export let gmailLetter = (m: Message, id?: string): string => {
       `${key}: ${value}`
     ),
     'MIME-Version: 1.0',
-    `Content-Type: multipart/alternative; boundary="${boundary}"`,
   ]
   let part = (type: string, text: string) => [
     `--${boundary}`,
@@ -68,14 +67,40 @@ export let gmailLetter = (m: Message, id?: string): string => {
     '',
     body(text),
   ]
-  return toBase64url(utf8([
-    ...headers,
+  let words = [
+    `Content-Type: multipart/alternative; boundary="${boundary}"`,
     '',
     ...part('plain', m.text),
     ...part('html', m.html),
     `--${boundary}--`,
     '',
-  ].join('\r\n')))
+  ]
+  // Files go beside the words, in a multipart/mixed around them both.
+  let mixed = 'yak-' + crypto.randomUUID()
+  let content = m.attachments?.length
+    ? [
+      `Content-Type: multipart/mixed; boundary="${mixed}"`,
+      '',
+      `--${mixed}`,
+      ...words,
+      ...m.attachments.flatMap((file) => [
+        `--${mixed}`,
+        `Content-Type: ${line(file.type)}`,
+        'Content-Transfer-Encoding: base64',
+        `Content-Disposition: attachment; filename*=UTF-8''${
+          encodeURIComponent(line(file.name)).replace(
+            /['()*]/g,
+            (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase(),
+          )
+        }`,
+        '',
+        toBase64(file.bytes).replace(/.{76}/g, '$&\r\n'),
+      ]),
+      `--${mixed}--`,
+      '',
+    ]
+    : words
+  return toBase64url(utf8([...headers, ...content].join('\r\n')))
 }
 
 type Call = (req: Request) => Promise<Response>
