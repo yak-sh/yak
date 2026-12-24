@@ -356,10 +356,36 @@
         "cites..."
       ]
     },
+    "edit_list": {
+      "tool": true,
+      "readOnly": true,
+      "noun": "edit",
+      "verb": "list",
+      "title": "List others' unlanded edits",
+      "description": "Who else is changing these files: each other session on this machine that holds an open task and has edits to them, committed or not, that have not landed, with its task and the files. Ask before changing files others may be in. Read from Git in each session's checkout when asked; a new file not yet added to Git is not seen.",
+      "input": {
+        "cwd": {
+          "type": "string",
+          "pattern": "^/",
+          "description": "absolute working directory of your own checkout, whose edits are left out; the CLI supplies its own"
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "files or directories, from the repository's root"
+        }
+      },
+      "required": ["paths"],
+      "positional": [
+        "paths..."
+      ]
+    },
     "land": {
       "tool": true,
       "title": "Land a branch",
-      "description": "Land the branch the current checkout is on. Fast-forwards it into the base branch (the one the shared checkout has checked out) and pushes if the base has an upstream. If the base has moved, rebases the branch onto it, prints what the rebase pulled in, and lands when the branch changes none of those files. When both sides changed a file, or the rebase conflicts, returns without merging so the caller can re-run its tests or resolve the conflict and land again; that counts as a failure, because nothing landed. Refuses to land when a file would end up with content no commit on the branch wrote, unless allow-revert names that file. With `branch`, lands that branch as pushed to the base's upstream remote (work done on another machine, such as a sandbox) from any checkout of the repository: its commits land exactly as pushed, and if the base has moved it refuses, so rebase the branch where it was made, push it and land again. Runs no tests: everything comes from Git, in the checkout explicitly named by cwd. Records each commit it lands as `commit{target, message}`, its id the sha, created through the caller's session, its target the task its first line names (T-12). The CLI supplies its current directory; MCP callers must name their own checkout, including sub-agents sharing a connection. Returns Git\u2019s output and the landed commit SHA in content.body.",
+      "description": "Land the branch the current checkout is on. Fast-forwards it into the base branch (the one the shared checkout has checked out) and pushes if the base has an upstream. If the base has moved, rebases the branch onto it, prints what the rebase pulled in, and lands when the branch changes none of those files. When both sides changed a file, or the rebase conflicts, returns without merging so the caller can re-run its tests or resolve the conflict and land again; that counts as a failure, because nothing landed. Refuses to land when a file would end up with content no commit on the branch wrote, unless allow-revert names that file. With `branch`, lands that branch as pushed to the base's upstream remote (work done on another machine, such as a sandbox) from any checkout of the repository: its commits land exactly as pushed, and if the base has moved it refuses, so rebase the branch where it was made, push it and land again. Runs no tests: everything comes from Git, in the checkout explicitly named by cwd. Records each commit it lands as `commit{target, message}`, its id the sha, created through the caller's session, its target the task its first line names (T-12), or else the one open task the caller's session holds. The CLI supplies its current directory; MCP callers must name their own checkout, including sub-agents sharing a connection. Returns Git\u2019s output and the landed commit SHA in content.body, then the citations it moved and the other sessions with unlanded edits to the files it changed.",
       "required": ["cwd"],
       "input": {
         "cwd": {

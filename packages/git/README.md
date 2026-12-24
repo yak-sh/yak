@@ -51,8 +51,8 @@ Entry points:
   commit in a new workspace on a branch of its own.
 - `@yaks/git/cites`: how a citation stands against the code it names, derived
   from Git.
-- `@yaks/git/tools`: graph-tool implementations — `land`, `cites check` and
-  `cites verify`.
+- `@yaks/git/tools`: graph-tool implementations — `land`, `edit list`,
+  `cites check` and `cites verify`.
 - `@yaks/git/vocab`: vocabulary documents without runtime behavior.
 - `@yaks/git/push`: receive-pack, the server side of a push.
 - `@yaks/git/address`: which paths a clone or push asks for.
@@ -754,6 +754,13 @@ first redirect and fetches from where it landed. A name holds no dot, so the two
 addresses never overlap.
 
 ## Landing a branch
+
+The `land` tool's answer ends with each other session that has unlanded edits to
+the files it changed, and the task that session is on. `yak edit list <paths>`
+answers the same before an edit. Both ask Git, in the checkout of each session
+on this machine that holds an open task, when they are called, so no other tool
+call records anything. Neither refuses anything. A new file not yet added to Git
+is not seen.
 
 `@yaks/git/land` is a plain Git operation with no graph in it, and
 `@yaks/git/tools` exposes that operation as a tool, so `yak land` works in a Git

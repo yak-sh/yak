@@ -24,10 +24,10 @@
 // "somebody edited this" or "somebody read another".
 //
 import type { Bundle, Comp, Graph } from '@yaks/graph'
-import { argsOf } from '@yaks/graph/call'
+import { argsOf, who } from '@yaks/graph/call'
 import { Refused } from '@yaks/graph/errors'
 import type { Runs } from '@yaks/graph/tools'
-import { and, eq, fields, list, or, present, want } from '@yaks/query'
+import { and, eq, fields, line, list, or, present, want } from '@yaks/query'
 import { human, idsIn, parse, prefixOf, short } from '@yaks/id'
 import { verify as entityVerify } from '@yaks/kernel'
 import { once } from '@yaks/fp'
@@ -35,6 +35,7 @@ import type { Finding, Level } from '@yaks/tools'
 import { CallError } from '@yaks/tools/errors'
 import { checked } from '@yaks/tools/check'
 import { land, type LandOps, run as git } from './land.ts'
+import { editing, editingLines } from './editing.ts'
 import { localFilesystem, locate, repositoryEid } from './host.ts'
 import {
   type Checkout,
@@ -134,6 +135,47 @@ let maker = (from: Bundle, id: (b: Bundle) => string): string => {
   return path ? `${path} (${id(from)})` : id(from)
 }
 
+// Every file these commits changed, as Git spells it.
+let changedBy = async (cwd: string, shas: string[]): Promise<string[]> => {
+  if (!shas.length) return []
+  let shown = await git(
+    ['show', '--name-only', '--no-renames', '--format=', '-z', ...shas, '--'],
+    cwd,
+  )
+  return [...new Set(shown.out.split('\0').filter(Boolean))]
+}
+
+// Who else has unlanded edits at `paths`, a line each, asked from `cwd`.
+let editorsAt = async (
+  graph: Graph,
+  cwd: string,
+  paths: string[],
+  report?: LandOps['report'],
+): Promise<string[]> => {
+  let found = await locate(cwd)
+  if (!found) return []
+  let workspace = (await localFilesystem(graph)).entity.eid
+  let repository = repositoryEid(found.common, workspace)
+  return editingLines(
+    graph,
+    await editing(graph, git, { ...found, repository }, paths, report),
+  )
+}
+
+// The one open task the calling session holds, which a commit naming none is
+// for.
+let heldBy = async (
+  graph: Graph,
+  call: Bundle,
+): Promise<string | undefined> => {
+  let session = who(call)?.via
+  if (!session || !['task', 'claim'].every((c) => graph.vocab.comp(c))) return
+  let held = await graph.read(
+    line`.task&.claim.session=${session}&!completed&!cancelled .limit=2 .fields=entity.eid`,
+  )
+  return held.length == 1 ? held[0].entity.eid : undefined
+}
+
 // The citations a landing moved: each one, of a file of this checkout's
 // repository, whose cited place a landed commit touched, read the way
 // `cites check` reads it. Only files the landed commits changed are asked
@@ -146,11 +188,7 @@ let movedBy = async (
   if (!shas.length || !graph.vocab.comp(CITES)) return []
   let checkout = await checkoutOf(graph, cwd)
   if (!checkout) return []
-  let shown = await git(
-    ['show', '--name-only', '--no-renames', '--format=', '-z', ...shas, '--'],
-    checkout.cwd,
-  )
-  let paths = [...new Set(shown.out.split('\0').filter(Boolean))]
+  let paths = await changedBy(checkout.cwd, shas)
   if (!paths.length || !graph.vocab.comp(FILE)) return []
   let kinds = [
     { comp: LINES, ref: 'lines.file', fields: [LINES] },
@@ -237,14 +275,16 @@ let verdict = (
 
 /** Landing with Git supplied at the effect boundary. Each commit that landed
  * is recorded as `commit{target, message}`, its eid the sha, created through
- * the caller's session; its target is the task its first line names.
+ * the caller's session; its target is the task its first line names, or the
+ * one open task that session holds.
  *
  * Once it has landed, the answer names every citation the landed commits
  * moved: the document that cites the code, the place, and the commits. The
  * agent that changed the code reads it in the same answer and updates the
  * document; `cites check` keeps reading it as moved until someone verifies
- * it. It writes nothing and refuses nothing, and a failure reading the
- * citations goes to `report` without touching the landing. */
+ * it. Last it names each other session with unlanded edits to the files that
+ * landed (./editing.ts). Neither writes or refuses anything, and a failure
+ * reading either goes to `report` without touching the landing. */
 export let landing =
   (run: typeof land, report?: LandOps['report']) =>
   async (call: Bundle, graph?: Graph): Promise<Bundle[]> => {
@@ -280,11 +320,30 @@ export let landing =
     )
     let ids = [...new Set(named.filter((id): id is string => !!id))]
     let at = ids.length ? await graph!.address(ids) : new Map<string, string>()
+    // Work done elsewhere and pushed is not the calling session's.
+    let own =
+      graph && !args.branch && landed.some((_, i) => !at.get(named[i] ?? ''))
+        ? await heldBy(graph, call).catch((error) => {
+          report?.(error, { tags: { step: 'held task' } })
+          return undefined
+        })
+        : undefined
+    let shas = outcome.commits.map((c) => c.sha)
     let moved = graph
-      ? await movedBy(graph, outcome.root, outcome.commits.map((c) => c.sha))
+      ? await movedBy(graph, outcome.root, shas)
         .catch(
           (error) => (report?.(error, { tags: { step: 'cites' } }), []),
         )
+      : []
+    let others = graph?.vocab.comp('claim')
+      ? await changedBy(outcome.root, shas)
+        .then((paths) => editorsAt(graph, cwd, paths, report))
+        .catch(
+          (error) => (report?.(error, { tags: { step: 'editing' } }), []),
+        )
+      : []
+    let beside = others.length
+      ? ['Also changing files this landed, not landed yet:', ...others]
       : []
     let stale = moved.length
       ? [
@@ -298,17 +357,19 @@ export let landing =
       {
         entity: { eid: '$landed' },
         content: {
-          body: [...said, `landed ${outcome.landed}`, ...stale].join('\n'),
+          body: [...said, `landed ${outcome.landed}`, ...stale, ...beside].join(
+            '\n',
+          ),
         },
         output: { source: call.entity.eid },
       },
-      ...landed.map((c, i) => ({
-        entity: { eid: c.sha },
-        commit: {
-          message: c.message,
-          ...at.get(named[i] ?? '') ? { target: at.get(named[i]!) } : {},
-        },
-      })),
+      ...landed.map((c, i) => {
+        let target = at.get(named[i] ?? '') ?? own
+        return {
+          entity: { eid: c.sha },
+          commit: { message: c.message, ...target ? { target } : {} },
+        }
+      }),
     ]
   }
 
@@ -316,6 +377,23 @@ export let landing =
  * `report` hears a failure land catches and carries on past. */
 export let runs = (host?: { report?: LandOps['report'] }): Runs => ({
   land: landing(land, host?.report),
+
+  edit_list: async (call, graph): Promise<Bundle[]> => {
+    let paths = [argsOf(call).paths ?? []].flat().map(str).filter(Boolean)
+    if (!paths.length) throw new CallError('paths', 'Name a file or directory.')
+    let cwd = cwdOf(call, 'edit list')
+    if (!await locate(cwd)) {
+      throw new CallError('cwd', `${cwd} is in no checkout`)
+    }
+    let said = await editorsAt(graph, cwd, paths, host?.report)
+    return [{
+      entity: { eid: '$edits' },
+      content: {
+        body: said.join('\n') || 'No other session has unlanded edits there.',
+      },
+      output: { source: call.entity.eid },
+    }]
+  },
 
   cites_check: async (call, graph): Promise<Bundle[]> => {
     let args = argsOf(call)

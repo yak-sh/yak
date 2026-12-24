@@ -16,12 +16,14 @@ import { fileOf } from '@yaks/file'
 import { content, kernel, kernelDoc } from '@yaks/kernel'
 import { keyDoc, keyKeywords, keys } from '@yaks/key'
 import { machineDoc } from '@yaks/machine/vocab'
+import { line } from '@yaks/query'
 import { loadVocab } from '@yaks/vocab'
 import { short } from '@yaks/id'
 import { provenanceDoc } from '@yaks/provenance'
 import { gitDoc } from './comp.ts'
 import { landing, runs } from './tools.ts'
 import { land, type Run } from './land.ts'
+import { editing, editingLines } from './editing.ts'
 import { runner, toolsDoc } from '@yaks/tools'
 import { faulted, toolEid } from '@yaks/tools/result'
 import { localFilesystem, locate, repositoryEid } from './host.ts'
@@ -514,4 +516,112 @@ test('a landing reads only makers citing changed files in its repository', async
   } finally {
     await Deno.remove(dir, { recursive: true })
   }
+})
+
+// Two sessions at work in one repository, each on a task of its own, and Git
+// answering from a table of what each checkout changed.
+let busy = async () => {
+  let words = loadVocab([
+    kernelDoc,
+    provenanceDoc,
+    docDoc,
+    toolsDoc,
+    machineDoc,
+    gitDoc,
+    {
+      $defs: {
+        task: { component: true, kind: true, prefix: 'T' },
+        session: { component: true, kind: true, prefix: 'S' },
+        claim: {
+          component: true,
+          type: 'object',
+          properties: { session: { type: 'string', ref: 'session' } },
+        },
+        home: {
+          component: true,
+          type: 'object',
+          properties: { workspace: { type: 'string', ref: 'workspace' } },
+        },
+      },
+    },
+  ])
+  let g = graph({ vocab: words, storage: ram(words) })
+  let [repo, mine, theirs, gone] = Array.from(
+    { length: 4 },
+    () => crypto.randomUUID(),
+  )
+  await g.apply([
+    { entity: { eid: repo }, repository: { common: '/r/.git' } },
+    ...[[mine, '/mine'], [theirs, '/theirs'], [gone, '/gone']].flatMap(
+      ([session, root]) => {
+        let tree = crypto.randomUUID()
+        return [
+          {
+            entity: { eid: tree },
+            worktree: { repository: repo },
+            workspace: { root },
+          },
+          { entity: { eid: session }, session: {}, home: { workspace: tree } },
+          {
+            entity: { eid: crypto.randomUUID() },
+            task: {},
+            doc: { title: `Work in ${root}` },
+            claim: { session },
+          },
+        ]
+      },
+    ),
+  ], { trusted: true })
+  return { g, repo, mine, theirs }
+}
+let shared = await busy()
+
+test('another session with unlanded edits to a file is named with its task', async () => {
+  let { g, repo, theirs } = shared
+  let git: Run = (args, cwd) => {
+    if (args[0] == 'rev-parse') {
+      return Promise.resolve({ ok: true, code: 0, out: 'base\n', err: '' })
+    }
+    let edits: Record<string, string> = {
+      '/mine': 'a.ts\0',
+      '/theirs': 'a.ts\0',
+    }
+    let ok = cwd in edits
+    return Promise.resolve({
+      ok,
+      code: ok ? 0 : 128,
+      out: args.includes('a.ts') ? edits[cwd] ?? '' : '',
+      err: '',
+    })
+  }
+  let at = { path: '/mine', common: '/r/.git', repository: repo }
+  let found = await editing(g, git, at, ['a.ts'])
+  assertEquals(found.map((e) => [e.session.entity.eid, e.files]), [
+    [theirs, ['a.ts']],
+  ])
+  assert(editingLines(g, found)[0].endsWith('Work in /theirs: a.ts'))
+  assertEquals(await editing(g, git, at, ['b.ts']), [])
+})
+
+test('a landed commit naming no task goes on the one its session holds', async () => {
+  let { g, mine } = shared
+  let sha = 'c'.repeat(40)
+  let tools = loadTools(gitDoc, {
+    ...runs(),
+    land: landing(() =>
+      Promise.resolve({
+        landed: sha,
+        root: '/repo',
+        commits: [{ sha, message: 'Untasked' }],
+      })
+    ),
+  })
+  await runner(g, { tools }).call({
+    entity: { eid: crypto.randomUUID() },
+    call: { to: toolEid('land'), args: { cwd: '/work' } },
+    $actor: { via: mine },
+  })
+  let [task] = await g.read(line`.claim.session=${mine}`)
+  let [row] = await g.get([sha], ['commit'])
+  assertEquals((row.commit as { target?: string }).target, task.entity.eid)
 })
