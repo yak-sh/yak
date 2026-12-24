@@ -10,6 +10,7 @@ import { ACTIVITY_PATH, type Observation } from '@yaks/session/connected-work'
 import { equal, test } from '@yaks/testing'
 import { BY, CALLER } from '@yaks/tunnel'
 import type { Env } from './env.ts'
+import { deliverActivity } from './tunnel.ts'
 import { bearerFor, connector, fresh, reach, signIn } from './probe.ts'
 
 test('connected activity opens only the caller’s currently accessible app', async () => {
@@ -20,8 +21,10 @@ test('connected activity opens only the caller’s currently accessible app', as
       idFromName: (name) => wire.idFromName(name),
       get: (id) => ({
         fetch: async (req) => {
-          if (new URL(req.url).pathname == '/activity/finish') {
-            calls.push(await req.clone().json())
+          let path = new URL(req.url).pathname
+          if (path == '/activity/finish') calls.push(await req.clone().json())
+          if (path == '/activity/deliver') {
+            calls.push((await req.clone().json()).step)
           }
           return await wire.get(id).fetch(req)
         },
@@ -77,7 +80,9 @@ test('connected activity opens only the caller’s currently accessible app', as
 test('the owner’s connector activity reaches their machine with its app and progress', async () => {
   let seen: { by: string | null; caller: string | null; work: Observation }[] =
     []
+  let host: Env | undefined
   let k = await fresh({}, (env) => {
+    host = env
     env.DISPATCH = {
       get: () => ({
         fetch: async (request: Request) => {
@@ -102,11 +107,9 @@ test('the owner’s connector activity reaches their machine with its app and pr
     title: 'Recipes',
   })
   let hosted = (await k.dir.app(space, app))!
+  let tunnel = { id: mint(), service: mint(), adopted: true }
   await k.dir.stamp({
-    entities: [{
-      entity: { eid: space.eid },
-      tunnel: { id: mint(), service: mint(), adopted: true },
-    }],
+    entities: [{ entity: { eid: space.eid }, tunnel }],
   })
   let run = async (cookie: string, ref?: string) => {
     let client = connector(k, undefined, await bearerFor(k, cookie))
@@ -127,10 +130,10 @@ test('the owner’s connector activity reaches their machine with its app and pr
   await run(owner.cookie, 'opaque-conversation')
   let completed = seen.find(({ work }) => work.finished)?.work
   let started = seen.find(({ work }) => !work.finished)?.work
-  equal(seen.map(({ by, caller }) => [by, caller]), [
-    [owner.person, 'connector'],
-    [owner.person, 'connector'],
-  ])
+  equal(seen.length, 2)
+  for (let { by, caller } of seen) {
+    equal([by, caller], [owner.person, 'connector'])
+  }
   equal(started?.id, completed?.id)
   equal(started?.conversation, completed?.conversation)
   equal(completed?.app, `${space.slug}/${app}`)
@@ -155,4 +158,25 @@ test('the owner’s connector activity reaches their machine with its app and pr
   seen.length = 0
   await run(editor.cookie, 'editor-conversation')
   equal(seen, [])
+
+  let delivery = {
+    space: space.eid,
+    tunnel: tunnel.id,
+    service: tunnel.service,
+    work: completed!,
+  }
+  let send = (person: string, work = delivery) =>
+    deliverActivity(host!, person, work, new AbortController().signal)
+  equal(await send(editor.person), 'blocked')
+  equal(await send(owner.person, { ...delivery, service: mint() }), 'blocked')
+  equal(
+    await send(owner.person, {
+      ...delivery,
+      work: { ...delivery.work, target: mint() },
+    }),
+    'blocked',
+  )
+  equal(seen, [])
+  equal(await send(owner.person), 'taken')
+  equal(seen.map(({ work }) => work), [completed])
 })

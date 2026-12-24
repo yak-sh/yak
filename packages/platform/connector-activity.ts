@@ -19,7 +19,7 @@ import {
   refusedActivity,
   withOperator,
 } from './connected-activity.ts'
-import { connectedWork, relayWork } from './connected-work.ts'
+import { connectedWork, type Delivery, relayWork } from './connected-work.ts'
 import { type Credential, scopeFor } from './connector-request.ts'
 import type { App, Space } from './directory-types.ts'
 import { UNNAMED } from './instrument.ts'
@@ -33,9 +33,16 @@ export type Watching = {
   /** the person's own machine, through the tunnel of the space at this eid */
   machine: (
     space: string,
-  ) => Promise<{ fetch: typeof fetch; space: string } | undefined>
+  ) => Promise<
+    {
+      fetch: typeof fetch
+      space: string
+      tunnel: string
+      service: string
+    } | undefined
+  >
   /** keep a step that ended */
-  finished: (step: Activity) => Promise<void>
+  finished: (step: Activity, delivery?: Delivery) => Promise<void>
 }
 
 /** One call being followed. */
@@ -82,19 +89,30 @@ export let observing = (
     return true
   }
   let destination: ReturnType<Watching['machine']> | undefined
+  let eligible = (step: Activity) =>
+    auth.via == 'oauth' && step.agent.toLowerCase() != 'yak' && !step.operator
+  let goingTo = (app: App) => destination ??= host.machine(app.space)
   let relay = (step: Activity, app: App) => {
-    if (
-      auth.via != 'oauth' || step.agent.toLowerCase() == 'yak' ||
-      step.operator
-    ) return
-    destination ??= host.machine(app.space)
+    if (!eligible(step)) return
     background(
-      destination.then((at) => {
+      goingTo(app).then((at) => {
         if (!at) return
         let work = connectedWork(step, at.space)
         if (work) return relayWork(at.fetch, work)
       }).catch((error) => caught(error, { request: 'mcp activity relay' })),
     )
+  }
+  let delivery = async (
+    step: Activity,
+    app?: App,
+  ): Promise<Delivery | undefined> => {
+    if (!app || !eligible(step)) return
+    let at = await goingTo(app)
+    if (!at) return
+    let work = connectedWork(step, at.space)
+    if (work) {
+      return { space: app.space, tunnel: at.tunnel, service: at.service, work }
+    }
   }
   let app = (app: App) => {
     if (remember(app) && scoped && current && apps.size == 1) {
@@ -175,11 +193,12 @@ export let observing = (
       : 'Outcome unavailable'
     let finished = { ...start, ended: Date.now(), outcome, failure }
     background(
-      host.finished(finished)
+      delivery(finished, onlyApp()).catch((error) => {
+        caught(error, { request: 'mcp activity destination' })
+        return undefined
+      }).then((to) => host.finished(finished, to))
         .catch((error) => caught(error, { request: 'mcp activity finish' })),
     )
-    let target = onlyApp()
-    if (target) relay(finished, target)
   }
   return { bound, link, start, settled, app }
 }

@@ -395,13 +395,14 @@ let watching = (
     let space = await dir.at(id)
     if (!space?.tunnel || space.trashed || space.tunnelTrashed) return
     let { machine } = await import('./tunnel.ts')
+    let pinned = { tunnel: space.tunnel.id, service: space.tunnel.service }
     let fetch = await machine(env, space.eid, person, {
       caller: 'connector',
       own: true,
-    })
-    if (fetch) return { fetch, space: space.slug }
+    }, pinned)
+    if (fetch) return { fetch, space: space.slug, ...pinned }
   },
-  finished: (step) => activityFinished(env, person, step),
+  finished: (step, delivery) => activityFinished(env, person, step, delivery),
 })
 
 // The server for a caller who has not signed in (anon.ts, T-34467). It is the

@@ -17,11 +17,18 @@ import {
   ACTIVITY_WS,
 } from './connected-activity.ts'
 import { newsIn } from './connector-news.ts'
+import { connectedOutbox } from './connected-outbox.ts'
+import type { Delivery, DeliveryResult } from './connected-work.ts'
 import { activityWire } from './connected-activity-wire.ts'
 import { type Attempt, refusalWire } from './refusal-loop.ts'
 import { VERSION } from './running.ts'
 
 type Meta = { id?: string; timestamp?: string }
+type Deliver = (
+  person: string,
+  delivery: Delivery,
+  signal: AbortSignal,
+) => Promise<DeliveryResult>
 
 /** The roster a call asks for, and the activity row it starts. */
 export type Asked = Listed & { activity?: Activity }
@@ -40,6 +47,26 @@ export class Wire extends Durable {
   #activity?: ReturnType<typeof activityWire>
   #refusals?: ReturnType<typeof refusalWire>
   #lock = locks()
+  #outbox?: ReturnType<typeof connectedOutbox>
+  #deliver?: Deliver
+
+  get #out() {
+    let person = this.ctx.id?.name
+    let send = this.#deliver
+    if (!person || !send) return undefined
+    return this.#outbox ??= connectedOutbox(
+      this.keys,
+      this.clock,
+      (delivery, signal) => send(person, delivery, signal),
+      () =>
+        caught(
+          new Error(
+            'The machine did not accept durable connector activity on its first send',
+          ),
+          { request: 'mcp activity relay' },
+        ),
+    )
+  }
 
   get log() {
     return this.#log ??= log({
@@ -52,8 +79,13 @@ export class Wire extends Durable {
     return this.#activity ??= activityWire(this.keys, this.clock)
   }
 
-  constructor(state: State, env: { CF_VERSION_METADATA?: Meta }) {
+  constructor(
+    state: State,
+    env: { CF_VERSION_METADATA?: Meta },
+    deliver?: Deliver,
+  ) {
     super(state)
+    this.#deliver = deliver
     this.mark = env?.CF_VERSION_METADATA?.id ?? VERSION
   }
 
@@ -64,7 +96,10 @@ export class Wire extends Durable {
     open: () =>
       Promise.resolve({
         serve: (req) => this.#serve(req),
-        works: { activity: () => this.activity.expire() },
+        works: {
+          activity: () => this.activity.expire(),
+          delivery: () => this.#out?.work(),
+        },
         subs: watched({
           watch: (line, sink) => {
             if (line == ACTIVITY_LINE) return this.activity.watch(sink)
@@ -118,6 +153,17 @@ export class Wire extends Durable {
     if (path == '/roster') {
       return Response.json(await this.roster(await req.json() as Asked))
     }
+    if (path == '/activity/deliver' && req.method == 'POST') {
+      let out = this.#out
+      if (!out) return new Response(null, { status: 503 })
+      let { step, delivery } = await req.json() as {
+        step: Activity
+        delivery: Delivery
+      }
+      await this.activity.finish(step)
+      await out.offer(delivery)
+      return new Response(null, { status: 204 })
+    }
     if (path == '/activity/finish') {
       await this.activity.finish(await req.json() as Activity)
       return new Response(null, { status: 204 })
@@ -128,6 +174,7 @@ export class Wire extends Durable {
       return Response.json(await this.#refusals(await req.json() as Attempt))
     }
     if (path == '/activity/erase') {
+      await this.#out?.erase()
       await this.activity.erase()
       return new Response(null, { status: 204 })
     }

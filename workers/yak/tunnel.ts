@@ -1,3 +1,8 @@
+import {
+  type Delivery,
+  type DeliveryResult,
+  sendWork,
+} from '@yaks/platform/connected-work'
 // `/api/tunnel` and the machine behind a space's tunnel, as yaks.app lends
 // them to @yaks/tunnel/hosted (D-39583), which says what the door answers,
 // who may open or reach a tunnel and how a request goes on to a machine. This
@@ -282,6 +287,7 @@ export let machine = async (
   at: string,
   person: string,
   asking: Calling = { caller: 'connector' },
+  pinned?: Pick<Delivery, 'tunnel' | 'service'>,
 ): Promise<typeof globalThis.fetch | null> => {
   if (!person || !at) return null
   let dir = dirOf(env)
@@ -290,6 +296,17 @@ export let machine = async (
   if (!space || space.trashed || !role || !owners(role, at, asking)) {
     return null
   }
+  if (pinned && !sameTunnel(space, pinned)) return null
+  return ownedMachine(env, space, person, role, asking)
+}
+
+let ownedMachine = (
+  env: Pick<Env, 'DISPATCH'>,
+  space: Space,
+  person: string,
+  role: NonNullable<Who['role']>,
+  asking: Calling,
+): typeof globalThis.fetch => {
   let relay = through(env, space, space, { person, role })
   return reached(
     space,
@@ -297,4 +314,37 @@ export let machine = async (
     asking,
     (out) => elapsed('machine_wait', () => relay(out)),
   )
+}
+
+let sameTunnel = (space: Space, pinned: Pick<Delivery, 'tunnel' | 'service'>) =>
+  !space.tunnelTrashed && space.tunnel?.id == pinned.tunnel &&
+  space.tunnel.service == pinned.service
+
+/** Retry only the originally addressed machine and app, through the same
+ * owner check and tunnel as live connector activity. */
+export let deliverActivity = async (
+  env: Partial<Env>,
+  person: string,
+  delivery: Delivery,
+  signal: AbortSignal,
+): Promise<DeliveryResult> => {
+  let { work } = delivery
+  let { STORE, META, CLOCK } = env
+  let door = env.DIRECTORY ?? (STORE && {
+    fetch: (req: Request) => dirPart.fetch(req, { STORE, META, CLOCK }),
+  })
+  if (!door) return 'retry'
+  let { space, app, role } = await directory(door).target(
+    delivery.space,
+    person,
+    work.target,
+  )
+  let asking = { caller: 'connector', own: true } as const
+  if (
+    !space || !app || space.trashed || app.trashed || !role ||
+    !owners(role, space.eid, asking) || !sameTunnel(space, delivery) ||
+    work.app != `${space.slug}/${app.slug}`
+  ) return 'blocked'
+  if (signal.aborted) return 'retry'
+  return sendWork(ownedMachine(env, space, person, role, asking), work, signal)
 }

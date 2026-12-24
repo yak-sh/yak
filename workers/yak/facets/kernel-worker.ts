@@ -204,7 +204,7 @@ export let classes: Record<string, Deferred> = {
     methods: WIRE,
     load: async () =>
       made(
-        await instrumented(import('@yaks/platform/wire').then((m) => m.Wire)),
+        await instrumented(import('../stream.ts').then((m) => m.Wire)),
       ),
   },
   ...typeof YAK_EXTERNAL_BUILDER != 'undefined' && YAK_EXTERNAL_BUILDER ? {} : {

@@ -112,6 +112,13 @@ test('connected app progress joins the relayed conversation in a single graph re
   let work = current.connected_work as { call: string; finished?: string }
   equal([work.call, work.finished], [latest.id, undefined])
   equal(current.brief, { text: 'Previewing app…' })
+  let [before] = await graph.get([eid], ['connected_work', 'brief', 'updated'])
+  equal((await send(done)).status, 200)
+  equal((await send(latest)).status, 200)
+  equal(
+    (await graph.get([eid], ['connected_work', 'brief', 'updated']))[0],
+    before,
+  )
 })
 
 test('the activity door accepts valid observations from the machine owner', async () => {

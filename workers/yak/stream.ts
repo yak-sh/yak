@@ -8,13 +8,28 @@ import {
 } from '@yaks/platform/connected-activity'
 import type { Target } from '@yaks/feedback/session'
 import type { Attempt } from '@yaks/platform/refusal-loop'
-import type { Asked } from '@yaks/platform/wire'
+import { type Asked, Wire as ActivityWire } from '@yaks/platform/wire'
+import type { Delivery } from '@yaks/platform/connected-work'
+import type { State } from '@yaks/durable-object/object'
+import { pause } from '@yaks/fp'
 import type { Env } from './env.ts'
 import { fetchOf } from '@yaks/platform/door'
 import { caught, defect } from '@yaks/workerd/defects'
 import { evicted, jittered } from '@yaks/durable-object/resets'
 
-export { type Asked, Wire } from '@yaks/platform/wire'
+export type { Asked }
+
+export class Wire extends ActivityWire {
+  constructor(
+    ctx: State,
+    env: Partial<Env>,
+  ) {
+    super(ctx, env, async (person, delivery, signal) => {
+      let { deliverActivity } = await import('./tunnel.ts')
+      return deliverActivity(env, person, delivery, signal)
+    })
+  }
+}
 
 // The person's own object. The kernel builds the name and it is the person's
 // eid, never anything a client says: who is asking was settled by identity.ts
@@ -107,8 +122,33 @@ let activityChange = async (
   if (!r.ok) throw new Error(`Wire activity ${path} returned ${r.status}`)
 }
 
-export let activityFinished = (env: Env, person: string, step: Activity) =>
-  activityChange(env, person, 'finish', step)
+export let activityFinished = async (
+  env: Env,
+  person: string,
+  step: Activity,
+  delivery?: Delivery,
+): Promise<void> => {
+  if (!delivery) return activityChange(env, person, 'finish', step)
+  // A Wire may still serve the previous version. Only the new path is
+  // allowed to accept the delivery payload; the old finish path is feed-only.
+  for (let attempt = 0; attempt < 4; attempt++) {
+    let r = await posted(
+      env,
+      person,
+      'activity/deliver',
+      { step, delivery },
+      true,
+    )
+    await r.body?.cancel()
+    if (r.ok) return
+    if (r.status != 404) {
+      throw new Error(`Wire activity deliver returned ${r.status}`)
+    }
+    if (attempt < 3) await pause(1000 * 2 ** attempt, env.CLOCK)
+  }
+  await activityChange(env, person, 'finish', step)
+  throw new Error('Wire did not install activity delivery during handover')
+}
 
 export let rememberApp = async (
   env: Env,

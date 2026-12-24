@@ -2793,7 +2793,11 @@ Open `/session/activity` in the tunnel's `callers.connector.routes` alongside
 `connected_work{person, agent, app, target, call, scope, started, finished}` and
 `brief{text}` on its session. A connection without a conversation id is shown as
 connection activity for the app. Tool arguments and results stay at the
-connector.
+connector. yaks.app retries completed OAuth connector activity through the same
+owner's tunnel and app while the destination remains authorized and unchanged.
+The Wire keeps up to 200 pending completions per account for up to 24 hours from
+each call's start. Starts are not retried after a restart. An accepted retry
+does not replace a newer step or run the tool again.
 
 ```ts
 import { graph } from '@yaks/graph'

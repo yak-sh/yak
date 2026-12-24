@@ -43,7 +43,12 @@ export let bindings = (secret: string, vars: Vars = {}) => {
     let held = wires.get(name)
     if (!held) {
       let storage = raw()
-      let ctx = { storage, acceptWebSocket() {}, getWebSockets: () => [] }
+      let ctx = {
+        id: { name },
+        storage,
+        acceptWebSocket() {},
+        getWebSockets: () => [],
+      }
       wires.set(name, held = { wire: new Wired(ctx, env), storage })
     }
     return held.wire

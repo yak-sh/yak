@@ -1,3 +1,4 @@
+import { type Clock, pause, system } from '@yaks/fp'
 import { identityEid } from '@yaks/graph/identity'
 import { ACTIVITY_PATH, type Observation } from '@yaks/session/connected-work'
 import { type Activity, activityAgent } from './connected-activity.ts'
@@ -31,7 +32,18 @@ export let connectedWork = (
 
 let AWAY = new Set(['no_tunnel', 'no_gateway', 'unreached'])
 
-// A relay a restart cuts short is sent again: four tries, 1 s, 2 s and 4 s
+/** A completion authorized by the connector at call time, pinned to the
+ * original space and tunnel pair. The account is the Wire's own name. */
+export type Delivery = {
+  space: string
+  tunnel: string
+  service: string
+  work: Observation
+}
+
+export type DeliveryResult = 'taken' | 'blocked' | 'retry'
+
+// A live start a restart cuts short is sent again: four tries, 1 s, 2 s and 4 s
 // apart. The handover restart that cut the 2026-12-20 relays lasted a few
 // seconds (commit 2027bf26a0), and a retry after it finds the box back.
 let TRIES = 4
@@ -57,19 +69,21 @@ let wordsOf = (answer: Answer | null): string => {
 }
 
 /** One send of the observation, and what the machine answers to it. */
-let sendWork = async (
+export let sendWork = async (
   machine: typeof fetch,
   work: Observation,
-): Promise<void> => {
+  signal?: AbortSignal,
+): Promise<DeliveryResult> => {
   let response = await machine(`http://machine${ACTIVITY_PATH}`, {
     method: 'POST',
+    signal,
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(work),
   })
   // A machine may deliberately leave this route closed to the connector.
   if (response.ok || response.status == 403) {
     await response.body?.cancel()
-    return
+    return response.ok ? 'taken' : 'blocked'
   }
   let answer = await response.json().catch(() => null) as Answer | null
   if (!AWAY.has(codeOf(answer) ?? '')) {
@@ -81,6 +95,7 @@ let sendWork = async (
       }`,
     )
   }
+  return 'retry'
 }
 
 /** Hand the observation to the owner's graph through an authorized transport.
@@ -91,13 +106,15 @@ export let relayWork = async (
   machine: typeof fetch,
   work: Observation,
   wait: (attempt: number) => number = BACKOFF,
+  clock: Clock = system,
 ): Promise<void> => {
   for (let attempt = 1;; attempt++) {
     try {
-      return await sendWork(machine, work)
+      await sendWork(machine, work)
+      return
     } catch (error) {
       if (attempt >= TRIES) throw error
-      await new Promise((done) => setTimeout(done, wait(attempt)))
+      await pause(wait(attempt), clock)
     }
   }
 }
