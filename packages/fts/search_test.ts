@@ -291,3 +291,48 @@ test('a word most rows hold widens no search of many words', () => {
   assertEquals(find(db, text, 'wyvern basilisk'), [])
   assertEquals(find(db, text, 'wyvern', { limit: 3 }).length, 3)
 })
+
+// A CPU sort ranks before it asks which rows are live, so its best rows can all
+// be refused: the page is then filled from the matches past them.
+test('a page fills past best matches that are deleted', () => {
+  let db = shelf()
+  let ids = Array.from({ length: 12 }, (_, i) => 100 + i)
+  for (let id of ids) entity(db, id, `lore-${id}`)
+  db.query(insert(
+    'book',
+    ...ids.map((entity) => ({
+      entity,
+      title: entity < 110 ? 'Basilisk basilisk' : 'A basilisk among others',
+      blurb: 'Old.',
+      price: 1,
+    })),
+  ))
+  let page = () =>
+    find(db, text, 'basilisk', { plan: 'sort', limit: 2 }).map((h) => h.entity)
+  let gone = (...ids: number[]) =>
+    db.query(insert(
+      'tombstone',
+      ...ids.map((entity) => ({ entity, deleted_at: '2026-01-01' })),
+    ))
+  assertEquals(page(), ['lore-109', 'lore-108'])
+  gone(109)
+  assertEquals(page(), ['lore-108', 'lore-107'])
+  gone(...ids.filter((id) => id < 109))
+  assertEquals(page(), ['lore-111', 'lore-110'])
+})
+
+test('several rows of one name rank alike under either plan', () => {
+  let db = shelf()
+  for (let id of [5, 6, 7]) {
+    entity(db, id, `book-${id}`)
+    db.query(insert('book', {
+      entity: id,
+      title: 'Wyvern',
+      blurb: id == 6 ? 'A wyvern, a wyvern.' : 'Old.',
+      price: 1,
+    }))
+  }
+  let found = (plan: 'sort' | 'index') => find(db, text, 'wyvern', { plan })
+  assertEquals(found('sort').map((h) => h.entity)[0], 'book-6')
+  assertEquals(found('sort'), found('index'))
+})

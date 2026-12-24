@@ -331,19 +331,22 @@ index pages for stores that bill rows read; `plan: 'sort'` orders relevance and
 newest-first ties in one scan an index, avoiding a second prefix expansion at a
 tied page boundary. `find()` and the query extension choose the sort plan for a
 shared file driver; `hits()` and `ranked()` keep the index plan unless requested
-otherwise. An optional `screen` is SQL selecting the ids of the permitted
-entities, such as the statement `screen()` returns above. Ranking reads only the
-index. Snippets are cut afterwards for the rows returned, from their text read
-by key: it is tokenized and matched in memory, and the excerpt is the window
-FTS5's `snippet()` would choose. Asking the index for one merges every posting
-of every word again. How many of the words a partly matching row holds is
-counted in its text the same way. A text over 64 KiB is excerpted from the 64
-KiB around the longest search phrase found in its first MiB, or from its
-beginning when that preview holds none. This bounds display work without
-changing membership or rank. `find()` reads each index's declared content source
-from the schema so a preview can be sliced before it reaches the full-text
-virtual table. A caller of `hits()` can supply the same index-to-source map as
-`content`; omitting it reads through the index.
+otherwise. With no screen, the sort plan ranks first and tests only its best
+rows, two for each place, for a tombstone or a `found: false` mark; when too
+many of those are refused to fill the page, it tests every match. An optional
+`screen` is SQL selecting the ids of the permitted entities, such as the
+statement `screen()` returns above. Ranking reads only the index. Snippets are
+cut afterwards for the rows returned, from their text read by key: it is
+tokenized and matched in memory, and the excerpt is the window FTS5's
+`snippet()` would choose. Asking the index for one merges every posting of every
+word again. How many of the words a partly matching row holds is counted in its
+text the same way. A text over 64 KiB is excerpted from the 64 KiB around the
+longest search phrase found in its first MiB, or from its beginning when that
+preview holds none. This bounds display work without changing membership or
+rank. `find()` reads each index's declared content source from the schema so a
+preview can be sliced before it reaches the full-text virtual table. A caller of
+`hits()` can supply the same index-to-source map as `content`; omitting it reads
+through the index.
 
 Snippets mark matches with `OPEN` (`\x01`) and `CLOSE` (`\x02`), not HTML.
 Renderers must escape the text and add their own highlighting.

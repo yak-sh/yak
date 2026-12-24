@@ -597,7 +597,9 @@ let page = (
     let owners = bearing(arm)
     if (owners?.length == 0) return []
     let admitted = admits(owners)
-    let page = ask(
+    // Only a tombstone or a `found: false` mark can refuse a row here.
+    let open = sorting && !owners && !opts.screen && !opts.screens?.[arm.name]
+    let page = (open && foremost(db, arm, i, t, limit)) || ask(
       select({
         cols: [as(col('rowid'), 'owner'), as(col('rank'), 'rank')],
         from: table(tableOf(arm)),
@@ -619,10 +621,33 @@ let page = (
           : [],
       ]
       : page
-    let names = opts.name && ownOf(arm).length
-      ? ask(exactly(arm, t, opts.name, lit(limit), admitted), i, 1, owners)
-      : []
-    return [...placed, ...names]
+    let names = (name: string): Candidate[] => {
+      if (!sorting || arm.props.length == 1) {
+        return ask(exactly(arm, t, name, lit(limit), admitted), i, 1, owners)
+      }
+      // Ranked in one read of the words: a read a name matched them again for
+      // each, 282 ms for the 23 of the box's docs titled `session`.
+      let ids = ask(called(arm, name, admitted), i, 1, owners)
+        .map((r) => r.owner)
+      return ids.length
+        ? ask(
+          select({
+            cols: [as(col('rowid'), 'owner'), as(col('rank'), 'rank')],
+            from: table(tableOf(arm)),
+            where: admits(ids)(arm, t),
+            order: [col('rank'), desc(col('rowid'))],
+            limit: lit(limit),
+          }),
+          i,
+          1,
+          ids,
+        )
+        : []
+    }
+    return [
+      ...placed,
+      ...opts.name && ownOf(arm).length ? names(opts.name) : [],
+    ]
   })
   let by = new Map<number, Candidate>()
   for (let c of found) {
@@ -639,6 +664,55 @@ let page = (
 }
 
 type Admitted = (ix: Index, expr: string) => Expr
+
+// How many of an index's best rows `foremost` reads for each place on a page.
+let SPARE = 2
+
+// An index's best `limit` live rows on a CPU sort, admitted after they are
+// ranked rather than before: nearly every match is live, and seeking each in
+// the box's 4M tombstones and its quarantine took longer than ranking them
+// (`session`, 210,000 transcript entries: 674 ms against 292). Null when the
+// rows refused leave the page short of matches that may stand past those read,
+// so the caller admits every match instead.
+let foremost = (
+  db: Driver,
+  ix: Index,
+  arm: number,
+  t: string,
+  limit: number,
+): Candidate[] | null => {
+  let fts = tableOf(ix), read = limit * SPARE, best = at('__best')
+  let rows = db.query(select({
+    // Materialized, so admission is never folded in ahead of the sort.
+    with: [{
+      name: '__best',
+      q: select({
+        cols: [as(col('rowid'), 'owner'), as(col('rank'), 'rank')],
+        from: table(fts),
+        where: op('match', col(fts), val(t)),
+        order: [col('rank'), desc(col('rowid'))],
+        limit: lit(read),
+      }),
+      materialized: true,
+    }],
+    cols: [
+      as(best('owner'), 'owner'),
+      as(best('rank'), 'rank'),
+      as(and(...unworn(['tombstone', ...ix.not ?? []], best('owner'))), 'live'),
+    ],
+    from: table('__best'),
+    order: [best('rank'), desc(best('owner'))],
+  }))
+  let live = rows.filter((r) => Number(r.live))
+  return live.length < limit && rows.length == read
+    ? null
+    : live.slice(0, limit).map((r) => ({
+      owner: Number(r.owner),
+      rank: Number(r.rank),
+      arm,
+      named: 0,
+    }))
+}
 
 // An index's places at its worst rank `worst` when the row past its last place
 // ties with them, taken again newest first: `room` of them, all who share that
@@ -677,11 +751,7 @@ let exactly = (
   limit: Expr,
   admitted: Admitted,
 ): Select => {
-  let { comp } = ix, own = ownOf(ix), fts = tableOf(ix)
-  let columns = own.map((p) => columnsOf(ix)[ix.props.indexOf(p)])
-  let n = at('__named')
-  let same = (p: string) =>
-    eq(fn('lower', fn('trim', n(field(p)))), fn('lower', val(name)))
+  let fts = tableOf(ix)
   let rank = sub(select({
     cols: [col('rank', '__rank')],
     from: table(fts, '__rank'),
@@ -690,8 +760,23 @@ let exactly = (
       eq(col('rowid', '__rank'), col('rowid', fts)),
     ),
   }))
-  return select({
+  return {
+    ...called(ix, name, admitted),
     cols: [as(col('rowid'), 'owner'), as(rank, 'rank')],
+    order: [...ix.props.length > 1 ? [col('rank')] : [], desc(col('rowid'))],
+    limit,
+  }
+}
+
+// The admitted owners `exactly` ranks, in no order.
+let called = (ix: Index, name: string, admitted: Admitted): Select => {
+  let { comp } = ix, own = ownOf(ix), fts = tableOf(ix)
+  let columns = own.map((p) => columnsOf(ix)[ix.props.indexOf(p)])
+  let n = at('__named')
+  let same = (p: string) =>
+    eq(fn('lower', fn('trim', n(field(p)))), fn('lower', val(name)))
+  return select({
+    cols: [as(col('rowid'), 'owner')],
     from: table(fts),
     where: and(
       admitted(
@@ -709,8 +794,6 @@ let exactly = (
         ),
       })),
     ),
-    order: [...ix.props.length > 1 ? [col('rank')] : [], desc(col('rowid'))],
-    limit,
   })
 }
 
