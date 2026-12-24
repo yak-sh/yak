@@ -113,7 +113,8 @@ let ranked = (
  * (./deps.ts `shared`); when a run is `observed` its runtimes see what each
  * file reads (./reads.ts), and a pass is kept by that too. `changed` first
  * narrows the files to those reached by these paths, even with no cache.
- * A narrowed run with a `budget` keeps changed files, files naming edited
+ * A narrowed run with a `budget` keeps changed files, the test file beside a
+ * changed module (`a_test.ts` beside `a.ts`), files naming edited
  * code directly or through re-exports, direct consumers of other runtime
  * changes, files that read the changed file for itself (`alone`), and files
  * that list the directory of a path the change adds or removes (`listed`,
@@ -148,8 +149,8 @@ export let choose = async (
     consumerBudget,
     cost = () => 0,
     owner,
-    edits,
-    changedCases = {},
+    edits: editing,
+    changedCases: editedCases = {},
     source = text,
     inspect = survey,
     parsed,
@@ -170,8 +171,13 @@ export let choose = async (
     consumerBudget?: number
     cost?: (file: string) => number
     owner?: (path: string) => string | undefined
-    edits?: Record<string, string[]>
-    changedCases?: Record<string, string[]>
+    /** What the change edits in each module, and the cases it edits in each
+     * test file: read once the graph is, so a caller can still be finding
+     * them while it is surveyed. */
+    edits?: Record<string, string[]> | Promise<Record<string, string[]>>
+    changedCases?:
+      | Record<string, string[]>
+      | Promise<Record<string, string[]>>
     source?: (path: string) => string | undefined
     inspect?: (paths: string[]) => Promise<Survey | undefined>
     parsed?: ReadonlyMap<string, Examples>
@@ -274,6 +280,7 @@ export let choose = async (
     let some = new Map<string, string[]>()
     let beyond = 0
     if (changed && budget != null) {
+      let [edits, changedCases] = await Promise.all([editing, editedCases])
       let info = edits ? await s.info(candidates.map(root)) : undefined
       let { near: named, words } = info && edits
         ? naming(info, candidates, edits, source, root)
@@ -318,9 +325,15 @@ export let choose = async (
         let selected = [...new Set([...(edited ?? []), ...(namedCases ?? [])])]
         if (selected.length) some.set(f, selected)
       }
-      let own = candidates.filter((f) => touched.has(f))
+      // The test file beside a changed module is the change's own, as an
+      // edited test is: it runs whatever it costs.
+      let stem = (f: string) => f.replace(/(?:_test)?\.[mc]?[jt]sx?$/, '')
+      let beside = new Set(changed.filter((p) => !tested(p)).map(stem))
+      let mine = (f: string) =>
+        touched.has(f) || tested(f) && beside.has(stem(f))
+      let own = candidates.filter(mine)
       let consumers = candidates.filter((f) =>
-        !touched.has(f) && (named.get(f) == 0 || whole(f))
+        !mine(f) && (named.get(f) == 0 || whole(f))
       )
       let run = new Set([...own, ...consumers])
       let spent = 0

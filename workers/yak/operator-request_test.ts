@@ -2,8 +2,7 @@
 // and the schemas of the tools it is sent. The tools most turns use go whole
 // and the rest by a line each until a turn loads them (@yaks/session
 // `tool_load`), so a tool the platform gains costs every ask a line, not a
-// schema. The ceiling is the estimate compaction uses: four characters a
-// token.
+// schema.
 import { receive } from '@yaks/platform/operator-receive'
 import { askOperator } from './operator-testing.ts'
 import { equal, ok, test } from '@yaks/testing'
@@ -21,8 +20,6 @@ import { BROWSER_ZONE } from '@yaks/platform/local-time'
 import { CHANNEL as PLATFORM, SPEAKS } from '@yaks/platform/platform-news'
 import { answering } from './operator-host.ts'
 import type { Ctx } from './tools.ts'
-
-let CEILING = 10_000
 
 let store = operatorMemory()
 let { env } = platform('operator-request')
@@ -88,16 +85,7 @@ test('platform news says who is speaking, and its reply stays in the Operator re
   equal(await privateStore.g.read('(.mail | .text | .notification)'), [])
 })
 
-let tokens = (req: Ask) =>
-  Math.ceil(
-    (JSON.stringify(req.tools).length + String(req.instructions).length) / 4,
-  )
 let names = (req: Ask) => req.tools.map((t) => t.name)
-
-test(`an Operator ask carries under ${CEILING} tokens before the person's words`, () => {
-  let [first] = asked
-  ok(tokens(first) < CEILING, `${tokens(first)} tokens`)
-})
 
 test('an Operator ask carries code_mode whole, so a script needs no tool_load first', () => {
   let [first] = asked

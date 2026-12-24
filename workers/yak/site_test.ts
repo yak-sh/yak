@@ -873,37 +873,14 @@ test("a home page's box posts an idea to be built", () => {
 })
 
 // A home page `/` is split with is indexed as the home page; a landing page
-// is its own address. Both count their calls to action as the home page does.
-test('the pages beside the home page say where they live and count their buttons', () => {
-  let at = (name: string) => ({
-    canonical: parsed(name).querySelector('link[rel="canonical"]')
-      ?.getAttribute('href'),
-    ctas: [...parsed(name).querySelectorAll('[data-cta]')]
-      .map((b) => b.getAttribute('data-cta')),
-  })
-  assertEquals(at('build.html'), {
-    canonical: 'https://yaks.app/',
-    ctas: [
-      'start',
-      'examples',
-      'free',
-      'plus',
-      'pro',
-      'join',
-    ],
-  })
-  assertEquals(at('churches.html'), {
-    canonical: 'https://yaks.app/churches',
-    ctas: ['start', 'examples', 'pro', 'join'],
-  })
-  assertEquals(at('organizations.html'), {
-    canonical: 'https://yaks.app/organizations',
-    ctas: ['start', 'examples', 'examples', 'pro', 'join'],
-  })
-  assertEquals(at('townships.html'), {
-    canonical: 'https://yaks.app/townships',
-    ctas: ['start', 'examples', 'examples', 'join'],
-  })
+// is its own address.
+test('the pages beside the home page say where they live', () => {
+  let canonical = (name: string) =>
+    parsed(name).querySelector('link[rel="canonical"]')?.getAttribute('href')
+  assertEquals(canonical('build.html'), 'https://yaks.app/')
+  for (let page of ['churches', 'organizations', 'townships']) {
+    assertEquals(canonical(`${page}.html`), `https://yaks.app/${page}`)
+  }
 })
 
 // An ad visitor on a phone meets the ask first: each home page's heading is

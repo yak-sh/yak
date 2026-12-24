@@ -36,9 +36,9 @@ test('source checks format, lint and byte-check the change', () => {
   equal(checks([]), [])
 })
 
-test('a change dry-runs the publish of each package it is in', () => {
+test('a change has the public types of each package it is in read', () => {
   let published = (changed: string[]) =>
-    checks(changed).find((c) => c.name == 'publish')?.args.slice(5)
+    checks(changed).find((c) => c.name == 'public types')?.args.slice(3)
   equal(
     published([
       'packages/a/a.ts',

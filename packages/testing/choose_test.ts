@@ -354,7 +354,7 @@ test('a file many files read is read by what they share, and competes', async ()
 })
 
 test('a file kept only for naming edited code runs the tests that say it', async () => {
-  let files = ['page_test.ts', 'a_test.ts']
+  let files = ['page_test.ts', 'setup_test.ts']
   let s = await importing(files)
   let source = (f: string) =>
     ({
@@ -363,7 +363,7 @@ test('a file kept only for naming edited code runs the tests that say it', async
         "test('shows the page', () => page())",
         "test('shows the other', () => other())",
       ].join('\n'),
-      'a_test.ts': "import { page } from './a.ts'\nawait page()",
+      'setup_test.ts': "import { page } from './a.ts'\nawait page()",
     })[f]
   let { run, cases } = await choose(files, {
     changed: ['a.ts'],
@@ -420,4 +420,20 @@ test('an edit inside one declaration of a shared module keeps only the direct te
     })
   equal((await chosen({ 'a.ts': ['page'] })).run, ['page_test.ts'])
   equal((await chosen({ 'a.ts': ['page', '*'] })).run, files)
+})
+
+test('the test file beside a changed module runs whatever it costs, before the consumers share the budget', async () => {
+  let files = ['a_test.ts', 'b_test.ts', 'c_test.ts']
+  let s = await importing(files)
+  let cost = (f: string) => ({ 'a_test.ts': 500 })[f] ?? 10
+  let selected = await choose(files, {
+    changed: ['a.ts'],
+    all: true,
+    budget: 15,
+    consumerBudget: 15,
+    cost,
+    inspect: () => Promise.resolve(s),
+  })
+  equal(selected.run, ['a_test.ts', 'b_test.ts'])
+  equal(selected.beyond, 1)
 })

@@ -44,7 +44,9 @@ ability to see the platform_" (15ce9bf9). He would rather recover than gate
 breaks live, and a failure is fixed forward.
 
 Run `deno task test` without paths on your finished change, then land with
-`yak land`. Changed tests and examples always enter selection. When a test
+`yak land`. Changed tests and examples always enter selection. So does the
+test file beside a changed module (`a_test.ts` beside `a.ts`), whatever it
+costs. When a test
 file's setup stays the same, the run can select individual added or edited
 cases along with cases naming changed source. Direct consumers come next,
 including tests naming edited declarations through re-exports and tests reading
@@ -144,10 +146,11 @@ is the same proof, stronger.
 `deno task test` with no paths uses the dependency graph to select tests and
 doctests the branch and working changes reach, including consumers, the nearest
 first and the rest of them left to main's CI (`--all` runs them here). It applies
-formatting to changed files and lints them. It dry-runs the publish of each
-package the change touches, so an export without its declared type fails the
-run (a second or so a package); every package's public API at once is main's
-CI's (`deno task check:publish`).
+formatting to changed files and lints them. It reads the public API of each
+package the change touches as JSR does, so an export without its declared type
+fails the run (bin/slow-types.ts, a fraction of a second); the publish dry run
+of every package, which also finds a package import loop, is main's CI's
+(`deno task check:publish`).
 Beside the tests it checks the types of source and doc comments the
 change reaches: each changed module first, then direct importers (including
 type-only imports) and transitive importers within its package, stopping at a

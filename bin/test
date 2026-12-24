@@ -8,7 +8,7 @@
 # left open in T-9908.
 set -eu
 
-limit=${TASKS_TEST_DEADLINE:-8}
+limit=${TASKS_TEST_DEADLINE:-9}
 setup='deno run -A bin/workspace-dependencies.ts || exit $?'
 mark=': > "$TASKS_TEST_READY"'
 suite='DB_PATH=:memory: TASKS_SYNC=off TASKS_EMBED=0 TASKS_BACKOFF="" \

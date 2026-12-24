@@ -1,7 +1,7 @@
 // Local source checks cover the change: its lint, its raw bytes, the
 // public API of each package it touches as JSR's publisher reads it (slow
-// types: an export without its declared type), and the types of what it
-// reaches. Runtime tests follow consumers. Main CI checks every module's
+// types: an export without its declared type, ./slow-types.ts), and the types
+// of what it reaches. Runtime tests follow consumers. Main CI checks every module's
 // types, and every package's public API, after the push: a check a change's own
 // run has no time left for is said and left to it.
 
@@ -26,8 +26,8 @@ export type Check = {
   env?: Record<string, string>
 }
 
-/** Format, lint and byte-check existing changed files, and dry-run the
- * publish of each package they are in. */
+/** Format, lint and byte-check existing changed files, and read the public
+ * API of each package they are in for an export without its type. */
 export let checks = (changed: string[]): Check[] => {
   let fmt = changed.filter(formatted)
   let lint = changed.filter(code)
@@ -53,15 +53,8 @@ export let checks = (changed: string[]): Check[] => {
       : [],
     ...members.length
       ? [{
-        name: 'publish',
-        args: [
-          'run',
-          '-A',
-          'bin/publish.ts',
-          '--dry-run',
-          '--allow-dirty',
-          ...members,
-        ],
+        name: 'public types',
+        args: ['run', '-A', 'bin/slow-types.ts', ...members],
       }]
       : [],
   ]
@@ -109,7 +102,7 @@ export let format = async (
   return files
 }
 
-/** Lint the change, dry-run its packages' publish and check the types of
+/** Lint the change, read its packages' public types and check the types of
  * what it reaches, after formatting; what is not done by `until` (epoch
  * milliseconds) is left to CI. */
 export let check = async (

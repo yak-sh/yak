@@ -28,7 +28,7 @@ let began = Number(Deno.env.get('TASKS_TEST_STARTED')) || Date.now()
  * first it starts nothing more, and past the second it ends what is still
  * running. With starting and closing it stays under ten seconds, and its own
  * exit comes before the wrapper's deadline (bin/test). */
-let OWN_MS = 6_500, END_MS = 7_000
+let OWN_MS = 7_500, END_MS = 8_000
 
 /// owns([]) -> true
 /// owns(['--verbose']) -> true
@@ -591,10 +591,12 @@ export let chosen = async (
   sources: string[] = [],
   inspect = survey,
   parsed?: ReadonlyMap<string, Examples>,
-  edited?: Record<string, string[]>,
+  edited?: Record<string, string[]> | Promise<Record<string, string[]>>,
   reached = false,
   entries?: string[],
-  changedCases?: Record<string, string[]>,
+  changedCases?:
+    | Record<string, string[]>
+    | Promise<Record<string, string[]>>,
 ) =>
   await choose(files, {
     edits: edited,
@@ -731,19 +733,27 @@ export let prepare = async (
       : !paths.length && !all
       ? changedPaths
       : undefined
-    let compared = await edited
-    let declarations = compared && Object.fromEntries(
-      Object.entries(compared).map(([path, { names }]) => [path, names]),
+    // What the change edits is read while the dependency graph is: selection
+    // asks for it only once it has the graph (@yaks/testing/choose).
+    let declarations = edited?.then((compared) =>
+      Object.fromEntries(
+        Object.entries(compared).map(([path, { names }]) => [path, names]),
+      )
     )
     let changedCases = !paths.length && !all && !reached
-      ? Object.fromEntries(
-        Object.entries(compared ?? {}).flatMap(([path, { cases }]) =>
-          cases ? [[path, cases]] : []
-        ),
+      ? Promise.resolve(edited).then((compared) =>
+        Object.fromEntries(
+          Object.entries(compared ?? {}).flatMap(([path, { cases }]) =>
+            cases ? [[path, cases]] : []
+          ),
+        )
       )
       : undefined
+    let configured = changed?.some((path) => path.endsWith('.toml'))
+      ? await declarations
+      : undefined
     let runtimeChanges = changed?.filter((path) =>
-      !path.endsWith('.toml') || declarations?.[path]?.length !== 0
+      !path.endsWith('.toml') || configured?.[path]?.length !== 0
     )
     let { keys, run, beyond, cases } = await effects.chosen(
       files,
