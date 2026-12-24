@@ -1,19 +1,18 @@
 import { line } from '@yaks/query'
 import { equal, match, ok, test } from '@yaks/testing'
-import { addressed, type Bundle, type Comp } from '@yaks/graph'
+import { type Bundle, type Comp } from '@yaks/graph'
 import type { Request } from '@yaks/model'
 import { evaluate } from '../../packages/code-mode/testing.ts'
 import { platform } from './directory-probe.ts'
 import { directoryOf } from './directory.ts'
 import { compiler } from '../../packages/esbuild/testing.ts'
-import { operatorModel, operatorService } from './operator-testing.ts'
-import { fired, wakeTools } from './operator-schedules.ts'
+import { operatorModel, operatorService, wakeCall } from './operator-testing.ts'
+import { fired } from './operator-schedules.ts'
 import { helperInput } from '@yaks/operator/operator-offering'
 import { seenBy } from '@yaks/operator/operator-access'
 import { within } from '@yaks/workerd/defects'
 import { occurrenceOf } from '@yaks/wake'
 import { runner, toolEid } from '@yaks/tools'
-import { short } from '@yaks/id'
 import { remove } from '@yaks/operator/operator-remove'
 
 let { env } = platform('operator-work', {
@@ -58,22 +57,13 @@ await store.g.apply([{
   session: {},
   operator_session: { space: eid, person },
 }], { trusted: true })
-let tools = wakeTools(store, () => Promise.resolve(false))
-let context = {
-  session,
-  call: { entity: { eid: crypto.randomUUID() } },
-  entries: () => Promise.resolve([]),
-}
 let setting = async (args: Comp) => {
-  let answer = JSON.parse(
-    String(
-      await tools[0].run(
-        { every: '0 18 * * 6 America/Detroit', ...args },
-        context,
-      ),
-    ),
-  )
-  return (await store.g.get(await addressed(store.g, [answer.wake])))[0]
+  let made = await wakeCall(store, person, session, 'wake_set', {
+    every: '0 18 * * 6 America/Detroit',
+    ...args,
+  })
+  let set = made.find((b) => b.wake)!
+  return (await store.g.get([set.entity.eid]))[0]
 }
 let ring = async (row: Bundle) => {
   await store.g.apply([{
@@ -164,8 +154,10 @@ let outsider = await seenBy(store, {
 let mine = await seenBy(store, { person, member: true }).get(privateIds)
 let shared = await seenBy(store, { person: crypto.randomUUID(), member: true })
   .get([memory])
-let listed = JSON.parse(String(await tools[1].run({}, context)))
-await tools[2].run({ wake: short(script.entity.eid) }, context)
+let listed = await wakeCall(store, person, session, 'wake_list')
+await wakeCall(store, person, session, 'wake_cancel', {
+  wake: script.entity.eid,
+})
 let afterCancel = await seenBy(store, {
   person: crypto.randomUUID(),
   member: true,
@@ -303,11 +295,9 @@ test('run records are private and wake_list exposes recent occurrences', () => {
   equal(afterCancel.length, 0)
   equal(removedHistory.length, 0)
   ok(
-    listed.some((w: { runs: Bundle[] }) =>
-      w.runs.some((r) => r.entity.eid == scriptRun.entity.eid)
-    ),
+    listed.some((b) => b.entity.eid == scriptRun.entity.eid),
   )
-  ok(listed.some((w: { call?: Comp }) => w.call?.args))
+  ok(listed.some((b) => (b.call as Comp | undefined)?.args))
 })
 
 test('a removed person’s scheduled tool never runs, and its schedule is cancelled', () => {

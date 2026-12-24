@@ -12,7 +12,13 @@ import { appDoc } from './vocab.ts'
 import { TOOLS } from './tools.ts'
 import { reaching } from './agent.ts'
 import { inReach } from './declared.ts'
-import { callable, operatorModel, operatorService } from './operator-testing.ts'
+import {
+  callable,
+  operatorModel,
+  operatorService,
+  wakeCall,
+} from './operator-testing.ts'
+import { rootOf } from '@yaks/operator/operator-root'
 import { heard, uncadenced } from './operator-schedules.ts'
 import { ownCommits, watchRecords } from '@yaks/operator/operator-watches'
 import { SOON, tick, wakeOf } from '@yaks/wake'
@@ -232,9 +238,12 @@ let chatted = stirs
 let stirredAt = await heard(store, true)
 let [stirred] = await store.g.get([mine.entity.eid])
 await ask('What am I subscribed to?')
-let listed = JSON.parse(results.at(-1)!.split('\n')[1])
+let listedTold = results.at(-1)!
+let mineOf = (name: string) =>
+  wakeCall(store, person, rootOf(eid, person), name)
+let listed = await mineOf('subscription_list')
 await ask('What wake-ups do I have?')
-let wakes = JSON.parse(results.at(-1)!.split('\n')[1])
+let wakes = await mineOf('wake_list')
 await ask(`Cancel ${short(mine.entity.eid)}`)
 let gone = await store.g.get([mine.entity.eid])
 
@@ -277,7 +286,7 @@ let firing = async (sub: { entity: { eid: string } }, words: string) => {
   return results.at(-1)!
 }
 let otherRefused = await firing(byTasks, `Cancel ${short(byQuery.entity.eid)}`)
-let ownEnded = await firing(byTasks, `Cancel ${short(byTasks.entity.eid)}`)
+await firing(byTasks, `Cancel ${short(byTasks.entity.eid)}`)
 let [byTasksGone, byQueryKept] = await store.g.get([
   byTasks.entity.eid,
   byQuery.entity.eid,
@@ -453,7 +462,6 @@ test('a subscription turn reads its space schema and explains unavailable tools'
 
 test("a subscription's firing cancels that subscription, and no other", () => {
   assertStringIncludes(otherRefused, 'can cancel only subscription')
-  assertStringIncludes(ownEnded, 'cancelled')
   assertEquals(
     [!byTasksGone || !!byTasksGone.tombstone, !!byQueryKept?.watch],
     [true, true],
@@ -462,9 +470,11 @@ test("a subscription's firing cancels that subscription, and no other", () => {
 
 test('subscription_list shows each subscription, wake_list leaves them out, and subscription_cancel ends one', () => {
   assertEquals(listed.length, 2)
-  let chats = listed.find((s: { mine?: boolean }) => s.mine)
+  let chats = listed.map((b) => b.watch as Record<string, unknown>)
+    .find((w) => w.local)!
   assertEquals(chats.query, '.operator_arrival.channel=chat')
-  assertEquals(chats.rows > 0, true)
+  assertEquals(chats.seen, undefined)
+  assertStringIncludes(listedTold, mine.entity.eid)
   assertEquals(wakes, [])
   assertEquals(gone.filter((b) => b && !b.tombstone).length, 0)
 })

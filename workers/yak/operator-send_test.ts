@@ -10,8 +10,7 @@ import { directoryOf } from './directory.ts'
 import { seenBy } from '@yaks/operator/operator-access'
 import { sending } from '@yaks/operator/operator-own'
 import { type Reach, reaches, sendReach } from './operator-send.ts'
-import { wakeTools } from './operator-schedules.ts'
-import { operatorMemory } from './operator-testing.ts'
+import { operatorMemory, wakeCall } from './operator-testing.ts'
 
 let { env } = platform('operator-send')
 let dir = directoryOf(env.STORE)
@@ -159,18 +158,11 @@ test("a stranger wakes no thread but the room's it was addressed in, and nobody 
 })
 
 test('a wake-up set in a helper wakes the conversation it works for', async () => {
-  let set = wakeTools(store, () => Promise.resolve(false)).find((t) =>
-    t.name == 'wake_set'
-  )!
-  let told = JSON.parse(String(
-    await set.run({ say: 'Look again.', at: '1h' }, {
-      session: helper,
-      call: { entity: { eid: crypto.randomUUID() } },
-      entries: () => Promise.resolve([]),
-    }),
-  ))
+  await wakeCall(store, ada, helper, 'wake_set', {
+    say: 'Look again.',
+    at: '1h',
+  })
   let [row] = await store.g.read(line`.wake.note=${'Look again.'}&*`)
-  assertEquals(told.say, 'Look again.')
   assertEquals((row.wake as { target: string }).target, adas)
 })
 

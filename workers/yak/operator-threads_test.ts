@@ -3,7 +3,12 @@ import { act } from '@yaks/react/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import type { Bundle } from '@yaks/graph'
 import { parseHTML } from 'linkedom'
-import { operatorMemory, sentRows, talking } from './operator-testing.ts'
+import {
+  operatorMemory,
+  sentRows,
+  talking,
+  wakeCall,
+} from './operator-testing.ts'
 import {
   conversationOf,
   conversationRead,
@@ -17,7 +22,6 @@ import { operatorRender, paintWith } from '@yaks/operator/operator-render'
 import { operatorVocab } from './operator-store.ts'
 import { pageDocs } from './operator-words.ts'
 import { threadsItem } from './operator-threads.ts'
-import { wakeTools } from './operator-schedules.ts'
 import { kept, messageEid, roomEid, type Said } from '@yaks/chat'
 import { intake } from '@yaks/session/intake'
 
@@ -409,16 +413,13 @@ await heardIn(
   "tell me when the explainer's owner changes",
   '2026-11-21T18:03:00Z',
 )
-let wake = wakeTools(rooms, () => Promise.resolve(false)).find((t) =>
-  t.name == 'wake_set'
-)!
-await wake.run(
+let [mattsRow] = await rooms.g.get([matts], ['operator_session'])
+await wakeCall(
+  rooms,
+  (mattsRow.operator_session as { person: string }).person,
+  matts,
+  'wake_set',
   { say: "Tell Matt when the explainer's owner changes.", at: '1h' },
-  {
-    session: matts,
-    call: { entity: { eid: crypto.randomUUID() } },
-    entries: () => Promise.resolve([]),
-  },
 )
 await answered(
   'r1',

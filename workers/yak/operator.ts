@@ -220,7 +220,7 @@ import {
   escalationAnswer,
 } from '@yaks/operator/operator-escalate'
 import { investigatorOf, oddReport } from '@yaks/operator/operator-odd'
-import { rootAt, spaceOf } from '@yaks/operator/operator-root'
+import { rootAt, spaceOf, withholdsIn } from '@yaks/operator/operator-root'
 import { reviewerTools, reviewInstructions } from './operator-proposal.ts'
 import { textStatus } from '@yaks/operator/operator-sent'
 import { operatorTexts, textPerson, textSend } from './operator-texts.ts'
@@ -261,14 +261,9 @@ import { voiceTools } from './operator-voices.ts'
 import { googleAccounts, googleTold, googleTools } from './operator-google.ts'
 import { apiCall, integrationsTold } from './operator-integrations.ts'
 import { spaceTrials } from '@yaks/operator/operator-trials'
-import {
-  finished as workFinished,
-  fired,
-  subscriptionTools,
-  UNSUBSCRIBABLE,
-  wakeTools,
-  type Watching,
-} from './operator-schedules.ts'
+import { finished as workFinished, fired } from './operator-schedules.ts'
+import { UNSUBSCRIBABLE, type Watching } from '@yaks/wake'
+import type { Options as WakeOptions } from '@yaks/wake/tools'
 import { type BrowsersLent, browserTools, PICTURE } from './operator-browser.ts'
 import { screenOf } from '@yaks/operator/operator-panel'
 import { based, bases, heldBases, spaced } from './operator-persona.ts'
@@ -691,6 +686,7 @@ let OWN_WORDS = new Set([
   'speech_new',
   'voice_design',
   'voice_add',
+  'wake_new',
   'wake_set',
   'wake_list',
   'wake_cancel',
@@ -914,6 +910,15 @@ let shownImages = async (
   }
 }
 
+/** What a turn lends @yaks/wake's tools: which tools a wake may call, how a
+ * watch is read, the subscription its firing may end, and what a wake it sets
+ * carries on from it. */
+export type Wakes = Pick<WakeOptions, 'tool' | 'watching' | 'only'> & {
+  carries?: (context?: ToolContext) => Promise<Omit<Bundle, 'entity'>>
+}
+
+const WAKES = ['@yaks/wake', 'yak/wake']
+
 // Discovery is refreshed before every ask: a deploy may add words and tools.
 export let operatorRoster = async (
   ctx: Ctx,
@@ -929,6 +934,7 @@ export let operatorRoster = async (
     remote: allowRemote = member,
     unscripted,
     record,
+    wakes: { carries, ...lentWakes } = {},
   }: {
     space: string
     tasked?: boolean
@@ -940,6 +946,7 @@ export let operatorRoster = async (
     /** the tools code_mode's scripts may not call (agent-code.ts) */
     unscripted?: Set<string>
     record?: { app: string; space: string }
+    wakes?: Wakes
     // The person's servers, when the step already asked for them.
     connecting?: ReturnType<typeof connectedTools>
     /** Current app reach already being read for this step. */
@@ -972,8 +979,18 @@ export let operatorRoster = async (
   let landing = ledger(g)
   // Its own tools are its store's composed ones, each over the store as the
   // person reads it: none of them reads a row they could not.
+  // A wake is set for the person, wakes the conversation this session works
+  // for, and is theirs alone to list and cancel.
+  let waking: WakeOptions = {
+    ...lentWakes,
+    person: ctx.person ?? undefined,
+    target: (session) => topOf(work.g, session),
+  }
   let kept = ownOf(work, { person: ctx.person, member }, {
-    with: { '@yaks/trial': { ...trials, picker: ctx.person ?? undefined } },
+    with: {
+      '@yaks/trial': { ...trials, picker: ctx.person ?? undefined },
+      ...Object.fromEntries(WAKES.map((name) => [name, waking])),
+    },
   })
   let self = kept.graph
   let packaged = kept.tools.filter((t) => kept.from(t.name) != GENERIC)
@@ -1370,6 +1387,27 @@ export let operatorRoster = async (
         )
         if (tasked && t.name == 'task_update') {
           return { ...tool, description: t.description + ON_TASK }
+        }
+        // What a wake leaves behind keeps what this turn's asker withholds,
+        // and that someone else's words may be steering it.
+        if (carries && !t.readOnly && WAKES.includes(kept.from(t.name) ?? '')) {
+          return {
+            ...tool,
+            run: async (args, context) => {
+              let carried = await carries(context)
+              return run(
+                {
+                  ...t,
+                  run: (call, ...rest) =>
+                    t.run({ ...call, ...carried }, ...rest),
+                },
+                self,
+                self,
+                'own',
+                OWN_ONLY,
+              )(args, context)
+            },
+          } as Tool
         }
         if (t.name != 'decision_new') return tool
         // Asked of the person it works for, in their space, whatever the
@@ -2161,7 +2199,7 @@ export let operating = (
       : undefined
     let rollbackApp = recovery?.channel == 'error' ? recovery.app : undefined
     // A subscription's firing may end that subscription, and no other
-    // (operator-schedules.ts `subscriptionTools`).
+    // (@yaks/wake/tools `only`).
     let firing = channel == 'subscription'
       ? (await answeringAt(store, session))?.about ??
         await itemAt(g, await topOf(g, session))
@@ -2188,6 +2226,17 @@ export let operating = (
         appReach: apps,
         remote,
         trials,
+        // The roster is listed before the turn's other tools are, so each is
+        // found when a call asks for it.
+        wakes: {
+          watching,
+          only: firing,
+          tool: (name) => hold(name),
+          carries: async (context) => ({
+            ...await steers(context) ? { heard: {} } : {},
+            ...await withholdsIn(g, context?.session),
+          }),
+        },
         ...channel == PAGE && work?.record_app
           ? { record: { app: work.record_app, space: space.slug } }
           : {},
@@ -2308,9 +2357,7 @@ export let operating = (
       phoneNumbers(env, ctx, space, store),
       imageNew(env, space, store, ctx.person),
       ...voiceTools(env, ctx, space, store),
-      ...wakeTools(store, steers),
       memberList(dir(), space, ctx.person!, ctx.role ?? null),
-      ...subscriptionTools(store, watching, hold, firing),
       escalationAnswer(store, ctx, space),
     ]
     // Any turn may report an odd request for a guest-tooled helper to look
@@ -2429,17 +2476,16 @@ export let operating = (
           (t) =>
             !!t.readOnly || !!task && t.name == 'task_update' ||
             channel == 'error' && RELEASING.has(t.name) &&
-              (t.name != 'app_rollback' || !!rollbackApp),
+              (t.name != 'app_rollback' || !!rollbackApp) ||
+            (channel == 'error' || !!firing) &&
+              t.name == 'subscription_cancel',
           why,
         ),
         // A member keeps telling themselves.
         ...member
           ? holding(
             [...mine(), ...await accounts],
-            (t) =>
-              !!t.readOnly || TELLING.has(t.name) ||
-              ((channel == 'error' || !!firing) &&
-                t.name == 'subscription_cancel'),
+            (t) => !!t.readOnly || TELLING.has(t.name),
             why,
           )
           : [],

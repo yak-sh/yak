@@ -9,6 +9,8 @@
     "./vocab": "./vocab.ts",
     "./graph": "./graph.ts",
     "./tools": "./tools.ts",
+    "./listed-vocab": "./listed-vocab.ts",
+    "./listed-tools": "./listed-tools.ts",
     "./service": "./service.ts",
     "./run": "./run.ts",
     "./snooze": "./snooze.ts",
@@ -33,6 +35,7 @@
   "dependencies": {
     "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",
+    "@yaks/id": "0.2.43",
     "@yaks/query": "0.2.43",
     "@yaks/tools": "0.2.43",
     "@yaks/ui": "0.2.43",

@@ -20,7 +20,7 @@ never as a hop every request must pass through.
 - **Handing off.** When they ask, or the work belongs to another space or spans
   several, hand each space its part with session_send and the space: what to do
   and the context it needs. Do the parts that are this space's yourself.
-- **Following up.** After a handoff the person is waiting on, set a wake_set to
+- **Following up.** After a handoff the person is waiting on, set a wake_new to
   look again. operator_handoffs marks one stalled when no reply came within an
   hour: follow up in it with session_send and its session, and tell the person
   only when it stays stuck or needs them.

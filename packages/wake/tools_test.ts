@@ -1,7 +1,8 @@
 // `wake_new` over a graph small enough to read: a cadence, an instant or both
 // make one wake aimed at the target, and a time nobody can read is refused.
 import { equal, test, throws } from '@yaks/testing'
-import { type Bundle, graph, Refused } from '@yaks/graph'
+import { type Bundle, graph } from '@yaks/graph'
+import { CallError } from '@yaks/tools/errors'
 import { loadVocab } from '@yaks/vocab'
 import { ram } from '@yaks/ram'
 import { wakeDoc } from './comp.ts'
@@ -29,11 +30,11 @@ let made = async (args: Record<string, unknown>) => {
   try {
     let call = { entity: { eid: 'c1' }, call: { args } }
     let [b] = await g.apply(
-      await runs({ now: () => NOW }).wake_new!(call, g) as Bundle[],
+      await runs({}, { now: () => NOW }).wake_new!(call, g) as Bundle[],
     )
     return b.wake
   } catch (e) {
-    if (e instanceof Refused) return e.message.split(':')[0]
+    if (e instanceof CallError) return e.message.split(':')[0]
     throw e
   }
 }
@@ -48,11 +49,17 @@ let cases: [string, Record<string, unknown>, unknown][] = [
   ['an instant fires once', { at: '2026-11-08T09:00Z' }, {
     target: 'funnel',
     at: '2026-11-08T09:00:00.000Z',
+    note: 'weigh',
   }],
   ['a cadence keeps the first instant it is given', {
     every: '1d',
     at: '2026-11-08T09:00Z',
-  }, { target: 'funnel', every: '1d', at: '2026-11-08T09:00:00.000Z' }],
+  }, {
+    target: 'funnel',
+    every: '1d',
+    at: '2026-11-08T09:00:00.000Z',
+    note: 'weigh',
+  }],
   ['no time is refused', { note: 'weigh' }, 'a wake needs a time'],
   [
     'an unreadable cadence is refused',
@@ -62,12 +69,13 @@ let cases: [string, Record<string, unknown>, unknown][] = [
   ['a delay counts from now', { at: '10m' }, {
     target: 'funnel',
     at: '2026-11-07T09:27:00.000Z',
+    note: 'weigh',
   }],
   ['an unreadable instant is refused', { at: 'soon' }, 'soon is no instant'],
 ]
 for (let [name, args, wake] of cases) {
   test(`wake_new: ${name}`, async () => {
-    equal(await made({ target: 'funnel', ...args }), wake)
+    equal(await made({ target: 'funnel', note: 'weigh', ...args }), wake)
   })
 }
 
@@ -77,7 +85,7 @@ let g = graph({
   vocab,
   plugins: [wakes()],
 })
-let tools = runs({ now: () => NOW })
+let tools = runs({}, { now: () => NOW })
 let as = (by: string, via: string, args: Record<string, unknown> = {}) => ({
   entity: { eid: crypto.randomUUID() },
   call: { args },
@@ -91,7 +99,10 @@ await g.apply([
 ])
 let set = async (by: string, via: string, at: string) =>
   (await g.apply(
-    await tools.wake_new!(as(by, via, { target: 'funnel', at }), g),
+    await tools.wake_new!(
+      as(by, via, { target: 'funnel', at, note: 'weigh' }),
+      g,
+    ),
   ))[0].entity
 let own = await set('shep', 'shep-session', '2h')
 let person = await set('bea', 'bea-session', '1h')

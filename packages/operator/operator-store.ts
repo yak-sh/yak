@@ -108,9 +108,12 @@ export let operatorGraph = (plan: Assembly, bound: Bound): Graphed => {
       chatter: bound.chatter,
       ...bound.embedders ? { embedders: bound.embedders } : {},
     },
+    // What a wake set for a person asks is this store's to run, as them.
     options: (plugin, options) =>
       plugin == '@yaks/embedding'
         ? { ...options, ...bound.embedding }
+        : plugin == '@yaks/wake'
+        ? { ...options, run: true }
         : options,
     storage: (_host, extend) => bound.storage(extend),
     extend: () => bound.extend ?? [],

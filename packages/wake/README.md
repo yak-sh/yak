@@ -62,18 +62,19 @@ equal((await g.get(['cleanup']))[0].wake?.at, '2026-01-02T04:00:00.000Z')
 deno add jsr:@yaks/wake
 ```
 
-| entry point                | provides                                                               |
-| -------------------------- | ---------------------------------------------------------------------- |
-| `@yaks/wake`               | components, recurrence functions, due-wake queries, the plugin, `tick` |
-| `@yaks/wake/deno`          | [`loop`](#drivers-per-runtime), the long-running driver                |
-| `@yaks/wake/cloudflare`    | Cron Trigger and Durable Object alarm helpers                          |
-| `@yaks/wake/service`       | the loop as a Deno background service                                  |
-| `@yaks/wake/graph`         | `plugins()`, for loaders                                               |
-| `@yaks/wake/vocab`         | the vocabulary document without scheduler behavior                     |
-| `@yaks/wake/run`           | [running a wake's tool call](#running-a-tool-call-at-each-firing)      |
-| `@yaks/wake/tools`         | the `wake_new`, `wake_list` and `wake_cancel` tools                    |
-| `@yaks/wake/snooze`        | [snooze](#snoozing) times and patches                                  |
-| `@yaks/wake/SnoozeControl` | the menu that offers them                                              |
+| entry point                | provides                                                                     |
+| -------------------------- | ---------------------------------------------------------------------------- |
+| `@yaks/wake`               | components, recurrence functions, due-wake queries, the plugin, `tick`       |
+| `@yaks/wake/deno`          | [`loop`](#drivers-per-runtime), the long-running driver                      |
+| `@yaks/wake/cloudflare`    | Cron Trigger and Durable Object alarm helpers                                |
+| `@yaks/wake/service`       | the loop as a Deno background service                                        |
+| `@yaks/wake/graph`         | `plugins()`, for loaders                                                     |
+| `@yaks/wake/vocab`         | the vocabulary document without scheduler behavior                           |
+| `@yaks/wake/run`           | [running a wake's tool call](#running-a-tool-call-at-each-firing)            |
+| `@yaks/wake/tools`         | the `wake_*` and `subscription_*` tools, and the `Options` a host lends them |
+| `@yaks/wake/listed-tools`  | `wake_set`, an older name of `wake_new`; `./listed-vocab` declares it        |
+| `@yaks/wake/snooze`        | [snooze](#snoozing) times and patches                                        |
+| `@yaks/wake/SnoozeControl` | the menu that offers them                                                    |
 
 ## Components
 
@@ -137,12 +138,15 @@ h(Snooze, { onSnooze: (choice, date) => save(choice, date), onUnsnooze })
 
 ## Scheduling one by hand
 
-`wake_new` is the tool that writes a wake aimed at something (`yak wake new` at
-a terminal). It takes a `target`, a `note` for whoever is woken, and a time:
-`every` to recur, `at` to fire once, or both, where `at` is the first firing.
-`at` is an instant or a delay from now (`10m`, `2h`, `1d`; `when(at, now)`). A
-cadence or an instant it cannot read is refused. A wake is set for its caller
-(`wake.for`) where the caller is a person the graph knows.
+`wake_new` is the tool that writes a wake (`yak wake new` at a terminal). It
+takes what to do and a time. What to do is a `note` for whoever is woken, a
+`tool` and its `args` to call at each firing, a `brief` for a fresh session, or
+several of these. `target` is what the wake is about; left out, it is the
+session that asked. The time is `every` to recur, `at` to fire once, or both,
+where `at` is the first firing. `at` is an instant or a delay from now (`10m`,
+`2h`, `1d`; `when(at, now)`). A cadence or an instant it cannot read is refused.
+A wake is set for its caller (`wake.for`) where the caller is a person the graph
+knows.
 
 ```sh
 yak wake new V-12 --every '0 7 * * * America/Detroit' \
@@ -153,11 +157,19 @@ The tool writes the row and nothing more. Who hears a firing is a rule's answer:
 [@yaks/session](../session) knocks a persona's operator, or the session opened
 on a topic.
 
-`wake_list` answers the wakes set for the caller that will fire again, soonest
-first. `wake_cancel` deletes a wake in the graph by its id, including a standing
-duty or a wake set by a session. Hosts that need person-scoped access, such as
-the hosted Operator, use `held(graph, person)` and `cancel(graph, person, id)`
-instead.
+`wake_list` answers the wakes set for the caller, or aimed at the session that
+asks, that will fire again, soonest first, then the latest ten runs of each
+(`occurrence`). `wake_cancel` deletes a wake by its id. `subscription_set`
+writes a wake that watches a query, or the query a reading tool declares as its
+`watch`; `subscription_list` and `subscription_cancel` list and end them.
+
+A host lends these tools `Options`: `person`, the one person whose wakes a
+caller sets, lists and cancels; `target`, what a wake wakes when its caller
+names nothing; `tool`, the tools a wake may call or watch; `watching`, how a
+watched query is read; and `only`, the one subscription a turn may cancel. With
+none, a wake is its caller's, over the tools and graph the host composed, and
+any wake in the graph can be cancelled by id. A call carrying `withholds` or
+`heard` passes both on to the wake it sets.
 
 ## Firing when a query's rows change
 

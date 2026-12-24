@@ -1,0 +1,51 @@
+{
+  "$id": "urn:uuid:3e284d61-34f8-45a2-a13b-9ddc025005c0",
+  "$vocabulary": {
+    "https://yak.sh/vocab/core": true
+  },
+  "title": "the older name of wake_new",
+  "$defs": {
+    "wake_set": {
+      "tool": true,
+      "destructive": false,
+      "name": "wake_set",
+      "title": "Come back at a time, once or on a cadence",
+      "step": {
+        "doing": "Setting a reminder to come back…",
+        "done": "Set a reminder to come back",
+        "icon": "make"
+      },
+      "description": "The older name of wake_new, whose note it calls say and whose brief it calls helper. Give at, every, or both.",
+      "input": {
+        "title": {
+          "type": "string",
+          "description": "Name the work, as a list of what is scheduled shows it. Address the reader as “you” or name nobody."
+        },
+        "say": {
+          "type": "string",
+          "description": "Your words for whoever is woken: what to do."
+        },
+        "tool": {
+          "type": "string",
+          "description": "The name of a tool you hold, to call at each firing."
+        },
+        "args": {
+          "type": "object",
+          "description": "That tool’s arguments, as an immediate call would give them."
+        },
+        "helper": {
+          "type": "string",
+          "description": "A brief for a fresh session at each firing. After a call it also receives the outcome, errors included."
+        },
+        "at": {
+          "type": "string",
+          "description": "When it is next due: an instant with its offset (2026-11-07T17:00:00-05:00), or a delay from now (10m, 2h, 1d). With every, the first firing. Without every, it fires once."
+        },
+        "every": {
+          "type": "string",
+          "description": "How it recurs: a duration (30m, 2h, 1d), five cron fields with the person’s IANA time zone after them (0 9 * * 1-5 America/New_York), or @hourly, @daily, @weekly, @monthly."
+        }
+      }
+    }
+  }
+}

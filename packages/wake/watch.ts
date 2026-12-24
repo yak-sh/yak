@@ -23,6 +23,12 @@ import { WAKE, WATCH, type Watch } from './comp.ts'
 /** The most rows a watch keeps track of. */
 export let ROWS = 200
 
+/** Why a subscription to a tool is refused: its answer is no store query's
+ * rows (an outside API, a listing it builds), so nothing commits to tell of a
+ * change, and it is never polled instead. */
+export let UNSUBSCRIBABLE = (name: string): string =>
+  `${name} is not subscribable: its answer is not a store query's rows, so no commit tells you it changed, and it is never re-asked on a clock. Subscribe to a tool whose description says Subscribable, or to a query over what it reads`
+
 /** Each row a look saw, by eid, and a digest of what it held. */
 export type Seen = Record<string, string>
 

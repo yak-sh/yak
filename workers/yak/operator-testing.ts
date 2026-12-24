@@ -2,7 +2,9 @@ import type { Who } from './session.ts'
 import { type Calling, operatorCalling } from '@yaks/operator/operator-calling'
 import type { HistoryAsked } from '@yaks/operator/operator-history'
 import { type Clock, system as runtimeClock } from '@yaks/fp'
-import type { Graph, Storage } from '@yaks/graph'
+import type { Bundle, Comp, Graph, Storage } from '@yaks/graph'
+import { topOf } from '@yaks/session'
+import { type Composed, own } from '@yaks/operator/operator-own'
 import { storage as sqlite } from '@yaks/sqlite'
 import { open } from '@yaks/sqlite/db'
 import type { Driver, Extension } from '@yaks/sql'
@@ -636,3 +638,30 @@ export let calls = async (
       ),
     }),
   )
+
+/** One of @yaks/wake's tools as `person`'s turn in `session` holds it: the
+ * store's composed tool, its answer applied as the turn's runner applies it. */
+export let wakeCall = async (
+  store: Composed,
+  person: string,
+  session: string,
+  name: string,
+  args: Comp = {},
+): Promise<Bundle[]> => {
+  let lent = {
+    person,
+    target: (from: string) => topOf(store.g, from),
+    tool: (name: string) => ({ name }),
+  }
+  let { graph, tools } = own(store, { person, member: true }, {
+    with: { '@yaks/wake': lent, 'yak/wake': lent },
+  })
+  let tool = tools.find((t) => t.name == name)
+  if (!tool) throw new Error(`The store composes no ${name}`)
+  let made = await tool.run({
+    entity: { eid: crypto.randomUUID() },
+    call: { args },
+    $actor: { by: person, via: session },
+  }, graph)
+  return tool.readOnly ? made : await graph.apply(made)
+}

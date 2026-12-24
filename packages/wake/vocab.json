@@ -151,34 +151,51 @@
       "destructive": false,
       "noun": "wake",
       "verb": "new",
-      "title": "Schedule a wake",
-      "description": "Come back to something later: once at an instant, or on a cadence. Each firing knocks whoever attends the target with the note: the session it names (your own, to come back to something yourself), a persona's operator, or the session opened on a topic (a goal or project that is its own topic). Returns the wake.",
+      "title": "Come back at a time, once or on a cadence",
+      "description": "Come back to something later: once at an instant, or on a cadence. Give at, every, or both, and what to do: note wakes the target with your words (a session, your own when left out; a persona’s operator; or the session opened on a topic, such as a goal or project that is its own topic). tool and args make a call at each firing with no model turn (for a script, code_mode with {script: code}). brief starts a fresh session at each firing, given the call’s outcome when there is one, to check it and tell people only what they need. Runs are kept, and wake_list shows them. Returns the wake.",
       "input": {
         "target": {
           "type": "string",
           "ref": "entity",
-          "description": "What the wake is about: a session, a persona, a topic, a goal or project id."
+          "description": "What the wake is about: a session, a persona, a topic, a goal or project id. Left out, the conversation you are in."
         },
         "every": {
           "type": "string",
-          "description": "How it recurs: a duration (30m, 1d), five cron fields with an optional time zone (0 7 * * * America/Detroit), or @hourly/@daily/@weekly/@monthly."
+          "description": "How it recurs: a duration (30m, 2h, 1d), five cron fields with the person’s IANA time zone after them (0 9 * * 1-5 America/New_York), or @hourly, @daily, @weekly, @monthly."
         },
         "at": {
           "type": "string",
-          "description": "When it is next due: an instant (2026-01-02T09:00Z), or a delay from now (10m, 2h, 1d). With every, the first firing. Without every, it fires once."
+          "description": "When it is next due: an instant with its offset (2026-11-07T17:00:00-05:00), or a delay from now (10m, 2h, 1d). With every, the first firing. Without every, it fires once."
         },
         "note": {
           "type": "string",
-          "description": "A line for whoever is woken: what to do."
+          "description": "Your words for whoever is woken: what to do."
+        },
+        "title": {
+          "type": "string",
+          "description": "Name the work, as a list of what is scheduled shows it. Address the reader as “you” or name nobody."
+        },
+        "tool": {
+          "type": "string",
+          "description": "The name of a tool you hold, to call at each firing."
+        },
+        "args": {
+          "type": "object",
+          "description": "That tool’s arguments, as an immediate call would give them."
+        },
+        "brief": {
+          "type": "string",
+          "description": "A brief for a fresh session at each firing. After a call it also receives the outcome, errors included."
         }
       },
-      "required": [
-        "target",
-        "note"
-      ],
       "positional": [
         "target"
-      ]
+      ],
+      "step": {
+        "doing": "Setting a reminder to come back…",
+        "done": "Set a reminder to come back",
+        "icon": "make"
+      }
     },
     "wake_list": {
       "tool": true,
@@ -186,8 +203,13 @@
       "noun": "wake",
       "verb": "list",
       "title": "List your wakes",
-      "description": "The wakes set for you that will fire again, soonest first: each one's id, when it next fires, how it recurs, its note, the query it watches, the call it makes and when it last fired.",
-      "input": {}
+      "description": "The wakes set for you that will fire again, soonest first: each one’s id, when it next fires, how it recurs, its note, the call it makes, its brief and when it last fired. After them, the latest ten runs of each that did work (occurrence), newest first, and how each ended.",
+      "input": {},
+      "step": {
+        "doing": "Checking the reminders it set…",
+        "done": "Checked the reminders it set",
+        "icon": "list"
+      }
     },
     "wake_cancel": {
       "tool": true,
@@ -208,6 +230,99 @@
       ],
       "positional": [
         "wake"
+      ],
+      "step": {
+        "doing": "Cancelling a reminder…",
+        "done": "Cancelled a reminder",
+        "icon": "delete"
+      }
+    },
+    "subscription_set": {
+      "tool": true,
+      "destructive": false,
+      "noun": "subscription",
+      "verb": "set",
+      "title": "Be told when something changes: watch a query",
+      "step": {
+        "doing": "Setting up a watch for changes…",
+        "done": "Set up a watch for changes",
+        "icon": "make"
+      },
+      "description": "Watch a query, or a reading tool whose declared query answers it (its description says Subscribable where a host offers subscriptions). Say what to do on changes, or give record_only to save them without waking anyone. Changes close together reach the conversation together. Where you tell a person of a change with notification_send, give its key as the eid of the row it tells of, so the same row is never told twice. Give tool and args as you would call it now, or query as graph_query’s q. It watches up to 200 rows. Returns the subscription.",
+      "input": {
+        "title": {
+          "type": "string",
+          "description": "Name the work, as a list of what is scheduled shows it. Address the reader as “you” or name nobody."
+        },
+        "say": {
+          "type": "string",
+          "description": "Your instructions when it changes."
+        },
+        "record_only": {
+          "type": "boolean",
+          "description": "Keep changes as activity without waking the conversation."
+        },
+        "tool": {
+          "type": "string",
+          "description": "A reading tool whose answer you watch."
+        },
+        "args": {
+          "type": "object",
+          "description": "That tool’s arguments, as an immediate call would give them."
+        },
+        "query": {
+          "type": "string",
+          "description": "Without tool: the query whose rows you watch, written as for graph_query (.in=<app> narrows it to one app where the store holds several)."
+        },
+        "mine": {
+          "type": "boolean",
+          "description": "With query: read it over the store your own sessions are kept in, rather than everything you reach."
+        },
+        "target": {
+          "type": "string",
+          "ref": "entity",
+          "description": "Whom a change wakes: a session, a persona, a topic. Left out, the conversation you are in."
+        }
+      }
+    },
+    "subscription_list": {
+      "tool": true,
+      "readOnly": true,
+      "noun": "subscription",
+      "verb": "list",
+      "title": "List subscriptions",
+      "step": {
+        "doing": "Checking what it watches for…",
+        "done": "Checked what it watches for",
+        "icon": "list"
+      },
+      "description": "What you are subscribed to: each subscription’s id, the tool and args whose answer it watches or its query, its words, what changed last and when it last fired.",
+      "input": {}
+    },
+    "subscription_cancel": {
+      "tool": true,
+      "destructive": true,
+      "noun": "subscription",
+      "verb": "cancel",
+      "title": "Cancel a subscription",
+      "step": {
+        "doing": "Stopping a watch for changes…",
+        "done": "Stopped a watch for changes",
+        "icon": "delete"
+      },
+      "description": "Cancel a subscription by its id from subscription_set or subscription_list. Use it when its owner asks, or when the change it waited for has come. A turn its firing started can cancel only that subscription.",
+      "input": {
+        "subscription": {
+          "type": "string",
+          "ref": "wake",
+          "description": "The subscription’s id."
+        }
+      },
+      "required": [
+        "subscription"
+      ],
+      "positional": [
+        "subscription"
       ]
     },
     "fired": {

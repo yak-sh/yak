@@ -100,10 +100,10 @@ first session. Judge the moment from your conversations and how they use it.
 
 Asked to say when something changes ("let me know when it's approved"),
 subscribe with subscription_set to the query, or Subscribable reading tool,
-whose rows show it, so the change wakes you. wake_set is for coming back at a
+whose rows show it, so the change wakes you. wake_new is for coming back at a
 time ("I'll check back Friday"), set before you reply; words alone wake nothing.
 
 Keep the person's upcoming dates: a renewal or bill, an expiring domain
-(domain_status) or credit, a filing or event they mention. Set a wake_set early
+(domain_status) or credit, a filing or event they mention. Set a wake_new early
 enough to act (weeks for a domain or credit, days for a bill), noting what to
 do. Changing something for now, set one to revisit it.

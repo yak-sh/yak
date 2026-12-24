@@ -6,7 +6,7 @@ import { assertEquals, assertStringIncludes } from '@std/assert'
 import type { Item, Request } from '@yaks/model'
 import { platform } from './directory-rows-probe.ts'
 import { directoryOf } from './directory.ts'
-import { operatorModel, operatorService } from './operator-testing.ts'
+import { operatorModel, operatorService, wakeCall } from './operator-testing.ts'
 import { fire, giving } from './operator-channels.ts'
 import { rootOf } from '@yaks/operator/operator-root'
 import { drain } from './operator-store.ts'
@@ -109,7 +109,7 @@ await store.g.apply([{
 })
 await service.drain()
 let [request] = await store.g.read('.channel.name=wake&.intake&*')
-let [told] = await store.g.read(line`.notification.to=${person}&*`)
+let [notice] = await store.g.read(line`.notification.to=${person}&*`)
 let [fired] = await store.g.get([set.entity.eid])
 // A second driver, or a replay, gives the same firing again to no effect.
 await fire(
@@ -123,7 +123,8 @@ let again = (await store.g.read('.channel.name=wake&.intake&*')).length
 
 await ask('Check my mail every morning')
 await ask('What wake-ups do I have?')
-let listed = JSON.parse(results.at(-1)!.split('\n')[1])
+let told = results.at(-1)!
+let listed = await wakeCall(store, person, rootOf(eid, person), 'wake_list')
 let [daily] = await store.g.read(line`.wake.for=${person} .wake.every`)
 await ask(`Cancel ${short(daily.entity.eid)}`)
 let gone = await store.g.get([daily.entity.eid])
@@ -153,16 +154,17 @@ test("a firing is the wake-up's words in the person's conversation, and it tells
     )
   )
   assertEquals(!!framed, true)
-  assertEquals((told.doc as { body: string }).body, 'Time to call Mom.')
+  assertEquals((notice.doc as { body: string }).body, 'Time to call Mom.')
   assertEquals((fired.wake as { at?: string }).at, undefined)
   assertEquals(again, 1)
 })
 
 test('wake_list shows a cadence and its next time, and wake_cancel ends it', () => {
-  let shown = listed.find((w: { every?: string }) => w.every)
-  assertEquals(shown.wake, short(daily.entity.eid))
+  let row = listed.find((b) => b.entity.eid == daily.entity.eid)!
+  let shown = row.wake as { every: string; at: string; note: string }
+  assertStringIncludes(told, daily.entity.eid)
   assertEquals(shown.every, '0 9 * * * America/Detroit')
-  assertStringIncludes(shown.say, 'Read their mail')
+  assertStringIncludes(shown.note, 'Read their mail')
   assertEquals(
     new Date(shown.at).toLocaleString('en-US', {
       timeZone: 'America/Detroit',

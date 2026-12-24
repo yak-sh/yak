@@ -159,9 +159,13 @@ export let operatorConfig: Config = {
     { use: '@yaks/key', facets: ['vocab', 'graph'] },
     { use: '@yaks/alias', facets: ['vocab', 'graph'] },
     { use: '@yaks/memory', facets: ['vocab', 'tools'] },
-    // The wake-ups and subscriptions set for the people it works for, whose
-    // firings it runs (`wake_run`, operator-schedules.ts).
-    { use: '@yaks/wake', facets: ['vocab', 'graph'], with: { run: true } },
+    // The wake-ups and subscriptions set for the people it works for. The
+    // store lends it `run`, since it runs their firings (`wake_run`,
+    // operator-schedules.ts), and each turn lends its tools whose they are
+    // and what they may call (operator.ts `Wakes`).
+    '@yaks/wake',
+    // `wake_set`, an older name of its `wake_new`.
+    'yak/wake',
     { use: '@yaks/topic', facets: ['vocab', 'graph'] },
     // What the platform's admin reads of the platform: every tracker's bugs,
     // and any space's budget and fee. Only an admin's turn is offered them,

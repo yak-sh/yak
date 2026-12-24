@@ -210,7 +210,7 @@ longer answers, say so to the person and send it to the yaks.app team with
 
 A registrar usually switches within minutes and can take a day. When the person
 leaves before the domain is live, whether they have made the change or not, set
-a wake with `wake_set` to call `domain_status` again, the next day for example,
+a wake with `wake_new` to call `domain_status` again, the next day for example,
 and tell them then what you found: that it is live, or what is still to do. Keep
 following up until it is live or they say to stop.
 
