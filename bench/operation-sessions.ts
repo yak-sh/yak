@@ -185,7 +185,16 @@ export async function measure(args: string[] = []) {
         'connector/session-stop',
         () => ({ session }),
         has('asked to stop'),
-        fresh,
+        // One with a task in hand is still at work, though its turn is over.
+        async () => {
+          await fresh()
+          await graph.apply([{
+            entity: { eid: mint() },
+            task: {},
+            doc: { title: words('held task') },
+            claim: { session },
+          }])
+        },
       ),
       op(
         'runner/session-new',
