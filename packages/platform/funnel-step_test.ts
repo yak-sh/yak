@@ -332,6 +332,12 @@ test('the funnel reads each step, a share of the one it follows, and where visit
       sql.asked.every((q) => q.includes(`${who} IN ('browser', '')`)),
       true,
     )
+    // A visit counted apart was never in doubt, whenever it was.
+    assertEquals(
+      sql.asked.filter((q) => q.includes(`NOT ${who} IN`))
+        .some((q) => q.includes(UNTOLD)),
+      false,
+    )
     // Each build begun on 2026-11-20 by somebody signed in, written before
     // the step said so, is read as theirs.
     let signed = [1795150492, 1795151880].map((t) =>

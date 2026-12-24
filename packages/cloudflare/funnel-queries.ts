@@ -72,25 +72,30 @@ let MISCOUNTED = [
  * kept, they go. */
 let SIGNED_IN = ['2026-11-20T04:54:52Z', '2026-11-20T05:18:00Z'] as const
 
-// Which step a point is: the step it was written as, `started_signed_in` for
-// one in SIGNED_IN, or `home_loaded_untold` for a home page's visit from before
-// `sorted`, when the platform owner's signed-out browsers began to be told from
-// a stranger's.
-let stepped = (sorted: string) =>
+// Which step a point is: `started_signed_in` for one in SIGNED_IN, else `step`,
+// by default the step it was written as.
+let stepped = (step: Expr = col(SLUG)) =>
   fn(
     'if',
     or(...SIGNED_IN.map((at) => written('started', at))),
     lit('started_signed_in'),
-    fn(
-      'if',
-      and(
-        eq(col(SLUG), lit('home_loaded')),
-        lt(col('timestamp'), second(new Date(sorted))),
-      ),
-      lit('home_loaded_untold'),
-      col(SLUG),
-    ),
+    step,
   )
+
+// Which step a person's point is: `home_loaded_untold` for a home page's visit
+// from before `sorted`, when the platform owner's signed-out browsers began to
+// be told from a stranger's. One counted apart was never in doubt, so it keeps
+// its own step.
+let doubted = (sorted: string) =>
+  stepped(fn(
+    'if',
+    and(
+      eq(col(SLUG), lit('home_loaded')),
+      lt(col('timestamp'), second(new Date(sorted))),
+    ),
+    lit('home_loaded_untold'),
+    col(SLUG),
+  ))
 
 // Who took a step: the client it was written with, or `test` for one whose
 // arrival names an agent's check as its source (@yaks/platform/bots `CHECK`),
@@ -149,7 +154,7 @@ export let queries = (
   check: string,
   sorted: string,
 ): Queries => {
-  let STEP = stepped(sorted)
+  let STEP = doubted(sorted)
   let who = whoOf(check)
   let people = among(who, [lit('browser'), lit('')])
   let over = from(funnel, people)
@@ -170,7 +175,7 @@ export let queries = (
    * crawler, an agent's script or a test account, by which. */
   let apart = (since: Date, dataset = DATASET) =>
     select({
-      cols: [as(who, 'client'), as(STEP, 'step'), N],
+      cols: [as(who, 'client'), as(stepped(), 'step'), N],
       ...over(since, dataset, not(people)),
       group: [col('client'), col('step')],
       order: busiest,

@@ -1,5 +1,6 @@
 // The platform admin's directory (admin.ts): what each row uses, counted over
 // the whole directory, and the door that draws it for the admin alone.
+import { STEPS } from '@yaks/platform/funnel'
 import { type Row } from '@yaks/platform/directory-row'
 import { type Census, gather, TILES, uses } from '@yaks/admin/census'
 import { ownedBy } from './directory-fixture.ts'
@@ -448,7 +449,7 @@ test("the admin's funnel shows each step's count", async () => {
     let shown = figures(document)
     assertEquals(shown['Home page requests naming a browser'], '40')
     assertEquals(
-      shown['Home page visits'],
+      shown[STEPS.find((s) => s.name == 'home_loaded')!.say],
       '12 · 30% of home page requests naming a browser',
     )
     // A day back, in the seconds the SQL API's toDateTime takes: the
