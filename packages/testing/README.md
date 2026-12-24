@@ -41,7 +41,7 @@ first, within a four-second budget. The no-paths run has a deadline under ten
 seconds, including dependency setup and selection. If it hits that deadline
 before producing a result, it prints `INCOMPLETE` and leaves the remaining work
 to CI. Main's CI runs every test the push reaches, with no budget (`--reached`),
-and splits the Deno files among four runtimes at once (`--jobs=4`); a run
+and splits the Deno files among six runtimes at once (`--jobs=6`); a run
 elsewhere keeps one, so it takes one of a shared box's cores. The closing line
 counts deferred files. It applies formatting to changed files, lints changed
 code, checks the public API of each changed package for slow types, and checks

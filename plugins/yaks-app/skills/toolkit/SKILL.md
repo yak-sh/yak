@@ -260,6 +260,8 @@ To inspect an app's store, a space owner calls `store_inspect`.
   nothing.
 - **@yaks/stage**: Three.js scenes, skies, effects, instancing, orbit cameras,
   picking and positional sound over caller-supplied values.
+- **@yaks/steward**: Requests for administrative acts, each a configured act and
+  arguments checked against its JSON Schema, and the steward's answer.
 - **@yaks/store**: What a yaks app's Worker uses to reach yaks.app: its Store's
   reads, writes and guarded writes through its binding, the caller the platform
   vouched for, and its path below the mount.

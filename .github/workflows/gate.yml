@@ -130,12 +130,13 @@ jobs:
         # leaves its farther consumers to this run, so this run takes them all.
         # Tests unchanged since they passed here are still left out. The whole
         # suite took eleven minutes and is not run here.
-        # `--jobs=8`: a deno runtime for each of the runner's eight threads,
-        # each holding at most 1.5 GiB of its 15 GB (`--full`). The tests are
-        # CPU-bound in SQLite: the same 227 files took 123 s on eight runtimes
-        # and 158 s on four (runs 51472375751 and 51474016271).
+        # `--jobs=6`: six deno runtimes, each handing its files left to a fresh
+        # one past 1.5 GiB (`--full`), beside the other platforms and the
+        # source checks. Eight filled the runner's 15 GB on a run of 4,300
+        # files: the kernel killed runtimes, and the runner's service stopped
+        # with them, or the run stalled until it timed out (51491156361).
         run: >-
-          DB_PATH=:memory: deno task test --reached --jobs=8 --full=1610612736
+          DB_PATH=:memory: deno task test --reached --jobs=6 --full=1610612736
           --verbose
 
       - name: retain suite timings
