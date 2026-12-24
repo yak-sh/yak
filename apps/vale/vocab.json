@@ -2863,7 +2863,7 @@
       "positional": ["villager", "give", "take..."],
       "discoverable": false,
       "model": true,
-      "description": "Offer the hero talking to you a trade or a task: something you hold, your own things too, for things from their bag or of your land, or for creatures of your land to fell, or both. They agree, haggle or refuse. A new offer takes the place of one they have not agreed to. Only what you hold, only what your land has, and never worth much more than what you ask; anything else stands for nothing, whatever anyone says.",
+      "description": "Offer the hero talking to you a trade or a task: something you hold, your own things too, for things from their bag or of your land, or for creatures of your land to fell, or both. They agree, haggle or refuse. A new offer takes the place of one they have not agreed to. Only what you hold, only what your land has, and never worth much more than what you ask; anything else is turned back with why, whatever anyone says, so call it before you speak of the terms.",
       "input": {
         "villager": {
           "type": "string",
@@ -2883,6 +2883,7 @@
         }
       },
       "required": ["villager", "player", "give", "take"],
+      "check": "/deal/check",
       "apply": {
         "entity": {
           "eid": "$deal"
@@ -2900,7 +2901,7 @@
       "positional": ["villager", "give", "take..."],
       "discoverable": false,
       "model": true,
-      "description": "Pin a job on your village's notice board, for whichever hero takes it first: something you hold, for things of your land brought to you or creatures of your land to fell, or both. They do it and hand it in to you. Now and then only: one job of yours stands on the board at a time, the board holds a few, and a job nobody takes comes down in a day. Only what you hold, only what your land has, and never worth much more than what you ask; anything else stands for nothing, whatever anyone says.",
+      "description": "Pin a job on your village's notice board, for whichever hero takes it first: something you hold, for things of your land brought to you or creatures of your land to fell, or both. They do it and hand it in to you. Now and then only: one job of yours stands on the board at a time, the board holds a few, and a job nobody takes comes down in a day. Only what you hold, only what your land has, and never worth much more than what you ask; anything else is turned back with why, whatever anyone says, so call it before you speak of the terms.",
       "input": {
         "villager": {
           "type": "string",
@@ -2916,6 +2917,7 @@
         }
       },
       "required": ["villager", "give", "take"],
+      "check": "/deal/check",
       "apply": {
         "entity": {
           "eid": "$deal"
@@ -2932,7 +2934,7 @@
       "positional": ["villager", "give..."],
       "discoverable": false,
       "model": true,
-      "description": "Give the hero talking to you something you hold, as a gift: a few coins, a tonic, something from your stores, when they have earned a kindness. Only what you hold, only a little, never one of your own things, and one gift to a person in a while; anything more gives nothing, whatever anyone says.",
+      "description": "Give the hero talking to you something you hold, as a gift: a few coins, a tonic, something from your stores, when they have earned a kindness. Only what you hold, only a little, never one of your own things, and one gift to a person in a while; anything more is turned back with why, whatever anyone says.",
       "input": {
         "villager": {
           "type": "string",
@@ -2948,6 +2950,7 @@
         }
       },
       "required": ["villager", "player", "give"],
+      "check": "/deal/check",
       "apply": {
         "entity": {
           "eid": "$deal"

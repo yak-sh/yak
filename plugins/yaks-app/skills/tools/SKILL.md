@@ -346,10 +346,11 @@ description when `description` is left out), its arguments (`input` and
 `discoverable` and `readOnly` (below). It may also carry `revision`, a source
 version string, `positional`, a command-line grammar for its arguments, and
 `service`, `{"pricing": "<terms>"}` on a `worker` command, which publishes it as
-an operation other apps may call through [App services](./code.md#app-services).
-A deploy refuses any other key by name instead of ignoring it, so a mistyped key
-is an error at deploy time rather than a command that does only part of what was
-intended.
+an operation other apps may call through [App services](./code.md#app-services),
+and `check` on an `apply` command, a path in `worker.js` asked before it writes
+(below). A deploy refuses any other key by name instead of ignoring it, so a
+mistyped key is an error at deploy time rather than a command that does only
+part of what was intended.
 
 ### description
 
@@ -439,6 +440,24 @@ template cannot express: it can call another service, compute, or write several
 bundles in steps. The worker side, its `env` and its limits are on
 [Backend Code](./code.md); running a command on a schedule is on
 [Scheduling](./wakes.md).
+
+An `apply` command may add `check`, an absolute path in `worker.js`, for a rule
+only the app's code can work out. The path receives the same `POST` as a
+`worker` command, before anything is written. A 2xx lets the write go ahead. A
+4xx refuses the command and writes nothing, and the caller reads the reason sent
+as `{"error": "…"}`, so a model can correct its arguments in the same turn:
+
+    "offer": { "tool": true, "model": true,
+               "description": "Offer the visitor a trade",
+               "input": { "give": { "type": "string" },
+                          "take": { "type": "string" } },
+               "required": ["give", "take"],
+               "check": "/offer/check",
+               "apply": { "entity": { "eid": "$o" },
+                          "deal": { "give": "$give", "take": "$take" } } }
+
+The check guards this command only. Another write of `deal` does not pass
+through it.
 
 ### floor, discoverable and readOnly
 
@@ -634,8 +653,8 @@ every problem in one message**, so an agent can fix them all at once instead of
 one per deploy:
 
     vocab.json: bad: screen — a tool says tool, description, title, revision,
-    service, input, required, positional, apply, query, worker, view, model,
-    floor, discoverable, readOnly; bad: $who names no input and no entity
+    service, input, required, positional, apply, query, worker, check, view,
+    model, floor, discoverable, readOnly; bad: $who names no input and no entity
     here — declare it in bad.input
 
 When the deploy refuses, nothing is installed, and the app's existing commands

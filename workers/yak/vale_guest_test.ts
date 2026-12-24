@@ -13,6 +13,10 @@ import {
   talks,
   TOKENS,
 } from '../../apps/vale/villagers.ts'
+import { flat } from '../../apps/vale/terrain.ts'
+import { rows as beasts } from '../../apps/vale/beasts_fixture.ts'
+import { rows as items } from '../../apps/vale/items_fixture.ts'
+import { workerOf } from '../../apps/vale/worker.js'
 import { vale } from './models-probe.ts'
 
 let BOB = 'b0000000-0000-4000-8000-0000000000b0'
@@ -24,8 +28,21 @@ let talk = (id: string) => {
 }
 // The store's time, which a case moves: a browser asks once a second.
 let time = Date.now()
+// Wren first offers more than the game lets her give, then what it does.
+let offers = ['10 coin', '4 coin']
+let game = workerOf(flat(5))
+// The app's own door, as its worker is handed it.
+let APP = {
+  fetch: async (path: string) =>
+    Response.json(
+      await v.read(
+        new URL(path, 'http://store/').searchParams.get('q')!,
+        v.app.eid,
+      ),
+    ),
+}
 let v = await vale((_, n) =>
-  n == 1
+  offers[n - 1]
     ? {
       response: '',
       tool_calls: [{
@@ -33,27 +50,36 @@ let v = await vale((_, n) =>
         arguments: {
           villager: eidOf('wren'),
           player: hero,
-          give: '12 coin',
-          take: '3 tusk',
+          give: offers[n - 1],
+          take: '2 jelly',
         },
       }],
       usage: { prompt_tokens: 1000, completion_tokens: 50 },
     }
     : {
-      response: 'Bring me three tusks.',
+      response: 'Bring me two jellies.',
       usage: { prompt_tokens: 1000, completion_tokens: 50 },
     }, {
   access: 'open',
   manifest: words,
-  env: { CLOCK: { ...system, now: () => time } },
+  env: {
+    CLOCK: { ...system, now: () => time },
+    DISPATCH: {
+      get: () => ({ fetch: async (req) => await game.fetch(req, { APP }) }),
+    },
+  },
 })
 let space = (await v.dir.space('ada'))!
 await v.dir.stamp({
   entities: [
-    { entity: { eid: space.eid }, visitor_share: { percent: 50, calls: 2 } },
+    { entity: { eid: space.eid }, visitor_share: { percent: 50, calls: 3 } },
+    { entity: { eid: v.app.eid }, app: { version: 1, worker: 'vale' } },
     { entity: { eid: BOB }, person: {} },
   ],
 })
+// The designs the app's seed gives its store, which prices are worked out from.
+let seeded = await v.send('/apply', [...beasts, ...items] as Bundle[])
+assertEquals(seeded.status, 200, await seeded.text())
 let say = (id: string, body: string): Bundle[] => [
   ...talks(['wren', 'pip'], talk),
   {
@@ -97,7 +123,7 @@ test("a visitor's talk with a villager is answered, bounded and theirs after sig
   let bodies = (rows: Bundle[]) =>
     rows.map((b) => (b.content as Comp | undefined)?.body).filter(Boolean)
   assertEquals(bodies(await v.read(lines, null, guest)), [
-    'Bring me three tusks.',
+    'Bring me two jellies.',
   ])
   let offered = v.asked[0].input.tools as { function: { name: string } }[]
   assertEquals(
@@ -106,7 +132,12 @@ test("a visitor's talk with a villager is answered, bounded and theirs after sig
   )
   // The job is the villager's own, and the visitor's page can tell it came of
   // their talk; nobody else reads the talk, the app's owner included.
-  let [deal] = await v.read('.deal&?created', null, guest)
+  // The offer the game would void was turned back with why, in the same turn,
+  // and never written.
+  assert(JSON.stringify(v.asked[1].input).includes('at most 5 coin'))
+  let deals = await v.read('.deal&?created', null, guest)
+  assertEquals(deals.map((b) => (b.deal as Comp).give), ['4 coin'])
+  let [deal] = deals
   assertEquals((deal.deal as Comp).speaker, eidOf('wren'))
   assertEquals((deal.created as Comp).via, talk('wren'))
   assertEquals(await v.read(lines), [])
@@ -124,7 +155,7 @@ test("a visitor's talk with a villager is answered, bounded and theirs after sig
     doc: { body: 'hello all' },
   }])
   assertEquals(aloud.status, 403)
-  // Two calls were the day's: another villager is no fresh allowance.
+  // Three calls were the day's: another villager is no fresh allowance.
   let before = v.asked.length
   // Asked within the second, another villager is refused as the same one is.
   let soon = await send(say('pip', 'And you?'))
@@ -150,6 +181,6 @@ test("a visitor's talk with a villager is answered, bounded and theirs after sig
   assert((await found()).some((b) => (b.talk as Comp).by == BOB))
   assertEquals(
     bodies(await (await bob(`/query?q=${encodeURIComponent(lines)}`)).json()),
-    ['Bring me three tusks.'],
+    ['Bring me two jellies.'],
   )
 })

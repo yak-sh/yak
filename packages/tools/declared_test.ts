@@ -7,6 +7,7 @@ import { assertEquals, assertStringIncludes, assertThrows } from '@std/assert'
 import {
   commands,
   filled,
+  invoke,
   parseTools,
   schemaOf,
   viewsOf,
@@ -366,5 +367,39 @@ test('a manifest written with the {{arg}} hole no longer deploys', () => {
         },
       }), Error).message,
     'x: {{arg}} is not a hole any more — write $arg',
+  )
+})
+
+test('an apply command writes only what its check lets through', () => {
+  let [tool] = Object.values(parsed({
+    log: {
+      description: 'Log a run',
+      input: { miles: NUMBER },
+      required: ['miles'],
+      check: '/log/check',
+      apply: { entity: { eid: '$run' }, jog: { miles: '$miles' } },
+    },
+  }))
+  let seen: unknown[] = []
+  let acts = {
+    apply: (rows: unknown[]) => seen.push(rows),
+    query: () => 0,
+    worker: (path: string, args: Record<string, unknown>) => {
+      seen.push([path, args])
+      if (Number(args.miles) > 100) throw new Error('too far')
+      return 0
+    },
+  }
+  assertThrows(() => invoke(tool, { miles: '500' }, acts), Error, 'too far')
+  assertEquals(seen.splice(0), [['/log/check', { miles: 500 }]])
+  invoke(tool, { miles: '5' }, acts)
+  assertEquals(seen, [
+    ['/log/check', { miles: 5 }],
+    [{ entity: { eid: '$run' }, jog: { miles: 5 } }],
+  ])
+  assertThrows(
+    () => parsed({ x: { description: 'x', query: '.jog', check: '/c' } }),
+    Error,
+    'x.check is only for an apply command',
   )
 })

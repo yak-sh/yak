@@ -720,8 +720,10 @@ argument is passed through. See [query syntax](../query/README.md#query-model).
 `$session`, when not declared as an input, must come from the invocation's
 `Context.session`. `view` names a relative HTML file in the app;
 `viewsOf(source)` lists the files for the host to check. `discoverable: false`
-is metadata for hosts to hide internal commands. A worker command can declare
-`readOnly: true`; a query command is read-only by its act.
+is metadata for hosts to hide internal commands. An `apply` command's `check`
+names a worker path `invoke` asks first; when that throws, nothing is written. A
+worker command can declare `readOnly: true`; a query command is read-only by its
+act.
 
 A **floor** is the least caller authority a command requires: `person`,
 `editor`, or `owner` (`Floor`). `mayCall(floor, person, role)` checks this

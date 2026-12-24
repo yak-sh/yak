@@ -197,9 +197,10 @@ export let valueOf = (kind: string): number => {
       : drops.get('coin')!)
 }
 
-/** A thing's worth in coins, as a villager haggles. */
+/** A thing's worth in coins when a villager gives it, rounded up, so that
+ * what they weigh by it stands. */
 export let priceOf = (kind: string): number =>
-  Math.round(valueOf(kind) / valueOf('coin'))
+  Math.ceil(valueOf(kind) / valueOf('coin'))
 
 /** The level a hero of a land is about, for valuing a deed there. */
 export let lvlOf = (level: string): number =>
@@ -320,21 +321,29 @@ export let worthOf = (g: Goods, level: string): number =>
     0,
   )
 
-/** What one of a kind is worth in a land, in coin: a thing by its price, a
- * creature by what felling it teaches a hero there. */
-export let priceIn = (kind: string, level: string): number =>
-  Math.round(worthOf([{ kind, n: 1 }], level) / valueOf('coin'))
+/**
+ * The most a villager may give for some goods, in whole coins.
+ *
+ * ```ts
+ * import { seedDesigns } from './designs_fixture.ts'
+ * seedDesigns()
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(capOf(goods('2 jelly')!, 'mossvale'), 5)
+ * ```
+ */
+export let capOf = (g: Goods, level: string): number =>
+  Math.floor(BAND * worthOf(g, level) / valueOf('coin'))
 
-/** What a deal in a land is likeliest to ask for, dearest first: its
- * creatures worth felling, the things it yields and its potion, and the
- * tiers of the gear its creatures leave. */
+/** What a deal in a land is likeliest to ask for, dearest first, each with
+ * the most coin a villager may give for one (`cap`): the creatures best worth
+ * felling, every thing it yields and its potion, and the tiers of the gear
+ * its creatures leave. */
 export let wants = (level: string, most = 6) => {
   let dear = (kinds: string[]) =>
-    kinds.map((kind) => ({ kind, price: priceIn(kind, level) }))
-      .filter((w) => w.price > 0).sort((a, b) => b.price - a.price)
-      .slice(0, most)
+    kinds.map((kind) => ({ kind, cap: capOf([{ kind, n: 1 }], level) }))
+      .filter((w) => w.cap > 0).sort((a, b) => b.cap - a.cap)
   return {
-    creatures: dear(bred(level)),
+    creatures: dear(bred(level)).slice(0, most),
     things: dear([...yields(level), potion(level)]),
     tiers: [...new Set(bred(level).map((k) => tierOf(foeOf(k, level)!.lvl)))]
       .sort(),
@@ -565,6 +574,20 @@ export let ledger = (
     add(st.aside, terms.get(d.eid)!.give, -1)
     down(st, d)
   }
+  // The offer a new one to the same hero takes the place of.
+  let before = (st: Stall, d: Deal) => {
+    let was = d.player && byEid.get(st.offered.get(d.player) ?? '')
+    return was && states.get(was.eid) == 'open' ? was : null
+  }
+  // What a villager may promise in a deal: what is free, and what the offer it
+  // replaces set aside, so they can haggle over the same coin.
+  let spare = (st: Stall, d: Deal, kind: string) => {
+    let was = goods(d.take)?.length ? before(st, d) : null
+    let back = was
+      ? terms.get(was.eid)!.give.find((x) => x.kind == kind)?.n ?? 0
+      : 0
+    return free(st, kind) + back
+  }
   // Why a deal is not one the villager would make, whatever they hold.
   let unfair = (st: Stall, d: Deal, give: Goods, take: Goods) => {
     let worthy = (x: Goods) => worthOf(x, st.g.level)
@@ -595,7 +618,11 @@ export let ledger = (
       : !take.every((x) => st.has.has(x.kind))
       ? 'it asks for what your land does not have'
       : worthOf(give, st.g.level) > BAND * worthOf(take, st.g.level)
-      ? 'what you give is worth far more than what you ask'
+      ? `what you give is worth ${
+        Math.ceil(worthOf(give, st.g.level) / valueOf('coin'))
+      } coin, and for what you ask you may give at most ${
+        capOf(take, st.g.level)
+      } coin's worth`
       : null
   let made = deals.filter((d) => stalls.has(d.villager))
   let events: Event[] = [
@@ -647,9 +674,13 @@ export let ledger = (
         : !take
         ? 'it asks for something the world does not have'
         : unfair(st, d, give, take) ?? unfit(st, give, take) ??
-          (give.every((x) => free(st, x.kind) >= x.n)
+          (give.every((x) => spare(st, d, x.kind) >= x.n)
             ? null
-            : 'you do not have that to give')
+            : `you do not have that to give: you hold ${
+              [...st.held.keys()].map((k) => [spare(st, d, k), k] as const)
+                .filter(([n]) => n > 0).map((x) => x.join(' ')).join(', ') ||
+              'nothing to spare'
+            }`)
       if (no || !give || !take) {
         states.set(d.eid, 'void')
         why.set(d.eid, no ?? '')
@@ -664,8 +695,8 @@ export let ledger = (
         st.posted = d.at
       } else if (!take.length) st.gifted.set(d.by || d.player, d.at)
       else {
-        let was = byEid.get(st.offered.get(d.player) ?? '')
-        if (was && states.get(was.eid) == 'open') back(st, was)
+        let was = before(st, d)
+        if (was) back(st, was)
         st.offered.set(d.player, d.eid)
       }
     } else if ('reply' in e) {

@@ -40,6 +40,7 @@ import { originOf, spotOf } from './regions.ts'
 import { groundAt, type Vale } from './terrain.ts'
 import { walk } from './walk.ts'
 import {
+  capOf,
   type Goods,
   most,
   priceOf,
@@ -327,18 +328,28 @@ let asked = (quests: Standing[]) =>
 let ware = (kind: string, n: number) =>
   kind == 'coin'
     ? `${n} coin`
-    : `${n} ${ITEMS[kind]?.name ?? kind} (${kind}, ${priceOf(kind)} coin each)`
+    : `${n} ${ITEMS[kind]?.name ?? kind} (${kind}, worth ${
+      priceOf(kind)
+    } coin each)`
+
+// What a hero carries, with the most a villager may give for one.
+let carried = (kind: string, n: number, level: string) =>
+  kind == 'coin'
+    ? `${n} coin`
+    : `${n} ${ITEMS[kind]?.name ?? kind} (${kind}, ${
+      capOf([{ kind, n: 1 }], level)
+    } each)`
 
 // What a land has to ask for, as its villagers are told it.
 let landOf = (level: string) => {
   let w = wants(level)
   let name = (kind: string) => BEASTS[kind]?.name ?? ITEMS[kind]?.name ?? kind
   let word = (kind: string) => aliasOf(kind) ?? kind
-  let list = (xs: { kind: string; price: number }[]) =>
-    xs.map((x) => `${name(x.kind)} (${word(x.kind)}) ${x.price}`).join(', ')
+  let list = (xs: { kind: string; cap: number }[]) =>
+    xs.map((x) => `${name(x.kind)} (${word(x.kind)}) ${x.cap}`).join(', ')
   let gear = w.tiers.map((t) => `ring${t}`).join(', ')
-  return `creatures to fell, worth in coin: ${list(w.creatures)}; things, ` +
-    `price in coin: ${list(w.things)}; and arms and armour of tier ` +
+  return `creatures to fell: ${list(w.creatures)}; things: ` +
+    `${list(w.things)}; and arms and armour of tier ` +
     `${w.tiers.join(' and ')} (such as ${gear})`
 }
 
@@ -432,7 +443,7 @@ let stores = (g: Giver, holds: Map<string, number>) => {
  *   heard: 'mentioned',
  * }), 'did not address you')
  * assertStringIncludes(told, 'What you hold: 18 coin.')
- * assertStringIncludes(told, 'Bramble carries: 3 Boar tusk (tusk, 5 coin each)')
+ * assertStringIncludes(told, 'Bramble carries: 3 Boar tusk (tusk, 8 each)')
  * assertStringIncludes(told, 'Old Thornback (beast:thornback)')
  * assertStringIncludes(told, 'felled 1 of 1 Old Thornback, brought 0 of 1')
  * assertStringIncludes(told, 'Your home is near the plaza in Mossvale.')
@@ -459,8 +470,8 @@ export let persona = (g: Giver, f: Facts): string => {
   })
   let quests = asked(f.quests)
   let { kept, own } = stores(g, f.holds)
-  let gift = Math.round(most(g.level) / valueOf('coin'))
-  let bag = [...f.bag].map(([k, n]) => ware(k, n)).join(', ')
+  let gift = Math.floor(most(g.level) / valueOf('coin'))
+  let bag = [...f.bag].map(([k, n]) => carried(k, n, g.level)).join(', ')
   let dealt = f.dealt.map((d) => dealing(f.hero.name, d))
   return [
     `You are ${g.name}, of ${land}, a land of Mossvale: a world of small ` +
@@ -507,18 +518,22 @@ export let persona = (g: Giver, f: Facts): string => {
       : 'pressed E to start a conversation with you and is talking directly to you.'),
     `What you hold: ${kept || 'nothing to spare'}.`,
     ...own ? [`Your own things, dear to you: ${own}.`] : [],
-    `${land} has ${landOf(g.level)}.`,
+    'The number beside what you may ask for is the most coin you may give ' +
+    `for one. ${land} has ${landOf(g.level)}.`,
     `${f.hero.name} carries: ${bag || 'nothing you would want'}.`,
     'When a hero has earned a kindness, you may give them a little of what ' +
     `you hold with give: worth no more than ${gift} coin, never your own ` +
     'things, and one gift to a person in a while.',
     'You trade, too. With offer, you may offer a hero what you hold, your ' +
     'own things as well, for things from their bag or of your land, for ' +
-    'creatures of your land to fell, or for several of these at once. Weigh ' +
-    'it by the prices here: what you give may be worth at most half again ' +
-    'what you ask, so haggle. A hero may name their own terms: agree with ' +
-    'offer, ask for more, or say no, as yourself. Your own things are dear: ' +
-    'part with one only for a deed and things worth as much. A new offer ' +
+    'creatures of your land to fell, or for several of these at once. Give ' +
+    'only what you hold, worth no more than the numbers beside all you ask ' +
+    'come to: haggle below that. Call offer before you speak of its terms. ' +
+    'If it is turned back, nothing was offered: call it again with fair ' +
+    'terms in the same reply, then tell the hero those. A hero may name ' +
+    'their own terms: agree with offer, ask for more, or say no, as ' +
+    'yourself. Your own things are dear: part with one only for a deed and ' +
+    'things worth as much. A new offer ' +
     'takes the place of one they have not agreed to.',
     ...posting(f.board),
     'What you hold, what you may give and whether a deal stands are settled ' +

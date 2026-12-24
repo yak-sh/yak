@@ -51,12 +51,18 @@
 // call runs, never by what the model sends, so a model cannot be talked into
 // naming another. Called any other way, such a command is refused.
 //
+// An `apply` command may name a `check`: a path in the app's worker asked
+// first, with the same arguments. A refusal there is the command's answer and
+// nothing is written, so a rule only the app's code can work out reaches the
+// caller before the write, and the write stays the template's.
+//
 // Nothing here reaches the store: filling a template makes the same body a
 // page's own `apply` and `query` send, and the call goes through the app's
 // ordinary doors with the caller's identity and the app's access rule
 // (workers/yak/declared.ts). So a tool can do exactly what the person
 // calling it could do on the page, and never more.
 import type { Bundle, Graph, NamedTool } from '@yaks/graph'
+import { after } from '@yaks/fp'
 import { type Line, listed, whole } from '@yaks/query'
 import { argsOf } from '@yaks/graph/call'
 import {
@@ -100,6 +106,8 @@ export type ToolDef = {
   apply?: unknown
   query?: string
   worker?: string
+  /** The worker path an `apply` command asks before it writes. */
+  check?: string
   view?: string
   /** offered to the app's own models as a tool */
   model?: boolean
@@ -135,6 +143,7 @@ let KEYS = [
   'apply',
   'query',
   'worker',
+  'check',
   'view',
   'model',
   'floor',
@@ -160,6 +169,10 @@ let NAME = /^[a-z][a-z0-9_]{0,39}$/
 // into text. `$$` is a literal dollar and never a variable.
 let VAR = /\$\$|\$([a-z][a-z0-9_]*)/g
 let ONLY = /^\$([a-z][a-z0-9_]*)$/
+
+// A path in the app's own worker.
+let path = (v: unknown): v is string =>
+  typeof v == 'string' && /^\/[\w/-]+$/.test(v)
 
 let object = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v == 'object' && !Array.isArray(v)
@@ -381,11 +394,15 @@ export let parseTools = (
     if (entry.query != null && typeof entry.query != 'string') {
       wrong.push(`${name}.query is a filter line, like ".run"`)
     }
-    if (
-      entry.worker != null &&
-      (typeof entry.worker != 'string' ||
-        !/^\/[\w/-]+$/.test(entry.worker) || entry.worker.includes('..'))
-    ) {
+    if (entry.check != null && entry.apply == null) {
+      wrong.push(`${name}.check is only for an apply command`)
+    }
+    if (entry.check != null && !path(entry.check)) {
+      wrong.push(
+        `${name}.check is an absolute path in this app, like "/check"`,
+      )
+    }
+    if (entry.worker != null && !path(entry.worker)) {
       wrong.push(
         `${name}.worker is an absolute path in this app, like "/tick"`,
       )
@@ -446,6 +463,7 @@ export let parseTools = (
       ...(entry.apply != null ? { apply: entry.apply } : {}),
       ...(typeof entry.query == 'string' ? { query: entry.query } : {}),
       ...(typeof entry.worker == 'string' ? { worker: entry.worker } : {}),
+      ...(path(entry.check) ? { check: entry.check } : {}),
       ...(typeof entry.view == 'string' && VIEW.test(entry.view)
         ? { view: entry.view }
         : {}),
@@ -692,7 +710,14 @@ export let filled = (
   }
 }
 
-/** Fill one declared command and hand its act to the caller's effect boundary. */
+/** A command's `check` as the worker command it runs as, for a host whose
+ * worker calls and writes go through different doors. */
+export let checkOf = (
+  { check, apply: _, ...tool }: ToolDef,
+): ToolDef | undefined => check == null ? undefined : { ...tool, worker: check }
+
+/** Fill one declared command and hand its act to the caller's effect boundary,
+ * asking the command's `check` first where it names one. */
 export let invoke = <T>(
   tool: ToolDef,
   args: Record<string, unknown>,
@@ -706,8 +731,13 @@ export let invoke = <T>(
   let act = filled(tool, args, context)
   if (act.worker != null) return acts.worker(act.worker, act.args ?? {})
   if (act.query != null) return acts.query(act.query)
-  return acts.apply(
-    (Array.isArray(act.apply) ? act.apply : [act.apply]) as Bundle[],
+  let write = () =>
+    acts.apply(
+      (Array.isArray(act.apply) ? act.apply : [act.apply]) as Bundle[],
+    )
+  return tool.check == null ? write() : after(
+    acts.worker(tool.check, filled(checkOf(tool)!, args).args ?? {}),
+    write,
   )
 }
 

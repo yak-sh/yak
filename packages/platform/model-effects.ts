@@ -22,6 +22,7 @@ import {
 } from '@yaks/model'
 import { worded } from '@yaks/tools/result'
 import {
+  checkOf,
   filled,
   schemaOf,
   type ToolDef,
@@ -118,6 +119,13 @@ export let tooled = (at: AppModels, workers = false): Tool[] =>
         // @yaks/tools `filled`: the app wrote it whole.
         if (act.query != null) {
           return worded(await at.graph.read(whole(act.query)))
+        }
+        // The app's own word on the write comes first; its refusal is the
+        // model's answer, in the same turn.
+        let check = checkOf(def)
+        if (check) {
+          if (!ctx || !asked) throw Error('A worker call requires a turn.')
+          await at.command(name, check, ctx.call, asked)
         }
         let bundles = Array.isArray(act.apply) ? act.apply : [act.apply]
         let by = (asked?.created as Comp | undefined)?.by

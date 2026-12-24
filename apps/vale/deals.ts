@@ -12,7 +12,7 @@
 // stands for them until they sign in. A reply from anyone else counts for
 // nothing.
 import type { Watch } from '@yaks/client'
-import { maker, writer } from './chat.ts'
+import { maker } from './chat.ts'
 import { comp, num, str } from './bundle.ts'
 import type { Bundle, Me, Net } from './net.ts'
 import type { Sheet } from './play.ts'
@@ -28,13 +28,13 @@ import {
   OFFER,
   pay,
   POSTED,
-  type Reply,
   said,
   type State,
   type Step,
   steps,
 } from './stock.ts'
 import type { Conversations } from './conversations.ts'
+import { dealOf, replyOf, stamped } from './deal-rows.ts'
 import { eidOf, hears } from './villagers.ts'
 
 // How long a gift waits after the store took it before this page takes it
@@ -44,43 +44,6 @@ let SETTLE = 3000
 // How long after a deal a page still says what came of it, in ms: a page
 // opened later has nothing to say about it.
 let FRESH = 60_000
-
-let atOf = (b: Bundle) => Date.parse(str(comp(b, 'created').at)) || 0
-
-// Whether the store has taken a row: it names who wrote it.
-// A deal made in a visitor's talk names nobody, and says only which villager
-// made it.
-let stamped = (b: Bundle) =>
-  !!(maker(b) || str(comp(b, 'deal').speaker)) && !!atOf(b)
-
-// `speaker` names the villager whose own turn made the row, which the store
-// says and the rules ask (stock.ts).
-let dealOf = (b: Bundle): Deal => {
-  let d = comp(b, 'deal'), villager = str(d.villager)
-  return {
-    eid: b.entity.eid,
-    villager,
-    player: str(d.player),
-    give: str(d.give),
-    take: str(d.take),
-    by: writer(b),
-    speaker: str(d.speaker),
-    at: atOf(b),
-  }
-}
-
-let replyOf =
-  (did: Reply['did'], whose: (b: Bundle) => string) => (b: Bundle): Reply => {
-    let r = comp(b, did)
-    return {
-      eid: b.entity.eid,
-      deal: str(r.deal),
-      player: str(r.player),
-      did,
-      by: whose(b),
-      at: atOf(b),
-    }
-  }
 
 /** The items a deal gives the hero, one row a thing and coin in a heap, each
  * named by the deal so writing them twice writes them once. */

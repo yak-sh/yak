@@ -7,7 +7,10 @@ import { destinationOf } from './teleport.ts'
 import { installBuildingDesigns, installThemeDesigns, vale } from './terrain.ts'
 import { placeOf, placeText } from './place.ts'
 import { creatureNamed, frontOf, heroLevel, spawnedAt } from './spawn.ts'
-import { useBeasts } from './beasts.ts'
+import { useBeasts, useDens } from './beasts.ts'
+import { useItems } from './items.ts'
+import { useNames } from './names.ts'
+import { landOf, whyNot } from './deal-rows.ts'
 import { resolveHero, resolveTarget } from './target.ts'
 import { GIVERS } from './quests.ts'
 import { plansOf, retired, where as villagerWhere } from './villagers.ts'
@@ -402,6 +405,53 @@ let teleport = async (req, env, v, themes) => {
   return Response.json({ request, player, ...at, pending: !!pending })
 }
 
+// A villager's turn asks this before it writes a gift, an offer or a job
+// (vocab.json `check`): the rules every page counts deals by, over the store's
+// own rows. A deal that would not count is refused with why, which the villager
+// hears before they speak.
+let dealCheck = async (req, env) => {
+  let asked = await req.json()
+  let villagers = [...landOf(asked.villager).keys()].join(',')
+  let of = (name) =>
+    villagers ? query(env, `.${name}.villager=${villagers}&?created`) : []
+  let [beasts, dens, names, items, ...rows] = await Promise.all([
+    query(env, '.beast_design ?combat ?loot'),
+    query(env, '.den'),
+    query(env, '.alias ?key'),
+    query(env, '.item_design'),
+    ...['deal', 'agreed', 'handed', 'declined'].map(of),
+  ])
+  let [, ...replies] = rows
+  let players = [
+    ...new Set([
+      asked.player,
+      ...replies.flat().map((b) => (b.agreed ?? b.handed ?? b.declined).player),
+    ]),
+  ].filter(Boolean)
+  let heroes = players.length
+    ? await query(
+      env,
+      `.entity.eid=${
+        players.map((p) => JSON.stringify(p)).join(',')
+      }&.player&?created`,
+    )
+    : []
+  // Installed and used in one step, since `spawn` installs the creatures
+  // without what they leave.
+  useBeasts(beasts)
+  useDens(dens)
+  useNames(names)
+  useItems(items)
+  let by = req.headers.get('x-yak-person') ?? ''
+  let why = whyNot(asked, rows.flat(), heroes, by, Date.now())
+  return why
+    ? Response.json({
+      error: `Nothing was promised: ${why}. Before you speak, call again ` +
+        'with terms that stand, or tell them no, as yourself.',
+    }, { status: 409 })
+    : Response.json({ stands: true })
+}
+
 // Spawn at an existing command target, or ahead of the caller's own hero.
 let spawn = async (req, env, v, themes) => {
   let args = await req.json().catch(() => null)
@@ -504,6 +554,9 @@ export let workerOf = (v) => {
       let path = new URL(req.url).pathname
       if (req.method == 'POST' && path.endsWith('/villager/retire')) {
         return retire(req, env)
+      }
+      if (req.method == 'POST' && path.endsWith('/deal/check')) {
+        return dealCheck(req, env)
       }
       if (req.method == 'POST' && path.endsWith('/companion/tick')) {
         return tick(req, env, v, themes)

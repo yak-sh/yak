@@ -274,15 +274,25 @@ export let village = (net: Net, deal: Deals, talk: Conversations) => {
         for (let h of f.sheet.bag) {
           if (has.has(h.kind)) bag.set(h.kind, (bag.get(h.kind) ?? 0) + h.n)
         }
+        let dealt = deal.standing(f.sheet, g.id)
+        // A new offer takes the place of the one not agreed to yet, so what
+        // that one promised is theirs to promise again.
+        let hold = new Map(deal.holds(g.id))
+        for (let v of dealt) {
+          if (v.state != 'open') continue
+          for (let { kind, n } of v.give) {
+            hold.set(kind, (hold.get(kind) ?? 0) + n)
+          }
+        }
         let instructions = persona(g, {
           hero: { eid: net.hero ?? '', name: f.sheet.name, lvl: f.sheet.lvl },
           talk: talk.of,
           people: people(),
           heard: heard!.heard,
           guest,
-          holds: deal.holds(g.id),
+          holds: hold,
           bag,
-          dealt: deal.standing(f.sheet, g.id).map((v) => ({
+          dealt: dealt.map((v) => ({
             give: v.give,
             take: v.take,
             taken: v.state == 'taken',

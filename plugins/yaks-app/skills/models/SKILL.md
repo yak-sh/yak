@@ -817,6 +817,10 @@ The worker receives a POST with the declared arguments. The caller is the person
 who asked for the turn, or the app for a builder the app runs. The command's
 access floor still applies. The model receives the worker's reply.
 
+An `apply` command's [`check`](/docs/tools) asks the worker before the write.
+When it refuses, the model receives the reason and can call again before it
+replies.
+
 In an `apply` or `query` template, `$session` identifies the transcript. An
 `apply` command writes with the caller's permissions and stamps the transcript
 in `created.via`.

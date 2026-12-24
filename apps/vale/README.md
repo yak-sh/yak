@@ -70,7 +70,10 @@ from each browser. At the limit the villager asks them to sign in, which keeps
 the hero, the talk and whatever they were typing, and after that answers with
 the lines written for them (villagers.ts `written`). A deal or a move counts
 only where that villager's own turn wrote it, which the store says in `speaker`,
-a property a page can't write and everyone reads.
+a property a page can't write and everyone reads. Before that turn writes a
+deal, the worker weighs it by the page's own rules (`check` in vocab.json,
+deal-rows.ts `whyNot`), and one that would not count is turned back with why, so
+the villager makes a fair one before they speak.
 
 Vale's chat slash commands use the shared browser-safe `@yaks/cli/grammar` for
 parsing (`argsFor`) and completion (`complete`). Command arguments accept both
