@@ -195,6 +195,12 @@ test('generic declarations describe the search capability and reported keywords'
     { properties: Record<string, unknown> }
   >
   assertEquals(defs.prop.properties.shade, keyword)
+  for (let name of ['const', 'default', 'items']) {
+    assertEquals(defs.prop.properties[name], {})
+    assertEquals(defs.arg.properties[name], {})
+  }
+  assertEquals(defs.arg.properties.additionalProperties, {})
+  assertEquals(defs.arg.properties.anyOf, { type: 'array', items: {} })
   assertEquals(schema.$schema, undefined)
   let properties = schema.properties as Record<string, object>
   assertEquals('propertyNames' in properties.$defs, false)

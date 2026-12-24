@@ -71,7 +71,20 @@ let bare = (s: unknown): unknown =>
       Object.entries(s)
         .filter(([k, v]) => k != 'description' || typeof v != 'string')
         .filter(([k, v]) => k != 'additionalProperties' || v !== false)
-        .map(([k, v]) => [k, DATA.has(k) ? v : bare(v)]),
+        .map(([k, v]) => [
+          k,
+          DATA.has(k)
+            ? v
+            : k == 'properties' && v && typeof v == 'object'
+            ? Object.fromEntries(
+              Object.entries(v).map((
+                [name, prop],
+              ) => [name, prop === true ? {} : bare(prop)]),
+            )
+            : k == 'items' && v === true
+            ? {}
+            : bare(v),
+        ]),
     )
     : s
 
