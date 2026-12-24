@@ -550,6 +550,22 @@ export let RUNS = [
  * what each took before. The run's deadline holds whatever they take now. */
 export let SECONDS = 4_000
 
+// Starting the runtimes takes the first of what a deadline leaves. The
+// nearest tests get a little even when it leaves nothing.
+let START_MS = 1_000, LEAST_MS = 500
+
+/// allowance(10_000, 5_000) -> 4_000
+/// allowance(10_000, 7_000) -> 2_000
+/// allowance(10_000, 9_900) -> 500
+/// allowance(undefined, 9_900) -> 4_000
+/** What a change's consumers have at `now`, when the run starts no more
+ * after `until`: selection takes longer on a busy computer, and tests chosen
+ * for time it already spent would only be cut. */
+export let allowance = (until: number | undefined, now: number) =>
+  until == undefined
+    ? SECONDS
+    : Math.max(LEAST_MS, Math.min(SECONDS, until - now - START_MS))
+
 /// expected({ 'a_test.ts': { x: 100, y: 5 } })('a_test.ts') -> 125
 /// expected({})('a_test.ts') -> 20
 /// expected({ 'a_test.ts': { x: 100 } }, { 'a_test.ts': 900 })('a_test.ts') -> 900
@@ -625,12 +641,14 @@ export let chosen = async (
   changedCases?:
     | Record<string, string[]>
     | Promise<Record<string, string[]>>,
-) =>
-  await choose(files, {
+  until?: number,
+) => {
+  let left = () => allowance(until, Date.now())
+  return await choose(files, {
     edits: edited,
     listed: entries,
-    budget: reached ? undefined : SECONDS,
-    consumerBudget: changedCases == undefined ? undefined : SECONDS,
+    budget: reached ? undefined : left,
+    consumerBudget: changedCases == undefined ? undefined : left,
     changedCases,
     cost: expected((await budget()).tests, took(), took(LOADS)),
     all,
@@ -644,6 +662,7 @@ export let chosen = async (
     inspect,
     parsed,
   })
+}
 
 /// source('workers/yak/operator-line.ts') -> true
 /// source('workers/yak/operator-line_test.ts') -> false
@@ -795,6 +814,7 @@ export let prepare = async (
       reached,
       entries,
       changedCases,
+      until,
     )
     if (!inspected) snapshot.resolve(undefined)
     return { flags, paths, tags, files, changed, keys, run, beyond, cases, ok }

@@ -16,6 +16,7 @@ import {
   installedFrom,
   wanted,
 } from '../packages/cli/lockfile.ts'
+import { exported } from '../packages/testing/resolves.ts'
 let root = new URL('../', import.meta.url)
 let read = (url: URL) => JSON.parse(Deno.readTextFileSync(url))
 let text = (path: string) => {
@@ -45,15 +46,7 @@ export let imports = (root: URL): Record<string, string> => {
       if (error instanceof Deno.errors.NotFound) return []
       throw error
     }
-    let exports = typeof pkg.exports == 'string'
-      ? { '.': pkg.exports }
-      : pkg.exports ?? {}
-    return Object.entries(exports)
-      .filter(([, target]) => typeof target == 'string')
-      .map(([name, target]) => [
-        pkg.name + name.slice(1),
-        new URL(target as string, url).href,
-      ])
+    return exported(pkg, url.href)
   }))
 }
 

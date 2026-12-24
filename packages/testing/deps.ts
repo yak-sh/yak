@@ -31,8 +31,10 @@ import {
   put,
   seed,
   stores,
+  there,
   write,
 } from './kept.ts'
+import { bare, deciding, exported, member } from './resolves.ts'
 
 export type { Info }
 
@@ -78,6 +80,7 @@ export let location = (cwd: string = system.cwd()): Location => {
   }
 }
 let code = (path: string) => /\.[mc]?[jt]sx?$/.test(path)
+let data = (path: string) => /\.(?:json|lock|yaml)$/.test(path)
 
 /** The module graph reached from `roots`, checkout paths or URLs, or
  * undefined when deno cannot say (@yaks/process/modules). */
@@ -113,8 +116,11 @@ export let importing = (source: string): string =>
  * `importing`, any other file's bytes. */
 export let said: Bytes = (path) =>
   Promise.try(() => {
-    if (!code(path)) return digest(path)
+    if (!code(path) && !data(path)) return digest(path)
     try {
+      if (!code(path)) {
+        return hex(deciding(path, io.readTextFileSync(path)))
+      }
       return hex(importing(io.readTextFileSync(path)))
     } catch {
       return 'absent'
@@ -124,8 +130,9 @@ export let said: Bytes = (path) =>
 /** Where what deno said each module imports is kept, by what decides it. */
 export let GRAPH: string = `${stores()}/graph.json`
 
-// The configuration a whole graph is resolved under, whose change has every
-// module asked of deno again (`remembered`).
+// The configuration a whole graph is resolved under: a change to what it
+// decides (./resolves.ts) has every module asked of deno again
+// (`remembered`).
 let ROOT = [
   'deno.json',
   'deno.lock',
@@ -142,7 +149,7 @@ export let graphSeed = (cwd: string = system.cwd()): string =>
     'graphs',
     ROOT.map((f) => {
       try {
-        return hex(io.readFileSync(`${cwd}/${f}`))
+        return hex(deciding(f, io.readTextFileSync(`${cwd}/${f}`)))
       } catch {
         return 'absent'
       }
@@ -151,11 +158,11 @@ export let graphSeed = (cwd: string = system.cwd()): string =>
 
 /** Where what each file of the checkout held, as last read, is kept by the
  * file's status (`survey`). */
-export let FACTS: string = `${stores()}/facts-v3.json`
+export let FACTS: string = `${stores()}/facts-v4.json`
 
 // What the store keeps of a module: what `Info` reads, without the source
 // spans and sizes deno says beside it, by what decides its imports (`said`).
-let VERSION = 2
+let VERSION = 3
 type Module = Info['modules'][number]
 type Kept = {
   version: number
@@ -204,6 +211,8 @@ let slim = (m: Module): Module => ({
   },
 })
 
+let CONFIGS = ['deno.json', 'deno.jsonc', 'package.json']
+
 /** What may resolve the modules at `paths`: the lock, the npm tree's (what
  * pnpm last installed, or absent before it has: a workspace package then
  * resolves outside the checkout), and each config (`deno.json`, `deno.jsonc`,
@@ -221,11 +230,7 @@ let configs = (paths: string[]) => {
   return [
     'deno.lock',
     'node_modules/.pnpm/lock.yaml',
-    ...[...dirs].flatMap((d) =>
-      ['deno.json', 'deno.jsonc', 'package.json'].map((f) =>
-        d == '.' ? f : `${d}/${f}`
-      )
-    ),
+    ...[...dirs].flatMap((d) => CONFIGS.map((f) => d == '.' ? f : `${d}/${f}`)),
   ]
 }
 
@@ -246,12 +251,131 @@ let refresh = async <T>(key: string, read: () => Promise<T>): Promise<T> => {
   }
 }
 
+// Roots asked of deno at once, and how many asks may run together.
+let SHARE = 500, ASKS = 4
+
+/// shares(['a', 'b', 'c'], 2) -> [['a', 'b'], ['c']]
+/// shares(['a', 'b', 'c', 'd', 'e'], 1, 2) -> [['a', 'b', 'c'], ['d', 'e']]
+/** `all` in order, in as many parts of about `size` as `most` allows. */
+export let shares = (all: string[], size = SHARE, most = ASKS): string[][] => {
+  let n = Math.min(most, Math.ceil(all.length / size))
+  let each = Math.ceil(all.length / n)
+  return Array.from(
+    { length: n },
+    (_, i) => all.slice(i * each, (i + 1) * each),
+  )
+}
+
+// Drops what a changed `config` may resolve otherwise now: the modules under
+// its directory, and those naming its package by a specifier that its exports
+// no longer send where it went.
+let prune = (kept: Kept, config: string, { url }: Location) => {
+  let dir = url(config.slice(0, config.lastIndexOf('/') + 1))
+  let pkg: { name?: string } = config.endsWith('/package.json')
+    ? json(config) ?? {}
+    : {}
+  let now = new Map(exported(pkg, dir))
+  let names = (s: string) => s == pkg.name || s.startsWith(`${pkg.name}/`)
+  for (let [s, { module }] of Object.entries(kept.modules)) {
+    let moved = module.dependencies?.some(({ specifier: said, code: to }) =>
+      said && bare(said) && (to?.specifier?.startsWith(dir) || names(said)) &&
+      now.get(said) != to?.specifier
+    )
+    if (moved || s.startsWith(dir)) delete kept.modules[s]
+  }
+}
+
+let json = (path: string) => {
+  try {
+    return JSON.parse(io.readTextFileSync(path))
+  } catch {
+    return undefined
+  }
+}
+
+// A page's plan (./load.ts `plan`): a module of plain imports, one a line.
+let PLAN = /\.plan\.\d+\.example\.ts$/
+
+// Says what a page's plan imports from what deno said before: a relative path
+// from its directory, a workspace package by its exports, any other name as
+// a module under the same manifest resolved it. Nothing when one of them is
+// none of these, which is deno's to say.
+let planned = (kept: Kept, { url, rel }: Location) => {
+  let held = (c: string) => (kept.configs[c] ?? 'absent') != 'absent'
+  let homes = new Map<string, string>()
+  let home = (path: string): string => {
+    let dir = path.slice(0, Math.max(0, path.lastIndexOf('/')))
+    if (!homes.has(dir)) {
+      homes.set(
+        dir,
+        !dir || CONFIGS.some((f) => held(`${dir}/${f}`)) ? dir : home(dir),
+      )
+    }
+    return homes.get(dir)!
+  }
+  let workspaces: string[] = json('package.json')?.workspaces ?? []
+  let sent = new Map(
+    Object.keys(kept.configs).flatMap((c) => {
+      let dir = c.endsWith('/package.json') ? c.slice(0, -13) : ''
+      return dir && held(c) && member(workspaces, dir)
+        ? exported(json(c) ?? {}, url(`${dir}/`))
+        : []
+    }),
+  )
+  // How each manifest's modules resolved a name, and the types of a target.
+  let before = new Map<string, string>(), types = new Map<string, string>()
+  for (let [s, { module }] of Object.entries(kept.modules)) {
+    if (!s.startsWith('file:') || written(s.slice(s.lastIndexOf('/') + 1))) {
+      continue
+    }
+    for (let { specifier, code: to, type } of module.dependencies ?? []) {
+      if (!specifier || !to?.specifier) continue
+      if (bare(specifier)) {
+        before.set(`${home(rel(s))} ${specifier}`, to.specifier)
+      }
+      if (type?.specifier) types.set(to.specifier, type.specifier)
+    }
+  }
+  return (path: string): Module | undefined => {
+    if (configs([path]).some((c) => !(c in kept.configs))) return
+    // Deno lists every file a template import could name, so a module can
+    // import a plan since removed: a module of nothing, as deno says one.
+    if (!there(path)) return { specifier: url(path) }
+    let specifiers = [
+      ...io.readTextFileSync(path).matchAll(/^import (".*")$/gm),
+    ].map((m) => JSON.parse(m[1]) as string)
+    let dependencies = specifiers.map((specifier) => {
+      let to = /^\.{0,2}\//.test(specifier)
+        ? new URL(specifier, url(path)).href
+        : sent.get(specifier) ?? before.get(`${home(path)} ${specifier}`)
+      let type = to && types.get(to)
+      return {
+        specifier,
+        ...to && { code: { specifier: to } },
+        ...type && { type: { specifier: type } },
+      }
+    })
+    if (dependencies.some((d) => !d.code)) return
+    return {
+      specifier: url(path),
+      local: resolve(path),
+      kind: 'esm',
+      mediaType: 'TypeScript',
+      dependencies,
+    }
+  }
+}
+
 /**
  * `info` (`deno info`), asked only of what changed: each module deno said
  * before is kept by what decides what it imports (`said`: its import lines,
  * not the rest of its bytes), and while those and the configs and lock
  * resolving it hold, what it imports is what deno said then. A module whose
- * imports changed, or never seen, is asked again, with what it reaches. The
+ * imports changed, or never seen, is asked again, with what it reaches, and
+ * so is one that a package's changed manifest may resolve otherwise; only a
+ * change to the root configuration asks of every module. What a page's plan
+ * imports is said from the rest (`planned`). A long ask goes in parts, each
+ * kept as it comes, so a run its deadline ends leaves the next one less. The
  * store names a checkout's files from the checkout, and the examples a
  * process writes beside a page (./load.ts `beside`) without its pid, so
  * every checkout and run shares it; the checkout's store is written once,
@@ -263,7 +387,7 @@ export let remembered = (
   seed?: string,
 ) =>
 async (roots: string[], bytes: Bytes = said): Promise<Info | undefined> => {
-  let { cwd, base, url, rel } = location()
+  let where = location(), { cwd, base, url, rel } = where
   return await refresh(`${base} ${url(store)}`, async () => {
     let here = `${cwd}/`, pid = `.${system.pid}.example.`
     let load = (from: string): Kept | undefined => {
@@ -274,38 +398,49 @@ async (roots: string[], bytes: Bytes = said): Promise<Info | undefined> => {
         )
       } catch { /* none kept */ }
     }
+    // The configs that changed since a graph was kept, or nothing when it
+    // cannot be gone on from: one of those is the root's.
+    let moved = async (kept?: Kept) => {
+      if (!kept || !current(kept)) return
+      let changes = await configuration(kept, bytes)
+      return changes.some(([c]) => !c.includes('/') || ROOT.includes(c))
+        ? undefined
+        : changes
+    }
     let saved = load(store)
-    let whole = !saved || !current(saved) ||
-      (await configuration(saved, bytes)).length > 0
-    let shared = seed
-    if (whole && seed) {
-      let base = load(seed)
-      if (base && current(base)) {
-        let changes = await configuration(base, bytes)
-        // Two worktrees can share lockfiles while a member's package.json
-        // differs. Share each resolution separately so they keep their graphs.
-        if (changes.length) {
-          shared = `${seed}.${hex(JSON.stringify(changes)).slice(0, 16)}.json`
-          saved = load(shared)
-          whole = !saved || !current(saved) ||
-            (await configuration(saved, bytes)).length > 0
-        } else {
-          saved = base
-          whole = false
+    let changes = await moved(saved)
+    // A warm checkout updates its own graph without replacing a shared one
+    // built under another checkout's configuration.
+    let shared: string | undefined
+    if (!changes && seed) {
+      shared = seed
+      saved = load(seed)
+      changes = await moved(saved)
+      // Two worktrees can share lockfiles while a member's package.json
+      // differs. Share each resolution separately so they keep their graphs.
+      if (changes?.length) {
+        shared = `${seed}.${hex(JSON.stringify(changes)).slice(0, 16)}.json`
+        let same = load(shared)
+        if ((await moved(same))?.length == 0) {
+          saved = same
+          changes = []
         }
       }
-    } else if (!whole) {
-      // A warm checkout can update its own graph without replacing a shared
-      // graph built under another checkout's configuration.
-      shared = undefined
     }
-    let kept = saved ?? empty()
+    let whole = !changes
+    let kept = whole ? empty() : saved!
+    let fresh = !!changes?.length
+    for (let [c, now] of changes ?? []) {
+      prune(kept, c, where)
+      kept.configs[c] = now
+    }
     let file = (s: string) => s.startsWith('file:')
     let now = (s: string) => file(s) ? bytes(rel(s)) : Promise.resolve('')
     let at = (s: string) => kept.redirects[s] ?? s
     // Walked a wave at a time, each wave's bytes read together.
     let reached = new Map<string, Module>()
     let seen = new Set<string>(), stale = new Set<string>()
+    let plans: ReturnType<typeof planned> | undefined
     let wave = whole ? [] : roots.map((r) => at(url(r)))
     while (wave.length) {
       wave = [...new Set(wave)].filter((s) => !seen.has(s))
@@ -315,6 +450,13 @@ async (roots: string[], bytes: Bytes = said): Promise<Info | undefined> => {
       for (let [i, s] of wave.entries()) {
         let k = kept.modules[s]
         if (!k && !file(s)) whole = true
+        if (k?.digest != digests[i] && PLAN.test(s)) {
+          let module = (plans ??= planned(kept, where))(rel(s))
+          if (module) {
+            k = kept.modules[s] = { digest: digests[i], module }
+            fresh = true
+          }
+        }
         if (!k || k.digest != digests[i]) {
           stale.add(rel(s))
           continue
@@ -332,26 +474,37 @@ async (roots: string[], bytes: Bytes = said): Promise<Info | undefined> => {
       kept = empty()
       stale = new Set(roots)
     }
-    if (stale.size) {
-      let fresh = await info([...stale])
-      if (!fresh) return undefined
-      let digests = await Promise.all(
-        fresh.modules.map((m) => now(m.specifier)),
+    let save = () =>
+      put(
+        JSON.stringify(kept).replaceAll(here, '<checkout>/')
+          .replaceAll(pid, '.<pid>.example.'),
+        store,
+        shared,
       )
-      for (let [i, m] of fresh.modules.entries()) {
+    let learn = async (said: Info) => {
+      let digests = await Promise.all(said.modules.map((m) => now(m.specifier)))
+      let local = said.modules.map((m) => m.specifier).filter(file).map(rel)
+      let unseen = configs(local).filter((c) => !(c in kept.configs))
+      let found = await Promise.all(unseen.map(bytes))
+      for (let [i, m] of said.modules.entries()) {
         reached.set(m.specifier, m)
         kept.modules[m.specifier] = { digest: digests[i], module: slim(m) }
       }
-      Object.assign(kept.redirects, fresh.redirects)
-      Object.assign(kept.npmPackages, fresh.npmPackages)
-      let local = fresh.modules.map((m) => m.specifier).filter(file).map(rel)
-      let unseen = configs(local).filter((c) => !(c in kept.configs))
-      let found = await Promise.all(unseen.map(bytes))
+      Object.assign(kept.redirects, said.redirects)
+      Object.assign(kept.npmPackages, said.npmPackages)
       for (let [i, c] of unseen.entries()) kept.configs[c] = found[i]
-      let text = JSON.stringify(kept).replaceAll(here, '<checkout>/')
-        .replaceAll(pid, '.<pid>.example.')
-      put(text, store, shared)
+      save()
     }
+    if (stale.size) {
+      let answers = await Promise.all(
+        shares([...stale]).map(async (part) => {
+          let said = await info(part)
+          if (said) await learn(said)
+          return !!said
+        }),
+      )
+      if (answers.includes(false)) return undefined
+    } else if (fresh) save()
     let modules = new Map<string, Module>()
     let visit = roots.map((r) => at(url(r)))
     while (visit.length) {
@@ -585,8 +738,13 @@ export let survey = async (
     return Promise.resolve(known.of(path, s, () => {
       let bytes = io.readFileSync(path)
       let digest = hex(bytes)
-      if (!code(path)) return { digest, names: [], imports: digest }
+      if (!code(path) && !data(path)) {
+        return { digest, names: [], imports: digest }
+      }
       let text = new TextDecoder().decode(bytes)
+      if (!code(path)) {
+        return { digest, names: [], imports: hex(deciding(path, text)) }
+      }
       return {
         digest,
         names: named(text, path, where),

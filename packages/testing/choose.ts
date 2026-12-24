@@ -98,6 +98,8 @@ export let readers = (
   return (path) => count.get(path) ?? 0
 }
 
+let asked = (n: number | (() => number)) => typeof n == 'function' ? n() : n
+
 let ranked = (
   files: string[],
   rank: (file: string) => number,
@@ -145,8 +147,8 @@ export let choose = async (
     sources = [],
     changed,
     listed = changed,
-    budget,
-    consumerBudget,
+    budget: allowed,
+    consumerBudget: consumersAllowed,
     cost = () => 0,
     owner,
     edits: editing,
@@ -167,8 +169,10 @@ export let choose = async (
     /** The changed paths added or removed, which change a directory's
      * listing. */
     listed?: string[]
-    budget?: number
-    consumerBudget?: number
+    /** Time for the run, asked for once the graph is read, when given as a
+     * function: what a deadline then leaves. */
+    budget?: number | (() => number)
+    consumerBudget?: number | (() => number)
     /** What a file takes to run: whole, or only the `cases` given. */
     cost?: (file: string, cases?: string[]) => number
     owner?: (path: string) => string | undefined
@@ -280,8 +284,12 @@ export let choose = async (
     let kept = new Set<string>()
     let some = new Map<string, string[]>()
     let beyond = 0
-    if (changed && budget != null) {
+    if (changed && allowed != null) {
       let [edits, changedCases] = await Promise.all([editing, editedCases])
+      let budget = asked(allowed)
+      let consumerBudget = consumersAllowed == null
+        ? undefined
+        : asked(consumersAllowed)
       let info = edits ? await s.info(candidates.map(root)) : undefined
       let { near: named, words } = info && edits
         ? naming(info, candidates, edits, source, root)

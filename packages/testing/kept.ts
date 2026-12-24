@@ -100,7 +100,8 @@ export let put = (text: string, store: string, copy?: string): void => {
 export let write = (all: unknown, store: string): void =>
   put(JSON.stringify(all), store)
 
-let there = (path: string) => {
+/** Whether a path holds anything, a dangling link included. */
+export let there = (path: string): boolean => {
   try {
     io.lstatSync(path)
     return true

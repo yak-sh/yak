@@ -628,3 +628,78 @@ test('path normalization belongs to its checkout context and preserves URL seman
   equal(first.rel(next.url('a.ts')), '/checkout/two/a.ts')
   equal(next.rel(first.url('a.ts')), '/checkout/one/a.ts')
 })
+
+test("a page's plan is said from what deno said of other modules, and deno is asked only of a name none imports", async () => {
+  let page = at('plan/a.ts')
+  write('plan/a.ts', "import 'lexer'")
+  let lexer = { specifier: 'lexer', code: { specifier: 'npm:/lexer@1' } }
+  let asked: string[][] = []
+  let ask = remembered((roots) => {
+    asked.push(roots)
+    return Promise.resolve({
+      modules: [
+        ...roots.map((r) => ({
+          specifier: `file://${r}`,
+          dependencies: [lexer],
+        })),
+        { specifier: 'npm:/lexer@1', kind: 'npm' },
+      ],
+      redirects: {},
+    })
+  }, at('plan/graph.json'))
+  await ask([page])
+  let plan = at('plan/.a.ts.plan.1.example.ts')
+  write('plan/.a.ts.plan.1.example.ts', 'import "./a.ts"\nimport "lexer"\n')
+  let said = (await ask([plan]))!.modules
+  equal(asked, [[page]])
+  equal(said.find((m) => m.specifier == `file://${plan}`)?.dependencies, [
+    { specifier: './a.ts', code: { specifier: `file://${page}` } },
+    lexer,
+  ])
+  equal(said.length, 3)
+  write('plan/.a.ts.plan.1.example.ts', 'import "unheard"\n')
+  await ask([plan])
+  equal(asked, [[page], [plan]])
+  Deno.removeSync(plan)
+  equal((await ask([plan]))!.modules, [{ specifier: `file://${plan}` }])
+  equal(asked.length, 2)
+})
+
+test('what part of a long ask answered is kept, so the next asks only for the rest', async () => {
+  let roots = Array.from({ length: 501 }, (_, i) => at(`long/${i}.ts`))
+  let asked: string[][] = []
+  let ask = remembered((part) => {
+    asked.push(part)
+    return Promise.resolve(
+      asked.length == 2 ? undefined : {
+        modules: part.map((r) => ({ specifier: `file://${r}` })),
+        redirects: {},
+      },
+    )
+  }, at('long/graph.json'))
+  equal(await ask(roots), undefined)
+  equal((await ask(roots))!.modules.length, 501)
+  equal(asked.length, 3)
+  equal(asked[2], asked[1])
+})
+
+test("a member's changed manifest asks again of its own modules, and the root's of every one", async () => {
+  let roots = ['member/file.ts', 'other/file.ts']
+  let configs: Record<string, string> = {}
+  let asked: string[][] = []
+  let ask = remembered((part) => {
+    asked.push(part)
+    return Promise.resolve({
+      modules: part.map((r) => ({ specifier: location().url(r) })),
+      redirects: {},
+    })
+  }, at('manifest/graph.json'))
+  let look = () => ask(roots, (path) => Promise.resolve(configs[path] ?? ''))
+  await look()
+  configs['member/package.json'] = 'changed'
+  await look()
+  configs['deno.lock'] = 'changed'
+  await look()
+  await look()
+  equal(asked, [roots, ['member/file.ts'], roots])
+})
