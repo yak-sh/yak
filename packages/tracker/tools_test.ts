@@ -633,18 +633,20 @@ for (let source of ['box', 'yaks.app']) {
 // The box's default yak names yaks.app its source: its bugs are the Worker's, marked with no source named, and a commit
 // it names by a short sha is read as Git reads one.
 let head = '1234567890abcdef1234567890abcdef12345678'
+let base = 'abcdef1234567890abcdef1234567890abcdef12'
 let platformHome = await marking(
   {
     ...config,
     source: 'yaks.app',
-    commits: (sha) => Promise.resolve(head.startsWith(sha) ? [head] : []),
+    commits: (sha) =>
+      Promise.resolve([base, head].filter((c) => c.startsWith(sha))),
   },
   undefined,
   false,
 )
 let homeMark = await platformHome.call('bug_resolve', {
   bug: ids[0],
-  since: head.slice(0, 7),
+  since: base.slice(0, 7),
   fix: head.slice(0, 9),
   live: '2026-10-02T00:00:00.000Z',
 })
@@ -659,7 +661,18 @@ test('a config naming yaks.app its source marks the Worker by default', async ()
 test('a resolution records the full commit hashes and when the fix went live', async () => {
   let [row] = await platformHome.worker.get([ids[0]], ['resolved'])
   let { since, fix, live } = comp(row, 'resolved')
-  equal([since, fix, live], [head, head, '2026-10-02T00:00:00.000Z'])
+  equal([since, fix, live], [base, head, '2026-10-02T00:00:00.000Z'])
+})
+test('a resolution naming its fix as what introduced the bug is refused', async () => {
+  await throws(
+    () =>
+      platformHome.call('bug_resolve', {
+        bug: ids[0],
+        since: head.slice(0, 7),
+        fix: head,
+      }),
+    'leave it out when that is unknown',
+  )
 })
 test('a grouping-only resolution carries the opt-out to the remote tracker', async () => {
   let grouped = await marking(undefined, undefined, false)

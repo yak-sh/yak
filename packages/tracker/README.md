@@ -150,7 +150,8 @@ A fix that is not a commit, such as a key put in the vault, is said in `cause`.
 When the fix's deploy time is known, pass it as `--live <timestamp>` so the
 tracker can distinguish samples that include time before the fix. The `./graph`
 facet refuses a bug's resolution without `cause` and `recur`, or with a commit
-named by anything but a full sha, at every door. The tool asks for `broke` too.
+named by anything but a full sha, at every door. The tool asks for `broke` too,
+and refuses one commit named as both `since` and `fix`.
 
 `explanation` keeps what a call says of these, and `unexplained` names what a
 resolution lacks:

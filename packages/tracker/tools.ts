@@ -280,6 +280,13 @@ export let runs = (
       if (!named.length) throw new CallError(k, `${k} ${sha} names no commit`)
       said[k] = named[0]
     }
+    if (said.since && said.since == said.fix) {
+      throw new CallError(
+        'since',
+        `since and fix are both ${said.fix}: since is the commit that ` +
+          'introduced the bug, so leave it out when that is unknown',
+      )
+    }
     return said
   }
   let mark =
