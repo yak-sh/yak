@@ -57,10 +57,10 @@ let DECLINED = new Set(['refusal', 'content_filter', 'content_policy'])
 
 /**
  * Whether `error` is a model declining what it was asked to read or write, on
- * its provider's usage policy. The same request is declined again however
- * often it is sent, and another model may take it. OpenAI answers
- * `invalid_prompt` for a malformed prompt too, so that one is read by its
- * words.
+ * its provider's usage policy. Another model may take the request, and a
+ * filter that flagged an ordinary one may pass it when asked again. OpenAI
+ * answers `invalid_prompt` for a malformed prompt too, so that one is read by
+ * its words.
  *
  * ```ts
  * import { declined, ModelError } from '@yaks/model'

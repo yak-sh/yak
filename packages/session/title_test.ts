@@ -85,9 +85,59 @@ test('a small model titles a session that works no task', async () => {
   for (let i = 0; i < 4; i++) await fx.work(g, undefined, 1)
   equal(asked.length, 1)
   equal(asked[0].includes('free asks for a fix'), true)
+  equal(asked[0].includes('Looking.'), true)
   let [free, held] = await g.get(['free', 'held'])
   equal((free.doc as Comp).title, 'Fix the tray')
   equal(held.doc, undefined)
+})
+
+test('a session that opens with a tool call is titled from its brief, never the arguments', async () => {
+  let asked: string[] = []
+  let small = identityEid('model', ['small'])
+  let fx = effects(vocab, {
+    defer: true,
+    report: (error) => {
+      throw error
+    },
+  })
+  let g = graph({ vocab, storage: ram(vocab), plugins: [sessions(), fx] })
+  fx.handle(titling(
+    g,
+    onAccount(g, {
+      account: () => Promise.resolve({ using: { model: small }, home: '/h' }),
+      resolveModel: () =>
+        Promise.resolve({
+          name: 'small',
+          model: (req) => {
+            asked.push((req.items[0] as { text: string }).text)
+            return Promise.resolve(
+              { items: [{ kind: 'assistant', text: 'Fix the tray' }] } as never,
+            )
+          },
+        }),
+    }),
+  ))
+  await g.apply([
+    { entity: { eid: small }, model: { name: 'small' } },
+    { entity: { eid: 's' }, session: { id: 's' } },
+    {
+      entity: { eid: 'asks' },
+      entry: { session: 's' },
+      content: { body: 'Handle the jammed tray' },
+    },
+    {
+      entity: { eid: 'c' },
+      entry: { session: 's' },
+      call: { id: 'c', name: 'graph_show', args: { ids: ['T-1'] } },
+    },
+  ], { trusted: true })
+  for (let i = 0; i < 4; i++) await fx.work(g, undefined, 1)
+  equal(asked.length, 1)
+  equal(asked[0].includes('Handle the jammed tray'), true)
+  equal(asked[0].includes('T-1'), false)
+  equal(asked[0].includes('first-reply'), false)
+  let [s] = await g.get(['s'])
+  equal((s.doc as Comp).title, 'Fix the tray')
 })
 
 test('a worker that leaves hands back a title its model never answers', async () => {

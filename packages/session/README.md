@@ -1404,8 +1404,9 @@ equal(report.groups.session.map((s) => s.key), ['chat'])
 `doc.title`, else its opening words; `sessionTitle(graph, session)` reads what
 that takes. `titling(graph, titles)` handles `session_title`: at a session's
 first reply or tool call, a small model writes a few words from that exchange,
-kept as the session's `doc.title`, unless a task or a title names it already.
-The host says which model is asked, and so who pays, in `titles`:
+kept as the session's `doc.title`, unless a task or a title names it already. A
+tool call's arguments are left out: the brief alone names the work. The host
+says which model is asked, and so who pays, in `titles`:
 `onAccount(graph, runner)` asks the small model of an account with room, and
 yaks.app asks a cheap model at the space's cost. It is one small request a
 session. A worker leaving the pool gives up the wait and hands the title to the
