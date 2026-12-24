@@ -9,15 +9,14 @@ import { platform, signedInAs } from './testing.ts'
 import * as gallery from './gallery.ts'
 import { owned } from './directory-fixture.ts'
 import { directoryOf, META } from './directory.ts'
-import { asking, operatorMemory, unwatched } from './operator-testing.ts'
-import { operatorRequest } from './operator-host.ts'
+import { operatorMemory, storeApi, unwatched } from './operator-testing.ts'
 import { repoSkills } from '@yaks/persona/skills'
 import { skillText } from '@yaks/platform/operator-skills'
 import { roundsMeasured } from '@yaks/trial/round'
 import * as skillPage from './skill-page.ts'
 import * as publisherPage from './publisher-page.ts'
 import { publisherAt, skillPageAt, SKILLS } from '@yaks/platform/routes'
-import { SPACE } from './build-door.ts'
+import { KEPT, SPACE } from './build-door.ts'
 import { replyTo } from '@yaks/platform/host'
 import { INTERNAL } from './mail-config.ts'
 import type { Letter } from './mail.ts'
@@ -43,24 +42,11 @@ let { env, settled } = platform('shared-skill', {
           let { skill } = await request.json()
           return Response.json(await roundsMeasured(store.g, skill, space))
         }
-        if (new URL(request.url).pathname == '/api/query') {
-          let { q } = await request.json()
-          let person = request.headers.get('x-yak-person')!
-          return Response.json(await asking(store, { person, space })(q))
-        }
-        let answer = await operatorRequest(
-          { store, named: () => Promise.resolve(null) },
-          {
-            person: request.headers.get('x-yak-person')!,
-            role: request.headers.get('x-yak-role') as 'owner',
-            space,
-            administrative: false,
-          },
-          new URL(request.url).pathname,
-          await request.json(),
-          () => undefined,
-        )
-        return answer ?? new Response('', { status: 404 })
+        return storeApi(store).answer(request, {
+          person: request.headers.get('x-yak-person')!,
+          space,
+          kept: request.headers.get(KEPT) == '1',
+        })
       },
     }),
   },

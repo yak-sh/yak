@@ -554,22 +554,6 @@ export let storeSkills = async (
     ) as Bundle[],
   )
 
-/** Post to a route of `space`'s Operator store, as the caller. */
-export let storePost =
-  (ctx: Calls & { env: Env }, space: Space, role: Who['role']) =>
-  (path: string, body: object): Promise<Response> =>
-    builderOf(ctx.env, space.eid)(() =>
-      new Request('https://builder' + path, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          [SPACE]: space.eid,
-          ...vouched(asCaller(ctx, role)),
-        },
-        body: JSON.stringify(body),
-      })
-    )
-
 /** Which of the repairs `ids` the space's Operator is working on, whoever
  * they run for (@yaks/platform/operator-repairs). */
 export let storeRepairs = async (

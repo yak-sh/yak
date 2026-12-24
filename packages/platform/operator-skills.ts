@@ -14,10 +14,6 @@ import { refuse } from '@yaks/tools/arguments'
 import type { Role, Space } from './directory-types.ts'
 import type { Upstream } from './upstream.ts'
 
-/** The Operator store's route keeping a copy of a shared skill
- * ({@link keepCopy}). */
-export let KEEP = '/operator/skill/keep'
-
 // A skill's name as the Agent Skills format takes it, as @yaks/mcp checks
 // it: one row that is not is left out of the listing rather than refusing
 // all of them.
@@ -161,22 +157,4 @@ export let keepCopy = async (
     $actor: { by },
   }], { trusted: true })
   return { eid, was: held ? textOf(held) : null }
-}
-
-/** Keep `copy` in a space ({@link keepCopy}) through `ask`, which posts to its
- * Operator store's {@link KEEP} as the caller. A refusal there is the caller's
- * refusal. */
-export let keepIn = async (
-  ask: (path: string, body: object) => Promise<Response>,
-  copy: Copy,
-): Promise<{ eid: string; was: SkillText | null }> => {
-  let answer = await ask(KEEP, { copy })
-  let said = await answer.json().catch(() => ({})) as
-    & { eid: string; was: SkillText | null }
-    & { code?: string; message?: string }
-  if (!answer.ok) {
-    if (said.code && said.message) throw refuse(said.code, said.message)
-    throw new Error(`${KEEP} answered ${answer.status}`)
-  }
-  return said
 }

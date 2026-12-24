@@ -57,11 +57,11 @@ import type { Letter } from './mail.ts'
 import { INTERNAL } from './mail-config.ts'
 import {
   type Copy,
-  keepIn,
   skillAt,
   type SkillText,
 } from '@yaks/platform/operator-skills'
-import { storePost, storeSkills } from './build-door.ts'
+import { storeSkillCopy, storeSkills } from './build-door.ts'
+import { asCaller } from '@yaks/platform/caller'
 import { admin, type Args, type Ctx, inSpace, type Out, owns } from './tool.ts'
 import { refuse, str, text } from '@yaks/tools/arguments'
 import { commandRef, refusalWords } from '@yaks/tools/errors'
@@ -251,7 +251,12 @@ export let installSkill = async (
     )
   }
   listedOnly(offer)
-  return await keepIn(storePost(ctx, space, who.role), copyOf(offer, title))
+  return await storeSkillCopy(
+    ctx.env,
+    space,
+    asCaller(ctx, who.role),
+    copyOf(offer, title),
+  )
 }
 
 /** A copy refused for the version on offer unless yaks.app listed it. */
@@ -594,7 +599,7 @@ export let updated = async (ctx: Ctx, args: Args): Promise<Out> => {
     }
   }
   let copy = copyOf(at.skill, kept.title)
-  await keepIn(storePost(ctx, space, who.role), copy)
+  await storeSkillCopy(ctx.env, space, asCaller(ctx, who.role), copy)
   let moved = changes(kept, copy)
   return {
     text: `updated ${kept.title} from v${was} to v${to} of ${name}` +
