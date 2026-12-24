@@ -148,9 +148,9 @@ let reminder = (
       `You still hold ${
         human(g.vocab)(task)
       }. If its requested work is complete, mark it done by setting its completed component to {}; task.status is computed and can't be set. ` +
-      'Otherwise keep working. If you cannot continue, comment on the task with what you finished, ' +
-      'what remains and the next step, then release its claim by setting its claim component to null. ' +
-      'If it is waiting on a dependency, record the dependency on the task.',
+      'Otherwise take the next concrete step toward finishing it. If progress depends on ' +
+      'something you cannot obtain or decide, record the specific blocker on the task ' +
+      'or link the task it is waiting on. The harness handles claim release.',
   },
 })
 
