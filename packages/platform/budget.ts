@@ -1,3 +1,4 @@
+import type { Compute } from './directory-types.ts'
 // A space's monthly model and voice budget as a person reads it, the same on
 // the box's admin_budget and the platform admin's Operator (workers/yak
 // budget.ts).
@@ -30,6 +31,7 @@ export type SpaceBudget = {
   held: number
   estimated: number
   starter: number
+  compute?: Compute & { seconds: number; used: number }
 }
 
 // A month's draw on a budget is not all spend: a call still running holds the
@@ -230,4 +232,12 @@ export let budgetLines = (b: SpaceBudget): string[] => [
   `held     ${usd(b.held)} by calls still running`,
   `estimate ${usd(b.estimated)} for calls nothing measured, not counted`,
   `starter  ${usd(b.starter)} left as the month began`,
+  ...b.compute
+    ? [
+      `compute  ${b.compute.used} / ${b.compute.seconds} seconds this month`,
+      `machine  ${b.compute.coder ? 'standard-4' : 'standard-2'}, ${
+        b.compute.awake ?? 'plan default'
+      } awake, ${b.compute.command ?? 240} seconds per command`,
+    ]
+    : [],
 ]

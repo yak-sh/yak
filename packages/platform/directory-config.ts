@@ -154,7 +154,7 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
     {
       use: '@yaks/sandbox',
       facets: ['vocab'],
-      words: ['lent'],
+      words: ['lent', 'lent_turn'],
     },
     {
       use: '@yaks/memory',

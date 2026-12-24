@@ -136,7 +136,11 @@ let asking = (options: SpaceOptions) => {
     }
     if (!said.error) return said.value
     let { code, message } = said.error
-    if (code == 'moved') throw new Unreached(message)
+    // The platform stopped waiting for the answer, as while a container wakes
+    // and restores its files; the call itself may have gone through.
+    if (code == 'moved' || (code == 'timeout' && ask != 'exec')) {
+      throw new Unreached(message)
+    }
     if (code == 'released') throw new SandboxReleased(message)
     // The container's own words, which ./cloudflare.ts reads.
     if (code == 'sandbox') throw new Error(message)

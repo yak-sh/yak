@@ -922,6 +922,12 @@ yak admin faces ada/family --untagged
 
 - `budget <space> [dollars|plan]` reads or sets a space's monthly AI budget;
   `budget --tier free` the Free plan's.
+  `budget <space> --compute <seconds|plan>` sets or clears a space’s monthly
+  compute allowance. With `--compute`, specify `--awake` for linked sandbox
+  concurrency, `--command` for the command timeout in seconds, and `--image`
+  (`standard-2` or `standard-4`) for new linked sandboxes. Read usage and the
+  override with `budget <space>`.
+
 - `refund <space> <dollars> <why>` takes dollars off what a space's models and
   voice spent this month.
 - `openai-spend` reads what the OpenAI organization spent, by day, model,

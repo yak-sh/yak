@@ -86,6 +86,7 @@ import {
   NAP,
   POOL_BUSY,
   type Sandboxes,
+  slept,
   TIMEOUT,
 } from '@yaks/sandbox/cloudflare'
 import { answered, type Ask } from '@yaks/sandbox/space'
@@ -98,6 +99,7 @@ import type { Fetcher } from './door.ts'
 import {
   AWAKE,
   BUILD_SECONDS,
+  CODERS_AWAKE,
   MACHINES_AWAKE,
   paid as paying,
   planName,
@@ -428,6 +430,7 @@ export let workbenches = (host: WorkbenchHost): Workbenches => {
     let bound = env as { STORE: Namespace; META?: Meta }
     return {
       read: (line) => host.meta(bound).query(line as Line),
+      live: (line) => host.meta(bound).query(line as Line, { live: true }),
       apply: (bundles) =>
         valuesOnly(META_STORE, () => host.stamp(bound, bundles)),
     }
@@ -682,8 +685,15 @@ export let workbenches = (host: WorkbenchHost): Workbenches => {
   let destroyedAll = async (env: Bound, space: Space) => {
     let store = lendingOf(env)
     if (!env.WORKBENCH || !store) return false
-    for (let { to } of await lending(store, space.eid)) {
-      await destroyed(env, space, to)
+    for (let { to, coder } of await lending(store, space.eid)) {
+      if (coder) {
+        let ns = env.CODER
+        if (!ns) return false
+        await retrying(env)(() =>
+          ns.get(ns.idFromName(named(space.eid, to))).destroy()
+        )
+        await slept(store, space.eid, to)
+      } else await destroyed(env, space, to)
     }
     return true
   }
@@ -748,6 +758,15 @@ export let workbenches = (host: WorkbenchHost): Workbenches => {
     }
   }
 
+  // The space says how long its machine's commands may run, not the machine.
+  let timed = (ask: string, args: unknown[], seconds?: number | null) => {
+    if (ask != 'startProcess' && ask != 'exec') return args
+    let [command, opts] = args as [unknown, { timeout?: number } | undefined]
+    let most = seconds ? seconds * 1000 : TIMEOUT
+    let timeout = seconds ? most : Math.min(opts?.timeout ?? most, most)
+    return [command, { ...opts, timeout }]
+  }
+
   /** A linked machine's sandbox in its space. It wears no grant, its awake
    * seconds are counted by its own object, and its place is one of the
    * machines' own, so it takes none from a member or an Operator. A call is
@@ -757,15 +776,19 @@ export let workbenches = (host: WorkbenchHost): Workbenches => {
     space: Space,
     { link, id, ask, args }: LinkedCall,
   ): Promise<unknown> => {
-    let ns = env.WORKBENCH
     let store = lendingOf(env)
-    if (!ns || !store) throw refuse('unavailable', NO_BOX)
+    if (!env.WORKBENCH || !store) throw refuse('unavailable', NO_BOX)
     let to = linkedTo(space.eid, id)
     let at = { within: space.eid, to }
+    let mine = await lentTo(store, space.eid, to)
+    let own = space.compute
+    // A sandbox stays with the class it was first lent from, which has its files.
+    let coder = !!(mine ? mine.coder : own?.coder)
+    let ns = coder ? env.CODER : env.WORKBENCH
+    if (!ns) throw refuse('unavailable', NO_BOX)
     let box = ns.get(ns.idFromName(named(space.eid, to))) as Box & {
       bill(space: string): Promise<void>
     }
-    let mine = await lentTo(store, space.eid, to)
     // Letting go is never refused for want of a plan or of seconds.
     if (ask == 'destroy') {
       if (!mine || mine.disposed) return null
@@ -781,7 +804,7 @@ export let workbenches = (host: WorkbenchHost): Workbenches => {
     if (mine?.disposed) {
       throw refuse('released', 'this sandbox was disposed of; restore it first')
     }
-    if (!paying(space.tier)) {
+    if (!paying(space.tier) && own?.seconds == null) {
       throw refuse(
         'plan',
         `Sandboxes for a linked machine come with the Plus and Pro plans, ` +
@@ -794,26 +817,28 @@ export let workbenches = (host: WorkbenchHost): Workbenches => {
     // A command may run for its whole ceiling after this call, so starting one
     // renews the place it holds; other calls renew it once half is spent.
     let starts = ask == 'startProcess' || ask == 'exec'
-    let least = starts ? HELD - 30 : HELD / 2
+    let seconds = HELD + Math.max(0, (own?.command ?? 0) - TIMEOUT / 1000)
+    let least = starts ? seconds - 30 : seconds / 2
     if (!mine || mine.until - now / 1000 <= least) {
-      let group = AWAKE[space.tier!]
+      let group = own?.awake ?? AWAKE[space.tier ?? 'free']
       let full = await holdLinked(
         store,
-        { ...at, link },
-        { group, pool: MACHINES_AWAKE },
+        { ...at, link, coder },
+        { group, pool: coder ? CODERS_AWAKE : MACHINES_AWAKE, seconds },
         now,
-        () => box.bill(space.eid),
       )
       if (full == 'group') {
         throw refuse(
           'limit',
           `${space.slug}'s machine has ${group} sandboxes awake, as many as ` +
-            `${planName(space.tier)} allows. Try again when one goes idle.`,
+            `${own?.awake == null ? planName(space.tier) : 'its allowance'} ` +
+            `allows. Try again when one goes idle.`,
         )
       }
       if (full) throw refuse('unavailable', POOL_BUSY)
+      await box.bill(space.eid)
     }
-    return await answered(box, ask, args)
+    return await answered(box, ask, timed(ask, args, own?.command))
   }
 
   return {

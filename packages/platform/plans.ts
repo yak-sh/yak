@@ -318,6 +318,9 @@ export let AWAKE: Record<Tier, number> = { free: 1, plus: 2, pro: 3 }
  * are always members' and Operators'. */
 export let MACHINES_AWAKE = 5
 
+/** The separate container capacity of the larger coder image. */
+export let CODERS_AWAKE = 10
+
 // What a tier costs a month, in whole dollars (D-32751). The number is
 // tax-inclusive: $12 is what a customer pays anywhere, so this is the whole
 // price rather than a subtotal something is added to. The payment provider

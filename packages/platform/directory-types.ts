@@ -519,7 +519,20 @@ export type Metered = {
   // The model calls one visitor may ask its apps for in a day, where its
   // owner set a number (`visitorCalls`); none is `VISITOR_CALLS`.
   visitorCalls?: number | null
+  // What it may run in sandboxes in place of its plan's, where the platform's
+  // owner set it.
+  compute?: Compute | null
   meter: Meter | null
+}
+
+/** A space's own sandbox allowance (`compute_allowance`): seconds a month, and
+ * for its linked machine how many are awake at once, the longest command in
+ * seconds, and whether new ones are coder containers. */
+export type Compute = {
+  seconds?: number | null
+  awake?: number | null
+  command?: number | null
+  coder?: boolean | null
 }
 
 /** The components of a space's directory row that say how it is

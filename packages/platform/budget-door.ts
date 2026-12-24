@@ -15,15 +15,20 @@
 
 import type { Bundle } from '@yaks/graph'
 import type { Line } from '@yaks/query'
-import type { Role, Space } from './directory-types.ts'
-import { budget, monthOf, starterOf } from './meter.ts'
+import type { Compute, Role, Space } from './directory-types.ts'
+import { allowed, budget, monthOf, starterOf } from './meter.ts'
 import {
   type FreeBudget,
   type SpaceBudget,
   split,
   unmeasured,
 } from './budget.ts'
-import { BUDGET, FREE_BUDGET_FROM } from './plans.ts'
+import {
+  BUDGET,
+  CODERS_AWAKE,
+  FREE_BUDGET_FROM,
+  MACHINES_AWAKE,
+} from './plans.ts'
 
 export type BudgetDirectory = {
   withBudget: (space: Space) => Promise<Space>
@@ -103,7 +108,34 @@ export let standing = async (
     limit: now.limit,
     ...split(now.spent, unsure.get(space.eid)),
     starter: starterOf(space, at),
+    ...space.compute
+      ? {
+        compute: {
+          ...space.compute,
+          seconds: allowed(space, 'seconds'),
+          used: space.meter?.month == monthOf(at) ? space.meter.seconds : 0,
+        },
+      }
+      : {},
   }
+}
+
+let compute = (form: FormData): Compute | null | undefined => {
+  let given = String(form.get('compute') ?? '')
+  if (given == 'plan') return null
+  if (!/^\d+$/.test(given)) return undefined
+  let seconds = Number(given)
+  let awake = Number(form.get('awake') ?? 0),
+    command = Number(form.get('command') ?? 0)
+  let image = form.get('image') ?? 'standard-2'
+  if (image != 'standard-2' && image != 'standard-4') return undefined
+  let coder = image == 'standard-4'
+  if (
+    !Number.isSafeInteger(seconds) || !Number.isSafeInteger(awake) ||
+    awake < 0 || awake > (coder ? CODERS_AWAKE : MACHINES_AWAKE) ||
+    !Number.isSafeInteger(command) || command < 0 || command > 3600
+  ) return undefined
+  return { seconds, awake: awake || null, command: command || null, coder }
 }
 
 export let budgetDoor = async (
@@ -143,6 +175,21 @@ export let budgetDoor = async (
   if (!form) return shown(space)
   // The answer is the space as the write leaves it, worked out here: the read
   // this door makes goes through the directory's cache.
+  if (form.has('compute')) {
+    if (form.has('dollars') || form.has('refund')) {
+      return json(400, 'bad_compute', 'set compute separately from dollars')
+    }
+    let given = compute(form)
+    if (given === undefined) {
+      return json(
+        400,
+        'bad_compute',
+        'give monthly compute seconds, an optional awake count and command seconds (up to 3600), and standard-2 or standard-4',
+      )
+    }
+    await write(space)({ compute_allowance: given })
+    return shown({ ...space, compute: given })
+  }
   if (!form.has('refund')) {
     let given = String(said('dollars') ?? '')
     let dollars = given == '' ? null : amount(given)

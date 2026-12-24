@@ -1968,6 +1968,39 @@
       },
       "$comment": "meter.ts `limitOf`, budget.ts, newcomer.ts `oneBuild`. Stamped for the reason the fee is."
     },
+    "compute_allowance": {
+      "$id": "urn:uuid:144ebddd-748f-4123-8e99-2030af81b0ae",
+      "component": true,
+      "type": "object",
+      "description": "What a space may run in sandboxes in place of its plan's: its compute time a month, and how its linked machine's sandboxes run. The platform's owner sets it with yak admin budget; a property left out is the plan's.",
+      "properties": {
+        "seconds": {
+          "$id": "urn:uuid:0905b673-6487-4a58-832e-1c3975af0f7d",
+          "type": "number",
+          "stamped": true,
+          "description": "compute seconds a month"
+        },
+        "awake": {
+          "$id": "urn:uuid:d0d2a956-4906-4165-8ca4-9d9f852b532e",
+          "type": "number",
+          "stamped": true,
+          "description": "how many of its linked machine's sandboxes may be awake at once"
+        },
+        "command": {
+          "$id": "urn:uuid:a827365e-a0b0-4925-a8f4-bfed08ccd6c1",
+          "type": "number",
+          "stamped": true,
+          "description": "the longest a linked machine's command may run, in seconds"
+        },
+        "coder": {
+          "$id": "urn:uuid:734ee402-773f-4328-9063-07f4e359aece",
+          "type": "boolean",
+          "stamped": true,
+          "description": "whether its linked machine's new sandboxes are the larger coder containers"
+        }
+      },
+      "$comment": "meter.ts `allowed`; workbench.ts `machineSandbox`. Stamped for the reason the budget is."
+    },
     "free_ai_budget": {
       "$id": "urn:uuid:9e86e580-85fe-4ff0-b8bd-f81b1b7da79b",
       "description": "The Free plan’s monthly AI allowance in dollars, on the platform’s space.",

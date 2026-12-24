@@ -214,12 +214,15 @@ such as `YAK_LINK`, and name the provider in its `yak.json`:
       }
     }
 
-The machine can have two awake at a time on the Plus plan and three on the Pro
-plan, beside the members' own. All the time they are awake, a command still
-running included, counts toward the space's monthly compute time. Machines on
-yaks.app share a limited number of sandboxes, so a request can be told to try
-again shortly. They start with no `$YAKS_TOKEN`, and a disposed one keeps its
-files until it is restored.
+By default, the machine can have two awake at a time on the Plus plan and three
+on the Pro plan, in addition to sandboxes for members. A platform administrator
+can override the monthly compute allowance and set the linked machine’s
+concurrency, command timeout and instance size for a space. The instance size
+applies to new sandboxes; existing sandboxes keep their files and instance size.
+All the time they are awake, a command still running included, counts toward the
+space's monthly compute time. Machines on yaks.app share a limited number of
+sandboxes, so a request can be told to try again shortly. They start with no
+`$YAKS_TOKEN`, and a disposed one keeps its files until it is restored.
 
 ## The `yak` CLI and `$YAKS_TOKEN`
 

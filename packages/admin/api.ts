@@ -572,6 +572,13 @@ export let setBudget = (
 ): Promise<SpaceBudget> =>
   said(posted(apex(BUDGET), { space, dollars }, session))
 
+export let setCompute = (
+  session: string,
+  space: string,
+  fields: Record<string, string>,
+): Promise<SpaceBudget> =>
+  said(posted(apex(BUDGET), { ...fields, space }, session))
+
 export let freeBudgetNow = (session: string): Promise<FreeBudget> =>
   said(sent(apex(`${BUDGET}?tier=free`), session))
 

@@ -14,6 +14,7 @@ import {
   cloudflareProvider,
   HELD,
   hold,
+  holdLinked,
   holds,
   lending,
   POOL_BUSY,
@@ -471,4 +472,17 @@ test('Cloudflare sends a workspace call once, the object preparing its own stora
     'mkdir /workspace/a',
     'writeFile /workspace/a/b',
   ])
+})
+
+test('simultaneous machine holds cannot both take the last pool place', async () => {
+  let store = await lend()
+  let limits = { group: 2, pool: 1, seconds: HELD }
+  let now = Date.now()
+  let results = await Promise.all(
+    [ADA, BOB].map((to) =>
+      holdLinked(store, { within: GROUP, to, link: OTHER }, limits, now)
+    ),
+  )
+  equal(results.filter((r) => r == 'pool').length, 1)
+  equal((await lending(store, GROUP)).length, 1)
 })

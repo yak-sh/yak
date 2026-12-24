@@ -67,6 +67,7 @@ let COUNTED: CensusFields = {
     'starter',
     'visitor_share',
     'files_extra',
+    'compute_allowance',
     'meter',
     'trend.spend',
     'directory_order',

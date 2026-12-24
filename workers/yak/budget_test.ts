@@ -5,7 +5,7 @@ import { PLATFORM_SPACE } from '@yaks/platform/names'
 import { equal, test } from '@yaks/testing'
 import { assertRejects } from '@std/assert'
 import { rows } from './directory-rows-probe.ts'
-import { fresh } from './probe.ts'
+import { fresh, seed } from './probe.ts'
 
 test('the platform owner can read and change the monthly Free plan budget', async () => {
   let k = await fresh()
@@ -90,4 +90,38 @@ test('the Free plan changes at the UTC month boundary and retains building credi
   )
   await set(5)
   await hold(later, 1, next)
+})
+
+test('the platform owner can set and read a space compute allowance without changing its AI budget', async () => {
+  let k = await fresh()
+  let space = 'compute-allowance'
+  await seed(k, [{ slug: space, apps: ['site'] }])
+  let write = (body: string, cookie?: string) =>
+    k.at(k.host, '/api/budget', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/x-www-form-urlencoded',
+        ...cookie ? { cookie } : {},
+      },
+      body: `space=${space}&${body}`,
+    })
+  equal((await write('compute=3600')).status, 403)
+  equal((await write('compute=36000&awake=8', k.owner.cookie)).status, 400)
+  let saved = await write(
+    'compute=360000&awake=8&command=900&image=standard-4',
+    k.owner.cookie,
+  )
+  equal(saved.status, 200)
+  equal((await saved.json()).compute, {
+    seconds: 360000,
+    awake: 8,
+    command: 900,
+    coder: true,
+    used: 0,
+  })
+  let read = await k.at(k.host, `/api/budget?space=${space}`, {
+    headers: { cookie: k.owner.cookie },
+  })
+  equal((await read.json()).compute?.seconds, 360000)
+  equal((await write('compute=plan', k.owner.cookie)).status, 200)
 })

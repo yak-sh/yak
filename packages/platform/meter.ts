@@ -3,6 +3,7 @@
 // space as the directory reads it (`Metered`). ./counted-spend.ts writes the
 // spends through the host's directory, and ./standing.ts says where a space stands.
 import type {
+  Compute,
   Meter,
   Metered,
   MeteredLimits,
@@ -60,6 +61,7 @@ export type MeteredRow = {
   starter?: { dollars?: number | null }
   visitor_share?: { percent?: number | null; calls?: number | null }
   files_extra?: { gb?: number | null }
+  compute_allowance?: Compute
   limits_told?: MeteredLimits
   meter?: Partial<Meter>
 }
@@ -151,6 +153,7 @@ let metered = (r: MeteredRow) => ({
   visitors: r.visitor_share?.percent ?? null,
   visitorCalls: r.visitor_share?.calls ?? null,
   extraFiles: r.files_extra?.gb ?? null,
+  compute: r.compute_allowance ?? null,
   limitsTold: r.limits_told ?? null,
   meter: meterOf(r),
 })
@@ -235,6 +238,15 @@ export let free = (space: Pick<Metered, 'tier'>): boolean => !paid(space.tier)
 export let usesFreeBudget = (space: Metered): boolean =>
   free(space) && space.budget == null
 
+/** What a space may use of a spend in a month: its own allowance where the
+ * platform's owner set one, else its plan's. */
+export let allowed = (
+  space: Pick<Metered, 'tier' | 'compute'>,
+  what: Limited,
+): number =>
+  (what == 'seconds' ? space.compute?.seconds : null) ??
+    allowance(what, space.tier)
+
 /** Whether a space is at an allowance this month; `more` is what the caller
  * holds that is not counted yet — the dollars and seconds of a build still
  * going. */
@@ -243,8 +255,7 @@ export let over = (
   what: Limited,
   more: number = 0,
   now: Date = new Date(),
-): boolean =>
-  used(spent(space, now), what) + more >= allowance(what, space.tier)
+): boolean => used(spent(space, now), what) + more >= allowed(space, what)
 
 /** What is left of a space's starter as this month began: what it holds,
  * less every dollar it drew before this month (`drawn` counts them all). */

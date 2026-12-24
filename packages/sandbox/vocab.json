@@ -119,6 +119,25 @@
           "type": "string",
           "format": "date-time",
           "description": "when its machine disposed of it; its files are kept, and it runs nothing until restored"
+        },
+        "coder": {
+          "$id": "urn:uuid:336c46be-e6d7-4dd0-ad09-97123432d543",
+          "type": "boolean",
+          "description": "whether its container is of the coder class; chosen when it is first lent, since its files stay with that class"
+        }
+      }
+    },
+    "lent_turn": {
+      "$id": "urn:uuid:420cb52e-654a-4395-9b8b-a6cd9fef3a37",
+      "component": true,
+      "journal": false,
+      "type": "object",
+      "description": "the count of places linked machines have taken, moved by each new one, so two requests that saw the same last place cannot both take it",
+      "properties": {
+        "count": {
+          "$id": "urn:uuid:c61f9500-3267-4a15-bb93-f44f686ac7c0",
+          "type": "number",
+          "description": "how many places have been taken so far"
         }
       }
     },

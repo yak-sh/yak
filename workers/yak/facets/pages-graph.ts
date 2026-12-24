@@ -97,6 +97,7 @@ let UNSEEN = [
   'starter',
   'visitor_share',
   'files_extra',
+  'compute_allowance',
 ]
 // Git backfill attaches history to the release Site already serves. A
 // release change also writes the version and source through the release door.

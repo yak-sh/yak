@@ -290,6 +290,23 @@
           "type": "string",
           "description": "the new budget in dollars per month, or plan for the plan's"
         },
+        "compute": {
+          "type": "string",
+          "description": "monthly compute seconds for the space, or plan to clear the override"
+        },
+        "awake": {
+          "type": "string",
+          "description": "linked sandboxes awake at once, with --compute"
+        },
+        "command": {
+          "type": "string",
+          "description": "maximum linked command seconds, with --compute"
+        },
+        "image": {
+          "type": "string",
+          "enum": ["standard-2", "standard-4"],
+          "description": "size of new linked sandboxes, with --compute"
+        },
         "as": {
           "type": "string",
           "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"

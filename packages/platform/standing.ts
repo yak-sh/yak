@@ -9,7 +9,6 @@ import { size } from '@yaks/fp'
 import type { Host } from './host.ts'
 import { planSettings } from './routes.ts'
 import {
-  allowance,
   AWAKE,
   BUDGET,
   budgeted,
@@ -36,6 +35,7 @@ import {
 } from './plans.ts'
 import { days, trialOf } from './trial.ts'
 import {
+  allowed,
   budget,
   capOf,
   type Capped,
@@ -244,7 +244,7 @@ export let trialSaid = (
  * ```
  */
 export let planned = (
-  space: Pick<Metered, 'slug' | 'tier' | 'trial' | 'trialing'>,
+  space: Pick<Metered, 'slug' | 'tier' | 'trial' | 'trialing' | 'compute'>,
   now: number = Date.now(),
 ): string => {
   let trial = trialSaid(space, now)
@@ -257,9 +257,7 @@ export let planned = (
     trial ? ` (${trial})` : ''
   }: ${apps == null ? 'as many apps as it likes' : `${count(apps)} apps`}, ${
     count(letters(space.tier))
-  } emails and ${
-    count(allowance('seconds', space.tier))
-  } compute seconds per month.`
+  } emails and ${count(allowed(space, 'seconds'))} compute seconds per month.`
 }
 
 /** A space's plan as its Billing page shows it, in a line: the plan, the day
@@ -358,7 +356,7 @@ export let gauges = (
     },
     ...Object.fromEntries(LIMITED.map((what) => [what, {
       used: used(m, what),
-      limit: allowance(what, space.tier),
+      limit: allowed(space, what),
     }])),
   }
 }
@@ -562,7 +560,7 @@ export let atCeiling = (
       `stored past it until the 1st, and every file it holds is kept`,
     seconds: () =>
       `${space.slug} has reached its limit of ${
-        count(allowance('seconds', space.tier))
+        count(allowed(space, 'seconds'))
       } compute seconds per month on ${planName(space.tier)}. ` +
       `You can still use your apps and deploy plain HTML, CSS and JavaScript ` +
       `that need no compilation`,

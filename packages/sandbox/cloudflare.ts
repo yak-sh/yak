@@ -3,6 +3,8 @@
 // Grants, accounts and billing are not container concerns.
 import { type Clock, sleep, system } from '@yaks/fp'
 import { type Bundle, type Comp, identityEid } from '@yaks/graph'
+import { Stale } from '@yaks/graph/errors'
+import { token } from '@yaks/graph/sha256'
 import {
   quote,
   shellStat,
@@ -181,9 +183,11 @@ export let processStatus = async (
 export let named = (within: string, to: string) => `build-${within}-${to}`
 
 /** Where a group's lent sandboxes are kept: a graph store's reads and
- * writes, `lent` among its words. */
+ * writes, `lent` among its words. A `live` read is asked of the store now,
+ * never answered from one this request already made. */
 export type Lending = {
   read(line: string): Bundle[] | Promise<Bundle[]>
+  live?(line: string): Bundle[] | Promise<Bundle[]>
   apply(bundles: Bundle[]): unknown
 }
 
@@ -196,6 +200,8 @@ export type Lent = {
   within?: string
   link?: string
   disposed?: boolean
+  /** whether its container is of the coder class */
+  coder?: boolean
 }
 
 let iso = (second: number) => new Date(second * 1000).toISOString()
@@ -212,20 +218,29 @@ let lentRow = (
 })
 
 let lentOf = (row: Bundle): Lent => {
-  let { to, until, within, link, disposed } = row.lent as Comp
+  let { to, until, within, link, disposed, coder } = row.lent as Comp
   return {
     to: String(to),
     until: until ? Math.floor(Date.parse(String(until)) / 1000) : 0,
     ...within ? { within: String(within) } : {},
     ...link ? { link: String(link) } : {},
     ...disposed ? { disposed: true } : {},
+    ...coder ? { coder: true } : {},
   }
 }
 
 // Every sandbox awake at second `now`, whichever group's: a handful, found by
 // the index on `until`, however many asleep ones the store keeps.
-let awakeAt = async (store: Lending, now: number): Promise<Lent[]> =>
-  (await store.read(`.lent.until>${iso(now)}`)).map(lentOf)
+let awakeAt = async (
+  store: Lending,
+  now: number,
+  live = false,
+): Promise<Lent[]> => {
+  let q = `.lent.until>${iso(now)}`
+  return (await (live && store.live ? store.live(q) : store.read(q))).map(
+    lentOf,
+  )
+}
 
 /** Every sandbox the group has lent, awake or asleep: whose editable files
  * must survive group trash, members who have since left included. */
@@ -303,30 +318,66 @@ export let lentTo = async (
 ): Promise<Lent | undefined> =>
   (await store.read(`.entity.eid=${lentEid(within, to)}&.lent`)).map(lentOf)[0]
 
+// The row every linked machine's new hold moves. Two requests that counted the
+// same places both write it from the count they read, and only one lands.
+let TURN = identityEid('lent_turn', ['machines'])
+
 /**
  * A linked machine's sandbox held awake as {@link hold} holds a member's, but
  * counted apart: at most `allowed.group` of the group's machine and
  * `allowed.pool` of every machine's are awake at once, so the containers past
- * those are always the members'. `ready` runs once it may be held and before
- * it is. Answers what was full, or nothing once it is held.
+ * those are always the members'. One already awake keeps its place. A new one
+ * is counted and written as one turn, counted again when another took a place
+ * meanwhile. Answers what was full, or nothing once it is held.
  */
 export let holdLinked = async (
   store: Lending,
-  { within, to, link }: { within: string; to: string; link: string },
-  allowed: { group: number; pool: number },
+  { within, to, link, coder }: {
+    within: string
+    to: string
+    link: string
+    coder?: boolean
+  },
+  allowed: { group: number; pool: number; seconds: number },
   now: number,
-  ready: () => Promise<unknown>,
-): Promise<'group' | 'pool' | undefined> => {
+): Promise<'group' | 'pool' | 'changed' | undefined> => {
   let t = Math.floor(now / 1000)
-  let others = (await awakeAt(store, t)).filter((l) =>
-    l.link && !(l.to == to && l.within == within)
-  )
-  if (others.filter((l) => l.within == within).length >= allowed.group) {
-    return 'group'
+  let row = lentRow(within, to, t + allowed.seconds, { link, coder: !!coder })
+  let live = (q: string) => store.live ? store.live(q) : store.read(q)
+  for (let attempt = 0; attempt < 12; attempt++) {
+    // Read the turn first. A competing hold after it makes this write stale.
+    let [turn] = await live(`.entity.eid=${TURN}&.lent_turn`)
+    let [kept] = await live(`.entity.eid=${row.entity.eid}&.lent`)
+    let lent = kept && lentOf(kept)
+    if (lent && (lent.disposed || !!lent.coder != !!coder)) return 'changed'
+    let awake = (await awakeAt(store, t, true)).filter((l) => l.link)
+    let mine = (l: Lent) => l.to == to && l.within == within
+    if (!awake.some(mine)) {
+      if (awake.filter((l) => l.within == within).length >= allowed.group) {
+        return 'group'
+      }
+      if (awake.filter((l) => !!l.coder == !!coder).length >= allowed.pool) {
+        return 'pool'
+      }
+    }
+    let count = (turn?.lent_turn as { count?: number } | undefined)?.count ?? 0
+    try {
+      await store.apply([{
+        ...row,
+        $was: kept ? { lent: { disposed: null } } : { entity: { eid: null } },
+      }, {
+        entity: { eid: TURN },
+        lent_turn: { count: count + 1 },
+        $was: turn
+          ? { lent_turn: { count: token(count) } }
+          : { entity: { eid: null } },
+      }])
+      return
+    } catch (error) {
+      if (!(error instanceof Stale)) throw error
+    }
   }
-  if (others.length >= allowed.pool) return 'pool'
-  await ready()
-  await store.apply([lentRow(within, to, t + HELD, { link })])
+  return 'pool'
 }
 
 /** Mark a linked machine's sandbox disposed of, or, with null, restored. */

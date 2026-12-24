@@ -68,6 +68,7 @@ import {
   setBudget,
   setCalls,
   setComp,
+  setCompute,
   setFee,
   setFreeBudget,
   setFreeSpaces,
@@ -899,10 +900,36 @@ export let runs = (
       }
       let at = await acting(a)
       if (tier) {
+        if (a.compute != null) {
+          throw new CallError('budget', 'choose a space for compute')
+        }
         let now = dollars == null
           ? await freeBudgetNow(at.bearer)
           : await setFreeBudget(at.bearer, dollars)
         return [said(call, freeBudgetLine(now))]
+      }
+      let compute = word(a, 'compute')
+      if (compute != null) {
+        if (tier || dollars != null) {
+          throw new CallError(
+            'budget',
+            'set compute for a space, separately from dollars',
+          )
+        }
+        let fields = Object.fromEntries(
+          ['awake', 'command', 'image'].flatMap((key) => {
+            let value = word(a, key)
+            return value == null ? [] : [[key, value]]
+          }),
+        )
+        return [
+          said(
+            call,
+            budgetLines(
+              await setCompute(at.bearer, space!, { ...fields, compute }),
+            ),
+          ),
+        ]
       }
       let now = dollars == null
         ? await budgetNow(at.bearer, space!)

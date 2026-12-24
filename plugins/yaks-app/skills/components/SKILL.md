@@ -933,13 +933,13 @@ The complete list of reserved names:
     cancel cancelled chat_account chat_hears chat_message chat_post
     chat_private chat_room chat_serves checkout chosen cites
     clear_face_templates cli_grant code_review comment commit comp compat
-    completed connection connection_binding connection_given connection_gone
-    connection_hold_lapse connection_holds connection_limited
-    connection_linked connection_owner_gone connection_sealed contains
-    content conversation cost counted created credential_purge
-    credential_purged decided decision decision_ask delegates
-    delete_retired_files delete_upload deliver delivered demo deploy
-    desk_aside desk_sidebar desk_sidecar desk_skin directions
+    completed compute_allowance connection connection_binding
+    connection_given connection_gone connection_hold_lapse connection_holds
+    connection_limited connection_linked connection_owner_gone
+    connection_sealed contains content conversation cost counted created
+    credential_purge credential_purged decided decision decision_ask
+    delegates delete_retired_files delete_upload deliver delivered demo
+    deploy desk_aside desk_sidebar desk_sidecar desk_skin directions
     directory_indexed directory_order dismissed_suggestions dispatch doc
     document_extract document_page document_text domain_choice
     domain_courtesy domain_credit_used domain_order domain_refunded
@@ -965,7 +965,7 @@ The complete list of reserved names:
     hook hostname identified image inference install installed integration
     integration_install interrupted invite invite_link invite_used inviting
     invoice_attempt issue_plan_invoice keep_domain_zones key keyword_replies
-    knock last_deploy lease lent limited limits_told lines located
+    knock last_deploy lease lent lent_turn limited limits_told lines located
     machine_link made mail mail_answered mail_copy mail_dismissed
     mail_domain mail_post mail_task mcp_list mcp_server member member_letter
     member_letter_proof member_letter_prove member_letter_send

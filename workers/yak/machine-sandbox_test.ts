@@ -153,3 +153,21 @@ test("purging a space reaches a linked machine's files in either kind of contain
   )
   assertEquals(purged, ['WORKBENCH', 'CODER'])
 })
+
+test('the directory admits only two simultaneous linked sandboxes on Plus', async () => {
+  let { provider, box } = await setup()
+  let results = await Promise.all(
+    Array.from({ length: 3 }, () => refusal(provider.request!({ id: mint() }))),
+  )
+  assertEquals(results.sort(), ['limit', 'taken', 'taken'])
+  assertEquals(box.alive.size, 2)
+})
+
+test('a platform allowance admits the linked machine on a free space', async () => {
+  let { provider, write } = await setup('free')
+  await write({
+    compute_allowance: { seconds: 100_000, awake: 2, command: 900 },
+  })
+  let { workspace } = await provider.request!({ id: mint() })
+  await workspace.start('echo custom')
+})
