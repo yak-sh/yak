@@ -72,10 +72,12 @@ let trim = (frames: string[], leaf = 8, root = 32): string[] =>
 
 /** Samples only this isolate, at 10 Hz. Rotate once a minute (starting V8's
  * profiler costs tens of ms), or when a tick needs its evidence. Ordinary
- * profiles die unrendered; only the held gap's top three stacks are reported. */
+ * profiles die unrendered, but for one `each` keeps; only the held gap's top
+ * three stacks are reported. */
 export let sampler = async ({
   session = new Session(),
   now = () => performance.now(),
+  each,
 }: {
   session?: {
     connect: () => void
@@ -87,6 +89,8 @@ export let sampler = async ({
     ) => void
   }
   now?: () => number
+  /** hears every profile as it is rotated out */
+  each?: (profile: Profiler.Profile) => void
 } = {}) => {
   session.connect()
   let post = (method: string, params: object = {}): Promise<unknown> =>
@@ -131,6 +135,7 @@ export let sampler = async ({
         await post('Profiler.start')
         running = true
         since = now()
+        each?.(profile)
         return profile
       })().finally(() => pending = undefined)
       return pending.then((profile) =>

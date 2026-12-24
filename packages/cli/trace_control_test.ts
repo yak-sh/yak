@@ -154,3 +154,35 @@ test('trace command arms a missing database without opening or creating it', () 
     selection: { requested: true, rate: 0.1 },
   })
 })
+
+let kept = await scratch(async (db) => {
+  let worker = traceControl(db, 101), other = traceControl(db, 102)
+  let arm = traceControl(db)
+  let wrote = (pid: number) => {
+    try {
+      return JSON.parse(Deno.readTextFileSync(`${db}.${pid}.cpuprofile`))
+    } catch {
+      return undefined
+    }
+  }
+  try {
+    await worker.profiled({ n: 0 })
+    let unasked = wrote(101)
+    await arm.set({ process: 101, profile: true })
+    // A control made after the arming reads it at once.
+    let asked = traceControl(db, 101)
+    await asked.profiled({ n: 1 })
+    await asked.profiled({ n: 2 })
+    await other.profiled({ n: 3 })
+    asked.close()
+    return { unasked, asked: wrote(101), other: wrote(102) }
+  } finally {
+    worker.close()
+    other.close()
+    arm.close()
+  }
+})
+
+test('a process asked for its profile writes one, and no other process does', () => {
+  equal(kept, { unasked: undefined, asked: { n: 1 }, other: undefined })
+})

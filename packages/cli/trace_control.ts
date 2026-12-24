@@ -6,9 +6,15 @@ import type { Command } from './run.ts'
 import type { Config } from './config.ts'
 
 export type TraceSelection = { requested: boolean; rate: number }
-export type TraceSetting = { next?: number; rate?: number; process?: number }
+export type TraceSetting = {
+  next?: number
+  rate?: number
+  process?: number
+  /** keep the next finished minute of the process's main-thread stacks */
+  profile?: boolean
+}
 export type TraceState = { next: number; rate: number; process?: number }
-type Bucket = { next: number; rate?: number }
+type Bucket = { next: number; rate?: number; profile?: boolean }
 type State = { next: number; rate: number; processes: Record<string, Bucket> }
 // OS advisory locks are process-wide on some platforms. Serialize handles
 // inside this process as well as locking against other processes.
@@ -41,6 +47,9 @@ let valid = (said: TraceSetting): void => {
   ) {
     throw new Error('--process must be a positive process ID')
   }
+  if (said.profile && said.process == null) {
+    throw new Error('--profile needs --process')
+  }
 }
 let decoded = (text: string): State => {
   let said = JSON.parse(text) as State
@@ -57,6 +66,10 @@ let decoded = (text: string): State => {
   }
   return said
 }
+
+// `path` is the control file's, beside the database.
+let profilePath = (path: string, pid: number) =>
+  path.replace(/\.trace\.json$/, `.${pid}.cpuprofile`)
 
 /** Shared capture budget for this database. A PID-specific budget takes
  * precedence over the global one; a PID rate overrides the global rate.
@@ -163,6 +176,19 @@ export let traceControl = (db: string, pid = system.pid, every = 250) => {
         return { requested, rate: rate() }
       })
     },
+    /** Write this process's sampled stacks beside the database, where they
+     * were asked for: once for each arming. */
+    profiled: async (profile: unknown): Promise<void> => {
+      if (closed || !state.processes[String(pid)]?.profile) return
+      await locked(() => {
+        delete state.processes[String(pid)]?.profile
+      })
+      await disk.writeTextFile(
+        profilePath(path, pid),
+        JSON.stringify(profile),
+        { mode: 0o600 },
+      )
+    },
     set: (said: TraceSetting): Promise<TraceState> => {
       valid(said)
       return locked(() => {
@@ -171,6 +197,9 @@ export let traceControl = (db: string, pid = system.pid, every = 250) => {
           : state.processes[String(said.process)] ??= { next: 0 }
         if (said.next != null) bucket.next = said.next
         if (said.rate != null) bucket.rate = said.rate
+        if (said.profile != null) {
+          state.processes[String(said.process)].profile = said.profile
+        }
         return {
           next: bucket.next,
           rate: bucket.rate ?? state.rate,
@@ -212,14 +241,19 @@ export let traceCommand = (config: Config): Command => ({
         minimum: 1,
         description: 'capture only this server or worker PID',
       },
+      profile: {
+        type: 'boolean',
+        description:
+          "write the next finished minute of that PID's main-thread stacks to <db>.<pid>.cpuprofile",
+      },
     },
   },
   run: async (args, context) => {
     if (!config.db || config.db == ':memory:') {
       throw new Error('trace needs a config naming a database file')
     }
-    if (args.next == null && args.rate == null) {
-      throw new Error('trace needs --next or --rate')
+    if (args.next == null && args.rate == null && !args.profile) {
+      throw new Error('trace needs --next, --rate or --profile')
     }
     let control = traceControl(config.db)
     try {

@@ -1773,12 +1773,15 @@ yak trace --config /path/to/yak.json --process <serve-pid> --rate 0
 `--rate` is a probability from zero to one. Without `--process`, next captures
 are shared across processes over that database. A PID-specific rate overrides
 the shared rate; PID-specific pending captures are consumed before shared ones.
-The controls are persisted in `<db>.trace.json`, with advisory locking for
-capture consumption and a 250 ms unref poll updating each host's cache. Idle
-requests consult memory only. The command can arm an absent database and never
-opens or creates it; the sidecar directory must be writable. Controls do not
-require a service restart. To target the web server, use its `yak serve` PID,
-not a `yak work` PID.
+`--profile --process <pid>` writes the next finished minute of that web's or
+worker's main-thread stacks, sampled at 10 Hz, to `<db>.<pid>.cpuprofile`: what
+keeps the thread busy when nothing holds it long enough to be reported. The
+controls are persisted in `<db>.trace.json`, with advisory locking for capture
+consumption and a 250 ms unref poll updating each host's cache. Idle requests
+consult memory only. The command can arm an absent database and never opens or
+creates it; the sidecar directory must be writable. Controls do not require a
+service restart. To target the web server, use its `yak serve` PID, not a
+`yak work` PID.
 
 The separate tracker config must compose `@yaks/timing` beside `@yaks/tracker`
 and its browser/inspect plugins. Both the watched config's `tracker.spool` and

@@ -72,6 +72,7 @@ import {
 import { readThread } from './read_thread.ts'
 import { stalls, thread as threadPath } from './stall.ts'
 import { sampler } from './stall_profile.ts'
+import { traceControl } from './trace_control.ts'
 import { waitSampler } from './stall_wait.ts'
 import { thread } from '@yaks/threads'
 import { during, peek } from '@yaks/trace'
@@ -131,8 +132,12 @@ let open = async (
   let warming: Promise<void> | undefined
   let warm = web
     ? () =>
-      warming ??= (reader ? watched(host!, reader.ready()) : Promise.resolve())
-        .then(() => cover())
+      warming ??= (reader
+        ? watched(host!, dbOf(config), reader.ready())
+        : Promise.resolve())
+        .then(() =>
+          cover()
+        )
     : undefined
   if (
     readOnly || config.duties === false || (!duties && !web)
@@ -212,14 +217,22 @@ let covered = async (
 // settles, and the host's close stops it.
 let watched = (
   host: Served,
+  db: string,
   ready: Promise<unknown> = Promise.resolve(),
 ): Promise<void> => {
+  let control: ReturnType<typeof traceControl> | undefined
   let profile: Awaited<ReturnType<typeof sampler>> | undefined
   let waiting: ReturnType<typeof waitSampler> | undefined
   let unwatch = () => {}
   let done = (async () => {
     await ready
-    let started = profile = await sampler()
+    let asked = control = traceControl(db)
+    let started = profile = await sampler({
+      each: (profile) =>
+        void asked.profiled(profile).catch((error) =>
+          host.report?.(error, { tags: { step: 'main thread profile' } })
+        ),
+    })
     let observer = waiting = waitSampler(threadPath())
     // Silent once started: its samples are told only in a stall's report.
     unwatch = stalls({
@@ -249,6 +262,7 @@ let watched = (
     await done.catch(() => {})
     unwatch()
     waiting?.close()
+    control?.close()
     try {
       await profile?.close()
     } finally {
@@ -322,7 +336,7 @@ export let work = async (
   let started = reader?.ready().catch((error) =>
     host.report?.(error, { tags: { step: 'read' } })
   )
-  watched(host, started).catch((error) =>
+  watched(host, dbOf(config), started).catch((error) =>
     host.report?.(error, { tags: { step: 'main thread sampling' } })
   )
   let close = host.close
