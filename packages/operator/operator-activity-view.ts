@@ -1,3 +1,4 @@
+import type { Standing } from './work-standing.ts'
 import type { ReactNode } from 'react'
 /** The Operator's Watching and Activity beside its chat: a card of rows
  * each, every row one line saying what the work did or found, how it stands

@@ -1,3 +1,4 @@
+import type { Eid, Entity, Was } from '@yaks/graph/bundle'
 /**
  * A person's Updates from a space's Operator: @yaks/inbox read in the
  * Operator's store for them standing in the space (`readInbox`'s scope), in

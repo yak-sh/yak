@@ -1,3 +1,4 @@
+import type { Or } from '@yaks/query/core'
 // Whose each entity in the Operator's store is, kept on it as
 // `owner{person}` (./operator-vocab.ts), so a person's read is screened by one
 // component rather than by every path an owner is named on: that screen, made

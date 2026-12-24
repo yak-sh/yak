@@ -365,7 +365,7 @@ export let Aside = (
 /** A helper's own row on its own page, which opens nowhere: it is there. */
 export let Self = (
   { self, now }: { self: HelperLine; now?: number },
-): ReactNode[] => h(Work, { work: { ...self, href: undefined }, now })
+): ReactNode => h(Work, { work: { ...self, href: undefined }, now })
 
 /** How long a helper stays listed once it ended, in milliseconds. */
 export let KEPT = 86_400_000

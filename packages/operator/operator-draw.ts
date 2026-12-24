@@ -1,3 +1,4 @@
+import type { Actor, Entity } from '@yaks/graph/bundle'
 import type { ReactNode } from 'react'
 import { BROWSER_VOICE, transcribed, turns } from './operator-voice.ts'
 // How the Operator's chat draws a conversation's lines. A line is drawn by

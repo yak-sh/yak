@@ -1,3 +1,4 @@
+import type { Built } from '@yaks/query'
 // Embedded conversations use the app's transcript runner and its model budget.
 // Only this door reads the private audience. Ordinary graph writes cannot append
 // turns, change the selected model or turn an old chat back on after revocation.

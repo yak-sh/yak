@@ -6,11 +6,16 @@
 // row, so a newer notification about it replaces the older one, and once the
 // row is read or answered the notification is taken away by that tag.
 import type { Bundle, Comp } from '@yaks/graph'
-import { createElement as h, type FunctionComponent } from 'react'
+import {
+  createElement as h,
+  type FunctionComponent,
+  type ReactElement,
+} from 'react'
 import { blocks, parse as markdown } from '@yaks/markdown/structural'
 import { Action, Notification } from '@yaks/push/notice'
 import { parse } from '@yaks/query'
-import { define, type Registration } from '@yaks/render'
+import { define, type Registration, type Registry } from '@yaks/render'
+import type { Action as RenderAction } from '@yaks/render'
 
 /** What a notification needs beside its row: the Operator's name, where
  * pressing it opens, the space's icon and the badge, and where an answer
@@ -29,13 +34,13 @@ let part = (e: Bundle, name: string) => (e[name] ?? {}) as Comp
 let text = (v: unknown): string => String(v ?? '').trim()
 
 // Words written in Markdown, as elements the push host reads as text.
-let Words = ({ said }: { said: string }): JSX.Element =>
+let Words = ({ said }: { said: string }): ReactElement =>
   <>{blocks(markdown(said), h)}</>
 
 // A notification about row `e`, opening where `ctx` says, titled `title`.
 let Told = (
   { e, ctx, title, children }: Props & { title: string; children?: unknown },
-): JSX.Element => (
+): ReactElement => (
   <Notification
     title={title}
     tag={e.entity.eid}
@@ -48,7 +53,7 @@ let Told = (
 )
 
 /** Something the Operator tells them: its subject over its words. */
-export let Notice = ({ e, ctx }: Props): JSX.Element => (
+export let Notice = ({ e, ctx }: Props): ReactElement => (
   <Told
     e={e}
     ctx={ctx}
@@ -60,14 +65,14 @@ export let Notice = ({ e, ctx }: Props): JSX.Element => (
 
 /** The Operator's answer to words they left before it came: its own
  * words, never the words it answers. */
-export let Reply = ({ e, ctx }: Props): JSX.Element => (
+export let Reply = ({ e, ctx }: Props): ReactElement => (
   <Told e={e} ctx={ctx} title={`${ctx.operator} replied`}>
     <Words said={text(part(e, 'doc').body)} />
   </Told>
 )
 
 /** A question the Operator asks them. */
-export let Asked = ({ e, ctx }: Props): JSX.Element => (
+export let Asked = ({ e, ctx }: Props): ReactElement => (
   <Told e={e} ctx={ctx} title={`${ctx.operator} asked`}>
     <Words said={text(part(e, 'decision').question)} />
   </Told>
@@ -78,7 +83,7 @@ let BUTTONS = 2
 
 /** Something the Operator needs their OK for, answered by its buttons
  * where the platform shows them. */
-export let Approval = ({ e, ctx }: Props): JSX.Element => {
+export let Approval = ({ e, ctx }: Props): ReactElement => {
   let choices = (part(e, 'decision').choices ?? []) as { label: string }[]
   return (
     <Told e={e} ctx={ctx} title={`${ctx.operator} needs your OK`}>
@@ -100,7 +105,9 @@ export let Approval = ({ e, ctx }: Props): JSX.Element => {
 export type PushView = Registration & { Render: FunctionComponent<Props> }
 
 /** The Operator's notifications, by what they are about. */
-export let pushViews: Registry<PushView, Action, Bundle> = define<PushView>([
+export let pushViews: Registry<PushView, RenderAction, Bundle> = define<
+  PushView
+>([
   { view: 'Push', match: parse('.notification'), Render: Notice },
   { view: 'Push', match: parse('.notification .reply'), Render: Reply },
   { view: 'Push', match: parse('.decision'), Render: Asked },

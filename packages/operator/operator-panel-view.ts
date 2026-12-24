@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 /** The person's Operator conversation beside an app or a tab they lend. @module */
 import { createElement as h, type ReactNode } from 'react'
 import {

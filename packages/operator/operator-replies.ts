@@ -1,3 +1,4 @@
+import type { Progress } from '@yaks/effects/progress'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { line, sub } from '@yaks/query'
 import { progress, type Run } from '@yaks/effects/progress'

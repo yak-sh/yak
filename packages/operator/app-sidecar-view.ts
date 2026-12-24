@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ReactElement } from 'react'
 /**
  * yaks.app's side-car as an app's page wears it (./app-sidecar.ts), drawn
  * from the kit once, as the deploy builds it: its markup (@yaks/ui
@@ -31,7 +31,7 @@ import { EDIT } from './app-sidecar.ts'
  * gift share one pane, as yaks.app's one frame of the person's friends
  * holds both the dock and the invite (@yaks/platform/friends-corner). The yak's
  * picture is the platform's, which the page names when it draws it. */
-export let appSidecarView = (): ReactNode =>
+export let appSidecarView = (): ReactElement =>
   h(
     Sidecar,
     { mod: 'held' },
@@ -95,7 +95,7 @@ export let appSidecarView = (): ReactNode =>
   )
 
 /** The feedback pill has a fold control when used by a signed-in visitor. */
-let visitor = (): ReactNode =>
+let visitor = (): ReactElement =>
   h(
     Sidecar,
     { mod: 'held' },

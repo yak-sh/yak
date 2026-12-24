@@ -1,3 +1,4 @@
+import type { MarkedApp } from '@yaks/platform/routes'
 /**
  * The app open beside the chat, in the browser (D-475 step 5). The server
  * draws it from the side's row of the app (./app-canvas-view.ts), and here it

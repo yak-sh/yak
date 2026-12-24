@@ -1,3 +1,4 @@
+import type { Lines } from './operator-draw.ts'
 import type { ReactNode } from 'react'
 import { BROWSER_VOICE } from './operator-voice.ts'
 import { scheduledNotice } from './operator-source.ts'

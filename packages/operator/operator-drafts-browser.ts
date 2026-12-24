@@ -1,3 +1,4 @@
+import type { Store } from '@yaks/draft/browser'
 /**
  * A person's drafts in a space's Operator store, kept in the tab's page
  * graph (./operator-drafts.ts): the store a draft desk asks of
