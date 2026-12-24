@@ -971,13 +971,14 @@ runtime snapshot.
 Where nothing serves the graph, a read starts from a **heap snapshot**
 ([`freeze.ts`](./freeze.ts)): the CLI and the config's plugins, loaded and
 already run once over an empty graph, as Node's `--build-snapshot` keeps them.
-`line.ts` hands it the line only when `git status` says the checkout still holds
-the commit it was built at, with no tracked edits. It answers a command that
-only reads and succeeds; the CLI runs every other line from its start. The first
-read that finds no snapshot for its commit answers as usual and starts building
-one in the background. Snapshots are kept under `$XDG_CACHE_HOME/yak/frozen`
-(otherwise `$HOME/.cache/yak/frozen`), one for each checkout and config, and a
-machine with no `node` has none.
+The shim `bin/install` writes finds it in the shell and starts it, so the
+command starts one runtime. It answers only when `git status` says the checkout
+still holds the commit it was built at, with no tracked edits, and the config is
+unchanged. It answers a command that only reads and succeeds; the CLI runs every
+other line from its start. The first read that finds no snapshot for its commit
+answers as usual and starts building one in the background. Snapshots are kept
+under `$XDG_CACHE_HOME/yak/frozen` (otherwise `$HOME/.cache/yak/frozen`), one
+for each checkout and config, and a machine with no `node` has none.
 
 `@yaks/cli/memo` exports `remember(inputs, roots, make, options)` for derived
 JSON data. A hit validates the source files before reusing the value; failed

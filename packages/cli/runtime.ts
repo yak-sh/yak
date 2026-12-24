@@ -6,7 +6,7 @@ import * as system from '@yaks/process/system'
 import * as disk from '@yaks/file/io'
 import { command as launchCommand } from '@yaks/process/command'
 import { registerHooks } from 'node:module'
-import { frozenAt } from './line.ts'
+import { frozenAt, frozenFor } from './kept.ts'
 import { isAbsolute } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -368,15 +368,6 @@ export let runtimeTree = (): { root: string; id: string } | undefined => {
   return id ? { root: fileURLToPath(ROOT).replace(/\/$/, ''), id } : undefined
 }
 
-/** Whether what is kept at `at` (./line.ts `frozenAt`) is `commit`'s. */
-export let frozenFor = (at: string, commit: string): boolean => {
-  try {
-    return JSON.parse(disk.readTextFileSync(`${at}.json`)).commit == commit
-  } catch {
-    return false
-  }
-}
-
 /** Build, in the background, the heap snapshot the next read of the config at
  * `path` starts from (./freeze.ts), where this commit has none. A checkout
  * with edits gets none: a snapshot is of a commit. */
@@ -385,13 +376,14 @@ export let freezing = async (path: string): Promise<void> => {
   let commit = system.env.get('YAK_RUNTIME_COMMIT')
   if (!from || !commit || system.env.get('YAK_RUNTIME_EDITED')) return
   let config = disk.resolve(path)
-  let at = await frozenAt(
+  let at = frozenAt(
     fileURLToPath(from),
     config,
-    await disk.readTextFile(config),
     (name) => system.env.get(name),
   )
-  if (frozenFor(at, commit)) return
+  // A file's name holds 255 bytes, and the snapshot's adds its commit.
+  if (new TextEncoder().encode(disk.basename(at)).length > 200) return
+  if (frozenFor(at, commit, await disk.readTextFile(config))) return
   let slot = fileURLToPath(ROOT)
   launchCommand('nice', {
     // Naming the slot keeps it from being rewritten meanwhile (`live`).

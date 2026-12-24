@@ -32,18 +32,27 @@ export type Declarations = {
 }
 let held = new Map<string, Promise<Declarations>>()
 
+// Options are capabilities lent to running factories. They neither change
+// declarations nor belong in a discovery cache's identity or serialization.
+let inputsOf = (config: Config) =>
+  (config.plugins ?? []).map((input) => ({
+    use: used(input),
+    words: chosen(input),
+    facets: facetsOf(input),
+  }))
+
+/** Take `made` as this config's declarations, its commands' controls among
+ * them, from a process that derived them with this same code. */
+export let lend = (config: Config, made: Declarations): void => {
+  held.set(JSON.stringify([inputsOf(config), true]), Promise.resolve(made))
+}
+
 /** A process shares its validated command data between discovery and invocation. */
 export let declarations = (
   config: Config,
   controls = false,
 ): Promise<Declarations> => {
-  // Options are capabilities lent to running factories. They neither change
-  // declarations nor belong in a discovery cache's identity or serialization.
-  let inputs = (config.plugins ?? []).map((input) => ({
-    use: used(input),
-    words: chosen(input),
-    facets: facetsOf(input),
-  }))
+  let inputs = inputsOf(config)
   let key = JSON.stringify([inputs, controls])
   let known = held.get(key) ??
     (!controls && held.get(JSON.stringify([inputs, true])))

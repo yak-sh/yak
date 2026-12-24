@@ -16,9 +16,10 @@ import type { Made, Rehearsal } from './frozen.ts'
 import { mint } from '@yaks/graph/identity'
 import { compose } from './host.ts'
 import { declarations } from './declarations.ts'
-import { type Frozen, frozenAt } from './line.ts'
+import { frozenAt, frozenFor, type Kept, keptText } from './kept.ts'
+import { placed } from './line.ts'
 import { reporter } from './report.ts'
-import { frozenFor, runtimeSource } from './runtime.ts'
+import { runtimeSource } from './runtime.ts'
 
 let FACETS = ['vocab', 'graph', 'tools', 'cli', 'views', 'tui']
 let ROOT = new URL('../../', import.meta.url)
@@ -219,6 +220,7 @@ let ran = async (program: string, args: string[], cwd: string) => {
   let { success, stderr } = await command(program, {
     args,
     cwd,
+    env: { NODE_OPTIONS: '' },
     stdin: 'null',
     stdout: 'null',
     stderr: 'piped',
@@ -227,13 +229,18 @@ let ran = async (program: string, args: string[], cwd: string) => {
   if (!success) throw new Error(`${program} failed: ${said.slice(0, 4000)}`)
 }
 
-/** Freeze the CLI for the config at `path` into `out`. */
-let freeze = async (path: string, out: string): Promise<void> => {
+/** Freeze the CLI for the config at `path`, which says `text`, into `out`. */
+let freeze = async (
+  path: string,
+  text: string,
+  commit: string,
+  out: string,
+): Promise<void> => {
   let dir = await disk.makeTempDir({ prefix: 'yak-freeze-' })
   try {
     // A graph of its own, with the config's plugins and none of its places:
     // what a rehearsal reads stays in the snapshot.
-    let { plugins } = JSON.parse(await disk.readTextFile(path))
+    let { plugins } = JSON.parse(text)
     let config = `${dir}/yak.json`
     await disk.writeTextFile(
       config,
@@ -254,12 +261,18 @@ let freeze = async (path: string, out: string): Promise<void> => {
       Object.entries(system.env.toObject())
         .filter(([name]) => name.startsWith('YAK_RUNTIME_')),
     )
+    let declared = `${dir}/declared.json`
+    await disk.writeTextFile(
+      declared,
+      JSON.stringify(await declarations(implied(read(path)), true)),
+    )
     let script = `${dir}/yak.js`
     await disk.writeTextFile(
       script,
-      await bundle(path, { path, env }, {
+      await bundle(path, { path, text, commit, env }, {
         config,
         answers: `${dir}/answers`,
+        declared,
       }),
     )
     await ran('node', [script], dir)
@@ -287,27 +300,25 @@ export let keep = async (path: string): Promise<void> => {
   let commit = system.env.get('YAK_RUNTIME_COMMIT')
   if (!commit) throw new Error('only a runtime slot is frozen')
   let root = fileURLToPath(runtimeSource(ROOT.href)).replace(/\/$/, '')
-  let at = await frozenAt(
-    root,
-    path,
-    await disk.readTextFile(path),
-    (name) => system.env.get(name),
-  )
+  let text = await disk.readTextFile(path)
+  let place = placed(JSON.parse(text), path)
+  if (!place) return
+  let at = frozenAt(root, path, (name) => system.env.get(name))
   let cache = disk.dirname(at)
   // A snapshot holds its config, so the directory is its owner's alone.
   await disk.mkdir(cache, { recursive: true, mode: 0o700 })
   let lock = await disk.open(`${cache}/.lock`, { create: true, write: true })
   try {
-    if (!await lock.tryLock(true) || frozenFor(at, commit)) return
+    if (!await lock.tryLock(true) || frozenFor(at, commit, text)) return
     let blob = `${at}.${commit}.blob`
-    let kept: Frozen = { commit, commands: [] }
+    let kept: Kept = { commit, text, at: place, commands: [] }
     try {
       // A plugin named by a path can change with no commit to say so.
       let own = (read(path).plugins ?? []).map(used)
         .every((p) => p.startsWith('@yaks/'))
       if (own) {
-        await freeze(path, blob)
-        kept = { commit, blob, commands: await commandsOf(path) }
+        await freeze(path, text, commit, blob)
+        kept = { ...kept, blob, commands: await commandsOf(path) }
       }
     } catch (error) {
       // A machine with no Node has no snapshots.
@@ -315,13 +326,13 @@ export let keep = async (path: string): Promise<void> => {
         await reporter(read(path))(error, { tags: { step: 'freeze' } })
       }
     }
-    await disk.writeTextFile(`${at}.json.new`, JSON.stringify(kept))
-    await disk.rename(`${at}.json.new`, `${at}.json`)
+    await disk.writeTextFile(`${at}.new`, keptText(kept))
+    await disk.rename(`${at}.new`, at)
     for await (let { name } of disk.readDir(cache)) {
       let file = `${cache}/${name}`
-      if (name == '.lock' || file == kept.blob || file == `${at}.json`) continue
+      if (name == '.lock' || file == kept.blob || file == at) continue
       let made = (await disk.stat(file)).mtime?.getTime() ?? 0
-      if (file.startsWith(at) || Date.now() - made > WEEK) {
+      if (file.startsWith(`${at}.`) || Date.now() - made > WEEK) {
         await disk.remove(file)
       }
     }
