@@ -210,3 +210,14 @@ export let pairOf = (
     ? { noun: t.name!.slice(0, at), verb: t.name!.slice(at + 1) }
     : undefined
 }
+
+/** The arguments a tool offers, by name: every one it takes but those it only
+ * still takes (`deprecated`), which help, completion and corrections leave out.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(offers({ text: {}, say: { deprecated: true } }), ['text'])
+ * ```
+ */
+export let offers = (props: Record<string, Prop>): string[] =>
+  Object.keys(props).filter((n) => !props[n]?.deprecated)

@@ -8,7 +8,14 @@
 // `\n` survives. A tool's output is content, never an escape sequence.
 
 import { clearable, type Grammar } from './args.ts'
-import { commandOf, type Prop, type Schema, titleOf, typeOf } from './tool.ts'
+import {
+  commandOf,
+  offers,
+  type Prop,
+  type Schema,
+  titleOf,
+  typeOf,
+} from './tool.ts'
 
 // deno-lint-ignore no-control-regex -- control characters are the subject
 let ctrl = /[\x00-\x1f\x7f-\x9f]/g
@@ -48,15 +55,13 @@ let parts = (t: Grammar, omit: readonly string[] = []) => {
       name: names[i],
       label: need.has(names[i]) ? `<${n}>` : `[${n}]`,
     })),
-    named: Object.keys(props).filter(
+    named: offers(props).filter(
       (n) =>
         !names.includes(n) && n != t.forward && !omit.includes(n) &&
         !props[n]?.secret,
     ),
     // A key or password is asked for, never typed on the line.
-    asked: Object.keys(props).filter((n) =>
-      !names.includes(n) && props[n]?.secret
-    ),
+    asked: offers(props).filter((n) => !names.includes(n) && props[n]?.secret),
   }
 }
 

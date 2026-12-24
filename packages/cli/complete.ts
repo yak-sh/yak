@@ -17,7 +17,7 @@
 // the whole line. Both are the same question, so both go through this one
 // function.
 
-import { commandOf, type Prop, type Schema, typeOf } from './tool.ts'
+import { commandOf, offers, type Prop, type Schema, typeOf } from './tool.ts'
 import {
   clearable,
   commandFor,
@@ -114,7 +114,7 @@ export let complete = async (
     return head.length == 1 ? kept(seconds(tools, head[0]), partial) : []
   }
   let t = found.verb
-  let names = Object.keys(props(t)).filter((n) => !props(t)[n]?.deprecated)
+  let names = offers(props(t))
   let clearing = clearable(t)
   if (clearing.length) names.push('clear')
   let state

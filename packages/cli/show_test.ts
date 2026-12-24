@@ -131,3 +131,18 @@ test('help shows a secret as prompted for, never as an option to type', () => {
   assertEquals(help.includes('Options:'), false)
   assertEquals(help.includes('@path'), false)
 })
+
+test('help leaves out an argument the tool only still takes', () => {
+  let help = toolHelp({
+    name: 'send',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        text: { type: 'string' },
+        say: { type: 'string', deprecated: true },
+      },
+    },
+  })
+  assertStringIncludes(help, '--text')
+  assertEquals(help.includes('--say'), false)
+})

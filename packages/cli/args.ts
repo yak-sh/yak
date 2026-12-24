@@ -18,7 +18,7 @@
 import { toolCheck, validateToolInput } from '@yaks/vocab/tools'
 import { CallError } from '@yaks/tools/errors'
 import { fileArgs, fileSchema } from './files.ts'
-import { commandOf, type Prop, type Schema, typeOf } from './tool.ts'
+import { commandOf, offers, type Prop, type Schema, typeOf } from './tool.ts'
 import { nearest } from './nearest.ts'
 
 /** As much of a tool as a command line reads: what it is called, the schema
@@ -176,11 +176,11 @@ let listed = (names: string[]): string =>
 // What an option the tool does not declare is told: the nearest ones it does.
 let stranger = (flag: string, tool: Grammar): string => {
   let props = ((tool.inputSchema ?? {}) as Schema).properties ?? {}
-  let near = nearest(flag.replace(/^-+/, ''), Object.keys(props))
+  let near = nearest(flag.replace(/^-+/, ''), offers(props))
   return `${flag} is not an option.` +
     (near.length
       ? ` Did you mean ${listed(near)}?`
-      : ` It takes ${listed(Object.keys(props))}.`)
+      : ` It takes ${listed(offers(props))}.`)
 }
 
 let restOf = (tool: Grammar): string | undefined => {
@@ -513,7 +513,7 @@ export let scanned = (
     else if (rest && !given.has(rest)) put(rest, word)
     else if (rest || forward) spare.push(word)
     else {throw new Usage(
-        `Unexpected argument ${word}. Options: ${listed(Object.keys(props))}.`,
+        `Unexpected argument ${word}. Options: ${listed(offers(props))}.`,
       )}
   }
   if (partial && rest && given.has(rest)) {
