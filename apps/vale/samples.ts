@@ -55,11 +55,8 @@ export let accept = (rows: Row[]) => {
 export let watch = () => {
   if (watching) return watching
   watching = import(new URL('api/client.js', document.baseURI).href)
-    .then(({ subscribe }) => {
-      subscribe(SOUNDS, (rows: Row[]) => {
-        accept(rows)
-      })
-    })
+    // `ready` rejects when the store refuses the query.
+    .then(({ subscribe }) => subscribe(SOUNDS, accept).ready)
     .catch((error) => {
       watching = null
       reportError(error)

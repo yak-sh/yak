@@ -9,7 +9,7 @@
 //
 // The same bookkeeping is written to IndexedDB under the server's epoch, so
 // that a reopened page can show something before the server answers.
-import type { Bundle, Eid, Graph, Reduced } from '@yaks/graph'
+import type { Bundle, Comp, Eid, Graph, Reduced } from '@yaks/graph'
 import { after } from '@yaks/fp'
 import { comps, dead } from '@yaks/graph/bundle'
 import { transient } from '@yaks/graph/read'
@@ -78,9 +78,9 @@ export type Retained = Replica & {
    * not reached that subscription yet */
   includes: (id: string, eid: Eid) => boolean
   /** the subscription's current members, in the order the server delivered
-   * them, then the entities its projection reaches, read from memory: the
-   * answer `graph.read` gives. Nothing is matched locally and no unrelated
-   * pending write is added to it. */
+   * them, then the entities its projection reaches, read from memory, each cut
+   * to what this subscription covers: the answer `graph.read` gives. Nothing
+   * is matched locally and no unrelated pending write is added to it. */
   answer: (id: string) => Bundle[]
   /** whether this subscription's result is known at all: the server has
    * answered it, on this connection or an earlier one, or an answer saved on
@@ -208,6 +208,48 @@ export let retention = (
     protectedByOwner(eid) || pins.has(eid) || awaiting.has(eid)
   let payloads = (sub: Sub) =>
     new Set([...sub.members.keys(), ...sub.peers.keys()])
+  // A row holds what every subscription loaded of it; an answer shows only
+  // what its own delivery covered, for a member and for an entity its
+  // projection reaches alike. A cut component is kept by the component it came
+  // from, so one that has not changed is the same value in the next answer.
+  let cuts = new WeakMap<Comp, Map<string, Comp>>()
+  let cutTo = (comp: Comp, props: string[]): Comp => {
+    let made = cuts.get(comp)
+    if (!made) cuts.set(comp, made = new Map())
+    let key = JSON.stringify(props)
+    let cut = made.get(key)
+    if (!cut) {
+      cut = Object.fromEntries(
+        props.filter((p) => comp[p] != null).map((p) => [p, comp[p]]),
+      )
+      made.set(key, cut)
+    }
+    return cut
+  }
+  let shown = (sub: Sub, b: Bundle): Bundle => {
+    let scopes: Coverage[] = []
+    for (let role of [sub.members, sub.peers]) {
+      let scope = role.get(b.entity.eid)
+      if (scope !== undefined) scopes.push(scope)
+    }
+    if (scopes.includes(true)) return b
+    let out: Bundle = { entity: b.entity }
+    for (let [name, comp] of comps(b)) {
+      let asked = scopes.flatMap((scope) =>
+        scope !== true && Object.hasOwn(scope, name) ? [scope[name]] : []
+      )
+      if (!comp || !asked.length) continue
+      if (asked.includes(true)) {
+        out[name] = comp
+        continue
+      }
+      let props = [...new Set(asked.flatMap((p) => p === true ? [] : p))]
+      let cut = cutTo(comp, props)
+      // Asked for its presence alone, a component is there with nothing in it.
+      if (!props.length || Object.keys(cut).length) out[name] = cut
+    }
+    return out
+  }
   let covered = (
     eid: Eid,
     name: string,
@@ -523,10 +565,10 @@ export let retention = (
     },
     answer: (id) => {
       let sub = subscriptions.get(id)
+      if (!sub) return []
       return transient(graph).project(
-        store.tx((tx) => tx.get(sub ? [...payloads(sub)] : []))
-          .filter((b) => !dead(b)),
-      )
+        store.tx((tx) => tx.get([...payloads(sub)])).filter((b) => !dead(b)),
+      ).map((b) => shown(sub, b))
     },
     reduced: (id) => subscriptions.get(id)?.reduced,
     known: (id) => {

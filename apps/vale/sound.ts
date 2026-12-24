@@ -89,7 +89,14 @@ let heard = noises()
 let speakers: AudioNode | null = null
 
 let wake = () => {
-  if (ctx || muted) return
+  if (muted) return
+  if (ctx) {
+    // Made on a touch that was not yet a press, or stopped by a phone call.
+    if (ctx.state != 'running' && !document.hidden) {
+      ctx.resume().catch(reportError)
+    }
+    return
+  }
   try {
     ctx = new AudioContext()
     // Many sounds at once are held under full scale rather than clipped.
@@ -118,12 +125,16 @@ let wake = () => {
     }
     void watch()
     music.start(ctx, levels.music.into(ctx, limit))
-  } catch {
+  } catch (error) {
     ctx = null
+    reportError(error)
   }
 }
-addEventListener('pointerdown', wake, { once: true })
-addEventListener('keydown', wake, { once: true })
+// A browser lets sound start from a mouse's or key's press, but from a finger
+// only as it lifts, so every one of them wakes a context that is not running.
+for (let type of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) {
+  addEventListener(type, wake, { capture: true, passive: true })
+}
 // A hidden tab keeps no fire crackling.
 document.addEventListener('visibilitychange', () => {
   if (!ctx || muted) return

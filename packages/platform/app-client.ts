@@ -460,7 +460,9 @@ export let appClient = (opts: Options) => {
     let open = (page: Client) => {
       if (shut) return
       let plan = planFor(line, page)
-      cut = plan?.cut
+      // The live client cuts a projection's rows itself, those a path reaches
+      // to their own properties. The plan's cut knows only the selected ones.
+      cut = plan?.projected ? undefined : plan?.cut
       inner = page.watch(line, {
         // The replica can hold rows from other queries in a different
         // order. A window uses the Store's membership and sequence.

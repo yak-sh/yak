@@ -41,11 +41,17 @@ let unavailable = new Set<string>()
 let tracks: Catalog = {}
 let watching: Promise<void> | null = null
 let received = false
+let songless = false
 
 /** Accept subscription rows without interrupting a source already playing. */
 export let accept = (rows: Row[]) => {
   received = true
   tracks = catalog(rows)
+  // Rows that join to no song leave every land silent with nothing failing.
+  if (rows.length && !Object.keys(tracks).length && !songless) {
+    songless = true
+    reportError(new Error(`Music: ${rows.length} rows name no song`))
+  }
   if (at) update(at)
   if (current && !current.source && !current.wait) void song(current)
 }
@@ -53,9 +59,8 @@ export let accept = (rows: Row[]) => {
 let watch = () => {
   if (received || watching) return
   watching = import(new URL('api/client.js', document.baseURI).href)
-    .then(({ subscribe }) => {
-      subscribe(SONGS, accept)
-    })
+    // `ready` rejects when the store refuses the query.
+    .then(({ subscribe }) => subscribe(SONGS, accept).ready)
     .catch((error) => {
       watching = null
       reportError(error)

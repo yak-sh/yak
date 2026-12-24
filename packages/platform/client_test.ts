@@ -112,6 +112,78 @@ test('a page subscription uses the Store window and its cursor despite other cac
   }
 })
 
+test('a page projection carries what its paths reach, cut to what it names', async () => {
+  let text = { type: 'string' } as const
+  let vocab = loadVocab({
+    $defs: {
+      land: { component: true, properties: { name: text, mood: text } },
+      song: {
+        component: true,
+        properties: { theme: text, land: { type: 'string', ref: 'entity' } },
+      },
+      take: {
+        component: true,
+        properties: { of: { type: 'string', ref: 'entity' }, note: text },
+      },
+    },
+  })
+  let g = graph({ vocab, storage: ram(vocab) })
+  let land = { eid: mint() }, song = { eid: mint() }, take = { eid: mint() }
+  await g.apply([
+    { entity: land, land: { name: 'mossvale', mood: 'warm' } },
+    { entity: song, song: { theme: 'welcome', land: land.eid } },
+    { entity: take, take: { of: song.eid, note: 'first' } },
+  ])
+  let time = clock()
+  let live = subscriptions(g)
+  let door = api({ graph: g, subs: live })
+  let { client, server } = pair()
+  server.emit('open')
+  client.emit('open')
+  attach(live, server, (fn, ms) => time.after(ms, fn), time.now)
+  let page = appClient({
+    url: 'https://archive.test/api/',
+    clock: time,
+    connect: () => client,
+    fetch: () => Promise.reject(new Error('Unexpected request')),
+    read: async (q) =>
+      await (await door(
+        new Request(`https://archive.test/query?q=${encodeURIComponent(q)}`),
+      )).json(),
+    line: (q) => q,
+    vocabulary: () => Promise.resolve(wordsOf(vocab.docs)),
+    identity: () => Promise.resolve(null),
+    send: () => Promise.reject(new Error('Unexpected write')),
+    recover: false,
+    engine: () => Promise.resolve(engine),
+  })
+  let bare = (rows: Bundle[]) => rows.map(({ kind: _, $was: _was, ...b }) => b)
+  try {
+    await page.prepareEdits()
+    // Another watch holds the reached land whole.
+    await page.subscribe('.land', () => {}).ready
+    let latest: Bundle[] = []
+    await page.subscribe(
+      '.take&.fields=take.of,take.of.song.theme,take.of.song.land.land.name',
+      (rows) => latest = rows as Bundle[],
+    ).ready
+    let shown = (theme: string) => [
+      { entity: take, take: { of: song.eid } },
+      // The reference a path crosses rides along, so the rows can be joined.
+      { entity: song, song: { theme, land: land.eid } },
+      { entity: land, land: { name: 'mossvale' } },
+    ]
+    let sorted = (rows: Bundle[]) =>
+      rows.toSorted((a, b) => a.entity.eid < b.entity.eid ? -1 : 1)
+    equal(sorted(bare(latest)), sorted(shown('welcome')))
+    await g.apply([{ entity: song, song: { theme: 'return' } }])
+    equal(sorted(bare(latest)), sorted(shown('return')))
+  } finally {
+    page.close()
+    live.stop()
+  }
+})
+
 test('a page paces Store reads and still shares identical queries', async () => {
   let requested: string[] = []
   let responses = new Map<string, PromiseWithResolvers<Response>>()
