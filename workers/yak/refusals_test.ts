@@ -228,6 +228,18 @@ test('a cause counts once whichever space named it, and the group names them', a
 let rows = (...b: ReturnType<typeof heard>[]) =>
   b as Parameters<typeof letter>[1]
 
+test('the space yak does not take the name of the yak command', () => {
+  let { body } = letter(
+    'r',
+    rows(
+      heard('graph_query', 'arguments', 'Use yak admin query yak .x', {
+        slug: 'yak',
+      }),
+    ),
+  )
+  ok(body.includes('Use yak admin query <space> .x\n'))
+})
+
 test('a report does not treat a different Worker version as older than its Store', () => {
   let { body } = letter(
     'r',
