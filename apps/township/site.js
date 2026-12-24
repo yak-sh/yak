@@ -326,7 +326,7 @@ const eventRow = (x, e) =>
   ${e.event.place ? html`<span class="also">${e.event.place}</span>` : ''}
 </li>`
 
-const docList = (x, rows, { head = 'h2' } = {}) =>
+const docList = (rows, { head = 'h2' } = {}) =>
   grouped(rows, (d) => d.document.group).map(([name, ds]) =>
     html`${
       name ? raw(`<${head}>${esc(name)}</${head}>`) : ''
@@ -921,7 +921,7 @@ const documents = (x, query) => {
       )
     }
   </ul>
-  ${docList(x, sorted(shown, (d) => `${d.document.kind ?? 'zzz'}`))}`,
+  ${docList(sorted(shown, (d) => `${d.document.kind ?? 'zzz'}`))}`,
   )
 }
 
@@ -1075,7 +1075,7 @@ const page = (x, p) => {
     html`<h1>${p.doc?.title}</h1>
   <div class="prose">${md(p.doc?.body)}</div>
   ${linkList(x.links.filter((l) => mine(l, 'link')))}
-  ${docList(x, x.documents.filter((d) => mine(d, 'document')))}`,
+  ${docList(x.documents.filter((d) => mine(d, 'document')))}`,
   )
 }
 
@@ -1084,7 +1084,7 @@ const page = (x, p) => {
 const snip = (s) =>
   raw(
     esc(String(s ?? '').replace(/\s+/g, ' ').trim())
-      .replace(/\u0001/g, '<mark>').replace(/\u0002/g, '</mark>'),
+      .replaceAll('\u0001', '<mark>').replaceAll('\u0002', '</mark>'),
   )
 const pageHref = (d, p) =>
   /^Page /.test(p.location ?? '') ? `${docHref(d)}#page=${p.page}` : docHref(d)
