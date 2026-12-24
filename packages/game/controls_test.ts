@@ -386,6 +386,18 @@ for (let end of ['pointercancel', 'lostpointercapture']) {
   })
 }
 
+touchTest('a thumb on the glass points at nothing, and a mouse does', (
+  p,
+  touch,
+) => {
+  equal(p.hands.pointer(), null)
+  p.send('pointermove', { pointerType: 'mouse', clientX: 200, clientY: 150 })
+  ok(p.hands.pointer())
+  touch('pointerdown', 1, 100, 120)
+  touch('pointermove', 1, 130, 110)
+  equal(p.hands.pointer(), null)
+})
+
 touchTest('the touch stick is drawn under the thumb and rests on release', (
   p,
   touch,

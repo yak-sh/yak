@@ -136,6 +136,8 @@ export type Job = {
   bench: Bench | null
   benches?: Bench[]
   board: Reading | null
+  /** the board in reach, whoever else holds the prompt, as `benches` are */
+  posted?: Reading | null
   doing: {
     trade: Trade
     at: Vec3
@@ -488,6 +490,7 @@ export let working = (
               : [],
         ).sort((a, b) => a.near - b.near)[0] ?? null
 
+      let posted = board
       if (!as) {
         let target = interaction({
           ...f,
@@ -551,7 +554,8 @@ export let working = (
         ? upgradeOf(held.kind, held.plus ?? 0)
         : recipes()[asked?.recipe ?? '']
       asked = null
-      if (r && !job && !f.down && me && bench?.craft == r.at) {
+      let at = benches.find((b) => b.craft == r?.at)
+      if (r && !job && !f.down && me && at) {
         if (mine[r.at].lvl < least(r.tier)) {
           events.push({
             type: 'say',
@@ -562,7 +566,7 @@ export let working = (
         } else {
           job = {
             trade: r.at,
-            at: bench.at,
+            at: at.at,
             eid: '',
             recipe: r.makes,
             piece: held?.eid ?? null,
@@ -616,7 +620,17 @@ export let working = (
           }
         }
       }
-      return { nodes, near, bench, benches, board, doing, trades: mine, events }
+      return {
+        nodes,
+        near,
+        bench,
+        benches,
+        board,
+        posted,
+        doing,
+        trades: mine,
+        events,
+      }
     },
   }
 }

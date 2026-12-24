@@ -978,12 +978,15 @@ let loop = frameLoop((t, dt, elapsed) => {
   if (playing && net.hero) {
     let i = hands.read(dt)
     camera.updateMatrixWorld()
-    mouseRay.setFromCamera(new THREE.Vector2(...hands.pointer()), camera)
-    i.point = groundRay(
-      mouseRay.ray.origin,
-      mouseRay.ray.direction,
-      (x, z) => groundAt(v, x, z),
-    )
+    let pointer = hands.pointer()
+    if (pointer) {
+      mouseRay.setFromCamera(new THREE.Vector2(...pointer), camera)
+      i.point = groundRay(
+        mouseRay.ray.origin,
+        mouseRay.ray.direction,
+        (x, z) => groundAt(v, x, z),
+      )
+    }
     if (i.pick) {
       mouseRay.setFromCamera(new THREE.Vector2(...i.pick), camera)
       let from = mouseRay.ray.origin, ray = mouseRay.ray.direction
@@ -1049,7 +1052,8 @@ let loop = frameLoop((t, dt, elapsed) => {
       let natural = props.flatMap((c) => c.natural)
       job = toil.tick(
         v,
-        f,
+        // The gather key only works things: nobody to talk to stands in its way.
+        i.gather ? { ...f, talk: null, peer: null } : f,
         (near) => i.gather || (i.talk && workTarget(interaction(f, near))),
         i.strike || i.dodge || i.jump || i.ability > 0,
         natural,
@@ -1242,15 +1246,18 @@ let loop = frameLoop((t, dt, elapsed) => {
       skills.show(f)
       trades.show(f.sheet, job)
       // Walked off from the station its sheet is open at: it folds away.
-      if (bench.at && job.bench?.craft != bench.at) bench.close()
+      if (bench.at && !job.benches?.some((b) => b.craft == bench.at)) {
+        bench.close()
+      }
       bench.show(f.sheet, job)
       // And so does a board's. What each board in sight holds for the hero:
       // the one they stand at, to read, and a paper for each notice.
-      if (notes.open && !job.board) notes.close()
+      let posted = job.posted
+      if (notes.open && !posted) notes.close()
       let jobs = deal.posted(f.sheet)
       let read = (b: Board) =>
         notices(f.sheet.quests, b.level, givers, [b.at[0], b.at[2]], jobs)
-      notes.show(job.board ? read(job.board) : [], job.board?.level ?? '')
+      notes.show(posted ? read(posted) : [], posted?.level ?? '')
       pins.tick([f.body.x, f.body.z], (b) => read(b).length, job)
       settings.show()
       w.focus.set(f.body.x, f.body.y, f.body.z)

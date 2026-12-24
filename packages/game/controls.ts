@@ -206,7 +206,9 @@ export type Hands = {
   press: (action: string) => void
   swapped: () => boolean
   swap: () => void
-  pointer: () => [number, number]
+  /** where a mouse or pen points, projected by `cursor`; null while none
+   * does, as with a thumb on the glass or only keys */
+  pointer: () => [number, number] | null
   hidesCursor: () => boolean
   hideCursor: () => void
   strafes: () => boolean
@@ -400,9 +402,10 @@ export let listen = (
 
   on(stage, 'contextmenu', (e) => e.preventDefault())
   on(stage, 'pointerdown', (e) => {
-    s.pointer = [e.clientX, e.clientY]
+    // A thumb steers or taps; it does not go on pointing where it was.
+    s.pointer = e.pointerType == 'touch' ? null : [e.clientX, e.clientY]
     if (e.button == 0) {
-      s.press_at = options.cursor(...s.pointer, locked())
+      s.press_at = options.cursor(e.clientX, e.clientY, locked())
     }
     if (!document.pointerLockElement) stage.setPointerCapture(e.pointerId)
     if (e.pointerType == 'mouse') {
@@ -457,7 +460,7 @@ export let listen = (
   })
   on(stage, 'pointermove', (e) => {
     if (e.pointerType == 'mouse' && locked()) return
-    s.pointer = [e.clientX, e.clientY]
+    if (e.pointerType != 'touch') s.pointer = [e.clientX, e.clientY]
     if (s.stick?.id == e.pointerId) {
       let dx = e.clientX - s.stick.x, dy = e.clientY - s.stick.y
       let d = Math.hypot(dx, dy)
@@ -538,10 +541,8 @@ export let listen = (
       transaction(() => {
         s.swapped = !s.swapped
       }),
-    pointer: (): [number, number] =>
-      transaction(() =>
-        s.pointer ? options.cursor(...s.pointer, locked()) : [0, 0]
-      ),
+    pointer: (): [number, number] | null =>
+      transaction(() => s.pointer && options.cursor(...s.pointer, locked())),
     hidesCursor: () => transaction(() => s.hide_cursor),
     hideCursor: () =>
       transaction(() => {

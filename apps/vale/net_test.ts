@@ -446,3 +446,27 @@ test('a hero just made has their name before the store answers', () => {
   })
   assertEquals(net.who(eid)?.name, 'Quill')
 })
+
+test('a villager beside the forge takes the prompt but not the forge', () => {
+  seedDesigns()
+  using client = storePage()
+  let v = flat(5, [], [{ kind: 'smithy.plaster', x: 64, z: 64, seed: 0 }])
+  let forge = v.buildings(64, 64, 0)[0].stations[0]
+  let body = { x: forge.x + 1, y: forge.y, z: forge.z }
+  let talk = { id: 'rowan', ...body, near: 0 } as WorkFrame['talk']
+  let f: WorkFrame = {
+    body,
+    sheet: { bag: [], worn: {} },
+    down: false,
+    now: 1000,
+    point: body,
+    friendly: 'rowan',
+    talk,
+  }
+  let toil = working(client.net)
+  let beside = toil.tick(v, f, false, false)
+  assertEquals(beside.bench, null)
+  assertEquals(beside.benches?.map((b) => b.craft), ['forge'])
+  let worked = toil.tick(v, { ...f, talk: null }, true, false)
+  assertEquals(worked.events.map((e) => e.type), ['station'])
+})
