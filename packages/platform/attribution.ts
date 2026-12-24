@@ -5,6 +5,7 @@ import { line } from '@yaks/query'
 import { link } from '@yaks/edge'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
+import { guarded } from '@yaks/graph/guard'
 import { token } from '@yaks/graph/sha256'
 import { instrumentEid } from './instrument.ts'
 import type { Ledger } from './visits.ts'
@@ -85,7 +86,12 @@ export let claimed = async (g: Ledger, browser: Browser | null, by: string) => {
 }
 
 /** One bounded store pass. Attribution changes preserve when and how each
- * stamp was written; matching one stamp never assigns the other one's author. */
+ * stamp was written; matching one stamp never assigns the other one's author.
+ *
+ * Every guest write owes a run, so passes for one browser overlap and may
+ * select the same rows. A pass whose rows moved before it wrote selects
+ * again: what another pass filled no longer matches, and each such loss means
+ * another write landed. */
 export let attributed = async (
   graph: Graph,
   via: string,
@@ -93,26 +99,28 @@ export let attributed = async (
   size = 30,
 ) => {
   let vias = [...new Set([via, instrumentEid(via)])]
-  let rows = await graph.read(
-    line`(.created.via=${vias} !created.by|.updated.via=${vias} !updated.by) .limit=${size} ?created ?updated`,
-  ) as Bundle[]
-  let bundles = rows.map((r) => {
-    let out: Bundle = { entity: r.entity, $was: {} }
-    for (let name of ['created', 'updated']) {
-      let stamp = r[name] as Comp | undefined
-      if (
-        typeof stamp?.via == 'string' && vias.includes(stamp.via) && !stamp.by
-      ) {
-        out[name] = { by }
-        out.$was![name] = { by: null, via: token(stamp.via) }
+  while (true) {
+    let rows = await graph.read(
+      line`(.created.via=${vias} !created.by|.updated.via=${vias} !updated.by) .limit=${size} ?created ?updated`,
+    ) as Bundle[]
+    let bundles = rows.map((r) => {
+      let out: Bundle = { entity: r.entity, $was: {} }
+      for (let name of ['created', 'updated']) {
+        let stamp = r[name] as Comp | undefined
+        if (
+          typeof stamp?.via == 'string' && vias.includes(stamp.via) && !stamp.by
+        ) {
+          out[name] = { by }
+          out.$was![name] = { by: null, via: token(stamp.via) }
+        }
       }
-    }
-    return out
-  })
-  if (bundles.length) {
-    await graph.apply(bundles, { trusted: true, stamp: false })
+      return out
+    })
+    if (
+      !bundles.length ||
+      await guarded(graph, bundles, { trusted: true, stamp: false })
+    ) return { filled: bundles.length, more: bundles.length == size }
   }
-  return { filled: bundles.length, more: bundles.length == size }
 }
 
 export { attributionDoc, registrationDoc } from './attribution-vocab.ts'

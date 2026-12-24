@@ -1,12 +1,11 @@
 import { whole } from '@yaks/query'
 import { test } from '@yaks/testing'
-import { assertEquals, assertRejects } from '@std/assert'
+import { assertEquals } from '@std/assert'
 import {
   type Bundle,
   type Comp,
   graph,
   type ReadOpts,
-  Stale,
   type Storage,
   type Taken,
 } from '@yaks/graph'
@@ -323,12 +322,52 @@ test('a byline that moved after selection cannot be assigned to the wrong browse
       return rows
     }) as typeof g.read,
   }
-  await assertRejects(
-    () => attributed(changed, browser, 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'),
-    Stale,
+  assertEquals(
+    await attributed(changed, browser, 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'),
+    { filled: 1, more: false },
   )
   let [row] = await g.get(['a'])
-  assertEquals((row.created as Comp)?.by, undefined)
+  assertEquals(
+    (row.created as Comp)?.by,
+    'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',
+  )
   assertEquals((row.updated as Comp)?.via, another)
   assertEquals((row.updated as Comp)?.by, undefined)
+})
+
+test('passes that select the same rows fill each once and none fails', async () => {
+  let g = held()
+  await g.apply(['a', 'b', 'c', 'd', 'e'].map((eid) => ({
+    entity: { eid },
+    doc: { title: eid },
+    $actor: { via: browser },
+  })))
+  // Every pass's first read is answered before any of them writes.
+  let passes = 9, waiting = 0
+  let all = Promise.withResolvers<void>()
+  let overlapping = {
+    ...g,
+    read: (async (q: Taken, opts?: ReadOpts) => {
+      let rows = await g.read(q, opts)
+      if (++waiting == passes) all.resolve()
+      await all.promise
+      return rows
+    }) as typeof g.read,
+  }
+  let results = await Promise.all(
+    Array.from({ length: passes }, () =>
+      attributed(
+        overlapping,
+        browser,
+        'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',
+        2,
+      )),
+  )
+  assertEquals(results.reduce((n, r) => n + r.filled, 0), 5)
+  for (let row of await g.read('.doc ?created')) {
+    assertEquals(
+      (row.created as Comp).by,
+      'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',
+    )
+  }
 })
