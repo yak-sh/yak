@@ -1027,14 +1027,11 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
   }
   // The closing word on a long run: which platforms were red, after every one
   // of them has printed its own report. A short run said each as it ended.
+  // What a deadline left is the driver's to say, which knows the change's own
+  // files from its consumers.
   let finish = () => {
     clearInterval(watch)
     Deno.removeSync(claims, { recursive: true })
-    if (late) {
-      console.error(
-        'INCOMPLETE | the local deadline ended the run before every test finished; the rest is left to CI',
-      )
-    }
     if (verbose && failed.length) {
       console.error(`\n─── ${failed.length} failing platform(s) ───`)
       for (let line of failed) console.error(`  ${line}`)

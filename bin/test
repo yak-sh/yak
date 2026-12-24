@@ -27,9 +27,9 @@ for arg do
   esac
 done
 
-ready="${TMPDIR:-/tmp}/tasks-test-ready-$$"
-log="${TMPDIR:-/tmp}/tasks-test-log-$$"
-status="${TMPDIR:-/tmp}/tasks-test-status-$$"
+ready="${TMPDIR:-/tmp}/yak-test-ready-$$"
+log="${TMPDIR:-/tmp}/yak-test-log-$$"
+status="${TMPDIR:-/tmp}/yak-test-status-$$"
 start=$(date +%s%N | cut -c1-13)
 echo 0 > "$status"
 {
