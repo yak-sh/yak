@@ -151,12 +151,12 @@ export let platforms = (paths: string[]) =>
     ),
   })).filter(({ files }) => files.length)
 
-/// dealt([{ name: 'deno', files: ['a', 'b', 'c'] }], 2) -> [{ platform: 'deno', name: 'deno 1/2', files: ['a', 'b', 'c'] }, { platform: 'deno', name: 'deno 2/2', files: ['a', 'b', 'c'] }]
+/// dealt([{ name: 'deno', files: ['a', 'b', 'c'] }], 2) -> [{ platform: 'deno', name: 'deno 1/2', files: ['a', 'c'] }, { platform: 'deno', name: 'deno 2/2', files: ['b'] }]
 /// dealt([{ name: 'preact', files: ['a', 'b'] }], 4) -> [{ platform: 'preact', name: 'preact', files: ['a', 'b'] }]
 /** The runtimes a run starts at once: one a platform, but the deno files,
- * most of the suite, given whole to each of at most `jobs` of them. Those take
- * the next file as they come free (@yaks/testing/main `--claims`), so none is
- * idle while another still has files to start. */
+ * most of the suite, dealt round among at most `jobs` of them. A package's
+ * files lie together in the list, so each holds its share of the heavy ones.
+ * Each loads the modules its own files share with the others'. */
 export let dealt = (
   runs: { name: string; files: string[] }[],
   jobs: number,
@@ -166,7 +166,7 @@ export let dealt = (
     return Array.from({ length: n }, (_, k) => ({
       platform: name,
       name: n > 1 ? `${name} ${k + 1}/${n}` : name,
-      files,
+      files: files.filter((_, i) => i % n == k),
     }))
   })
 
@@ -855,7 +855,6 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
         ...forwarded,
         full,
         `--rest=${rest}`,
-        `--claims=${claims}/${p}`,
         ...part > 1 ? [`--part=${part}`] : [],
         ...files,
       ],
@@ -869,9 +868,6 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
     children.add(child)
     return child
   }
-  // Which files a runtime has taken, a directory for each platform.
-  let claims = await Deno.makeTempDir({ prefix: 'test-claims-' })
-  for (let p of PLATFORMS) await Deno.mkdir(`${claims}/${p}`)
   let failed: string[] = []
   // Each platform is idle by its runtime's own time once that runtime starts
   // (@yaks/testing/own): the wall clock less what the box kept it, and every
@@ -993,7 +989,6 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
   // of them has printed its own report. A short run said each as it ended.
   let finish = () => {
     clearInterval(watch)
-    Deno.removeSync(claims, { recursive: true })
     if (late) {
       console.error(
         'INCOMPLETE | the local deadline ended the run before every test finished; the rest is left to CI',
@@ -1123,12 +1118,7 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
         }
         // Any test failures in this part have already been printed.
         reportedPart = true
-        // Another runtime may have taken all that this one left.
-        let taken = new Set(
-          [...Deno.readDirSync(`${claims}/${platform}`)].map((e) => e.name),
-        )
-        files = (JSON.parse(next) as string[])
-          .filter((f) => !taken.has(encodeURIComponent(f)))
+        files = JSON.parse(next)
       }
     } finally {
       await Deno.remove(rest)

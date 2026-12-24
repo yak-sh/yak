@@ -53,23 +53,6 @@ test('a full runtime loads no more files and leaves them for another', async () 
   equal([loaded, result.rest], [['a.ts', 'b.ts'], ['c.ts']])
 })
 
-test('runtimes sharing a list each run the files they claim', async () => {
-  let taken = new Set<string>(['b.ts'])
-  let loaded: string[] = []
-  let result = await drive(['a.ts', 'b.ts', 'c.ts'], (path) => {
-    loaded.push(path)
-    return Promise.resolve([])
-  }, {
-    claim: (path) => !taken.has(path) && !!taken.add(path),
-    output: () => {},
-  })
-  equal([loaded, Object.keys(result.took), result.rest], [
-    ['a.ts', 'c.ts'],
-    ['a.ts', 'c.ts'],
-    [],
-  ])
-})
-
 test('a run out of time ends its file, keeps what ran and leaves that file for another', async () => {
   let ran: string[] = []
   let result = await drive(

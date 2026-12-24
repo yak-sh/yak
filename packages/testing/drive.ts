@@ -10,8 +10,6 @@ import { tick } from './wait.ts'
  * each file took whole.
  * Once `full` says the runtime holds all it should, after a file, the files
  * not yet loaded are left in `rest` for another runtime.
- * A path `claim` refuses is another runtime's, and is passed over: runtimes
- * given one list each take its next file as they come free.
  * Once `over` says time is out, no test starts, and the file it was on is left
  * in `rest` with those after it, untimed: some of its tests did not run.
  * What it reports goes to `output`, the runtime's stdout unless given. */
@@ -23,14 +21,12 @@ export let drive = async (
     verbose = false,
     full = (): boolean | Promise<boolean> => false,
     over = () => false,
-    claim = () => true,
     output = print,
   }: {
     timeout?: number
     verbose?: boolean
     full?: () => boolean | Promise<boolean>
     over?: () => boolean
-    claim?: (path: string) => boolean
     output?: Print
   } = {},
 ) => {
@@ -42,7 +38,6 @@ export let drive = async (
     if (over() || i && await full()) {
       return { outcomes, loading, loads, took, rest: paths.slice(i) }
     }
-    if (!claim(path)) continue
     output(`loading ${path}\n`)
     apart()
     let begun = performance.now()
