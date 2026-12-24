@@ -75,3 +75,11 @@ export let source = async (
   }
   return photo
 }
+
+/** The refusal of recognition in a space that has not enabled it. */
+export let off = (): CallError =>
+  new CallError(
+    'disabled',
+    'Face recognition is off for this space',
+    "A space owner turns it on in the space's settings, under Face recognition.",
+  )

@@ -123,7 +123,12 @@ export let mergeGroup = async (call: Bundle, graph: Graph, access: Access) => {
   }
   let make = creation(args.create)
   if (!target && !make) {
-    throw new CallError('person', 'No such person in this app')
+    throw new CallError(
+      'person',
+      'No such person in this app',
+      "Pass an existing person's eid, or add create with the app's " +
+        'components to make a new one at this eid.',
+    )
   }
   if (target && make) {
     throw new CallError('person', 'That person already exists')

@@ -6,7 +6,7 @@ import type { Graph } from '@yaks/graph'
 import type { ImageIndex } from '@yaks/embedding'
 import { CallError } from '@yaks/tools/errors'
 import { busyAfter, type Fetch, photos } from './client.ts'
-import type { FaceStore } from './photo.ts'
+import { type FaceStore, off } from './photo.ts'
 import {
   clusters,
   matches,
@@ -70,7 +70,7 @@ export let paid = (
     if (
       ['/embed', '/index'].includes(new URL(request.url).pathname) &&
       !await consent()
-    ) throw new CallError('disabled', 'Face recognition is off for this space')
+    ) throw off()
     let held = await hold(MINUTE * SECOND)
     let start = performance.now()
     let busy = false

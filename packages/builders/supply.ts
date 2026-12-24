@@ -74,6 +74,10 @@ export let supply = async (
           'refused',
           `${ask.for} has ${matches.length} bindings of ${ask.builder}; ` +
             'supply needs exactly one',
+          matches.length
+            ? "Narrow the builder's query until one binding starts with it."
+            : "`for` is the entity the first pattern of the builder's query " +
+              'matches, in a binding the builder has now.',
         )
       }
       let p = matches[0]

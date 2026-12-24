@@ -21,7 +21,7 @@ import {
 import { said } from '@yaks/tools'
 import { CallError } from '@yaks/tools/errors'
 import type { Rect } from './geometry.ts'
-import { type Access, type Face, type FaceStore, source } from './photo.ts'
+import { type Access, type Face, type FaceStore, off, source } from './photo.ts'
 import { FACE_MODEL } from './protocol.ts'
 
 type Index = NonNullable<
@@ -45,7 +45,13 @@ export let imported = async (
       (row?.face_import as Comp | undefined)?.authorized !== true
     )
   ) {
-    throw new CallError('consent', 'Confirm permission to recognize this photo')
+    throw new CallError(
+      'consent',
+      'Confirm permission to recognize this photo',
+      'authorized: true is accepted only for a photo whose ' +
+        'face_import.authorized is true, recorded once any required notice, ' +
+        'consent and release are documented.',
+    )
   }
   if (!row?.face_import) {
     throw new CallError('photo', 'Queue this photo for face import first')
@@ -56,7 +62,7 @@ export let imported = async (
 export let indexing = async (at: FaceStore): Promise<Index> => {
   let index = await at.recognition?.()
   if (!index) {
-    throw new CallError('disabled', 'Face recognition is off for this space')
+    throw off()
   }
   return index
 }
@@ -86,7 +92,7 @@ export let queueIndex = async (
   }
   if (!await at.recognition?.()) {
     if (authorized === undefined) return []
-    throw new CallError('disabled', 'Face recognition is off for this space')
+    throw off()
   }
   let job = indexRequest(
     call.entity.eid,
