@@ -345,7 +345,7 @@
       "noun": "cites",
       "verb": "check",
       "title": "Check citations",
-      "description": "Report citations that moved or were never checked. A `cites` edge points to a `file`, to some lines of one (an entity wearing `lines{file, start, end}`), to a symbol, or to any other graph entity. For a file of a repository, its lines or a symbol in it, Git answers in this checkout, which must be of that repository, which commits after `revision.commit` touched the cited place. For anything else, its current content hash is compared with `cites.hash`, recorded when verified; this needs no journal or checkout. A citation nobody checked is unverified, and one without enough evidence is unknown. Each finding starts with its citation's id, which `cites verify` takes. Scope with `of` (only citations one entity makes) or `path` (only citations of one file of this checkout's repository: the file, lines of it, or a symbol in it). Returns a report in content.body with warning or failure findings. It writes nothing and enforces nothing.",
+      "description": "Report citations that moved or were never checked. A `cites` edge points to a `file`, to some lines of one (an entity wearing `lines{file, start, end}`), to a symbol, or to any other graph entity. For a file of a repository, its lines or a symbol in it, Git answers in this checkout, which must be of that repository, which commits after `revision.commit` touched the cited place. For anything else, its current content hash is compared with `cites.hash`, recorded when verified; this needs no journal or checkout. A citation nobody checked is unverified, and one without enough evidence is unknown. Each finding starts with its citation's id, which `cites verify` takes. Scope with `of` (only citations one entity makes, or the one citation whose id it is) or `path` (only citations of one file of this checkout's repository: the file, lines of it, or a symbol in it). Returns a report in content.body with warning or failure findings. It writes nothing and enforces nothing.",
       "input": {
         "cwd": {
           "type": "string",
@@ -355,7 +355,7 @@
         "of": {
           "type": "string",
           "ref": "entity",
-          "description": "only the citations this record makes; pass its id or registered name"
+          "description": "only the citations this record makes, or this one citation; pass the id or registered name"
         },
         "path": {
           "type": "string",

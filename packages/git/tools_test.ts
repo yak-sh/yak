@@ -172,6 +172,22 @@ test('check is scoped by the entity citing, and by the file cited, its lines or 
   assert(!one.includes('src/db.ts'), one)
 })
 
+test('check takes a citation by its own id, and says when a scope selects none', async () => {
+  let bundles = [
+    doc('doc-1', 1),
+    doc('design-1', 9),
+    doc('design-2', 10),
+    cite('doc-1', 'design-1'),
+    cite('doc-1', 'design-2'),
+  ]
+  let check = async (of: string) =>
+    body(await tools.cites_check!(...asked({ of }, bundles)))
+  let one = await check('cite-doc-1-design-2')
+  assert(one.startsWith('1 finding'), one)
+  let none = await check('design-1')
+  assert(none.includes('no citation was selected'), none)
+})
+
 test('a check with nothing to report still answers, and reports no fault', async () => {
   let answer = await tools.cites_check!(...asked({}, [doc('doc-1', 1)]))
   assert(body(answer).includes('nothing to report'), body(answer))

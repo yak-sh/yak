@@ -281,12 +281,14 @@ the command runs in (an MCP caller names its checkout as `cwd`):
 ```sh
 yak cites check                  # every citation that moved or was never checked
 yak cites check D-295          # …only the ones that record makes
+yak cites check '#b3865a5c40'  # …only that citation, by its own id
 yak cites check --path=src/db.ts # …only citations of one file, its lines or symbols
 yak cites verify <citation>…     # read and it holds: mark each, at this commit
 ```
 
 `--path` names a file of the repository the command runs in, so the same path in
-another repository is not reported.
+another repository is not reported. A scope that matches no citation says none
+was selected.
 
 `check` is a health check — a tool whose verb is `check`
 ([@yaks/tools](../tools/README.md#health-checks)) — so a citation that moved is

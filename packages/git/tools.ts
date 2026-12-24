@@ -414,14 +414,17 @@ export let runs = (host?: { report?: LandOps['report'] }): Runs => ({
       return !repository || str(comp(file, FILE)?.root) == repository
     }
     let found: Finding[] = []
+    let selected = 0
     for (let cite of cites) {
       let edge = comp(cite, 'edge')
       let from = at.get(str(edge?.from))
       let to = at.get(str(edge?.to))
       if (!from) continue
-      if (scope && from.entity.eid != scope) continue
+      // `of` names a citing record, or one citation by its own id.
+      if (scope && ![from.entity.eid, cite.entity.eid].includes(scope)) continue
       if (!to) {
         if (path) continue
+        selected++
         found.push({
           level: 'fail',
           text: `${handle(cite)}: ${id(from)} cites ${
@@ -432,6 +435,7 @@ export let runs = (host?: { report?: LandOps['report'] }): Runs => ({
       }
       let file = tracked(to, (eid) => at.get(eid))
       if (path && !await named(file)) continue
+      selected++
       let checkout = file ? await ours() : undefined
       let got = await status(cite, to, { checkout, vocab: graph.vocab }, file)
       if (got.state == 'current') continue
@@ -443,7 +447,11 @@ export let runs = (host?: { report?: LandOps['report'] }): Runs => ({
         } — ${why}`,
       })
     }
-    return checked(call.entity.eid, 'every citation still holds', found)
+    // A scope that matched no citation checked none, so it must not say they hold.
+    let about = (scope || path) && !selected
+      ? 'no citation was selected, so none was checked'
+      : 'every citation still holds'
+    return checked(call.entity.eid, about, found)
   },
 
   cites_verify: async (call, graph): Promise<Bundle[]> => {
