@@ -145,7 +145,7 @@ test('a private app icon from an older release revalidates on both domains', asy
     assertEquals(held.headers.get('cache-control'), cache, host)
     assertEquals(await held.text(), '')
     let signedOut = await get(path, { 'if-none-match': tag })
-    assertEquals(signedOut.status, 303, host)
+    assertEquals(signedOut.status, 404, host)
     await signedOut.body?.cancel()
 
     let moved = await get(path, { cookie, 'sec-fetch-dest': 'image' })

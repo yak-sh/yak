@@ -409,24 +409,14 @@ test('a file a page loads at an address the browser asks again is reported, once
   equal(paths, ['/made/drawn.png'])
 })
 
-// However a page names the icon, it is loaded by the address that names its
-// version, and kept there, even when the worker is what hands it out
-// (T-3334).
-test("a private app's worker hands a stranger its icon at the address a browser keeps", async () => {
+// A private app's artwork is available only to its readers (T-10413).
+test("a private app's worker does not hand its icon to a stranger", async () => {
   let image = { headers: { 'sec-fetch-dest': 'image' } }
-  let named = ''
   for (let asked of ['/gated/icon.png', '/gated/icon.png?v=old']) {
-    let moved = await at(asked, image)
-    equal(moved.status, 307)
-    named = moved.headers.get('location')!
-    assertMatch(named, /^\/gated\/icon\.png\?v=[^&]+$/)
+    let response = await at(asked, image)
+    equal(response.status, 404)
+    await response.body?.cancel()
   }
-  let icon = await at(named, image)
-  equal(btoa(String.fromCharCode(...await icon.bytes())), PNG)
-  equal(
-    icon.headers.get('cache-control'),
-    'private, max-age=31536000, immutable',
-  )
 })
 
 test('a worker handing over its icon.svg drawn hands it at the address a browser keeps', async () => {
