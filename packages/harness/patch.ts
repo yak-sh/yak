@@ -456,7 +456,14 @@ export let submitPatch = (
         left: {
           type: 'string',
           description:
-            'work beyond landing the patch that needs an agent on the box; an agent then takes it all',
+            'work beyond landing the patch that needs an agent on the box; an agent then takes it all' +
+            (lands
+              ? '. For a tracker bug, testing, landing, restarting or ' +
+                'deploying, seeing the commit live and resolving happen ' +
+                'without one: leave left out unless the fix needs another ' +
+                'step to work, or the bug must not be resolved without ' +
+                'another check. A search for related bugs is neither'
+              : ''),
         },
         task: {
           type: 'string',
