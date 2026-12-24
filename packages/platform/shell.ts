@@ -58,7 +58,9 @@ export let shellLend =
     try {
       return await use(body)
     } catch (error) {
-      if (error instanceof CallError && error.message == POOL_BUSY) {
+      // The sandbox throws a plain Error when its pool stays full. Workbench
+      // retrying may turn it into a refusal first. Either way the pool is full.
+      if (error instanceof Error && error.message == POOL_BUSY) {
         throw new Busy(POOL_BUSY, BUSY_WAIT)
       }
       throw error
