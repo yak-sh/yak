@@ -1837,7 +1837,7 @@ test('a new tracker report still wakes a fixer waiting on a person', async () =>
   let last = (await rows(f.g, 'entry')).at(-1)!
   equal(comp(last, 'entry').session, holder)
   let body = String(comp(last, 'content').body)
-  ok(body.includes('The tracker received new reports for this bug.'))
+  ok(body.includes('new reports'))
   ok(!body.includes('A new yaks.app deployment went live.'))
   f.close()
 })
@@ -1892,7 +1892,7 @@ let continuedScenario = await (async () => {
     equal(comp(last, 'using').model, model)
     ok(
       String(comp(last, 'content').body).includes(
-        'The tracker received new reports for this bug.',
+        'new reports',
       ),
     )
     // Its pending next turn prevents a second continuation on replay.

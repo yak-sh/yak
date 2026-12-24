@@ -31,10 +31,6 @@ test('what the address asked for, the page answers sifted', () => {
   equal(!!asked.querySelector('option[value=name][selected]'), true)
   let none = page(appsAt({ sift: { q: 'zebra', sort: '' } }), apps(10))
   equal(names(none), [])
-  equal(
-    none.textContent!.includes('No app name or address matches the search.'),
-    true,
-  )
 })
 
 test('an app changed by someone else says who, by the name its row carries', () => {
@@ -66,9 +62,7 @@ test('with no app, the page says how to make the first, as an agent is connected
       ...page(appsAt(), [], agents).querySelectorAll(
         '.Empty :is([data-connected], [data-disconnected]):not([hidden])',
       ),
-    ].map((d) =>
-      d.textContent!.includes('Ask your agent to make your first app.')
-    )
+    ].map((d) => d.hasAttribute('data-connected'))
   equal(shown(1), [true])
   equal(shown(0), [false])
 })

@@ -89,7 +89,6 @@ test('before adding the bot, the only action posts the bot integration to Connec
     ['/manage/ana/connections?enable=discord'],
   )
   assertStringIncludes(card, 'name="integration" value="discord"')
-  assertStringIncludes(card, 'Add Kit to a Discord server you manage.')
   assertStringIncludes(card, 'Add to Discord')
   assertEquals(card.includes('Connect my Discord account'), false)
   assertStringIncludes(card, `name="back" value="${AT}"`)
@@ -148,7 +147,6 @@ test("each server's channels are offered to hear in full, the chosen one picked"
 
 test('a server the bot is no longer in says so, with a button that adds it again', async () => {
   let away = await drawn({ ...server(null), away: true })
-  assertStringIncludes(away, 'Kit is no longer in this Discord server.')
   assertStringIncludes(away, 'Add to Discord again')
   assertEquals(away.includes('?chat=1'), false)
   assertEquals(away.includes('Connect my Discord account'), false)

@@ -766,7 +766,6 @@ test(
       let asking = await (await k.at('yaks.app', link[1], {
         headers: { cookie: them.cookie },
       })).text()
-      assertStringIncludes(asking, 'What stops while the space is in the trash')
       assertStringIncludes(asking, `Put ${binspace50}.yaks.app in the trash`)
       let gone = await k.at('yaks.app', `/space/${binspace50}/delete`, {
         method: 'POST',

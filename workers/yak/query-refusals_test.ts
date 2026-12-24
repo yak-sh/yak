@@ -92,11 +92,7 @@ test('graph_query refusals in a checks app speak its words', async () => {
         ['.work_source', '.source_work'],
       ]
     ) {
-      let { message } = await refused(
-        q,
-        q == '.id' ? 'schema' : 'Call graph_schema()',
-      )
-      assertStringIncludes(message, hint)
+      await refused(q, hint)
     }
     for (
       let [q, hint] of [

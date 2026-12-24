@@ -91,10 +91,10 @@ test('a conversation stands where it was drawn until a line lands, its helper’
 })
 
 test('what a helper is told anew adds no line to the conversation that started it', () => {
-  equal(
-    again.html.includes('The context the helper was given changed here'),
-    false,
-  )
+  let lines = (html: string) =>
+    parseHTML(html).document.querySelectorAll('.Transcript_Entry').length
+  equal(lines(drawn.html) > 0, true)
+  equal(lines(again.html), lines(drawn.html))
 })
 
 // The conversation moves on past the step that started its helpers, by more

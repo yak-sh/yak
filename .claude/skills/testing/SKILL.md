@@ -48,7 +48,8 @@ Run `deno task test` without paths on your finished change, then land with
 test file beside a changed module (`a_test.ts` beside `a.ts`), whatever it
 costs. When a test
 file's setup stays the same, the run can select individual added or edited
-cases along with cases naming changed source. Direct consumers come next,
+cases along with cases naming changed source, and is charged for those cases
+and its load alone. Direct consumers come next,
 including tests naming edited declarations through re-exports and tests reading
 a changed fixture, then farther ones, declaration matches and changed packages
 first. The command also checks the changed files. It has a deadline and ends
@@ -148,8 +149,9 @@ doctests the branch and working changes reach, including consumers, the nearest
 first and the rest of them left to main's CI (`--all` runs them here). It applies
 formatting to changed files and lints them. It reads the public API of each
 package the change touches as JSR does, so an export without its declared type
-fails the run (bin/slow-types.ts, a fraction of a second); the publish dry run
-of every package, which also finds a package import loop, is main's CI's
+fails the run (bin/slow-types.ts, a fraction of a second). A changed
+package.json has the packages checked for a dependency loop
+(bin/package-loops.ts). The publish dry run of every package is main's CI's
 (`deno task check:publish`).
 Beside the tests it checks the types of source and doc comments the
 change reaches: each changed module first, then direct importers (including

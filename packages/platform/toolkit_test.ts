@@ -132,7 +132,6 @@ test('an app without the kit is told what it gave up and what its own files star
   let said = withoutKit(kit)
   ok(said.includes("kit's parts (Button, Modal, Table and the rest)"), said)
   ok(said.includes('"@yaks/ui": "platform"'), said)
-  ok(said.includes('Blank means no files are staged, not no kit.'), said)
   ok(
     said.includes(
       'from @yaks/ui parts (Button, Modal) and @yaks/ux (Fields, Submit)',

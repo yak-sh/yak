@@ -195,7 +195,7 @@ test('a person who does not own the machine’s space reaches nothing, and a mac
   assertEquals(typeof gone.off, 'string')
   let shown = drawn(gone)
   assertEquals(
-    shown.text.includes('Your machine is off, so What needs you can’t'),
+    shown.text.includes(gone.off!),
     true,
   )
   assertEquals(shown.count, 0)

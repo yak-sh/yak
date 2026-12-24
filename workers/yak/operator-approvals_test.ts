@@ -783,7 +783,7 @@ test('in a private room anyone whose role allows an act may vouch for the person
   let said = String(
     await room('owner', { private: true }).run({ email: 'ed@x.com' }),
   )
-  equal(said.includes('Jeff or Matt may approve it for them too'), true)
+  equal(['Jeff', 'Matt'].every((name) => said.includes(name)), true)
   let row = await newest()
   let a = row.operator_approval as Approval
   equal([a.why, a.approvers], [undefined, [person, jeff, matt]])

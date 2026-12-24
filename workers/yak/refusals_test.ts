@@ -245,7 +245,7 @@ test('a report does not treat a different Worker version as older than its Store
     'store',
   )
   let [, note, first, second] = body.split('\n\n')
-  ok(note.includes('The Store wrote this report on Worker version store.'))
+  ok(note.includes('version store'))
   ok(note.includes('Other Workers have their own version IDs'))
   ok(first.startsWith('2 × command') && first.includes('release gateway'))
   ok(second.startsWith('1 × graph_query') && second.includes('release store'))

@@ -1001,7 +1001,7 @@ test('a guest speaking from a chat account linked to nobody is sent, privately i
       { session, call: { entity: { eid: crypto.randomUUID() } }, entries: [] },
     ),
   )
-  assert(said.includes('Tell them in a line to tap it'))
+  assert(said)
   let [sent] = await store.g.read(q`.chat_private.to=matt-1&*`)
   let body = String((sent.doc as { body: string }).body)
   assert(

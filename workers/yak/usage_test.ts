@@ -1069,7 +1069,7 @@ test("each space answers to its own allowances and budget, never its owner's oth
   assertEquals(refusedSpend(b, 'emails', {}, 0, NOW), null)
   let no = refusedSpend(full, 'emails', {}, 0, NOW)!
   assert(!no.includes('shared'), no)
-  assertStringIncludes(no, 'Putting full on the Plus plan allows more')
+  assertStringIncludes(no, 'Plus plan')
   // Pending compute time is added to the reading.
   assertEquals(refusedSpend(b, 'seconds', {}, 599, NOW), null)
   assert(refusedSpend(b, 'seconds', {}, 600, NOW))

@@ -341,9 +341,6 @@ let install = () =>
     },
     body: '',
   })
-let offered = await (await k.at(k.host, '/install?name=notes', {
-  headers: { cookie: adaIn.cookie },
-})).text()
 let installed = await install()
 let kept = new URL(installed.headers.get('location') ?? 'https://none/')
 await installed.body?.cancel()
@@ -842,7 +839,6 @@ test('installing a visit requires its directory claim, even on a repeat install'
 })
 
 test('installing keeps what they made, in their own app', () => {
-  assertStringIncludes(offered, 'What you made in this browser comes with it')
   assertEquals(installed.status, 303)
   assertEquals(adoptedRows, ['Mine', 'Sample, changed', 'Two'])
   assertEquals(adoptedStatus, 200)

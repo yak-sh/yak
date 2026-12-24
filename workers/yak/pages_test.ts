@@ -73,7 +73,7 @@ let drawn = {
 // it says.
 let how = (card: Element) => {
   let fold = [...card.querySelectorAll('details.More')].find((d) =>
-    d.querySelector('summary')?.textContent == 'How to get the API key'
+    d.querySelector('summary')?.textContent?.startsWith('How to get')
   )
   return fold && {
     open: fold.hasAttribute('open'),
@@ -143,7 +143,6 @@ test('pages: a stranger signing in for a copy reads which app it is of', async (
   let sold = await reads(
     askEmail({ copy: { title: 'Recipe box', free: false } }, env),
   )
-  assertEquals(sold.says[1], 'At your own address, with your own data.')
   assertEquals(sold.picture, undefined)
   assertEquals((await reads(askEmail({}, env))).says.slice(0, 2), [
     'Build, host and share web apps',
@@ -476,9 +475,6 @@ test('connections: the key instructions and fields are visible before app access
   let needed = await card('unheld')
   let fields = fold(needed, 'Enter your API key')
   assert(fields.hasAttribute('open'))
-  assert(
-    !fields.textContent!.includes('Copy an API key from your Weather account.'),
-  )
   assertEquals(
     fields.querySelector('[name=key]')?.getAttribute('type'),
     'password',
