@@ -19,6 +19,7 @@ import { capacity } from './capacity.ts'
 import { except, firstPending, ready } from './ready.ts'
 import { eventOf, final, FREED, judged, missed, said, stamp } from './run.ts'
 import { type PoolOpts, TRIES } from './pool.ts'
+import { late, LONG, type Times, times } from './times.ts'
 import type { Report, Slot } from './registry.ts'
 import { marked } from './write.ts'
 
@@ -59,6 +60,8 @@ export type Answer = {
   failure?: { error: string; stack?: string; retry?: Failure }
   /** try again no sooner than this many ms from now, as the same attempt */
   defer?: { ms: number; reason?: string }
+  /** how long the handler ran, in ms, by the worker's clock */
+  ran?: number
 }
 
 /** What an answered run came to. */
@@ -88,7 +91,15 @@ export let lapsed = (err: unknown, run: Eid): boolean =>
 // of spent ones is several claims' work.
 let PAGE = 32
 
-type Opts = Partial<PoolOpts> & { slots: () => Slot[]; report: Report }
+type Opts = Partial<PoolOpts> & {
+  slots: () => Slot[]
+  report: Report
+  /** the effects a person waits on: a run of one that starts over five
+   * seconds late is reported */
+  realtime?: ReadonlySet<string>
+  /** where runs' times are counted, for a host that makes a door a request */
+  times?: Times
+}
 
 /** The door over one graph, whose declared effects `slots` lists. */
 export let door = (g: Access, opts: Opts): Door => {
@@ -97,6 +108,11 @@ export let door = (g: Access, opts: Opts): Door => {
   let wait = opts.backoff ?? backoff
   let mint = opts.mint ?? (() => crypto.randomUUID() as Eid)
   let freely = opts.free ?? (<T>(write: () => Promise<T>) => write())
+  let spans = opts.times ?? times({
+    now: clock,
+    free: opts.free,
+    report: (err) => opts.report(err, { handler: 'effect_hour' }),
+  })
   let slotOf = (name: unknown) =>
     opts.slots().find((s) => s.effect && s.id == name)
   let limit = (s?: Slot) => s?.effect?.tries ?? opts.tries ?? TRIES
@@ -271,6 +287,18 @@ export let door = (g: Access, opts: Opts): Door => {
         return
       }
       let [target] = await tx.get([eid])
+      let waited = late(row, clock()), handler = String(row.handler)
+      spans.count('waited', handler, waited)
+      if (waited > LONG && opts.realtime?.has(handler)) {
+        tell(
+          new Error(
+            `${handler} waited ${Math.round(waited / 1000)} s to start, ` +
+              'and a person waits on it',
+          ),
+          run,
+          row,
+        )
+      }
       return { run, token, hold, tries: limit(s), effect, target }
     } catch (err) {
       await fail(run, token, effect, [], err)
@@ -351,9 +379,11 @@ export let door = (g: Access, opts: Opts): Door => {
     },
     land: async (run, token, bundles) =>
       await under(run, token, await mine(run, token), bundles),
-    answer: (run, token, answer) =>
-      freely(async () => {
+    answer: async (run, token, answer) => {
+      let handler = ''
+      let ended = await freely(async () => {
         let row = await mine(run, token)
+        handler = String(row.handler)
         let { bundles = [], failure, defer } = answer
         try {
           if (failure) {
@@ -384,7 +414,11 @@ export let door = (g: Access, opts: Opts): Door => {
           if (lapsed(err, run) || !bundles.length) throw err
           return await fail(run, token, row, [], err)
         }
-      }),
+      })
+      if (answer.ran != null) spans.count('ran', handler, answer.ran)
+      await spans.save(g)
+      return ended
+    },
   }
 }
 

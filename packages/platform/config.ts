@@ -313,7 +313,7 @@ let appStack: Plug[] = [
   {
     use: '@yaks/effects',
     facets: storeFacets,
-    words: ['provisional', 'effect', 'lease'],
+    words: ['provisional', 'effect', 'effect_hour', 'lease'],
   },
   '@yaks/rtc',
   // An app store's own words, and the letters its notices owe.

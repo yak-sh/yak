@@ -81,7 +81,14 @@ export let PLATFORM = [
 // tables each entity spans (@yaks/archetype) and the effects pool's queue
 // (@yaks/effects). Every store keeps them, the platform's own two included, and
 // a line naming no component read them before anything a person saved.
-export let STORAGE = ['archetype', 'retired', 'effect', 'lease', 'provisional']
+export let STORAGE = [
+  'archetype',
+  'retired',
+  'effect',
+  'effect_hour',
+  'lease',
+  'provisional',
+]
 
 /** The words a listing in one store leaves out of its question (`asking`), of
  * those it `has`: its storage everywhere, and the platform's rows in an app's

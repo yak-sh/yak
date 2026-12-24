@@ -8310,7 +8310,13 @@ export class Store extends Durable {
       if (request.method != 'POST' || !of) {
         return refuse(new Refused('/effects retry needs of'))
       }
-      let bundles = await settling(this.#graph, this.#vocab, 'retry', of)
+      let bundles = await settling(
+        this.#graph,
+        this.#vocab,
+        'retry',
+        of,
+        this.#now(),
+      )
       if (!bundles.length) {
         return refuse(new Refused(`${of} names no failed effect run`))
       }

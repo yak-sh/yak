@@ -95,6 +95,7 @@ import { generation, marked, ORIGIN, unmark, type Write } from './write.ts'
 import { settleStale } from './cleanup.ts'
 import { owing } from './enqueue.ts'
 import { type Door, door } from './door.ts'
+import { type Times, times } from './times.ts'
 import { type Hired, type Ringer, ringer } from './ring.ts'
 import {
   describe,
@@ -1048,7 +1049,7 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
   // Inside the transaction: the runs this batch owes, written down.
   let owesAll = opts.owes == 'declared'
   // Whether a commit owes a declared effect's run: here, or to a worker.
-  let theirs = new Set<string>()
+  let theirs = new Set<string>(), realtime = new Set<string>()
   let owes = (s: Slot) => owesAll || !!s.run || theirs.has(s.id)
   // Declarations without a pool or handler cannot observe a commit. Read this
   // afresh, since a caller can register handlers after building the graph.
@@ -1183,6 +1184,9 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
     }
   }
 
+  // How long the runs workers took waited and ran, across every door made here.
+  let spans: Times | undefined
+
   // The workers' bell: heard after a commit here, and after another process's
   // where the host can hear those.
   let bell: Ringer | undefined, unwatch = () => {}
@@ -1291,7 +1295,18 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
     },
     handoff: (at) => pooled?.handoff(at) ?? Promise.resolve(),
     door: (g) => {
-      let own = door(g, { ...opts, slots: () => slots, report })
+      spans ??= times({
+        now: () => (opts.clock ?? system).now(),
+        free: opts.free,
+        report: (err) => report(err, { handler: 'effect_hour' }),
+      })
+      let own = door(g, {
+        ...opts,
+        slots: () => slots,
+        report,
+        realtime,
+        times: spans,
+      })
       return {
         ...own,
         // A run put off is written through storage alone, so no commit says
@@ -1311,6 +1326,9 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
         ]),
       )
       theirs = new Set(Object.values(workers).flat())
+      realtime = new Set(
+        (hired.realtime ?? []).flatMap((worker) => workers[worker] ?? []),
+      )
       bell = ringer({
         ...hired,
         // Kept by the host too: a ring goes on past the look that sent it.

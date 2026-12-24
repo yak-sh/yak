@@ -790,6 +790,8 @@ export let assemble = (
           let { kind, name } = host.stack ?? { kind: '', name: '' }
           fx.hire({
             workers,
+            realtime: Object.keys(workers)
+              .filter((name) => config.workers?.[name].realtime),
             ring: (worker) => ring(worker, kind, name),
             graph: () => host.graph,
           })

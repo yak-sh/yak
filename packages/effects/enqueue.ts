@@ -46,25 +46,30 @@ export let effectInvocation = (
 })
 
 // Pending with a full allowance, as a run no one has started: the pool claims
-// it, counts attempts and backs off exactly as it does a new one.
-let RETRIED = {
+// it, counts attempts and backs off exactly as it does a new one. Due from
+// now, so the time it lay failed is not counted as waiting (./times.ts).
+let retried = (now: number) => ({
   state: 'pending',
   attempts: 0,
-  next: null,
+  next: new Date(now).toISOString(),
   error: null,
   waiting: null,
   lease_owner: null,
   lease_token: null,
   lease_expiry: null,
   resource: null,
-}
+})
 
 /** The patch that puts a run back to pending with a fresh allowance, guarded
  * on the state it was read in (`was`, failed unless said), so a run a worker
- * has since touched is left alone. */
-export let effectRetry = (run: Eid, was = 'failed'): Bundle => ({
+ * has since touched is left alone. `now` is the time by the pool's clock. */
+export let effectRetry = (
+  run: Eid,
+  was = 'failed',
+  now: number = Date.now(),
+): Bundle => ({
   entity: { eid: run },
-  effect: RETRIED,
+  effect: retried(now),
   $was: { effect: { state: token(was) } },
 })
 

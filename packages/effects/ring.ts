@@ -12,6 +12,9 @@ import { ready } from './ready.ts'
 export type Hired = {
   /** the effects each worker has the code of, by the worker's name */
   workers: Readonly<Record<string, string[]>>
+  /** the workers a person waits on: a run of theirs that starts over five
+   * seconds late is reported */
+  realtime?: string[]
   /** Tell a worker this store has ready runs for it. It carries none of
    * them, and settles once the worker heard, not once it has worked. */
   ring: (worker: string) => unknown

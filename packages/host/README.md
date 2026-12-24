@@ -745,7 +745,8 @@ store. The config declares each by name, beside `plugins`:
   names the effects it takes where that is not all of them.
 - The plugin stays in `plugins`, whose vocabulary says what a commit owes. The
   store's process does not load that plugin's effects code.
-- `realtime` is for runs a person waits on.
+- `realtime` is for runs a person waits on: one that starts over five seconds
+  late is reported.
 
 The plugin that supplies the machine lends the bell from its graph facet's
 `workers(host, options)`: `ring(worker, kind, name)` (`Workers`,

@@ -110,10 +110,11 @@ deno add jsr:@yaks/effects
 | `@yaks/effects/tools`  | `runs`, `Options`: implementation and configuration of `effect_check`                                                                                                                                                                                                                                                                                                                       |
 | `@yaks/effects/views`  | `places`, `inspectViews`, `icons`: the Effects page a browsing app offers                                                                                                                                                                                                                                                                                                                   |
 
-`effectDoc` declares `effect`, `lease`, `worker`, `provisional`, `backfill`,
-`bulk_job`, `bulk_planned`, `bulk_output` and the pool tools. `docs` contains
-`effectDoc`; loading it alone does not install a registry or work the pool.
-`provisionalDoc` declares only `provisional`; load one document or the other.
+`effectDoc` declares `effect`, `effect_hour`, `lease`, `worker`, `provisional`,
+`backfill`, `bulk_job`, `bulk_planned`, `bulk_output` and the pool tools. `docs`
+contains `effectDoc`; loading it alone does not install a registry or work the
+pool. `provisionalDoc` declares only `provisional`; load one document or the
+other.
 
 ## Observers and events
 
@@ -474,6 +475,23 @@ climbs as its event loop fills. A row whose `at` stops moving is a worker that
 stopped saying; a worker leaving the pool removes its row, and a worker starting
 removes the rows of workers `gone` says are over.
 
+### How long runs waited and ran
+
+A finished run's row is erased, so the pool counts its times first, in
+`effect_hour{handler, hour, waited, ran}`: one row a handler an hour, each count
+an object of buckets such as `{"10ms": 40, "5s": 2, "over": 1}`. A bucket holds
+the times under its name and no less than the bucket before. `waited` is from
+when an attempt fell due (recorded, or its backoff or deferral up) to its start,
+and `ran` from its start to its end, however it ended. A run cut off by a deploy
+or a crash and taken up again counts its wait from when it was recorded. Rows
+are kept for fourteen days. A drain saves its counts as it ends, a worker that
+stays every fifteen seconds, and the door below with each answer; a process
+killed between saves loses what it had counted.
+
+```
+.effect_hour.handler=mail_post .order=-effect_hour.hour .limit=24
+```
+
 ### Single-owner stores
 
 **Single-owner mode** means exactly one process exclusively owns the store,
@@ -588,17 +606,20 @@ for.
 
 ### Ringing a worker
 
-`fx.hire({workers, ring, graph})` leaves the named effects to workers: a commit
-owes their runs though this process has no code for them. After a commit that
-leaves work, the registry looks for ready runs and calls `ring(worker)` for each
-worker that has one. The code that wrote the row rings nobody, and the commit
-does not wait for the ring.
+`fx.hire({workers, realtime, ring, graph})` leaves the named effects to workers:
+a commit owes their runs though this process has no code for them. After a
+commit that leaves work, the registry looks for ready runs and calls
+`ring(worker)` for each worker that has one. The code that wrote the row rings
+nobody, and the commit does not wait for the ring.
 
 `fx.ring()` rings again for a run nobody claimed, or whose claim lapsed, and
 answers when to ask next. Repeated rings for the same work wait one second,
 doubling, up to a minute. A host that sleeps calls it each time it wakes, so a
 lost ring delays a run and never loses it. `keep` is given each look and ring,
 for a host that must be told what to stay up for (`waitUntil`).
+
+`realtime` names the workers a person waits on. A run of theirs that a worker
+claims over five seconds after it fell due is reported.
 
 ### Progress for a page
 

@@ -175,7 +175,7 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
     {
       use: '@yaks/effects',
       facets: storeFacets,
-      words: ['provisional', 'effect', 'lease'],
+      words: ['provisional', 'effect', 'effect_hour', 'lease'],
     },
     {
       use: '@yaks/tools',

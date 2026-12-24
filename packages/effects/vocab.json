@@ -273,6 +273,46 @@
         }
       }
     },
+    "effect_hour": {
+      "$id": "urn:uuid:99209186-3493-45cd-abc9-da6f0350b809",
+      "component": true,
+      "fence": "own",
+      "wire": false,
+      "journal": false,
+      "type": "object",
+      "identity": ["handler", "hour"],
+      "index": [["hour"]],
+      "description": "how long one effect's runs waited and ran in one hour, counted into buckets: `10ms`, `100ms`, `1s`, `5s`, `30s`, `2m`, `10m` and `1h` each hold the runs that took less than that and no less than the one before, and `over` the rest. Kept for fourteen days. To see the latest, query .effect_hour .order=-effect_hour.hour .limit=20",
+      "properties": {
+        "handler": {
+          "$id": "urn:uuid:9e0a3c8f-66f2-4fa3-bcc1-0c86d49d8585",
+          "type": "string",
+          "stamped": true,
+          "description": "the declared effect, by name"
+        },
+        "hour": {
+          "$id": "urn:uuid:30c58329-535a-406e-8a3c-007bb4bcc3c4",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "when the hour began"
+        },
+        "waited": {
+          "$id": "urn:uuid:4c7462e8-f376-46d9-bee4-5772183848b6",
+          "type": "object",
+          "additionalProperties": { "type": "integer" },
+          "stamped": true,
+          "description": "attempts started in the hour, by how long each waited after it fell due: when it was recorded, or when its backoff or deferral was up"
+        },
+        "ran": {
+          "$id": "urn:uuid:1aae69f2-a272-409f-9016-6267b4a6083a",
+          "type": "object",
+          "additionalProperties": { "type": "integer" },
+          "stamped": true,
+          "description": "attempts that ended in the hour, however they ended, by how long each ran"
+        }
+      }
+    },
     "worker": {
       "$id": "urn:uuid:02d13d39-0c35-4abe-913a-09728be2672c",
       "component": true,

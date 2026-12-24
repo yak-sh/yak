@@ -54,5 +54,7 @@ test('draining a backlog writes its bug once a batch and owes nothing more', asy
   equal(await held.tracker.graph.read('.effect'), [])
   equal(owed, 0)
   ok(rollups <= N / 4, `${rollups} rollups for ${N} occurrences`)
-  ok(rows <= N * 9, `${rows} rows for ${N} occurrences`)
+  // The drain's one `effect_hour` row, however many runs it held.
+  let times = 4
+  ok(rows <= N * 9 + times, `${rows} rows for ${N} occurrences`)
 })

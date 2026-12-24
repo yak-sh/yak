@@ -265,6 +265,9 @@ explicitly authorized.
 `platform-visualize` traces what ran after a write. The runs themselves:
 
 - `effect_check`: failed and overdue runs.
+- How long finished runs waited and ran: `graph_query` with q
+  `.effect_hour.handler=<name> .order=-effect_hour.hour .limit=24`, buckets by
+  the hour, on every stack.
 - Browse's Effects page (`/?page=effects`): the workers up, how busy each is and
   what each is running, runs a second, and the runs owed by handler. Each
   worker says itself every fifteen seconds in a `worker` row on its process entity

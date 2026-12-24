@@ -155,6 +155,7 @@ import { callRun } from './invocation.ts'
 import { capacity } from './capacity.ts'
 import { finishedRun } from './cleanup.ts'
 import { available, except, firstPending, ready } from './ready.ts'
+import { late, times } from './times.ts'
 import { lagging, SAY, seconds, SHOWN, WORKER } from './worker.ts'
 
 export { effectDoc } from './docs.ts'
@@ -513,6 +514,19 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
   let apart = opts.apart ?? (<T>(work: () => T) => work())
   let hold = opts.lease ?? 60_000
   let mint = opts.mint ?? (() => crypto.randomUUID() as Eid)
+  // How long runs waited and ran, saved as a drain ends and, by a worker that
+  // stays, each SAY.
+  let spans = times({
+    now: clock,
+    free: opts.free,
+    report: (err) =>
+      ctx.report(err, {
+        handler: POOL,
+        event: { kind: 'created', entity: { eid: me }, name: EFFECT },
+      }),
+  })
+  let began = (row: Comp) =>
+    spans.count('waited', String(row.handler), late(row, clock()))
   let wait = opts.backoff ?? backoff
   let max = opts.max ?? Infinity
   let disabled = new Set(opts.disabled)
@@ -861,6 +875,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       .finally(() => {
         let saturated = running.size + all.admitting >= max
         running.delete(eid)
+        spans.count('ran', held.handler, clock() - held.since)
         ran++
         ends.count(clock())
         let shared = s?.effect?.resource
@@ -1151,6 +1166,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       let begin = ({ eid, row, mine }: Claim) => {
         all.admitting--
         reserved--
+        began(row)
         started.push(start(g, eid, { ...row, ...mine }))
       }
       for (let c of limited) {
@@ -1247,7 +1263,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
     // the time since it last said, by the wall's clock rather than the pool's.
     let speaks = !opts.singleOwner && !!opts.owner && !!g.vocab.comp(WORKER)
     let lag = speaks ? lagging() : undefined
-    let spoke = -Infinity
+    let spoke = -Infinity, saved = clock()
     let spent = {
       cpu: speaks ? opts.cpu?.() : undefined,
       at: performance.now(),
@@ -1322,6 +1338,10 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
           if (speaks && clock() - spoke >= SAY) {
             spoke = clock()
             await say()
+          }
+          if (clock() - saved >= SAY) {
+            saved = clock()
+            await spans.save(g)
           }
         } catch (err) {
           if (signal.aborted) break
@@ -1406,6 +1426,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
         if (kept && !committed.has(eid)) return []
         all.admitting--
         reserved--
+        began(row)
         return [start(g, eid, row, undefined, kept)]
       })
     } finally {
@@ -1459,7 +1480,10 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       await pending
       if (pending !== all.passing) continue
       let mine = own()
-      if (!mine.length && !(loop?.signal.aborted && loop.done)) return
+      if (!mine.length && !(loop?.signal.aborted && loop.done)) {
+        if (graph) await spans.save(graph)
+        return
+      }
       let stopping = loop?.signal.aborted ? loop.done : undefined
       let settled = Promise.allSettled([
         stopping,
@@ -1688,6 +1712,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       apart(() => {
         for (let run of owed) {
           let cause = peek(graph!) ? parent(graph!, run) : undefined
+          began(run.row)
           start(graph!, run.eid, run.row, cause)
           unlink(graph!, run)
         }
@@ -1745,6 +1770,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
             // A turn for timers and I/O between passes, never after the last.
             if (n + 1 < passes && clock() < until) await turn()
           }
+          await spans.save(g)
           return progressed
         }
         // Leaving is the moment the signal aborts, not the end of the pass in

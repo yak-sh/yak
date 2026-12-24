@@ -24,6 +24,7 @@
 // configuration (effects run where they were committed, nothing written down)
 // and not a fault — the check reports that and finds nothing.
 
+import { type Clock, system } from '@yaks/fp'
 import { and, eq, list } from '@yaks/query'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { addressed, argsOf, who } from '@yaks/graph/call'
@@ -108,11 +109,12 @@ export let settling = async (
   vocab: Vocab,
   act: 'retry' | 'drop',
   of: string,
+  now: number = Date.now(),
 ): Promise<Bundle[]> => {
   let rows = await named(graph, of, dead(vocab)[act])
   return rows.map((b) => {
     let state = String(comp(b)?.state)
-    return act == 'retry' ? effectRetry(b.entity.eid, state) : {
+    return act == 'retry' ? effectRetry(b.entity.eid, state, now) : {
       entity: { eid: b.entity.eid },
       $delete: true,
       $was: { [EFFECT]: { state: token(state) } },
@@ -120,15 +122,19 @@ export let settling = async (
   })
 }
 
+/** The graph's words, and the clock its pool keeps (default: the runtime's). */
+export type Kept = { vocab: Vocab; clock?: Pick<Clock, 'now'> }
+
 // Settle the runs named by the call, and say how many.
 let settle = (
-  host: { vocab: Vocab },
+  host: Kept,
   act: 'retry' | 'drop',
   done: string,
 ): Runs[string] =>
 async (call, graph) => {
   let of = String(argsOf(call).of)
-  let bundles = await settling(graph, host.vocab, act, of)
+  let now = (host.clock ?? system).now()
+  let bundles = await settling(graph, host.vocab, act, of, now)
   if (!bundles.length) {
     throw new CallError('refused', `${of} names no effect run to ${act}`)
   }
@@ -138,7 +144,7 @@ async (call, graph) => {
 
 /** The implementation behind the tool ./vocab.json declares. */
 export let runs = (
-  host: { vocab: Vocab },
+  host: Kept,
   options: Options = {},
 ): Runs => {
   let settles = dead(host.vocab)

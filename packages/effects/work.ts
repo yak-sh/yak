@@ -208,6 +208,7 @@ export let worker = (
       }),
     }
     let answer: Answer
+    let since = time.now()
     try {
       await handlers[handler](event, store.tx, write, attempt)
       answer = {
@@ -227,6 +228,7 @@ export let worker = (
         },
       }
     }
+    answer.ran = Math.max(0, time.now() - since)
     // The claim is kept while the answer is on its way. One the store took
     // but could not say so is refused the second time, and written once.
     try {

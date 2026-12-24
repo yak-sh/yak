@@ -8,6 +8,7 @@ import doc from './vocab.json' with { type: 'json' }
  * pool keeps each run in `effect` and advances `backfill{after}` on a target
  * with each page. Bulk jobs use `bulk_job{name, target, part}`,
  * `bulk_planned{}` and `bulk_output{job}`.
+ * `effect_hour` counts how long each handler's runs waited and ran.
  * A `lease` holds a duty for one process, `worker` records
  * a process working the pool, and `provisional` marks an unfinished step.
  */

@@ -117,7 +117,7 @@ for (let recover of [true, false]) {
       await next.idle()
       equal(reports, failedReports)
       equal(comp((await g.get([bug]))[0], 'bug').culprit, undefined)
-      await runs({ vocab }).effect_retry({
+      await runs({ vocab, clock: { now: () => now } }).effect_retry({
         entity: { eid: 'retry-catalog' },
         call: { args: { of: 'error_frames' } },
       }, g)
