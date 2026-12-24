@@ -4,7 +4,7 @@
 // on them (what is working now, spending). What waits on them lives in
 // Updates from <Operator> (operator-page.ts `updatesPage`), counted on the
 // side's one bell. The lists stand hidden until one has something in it
-// (operator-page.ts `lateScript`); on a phone, or beside an app, the pane is
+// (@yaks/platform/operator-lists-browser); on a phone, or beside an app, the pane is
 // one press away, from the bar's button.
 import { createElement as h, type ReactNode as Node } from 'react'
 

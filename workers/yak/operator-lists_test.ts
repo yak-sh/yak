@@ -9,15 +9,19 @@ import { parseHTML } from 'linkedom'
 import { createElement as h, Fragment } from 'react'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { machineOf } from './machine-testing.ts'
+import { answered, listsOf } from './operator-lists.ts'
 import {
-  answered,
   type Listed,
-  listOf,
-  listsOf,
+  listsIn,
+  operatorLists,
   waitsOf,
-} from './operator-lists.ts'
+} from '@yaks/platform/operator-lists'
+import { REACH } from '@yaks/platform/page-graph'
+import { clock } from '@yaks/workerd/timing'
+import { reachDoor } from './reach-door.ts'
+import { listOf } from '@yaks/platform/operator-lists-view'
 import { operatorContext } from './operator.ts'
-import { chatPage, operatorAnswer, updatesPage } from './operator-page.ts'
+import { chatPage, updatesPage } from './operator-page.ts'
 import {
   operatorMemory,
   operatorModel,
@@ -302,16 +306,11 @@ test('the chat draws without lists its machine has not answered, at its pane’s
       }),
     },
   } as typeof env
-  let page = async (drawing: Promise<Response>) => {
-    let text = await (await drawing).text()
-    return {
-      document: parseHTML(text).document,
-      from: text.match(/fetch\("([^"]+lists=1[^"]*)"/)?.[1],
-    }
-  }
+  let page = async (drawing: Promise<Response>) =>
+    parseHTML(await (await drawing).text()).document
   // In the aside the lists stand hidden around their slot, last in the pane,
   // so they move nothing when they come.
-  let { document: chat, from } = await page(chatPage(slow, space, held, 'new'))
+  let chat = await page(chatPage(slow, space, held, 'new'))
   let lists = chat.querySelector('#aside .Talk_Lists')!
   assertEquals(
     lists.querySelector('[data-operator-lists=other]')?.textContent,
@@ -323,17 +322,26 @@ test('the chat draws without lists its machine has not answered, at its pane’s
   // for it: drawn after, it would push every Update down.
   let drawing = updatesPage(slow, space, held)
   open()
-  let { document } = await page(drawing)
+  let document = await page(drawing)
   let asks = (await one()).asks.length
   assertEquals(document.querySelector('[data-operator-lists=waits]'), null)
   assertEquals(document.querySelectorAll('.Updates .Asks_Item').length, asks)
-  let got = await (await operatorAnswer(
-    new Request(`https://yaks.app${from}`),
-    slow,
-    space,
-    held,
-  ))!.json()
-  let rows = parseHTML(`<div>${got.waits}</div>`).document
-  assertEquals(rows.querySelectorAll('.Asks_Item').length, asks)
-  assertEquals([got.waiting, got.other], [asks, ''])
+})
+
+test('a tab reads its person’s lists through the page graph, and a stranger none', async () => {
+  await connect([needs])
+  let read = async (person: string) => {
+    let q = encodeURIComponent(operatorLists(space.eid))
+    let answer = await reachDoor(
+      new Request(`https://yaks.app${REACH}/query?q=${q}`),
+      env,
+      dir,
+      { person, role: null },
+      clock(),
+    )
+    assertEquals(answer.status, 200)
+    return listsIn(await answer.json(), space.eid)
+  }
+  assertEquals(await read(ada), await listed())
+  assertEquals(await read(mint()), [])
 })

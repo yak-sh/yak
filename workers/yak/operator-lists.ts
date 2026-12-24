@@ -9,15 +9,11 @@
 // (operator-relay.ts `answerAsTheirs`); an answer of words alone is drawn as
 // its lines. A server on a machine that is off is said to be, and the page is
 // drawn anyway.
-import { askAnchor } from '@yaks/notify/alerts'
 import type { Bundle, Comp } from '@yaks/graph'
-import { short } from '@yaks/id'
-import { createElement as h, type ReactNode as Node } from 'react'
-import { Badge, Button, Card, Empty, Form, More, Rows } from '@yaks/ui/parts'
-import { answerBox } from '@yaks/dashboard/updates-view'
 import { runConnectedCommands } from './connected-mcp.ts'
 import { type Asked, reachedIn } from '@yaks/connections/mcp'
 import { caught } from '@yaks/workerd/defects'
+import { type Ask, type Listed, waitsOf } from '@yaks/platform/operator-lists'
 import { directoryAt, directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
 import { answerAsTheirs } from './operator-relay.ts'
@@ -25,35 +21,10 @@ import { CallError } from '@yaks/tools/errors'
 import { type Ctx } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
 
-/** One thing that needs the person: what it is called, what it asks of
- * them in a line, and the choices it offers, the recommended one first. */
-export type Ask = {
-  eid: string
-  title: string
-  ask: string
-  choices: { label: string; description: string }[]
-}
-
-/** One list as its server answered it, or why it answered none: `off` says
- * so in the platform's words. `asks` are the rows an answer gave, `lines` the
- * words of an answer that gave none. The read's wait is the page's
- * `machine_wait` (@yaks/workerd/timing). */
-export type Listed = {
-  server: string
-  title: string
-  waits: boolean
-  asks: Ask[]
-  lines: string[]
-  off?: string
-}
-
 /** What the person's servers offer the page beside the conversation: their
  * lists, and where an id their rows carry opens, `{id}` where it goes
  * (`mentions{url}` on the first server's row that says). */
 export type Beside = { lists: Listed[]; mentions?: string }
-
-/** How many show before the rest wait behind one press. */
-export let SHOWN = 10
 
 /** How long the page waits on the server before saying it did not answer. */
 export let WAIT = 3000
@@ -299,11 +270,6 @@ export let listsOf = async (
  * alert of it opens at. */
 export { updateAnchor } from '@yaks/dashboard/update-rows'
 
-/** How many rows of `lists` wait on the person: those of the lists that
- * wait, on the side's one bell beside their Updates. */
-export let waitsOf = (lists: Listed[]) =>
-  lists.reduce((n, l) => n + (l.waits ? l.asks.length : 0), 0)
-
 /**
  * How many things need the person, as the installed page's icon counts
  * them: the rows of the lists that wait on them, then their Updates that ask
@@ -335,150 +301,3 @@ export let answered = (
   ask: string,
   choice: string,
 ) => answerAsTheirs(theirs(env, person), space, server, ask, choice)
-
-// A form that answers `a` as the person, coming back to `back`.
-let answering = (
-  a: Ask,
-  action: string,
-  server: string,
-  back: string,
-  ...body: Node[]
-) =>
-  h(
-    Rows.Form,
-    { method: 'post', action },
-    h(Form.Hidden, { name: 'server', value: server }),
-    h(Form.Hidden, { name: 'ask', value: a.eid }),
-    h(Form.Hidden, { name: 'back', value: back }),
-    ...body,
-  )
-
-// One row: what it is and what it asks, each a line, then its choices,
-// "Other", a box whose words answer it as theirs, and a way to write about
-// it, which fills the message box. A choice comes back to `back`, the page it
-// was pressed on. A row that waits on the person is where an alert about it
-// opens.
-let row = (
-  a: Ask,
-  action: string,
-  server: string,
-  back: string,
-  waits: boolean,
-) =>
-  h(
-    Rows.Item,
-    {
-      as: 'li',
-      className: 'Asks_Item',
-      ...waits ? { id: askAnchor(a.eid) } : {},
-    },
-    h(
-      Rows.Main,
-      null,
-      // a line for what it is and a line for what it asks, each cut where
-      // it runs out of room, its title saying the rest
-      h(Rows.Name, { mod: 'line', title: a.title }, a.title),
-      a.ask && a.ask != a.title
-        ? h(Rows.Meta, { mod: 'line', title: a.ask }, a.ask)
-        : null,
-    ),
-    h(
-      Rows.Actions,
-      null,
-      a.choices.length
-        ? answering(
-          a,
-          action,
-          server,
-          back,
-          a.choices.map((c, i) =>
-            h(Button, {
-              mod: !i && 'go',
-              name: 'choice',
-              value: c.label,
-              'data-tip': c.description || undefined,
-            }, c.label)
-          ),
-        )
-        : null,
-      a.choices.length
-        ? h(
-          More,
-          { className: 'Asks_Other' },
-          h(More.Summary, {}, 'Other'),
-          h(
-            More.Body,
-            {},
-            answering(a, action, server, back, answerBox()),
-          ),
-        )
-        : null,
-      h(Button, {
-        type: 'button',
-        'data-say': `About “${a.title}” (${short(a.eid)}): `,
-      }, 'Reply'),
-    ),
-  )
-
-/**
- * One list under its title: the first `SHOWN` rows, the rest folded under
- * one line that says how many, or the lines it said, or that their machine
- * did not answer; null where it holds nothing. `action` is where a choice is
- * sent, and `back` the page it returns to.
- */
-export let listOf = (listed: Listed, action: string, back: string): Node => {
-  let { asks, lines, off, server, title, waits } = listed
-  let more = asks.length - SHOWN
-  let rows = (some: Ask[]) =>
-    h(
-      Rows,
-      { as: 'ul', className: 'Asks' },
-      some.map((a) => row(a, action, server, back, waits)),
-    )
-  let card = (...body: Node[]) =>
-    h(
-      Card,
-      {
-        className: 'Talk_List',
-        title,
-        titleAs: 'h3',
-        // A plain count: the side's bell says they wait.
-        status: waits ? h(Badge, { mod: 'quiet' }, asks.length) : null,
-      },
-      ...body,
-    )
-  return off
-    ? h(
-      Empty,
-      { className: 'Talk_List' },
-      h('p', null, `Your machine is off, so ${title} can’t be read now.`),
-      h('p', { className: 'Talk_List_Why' }, off),
-    )
-    : asks.length
-    ? card(
-      rows(asks.slice(0, SHOWN)),
-      more > 0
-        ? h(
-          More,
-          null,
-          h(More.Summary, null, `${more} more`),
-          h(More.Body, null, rows(asks.slice(SHOWN))),
-        )
-        : null,
-    )
-    : lines.length
-    ? card(
-      h(
-        Rows,
-        { as: 'ul', className: 'Asks' },
-        lines.map((l) =>
-          h(
-            Rows.Item,
-            { as: 'li' },
-            h(Rows.Name, { mod: 'line', title: l }, l),
-          )
-        ),
-      ),
-    )
-    : null
-}

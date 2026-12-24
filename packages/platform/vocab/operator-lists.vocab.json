@@ -1,0 +1,56 @@
+{
+  "$id": "urn:uuid:47ebe989-ad99-4eb1-a162-1b28ab32183c",
+  "$defs": {
+    "operatorList": {
+      "$id": "urn:uuid:df1f86e0-7e5b-4494-8b60-5f445844cac4",
+      "component": true,
+      "type": "object",
+      "description": "One list a person's MCP server offers their Operator page, as the server answered it.",
+      "properties": {
+        "space": {
+          "$id": "urn:uuid:30a2bf02-a8b9-4a82-b0f2-f0b259818ddd",
+          "type": "string"
+        },
+        "rank": {
+          "$id": "urn:uuid:a4a8b970-a8e1-4edb-88da-41b71efc827b",
+          "type": "integer"
+        },
+        "server": {
+          "$id": "urn:uuid:7134a1e6-3534-4faf-b718-0b2b8ae68ded",
+          "type": "string"
+        },
+        "title": {
+          "$id": "urn:uuid:bc2ca1ce-ce2e-4770-b5a9-16e11411af13",
+          "type": "string"
+        },
+        "waits": {
+          "$id": "urn:uuid:3de4d537-70e4-4633-bd4c-6de41fe6024c",
+          "type": "boolean",
+          "description": "Whether its rows wait on the person."
+        },
+        "asks": {
+          "$id": "urn:uuid:cd8e6879-7fd2-4321-aa0c-2a43cd8ab3da",
+          "type": "array",
+          "description": "The rows it answered: each {eid, title, ask, choices}."
+        },
+        "lines": {
+          "$id": "urn:uuid:5dffa361-1a86-4fc5-9007-61b0533d47fb",
+          "type": "array",
+          "description": "What it said in words, when it answered no rows."
+        },
+        "off": {
+          "$id": "urn:uuid:3a63f19f-b9d0-4ace-9867-4f13a84c6414",
+          "type": "string",
+          "description": "Why it could not be read."
+        }
+      },
+      "required": [
+        "space",
+        "rank",
+        "server",
+        "title",
+        "waits"
+      ]
+    }
+  }
+}

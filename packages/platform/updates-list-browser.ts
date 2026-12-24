@@ -17,6 +17,8 @@ import { drawn, pageGraph } from './page-graph.ts'
 import { VIEW as TALK_VIEW, VIEWED } from './talk-views.ts'
 // The day's lines beside the cards, where Updates show in place.
 import './updates-day-browser.ts'
+// The person's lists, above the cards and beside the conversation.
+import './operator-lists-browser.ts'
 
 if (inPage()) {
   keepUpdates(document, (root, { person }) => {

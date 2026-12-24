@@ -214,14 +214,9 @@ import {
   type TalkView,
   viewAttrs,
 } from '@yaks/platform/talk-views'
-import {
-  answered,
-  type Listed,
-  listingOf,
-  listOf,
-  mentionsOf,
-  waitsOf,
-} from './operator-lists.ts'
+import { answered, listingOf, mentionsOf } from './operator-lists.ts'
+import { type Listed, waitsOf } from '@yaks/platform/operator-lists'
+import { listsOf, ListsSlot } from '@yaks/platform/operator-lists-view'
 import { handledIn, type UpdateCounts } from '@yaks/platform/operator-updates'
 import { talkBeside } from './talk-beside.ts'
 import { ActivityLists } from '@yaks/platform/operator-activity-view'
@@ -1048,20 +1043,6 @@ export let operatorAnswer = async (
       ...talked.aside ? { aside: talked.aside } : {},
     }, { headers: { 'cache-control': 'private, no-store' } })
   }
-  // The person's lists that were not in when a page was drawn (`talkPage`),
-  // each part for its place (`later`), and how many of their rows wait on
-  // the person, which the page adds to its bell.
-  if (q.has('lists') && req.method == 'GET') {
-    let { read } = await listingOf(env, who.person, space.eid)
-    let listed = await read()
-    let back = backTo(env, q.get('back') ?? '', chatPath(space.slug))
-    let part = (waits: boolean) => html(besides(listed, at, back, waits))
-    return Response.json({
-      waits: part(true),
-      other: part(false),
-      waiting: waitsOf(listed),
-    }, { headers: { 'cache-control': 'private, no-store' } })
-  }
 }
 
 // Where a page's read of its conversation starts (`from`), or what it ends
@@ -1477,7 +1458,7 @@ type TalkPage = {
   sub?: string
   status: number
   // the person's servers' lists, or null where they were not in when the
-  // page was drawn, which its script reads after (`lateScript`)
+  // page was drawn, which the browser reads after (`besides`)
   listed: Listed[] | null
   current: string[]
   // this page's address, where the side's fold draws it again
@@ -1536,7 +1517,6 @@ let talkPage = (
   others: TalkPage[] = [],
   rest?: Staging,
 ) => {
-  let at = managePath('operator', space.slug)
   let { listed } = page
   // The rows of the person's servers' lists that wait on them, which the
   // side's Updates badge adds to their Updates (@yaks/dashboard/places `Across`).
@@ -1558,9 +1538,7 @@ let talkPage = (
   let asided = views.find((v) => v.column || v.aside)
   let lists = !asided?.column
     ? []
-    : listed
-    ? besides(listed, at, asided.here, false)
-    : [later('other')]
+    : besides(space, who, listed, 'other', asided.here)
   let aside = asided && (asided.aside || asided.activity || lists.length)
     ? asided
     : undefined
@@ -1652,10 +1630,7 @@ let talkPage = (
       class: ['Talk', page.app && 'Talk-app', ...shown.marks]
         .filter(Boolean).join(' '),
       skip: page.skip,
-    })) +
-      (listed ? '' : lateScript(
-        `${at}?${new URLSearchParams({ lists: '1', back: page.here })}`,
-      )),
+    })),
     { 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex' },
     FRAMED,
     installable(space) + (page.chat ? chatPreloads(env) : ''),
@@ -1726,58 +1701,11 @@ let viewOf = (space: Space, page: TalkPage, aside: boolean): TalkView => {
 
 // What the page says where the lists that wait on the person could not be
 // read after it was drawn.
-let UNREAD = html(
-  h(
-    'p',
-    null,
-    'Operator lists could not be loaded. Reload the page to try again.',
-  ),
-)
-
-// Add `lists`, the rows of the person's servers' lists that wait on them, to
-// the side's Updates badges (@yaks/dashboard/places `Across`), and `app`
-// to the installed page's icon.
-let addWaiting = (lists: string | null, app = lists) => `
-${
-  lists
-    ? `for (let badge of document.querySelectorAll('[data-plus]')) {
-  let plus = Number(badge.dataset.plus) + ${lists}
-  badge.dataset.plus = String(plus)
-  if (badge.dataset.count == null) continue
-  let n = Number(badge.dataset.count) + plus
-  badge.textContent = n || ''
-  badge.hidden = !n
-}`
-    : ''
-}
+// Count `n` more on the installed page's icon.
+let iconCount = (n: string) => `
 let offer = document.querySelector('[data-alerts-offer][data-badge]')
-if (offer) navigator.setAppBadge?.(Number(offer.dataset.badge) + ${app})?.catch(() => {})
+if (offer) navigator.setAppBadge?.(Number(offer.dataset.badge) + ${n})?.catch(() => {})
 `
-
-// The script of a page drawn before the person's lists were in (`talkPage`):
-// it reads them from `from` (`?lists`), puts each part in its slot
-// (`later`), shows the column beside the conversation where it now holds
-// something, and adds the rows that wait to the bell and the installed
-// page's icon.
-let lateScript = (from: string) =>
-  html(run(`
-if (document.querySelector('[data-operator-lists]')) fetch(${
-    JSON.stringify(from)
-  }, { signal }).then((r) => r.ok ? r.json() : null).catch(() => null).then((got) => {
-if (signal.aborted) return
-for (let slot of document.querySelectorAll('[data-operator-lists]')) {
-  let made = document.createElement('template')
-  made.innerHTML = got ? got[slot.dataset.operatorLists] ?? '' : slot.dataset.operatorLists == 'waits' ? ${
-    JSON.stringify(UNREAD)
-  } : ''
-  slot.replaceWith(made.content)
-}
-if (got) {
-  let lists = document.querySelector('.Talk_Lists')
-  if (lists?.children.length) lists.hidden = false
-  ${addWaiting('got.waiting')}
-}
-})`))
 
 // What a new chat offers to start with, each a few words the box is filled
 // with for the person to finish: an app made, one of theirs changed, a
@@ -1852,22 +1780,25 @@ let hello = (heading: string, said: string, plain?: string[]) =>
 // Lists not in yet when a page is drawn: a page draws without them.
 let LATER = Promise.resolve(null)
 
-// The person's lists that wait on them, or the others, each that holds
-// something, drawn for the page `here`, whose choices are sent to `at`.
-let besides = (listed: Listed[], at: string, here: string, waits: boolean) =>
-  listed.filter((l) => l.waits == waits)
-    .map((l) => listOf(l, `${at}?asks=1`, here))
-    .filter((node) => node != null)
-
-// Where lists not in yet are put once the page has them (`lateScript`):
-// those that wait on the person in their Updates, the others beside the
-// conversation. It says nothing while they are read.
-let later = (part: 'waits' | 'other') =>
-  h('div', { 'data-operator-lists': part })
+// The person's lists that wait on them, or the others, on the page `here`:
+// drawn where they are in, or a slot the browser fills once they are
+// (@yaks/platform/operator-lists-browser).
+let besides = (
+  space: Space,
+  who: Who,
+  listed: Listed[] | null,
+  part: 'waits' | 'other',
+  here: string,
+) => {
+  let action = `${managePath('operator', space.slug)}?asks=1`
+  if (listed) return listsOf(listed, part == 'waits', action, here)
+  let slot = { person: who.person ?? '', space: space.eid, action, back: here }
+  return who.person ? [h(ListsSlot, { part, slot })] : []
+}
 
 // The person's servers' lists, read from now and never holding a page back:
 // `drawn` gives them where they are in by the time it is drawn, or null,
-// which the page reads after (`lateScript`). `listing` is how many lists
+// which the browser reads after (`besides`). `listing` is how many lists
 // there are and where their ids open.
 let reading = (env: Env, space: Space, who: Who) => {
   let listing = listingOf(env, who.person, space.eid)
@@ -2633,7 +2564,6 @@ export let updatesPage = async (
     listingOf(env, who.person, space.eid).then((l) => l.read()),
   ])
   let chat = openingParts(env, space, who, 'new', beside)
-  let at = managePath('operator', space.slug)
   return c.measure('render', () =>
     talkPage(env, space, who, beside, {
       title: 'Updates',
@@ -2656,7 +2586,7 @@ export let updatesPage = async (
           space: space.eid,
           friends: ownSpace(space, who, beside),
         }, day),
-        lists: besides(listed, at, here, true),
+        lists: besides(space, who, listed, 'waits', here),
       }),
     }, [chat]))
 }
@@ -2671,7 +2601,6 @@ let updatesBeside = (
   beside: Beside,
   listed: Listed[] | null,
 ): TalkPage => {
-  let at = managePath('operator', space.slug)
   let here = talkPath('updates', space.slug)
   return {
     title: 'Updates',
@@ -2687,7 +2616,7 @@ let updatesBeside = (
         space: space.eid,
         friends: ownSpace(space, who, beside),
       }),
-      lists: listed ? besides(listed, at, here, true) : later('waits'),
+      lists: besides(space, who, listed, 'waits', here),
     }),
   }
 }
@@ -2812,7 +2741,7 @@ export let allUpdatesPage = async (
           ? undefined
           : updatesDrawn(who.person ?? '', news, shelf),
       }),
-      waiting ? run(addWaiting(null, String(waiting))) : null,
+      waiting ? run(iconCount(String(waiting))) : null,
     ])
   }).catch((error) => {
     caught(error, {
@@ -3005,7 +2934,7 @@ export let dashboardPage = async (
     html([
       dashboardActivity(view, dashboardOf(view, all, pending)),
       snapshot(all),
-      waiting ? run(addWaiting(null, String(waiting))) : null,
+      waiting ? run(iconCount(String(waiting))) : null,
     ])
   // The rest of the document, its scripts too, waits on the activity, which
   // waits on the Operator: a phone's open stood 7 s on it with its apps sent
@@ -3225,7 +3154,7 @@ ${
       } || root, act: 'opened' })
     let got = actedOf((await store.apply([opened], { wait: null })).bundles).counts
     if (signal.aborted) return
-    ${addWaiting(null, 'got.needs')}
+    ${iconCount('got.needs')}
     if (offer) offer.dataset.badge = String(Number(offer.dataset.badge) + got.needs)
   } catch (error) {
     if (!signal.aborted) globalThis.reportError?.(error)

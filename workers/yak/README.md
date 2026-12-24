@@ -1575,9 +1575,9 @@ requests. Ten loads after that read 469–1,079 ms, about 700 ms typically, besi
 
 The lists never hold the conversation back: the page waits on the directory for
 which lists there are (operator-lists.ts `listingOf`), and those whose servers
-have not answered when the conversation is in are drawn as a place the page
-fills from `?lists`, which also brings the bar's count (operator-page.ts
-`chatPage`).
+have not answered when the conversation is in are drawn as a place the browser
+fills from the page graph's `operatorList` rows, which also bring the bar's
+count (@yaks/platform/operator-lists-browser).
 
 That `operator_wait` was the Builder drawing the conversation, on CPU. On
 2026-11-10 the `checks` page was 4.07 MB, 3.4 MB of it in 12 folds of outside

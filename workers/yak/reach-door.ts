@@ -18,7 +18,8 @@
 // visits (@yaks/platform/visit-counts) are in no store: they are read from
 // Cloudflare's analytics here, again each time the space's apps move.
 //
-// Domain search offers and suggestions are read as the page asks, and
+// Domain search offers and suggestions, and the lists a person's servers
+// offer their Operator page, are read as the page asks, and
 // a watch of either is answered once. The person's agents are read
 // from their grants, and again each time the directory says those moved
 // (@yaks/platform/agents `GRANTS`).
@@ -109,6 +110,7 @@ import {
   spaceRows,
   suggestedRows,
 } from './space-pages.ts'
+import { listRows, listsSpace } from '@yaks/platform/operator-lists'
 import { REACH, TAB_PERSON } from '@yaks/platform/page-graph'
 import { whole } from '@yaks/query'
 import { CallError, refused as toolRefused } from '@yaks/tools/errors'
@@ -260,13 +262,20 @@ let reading = (env: Env, dir: Directory, who: Who, person: string) => {
   let once = (line: string) =>
     // Older Apps tabs still ask for diagnostics. Return no rows.
     line.startsWith('.appBroken.space=') || offersQuery(line) != undefined ||
-    suggestedSpace(line) != undefined
+    suggestedSpace(line) != undefined || listsSpace(line) != undefined
   let readOnce = async (line: string): Promise<Bundle[]> => {
     let query = offersQuery(line)
     if (query != undefined) return await offersFor(env, query)
     let suggesting = suggestedSpace(line)
     if (suggesting != undefined) {
       return await suggestedRows(env, dir, person, suggesting)
+    }
+    let listing = listsSpace(line)
+    if (listing != undefined) {
+      if (!await seatIn(listing)) return []
+      let { listsOf } = await import('./operator-lists.ts')
+      let { lists } = await listsOf(env, person, listing)
+      return listRows(person, listing, lists)
     }
     return []
   }
