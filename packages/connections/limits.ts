@@ -271,3 +271,34 @@ export let unlimitCalls = async (
   await c.vault.drop(limitsEid(connection))
   return c.graph.apply([{ entity: { eid: connection }, [LIMITED]: null }])
 }
+
+/** Where the vault keeps the tools an MCP server's person switched on. */
+let toolsEid = (server: Eid): Eid => identityEid('mcp_tools', [server])
+
+/** The tools each of `servers` may offer, as the vault keeps them: null for
+ * every tool, undefined where nothing was kept. */
+export let toolsOf = async (
+  vault: Vault,
+  servers: Eid[],
+): Promise<(string[] | null | undefined)[]> =>
+  (await reads(vault, servers.map(toolsEid))).map((row) => {
+    let tools = row?.terms?.tools
+    return Array.isArray(tools)
+      ? tools.map(String)
+      : tools === null
+      ? null
+      : undefined
+  })
+
+/** Keep the tools a server may offer, null for every one. The graph's
+ * `mcp_server.allow` narrows them and never widens them. */
+export let keepTools = (
+  vault: Vault,
+  server: Eid,
+  tools: string[] | null,
+): Promise<void> | void =>
+  vault.seal(toolsEid(server), {
+    name: `mcp_tools:${server}`,
+    handle: handle(),
+    terms: { tools },
+  })

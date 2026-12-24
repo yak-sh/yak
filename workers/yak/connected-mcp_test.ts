@@ -39,7 +39,7 @@ import { handleChannels } from './operator-channels.ts'
 import type { Request as ModelRequest } from '@yaks/model'
 import { drain } from './operator-store.ts'
 import { compiler } from '../../packages/esbuild/testing.ts'
-import { platform as runtime } from './testing.ts'
+import { platform as runtime, vaulted } from './testing.ts'
 import { d1 } from '../../packages/d1/testing.ts'
 import type { D1Like } from '@yaks/d1'
 import { vaultOf } from '@yaks/platform/vault'
@@ -62,6 +62,7 @@ let { env } = platform('machine-mcp', {
   DISPATCH,
   CODE_MODE: evaluate,
   ESBUILD: compiler(),
+  ...vaulted(),
 })
 let dir = directoryOf(env.STORE)
 let ada = mint(), bob = mint()

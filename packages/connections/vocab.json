@@ -409,6 +409,14 @@
           },
           "description": "the calls of its MCP server's tools that spend the account's money. Each waits for the yes of the person who connected the account"
         },
+        "mcp_tools": {
+          "$id": "urn:uuid:bb952a42-2332-42d7-8321-65d06f5bac07",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "the only tools of its mcp server offered when a person first connects that server, by exact name. Every other tool starts off, one the service adds later included, until the person who connected it switches it on. None offers every tool"
+        },
         "browser": {
           "$id": "urn:uuid:de3f92dd-5f0c-45de-b24c-f464f434dd59",
           "type": "object",

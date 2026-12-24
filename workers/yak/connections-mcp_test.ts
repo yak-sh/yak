@@ -408,3 +408,22 @@ test('a person’s connector reaches a server of a space of theirs by naming it,
     assertStringIncludes(refused, 'not connected for you')
   }
 })
+
+test('an agent holding its owner’s sign-in never chooses a server’s tools', async () => {
+  let form = new FormData()
+  form.set('do', 'mcp-tools')
+  form.set('server', crypto.randomUUID())
+  for (let held of [{ agent: 'Claude' }, { render: true as const }]) {
+    let said = await connecting(
+      new Request('https://yaks.app/manage/connections?space=ada'),
+      p.env,
+      space,
+      { ...who, ...held },
+      form,
+    )
+    assertEquals(said, {
+      say: 'Only a person signed in to yaks.app can choose these tools.',
+      no: true,
+    })
+  }
+})

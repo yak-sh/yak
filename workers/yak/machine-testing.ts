@@ -4,6 +4,7 @@
 import { mint } from '@yaks/graph'
 import { machine } from '../../packages/tunnel/testing.ts'
 import { platform } from './directory-probe.ts'
+import { vaulted } from './testing.ts'
 import { directoryOf, stamp } from './directory.ts'
 import type { Env } from './env.ts'
 
@@ -13,7 +14,7 @@ export let machineOf = async (name: string, tools: string[]) => {
   let ada = mint(), bob = mint()
   let { box, gateways, person, persona } = await machine(ada, tools)
   let DISPATCH = gateways as unknown as Env['DISPATCH']
-  let { env } = platform(name, { DISPATCH })
+  let { env } = platform(name, { DISPATCH, ...vaulted() })
   let dir = directoryOf(env.STORE)
   let eid = await dir.mint(ada, 'adas', 'Ada', {
     'x-yak-person': ada,

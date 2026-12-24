@@ -306,6 +306,9 @@ export let connectionActs = <E extends ActsEnv>({
     if ((act == 'limit' || calls.length) && (who.agent || who.render)) {
       return no('Only an owner signed in to yaks.app can limit a connection.')
     }
+    if (act == 'mcp-tools' && (who.agent || who.render)) {
+      return no('Only a person signed in to yaks.app can choose these tools.')
+    }
     if (['key', 'add', 'own', 'limit'].includes(act) && !vaulted(env)) {
       return no('Saving credentials is currently unavailable.')
     }

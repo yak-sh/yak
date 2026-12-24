@@ -1938,7 +1938,11 @@ export let connectionsView = (
         close,
       }),
       detail(i.face, i.keyed),
-      to(true, inspection ? undefined : addTo(i.name)),
+      to(
+        true,
+        inspection ? undefined : addTo(i.name),
+        !!i.face.mcp && !i.keyed,
+      ),
       i.available === false
         ? [
           h(
@@ -2223,11 +2227,17 @@ export let connectionsView = (
   // The selected service says which space it goes to, in the space switcher
   // that offers the others.
   let owned = (at.spaces ?? []).filter((s) => s.owner)
-  let to = (pending: boolean, other?: (slug: string) => string) => [
+  let to = (
+    pending: boolean,
+    other?: (slug: string) => string,
+    server = false,
+  ) => [
     h(
       Card.Sub,
       null,
-      pending
+      server
+        ? `Available through the Operator of ${spaceName} once connected. An app uses the tools only where the person using the app allows it.`
+        : pending
         ? `Available to apps in ${spaceName} once connected.`
         : `Connected for apps in ${spaceName}.`,
     ),

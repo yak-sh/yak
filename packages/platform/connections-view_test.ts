@@ -424,3 +424,18 @@ test('a limited connection lists its calls and offers them for editing, and one 
   equal(!!box(held, 'key'), false)
   equal(!!box(drawn(shown('weather', 'unheld')), 'key'), true)
 })
+
+test('a service reached only through its own server offers that sign-in alone', () => {
+  let one = offered('cards')
+  let face = { ...one.face, mcp: 'https://cards.test/mcp' }
+  let root = page(
+    undefined,
+    connections({
+      list: [],
+      built: [{ ...one, keyed: false, face }],
+      open: 'cards',
+    }),
+  )
+  let acts = [...root.querySelectorAll('dialog[open] button[name=do]')]
+  equal(acts.map((b) => b.getAttribute('value')), ['mcp-add'])
+})

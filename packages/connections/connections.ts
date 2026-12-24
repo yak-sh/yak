@@ -625,6 +625,13 @@ let asked = async (
   let hosts = a.hosts ?? []
   let name = a.integration
   let i = await known(read, name)
+  if (i?.built && i.mcp && !keyed(i)) {
+    throw new CallError(
+      'integration',
+      `${i.title || name} is reached through its own MCP server: connect ` +
+        `${i.mcp} with mcp_connect`,
+    )
+  }
   let fields = (!i || !request) && a.fields?.length ? fielded(a.fields) : []
   let catalog = i?.built && request
   let about = catalog ? {} : told(a)

@@ -49,6 +49,7 @@ import lulu from './lulu.json' with { type: 'json' }
 import openrouter from './openrouter.json' with { type: 'json' }
 import openai from './openai.json' with { type: 'json' }
 import openaiApi from './openai-api.json' with { type: 'json' }
+import robinhood from './robinhood.json' with { type: 'json' }
 import resend from './resend.json' with { type: 'json' }
 import voipms from './voipms.json' with { type: 'json' }
 import visitorDefaults from './visitor-defaults.json' with { type: 'json' }
@@ -185,6 +186,10 @@ export type Integration = {
   /** the calls of that server's tools that spend the account's money, which
    * wait for the yes of the person who connected it */
   spends?: Spend[]
+  /** the only tools of that server offered when it is first connected, by
+   * exact name; the person who connected it switches on others. None offers
+   * every tool */
+  mcp_tools?: string[]
   /** how the space's hosted browser signs in to the service's website with
    * this integration's username and password, as @yaks/browser's `Site`
    * says it; its owner enrolls it (`set`) */
@@ -222,6 +227,7 @@ let SEEDS: Integration[] = [
   openaiApi,
   { ...openrouter, answers: 'key' as const },
   resend,
+  { ...robinhood, connects: 'signin' as const },
   { ...slack, scope_separator: slack.scope_separator as ',' },
   voipms,
   { ...xAds, auth: 'post' as const },
@@ -260,9 +266,13 @@ export let serves = (i: Pick<Integration, 'mcp'>, url?: string): boolean =>
   !!i.mcp && !!url && URL.canParse(url) &&
   new URL(i.mcp).hostname == new URL(url).hostname.replace(/\.$/, '')
 
+/** The built integration whose MCP server is at `url`, as this package ships
+ * it: a graph write to its row changes nothing here. */
+export let servedAt = (url?: string): Integration | undefined =>
+  SEEDS.find((i) => serves(i, url))
+
 /** The calls that spend money among the tools of the MCP server at `url`. */
-export let spendsAt = (url?: string): Spend[] =>
-  SEEDS.find((i) => serves(i, url))?.spends ?? []
+export let spendsAt = (url?: string): Spend[] => servedAt(url)?.spends ?? []
 
 /** What a call of `tool` with `args` spends on, of `spends`; none where it
  * spends nothing.
@@ -317,9 +327,13 @@ export let visitorsAllowed = (
 /** Whether a person can connect it here: by pasting a key, through a sign-in
  * that answers a key to any caller (OpenRouter), or through what it signs in
  * with once that is kept (`kept`): its broker, when it names one
- * (./brokers.ts), else the OAuth client it names (./clients.ts). */
+ * (./brokers.ts), else the OAuth client it names (./clients.ts). One whose own
+ * MCP server registers this host as a client names none. */
 export let connectable = (i: Integration, kept?: unknown): boolean =>
-  i.broker ? !!kept : keyed(i) || i.answers == 'key' || !!i.client_id || !!kept
+  i.broker
+    ? !!kept
+    : keyed(i) || i.answers == 'key' || !!i.client_id || !!kept ||
+      !!i.mcp && !i.client
 
 /** An integration by name, as the graph holds it. */
 export let known = async (

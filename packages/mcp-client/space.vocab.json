@@ -66,7 +66,7 @@
           "items": {
             "type": "string"
           },
-          "description": "Exact remote tool names to expose; omission keeps the existing selection."
+          "description": "Exact remote tool names to expose, narrowing the tools the server offers now; omission keeps the existing selection. A tool that is switched off is switched on only by the person who connected the server, on their connections page."
         },
         "lists": {
           "type": "array",

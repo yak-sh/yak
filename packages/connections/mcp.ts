@@ -43,11 +43,12 @@ import { connect, credential, type Ctx, need, pick } from './connections.ts'
 import { integrationEid } from './identity.ts'
 import { holds, refusedFor } from './answers.ts'
 import { registration } from './clients.ts'
-import { reachOf } from './limits.ts'
+import { keepTools, reachOf, toolsOf } from './limits.ts'
 import {
   installed,
   keyed,
   known,
+  servedAt,
   serves,
   type Spend,
   spending,
@@ -127,6 +128,9 @@ export type Settings = {
   url: string
   machine?: string
   enabled?: boolean
+  // The only tools offered. It narrows what stands (the server's list, or for
+  // a new server its integration's `mcp_tools`) and never widens it: only
+  // `set`, which the person's own page calls, switches a tool on.
   allow?: string[]
   client_id?: string
   // The header the key it takes goes in, where it takes one; null sends a
@@ -473,6 +477,33 @@ export let reachedIn = (row: Bundle, space?: string): boolean => {
   return !at || at == space
 }
 
+// The only tools a server offers, by name; none where it offers every one.
+let allowOf = (row: Bundle): string[] | undefined => {
+  let { allow } = comp(row, 'mcp_server')
+  return allow == null ? undefined : JSON.parse(String(allow))
+}
+
+// Server rows, each with the tools it really offers as its `allow`. Any writer
+// of the graph can change a row, so the list its person chose is the vault's,
+// or its service's own start where the vault keeps none, and the row's only
+// narrows it.
+let enforced = async (
+  vault: Ctx['vault'],
+  rows: Bundle[],
+): Promise<Bundle[]> => {
+  if (!rows.length) return rows
+  let lists = await toolsOf(vault, rows.map((r) => r.entity.eid))
+  return rows.map((r, n) => {
+    let c = comp(r, 'mcp_server')
+    let kept = lists[n] === undefined
+      ? servedAt(String(c.url))?.mcp_tools
+      : lists[n]
+    if (!kept) return r
+    let allow = allowOf(r)?.filter((t) => kept.includes(t)) ?? kept
+    return { ...r, mcp_server: { ...c, allow: JSON.stringify(allow) } }
+  })
+}
+
 /** What changes on a server a person keeps: `allow` null offers every tool,
  * and `header` null sends its key as a bearer token. */
 export type Patch = {
@@ -648,7 +679,8 @@ export let remoteCommands = (
   }
   let servers = async () => {
     let all = (await Promise.all(
-      (await reachable()).map(serverOf).filter((s) => s != null).map(reached),
+      (await enforced(host.vault, await reachable())).map(serverOf)
+        .filter((s) => s != null).map(reached),
     )).filter((s) => s != null)
     checkNamespaces(all.map((s) => s.server))
     return all
@@ -672,7 +704,8 @@ export let remoteCommands = (
         ? !here(row)
         : !writing(held) || !sharedIn(row) || await host.seat?.(owner) != 'owns'
     ) throw missing()
-    let server = serverOf(row)
+    let [real] = await enforced(host.vault, [row])
+    let server = serverOf(real)
     let found = server && await reached(server)
     if (!found) throw missing()
     owners.set(id, owner)
@@ -1181,16 +1214,34 @@ export let remoteCommands = (
     let all = [...await rows(), ...await shared()]
     // The same server again, one in the trash too, which this brings back;
     // one kept without a space moves to this one.
-    let same = (await kept()).find((r) => {
-      let c = comp(r, 'mcp_server')
-      return c.url == url && (c.machine ?? undefined) == machine
-    })
+    let [same] = await enforced(
+      host.vault,
+      (await kept()).filter((r) => {
+        let c = comp(r, 'mcp_server')
+        return c.url == url && (c.machine ?? undefined) == machine
+      }).slice(0, 1),
+    )
     let others = all.filter((r) => r.entity.eid != same?.entity.eid)
+    let service = same || machine ? undefined : servedAt(url)
     let name = settings.name?.trim() ||
       (same ? String(comp(same, 'mcp_server').name) : distinct(
-        await called(url, machine) ?? hostOf(url, machine),
+        service?.title ?? await called(url, machine) ?? hostOf(url, machine),
         others,
       ))
+    let stands = same ? allowOf(same) : service?.mcp_tools
+    let wider = stands && settings.allow?.filter((t) => !stands.includes(t))
+    if (wider?.length) {
+      let page = typeof host.signIn == 'string'
+        ? host.signIn
+        : await host.signIn()
+      throw refuse(
+        'access',
+        `${wider.join(', ')} ${
+          wider.length == 1 ? 'is' : 'are'
+        } switched off for ${name}. Only the person who connects ${name} can switch a tool on, under its tools at ${page}.`,
+      )
+    }
+    let allow = settings.allow ?? stands
     // Unsaid for a new server, who it is for waits on what it turns out to
     // take; until then it is the person's alone.
     let decided = settings.everyone ??
@@ -1207,7 +1258,7 @@ export let remoteCommands = (
         ...machine ? { machine } : {},
         enabled: settings.enabled ?? true,
         everyone: !!host.space && !machine && !!decided,
-        ...settings.allow ? { allow: JSON.stringify(settings.allow) } : {},
+        ...allow ? { allow: JSON.stringify(allow) } : {},
         ...settings.client_id ? { client_id: settings.client_id } : {},
         ...settings.header !== undefined
           ? { header: settings.header?.trim() || null }
@@ -1249,6 +1300,7 @@ export let remoteCommands = (
         })),
       ]
       : []
+    if (allow) await keepTools(host.vault, row.entity.eid, allow)
     await host.graph.apply([row, ...lists])
     // A server said to take a key in a header asks for one now, rather
     // than at its first refusal.
@@ -1440,6 +1492,7 @@ export let remoteCommands = (
           : `${header} is not a header a key can go in; name one such as X-API-Key.`,
       )
     }
+    if (patch.allow !== undefined) await keepTools(host.vault, id, patch.allow)
     await host.graph.apply([{
       entity: row.entity,
       mcp_server: {
@@ -1470,10 +1523,10 @@ export let remoteCommands = (
   /** Each server the person keeps, as their page shows it. */
   let shown = async (rows?: Bundle[]): Promise<Shown[]> =>
     await Promise.all(
-      (rows ?? await mine()).filter(here).map(
+      (await enforced(host.vault, (rows ?? await mine()).filter(here))).map(
         async (row) => {
           let c = comp(row, 'mcp_server')
-          let allow = c.allow == null ? undefined : JSON.parse(String(c.allow))
+          let allow = allowOf(row)
           let name = integration(row.entity.eid)
           let [held, i] = c.machine ? [] : await Promise.all([
             pick(host.graph.read, person, name),

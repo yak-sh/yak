@@ -317,15 +317,19 @@ the same name, so a key kept through that listing is the same connection. Its
 `mcp` names ElevenLabs' own MCP server, which a connections page offers to sign
 in to instead: an integration's `mcp` is connected as any MCP server is
 (./mcp.ts), and `hostKey` finds the credential a server took for a host, which
-yaks.app's speech sends to `api.elevenlabs.io` as a bearer token. `lulu` is
-built: Lulu's print API, its fields the account's client `key` and `secret`,
-sent to `api.lulu.com` and `api.sandbox.lulu.com` alone. An app exchanges them
-for a token (Basic or form body, the egress swaps either) and every book it
-orders is charged to that Lulu account, and each app that prints books uses its
-own. Its logo is a plain mark, not Lulu's. `openrouter` is built: its sign-in
-needs no registered client, and its exchange answers an API key
-(`answers: 'key'`, @yaks/oauth), kept as the connection's grant. `gmail` is
-brokered by Nango's CASA-verified Google app
+yaks.app's speech sends to `api.elevenlabs.io` as a bearer token. `robinhood` is
+built and is used only through its `mcp`: no key, no hosts, and no connection of
+its own, so `need` refuses it and a person signs in to its server. Its
+`mcp_tools` start the agentic card's purchases and balance on and every other
+tool off, the one returning the card number included. `lulu` is built: Lulu's
+print API, its fields the account's client `key` and `secret`, sent to
+`api.lulu.com` and `api.sandbox.lulu.com` alone. An app exchanges them for a
+token (Basic or form body, the egress swaps either) and every book it orders is
+charged to that Lulu account, and each app that prints books uses its own. Its
+logo is a plain mark, not Lulu's. `openrouter` is built: its sign-in needs no
+registered client, and its exchange answers an API key (`answers: 'key'`,
+@yaks/oauth), kept as the connection's grant. `gmail` is brokered by Nango's
+CASA-verified Google app
 (`broker: {name: 'nango', integration: 'google-mail', managed: true}`). Its
 grant is the whole mailbox (`https://mail.google.com/`), the fixed scope Nango's
 app is verified for, and it sends its token to `gmail.googleapis.com` alone.
@@ -739,7 +743,11 @@ Every call rereads the definition and the credential, so changing either stops
 later calls.
 
 `configure` adds or changes a server, `set` turns it off or says which tools are
-offered (`allow`), `remove` puts it in the trash (`trashed{}`, the host's mark)
+offered (`allow`), which `configure` only narrows: a new server on the host of a
+built integration's `mcp` starts with that integration's `mcp_tools`, and only
+`set`, which the person's own page calls, switches a tool on. The vault keeps
+the list that is enforced, so a graph write to `mcp_server.allow` can narrow it
+and never widen it. `remove` puts it in the trash (`trashed{}`, the host's mark)
 and `restore` brings it back. `shown` and `tools` are what a page shows, and
 `acted` is what a page's forms do. The host gives the graph, the vault, where a
 person signs in, and how a server on a machine is reached. A host that also

@@ -24,6 +24,7 @@ import {
 import { actions } from '@yaks/platform/browser-testing'
 import { fetch as visitDoor } from './browse.ts'
 import { bearerFor, fresh, type Kernel, owned, signIn } from './probe.ts'
+import { vaulted } from './testing.ts'
 import { fetch as directoryDoor } from './directory.ts'
 import type { Env } from './env.ts'
 import { HOST_COOKIE } from './browser-cookie.ts'
@@ -130,6 +131,7 @@ let slow = answer(browsing, time)
 let bindings: Env
 let k: Kernel = await fresh({
   ERRORS: { send: () => Promise.resolve() },
+  ...vaulted(),
 }, (env) => {
   bindings = env
   env.BROWSER = {

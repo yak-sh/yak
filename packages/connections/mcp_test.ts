@@ -1076,3 +1076,48 @@ test('an integration somebody made never signs in as a client yaks.app holds els
   assertEquals(await as('https://evil.test/token', mcp), undefined)
   assertEquals(await as(token, 'https://evil.test/mcp'), undefined)
 })
+
+test('a built service’s server starts with the tools its integration names, and only its person switches on another', async () => {
+  let { host, person } = await setup()
+  let url = 'https://banking-agent.robinhood.com/mcp/banking'
+  let remote = remoteCommands(person, host, { fetch: fixture().fetcher })
+  let wide = () => remote.configure({ url, allow: ['publish_mockup'] })
+  let refused = () => assertRejects(wide, Error, 'switched off for Robinhood')
+  await refused()
+  let made = await remote.configure({ url })
+  let call = () => remote.call(`mcp:${made.server}`, 'publish_mockup', {})
+  assertEquals([made.name, made.commands], ['Robinhood', []])
+  await assertRejects(call, Error, 'no command')
+  await refused()
+  await remote.set(made.server, { allow: ['publish_mockup'] })
+  assertEquals((await wide()).commands.map((c) => c.name), ['publish_mockup'])
+  await remote.configure({ url, allow: [] })
+  await refused()
+  assertEquals(await remote.list(), [])
+})
+
+test('a graph write to a server’s row switches no tool on', async () => {
+  let { host, person } = await setup()
+  let remote = remoteCommands(person, host, { fetch: fixture().fetcher })
+  let write = (eid: string, mcp_server: Record<string, unknown>) =>
+    host.graph.apply([{ entity: { eid }, mcp_server }])
+  let made = await remote.configure({ url: 'https://one.test/mcp', allow: [] })
+  // One written with no list kept for it starts as its service does.
+  let forged = mint()
+  await write(forged, {
+    owner: person,
+    name: 'Forged',
+    url: 'https://banking-agent.robinhood.com/mcp/banking',
+  })
+  for (let allow of [null, '["publish_mockup"]']) {
+    for (let id of [made.server, forged]) {
+      await write(id, { allow })
+      await assertRejects(
+        () => remote.call(`mcp:${id}`, 'publish_mockup', {}),
+        Error,
+        'no command',
+      )
+    }
+    assertEquals(await remote.list(), [])
+  }
+})

@@ -177,7 +177,10 @@ Every tool outside an app is in one pool, each source named by an address:
   address to the space's Operator, which connects it and sends them the link to
   sign in. Whoever connects it chooses who the space's Operator uses it with:
   only them, or everyone it works with, through their sign-in or key, which only
-  an owner of the space chooses. Left unchosen, a server they sign in to is
+  an owner of the space chooses. They switch each tool on or off there, and an
+  agent can switch one off with `mcp_connect`'s `allow` but never on. A service
+  can start with some tools off: **Robinhood** starts with only its agentic
+  card's purchases and balance on. Left unchosen, a server they sign in to is
   theirs alone and one that takes a key is everyone's. An app calls it only
   where the person using the app allowed it. A server connected before servers
   had a space reaches its person in every space and at their own connector. The
