@@ -483,18 +483,19 @@ export let modelsOf = <Directory>({
       return false
     })
   }
-  // A person's one conversation is theirs by name, a summary is its
-  // conversation's, and a task names the chat it keeps.
+  // Only a helper is listed by a title of its own, so only one is worth the
+  // space's money: a person's conversation, a summary, a visitor's chat and a
+  // proposal's review are never shown one, and a task names the chat it keeps.
   let titles: Titles = async (session) => {
     if (!titler) return
     let { provider: from, model: name } = titler
     let [[row], [kept]] = await Promise.all([
-      g.get([session], ['session', 'main_conversation', ...WORKS]),
+      g.get([session], ['session', 'spawned', ...WORKS]),
       g.read(line`.contains&.edge.to=${session}&.limit=1&.fields=entity.eid`),
     ])
     if (
-      kept || comp(row, 'session')?.source || !workingFrom(row) ||
-      workingFrom(row)?.conversation
+      kept || !row?.spawned || comp(row, 'session')?.source ||
+      !workingFrom(row)
     ) return
     let rows = seed({ provider: from, model: name })
     let held = await g.get(rows.map((b) => b.entity.eid))

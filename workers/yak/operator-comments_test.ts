@@ -124,13 +124,27 @@ test("another member's comment reaches it as someone else's words, and it goes o
   equal(workingFrom(now)?.person, ada)
 })
 
-test('a session that works no task is titled once by the small model, and one on a task never is', async () => {
-  let eid = crypto.randomUUID()
+test('a helper that works no task is titled once by the small model; a session on a task and a conversation never are', async () => {
+  let eid = crypto.randomUUID(), parent = crypto.randomUUID()
   await store.g.apply([
+    {
+      entity: { eid: parent },
+      session: {},
+      native: {},
+      ...workingRow({ person: ada, channel: 'chat' }),
+    },
+    {
+      entity: { eid: crypto.randomUUID() },
+      entry: { session: parent },
+      content: { body: 'ROTA: the parent.' },
+      using: { provider: operatorChoice(env).provider, model: 'test-model' },
+      $actor: { by: ada },
+    },
     {
       entity: { eid },
       session: {},
       native: {},
+      spawned: { parent },
       ...workingRow({ person: ada, channel: 'chat' }),
     },
     {
