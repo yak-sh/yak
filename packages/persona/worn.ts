@@ -163,20 +163,14 @@ let goalsOf = (
   let home = str(persona, PERSONA, 'home')
   let tag = linkable(vocab)[CONTAINS]
   if (!home || !vocab.comp(GOAL) || !vocab.comp('project')) return []
-  let common = tag
-    ? storage.read(
-      and(
-        eq(`${EDGE}.from`, home),
-        eq(`${EDGE}.to`, eidOf(persona)),
-        present(tag),
-      ),
-    )
-    : []
+  // Asked of the home, not of the pair, so every persona working for one
+  // project asks the same question.
+  let common = links(storage, [home], tag)
   let filed = vocab.comp('filed')
     ? storage.read(and(present('project'), present('filed')))
     : []
   return after(both(common, filed), ([held, subs]) => {
-    if (held.length) return []
+    if (held.includes(eidOf(persona))) return []
     let runs = beneath(home, subs)
     for (let b of subs) {
       if (b.archived && eidOf(b) != home) runs.delete(eidOf(b))

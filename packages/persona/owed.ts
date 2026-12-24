@@ -32,6 +32,7 @@ import { safe } from '@yaks/text'
 import { lineage } from '@yaks/project'
 import type { Vocab } from '@yaks/vocab'
 import { PERSONA } from './comp.ts'
+import type { Source } from './pass.ts'
 import { voice, type Worn } from './voice.ts'
 import { beside, CONTAINS, fold, wear } from './worn.ts'
 
@@ -47,7 +48,7 @@ let eidOf = (b: Bundle): Eid => b.entity.eid
 /** Each project's common persona: the one it `contains` whose home is that
  * project. A project with none is left out. */
 export let commons = async (
-  g: Graph,
+  g: Source,
   projects: Eid[],
 ): Promise<Map<Eid, Bundle>> => {
   let out = new Map<Eid, Bundle>()
@@ -77,7 +78,7 @@ export let commons = async (
  * each common persona along its lineage, nearest first, folded into one. A
  * sub-project without one of its own hears its parent's. */
 export let common = async (
-  g: Graph,
+  g: Source,
   eid: Eid,
 ): Promise<Worn | undefined> => {
   let line = (await lineage(g, eid)).map(eidOf)

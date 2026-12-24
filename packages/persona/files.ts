@@ -45,6 +45,7 @@ import { slug } from './agent.ts'
 import { voice, type Worn } from './voice.ts'
 import { beside, fold, wear } from './worn.ts'
 import { banner, common, projection } from './owed.ts'
+import { pass, type Source } from './pass.ts'
 
 /** One file the graph says a checkout holds. */
 export type File = { path: string; text: string }
@@ -63,7 +64,7 @@ let eidOf = (b: Bundle): Eid => b.entity.eid
 // worktree, by hand or by a tool, it is never the one. A checkout moved
 // leaves its old row behind, so the first by path wins, and the answer never
 // depends on the order rows come back in.
-let checkouts = async (g: Graph): Promise<Map<Eid, string>> => {
+let checkouts = async (g: Source): Promise<Map<Eid, string>> => {
   let out = new Map<Eid, string>()
   let needs = ['repo', 'repository', 'worktree']
   if (!needs.every((c) => g.vocab.comp(c))) return out
@@ -100,7 +101,7 @@ let checkouts = async (g: Graph): Promise<Map<Eid, string>> => {
 // old number kept when a series was renumbered) is no name. The file is named
 // for it too, because claude keys an agent by its frontmatter `name`, and a
 // harness resolves the file by its own.
-let names = async (g: Graph, eids: Eid[]): Promise<Map<Eid, string>> => {
+let names = async (g: Source, eids: Eid[]): Promise<Map<Eid, string>> => {
   let out = new Map<Eid, string>()
   if (!eids.length || !g.vocab.comp('alias') || !g.vocab.comp('key')) {
     return out
@@ -130,7 +131,8 @@ let names = async (g: Graph, eids: Eid[]): Promise<Map<Eid, string>> => {
 export type Files = { files: File[]; roots: string[]; said: Set<Eid> }
 
 /** Every persona file the graph says its checkouts hold. */
-export let personaFiles = async (g: Graph): Promise<Files> => {
+export let personaFiles = async (graph: Source): Promise<Files> => {
+  let g = pass(graph)
   let homes = await checkouts(g)
   let files: File[] = []
   let said = new Set<Eid>()
