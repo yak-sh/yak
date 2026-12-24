@@ -1750,10 +1750,6 @@
           "type": "string",
           "description": "the session, by its id or registered name, or \"parent\" for the session that started this one"
         },
-        "space": {
-          "type": "string",
-          "description": "With no session: the slug or id of another space the person owns or administers, whose Operator starts a conversation on these words. operator_handoffs lists each one's session, which a follow-up names."
-        },
         "text": {
           "type": "string",
           "description": "what to say: what it should know or do"

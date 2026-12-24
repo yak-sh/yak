@@ -9,7 +9,7 @@ import { platform } from './directory-rows-probe.ts'
 import { directoryOf } from './directory.ts'
 import { seenBy } from '@yaks/operator/operator-access'
 import { sending } from '@yaks/operator/operator-own'
-import { type Reach, reaches, sendReach } from './operator-send.ts'
+import { offers, type Reach, reaches, sendReach } from './operator-send.ts'
 import { operatorMemory, wakeCall } from './operator-testing.ts'
 
 let { env } = platform('operator-send')
@@ -79,7 +79,7 @@ let send = (
       }),
       by: space.eid,
       also: reaches(reach),
-      spaces: reach.handoff,
+      offers: offers(reach),
     }).run(
       { say: 'The explainer has a new owner.', ...args },
       {

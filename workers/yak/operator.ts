@@ -206,7 +206,7 @@ import { type Image, imagesIn } from '@yaks/tools/value'
 import { fromBase64 } from '@yaks/fp'
 import { HANDOFF } from '@yaks/operator/operator-handoff'
 import { handoffsTool } from './operator-handoff.ts'
-import { reaches, sendReach } from './operator-send.ts'
+import { offers, reaches, sendReach } from './operator-send.ts'
 import { spacesTool } from './operator-staff.ts'
 import {
   filesForCall,
@@ -2549,7 +2549,7 @@ export let operating = (
         }, give),
         by: space.eid,
         also: reaches({ handoff: handing, member }),
-        spaces: handing,
+        offers: offers({ handoff: handing, member }),
       }),
       ...member ? [stopFork(g, space.eid)] : [],
       ...handing

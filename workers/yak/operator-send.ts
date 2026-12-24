@@ -19,6 +19,7 @@
 // addressed in, the ones it is told of.
 import type { Bundle } from '@yaks/graph'
 import { noteToRoot } from '@yaks/operator/operator-replies'
+import { argsOf } from '@yaks/graph/call'
 import { derivedEid } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
 import { topOf } from '@yaks/session'
@@ -130,6 +131,19 @@ export let reaches = ({ handoff }: Reach): string =>
       : ''
   }. Here it always returns a receipt at once; carry on with independent work.`
 
+/** The arguments this turn's `session_send` takes beside its own: the space a
+ * new conversation starts in, where it may hand work off. */
+export let offers = ({ handoff }: Reach) =>
+  handoff
+    ? {
+      space: {
+        type: 'string',
+        description:
+          "With no session: the slug or id of another space the person owns or administers, whose Operator starts a conversation on these words. operator_handoffs lists each one's session, which a follow-up names.",
+      },
+    }
+    : {}
+
 /** Whom a turn for `person` may wake, and how its words get there. */
 export let sendReach = (
   env: Env,
@@ -150,10 +164,12 @@ async (note) => {
     }, { ...to, say: text }),
   })
   if (!said) {
-    if (!reach.handoff || !note.space) {
+    let { space: named } = argsOf(note.call)
+    let to = typeof named == 'string' && named.trim()
+    if (!reach.handoff || !to) {
       throw refuse('arguments', 'Name the session to wake.')
     }
-    return handing({ space: note.space })
+    return handing({ space: to })
   }
   // The Operator reads an eid as its short id (operator-store.ts
   // `readable`), so one is taken back.

@@ -360,8 +360,10 @@ its reply unless `wait` is false. `provider` and `model` change what it asks.
 A host whose graph several people share lends the tool a `reach`: given a note,
 it refuses a session the caller may not wake, names the session the words enter
 and how they read there, or delivers them itself and answers a receipt. With a
-`reach` the call returns at once. yaks.app's Operator lends one that also
-reaches another person's thread and another `space`'s Operator.
+`reach` the call returns at once. An argument only that host understands is the
+host's to offer, and its `reach` reads it from the note's `call`. yaks.app's
+Operator lends one that also reaches another person's thread and, by a `space`
+it offers, another space's Operator.
 
 `@yaks/session/default` is the model a session asks when nothing names one,
 `@yaks/session/using` the one a call names or a follow-up keeps, and

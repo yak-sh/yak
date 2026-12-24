@@ -129,20 +129,19 @@ let HOSTED = ['wait', 'model', 'provider']
 /**
  * The store's `session_send` for a turn of `reader`: made over the store
  * as they read it, so a task or memory it names is one they may see, and lent
- * whom its words may `reach`. `by` is the space the Operator writes as.
- * `spaces` says it may open a conversation in another space, which `also`
- * describes with whom else it reaches.
+ * whom its words may `reach`. `by` is the space the Operator writes as,
+ * `also` describes whom else it reaches, and `offers` declares the arguments
+ * `reach` reads beside the tool's own.
  */
 export let sending = (
   store: Composed,
   reader: Reader,
-  lent: { reach: Reach; by: string; also: string; spaces: boolean },
+  lent: { reach: Reach; by: string; also: string; offers?: Comp },
 ): Tool => {
   let graph = seenBy(store, reader)
   let tool = store.over({ graph, with: { [SESSIONS]: { reach: lent.reach } } })
     .get('session_send')!
   let schema = unreferenced(inputSchemaOf(tool))
-  let hidden = lent.spaces ? HOSTED : [...HOSTED, 'space']
   return {
     name: tool.name,
     title: tool.title,
@@ -150,10 +149,13 @@ export let sending = (
     description: `${tool.description} ${lent.also}`,
     parameters: {
       ...schema,
-      properties: Object.fromEntries(
-        Object.entries(schema.properties as Comp)
-          .filter(([name]) => !hidden.includes(name)),
-      ),
+      properties: {
+        ...Object.fromEntries(
+          Object.entries(schema.properties as Comp)
+            .filter(([name]) => !HOSTED.includes(name)),
+        ),
+        ...lent.offers,
+      },
     },
     run: async (args, context) => {
       let call = context?.call

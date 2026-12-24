@@ -24,11 +24,11 @@ import { begun, commanded, elsewhere, settled } from './reply.ts'
 import { textOf } from './state.ts'
 import { following, selectedUsing } from './using.ts'
 
-/** Words on their way: the session or the `space` they are for, as the caller
- * named it, the session they come `from`, and the call that sent them. */
+/** Words on their way: the session they are for, as the caller named it, the
+ * session they come `from`, and the call that sent them, which holds any
+ * argument the host offers beside the declared ones. */
 export type Note = {
   session?: string
-  space?: string
   text: string
   from?: Eid
   call: Bundle
@@ -269,7 +269,7 @@ export let send = async (
     if (!session) throw refuse('arguments', 'Name the session to wake.')
     return asked(g, call, await addressed(g, session), text, stopping)
   }
-  let note: Note = { session, space: word(args, 'space'), text, from, call }
+  let note: Note = { session, text, from, call }
   let to = await reach(note)
   return [valued(
     call,
