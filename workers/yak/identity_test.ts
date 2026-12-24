@@ -95,6 +95,7 @@ let signupProof = async () => {
     env = e
   })
   let ask = async (email: string, yakSh = true) => {
+    let received = letters(k, email).length
     let r = await k.at('yaks.app', '/login', {
       method: 'POST',
       headers: yakSh
@@ -109,7 +110,7 @@ let signupProof = async () => {
       c.startsWith(`${COOKIE}=`)
     )?.split(';')[0]
     return {
-      body: (await letter(k, email, 'sign in with one click')).body,
+      body: (await letter(k, email, 'sign in with one click', received)).body,
       cookie,
     }
   }
@@ -646,6 +647,9 @@ test('a person signs in by mail, and an agent by OAuth', async () => {
     let barrier = `probe-${crypto.randomUUID().slice(0, 8)}@yaks.app`
     await (await form(k, '/login', { email: barrier })).body?.cancel()
     await mailed(k, barrier)
+    await until(() => letters(k, bombed).length >= SENDS, {
+      label: 'every letter under the ceiling',
+    })
     let posted = letters(k, bombed)
     assertEquals(posted.length, SENDS)
 
@@ -846,10 +850,11 @@ test('a person signs in by mail, and an agent by OAuth', async () => {
     // And signing in lands where it landed before it: their own space is the
     // signed-in home either way, and attaching an assistant is something on
     // that page rather than a page in front of it (T-34233).
+    received = letters(k, email).length
     await (await form(k, '/login', { email })).body?.cancel()
     let over = await form(k, '/login/code', {
       email,
-      code: await mailed(k, email),
+      code: await mailed(k, email, received),
     })
     assertEquals(over.status, 303)
     assertEquals(
