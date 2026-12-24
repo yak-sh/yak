@@ -577,6 +577,11 @@ again after a backoff: one second, doubling, capped at five minutes. After
 carrying `retry: { after: milliseconds }` delays the next attempt by at least
 that amount and is reported only on its last attempt.
 
+Every run left `failed` is reported when it gives up. A refusal (a `CallError`
+or an error whose status is not 500) ends a run with no caller to hear it, so
+`report` gets a plain `Error` with its words, caused by it, which a reporter
+that ignores refusals still files.
+
 `attempt.last()` says whether a failure would be final. `progressed()` resets
 its attempt count after progress, giving a subsequent failure its full retry
 allowance. `attempt.retry(body)` retries a local completion while keeping the
@@ -887,10 +892,11 @@ entity. A `target` query limits triggers to subjects matching before or after
 the write, including removals, moves out of scope and what a cascade deletes. An
 `eligible` query selects subjects in the committed state and is checked again
 before a queued run invokes its handler. A run whose subject no longer matches
-is settled quietly. An `option` names the declaring plugin's boolean opt-in. The
-composing host passes disabled names to the registry so every writer agrees with
-its workers. Writes to pool entities owe no effects, preventing pool bookkeeping
-from producing more runs.
+is settled quietly. An `option` names the declaring plugin's opt-in: true, a
+non-empty list or an object in its configuration. The composing host passes
+disabled names to the registry so every writer agrees with its workers. Writes
+to pool entities owe no effects, preventing pool bookkeeping from producing more
+runs.
 
 Startup delivery and active gates are exercised in the
 [startup tests](./startup_test.ts) and [declaration tests](./registry_test.ts).

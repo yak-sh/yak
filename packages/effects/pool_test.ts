@@ -399,6 +399,59 @@ test('a run that throws comes back due, and rests failed once its tries are spen
   assertEquals(a.oops.length, 2)
 })
 
+test('a refusal that ends a run is reported as a failure, caused by it', async () => {
+  let t = 0
+  let a = proc(store(), { clock: { ...system, now: () => t } })
+  let gone = Object.assign(new Error('no such file'), { name: 'NotFound' })
+  a.fx.handle({
+    post_note: () => {
+      throw gone
+    },
+  })
+  await a.fx.work(a.g)
+  await a.g.apply([post('p1')])
+  await a.fx.idle()
+  t = 1_000
+  await a.fx.work(a.g)
+  await a.fx.idle()
+  assertEquals((await run(a.g, 'post_note')).state, 'failed')
+  let last = a.oops.at(-1) as Error
+  assertEquals([a.oops.length, last.name, last.message, last.cause], [
+    2,
+    'Error',
+    'no such file',
+    gone,
+  ])
+})
+
+test('a run found with its tries already spent is reported as it is left failed', async () => {
+  let t = 0
+  let s = store()
+  let opts = { clock: { ...system, now: () => t } }
+  let a = proc(s, opts)
+  a.fx.handle({
+    post_note: () => {
+      throw new Error('no')
+    },
+  })
+  await a.fx.work(a.g)
+  await a.g.apply([post('p1')])
+  await a.fx.idle()
+  let [row] = await a.g.read(whole('.effect&*'))
+  // As a declaration that has since lowered its tries leaves it.
+  await a.g.apply([{
+    entity: row.entity,
+    effect: { ...row.effect as Comp, attempts: 2 },
+  }], { trusted: true })
+  t = 1_000
+  let b = proc(s, opts)
+  b.fx.handle({ post_note: b.note })
+  await b.fx.work(b.g)
+  await b.fx.idle()
+  assertEquals([b.ran, (await run(b.g, 'post_note')).state], [[], 'failed'])
+  assertEquals(b.oops.map(String), ['Error: post_note: no'])
+})
+
 test('an error asking to be retried waits as long as it asks, unreported until its last try', async () => {
   let t = 0
   let a = proc(store(), { clock: { ...system, now: () => t } })

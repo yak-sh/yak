@@ -487,6 +487,25 @@ test('separate selections retain their own effect options and handlers', async (
   seen.length = 0
 })
 
+for (
+  let [notes, on] of [[{ run: ['x'] }, true], [[], false], [undefined, false]]
+) {
+  let { host } = (await assembly(
+    { plugins: [{ use: 'library', with: { notes } }] },
+    ['graph', 'effects'],
+    (_, name) => Promise.resolve(optional[name] ?? null),
+  )).bind(binding())
+  test(`an effect's option set to ${JSON.stringify(notes)} is ${on ? 'on' : 'off'}`, async () => {
+    seen.length = 0
+    await host.graph.apply([{
+      entity: { eid: 'b' },
+      book: { title: 'Dune' },
+    }])
+    equal(seen.includes('seen'), on)
+    seen.length = 0
+  })
+}
+
 let extended: Partial<Facets> = {
   vocab: {
     docs: [{

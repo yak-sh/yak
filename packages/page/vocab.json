@@ -37,6 +37,7 @@
     "web_freeze": {
       "effect": true,
       "created": ["web"],
+      "option": "archive",
       "description": "archive a page recorded by its address, and store its bytes"
     }
   },

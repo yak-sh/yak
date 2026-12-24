@@ -129,8 +129,9 @@ import {
   unlink,
 } from '@yaks/trace'
 import { comps } from '@yaks/graph/bundle'
-import { Stale } from '@yaks/graph/errors'
+import { Stale, status } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
+import { CallError } from '@yaks/tools/errors'
 import {
   type And,
   and,
@@ -443,6 +444,20 @@ export let working = async (
     if (!await o.gone?.(holder)) return true
   }
   return false
+}
+
+// What is reported when a run gives up. A reporter drops a refusal and counts a
+// service's silence as a warning (@yaks/tracker/report `refused`), since some
+// caller hears the answer. Nobody hears a run's, so one that ends it is
+// reported as the plain failure it is, caused by what was thrown.
+let final = (err: unknown): unknown => {
+  let own = (err as { status?: unknown } | null)?.status
+  let answer = err instanceof CallError || status(err) != 500 ||
+    typeof own == 'number' && own >= 400 && own < 500
+  if (!answer) return err
+  let e = new Error(said(err), { cause: err })
+  if (err instanceof Error && err.stack) e.stack = err.stack
+  return e
 }
 
 // What a handler threw, as the row can keep it.
@@ -759,7 +774,11 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
         // only once nothing will try it again.
         let last = !waits && attempt.last()
         if (last || !hint) {
-          ctx.report(err, { handler: String(row.handler), event, slot: s })
+          ctx.report(last ? final(err) : err, {
+            handler: String(row.handler),
+            event,
+            slot: s,
+          })
         }
         let due = waits ? asked(hint) : Math.max(wait(tries), asked(hint))
         let patch = last
@@ -1028,8 +1047,8 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       // under other code, a deploy cut it off; under this code, it crashed.
       let interrupted = attempts > 0 && !row.next
       let cut = interrupted && !!opts.version && row.version != opts.version
-      // An interruption left failed is a failure no handler threw, so the
-      // pool reports it itself.
+      // A run left failed here is a failure no handler threw, so the pool
+      // reports it itself.
       let abandon = async (error: string) => {
         let patch = { state: 'failed', error, next: null, ...free }
         if (!await swap(g, eid, row, patch)) return
@@ -1050,10 +1069,9 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
         if (interrupted) {
           return abandon(`its process ended under it in attempt ${attempts}`)
         }
-        if (await swap(g, eid, row, { state: 'failed', next: null, ...free })) {
-          progressed = true
-        }
-        return
+        // Its last attempt may have been reported as one of several, or not at
+        // all, where the limit has dropped since: giving up is said here.
+        return abandon(String(row.error ?? `spent its ${attempts} attempts`))
       }
       // An interruption under the code this host names is a crash of that
       // code, and that attempt's failure, so it waits its backoff as a thrown

@@ -993,9 +993,10 @@ export let assemble = (
   }
 }
 
-// An effect's `option` is on when its plugin's config sets it: true, or a
-// list that names something to work on.
-let set = (v: unknown): boolean => Array.isArray(v) ? v.length > 0 : v === true
+// An effect's `option` is on when its plugin's config sets it: true, a list
+// that names something to work on, or an object that configures it.
+let set = (v: unknown): boolean =>
+  Array.isArray(v) ? v.length > 0 : v === true || !!v && typeof v == 'object'
 
 /** Load only the roles served, then assemble once the host can lend storage. */
 export let assembly = async (
