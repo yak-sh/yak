@@ -52,8 +52,13 @@ export let answered = async (
   call: Call,
   args: unknown[],
 ): Promise<unknown> => {
-  let run = box[call] as (...args: unknown[]) => Promise<unknown>
-  let said = await run.apply(box, args) as Record<string, unknown> | null
+  // Called on the box itself: a Durable Object stub sends any property read off
+  // a method, `apply` among them, as a call of its own.
+  let calls = box as unknown as Record<
+    Call,
+    (...args: unknown[]) => Promise<unknown>
+  >
+  let said = await calls[call](...args) as Record<string, unknown> | null
   if (call == 'getState') return { status: said?.status }
   if (call == 'startProcess') return { id: said?.id, pid: said?.pid }
   if (call == 'getProcess') {

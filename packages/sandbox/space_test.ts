@@ -7,6 +7,20 @@ import { SandboxReleased } from './provider.ts'
 import { answered, type Ask, LINK, spaceSandboxes } from './space.ts'
 import { sandboxes } from './testing.ts'
 
+// A Durable Object stub's methods can only be called: `apply` and the rest
+// would go to the object as calls of their own.
+let stub = <T extends object>(box: T): T =>
+  new Proxy(box, {
+    get: (of, name) => {
+      let method = Reflect.get(of, name)
+      return typeof method != 'function' ? method : new Proxy(method, {
+        get: (_, inner) => () => {
+          throw new TypeError(`the stub has no method ${String(inner)}`)
+        },
+      })
+    },
+  })
+
 type Said = { value?: unknown; error?: { code: string; message: string } }
 
 let linked = (before: (ask: Ask) => Said | void = () => {}) => {
@@ -26,7 +40,7 @@ let linked = (before: (ask: Ask) => Said | void = () => {}) => {
     return Response.json({
       value: ask == 'destroy'
         ? null
-        : await answered(one as never, ask, args) ?? null,
+        : await answered(stub(one) as never, ask, args) ?? null,
     })
   }
   let provider = spaceSandboxes({
