@@ -34,7 +34,7 @@
  *
  * A purge refused past the last try rejects. One that must land is its
  * caller's to keep as stored work and purge again until it does (yaks.app's
- * directory, workers/yak facets/pages-effects.ts).
+ * directory, @yaks/directory/pages-effects).
  *
  * @module
  */

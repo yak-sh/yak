@@ -674,7 +674,7 @@ await proof(
 )
 
 // A person's own space is decided inside the write that mints it
-// (@yaks/platform/directory-graph), so the batch carries none of the space and seat
+// (@yaks/directory/directory-graph), so the batch carries none of the space and seat
 // a copied line names, and it fences as they would.
 await proof("minting a person's own space fences serving checks", async () => {
   let f = await fixture()

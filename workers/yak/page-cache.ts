@@ -23,7 +23,7 @@
 //
 // A kept page is the page as sent: woven, its base, its home-screen tags, its
 // release's addresses, the reporter and the free plan's badge. It is purged
-// when a directory write changes what it shows (facets/pages-graph.ts),
+// when a directory write changes what it shows (@yaks/directory/pages-graph),
 // before that write answers, and a failing Site leaves the last good page
 // serving.
 //

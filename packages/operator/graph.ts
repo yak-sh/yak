@@ -1,4 +1,4 @@
-// The `yak/operator` graph facet: the rule that keeps each entity's
+// The `@yaks/operator/graph` facet: the rule that keeps each entity's
 // `owner{person}` in the commit that makes or changes what it is read from
 // (./operator-owner.ts), and the one that keeps what waits on a person's
 // answer the system's to write (`answering`).

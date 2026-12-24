@@ -305,7 +305,7 @@ await ask(`Cancel ${short(byApp.entity.eid)}`)
 
 // The space's seats, read and watched as the person reads them: the
 // directory tells the Operator of each seat written in the space
-// (@yaks/platform/directory-graph `seatsHeard`).
+// (@yaks/directory/directory-graph `seatsHeard`).
 await ask('Who is in the space?')
 let members = JSON.parse(results.at(-1)!.split('\n')[1])
 let mattSees = await seatsAs(dir, space, matt, 'editor')

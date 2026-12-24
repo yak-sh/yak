@@ -69,7 +69,7 @@ export let docs: VocabDoc[] = [
   mcpRetirementDoc,
   useDoc,
   servingDoc,
-  // The release's start-up work that seeds the schedules (directory-effects.ts).
+  // The release's start-up work that seeds the schedules (workers/yak facets/directory-work.ts).
   sweepInstallJson as VocabDoc,
   // What a release and a space's ref owe @yaks/git's app source.
   gitJson as VocabDoc,

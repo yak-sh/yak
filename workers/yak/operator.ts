@@ -1841,7 +1841,7 @@ export let operating = (
     )
     // A watch over the space's seats reads the directory as member_list
     // does; the directory tells this store of each seat written in the space
-    // (@yaks/platform/directory-graph `seatsHeard`).
+    // (@yaks/directory/directory-graph `seatsHeard`).
     if (over == MEMBERS) {
       return await seatsAs(dir(), space, person, ctx.role ?? null, query)
     }

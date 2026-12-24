@@ -35,27 +35,32 @@ equal(await directory.count(line`.space`), 0)
   with `directory.sitting(person)` and their apps with
   `directory.reachable(person)`. Close `host` when finished. The local adapter
   does not handle browser sign-in or serve directory reads over HTTP.
-- `directory-vocab` and `directory-graph` provide the `yak/directory` facets.
-  The host supplies post-commit delivery for directory changes, including the
-  payment, support, and sweep effects it uses.
+- `directory-vocab` and `directory-graph` are the directory's words and the
+  rules for writing its spaces, seats and transfers. The host supplies
+  post-commit delivery for directory changes, including the payment, support,
+  and sweep effects it uses.
 - `directory-git` is what this host lends
   [@yaks/git](../git/README.md#app-source-and-who-held-each-path) to keep an
   app's source: `gitLoan` over the bucket and the object store, `held` for the
   directory's refs and release rows, and `recordingIn` for both.
 - `vocab`, `graph` and `effects` are the `@yaks/directory` facets. In the stack
-  that keeps the directory they date trash marks, fire the trash sweep and
-  deliver each mark (`notify_trash`) to the child stacks it puts to sleep or
-  wakes, through the children the host lends (`Lent.directory.children`). In a
-  child stack lent its `kernel`, `graph` reports the bytes the child holds
-  (`weigh`), read from its storage's `size()`, and that its data changed;
-  `effects` tells the space's other apps of an entity that died
-  (`notify_deaths`, lent `mourn`) and withdraws an upload no row names any more
-  (`delete_upload`, lent `withdraw`).
+  that keeps the directory they hold its words and rules, date trash marks, fire
+  its sweeps (`sweeps-graph`), purge the pages a write changes and deliver each
+  mark (`notify_trash`) to the child stacks it puts to sleep or wakes, through
+  the children the host lends (`Lent.directory.children`). In a child stack lent
+  its `kernel`, `graph` reports the bytes the child holds (`weigh`), read from
+  its storage's `size()`, and that its data changed; `effects` tells the space's
+  other apps of an entity that died (`notify_deaths`, lent `mourn`) and
+  withdraws an upload no row names any more (`delete_upload`, lent `withdraw`).
 - `directory-door` serves requests and seeds the directory before its first
   write. `space-mutations-tools` implements space settings, selling and trash.
   The host lends each tool the actions the caller can perform.
-- `pages-vocab` declares the `yak/pages` edge purge (`page_purge`,
-  `purge_pages`).
+- `pages-graph`, `pages-effects` and `pages-vocab` are the edge purge a
+  directory write owes (`page_purge`, `purge_pages`), through the purger the
+  host lends (`Lent.directory.purger`).
+- `publishing-graph` keeps the paths an app published files at on its row as
+  `publishing{paths}`, in the transaction that writes its `public_file` rows
+  (`pathsOf`).
 
 ## Directory write fences
 

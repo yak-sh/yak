@@ -62,9 +62,9 @@ import { comps, dead, TOMBSTONE } from '@yaks/graph/bundle'
 import { mint } from '@yaks/graph'
 import { owe } from '@yaks/effects'
 import { after } from '@yaks/fp'
-import type { Options } from './store.ts'
+import type { Options } from '@yaks/platform/lent'
 import { background, caught } from '@yaks/workerd/defects'
-import { APP_PARTS, idOf, publishingOf, SPACE_PARTS } from '../directory.ts'
+import { APP_PARTS, idOf, publishingOf, SPACE_PARTS } from './directory.ts'
 import { promptly, purge } from '@yaks/workerd/purge'
 import {
   appTag,
@@ -172,7 +172,7 @@ let shows = (b: Bundle) =>
  * reads them back).
  *
  * ```ts
- * import { owed } from './pages-graph.ts'
+ * import { owed } from '@yaks/directory/pages-graph'
  * import { assertEquals } from '@std/assert'
  * let rows = async (eids: string[]) =>
  *   eids.map((eid) => ({
@@ -337,8 +337,7 @@ export let plugins = (_host: unknown, options: Options): Plugin[] => {
   let quiet = new WeakMap<object, Set<string>>()
   let quietened: Hook = (bundles, tx, _err, context) => {
     let at = context?.transaction
-    let { env, meta } = options.store
-    if (!at || !meta || !env.PURGER) return bundles
+    if (!at || !options.store.directory?.purger) return bundles
     let losses = losing(bundles)
     if (!losses.length) return bundles
     return after(tx.get(losses), (rows) => {
@@ -368,9 +367,8 @@ export let plugins = (_host: unknown, options: Options): Plugin[] => {
   ]
   let owes: Hook = Object.assign(
     (applied: Bundle[], tx: Tx, _err?: unknown, context?: HookContext) => {
-      let { env, meta } = options.store
       let at = context?.transaction
-      if (!at || !meta || !env.PURGER) return applied
+      if (!at || !options.store.directory?.purger) return applied
       return after(
         owed(applied, (eids) => tx.get(eids), quiet.get(at)),
         (tags) => {
@@ -380,7 +378,7 @@ export let plugins = (_host: unknown, options: Options): Plugin[] => {
           let eid = mint()
           owing.set(at, { cards, rest, eid })
           if (!rest.length) return applied
-          let now = options.store.now()
+          let now = (options.store.now ?? Date.now)()
           return after(
             tx.patch([{
               entity: { eid },
@@ -404,12 +402,13 @@ export let plugins = (_host: unknown, options: Options): Plugin[] => {
       _err?: unknown,
       context?: HookContext,
     ) => {
-      let { env, graph } = options.store
+      let { directory, graph } = options.store
+      let purger = directory?.purger
       let owes = context?.transaction && owing.get(context.transaction)
       if (!owes) return applied
       if (owes.cards.length) {
         background(
-          purge(env.PURGER, owes.cards).catch((e) =>
+          purge(purger, owes.cards).catch((e) =>
             caught(e, { request: 'gallery card purge' })
           ),
         )
@@ -418,9 +417,9 @@ export let plugins = (_host: unknown, options: Options): Plugin[] => {
       // A purge refused here is its stored run's to purge again, and to
       // report once it stays undone (./pages-effects.ts). One the account's
       // bucket holds back lands behind the answer, as its run would.
-      let { whole, landed } = promptly(env.PURGER, owes.rest)
+      let { whole, landed } = promptly(purger, owes.rest)
       let booked = whole.then(
-        () => graph.book([{ entity: { eid: owes.eid }, $delete: true }]),
+        () => graph!.book([{ entity: { eid: owes.eid }, $delete: true }]),
         () => {},
       ).then(() => {})
       if (await landed.catch(() => true)) await booked
@@ -434,12 +433,11 @@ export let plugins = (_host: unknown, options: Options): Plugin[] => {
     { keys },
   )
   return [{
-    name: 'yak/pages',
+    name: '@yaks/directory/pages',
     admission: () => true,
     // What `quietened` reads, gathered with the batch.
     wants: (bundles) => {
-      let { env, meta } = options.store
-      if (!meta || !env.PURGER) return []
+      if (!options.store.directory?.purger) return []
       let losses = losing(bundles)
       return losses.length ? [{ eids: losses }] : []
     },

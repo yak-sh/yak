@@ -6579,6 +6579,9 @@ importers:
       '@yaks/blob':
         specifier: 0.2.43
         version: link:../blob
+      '@yaks/effects':
+        specifier: 0.2.43
+        version: link:../effects
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph

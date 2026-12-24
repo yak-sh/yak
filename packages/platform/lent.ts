@@ -1,5 +1,6 @@
 import type { Letter } from './directory-letter.ts'
 import type { Host } from './host.ts'
+import type { Purgers } from '@yaks/workerd/purge'
 import type { Host as Running } from '@yaks/host'
 // What a host lends an app store's own graph facets: the work a committed
 // write owes where the store runs. yaks.app's Store lends its own (workers/yak
@@ -44,6 +45,8 @@ export type Lent = {
   /** Deployment addresses and post-commit delivery for the directory. */
   directory?: {
     host?: Host
+    /** the edge cache its pages are purged from */
+    purger?: Purgers
     /** the child stacks the directory keeps, by kind and name */
     children?: Children
     /** wake what a space restored from the trash runs for itself */

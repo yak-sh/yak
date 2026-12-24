@@ -461,7 +461,7 @@ export let decisionRelay = (
     // Their answer to an approval is their tap: its act runs on Approve
     // (operator-approvals.ts `answered`), so only words that prove them
     // answer it, and the system writes it, as it writes their press
-    // (@yaks/operator/operator-graph `answering`).
+    // (@yaks/operator/graph `answering`).
     let approval = !!(row.operator_approval || row.approval_ask)
     if (approval) {
       let { checkApproval, vouching } = await import('./operator-approvals.ts')

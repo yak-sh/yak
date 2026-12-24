@@ -8,16 +8,15 @@ graph, tools, views and browser code.
 
 ## The Operator store
 
-The `yak/operator` facet supplies the store's vocabulary and graph rules;
+The `@yaks/operator` facets supply the store's vocabulary and graph rules;
 `yak/operator-tools` supplies its tools, and `yak/screens` its screen tools.
 
-- `operator-vocab`, `operator-owner`, `operator-graph`: the Operator store's own
-  words (`operatorDoc`), with the `owner{person}` a person's reads are screened
-  by; whose each entity is by the components that name its person (`OWNED`,
-  `ON`, `MADE`, `owners`, `owner`, `reckon`, and `OWNERS`, where a store says
-  every owner is written); and the `yak/operator` graph facet, the rule
-  (`owning`) that keeps each owner in the commit that changes what it is read
-  from
+- `vocab`, `operator-owner`, `graph`: the Operator store's own words
+  (`operatorDoc`), with the `owner{person}` a person's reads are screened by;
+  whose each entity is by the components that name its person (`OWNED`, `ON`,
+  `MADE`, `owners`, `owner`, `reckon`, and `OWNERS`, where a store says every
+  owner is written); and the `@yaks/operator/graph` facet, the rule (`owning`)
+  that keeps each owner in the commit that changes what it is read from
 - `operator-root`, `operator-access`, `oracle-move`: where a person's
   conversation with a space's Operator is (`rootOf`, `rootAt`) and the space a
   store is for (`spaceOf`, `spacedAt`); whose an Operator's session, request or

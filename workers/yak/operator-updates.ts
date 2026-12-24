@@ -198,7 +198,7 @@ export let updating = async (
   let raised = !!row?.escalation
   if (str('choose') || raised) {
     // Their own press, signed in as themselves: the system writes it, as
-    // only it answers what waits on a person (@yaks/operator/operator-graph
+    // only it answers what waits on a person (@yaks/operator/graph
     // `answering`).
     await store.g.apply([
       ...opened,

@@ -223,35 +223,38 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
         'error',
         'blob',
         'attachment',
+        // The hour's tool refusals, reported to Shep.
+        'report_refusals',
+        // What every Operator would write its people, tried and never sent.
+        'outreach_trial',
+        'outreach_batch',
+        'outreach_letter',
+        'outreach_written',
+        'outreach_write',
+        'outreach_read',
+        // yaks.app's letters to its members and who unsubscribed from them
+        // (@yaks/platform/member-letters).
+        'member_letter',
+        'member_letter_proof',
+        'member_letter_sent',
+        'member_letter_prove',
+        'member_letter_send',
+        'unsubscribed',
       ],
     },
-    'yak/directory',
     '@yaks/directory',
     { use: '@yaks/billing', with: { paidStatus: 'active' } },
-    'yak/refusals',
     // Page views of yaks.app's own pages recorded for replay, one row a
-    // view and a click (@yaks/replay), forgotten 90 days on by the daily
-    // `yak-replays` wake (replay-effects.ts).
-    { use: '@yaks/replay', facets: ['vocab'] },
-    { use: 'yak/replays', facets: ['effects'] },
-    'yak/outreach',
-    // yaks.app's letters to its members and who unsubscribed from them
-    // (@yaks/platform/member-letters).
-    'yak/letters',
-    // Its tools are the connector's, through @yaks/domains.
-    { use: 'yak/domains', facets: storeFacets },
-    'yak/pages',
-    { use: 'yak/publishing', facets: ['graph'] },
+    // view and a click, forgotten 90 days on by the daily `yak-replays` wake.
+    '@yaks/replay',
+    // Its tools are the connector's.
+    { use: '@yaks/domains', facets: storeFacets },
     // Its tools work a checkout on the host's own disk, which a Worker has none of.
     {
       use: '@yaks/git',
       facets: storeFacets,
       words: ['ref', 'repository', 'commit'],
     },
-    { use: 'yak/wrap', facets: ['graph'] },
-    { use: 'yak/remake', facets: ['graph'] },
-    { use: 'yak/toolkit', facets: ['graph'] },
-    { use: 'yak/kills', facets: ['graph'] },
     { use: '@yaks/identity', words: ['browser', 'attribute_writes'] },
     ...behind,
   ],

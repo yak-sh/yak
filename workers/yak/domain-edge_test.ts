@@ -2,7 +2,7 @@
 // it by the hostname the browser asked, and Site reads whose it is, serves it
 // as the gateway carries it, and keeps only what the gateway would answer any
 // visitor, tagged with the domain so attaching, detaching or moving it takes
-// it out before the write answers (facets/pages-graph.ts).
+// it out before the write answers (@yaks/directory/pages-graph).
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import type { Env } from './env.ts'

@@ -297,7 +297,7 @@ let naming = (g: Graph, bundles: Bundle[]): Named[] =>
  * is addressed as the reader reads, so one naming what is out of sight,
  * by number or by eid, is refused as one naming nothing is. What waits on a
  * person's answer is the system's to write, whoever writes here
- * (@yaks/operator/operator-graph `answering`). */
+ * (@yaks/operator/graph `answering`). */
 export let seenBy = (
   store: { g: Graph; marks?: Pick<Meta, 'get'> },
   reader: Reader,

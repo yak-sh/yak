@@ -9,7 +9,7 @@
 // (number-upkeep.ts).
 //
 // A number bought is a `phone_line{number, via, space, upfront, monthly, at,
-// verification, sms, voice, campaign}` row (facets/directory-vocab.ts), which
+// verification, sms, voice, campaign}` row (@yaks/directory/directory-vocab), which
 // says what the number is approved for (@yaks/platform/numbers `uses`): calls, texts to people who
 // know it, and texts to many once its toll-free verification or 10DLC
 // campaign stands. Where it texts from is the space or app row wearing it as

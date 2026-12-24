@@ -5,6 +5,10 @@
   "name": "@yaks/directory",
   "description": "The directory store for spaces, apps and their shared state: storage configuration, reads, writes and tools.",
   "exports": {
+    "./sweeps-graph": "./sweeps-graph.ts",
+    "./publishing-graph": "./publishing-graph.ts",
+    "./pages-effects": "./pages-effects.ts",
+    "./pages-graph": "./pages-graph.ts",
     "./app-address": "./app-address.ts",
     "./app-bindings": "./app-bindings.ts",
     "./app-birth": "./app-birth.ts",
@@ -34,12 +38,10 @@
     "./erase": "./erase.ts",
     "./fence": "./fence.ts",
     "./graph": "./graph.ts",
-    "./kills-graph": "./kills-graph.ts",
     "./named": "./named.ts",
     "./object-hosts": "./object-hosts.ts",
     "./pages-vocab": "./pages-vocab.ts",
     "./person-lines": "./person-lines.ts",
-    "./remake-graph": "./remake-graph.ts",
     "./running": "./running.ts",
     "./space-mutations-tools": "./space-mutations-tools.ts",
     "./space-mutations-vocab": "./space-mutations-vocab.ts",
@@ -48,8 +50,7 @@
     "./trash": "./trash.ts",
     "./trash-graph": "./trash-graph.ts",
     "./vocab": "./vocab.ts",
-    "./weigh": "./weigh.ts",
-    "./wrap-graph": "./wrap-graph.ts"
+    "./weigh": "./weigh.ts"
   },
   "runs": {
     "./vocab": [

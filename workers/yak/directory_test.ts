@@ -865,7 +865,7 @@ test('signing in asks the directory a bounded number of questions', async () => 
   // (a seat from before `member.own` is marked at the space their address
   // names), the write that mints their space, which reads whether its address
   // is free and still redirects for a space that left it (D-131924) where it
-  // writes (@yaks/platform/directory-graph), and their seat read back afterwards.
+  // writes (@yaks/directory/directory-graph), and their seat read back afterwards.
   let them = crypto.randomUUID()
   m.put(them, { person: {}, email: { address: 'dana@yaks.app' } })
   m.hops.length = 0

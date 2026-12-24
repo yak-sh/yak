@@ -524,7 +524,7 @@ test('a deploy pass waits for no run, so a slow one holds up no other effect', a
           },
         }),
       }
-      : plugin == 'yak/pages'
+      : plugin == '@yaks/directory'
       ? { effects: () => ({ purge_pages: () => void (purged = true) }) }
       : {}
   await using p = platform('deploy-effect-alarm')
@@ -580,11 +580,13 @@ test('a deploy pass waits for no run, so a slow one holds up no other effect', a
 test('a slow platform job holds up no effect, and fires once while it runs', async () => {
   let held = Promise.withResolvers<void>()
   let fired = 0, purged = false
+  let directory = (await load('@yaks/directory', 'graph'))!
   let controlled: Load = async (plugin, facet) =>
-    plugin == 'yak/kills' && facet == 'graph'
+    plugin == '@yaks/directory' && facet == 'graph'
       ? {
-        plugins: () => [{
-          name: 'yak/kills',
+        ...directory,
+        plugins: (host, options) => [...directory.plugins!(host, options), {
+          name: 'slow job',
           rules: [{
             phase: 'effect',
             match: '.wake, *fired, .doc, doc.title=slow',
@@ -598,7 +600,7 @@ test('a slow platform job holds up no effect, and fires once while it runs', asy
       }
       : facet != 'effects'
       ? await load(plugin, facet)
-      : plugin == 'yak/pages'
+      : plugin == '@yaks/directory'
       ? { effects: () => ({ purge_pages: () => void (purged = true) }) }
       : {}
   await using p = platform('slow-job-alarm')

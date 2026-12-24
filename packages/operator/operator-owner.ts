@@ -1,6 +1,6 @@
 import type { Or } from '@yaks/query/core'
 // Whose each entity in the Operator's store is, kept on it as
-// `owner{person}` (./operator-vocab.ts), so a person's read is screened by one
+// `owner{person}` (./vocab.ts), so a person's read is screened by one
 // component rather than by every path an owner is named on: that screen, made
 // per derived read, was past what workerd's SQLite takes (T-155781).
 //
@@ -56,7 +56,7 @@ export const OWNED: [string, string, string?][] = [
   // What they said to an assistant outside yaks.app (@yaks/connector/person-said).
   ['relayed', 'person'],
   ['wake', 'for'],
-  // Retired, kept on a wake until contraction (./operator-vocab.ts).
+  // Retired, kept on a wake until contraction (./vocab.ts).
   ['operator_ask', 'person'],
   ['operator_letter', 'person'],
   ['operator_text', 'person'],

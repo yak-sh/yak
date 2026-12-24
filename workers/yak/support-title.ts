@@ -1,7 +1,7 @@
 // A new support thread's title and the letter to Shep that carries it
 // (support.ts). Both wait on a model, so they are owed: the thread is kept and
 // its sender answered at once under its first sentence, and `support_title`, a
-// run of the platform store's pool (facets/directory-effects.ts), then writes
+// run of the platform store's pool (facets/directory-work.ts), then writes
 // what the words ask as the title and sends the letter under it. A title that
 // cannot be written is tried again, and after the last try the letter goes
 // under the first sentence.

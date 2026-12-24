@@ -1,6 +1,6 @@
 // The `@yaks/directory/effects` facet. In the stack that keeps the directory, a
 // trash or restore mark delivered to every store it puts to sleep or wakes,
-// through the child stacks the host lends. In a child stack, what it tells its
+// through the child stacks the host lends, and the edge purge a write owes. In a child stack, what it tells its
 // directory after a write: an entity that died, for the space's other apps, and
 // an upload no row names any more.
 import { line } from '@yaks/query'
@@ -8,6 +8,7 @@ import type { Bundle, Eid } from '@yaks/graph'
 import { type Handlers, maintenance } from '@yaks/effects'
 import type { Options } from '@yaks/platform/lent'
 import { delivered } from './trash.ts'
+import { purging } from './pages-effects.ts'
 
 /** What a host lends a child stack to tell its directory through. */
 export type Lent = {
@@ -37,6 +38,7 @@ export let effects = (
   { store, mourn, withdraw }: Partial<Options> & Lent = {},
 ): Handlers => ({
   ...trashing(store?.directory),
+  ...purging(store),
   // A death is the whole space's. Retried until every sibling takes it: a
   // sibling still on older code answers it missing for a while.
   ...mourn ? { notify_deaths: told((eid) => mourn([eid]), 60_000) } : {},

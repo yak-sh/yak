@@ -513,8 +513,8 @@ its callers use. Three documents only point at another package's words:
   whole does not get them
 - `effects`: `notice_post`, where the host lends what notices are sent with
   (`notices`, `Noticing`)
-- `models-vocab`, `refusals-vocab`: the `docs` of the `yak/models` and
-  `yak/refusals` plugins' vocab facets
+- `models-vocab`: the `docs` of the `yak/models` plugin's vocab facet;
+  `refusals-vocab`: the hourly refusal report the directory owes
 - `directory-row`, `directory-space`, `directory-decisions`: the directory's
   read model, space projection, and seat and landing decisions. `inside(tx)`
   uses the write's transaction and stays synchronous with synchronous storage.
@@ -561,9 +561,6 @@ its callers use. Three documents only point at another package's words:
 - `lenses`: the lens versions a hosted page speaks, its app's own and the
   session's (`ownSpeaks`, `latestSpeaks`), and the header a store is told them
   in (`spoken`); the lenses themselves are @yaks/lens's and @yaks/session/lens's
-- `kills-graph`, `plan-trial-graph`, `wrap-graph`, `remake-graph`: the
-  directory's sweeps: each fired wake row asks the host for the job its kind
-  names (`Lent.job`)
 - `hashed`: a release's scripts as modules of their own, whichever host makes
   it: `hashedModules(modules, files, read, previous)`, each script compiled
   alone and each package version once, and what its pages' import map names
@@ -578,9 +575,6 @@ its callers use. Three documents only point at another package's words:
   (./asset-url `withPack`); `Modules` is how a host compiles and keeps them
   (yaks.app's compiler Worker and bucket, `./app-compiler` `compiling`; this
   machine's sucrase, native esbuild and a folder, `./released` `modulesOf`)
-- `publishing-graph`: the `yak/publishing` graph facet: the paths an app
-  published files at, kept on its row as `publishing{paths}` in the transaction
-  that writes its `public_file` rows (`pathsOf`)
 - `outreach`, `outreach-trial`: what every space's Operator would email its
   people between visits, tried with sending off: `stageOf`, `prefix`, `brief`,
   `asked`, `letters` (pure), and `write` and `collect`, which send a trial's
@@ -769,8 +763,7 @@ that draws them and a `-browser` module that runs it in the browser.
   `write-owner`, `eid-keeper`.
 - Directory reads and upkeep: `directory-index`, `directory-index-move`,
   `directory-derived`, `directory-eid-filter`, `directory-pages`, `store-wake`,
-  `store-listing`, `newcomer-builds`, `sweep-vocab`, `outreach-vocab`,
-  `toolkit-graph`.
+  `store-listing`, `newcomer-builds`, `sweep-vocab`, `outreach-vocab`.
 - Email, feeds and support: `mail-request`, `mail-senders`, `gmail-mailbox`,
   `gmail-outbox`, `owner-news`.
 

@@ -2965,7 +2965,7 @@ export let storeApi = async (
 // agent has ever been let in as them (T-34236).
 // A space's apps, the ones in the trash left in (only its owner is shown
 // those), and the ones whoever is asking may open. An app before its first
-// release answers nothing at its address (facets/pages-graph.ts), so only
+// release answers nothing at its address (@yaks/directory/pages-graph), so only
 // those who may write it are shown it.
 export let shelf = (apps: App[], who: Who) => {
   let here = apps.filter((a) => !kernels(a))

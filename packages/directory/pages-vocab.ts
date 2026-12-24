@@ -1,4 +1,4 @@
-// The directory's owed edge purges (workers/yak facets/pages-graph.ts): the
+// The directory's owed edge purges (./pages-graph.ts): the
 // purge a write owes, kept as stored work until it lands.
 import type { VocabDoc } from '@yaks/vocab'
 import pagesJson from './vocab/pages.vocab.json' with { type: 'json' }

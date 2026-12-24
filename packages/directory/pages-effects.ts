@@ -8,7 +8,7 @@
 import type { Handlers } from '@yaks/effects'
 import { purge, Unpurged } from '@yaks/workerd/purge'
 import { caught } from '@yaks/workerd/defects'
-import type { Options } from './store.ts'
+import type { Lent } from '@yaks/platform/lent'
 
 /** How long after the first refusal a stored purge is tried again (ms). */
 export let AGAIN = 60_000
@@ -20,19 +20,20 @@ type Owed = { tags?: string; at?: string; reported?: string | null }
 
 let iso = (ms: number) => new Date(ms).toISOString()
 
-export let effects = (_host: unknown, options: Options): Handlers => {
-  let at = options.store
-  if (!at.meta || !at.env.PURGER) return {}
+/** `purge_pages`, where the host lends the directory its purger. */
+export let purging = (at?: Partial<Lent>): Handlers => {
+  let purger = at?.directory?.purger
+  if (!purger) return {}
   return {
     purge_pages: async (event, tx, _write, attempt) => {
-      let eid = event.entity.eid
+      let eid = event.entity.eid, graph = at!.graph!
       let [row] = await tx.get([eid])
       let owed = row?.page_purge as Owed | undefined
       if (!owed?.tags) return
       try {
-        await purge(at.env.PURGER, owed.tags.split(','))
+        await purge(purger, owed.tags.split(','))
       } catch (error) {
-        let now = at.now()
+        let now = (at?.now ?? Date.now)()
         if (!owed.reported && now - Date.parse(owed.at ?? '') > LATE) {
           caught(
             new Unpurged(
@@ -41,7 +42,7 @@ export let effects = (_host: unknown, options: Options): Handlers => {
             ),
             { request: 'page purge' },
           )
-          await at.graph.book([{
+          await graph.book([{
             entity: { eid },
             page_purge: { reported: iso(now) },
           }])
@@ -53,7 +54,7 @@ export let effects = (_host: unknown, options: Options): Handlers => {
           { retry: { after: AGAIN } },
         )
       }
-      await at.graph.book([{ entity: { eid }, $delete: true }])
+      await graph.book([{ entity: { eid }, $delete: true }])
     },
   }
 }

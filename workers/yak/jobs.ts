@@ -240,7 +240,7 @@ let jobs: Record<string, Job> = {
       }
       if (unanswered) throw unanswered
     }),
-  // The toolkit pass, fired at each release (facets/directory-effects.ts
+  // The toolkit pass, fired at each release (facets/directory-work.ts
   // `sweep_install`): the toolkit packages the kit starter names, and theirs,
   // compiled and kept before an app's deploy waits on them.
   toolkit: (env, row) => reporting(env, row, () => inKernel(env, 'toolkit')),

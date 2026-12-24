@@ -26,7 +26,7 @@ import { ESCALATIONS } from '@yaks/operator/operator-escalation-move'
 import { CLOSED } from '@yaks/operator/operator-chat-move'
 import { SUMMARIES } from '@yaks/operator/operator-summary-move'
 import { FILES, INTAKE } from '@yaks/operator/operator-file-marks'
-import { operatorDoc } from '@yaks/operator/operator-vocab'
+import { operatorDoc } from '@yaks/operator/vocab'
 import { watchRecords } from '@yaks/operator/operator-watches'
 import { ORACLES, PROJECTS } from '@yaks/operator/oracle-move'
 import { HUNG_OWNERS, OWNERS } from '@yaks/operator/operator-owner'
@@ -313,7 +313,7 @@ export let operatorStore = async (
 }
 
 /**
- * The Operator's own effects (@yaks/operator/operator-vocab), and a trial round's run,
+ * The Operator's own effects (@yaks/operator/vocab), and a trial round's run,
  * owed by every write from
  * the moment its store is made, before the Operator whose code runs them
  * (operator-channels.ts `handleChannels`) is: a commit owes runs only for

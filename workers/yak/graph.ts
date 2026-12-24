@@ -397,6 +397,7 @@ import { posting } from '@yaks/mail/posting'
 import { subscription } from '@yaks/platform/notices'
 import { noticing } from './notices.ts'
 import { loansOf } from './app-loans.ts'
+import { directoryLoansOf } from './directory-loans.ts'
 import { door as formDoor, FORM } from '@yaks/forms/routes'
 import { formsOptions } from './forms-host.ts'
 import {
@@ -1164,7 +1165,7 @@ installContext({
 // a transaction rolled back still holds the object's output until storage
 // confirms the commit it opened, the fence's `begin` included (workerd
 // `transactionSync` notes a write before its savepoint). `$own` mints a
-// person's space and seat (@yaks/platform/directory-graph) whenever it is asked,
+// person's space and seat (@yaks/directory/directory-graph) whenever it is asked,
 // so it fences from the start.
 let DECIDED = ['$own', '$appTransfer', '$domainTransfer', SEED_DIRECTORY]
 let CORE = new Set(REQUESTS)
@@ -2291,7 +2292,11 @@ export class Store extends Durable {
       return (plugin, configured) => {
         let options = {
           ...lend(plugin, configured),
-          ...this.kind == 'app' ? loansOf(plugin, stored) : {},
+          ...this.kind == 'app'
+            ? loansOf(plugin, stored)
+            : this.kind == 'directory'
+            ? directoryLoansOf(plugin, stored)
+            : {},
         }
         if (plugin == '@yaks/api') return { ...options, log: stored.log }
         if (plugin == '@yaks/mail') {
@@ -2464,7 +2469,7 @@ export class Store extends Durable {
               let phone = async () => {
                 let [{ phoneAt }, { inStore }, { Unsent }] = await Promise.all([
                   import('./phones.ts'),
-                  import('./facets/directory-effects.ts'),
+                  import('./facets/directory-work.ts'),
                   import('@yaks/host/senders'),
                 ])
                 let phone = await phoneAt(env as Env, undefined, inStore(at))

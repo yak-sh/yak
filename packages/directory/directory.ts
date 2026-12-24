@@ -412,7 +412,7 @@ export let clamped = (s: string): string =>
 // What every read of an app asks for beside the app row itself, in one place
 // because `appOf` reads all of it and a filter that forgets one answers null
 // where there is a value. What a page can show of an app or a space is in
-// these too (facets/pages-graph.ts).
+// these too (@yaks/directory/pages-graph).
 /** A regional fill may only originate from the anonymous routing line. */
 export let regionalPageAsked = (
   request: Request,

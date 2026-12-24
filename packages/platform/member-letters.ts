@@ -26,7 +26,7 @@
  * This module is the pure part: who reads, what each copy says and how it is
  * drawn, the effects over a graph and two capabilities, and the unsubscribe
  * door. The Worker lends the capabilities (workers/yak
- * facets/letters-effects.ts) and routes the door (apex.ts).
+ * directory-loans.ts) and routes the door (apex.ts).
  *
  * @module
  */

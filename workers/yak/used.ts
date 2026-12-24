@@ -209,7 +209,7 @@ let used = (eid: string): Receipt => ({
   app: eid,
 })
 
-// What an app's row keeps beside its use (facets/directory-vocab.ts). The
+// What an app's row keeps beside its use (@yaks/directory/directory-vocab). The
 // platform store's `/used` answers it, and a store on the previous code hears
 // only a use, so no deploy order refuses a receipt.
 type Mark = 'changed' | 'errored'

@@ -13,6 +13,7 @@ export let directoryDelivery = (
   env: Partial<Env>,
 ): NonNullable<Lent['directory']> => ({
   host: env,
+  purger: env.PURGER,
   ...(env.STORE ? { children: childrenOf(env.STORE) } : {}),
   chat: { user: (via) => PLATFORMS.get(via)?.user, admit: admitDirect },
   letters: (letters) =>

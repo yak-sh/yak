@@ -5,7 +5,7 @@
 // (page-report.ts `fromOurs`, @yaks/visits/visitor `isPerson`): any other
 // is answered alike and kept nowhere. Each page view is a `replay` row in the
 // platform store and its chunks are blobs under `replay/` in the platform's
-// bucket, forgotten 90 days on (facets/replay-effects.ts).
+// bucket, forgotten 90 days on (@yaks/replay/effects).
 import { answer, type Keeping, type Rows } from '@yaks/replay'
 import { isPerson } from '@yaks/visits/visitor'
 import type { Env } from './env.ts'

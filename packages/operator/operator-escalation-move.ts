@@ -3,7 +3,7 @@
 // holds the same properties. In alarm batches beside the store's other
 // passes, never in boot, and all at once ({@link escalationsMoved}) where one
 // is about to be read. Until then the owner rule (./operator-owner.ts) and
-// the write guard (./operator-graph.ts) take either word.
+// the write guard (./graph.ts) take either word.
 import type { Comp, Graph } from '@yaks/graph'
 import type { Meta } from '@yaks/sqlite'
 import { line } from '@yaks/query'

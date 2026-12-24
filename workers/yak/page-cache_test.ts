@@ -2,13 +2,13 @@
 // gateway's half (`asked`) over a Site with a cache that behaves as
 // Cloudflare's does (kept by URL while public, tagged, purged by tag), the
 // tags a page carries, and the writes that owe them a purge
-// (facets/pages-graph.ts `owed`). The address Site serves from is apps.ts
+// (@yaks/directory/pages-graph `owed`). The address Site serves from is apps.ts
 // `edged`; the booted kernel is not needed to decide what is kept.
 import { clock as testClock, test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import type { Bundle } from '@yaks/graph'
 import type { Env } from './env.ts'
-import { owed } from './facets/pages-graph.ts'
+import { owed } from '@yaks/directory/pages-graph'
 import { asked, data, keep, unkept } from './page-cache.ts'
 import { keepable, kept, passed, visitor } from '@yaks/serving/kept'
 import { clock } from '@yaks/workerd/timing'

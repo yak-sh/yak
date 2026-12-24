@@ -104,7 +104,7 @@ export let forward = (req: Request, env: Env, path: string) => {
 // the gateway reads it (kernel.ts `domainRoute`), its
 // request carried to its place's own address, and what it keeps tagged with
 // the domain beside its app and space, so attaching, detaching or moving the
-// domain takes it out (facets/pages-graph.ts). A domain that isn't serving
+// domain takes it out (@yaks/directory/pages-graph). A domain that isn't serving
 // its place, sends its visitors on or is nobody's is the gateway's: a pass.
 let atDomain = async (
   asked: Request,

@@ -376,7 +376,7 @@ let seatsHeard = ({ store }: Options): Plugin => {
     return applied
   })
   return {
-    name: 'yak/seats',
+    name: '@yaks/directory/seats',
     requests: ['$retireMcp'],
     admission: () => true,
     wants: (bundles) => {
@@ -402,7 +402,7 @@ let directSeat = (tx: Tx, { account }: Comp, user?: string) => {
 export let plugins = (_host: unknown, options: Options): Plugin[] => [
   detachedBindings(),
   {
-    name: 'yak/build-queue',
+    name: '@yaks/directory/build-queue',
     requests: [BOOK_BUILD],
     authorize: hook(
       [BOOK_BUILD],
@@ -426,7 +426,7 @@ export let plugins = (_host: unknown, options: Options): Plugin[] => [
     ),
   },
   {
-    name: 'yak/directory',
+    name: '@yaks/directory',
     requests: ['$own', SEED_DIRECTORY],
     authorize: hook(['$own', SEED_DIRECTORY], (bundles, tx, _err, context) => {
       let seeds = bundles.some((b) => b[SEED_DIRECTORY])
@@ -456,7 +456,7 @@ export let plugins = (_host: unknown, options: Options): Plugin[] => [
     }),
   },
   {
-    name: 'yak/newcomer-intake',
+    name: '@yaks/directory/newcomer-intake',
     requests: [NEWCOMER_BUILD],
     authorize: hook([NEWCOMER_BUILD], (bundles, tx, _err, context) => {
       if (!context?.trusted) {
@@ -474,7 +474,7 @@ export let plugins = (_host: unknown, options: Options): Plugin[] => [
     }),
   },
   {
-    name: 'yak/direct-intake',
+    name: '@yaks/directory/direct-intake',
     authorize: hook(['chat_dm'], (bundles, tx, _err, context) => {
       let chat = options.store.directory?.chat
       if (!context?.trusted || options.store.name != PLATFORM_STORE || !chat) {
@@ -502,7 +502,7 @@ export let plugins = (_host: unknown, options: Options): Plugin[] => [
     }),
   },
   {
-    name: 'yak/transfer',
+    name: '@yaks/directory/transfer',
     requests: ['$appTransfer', '$domainTransfer'],
     authorize: hook(
       ['$appTransfer', '$domainTransfer'],

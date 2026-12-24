@@ -110,8 +110,8 @@ export let operatorConfig: Config = {
       with: { sender: { via: 'operator' } },
     },
     // Its own words, and the `owner{person}` a person's reads are screened
-    // by (@yaks/operator/operator-vocab, operator-graph).
-    'yak/operator',
+    // by (@yaks/operator/vocab, @yaks/operator/graph).
+    '@yaks/operator',
     // A skill installed from another space keeps where it came from and the
     // version it took, and one someone outside yaks.app wrote keeps its
     // source and licence notice (shared-skill.ts).
@@ -649,19 +649,11 @@ export let domains = beside({
   },
   'yak/kernel': { worker: './facets/kernel-worker.ts' },
   'yak/documents': { effects: './facets/documents-effects.ts' },
-  'yak/directory': {
+  '@yaks/directory': {
     effects: './facets/directory-effects.ts',
   },
-  'yak/refusals': { effects: './facets/refusals-effects.ts' },
-  'yak/replays': { effects: './facets/replay-effects.ts' },
-  'yak/outreach': { effects: './facets/outreach-effects.ts' },
-  'yak/letters': { effects: './facets/letters-effects.ts' },
-  'yak/domains': {
+  '@yaks/domains': {
     effects: './facets/domains-effects.ts',
-  },
-  'yak/pages': {
-    graph: './facets/pages-graph.ts',
-    effects: './facets/pages-effects.ts',
   },
   '@yaks/identity': { effects: './facets/attribution-effects.ts' },
   '@yaks/git': { effects: './facets/git-effects.ts' },

@@ -1073,7 +1073,7 @@ export let approvals = (
     let space = spaceOf(row)
     // A texted link is the person's, whoever holds the phone; anything
     // else opens for whoever it was routed to when asked (operator-route.ts),
-    // which only the system writes (@yaks/operator/operator-graph
+    // which only the system writes (@yaks/operator/graph
     // `answering`). The space, as which its Operator's turns act, is never
     // one of them.
     let presser = own || !a.number ? who : a.person

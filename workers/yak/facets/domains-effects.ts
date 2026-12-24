@@ -34,7 +34,7 @@ import {
   renewalFailed,
   renewalRecovered,
 } from '@yaks/platform/domain-renewal'
-import { inStore } from './directory-effects.ts'
+import { inStore } from './directory-work.ts'
 import type { Directory, Host } from '../directory.ts'
 import type { Options } from './store.ts'
 import type { Env } from '../env.ts'

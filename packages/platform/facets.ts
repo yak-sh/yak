@@ -11,33 +11,14 @@ export type Specifiers = Partial<Record<FacetName, string>>
 let at = (name: string): string => `@yaks/platform/${name}`
 
 export let facets: Record<string, Specifiers> = {
-  'yak/directory': {
-    vocab: '@yaks/directory/directory-vocab',
-    graph: '@yaks/directory/directory-graph',
-  },
-  'yak/domains': { vocab: '@yaks/domains/vocab' },
-  'yak/refusals': { vocab: at('refusals-vocab') },
-  'yak/pages': { vocab: '@yaks/directory/pages-vocab' },
-  'yak/outreach': { vocab: at('outreach-vocab') },
-  'yak/letters': { vocab: at('letters-vocab') },
   'yak/models': {
     vocab: at('models-vocab'),
     effects: at('model-effects'),
     routes: at('model-routes'),
   },
-  'yak/wrap': { graph: '@yaks/directory/wrap-graph' },
-  'yak/remake': { graph: '@yaks/directory/remake-graph' },
-  'yak/toolkit': { graph: at('toolkit-graph') },
-  'yak/kills': { graph: '@yaks/directory/kills-graph' },
   'yak/files': { routes: '@yaks/serving/files-routes' },
   'yak/worker': { routes: '@yaks/serving/worker-routes' },
   'yak/blob': { routes: at('blob-routes') },
-  'yak/publishing': { graph: at('publishing-graph') },
-  // A space's Operator, and its tools, are @yaks/operator's.
-  'yak/operator': {
-    vocab: '@yaks/operator/operator-vocab',
-    graph: '@yaks/operator/operator-graph',
-  },
   // The platform admin's tools are @yaks/admin's.
   'yak/admin': {
     vocab: '@yaks/admin/admin-vocab',
@@ -143,8 +124,8 @@ export let facets: Record<string, Specifiers> = {
 
 /** `facets` with a host's own beside them, plugin by plugin. */
 /// beside({ 'yak/x': { effects: './x.ts' } })['yak/x'] -> { effects: './x.ts' }
-/// beside({ 'yak/refusals': { effects: './a.ts' } })['yak/refusals'].effects -> './a.ts'
-/// beside({ 'yak/refusals': { effects: './a.ts' } })['yak/refusals'].vocab -> '@yaks/platform/refusals-vocab'
+/// beside({ 'yak/models': { graph: './a.ts' } })['yak/models'].graph -> './a.ts'
+/// beside({ 'yak/models': { graph: './a.ts' } })['yak/models'].vocab -> '@yaks/platform/models-vocab'
 export let beside = <O extends Record<string, Record<string, string>>>(
   own: O,
 ): Record<string, Record<string, string>> =>

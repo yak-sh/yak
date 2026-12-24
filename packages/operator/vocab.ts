@@ -3,5 +3,5 @@ import operatorJson from './vocab/operator.vocab.json' with { type: 'json' }
 
 export let operatorDoc: VocabDoc = operatorJson as VocabDoc
 
-/** The `yak/operator` vocab facet: the Operator store's own words. */
+/** The `@yaks/operator/vocab` facet: the Operator store's own words. */
 export let docs: VocabDoc[] = [operatorDoc]

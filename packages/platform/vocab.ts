@@ -5,6 +5,9 @@
 import type { VocabDoc } from '@yaks/vocab'
 import doc from './vocab.json' with { type: 'json' }
 import { docs as hosted } from './app-vocab.ts'
+import { docs as letters } from './letters-vocab.ts'
+import { docs as outreach } from './outreach-vocab.ts'
+import { docs as refusals } from './refusals-vocab.ts'
 import manifest from './package.json' with { type: 'json' }
 
 /** The platform vocabulary, in the form `loadVocab` accepts. */
@@ -18,5 +21,11 @@ export let description: string = manifest.description
 export let docs: VocabDoc[] = [platformDoc]
 
 /** The words of a store the platform hosts, taken by name: `blob`, `error` and
- * `web` are other packages' words where this package is listed whole. */
-export let named: VocabDoc[] = hosted
+ * `web` are other packages' words where this package is listed whole, and only
+ * the directory keeps the letters, outreach trials and refusal report. */
+export let named: VocabDoc[] = [
+  ...hosted,
+  ...letters,
+  ...outreach,
+  ...refusals,
+]

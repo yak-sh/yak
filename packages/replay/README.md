@@ -153,8 +153,8 @@ view in the same session.
 - A page view's chunks are blobs at `replay/<session>/<view>/<seq>` (`keyOf`),
   each the gzipped chunk as it was sent.
 - `forget_replays` is the effect a host's daily wake (`.sweep.kind=replays`)
-  runs: `forget` deletes page views that began more than 90 days before, with
-  their clicks and chunks.
+  runs, where the host lends the bucket (`objects`): `forget` deletes page views
+  that began more than 90 days before, with their clicks and chunks.
 
 ## Reading
 
@@ -195,9 +195,10 @@ equal(reached([{ depth: 1 }, { depth: 0.5 }]).map((r) => r.of), [
 | `@yaks/replay/privacy` | what is never recorded                                         |
 | `@yaks/replay/assets`  | `playerStyle`, the player's stylesheet                         |
 | `@yaks/replay/vocab`   | `replayDoc`, `docs`                                            |
+| `@yaks/replay/effects` | `forget_replays`                                               |
 
 ## Limits
 
 The package serves no route, schedules nothing and authenticates nobody: the
-host mounts the door, checks the sender, runs `forget` and decides who may
-watch.
+host mounts the door, checks the sender, writes the daily wake and decides who
+may watch.

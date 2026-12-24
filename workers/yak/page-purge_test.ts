@@ -14,8 +14,8 @@ import { durable } from '../../packages/durable-object/testing.ts'
 import { Unpurged } from '@yaks/workerd/purge'
 import { keep, kept } from '@yaks/serving/kept'
 import { platformVocab } from './vocab.ts'
-import { plugins as pages, PURGING } from './facets/pages-graph.ts'
-import { AGAIN, effects as pagesEffects, LATE } from './facets/pages-effects.ts'
+import { plugins as pages, PURGING } from '@yaks/directory/pages-graph'
+import { AGAIN, LATE, purging } from '@yaks/directory/pages-effects'
 import type { Stored } from './graph.ts'
 
 // One directory's rows across incarnations, each with a fresh effect pool,
@@ -46,8 +46,7 @@ let fixture = (db?: ReturnType<typeof durable>) => {
   // write's commit and its purge.
   let boot = (crashed = false, last?: Plugin) => {
     let store = {
-      meta: true,
-      env: { PURGER },
+      directory: { purger: PURGER },
       now: () => now,
     } as unknown as Stored
     let fx = effects(vocab, {
@@ -64,7 +63,7 @@ let fixture = (db?: ReturnType<typeof durable>) => {
       plugins: [fx, ...mine, ...last ? [last] : []],
     })
     store.graph = g
-    fx.handle(pagesEffects({}, { store }))
+    fx.handle(purging(store))
     return {
       g,
       write: (b: Bundle) => g.apply([b], { trusted: true }),
