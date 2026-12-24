@@ -551,6 +551,48 @@ test('a silent stream fetches the kept reply of a read-only visit and describes 
     ])
   }))
 
+test('a visit still answering survives a stall of the process that reads it', () =>
+  inDir(async (dir) => {
+    let time = clock()
+    let listening = Promise.withResolvers<void>()
+    let reply!: ReadableStreamDefaultController<Uint8Array>
+    let { calls, send } = doors(
+      () =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            start: (controller) => {
+              reply = controller
+            },
+            pull: () => listening.resolve(),
+          }, { highWaterMark: 0 }),
+          { headers: { 'content-type': WIRE, [PROGRESS]: '1' } },
+        ),
+      () => new Response(null, { status: 405 }),
+    )
+    let failures: string[] = []
+    let result = visit(
+      'session',
+      tapping,
+      dir,
+      undefined,
+      send,
+      (e) => {
+        failures.push(e.message)
+      },
+      time,
+    ).catch((e: Error) => e)
+    await listening.promise
+    time.stall(BROWSE_IDLE + 2 * BROWSE_BEAT)
+    for (let part of [shot('end', 1), new Uint8Array([7]), end]) {
+      reply.enqueue(part)
+    }
+    let got = await result
+    equal(got instanceof Error ? got.message : got.text, 'Seen')
+    equal(failures, [])
+    equal(calls, { post: 1, get: 0 })
+    equal(time.pending(), 0)
+  }))
+
 test('a local page or mockup that is not there is the caller’s to correct', () =>
   inDir(async (dir) => {
     let codes = await Promise.all([

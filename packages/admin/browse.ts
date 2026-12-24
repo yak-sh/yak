@@ -1,6 +1,6 @@
 import { receiveScreenshot } from './screenshot.ts'
 import * as fs from '@yaks/file/io'
-import { type Clock, sleep, system } from '@yaks/fp'
+import { type Clock, heard, sleep, system } from '@yaks/fp'
 import { streamingFetch } from '@yaks/process/http'
 import { CallError } from '@yaks/tools/errors'
 import {
@@ -161,16 +161,20 @@ let attempt = async (
   let replay = replayBrowse(asked)
   let wait = waitFor(asked)
   let deadline = new Error('browse reply deadline expired')
-  let cancel = time.after(wait, () => stop.abort(deadline))
+  // Every wait here counts only time this process could hear the reply in: after
+  // a stall of its own, a plain timer would run before the bytes that queued
+  // behind it, and hang up on a visit that was still answering.
+  let cancel = heard(wait, () => stop.abort(deadline), time)
   let idle = () => {}
-  let heard = () => {
+  let listen = () => {
     idle()
-    idle = time.after(
+    idle = heard(
       BROWSE_IDLE,
       () =>
         stop.abort(
           new Error(`no browse bytes for ${BROWSE_IDLE / 1000} seconds`),
         ),
+      time,
     )
   }
   let response: Response | undefined
@@ -226,13 +230,13 @@ let attempt = async (
       // The browser beats every two seconds while the kernel reads its reply,
       // so a gap means the stream was lost on its way here.
       let watching = response.headers.get(PROGRESS) == '1'
-      if (watching) heard()
+      if (watching) listen()
       let source = response.body?.pipeThrough(
         new TransformStream<Uint8Array, Uint8Array>({
           transform(chunk, controller) {
             bytes += chunk.byteLength
             lastByte = time.now()
-            if (watching) heard()
+            if (watching) listen()
             controller.enqueue(chunk)
           },
         }),
@@ -257,10 +261,14 @@ let attempt = async (
       let left = signal.reason === deadline
         ? 0
         : wait - Math.max(0, time.now() - start)
-      cancel = time.after(Math.max(BROWSE_IDLE, left), () =>
-        recovery.abort(
-          new Error('kept browse reply deadline expired', { cause: dropped }),
-        ))
+      cancel = heard(
+        Math.max(BROWSE_IDLE, left),
+        () =>
+          recovery.abort(
+            new Error('kept browse reply deadline expired', { cause: dropped }),
+          ),
+        time,
+      )
       kept = await keptReply(session, id, fetch, time, live)
       if (!kept) throw live.aborted ? lost(dropped) : dropped
       try {

@@ -73,3 +73,19 @@ test('clock counts what is set and neither ran nor was cancelled', async () => {
   await time.advance(10)
   equal(time.pending(), 0)
 })
+
+test('a stall passes the time at once and runs what fell due late, in order', () => {
+  let time = clock()
+  let ran: [string, number][] = []
+  let cancel = () => {}
+  time.after(20, () => void ran.push(['second', time.now()]))
+  time.after(10, () => {
+    ran.push(['first', time.now()])
+    cancel()
+  })
+  cancel = time.after(30, () => void ran.push(['cancelled', time.now()]))
+  time.after(200, () => void ran.push(['later', time.now()]))
+  time.stall(100)
+  equal(ran, [['first', 100], ['second', 100]])
+  equal(time.pending(), 1)
+})

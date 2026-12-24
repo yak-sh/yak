@@ -422,9 +422,11 @@ A **virtual clock** runs scheduled callbacks when a test advances time. Inject
 `after(ms, callback)` returns a cancellation function. `advance(ms)` first turns
 the event loop once, so work the caller queued sets its timers, then awaits
 callbacks in chronological order, including callbacks scheduled by callbacks;
-callbacks at the same time run in registration order. `pending()` counts the
-callbacks set that have neither run nor been cancelled. It leaves global timers
-and `Date` unchanged.
+callbacks at the same time run in registration order. `stall(ms)` is a thread
+that blocked for `ms`: the time passes at once, and each callback that fell due
+runs late, before anything else that waited. `pending()` counts the callbacks
+set that have neither run nor been cancelled. It leaves global timers and `Date`
+unchanged.
 
 Code that reads the time or sets a timer takes a clock (@yaks/fp `Clock`, the
 runtime's `system` by default), and a test hands it one of its own. A test never

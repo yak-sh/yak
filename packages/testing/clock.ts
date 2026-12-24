@@ -7,6 +7,9 @@ export type Clock = {
   now: () => number
   after: (ms: number, callback: () => void | Promise<void>) => () => void
   advance: (ms: number) => Promise<void>
+  /** The thread blocks for `ms`: the time passes at once, then each callback
+   * that fell due runs late, before anything else that waited. */
+  stall: (ms: number) => void
   /** How many callbacks are set and have neither run nor been cancelled. */
   pending: () => number
 }
@@ -54,6 +57,15 @@ export let clock = (start = 0): Clock => {
         await timer.callback()
       }
       time = end
+    },
+    stall: (ms) => {
+      time += ms
+      let due = [...pending].filter(([, timer]) => timer.at <= time)
+        .sort(([, a], [, b]) => a.at - b.at)
+      for (let [id, timer] of due) {
+        // One that ran before it may have cancelled it.
+        if (pending.delete(id)) void timer.callback()
+      }
     },
     pending: () => pending.size,
   }
