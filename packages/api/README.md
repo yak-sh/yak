@@ -128,11 +128,13 @@ Deno.serve(
 ```
 
 A composed host hands its store's write log to `@yaks/api/graph` and
-`@yaks/api/routes` itself. This includes custom servers used with `@yaks/sync`
-or `@yaks/client`, whose ordinary writes carry idempotency keys. A keyed write
-to a door with no `writes` is refused, not retried as an unkeyed write. Dry runs
-(`?check`) do not consume keys. Keyed NDJSON imports are refused because they
-span transactions; unkeyed requests keep their ordinary behavior.
+`@yaks/api/routes` itself. One that keeps its own `door` over the log gives the
+graph facet that door's `plugin` as the `log` option. This includes custom
+servers used with `@yaks/sync` or `@yaks/client`, whose ordinary writes carry
+idempotency keys. A keyed write to a door with no `writes` is refused, not
+retried as an unkeyed write. Dry runs (`?check`) do not consume keys. Keyed
+NDJSON imports are refused because they span transactions; unkeyed requests keep
+their ordinary behavior.
 
 A host decides what surrounds a commit and gives it to the apply door as data
 (`Applying`, which `api` takes too, or `applier` alone): `trust`, the requests

@@ -6,7 +6,7 @@ import type { Host as Running } from '@yaks/host'
 // graph.ts `Stored`); another host lends what it has.
 import type { Blobs, Loaded } from '@yaks/blob'
 import type { Handler } from '@yaks/effects'
-import type { Bound, Bundle, Comp, Graph, Plugin, Tx } from '@yaks/graph'
+import type { Bound, Bundle, Comp, Graph, Tx } from '@yaks/graph'
 import type { VocabDoc } from '@yaks/vocab'
 import type { PdfMetadata } from './pdf-metadata.ts'
 import type { Hashed } from './hashed.ts'
@@ -45,8 +45,6 @@ export type Lent = {
   /** the words a committed write brought, told to the Lexicon, in a store
    * that keeps one */
   tell?: (bundles: Bundle[]) => Bundle[]
-  /** the write log's hook, which keeps a keyed write's answer as it commits */
-  log: Plugin
   /** the app's manifest, its `vocab.json`, as deployed now */
   manifest: () => VocabDoc
   /** the platform's own job a rule's row asks for by name (a sweep its wake
@@ -100,13 +98,12 @@ export let bare = (name: string, manifest: VocabDoc): Lent => ({
   weigh: (bundles) => bundles,
   rouse: (bundles) => Promise.resolve(bundles),
   embed: (bundles) => bundles,
-  log: { name: 'yak/log', hooks: {} },
   manifest: () => manifest,
 })
 
 /** What each plugin is bound with beside its configured options: a store's
  * own plugins (`yak/*`) are given the store. */
-/// lends(bare('a', {}))('yak/log', {}).store.name -> 'a'
+/// lends(bare('a', {}))('yak/weigh', {}).store.name -> 'a'
 /// lends(bare('a', {}))('@yaks/doc', { x: 1 }) -> { x: 1 }
 export let lends = (store: Lent): Lend => (plugin, options) =>
   plugin.startsWith('yak/') ? { ...options, store } : options

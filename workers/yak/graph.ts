@@ -914,6 +914,9 @@ let branchOfSocket = (ctx: State, ws: Wire): number | null => {
  * address and commands arrive on later requests, so a facet reads them when
  * it runs. */
 export type Stored = Lent & {
+  /** the write log's hook, which keeps a keyed write's answer as it commits
+   * (@yaks/api/graph) */
+  log: Plugin
   /** The app view this temporary store runs, separate from live routing. */
   context?: AppContext
   env: Bindings
@@ -2273,6 +2276,7 @@ export class Store extends Durable {
     let optionsOf = (stored: Stored): Lend => {
       let lend = lends(stored)
       return (plugin, options) => {
+        if (plugin == '@yaks/api') return { ...options, log: stored.log }
         if (plugin == '@yaks/mail') {
           return {
             ...options,
@@ -2341,7 +2345,7 @@ export class Store extends Durable {
       rouse: (bundles: Bundle[]) => Promise.resolve(bundles),
       embed: (bundles: Bundle[]) => bundles,
       tell: undefined,
-      log: { name: 'yak/log', hooks: {} },
+      log: { name: '@yaks/api/log', hooks: {} },
     })
     // A branch a draft gave words of its own (`#branchWords`) speaks them,
     // under the plan they assemble; any other speaks main's.

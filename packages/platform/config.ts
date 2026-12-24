@@ -118,11 +118,11 @@ export let ahead: Plug[] = [
 ]
 // What every store does once a write commits: rouse the wakes it made hold,
 // embed the texts it changed, and keep a keyed write's answer, last of the
-// commit hooks (log-graph.ts).
+// commit hooks (@yaks/api/graph).
 export let behind: Plug[] = [
   { use: 'yak/rouse', facets: ['graph'] },
   { use: 'yak/embed', facets: ['graph'] },
-  { use: 'yak/log', facets: ['graph'] },
+  { use: '@yaks/api', facets: ['graph'] },
 ]
 
 /** Shared words that come with a platform dependency's app feature. */

@@ -34,7 +34,6 @@ export let facets: Record<string, Specifiers> = {
   'yak/rouse': { graph: at('rouse-graph') },
   'yak/embed': { graph: at('embed-graph') },
   'yak/lexicon': { graph: at('lexicon-graph') },
-  'yak/log': { graph: at('log-graph') },
   'yak/attribution': { vocab: at('attribution-vocab') },
   'yak/models': {
     vocab: at('models-vocab'),

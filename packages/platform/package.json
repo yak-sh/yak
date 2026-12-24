@@ -241,7 +241,6 @@
     "./describe-graph": "./describe-graph.ts",
     "./embed-graph": "./embed-graph.ts",
     "./weigh-graph": "./weigh-graph.ts",
-    "./log-graph": "./log-graph.ts",
     "./lexicon-graph": "./lexicon-graph.ts",
     "./rouse-graph": "./rouse-graph.ts",
     "./lenses": "./lenses.ts",
