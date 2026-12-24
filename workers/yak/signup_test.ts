@@ -16,7 +16,11 @@ import { conversationOf } from './operator-host.ts'
 import { textSigned } from './operator-channels.ts'
 import { rootOf } from '@yaks/operator/operator-root'
 import { arrived, reading, Refused } from './inbox.ts'
-import { arrived as textArrived, DISCLOSURE } from './operator-texts.ts'
+import {
+  arrived as textArrived,
+  DISCLOSURE,
+  REPLIES,
+} from './operator-texts.ts'
 import { endpoints } from './endpoints.ts'
 import { codeOf } from '@yaks/platform/referral'
 import type { Env, Inbound } from './env.ts'
@@ -330,6 +334,19 @@ let anaInvited = await dir.referral(ana)
 let firstText = texts.splice(0)
 await texting(ANA, 'Make me a recipe box')
 let secondText = texts.splice(0)
+// A YES while she agrees to texts answers the Operator; after STOP it opts her
+// in again, however often the provider posts it.
+await texting(ANA, 'Yes', 'ana-yes')
+let yesAsked = asked.at(-1)!.items.at(-1)
+let yesTexts = texts.splice(0)
+await texting(ANA, 'STOP', 'ana-stop')
+let anaStopped = await dir.texting(ana)
+let askedBefore = asked.length
+await texting(ANA, 'YES', 'ana-back')
+await texting(ANA, 'YES', 'ana-back')
+let anaBack = await dir.texting(ana)
+let backAsked = asked.length - askedBefore
+let backTexts = texts.splice(0)
 await texting(ABROAD, SAY)
 // A number the platform is retiring still hears replies, and signs nobody up.
 await texting(BO, SAY, 'bo-1', '+18665550111')
@@ -381,6 +398,23 @@ test('the Operator hears the text as signing up and answers it once, with STOP a
   }])
   assertEquals(secondText.length, 1)
   assertEquals(secondText[0].text.includes(DISCLOSURE), false)
+})
+
+test('a YES from someone who agrees to texts is a request to the Operator, not START', () => {
+  assertStringIncludes(yesAsked?.kind == 'user' ? yesAsked.text : '', 'Yes')
+  assertEquals(yesTexts.length, 1)
+  assertEquals(yesTexts[0].text.includes(REPLIES.start), false)
+})
+
+test('a YES from someone who said STOP opts them in again, and posted twice is still no request', () => {
+  assertEquals(anaStopped, null)
+  assertEquals(anaBack?.consent, 'YES')
+  assertEquals(backAsked, 0)
+  assertEquals(backTexts.map((t) => t.text), [
+    REPLIES.stop,
+    REPLIES.start,
+    REPLIES.start,
+  ])
 })
 
 let firstChat = async (email: string, populated = false) => {

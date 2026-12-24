@@ -230,8 +230,9 @@ let signedUp = async (env: Env, arrival: Arrival, person?: string) => {
 /**
  * A text that arrived. One at an app's own number is that app's
  * (app-texts.ts), and one at a number in the shared pool is the app that
- * number texts its sender for (text-pool.ts). At the platform's: STOP takes back the sender's consent,
- * START gives it again, and both and HELP are answered in the campaign's
+ * number texts its sender for (text-pool.ts). At the platform's: STOP takes
+ * back the sender's consent, START (or YES, from someone whose consent is
+ * gone) gives it again, and both and HELP are answered in the campaign's
  * words; anything else from a person who agreed to texts is a request to
  * their space's Operator, which answers by text. A text from a number
  * nobody with a space wears signs its sender up when that is switched on
@@ -273,7 +274,17 @@ export let arrived = async (
   // retiring still is.
   if (!arrival.rcs && !await platformAt(env, arrival.to)) return
   let person: string | null = await dir.phoned(arrival.from)
-  let word = keyword(arrival.text)
+  let texting = person ? await dir.texting(person) : null
+  // Whether their consent is in this very text, however often it is posted.
+  let agreeing = () =>
+    !!texting && texting.consent == arrival.text.trim() &&
+    Date.parse(texting.at) == Date.parse(arrival.at)
+  // Someone with a space and no consent said STOP, or never agreed: a YES
+  // opts them in, and they keep their space rather than sign up anew. Someone
+  // who only ever answered a text an Operator sent for a person wears the
+  // number with neither (`phonedIn`), and signs up as a stranger would.
+  let stopped = !!person && !texting && (await dir.seats(person)).length > 0
+  let word = keyword(arrival.text, stopped || agreeing())
   let as = (person: string) => ({ 'x-yak-person': person })
   let reply = (text: string) =>
     tell(
@@ -289,7 +300,6 @@ export let arrived = async (
     return reply(REPLIES.stop)
   }
   if (word == 'help') return reply(REPLIES.help)
-  let texting = person ? await dir.texting(person) : null
   if (word == 'start') {
     if (person && !texting) {
       await dir.apply({
@@ -301,11 +311,7 @@ export let arrived = async (
     }
     return reply(REPLIES.start)
   }
-  // Someone who only ever answered a text an Operator sent for a person
-  // wears the number with no space and no consent (`phonedIn`), and signs up
-  // as a stranger would. A person who said STOP keeps their space and is not
-  // signed up again.
-  if (!texting && !(person && (await dir.seats(person)).length)) {
+  if (!texting && !stopped) {
     let signed = await signedUp(env, arrival, person ?? undefined)
     if (signed) texting = await dir.texting(person = signed)
   }
@@ -313,11 +319,8 @@ export let arrived = async (
   if (!arrival.text.trim() && !arrival.media.length) return
   let space = await spaceFor(env, person, texting.space)
   if (!space) return
-  // The text that signed them up is the one their consent is in, however
-  // often it is posted.
-  let signup = Date.parse(texting.at) == Date.parse(arrival.at) &&
-    texting.consent == arrival.text.trim()
-  await textedOperator(env, space, person, arrival, { signup })
+  // The text that signed them up is the one their consent is in.
+  await textedOperator(env, space, person, arrival, { signup: agreeing() })
 }
 
 /**
