@@ -11,6 +11,7 @@ export { cards, kernelTime } from './binding-probe.ts'
 export { type Ran, sandboxes } from '../../packages/sandbox/testing.ts'
 import * as workersAi from '../../packages/workers-ai/testing.ts'
 export { modelPage, type Turn } from '../../packages/workers-ai/testing.ts'
+import { INSTRUCTIONS } from '../../packages/session/title.ts'
 import { DIM, MODEL } from './embedding.ts'
 export { app, declared, owned, space } from './directory-fixture.ts'
 // Workers AI as the Worker binds it: its stores embed with embedding.json's
@@ -18,7 +19,29 @@ export { app, declared, owned, space } from './directory-fixture.ts'
 let vectors = { model: MODEL, dimensions: DIM }
 export let embeds = <A extends Parameters<typeof workersAi.embeds>[0]>(a: A) =>
   workersAi.embeds(a, vectors)
-export let ai = (script: workersAi.Turn[]) => workersAi.ai(script, vectors)
+
+// Whether a request asks for a session's title (@yaks/session `titling`).
+let titles = (input: unknown) =>
+  (input as { messages?: { content?: unknown }[] } | undefined)
+    ?.messages?.[0]?.content == INSTRUCTIONS
+
+/** Workers AI answering `script`. A session's title is asked for beside its
+ * turns, at no fixed point among them, so it spends none of the script and is
+ * not in `asked`; the session stays untitled. */
+export let ai = (script: workersAi.Turn[]) => {
+  let model = workersAi.ai(script, vectors)
+  return {
+    ...model,
+    run: (name: string, input: unknown) =>
+      titles(input)
+        ? Promise.resolve({
+          response: '',
+          tool_calls: [],
+          usage: { prompt_tokens: 0, completion_tokens: 0 },
+        })
+        : model.run(name, input),
+  }
+}
 
 /** A connection holding a credential, as a fixture writes one: `connection`,
  * and its secret with a value (@yaks/connections `holds`). The secret's name

@@ -36,7 +36,9 @@ let LONG = 60
 // opening is shown by both ends.
 let SHOWN = 3000
 
-let INSTRUCTIONS = `Title this session for a list of sessions: three to \
+/** What the title model is told, and how a scripted model knows its request. */
+export let INSTRUCTIONS: string =
+  `Title this session for a list of sessions: three to \
 seven words naming what it is doing, in sentence case. Skip the persona, \
 rules and context it was opened with and name the work asked of it. Reply \
 with the title alone.`
