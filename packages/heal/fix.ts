@@ -530,11 +530,13 @@ export let fixing = (g: Graph, options: Options = {}) => {
     // A tier request uses the current subscription policy even for old fixers.
     let prior = comp(woke, 'using')
     let own = prior && !work.storeFailure ? backgroundUsing(prior) : undefined
-    let trial = continuing || work.storeFailure
+    // A bug never waits for a trial model's plan while another has room.
+    let arm = continuing || work.storeFailure
       ? undefined
       : await cheaply(g, task.entity.eid, now)
+    let trial = arm && !await accountFull(g, arm.using, now) ? arm : undefined
     let { using, full } = trial
-      ? { using: trial.using, full: await accountFull(g, trial.using, now) }
+      ? { using: trial.using, full: false }
       : own?.only
       ? { using: own, full: false }
       : await pass.offering()
@@ -547,8 +549,7 @@ export let fixing = (g: Graph, options: Options = {}) => {
     }
     if (full) {
       return {
-        // The trial's model stays with the task while it waits.
-        asked: trial ? [...none.asked, trial.mark] : none.asked,
+        asked: none.asked,
         said: 'Its fixer starts when the provider has plan capacity.',
       }
     }
@@ -603,6 +604,7 @@ export let fixing = (g: Graph, options: Options = {}) => {
       {
         entity: task.entity,
         claim: { session },
+        ...trial ? { low_risk: trial.mark.low_risk } : {},
         ...(reopen || open && task.completed ? { completed: null } : {}),
         ...(reopen && task.cancelled ? { cancelled: null } : {}),
         $was: {

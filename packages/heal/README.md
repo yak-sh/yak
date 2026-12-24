@@ -189,9 +189,9 @@ a regression, a CI failure or a store failure, has its task marked `low_risk`.
 An existing store-failure task loses that mark when Heal reconciles it. Its
 fixer uses the default route rather than a trial. A low-risk task’s first fixer
 is then a small model on trial (@yaks/session `cheaply`): one of the models the
-low-risk routing row routes, at max effort, asked alone, so it waits for that
-plan and is never moved to another. Its lander asks for the small tier.
-`model_bakeoff` compares the runs.
+low-risk routing row routes, at max effort, asked alone. While that model's plan
+is full, the bug takes the default route instead of waiting for it. Its lander
+asks for the small tier. `model_bakeoff` compares the runs.
 
 Four gates precede the request; a gate refusing it still leaves the task filed:
 

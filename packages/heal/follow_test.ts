@@ -40,6 +40,7 @@ import { computed, trackerDoc } from '@yaks/tracker/vocab'
 import { Unavailable } from '@yaks/tracker/remote'
 import { valueIn } from '@yaks/tools/value'
 import { HARNESS } from '@yaks/session/default'
+import { LOW_RISK } from '@yaks/session/low-risk'
 import { harnessDoc } from '@yaks/harness/vocab'
 import { healDoc } from './vocab.ts'
 import { fixing } from './fix.ts'
@@ -90,9 +91,18 @@ let vocab = loadVocab([
     'native',
     'stop',
     'notice',
+    'bakeoff',
   ),
   pick(toolsDoc, 'content', 'output', 'exception', 'refusal'),
-  pick(modelDoc, 'provider', 'model', 'account', 'rate_limit'),
+  pick(
+    modelDoc,
+    'provider',
+    'model',
+    'account',
+    'rate_limit',
+    'serves',
+    'routes',
+  ),
   pick(processDoc, 'process', 'exit'),
   pick(healDoc, 'fixer', 'nofix', 'completed', 'cancelled'),
   pick(adminDoc, 'deployed'),
@@ -314,6 +324,59 @@ test('a fixer waits while its local provider is full and starts after the first 
   } finally {
     planBound.close()
   }
+})
+
+// A low-risk bug whose trial model runs on a plan this much used, while the
+// default model has room: what its fixer asks.
+let trialled = async (used: number) => {
+  let now = Date.parse('2026-10-17T14:00:00.000Z')
+  let f = await off({ now: () => now })
+  let small = identityEid('model', ['small'])
+  let home = '/u/.claude-small'
+  let serves = link(claude, 'serves', small)
+  await put(f.g, [
+    {
+      entity: { eid: claude },
+      provider: { name: 'claude', transport: 'process' },
+    },
+    { entity: { eid: small }, model: { name: 'small' } },
+    { ...serves, serves: { name: 'small' } },
+    link(LOW_RISK, 'routes', serves.entity.eid),
+    {
+      entity: { eid: accountEid(home) },
+      account: { home, provider: claude, offered: true },
+    },
+    ...limitRows(
+      [{
+        provider: 'claude',
+        window: 300,
+        account: accountEid(home),
+        used,
+        resets: new Date(now + 60_000).toISOString(),
+      }],
+      new Date(now).toISOString(),
+    ),
+  ])
+  await put(f.tracker, [{
+    entity: { eid: bug },
+    bug: { spot: 'packages/a/mod.ts:3' },
+  }])
+  await f.replay()
+  await put(f.g, [{ entity: { eid: project }, nofix: null }])
+  await f.replay()
+  let [entry] = await rows(f.g, 'entry')
+  let [task] = await f.g.get([taskEid(bug)])
+  f.close()
+  return {
+    asks: comp(entry, 'using')?.model == small ? 'trial' : 'default',
+    kept: comp(task, 'low_risk')?.model == small,
+  }
+}
+let roomy = await trialled(10)
+let spent = await trialled(100)
+test('a low-risk bug goes to the default model while its trial model’s plan is full', () => {
+  equal(roomy, { asks: 'trial', kept: true })
+  equal(spent, { asks: 'default', kept: false })
 })
 
 let fresh = await fixture({}, true)
