@@ -209,6 +209,12 @@ test('only complete paired evidence reports a screened slowdown', async () => {
     }],
     current: run('measured'),
   }
+  let slow = assessed(evidence, 'paired.json')
+  equal(slow.verdict == 'regressed' && slow.evidence, [
+    'evidence: paired.json',
+    'rounds of work, ms CPU, reference/current/reference: ' +
+    Array(6).fill('1.00/3.00/1.00').join(' '),
+  ])
   let reports: string[] = []
   for (
     let [label, changed] of [

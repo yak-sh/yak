@@ -213,6 +213,19 @@ export let judged = (evidence: Judgement): Run => ({
   })),
 })
 
+// Each slower bench's rounds, since the evidence file stays on the machine
+// that measured it: whether every round was slower, or a few, or the
+// reference drifted, is what tells a step in the code from noise.
+let rounds = (evidence: Judgement): string[] =>
+  evidence.comparisons.filter((b) => evidence.slower.includes(b.name)).map(
+    (b) =>
+      `rounds of ${b.name}, ${b.unit} CPU, reference/current/reference: ${
+        b.current.map((now, i) =>
+          [b.before[i], now, b.after[i]].map((n) => n.toFixed(2)).join('/')
+        ).join(' ')
+      }`,
+  )
+
 /** Only a completed comparison can report a slowdown. */
 export let assessed = (evidence: Judgement, path: string): Outcome => {
   if (evidence.verdict == 'failed') {
@@ -233,7 +246,7 @@ export let assessed = (evidence: Judgement, path: string): Outcome => {
     run: judged(evidence),
     reference: evidence.reference,
     references: evidence.references,
-    evidence: [`evidence: ${path}`],
+    evidence: [`evidence: ${path}`, ...rounds(evidence)],
   }
 }
 
@@ -347,7 +360,9 @@ let remote = async (suite: string): Promise<Outcome | undefined> => {
   if (found?.verdict == 'regressed') {
     return {
       ...found,
-      evidence: found.evidence.map((line) => `${line} on ${address}`),
+      evidence: found.evidence.map((line) =>
+        line.startsWith('evidence: ') ? `${line} on ${address}` : line
+      ),
     }
   }
   return found
