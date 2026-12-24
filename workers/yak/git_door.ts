@@ -24,27 +24,20 @@
 // directory's row, on the app, because access is decided there; the objects
 // are one global graph in a store of their own, because an object is named by
 // the digest of its own bytes and the same file deployed twice is one row
-// (@yaks/platform/git-objects). So this reads a branch from the directory and hands @yaks/git a
+// (@yaks/git/app-source). So this reads a branch from the directory and hands @yaks/git a
 // reader over the other store.
-import { childrenOf, lentStore } from './machine.ts'
-import { DRAFT, objects, RECEIVE } from '@yaks/git'
+import { lentStore } from './machine.ts'
+import { DRAFT, MAIN, objects, RECEIVE } from '@yaks/git'
 import { door, type Found } from '@yaks/git/door'
 import { writes } from '@yaks/member'
 import { appCodes, appStanding } from '@yaks/platform/app-authority'
 import { background, bound as bindReport, caught } from '@yaks/workerd/defects'
-import { r2Objects } from '@yaks/platform/bucket'
 import { type Directory, directory } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import * as dirPart from './directory.ts'
 import { bound, type Env } from './env.ts'
-import {
-  bodies,
-  graphOf,
-  held,
-  MAIN,
-  refAt,
-  spacePacks,
-} from '@yaks/platform/git-objects'
+import { gitLoan, held } from '@yaks/directory/directory-git'
+import { objectsOf, refAt, spacePacks } from '@yaks/git/app-source'
 import { held as heldGrant, ledger, narrowed } from './grants.ts'
 import { meta } from './speaks.ts'
 import type { Arrived } from '@yaks/platform/routes'
@@ -99,7 +92,9 @@ async (
 ): Promise<Found | null> => {
   if (!env.BLOBS || !env.STORE) return null
   let reopen = () =>
-    directory(bound(env.DIRECTORY, dirPart.fetch, env), { git: lentStore(env) })
+    directory(bound(env.DIRECTORY, dirPart.fetch, env), {
+      git: gitLoan(lentStore(env)),
+    })
   let dir = reopen()
   // A clone made before the space or the app moved keeps its remote, so an
   // old address is served where it lands (directory.ts `answering`,
@@ -127,10 +122,9 @@ async (
   let writesHere = code && !space.trashed
   let head: Promise<string | null> | undefined
   let current = () => head ??= refAt(held(meta(env)), repository)
-  let from = objects(
-    graphOf(childrenOf(env.STORE)),
-    bodies(r2Objects(env.BLOBS)),
-  )
+  let source = () => gitLoan(lentStore(env))!
+  let stored = objectsOf(source())
+  let from = objects(stored.objects, stored.bytes)
   let draft = app && who.person
     ? async () => await refAt(held(meta(env)), repository, DRAFT)
     : null
@@ -187,7 +181,7 @@ async (
       : {},
     objects: app || pushing
       ? from
-      : spacePacks(lentStore(env), held(meta(env), true), space, from).objects(
+      : spacePacks(source(), held(meta(env), true), space, from).objects(
         bindReport((error) =>
           caught(error, { request: 'stored Git pack', space: at })
         ),

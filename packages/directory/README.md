@@ -38,6 +38,10 @@ equal(await directory.count(line`.space`), 0)
 - `directory-vocab` and `directory-graph` provide the `yak/directory` facets.
   The host supplies post-commit delivery for directory changes, including the
   payment, support, and sweep effects it uses.
+- `directory-git` is what this host lends
+  [@yaks/git](../git/README.md#app-source-and-who-held-each-path) to keep an
+  app's source: `gitLoan` over the bucket and the object store, `held` for the
+  directory's refs and release rows, and `recordingIn` for both.
 - `vocab`, `graph` and `effects` are the `@yaks/directory` facets. In the stack
   that keeps the directory they date trash marks, fire the trash sweep and
   deliver each mark (`notify_trash`) to the child stacks it puts to sleep or

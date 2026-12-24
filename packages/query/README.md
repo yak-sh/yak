@@ -129,7 +129,9 @@ equal(parse(stringify(tree)), tree)
 
 ## Exports
 
-All exports are available from `@yaks/query`.
+All exports are available from `@yaks/query`. `@yaks/query/paged` reads every
+match of a query a page at a time (`directoryPages`, `directoryEach`, and
+`batching`, which sends lines asked together as one batch).
 
 | Part                      | Exports                                                                                                        |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------- |

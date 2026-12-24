@@ -59,11 +59,11 @@ import { META } from '@yaks/platform/release-index'
 import {
   atCommit,
   atCommits,
-  type Bound,
   draftCommit,
+  type GitLoan,
   type Held,
   keptManifest,
-} from '@yaks/platform/git-objects'
+} from '@yaks/git/app-source'
 import { type Line, line } from '@yaks/query'
 import { directoryPages } from '@yaks/directory/directory-pages'
 import { caught } from '@yaks/workerd/defects'
@@ -520,7 +520,7 @@ export let draftRoot = (app: Pick<App, 'eid'>): string => `.drafts/${app.eid}`
 let snapshotOf = (raw: Objects, app: App): Promise<Files> =>
   app.source ? filesAt(raw, app.source) : Promise.resolve({})
 
-let servingFiles = async (raw: Objects, app: App, git?: Bound) => {
+let servingFiles = async (raw: Objects, app: App, git?: GitLoan) => {
   let [built, source] = await Promise.all([
     snapshotOf(raw, app),
     app.commit && git ? atCommit(git, app.commit) : null,
@@ -535,7 +535,7 @@ let servingFiles = async (raw: Objects, app: App, git?: Bound) => {
 export let served = async (
   raw: Objects,
   app: App,
-  git?: Bound,
+  git?: GitLoan,
 ): Promise<Files> => (await servingFiles(raw, app, git)).files
 
 /** What a draft holds, as a write or a read finds it; with no draft
@@ -640,7 +640,7 @@ let committedRows = (rows: Written[], committed?: Files) =>
 /** Import open drafts during the same sweep that imports their releases. */
 export let importDrafts = async (
   raw: Objects,
-  git: Bound,
+  git: GitLoan,
   dir: Held,
   spent = () => false,
 ): Promise<void> => {
@@ -1092,7 +1092,7 @@ let landing = async (
     }
     taken = decided.map((d) => d.e)
     // The bytes go to the bucket while the draft's commit is made over them
-    // in hand (git-objects.ts `draftCommit`), which publishes nothing naming them
+    // in hand (@yaks/git/app-source `draftCommit`), which publishes nothing naming them
     // before they land.
     let held = new Map(
       decided.flatMap(({ e, todo }) =>
@@ -1326,7 +1326,7 @@ export let restoring = (
 /** Resolve a retained file through the commit that wrote it. Older history
  * can still name the bytes directly, including the original value of a path. */
 export let keptFile = async (
-  git: Bound,
+  git: GitLoan | undefined,
   rows: Written[],
   path: string,
   sha: string,

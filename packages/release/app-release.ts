@@ -43,7 +43,7 @@ import { type Merges, type Rows } from './draft-merge.ts'
 import { releasesPrefix } from '@yaks/platform/file-root'
 import { servesSaid } from '@yaks/serving/files'
 import { seedy } from '@yaks/platform/file-rules'
-import { atTree, type Recording } from '@yaks/platform/git-objects'
+import { atTree, type GitLoan, type Recording } from '@yaks/git/app-source'
 import { platformPath } from '@yaks/serving/home-router'
 import { sandboxed } from '@yaks/platform/installs'
 import { appTag, SHORT, spaceTag } from '@yaks/serving/kept'
@@ -153,7 +153,7 @@ export type Releasing = {
   /** the bucket read through each release's index */
   files: Objects
   /** where trees and commits are read */
-  git: Parameters<typeof atTree>[0]
+  git: GitLoan | undefined
   /** where a release's commits are made, none on a host keeping no Git */
   recording?: Recording
   words: Pick<

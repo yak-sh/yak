@@ -1,4 +1,5 @@
 import { childrenOf, lentStore } from './machine.ts'
+import { gitLoan } from '@yaks/directory/directory-git'
 import { meta } from './speaks.ts'
 import { noStore } from '@yaks/workerd/cache'
 import type { Given, Handed } from '@yaks/connector/app-command'
@@ -1002,7 +1003,7 @@ export let cornerAt = async (
   let person = await sessionPerson(req, env)
   if (!person) return none
   let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env), {
-    git: lentStore(env),
+    git: gitLoan(lentStore(env)),
     copy: copyOf(env),
     time: env.CLOCK,
   })
@@ -1526,7 +1527,7 @@ export let named = (
   }
   return titling(
     directory(bound(env.DIRECTORY, dirPart.fetch, env), {
-      git: lentStore(env),
+      git: gitLoan(lentStore(env)),
       copy: copyOf(env),
       time: env.CLOCK,
     }),
@@ -3316,7 +3317,7 @@ let routeApp = (
     ? regionalOf(env.SERVING_COPY, region)
     : undefined
   let dir = view ?? directory(direct, {
-    git: lentStore(env),
+    git: gitLoan(lentStore(env)),
     copy: serving,
     time: env.CLOCK,
     memory: env.STORE && childrenOf(env.STORE),
@@ -3356,7 +3357,7 @@ let routeApp = (
   // nobody at all stands on the copy's kept row through a directory pause.
   let strangers = (anonymous: boolean) =>
     directory(direct, {
-      git: lentStore(env),
+      git: gitLoan(lentStore(env)),
       copy: serving,
       time: env.CLOCK,
       copyFirst: true,
@@ -4126,7 +4127,7 @@ let served = async (
     return appMcp(
       req,
       env,
-      directory(direct, { git: lentStore(env) }),
+      directory(direct, { git: gitLoan(lentStore(env)) }),
       space,
       app,
       path,
@@ -4232,7 +4233,7 @@ let served = async (
         {
           req,
           env,
-          dir: directory(direct, { git: lentStore(env) }),
+          dir: directory(direct, { git: gitLoan(lentStore(env)) }),
           space: space!,
           app: app!,
           at: bare,

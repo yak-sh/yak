@@ -21,10 +21,8 @@
 // kept and how a deploy writes one are the host's: yaks.app's directory
 // (release-record.ts `record`).
 import { UUID } from './routes.ts'
-import type { Blobs, Objects } from '@yaks/blob'
 import { commandRef, type RefusalText, refusalWords } from '@yaks/tools/errors'
-import { addressed } from '@yaks/blob/pin'
-export { addressed, SHA } from '@yaks/blob/pin'
+export { addressed, pins, SHA } from '@yaks/blob/pin'
 import { score } from '@yaks/names'
 import { VOCABS } from './names.ts'
 export type Reload = 'optional' | 'required'
@@ -204,28 +202,6 @@ export let fingerprintPath = (path: string) => {
   let found = FINGERPRINT.exec(path)
   return found ? { sha: found[1], path: `/${found[2]}` } : null
 }
-
-/**
- * The pin store: @yaks/blob's three addressed verbs over the bucket the app's
- * own files live in, so a caller pinning bytes names them and never a key.
- *
- * It is built from the key store rather than over the binding because the
- * sweep needs `list`, `uploaded` and `delete` over these same objects and the
- * addressed interface has none of them: one adapter over one bucket seam
- * beats two clients of one binding disagreeing about what is in it.
- */
-export let pins = (blobs: Objects): Blobs => ({
-  has: (sha) => blobs.has(addressed(sha)),
-  get: async (sha) => await blobs.read(addressed(sha)) ?? undefined,
-  open: (sha) => blobs.open(addressed(sha)),
-  // The address is the content, so bytes already there are the bytes being
-  // written: one head, and a put only where there is nothing.
-  put: async (sha, bytes) => {
-    if (!(await blobs.has(addressed(sha)))) {
-      await blobs.put(addressed(sha), bytes)
-    }
-  },
-})
 
 /** The paths a version added, changed and removed over another. */
 export type Changes = ReturnType<typeof changed>

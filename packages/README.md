@@ -339,17 +339,19 @@ grouped approximately by function, **not** by dependency order.
   object id, with its SHA-256 name beside it as a key, its body in a @yaks/blob
   store, and the two traversals a pack supports (`entry`, `parent`) as edges —
   plus the builders that turn a `path → sha256` manifest into trees and a
-  commit. It also models the working copy: the `repository` and `worktree` a
-  checkout consists of (a repository is the root of its @yaks/file files), the
-  landed `commit` attached to the work it is about, and the `cites` edge that
-  ties a document to a file, a symbol or a place in a file, with `revision`
-  beside it and staleness re-derived from Git. `cites check` reports the
-  citations that moved or were never checked, and `cites verify` records that
-  somebody looked. Its `land` tool operates on the checkout at the calling
-  process's `cwd` (the CLI working directory), fast-forwarding its branch into
-  the base in the primary worktree. If the base moved, it rebases and lands,
-  unless the rebase conflicts or both sides changed a file; then it returns
-  without landing, to rerun tests and land again.
+  commit. It keeps a hosted app's source that way, through what the host lends,
+  and says who held each path across renames and erasures. It also models the
+  working copy: the `repository` and `worktree` a checkout consists of (a
+  repository is the root of its @yaks/file files), the landed `commit` attached
+  to the work it is about, and the `cites` edge that ties a document to a file,
+  a symbol or a place in a file, with `revision` beside it and staleness
+  re-derived from Git. `cites check` reports the citations that moved or were
+  never checked, and `cites verify` records that somebody looked. Its `land`
+  tool operates on the checkout at the calling process's `cwd` (the CLI working
+  directory), fast-forwarding its branch into the base in the primary worktree.
+  If the base moved, it rebases and lands, unless the rebase conflicts or both
+  sides changed a file; then it returns without landing, to rerun tests and land
+  again.
 
 - **[@yaks/code](./code)** — a codebase read into the graph: a `package` per
   manifest, a `module` per file (wearing @yaks/file's `file`), a `symbol` per

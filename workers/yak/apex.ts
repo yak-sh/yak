@@ -1,4 +1,5 @@
 import { lentStore } from './machine.ts'
+import { gitLoan } from '@yaks/directory/directory-git'
 import { connectorPath } from '@yaks/connector/listings'
 import { MANAGED_BROWSER } from '@yaks/platform/managed-browser-wire'
 import { AGENT_APPROVAL } from '@yaks/connector/agent-token'
@@ -256,7 +257,7 @@ export let answer = async (req: Request, env: Env, path: string) => {
           reachOf({
             env,
             dir: directory(bound(env.DIRECTORY, dirPart.fetch, env), {
-              git: lentStore(env),
+              git: gitLoan(lentStore(env)),
               copy: copyOf(env),
               time: env.CLOCK,
             }),

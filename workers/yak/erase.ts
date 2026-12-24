@@ -1,5 +1,5 @@
 import { childrenOf, lentStore } from './machine.ts'
-import { held } from '@yaks/platform/git-objects'
+import { gitLoan, held } from '@yaks/directory/directory-git'
 import {
   type Doomed,
   doomed,
@@ -108,7 +108,7 @@ import { refuse } from '@yaks/tools/arguments'
 import { returnNumber, returnWork } from './number-release.ts'
 import { caught } from '@yaks/workerd/defects'
 import { delivered, type Rows } from '@yaks/directory/trash'
-import { eraseAppGit, heldInGit } from '@yaks/platform/git-objects'
+import { eraseAppGit, heldInGit } from '@yaks/git/app-source'
 import { SHA } from '@yaks/blob/pin'
 import {
   and,
@@ -797,7 +797,7 @@ export let erased = async (
   let aliases = (await dir.hosts(space))
     .filter((h) => h.serves == app.eid && !h.space)
   let gone = await eraseAppGit(
-    lentStore(env),
+    gitLoan(lentStore(env)),
     held(meta(env), true),
     space,
     app.eid,
@@ -987,7 +987,7 @@ export let collected = async (
           async (keys) => {
             let shas = keys.map((key) => key.slice(SHA.length))
             let needed = await heldInGit(
-              lentStore(env),
+              gitLoan(lentStore(env))!,
               held(meta(env), true),
               await dir.all(),
               shas,

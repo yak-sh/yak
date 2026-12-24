@@ -194,10 +194,16 @@ export let classes: Record<string, Deferred> = {
       })),
   },
   GitPacks: entered(WorkerEntrypoint, ['refresh'], async (_ctx, env) => {
-    let { held, refreshSpacePack } = await import('@yaks/platform/git-objects')
+    let { refreshSpacePack } = await import('@yaks/git/app-source')
+    let { held, gitLoan } = await import('@yaks/directory/directory-git')
     return {
       refresh: (space: Parameters<typeof refreshSpacePack>[2], tip: string) =>
-        refreshSpacePack(lentStore(env), held(meta(env), true), space, tip),
+        refreshSpacePack(
+          gitLoan(lentStore(env))!,
+          held(meta(env), true),
+          space,
+          tip,
+        ),
     }
   }),
   Wire: {

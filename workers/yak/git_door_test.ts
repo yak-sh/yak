@@ -3,7 +3,7 @@
 // own interface (door_test.ts, http_test.ts).
 import { childrenOf, lentStore, PLATFORM_OBJECT } from './machine.ts'
 import { DIRECTORY } from '@yaks/platform/names'
-import { recordingIn } from '@yaks/platform/git-objects'
+import { gitLoan, recordingIn } from '@yaks/directory/directory-git'
 import { test, until } from '@yaks/testing'
 import {
   assert,
@@ -27,7 +27,7 @@ import { deployDirectory, platform } from './testing.ts'
 import type { Who } from './session.ts'
 import { record } from '@yaks/release/release-record'
 import { pins } from '@yaks/platform/versions'
-import { unpruned } from '@yaks/platform/git-history'
+import { unpruned } from '@yaks/git/app-history'
 import { digest } from '@yaks/graph/sha256'
 import {
   commitBody,
@@ -37,25 +37,25 @@ import {
   DIR,
   FILE,
   FLUSH,
+  MAIN,
   mark,
   type Obj,
   oid,
   pack,
   pkt,
+  refEid,
   treeBody,
   treeEntries,
 } from '@yaks/git'
+import { held } from '@yaks/directory/directory-git'
 import {
   BODY,
-  held,
   heldInGit,
   importReleases,
-  MAIN,
   pruneGit,
   refAt,
-  refEid,
   refreshSpacePack,
-} from '@yaks/platform/git-objects'
+} from '@yaks/git/app-source'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { storeOf } from './speaks.ts'
@@ -413,7 +413,7 @@ test('a space push writes only its new objects and clones and fetches see them',
         refreshing = true
         try {
           await refreshSpacePack(
-            { BLOBS, STORE: childrenOf(STORE) },
+            gitLoan({ BLOBS, STORE: childrenOf(STORE) })!,
             held(meta({ STORE, CLOCK }), true),
             space,
             tip,
@@ -547,7 +547,11 @@ test('a fresh space clone after app erasure contains only the surviving apps’ 
       files: JSON.stringify({ 'archive.txt': sha }),
     },
   }], KERNEL)
-  await importReleases(lentStore(env), held(meta(env), true), app.eid)
+  await importReleases(
+    gitLoan(lentStore(env))!,
+    held(meta(env), true),
+    app.eid,
+  )
   let replacement = await add('recipes')
   await deploy(p, replacement, 1, { 'index.html': kept[2] }, true)
   let oldTip = await tip()
@@ -616,7 +620,7 @@ test("a space's stored index says which files its history still reaches", async 
   let reached = async () =>
     [
       ...await heldInGit(
-        lentStore(env),
+        gitLoan(lentStore(env))!,
         held(meta(env), true),
         await dir.all(),
         shas,
@@ -700,7 +704,7 @@ test('a history still holding an app erased before erasure rewrote it is pruned 
       : put.apply(env.BLOBS, args)
   try {
     await assertRejects(
-      () => pruneGit(lentStore(env), held(meta(env), true), space),
+      () => pruneGit(gitLoan(lentStore(env))!, held(meta(env), true), space),
       Error,
       failure.message,
     )
@@ -727,10 +731,13 @@ test('a history still holding an app erased before erasure rewrote it is pruned 
   assertEquals((await marks()).length, 1)
   assertEquals(await blobs(), (await ids(kept)).sort())
   let pruned = await tip()
-  assertEquals(await pruneGit(lentStore(env), held(meta(env), true), space), {
-    paths: 0,
-    snapshots: 0,
-  })
+  assertEquals(
+    await pruneGit(gitLoan(lentStore(env))!, held(meta(env), true), space),
+    {
+      paths: 0,
+      snapshots: 0,
+    },
+  )
   assertEquals(await tip(), pruned)
 
   await dir.apply({
@@ -738,10 +745,13 @@ test('a history still holding an app erased before erasure rewrote it is pruned 
   }, by)
   assertEquals(await tip(), null)
   assertEquals((await marks()).length, 0)
-  assertEquals(await pruneGit(lentStore(env), held(meta(env), true), space), {
-    paths: 0,
-    snapshots: 0,
-  })
+  assertEquals(
+    await pruneGit(gitLoan(lentStore(env))!, held(meta(env), true), space),
+    {
+      paths: 0,
+      snapshots: 0,
+    },
+  )
 })
 
 // A space whose history holds a retired app, with a notes app pushed beside

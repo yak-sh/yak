@@ -142,7 +142,6 @@ import {
 import { RECENT } from '@yaks/platform/versions'
 import { onFail } from '@yaks/platform/app-test-setting'
 import type { CensusFields, CensusKind } from '@yaks/platform/directory-types'
-import type { GitStorage } from '@yaks/platform/directory-types'
 import type { Written } from '@yaks/platform/directory-types'
 import { CLEAR_FACE_TEMPLATES } from '@yaks/platform/space-pages'
 import {
@@ -156,6 +155,7 @@ import {
 } from '@yaks/query'
 import { system } from '@yaks/fp'
 import { DRAFT, refAt } from '@yaks/git'
+import type { GitLoan } from '@yaks/git/app-source'
 import { changingRoutes, routesOf } from '@yaks/platform/route-memory'
 import {
   PAGE_ROUTE,
@@ -1444,7 +1444,7 @@ export let appRoleReviewers = async (
 // What is kept is the text: every caller parses rows of its own.
 export let directory = (
   via: Fetcher,
-  options: ServingDirectoryOptions & { memory?: object; git?: GitStorage } = {},
+  options: ServingDirectoryOptions & { memory?: object; git?: GitLoan } = {},
 ): Directory => {
   let serving = servingDirectory(via, options)
   let door = remote(via)
@@ -1692,7 +1692,7 @@ export let directoryRows = (rows: {
   /** what `query` answered at `q` earlier in this request, if it did and
    * would answer the same again; nothing for a reader that keeps nothing */
   held?: (q: Line) => Promise<ReadRow[]> | undefined
-  git?: GitStorage
+  git?: GitLoan
   /** how many entities a `.count` line matches, which only a reader that
    * says a number asks */
   count?: (q: Line) => Promise<number>
@@ -3385,7 +3385,7 @@ export let directoryRows = (rows: {
         live: live?.entity.eid ?? null,
         commit: newest?.deploy?.app_commit ?? null,
         // The app commit's root tree, so the next commit is folded onto it
-        // without reading the commit's body (git-objects.ts `prepared`).
+        // without reading the commit's body (@yaks/git/app-source `prepared`).
         tree: newest?.deploy?.tree ?? null,
         draft,
         files: newest?.deploy ? deployOf(newest).files : undefined,

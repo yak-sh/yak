@@ -1,4 +1,5 @@
 import type { AppDraft } from './draft-row.ts'
+import type { GitLoan } from '@yaks/git/app-source'
 import type { Id } from './listing.ts'
 // The directory operations a host lends to platform tools and routes.
 import type { Bundle } from '@yaks/graph'
@@ -21,7 +22,6 @@ import type {
   App,
   CensusFields,
   CensusKind,
-  GitStorage,
   MailDomain,
   Panes,
   Payment,
@@ -245,7 +245,7 @@ export type RoutePage = Page & {
 export type Directory = {
   readonly stale: boolean
   reread: () => void
-  git: GitStorage | undefined
+  git: GitLoan | undefined
   apply: (mutation: {
     entities: Bundle[]
   }, headers?: Record<string, string>) => Promise<Bundle[]>

@@ -1,4 +1,4 @@
-import { type Built, line, sub } from '@yaks/query'
+import { type Built, line, sub } from './line.ts'
 
 type Row = { entity: { eid: string } }
 type Read<R> = (query: Built) => Promise<R[]>

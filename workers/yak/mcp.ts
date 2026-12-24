@@ -1,4 +1,5 @@
 import { lentStore } from './machine.ts'
+import { gitLoan } from '@yaks/directory/directory-git'
 import { type AppWork, followed } from './app-following.ts'
 import { CLI } from '@yaks/operator/app-working'
 import type { Outside } from '@yaks/connector/person-said'
@@ -496,7 +497,7 @@ let stranger = async (
   let ctx: Ctx = {
     env,
     dir: directory(bound(env.DIRECTORY, dirPart.fetch, env), {
-      git: lentStore(env),
+      git: gitLoan(lentStore(env)),
       copy: copyOf(env),
       time: env.CLOCK,
     }),
@@ -564,7 +565,7 @@ let CANARY = '/api/defect'
 let canary = async (req: Request, env: Env): Promise<Response> => {
   let { who } = await asking(env, req)
   let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env), {
-    git: lentStore(env),
+    git: gitLoan(lentStore(env)),
     copy: copyOf(env),
     time: env.CLOCK,
   })
@@ -604,7 +605,7 @@ let answered = async (
   let { commerceRestricted } = limits
   if (commerceRestricted) env = { ...env, commerceRestricted }
   let base = directory(bound(env.DIRECTORY, dirPart.fetch, env), {
-    git: lentStore(env),
+    git: gitLoan(lentStore(env)),
     copy: copyOf(env),
     time: env.CLOCK,
   })
@@ -746,7 +747,7 @@ let served = async (
   // request itself writes to the directory.
   let reopen = () => {
     let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env), {
-      git: lentStore(env),
+      git: gitLoan(lentStore(env)),
       copy: copyOf(env),
       time: env.CLOCK,
     })

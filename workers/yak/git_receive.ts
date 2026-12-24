@@ -18,14 +18,14 @@ import { spaceHost } from '@yaks/platform/host'
 import { owned } from '@yaks/platform/versions'
 import { CallError } from '@yaks/tools/errors'
 import type { App, Space } from '@yaks/platform/directory-types'
+import { gitLoan, held } from '@yaks/directory/directory-git'
 import {
   atCommit,
-  held,
   objectsOf,
   refAt,
   repository,
   revivedGit,
-} from '@yaks/platform/git-objects'
+} from '@yaks/git/app-source'
 import { meta } from './speaks.ts'
 import { type Ctx, reacquire } from './tool.ts'
 import { takenBack } from '@yaks/release/app-rerelease'
@@ -73,9 +73,11 @@ let stageApp = async (
   incoming: ReadonlyMap<string, Uint8Array<ArrayBuffer>>,
 ) => {
   let { app: standing, who } = await reacquire(ctx, space, app)
-  let { bytes } = objectsOf(lentStore(ctx.env))
+  let { bytes } = objectsOf(gitLoan(lentStore(ctx.env))!)
   await refusing(app.slug, async () => {
-    let files = await filesOf(() => atCommit(lentStore(ctx.env), update.after))
+    let files = await filesOf(() =>
+      atCommit(gitLoan(lentStore(ctx.env))!, update.after)
+    )
     await wroteGitDraft(
       draftHost(ctx.env, ctx.dir),
       space,
@@ -124,14 +126,19 @@ let releaseSpace = async (
   let reviving = time(
     'revived',
     () =>
-      revivedGit(lentStore(ctx.env), held(meta(ctx.env), true), space, {
-        tip: update.before,
-        commits: [...objects]
-          .filter(([, object]) => object.type == 'commit')
-          .map(([oid]) => oid),
-        chain: commits.map(({ oid }) => oid),
-        names: (commit) => namesAt(commit, read, 'apps'),
-      }),
+      revivedGit(
+        gitLoan(lentStore(ctx.env))!,
+        held(meta(ctx.env), true),
+        space,
+        {
+          tip: update.before,
+          commits: [...objects]
+            .filter(([, object]) => object.type == 'commit')
+            .map(([oid]) => oid),
+          chain: commits.map(({ oid }) => oid),
+          names: (commit) => namesAt(commit, read, 'apps'),
+        },
+      ),
   ).then((revived) => {
     if (revived) throw new BadPush(revived)
   })
@@ -153,7 +160,7 @@ let releaseSpace = async (
     })),
   ]
   let advanced = advancing(space.eid, MAIN, update.before, update.after)
-  let storage = objectsOf(lentStore(ctx.env))
+  let storage = objectsOf(gitLoan(lentStore(ctx.env))!)
   let clean: (() => Promise<unknown>)[] = []
   let finish: (() => Promise<unknown>)[] = []
   let wentLive: (() => void)[] = []
@@ -359,7 +366,7 @@ export let received = async (
     let time = timing(ctx)
     let importing = time('import', () =>
       importPush(
-        objectsOf(lentStore(ctx.env)),
+        objectsOf(gitLoan(lentStore(ctx.env))!),
         push.update.after,
         push.objects,
         push.kind,

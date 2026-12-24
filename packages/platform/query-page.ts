@@ -13,7 +13,7 @@ import {
   windowOf,
 } from '@yaks/query/core'
 import { stringify as wire } from '@yaks/vocab/wire'
-import { overBudget } from './paged-reads.ts'
+import { overBudget } from '@yaks/query/paged'
 
 type Reserve = (
   read: (spend: Spend) => Promise<Response>,

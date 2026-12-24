@@ -1,25 +1,42 @@
-// Application source lives in the shared Git object store. The directory
-// keeps app and space refs, release metadata and the links between them.
-// Git bodies and file bytes are content addressed in R2.
+// An app's source as Git objects in a shared object store. A directory graph
+// keeps the app and space refs, the release rows and the links between them;
+// a bucket keeps the bytes by their content address. The host lends the way to
+// both, and its own names ({@link GitLoan}).
 import type { Blobs as Bytes, Objects, Opened } from '@yaks/blob'
-import { groupBy, lanes } from '@yaks/fp'
+import { pins } from '@yaks/blob/pin'
+import { groupBy, lanes, same } from '@yaks/fp'
+import type { Bundle, Eid } from '@yaks/graph/bundle'
+import { identityEid } from '@yaks/graph/identity'
+import { token } from '@yaks/graph/sha256'
+import { Stale } from '@yaks/graph/errors'
+import { type Line, line, stringify, whole } from '@yaks/query'
+import { directoryPages } from '@yaks/query/paged'
+import {
+  type Carried,
+  eraseAppHistory,
+  pruneHistory,
+  revivedHistory,
+} from './app-history.ts'
 import {
   buildCommit,
+  type Child,
   commitParts,
   type CommitTree,
   commitTree,
   commitTrees,
   DIR,
   index,
+  type InHand,
+  type Kind,
   listTrees,
   MAIN,
   moved,
   names,
   objects as objectReader,
+  type Oids,
   prepareCommit,
   preparing,
   refAt as branchAt,
-  refEid,
   refMoved,
   type Released,
   type Releases,
@@ -29,39 +46,56 @@ import {
   storedPacks,
   treesRead,
   type Writes,
-} from '@yaks/git'
-import type { Child, InHand, Kind, Oids } from '@yaks/git'
-import type { Bundle, Eid } from '@yaks/graph/bundle'
-import { identityEid } from '@yaks/graph/identity'
-import { token } from '@yaks/graph/sha256'
-import { Stale } from '@yaks/graph/errors'
-import { type Line, line, stringify, whole } from '@yaks/query'
-import { r2Objects, r2RawObjects } from './bucket.ts'
-import { GIT, storeOf } from './door.ts'
-import type { Children } from '@yaks/host/children'
-import { spaceHost } from './host.ts'
-import { KERNEL, type Meta, metaOf } from './meta.ts'
-import { changeNote, own, pins, same } from './versions.ts'
-import { background, caught, failing } from '@yaks/workerd/defects'
-import { apart } from '@yaks/workerd/hops'
-import { writerName } from './stamps.ts'
-import { directoryPages } from './paged-reads.ts'
-import {
-  type Carried,
-  eraseAppHistory,
-  pruneHistory,
-  revivedHistory,
-} from './git-history.ts'
-import type { Space } from './directory-types.ts'
+} from './mod.ts'
 
-export { MAIN, refEid }
+/** What a host that keeps app source lends: the object store its commits are
+ * written to, the bytes they name, and its own names. */
+export type GitLoan = {
+  /** the Git object store */
+  store: () => Writes
+  /** the bytes by key, as files and bodies are read */
+  blobs: () => Objects
+  /** the same bytes, for the manifest index and clone packs */
+  raw: () => Objects
+  /** one object per object store: what a process remembers is kept by it */
+  memory: object
+  /** a space's web origin by its slug, which its clone URLs are under */
+  origin: (space: string) => string
+  /** who the host signs a commit as */
+  committer: { name: string; email: string }
+  /** the domain an actor's pseudonymous address is under: a history is public,
+   * so nobody's own address goes into one */
+  pseudonym: string
+  /** what a commit's author is called, from their row */
+  called: (row: Bundle, titled: (row: Bundle) => string) => string
+  /** the paths of a release that are the app's source */
+  own: (paths: string[]) => string[]
+  /** a release's message from its files, where its deployer wrote none */
+  note: (
+    before: Record<string, string> | null,
+    after: Record<string, string>,
+  ) => string
+  /** report a failure no caller is waiting on */
+  report: (error: unknown, tags: Record<string, string>) => void
+  /** run work after the answer is sent */
+  later: (work: () => Promise<void>) => void
+}
+
+/** A space as its history is written: its eid, the slug its address carries
+ * and the handle its pack is kept under. */
+export type SpaceRef = { eid: Eid; slug: string; store: string }
+
+let lent = (loan: GitLoan | undefined): GitLoan => {
+  if (!loan) throw new Error('app Git storage is unavailable')
+  return loan
+}
 
 /**
  * Where a body we minted is kept — a tree's or a commit's — in its own key
  * space, two segments deep so no app file key (`<space>/<app>/<path>`) can
  * reach it.
  *
- * Not the app pins' `sha/` (versions.ts, D-34942), and for one reason: that
+ * Not the app pins' `sha/` (@yaks/blob/pin, D-34942), and for one reason: that
  * key space is swept against what the apps name, and a tree is nobody's file.
  * A body under it would be deleted the day after it was written. Nothing
  * sweeps this space yet — an object graph's own retention is its own question,
@@ -74,67 +108,30 @@ export { MAIN, refEid }
 export let BODY = 'git/'
 let MANIFEST = BODY + 'manifest-'
 
-/** Who the platform signs a commit as. The author is the person who deployed;
- * this is the machine that wrote it down. */
-export let COMMITTER = { name: 'yaks.app', email: 'git@yaks.app' }
-
-/** The domain an actor's pseudonymous address is under. A history is public,
- * so nobody's own address goes into one until they say so. */
-export let PSEUDONYM = 'users.yaks.app'
-
-/** The bindings minting needs: the bucket the bytes are in, the namespace the
- * object store answers on, and the apex its clone URLs are written at. */
-import type { GitStorage as Bound } from './directory-types.ts'
-export type { GitStorage as Bound } from './directory-types.ts'
-
 /**
  * The directory, as the two calls this module makes of it. An effect has the
- * transaction its own batch committed against; the sweep has the store's door
- * (meta.ts). One seam, so minting is the same code from either.
+ * transaction its own batch committed against; a sweep has the store's door.
+ * One seam, so minting is the same code from either.
  */
 export type Held = {
   read: (line: Line) => Promise<Bundle[]>
   write: (bundles: Bundle[]) => Promise<Bundle[]>
 }
 
-/** The bindings of a host that keeps both the objects and their bytes. */
-export type Stored = Bound & Required<Pick<Bound, 'BLOBS' | 'STORE'>>
-
 /** Where a release's commits are made: the object store, and the directory's
  * refs beside it. */
-export type Recording = { env: Stored; refs: Held }
-
-/** A host's {@link Recording}, none where it keeps no Git objects. `meta` is
- * the host's own directory. */
-export let recordingIn = (
-  { STORE, BLOBS, ...rest }: Bound,
-  meta: () => Meta,
-): Recording | undefined => {
-  if (!STORE || !BLOBS) return undefined
-  let env = { ...rest, STORE, BLOBS }
-  return { env, refs: held(meta()) }
-}
-
-/** The directory as one of those, over its door. */
-export let held = (m: Meta, live = false): Held => ({
-  read: (line) => m.query(line, { live }),
-  write: (bundles) => m.apply(bundles, KERNEL),
-})
+export type Recording = { git: GitLoan; refs: Held }
 
 // The same pair said the way @yaks/git asks for a graph. A store answers
 // `/query` and `/apply` whoever asks, so an index over a door is the same
 // index as one over a graph in this process — which is the whole reason the
 // package asks for {@link Writes} and not a `Graph`.
-let writes = (dir: Held): Writes => ({
+export let writes = (dir: Held): Writes => ({
   // The query came checked (a line, or a tree whose printed text parses back
   // to it), so its text is read whole.
   read: (query) => dir.read(whole(stringify(query))),
   apply: (bundles) => dir.write(bundles),
 })
-
-/** The git object store, as one of those, over its own door. */
-export let graphOf = (children: Children): Writes =>
-  writes(held(metaOf(storeOf(children, GIT))))
 
 /** Bytes by their sha, looked for first where an object of `type` is kept. */
 export type Bodies = {
@@ -150,7 +147,7 @@ export type Bodies = {
  *
  * Two key spaces, because there are two kinds of body and only one of them is
  * ours. A BLOB's bytes are the app's own file, already pinned by the deploy
- * that named it, so they are read through @yaks/platform/versions' `pins` and never
+ * that named it, so they are read through @yaks/blob's `pins` and never
  * written here. A tree's or a commit's bytes are ours, so they are written to
  * {@link BODY} and read from there first. Serving a pack reads through this
  * same door (@yaks/git `objects`), which is why it is exported.
@@ -171,8 +168,8 @@ export let bodies = (blobs: Objects): Bodies => {
   } satisfies Bytes
 }
 
-// A deploy, as everything below reads one.
-type Deploy = {
+/** A deploy, as everything below reads one. */
+export type Deploy = {
   eid: Eid
   app: Eid
   version: number
@@ -221,14 +218,26 @@ let deployOf = (b: Bundle): Deploy | null => {
 /** Where an app's files are in the bucket, and what its repository is called
  * on the web. Both are addresses — they move when a slug does — which is why
  * they are read at mint time and not kept. */
-let placed = async (dir: Held, env: Bound, app: Eid) => {
+type Placed = {
+  space: Eid
+  slug: string
+  previous: string
+  origin: string
+  repo: string
+}
+
+let placed = async (
+  dir: Held,
+  loan: GitLoan,
+  app: Eid,
+): Promise<Placed | null> => {
   let [row] = await dir.read(line`.entity.eid=${app}`)
   let a = row?.app as Record<string, unknown> | undefined
   if (!a) return null
   let [space] = await dir.read(line`.entity.eid=${id(a.space)}`)
   let s = space?.space as Record<string, unknown> | undefined
   if (!s) return null
-  let origin = `https://${spaceHost(env, str(s.slug))}`
+  let origin = loan.origin(str(s.slug))
   // Trash releases the public slug. Use a name outside the slug grammar so
   // archived history cannot take the path of an app that claims it next.
   let slug = str(a.slug) || `~${app}`
@@ -241,19 +250,24 @@ let placed = async (dir: Held, env: Bound, app: Eid) => {
   }
 }
 
-/** Who deployed, as a git author, called what every page calls them
- * (stamps.ts `writerName`): an agent by its name, a space by its Operator, a
- * person by their title. A deploy nobody signed — a seeded app, a restore —
- * is authored by the platform that wrote it. */
-let author = async (dir: Held, deploy: Pick<Deploy, 'by' | 'at'>) => {
+type Author = { name: string; email: string; at: string }
+
+/** Who deployed, as a git author, called what the host's pages call them
+ * ({@link GitLoan.called}). A deploy nobody signed — a seeded app, a restore —
+ * is authored by the host that wrote it. */
+let author = async (
+  dir: Held,
+  loan: GitLoan,
+  deploy: Pick<Deploy, 'by' | 'at'>,
+): Promise<Author> => {
   let by = deploy.by
-  if (!by) return { ...COMMITTER, at: deploy.at }
+  if (!by) return { ...loan.committer, at: deploy.at }
   let [row] = await dir.read(line`.entity.eid=${by}`)
   let titled = (r: Bundle) =>
     str((r.doc as Record<string, unknown> | undefined)?.title) || by
   return {
-    name: row ? writerName(row, titled) : by,
-    email: `${by}@${PSEUDONYM}`,
+    name: row ? loan.called(row, titled) : by,
+    email: `${by}@${loan.pseudonym}`,
     at: deploy.at,
   }
 }
@@ -266,28 +280,32 @@ let author = async (dir: Held, deploy: Pick<Deploy, 'by' | 'at'>) => {
 export let refAt = (dir: Held, app: Eid, name = MAIN): Promise<string | null> =>
   branchAt(writes(dir), app, name)
 
-let code = (files: Record<string, string>) =>
-  Object.fromEntries(own(Object.keys(files)).map((path) => [path, files[path]]))
+let code = (loan: GitLoan, files: Record<string, string>) =>
+  Object.fromEntries(
+    loan.own(Object.keys(files)).map((path) => [path, files[path]]),
+  )
 
+/** The object store and bytes a host lends, refused where it lends none. */
 export let objectsOf = (
-  env: Bound,
+  loan: GitLoan | undefined,
 ): { objects: Writes; bytes: Bodies } => {
-  if (!env.BLOBS || !env.STORE) {
-    throw new Error('app Git storage is unavailable')
-  }
-  return { objects: graphOf(env.STORE), bytes: bodies(r2Objects(env.BLOBS)) }
+  let { store, blobs } = lent(loan)
+  return { objects: store(), bytes: bodies(blobs()) }
 }
 
 /** The space handle keeps its current pack at the same key across renames. */
 export let spacePacks = (
-  env: Stored,
+  loan: GitLoan,
   dir: Held,
   space: { eid: Eid; store: string },
-  from = objectReader(graphOf(env.STORE), bodies(r2Objects(env.BLOBS))),
+  from: ReturnType<typeof objectReader> = objectReader(
+    loan.store(),
+    bodies(loan.blobs()),
+  ),
 ): StoredPacks =>
   storedPacks(
     from,
-    r2RawObjects(env.BLOBS),
+    loan.raw(),
     space.store + '/.git/pack',
     () => refAt(dir, space.eid),
   )
@@ -296,12 +314,12 @@ export let spacePacks = (
  * still reaches: what a clone of one would ask for, whether or not an app
  * names it now. */
 export let heldInGit = async (
-  env: Stored,
+  loan: GitLoan,
   dir: Held,
   spaces: { eid: Eid; store: string }[],
   shas: string[],
 ): Promise<Set<string>> => {
-  let git = graphOf(env.STORE)
+  let git = loan.store()
   let of = new Map<string, string>()
   for (let at = 0; at < shas.length; at += 100) {
     let rows = await git.read(
@@ -313,34 +331,36 @@ export let heldInGit = async (
   }
   let out = new Set<string>()
   await lanes(4)(spaces, async (space) => {
-    for (let oid of await spacePacks(env, dir, space).holds([...of.keys()])) {
+    for (let oid of await spacePacks(loan, dir, space).holds([...of.keys()])) {
       out.add(of.get(oid)!)
     }
   })
   return out
 }
 
+/** Rebuild a space's clone pack at its new tip. */
 export let refreshSpacePack = (
-  env: Stored,
+  loan: GitLoan,
   dir: Held,
-  space: Pick<Space, 'eid' | 'store'>,
+  space: { eid: Eid; store: string },
   tip: string,
-): Promise<void> => spacePacks(env, dir, space).refresh(tip)
+): Promise<void> => spacePacks(loan, dir, space).refresh(tip)
 
+/** Erase an app with its paths removed from the space's history first. */
 export let eraseAppGit = <T>(
-  env: Stored,
+  loan: GitLoan | undefined,
   dir: Held,
-  space: Space,
+  space: SpaceRef,
   app: Eid,
   erase: (guard?: Bundle) => Promise<T>,
 ): Promise<T> => {
-  if (!env.BLOBS || !env.STORE) return erase()
+  if (!loan) return erase()
   return eraseAppHistory(
-    { ...objectsOf(env), refs: writes(dir) },
+    { ...objectsOf(loan), refs: writes(dir) },
     space.eid,
     app,
-    repository(`https://${spaceHost(env, space.slug)}/.git`),
-    spacePacks(env, dir, space),
+    repository(`${loan.origin(space.slug)}/.git`),
+    spacePacks(loan, dir, space),
     erase,
   )
 }
@@ -348,29 +368,29 @@ export let eraseAppGit = <T>(
 /** A space's history without the paths no standing app holds, its clone pack
  * rebuilt, and its ref marked so the walk is made once. */
 export let pruneGit = (
-  env: Stored,
+  loan: GitLoan,
   dir: Held,
-  space: Space,
+  space: SpaceRef,
   lost?: (pass: number) => void,
 ): Promise<{ paths: number; snapshots: number }> =>
   pruneHistory(
-    { ...objectsOf(env), refs: writes(dir) },
+    { ...objectsOf(loan), refs: writes(dir) },
     space.eid,
-    repository(`https://${spaceHost(env, space.slug)}/.git`),
-    spacePacks(env, dir, space),
+    repository(`${loan.origin(space.slug)}/.git`),
+    spacePacks(loan, dir, space),
     lost,
   )
 
 /** Why a space push would bring back history an erasure removed, if it
  * would. */
 export let revivedGit = (
-  env: Stored,
+  loan: GitLoan,
   dir: Held,
-  space: Space,
+  space: SpaceRef,
   carried: Carried,
 ): Promise<string | undefined> =>
   revivedHistory(
-    { ...objectsOf(env), refs: writes(dir) },
+    { ...objectsOf(loan), refs: writes(dir) },
     space.eid,
     carried,
   )
@@ -379,12 +399,13 @@ type Manifest = { files: Record<string, string>; root?: CommitTree }
 // Immutable things by their content address, the last few dozen of each
 // object store: what a process just made is what its next release starts from.
 let recent = <T>() => {
-  let by = new WeakMap<Children, Map<string, T>>()
+  let by = new WeakMap<object, Map<string, T>>()
   return {
-    get: (env: Bound, sha: string) => env.STORE && by.get(env.STORE)?.get(sha),
-    set: (env: Bound, sha: string, value: T) => {
-      let kept = by.get(env.STORE!) ?? new Map()
-      by.set(env.STORE!, kept)
+    get: (loan: GitLoan | undefined, sha: string): T | undefined =>
+      loan && by.get(loan.memory)?.get(sha),
+    set: (loan: GitLoan, sha: string, value: T) => {
+      let kept = by.get(loan.memory) ?? new Map()
+      by.set(loan.memory, kept)
       kept.set(sha, value)
       if (kept.size > 32) kept.delete(kept.keys().next().value!)
     },
@@ -395,95 +416,91 @@ let manifests = recent<Manifest>()
 
 let recalled = manifests.get
 
-let manifestStore = (env: Bound) =>
-  env.BLOBS && storedManifests(r2RawObjects(env.BLOBS), MANIFEST)
+let manifestStore = (loan: GitLoan | undefined) =>
+  loan && storedManifests(loan.raw(), MANIFEST)
 
 // The commit is already stored. Keeping its manifest is independent of
 // moving the ref, and only the Git tree is needed to rebuild the index.
 // With its root, a commit made on it later in another isolate names its
 // parent from the index rather than from the object graph (T-5250).
 let keepManifest = (
-  env: Bound,
+  loan: GitLoan,
   sha: string,
   files: Record<string, string>,
   root?: CommitTree,
 ) => {
-  let stored = manifestStore(env)
-  if (stored) {
-    background(
-      apart(async () => {
-        await Promise.all([
-          stored.put(sha, files),
-          root && stored.putRoot(root),
-        ]).catch(failing('keep Git manifest'))
-      }),
-    )
-  }
+  let stored = manifestStore(loan)!
+  loan.later(async () => {
+    await Promise.all([
+      stored.put(sha, files),
+      root && stored.putRoot(root),
+    ]).catch((e) => loan.report(e, { request: 'keep Git manifest' }))
+  })
 }
 
 // A commit's root as the index keeps it; none where it keeps none, or where
 // it could not be read, which the parent's ids are then asked for instead.
-let keptRoot = (env: Bound, commit: string) =>
-  manifestStore(env)?.root(commit).catch((e) => {
-    failing('read Git commit root')(e)
+let keptRoot = (loan: GitLoan | undefined, commit: string) =>
+  manifestStore(loan)?.root(commit).catch((e) => {
+    loan!.report(e, { request: 'read Git commit root' })
     return undefined
   })
 
 // Keep only path and hash metadata for recently used immutable snapshots.
 let remember = (
-  env: Bound,
+  loan: GitLoan,
   sha: string,
   files: Record<string, string>,
   root?: CommitTree,
 ) => {
   if (Object.keys(files).length <= 2_000) {
-    manifests.set(env, sha, { files, root })
+    manifests.set(loan, sha, { files, root })
   }
   return files
 }
 
 let remembered = (
-  env: Bound,
+  loan: GitLoan,
   root: CommitTree,
   files: Record<string, string>,
 ) => {
-  remember(env, root.commit.oid, files, root)
-  remember(env, root.tree.oid, files)
-  keepManifest(env, root.commit.oid, files, root)
+  remember(loan, root.commit.oid, files, root)
+  remember(loan, root.tree.oid, files)
+  keepManifest(loan, root.commit.oid, files, root)
 }
 
 // The trees this isolate has read: a tree is its content, so listing one
 // again reads none it read before.
 let seen = treesRead()
 
-let parentAt = (env: Bound, parent: string | null) =>
-  parent ? recalled(env, parent)?.root ?? parent : null
+let parentAt = (loan: GitLoan | undefined, parent: string | null) =>
+  parent ? recalled(loan, parent)?.root ?? parent : null
 
 /** Read a version's source from its Git tree. */
 export let atTree = async (
-  env: Bound,
+  loan: GitLoan | undefined,
   tree: string,
-): Promise<Record<string, string>> => (await atTrees(env, [tree])).get(tree)!
+): Promise<Record<string, string>> => (await atTrees(loan, [tree])).get(tree)!
 
 /** Read several versions' sources from their Git trees, walking the trees
  * not held together so what they share is read once. */
 export let atTrees = async (
-  env: Bound,
+  loan: GitLoan | undefined,
   trees: string[],
 ): Promise<Map<string, Record<string, string>>> => {
   let out = new Map<string, Record<string, string>>()
   let walk = []
   for (let tree of new Set(trees)) {
-    let held = recalled(env, tree)?.files
+    let held = recalled(loan, tree)?.files
     if (held) out.set(tree, held)
     else walk.push(tree)
   }
   if (!walk.length) return out
-  let { objects, bytes } = objectsOf(env)
+  let { objects, bytes } = objectsOf(loan)
   for (
     let [tree, files] of await listTrees(objects, bytes, walk, undefined, seen)
   ) {
-    out.set(tree, remember(env, tree, files))
+    out.set(tree, remember(loan!, tree, files))
   }
   return out
 }
@@ -491,58 +508,61 @@ export let atTrees = async (
 /** Read commit manifests together so shared directories and blob addresses
  * are read once even when neither commit is in this isolate's cache. */
 export let atCommits = async (
-  env: Bound,
+  loan: GitLoan | undefined,
   commits: string[],
 ): Promise<Map<string, Record<string, string>>> => {
   let out = new Map<string, Record<string, string>>()
   let miss = []
   for (let commit of new Set(commits)) {
-    let held = recalled(env, commit)?.files
+    let held = recalled(loan, commit)?.files
     if (held) out.set(commit, held)
     else miss.push(commit)
   }
   if (!miss.length) return out
-  let stored = manifestStore(env)
+  let stored = manifestStore(loan)
   let cold = (await Promise.all(miss.map(async (commit) => {
     let [files, root] = await Promise.all([
-      stored?.read(commit).catch(failing('read Git manifest')),
-      keptRoot(env, commit),
+      stored?.read(commit).catch((e) => {
+        loan!.report(e, { request: 'read Git manifest' })
+        return undefined
+      }),
+      keptRoot(loan, commit),
     ])
-    if (files) out.set(commit, remember(env, commit, files, root))
+    if (files) out.set(commit, remember(loan!, commit, files, root))
     else return commit
   }))).filter((commit) => commit != undefined)
   if (!cold.length) return out
-  let { objects, bytes } = objectsOf(env)
+  let { objects, bytes } = objectsOf(loan)
   let roots = await commitTrees(objects, bytes, cold)
-  let files = await atTrees(env, [...roots.values()])
+  let files = await atTrees(loan, [...roots.values()])
   for (let [commit, root] of roots) {
     let manifest = files.get(root)!
-    out.set(commit, remember(env, commit, manifest))
-    keepManifest(env, commit, manifest)
+    out.set(commit, remember(loan!, commit, manifest))
+    keepManifest(loan!, commit, manifest)
   }
   return out
 }
 
 export let atCommit = async (
-  env: Bound,
+  loan: GitLoan | undefined,
   commit: string,
 ): Promise<Record<string, string>> =>
-  (await atCommits(env, [commit])).get(commit)!
+  (await atCommits(loan, [commit])).get(commit)!
 
 /** A commit's manifest as the index keeps it, none where it keeps none: never
  * a walk. Read before the caller knows its other commits, so the
  * {@link atCommits} after it finds this one held. */
 export let keptManifest = async (
-  env: Bound,
+  loan: GitLoan | undefined,
   commit: string,
 ): Promise<Record<string, string> | undefined> => {
-  let held = recalled(env, commit)?.files
+  let held = recalled(loan, commit)?.files
   if (held) return held
   let [files, root] = await Promise.all([
-    manifestStore(env)?.read(commit),
-    keptRoot(env, commit),
+    manifestStore(loan)?.read(commit),
+    keptRoot(loan, commit),
   ])
-  return files && remember(env, commit, files, root)
+  return files && remember(loan!, commit, files, root)
 }
 
 /** Keep the manifest of every commit an app serves or an open draft names
@@ -553,12 +573,12 @@ export let keptManifest = async (
  * app_files call. Each manifest is stored before this answers. Answers how
  * many it kept. */
 export let indexManifests = async (
-  env: Bound,
+  loan: GitLoan | undefined,
   dir: Held,
   spent = () => false,
 ): Promise<number> => {
-  let stored = manifestStore(env)
-  if (!stored || !env.STORE) return 0
+  let stored = manifestStore(loan)
+  if (!stored) return 0
   let [apps, drafts, kept] = await Promise.all([
     directoryPages(dir.read, line`.app&.app.commit&.fields=app.commit`, 256),
     directoryPages(
@@ -577,7 +597,7 @@ export let indexManifests = async (
   let missing = [...commits].filter((c) =>
     c && (!kept.manifests.has(c) || !kept.roots.has(c))
   )
-  let { objects, bytes } = objectsOf(env)
+  let { objects, bytes } = objectsOf(loan)
   let made = 0
   // One commit at a time in each lane: a commit whose objects are gone is
   // reported and passed, and the trees commits share are read once (`seen`).
@@ -586,7 +606,7 @@ export let indexManifests = async (
     try {
       let tree = await commitTree(objects, bytes, commit)
       if (!kept.manifests.has(commit)) {
-        await stored.put(commit, await atTree(env, tree))
+        await stored.put(commit, await atTree(loan, tree))
       }
       if (!kept.roots.has(commit)) {
         let root = await rootOf(objects, commit, tree)
@@ -594,7 +614,7 @@ export let indexManifests = async (
       }
       made++
     } catch (e) {
-      caught(e, { request: 'git manifest backfill', commit })
+      loan!.report(e, { request: 'git manifest backfill', commit })
     }
   })
   return made
@@ -627,6 +647,7 @@ let descends = async (
     parent,
   )
 
+/** Objects a release prepared, and what to remember once they are stored. */
 export type ObjectBatch = {
   git: ReturnType<typeof index>
   published: (() => void)[]
@@ -634,12 +655,12 @@ export type ObjectBatch = {
 
 /** Publish all objects in a release before its directory rows can move. */
 export let objectBatch = async <T>(
-  env: Bound,
+  loan: GitLoan | undefined,
   build: (batch: ObjectBatch) => Promise<T>,
 ): Promise<T> => {
   let published: ObjectBatch['published'] = []
   let result = await preparing(
-    objectsOf(env),
+    objectsOf(loan),
     (git) => build({ git, published }),
   )
   for (let tell of published) tell()
@@ -648,7 +669,7 @@ export let objectBatch = async <T>(
 
 /** Write the objects and return the directory rows for the release's batch. */
 export let prepared = async (
-  env: Bound,
+  loan: GitLoan | undefined,
   dir: Held,
   deploy: Omit<Deploy, 'commit' | 'appCommit'>,
   parent: string | null,
@@ -657,12 +678,13 @@ export let prepared = async (
   exact = false,
   batch?: ObjectBatch,
   parentTree?: string,
-) => {
-  let storage = objectsOf(env)
+): Promise<Split> => {
+  let storage = objectsOf(loan)
+  let git = loan!
   // The parent's root, from what this process made or from its tree as its
   // release row names it: both its ids in one read of the keys, rather than
   // the commit's row, its body, and then its tree's key one after another.
-  let root = parentAt(env, parent)
+  let root = parentAt(git, parent)
   let rooted = typeof root == 'string' && parentTree
     ? rootOf(storage.objects, root, parentTree)
     : Promise.resolve(root)
@@ -670,24 +692,24 @@ export let prepared = async (
   // Where the app is placed names only its rows, so its two reads go on
   // while the commit is made, and so does its author's, which only the
   // commit itself waits for.
-  let placing = placed(dir, env, deploy.app)
+  let placing = placed(dir, git, deploy.app)
   placing.catch(() => {})
-  let writing = author(dir, deploy)
+  let writing = author(dir, git, deploy)
   writing.catch(() => {})
   let candidate = source ? await receivedCommit(storage, source) : null
-  let files = code(deploy.files)
+  let files = code(git, deploy.files)
   let received = candidate && (exact ||
-      same(files, await atTree(env, candidate.tree.oid)) &&
+      same(files, await atTree(git, candidate.tree.oid)) &&
         await descends(storage, source!, parent))
     ? candidate
     : null
   let build = buildCommit(storage, {
     files,
     author: writing,
-    committer: { ...COMMITTER, at: deploy.at },
+    committer: { ...git.committer, at: deploy.at },
     message: deploy.message,
     headers: { 'yak-release': deploy.eid },
-    was: previous ? () => code(previous) : undefined,
+    was: previous ? () => code(git, previous) : undefined,
   }, await rooted)
   let { commit, tree } = received ??
     await (batch ? build(batch.git) : preparing(storage, build))
@@ -696,7 +718,7 @@ export let prepared = async (
   let repo = repository(at.repo)
   let firstParent = received ? received.parent : parent
   if (!received) {
-    let kept = () => remembered(env, { commit, tree }, files)
+    let kept = () => remembered(git, { commit, tree }, files)
     if (batch) batch.published.push(kept)
     else kept()
   }
@@ -739,7 +761,18 @@ let rootOf = async (
     : commit
 }
 
-type Split = Awaited<ReturnType<typeof prepared>>
+/** One app's side of a release: its commit, and the rows naming it. */
+export type Split = {
+  at: Placed
+  app: Eid
+  release: Eid
+  author: Author
+  message: string
+  sha: string
+  tree: Oids
+  repo: Bundle
+  row: Bundle & { commit: Record<string, unknown> }
+}
 
 /** What a space's next commit is made on: the commit its ref names, and the
  * entries of that commit's root tree and of its `apps` tree. */
@@ -755,15 +788,15 @@ let spaces = recent<SpaceBase>()
  * release's own app commit, so a release reads it while that commit is made;
  * a commit this process made is remembered, and only its ref is read. */
 export let spaceBase = async (
-  env: Bound,
+  loan: GitLoan | undefined,
   dir: Held,
   space: Eid,
 ): Promise<SpaceBase> => {
   let parent = await refAt(dir, space)
   if (!parent) return { parent: null, root: [], apps: [] }
-  let held = spaces.get(env, parent)
+  let held = spaces.get(loan, parent)
   if (held) return held
-  let { objects, bytes } = objectsOf(env)
+  let { objects, bytes } = objectsOf(loan)
   let named = async (oid: string): Promise<Oids> => {
     let oid256 = (await names(objects, [oid])).get(oid)
     if (!oid256) throw new Error(`git: missing object ${oid}`)
@@ -782,18 +815,19 @@ export let spaceBase = async (
  * all their subtrees together and can attach each version to the one SHA.
  * A caller that began reading the space's `base` already passes it. */
 export let spaceCommit = async (
-  env: Bound,
+  loan: GitLoan | undefined,
   dir: Held,
   first: Split,
   others: Split[] = [],
   batch?: ObjectBatch,
   base?: Promise<SpaceBase>,
-) => {
+): Promise<{ sha: string; ref: Eid; rows: Bundle[] }> => {
   let { space, origin } = first.at
   let { parent: parentIds, root, apps } = await (base ??
-    spaceBase(env, dir, space))
+    spaceBase(loan, dir, space))
   let parent = parentIds?.oid ?? null
-  let { objects, bytes } = objectsOf(env)
+  let { objects, bytes } = objectsOf(loan)
+  let lender = loan!
   let splits = [first, ...others]
   let build = async (git: ReturnType<typeof index>) => {
     let trees = new Map(apps.map((e) => [e.name, e]))
@@ -820,13 +854,13 @@ export let spaceCommit = async (
       tree,
       parents: parentIds ? [parentIds] : [],
       author: first.author,
-      committer: { ...COMMITTER, at: first.author.at },
+      committer: { ...lender.committer, at: first.author.at },
       message: first.message,
       headers: { 'yak-release': first.release },
     })
     // The next release in this process is made on this one.
     let kept = () =>
-      spaces.set(env, commit.oid, { parent: commit, root: top, apps: next })
+      spaces.set(lender, commit.oid, { parent: commit, root: top, apps: next })
     if (batch) batch.published.push(kept)
     else kept()
     return { commit, tree }
@@ -866,13 +900,14 @@ export let spaceCommit = async (
   }
 }
 
-export { refMoved as spaceMoved }
+/** Whether a write lost the space's ref to another writer. */
+export let spaceMoved: typeof refMoved = refMoved
 
 /** Drafts keep source files in commits without advancing the release ref.
  * The bytes a write sends are `had` in hand, so its commit is made while they
  * are still on their way to the bucket. */
 export let draftCommit = async (
-  env: Bound,
+  loan: GitLoan | undefined,
   draft: string,
   files: Record<string, string>,
   at: string,
@@ -880,21 +915,23 @@ export let draftCommit = async (
   before: Record<string, string>,
   had?: InHand,
 ): Promise<{ sha: string }> => {
-  files = code(files)
+  let storage = objectsOf(loan)
+  let git = loan!
+  files = code(git, files)
   let { commit, tree } = await prepareCommit(
-    objectsOf(env),
+    storage,
     {
       files,
-      author: { ...COMMITTER, at },
-      committer: { ...COMMITTER, at },
+      author: { ...git.committer, at },
+      committer: { ...git.committer, at },
       message: 'Edit app draft',
       headers: { 'yak-draft': draft },
-      was: () => code(before),
+      was: () => code(git, before),
     },
-    parentAt(env, parent),
+    parentAt(git, parent),
     had,
   )
-  remembered(env, { commit, tree }, files)
+  remembered(git, { commit, tree }, files)
   return { sha: commit.oid }
 }
 
@@ -905,13 +942,13 @@ export let draftCommit = async (
  * one pass of reads and no writes.
  */
 let landing = async (
-  env: Bound,
+  loan: GitLoan | undefined,
   dir: Held,
   deploy: Deploy,
 ): Promise<Released | null> => {
-  if (!env.BLOBS || !env.STORE || deploy.commit) return null
+  if (!loan || deploy.commit) return null
   if ((await dir.read(line`.commit.target=${deploy.eid}`)).length) return null
-  let at = await placed(dir, env, deploy.app)
+  let at = await placed(dir, loan, deploy.app)
   if (!at) return null
   let recorded = repository(at.repo)
   // What the deployer wrote of the release is its commit message, whole; a
@@ -919,8 +956,7 @@ let landing = async (
   let message = `${deploy.message || `deploy ${deploy.version}`}\n`
   let repo: Repo = {
     refs: writes(dir),
-    objects: graphOf(env.STORE),
-    bytes: bodies(r2Objects(env.BLOBS)),
+    ...objectsOf(loan),
   }
   return {
     repo,
@@ -934,8 +970,8 @@ let landing = async (
       let [made] = target ? await dir.read(line`.entity.eid=${target}`) : []
       return made ? deployOf(made)?.files ?? null : null
     },
-    author: await author(dir, deploy),
-    committer: { ...COMMITTER, at: deploy.at },
+    author: await author(dir, loan, deploy),
+    committer: { ...loan.committer, at: deploy.at },
     message,
     // The word the directory gains about a release, written with the moved ref
     // (git.ts): `target` is what the commit is about, so a history joins to the
@@ -958,17 +994,20 @@ export let repository = (origin: string): Bundle => ({
 })
 
 /**
- * yaks.app's releases, as @yaks/git's plugin reads them (git.ts): a `deploy`
+ * A directory's releases, as this package's plugin reads them: a `deploy`
  * row is one, and the whole entity is what a landing is read from — a commit's
  * clock and author are the `created` stamp beside the component, not properties
  * of it.
  */
-export let releases = (env: Bound, dir: Held): Releases => ({
+export let releases = (
+  loan: GitLoan | undefined,
+  dir: Held,
+): Releases => ({
   comp: 'deploy',
   of: async (b) => {
     let [row] = await dir.read(line`.entity.eid=${b.entity.eid}`)
     let deploy = row && deployOf(row)
-    return deploy ? await landing(env, dir, deploy) : null
+    return deploy ? await landing(loan, dir, deploy) : null
   },
 })
 
@@ -977,7 +1016,7 @@ export let releases = (env: Bound, dir: Held): Releases => ({
  * an interrupted or concurrent pass resumes from the commits already kept.
  */
 export let importReleases = async (
-  env: Bound,
+  loan: GitLoan | undefined,
   dir: Held,
   app: Eid,
   spent = () => false,
@@ -996,11 +1035,11 @@ export let importReleases = async (
       if (spent()) return { deploys, made, more: true }
       if (!d.message.trim()) {
         d.message = '[Generated from historical file changes]\n\n' +
-          changeNote(previous?.files ?? null, d.files)
+          lent(loan).note(previous?.files ?? null, d.files)
       }
-      let { split, commit } = await objectBatch(env, async (batch) => {
+      let { split, commit } = await objectBatch(loan, async (batch) => {
         let split = await prepared(
-          env,
+          loan,
           dir,
           d,
           previous?.appCommit ?? null,
@@ -1009,7 +1048,10 @@ export let importReleases = async (
           false,
           batch,
         )
-        return { split, commit: await spaceCommit(env, dir, split, [], batch) }
+        return {
+          split,
+          commit: await spaceCommit(loan, dir, split, [], batch),
+        }
       })
       for (;;) {
         try {
@@ -1044,7 +1086,7 @@ export let importReleases = async (
             break
           }
           if (!refMoved(e, commit.ref)) throw e
-          commit = await spaceCommit(env, dir, split)
+          commit = await spaceCommit(loan, dir, split)
         }
       }
     }
@@ -1054,7 +1096,7 @@ export let importReleases = async (
 }
 
 let importApp = async (
-  env: Bound,
+  loan: GitLoan,
   dir: Held,
   row: Bundle,
   spent: () => boolean,
@@ -1063,7 +1105,7 @@ let importApp = async (
   let version = Number((row.app as Record<string, unknown>).version)
   let made = 0
   try {
-    let imported = await importReleases(env, dir, app, spent)
+    let imported = await importReleases(loan, dir, app, spent)
     made = imported.made
     if (imported.more) return made
     let live = imported.deploys.find((d) => d.version == version)
@@ -1075,7 +1117,9 @@ let importApp = async (
       $was: { app: { version: token(version), commit: token(null) } },
     }, moved(app, MAIN, newest.appCommit)])
   } catch (e) {
-    if (!(e instanceof Stale)) caught(e, { request: 'git backfill', app })
+    if (!(e instanceof Stale)) {
+      loan.report(e, { request: 'git backfill', app })
+    }
   }
   return made
 }
@@ -1083,11 +1127,11 @@ let importApp = async (
 /** Each pass imports legacy releases and advances their refs, keeping the
  * app's serving commit at the version it last released or selected. */
 export let backfilled = async (
-  env: Bound,
+  loan: GitLoan | undefined,
   dir: Held,
   spent = () => false,
 ): Promise<number> => {
-  if (!env.BLOBS || !env.STORE) return 0
+  if (!loan) return 0
   let apps = await directoryPages(
     dir.read,
     line`.app&.app.version>0&!app.commit&.fields=app.space,app.version`,
@@ -1102,7 +1146,7 @@ export let backfilled = async (
   await lanes(4)([...spaces.values()], async (members) => {
     for (let row of members) {
       if (spent()) break
-      let added = await importApp(env, dir, row, spent)
+      let added = await importApp(loan, dir, row, spent)
       made += added
     }
   })

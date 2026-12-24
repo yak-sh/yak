@@ -5,7 +5,8 @@
   "exports": {
     ".": "./mod.ts",
     "./core": "./core.ts",
-    "./corrections": "./corrections.ts"
+    "./corrections": "./corrections.ts",
+    "./paged": "./paged.ts"
   },
   "license": "Apache-2.0",
   "description": "Parses query strings into a serializable AST, builds the same AST from code, and completes query text against a loaded vocabulary.",

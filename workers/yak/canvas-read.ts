@@ -6,6 +6,7 @@
 // it is read whole, and read again whenever what it is read from moves: where
 // its drafts stand, which the directory answers as a read of the person
 // (@yaks/operator/app-canvas `appDrafted`), and its builders and their edges in its own store.
+import { gitLoan } from '@yaks/directory/directory-git'
 import { lentStore } from './machine.ts'
 import type { Bundle } from '@yaks/graph'
 import { digest } from '@yaks/graph/sha256'
@@ -146,7 +147,7 @@ let makingOf = async (
   let [draft, list, steps] = await Promise.all([
     drafting(
       r2RawObjects(env.BLOBS),
-      { written, git: lentStore(env) },
+      { written, git: gitLoan(lentStore(env)) },
       app,
       own,
     ),

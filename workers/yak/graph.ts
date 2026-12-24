@@ -1,4 +1,5 @@
 import { readBatch } from '@yaks/api/read-batches'
+import { gitLoan } from '@yaks/directory/directory-git'
 import { reset } from '@yaks/durable-object/door'
 import { type Row as DirectoryRow } from '@yaks/platform/directory-row'
 import { builtIn, PASS, passOpen, roleLevel, roleRows } from '@yaks/member'
@@ -3835,7 +3836,7 @@ export class Store extends Durable {
     let ns = this.#bind.STORE
     if (!ns) throw new Refused('directory unavailable')
     return directory({ fetch: (req) => directoryFetch(req, { STORE: ns }) }, {
-      git: lentStore(this.#bind),
+      git: gitLoan(lentStore(this.#bind)),
       copy: this.#bind.SERVING_COPY ? copyOf(this.#bind as Env) : undefined,
       time: clockOf(this.#time),
     })

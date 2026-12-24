@@ -207,7 +207,6 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
         'exception',
       ],
     },
-    { use: '@yaks/git', words: ['ref', 'repository', 'commit'] },
     '@yaks/platform',
     // The model every Operator runs on (@yaks/operator/operator-model): the
     // base persona's `using`, naming a model row that carries its price, and
@@ -246,7 +245,7 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
     'yak/domains',
     'yak/pages',
     { use: 'yak/publishing', facets: ['graph'] },
-    'yak/git',
+    { use: '@yaks/git', words: ['ref', 'repository', 'commit'] },
     { use: 'yak/wrap', facets: ['graph'] },
     { use: 'yak/remake', facets: ['graph'] },
     { use: 'yak/toolkit', facets: ['graph'] },

@@ -35,7 +35,7 @@ import {
   spaceBase,
   spaceCommit,
   spaceMoved,
-} from '@yaks/platform/git-objects'
+} from '@yaks/git/app-source'
 import { RELEASE_MESSAGE } from '@yaks/platform/versions'
 
 export let releaseMessage = (message: unknown, field?: string): string => {
@@ -456,7 +456,7 @@ export let releaseRecord = async (
     /** The rows that put the release live before its commits are made:
      * the app's pointer, and the release's own, naming the commit it is
      * made of (`canonical`), so nothing makes it history of its own
-     * (git-objects.ts `importReleases`). */
+     * (@yaks/git/app-source `importReleases`). */
     pointer: pointer(),
     /** the version it puts live */
     version,
@@ -576,7 +576,7 @@ let commits = async (
   let sourceCommit = await pushed
   let appCommit = target?.appCommit ?? null
   let split: Awaited<ReturnType<typeof prepared>> | undefined
-  let { env: git, refs: history } = recording ?? {}
+  let { git, refs: history } = recording ?? {}
   if (git && history) {
     let previous: { commit: string | null; files?: Files; tree?: string } = {
       commit: head.commit,
@@ -640,7 +640,7 @@ export let committed = async (
     typeof releaseRecord
   >
 ): Promise<Made> => {
-  let { env: git, refs } = options?.git ?? {}
+  let { git, refs } = options?.git ?? {}
   let make = async (batch?: ObjectBatch) => {
     // What the space's commit is made on is read while the app's is made.
     let base = batch && !options?.target
@@ -688,7 +688,7 @@ export let record = async (
     } catch (error) {
       if (!canonical || !spaceMoved(error, canonical.ref)) throw error
       dir.reread()
-      canonical = await spaceCommit(options!.git!.env, history!, split!)
+      canonical = await spaceCommit(options!.git!.git, history!, split!)
     }
   }
 }

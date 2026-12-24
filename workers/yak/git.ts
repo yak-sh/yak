@@ -1,5 +1,5 @@
 // The platform's Git door and daily repair cadence. Its store words live in
-// facets/git-vocab.ts. The directory seeds the repair wake with its other
+// @yaks/directory/directory-vocab. The directory seeds the repair wake with its other
 // schedules. Both the deploy and repair effects run through facets/git-effects.ts.
 
 /** When the repair pass runs. Its own hour: it reads every deploy there is,

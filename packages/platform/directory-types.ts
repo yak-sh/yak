@@ -399,14 +399,6 @@ export type Texting = {
   space?: string
 }
 
-/** Host capabilities an app's Git history needs. */
-export type GitStorage = {
-  BLOBS?: import('@yaks/blob').Bucket
-  STORE?: import('@yaks/host/children').Children
-  META?: Meta
-  APEX?: string
-}
-
 /** Who may use an app’s embedded chat among people who can open the app. */
 export let CHAT = {
   off: 'Off',

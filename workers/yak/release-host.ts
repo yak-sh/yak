@@ -6,7 +6,7 @@ import { call } from './tools.ts'
 import { TOOLKIT } from '../../plugins/yaks-app/content.ts'
 import type { Releasing } from '@yaks/release/app-release'
 import { r2Objects, r2RawObjects } from '@yaks/platform/bucket'
-import { recordingIn } from '@yaks/platform/git-objects'
+import { gitLoan, recordingIn } from '@yaks/directory/directory-git'
 import { suiteRan, testsLanded } from './app-test.ts'
 import { merges, tell } from './build-door.ts'
 import { rebind } from './connections.ts'
@@ -39,7 +39,7 @@ export let releaseHost = (ctx: Ctx): Releasing => {
       : undefined,
     raw,
     files: r2Objects(env.BLOBS),
-    git: lentStore(env),
+    git: gitLoan(lentStore(env)),
     recording: recordingIn(lentStore(env), () => meta(env)),
     words,
     declarations: {

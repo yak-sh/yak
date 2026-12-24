@@ -33,12 +33,13 @@ export let effects = (_host: unknown, options: Options): Handlers => {
     git_mint: async (event, tx, write) => {
       let [row] = await tx.get([event.entity.eid])
       if (!row?.deploy || row.tombstone) return
-      let { releases } = await import('@yaks/platform/git-objects')
+      let { releases } = await import('@yaks/git/app-source')
+      let { gitLoan } = await import('@yaks/directory/directory-git')
       let dir = {
         read: async (line: Line) => await tx.read(line),
         write: (bundles: Bundle[]) => Promise.resolve(write(bundles)),
       }
-      await minting(releases(lentStore(at.env), dir))([row], tx)
+      await minting(releases(gitLoan(lentStore(at.env)), dir))([row], tx)
     },
     git_pack: async (event, tx) => {
       let { STORE, BLOBS, META, CLOCK, GIT_PACKS } = at.env
@@ -54,18 +55,17 @@ export let effects = (_host: unknown, options: Options): Handlers => {
       let { eid, store } = spaceOf(space as Row)
       let repo = { eid, store }
       if (GIT_PACKS) return await GIT_PACKS.refresh(repo, ref.commit)
-      let { held, refreshSpacePack } = await import(
-        '@yaks/platform/git-objects'
-      )
+      let { refreshSpacePack } = await import('@yaks/git/app-source')
+      let { held, gitLoan } = await import('@yaks/directory/directory-git')
       await refreshSpacePack(
-        { STORE: childrenOf(STORE), BLOBS, META },
+        gitLoan({ STORE: childrenOf(STORE), BLOBS })!,
         held(meta({ STORE, META, CLOCK }), true),
         repo,
         ref.commit,
       )
     },
     git_prunes: async (_event, tx, write) => {
-      let { stalled, unpruned } = await import('@yaks/platform/git-history')
+      let { stalled, unpruned } = await import('@yaks/git/app-history')
       let [refs, failed] = await Promise.all([
         tx.read(unpruned),
         tx.read(stalled),
@@ -85,7 +85,8 @@ export let effects = (_host: unknown, options: Options): Handlers => {
       let [space] = await tx.get([ref.app])
       if (!space?.space || space.tombstone) return
       let { spaceOf } = await import('../directory.ts')
-      let { held, pruneGit } = await import('@yaks/platform/git-objects')
+      let { pruneGit } = await import('@yaks/git/app-source')
+      let { held, gitLoan } = await import('@yaks/directory/directory-git')
       let home = spaceOf(space as Row)
       let now = () => CLOCK?.now() ?? Date.now()
       let since = event.at ? Date.parse(event.at) : now()
@@ -106,7 +107,7 @@ export let effects = (_host: unknown, options: Options): Handlers => {
         )
       }
       let pruned = await pruneGit(
-        { STORE: childrenOf(STORE), BLOBS, META, APEX },
+        gitLoan({ STORE: childrenOf(STORE), BLOBS, APEX })!,
         held(meta({ STORE, META, CLOCK }), true),
         home,
         lost,

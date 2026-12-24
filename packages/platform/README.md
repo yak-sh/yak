@@ -746,16 +746,15 @@ that draws them and a `-browser` module that runs it in the browser.
   themselves and the brand they share are [@yaks/site](../site/README.md), which
   this package does not import.
 - Releases, drafts and routing: `file-root`, `bucket`, `release-files`,
-  `release-record`, `written`, `git-objects`, `app-bindings`, `app-birth`,
-  `ship`, `raster`, `release-index`, `release-seed`, `release-reads`,
-  `asset-bytes`, `fingerprint`, `preview-audit`, `preview-fit`, `draft-choice`,
-  `app-release`, `draft-files`, `draft-merge`, `copy-files`, `declaration`,
-  `manifest-words`, `store-words`, `draft-frame`, `directory-copy`,
-  `route-memory`, `reseed`, `store-merge`, `parts`, `object-hosts`,
-  `directory-route`.
+  `release-record`, `written`, `app-bindings`, `app-birth`, `ship`, `raster`,
+  `release-index`, `release-seed`, `release-reads`, `asset-bytes`,
+  `fingerprint`, `preview-audit`, `preview-fit`, `draft-choice`, `app-release`,
+  `draft-files`, `draft-merge`, `copy-files`, `declaration`, `manifest-words`,
+  `store-words`, `draft-frame`, `directory-copy`, `route-memory`, `reseed`,
+  `store-merge`, `parts`, `object-hosts`, `directory-route`.
 - Files and media: `blob-routes`, `blob-images`, `blob-posters`,
   `poster-backfill`, `stream-posters`, `face-input`, `uploads`, `upload-erase`,
-  `connector-upload`, `reference-read`, `git-history`. Document OCR is in
+  `connector-upload`, `reference-read`. Document OCR is in
   `@yaks/documents/document-ocr`.
 - Apps and agents: `agent-page`, `app-patch`, `app-worker`, `app-outbound`,
   `app-models`, `app-roles`, `app-role-tools`, `app-role-vocab`, `app-proposal`,

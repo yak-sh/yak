@@ -1,18 +1,14 @@
 // Binds the platform directory to the Worker namespace and app declarations.
 export * from '@yaks/directory/directory'
 export { over, type Part, part, seeding } from '@yaks/directory/directory-door'
+import { gitLoan, type GitStorage } from '@yaks/directory/directory-git'
 import { type Actor, type Bundle } from '@yaks/graph'
 import type { Door, Namespace } from '@yaks/durable-object/door'
 import { jittered } from '@yaks/durable-object/resets'
 import { appCodes, appStanding } from '@yaks/platform/app-authority'
 import { builtIn } from '@yaks/member'
 import { appCopyOf, copyOf } from '@yaks/directory/directory-copy'
-import {
-  type App,
-  type GitStorage,
-  type Role,
-  type Space,
-} from '@yaks/platform/directory-types'
+import { type App, type Role, type Space } from '@yaks/platform/directory-types'
 import {
   appRoleReviewers,
   type Directory,
@@ -217,7 +213,7 @@ export let directoryAt = (
   git?: GitEnv,
 ): Directory =>
   directory(env.DIRECTORY ?? { fetch: (req) => fetch(req, env) }, {
-    ...git ? { git: lentStore(git) } : {},
+    ...git ? { git: gitLoan(lentStore(git)) } : {},
     copy: copyOf(env),
     time: env.CLOCK,
   })
@@ -233,7 +229,7 @@ let reached = new WeakMap<Namespace, Directory>()
 export let directoryOf = (ns: Namespace, git?: GitEnv): Directory => {
   if (git) {
     return directory({ fetch: (req) => fetch(req, { STORE: ns }) }, {
-      git: lentStore(git),
+      git: gitLoan(lentStore(git)),
     })
   }
   let held = reached.get(ns)

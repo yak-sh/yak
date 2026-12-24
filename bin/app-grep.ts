@@ -20,7 +20,7 @@
 // version holds. The rest of the bucket is not an app's code: what people
 // uploaded (`<space>/.apps/<app eid>/blobs/`), the registry packages apps
 // depend on (`__packages/`, @yaks/platform/package-files), and the objects under `git/`
-// (packages/platform/git-objects.ts), which name the same bytes again.
+// (@yaks/git/app-source), which name the same bytes again.
 //
 // It reads production and never writes to it, through R2's S3 endpoint: the
 // key is 1Password's "yak-blobs R2 S3 read-only", an account token holding

@@ -47,6 +47,10 @@ Entry points:
 - `@yaks/git/service`: while a process is up, takes back the idle worktrees that
   hold nothing, in every repository the graph knows.
 - `@yaks/git/land`: the filesystem-based branch landing operation.
+- `@yaks/git/app-source`: an app's source as Git objects, written and read
+  through what a host lends.
+- `@yaks/git/app-history`: who held each path under `apps/`, and rewriting a
+  space's history when an app is erased.
 - `@yaks/git/prepare`: the commit origin's branch points at, and putting a
   commit in a new workspace on a branch of its own.
 - `@yaks/git/cites`: how a citation stands against the code it names, derived
@@ -607,6 +611,33 @@ equal(rewritten.map((c) => c.before), [head.oid])
 let left = await listFiles(g, bytes, await commitTree(g, bytes, tip))
 equal(Object.keys(left).sort(), ['drafts/keep.txt', 'index.html'])
 ```
+
+## App source and who held each path
+
+A host that keeps apps, such as yaks.app, stores each app's source as Git
+objects. A **space** is one repository, holding each app under `apps/<name>`,
+and each app also has a branch of its own. A **release** is a `deploy` row
+naming the files an app serves; its commit is made from that manifest.
+
+`@yaks/git/app-source` takes a `Source` from the host: the object store, the
+bucket, a space's web origin, who signs commits, what an author is called, which
+paths of a release are source, and how a failure is reported or work deferred
+until the answer is sent. The directory, which keeps the refs and release rows,
+is passed as `Held`: one `read` and one `write`. On yaks.app both are
+[@yaks/directory](../directory/README.md)'s `directory-git`.
+
+- `prepared` and `spaceCommit` make a release's commits and the rows that name
+  them; `draftCommit` keeps a draft's files without moving a release ref.
+- `atCommit`, `atTree` and their plural forms read a version's file manifest.
+- `importReleases` and `backfilled` make commits for releases that have none.
+- `eraseAppGit` and `pruneGit` remove an app's paths from a space's history, and
+  `revivedGit` refuses a push that would bring them back.
+- `heldInGit` says which files' bytes a space's history still reaches, so an
+  erasure keeps the bytes a clone would ask for.
+
+`@yaks/git/app-history` decides which app held each path, snapshot by snapshot,
+across renames, trash and reuse of a former slug. Releases establish it, and
+later snapshots inherit it from their parents.
 
 ## Object ids and bodies
 

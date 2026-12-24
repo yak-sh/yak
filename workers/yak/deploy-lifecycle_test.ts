@@ -1,5 +1,5 @@
 import { lentStore } from './machine.ts'
-import { recordingIn } from '@yaks/platform/git-objects'
+import { recordingIn } from '@yaks/directory/directory-git'
 import { meta } from './speaks.ts'
 import { BROWSER_UA } from './report-testing.ts'
 import { assertEquals, assertRejects } from '@std/assert'

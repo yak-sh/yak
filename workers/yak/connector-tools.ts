@@ -21,7 +21,8 @@ import { bench } from './sandbox.ts'
 import { onHold } from './model-spend.ts'
 import { within as observing } from '@yaks/workerd/defects'
 import { released, versionSource } from '@yaks/release/app-release'
-import { held, importReleases } from '@yaks/platform/git-objects'
+import { gitLoan, held } from '@yaks/directory/directory-git'
+import { importReleases } from '@yaks/git/app-source'
 import { step } from '@yaks/visits/funnel-step'
 import { start } from './used.ts'
 import { ledgerOf } from './visit.ts'
@@ -530,7 +531,7 @@ let appWork = (
       visits: ledgerOf(ctx.env),
       carried: (space, copy, source) => carried(ctx.env, space, copy, source),
       imported: (app) =>
-        importReleases(lentStore(ctx.env), held(meta(ctx.env)), app),
+        importReleases(gitLoan(lentStore(ctx.env)), held(meta(ctx.env)), app),
       first: async () =>
         step(
           ctx.env,
@@ -553,7 +554,7 @@ let appWork = (
         }),
       source: async (version) => await versionSource(await lent(ctx), version),
       serving: (app) =>
-        served(r2RawObjects(ctx.env.BLOBS), app, lentStore(ctx.env)),
+        served(r2RawObjects(ctx.env.BLOBS), app, gitLoan(lentStore(ctx.env))),
     },
     trash: {
       bin: (args, over) => inBin(ctx, args, over),
