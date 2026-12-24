@@ -150,6 +150,8 @@ export type Work = {
   opening?: string
   /** The tracker still reports this bug open, regardless of local completion. */
   open?: boolean
+  /** Asks the tracker now whether the bug was closed since the pass read it. */
+  closed?: () => Promise<boolean>
   /** The session whose work raised the bug was given it, so no fixer starts. */
   handed?: boolean
   last?: string
@@ -381,7 +383,9 @@ export let fixing = (g: Graph, options: Options = {}) => {
   let request = async (
     work: Work,
     pass: Pass,
-  ): Promise<{ asked: Bundle[]; said?: string; started?: boolean }> => {
+  ): Promise<
+    { asked: Bundle[]; said?: string; started?: boolean; closed?: boolean }
+  > => {
     let none: { asked: Bundle[]; said?: string } = { asked: [] }
     let { task, bug, hits, reopen, opening, open, last, handed } = work
     if (
@@ -463,10 +467,15 @@ export let fixing = (g: Graph, options: Options = {}) => {
       !(work.reported && work.reported <= str(comp(latest, 'created')?.at))
     // A task that says what it waits on (`blocked`) or waits on a person
     // is woken by a new report, never by a deploy.
-    let deploy = live > previousDeploy &&
+    // One already live when the task was completed is no news either: whoever
+    // completed it worked with that deploy live.
+    let shipped = live > previousDeploy
+    let finished = continuing && !!task.completed &&
+      live <= str(comp(task, 'completed')?.at)
+    let deploy = shipped && !finished &&
       (!continuing || seen?.hits == null ||
         !task.blocked && !await awaitingPerson(g, task.entity.eid))
-    let observedDeploy = deploy ? live : previousDeploy
+    let observedDeploy = deploy || shipped && finished ? live : previousDeploy
     let receipt = {
       fixer: {
         bug,
@@ -553,6 +562,11 @@ export let fixing = (g: Graph, options: Options = {}) => {
         asked: none.asked,
         said: 'Its fixer starts when the provider has plan capacity.',
       }
+    }
+    // The pass read the bug before this decision's turn came, and its fixer may
+    // have resolved it since.
+    if (open && !reopen && await work.closed?.()) {
+      return { ...none, closed: true }
     }
     handoff ??= !continuing && latest
       ? await findings(g, task.entity.eid, latest.entity.eid)
@@ -713,8 +727,8 @@ export let fixing = (g: Graph, options: Options = {}) => {
       serial(async () => {
         let work = await read()
         if (!work) return false
-        let { asked, said, started } = await request(work, pass)
-        let alert = !started && work.alert && !work.handed &&
+        let { asked, said, started, closed } = await request(work, pass)
+        let alert = !started && !closed && work.alert && !work.handed &&
             !await working(work, pass)
           ? await work.alert()
           : []

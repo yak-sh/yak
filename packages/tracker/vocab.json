@@ -600,7 +600,7 @@
       "noun": "bug",
       "verb": "resolve",
       "title": "Resolve bugs",
-      "description": "Mark a bug fixed, once its fix is live, explained: what broke and whom it reached, why, the commits that introduced and fixed it, and whether it can come back. Resolve only a bug whose cause you fixed and saw live; one that stopped, went quiet or passed on a rerun stays open until its cause is found and fixed. Box marks reach the configured remote tracker before the local mark; yaks.app marks the platform tracker, or the space tracker its scope names.",
+      "description": "Mark a bug fixed, once its fix is live, explained: what broke and whom it reached, why, the commits that introduced and fixed it, and whether it can come back. To correct an explanation, resolve the bug again with the whole of it, which replaces the last; do not reopen it for that. Resolve only a bug whose cause you fixed and saw live; one that stopped, went quiet or passed on a rerun stays open until its cause is found and fixed. Box marks reach the configured remote tracker before the local mark; yaks.app marks the platform tracker, or the space tracker its scope names.",
       "input": {
         "bug": {
           "type": "string",

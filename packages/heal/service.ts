@@ -419,7 +419,7 @@ export let service = async (
         let settle = await reconcile(
           closed,
           scope ? PLATFORM : name,
-          marks(name, watch.mutate),
+          { mutate: marks(name, watch.mutate), get: watch.get },
           scope,
           scope || name == PLATFORM ? groups : undefined,
         )
@@ -559,7 +559,7 @@ export let service = async (
           let settle = await reconcile(
             due.map(({ bug }) => bug),
             scope ? PLATFORM : name,
-            marks(name, watch.mutate),
+            { mutate: marks(name, watch.mutate), get: watch.get },
             scope,
             name == PLATFORM || scope ? groups : undefined,
             alike,

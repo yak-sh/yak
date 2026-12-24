@@ -163,6 +163,11 @@ export type Settle = ((bug: Bundle) => Promise<void>) & {
   turn: (bug: Bundle) => Promise<string>
 }
 
+/** Where a pass writes its marks on a tracker, and reads a bug again by id. */
+export type Door = Pick<Client, 'mutate'> & {
+  get?: (eids: string[]) => Promise<Bundle[]>
+}
+
 /** Reconcile one tracker's answer a pass at a time: a pass reads the work of
  * all its bugs at once and answers how to reconcile each. The caller retries
  * either store's failed writes. */
@@ -172,7 +177,7 @@ export let follow = (
 ): (
   bugs: Bundle[],
   url: string,
-  mutate: Client['mutate'],
+  door: Door,
   scope?: string,
   groups?: Map<string, WorkGroup>,
   twins?: Map<string, string[]>,
@@ -314,7 +319,7 @@ export let follow = (
   return async (
     bugs,
     url,
-    mutate,
+    { mutate, get },
     scope,
     groups = new Map(),
     twins = new Map(),
@@ -641,6 +646,10 @@ export let follow = (
             reopen,
             opening: str(comp(bug, 'regressed')?.at),
             open: true,
+            closed: async () => {
+              let [now] = await get?.([evidence]) ?? []
+              return !!(now?.resolved || now?.archived)
+            },
             handed: !!session,
             source: url == 'yaks.app' ? 'yaks.app' : 'box',
             scope,

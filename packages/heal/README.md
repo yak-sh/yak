@@ -281,7 +281,10 @@ when the local task was completed without a newer regression. The continuation
 or fresh request and removal of `completed` land atomically; if a gate refuses,
 completion stays until a later pass can continue. For example, a settled native
 fixer that completed its task can reopen it when the next report or deployment
-arrives. A newer tracker regression still requests a fresh fixer rather than
+arrives. A deployment already live when the task was completed wakes nobody, and
+Heal asks the tracker for the bug again just before it wakes or replaces a fixer
+on an open bug, so one resolved or archived since the pass read it wakes nobody
+either. A newer tracker regression still requests a fresh fixer rather than
 resuming the previous opening's session. A cancelled task stays cancelled until
 its bug hits again (`bug.last` after the cancellation): an open bug nobody works
 never closes, so the hit reopens the task the way a regression reopens completed

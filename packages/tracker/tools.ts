@@ -27,7 +27,7 @@ import { valued } from '@yaks/tools/value'
 import { comp, str } from './model.ts'
 import { type Options, read } from './routes.ts'
 import { drop, mark as upstream, request, retry } from './remote.ts'
-import { type Explanation, explanation } from './resolution.ts'
+import { type Explanation, explanation, replacing } from './resolution.ts'
 import { survivor } from './merge.ts'
 import { occurring } from './reading.ts'
 import { bugsIn, everywhere } from './everywhere.ts'
@@ -218,7 +218,10 @@ export let bug = async (
 let written = (
   name: 'resolved' | 'archived' | 'reopened',
   said: Record<string, string | boolean>,
-): Partial<Bundle> => name == 'reopened' ? { resolved: null } : { [name]: said }
+): Partial<Bundle> =>
+  name == 'reopened'
+    ? { resolved: null }
+    : { [name]: name == 'resolved' ? replacing(said) : said }
 let answer = (
   call: Bundle,
   data: Record<string, unknown>,

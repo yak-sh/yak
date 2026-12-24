@@ -67,9 +67,9 @@ let alone = (g: Graph, options?: Options) => {
   return async (
     row: Bundle,
     at: string,
-    mutate: Parameters<typeof pass>[2],
+    mutate: Parameters<typeof pass>[2]['mutate'],
     scope?: string,
-  ) => (await pass([row], at, mutate, scope))(row)
+  ) => (await pass([row], at, { mutate }, scope))(row)
 }
 let pick = (doc: VocabDoc, ...names: string[]): VocabDoc => ({
   $defs: Object.fromEntries(names.map((name) => [name, doc.$defs![name]])),
@@ -2324,6 +2324,67 @@ let completedScenario = await (async () => {
 test('completed-open native work continues atomically without a regression', () => {
   if (completedScenario) throw completedScenario
 })
+// A completed task and a deploy, live before or after the completion.
+let completedDeploy = async (live: string) => {
+  let made = await settledCase()
+  await put(made.f.g, [
+    {
+      entity: { eid: taskEid(bug) },
+      completed: { at: '2026-10-02T00:00:20.000Z' },
+      claim: { session: made.holder },
+    },
+    { entity: { eid: 'c'.repeat(40) }, deployed: { live } },
+  ])
+  return { ...made, before: await count(made.f.g, 'entry') }
+}
+let shippedFirst = await completedDeploy('2026-10-02T00:00:10.000Z')
+test('a deploy live before its task was completed wakes no fixer, then or after a report', async () => {
+  let { f, holder, before } = shippedFirst
+  await f.run()
+  equal(await count(f.g, 'entry'), before)
+  ok((await f.g.get([taskEid(bug)]))[0].completed)
+  await report(f)
+  await f.run()
+  equal(await count(f.g, 'entry'), before + 1)
+  await put(f.g, [{
+    entity: { eid: crypto.randomUUID() },
+    entry: { session: holder },
+    output: {},
+  }])
+  await f.run()
+  equal(await count(f.g, 'entry'), before + 2)
+  f.close()
+})
+let shippedAfter = await completedDeploy('2026-10-02T00:00:30.000Z')
+test('a deploy live after its task was completed wakes the fixer of its open bug', async () => {
+  let { f, before } = shippedAfter
+  await f.run()
+  equal(await count(f.g, 'entry'), before + 1)
+  ok(!(await f.g.get([taskEid(bug)]))[0].completed)
+  f.close()
+})
+for (let mark of ['resolved', 'archived']) {
+  let { f, before } = await completedDeploy('2026-10-02T00:00:30.000Z')
+  let [stale] = await f.tracker.get([bug])
+  await put(f.tracker, [{
+    entity: { eid: bug },
+    [mark]: { at: '2026-10-02T00:00:21.000Z' },
+  }])
+  test(`a bug ${mark} after the pass read it open wakes no fixer`, async () => {
+    await service(f.host, {
+      ...f.config,
+      open: (at) => ({
+        ...f.config.open!(at),
+        value: [stale],
+        ready: true,
+      }),
+    })
+    equal(f.errors, [])
+    equal(await count(f.g, 'entry'), before)
+    ok((await f.g.get([taskEid(bug)]))[0].completed)
+    f.close()
+  })
+}
 for (let completed of [false, true]) {
   let { f, holder } = await settledCase()
   await put(f.g, [

@@ -169,6 +169,10 @@ equal(unexplained({ cause: ' ', fix: 'abc1234' }), ['cause', 'recur', 'fix'])
 yak bug resolve <bug> --broke '…' --cause '…' --since <sha> --fix <sha> --recur '…'
 ```
 
+Resolving a resolved bug again replaces its whole explanation, clearing what the
+new one leaves out, so a wrong commit is corrected without reopening the bug,
+which would wake its fixer.
+
 If the fix only changes how the platform groups reports, pass `--settle=false`
 to resolve the platform group without closing the linked app reports or
 rerunning affected work. Leave the flag out when the fix also addresses those

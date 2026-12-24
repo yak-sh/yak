@@ -630,6 +630,23 @@ for (let source of ['box', 'yaks.app']) {
   })
 }
 
+// Resolving again corrects the explanation without opening the bug between.
+for (let source of ['box', 'yaks.app']) {
+  let shared = await marking(undefined, undefined, source == 'box')
+  let args = { bug: ids[0], ...source == 'yaks.app' ? { source } : {} }
+  await shared.call('bug_resolve', { ...args, since: 'a'.repeat(40) })
+  await shared.call('bug_resolve', { ...args, cause: 'the real cause' })
+  test(`${source} bug resolved again keeps only its new explanation`, async () => {
+    let stores = source == 'box' ? [shared.box, shared.worker] : [shared.worker]
+    for (let store of stores) {
+      let [row] = await store.get([ids[0]], ['resolved'])
+      let held = row.resolved as Record<string, unknown>
+      equal(held.cause, 'the real cause')
+      equal(held.since ?? null, null)
+    }
+  })
+}
+
 // The box's default yak names yaks.app its source: its bugs are the Worker's, marked with no source named, and a commit
 // it names by a short sha is read as Git reads one.
 let head = '1234567890abcdef1234567890abcdef12345678'

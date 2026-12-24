@@ -42,6 +42,16 @@ export let explanation = (
     KEYS.filter((k) => args[k] != null).map((k) => [k, String(args[k])]),
   )
 
+/// replacing({ cause: 'a race', recur: 'no' }).since -> null
+/** A resolution as a patch that replaces the one its bug holds, clearing what
+ * it leaves unsaid, so a wrong commit is corrected by resolving again. */
+export let replacing = (
+  said: Record<string, string | boolean>,
+): Record<string, string | boolean | null> => ({
+  ...Object.fromEntries([...KEYS, 'settle'].map((k) => [k, null])),
+  ...said,
+})
+
 /// unexplained({ cause: 'a race', recur: 'no: the lock holds' }) -> []
 /// unexplained({ cause: ' ', fix: 'abc1234' }) -> ['cause', 'recur', 'fix']
 /** What a resolution lacks: its cause and recur, and a full sha for each
