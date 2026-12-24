@@ -18,8 +18,11 @@
 // killed it) is a fault, not the job's outcome, and is reported. A host still
 // full after PATIENCE fails the build, and is reported too. A setup serves no
 // one binding, and a workspace that loses a process, cannot learn an exit code
-// or cannot read a tail is at fault: those are reported. A call its build has
-// moved on from reports nothing (see `run`).
+// or cannot read a tail is at fault: those are reported. The one exception is
+// a job that ends `Halted`: a signal, or no exit code the workspace can learn.
+// A newer attempt's stop leaves it so (`superseded`). Once its build has moved
+// on, it reports nothing. Every other failure reports, a call its build has
+// moved on from included (see `run`).
 
 import { line } from '@yaks/query'
 import type { Binding, Bundle, Comp, Graph, Tool } from '@yaks/graph'
@@ -40,6 +43,14 @@ export let SHELL = 'builder_shell'
 // bought, so effects.ts asks it again free of the ASKS tries (CUTS instead).
 export let UNSTARTED = 'unstarted'
 let definition = toolsSaid(doc).find((tool) => tool.name == SHELL)!
+
+// A job's process ended by a signal, or with no exit code the workspace can
+// learn: a newer attempt stopped it (`superseded`), or the workspace lost it.
+// Its own type, so `run` silences only this, and only once the build has moved
+// on from the call.
+class Halted extends Error {
+  override name = 'Halted'
+}
 
 // A newline as a value, so a script's lines join without an escape.
 let NL = String.fromCharCode(10)
@@ -110,6 +121,7 @@ let fill = (template: string, binding: Binding): string => {
 // name finds the process it started rather than starting a second. Says why the
 // command failed, if it did, along with the process it ran as. `fault` says the
 // failure is the toolchain's or the workspace's, not the job's own outcome.
+// `halted` says a signal or a lost exit ended it, as a stop does (`Halted`).
 let execute = async (
   ws: Workspace,
   command: string,
@@ -117,7 +129,7 @@ let execute = async (
   name: string,
   seconds: number,
   clock: Clock,
-): Promise<{ id: string; why?: string; fault?: boolean }> => {
+): Promise<{ id: string; why?: string; fault?: boolean; halted?: boolean }> => {
   let id = (await ws.receipt?.(name)) ?? await ws.start(command, cwd, name)
   let proc = await settle(ws, id, {
     ms: seconds * 1000,
@@ -131,16 +143,23 @@ let execute = async (
     await ws.kill(id, 'SIGKILL')
     return { id, why: `The command did not finish within ${seconds} s` }
   }
-  // An exit code the workspace cannot learn is the workspace's fault.
+  // An exit code the workspace cannot learn is the workspace's fault: its
+  // process was lost, or its exit receipt came out empty. A job ends `halted`,
+  // as a stop can also leave it; a setup reports it as any other fault.
   if (proc.exit.code == null) {
-    throw new Error('The workspace could not learn the exit code of a command')
+    return {
+      id,
+      why: 'The workspace could not learn the exit code of a command',
+      fault: true,
+      halted: true,
+    }
   }
   // 126 and 127 mean the command could not run or was not found; above 128 a
   // signal killed it (137 is an out-of-memory kill). `work` fails the build with
   // those as a fault, and with any other exit as the job's CallError.
   let code = proc.exit.code
   let fault = code == 126 || code == 127 || code > 128
-  return { id, why: `The command exited ${code}`, fault }
+  return { id, why: `The command exited ${code}`, fault, halted: code > 128 }
 }
 
 // The last lines a process printed. A tail that cannot be read is the
@@ -350,6 +369,7 @@ export let shellTool = (
     if (ran.why) {
       let reason = [ran.why, ...await tailOf(ws, ran.id, options.report)]
         .join(NL)
+      if (ran.halted) throw new Halted(reason)
       throw ran.fault ? new Error(reason) : new CallError('job', reason)
     }
     let value = await outputsOf(ws, `${dir}/outputs.json`, max)
@@ -385,11 +405,12 @@ export let shellTool = (
           let wait = again(call, err, clock.now())
           if (wait) throw wait
         }
-        // A call its build has moved on from reports nothing: a newer attempt
-        // stops the process this call left running (`superseded`).
-        if (!refusalOf(err) && await current(call, graph)) {
-          options.report?.(err)
-        }
+        // A job a newer attempt stopped ends `Halted` (`superseded`), and that
+        // reports nothing once the build has moved on. Any other failure
+        // reports, a call the build has moved on from included; a refusal
+        // never does.
+        let stopped = err instanceof Halted && !await current(call, graph)
+        if (!stopped && !refusalOf(err)) options.report?.(err)
         return await failed(
           graph,
           call,

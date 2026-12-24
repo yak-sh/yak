@@ -276,7 +276,8 @@ process is found by receipt, so a run that had started resumes that process
 rather than starting a second one. A cut before the process started bought
 nothing and counts toward `CUTS`; a cut after it counts toward `ASKS`, as a
 model request that was sent does. A newer revision of the build stops the
-processes its older attempts left running.
+processes its older attempts left running. A job a newer attempt stopped ends
+`Halted` and reports nothing; a defect of its own still reports.
 
 A shell job whose host has no workspace free (`Busy`) keeps its call and asks
 again after a wait that doubles. The build fails with the host's words once the

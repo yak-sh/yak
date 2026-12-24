@@ -48,6 +48,8 @@ type Ran = {
   unstarted?: number
   // Runs as the next setup starts, as a revision that lands meanwhile does.
   during?: () => unknown
+  // The exit code a kill leaves: 137, or null if the workspace lost it.
+  killed?: number | null
   output?: (source: string) => string | undefined
 }
 
@@ -121,7 +123,8 @@ let fake = (ran: Ran = {}) => {
     kill: (id) => {
       kills.push(id)
       let p = procs.get(id)
-      if (p && !p.exit) procs.set(id, { ...p, exit: { code: 137 } })
+      let code = ran.killed === undefined ? 137 : ran.killed
+      if (p && !p.exit) procs.set(id, { ...p, exit: { code } })
       return Promise.resolve()
     },
     read: (path) => {
@@ -513,6 +516,54 @@ test('a newer revision stops the older process, and the older run ending cannot 
     ),
     ['var a'],
   )
+})
+
+test('a superseded call whose own defect throws still reports it once', async () => {
+  let ran: Ran = { output: answer }
+  let reported: unknown[] = []
+  let made = await shop({}, [], [
+    shellTool(lent(fake(ran).ws), {
+      clock: virtual(),
+      report: (err) => void reported.push(err),
+    }),
+  ])
+  await made.g.apply([input('a'), ...compile(job())])
+  let [older] = await calls(made.g)
+  // A revision lands as the older call's setup starts, which overtakes the
+  // call; then the workspace breaks under it.
+  ran.during = async () => {
+    await made.g.apply([input('a', 'module Next exposing (..)')])
+    throw new Error('The workspace broke')
+  }
+  await made.runner.due(older.entity.eid)
+  assertEquals(reported.map((err) => (err as Error).message), [
+    'The workspace broke',
+  ])
+})
+
+test('a newer revision stops an older job the workspace lost, and that reports nothing', async () => {
+  let ran: Ran = { output: answer, running: true, killed: null }
+  let w = fake(ran)
+  let wait = held()
+  let reported: unknown[] = []
+  let made = await shop({}, [], [
+    shellTool(lent(w.ws), {
+      clock: wait.clock,
+      report: (err) => void reported.push(err),
+    }),
+  ])
+  await made.g.apply([input('a'), ...compile(job())])
+  let [older] = await calls(made.g)
+  let first = made.runner.due(older.entity.eid)
+  await wait.slept
+  ran.running = false
+  await made.g.apply([input('a', 'module Next exposing (..)')])
+  await made.runner.due(await latest(made.g))
+  assertEquals(w.kills, ['proc-2'])
+  wait.pass()
+  await first
+  assertEquals(reported.length, 0)
+  assertEquals((await made.g.read('.build&.failed&*')).length, 0)
 })
 
 test('a call a newer revision has taken starts no process', async () => {
