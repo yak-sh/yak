@@ -6,6 +6,7 @@ import {
   absent,
   and,
   contains,
+  distinct,
   eq,
   fields,
   limit,
@@ -374,10 +375,38 @@ let holding = async (g: Graph, sessions: string[]): Promise<boolean> => {
   )
 }
 
-/** Graph references that keep a checkout: a process that has not exited, or
- * the home of a session that has not settled. A running process uses its
- * launch workspace even after a session switches its default. Missing
- * placement is not evidence that it runs elsewhere. */
+/// named('/home/me/worktrees/t1') -> '/worktrees/t1'
+/// named('/repo') -> '/repo'
+/** How a command names a checkout, whether it spells the home directory out or
+ * writes `~`: the last two parts of its path. */
+export let named = (root: string): string =>
+  '/' + root.split('/').filter(Boolean).slice(-2).join('/')
+
+// The sessions whose commands named this checkout. A session that cut one by
+// hand keeps its home elsewhere and works here through `cd`, so between two
+// commands nothing else says it is in use. A command of anything but a session
+// is left out: a worker signs its own, and outlives the work.
+let working = async (g: Graph, root: string): Promise<string[]> => {
+  if (
+    !root || !g.vocab.prop('process', 'command') ||
+    !g.vocab.prop('created', 'via')
+  ) return []
+  let rows = await g.rows(and(
+    contains('process.command', named(root)),
+    distinct('created.via'),
+  ))
+  let ids = rows.map((r) => r.value).filter((id): id is string =>
+    typeof id == 'string'
+  )
+  if (!ids.length) return []
+  return eids((await g.get(ids, ['session'])).filter((b) => b.session))
+}
+
+/** Graph references that keep a checkout: a process that has not exited, or a
+ * session that has not settled and has its home there or ran a command naming
+ * it. A running process uses its launch workspace even after a session
+ * switches its default. Missing placement is not evidence that it runs
+ * elsewhere. */
 export let retained = async (g: Graph, workspace: string): Promise<boolean> => {
   let [target] = await g.get([workspace], ['workspace'])
   let place = target?.workspace as Comp | undefined
@@ -425,6 +454,7 @@ export let retained = async (g: Graph, workspace: string): Promise<boolean> => {
       return true
     }
   }
+  if (await holding(g, await working(g, root))) return true
   // Recheck direct attachments after the cwd checks: another process can
   // attach while those reads yield. Never keep a liveness snapshot across passes.
   for (let name of ['home', 'process']) {

@@ -162,6 +162,68 @@ for (
   })
 }
 
+let hands = fixture({
+  docs: [{
+    $defs: {
+      session: {
+        component: true,
+        type: 'object',
+        properties: { status: { type: 'string' } },
+      },
+      process: {
+        component: true,
+        type: 'object',
+        properties: {
+          workspace: { type: 'string' },
+          command: { type: 'string' },
+          cwd: { type: 'string' },
+        },
+      },
+      exit: { component: true, type: 'object' },
+      created: {
+        component: true,
+        type: 'object',
+        properties: { via: { type: 'string' } },
+      },
+    },
+  }],
+}).g
+let ran = (eid: string, via: string, command: string) => ({
+  entity: { eid },
+  process: { workspace: 'home', cwd: '/me/trees/own', command },
+  exit: {},
+  created: { via },
+})
+let cut = (name: string) => ({
+  entity: { eid: name },
+  workspace: { machine: 'box', root: `/me/trees/${name}` },
+})
+await hands.apply([
+  { entity: { eid: 'box' }, machine: { address: 'ssh://box' } },
+  ...['home', 'live', 'over', 'worker', 'unnamed'].map(cut),
+  { entity: { eid: 'running' }, session: { status: 'running' } },
+  { entity: { eid: 'settled' }, session: { status: 'settled' } },
+  {
+    entity: { eid: 'daemon' },
+    process: { workspace: 'home', command: 'work' },
+  },
+  ran('c1', 'running', 'cd ~/trees/live && ls'),
+  ran('c2', 'settled', 'cd /me/trees/over && ls'),
+  ran('c3', 'daemon', 'cd /me/trees/worker && ls'),
+])
+for (
+  let [tree, keeps, why] of [
+    ['live', true, 'a running session that worked in it by command'],
+    ['over', false, 'a settled session that worked in it by command'],
+    ['worker', false, 'a command signed by a worker, not a session'],
+    ['unnamed', false, 'a session whose commands never named it'],
+  ] as const
+) {
+  let kept = await retained(hands, tree)
+  test(`a checkout is ${keeps ? 'kept' : 'not kept'} by ${why}`, () =>
+    equal(kept, keeps))
+}
+
 let store = ram(g.vocab)
 let watched = graph({ vocab: g.vocab, storage: store })
 store.tx((tx) =>
