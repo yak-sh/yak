@@ -153,8 +153,7 @@ What any errand runner that can't lose work lives with:
   working the pool, by that process, for the code it has; a CLI command
   opening the graph owes nothing (43b4d4e26). Rows that need fixing once are
   a migration (`data-migration`), not start-up work. Most starts change nothing, so
-  that case wants to be cheap: compare a stored hash before diffing
-  (749273e48, `_vocab{hash}`).
+  that case wants to be cheap: compare a stored hash before diffing.
 - **The pool consumes recorded work.** Its first turn and every later turn use
   the same bounded, indexed query for recorded runs. A restart resumes that queue;
   it does not rediscover work by scanning the entities handlers act on. The

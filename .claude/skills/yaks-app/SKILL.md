@@ -573,12 +573,9 @@ use of those apps, and adds no activity hop to those reads.
   the first request under a new Worker version arms their alarm for the pass
   (`#deploying`) and is served at an ordinary wake's cost
   (@yaks/durable-object's wake logic). An app store's schema pages are derived
-  from its vocabulary when read (@yaks/code's `describing`), so a deploy writes
-  none; the platform's own two stores write theirs with `described`, where
-  `_vocab.hash` skips an unchanged vocabulary and a changed hash writes only the
-  changed rows. That is separate from the storage schema stamp. `schemaReady`
-  trusts the physical `schema` stamp a completed installation leaves, epoch and
-  archetypes included; description bookkeeping never invalidates it, and a cold
+  from its vocabulary when read (@yaks/code/graph), so a deploy writes
+  none. `schemaReady` trusts the physical `schema` stamp a completed
+  installation leaves, epoch and archetypes included, and a cold
   ordinary request inspects no SQL schema signatures when it matches. The first
   request after a deploy that changed a store's words still inspects its
   standing schema (the catalogue and a pragma a table): rows in proportion to

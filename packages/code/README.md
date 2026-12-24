@@ -70,51 +70,39 @@ Where the config also lists `@yaks/vocab`, the vocabulary the graph is served
 with is described in it as
 [@yaks/vocab](../vocab/README.md#a-vocabulary-as-entities)'s `_namespace`,
 `_comp`, `_kind`, `_effect`, `_extends`, `_prop` and `_before` entities, by the
-`vocab_describe` start-up effect (`start: true`, ./described.ts), owed each time
-a process starts working the effects. It is the composed vocabulary, not the
+graph plugin at `@yaks/code/graph`. It is the composed vocabulary, not the
 files: a package the checkout holds and the config does not list is not
-described. The graph's `_vocab` holds the hash of the rows as last described, so
-a graph already describing it is checked by that hash and written nothing;
-otherwise only the difference is written. The `_namespace` carries its name and
-the description its package.json gives it (@yaks/cli `compose` writes it on each
-document), and each row points at the `_namespace` that declares it, so
+described. The `_namespace` carries its name and the description its
+package.json gives it (@yaks/cli `compose` writes it on each document), and each
+row points at the `_namespace` that declares it, so
 `._prop.namespace._namespace.name=@yaks/id` lists every property @yaks/id
-declares, on its own components and on the ones it extends. Each row is its
-word's `$id`, so a word renamed in its vocab.json patches the row it had, and a
-`_comp` or `_prop` keeps the label it had before in `former`, oldest first. A
-row the served vocabulary stops declaring is cleared like a gone export.
+declares, on its own components and on the ones it extends. Each row's eid is
+its word's `$id`, so a word renamed in its vocab.json keeps its row.
 
-A host keeping many graphs on one vocabulary can store none of it: the
-`describing` plugin (`@yaks/code/described`) answers every query that names a
-description component or entity from the rows the served vocabulary describes,
-the same ones `described` would write, read past any an earlier copy left. A
-query naming neither, such as a search, finds only what storage holds.
-
-`described(graph, docs)` returns the bundles that bring a graph's description
-into line with `docs`, and none when the graph already matches:
+No row is stored. The plugin derives them from the served vocabulary when a
+query names a description component or entity, and reads past any row an earlier
+version left. A query naming neither, such as a search, finds only what storage
+holds, and so does a walk from a stored entity into a description. An entity can
+still point at a description: a comment on a component targets its eid.
 
 ```ts
-import { equal, ok } from '@yaks/testing'
+import { equal } from '@yaks/testing'
 import { loadVocab, metaDoc } from '@yaks/vocab'
 import { docDoc } from '@yaks/doc/vocab'
 import { edgeDoc, edgeKeywords, edges } from '@yaks/edge'
-import { fileDoc } from '@yaks/file/vocab'
-import { gitDoc } from '@yaks/git'
 import { graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
-import { codeDoc } from '@yaks/code/vocab'
-import { described } from '@yaks/code/described'
+import { plugins } from '@yaks/code/graph'
 
-let vocab = loadVocab(
-  [edgeDoc, fileDoc, gitDoc, docDoc, codeDoc, metaDoc],
-  [edgeKeywords],
-)
-let g = graph({ storage: ram(vocab), vocab, plugins: [edges(vocab)] })
+let vocab = loadVocab([edgeDoc, docDoc, metaDoc], [edgeKeywords])
+let g = graph({
+  storage: ram(vocab),
+  vocab,
+  plugins: [edges(vocab), ...plugins()],
+})
 
-let bundles = await described(g, g.vocab.docs)
-ok(bundles.length > 0)
-await g.apply(bundles, { trusted: true })
-equal(await described(g, g.vocab.docs), [])
+let [doc] = await g.read('._comp.name=doc ?doc')
+equal((doc.doc as { title: string }).title, 'doc')
 ```
 
 ## Entity text and identity
@@ -220,13 +208,6 @@ equal(sourcePath('file:///srv/app/src/a.ts', known), 'src/a.ts')
 equal(sourcePath('https://box.test/packages/a.ts?v=2', known), 'packages/a.ts')
 equal(sourcePath('file:///etc/passwd', known), undefined)
 ```
-
-## Describing from another host
-
-A host that composes another runtime can reuse `described(graph, docs)` from
-`@yaks/code/effects`: it returns the schema patches and final hash without
-applying them. The host can commit them in bounded batches; writing the hash
-last makes an interrupted description retryable.
 
 ## Anatomy
 

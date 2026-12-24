@@ -137,7 +137,6 @@ import { embeddings } from './metered.ts'
 import { attributed } from '@yaks/platform/attribution'
 import { backed as journalBacked, type Choice, merge } from '@yaks/journal'
 import { Stale } from '@yaks/graph/errors'
-import { described } from '@yaks/code/described'
 import {
   compile,
   described as describedLenses,
@@ -1034,7 +1033,7 @@ type Word =
   // The same three, where a listing found the schema unmoved under them
   // (`#unmoved`); the pass itself is still the next full start's.
   | 'unmoved'
-  // The vocabulary the platform's own stores last described in rows.
+  // What a store from before `deployed` was kept says instead (`#deployedOnce`).
   | 'descriptions'
   // That a deployment pass (`#deployed`) has run here.
   | 'deployed'
@@ -5237,8 +5236,8 @@ export class Store extends Durable {
     return left ? this.#soon() : null
   }
 
-  // Deployment materializes descriptions and shipped rows. Loading an
-  // incarnation does not derive work, sweep history or inspect owed targets.
+  // Deployment materializes shipped rows. Loading an incarnation does not
+  // derive work, sweep history or inspect owed targets.
   // What the pass leaves, rows a rule still owes (mover.ts) and planner
   // statistics, is the alarm's, never the request's that ran it; an alarm
   // that runs the pass goes on to both itself.
@@ -5291,24 +5290,6 @@ export class Store extends Durable {
     let model = this.#embedder()
     if (model) {
       await remodel(this.#texts.statements, this.#texts.fields, model.model)
-    }
-    // The platform's own stores keep their schema pages as ordinary
-    // entities, made by the package that owns their identities (an app's
-    // derives them, `#build`). Describe after boot, in bounded writes, with
-    // the hash last so an interrupted pass resumes on the next request.
-    if (this.#vocab.comp('_vocab') && ownStore(this.#get('name') ?? '')) {
-      let previous = this.#get('descriptions')
-      let rows = await described(
-        this.#graph,
-        this.#vocab.docs,
-        previous ? JSON.parse(previous) : undefined,
-      )
-      for (let at = 0; at < rows.length; at += 30) {
-        await this.#releasing(() => this.#trust(rows.slice(at, at + 30), null))
-      }
-      this.#releasing(() =>
-        this.#put('descriptions', JSON.stringify(this.#vocab.docs))
-      )
     }
     // The pass's own rows are the release's (`#releasing`); the startup work
     // it queues below writes the app's data, and is charged.

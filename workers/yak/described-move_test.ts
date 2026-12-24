@@ -5,11 +5,14 @@ import { assertEquals } from '@std/assert'
 import { docDoc } from '@yaks/doc/vocab'
 import { edgeDoc, edgeKeywords, edges } from '@yaks/edge'
 import { graph, identityEid } from '@yaks/graph'
+import { derivedEid } from '@yaks/graph/identity'
+import { DESCRIBED } from '@yaks/platform/listing'
+import { whole } from '@yaks/query'
 import { packageEid } from '@yaks/lens'
 import { ram } from '@yaks/ram'
 import { loadVocab, metaDoc, type VocabDoc } from '@yaks/vocab'
 import { codeDoc } from '../../packages/code/vocab.ts'
-import { described, describing } from '@yaks/code/described'
+import { plugins as describes } from '@yaks/code/graph'
 import { docs as lensDocs } from '../../packages/lens/vocab.ts'
 import { describedRule } from './described-move.ts'
 
@@ -42,9 +45,14 @@ let vocab = loadVocab(
 // The store as an earlier deploy left it, described in rows, and as it is
 // served now, deriving its description when read.
 let storage = ram(vocab)
-let was = graph({ vocab, storage, plugins: [edges(vocab)] })
-await was.apply(await described(was, vocab.docs), { trusted: true })
-let g = graph({ vocab, storage, plugins: [edges(vocab), describing] })
+let g = graph({ vocab, storage, plugins: [edges(vocab), ...describes()] })
+let rows = await Promise.all(
+  DESCRIBED.filter((c) => c != '_vocab').map((c) => g.read(whole(`.${c}&*`))),
+)
+await g.apply([
+  ...rows.flat(),
+  { entity: { eid: derivedEid('_vocab') }, _vocab: { hash: 'old' } },
+], { trusted: true })
 let own = packageEid('@t/lens')
 await g.apply([
   { entity: { eid: 'mine' }, doc: { title: 'Lisbon' }, outing: { day: 'mon' } },

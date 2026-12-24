@@ -6,8 +6,7 @@
     ".": "./mod.ts",
     "./vocab": "./vocab.ts",
     "./tools": "./tools.ts",
-    "./effects": "./effects.ts",
-    "./described": "./described.ts",
+    "./graph": "./graph.ts",
     "./anatomy": "./anatomy.ts",
     "./source": "./source.ts",
     "./frames": "./frames.ts"
@@ -16,7 +15,6 @@
   "description": "Reads a codebase into a graph: packages, modules, exported symbols and imports, with their doc comments as searchable text, synced incrementally by Git blob.",
   "dependencies": {
     "@yaks/edge": "0.2.43",
-    "@yaks/effects": "0.2.43",
     "@yaks/file": "0.2.43",
     "@yaks/git": "0.2.43",
     "@yaks/graph": "0.2.43",

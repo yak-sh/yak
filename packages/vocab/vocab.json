@@ -34,12 +34,6 @@
           "type": "string",
           "description": "its label: the name a bundle writes it under"
         },
-        "former": {
-          "$id": "urn:uuid:287616ca-8a98-4bce-a7dd-14e8f1716ae2",
-          "type": "array",
-          "items": { "type": "string" },
-          "description": "the labels it was declared under before, oldest first: each still reads as it in its namespace until another word takes it"
-        },
         "namespace": {
           "$id": "urn:uuid:023d7b4c-b78f-4d2f-92d6-4dccd6106b9c",
           "type": "string",
@@ -269,12 +263,6 @@
           "type": "string",
           "description": "its label within the component"
         },
-        "former": {
-          "$id": "urn:uuid:fceb28b7-041f-4bbb-b94f-79119d13c728",
-          "type": "array",
-          "items": { "type": "string" },
-          "description": "the labels it was declared under before, oldest first: each still reads as it on its component until another property takes it"
-        },
         "ord": {
           "$id": "urn:uuid:38376a24-d9e6-40e5-b8a3-069b4e50e035",
           "type": "integer",
@@ -447,7 +435,7 @@
       "journal": false,
       "type": "object",
       "wire": false,
-      "description": "the vocabulary the other rows describe, as a whole: one entity per graph, whose hash says what they were last brought into line with, so a graph already describing it is known to without reading them",
+      "description": "the mark a store that once stored its description rows still holds; nothing writes it",
       "properties": {
         "hash": {
           "$id": "urn:uuid:8ddcc404-1fbe-4a23-8cfc-e6a7c077b102",

@@ -1,7 +1,7 @@
 import { api, type Handler, type Tags } from '@yaks/api'
 import { aliases } from '@yaks/alias'
 import { blobs, sqliteBlobs } from '@yaks/blob'
-import { describing } from '@yaks/code/described'
+import { plugins as describes } from '@yaks/code/graph'
 import { docs } from '@yaks/doc'
 import type { Clock } from '@yaks/fp'
 import { type Field, find, search } from '@yaks/fts'
@@ -84,7 +84,7 @@ export let storeListing = (
         vocab,
         report: (error) => options.report(error, 'lens normalize'),
       }, { store: { name, manifest } }),
-      describing,
+      ...describes(),
       keys(vocab),
       ids(vocab),
       aliases(),

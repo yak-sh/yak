@@ -29,7 +29,6 @@ export let facets: Record<string, Specifiers> = {
   'yak/outreach': { vocab: at('outreach-vocab') },
   'yak/letters': { vocab: at('letters-vocab') },
   'yak/lenses': { graph: at('lenses-graph') },
-  'yak/describe': { graph: at('describe-graph') },
   'yak/weigh': { graph: at('weigh-graph') },
   'yak/rouse': { graph: at('rouse-graph') },
   'yak/lexicon': { graph: at('lexicon-graph') },

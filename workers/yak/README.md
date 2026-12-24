@@ -1691,25 +1691,23 @@ inspector unchanged.
 
 App stores compose @yaks/vocab's schema entities, without the journal.
 Component/property pages use ordinary queries, answered from the vocabulary the
-store is served with (@yaks/code `describing`): a deploy writes no description
-row, so a first deploy costs the app's own rows, not a copy of the platform's
-words. A query naming a description component or entity reads past the rows
-stores described before, which stay standing, unread: deleting them would incur
-billed writes. A query naming neither, a census or a search, counts and finds
-only what the store holds. The platform's own two stores still describe theirs
-in rows, in bounded writes with the hash last, since the directory's journal
-names a change's component by its row. Their release is the Worker's, so every
-commit on main owes their deployment pass (descriptions, start-up effects,
-planner statistics) once: the first request under a new version arms their alarm
-for it and is served at an ordinary wake's cost. Planner statistics a pass owes,
-in any store, are analyzed a table at a time from the alarm (@yaks/sqlite
-`analyze`). Schema changes retain unchanged FTS indexes and writers.
-Classification audits are explicit repairs, not release installation work. The
-inspector omits history when its vocabulary has no `_change`. A store whose
-words keep no journal drops the journal's tables, with their rows, in its next
-schema pass (migrate.ts `unjournaled`); a table its words declare stays. Schema
-rows are excluded from ordinary page listings unless named explicitly, like
-other platform-owned rows.
+store is served with (@yaks/code/graph): a deploy writes no description row, so
+a first deploy costs the app's own rows, not a copy of the platform's words. A
+query naming a description component or entity reads past the rows stores
+described before, which stay standing, unread: deleting them would incur billed
+writes. A query naming neither, a census or a search, counts and finds only what
+the store holds. The platform's own two stores speak no description words. Their
+release is the Worker's, so every commit on main owes their deployment pass
+(start-up effects, planner statistics) once: the first request under a new
+version arms their alarm for it and is served at an ordinary wake's cost.
+Planner statistics a pass owes, in any store, are analyzed a table at a time
+from the alarm (@yaks/sqlite `analyze`). Schema changes retain unchanged FTS
+indexes and writers. Classification audits are explicit repairs, not release
+installation work. The inspector omits history when its vocabulary has no
+`_change`. A store whose words keep no journal drops the journal's tables, with
+their rows, in its next schema pass (migrate.ts `unjournaled`); a table its
+words declare stays. Schema rows are excluded from ordinary page listings unless
+named explicitly, like other platform-owned rows.
 
 ## Space operator
 

@@ -238,7 +238,6 @@
     "./letters-vocab": "./letters-vocab.ts",
     "./config": "./config.ts",
     "./lent": "./lent.ts",
-    "./describe-graph": "./describe-graph.ts",
     "./weigh-graph": "./weigh-graph.ts",
     "./lexicon-graph": "./lexicon-graph.ts",
     "./rouse-graph": "./rouse-graph.ts",

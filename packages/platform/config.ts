@@ -114,7 +114,7 @@ export let links: Plug[] = [
 // words when read.
 export let ahead: Plug[] = [
   { use: 'yak/lenses', facets: ['graph'] },
-  { use: 'yak/describe', facets: ['graph'] },
+  { use: '@yaks/code', facets: ['graph'] },
 ]
 // What every store does once a write commits: rouse the wakes it made hold,
 // embed the texts it changed, and keep a keyed write's answer, last of the

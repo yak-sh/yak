@@ -4,8 +4,8 @@
 // Every read since derives them (@yaks/code `describing`), which reads past the
 // stored copy, so nothing sees them, and a query scanning `doc` walks them
 // all (T-143252). They go. A `_namespace` a `_lens` names is the store's own
-// (@yaks/lens) and stays. The platform's own stores describe theirs in rows,
-// so only an app's store owes this.
+// (@yaks/lens) and stays. The platform's own stores speak none of these
+// words, so only an app's store owes this.
 import { joined, line, sub } from '@yaks/query'
 import type { Bundle } from '@yaks/graph'
 import { DESCRIBED as ROWS } from '@yaks/platform/listing'

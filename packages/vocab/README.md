@@ -1102,13 +1102,13 @@ lets a host compose it alongside [@yaks/doc](../doc/README.md) and
 | Component    | Describes                                                       |
 | ------------ | --------------------------------------------------------------- |
 | `_namespace` | A vocabulary document's namespace: a package or an app          |
-| `_comp`      | A declared component, its namespace and its former labels       |
+| `_comp`      | A declared component and its namespace                          |
 | `_kind`      | A declared kind: what it is, what it carries with, its prefix   |
 | `_extends`   | A component extension, its namespace and its added status rungs |
-| `_prop`      | A property, its component, order, namespace and former labels   |
+| `_prop`      | A property, its component, order and namespace                  |
 | `_effect`    | A declared effect, its namespace and what owes it a run         |
 | `_before`    | An edge from a `_kind` to a `_kind` it sorts before             |
-| `_vocab`     | A graph's vocabulary hash                                       |
+| `_vocab`     | A mark left by stored descriptions; nothing writes it           |
 
 These components are `wire: false`. `_namespace`, `_comp`, `_kind`, `_extends`,
 `_prop` and `_effect` carry `doc` for their name and description; a `_kind`'s
@@ -1118,9 +1118,8 @@ keywords and native JSON Schema keywords. Type unions remain lists.
 
 Each row's eid is its word's identity, the `$id` its document gives it: the
 namespace's, a component's, a property's, a kind's declared under `kinds`, an
-effect's. A rename changes `name` and keeps the row; a store keeps the labels a
-`_comp` or `_prop` had before in `former` (@yaks/code). A word without a `$id`
-is where its labels derive (`labelled`), as every row was before identities; a
+effect's. A rename changes `name` and keeps the row. A word without a `$id` is
+where its labels derive (`labelled`), as every row was before identities; a
 component's own kind derives from the component's identity. An `_extends` is no
 word: it derives from its component and namespace.
 

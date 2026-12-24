@@ -1,12 +1,12 @@
-// A graph describing the vocabulary it is served with, as the vocabulary a
-// store is served with changes under it.
+// A graph describes the vocabulary it is served with, as that vocabulary
+// changes over one store.
 
 import { whole } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { docDoc } from '@yaks/doc/vocab'
 import { edgeDoc, edgeKeywords, edges } from '@yaks/edge'
-import { type Comp, type Graph, graph, identityEid } from '@yaks/graph'
+import { type Comp, graph, identityEid } from '@yaks/graph'
 import { derivedEid, mint } from '@yaks/graph/identity'
 import { gitDoc } from '@yaks/git'
 import { fileDoc } from '@yaks/file/vocab'
@@ -19,7 +19,7 @@ import {
   type VocabDoc,
 } from '@yaks/vocab'
 import { codeDoc } from './vocab.ts'
-import { described, describing } from './described.ts'
+import { plugins } from './graph.ts'
 
 let entity = {
   $defs: {
@@ -58,60 +58,35 @@ let q: VocabDoc = {
 }
 
 // One store, each graph over it served with its own vocabulary, as a server
-// restarted over new code is; `serve` also describes it, as a worker starting
-// does (./effects.ts).
-let store = () => {
-  let storage = ram(loadVocab(base, [edgeKeywords]))
-  return async (docs: VocabDoc[]) => {
-    let vocab = loadVocab([...base, ...docs], [edgeKeywords])
-    let g = graph({ storage, vocab, plugins: [edges(vocab)] })
-    await g.apply(await described(g, g.vocab.docs), { trusted: true })
-    return g
-  }
-}
-
-// A graph over a store of its own that derives its description when read.
-let deriving = () => {
-  let storage = ram(loadVocab(base, [edgeKeywords]))
+// restarted over new code is.
+let store = (held: VocabDoc[] = []) => {
+  let storage = ram(loadVocab([...base, ...held], [edgeKeywords]))
   return (docs: VocabDoc[]) => {
     let vocab = loadVocab([...base, ...docs], [edgeKeywords])
-    return graph({ storage, vocab, plugins: [edges(vocab), describing] })
+    return graph({ storage, vocab, plugins: [edges(vocab), ...plugins()] })
   }
 }
 
 test('a graph describes what it is served with, and stops describing what it is not', async () => {
-  let stored = store(), derived = deriving()
-  let g!: Graph, d!: Graph
-  let serve = async (docs: VocabDoc[]) => {
-    g = await stored(docs)
-    d = derived(docs)
-  }
-  // Each answer the stored description gives, the derived one gives too.
-  let both = async (read: (g: Graph) => Promise<string[]>) => {
-    let said = await read(g)
-    assertEquals((await read(d)).sort(), said.sort())
-    return said
-  }
-  let titles = (q: string) =>
-    both(async (g) =>
-      (await g.read(whole(`${q} ?doc`))).map((b) =>
-        (b.doc as Comp).title as string
-      )
+  let serve = store()
+  let g = serve([p({ a: { type: 'string' }, b: { type: 'number' } }), q])
+  let titles = async (q: string) =>
+    (await g.read(whole(`${q} ?doc`))).map((b) =>
+      (b.doc as Comp).title as string
     )
+  let eids = async (q: string) =>
+    (await g.read(whole(q))).map((b) => b.entity.eid)
   let note = identityEid('_comp', ['note'])
-  let eids = (q: string) =>
-    both(async (g) => (await g.read(whole(q))).map((b) => b.entity.eid))
   let kind = identityEid('_kind', ['note'])
   let befores = async () => (await eids(`._before .edge.from=${kind}`)).length
-  await serve([p({ a: { type: 'string' }, b: { type: 'number' } }), q])
-
   // The fixtures' own documents are namespaces by their `$id`, unlabelled.
   let labels = async () => (await titles('._namespace')).filter(Boolean)
+
   assertEquals(await labels(), ['@t/p', '@t/q'])
   let [pkg] = await g.read('._namespace.name=@t/p ?doc')
   assertEquals((pkg.doc as Comp).body, 'Notes.')
   assertEquals(await titles('._comp.namespace._namespace.name=@t/p'), ['note'])
-  assertEquals(await titles('._prop.comp._comp.name=note'), [
+  assertEquals((await titles('._prop.comp._comp.name=note')).sort(), [
     'note.a',
     'note.b',
     'note.c',
@@ -125,57 +100,29 @@ test('a graph describes what it is served with, and stops describing what it is 
   assertEquals(await titles('._kind.namespace._namespace.name=@t/p'), ['note'])
   assertEquals(await befores(), 1)
   assertEquals((await eids(`.refs=${note}`)).length, 4)
-  // A description is read by its eid, and a read that requires a component
-  // no description wears answers none.
   assertEquals(await eids(`.entity.eid=${note}`), [note])
   assertEquals(await eids(`.entity.eid=${note}&.note`), [])
-  assertEquals(
-    (await d.get([note], ['_comp']))[0]._comp,
-    (await g.get([note], ['_comp']))[0]._comp,
-  )
-  for (
-    let query of [
-      '._namespace ?doc',
-      '._comp ?doc',
-      '._kind ?doc',
-      '._effect ?doc',
-      '._extends ?doc',
-      '._prop ?doc',
-      '._before ?edge',
-    ]
-  ) {
-    let byId = (
-      a: { entity: { eid: string } },
-      b: { entity: { eid: string } },
-    ) => a.entity.eid.localeCompare(b.entity.eid)
-    assertEquals(
-      (await d.read(whole(query))).sort(byId),
-      (await g.read(whole(query))).sort(byId),
-    )
-  }
-  // Described already, so a worker starting writes nothing.
-  assertEquals(await described(g, g.vocab.docs), [])
+  assertEquals(((await g.get([note], ['_comp']))[0]._comp as Comp).name, 'note')
+  // Nothing of it is stored.
+  assertEquals(await g.read('._comp', { native: true }), [])
 
-  // A property and a `before` no longer served are cleared, and so is a
-  // package no longer listed, with what it added.
-  await serve([p({ a: { type: 'string' } }, [])])
+  // A property, a `before` and a package no longer served are gone.
+  g = serve([p({ a: { type: 'string' } }, [])])
   assertEquals(await titles('._prop.comp._comp.name=note'), ['note.a'])
   assertEquals(await labels(), ['@t/p'])
   assertEquals(await titles('._effect.name=note_tidy'), [])
   assertEquals(await befores(), 0)
-
-  // A component no longer served is cleared; served again, it is back on
-  // the same entity.
-  await serve([])
+  g = serve([])
   assertEquals(await titles('._comp.name=note'), [])
   assertEquals(await titles('._kind.name=note'), [])
-  await serve([p({ a: { type: 'string' } })])
-  assertEquals(await eids('._comp.name=note'), [note])
+})
 
-  // A derived description reads past what an earlier copy left, and a
-  // namespace the graph names itself still stands.
+test('a description reads past stored copies, and keeps a namespace the graph names', async () => {
+  let g = store()([p({ a: { type: 'string' } })])
+  let note = identityEid('_comp', ['note'])
   let own = labelled(derivedEid).namespace('@t/own')
-  await d.apply([
+  let fresh = await g.read('._comp.name=note ?doc')
+  await g.apply([
     {
       entity: { eid: identityEid('_comp', ['gone']) },
       _comp: { name: 'gone' },
@@ -183,67 +130,24 @@ test('a graph describes what it is served with, and stops describing what it is 
     { entity: { eid: note }, doc: { title: 'stale' } },
     { entity: { eid: own }, _namespace: { name: '@t/own' } },
   ], { trusted: true })
-  assertEquals(await d.read('._comp.name=gone'), [])
-  assertEquals(
-    await d.read('._comp.name=note ?doc'),
-    await g.read('._comp.name=note ?doc'),
-  )
-  assertEquals((await d.read('._namespace.name=@t/own')).length, 1)
+  assertEquals(await g.read('._comp.name=gone'), [])
+  assertEquals(await g.read('._comp.name=note ?doc'), fresh)
+  assertEquals((await g.read('._namespace.name=@t/own')).length, 1)
 })
 
-test('a retained declaration reads only changed description identities and resumes', async () => {
-  let old = [
-    p({
-      kept: { type: 'string' },
-      a: { type: 'string', description: 'Old text.', computed: true },
-      b: { type: 'number' },
-    }),
-    q,
-  ]
-  let serve = store(), g = await serve(old)
-  let next = [p({ kept: { type: 'string' }, a: { type: 'string' } }, [])]
-  let read = g.read.bind(g), get = g.get.bind(g)
-  let scans = 0, identities: string[] = []
-  g.read = (line, opts) => {
-    scans++
-    return read(line, opts)
-  }
-  g.get = (ids, comps) => {
-    identities.push(...ids)
-    return get(ids, comps)
-  }
-  let patch = await described(g, [...base, ...next], [...base, ...old])
-  assertEquals(scans, 0)
-  assertEquals(
-    identities.includes(
-      identityEid('_prop', [identityEid('_comp', ['note']), 'kept']),
-    ),
-    false,
-  )
-  let id = identityEid('_prop', [identityEid('_comp', ['note']), 'a'])
-  let changed = patch.find((b) => b.entity.eid == id)!
-  assertEquals((changed._prop as Comp).computed, null)
-  assertEquals((changed.doc as Comp).body, null)
-  // An interrupted pass commits only one batch. The old declaration remains
-  // the comparison until the global marker is committed last.
-  await g.apply(patch.slice(0, 1), { trusted: true })
-  let resumed = await described(g, [...base, ...next], [...base, ...old])
-  await g.apply(resumed, { trusted: true })
-  assertEquals(await described(g, [...base, ...next], [...base, ...next]), [])
-  let [stored] = await get([id], ['_prop', 'doc'])
-  assertEquals(Object.hasOwn(stored._prop as Comp, 'computed'), false)
-  assertEquals(Object.hasOwn(stored.doc as Comp, 'body'), false)
-  let d = deriving()(next)
-  assertEquals(await d.get([id], ['_prop', 'doc']), [stored])
-  assertEquals(
-    (await read('._prop.comp._comp.name=note')).map((b) =>
-      (b._prop as Comp).name
-    ),
-    ['kept', 'a'],
-  )
+test('a query requiring a component no description wears is left to storage', async () => {
+  let docs = [p({ about: { type: 'string', ref: 'entity' } })]
+  let g = store(docs)(docs)
+  let note = identityEid('_comp', ['note'])
+  let viewed = async (q: string) => !!await g.view(whole(q))
+  assertEquals(await viewed(`.entity.eid=${note}`), true)
+  assertEquals(await viewed(`.note.about=${note}`), false)
+  assertEquals(await viewed(`?note&.entity.eid=${note}`), true)
+  await g.apply([{ entity: { eid: mint() }, note: { about: note } }])
+  assertEquals((await g.read(whole(`.note.about=${note}`))).length, 1)
 })
 
-test('a renamed word keeps its row, and the label it had', async () => {
+test('a renamed word keeps its row', async () => {
   let ids = { comp: mint(), prop: mint() }
   let named = (comp: string, prop: string): VocabDoc => ({
     label: '@t/p',
@@ -256,38 +160,13 @@ test('a renamed word keeps its row, and the label it had', async () => {
     },
   })
   let serve = store()
-  let labels = async (docs: VocabDoc[]) => {
-    let g = await serve(docs)
-    let [c, p] = await g.get([ids.comp, ids.prop], ['_comp', '_prop'])
-    let { name, former } = c._comp as Comp, prop = p._prop as Comp
-    return [name, former, prop.name, prop.former, prop.comp]
+  let labels = async (doc: VocabDoc) => {
+    let g = serve([doc])
+    let [c] = await g.get([ids.comp], ['_comp'])
+    let [p] = await g.get([ids.prop], ['_prop'])
+    let prop = p._prop as Comp
+    return [(c._comp as Comp).name, prop.name, prop.comp]
   }
-  assertEquals(await labels([named('jar', 'label')]), [
-    'jar',
-    undefined,
-    'label',
-    undefined,
-    ids.comp,
-  ])
-  assertEquals(await labels([named('pot', 'label')]), [
-    'pot',
-    ['jar'],
-    'label',
-    undefined,
-    ids.comp,
-  ])
-  assertEquals(await labels([named('crock', 'name')]), [
-    'crock',
-    ['jar', 'pot'],
-    'name',
-    ['label'],
-    ids.comp,
-  ])
-  assertEquals(await labels([named('jar', 'name')]), [
-    'jar',
-    ['pot', 'crock'],
-    'name',
-    ['label'],
-    ids.comp,
-  ])
+  assertEquals(await labels(named('jar', 'label')), ['jar', 'label', ids.comp])
+  assertEquals(await labels(named('pot', 'name')), ['pot', 'name', ids.comp])
 })

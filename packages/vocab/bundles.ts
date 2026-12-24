@@ -88,12 +88,10 @@ export let labelled = (derive: (sentence: string) => string): Labelled => {
 }
 
 // The columns the meta vocabulary gives a component and a property, less the
-// ones the projection fills itself rather than copying off a schema. `former`
-// is a store's own record of the labels a row had (@yaks/code), which no
-// document says.
+// ones the projection fills itself rather than copying off a schema.
 let columns = (comp: string, own: string[]) =>
   Object.keys(metaDoc.$defs![comp].properties!).filter((k) => !own.includes(k))
-let OWN = ['name', 'namespace', 'keywords', 'former']
+let OWN = ['name', 'namespace', 'keywords']
 // What a component entry says by its shape rather than by a keyword: that it
 // is one, its identity, its properties, and the lists that become rows and
 // edges. A component that is the kind of its own name says so in `kind`,
@@ -366,7 +364,7 @@ export let fromBundles = (bundles: Bundle[]): VocabDoc[] => {
   let kindsOf = (ns: string) =>
     declared.get(ns) ?? declared.set(ns, {}).get(ns)!
   for (let b of bundles.filter((b) => b._comp)) {
-    let { name, namespace: at, keywords, former: _, ...cols } = kept(
+    let { name, namespace: at, keywords, ...cols } = kept(
       b,
       '_comp',
     )
@@ -453,7 +451,6 @@ export let fromBundles = (bundles: Bundle[]): VocabDoc[] => {
       namespace: at,
       required,
       keywords,
-      former: __,
       ...cols
     } = kept(b, '_prop')
     let entry = extending(comp, at)
