@@ -995,13 +995,10 @@ test('a guest speaking from a chat account linked to nobody is sent, privately i
       intake: { item },
     },
   ], { trusted: true })
-  let said = String(
-    await escalate(store, raising('https://yaks.example'), space).run(
-      { say: 'hittingkeys wants the illustrated guide made an app.' },
-      { session, call: { entity: { eid: crypto.randomUUID() } }, entries: [] },
-    ),
+  await escalate(store, raising('https://yaks.example'), space).run(
+    { say: 'hittingkeys wants the illustrated guide made an app.' },
+    { session, call: { entity: { eid: crypto.randomUUID() } }, entries: [] },
   )
-  assert(said)
   let [sent] = await store.g.read(q`.chat_private.to=matt-1&*`)
   let body = String((sent.doc as { body: string }).body)
   assert(

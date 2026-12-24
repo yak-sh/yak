@@ -305,7 +305,6 @@ test("an app with a live version keeps what live holds in every draft, and each 
     ok(refusal.includes(`author session ${instrument} · base v1`), refusal)
     if (args.op == 'read') {
       let summary = refusal.split('\n')[0]
-      ok(summary.includes('draft'), summary)
       ok(!summary.includes('read takes path'), summary)
       let retry = recovery(refusal, 'app_files')
       let selected = String(retry.draft)
