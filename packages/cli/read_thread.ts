@@ -23,7 +23,7 @@ import { type Asker, asker } from '@yaks/graph/asker'
 import { Interrupted } from '@yaks/tools/errors'
 import type { Meaning, MeaningHit } from '@yaks/host'
 import { type Context, context, type Event, forward } from '@yaks/trace'
-import { how, off, own, since, type Spent, spent } from './stall.ts'
+import { how, millis, off, own, since, type Spent, spent } from './stall.ts'
 import { cpuStarvation, diskStarvation } from './starvation.ts'
 import { readActivity } from './read_activity.ts'
 import { waitLog, waits, watchWait } from './stall_wait.ts'
@@ -40,8 +40,9 @@ export type Reader = Pick<Graph, 'read' | 'rows' | 'get'> & {
   statements: {
     query: (stmt: Stmt, opts?: { first?: boolean }) => Promise<Row[]>
   }
-  /** what each lane is reading now, for how long and for whom, and how many
-   * reads wait: what a caller with a short wait says it ran beside */
+  /** what each lane is reading now, for how long, for whom and where its
+   * worker's time went, and how many reads wait: what a caller with a short
+   * wait says it ran beside */
   doing: () => string
   tool: (name: string, call: Bundle) => Promise<Bundle[]>
   readable: (answer: Bundle[]) => Promise<Bundle[]>
@@ -318,6 +319,23 @@ export let readThread = (
     }`
   }
   let spentBy = (lane: Lane) => lane.thread ? measure(lane.thread) : undefined
+  // Where a read some ms long has got to: how late its worker took it up (it
+  // may have been refreshing what it holds, ./refresh.ts), how its thread
+  // spent the time, the operation it is in and the statements before it. A
+  // recall that ran out of its 700 ms once named only the read, which left a
+  // slow statement, a starved worker and a blocked one alike (T-7729).
+  let progress = (lane: Lane, job: Job): string => {
+    let begun = lane.activity.begun(job.id), op = lane.activity.read()
+    let s = since(job.spent, spentBy(lane))
+    return [
+      begun == undefined
+        ? 'its worker had not begun it'
+        : `its worker began it after ${millis(Math.max(0, begun - job.sent!))}`,
+      ...s ? [how('that worker', now() - job.sent!, s, millis)] : [],
+      ...op ? [`it was in ${op.text}, for ${millis(op.ms)}`] : [],
+      ...op?.past ? [`before that ${op.past}`] : [],
+    ].join('; ')
+  }
   // What a read past `slow` waited on, as far as this thread can see: how its
   // worker spent the time, a worker that never answered was still loading,
   // and the other lane's read and the queue are what it ran beside.
@@ -536,14 +554,17 @@ export let readThread = (
     // A reply posted and not yet heard is this thread's delay, not the lane's.
     doing: () =>
       [
-        ...[...lanes].map(({ job, activity }) => {
+        ...[...lanes].map((lane) => {
+          let { job, activity } = lane
           if (!job) return 'a read lane was idle'
           let what = asked(job.call) +
             (job.asker ? ` (asked by ${job.asker.door})` : '')
           return job.sent == undefined
             ? `a read lane was starting for ${what}`
             : `a read lane had ${what} for ${now() - job.sent} ms` +
-              (activity.completed(job.id) ? ', its reply not yet heard' : '')
+              (activity.completed(job.id)
+                ? ', its reply not yet heard'
+                : ` (${progress(lane, job)})`)
         }),
         `${waiting.length} reads waited for a lane`,
       ].join('; '),

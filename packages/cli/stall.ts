@@ -85,22 +85,28 @@ export let own = (ms: number, s?: Spent): number => ms - (s?.wait ?? 0)
 
 let secs = (ms: number) => `${(ms / 1000).toFixed(1)} s`
 
+/// millis(12.4) -> '12 ms'
+/** A span too short to tell in tenths of a second. */
+export let millis = (ms: number): string => `${Math.round(ms)} ms`
+
 /// how('its worker', 10_000, { cpu: 1500, wait: 7000 }) -> 'in 10.0 s its worker ran 1.5 s on a CPU, waited 7.0 s for one and was off one 1.5 s'
 /// how('its worker', 10_000, { cpu: 500, wait: 0, read: 81920 }) -> 'in 10.0 s its worker ran 0.5 s on a CPU, waited 0.0 s for one and was off one 9.5 s, and had the disk read 0.1 MB'
 /// how('its worker', 10_000, { cpu: 600, wait: 5400, turns: 98000 }) -> 'in 10.0 s its worker ran 0.6 s on a CPU, waited 5.4 s for one over 98000 turns and was off one 4.0 s'
 /// how('its worker', 10_000) -> 'the platform does not say how its worker spent 10.0 s'
-/** How `who` spent `ms` of wall clock. Time off a CPU not waiting for one is
- * a call that blocked it: a lock, the disk, memory paged back in. */
-export let how = (who: string, ms: number, s?: Spent): string =>
+/// how('its worker', 577, { cpu: 90, wait: 7 }, millis) -> 'in 577 ms its worker ran 90 ms on a CPU, waited 7 ms for one and was off one 480 ms'
+/** How `who` spent `ms` of wall clock, each time said by `say`. Time off a CPU
+ * not waiting for one is a call that blocked it: a lock, the disk, memory
+ * paged back in. */
+export let how = (who: string, ms: number, s?: Spent, say = secs): string =>
   s
-    ? `in ${secs(ms)} ${who} ran ${secs(s.cpu)} on a CPU, waited ` +
-      `${secs(s.wait)} for one` +
+    ? `in ${say(ms)} ${who} ran ${say(s.cpu)} on a CPU, waited ` +
+      `${say(s.wait)} for one` +
       (s.turns == undefined ? '' : ` over ${s.turns} turns`) +
-      ` and was off one ${secs(off(ms, s))}` +
+      ` and was off one ${say(off(ms, s))}` +
       (s.read == undefined
         ? ''
         : `, and had the disk read ${(s.read / 1e6).toFixed(1)} MB`)
-    : `the platform does not say how ${who} spent ${secs(ms)}`
+    : `the platform does not say how ${who} spent ${say(ms)}`
 
 /// off(10_000, { cpu: 1500, wait: 7000 }) -> 1500
 /** The ms of `ms` a thread spent off a CPU, not waiting for one: blocked. */

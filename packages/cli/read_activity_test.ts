@@ -4,7 +4,7 @@ import { readActivity, readOperations } from './read_activity.ts'
 
 test('a worker operation is visible through its shared buffer and stays bounded', () => {
   let at = 1000, clock = () => at
-  let writer = readActivity(new SharedArrayBuffer(48), clock)
+  let writer = readActivity(new SharedArrayBuffer(64), clock)
   let reader = readActivity(writer.buffer, clock)
   writer.say('sqlite is stepping')
   at = 3500
@@ -13,6 +13,20 @@ test('a worker operation is visible through its shared buffer and stays bounded'
   equal(reader.read(), { text: 'x'.repeat(24), ms: 0 })
   writer.say('idle')
   equal(reader.read()?.text, 'idle')
+  writer.say('ranking', 'one statement')
+  equal(reader.read(), { text: 'ranking', ms: 0, past: 'one statement' })
+  writer.say('idle')
+  equal(reader.read(), { text: 'idle', ms: 0 })
+})
+
+test('a job is begun once its worker takes it up', () => {
+  let at = 1000
+  let writer = readActivity(undefined, () => at)
+  let reader = readActivity(writer.buffer)
+  equal(reader.begun(1), undefined)
+  writer.begin(1)
+  at = 2000
+  equal([reader.begun(1), reader.begun(2)], [1000, undefined])
 })
 
 test('a posted reply names its job independently of the current operation', () => {
@@ -43,6 +57,11 @@ test('a read exposes its open SQL call until that call returns', () => {
     )
     sql.end()
     equal(activity.read()!.text.startsWith('query read'), true)
+    equal(
+      /^1 statements in \d+ ms, the longest \d+ ms: select \* from entity/
+        .test(activity.read()!.past!),
+      true,
+    )
     query.end()
     equal(activity.read()?.text, 'query returned; preparing its reply')
   } finally {

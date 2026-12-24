@@ -111,7 +111,12 @@ test('reader readiness waits for a read on every worker and propagates a refusal
 // when told, as a worker returning from synchronous SQL would.
 // Fake workers, started as soon as they are configured unless `starting`:
 // then each starts when its `start` is called.
-let fakes = ({ starting = false } = {}) => {
+let fakes = (
+  { starting = false, clock = () => 0 }: {
+    starting?: boolean
+    clock?: () => number
+  } = {},
+) => {
   let workers: Fake[] = []
   class Fake {
     onmessage: ((event: { data: unknown }) => void) | null = null
@@ -138,7 +143,7 @@ let fakes = ({ starting = false } = {}) => {
       },
     ) {
       if (data.activity) {
-        this.activity = readActivity(data.activity, () => 0)
+        this.activity = readActivity(data.activity, clock)
         this.activity.say('waiting in a read operation')
         if (!starting) this.start()
       }
@@ -611,16 +616,32 @@ test('raw storage reads keep their arguments and connection-local revisions dist
 })
 
 test('a reader says what its lanes are reading and what waits', async () => {
-  let { workers, restore } = fakes()
-  let at = 0
-  let reader = readThread('unused.json', { now: () => at })
+  let at = 0, spent: Spent = { cpu: 0, wait: 0 }
+  let { workers, restore } = fakes({ clock: () => at })
+  let reader = readThread('unused.json', {
+    now: () => at,
+    measure: () => spent,
+  })
   try {
     let reads = [reader.read('.a'), reader.read('.b'), reader.read('.c')]
+    at = 10
+    workers[0].activity!.say('refreshing')
+    assertMatch(
+      reader.doing(),
+      /had \.a for 10 ms \(its worker had not begun it; .*; it was in refreshing, for 0 ms\)/,
+    )
+    at = 15
+    workers[0].activity!.begin(workers[0].jobs[0].id)
+    workers[0].activity!.say('phase rank', '1 statements in 3 ms')
     at = 40
+    spent = { cpu: 12, wait: 5 }
     workers[1].posted()
     assertEquals(
       reader.doing(),
-      'a read lane had .a for 40 ms; ' +
+      'a read lane had .a for 40 ms (its worker began it after 15 ms; ' +
+        'in 40 ms that worker ran 12 ms on a CPU, waited 5 ms for one and ' +
+        'was off one 23 ms; it was in phase rank, for 25 ms; ' +
+        'before that 1 statements in 3 ms); ' +
         'a read lane had .b for 40 ms, its reply not yet heard; ' +
         '1 reads waited for a lane',
     )

@@ -89,12 +89,13 @@ self.onmessage = ({ data }: MessageEvent<Said>) => {
   void (async () => {
     let stop: (() => void) | undefined
     reading = true
+    activity?.begin(data.id)
     try {
       if (!host) throw new Error('the reader was not started')
       activity?.say('waiting for the read-only graph to finish composing')
       let served = await host, graph = served.graph
       activity?.say(`entering graph.${data.op}`)
-      stop = readOperations(graph, (text) => activity?.say(text))
+      stop = readOperations(graph, (text, past) => activity?.say(text, past))
       let call = data
       // A storage read begins no span of its own, so its statements are told
       // to the graph's channel here, and the operation `readOperations` shows
