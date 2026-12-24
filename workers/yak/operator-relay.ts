@@ -20,11 +20,10 @@ import { line, sub } from '@yaks/query'
 import {
   type Bundle,
   type Comp,
-  mint,
   Stale,
   type Tool as GraphTool,
 } from '@yaks/graph'
-import { asked, waiting } from '@yaks/task'
+import { answerAs, asked, waiting } from '@yaks/task'
 import { nameOf } from '@yaks/mcp-client'
 import { kindOf, textOf, type Tool } from '@yaks/session'
 import type { Calling } from '@yaks/tunnel/hosted'
@@ -482,20 +481,9 @@ export let decisionRelay = (
     }
     let actor = { by: ctx.person, via: context!.session }
     try {
-      await work.g.apply([
-        {
-          entity: { eid },
-          decided: { choice: label },
-          $was: { decided: { '': null }, cancelled: { '': null } },
-          $actor: actor,
-        },
-        {
-          entity: { eid: mint() },
-          edge: { from: eid, to: line!.entity.eid },
-          cites: {},
-          $actor: actor,
-        },
-      ], { trusted: approval })
+      await work.g.apply(answerAs(eid, label, actor, line!.entity.eid), {
+        trusted: approval,
+      })
     } catch (e) {
       if (e instanceof Stale && e.eid == eid) {
         let [current] = await work.g.get([eid])

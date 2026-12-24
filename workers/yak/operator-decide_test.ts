@@ -2,7 +2,9 @@
 // (operator-relay.ts `decisionRelay`): the decisions waiting on them are a
 // note beside their words, and the one their message answers is closed as
 // theirs, citing that message.
+import { decisionWords } from '@yaks/operator/operator-decisions'
 import { receive } from '@yaks/operator/operator-receive'
+import { inputOf } from '@yaks/session/intake'
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import type { Comp } from '@yaks/graph'
@@ -103,6 +105,9 @@ test('a message that picks a choice closes the decision as theirs, citing it', a
     String((message.content as Comp).body),
     'go with the gothic one',
   )
+  // The turn that read their message has the answer, so no other is given it.
+  let again = inputOf(decisionWords(row.entity.eid))
+  assertEquals((await store.g.get([again]))[0]?.entry, undefined)
 })
 
 test('an answer in their own words is the answer', async () => {

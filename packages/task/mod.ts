@@ -72,6 +72,7 @@ export * from './plugin.ts'
 
 export {
   answer,
+  answerAs,
   asked,
   type Choice,
   type Decision,

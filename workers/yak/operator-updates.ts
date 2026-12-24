@@ -5,6 +5,7 @@
 // channels.
 import { markAttention, onSubscription } from '@yaks/notify/attention'
 import { snooze, unsnooze } from '@yaks/wake/snooze'
+import { answerAs } from '@yaks/task'
 import { refuse } from '@yaks/tools/arguments'
 import { CallError } from '@yaks/tools/errors'
 import type { Acted, Acting } from '@yaks/platform/updates-act'
@@ -201,12 +202,7 @@ export let updating = async (
     // `answering`).
     await store.g.apply([
       ...opened,
-      {
-        entity: { eid: about },
-        decided: { choice: say },
-        $was: { decided: { '': null }, cancelled: { '': null } },
-        $actor: { by: person },
-      },
+      ...answerAs(about, say, { by: person }),
     ], { trusted: true })
     return { answered: about }
   }

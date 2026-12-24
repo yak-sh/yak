@@ -385,6 +385,54 @@ test("a person's answer recorded through the operator asks it all the same", asy
   equal(asked(await o.heard('operator')), [true])
 })
 
+test("a graph with no knocks hands its host a person's answer, and nobody else's", async () => {
+  let quiet = loadVocab([
+    kernelDoc,
+    idDoc,
+    provenanceDoc,
+    docDoc,
+    edgeDoc,
+    taskDoc,
+    sessionDoc,
+    toolsDoc,
+    personaDoc,
+    projectDoc,
+    processDoc,
+  ], [kernelKeywords, edgeKeywords])
+  let g = graph({
+    clock: clock(),
+    storage: ram(quiet, { computed: statusComputed, number: true }),
+    vocab: quiet,
+    plugins: [ids(quiet)],
+  })
+  await g.apply([
+    { entity: { eid: 'jeff' }, person: {} },
+    { entity: { eid: 'taskmaster' }, persona: {} },
+    { entity: { eid: 'worker' }, session: { id: 'worker' } },
+  ], { trusted: true })
+  let told: string[] = []
+  for (
+    let [eid, by] of [['mine', 'jeff'], ['theirs', 'taskmaster']]
+  ) {
+    await g.apply([{
+      entity: { eid },
+      task: {},
+      decision: ask.decision,
+      $actor: { by: 'taskmaster', via: 'worker' },
+    }], { trusted: true })
+    await g.apply([{
+      entity: { eid },
+      decided: { choice: 'Yes' },
+      $actor: { by },
+    }], { trusted: true })
+    await watch(g, eid, { name: 'decided' }, (row) => {
+      told.push(row.entity.eid)
+      return Promise.resolve()
+    })
+  }
+  equal(told, ['mine'])
+})
+
 test('a session that only named the decision hears the answer as news', async () => {
   let o = await asking('worker', [agent('talker')])
   await o.write([says('talker', `asked ${o.id}`)], SHEP)

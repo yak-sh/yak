@@ -190,6 +190,7 @@ import {
   speaker,
   speakersOf,
   TAKING,
+  tellAnswer,
 } from './operator-channels.ts'
 import {
   HEARSAY,
@@ -2746,6 +2747,7 @@ export let operating = (
       selectUsing,
       withholds: async (session) => (await workFor(session)).held.withholds,
       worksFor: (session) => worksFor(g, session),
+      answered: (decision) => tellAnswer(give, decision),
       resolveModel: async (using, row, prior) => {
         let selected = await family(using, row, prior)
         if (!selected) return runner.resolveModel!(using, row)

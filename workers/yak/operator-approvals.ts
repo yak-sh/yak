@@ -72,6 +72,7 @@
 import type { Bundle, Comp, Tool as GraphTool } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
+import { answerAs } from '@yaks/task'
 import { caught } from '@yaks/workerd/defects'
 import { type NamedTool, namedTool } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
@@ -1088,12 +1089,7 @@ export let approvals = (
     // decided, by whoever answered it.
     let answered = (choice: string) =>
       [...row.decision ? [row] : [], ...asks].filter((b) => !b.decided)
-        .map((b): Bundle => ({
-          entity: { eid: b.entity.eid },
-          decided: { choice },
-          $actor: { by: who ?? a.person },
-          $was: { decided: { '': null }, cancelled: { '': null } },
-        }))
+        .flatMap((b) => answerAs(b.entity.eid, choice, { by: who ?? a.person }))
     let where: Where = updates
       ? 'updates'
       : room

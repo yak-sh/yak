@@ -6,6 +6,7 @@ import { clock as testClock, test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import type { Item, Request } from '@yaks/model'
 import { decisionWords } from '@yaks/operator/operator-decisions'
+import { link } from '@yaks/edge'
 import { breakTask } from '@yaks/operator/task-rows'
 import { inputOf } from '@yaks/session/intake'
 import type { Bundle, Comp } from '@yaks/graph'
@@ -174,6 +175,11 @@ test('reading one counts it read, and nobody reads another’s', async () => {
 
 test('a generic answer to a question goes on in the conversation', async () => {
   let [question] = (await read(ada)).updates
+  // The message the question came from is not its answer's.
+  let [source] = await store.g.read(line`.entry&.created.by=${ada}&.limit=1`)
+  await store.g.apply([link(question.eid, 'cites', source.entity.eid)], {
+    trusted: true,
+  })
   script.push(said('I set up the reminders.'))
   await decide(question.eid, 'Allow')
   await service.drain()

@@ -2001,7 +2001,11 @@ session that asked while it can hear, else the operator of the project the
 decision is filed in, else that project. Its knock says to file the work the
 answer calls for as a task that requires the decision, and to start it, naming
 any unfinished task that requires it already. That session is knocked even when
-the answer was written through it. An answer an agent gives asks nobody.
+the answer was written through it. An answer an agent gives asks nobody, and
+neither does one that cites the message it was given in (`answerAs`,
+@yaks/task), since the turn that read the message is at work on it. A graph with
+no `knock` in its vocabulary hands the answer to its host (`Runner.answered`),
+as yaks.app's Operator store does to give it to the conversation that asked.
 
 ```text
 knock K-10 at S-4: T-7 answered "Bus" by Ada: Which route? This answer is yours to carry out: …
