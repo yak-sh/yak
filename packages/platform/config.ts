@@ -120,11 +120,10 @@ export let ahead: Plug[] = [
   { use: 'yak/lenses', facets: ['graph'] },
   { use: '@yaks/code', facets: ['graph'] },
 ]
-// What every store does once a write commits: rouse the wakes it made hold,
-// embed the texts it changed, and keep a keyed write's answer, last of the
+// What every store does once a write commits, besides rousing the wakes it made
+// hold (@yaks/wake/graph): embed the texts it changed, and keep a keyed write's answer, last of the
 // commit hooks (@yaks/api/graph).
 export let behind: Plug[] = [
-  { use: 'yak/rouse', facets: ['graph'] },
   // Its readers see different rows, so a write is not answered with neighbours.
   { use: '@yaks/embedding', facets: ['graph'], with: { reply: false } },
   { use: '@yaks/api', facets: ['graph'] },

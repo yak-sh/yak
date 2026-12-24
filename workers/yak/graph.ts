@@ -427,7 +427,7 @@ import { answerOf, toolEid } from '@yaks/tools/result'
 import { OPEN, runner } from '@yaks/tools'
 import { commands, type ToolDef, type Tools } from '@yaks/tools/declared'
 import { readTools } from '@yaks/connector/app-commands'
-import { soonest, tick, type Ticked } from '@yaks/wake'
+import { rousing, soonest, tick, type Ticked } from '@yaks/wake'
 import { armed } from '@yaks/wake/cloudflare'
 import {
   asking,
@@ -467,7 +467,6 @@ import {
   tabSaid,
   tabsState,
 } from '@yaks/notify/whereabouts'
-import { conditionalWakes } from './conditional-wakes.ts'
 import { refusals, resumed } from './wake.ts'
 import { ledger } from './ledger.ts'
 import {
@@ -2271,6 +2270,21 @@ export class Store extends Durable {
         : null
       return { held, person, level }
     }
+    // A wake with `while` that stopped is armed again by the write that makes
+    // one of its conditions hold (@yaks/wake `rousing`): a player arriving is a
+    // write, so arriving is what starts a sleeping world again, with no page
+    // asking. It writes as the clock does. A condition it cannot read goes to
+    // the tracker, not to the break log: that log is a write, and a write asks
+    // again.
+    let sleeping = rousing(this.#firing, {
+      now: () => this.#now(),
+      singleOwner: true,
+      refused: (wake, error) =>
+        defect(error, {
+          request: `wake ${wake.entity.eid}`,
+          store: this.#name(),
+        }),
+    })
     // What each plugin is given beside its configured options: `stored`, and
     // for some what only this Worker has.
     let optionsOf = (
@@ -2306,6 +2320,7 @@ export class Store extends Durable {
             }),
           }
         }
+        if (plugin == '@yaks/wake') return { ...options, rousing: sleeping }
         if (plugin == '@yaks/embedding') {
           return {
             ...options,
@@ -2354,7 +2369,6 @@ export class Store extends Durable {
     let forks = this.#forks = new Map<number, Graph>()
     this.#branchDoors = new Map()
     let onBranch: Stored = Object.assign(Object.create(at) as Stored, {
-      rouse: (bundles: Bundle[]) => Promise.resolve(bundles),
       tell: undefined,
       log: { name: '@yaks/api/log', hooks: {} },
     })
@@ -3006,7 +3020,6 @@ export class Store extends Durable {
           ),
       )
     }
-    this.#conditionalWakes = undefined
     this.#vocab = vocab
     this.#personal = personalsIn(vocab)
     shareChannel(g, this)
@@ -3040,9 +3053,9 @@ export class Store extends Durable {
     // held by the runtime like the rest (`waitUntil`). The registry reports
     // its failure.
     subs.observe((bundles) => {
-      let roused = this.#rouse(bundles)
+      let roused = sleeping.wrote(bundles)
       this.#ctx.waitUntil?.(roused.catch(() => {}))
-      return roused
+      return roused.then(() => bundles)
     })
     // The one `Authenticate` (T-33813). The app is read at request time — the
     // object may learn which app it holds from the request being answered —
@@ -4182,7 +4195,6 @@ export class Store extends Durable {
     now: () => this.#now(),
     name: this.#get('name') ?? '',
     weigh: this.#weigh,
-    rouse: this.#rouse,
     ...(this.#lexis ? { tell: this.#telling } : {}),
     log: this.#log.plugin,
   })
@@ -4645,27 +4657,6 @@ export class Store extends Durable {
       this.#used(true)
       return applied
     },
-  }
-
-  // A wake with `while` repeats only while one of its conditions holds, and
-  // one that stopped is armed again by the write that makes one hold
-  // (@yaks/wake `rouse`): a player arriving is a write, so arriving is what
-  // starts a sleeping world again, with no page asking. Every committed write
-  // asks, but an unchanged wake catalog is retained for this incarnation.
-  // A condition
-  // it cannot read goes to the tracker, not to the break log — that log is a write,
-  // and a write asks again.
-  #conditionalWakes: ReturnType<typeof conditionalWakes> | undefined
-  #rouse = async (bundles: Bundle[]): Promise<Bundle[]> => {
-    this.#conditionalWakes ??= conditionalWakes(this.#firing)
-    let { refused } = await this.#conditionalWakes(bundles, this.#now())
-    for (let { wake, error } of refused) {
-      defect(error, {
-        request: `wake ${wake.entity.eid}`,
-        store: this.#name(),
-      })
-    }
-    return bundles
   }
 
   // The next instant this object's rows owe: what a tick arms after it has

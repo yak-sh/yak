@@ -38,8 +38,6 @@ export type Lent = {
   }
   /** what an app holds, told to whoever meters it once a write has committed */
   weigh: (bundles: Bundle[]) => Bundle[]
-  /** the sleeping wakes a committed write makes hold, roused */
-  rouse: (bundles: Bundle[]) => Promise<Bundle[]>
   /** the words a committed write brought, told to the Lexicon, in a store
    * that keeps one */
   tell?: (bundles: Bundle[]) => Bundle[]
@@ -86,7 +84,7 @@ export type Options = { store: Lent }
 
 /** What a host lends a store it keeps no ledger beside: the store's name and
  * its app's manifest, and nothing owed once a write commits. No meter weighs
- * it, no alarm rouses its wakes, nothing embeds its texts, and the write log
+ * it, nothing embeds its texts, and the write log
  * is the host's own (@yaks/api's graph facet keeps a keyed write's answer). */
 /// bare('recipes', {}).name -> 'recipes'
 /// bare('recipes', { $defs: {} }).manifest() -> { $defs: {} }
@@ -94,7 +92,6 @@ export type Options = { store: Lent }
 export let bare = (name: string, manifest: VocabDoc): Lent => ({
   name,
   weigh: (bundles) => bundles,
-  rouse: (bundles) => Promise.resolve(bundles),
   manifest: () => manifest,
 })
 

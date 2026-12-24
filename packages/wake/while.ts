@@ -13,9 +13,9 @@
 //              that brings it sooner than the instant it holds — a player
 //              arriving is a write, so arriving is what wakes the world
 //
-// Neither reads a clock it was not given. The program holding the graph calls
-// `rouse` once its writes commit, the way it calls `tick` when its own clock
-// goes off.
+// Neither reads a clock it was not given. A host that composes ./graph.ts
+// has `rouse` called once each write commits (./rousing.ts); it calls `tick`
+// itself, when its own clock goes off.
 
 import { after, over } from '@yaks/fp'
 import type { Bundle, Hook, ReadTx } from '@yaks/graph'

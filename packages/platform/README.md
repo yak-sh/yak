@@ -590,15 +590,14 @@ its callers use. Three documents only point at another package's words:
   `noticeEffects`, the effects an app that keeps them runs
 - `schema`: the scalar and ownership property shapes a retired declaration is
   written with (workers/yak seller-move.ts)
-- `lent`, `weigh-graph`, `lexicon-graph`, `rouse-graph`: `Lent`, what a host
-  lends an app store's own graph facets (its name, `weigh`, `rouse`, `tell`, the
-  app's `manifest`, the `graph` its own effects write through, and in the store
-  that keeps the platform's schedules the `job` a rule's row asks for);
-  `maintenance(run)`, which marks a handler as the store's upkeep and not
-  anyone's use; `bare(name, manifest)`, what a host that keeps no ledger beside
-  the store lends; `lends(store)`, the options that give each of a store's
-  plugins the store; and the `yak/weigh`, `yak/lexicon` and `yak/rouse` graph
-  facets
+- `lent`, `weigh-graph`, `lexicon-graph`: `Lent`, what a host lends an app
+  store's own graph facets (its name, `weigh`, `tell`, the app's `manifest`, the
+  `graph` its own effects write through, and in the store that keeps the
+  platform's schedules the `job` a rule's row asks for); `maintenance(run)`,
+  which marks a handler as the store's upkeep and not anyone's use;
+  `bare(name, manifest)`, what a host that keeps no ledger beside the store
+  lends; `lends(store)`, the options that give each of a store's plugins the
+  store; and the `yak/weigh` and `yak/lexicon` graph facets
 - `lenses`, `lenses-graph`: an app's lenses as pure functions of its
   declarations (`lensDocAt`, `ownSpeaks`, `latestSpeaks`, `retainedLenses`,
   `contractedLenses`) and the hosted session lens (`sessionLens`,

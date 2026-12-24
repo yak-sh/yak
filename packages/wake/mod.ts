@@ -44,8 +44,8 @@
  * holds sleeps, and `rouse` arms it again once a write makes one hold.
  *
  * This module starts no timer and imports no platform API. The program running
- * it calls `tick` when its own clock fires, and `rouse` after its writes
- * commit.
+ * it calls `tick` when its own clock fires; `@yaks/wake/graph` calls `rouse`
+ * after each commit.
  *
  * @module
  */
@@ -55,6 +55,7 @@ export * from './every.ts'
 export * from './due.ts'
 export * from './held.ts'
 export * from './plugin.ts'
+export * from './rousing.ts'
 export * from './snooze.ts'
 export * from './tick.ts'
 export * from './watch.ts'

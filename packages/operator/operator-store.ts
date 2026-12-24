@@ -113,7 +113,7 @@ export let operatorGraph = (plan: Assembly, bound: Bound): Graphed => {
       plugin == '@yaks/embedding'
         ? { ...options, ...bound.embedding }
         : plugin == '@yaks/wake'
-        ? { ...options, run: true }
+        ? { ...options, run: true, singleOwner: true }
         : options,
     storage: (_host, extend) => bound.storage(extend),
     extend: () => bound.extend ?? [],

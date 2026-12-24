@@ -1,7 +1,7 @@
 /**
  * A long-running process can sleep until the next wake instead of polling at a
  * fixed rate. The cap lets newly written wakes be noticed without a
- * subscription, sleeping ones a write made hold among them, and keeps an empty
+ * subscription, sleeping ones a write roused among them, and keeps an empty
  * graph and a far-off date within `setTimeout`'s range. Stopping aborts only
  * the wait: a graph write already underway finishes its phases.
  * @module
@@ -9,7 +9,6 @@
 
 import { type Clock, sleep, system } from '@yaks/fp'
 import { soonest } from './due.ts'
-import { rouse } from './while.ts'
 import { type Driver, tick, type Ticked } from './tick.ts'
 
 /** The loop's lifetime, its maximum sleep, and a callback run after each
@@ -21,8 +20,7 @@ export type LoopOpts = {
    * interval for wakes whose transaction was rejected, and the delay while the
    * graph has nothing scheduled */
   cap?: number
-  /** called after each tick with the fired and rejected wakes, a wake its
-   * `while` could not arm among the rejected */
+  /** called after each tick with the fired and rejected wakes */
   onTick?: (result: Ticked) => void | Promise<void>
   /** called once as the loop starts, with what ends its present sleep early;
    * returns what stops listening */
@@ -33,7 +31,7 @@ export type LoopOpts = {
 }
 
 /**
- * Rouse and tick immediately, then sleep until the next due instant or the
+ * Tick immediately, then sleep until the next due instant or the
  * cap, whichever is sooner. A wake whose transaction was rejected on one pass
  * stays due for the next; effects run through the graph. Uses only web timers
  * and `AbortSignal`, available in Deno and Node alike.
@@ -70,12 +68,8 @@ export let loop = async (
       // A nudge during this pass cuts the sleep after it.
       nap = new AbortController()
       let now = clock.now()
-      let { refused } = await rouse(graph, now)
-      let result = await tick(graph, now)
-      await opts.onTick?.({
-        ...result,
-        refused: [...refused, ...result.refused],
-      })
+      let ticked = await tick(graph, now)
+      await opts.onTick?.(ticked)
       if (opts.signal?.aborted) break
       // Keep the read at the tick's instant: a wake that became due while an
       // effect ran needs a zero-delay pass, not a whole cap's extra wait.

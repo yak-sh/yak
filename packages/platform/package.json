@@ -240,7 +240,6 @@
     "./lent": "./lent.ts",
     "./weigh-graph": "./weigh-graph.ts",
     "./lexicon-graph": "./lexicon-graph.ts",
-    "./rouse-graph": "./rouse-graph.ts",
     "./lenses": "./lenses.ts",
     "./lenses-graph": "./lenses-graph.ts",
     "./trash-graph": "./trash-graph.ts",
