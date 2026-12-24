@@ -1132,7 +1132,10 @@ Worker is that Queue's consumer (`max_batch_size = 1`, `max_batch_timeout = 0`).
 The message says whose work is ready and names no run. The same `rung` export
 answers it, works while it holds the message, and takes runs for the first 5 of
 the 15 minutes Cloudflare gives a consumer. It acknowledges every message: a run
-left undone is still a row, and its store rings again.
+left undone is still a row, and its store rings again. Cloudflare adds a
+consumer only as a batch finishes, so a ring sent during a long run can wait for
+that run to end. A busy consumer with room (`max`) therefore looks for more runs
+each second.
 
 ```ts ignore
 export default rung('letters', config, load, (env) => ({

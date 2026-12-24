@@ -46,8 +46,13 @@ export type Hired = {
   /** the effects it has the code of */
   handlers: Handlers
   /** Take a stack's ready runs through its door until there are none, or the
-   * signal aborts, and settle once each taken is answered: how many. */
-  work: (door: ChildDoor, signal?: AbortSignal) => Promise<number>
+   * signal aborts, and settle once each taken is answered: how many. `again`
+   * is how often it looks for more meanwhile (@yaks/effects `work`). */
+  work: (
+    door: ChildDoor,
+    signal?: AbortSignal,
+    again?: number,
+  ) => Promise<number>
 }
 
 // An entry as the worker composes it: with the stack's options and words where
@@ -111,7 +116,7 @@ export let hired = async (
   }
   return {
     handlers,
-    work: (door, signal) => {
+    work: (door, signal, again) => {
       let go = (path: string, init: RequestInit = {}) =>
         door.fetch(
           new Request(new URL(path, 'http://store'), {
@@ -126,6 +131,7 @@ export let hired = async (
       return worker(remote(go, { query, vocab }), handlers, {
         version,
         max,
+        again,
         clock,
         report,
       }).work(signal)

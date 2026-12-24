@@ -18,6 +18,11 @@ export let TAKING = 15_000
  * each has at least ten. */
 export let CONSUMING = 5 * 60_000
 
+/** How often a busy consumer looks for more runs. A Queue starts another
+ * consumer only once a batch has finished, so a ring sent during a long run is
+ * not heard until that run ends. */
+export let AGAIN = 1_000
+
 /** What a rung Worker is given of its environment. */
 export type Rung = Omit<Lent, 'report'> & {
   /** the stacks that ring it (`./children.ts`) */
@@ -87,7 +92,7 @@ export let rung = <Env extends object>(
   let told = (report: Rung['report']) =>
     report ?? ((error: unknown, entry: string) => console.error(entry, error))
 
-  let work = async (env: Env, ring: Ring, taking: number) => {
+  let work = async (env: Env, ring: Ring, taking: number, again?: number) => {
     let { children, report, clock = system } = holds(env)
     try {
       let door = children.child(ring.kind, ring.name)
@@ -95,7 +100,7 @@ export let rung = <Env extends object>(
         clock,
         taking,
         async (signal) =>
-          await (await composed(env, ring.kind)).work(door, signal),
+          await (await composed(env, ring.kind)).work(door, signal, again),
       )
     } catch (error) {
       await told(report)(error, `work ${name}`)
@@ -111,7 +116,7 @@ export let rung = <Env extends object>(
     // Always acknowledged: the run is a row, and its store rings again.
     queue: async ({ messages }, env) => {
       await Promise.all(
-        messages.map(({ body }) => work(env, body as Ring, CONSUMING)),
+        messages.map(({ body }) => work(env, body as Ring, CONSUMING, AGAIN)),
       )
     },
   }

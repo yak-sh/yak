@@ -112,6 +112,10 @@ export type WorkerOpts = {
   version?: string
   /** how many runs it takes at once (default 8) */
   max?: number
+  /** While it works and has room for more, how often it looks for runs owed
+   * since (ms): for a worker that may hear no ring until it is done. Unset, it
+   * looks as each run ends. */
+  again?: number
   clock?: Clock
   /** What this worker could not say through the store: an answer that never
    * reached it, a renewal that failed. A run's own failure is the store's to
@@ -277,7 +281,12 @@ export let worker = (
             going.add(one)
           }
           if (!going.size) break
-          await Promise.race(going)
+          let cancel = () => {}
+          let look = opts.again && going.size < max
+            ? [new Promise<void>((go) => cancel = time.after(opts.again!, go))]
+            : []
+          await Promise.race([...going, ...look])
+          cancel()
         }
       } finally {
         await Promise.all(going)
