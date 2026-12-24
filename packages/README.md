@@ -792,12 +792,12 @@ grouped approximately by function, **not** by dependency order.
 
 - **[@yaks/harness](./harness)** — runs agent sessions over a graph: what the
   session runner is lent (models, tools, skills and a machine, where the host
-  has one), the conversation tools and the terminal app. As a `yak` plugin, its
-  verbs are tools (`session new`, `session send`, `model list`) and its terminal
-  app is how `--tui` draws a session (`./tui`). The TUI backend runs in a Web
-  Worker. Blob text is stored in SQLite; artifacts, private authorization state
-  and draft recovery files also use the filesystem. It starts no HTTP server by
-  default and does not require synchronization.
+  has one) and the terminal app. As a `yak` plugin, its verbs are tools
+  (`session new`, `session send`, `model list`) and its terminal app is how
+  `--tui` draws a session (`./tui`). The TUI backend runs in a Web Worker. Blob
+  text is stored in SQLite; artifacts, private authorization state and draft
+  recovery files also use the filesystem. It starts no HTTP server by default
+  and does not require synchronization.
 
 - **[@yaks/workerd](./workerd)** — a Cloudflare Worker made from a plugin config
   (`compose`, each plugin's `./worker` facet: routes, letters, queue batches,

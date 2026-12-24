@@ -291,7 +291,7 @@ through the graph's one connection for nobody, so a client that never sends the
 header back leaves no session per request. The host's own process fallback has
 its own such connection; no write through it carries the process in `by`, and it
 records `session{fallback}` instead, for a door that trusts the host's perimeter
-(@yaks/harness conversations). The `@yaks/mcp/routes` host route supplies its
+(@yaks/session/conversations). The `@yaks/mcp/routes` host route supplies its
 graph when that host loaded the session vocabulary.
 
 Records kept in a graph of their own, and a session minted for a caller that

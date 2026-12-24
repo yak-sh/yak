@@ -1,12 +1,12 @@
 # @yaks/harness
 
 Runs agent sessions over a yak graph: what the session runner is lent (models,
-tools, skills and a machine, where the host has one), the conversation tools and
-the terminal app. It is a plugin for `yak` ([@yaks/cli](../cli/README.md)):
-`yak session new` and `yak session send` run sessions, and `yak session tui`
-opens the terminal app. The harness opens no graph of its own. The `yak` config
-says which packages a graph is made of, and its host supplies the storage, blob
-stores and credential storage.
+tools, skills and a machine, where the host has one) and the terminal app. It is
+a plugin for `yak` ([@yaks/cli](../cli/README.md)): `yak session new` and
+`yak session send` run sessions, and `yak session tui` opens the terminal app.
+The harness opens no graph of its own. The `yak` config says which packages a
+graph is made of, and its host supplies the storage, blob stores and credential
+storage.
 
 ## Terms
 
@@ -134,20 +134,19 @@ and a runtime check.
 
 ## Exports
 
-| Import                        | Main exports                                                                                                                           |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `@yaks/harness`               | `agent`, `lend`, `begin`, `seed`, `sessionTitle`, `titleOf`, `defaultUsing`, `usingFor`, `HARNESS`, `selectedUsing`; web platform only |
-| `@yaks/harness/local`         | `local`, `here`, `hosted`, `harnessTools`, `graphTools`, `artifactTools`                                                               |
-| `@yaks/harness/worn`          | `openedAs`, `personaOf`, `offeredTo`, `dropsFor`: what a transcript's persona gives it                                                 |
-| `@yaks/harness/skills`        | `skillItems`, `skillRead`                                                                                                              |
-| `@yaks/harness/machine`       | `machineTools`, `workspaceTools`, `machineDeclared`, `rooted`, from [@yaks/machine](../machine/README.md)                              |
-| `@yaks/harness/conversations` | `conversations`, `conversationOwner`, `conversationLines`: conversations over MCP                                                      |
-| `@yaks/harness/vocab`         | `docs`, the harness's own vocabulary                                                                                                   |
-| `@yaks/harness/tools`         | `runs(host)`, the functions behind the tools `vocab.json` declares                                                                     |
-| `@yaks/harness/effects`       | `effects`: handles `session_run`                                                                                                       |
-| `@yaks/harness/routes`        | `routes(host, options)`: model steps and whole turns answered for another host                                                         |
-| `@yaks/harness/cli`           | `commands`, `yak session tui`                                                                                                          |
-| `@yaks/harness/tui`           | `App`, `changes`, `views` (a lone session or entry drawn as the terminal app) and `open`                                               |
+| Import                  | Main exports                                                                                                                           |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `@yaks/harness`         | `agent`, `lend`, `begin`, `seed`, `sessionTitle`, `titleOf`, `defaultUsing`, `usingFor`, `HARNESS`, `selectedUsing`; web platform only |
+| `@yaks/harness/local`   | `local`, `here`, `hosted`, `harnessTools`, `graphTools`, `artifactTools`                                                               |
+| `@yaks/harness/worn`    | `openedAs`, `personaOf`, `offeredTo`, `dropsFor`: what a transcript's persona gives it                                                 |
+| `@yaks/harness/skills`  | `skillItems`, `skillRead`                                                                                                              |
+| `@yaks/harness/machine` | `machineTools`, `workspaceTools`, `machineDeclared`, `rooted`, from [@yaks/machine](../machine/README.md)                              |
+| `@yaks/harness/vocab`   | `docs`, the harness's own vocabulary                                                                                                   |
+| `@yaks/harness/tools`   | `runs(host)`, the functions behind the tools `vocab.json` declares                                                                     |
+| `@yaks/harness/effects` | `effects`: handles `session_run`                                                                                                       |
+| `@yaks/harness/routes`  | `routes(host, options)`: model steps and whole turns answered for another host                                                         |
+| `@yaks/harness/cli`     | `commands`, `yak session tui`                                                                                                          |
+| `@yaks/harness/tui`     | `App`, `changes`, `views` (a lone session or entry drawn as the terminal app) and `open`                                               |
 
 - `agent()` lends a graph the session runner (@yaks/session `running`), works
   the runs its commits owe, and exposes session methods. Whatever touches a
@@ -2267,91 +2266,6 @@ without alias declarations. See
 ([Session workspaces](#session-workspaces)), and `model_bakeoff` reports the
 trial of small models on low-risk coding tasks: per model, the tasks it ran, how
 many landed, and their tokens and dollars.
-
-### Human conversations over MCP
-
-`conversation_projects` returns the owner and active projects. The MCP-only
-`conversation_start({project,prompt})` and
-`conversation_send({project,session,text})` acknowledge persisted input without
-waiting for the model. The ordinary native runner serves the transcript. Start
-snapshots the project's lineage persona, goals, recent work and up to 24 recent
-human inputs linked to the project, separately from the exact first input. No
-caller-supplied actor, machine or model is accepted.
-
-```ts
-import { agent } from '@yaks/harness'
-import { conversations } from '@yaks/harness/conversations'
-import type { Model } from '@yaks/model'
-import { equal } from '@yaks/testing'
-import { harness } from '@yaks/harness/testing'
-
-let model: Model = (request) =>
-  Promise.resolve({
-    id: crypto.randomUUID(),
-    model: request.model,
-    items: [{ kind: 'assistant', text: 'Hello, Ada.' }],
-  })
-let { g, fx, vocab, me, close } = await harness()
-let a = agent({ h: { g, fx, vocab, me }, model, release: close })
-try {
-  let person = crypto.randomUUID(), project = crypto.randomUUID()
-  await g.apply([
-    { entity: { eid: person }, person: {} },
-    { entity: { eid: project }, project: {}, doc: { title: 'Garden' } },
-  ])
-  let tools = conversations()
-  let ask = async (name: string, args: Record<string, unknown>) => {
-    let [answer] = await tools[name]({
-      entity: { eid: crypto.randomUUID() },
-      call: { args },
-      created: { by: person },
-    }, g)
-    return JSON.parse((answer.content as { body: string }).body)
-  }
-  let { session } = await ask('conversation_start', {
-    project,
-    prompt: 'Say hello',
-  })
-  await a.idle(session)
-  let { messages } = await ask('conversation_read', { project, session })
-  equal(messages.map((m: { role: string }) => m.role), ['user', 'assistant'])
-} finally {
-  await a.close()
-}
-```
-
-`conversation_read({project,session,limit?,before?})` returns a chronological
-page of visible user/assistant messages, status, and `nextBefore` for older
-entries. Poll the current tail to receive same-id text revisions; preserve older
-loaded pages. With `lines` it returns every line instead, tool calls and results
-included (snapshots only with `context`), paged back from `beforeLine` with
-`earlier{count, before}`, through every conversation a fork goes on from. Its
-`session` may be a conversation, a child under one, a task, or any line of one:
-the owner reads a session when they talk in it or in one above it, and a task,
-read whole with its comments and conversations, when they may read one of those.
-`conversation_recent({project,limit?})` reopens owned project sessions, newest
-first: operator sessions holding the owner's words that work for the project by
-filing, by `session.actor` or by the persona they wear.
-`conversation_inbox({limit?})` uses the shared inbox reader for that owner.
-
-Another host answers the same tools over its own store by giving
-`conversations(host)` what it makes of a conversation (`Conversing`,
-`@yaks/harness/conversations`): who a call speaks for (`owner`), the project it
-talks in (`project`), what the owner may read (`reads`), the words as it takes
-them with the entities it writes beside them (`given`), and how a conversation
-begins (`start`). yaks.app gives a space's Operator: the signed-in person, in
-the space, reading what is theirs (anything, for the platform's admin), with the
-model it chooses and the files that are theirs, and a fork of their own
-conversation under a private task.
-
-These tools require an authenticated human principal. An owner-only machine that
-already trusts its network perimeter may resolve only its **exact host process**
-fallback identity through the server's configured `person`. That setting is not
-OAuth subject mapping: public deployments still need the existing owner-only
-Access policy, and tailnet access remains trusted.
-Agent/anonymous/foreign-process calls cannot use this fallback. A multi-user or
-unprotected deployment must supply real request authentication, not rely on
-`person`.
 
 ### Answering another host's model steps
 

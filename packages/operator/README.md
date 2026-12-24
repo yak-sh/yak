@@ -22,7 +22,7 @@ The `yak/operator` facet supplies the store's vocabulary and graph rules;
   conversation with a space's Operator is (`rootOf`, `rootAt`) and the space a
   store is for (`spaceOf`, `spacedAt`); whose an Operator's session, request or
   wake is and what a person may read and write of it (`ownerOf`, `owns`,
-  `seenBy`, `mayWrite`, `conversant` for @yaks/harness's conversation tools);
+  `seenBy`, `mayWrite`, `conversant` for @yaks/session's conversation tools);
   and the passes that quarantine legacy oracle projections and restore their
   projects (`oracleBackfill`, `projectRepair`)
 - `operator-item-move`: the pass that gives a letter or chat message an

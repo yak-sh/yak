@@ -46,7 +46,7 @@ let chatting = async ({ store, work, chat }: Host, held: Held, args: Args) => {
 }
 
 let reading = async ({ store }: Host, held: Held, to: string, args: Args) => {
-  let { conversations } = await import('@yaks/harness/conversations')
+  let { conversations } = await import('@yaks/session/conversations')
   let [said] = await conversations(conversant(store, held))[to]!({
     entity: { eid: crypto.randomUUID() },
     call: { to, args: { ...args, project: held.space } },

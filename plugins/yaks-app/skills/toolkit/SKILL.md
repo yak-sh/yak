@@ -146,8 +146,8 @@ To inspect an app's store, a space owner calls `store_inspect`.
 - **@yaks/graph**: The entity-component data model, the bundle write format, and
   the phased, pluggable transaction pipeline the yaks packages share.
 - **@yaks/harness**: Runs agent sessions over a yak graph: what the session
-  runner is lent (models, tools, skills and a machine, where the host has one),
-  the conversation tools and the terminal app.
+  runner is lent (models, tools, skills and a machine, where the host has one)
+  and the terminal app.
 - **@yaks/heal**: Follows tracker bugs to file tasks and request fixers.
 - **@yaks/hook**: An event another system delivered, kept as it arrived: the
   payload, the route it came in on, and whether it was signed.

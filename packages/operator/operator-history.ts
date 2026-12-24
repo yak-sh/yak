@@ -10,7 +10,7 @@
 import type {
   ConversationPage,
   PageOptions,
-} from '@yaks/harness/conversation-page'
+} from '@yaks/session/conversation-page'
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { and, eq, parse, stringify } from '@yaks/query/core'

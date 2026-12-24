@@ -2,7 +2,7 @@
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { type Built, joined, line, sub } from '@yaks/query'
-import { transcriptSegments, within } from '@yaks/session'
+import { transcriptSegments, within } from './window.ts'
 
 let part = (b: Bundle | undefined, name: string): Comp =>
   (b?.[name] ?? {}) as Comp

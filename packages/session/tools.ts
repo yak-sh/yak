@@ -111,6 +111,7 @@ let listing = () => import('./list.ts')
 let peeking = () => import('./peek.ts')
 let outcome = () => import('./outcome.ts')
 let opening = () => import('./new.ts')
+let talking = () => import('./conversations.ts')
 
 let str = (v: unknown): string => v == null ? '' : String(v)
 
@@ -282,10 +283,17 @@ let machine =
     return await found.runs(host)[name](call, graph)
   }
 
+// A conversation tool, over what its host says of who calls.
+let talk = (host: Lending, name: string): Runs[string] => async (call, graph) =>
+  await (await talking()).conversations({
+    ...host.me ? { me: host.me } : {},
+    ...host.config ? { config: host.config } : {},
+  })[name](call, graph)
+
 /** What these tools take from their host. */
 export type Lending =
   & Pick<Host, 'vocab'>
-  & Partial<Pick<Host, 'load' | 'stopping' | 'tailText' | 'workspaces'>>
+  & Partial<Pick<Host, 'load' | 'me' | 'stopping' | 'tailText' | 'workspaces'>>
   & {
     config?: { db?: string; port?: number; hostname?: string; person?: string }
     clock?: Pick<Clock, 'now'>
@@ -330,6 +338,13 @@ export let runs = (host: Lending, options: Options = {}): Runs => ({
       reach: options.reach,
       stopping: host.stopping,
     }),
+
+  conversation_projects: talk(host, 'conversation_projects'),
+  conversation_start: talk(host, 'conversation_start'),
+  conversation_send: talk(host, 'conversation_send'),
+  conversation_read: talk(host, 'conversation_read'),
+  conversation_recent: talk(host, 'conversation_recent'),
+  conversation_inbox: talk(host, 'conversation_inbox'),
 
   session_new: async (call, graph): Promise<Bundle[]> =>
     await (await opening()).opened(call, graph, host),

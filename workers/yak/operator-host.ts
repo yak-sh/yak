@@ -2,7 +2,7 @@ import {
   conversationPage,
   pageBytes,
   pageLimits,
-} from '@yaks/harness/conversation-page'
+} from '@yaks/session/conversation-page'
 import type { OperatorRead } from '@yaks/operator/operator-history'
 import type { Inspected, Inspecting } from '@yaks/operator/operator-inspect'
 import { workingFrom, WORKS } from '@yaks/operator/operator-working'
@@ -3151,7 +3151,7 @@ let operatorListing = async (store: Store, held: OperatorReader) => {
  * operator_read: this space's newest tasks and conversations that `held`
  * may read (the platform's admin every person's), with the wake-ups and
  * subscriptions set for `held` that will fire again, or one of them as
- * @yaks/harness's `conversation_read` reads it whole, found as the chat
+ * @yaks/session's `conversation_read` reads it whole, found as the chat
  * app finds it (a task, a conversation, a helper, any line of one, or a
  * request no session has taken yet, which reads alone as it waits). Entries
  * read newest first within a bounded page, including incremental `since`

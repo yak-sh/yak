@@ -3479,9 +3479,6 @@ importers:
       '@yaks/id':
         specifier: 0.2.43
         version: link:../id
-      '@yaks/inbox':
-        specifier: 0.2.43
-        version: link:../inbox
       '@yaks/kernel':
         specifier: 0.2.43
         version: link:../kernel
@@ -6894,6 +6891,9 @@ importers:
       '@yaks/id':
         specifier: 0.2.43
         version: link:../id
+      '@yaks/inbox':
+        specifier: 0.2.43
+        version: link:../inbox
       '@yaks/inspect':
         specifier: 0.2.43
         version: link:../inspect

@@ -51,7 +51,9 @@
     "./low-risk": "./low-risk.ts",
     "./bakeoff": "./bakeoff.ts",
     "./operating": "./operating.ts",
-    "./subscription": "./subscription.ts"
+    "./subscription": "./subscription.ts",
+    "./conversations": "./conversations.ts",
+    "./conversation-page": "./conversation-page.ts"
   },
   "runs": {
     ".": [
@@ -79,6 +81,7 @@
     "@yaks/graph": "0.2.43",
     "@yaks/host": "0.2.43",
     "@yaks/id": "0.2.43",
+    "@yaks/inbox": "0.2.43",
     "@yaks/inspect": "0.2.43",
     "@yaks/lens": "0.2.43",
     "@yaks/machine": "0.2.43",

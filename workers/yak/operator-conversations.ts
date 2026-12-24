@@ -1,5 +1,5 @@
 // What an outside agent says to a space's Operator for a person: a
-// conversation of @yaks/harness's (`conversation_start`, `conversation_send`)
+// conversation of @yaks/session's (`conversation_start`, `conversation_send`)
 // run in the space's Operator store, the person's and in their name, its
 // words recorded as the agent's own (M-31958), in the project the space is, with the Operator's beginning and model choice (operator.ts `chats`).
 // operator_chat is one of them begun or carried on, waited on for a while,
@@ -7,7 +7,7 @@
 import { line } from '@yaks/query'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import type { Clock } from '@yaks/fp'
-import { conversations } from '@yaks/harness/conversations'
+import { conversations } from '@yaks/session/conversations'
 import {
   entryStatus,
   replyOf,

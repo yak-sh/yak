@@ -8,7 +8,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import { type Embedder, sharingText } from '@yaks/embedding'
 import type { Clock } from '@yaks/fp'
 import { begin } from '@yaks/session/begin'
-import type { Conversing } from '@yaks/harness/conversations'
+import type { Conversing } from '@yaks/session/conversations'
 import { writes } from '@yaks/member'
 import { withheld } from '@yaks/model'
 import type { Reads } from '@yaks/persona'
@@ -181,7 +181,7 @@ export type Listens = {
     },
   ) => Promise<void>
   /** How an outside agent's conversation with the Operator for `held` in
-   * `space` goes (@yaks/harness `conversations`), with the files `kept` for
+   * `space` goes (@yaks/session `conversations`), with the files `kept` for
    * these words as the chat page keeps them (operator-inputs.ts `attached`). */
   chats: (held: Asker, space: Space, kept?: File[]) => Promise<Conversing>
   /** The model that answers words given naming `model` (and `provider`),
@@ -858,7 +858,7 @@ export let listeningOf = ({
   }
 
   // A conversation an outside agent has with the Operator for the person
-  // (@yaks/harness `conversations`): theirs, in the model chosen for it,
+  // (@yaks/session `conversations`): theirs, in the model chosen for it,
   // with the files of theirs it names. Each begins as a fork of the
   // person's own conversation under a private task, which only its closing
   // notice reaches.

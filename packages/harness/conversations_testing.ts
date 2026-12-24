@@ -3,9 +3,9 @@
 import { assertEquals } from '@std/assert'
 import { loadTools } from '@yaks/graph/tools'
 import { mcp } from '@yaks/mcp'
-import { conversations } from './conversations.ts'
-import { docs } from './vocab.ts'
-import { runs } from './runs.ts'
+import { conversations } from '@yaks/session/conversations'
+import { sessionDoc } from '@yaks/session/vocab'
+import { runs } from '@yaks/session/tools'
 import { at } from './testing.ts'
 import { compose } from '@yaks/cli/host'
 import { hosted } from './store.ts'
@@ -104,9 +104,10 @@ export let conversationFixture = async () => {
     },
   ])
   let run = conversations({ me: h.me, config: { person: owner } })
-  let tools = loadTools(docs, { ...runs(), ...run }).filter((t) =>
-    t.name.startsWith('conversation_')
-  )
+  let tools = loadTools(sessionDoc, {
+    ...runs({ vocab: h.g.vocab }),
+    ...run,
+  }).filter((t) => t.name.startsWith('conversation_'))
   let handler = mcp({
     graph: h.g,
     sessions: h.g,

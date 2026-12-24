@@ -32,7 +32,6 @@ import { configured, lending } from './providers.ts'
 import { signins } from '@yaks/connections'
 import * as systemProcess from '@yaks/process/system'
 import { hosted } from './store.ts'
-import { conversations } from './conversations.ts'
 import { sessionHome } from '@yaks/machine/targets'
 
 type Args = Record<string, unknown>
@@ -58,7 +57,6 @@ export type { Listed } from '@yaks/model'
 
 /** The functions behind the tools the harness declares (./vocab.json). */
 export let runs = (host?: Host): Runs => ({
-  ...conversations(host),
   session_home: async (call, graph) => {
     let args = argsOf(call)
     return await sessionHome(

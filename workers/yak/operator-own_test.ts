@@ -92,7 +92,10 @@ test("an Operator turn's own tools answer nothing of another person's", async ()
   ok(theirs.some((a) => a.includes('the space shares')), 'the space keeps')
 })
 
+// The connector declares a `conversation_projects` of its own, which lists the
+// person's spaces and is offered whatever this package composes.
 let composed = toolsIn([sessionDoc]).map((d) => d.name!)
+  .filter((name) => name != 'conversation_projects')
 
 test("a turn is offered @yaks/session's general tools, none that waits, shows dollars or needs a machine", async () => {
   let ctx = await operatorContext(env, { person: ada }, space, () => dir)

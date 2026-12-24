@@ -18,7 +18,7 @@ import { absent, and, eq, or, pred, present } from '@yaks/query/core'
 import { OWNERS, visibleOwner } from '@yaks/operator/operator-owner'
 import { MEMORY_OWNERS } from '@yaks/operator/operator-memory'
 import { SUMMARIES } from './operator-summary-move.ts'
-import type { Conversing } from '@yaks/harness/conversations'
+import type { Conversing } from '@yaks/session/conversations'
 import type { Store } from './operator-root.ts'
 import { spaceOf } from './operator-root.ts'
 import { ORACLES } from './oracle-move.ts'
@@ -422,7 +422,7 @@ export let mayWrite = async (
   }
 }
 
-/** Whom @yaks/harness's conversation tools speak for in a space's store,
+/** Whom @yaks/session's conversation tools speak for in a space's store,
  * the person its door vouched for, the project they talk in, the space, and
  * what they may read there: what is
  * theirs, or for the platform's admin anything, as operator_read reads. */

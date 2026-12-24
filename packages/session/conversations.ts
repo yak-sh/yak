@@ -7,24 +7,23 @@ import { Refused } from '@yaks/graph/errors'
 import { refuse } from '@yaks/tools/arguments'
 import { commandRef, refusalWords } from '@yaks/tools/errors'
 import type { Runs } from '@yaks/graph/tools'
-import type { Host } from '@yaks/host'
 import { owed } from '@yaks/persona'
 import { lineage } from '@yaks/project'
 import { snapshot } from '@yaks/context'
-import {
-  carriedOn,
-  humanCaller,
-  type Intake,
-  take,
-  textOf,
-  transcript,
-  transcriptWindow,
-} from '@yaks/session'
-import { passes, worded } from '@yaks/session/turn'
+import { carriedOn } from './conversation-task.ts'
+import { type Intake, take } from './intake.ts'
+import { textOf } from './state.ts'
+import { transcript } from './transcript.ts'
+import { humanCaller } from './who.ts'
+import { transcriptWindow } from './window.ts'
+import { passes, worded } from './turn.ts'
 import { derivedEid } from '@yaks/graph/identity'
 import { readInbox } from '@yaks/inbox/read'
-import { begin } from '@yaks/session/begin'
-import { defaultUsing } from '@yaks/session/default'
+import { begin } from './begin.ts'
+import { defaultUsing } from './default.ts'
+
+/** The process a call can come through, and the person it then speaks for. */
+export type Speaks = { me: string; config: { person?: string } }
 
 let part = (b: Bundle | undefined, c: string): Comp => (b?.[c] ?? {}) as Comp
 let required = (args: Record<string, unknown>, key: string): string => {
@@ -57,7 +56,7 @@ let fallback = async (g: Graph, actor: Actor | null, me: string) => {
 export let conversationOwner = async (
   call: Bundle,
   g: Graph,
-  host?: Pick<Host, 'me' | 'config'>,
+  host?: Speaks,
 ): Promise<string> => {
   let actor = who(call)
   let owner: string
@@ -403,7 +402,7 @@ let contextAt = async (g: Graph, owner: string, project: Bundle) => {
  * given), and how a conversation begins for its first words, as given and
  * as the owner said them, answering what to write beside them (the box's: a
  * session with the project's context, titled by them). */
-export type Conversing = Partial<Pick<Host, 'me' | 'config'>> & {
+export type Conversing = Partial<Speaks> & {
   owner?: (call: Bundle, g: Graph) => Promise<string>
   /** What makes a conversation the owner's, where the host keeps whose each
    * is: by default, that the owner's own words are in it. A host whose
