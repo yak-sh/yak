@@ -21,6 +21,7 @@ import { textOf } from '@yaks/session'
 import { adapted, modelToolEid } from './model.ts'
 import { STEP, stepOf } from './agent.ts'
 import { SHELL, UNSTARTED } from './shell.ts'
+import { standing, standUp } from './stand.ts'
 import { preserve } from './preserve.ts'
 import { type Runner, toolEid } from '@yaks/tools'
 import { refusalText } from '@yaks/tools/errors'
@@ -60,10 +61,8 @@ let settle = async (
       builder = fresh
     }
     if (builder.staged) return
-    // A tool a host registers has a row once something calls it: a builder
-    // may name it first (a local stack's plugin tool).
     let to = str(comp(builder, 'builder'), 'to')
-    if (to && o.stand && !(await tx.get([to]))[0]?.tool) await o.stand(to)
+    await standUp(tx, to, o.stand)
     if (
       scheduled && !builder.archived &&
       !due(comp(builder, 'builder'), (o.now ?? clock)())
@@ -359,14 +358,5 @@ export let effects = (
     )
     return {}
   }
-  // The host builds its runner after its effects: asked for when needed.
-  let stand = 'runner' in host
-    ? (to: string) =>
-      host.runner!.ensure(
-        (host.tools ?? []).filter((t) => toolEid(t.name) == to).map((t) =>
-          t.name
-        ),
-      )
-    : undefined
-  return watches({ stand, ...options, vocab: host.vocab })
+  return watches({ stand: standing(host), ...options, vocab: host.vocab })
 }

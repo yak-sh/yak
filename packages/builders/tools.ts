@@ -4,7 +4,7 @@
 // through a tool call. `build` is that reconciliation for any host's door:
 // the box's `builder build` tool below, and a yaks.app store's declared tool.
 
-import type { Actor, Bundle, Comp, Graph } from '@yaks/graph'
+import type { Actor, Bundle, Comp, Graph, NamedTool } from '@yaks/graph'
 import { argsOf, who } from '@yaks/graph/call'
 import type { Host } from '@yaks/host'
 import { sha256 } from '@yaks/graph/sha256'
@@ -13,7 +13,7 @@ import { signed } from '@yaks/graph/provenance'
 import type { Runs } from '@yaks/graph/tools'
 import { human } from '@yaks/id'
 import { CallError } from '@yaks/tools/errors'
-import { resolveReferences } from '@yaks/tools'
+import { resolveReferences, type Runner } from '@yaks/tools'
 import { said } from '@yaks/tools/result'
 import type { Vocab } from '@yaks/vocab'
 import { held } from '@yaks/key'
@@ -25,6 +25,7 @@ import { type Lend, shellTool } from './shell.ts'
 import { type Supply, supply } from './supply.ts'
 import { choose } from './choice.ts'
 import { preserve } from './preserve.ts'
+import { standing, standUp } from './stand.ts'
 
 let str = (v: unknown): string => v == null ? '' : String(v)
 
@@ -84,6 +85,7 @@ export let build = async (
   if (definition.archived) {
     throw new CallError('refused', `${human(vocab)(definition)} is archived`)
   }
+  await standUp(graph, str((definition.builder as Comp).to), options.stand)
   let kept = await graph.storage.tx((tx) =>
     preserve(tx, definition, vocab, options.image)
   )
@@ -177,7 +179,13 @@ let unlent: Lend = () => {
 }
 
 export let runs = (
-  host: { vocab: Vocab; remote?: Host['remote']; report?: Host['report'] },
+  host: {
+    vocab: Vocab
+    remote?: Host['remote']
+    report?: Host['report']
+    tools?: NamedTool[]
+    runner?: Runner
+  },
   options: Omit<Options, 'vocab'> & {
     desk?: Desk
     modelSelectors?: readonly string[]
@@ -229,6 +237,7 @@ export let runs = (
     }
     let withholds = call.withholds as Withholds | undefined
     let builds = await build(graph, host.vocab, ask, who(call), {
+      stand: standing(host),
       ...options,
       withholds,
     })

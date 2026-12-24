@@ -146,6 +146,7 @@ let app = async (
     kernel,
     call: (name: string, args: Comp) => kernel('/call', { name, args }),
     settled: p.settled,
+    evict: () => p.evict('builder-test/forge'),
     [Symbol.asyncDispose]: () => p[Symbol.asyncDispose](),
   }
 }
@@ -377,6 +378,35 @@ test('builder_build tries a staged builder on the rows it names, as the caller',
   let builds = await v.read('.build&*')
   assertEquals(builds.map((b) => (b.build as Comp).for), [SOURCE])
   assertEquals((builds[0].created as Comp).by, ADA)
+})
+
+test('builder_build works in a store deployed before its tool existed', async () => {
+  await using v = await app()
+  let tool = toolEid('builder_shell')
+  // Such a store holds no row for the tool, and its object never wrote one.
+  assertEquals(
+    (await v.kernel('/apply', [{ entity: { eid: tool }, tool: null }])).status,
+    200,
+  )
+  await v.settled()
+  v.evict()
+  assertEquals(await v.read(`.entity.eid=${tool}&.tool`), [])
+  assertEquals(
+    (await v.send('/apply', [
+      { entity: { eid: SOURCE }, doc: { title: 'Source', body: 'Village.' } },
+      {
+        entity: { eid: BUILDER },
+        builder: { query: '.doc.title=Source', to: tool },
+        shell_job: { command: 'true' },
+        staged: {},
+      },
+    ])).status,
+    200,
+  )
+  let asked = await v.call('builder_build', { builder: BUILDER })
+  assertEquals(asked.status, 200, await asked.clone().text())
+  let builds = await v.read('.build&*')
+  assertEquals(builds.map((b) => (b.build as Comp).for), [SOURCE])
 })
 
 test('a hosted builder cannot spend beyond the account budget', async () => {

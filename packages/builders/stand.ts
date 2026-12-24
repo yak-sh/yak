@@ -1,0 +1,32 @@
+// A builder may name a tool its host registers before anything has called it,
+// so before the tool has a row: a local stack's plugin tool, or a store last
+// deployed before the tool existed. Every door that builds stands it up first.
+
+import type { Bundle, Eid, NamedTool } from '@yaks/graph'
+import { type Runner, toolEid } from '@yaks/tools'
+
+/** Writes the row of a tool a host registers. */
+export type Stand = (tool: Eid) => Promise<unknown>
+
+/** How this host stands a tool's row up; none where it runs no tools. The
+ * host builds its runner late, so it is asked for only when needed. */
+export let standing = (
+  host: { tools?: NamedTool[]; runner?: Runner },
+): Stand | undefined =>
+  'runner' in host
+    ? (to) =>
+      host.runner!.ensure(
+        (host.tools ?? []).filter((t) => toolEid(t.name) == to).map((t) =>
+          t.name
+        ),
+      )
+    : undefined
+
+/** Stand up the tool a builder names, when it has no row yet. */
+export let standUp = async (
+  tx: { get: (eids: Eid[]) => Bundle[] | Promise<Bundle[]> },
+  to: Eid,
+  stand?: Stand,
+): Promise<void> => {
+  if (to && stand && !(await tx.get([to]))[0]?.tool) await stand(to)
+}

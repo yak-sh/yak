@@ -1873,3 +1873,18 @@ test('late answers retain their takes without taking the current choice', async 
   let [playing] = await g.read('.built.current=true')
   assertEquals(comp(playing, 'built')?.call, latest.entity.eid)
 })
+
+test('builder_build stands up the row of a tool nothing has called yet', async () => {
+  // A store deployed before its host gained the tool holds no row for it.
+  let { g, vocab, failed } = await shop()
+  let tools = [{ ...code(), name: 'code' }]
+  let door = runs({ vocab, tools, runner: runner(g, { tools }) })
+  await g.apply([source('a'), { ...builder(), staged: {} }])
+  await door.builder_build({
+    entity: { eid: 'asked' },
+    call: { to: toolEid('builder_build'), args: { builder: ids.builder } },
+  }, g)
+  assertEquals(failed, [])
+  assertEquals(comp(await one(g, toolEid('code')), 'tool')?.name, 'code')
+  assert(await buildFor(g, ids.builder, ['a']))
+})
