@@ -32,8 +32,8 @@ import { type PublicContact, publicContact } from './public-contact.ts'
 import { machines } from './session_machines.ts'
 import { outsideDoors } from './patch_doors.ts'
 import { patchLanding } from './patch_land.ts'
+import { exposed } from './exposed.ts'
 import {
-  exposed,
   isolate,
   type Isolation,
   LANDING,

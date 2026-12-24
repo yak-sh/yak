@@ -9,7 +9,9 @@ import type { Machine } from '@yaks/machine'
 import { targetFor, unlent, type Workspaces } from '@yaks/machine/targets'
 import type { ChildLimits } from '@yaks/session'
 import { isAbsolute, relative, resolve } from 'node:path/posix'
+import { promptEntry } from '@yaks/context'
 import type { Host } from '@yaks/host'
+import { exposed } from './exposed.ts'
 
 export let homeAt = (workspace?: string, cwd?: string): Comp => ({
   ...workspace ? { workspace } : {},
@@ -53,6 +55,25 @@ export let machines = (
     if (owner) await g.apply([{ entity: { eid: session }, home: at }])
     return at
   }
+  let rootOf = async (workspace: unknown): Promise<string | undefined> => {
+    if (typeof workspace != 'string') return
+    let row = (await g.get([workspace], ['workspace']))[0]
+    let root = (row?.workspace as Comp | undefined)?.root
+    return typeof root == 'string' ? root : undefined
+  }
+  // The checkout a child has to itself: the one its opening already cut, or one
+  // the host cuts now. None where the host cuts none (its parent works outside
+  // Git), nor for an exposed child, which works in its sandbox.
+  let ownOf = async (
+    child: string,
+    parent: Comp,
+  ): Promise<Comp | undefined> => {
+    let at = (await g.get([child], ['home']))[0]?.home as Comp | undefined
+    if (at?.workspace) return at
+    if (!resolveHome || await exposed(g, child)) return
+    let prepared = await resolveHome(child, parent)
+    return prepared?.workspace ? prepared : undefined
+  }
   let lent = async (session: string, supplied?: Comp) => {
     let at = await home(session, supplied)
     if (!workspaces) {
@@ -78,7 +99,7 @@ export let machines = (
       sandbox: {
         type: 'object',
         description:
-          'Request a separate sandbox. Omit to share the parent workspace.',
+          'Request a separate sandbox. Omitted, a child of a session in a Git checkout works in a checkout of its own, cut from committed work, and any other child shares the parent workspace.',
         properties: {
           provider: { type: 'string' },
           from: {
@@ -109,9 +130,19 @@ export let machines = (
           'Select workspace or sandbox, not both',
         )
       }
-      let inherited = args.workspace != null || args.sandbox != null
+      let named = args.workspace != null || args.sandbox != null
+      let inherited = named
         ? (await g.get([parent], ['home']))[0]?.home as Comp | undefined ?? {}
         : await home(parent)
+      let own = named ? undefined : await ownOf(child, inherited)
+      let from = own && await rootOf(inherited.workspace)
+      let root = own && await rootOf(own.workspace)
+      // A directory in the parent's checkout is the same one in the child's.
+      let moved = (path: string) => {
+        if (!from || !root) return path
+        let sub = relative(from, path)
+        return sub == '..' || sub.startsWith('../') ? path : resolve(root, sub)
+      }
       let at: Comp
       if (args.sandbox != null) {
         if (typeof args.sandbox != 'object' || Array.isArray(args.sandbox)) {
@@ -139,7 +170,7 @@ export let machines = (
         }
         at = { workspace: args.workspace }
         await targetFor(g, undefined, at)
-      } else at = { ...inherited }
+      } else at = { ...own ?? inherited }
       if (args.cwd != null) {
         if (
           typeof args.cwd != 'string' || !args.cwd || args.cwd.includes('\0')
@@ -151,7 +182,29 @@ export let machines = (
             'Relative cwd requires a parent command directory',
           )
         }
-        at.cwd = resolve(base ?? '/', args.cwd)
+        at.cwd = moved(resolve(base ?? '/', args.cwd))
+      }
+      // A fork's history names its parent's checkout throughout.
+      if (
+        own && root && from != root &&
+        (await g.get([child], ['fork']))[0]?.fork
+      ) {
+        let note = promptEntry(
+          child,
+          undefined,
+          `You work in a checkout of your own, ${root}, cut from your parent's last commit. ` +
+            (from
+              ? `${from} is your parent's: edit, commit and land only in yours, and use your path wherever the conversation above names that one. `
+              : '') +
+            "Your parent's uncommitted files are not in yours.",
+          'harness:checkout',
+          'local',
+        )
+        // Named for the child, so preparing it again says this once.
+        let eid = derivedEid(child + ':checkout')
+        if (!(await g.get([eid], ['entry']))[0]?.entry) {
+          await g.apply([{ ...note, entity: { eid } }], { trusted: true })
+        }
       }
       return { home: at }
     },

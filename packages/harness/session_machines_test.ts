@@ -3,7 +3,9 @@ import { graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
 import { docs } from './vocab.ts'
+import { contextDoc } from '@yaks/context'
 import { machineDoc } from '@yaks/machine/vocab'
+import { toolsDoc } from '@yaks/tools/vocab'
 import { docs as sessionDocs } from '@yaks/session/vocab'
 import { kernelDoc } from '@yaks/kernel'
 import { sandboxDoc } from '@yaks/sandbox/vocab'
@@ -16,6 +18,8 @@ let vocab = loadVocab([
   kernelDoc,
   ...docs,
   machineDoc,
+  contextDoc,
+  toolsDoc,
   ...sessionDocs,
   sandboxDoc,
 ])
@@ -186,4 +190,91 @@ test('a session and its child each ask for a sandbox on a branch of their own', 
     } as Parameters<NonNullable<typeof branched.limits.prepareChild>>[0],
   )
   equal(asked, [{ branch: 'session-lead' }, { branch: 'session-helper' }])
+})
+
+let family = graph({ storage: ram(vocab), vocab })
+let tree = (eid: string) => ({
+  entity: { eid },
+  workspace: { root: '/trees/' + eid },
+})
+let started = (eid: string, more = {}) => ({
+  entity: { eid },
+  session: {},
+  spawned: { parent: 'boss' },
+  ...more,
+})
+await family.apply([
+  ...['boss', 'one', 'two', 'cut', 'branch', 'plain'].map((s) =>
+    tree(s + '-tree')
+  ),
+  {
+    entity: { eid: 'boss' },
+    session: {},
+    home: { workspace: 'boss-tree', cwd: '/trees/boss-tree/sub' },
+  },
+  started('one'),
+  started('two'),
+  started('cut', {
+    home: { workspace: 'cut-tree', cwd: '/trees/cut-tree' },
+  }),
+  started('plain'),
+  { entity: { eid: 'said' }, entry: { session: 'boss' } },
+  started('branch', { fork: { from: 'said' } }),
+  { entity: { eid: 'away' }, session: {}, spawned: { parent: 'helper' } },
+  { entity: { eid: 'helper' }, session: {}, helping: { project: 'boss' } },
+], { trusted: true })
+let cuts: string[] = []
+let placing = machines(family, undefined, (session) => {
+  cuts.push(session)
+  return Promise.resolve({
+    workspace: session + '-tree',
+    cwd: `/trees/${session}-tree`,
+  })
+})
+let prepare = async (child: string, args = {}, parent = 'boss') =>
+  (await placing.limits.prepareChild!(
+    { parent, child, args } as Parameters<
+      NonNullable<typeof placing.limits.prepareChild>
+    >[0],
+  )).home
+
+let siblings = [await prepare('one'), await prepare('two')]
+test("two children of one parent each work in a checkout of their own, never the parent's", () => {
+  equal(siblings, [
+    { workspace: 'one-tree', cwd: '/trees/one-tree' },
+    { workspace: 'two-tree', cwd: '/trees/two-tree' },
+  ])
+})
+
+let opened = await prepare('cut')
+test('a child whose opening already cut its checkout keeps it', () => {
+  equal(opened, { workspace: 'cut-tree', cwd: '/trees/cut-tree' })
+  equal(cuts.includes('cut'), false)
+})
+
+let within = [
+  await prepare('plain', { cwd: 'deep' }),
+  await prepare('plain', { cwd: '/elsewhere' }),
+]
+test("a directory in the parent's checkout is the same one in the child's", () => {
+  equal(within.map((h) => (h as { cwd: string }).cwd), [
+    '/trees/plain-tree/sub/deep',
+    '/elsewhere',
+  ])
+})
+
+await prepare('branch')
+await prepare('branch')
+let notes = await family.read('.entry.session=branch&.prompt&*')
+test('a fork is told once which checkout is its own', () => {
+  equal(notes.length, 1)
+  let body = String((notes[0].content as { body: string }).body)
+  equal(body.includes('/trees/branch-tree'), true)
+  equal(body.includes('/trees/boss-tree'), true)
+})
+
+let shared = await prepare('away')
+test("a child outside words started is given no checkout of the host's", () => {
+  equal(cuts.includes('away'), false)
+  equal(shared, { workspace: 'boss-tree', cwd: '/trees/boss-tree/sub' })
 })

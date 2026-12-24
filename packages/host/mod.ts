@@ -201,9 +201,11 @@ export interface Host {
     source?: import('@yaks/sandbox').SandboxSource
   }
   /** Host preparation of the checkout a native session works in where its
-   * home names none: a fixer's, and that of a session holding a task. */
+   * home names none: a fixer's, that of a session holding a task, and, given
+   * its `parent`'s home, that of a session another one started. */
   resolveHome?: (
     session: string,
+    parent?: import('@yaks/graph').Comp,
   ) => Promise<import('@yaks/graph').Comp | undefined>
   /** every property the store reads through an expression rather than as
    * stored, keyed `comp.prop` — a @yaks/blob body resolves its address to its
