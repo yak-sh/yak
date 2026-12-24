@@ -153,6 +153,19 @@ test('a space finds, buys, verifies, assigns and releases a toll-free number of 
     let tool = (name: string, args: Record<string, unknown> = {}) =>
       agent.tool(name, { space: slug, ...args })
 
+    let beforeInvalid = calls.length
+    for (
+      let number of [
+        'not-a-number',
+        '18335550100',
+        '+0123',
+        '+1234567890123456',
+      ]
+    ) {
+      await assertRejects(() => tool('number_buy', { number }), Error, 'E.164')
+    }
+    assertEquals(calls.length, beforeInvalid)
+
     assertStringIncludes(
       await tool('number_find', { toll_free: true }),
       `${FREE} (833) 555-0100 — $1.00 up front and $2.00 per month`,

@@ -440,6 +440,12 @@ let buying = async (
 ): Promise<Said> => {
   let { space } = await reach.space(args, true)
   let number = text(args.number, 'number')
+  if (!/^\+[1-9]\d{1,14}$/.test(number)) {
+    throw refuse(
+      'arguments',
+      'Set number to an E.164 number from number_find, such as +18335550100.',
+    )
+  }
   let { numbers, via } = await sellerOf(
     host,
     free(number) ? 'toll_free' : 'local',
