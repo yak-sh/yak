@@ -217,6 +217,12 @@ export let following = (host: Followed): Following => {
     asks.set(at.app.eid, asked)
     return asked
   }
+  // The CLI may open a graph of its own, whose task tools share these names,
+  // so its agent is given the command that reaches this one.
+  let named = ({ space }: Place) => (tool: string) =>
+    talk && 'agent' in talk && talk.agent == CLI
+      ? `\`yak --host yaks.app ${tool} --space ${space.slug}\``
+      : tool
   let given = (at: Standing): Standing =>
     host.words?.()
       ? { ...at, asks: at.asks.filter((one) => one != 'words') }
@@ -240,14 +246,14 @@ export let following = (host: Followed): Following => {
           change: { target: at.app.eid, did: tool },
           words: host.words?.(),
         }))
-        return was && reminder(given(was))
+        return was && reminder(given(was), named(at))
       }))
       return said.find((line) => line)
     },
     ready: async (at, message) => {
       let was = talk && await stands(at)
       return was
-        ? { lacks: lacking(given(was), message), title: was.title }
+        ? { lacks: lacking(given(was), message, named(at)), title: was.title }
         : {}
     },
     released: async (at, release) => {

@@ -405,7 +405,13 @@ export let workingLines = <W extends Working>(
 
 let REQUEST = "person_said: the person's request behind it, verbatim"
 
+/** How the agent being told calls a task tool, by the tool's name. */
+export type Named = (tool: string) => string
+
+let plain: Named = (tool) => tool
+
 /** The line a change's answer ends with while its task lacks something.
+ * `named` words each tool as the agent calls it.
  *
  * ```ts
  * import { equal } from '@yaks/testing'
@@ -416,21 +422,30 @@ let REQUEST = "person_said: the person's request behind it, verbatim"
  *   'Tell the other agents here what you are doing: task_update with ' +
  *     'task "t1" and a short title.',
  * )
+ * equal(
+ *   reminder({ ...at, asks: ['name'] }, (tool) => `yak ${tool}`)
+ *     ?.includes('yak task_update with task "t1"'),
+ *   true,
+ * )
  * ```
  */
-export let reminder = ({ task, asks }: Standing): string | undefined => {
+export let reminder = (
+  { task, asks }: Standing,
+  named: Named = plain,
+): string | undefined => {
   let words = asks.includes('words')
   if (asks.includes('name')) {
     return 'Tell the other agents here what you are doing: ' +
-      `task_update with task "${task}" and a short title` +
+      `${named('task_update')} with task "${task}" and a short title` +
       (words ? `, and ${REQUEST}.` : '.')
   }
   if (asks.includes('moved')) {
     return `This went under your task "${task}". If it is other work, start ` +
-      `its own: task_new with status "wip", a title and ${REQUEST}.`
+      `its own: ${named('task_new')} with status "wip", a title and ${REQUEST}.`
   }
   return words
-    ? `Task "${task}" lacks the request it came from: task_update with ` +
+    ? `Task "${task}" lacks the request it came from: ` +
+      `${named('task_update')} with ` +
       `${REQUEST}.`
     : undefined
 }
@@ -449,6 +464,7 @@ export let reminder = ({ task, asks }: Standing): string | undefined => {
 export let lacking = (
   { task, asks }: Standing,
   message?: string,
+  named: Named = plain,
 ): string | undefined => {
   let needs = [
     ...asks.includes('name') && !titled(message)
@@ -457,7 +473,8 @@ export let lacking = (
     ...asks.includes('words') ? [REQUEST] : [],
   ]
   return needs.length
-    ? `A release says what it is for. Call task_update with task "${task}" ` +
+    ? `A release says what it is for. Call ${named('task_update')} ` +
+      `with task "${task}" ` +
       `and ${needs.join(', and ')}. Then deploy again; the draft is kept.`
     : undefined
 }

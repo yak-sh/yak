@@ -406,7 +406,9 @@ let appWork = (
     filing: {
       app: (args, write, allowMissing) =>
         inAppFiles(ctx, args, write, allowMissing),
-      working: ctx.following?.working,
+      // Only an agent is told who else is on an app: a person's own page asks
+      // the space's store nothing for it.
+      working: ctx.who?.agent ? ctx.following?.working : undefined,
       draftCall: ctx.fileDraftCall,
       unbranched: async (space, app, draft) =>
         (await import('./preview.ts')).unbranched(ctx.env, space, app, draft),
@@ -420,15 +422,17 @@ let appWork = (
       holding: (app, holding) => ownSpace(ctx, app, holding),
       missing: (space, slug, apps) => noApp(ctx, space, slug, apps),
       broken: (space, role) => countedIn(ctx.env, space, asCaller(ctx, role)),
-      working: async (space, app, role, administrative) =>
-        await ctx.following?.working({
-          space,
-          app,
-          who: {
-            ...asCaller(ctx, role),
-            ...administrative ? { administrative } : {},
-          },
-        }) ?? { lines: [], rows: [] },
+      working: ctx.who?.agent
+        ? async (space, app, role, administrative) =>
+          await ctx.following?.working({
+            space,
+            app,
+            who: {
+              ...asCaller(ctx, role),
+              ...administrative ? { administrative } : {},
+            },
+          }) ?? { lines: [], rows: [] }
+        : undefined,
       tracker: ctx.env.TRACKER,
       plans: () => plans(ctx.env),
       fee: () => platformFee(ctx.env),

@@ -28,7 +28,10 @@ test('a deploy is stamped with the person, or the agent writing for them, and wh
         app: slug,
         files: [{ path: 'index.html', content: '<h1>Hi</h1>' }],
       })
-      await hand.tool('app_deploy', { app: slug })
+      await hand.tool('app_deploy', {
+        app: slug,
+        person_said: 'Make me a page that says hi.',
+      })
       let [row] = await meta(k).query(
         `.app.slug=${slug}&?app&?created&?last_deploy`,
       )
