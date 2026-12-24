@@ -90,7 +90,9 @@ export type Ctx = {
    * in (./routes.ts): how it calls its own `/mcp`, and how a command that
    * needs a process of its own leaves the line to one. */
   server?: {
-    fetch: (request: Request) => Promise<Response>
+    /** Absent in a frozen CLI (./frozen.ts), which has no server and opens
+     * the graph itself, to read. */
+    fetch?: (request: Request) => Promise<Response>
     leave: () => never
   }
   reads: Reads

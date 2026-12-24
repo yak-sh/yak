@@ -15,6 +15,7 @@
  *
  * @module
  */
+import { once } from '@yaks/fp'
 import { createElement as h } from 'react'
 import { Card } from '@yaks/ui/Card'
 import type { Befriended, Seen } from './account-rows.ts'
@@ -48,7 +49,7 @@ export let daySlot = (day: Day, said: Said = {}) =>
 /** An app a day's visits are counted for. */
 export type Counted = { eid: string; slug: string; title?: string }
 
-let COUNT = new Intl.NumberFormat('en')
+let COUNT = once(() => new Intl.NumberFormat('en'))
 
 /** The Operator's word on the last day: the visits across `apps` by their
  * `views`, and the busiest of them, when there are any to count. The server
@@ -65,7 +66,7 @@ export let dayLine = (
     let total = counted.reduce((sum, c) => sum + c.n, 0)
     said.push(
       total
-        ? `In the last day, your apps had ${COUNT.format(total)} visit${
+        ? `In the last day, your apps had ${COUNT().format(total)} visit${
           total == 1 ? '' : 's'
         }.`
         : 'Nobody visited your apps in the last day.',

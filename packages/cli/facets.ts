@@ -1,4 +1,4 @@
-import { imported as observed, importing } from '@yaks/fp/imports'
+import { imported as observed, importing, together } from '@yaks/fp/imports'
 import cli from './package.json' with { type: 'json' }
 import type { Held, Tui, ViewFacet, Views } from './answer.ts'
 import versions from './release.json' with { type: 'json' }
@@ -154,7 +154,7 @@ export let subpaths = async (
   requests: readonly (readonly [plugin: string, name: string])[],
   modules: readonly string[] = [],
 ): Promise<unknown[]> => {
-  let pending: { key: string; spec: string; slot: string }[] = []
+  let pending: { key: string; spec: string }[] = []
   for (let [plugin, name] of requests) {
     let key = `${plugin}/${name}`
     observed(dependencies.get(key) ?? [])
@@ -178,35 +178,26 @@ export let subpaths = async (
       spec = import.meta.resolve(located(key))
     }
     dependencies.set(key, [spec])
-    pending.push({ key, spec, slot: `m${pending.length}` })
+    pending.push({ key, spec })
   }
-  let roots = modules.map((spec, index) => ({
-    spec: import.meta.resolve(located(spec)),
-    slot: `r${index}`,
-  }))
+  let roots = modules.map((spec) => import.meta.resolve(located(spec)))
   let required: Promise<unknown>[] = []
   if (pending.length || roots.length) {
-    let source = [...pending, ...roots].map(({ spec, slot }) =>
-      `export * as ${slot} from ${JSON.stringify(spec)};`
-    ).join('\n')
-    let loading: Promise<Record<string, unknown>> = importing(
-      `data:application/javascript,${encodeURIComponent(source)}`,
-      [...pending, ...roots].map(({ spec }) => spec),
-    )
-    for (let { key, slot } of pending) {
+    let loading = together([...pending.map(({ spec }) => spec), ...roots])
+    for (let [i, { key }] of pending.entries()) {
       // The batch cannot distinguish an absent file facet from a broken one.
       // Let the ordinary loader classify each on failure, preserving its
       // optional-export semantics and leaving unrelated modules usable.
       let asked = loading.then(
-        (modules) => modules[slot],
+        (modules) => modules[i],
         () => optional(key),
       )
       imported.set(key, asked)
       asked.catch(() => imported.delete(key))
     }
-    required = roots.map(({ spec, slot }) =>
+    required = roots.map((spec, i) =>
       loading.then(
-        (modules) => modules[slot],
+        (modules) => modules[pending.length + i],
         () => importing(spec),
       )
     )

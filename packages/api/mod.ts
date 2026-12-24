@@ -69,7 +69,14 @@ export {
   type Told,
   whoDoor,
 } from './route.ts'
-export { asking, type Authenticate, signed, VIA } from './actor.ts'
+export {
+  asking,
+  type Authenticate,
+  type Caller,
+  type Identify,
+  signed,
+  VIA,
+} from './actor.ts'
 export type { PeerWriter } from './save.ts'
 export type { Timer } from './relay.ts'
 export {

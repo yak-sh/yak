@@ -2,7 +2,7 @@
 // receipts, kept in its write log on the store's own connection.
 import type { Plugin } from '@yaks/graph'
 import type { WriteLog } from '@yaks/sql'
-import { asking, type Authenticate } from './actor.ts'
+import { asking, type Identify } from './actor.ts'
 import { receipts } from './receipts.ts'
 
 /** What this facet reads off its host: the statements of the store's own
@@ -20,4 +20,4 @@ export let plugins = (host: Hosting): Plugin[] =>
 export let authenticate = (
   _host: unknown,
   options: { who?: string },
-): Authenticate | undefined => options.who ? asking(options.who) : undefined
+): Identify | undefined => options.who ? asking(options.who) : undefined

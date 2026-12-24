@@ -11,6 +11,7 @@
  *
  * @module
  */
+import { once } from '@yaks/fp'
 import {
   cloneElement,
   type ComponentProps,
@@ -385,7 +386,7 @@ let callsFold = (id: string, host?: string) =>
     h(More.Body, null, callsBox(id, host)),
   )
 
-let APP_NAMES = new Intl.ListFormat('en', { type: 'conjunction' })
+let APP_NAMES = once(() => new Intl.ListFormat('en', { type: 'conjunction' }))
 
 let lowered = (words: string) => words.charAt(0).toLowerCase() + words.slice(1)
 
@@ -394,7 +395,7 @@ let widerAccess = (c: Shown) => {
   let labels = c.lacking.map((scope) => c.face.scopeLabels?.[scope])
   return labels.every((label): label is string => !!label)
     ? `Reconnect so apps can ${
-      APP_NAMES.format([...new Set(labels)].map(lowered))
+      APP_NAMES().format([...new Set(labels)].map(lowered))
     }.`
     : 'Reconnect to grant full access.'
 }
@@ -957,7 +958,7 @@ let connection = (
         ? h(
           Form.Hint,
           null,
-          `${APP_NAMES.format(bare)} ${
+          `${APP_NAMES().format(bare)} ${
             bare.length == 1 ? 'reads' : 'read'
           } the ${credential} itself, which a limit prevents. Anything signed with it there will stop working.`,
         )

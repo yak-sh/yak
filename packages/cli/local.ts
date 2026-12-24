@@ -382,9 +382,9 @@ export let signer = async (
   via?: string,
   typed: boolean = system.stdin.isTerminal(),
 ): Promise<{ $actor?: Actor }> => {
-  let actor = await host.who(
-    new Request('http://localhost/', { headers: via ? { [VIA]: via } : {} }),
-  )
+  let actor = await host.who({
+    headers: { get: (name) => name.toLowerCase() == VIA && via || null },
+  })
   let by = !via && typed ? await person(host) : undefined
   if (by) return { $actor: { ...actor, by } }
   return actor ? { $actor: { ...actor } } : {}

@@ -544,11 +544,10 @@ let composed = async (
   // script's own end: said and reported as a failure it met (a refusal of
   // what it asked is its runner's to read, and only said), then the process
   // exits 1, as it would with no host.
-  let stray = (event: PromiseRejectionEvent) => {
-    event.preventDefault()
-    let own = process.mainFailed(event.reason)
+  let stray = (reason: unknown) => {
+    let own = process.mainFailed(reason)
     void report(
-      event.reason,
+      reason,
       own.then((ended) =>
         ended ? { tags: { step: 'main module' } } : {
           during: { process: selfEid() },
@@ -560,11 +559,11 @@ let composed = async (
       if (await own) process.exit(1)
     })
   }
-  globalThis.addEventListener('unhandledrejection', stray)
+  let unstray = process.onStray(stray)
   let unhooked = faults(caught)
   let unfault = () => {
     unhooked()
-    globalThis.removeEventListener('unhandledrejection', stray)
+    unstray()
   }
   let closeHost: Served['close'] | undefined
   try {

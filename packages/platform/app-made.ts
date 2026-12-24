@@ -8,6 +8,7 @@
  *
  * @module
  */
+import { once } from '@yaks/fp'
 import { createElement as h, type ReactNode as Node } from 'react'
 import { Button, Empty, Notice, Rows } from '@yaks/ui/parts'
 import { read } from '@yaks/yaml'
@@ -170,8 +171,8 @@ export let pagesOf = (files: [string, string][]): Page[] =>
       a.path == '' ? -1 : b.path == '' ? 1 : a.path < b.path ? -1 : 1
     )
 
-let AND = new Intl.ListFormat('en', { type: 'conjunction' })
-let OR = new Intl.ListFormat('en', { type: 'disjunction' })
+let AND = once(() => new Intl.ListFormat('en', { type: 'conjunction' }))
+let OR = once(() => new Intl.ListFormat('en', { type: 'disjunction' }))
 let a = (word: string) => (/^[aeiou]/i.test(word) ? 'an ' : 'a ') + word
 
 // One thing in a list: its name over what describes it.
@@ -198,7 +199,7 @@ export let keeps = (made: Made, { app, operator }: Whose): Node =>
     ? h(
       Rows,
       null,
-      made.kinds.map((k) => row(k.name, capital(AND.format(k.holds)))),
+      made.kinds.map((k) => row(k.name, capital(AND().format(k.holds)))),
     )
     : empty(
       `${operator} has not defined the data ${app} will keep.`,
@@ -237,7 +238,7 @@ export let does = (
             made.finds.length
               ? row(
                 'Add and find app records',
-                capital(OR.format(made.finds.map(a))),
+                capital(OR().format(made.finds.map(a))),
               )
               : null,
           ),
@@ -297,7 +298,7 @@ export let runs = (stages: Step[][]): Node => {
         row(
           step.title,
           step.requires.length
-            ? `After ${AND.format(step.requires.map((r) => names.get(r)!))}`
+            ? `After ${AND().format(step.requires.map((r) => names.get(r)!))}`
             : 'For each new row it watches for',
         )
       ),

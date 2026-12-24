@@ -1,6 +1,8 @@
 // A parent's channel ending is independent of terminal input and process ids.
 import { EventEmitter } from 'node:events'
+import process from 'node:process'
 import { equal, test } from '@yaks/testing'
+import * as system from './system.ts'
 import { disconnected } from './system.ts'
 
 test('a child stays attached until its parent channel closes', async () => {
@@ -55,4 +57,17 @@ await new Promise((done) => setTimeout(done, 100))
 await Promise.reject(new SyntaxError('own'))`),
     ['stray false', 'own true'],
   )
+})
+
+test('a program resumed in another process reads that process', () => {
+  let was = process.argv
+  try {
+    process.argv = [...was.slice(0, 2), 'task', 'list']
+    system.resume()
+    equal(system.args, ['task', 'list'])
+  } finally {
+    process.argv = was
+    system.resume()
+  }
+  equal(system.args, was.slice(2))
 })

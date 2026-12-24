@@ -29,9 +29,9 @@ import type { Extension, History, Stmt } from '@yaks/sql'
 import { gather } from '@yaks/ui/contributions'
 import type {
   Arrived,
-  Authenticate,
   Filter,
   Handler,
+  Identify,
   Offers,
   Route,
   Told,
@@ -181,7 +181,7 @@ let doorman = (
   graphs: Taken<'graph'>,
   host: Host,
   self: Actor | null,
-): Authenticate => {
+): Identify => {
   let asks = graphs.flatMap(([r, options]) =>
     r.authenticate?.(host, options ?? {}) ?? []
   )
@@ -479,11 +479,12 @@ export let assemble = (
         ui: gather(dressed.map(([facet]) => facet)),
         // A link's word on a request settles who it is from: nobody through a
         // link is this process's own writing, as nobody anywhere else is.
+        // Only a request has a link to arrive by: a command line has none.
         who: (request, message) =>
-          arrivals.length
+          arrivals.length && 'url' in request
             ? (async () => {
               for (let from of arrivals) {
-                let actor = await from(request)
+                let actor = await from(request as Request)
                 if (actor !== undefined) return actor ?? self ?? null
               }
               return authenticate(request, message)

@@ -31,8 +31,20 @@ export let execPath = (): string => process.execPath
 // Deno names a module run from a URL (`deno run jsr:…`) only as
 // `Deno.mainModule`: its `process.argv[1]` is a placeholder file.
 let deno = (globalThis as { Deno?: { mainModule: string } }).Deno
-export let mainModule: string = deno?.mainModule ??
-  (process.argv[1] ? pathToFileURL(process.argv[1]).href : '')
+let main = (): string =>
+  deno?.mainModule ??
+    (process.argv[1] ? pathToFileURL(process.argv[1]).href : '')
+export let mainModule: string = main()
+
+/** Read again what this module read of its process as it loaded. A program
+ * started from a heap snapshot loaded it in the process that built the
+ * snapshot, so it calls this first; every importer sees the new values. */
+export let resume = (): void => {
+  args = process.argv.slice(2)
+  pid = process.pid
+  ppid = process.ppid
+  mainModule = main()
+}
 
 // Deno tells a main module whose top-level await rejected as an unhandled
 // rejection, the same way it tells a promise nobody held. Importing the main
@@ -87,6 +99,21 @@ export let addSignalListener = (signal: Signal, fn: () => void): void => {
 }
 export let removeSignalListener = (signal: Signal, fn: () => void): void => {
   process.off(signal, fn)
+}
+/** Hear each rejection nobody held, which then does not end the process,
+ * until the returned function is called. Deno tells the global scope of one
+ * and Node tells `process`. */
+export let onStray = (heard: (reason: unknown) => void): () => void => {
+  if (!deno) {
+    process.on('unhandledRejection', heard)
+    return () => void process.off('unhandledRejection', heard)
+  }
+  let told = (event: PromiseRejectionEvent) => {
+    event.preventDefault()
+    heard(event.reason)
+  }
+  globalThis.addEventListener('unhandledrejection', told)
+  return () => globalThis.removeEventListener('unhandledrejection', told)
 }
 export let cpuUsage = process.cpuUsage
 export let memoryUsage = (): NodeJS.MemoryUsage => process.memoryUsage()
@@ -192,24 +219,24 @@ export let stdin: Input = {
     readSync(0, buffer, 0, buffer.length, null) || null,
 }
 let output = (
-  stream: typeof process.stdout | typeof process.stderr,
+  stream: () => typeof process.stdout | typeof process.stderr,
   fd: number,
 ): Output => ({
-  isTerminal: () => !!stream.isTTY,
+  isTerminal: () => !!stream().isTTY,
   writeSync: (buffer: Uint8Array) => writeSync(fd, buffer),
   write: (buffer: Uint8Array): Promise<number> =>
     new Promise((resolve, reject) => {
-      stream.write(
+      stream().write(
         buffer,
         (error) => error ? reject(error) : resolve(buffer.length),
       )
     }),
   get writable(): WritableStream<Uint8Array> {
-    return Writable.toWeb(stream)
+    return Writable.toWeb(stream())
   },
 })
-export let stdout: Output = output(process.stdout, 1)
-export let stderr: Output = output(process.stderr, 2)
+export let stdout: Output = output(() => process.stdout, 1)
+export let stderr: Output = output(() => process.stderr, 2)
 export let consoleSize = (): { columns: number; rows: number } => ({
   columns: process.stdout.columns ?? 80,
   rows: process.stdout.rows ?? 24,

@@ -1,3 +1,4 @@
+import { once } from '@yaks/fp'
 import { Select } from '@yaks/ui/parts'
 /**
  * A space's Operator settings page (`/manage/<space>/operator`), drawn from
@@ -114,7 +115,7 @@ export type OperatorRows = {
   email: string | null
 }
 
-let LIST = new Intl.ListFormat('en', { type: 'conjunction' })
+let LIST = once(() => new Intl.ListFormat('en', { type: 'conjunction' }))
 
 let shown = (number: string) =>
   number.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, '$1-$2-$3')
@@ -174,7 +175,7 @@ export let elsewhere = (beyond: Elsewhere[], pa: boolean) => {
   if (!beyond.length) return null
   let named = (rs: Elsewhere[]) =>
     rs.length
-      ? LIST.formatToParts(rs.map((_, i) => String(i))).map((part) => {
+      ? LIST().formatToParts(rs.map((_, i) => String(i))).map((part) => {
         let space = rs[Number(part.value)]
         return part.type == 'element' && space
           ? h('a', { href: chatPath(space.slug) }, space.title || space.slug)

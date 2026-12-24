@@ -44,6 +44,17 @@ export type Authenticate = (
   message?: unknown,
 ) => Actor | null | Promise<Actor | null>
 
+/** What names a caller: the headers it came with. A `Request` is one, and so
+ * is a command line, which has no request to build. */
+export type Caller = { headers: Pick<Headers, 'get'> }
+
+/** An {@link Authenticate} that reads only headers, so it can name a caller
+ * that made no request. */
+export type Identify = (
+  caller: Caller,
+  message?: unknown,
+) => Actor | null | Promise<Actor | null>
+
 // The bundles signed by this handler: every bundle's `$actor` replaced by
 // this writer, or removed when there is none. What a client sent is never
 // kept. It is defined in @yaks/graph beside `land` — signing a write is a
@@ -83,7 +94,7 @@ export let VIA = 'x-via'
  * assertEquals(await who(new Request('http://tracker.test/apply')), null)
  * ```
  */
-export let asking = (url: string, go: typeof fetch = fetch): Authenticate => {
+export let asking = (url: string, go: typeof fetch = fetch): Identify => {
   let at = `${url.replace(/\/$/, '')}/who`
   return async (request) => {
     let via = request.headers.get(VIA)

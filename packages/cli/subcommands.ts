@@ -70,13 +70,22 @@ export let commands = async (c: Ctx): Promise<Command[]> => {
         })
         if (code !== undefined) return code
       }
-      let code = await warm(c, config, declared, args, c.server?.fetch)
-      if (code !== undefined) return code
-      if (c.server) return c.server.leave()
+      if (!c.server || c.server.fetch) {
+        let code = await warm(c, config, declared, args, c.server?.fetch)
+        if (code !== undefined) return code
+      }
+      if (c.server?.fetch || c.server && !declared.readOnly) {
+        return c.server.leave()
+      }
       let tool = files
         ? { ...declared, roles: [...declared.roles ?? [], 'web'] as const }
         : declared
-      return (await local(tool)).tool(c, tool, args, listing)
+      let ended = await (await local(tool)).tool(c, tool, args, listing)
+      if (!c.server && declared.readOnly && c.config) {
+        let { freezing } = await import('./runtime.ts')
+        await freezing(c.config).catch((error) => c.note(`yak: ${error}`))
+      }
+      return ended
     }
     let tracked = config.tracker && shortLived(declared)
     return {

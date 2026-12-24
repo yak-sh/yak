@@ -11,6 +11,7 @@
  *
  * @module
  */
+import { once } from '@yaks/fp'
 import type { Bundle, Comp } from '@yaks/graph'
 import type { Integration } from './integrations.ts'
 import { keyed } from './answers.ts'
@@ -26,7 +27,7 @@ export type Reason = Why & { app?: string }
 
 let PARTS = ['does', 'who', 'skipped'] as const
 
-let BOTH = new Intl.ListFormat('en', { type: 'conjunction' })
+let BOTH = once(() => new Intl.ListFormat('en', { type: 'conjunction' }))
 
 /** The parts of `said` that say something, or undefined where none does. */
 export let whyFrom = (said: unknown): Why | undefined => {
@@ -95,7 +96,7 @@ export let reasonFor = (
     : fields && !loginFields(fields)
     ? `Someone who can provide ${
       fields.length > 1
-        ? `the ${BOTH.format(fields.map((f) => f.label))}`
+        ? `the ${BOTH().format(fields.map((f) => f.label))}`
         : fields[0]?.label == 'Key'
         ? 'the API key'
         : `the ${fields[0]?.label.toLowerCase()}`

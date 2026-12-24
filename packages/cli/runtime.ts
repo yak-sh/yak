@@ -6,6 +6,7 @@ import * as system from '@yaks/process/system'
 import * as disk from '@yaks/file/io'
 import { command as launchCommand } from '@yaks/process/command'
 import { registerHooks } from 'node:module'
+import { frozenAt } from './line.ts'
 import { isAbsolute } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -191,7 +192,14 @@ export let snapshot = async (
   root: string,
   whole: () => void = () => {},
 ): Promise<
-  { root: string; commit: string; hash: string; release: () => void }
+  {
+    root: string
+    commit: string
+    hash: string
+    /** whether a tracked file differed from the commit */
+    edited: boolean
+    release: () => void
+  }
 > => {
   let { commit, patch, files } = await capture(root).finally(whole)
   let hash = await digest(new TextEncoder().encode(JSON.stringify([
@@ -234,7 +242,10 @@ export let snapshot = async (
     // A slot that holds these sources is the whole cost of a warm launch:
     // which processes are live matters only to a slot about to be written.
     let hit = entries.find((e) => /^\d+$/.test(e.name) && e.hash == hash)
-    if (hit) return { root: `${cache}/${hit.name}`, commit, hash, release }
+    let edited = patch.length > 0
+    if (hit) {
+      return { root: `${cache}/${hit.name}`, commit, hash, edited, release }
+    }
     let pick = slot(
       entries,
       await live(cache, entries.map((e) => e.name)),
@@ -245,7 +256,7 @@ export let snapshot = async (
       await disk.remove(`${cache}/${name}`, { recursive: true })
     }
     await build({ root, commit, patch, files, target, hash })
-    return { root: target, commit, hash, release }
+    return { root: target, commit, hash, edited, release }
   } catch (error) {
     release()
     throw error
@@ -357,6 +368,49 @@ export let runtimeTree = (): { root: string; id: string } | undefined => {
   return id ? { root: fileURLToPath(ROOT).replace(/\/$/, ''), id } : undefined
 }
 
+/** Whether what is kept at `at` (./line.ts `frozenAt`) is `commit`'s. */
+export let frozenFor = (at: string, commit: string): boolean => {
+  try {
+    return JSON.parse(disk.readTextFileSync(`${at}.json`)).commit == commit
+  } catch {
+    return false
+  }
+}
+
+/** Build, in the background, the heap snapshot the next read of the config at
+ * `path` starts from (./freeze.ts), where this commit has none. A checkout
+ * with edits gets none: a snapshot is of a commit. */
+export let freezing = async (path: string): Promise<void> => {
+  let from = runtimeRoot() && system.env.get('YAK_RUNTIME_FROM')
+  let commit = system.env.get('YAK_RUNTIME_COMMIT')
+  if (!from || !commit || system.env.get('YAK_RUNTIME_EDITED')) return
+  let config = disk.resolve(path)
+  let at = await frozenAt(
+    fileURLToPath(from),
+    config,
+    await disk.readTextFile(config),
+    (name) => system.env.get(name),
+  )
+  if (frozenFor(at, commit)) return
+  let slot = fileURLToPath(ROOT)
+  launchCommand('nice', {
+    // Naming the slot keeps it from being rewritten meanwhile (`live`).
+    args: [
+      system.execPath(),
+      'run',
+      ...FLAGS,
+      '--config',
+      `${slot}deno.json`,
+      `${slot}packages/cli/freeze.ts`,
+      config,
+    ],
+    detached: true,
+    stdin: 'null',
+    stdout: 'null',
+    stderr: 'null',
+  }).spawn().unref()
+}
+
 /** Stack traces keep the checkout's source addresses for the code catalog. */
 export let runtimeStack = (
   stack: string,
@@ -394,13 +448,17 @@ export let launch = async (
   whole: () => void,
 ): Promise<void> => {
   let root = fileURLToPath(ROOT).replace(/\/$/, '')
-  let { root: dir, commit, hash, release } = await snapshot(root, whole)
+  let { root: dir, commit, hash, edited, release } = await snapshot(
+    root,
+    whole,
+  )
   let url = pathToFileURL(dir).href
   let env = {
     YAK_RUNTIME_FROM: ROOT.href.replace(/\/$/, ''),
     YAK_RUNTIME_ROOT: url,
     YAK_RUNTIME_COMMIT: commit,
     YAK_RUNTIME_TREE: hash,
+    YAK_RUNTIME_EDITED: edited ? '1' : '',
   }
   let config = (await disk.stat(`${root}/deno.json`)).mtime
   if (config && config.getTime() >= performance.timeOrigin) {

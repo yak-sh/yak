@@ -53,11 +53,12 @@ let loaded = () =>
   ])
 
 /** `line`, run over the graph of the config file at `path`, its tool called
- * through `fetch`. Undefined where it is left to a process of its own. */
+ * through `fetch`, or, without one, run here where it only reads. Undefined
+ * where it is left to a process of its own. */
 export let answer = async (
   line: Line,
   path: string,
-  fetch: (request: Request) => Promise<Response>,
+  fetch?: (request: Request) => Promise<Response>,
 ): Promise<Said | undefined> => {
   let [{ TOOLS, YAK }, { cli, parentVia, via }, { safe }] = await loaded()
   let left = false

@@ -4,6 +4,9 @@
 // CLI itself, its launcher and its modules, costs several times what a read
 // does.
 //
+// Where no server is listening, a read is handed to the heap snapshot kept for
+// its config (./freeze.ts), which starts with the CLI already loaded.
+//
 // It imports nothing and is run with no config, because either would cost more
 // than the request. So the two names it shares with the server (the header a
 // request names its graph file in, the port a config leaves out) are written
@@ -192,6 +195,101 @@ export let ask = async (
   return JSON.parse(new TextDecoder().decode(bytesOf(said)))
 }
 
+/** What is kept of the snapshot a config's reads start from (./freeze.ts):
+ * the commit it was built at, the commands it answers, and the snapshot, or
+ * none where that commit's could not be built. */
+export type Frozen = { commit: string; commands: string[]; blob?: string }
+
+/** Where the snapshot of the checkout at `root` for a config is kept, less its
+ * extension: a config that says something else has another. */
+export let frozenAt = async (
+  root: string,
+  path: string,
+  text: string,
+  env: Env,
+): Promise<string> => {
+  let cache = env('XDG_CACHE_HOME') ?? `${env('HOME')}/.cache`
+  let sum = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(JSON.stringify([root, path, text])),
+  )
+  let name = Array.from(
+    new Uint8Array(sum),
+    (b) => b.toString(16).padStart(2, '0'),
+  ).join('')
+  return `${cache}/yak/frozen/${name}`
+}
+
+/// covers(['graph show'], ['--json', 'graph', 'show', 'T-1']) -> true
+/// covers(['graph show'], ['graph', 'apply']) -> false
+/** Whether a line may be one of these commands. One that only looks like it is
+ * left by the snapshot, so a wrong yes costs time alone. */
+export let covers = (commands: string[], argv: string[]): boolean =>
+  commands.some((c) => ` ${argv.join(' ')} `.includes(` ${c} `))
+
+/// unedited('# branch.oid abc\n# branch.head main\n') -> 'abc'
+/// unedited('# branch.oid abc\n1 .M N... a.ts\n') -> undefined
+/** The commit a checkout holds, by `git status --porcelain=v2 --branch`, where
+ * no tracked file differs from it. */
+export let unedited = (status: string): string | undefined =>
+  /^[12u] /m.test(status)
+    ? undefined
+    : /^# branch\.oid (\S+)/m.exec(status)?.[1]
+
+// Run a line in the snapshot kept for its config. The snapshot starts while
+// git says whether the checkout still holds the commit it was built at, and is
+// given the line only then, so a stale one runs nothing.
+let thaw = async (
+  line: Line,
+  path: string,
+  text: string,
+  env: Env,
+): Promise<Said | undefined> => {
+  if (!import.meta.url.startsWith('file:')) return
+  let root = decodeURIComponent(new URL('../..', import.meta.url).pathname)
+    .replace(/\/$/, '')
+  let kept: Frozen = JSON.parse(
+    Deno.readTextFileSync(`${await frozenAt(root, path, text, env)}.json`),
+  )
+  if (!kept.blob || !covers(kept.commands, line.argv)) return
+  let status = new Deno.Command('git', {
+    args: [
+      '--no-optional-locks',
+      '-C',
+      root,
+      'status',
+      '--porcelain=v2',
+      '--branch',
+      '--untracked-files=no',
+    ],
+    // Git run from a hook inherits the caller's repository.
+    clearEnv: true,
+    env: Object.fromEntries(
+      Object.entries(Deno.env.toObject()).filter(([k]) =>
+        !k.startsWith('GIT_')
+      ),
+    ),
+    stdout: 'piped',
+    stderr: 'null',
+  }).output()
+  let child = new Deno.Command('node', {
+    args: ['--snapshot-blob', kept.blob, 'yak'],
+    env: { NODE_OPTIONS: '' },
+    stdin: 'piped',
+    stdout: 'piped',
+    stderr: 'null',
+  }).spawn()
+  let answer = child.output()
+  let to = child.stdin.getWriter()
+  let { stdout } = await status
+  if (unedited(new TextDecoder().decode(stdout)) == kept.commit) {
+    await to.write(new TextEncoder().encode(JSON.stringify(line)))
+  }
+  await to.close()
+  let { code, stdout: said } = await answer
+  return code ? undefined : JSON.parse(new TextDecoder().decode(said))
+}
+
 let print = (fd: 1 | 2, text: string) => {
   let bytes = new TextEncoder().encode(text + '\n')
   let to = fd == 1 ? Deno.stdout : Deno.stderr
@@ -208,16 +306,18 @@ let run = async (argv: string[]): Promise<number> => {
   // A line about another moment or branch of the graph opens it itself.
   if (env('YAK_AT') || env('YAK_BRANCH')) return LEFT
   let wire: Deno.TcpConn
-  let db: string
+  let at: ReturnType<typeof placed>
   let line: Line
+  let path: string
+  let text: string
   try {
     let cwd = Deno.cwd()
     let named = configOf(argv, env)
     if (!named) return LEFT
-    let path = named.startsWith('/') ? named : `${cwd}/${named}`
-    let at = placed(JSON.parse(Deno.readTextFileSync(path)), path)
+    path = new URL(named, `file://${cwd}/`).pathname
+    text = Deno.readTextFileSync(path)
+    at = placed(JSON.parse(text), path)
     if (!at) return LEFT
-    db = at.db
     let ms = performance.now()
     line = {
       argv,
@@ -232,12 +332,21 @@ let run = async (argv: string[]): Promise<number> => {
         NAMES.flatMap((name) => env(name) ? [[name, env(name)!]] : []),
       ),
     }
-    wire = await Deno.connect(at)
   } catch {
     return LEFT
   }
   try {
-    let answer = await ask(wire, db, line)
+    wire = await Deno.connect(at)
+  } catch {
+    // Nothing serves this graph, so a read opens it in the snapshot kept for
+    // it, where there is one. Whatever goes wrong there, the CLI answers.
+    let answer = await thaw(line, path, text, env).catch(() => undefined)
+    if (!answer) return LEFT
+    for (let [fd, text] of answer.said) print(fd, text)
+    return answer.code
+  }
+  try {
+    let answer = await ask(wire, at.db, line)
     if (!answer) return LEFT
     for (let [fd, text] of answer.said) print(fd, text)
     return answer.code

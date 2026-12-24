@@ -1,3 +1,4 @@
+import { once } from '@yaks/fp'
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { type Listed, listLabel, listPrice, ModelError } from '@yaks/model'
@@ -25,7 +26,7 @@ export let familyOutput = (family: ModelFamily): 'text' | 'image' | 'video' =>
   families[family][2]
 
 // Compare release numbers component by component, including 6.10 after 6.9.
-const versions = new Intl.Collator('en', { numeric: true })
+const versions = once(() => new Intl.Collator('en', { numeric: true }))
 const variants = ['', '-flash-lite', '-flash', '-pro', '-flare', '-sunburst']
 
 /** The newest priced release a platform catalogue offers for a family. */
@@ -47,7 +48,7 @@ export let latestModel = (
       variant: variants.indexOf(found[2] ?? ''),
     }]
   }).sort((a, b) =>
-    versions.compare(b.version, a.version) || b.variant - a.variant
+    versions().compare(b.version, a.version) || b.variant - a.variant
   )[0]?.row
 }
 

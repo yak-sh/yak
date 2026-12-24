@@ -52,6 +52,14 @@ export let become = (eid: Eid): void => {
   mine = eid
 }
 
+/** Start as a run of its own in a process started from a heap snapshot: the
+ * process that built the snapshot may have named itself, and every process
+ * started from it would otherwise carry that name. */
+export let resume = (): void => {
+  system.resume()
+  mine = undefined
+}
+
 /** What a run records about itself where the runtime cannot tell it (a test
  * standing in for a process, a caller naming its children its own way). */
 export type SelfOpts = {

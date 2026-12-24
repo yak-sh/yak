@@ -6,7 +6,8 @@ import { equal, ok, test, throws } from '@yaks/testing'
 import { compose } from './host.ts'
 import { read } from './config.ts'
 import { ask, type Line, placed, type Wire } from './line.ts'
-import { lineStart } from './routes.ts'
+import { answer, lineStart } from './routes.ts'
+import { close } from './held.ts'
 
 let dir = await Deno.makeTempDir()
 let config = `${dir}/yak.json`
@@ -127,6 +128,20 @@ test('a line the server cannot run whole is left, with nothing run', async () =>
     equal(await ask(wire(), db, said), undefined, why)
   }
   equal(await ask(wire(), '/other.db', line(['version'])), undefined)
+})
+
+test('with no server, a line that only reads runs here and the rest are left', async () => {
+  try {
+    let said = await answer(line(['graph', 'show', eid, '--json']), config)
+    equal(said?.code, 0)
+    equal(JSON.parse(said!.said[0][1]).result[0].doc.title, 'Fix ü')
+    let write = line(['graph', 'apply', '--bundles', '[]'], {
+      env: { HOME: dir, CLAUDE_CODE_SESSION_ID: 'run' },
+    })
+    equal(await answer(write, config), undefined)
+  } finally {
+    await close()
+  }
 })
 
 test('a connection lost before the line is read leaves it, and after is an error', async () => {

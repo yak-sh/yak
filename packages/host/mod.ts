@@ -20,14 +20,7 @@ import type {
   Stmt,
   WriteLog,
 } from '@yaks/sql'
-import type {
-  Authenticate,
-  Filter,
-  Handler,
-  Offers,
-  Route,
-  Told,
-} from '@yaks/api'
+import type { Filter, Handler, Identify, Offers, Route, Told } from '@yaks/api'
 import type { Anatomy, AnatomyObserver } from '@yaks/code/anatomy'
 import type { Contributions } from '@yaks/ui/contributions'
 import type { Blobs } from '@yaks/blob'
@@ -371,7 +364,7 @@ export interface Host {
    * ({@link RoutesFacet.arrived}), whatever run the request names. For every
    * other request at most one plugin answers; where it names nobody, the
    * answer is this host process itself (its writer). */
-  who: Authenticate
+  who: Identify
   /** the tools this request is offered, by name, where the link it came
    * through narrows them ({@link RoutesFacet.offers}); nothing for a request
    * offered every tool. A door that lists or runs tools asks it (@yaks/mcp). */

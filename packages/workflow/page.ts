@@ -11,6 +11,7 @@
  * @module
  */
 
+import { once } from '@yaks/fp'
 import { createElement as h, type JSX } from 'react'
 import {
   type Answer,
@@ -51,7 +52,7 @@ let rows = (a?: Answer): Bundle[] => a?.rows ?? []
 let comp = (b: Bundle | undefined, name: string): Comp =>
   (b?.[name] ?? {}) as Comp
 let str = (v: unknown): string => typeof v == 'string' ? v : ''
-let AND = new Intl.ListFormat('en', { type: 'conjunction' })
+let AND = once(() => new Intl.ListFormat('en', { type: 'conjunction' }))
 let plural = (n: number, one: string, many = `${one}s`) =>
   `${n.toLocaleString('en')} ${n == 1 ? one : many}`
 
@@ -123,7 +124,7 @@ let Map_ = (
         Tile.Sub,
         {},
         s.after.length
-          ? `after ${AND.format(s.after.map((a) => titles.get(a)!))}`
+          ? `after ${AND().format(s.after.map((a) => titles.get(a)!))}`
           : 'starts a case',
       ),
       h(Tile.End, {}, counted(read.counts[s.eid])),
@@ -174,7 +175,7 @@ let where = (io: Io, c: Read, titles: Map<Eid, string>) =>
     : c.held.length
     ? ['waiting on ', listed(io, c.held)]
     : c.at.length
-    ? `after ${AND.format(c.at.map((s) => titles.get(s) ?? s))}`
+    ? `after ${AND().format(c.at.map((s) => titles.get(s) ?? s))}`
     : 'not started'
 
 /** One case: what it is for and where it stands, then what each step made. */

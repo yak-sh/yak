@@ -1,9 +1,9 @@
 /** The subpaths a plugin contributes to a composed graph. */
 import type {
   Arrived,
-  Authenticate,
   Filter,
   Handler,
+  Identify,
   Offers,
   Route,
   Told,
@@ -104,7 +104,7 @@ export type GraphFacet = {
    * money itself (./payments.ts). */
   payments?: (host: Host, options: Options) => Record<string, Payments>
   /** who a request is from, or none where these options name nobody to ask */
-  authenticate?: (host: Host, options: Options) => Authenticate | undefined
+  authenticate?: (host: Host, options: Options) => Identify | undefined
   /** the commits other hosts make to this store (@yaks/journal's feed), or
    * none where these options keep no feed */
   feed?: (host: Host, options: Options) => Feed | undefined

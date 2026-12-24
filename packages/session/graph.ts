@@ -27,7 +27,7 @@
 // is left to the host's own fallback — the composer attributes those to the
 // process itself (@yaks/cli `writer`), so a write is attributed either way.
 
-import type { Authenticate } from '@yaks/api'
+import type { Caller, Identify } from '@yaks/api'
 import { VIA } from '@yaks/api/actor'
 import type { Actor, Bundle, Graph, Plugin } from '@yaks/graph'
 import { announced, callIn } from './announce.ts'
@@ -64,8 +64,8 @@ let threadIn = (message: unknown): string | undefined => {
 /** Attribute a request to its announced call or known Codex thread, else
  * to the run named in `x-via`. The host handles access separately. */
 export let authenticate =
-  (host: Host): Authenticate =>
-  async (request: Request, message?: unknown): Promise<Actor | null> => {
+  (host: Host): Identify =>
+  async (request: Caller, message?: unknown): Promise<Actor | null> => {
     let call = callIn(message)
     let heard = call ? await announced(host.graph, call) : undefined
     let thread = heard ? undefined : threadIn(message)
