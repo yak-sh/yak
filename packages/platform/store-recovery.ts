@@ -135,6 +135,10 @@ export let mark = (store: Restorable) => asked(store, '/restore')
  * `write` is handed the record rather than making it, so the order this
  * function exists to hold is a thing a test can watch (recover_test.ts) and the
  * directory is somebody else's business (tools.ts stamps it).
+ *
+ * `exact` is the bookmark to restore, when one is known. Cloudflare finds a
+ * bookmark for a time only approximately, up to a minute early, so an undo
+ * names the one its restore recorded.
  */
 export let putBack = async (
   store: Restorable,
@@ -143,12 +147,12 @@ export let putBack = async (
   by: string,
   now = new Date(),
   carrySales = false,
+  exact?: string,
 ): Promise<Restore & { undo: string; orders?: number }> => {
   let path = carrySales ? APP_REWIND : '/restore'
-  let { from, to } = await asked(
-    store,
-    `${path}?at=${encodeURIComponent(at.toISOString())}`,
-  )
+  let { from, to } = exact
+    ? { from: (await asked(store, path)).from, to: exact }
+    : await asked(store, `${path}?at=${encodeURIComponent(at.toISOString())}`)
   let record: Restore = {
     at: now.toISOString(),
     to: at.toISOString(),

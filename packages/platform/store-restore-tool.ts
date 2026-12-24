@@ -71,6 +71,8 @@ export let restore = async (
     }
   }
   let at = moment(text(args.at, 'at'))
+  // The moment of an earlier restore undoes it, from the bookmark it kept.
+  let undoes = past.find((r) => r.from && Date.parse(r.at) == at.getTime())
   let done = await putBack(
     store,
     async (r) => {
@@ -83,6 +85,7 @@ export let restore = async (
     work.person,
     new Date(),
     !operator,
+    undoes?.from,
   )
   // Uploads made after `at` are named by no row now, though nothing
   // deleted them.
