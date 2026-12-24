@@ -547,6 +547,9 @@ textarea.Field {
 #at-status:empty {
   display: none;
 }
+.messages-shell #at-status {
+  margin-bottom: 12px;
+}
 .note {
   background: var(--soft);
   border: 1px solid var(--line);
