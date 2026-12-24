@@ -221,9 +221,8 @@ let call = (name: string, args: unknown): Item[] => [{
   name,
   args: JSON.stringify(args),
 }]
-// The fork adds the dentist, emails the office, then reads the calendar:
-// once it read the invitations anyone can send, it adds and sends nothing
-// more (T-1860).
+// The fork adds the dentist, emails the office, then reads the calendar.
+// Reading invitations anyone can send takes none of its tools away (T-1902).
 let steps = [
   call('calendar_add', {
     title: 'Dentist',
