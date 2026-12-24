@@ -26,6 +26,22 @@ let vocab = loadVocab({
       },
     },
     tag: { component: true, type: 'object', properties: {} },
+    task: {
+      component: true,
+      type: 'object',
+      status: {
+        cancelled: 'cancelled',
+        completed: 'done',
+        snoozed: 'snoozed',
+        started: 'wip',
+        default: 'open',
+      },
+      properties: {},
+    },
+    cancelled: { component: true, type: 'object', properties: {} },
+    completed: { component: true, type: 'object', properties: {} },
+    snoozed: { component: true, type: 'object', properties: {} },
+    started: { component: true, type: 'object', properties: {} },
   },
 })
 let schema = { vocab } as Graph
@@ -61,6 +77,15 @@ test('query apply clears properties, ensures components and preserves bundle inp
   }])
   let bundles = [{ entity: { eid: '$new' }, book: { title: 'Dune' } }]
   assertEquals(ask({ bundles }), bundles)
+})
+
+test('query apply explains computed status using its vocabulary ladder', () => {
+  assertThrows(
+    () => write('task:dune .task.status=done'),
+    Refused,
+    'read-only property: task.status is computed; write one of the ' +
+      'components it comes from: cancelled, completed, snoozed, started',
+  )
 })
 
 test('query apply refuses ambiguous, unsupported and empty writes', () => {

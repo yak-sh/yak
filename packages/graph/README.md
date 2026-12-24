@@ -1248,6 +1248,9 @@ property and, for a status, the patch that gives it:
 written: it is computed. To make it read "done", write
 {"completed":{},"cancelled":null}.`
 
+A `q` that assigns a computed property is refused whole. For a status, the
+refusal names the components it is computed from, to write instead.
+
 ### Field and relationship edits
 
 `graph_apply` combines `bundles`, `q`, `edits`, the `id` and `text` shorthand,

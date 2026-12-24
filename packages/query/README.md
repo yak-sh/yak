@@ -24,7 +24,8 @@ assignments, and removal mixed with patching. A value with spaces is quoted
 (`.doc.title="two words"`); left bare, it ends at its first space, and the
 strict refusal for the word after it says so and shows the value quoted. `adopt`
 returns a grouped component patch; entity addressing and applying the patch
-remain the caller's job.
+remain the caller's job. A computed `status` is read-only; its refusal names the
+components in that component's vocabulary status ladder to write instead.
 
 ## Query model
 

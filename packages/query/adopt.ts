@@ -33,7 +33,17 @@ export function adopt(
       return
     }
     if (strict && (field?.computed || field?.stamped)) {
-      throw new TypeError(`read-only property: ${comp}.${prop}`)
+      let ladder = field.computed && prop == 'status'
+        ? vocab.comp(comp)?.ladder
+        : undefined
+      let from = ladder?.rungs.map((rung) => rung.comp)
+      throw new TypeError(
+        `read-only property: ${comp}.${prop}` +
+          (field.computed ? ' is computed' : '') +
+          (from?.length
+            ? `; write one of the components it comes from: ${from.join(', ')}`
+            : ''),
+      )
     }
     let value: unknown = raw
     if (raw == 'null') value = null

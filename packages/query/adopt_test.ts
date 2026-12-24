@@ -84,6 +84,35 @@ test('strict adoption never silently takes a partial write', () => {
   ) assertThrows(() => write(q), Error)
 })
 
+test('strict adoption names the components behind a computed status', () => {
+  let statusVocab = loadVocab({
+    $defs: {
+      task: {
+        component: true,
+        status: {
+          cancelled: 'cancelled',
+          completed: 'done',
+          snoozed: 'snoozed',
+          started: 'wip',
+          default: 'open',
+        },
+        properties: {},
+      },
+      cancelled: { component: true },
+      completed: { component: true },
+      snoozed: { component: true },
+      started: { component: true },
+    },
+  })
+  assertThrows(
+    () => adopt(parse('.task.status=done'), statusVocab, { strict: true }),
+    TypeError,
+    'read-only property: task.status is computed; write one of the ' +
+      'components it comes from: ' +
+      'cancelled, completed, snoozed, started',
+  )
+})
+
 test('a write refuses a bare word, saying how to quote a value with spaces', () => {
   for (
     let [q, said] of [
