@@ -15,11 +15,12 @@ import * as disk from '@yaks/file/io'
 // names — a cost `yak auth` should not pay. So the config is read here, by a
 // module that opens no graph.
 
+import { shipped } from './release.ts'
 import { runtimePath } from './runtime.ts'
 
 export type { Config, Options, Plug } from '@yaks/host'
 import type { Config, Plug } from '@yaks/host'
-import { configFormat, used } from '@yaks/host/config'
+import { configFormat, facetsOf, used } from '@yaks/host/config'
 import type { Eid, Graph } from '@yaks/graph'
 
 /** Where a machine keeps the config for its own graph. */
@@ -169,9 +170,15 @@ export let read = (path: string): Config => {
  * all ask for these, so they share one kept reading of the declarations. */
 export let implied = <C extends Pick<Config, 'plugins'>>(config: C): C => {
   let plugins = config.plugins ?? []
-  return plugins.some((p) => used(p) == '@yaks/egress')
-    ? config
-    : { ...config, plugins: [...plugins, '@yaks/egress'] }
+  let has = (name: string) => plugins.some((p) => used(p) == name)
+  let extra = has('@yaks/egress') ? [] : ['@yaks/egress']
+  // The release command used to be the platform's only CLI facet. Load
+  // its new package through the host, not through a platform import.
+  if (
+    plugins.some((p) => used(p) == '@yaks/platform' && !facetsOf(p)) &&
+    !has('@yaks/release') && !shipped['@yaks/platform']?.includes('./cli')
+  ) extra.push('@yaks/release')
+  return extra.length ? { ...config, plugins: [...plugins, ...extra] } : config
 }
 
 /** The database a config names. `DB_PATH` is the other way to give it, for a

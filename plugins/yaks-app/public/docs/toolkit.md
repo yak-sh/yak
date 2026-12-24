@@ -250,6 +250,7 @@ To inspect an app's store, a space owner calls `store_inspect`.
   queries evaluated by @yaks/match.
 - **@yaks/react**: Renders registry-selected views with React and binds them to
   an entity store.
+- **@yaks/release**: Drafts, previews and releases of hosted apps.
 - **@yaks/replay**: Session replay and heatmaps for a site's own pages: an rrweb
   recorder that masks what people type and blocks what they mark private, honors
   Do Not Track and sends its events in chunks; the chunk a door admits, kept as

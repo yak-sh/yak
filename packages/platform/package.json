@@ -150,7 +150,6 @@
     "./store-recovery": "./store-recovery.ts",
     "./app-address": "./app-address.ts",
     "./home-globs": "./home-globs.ts",
-    "./site-preview": "./site-preview.ts",
     "./upload-address": "./upload-address.ts",
     "./upload-tools-vocab": "./upload-tools-vocab.ts",
     "./upload-tools": "./upload-tools.ts",
@@ -571,8 +570,7 @@
     "./draft-row": "./draft-row.ts",
     "./release-objects": "./release-objects.ts",
     "./upload-client-path": "./upload-client-path.ts",
-    "./app-client": "./app-client.ts",
-    "./app-settings-tool": "./app-settings-tool.ts"
+    "./app-client": "./app-client.ts"
   },
   "yaksMoved": {
     "./operator-chat": "@yaks/operator/operator-chat"

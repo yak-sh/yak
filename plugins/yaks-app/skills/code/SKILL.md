@@ -122,7 +122,7 @@ and the same draft ID or `'new'` to find test paths, then pass `paths` to run
 specific files. The files compile together once, then each runs in its own
 isolate against its own temporary branch of the app store, all at the same time;
 a file's tests run in order. The branches are dropped afterward
-(packages/platform/app-tests.ts `runSuite`).
+(packages/release/app-tests.ts `runSuite`).
 
 ```ts ignore
 Deno.test('cards have titles', async ({ store }) => {
@@ -173,9 +173,9 @@ or a rollback. The tests still run and report, and the deploy row records
 Each test's SQL statement count is held to its best on a passing deploy
 (`testing{best}` on the app). A test that runs more than twice its best, and at
 least 20 more, is reported once as an app error, and its new count becomes its
-best (packages/platform/app-tests.ts `ratcheted`). Statements are counted
-because they come out the same on every run of the same tests. Time inside an
-isolate does not: its clock moves only between requests.
+best (packages/release/app-tests.ts `ratcheted`). Statements are counted because
+they come out the same on every run of the same tests. Time inside an isolate
+does not: its clock moves only between requests.
 
 ## When an app needs a worker
 

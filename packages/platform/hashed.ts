@@ -5,7 +5,7 @@
 // export entry, and what its pages' import map names for the bare specifiers they import. yaks.app compiles
 // through its compiler Worker and keeps in its bucket (./app-compiler.ts
 // `compiling`); `yak release serve` compiles in its own process and keeps on
-// disk (./released.ts). A host says how in `Modules`; everything else here
+// disk (@yaks/release/released). A host says how in `Modules`; everything else here
 // is the same on both.
 import {
   type Catalog,

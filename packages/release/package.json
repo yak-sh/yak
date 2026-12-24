@@ -43,7 +43,11 @@
     "./release-record": "./release-record.ts",
     "./released-worker": "./released-worker.ts",
     "./released": "./released.ts",
+    "./site-preview": "./site-preview.ts",
     "./written": "./written.ts"
+  },
+  "runs": {
+    "./draft-frame-browser": ["browser"]
   },
   "license": "Apache-2.0",
   "description": "Drafts, previews and releases of hosted apps.",

@@ -291,7 +291,7 @@ that reaches no bare specifier needs no linking and keeps its name.
   place, so a page never starts another release's worker from a cache. For pages
   that name a worker without its module, yaks.app serves the worker's own
   address as `import "./grow.ts?v=<linked>"`
-  (packages/platform/release-files.ts), and `yak release serve` answers it with
+  (packages/release/release-files.ts), and `yak release serve` answers it with
   the linked module (@yaks/platform files-routes.ts).
 - `serverUpload(main, release, files, read, source)` is a Worker's upload of
   what its server source reaches, each file compiled on its own: an app's script

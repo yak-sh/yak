@@ -30,6 +30,9 @@ equal(best.reads, 2)
 yak release serve path/to/app --port 8000
 ```
 
+Add `@yaks/release` to the CLI config’s `plugins` list. A config that loads all
+facets of `@yaks/platform` also loads the release command.
+
 `yak release serve <dir>` (the `./cli` facet) opens a release directory as the
 store yaks.app keeps for its app and serves it through @yaks/api. A **release
 directory** holds an app's files and its **manifest**, the directory's

@@ -1,6 +1,5 @@
 import { equal, test } from '@yaks/testing'
 import { doorOf } from './door.ts'
-import type { AppWork } from './app-tools.ts'
 import { restore } from './store-restore-tool.ts'
 import type { Reach } from './tool-reach.ts'
 
@@ -33,7 +32,7 @@ let fixture = (past: { at: string; to: string; from: string }[]) => {
     directory: { restores: () => Promise.resolve(past) },
     recordRestore: () => Promise.resolve(),
     refreshServing: () => Promise.resolve(),
-  } as unknown as AppWork
+  } as unknown as Parameters<typeof restore>[1]
   return {
     woke,
     ask: (at: string) => restore(reach, work, { app: 'cookbook', at }),

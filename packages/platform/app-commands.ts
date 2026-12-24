@@ -1,7 +1,7 @@
 // An app's commands as its release declares them: the ones its manifest
 // writes, in the grammar every kept release still reads, and the two each of
 // its kinds is worth. What a deploy keeps for its store (workers/yak tools.ts)
-// and what `yak release serve` offers (./released.ts) are the same `commandsOf`.
+// and what `yak release serve` offers (@yaks/release/released) are the same `commandsOf`.
 //
 // Kept app releases still declare the old command grammar (`options`), which
 // is translated here, at the boundary; the packages and callers share the new

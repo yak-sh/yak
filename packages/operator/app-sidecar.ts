@@ -57,7 +57,7 @@ export let appSidecar = (o: Opening): void => {
     car.querySelector(`[data-pane="${EDIT}"]`)?.remove()
   }
   let side = sidecar(car)
-  // On a draft's frame page the draft draws itself (@yaks/platform/draft-frame-browser).
+  // On a draft's frame page the draft draws itself (@yaks/release/draft-frame-browser).
   let framed = draftFrameOf(doc)
   let chat = car.querySelector<HTMLElement>(`[data-item="${CHAT}"]`)!
   let pane = car.querySelector<HTMLElement>(`[data-pane="${CHAT}"]`)!
