@@ -154,13 +154,11 @@ never written:
 
 `_change.value` is the operation's after-image, the properties it wrote as one
 object, keyed by the properties' labels; it is absent where the operation
-removed the component. `comp` refers to the `_comp` entity describing the
-component (@yaks/vocab), the one whose eid is the component's identity, and a
-deletion is the change whose `comp` is `entity`'s; where the graph describes no
-such component (no @yaks/vocab, or a component since removed) a change has no
-`comp`. `component` is the component's label whatever the graph describes,
-`entity` for a deletion. `tx` refers to the `_tx` entity, and `target`, `by` and
-`via` to entities of the graph.
+removed the component. `component` is the component's label, `entity` for a
+deletion. `comp` is its identity, the eid of the `_comp` entity describing it
+(@yaks/vocab), as a value: no graph need store that entity, so a query filters
+on `comp` and does not walk through it. `tx` refers to the `_tx` entity, and
+`target`, `by` and `via` to entities of the graph.
 
 A scoped read sees a change when its scope admits the change's target and the
 component it wrote, and a transaction when it sees one of its changes. A deleted

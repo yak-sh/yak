@@ -252,14 +252,11 @@ test('a reader reads each component by the label its namespace gives it', () => 
   ])
 })
 
-test('a component’s writes are sought from its _comp row, however long the journal', () => {
+test('a component’s writes are sought by its identity, however long the journal', () => {
   let seek = (others: number) => {
     let { driver, steps } = stepping()
     let now = store(words(), driver).as(words())
     now.apply([{ entity: { eid: 'p1' }, page: { title: 'Kickoff' } }])
-    sync(now.g.apply([{ entity: { eid: PAGE }, _comp: { name: 'page' } }], {
-      trusted: true,
-    }))
     let [{ id }] = driver.query(
       select({ cols: [col('id')], from: table('entity'), limit: lit(1) }),
     )

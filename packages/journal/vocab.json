@@ -76,14 +76,12 @@
         "comp": {
           "$id": "urn:uuid:de9dee4e-a26f-4e64-8b47-544d39f5708d",
           "type": "string",
-          "ref": "_comp",
-          "death": "keep",
-          "description": "the component it wrote or removed; entity for a deletion"
+          "description": "the component it wrote or removed, by its identity: the eid of the _comp entity describing it; entity's for a deletion"
         },
         "component": {
           "$id": "urn:uuid:b1f3ccac-1d75-4d3f-abc4-e85ccb2d03d4",
           "type": "string",
-          "description": "that component's name, which a graph that does not describe its vocabulary as _comp rows reads in place of comp"
+          "description": "that component's name, entity for a deletion"
         },
         "value": {
           "$id": "urn:uuid:13915bcc-223f-4f15-b349-73185cc91fbe",

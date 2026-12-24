@@ -706,24 +706,17 @@ test('an inspector without a journal never asks for history', () => {
 })
 
 // A memory written twice, then deleted, told by its history.
-let change = (eid: string, tx: string, comp: string, value?: object) => ({
+let change = (eid: string, tx: string, component: string, value?: object) => ({
   entity: { eid },
-  _change: { tx, target: 'gone', comp, ...value ? { value } : {} },
+  _change: { tx, target: 'gone', component, ...value ? { value } : {} },
 })
 let gone = (l: string): Partial<Answer> | undefined =>
   l.startsWith('._change&')
     ? {
       rows: [
-        change('c1', 'x1', 'cd', { title: 'Plan', body: 'The first body.' }),
-        change('c2', 'x2', 'cd', { body: 'The second body.' }),
-        change('c3', 'x3', 'ce'),
-      ],
-    }
-    : l.startsWith('._comp&')
-    ? {
-      rows: [
-        { entity: { eid: 'cd' }, _comp: { name: 'doc' } },
-        { entity: { eid: 'ce' }, _comp: { name: 'entity' } },
+        change('c1', 'x1', 'doc', { title: 'Plan', body: 'The first body.' }),
+        change('c2', 'x2', 'doc', { body: 'The second body.' }),
+        change('c3', 'x3', 'entity'),
       ],
     }
     : l.startsWith('._tx&')

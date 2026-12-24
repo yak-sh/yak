@@ -24,7 +24,7 @@ import { Body } from './Entity.ts'
 import { Facts } from './Facts.ts'
 import { History } from './History.ts'
 import { useNamed } from './notes.ts'
-import { type Comp, comp, str, unique } from './read.ts'
+import { type Comp, comp, str } from './read.ts'
 import { rows, waiting } from './rows.ts'
 import { mention } from './value.ts'
 
@@ -85,7 +85,7 @@ export let versions = (changes: Change[]): Version[] => {
 export let version = (all: Version[], tx?: string): Version | undefined =>
   tx ? all.find((v) => v.tx == tx) : all.findLast((v) => !v.deleted)
 
-// An entity's versions, from its newest changes and the components they name.
+// An entity's versions, from its newest changes.
 let useVersions = (io: Io, eid: string) => {
   let got = io.ask({
     changes: {
@@ -94,17 +94,11 @@ let useVersions = (io: Io, eid: string) => {
     },
   })
   let all = rows(got.changes)
-  let comps = unique(all.map((b) => str(b, '_change', 'comp')))
-  io.ask(
-    comps.length
-      ? { comps: `._comp&.entity.eid=${comps.join(',')}&.fields=_comp.name` }
-      : {},
-  )
   let key = (b: Bundle) => [str(b, '_change', 'tx'), b.entity.eid].join(' ')
   let changes = all.toSorted((a, b) => key(a).localeCompare(key(b)))
     .map((b): Change => ({
       tx: str(b, '_change', 'tx'),
-      comp: str(io.get(str(b, '_change', 'comp')), '_comp', 'name'),
+      comp: str(b, '_change', 'component'),
       value: (comp(b, '_change').value ?? null) as Comp | null,
     }))
   return {

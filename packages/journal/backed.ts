@@ -8,12 +8,11 @@
 //
 // A reference column already holds what a component table holds, the
 // referent's integer id: `target`, `by` and `via` point into the entity table,
-// and `tx` at a transaction's own id. `comp` is the `_comp` entity describing
-// the component (@yaks/vocab), the entity whose eid is the component's
-// identity, which is what the row recorded (./names.ts); a graph that does not
-// describe its vocabulary, or no longer describes a component the journal
-// names, has none to point at. A row recorded by label before identities
-// points at the `_comp` row that label has now.
+// and `tx` at a transaction's own id. `comp` is the component's identity, the
+// eid of the `_comp` entity describing it (@yaks/vocab), read from the words
+// the journal keeps (./names.ts): no graph need store that entity. A row
+// recorded by label before identities reads as the identity that label has
+// now.
 //
 // `component` is the component's label, and a change's `value` its after-image
 // keyed by its properties' labels, as the vocabulary reads the identities the
@@ -37,7 +36,6 @@ import {
   type Expr,
   fn,
   join,
-  left,
   lit,
   oneOf,
   type Select,
@@ -53,7 +51,6 @@ import { telling } from './told.ts'
 
 let jc = (c: string) => col(c, 'jc')
 let jf = (c: string) => col(c, 'jf')
-let cc = (c: string) => col(c, 'cc')
 
 // The address a field row `f` recorded: its value, or, as the journal once
 // recorded content, the eid of the entity holding it (`ref`).
@@ -92,28 +89,6 @@ let fieldOf = (derived: Derived, named: Names): Expr => {
     )
     : recorded
 }
-
-// The `_comp` a change's component names, where the graph has one: its
-// column, and the join that reads it. The join also says the names a row may
-// have recorded for that `_comp` (`recordedAt`), which the first term implies:
-// so `._change.comp=<_comp>` seeks the index on `component` from the `_comp`
-// row, and does not walk the journal back to front testing each change, which
-// for a component written rarely is the whole journal.
-let described = (vocab: Vocab, named: Names) =>
-  vocab.comp('_comp')
-    ? {
-      comp: cc('id'),
-      joins: [
-        left(
-          table('entity', 'cc'),
-          and(
-            eq(cc('eid'), named.rowOf(jc('component'))),
-            among(jc('component'), named.recordedAt(cc('eid'))),
-          ),
-        ),
-      ],
-    }
-    : { comp: lit(null), joins: [] }
 
 // One change's present after-images as one object, keyed by label. The field
 // rows are read in the order they were written, through their (change,
@@ -223,7 +198,6 @@ let registries = new WeakMap<Vocab, WeakMap<Derived, Backings>>()
 
 let registry = (vocab: Vocab, derived: Derived): Backings => {
   let named = names(vocab)
-  let { comp, joins } = described(vocab, named)
   let value = valueOf(derived, named)
   return {
     _tx: {
@@ -255,18 +229,23 @@ let registry = (vocab: Vocab, derived: Derived): Backings => {
           as(jc('id'), 'entity'),
           as(jc('tx'), 'tx'),
           as(jc('entity'), 'target'),
-          as(comp, 'comp'),
+          as(named.rowOf(jc('component')), 'comp'),
           as(named.compLabelOf(jc('component')), 'component'),
           as(value, 'value'),
         ],
         from: table('journal_change', 'jc'),
-        joins,
       }),
-      // `component` is a label read from what a row recorded, which no index
-      // holds: compared row by row, `._change.component=step` walked the
+      // `comp` and `component` are read from what a row recorded, which no
+      // index holds: compared row by row, `._change.component=step` walked the
       // box's whole journal, past 10 s (T-5375). The names that may read as
       // it seek the index on `component`, and each row found is then tested.
       select: {
+        comp: (eids) =>
+          select({
+            cols: [jc('id')],
+            from: table('journal_change', 'jc'),
+            where: among(jc('component'), named.recordedAt(eids)),
+          }),
         component: (labels) =>
           select({
             cols: [jc('id')],

@@ -70,10 +70,10 @@ export type Names = {
    * row recorded for it: its identity, or where its label derives where it
    * has none (@yaks/vocab `rowsOf`) */
   rowOf: (recorded: Expr) => Expr
-  /** every name a row may hold for the component the `_comp` row whose eid
-   * is `row` describes, in SQL: the inverse of {@link Names.rowOf}, as a set
+  /** every name a row may hold for the components the `_comp` rows whose eids
+   * are `rows` describe, in SQL: the inverse of {@link Names.rowOf}, as a set
    * an index on what rows recorded can seek */
-  recordedAt: (row: Expr) => Query
+  recordedAt: (rows: Expr[]) => Query
   /** names a row may hold for a component that reads as one of `labels`, in
    * SQL: each label, what {@link WORDS} gives it, and what this reading
    * labels otherwise, a few more besides, as a set an index on what rows
@@ -194,14 +194,14 @@ let looked = (column: string) => (key: Expr): Expr =>
   )
 let labelOf = looked('label'), rowOf = looked('row')
 
-let recordedAt = (row: Expr): Query =>
+let recordedAt = (rows: Expr[]): Query =>
   unionAll(
     select({
       cols: [col('recorded', '__r')],
       from: table(WORDS, '__r'),
-      where: eq(col('row', '__r'), row),
+      where: among(col('row', '__r'), rows),
     }),
-    select({ cols: [row] }),
+    ...rows.map((row) => select({ cols: [row] })),
   )
 
 let labeledIn = (turned: string[]) => (labels: Expr[]): Query =>

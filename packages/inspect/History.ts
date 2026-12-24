@@ -10,10 +10,10 @@
  * entity, each says which it was about.
  *
  * The changes are asked a page at a time (`_change` rows, by one column),
- * and beside them, once they are in, the transactions that made them, the
- * components they wrote and the people and sessions who wrote them, each by
- * its eid. What a property was before is the value the next older change on
- * the page gave it; the oldest change on a page says only what it wrote.
+ * and beside them, once they are in, the transactions that made them and the
+ * people and sessions who wrote them, each by its eid. What a property was
+ * before is the value the next older change on the page gave it; the oldest
+ * change on a page says only what it wrote.
  *
  * @module
  */
@@ -127,27 +127,18 @@ export let History = (p: HistoryProps): JSX.Element => {
     str(b, '_change', 'tx').localeCompare(str(a, '_change', 'tx'))
   )
   let txs = unique(all.map((b) => str(b, '_change', 'tx')))
-  let comps = unique(all.map((b) => str(b, '_change', 'comp')))
-  io.ask(
-    all.length
-      ? {
-        txs: `._tx&.entity.eid=${txs.join(',')}`,
-        comps: `._comp&.entity.eid=${comps.join(',')}&.fields=_comp.name`,
-      }
-      : {},
-  )
+  io.ask(all.length ? { txs: `._tx&.entity.eid=${txs.join(',')}` } : {})
   let t = (tx: string) => comp(io.get(tx), '_tx')
   useNamed(io, [
     ...txs.flatMap((x) => [t(x).by as string, t(x).via as string]),
     ...about1 ? all.map((b) => str(b, '_change', 'target')) : [],
   ])
   useNamed(io, mentioned(all))
-  let name = (b: Bundle) =>
-    str(io.get(str(b, '_change', 'comp')), '_comp', 'name') || '…'
+  let name = (b: Bundle) => str(b, '_change', 'component')
   // The next older change of the same component on the same entity.
   let older = (b: Bundle) =>
     all.slice(all.indexOf(b) + 1).find((o) =>
-      str(o, '_change', 'comp') == str(b, '_change', 'comp') &&
+      name(o) == name(b) &&
       str(o, '_change', 'target') == str(b, '_change', 'target')
     )
   let told = p.prop ? all.filter((b) => p.prop! in (value(b) ?? {})) : all

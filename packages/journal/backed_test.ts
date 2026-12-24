@@ -34,9 +34,7 @@ let vocab = loadVocab([...wiki.docs, metaDoc, journalDoc], [
 
 // A wiki journaling into its own database, read through the journal's
 // backings. Three writes: ada makes p1, bob (through cli) retitles it and
-// makes p2, ada deletes p2. A fourth describes `page` and `entity` as the
-// `_comp` entities a change points at, which the journal keeps no history of,
-// and a fifth makes a note, a component nothing describes.
+// makes p2, ada deletes p2. A fourth makes a note.
 let build = (
   derived = blobRead(vocab),
   registry: Backings = backed(vocab, derived),
@@ -62,11 +60,6 @@ let build = (
     { entity: { eid: 'p2' }, page: { title: 'Notes' }, $actor: bob },
   ])
   apply([{ entity: { eid: 'p2' }, $delete: true, $actor: ada }])
-  let described = ['page', 'entity'].map((name) => ({
-    entity: { eid: rowsOf(vocab, derivedEid).comp(name) },
-    _comp: { name },
-  }))
-  sync(g.apply(described, { trusted: true }))
   apply([{ entity: { eid: 'n1' }, note: { text: 'aside' } }])
   let read = (q: string) => sync(g.read(whole(q)))
   let rows = (q: string) => sync(g.rows(whole(q)))
@@ -77,18 +70,12 @@ let build = (
       vocab,
       plugins: [{ name: 'scope', scope: () => visibility }],
     })
-  // What a change says, on one line, its component by the name its `_comp`
-  // gives it: `page p1 {"title":"Retro"}`.
-  let name = new Map(
-    read('._comp').map((b) => [b.entity.eid, (b._comp as Comp).name]),
-  )
-  let said = (bs: Bundle[]) => {
-    return bs.map((b) => {
+  // What a change says, on one line: `page p1 {"title":"Retro"}`.
+  let said = (bs: Bundle[]) =>
+    bs.map((b) => {
       let c = b._change as Comp
-      let comp = name.get(c.comp as string) ?? '-'
-      return `${comp} ${c.target} ${JSON.stringify(c.value ?? null)}`
+      return `${c.component} ${c.target} ${JSON.stringify(c.value ?? null)}`
     })
-  }
   return { db, g, read, rows, apply, said, seen }
 }
 
@@ -116,15 +103,14 @@ test('an entity’s history is a query over its changes', () => {
   ])
 })
 
-test('a change points at the _comp describing its component', () => {
+test('a change names its component by identity, though no row describes it', () => {
   let { read, said } = fixture()
-  assertEquals(said(read('._change.comp._comp.name=entity')), [
-    'entity p2 null',
-  ])
-  let [page] = read('._comp.name=page')
-  assertEquals(read(`._change.comp=${page.entity.eid}`).length, 3)
-  // Nothing describes `note`, so the change that wrote one points at none.
-  assertEquals(said(read('._change.target=n1')), ['- n1 {"text":"aside"}'])
+  let eid = rowsOf(vocab, derivedEid).comp
+  assertEquals(read('._comp'), [])
+  assertEquals(said(read(`._change.comp=${eid('entity')}`)), ['entity p2 null'])
+  assertEquals(read(`._change.comp=${eid('page')}`).length, 3)
+  let [note] = read('._change.target=n1')
+  assertEquals((note._change as Comp).comp, eid('note'))
 })
 
 test('a change names its transaction, which reads like any entity', () => {
@@ -308,7 +294,7 @@ test('a scoped read sees only the history of what it may see', () => {
   }
   assertEquals(scoped, [
     pages,
-    { got: ['- n1 {"text":"aside"}'], targets: ['n1'], txs: [4] },
+    { got: ['note n1 {"text":"aside"}'], targets: ['n1'], txs: [4] },
     pages,
   ])
 })
