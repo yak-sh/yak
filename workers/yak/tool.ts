@@ -1,3 +1,5 @@
+import type { Answer as Out } from '@yaks/platform/app-tools'
+export type { Out }
 import type { ToolDefinition } from '@yaks/vocab/tools'
 import { asCaller, vouched } from '@yaks/platform/caller'
 // What a connector tool IS, and the small kit for saying one: the shape of a
@@ -49,7 +51,6 @@ import {
   RESERVED,
   SLUG,
 } from '@yaks/platform/names'
-import type { Image } from '@yaks/tools/value'
 import type { App, Role, Space } from '@yaks/platform/directory-types'
 import type { Offered } from '@yaks/platform/purchases'
 import { bound, type Env } from './env.ts'
@@ -215,22 +216,6 @@ export let runOf = (
   { who }: Pick<Ctx, 'who'>,
   fields: unknown[] = Object.keys(args).sort().map((key) => [key, args[key]]),
 ): string => sha256(JSON.stringify([who?.spaceEid ?? who?.space, ...fields]))
-
-// What a tool answers: the text, the space it worked in (so the door can
-// append what is unseen there), and, where code has something to read, the
-// same answer as data. The text is for a person and may carry more than the
-// answer (the unseen block); the value rides beside it as the answer's
-// `output{value}` (agent.ts `answered`), which is what a program reads. A
-// tool whose answer is its value alone says no words (`''`): the value is
-// worded for whoever reads words, so the answer carries it once.
-export type Out = {
-  text: string
-  /** The reply carries words without verified authorship. */
-  heard?: true
-  space?: Space
-  value?: Record<string, unknown>
-  images?: Image[]
-}
 
 export type Shape = {
   type: 'object'
