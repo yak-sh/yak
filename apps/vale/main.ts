@@ -120,12 +120,22 @@ let glass = document.querySelector<HTMLElement>('.Hud')!
 releaseNotice(glass, gate)
 
 let phone = matchMedia('(pointer: coarse)').matches
-let renderer = makeRenderer(
-  canvas,
-  innerWidth,
-  innerHeight,
-  Math.min(devicePixelRatio, phone ? 1.6 : 2),
-)
+let drawing = () => {
+  try {
+    return makeRenderer(
+      canvas,
+      innerWidth,
+      innerHeight,
+      Math.min(devicePixelRatio, phone ? 1.6 : 2),
+    )
+  } catch (error) {
+    if (!String(error).includes('Error creating WebGL context')) throw error
+    card.graphicsUnavailable()
+  }
+}
+// Without 3D there is no game to start: the card offers another try, and the
+// page waits there.
+let renderer = drawing() ?? await new Promise<never>(() => {})
 // Its depth fits each level's fog as the level is shown (cam.ts `depth`).
 let camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight)
 let fit = () => {

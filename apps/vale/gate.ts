@@ -38,6 +38,23 @@ export let gateCard = (card: HTMLElement) => {
   let made = 0
   let show = (...kids: ComponentChildren[]) => render(kids, card)
   return {
+    graphicsUnavailable: () =>
+      show(
+        TITLE,
+        h(
+          'div',
+          { role: 'alert' },
+          lede('Mossvale couldn’t start 3D graphics.'),
+        ),
+        lede(
+          'Try again, or open Mossvale in another browser or on another device.',
+        ),
+        h(Button, {
+          mod: 'go',
+          type: 'button',
+          onClick: () => location.reload(),
+        }, 'Try again'),
+      ),
     /** a vale only its people may see: the sign-in, where there is one */
     closed: (signIn: string | null) =>
       show(
