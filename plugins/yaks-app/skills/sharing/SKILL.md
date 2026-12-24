@@ -635,11 +635,11 @@ browser goes to their own app. Rows written before signing up have their
 **Limits.** The platform pays for a visitor's store until it is installed, so a
 first write from one network address makes at most 10 stores per minute, and an
 app's strangers hold at most 10,000 stores nobody has installed. Past either,
-the write is refused 429 with `sign_up` and a `signIn` address. Once a day,
-yaks.app erases a store nobody claimed that has gone 90 days without use, the
-life of the browser cookie that alone reaches it. A store someone claimed by
-signing in but never installed goes when their account closes, and erasing the
-app erases every visitor's store with it.
+the write is refused 429 with `sign_up` and a `signIn` address. A store nobody
+claimed is reached only by its browser's cookie, which ends after 90 days
+without use; the store itself has no automatic erasure. A store someone claimed
+by signing in but never installed is erased when their account is erased, and
+erasing the app erases every visitor's store with it.
 
 **Turning it off.** `app_publish(app, demo: false)` keeps no sample, and
 strangers get the sign-in page, as at an unpublished private app. So do an app

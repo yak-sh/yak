@@ -1501,7 +1501,7 @@
       "$id": "urn:uuid:eb1ccf4d-3d31-41f5-a466-68328f6f4e23",
       "component": true,
       "type": "object",
-      "description": "That this app, or this space, is in the trash, and since when. A delete marks it and keeps everything: the bytes, the store, the slug. While it is worn the app answers nothing on the web, leaves everyone's tool and view lists, is not the front page whatever else it wears, and its mail bounces; a space wearing it does all of that for every app in it at once. `app_restore` and `space_restore` take the word off and give all of that back, and thirty days on the daily sweep erases it for good.",
+      "description": "That this app, or this space, is in the trash, and since when. A delete marks it and keeps everything: the bytes, the store, the slug. While it is worn the app answers nothing on the web, leaves everyone's tool and view lists, is not the front page whatever else it wears, and its mail bounces; a space wearing it does all of that for every app in it at once. `app_restore` and `space_restore` take the word off and give all of that back. It has no expiry: only an owner's separate confirmation erases it.",
       "properties": {
         "at": {
           "$id": "urn:uuid:e4a6e9af-f27d-44c1-9e01-06e3d79d97c6",
