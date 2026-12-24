@@ -335,8 +335,9 @@ Jeff's: a reading writes nothing in Meta.
   `Landing` (@yaks/platform/home: its features from parts.ts `FEATURES`, its
   demos and their pictures, its questions) in the words under its own key in
   the copy, each the home page's where it has none (site/copy.ts `voiced`).
-  The home page is the first; site/games.tsx at /games, unlisted with
-  noindex until Jeff approves it, is the second. /townships says what the township app does (published as `township-office`,
+  The home page is the first, site/games.tsx at /games the second and
+  site/clubs.tsx at /clubs, for board game and tabletop clubs, the third.
+  /townships says what the township app does (published as `township-office`,
   its sample at yourname.yaks.app/township) and holds no box: its button
   installs that app, and its calculator of Open Meetings Act dates imports the
   sample's own deadlines.js, so the page and every township's meeting pages
