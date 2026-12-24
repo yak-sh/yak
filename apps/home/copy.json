@@ -34,7 +34,7 @@
       "kicker": "Build, host and share web apps",
       "title": "Build your ideas by asking.",
       "hint": "Type what you need, like “Make me a menu for my farmer’s market bakery”",
-      "go": "Build my game",
+      "go": "Build my app",
       "first": "Or %{signup} first",
       "signup": "sign up",
       "invite": {
@@ -824,10 +824,12 @@
     "hello": {
       "kicker": "Make games by asking",
       "title": "Make games to play with your friends.",
-      "hint": "Type your game, like “Make a 3D tower defense game for me and three friends”"
+      "hint": "Type your game, like “Make a 3D tower defense game for me and three friends”",
+      "go": "Build my game"
     },
     "yak": {
-      "typing-type": "Make me a game where "
+      "typing-type": "Make me a game where ",
+      "flag": "Finish your game description, then choose Build my game."
     },
     "story": {
       "lead": "Describe your game, and an AI assistant builds it and puts it online. Send your friends the link and play together in the browser.",
