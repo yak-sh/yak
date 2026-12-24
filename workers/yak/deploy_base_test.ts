@@ -40,10 +40,18 @@ let read = await agent.answer('app_files', {
   op: 'read',
   path: 'index.html',
 })
+let wrongLive = await agent.tool('app_deploy', {
+  ...app,
+  base: 1,
+  confirm: true,
+  if_live: 1,
+}).catch(String)
+let stillFirst = await served('')
 let confirmed = await agent.answer('app_deploy', {
   ...app,
   base: 1,
   confirm: true,
+  if_live: 2,
 })
 let after = await served('')
 let removed = await served('autocomplete.js')
@@ -95,6 +103,11 @@ test('file reads and lists say which live version the draft was read against', (
   assertMatch(pending.text, /\bbase: 2\b/)
   assertEquals((pending.value as { base: number }).base, 2)
   assertEquals((read.value as { version: number }).version, 2)
+})
+
+test('confirmation cannot override if_live', () => {
+  assertStringIncludes(String(wrongLive), 'v1 is no longer live')
+  assertStringIncludes(stillFirst.text, '<h1>First checkout</h1>')
 })
 
 test('confirmation releases the kept draft and calls without a base still deploy', () => {

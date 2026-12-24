@@ -553,8 +553,15 @@ branch.
     services; it reads the service rows, so new ones show up without a deploy.
     The menu now has five entries, so it wraps to two lines on a phone.`)
 
-Use `app_deploy` or `yak admin push` for a single app release. A commit that
-touches several apps will go through native Git push to the space repository.
+Use `app_deploy` or `yak admin push` for a single app release. Pass `if_live` to
+`app_deploy` when the release must not proceed if the live version changes. Use
+`0` before the first deploy. `confirm: true` can override a stale `base`, but
+cannot override `if_live`.
+
+For `yak admin push`, update a checkout that is behind `origin/main` for the
+app's source before pushing. Use `app_rollback` to restore a retained release. A
+commit that touches several apps goes through native Git push to the space
+repository.
 
 An already-open page keeps its release's file URLs, but its data is live: a
 newer release may change the contract that page uses. The platform checks for a

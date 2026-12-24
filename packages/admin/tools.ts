@@ -135,7 +135,13 @@ import {
 } from './push.ts'
 import { making } from './make.ts'
 import { registered } from './released.ts'
-import { blobs, fileHistory, saveCarried, workingSource } from './git-files.ts'
+import {
+  blobs,
+  checkMain,
+  fileHistory,
+  saveCarried,
+  workingSource,
+} from './git-files.ts'
 import { errors, tail } from './logs.ts'
 import { observe } from './observed.ts'
 import { buildRead, buildToken } from './built.ts'
@@ -1461,11 +1467,15 @@ export let runs = (
       let source = await workingSource(dir, run)
       // An app this repository keeps goes to the app and space it is released
       // to, never to whichever space the account would pick on its own.
-      let kept = source &&
-        registered(
-          relative(source.root, await fs.realPath(dir)),
-          word(a, 'app'),
-        )
+      let folder = source &&
+        (relative(source.root, await fs.realPath(dir)) || '.')
+      let kept = folder ? registered(folder, word(a, 'app')) : undefined
+      let check = source && folder
+        ? checkMain(run, source.root, [
+          folder,
+          ...registered(folder)?.links ?? [],
+        ])
+        : undefined
       let to = {
         app: word(a, 'app') ?? kept?.app ?? dir.slice(dir.lastIndexOf('/') + 1),
         space: word(a, 'space') ?? kept?.space,
@@ -1473,9 +1483,6 @@ export let runs = (
         access: word(a, 'access') as Target['access'],
       }
       let at = await writing(a, to.space)
-      note(`reading ${dir}…`)
-      let files = await read(dir)
-      note(`read ${files.length} local files`)
       let known = await versions(
         homeOf(host.config.db),
         JSON.stringify([
@@ -1486,37 +1493,51 @@ export let runs = (
           to.app,
         ]),
       )
-      let lines = await push(rpc(at.bearer), files, to, {
-        ...known,
-        message,
-        make: making,
-        checkout: {
-          earlier: async function* (path) {
-            if (source) {
-              let file = await source.path(path)
-              if (file == null) return
-              yield* fileHistory(
-                (args) => run(args, source.root),
-                blobs(source.root, host.stopping),
-                path,
-                file,
-              )
-            }
-          },
-          write: (files) =>
-            saveCarried(
-              dir,
-              to,
-              files,
-              run,
-              `yak admin push as ${at.address}`,
-              source,
-            ),
+      let lines = await push(
+        rpc(at.bearer),
+        async () => {
+          await check?.()
+          note(`reading ${dir}…`)
+          let files = await read(dir)
+          note(`read ${files.length} local files`)
+          return {
+            files,
+            check,
+            checkout: {
+              earlier: async function* (path) {
+                if (source) {
+                  let file = await source.path(path)
+                  if (file == null) return
+                  yield* fileHistory(
+                    (args) => run(args, source.root),
+                    blobs(source.root, host.stopping),
+                    path,
+                    file,
+                  )
+                }
+              },
+              write: (files) =>
+                saveCarried(
+                  dir,
+                  to,
+                  files,
+                  run,
+                  `yak admin push as ${at.address}`,
+                  source,
+                ),
+            },
+          }
         },
-        sent: sentTexts(homeOf(host.config.db)),
-        confirm: a.confirm === true,
-        progress: pushNote,
-      })
+        to,
+        {
+          ...known,
+          message,
+          make: making,
+          sent: sentTexts(homeOf(host.config.db)),
+          confirm: a.confirm === true,
+          progress: pushNote,
+        },
+      )
       return [said(call, lines)]
     }),
 

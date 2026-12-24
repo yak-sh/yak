@@ -1633,6 +1633,7 @@ export let released = async (
       deployDraftCall(space, app, {
         reload,
         base,
+        if_live: expectedVersion,
         confirm: confirm || undefined,
         message,
         rows: rows == 'all' ? rows : undefined,

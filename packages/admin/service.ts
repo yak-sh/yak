@@ -28,9 +28,8 @@
 // page is asked a few times apart, since a fresh deploy can leave it cold for
 // seconds.
 //
-// The apps main keeps in git are pushed from its committed files, each once
-// the Worker its pages import from is live (`ready` in the catch-up), which
-// it learns at each look, however fast main moves.
+// Apps are pushed from main’s newest committed files, once the Worker their
+// pages need is live. A pending Worker deploy never selects older app files.
 
 import { RELEASE_MESSAGE } from '@yaks/platform/versions'
 
@@ -38,7 +37,14 @@ import { checkout } from './checkout.ts'
 import { lookup } from 'node:dns/promises'
 import { account } from './account.ts'
 import { rpc, zone } from './api.ts'
-import { fileOf, homeOf, push, sentTexts, versions } from './push.ts'
+import {
+  fileOf,
+  homeOf,
+  push,
+  ReleaseSourceMoved,
+  sentTexts,
+  versions,
+} from './push.ts'
 import { making } from './make.ts'
 import { type Release, RELEASED } from './released.ts'
 import {
@@ -158,8 +164,7 @@ export type Options = {
 
 export { type Release, RELEASED }
 
-/** A carry was prepared from files main has since changed. */
-export class ReleaseSourceMoved extends Error {}
+export { ReleaseSourceMoved }
 
 /** A commit's first deployment: its sha, when it went live (ms), and the
  * version it served. */
@@ -196,8 +201,12 @@ export type Doors = {
   direct: (sha: string) => Promise<void>
   /** the source tree and its linked files at a commit */
   tree: (sha: string, to: Release) => Promise<string | undefined>
-  /** push an app's files as a commit holds them, and say what was done */
-  release: (sha: string, to: Release, previous?: string) => Promise<string[]>
+  /** Reload the newest eligible source before writing or retrying a push. */
+  release: (
+    to: Release,
+    newest: () => Promise<{ sha: string; tree: string } | undefined>,
+    previous?: string,
+  ) => Promise<string[]>
   now: () => number
   /** the pause between looks, cut short by shutdown */
   wait: (ms: number, signal: AbortSignal) => Promise<void>
@@ -283,6 +292,24 @@ let home = async (go: typeof fetch, stopping: AbortSignal) => {
     if (stopping.aborted) throw new Interrupted('shut down', 'signal')
     return error instanceof Error ? error.message : String(error)
   }
+}
+
+let appTree = async (
+  run: (args: string[]) => Promise<string>,
+  sha: string,
+  to: Release,
+) => {
+  let tree = await run([
+    'ls-tree',
+    '--full-tree',
+    sha,
+    '--',
+    to.dir,
+    ...to.links ?? [],
+  ])
+  return tree.split('\n').some((line) => line.endsWith(`\t${to.dir}`))
+    ? tree
+    : undefined
 }
 
 /** The box's doors: origin and this checkout's git, wrangler, the hook, and
@@ -441,99 +468,124 @@ export let box = (
       }
     },
     direct: (sha) => directDeploy(dir, sha, stopping),
-    tree: async (sha, to) => {
-      let tree = await run([
-        'ls-tree',
-        '--full-tree',
-        sha,
-        '--',
-        to.dir,
-        ...to.links ?? [],
-      ])
-      return tree.split('\n').some((line) => line.endsWith(`\t${to.dir}`))
-        ? tree
-        : undefined
-    },
-    release: async (sha, to, previous) => {
+    tree: (sha, to) => appTree(run, sha, to),
+    release: async (to, newest, previous) => {
       let at = await account(host)(to.as ?? ADMIN)
-      let [{ files, source }, message] = await Promise.all([
-        filesAt(run, blobs(dir, stopping), sha, to.dir),
-        releaseMessage(run, sha, [to.dir, ...to.links ?? []], previous),
-      ])
-      if (!message?.trim()) throw new Error(`Git ${sha}: ${RELEASE_MESSAGE}`)
       let key = JSON.stringify([zone(), at.address, 'main', to.space, to.app])
-      return await push(rpc(at.bearer), files, to, {
-        ...await versions(homeOf(host.config.db), key),
-        message,
-        make: making,
-        review: false,
-        keep: to.keep,
-        sent: sentTexts(homeOf(host.config.db)),
-        checkout: {
-          earlier: (path) =>
-            fileHistory(
-              (args) => git(dir, args, stopping),
-              blobs(dir, stopping),
-              path,
-              source(path),
-              sha,
-            ),
-          // What the app holds and git does not lands on main before the
-          // release, so the next push carries it from git.
-          write: async (carried) => {
-            let writer = `deploy catch-up for ${to.space}/${to.app}`
-            let sources = carried.map((f) => ({ ...f, path: source(f.path) }))
-            let paths = [...new Set(sources.map((f) => f.path))]
-            let inputs = [
-              ...new Set([
-                ...paths,
-                ...carried.map((f) => `${to.dir}/${f.path}`),
-              ]),
-            ]
-            let landed = await onMain(dir, `carry-${to.app}`, {
-              run: (args, cwd) => git(cwd, args, stopping),
-              out: () => {},
-              note: (line) => console.log(`@yaks/admin — ${line}`),
-              writer,
-              formatCommit:
-                `${to.space}/${to.app}: format carried files for release`,
-            }, async (tree, need) => {
-              await writeCarried(tree, sources)
-              await commitCarried(
-                tree,
-                need,
-                paths,
-                carrying(to, carried, writer),
-              )
-              return []
-            }, async (base, need) => {
-              let changed = await need(dir, [
-                '--literal-pathspecs',
-                'diff',
-                '--name-only',
-                sha,
-                base,
-                '--',
-                ...inputs,
-              ])
-              if (changed) {
+      return await push(
+        rpc(at.bearer),
+        async () => {
+          let head = await newest()
+          if (!head) {
+            throw new ReleaseSourceMoved('main is not ready to release')
+          }
+          let { sha, tree } = head
+          let expected: string | undefined = tree
+          let [{ files, source }, message] = await Promise.all([
+            filesAt(run, blobs(dir, stopping), sha, to.dir),
+            releaseMessage(run, sha, [to.dir, ...to.links ?? []], previous),
+          ])
+          if (!message?.trim()) {
+            throw new Error(`Git ${sha}: ${RELEASE_MESSAGE}`)
+          }
+          return {
+            files,
+            message,
+            check: async () => {
+              if ((await newest())?.tree != expected) {
                 throw new ReleaseSourceMoved(
-                  `${writer}: Git moved while merging these files:\n${changed}`,
+                  `${to.space}/${to.app}: main moved while preparing the release`,
                 )
               }
-            })
-            console.log(
-              `@yaks/admin — landed ${to.space}/${to.app}'s platform ` +
-                `changes as ${landed.slice(0, 8)}`,
-            )
-            return await Promise.all(
-              carried.map(async ({ path }) =>
-                fileOf(path, await blob(`${landed}:${source(path)}`))
-              ),
-            )
-          },
+            },
+            checkout: {
+              earlier: (path) =>
+                fileHistory(
+                  (args) => git(dir, args, stopping),
+                  blobs(dir, stopping),
+                  path,
+                  source(path),
+                  sha,
+                ),
+              // What the app holds and git does not lands on main before the
+              // release, so the next push carries it from git.
+              write: async (carried) => {
+                let writer = `deploy catch-up for ${to.space}/${to.app}`
+                let sources = carried.map((f) => ({
+                  ...f,
+                  path: source(f.path),
+                }))
+                let paths = [...new Set(sources.map((f) => f.path))]
+                let inputs = [
+                  ...new Set([
+                    ...paths,
+                    to.dir,
+                    ...to.links ?? [],
+                    ...carried.map((f) => `${to.dir}/${f.path}`),
+                  ]),
+                ]
+                let landed = await onMain(dir, `carry-${to.app}`, {
+                  run: (args, cwd) => git(cwd, args, stopping),
+                  out: () => {},
+                  note: (line) => console.log(`@yaks/admin — ${line}`),
+                  writer,
+                  formatCommit:
+                    `${to.space}/${to.app}: format carried files for release`,
+                }, async (tree, need) => {
+                  await writeCarried(tree, sources)
+                  await commitCarried(
+                    tree,
+                    need,
+                    paths,
+                    carrying(to, carried, writer),
+                  )
+                  return []
+                }, async (base, need) => {
+                  let changed = await need(dir, [
+                    '--literal-pathspecs',
+                    'diff',
+                    '--name-only',
+                    sha,
+                    base,
+                    '--',
+                    ...inputs,
+                  ])
+                  if (changed) {
+                    throw new ReleaseSourceMoved(
+                      `${writer}: Git moved while merging these files:\n${changed}`,
+                    )
+                  }
+                })
+                // A carry belongs to this same push; compare the landed tree
+                // when checking that nothing newer has changed the app.
+                if ((await appTree(run, `${landed}^`, to)) != expected) {
+                  throw new ReleaseSourceMoved(
+                    `${writer}: Git changed while the carry landed`,
+                  )
+                }
+                expected = await appTree(run, landed, to)
+                console.log(
+                  `@yaks/admin — landed ${to.space}/${to.app}'s platform ` +
+                    `changes as ${landed.slice(0, 8)}`,
+                )
+                return await Promise.all(
+                  carried.map(async ({ path }) =>
+                    fileOf(path, await blob(`${landed}:${source(path)}`))
+                  ),
+                )
+              },
+            },
+          }
         },
-      })
+        to,
+        {
+          ...await versions(homeOf(host.config.db), key),
+          make: making,
+          review: false,
+          keep: to.keep,
+          sent: sentTexts(homeOf(host.config.db)),
+        },
+      )
     },
     now: Date.now,
     wait: sleep,
@@ -771,17 +823,9 @@ let catchUp = async (
   let failing = false
   let down: number | undefined, told = false
   let released = releases(doors, report, RELEASED)
-  // An app's page imports what the Worker serves (`./api/client.js`, the
-  // compiler's catalog), so an app is released from a commit whose Worker
-  // source is live: main's head where it changed none since the commit known
-  // live, else that commit until the head goes live. What is live is learned
-  // at every look the head's source is not, never only once a head is late:
-  // a main that moves faster than LATE would otherwise release nothing. The
-  // version yaks.app answers with is one HTTP read; wrangler is asked which
-  // commit it is only when it changes, and that read times the deploys it
-  // shows, since a head is late only once main has stopped moving. A rollback,
-  // or a front still serving an older deploy, never moves the release source
-  // back.
+  // Release main's app tree only once the Worker it needs is live. A
+  // pending Worker build doesn't block an app whose newest tree already
+  // exists at the serving commit; it never makes an older app tree eligible.
   let version: string | undefined
   let learn = async (tip: string) => {
     let now = await doors.kernel()
@@ -794,25 +838,37 @@ let catchUp = async (
     ) live = served.sha
     await record(g, doors, report, served, tip)
   }
-  let has = async (tip: string) =>
-    !!live && (live == tip || await doors.same(live, tip))
-  let ready = async (tip: string) => {
-    if (!await has(tip)) await learn(tip)
-    return await has(tip) ? tip : live
+  let compared: { live: string; tip: string; same: boolean } | undefined
+  let has = async (tip: string) => {
+    if (!live) return false
+    if (live == tip) return true
+    if (compared?.live != live || compared.tip != tip) {
+      compared = { live, tip, same: await doors.same(live, tip) }
+    }
+    return compared.same
   }
+  let eligible = async (sha: string, to: Release) => {
+    let tree = await doors.tree(sha, to)
+    if (!tree) return
+    if (!await has(sha)) await learn(sha)
+    if (await has(sha) || live && tree == await doors.tree(live, to)) {
+      return { sha, tree }
+    }
+  }
+  let newest = async (to: Release) => eligible((await doors.main()).sha, to)
   for (;;) {
     let at = doors.now()
     try {
       let tip = await doors.main()
       down = undefined
       told = false
-      let sha = await ready(tip.sha)
-      if (sha) await released(sha)
+      if (!await has(tip.sha)) await learn(tip.sha)
+      await released(tip.sha, eligible, newest)
       let done = await pass(g, doors, report, options, settled, tip)
       if (SETTLED.includes(done.step)) settled = done.sha
       if (done.step == 'live' && live != done.sha) {
         live = done.sha
-        await released(live)
+        await released(tip.sha, eligible, newest)
       }
       failing = false
     } catch (error) {
@@ -844,51 +900,51 @@ let catchUp = async (
   }
 }
 
-/** Releases each target from the given commit when its source changes.
- * A superseded release waits for a newer eligible commit. Other failures
- * are retried at the next look and reported once per source. */
+/** Publish only the newest eligible tree. A failed attempt is retried at
+ * the next look; the triggering commit is only a diagnostic. */
 export let releases = (
-  doors: Pick<Doors, 'tree' | 'release'>,
+  doors: Pick<Doors, 'release'>,
   report: Report,
   targets: Release[],
 ) => {
-  let done = new Map<Release, { sha: string; tree?: string }>()
-  let superseded = new Map<Release, string>()
+  let done = new Map<Release, { sha: string; tree: string }>()
   let told = new Map<Release, string>()
-  return async (sha: string) => {
+  return async (
+    wake: string,
+    eligible: (
+      sha: string,
+      to: Release,
+    ) => Promise<{ sha: string; tree: string } | undefined>,
+    newest: (to: Release) => Promise<{ sha: string; tree: string } | undefined>,
+  ) => {
     for (let to of targets) {
       let last = done.get(to)
-      if (last?.sha == sha || superseded.get(to) == sha) continue
-      let tree: string | undefined
+      let head: { sha: string; tree: string } | undefined
       try {
-        tree = await doors.tree(sha, to)
-        if (tree && tree != last?.tree) {
-          let said = await doors.release(
-            sha,
-            to,
-            last?.tree ? last.sha : undefined,
-          )
-          console.log(
-            `@yaks/admin — pushed ${to.space}/${to.app} at ${
-              sha.slice(0, 8)
-            }: ${said.join('; ')}`,
-          )
-        }
-        done.set(to, { sha, tree })
-        superseded.delete(to)
+        head = await eligible(wake, to)
+        if (!head || head.tree == last?.tree) continue
+        let used = head
+        let said = await doors.release(to, async () => {
+          let current = await newest(to)
+          if (current) used = current
+          return current
+        }, last?.sha)
+        console.log(
+          `@yaks/admin — pushed ${to.space}/${to.app} at ${
+            used.sha.slice(0, 8)
+          }: ${said.join('; ')}`,
+        )
+        done.set(to, used)
         told.delete(to)
       } catch (error) {
-        if (error instanceof Interrupted) throw error
-        if (error instanceof ReleaseSourceMoved) {
-          superseded.set(to, sha)
-          continue
-        }
-        let source = tree ?? sha
+        if (error instanceof Interrupted || originDown(error)) throw error
+        if (error instanceof ReleaseSourceMoved) continue
+        let source = head?.tree ?? wake
         if (told.get(to) == source) continue
         told.set(to, source)
         await report(error, {
           fault: `release:${to.space}/${to.app}`,
-          commit: sha,
+          commit: head?.sha ?? wake,
           tags: { app: to.app, space: to.space },
         })
       }

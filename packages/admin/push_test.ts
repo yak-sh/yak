@@ -11,6 +11,7 @@ import {
   push,
   type PushProgress,
   read,
+  ReleaseSourceMoved,
   sentTexts,
   versions,
 } from './push.ts'
@@ -347,6 +348,93 @@ test('a push from the source pushes again when another release goes live while i
     'live moved to v2 during this release; pushed again',
     'no files changed',
   ])
+})
+
+test('automatic retry reloads main after a newer release wins the first deploy', async () => {
+  let older = file('index.html'), newer = file('new.js')
+  let p = platform({ mail: held('before.js') })
+  let main = older
+  let loaded: File[] = []
+  let saved: string[] = []
+  let raced = false
+  let ask: Ask = async (method, params) => {
+    let { name, arguments: a } = params as { name: string; arguments: Args }
+    if (name == 'app_files' && a.op == 'discard') {
+      saved.push(String(a.draft))
+      return {}
+    }
+    if (name == 'app_deploy' && !raced) {
+      raced = true
+      main = newer
+      await push(p.ask, [main], { app: 'mail' })
+    }
+    let out = await p.ask(method, params) as {
+      structuredContent: { result: { output?: { value: object } }[] }
+    }
+    if (
+      name == 'app_files' && a.draft == 'new' && (a.files || a.op == 'delete')
+    ) {
+      out.structuredContent.result[0].output = { value: { draft: 'first' } }
+    }
+    return out
+  }
+  let said = await push(
+    ask,
+    () => {
+      loaded.push(main)
+      return Promise.resolve({ files: [main] })
+    },
+    { app: 'mail' },
+    { review: false },
+  )
+  equal(loaded, [older, newer])
+  equal(saved, ['first'])
+  equal(p.held('mail'), ['new.js'])
+  equal(p.deployed, ['mail'])
+  equal(said.at(-1), 'no files changed')
+})
+
+test('automatic push reads main again when its tree changes during upload', async () => {
+  let older = file('older.js'), newer = file('newer.js')
+  let p = platform({ mail: held('before.js') })
+  let main = older
+  let draft = 0
+  let asked: unknown[] = []
+  let ask: Ask = async (method, params) => {
+    let { name, arguments: a } = params as { name: string; arguments: Args }
+    if (name == 'app_files' && a.op == 'discard') return {}
+    if (name == 'app_deploy') asked.push(a.message)
+    let out = await p.ask(method, params) as {
+      structuredContent: { result: { output?: { value: object } }[] }
+    }
+    if (
+      name == 'app_files' && a.draft == 'new' && (a.files || a.op == 'delete')
+    ) {
+      out.structuredContent.result[0].output = {
+        value: { draft: `draft-${++draft}` },
+      }
+      main = newer
+    }
+    return out
+  }
+  await push(
+    ask,
+    () => {
+      let chosen = main
+      return Promise.resolve({
+        files: [chosen],
+        message: chosen.path,
+        check: () => {
+          if (main != chosen) throw new ReleaseSourceMoved('main moved')
+          return Promise.resolve()
+        },
+      })
+    },
+    { app: 'mail' },
+    { review: false },
+  )
+  equal(asked, ['newer.js'])
+  equal(p.held('mail'), ['newer.js'])
 })
 
 test('a base past live writes nothing until confirmed, then pushes from live', async () => {

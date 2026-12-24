@@ -249,6 +249,10 @@ export let deploy = async (
   if (base != null && !integerIn(base, SAFE_NONNEGATIVE)) {
     throw refuse('invalid', 'base must be a nonnegative integer version')
   }
+  let ifLive = args.if_live
+  if (ifLive != null && !integerIn(ifLive, SAFE_NONNEGATIVE)) {
+    throw refuse('invalid', 'if_live must be a nonnegative integer version')
+  }
   if (args.confirm != null && typeof args.confirm != 'boolean') {
     throw refuse('invalid', 'confirm must be a boolean')
   }
@@ -303,6 +307,7 @@ export let deploy = async (
   paused(space, work.site)
   let retry = deployDraftCall(space, app, {
     base,
+    if_live: ifLive,
     confirm: args.confirm,
     reload,
     message: args.message,
@@ -334,6 +339,7 @@ export let deploy = async (
     {
       reload,
       base: base as number | undefined,
+      expectedVersion: ifLive as number | undefined,
       confirm: args.confirm as boolean | undefined,
       message,
       draft,

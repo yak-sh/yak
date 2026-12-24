@@ -632,6 +632,12 @@
           "maximum": 9007199254740991,
           "description": "the live version these files were made on, from app_files; 0 before the first deploy"
         },
+        "if_live": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "refuse if this version is no longer live, even with confirm: true; 0 before the first deploy"
+        },
         "confirm": {
           "type": "boolean",
           "description": "release from a stale base after reviewing what it would remove or replace"

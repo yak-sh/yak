@@ -645,9 +645,14 @@ version**: the live version first read, or the version its last successful push
 deployed. The record lives under `push/` beside the box's graph, separate from
 the source files. A fresh file list leaves that base version intact.
 
+A checkout missing changes to the app folder from `origin/main` cannot push,
+even with `--confirm`. Update the checkout first. Local changes on top of main
+can still be pushed. Use `app_rollback` to restore a retained release.
+
 A base version behind the live version returns the live files the deploy would
 remove or replace and leaves the live version alone. After reviewing that
-answer, repeat the command with `--confirm` to deploy the staged files.
+answer, repeat the command with `--confirm` to deploy the staged files. If live
+moves again during the confirmed push, the release is refused.
 
 A base version ahead of the live version means live went back since this
 checkout deployed (a rollback through another door). The push then writes
@@ -739,7 +744,7 @@ When the commit being served is timed for the first time, yaks.app's home page
 has to answer 200 within three tries ten seconds apart, or the catch-up reports
 `deploy down:yak`.
 
-The catch-up publishes the apps listed in `service.ts` (`RELEASED`) from main's
+The catch-up publishes the apps listed in `released.ts` (`RELEASED`) from main's
 committed files. This includes yak.sh and the demo apps whose source is in the
 repo. The platform home app follows the Worker deployment, which also builds
 those pages. Each target declares its space, app, and source directory. It can
@@ -752,8 +757,11 @@ made on the platform (the space's Operator fixing the app, or its `copy.json`
 edited on the page) into the release, merged with git's. It lands its own commit
 on main and releases those committed bytes. The service pushes on startup and
 when the source tree or a linked file changes. The push deploys only when files
-need releasing. A failure is reported under `release:<space>/<app>` and retried
-at the next look.
+need releasing. Each attempt rereads main and uses its latest app tree, not the
+commit that triggered the push. If that tree needs a Worker change that is not
+live yet, the app waits rather than releasing an older tree. A live-version race
+starts again from a fresh file list and main tree. A failure is reported under
+`release:<space>/<app>` and retried at the next look.
 
 ```json
 { "use": "@yaks/admin", "with": { "hook": { "secret": "BUILD_HOOK" } } }

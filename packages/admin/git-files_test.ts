@@ -1,8 +1,10 @@
 import * as fs from '@yaks/file/io'
 import type { Run } from '@yaks/git/land'
+import { assertRejects } from '@std/assert'
 import { equal, test } from '@yaks/testing'
 import {
   carrying,
+  checkMain,
   commitCarried,
   fileHistory,
   filesAt,
@@ -251,4 +253,28 @@ test('a manual push commits carried Git files formatted and returns their bytes'
   } finally {
     await fs.remove(root, { recursive: true })
   }
+})
+
+test('manual push refuses an older app tree but accepts an unrelated main change or a checkout with main incorporated', async () => {
+  let changed = 'apps/demo/index.html'
+  let base = 'old'
+  let run: Run = (args) =>
+    Promise.resolve({
+      ok: true,
+      code: 0,
+      err: '',
+      out: {
+        remote: 'origin',
+        'ls-remote': 'new\trefs/heads/main',
+        'merge-base': base,
+        '--literal-pathspecs': changed,
+      }[args[0]] ?? '',
+    })
+  let check = checkMain(run, '/repo', ['apps/demo'])
+  await assertRejects(check, Error, 'behind origin/main')
+  changed = ''
+  await check()
+  changed = 'apps/demo/index.html'
+  base = 'new'
+  await check()
 })

@@ -128,9 +128,8 @@ export type Checkout = {
  * release of main): a base behind live deploys from live without asking, since
  * what was deployed since (a copy edit saved on the page, another push from the
  * same source) is not lost to it. Another release going live while it writes
- * its files sends it again from that live, and a deploy that still answers it
- * deployed nothing is an error. A base ahead of live still waits for
- * `confirm`. */
+ * its files starts the push again, reading live and loading the source again.
+ * A base ahead of live still waits for `confirm`. */
 export type PushOptions = {
   checkout?: Checkout
   /** What the release changes and why, passed through to app_deploy. */
@@ -537,23 +536,38 @@ let made = async (
   ].sort((a, b) => a.path < b.path ? -1 : 1)
 }
 
-/**
- * Make the app hold exactly `local`, less the repository's own files
- * ({@link repoFile}), released as a version, along with each picture, PDF,
- * font or sound it holds that `local` lacks. An app that does not exist yet is
- * created first. A refusal of its file list is passed through unless the
- * platform says the app is missing.
- */
-export let push = (
+/** The source and its merge history, loaded after the live version is read. */
+export type PushSource = () => Promise<{
+  files: File[]
+  checkout?: Checkout
+  message?: string
+  /** Check that these files still come from the current Git source. */
+  check?: () => Promise<void>
+}>
+
+/** The source moved before this push could release it. */
+export class ReleaseSourceMoved extends Error {}
+
+/** Publish a directory, reloading its source on every automatic retry. */
+export let push = async (
   ask: Ask,
-  local: File[],
+  source: File[] | PushSource,
   to: Target,
   opts: PushOptions = {},
-): Promise<string[]> => pushing(ask, local, to, opts, RACES)
+): Promise<string[]> => {
+  let said: string[] = []
+  for (let races = 3;; races--) {
+    try {
+      return [...said, ...await pushing(ask, source, to, opts)]
+    } catch (error) {
+      if (opts.review !== false || !races) throw error
+      if (error instanceof LiveMoved) said.push(error.message)
+      else if (!(error instanceof ReleaseSourceMoved)) throw error
+    }
+  }
+}
 
-/** How many times a release from the source pushes again when another
- * release went live while it wrote its files. */
-let RACES = 3
+class LiveMoved extends Error {}
 
 // Older Workers can still return a missing-app refusal during rollout.
 let missingApp = (error: unknown, app: string) =>
@@ -563,23 +577,39 @@ let missingApp = (error: unknown, app: string) =>
     line.startsWith(`no app ${app} in `) || line == `no app ${app}`
   )
 
+// Only throw away a draft opened by this automatic attempt, not edits made
+// in an existing draft or a manual push's draft awaiting confirmation.
+let dropDraft = async (ask: Ask, at: Record<string, string>) => {
+  if (at.draft && at.draft != 'new') {
+    await call(ask, 'app_files', { ...at, op: 'discard' })
+  }
+}
+
 let pushing = async (
   ask: Ask,
-  local: File[],
+  source: File[] | PushSource,
   to: Target,
   opts: PushOptions,
-  races: number,
 ): Promise<string[]> => {
-  let given = local
-  if (!local.length) throw new CallError('dir', 'no files to push')
   let at = { app: to.app, ...to.space ? { space: to.space } : {} }
   let said: string[] = []
   opts.progress?.({ phase: 'list', state: 'start' })
-  let held = await listed(ask, at, opts, true).catch((e) => {
+  let separate = opts.review === false && typeof source == 'function'
+  let reading = separate ? { ...at, draft: 'new' } : at
+  let held = await listed(ask, reading, opts, true).catch((e) => {
     if (!missingApp(e, to.app)) throw e
     return null
   })
+  let loaded = typeof source == 'function' ? await source() : { files: source }
+  let local = loaded.files, given = local
+  if (!local.length) throw new CallError('dir', 'no files to push')
+  opts = {
+    ...opts,
+    ...loaded.checkout && { checkout: loaded.checkout },
+    ...loaded.message && { message: loaded.message },
+  }
   if (!held) {
+    await loaded.check?.()
     opts.progress?.({ phase: 'create', state: 'start' })
     said.push(
       await call(ask, 'app_new', {
@@ -620,10 +650,13 @@ let pushing = async (
   if (base != opts.base) await opts.remember?.(base)
   // app_files can select another author's lone draft, which an implicit
   // app_deploy won't release. Keep the draft the list or first write names.
-  let staged = { ...at, ...held.draft ? { draft: held.draft } : {} }
+  let staged = { ...reading, ...held.draft ? { draft: held.draft } : {} }
   let stage = async (args: Record<string, unknown>) => {
     let out = valueOf(await reply(ask, 'app_files', { ...staged, ...args }))
     if (typeof out?.draft == 'string') staged.draft = out.draft
+    if (separate && (!staged.draft || staged.draft == 'new')) {
+      throw new Error('app_files did not name the push draft')
+    }
   }
   if (opts.make && local.some((f) => f.path == ON_RELEASE)) {
     local = await made(ask, staged, local, opts.make)
@@ -636,6 +669,7 @@ let pushing = async (
     ? await changes(ask, staged, local, hashes, held.held, checkout, opts)
     : { carry: [], relock: false }
   if (carry.length) {
+    await loaded.check?.()
     let written = await checkout?.write?.(carry)
     let saved: File[] = (written ?? carry).map((f) =>
       'content' in f
@@ -721,19 +755,30 @@ let pushing = async (
       path,
     })
   }
-  if (!changed.length && !gone.length && !held.unreleased) {
+  if (!changed.length && !gone.length && (!held.unreleased || separate)) {
     return [...said, 'no files changed']
   }
   said.push(
     `wrote ${changed.length} file${changed.length == 1 ? '' : 's'}` +
       (gone.length ? `, deleted ${gone.join(', ')}` : ''),
   )
+  try {
+    await loaded.check?.()
+  } catch (error) {
+    if (separate && error instanceof ReleaseSourceMoved) {
+      await dropDraft(ask, staged)
+    }
+    throw error
+  }
   opts.progress?.({ phase: 'deploy', state: 'start' })
   // A release that outlasts app_deploy's patience answers that it is still
   // running; the same call again waits for it and answers how it ended.
   let args = {
     ...staged,
     base,
+    ...typeof source == 'function' && opts.confirm
+      ? { if_live: held.version }
+      : {},
     ...opts.confirm ? { confirm: true } : {},
     ...opts.message ? { message: opts.message } : {},
   }
@@ -757,7 +802,7 @@ let pushing = async (
       let old = given.find((f) => f.path == LOCK)
       await keepLock(
         ask,
-        at,
+        reading,
         opts,
         value.version,
         old && 'content' in old ? old.content : undefined,
@@ -765,14 +810,11 @@ let pushing = async (
     }
     await opts.remember?.(value.version)
   } else if (opts.review === false) {
-    // Another release went live while this one wrote its files (a person's
-    // push, or a copy edit): the source is still what goes live, so push it
-    // again from the live it moved to.
-    if (value.version > base && races > 0) {
-      return [
+    if (value.version > base) {
+      if (separate) await dropDraft(ask, staged)
+      throw new LiveMoved(
         `live moved to v${value.version} during this release; pushed again`,
-        ...await pushing(ask, given, to, opts, races - 1),
-      ]
+      )
     }
     throw new Error(`app_deploy deployed nothing: ${said.join('; ')}`)
   } else said.push('confirm with --confirm to deploy these files')

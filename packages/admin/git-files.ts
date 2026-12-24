@@ -10,6 +10,7 @@ import {
   shaOf,
   type Target,
 } from './push.ts'
+import { CallError } from '@yaks/tools/errors'
 import { decodeBase64 } from './make.ts'
 import { output } from './subprocess.ts'
 
@@ -140,6 +141,59 @@ export let workingSource = async (dir: string, run: Run) => {
     },
   }
 }
+
+/** Refuse a manual push if origin/main advanced in its source paths and the
+ * checkout has not incorporated those changes. Local and uncommitted changes
+ * can still be pushed when the checkout includes main's source. */
+export let checkMain =
+  (run: Run, root: string, paths: string[]) => async () => {
+    let origin = await run(['remote', 'get-url', 'origin'], root)
+    if (!origin.ok) return // A local Git repository has no remote main.
+    let need = async (args: string[]) => {
+      let r = await run(args, root)
+      if (!r.ok) {
+        throw new CallError(
+          'git',
+          `Could not check origin/main: ${r.err.trim()}`,
+        )
+      }
+      return r.out.trim()
+    }
+    let head = await need(['ls-remote', 'origin', 'refs/heads/main'])
+    if (!head) return
+    let sha = head.split(/\s+/)[0]
+    if (!(await run(['cat-file', '-e', `${sha}^{commit}`], root)).ok) {
+      await need([
+        'fetch',
+        '--quiet',
+        '--no-tags',
+        '--no-write-fetch-head',
+        '--filter=blob:none',
+        'origin',
+        sha,
+      ])
+    }
+    let base = await need(['merge-base', 'HEAD', sha])
+    if (base == sha) return
+    let diff = (from: string) =>
+      need([
+        '--literal-pathspecs',
+        'diff',
+        '--name-only',
+        from,
+        sha,
+        '--',
+        ...paths,
+      ])
+    if (await diff(base) && await diff('HEAD')) {
+      throw new CallError(
+        'stale',
+        `${
+          paths[0]
+        } is behind origin/main. Update the checkout before pushing, or use app_rollback to restore a kept release.`,
+      )
+    }
+  }
 
 /** A manual push commits any local work on the carried paths before replacing
  * it. Path-limited commits leave the rest of the caller's index alone. */

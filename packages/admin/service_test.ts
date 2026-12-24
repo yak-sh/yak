@@ -812,8 +812,8 @@ test('each destination releases changed source and retries a failed release inde
   let reports: string[] = []
   let release = releases(
     {
-      tree: (sha) => Promise.resolve(trees[sha]),
-      release: (sha, to, previous) => {
+      release: async (to, newest, previous) => {
+        let { sha } = (await newest())!
         if (sha == 'd' && to.space == 'first' && fails++ < 2) {
           return Promise.reject(new Error('503'))
         }
@@ -827,15 +827,18 @@ test('each destination releases changed source and retries a failed release inde
   let log = console.log
   console.log = () => {}
   try {
-    for (let sha of ['a', 'a', 'b', 'c', 'd', 'd', 'd', 'd']) await release(sha)
+    let read = (sha: string) => Promise.resolve({ sha, tree: trees[sha] })
+    for (let sha of ['a', 'a', 'b', 'c', 'd', 'd', 'd', 'd']) {
+      await release(sha, read, () => read(sha))
+    }
   } finally {
     console.log = log
   }
   equal(pushed, [
     'a:first:initial',
     'a:second:initial',
-    'c:first:b',
-    'c:second:b',
+    'c:first:a',
+    'c:second:a',
     'd:second:c',
     'd:first:c',
   ])
@@ -847,8 +850,8 @@ test('a carry superseded by Git waits for a newer release source', async () => {
   let reported: unknown[] = []
   let release = releases(
     {
-      tree: (sha) => Promise.resolve(sha),
-      release: (sha, { app }) => {
+      release: async ({ app }, newest) => {
+        let { sha } = (await newest())!
         attempted.push(`${sha}:${app}`)
         return sha == 'stale' && app == 'vale'
           ? Promise.reject(
@@ -863,8 +866,17 @@ test('a carry superseded by Git waits for a newer release source', async () => {
       { space: 'yourname', app: 'recipes', dir: 'apps/recipes' },
     ],
   )
-  for (let sha of ['stale', 'stale', 'new', 'new']) await release(sha)
-  equal(attempted, ['stale:vale', 'stale:recipes', 'new:vale', 'new:recipes'])
+  let read = (sha: string) => Promise.resolve({ sha, tree: sha })
+  for (let sha of ['stale', 'stale', 'new', 'new']) {
+    await release(sha, read, () => read(sha))
+  }
+  equal(attempted, [
+    'stale:vale',
+    'stale:recipes',
+    'stale:vale',
+    'new:vale',
+    'new:recipes',
+  ])
   equal(reported, [])
 })
 
@@ -884,7 +896,8 @@ test('an app is released once the Worker its page imports from is live, and at o
         ? `${sha} ${to.dir}`
         : undefined,
     )
-  f.doors.release = (sha, to) => {
+  f.doors.release = async (to, newest) => {
+    let { sha } = (await newest())!
     pushed.push(`${sha}:${to.space}/${to.app}`)
     return Promise.resolve([])
   }
@@ -901,9 +914,9 @@ test('an app is released once the Worker its page imports from is live, and at o
 })
 
 // T-6601: main moved every minute, each head a Worker source change, so no
-// head grew LATE and the apps never learned what was live: yak.sh's server
-// render went stale. Each deploy that goes live releases the apps from it.
-test('apps release from each deploy that goes live while main keeps moving', async () => {
+// head grew LATE. The watch still learns what is live, but never publishes
+// an older tree to catch an app up to that Worker.
+test('an app waits for its newest tree rather than releasing each older serving tree', async () => {
   let f = fixture()
   let stop = new AbortController()
   let pushed: string[] = []
@@ -926,7 +939,8 @@ test('apps release from each deploy that goes live while main keeps moving', asy
   f.doors.same = (a, b) => Promise.resolve(a == b)
   f.doors.tree = (sha, to) =>
     Promise.resolve(to.app == 'yak-sh' ? `${sha} ${to.dir}` : undefined)
-  f.doors.release = (sha, to) => {
+  f.doors.release = async (to, newest) => {
+    let { sha } = (await newest())!
     pushed.push(`${sha}:${to.space}/${to.app}`)
     return Promise.resolve([])
   }
@@ -938,7 +952,7 @@ test('apps release from each deploy that goes live while main keeps moving', asy
     return Promise.resolve()
   }
   await service(host(f.g, f.report), {}, stop.signal, f.doors)
-  equal(pushed, ['old:jeff/yak-sh', 'a:jeff/yak-sh', 'c:jeff/yak-sh'])
+  equal(pushed, [])
   // Wrangler is asked only when the version yaks.app answers with changes.
   equal(wrangled, 3)
   equal(f.reports, [])
@@ -966,8 +980,9 @@ test('a rollback or an older deploy never moves the release source back', async 
   f.doors.same = (a, b) => Promise.resolve(a == b)
   f.doors.descends = (a, b) => Promise.resolve(a == b || a == 'older')
   f.doors.tree = (sha, to) =>
-    Promise.resolve(to.app == 'yak-sh' ? sha : undefined)
-  f.doors.release = (sha, to) => {
+    Promise.resolve(to.app == 'yak-sh' ? sha == 'tip' ? 'new' : sha : undefined)
+  f.doors.release = async (to, newest) => {
+    let { sha } = (await newest())!
     pushed.push(`${sha}:${to.app}`)
     return Promise.resolve([])
   }
@@ -979,5 +994,5 @@ test('a rollback or an older deploy never moves the release source back', async 
     return Promise.resolve()
   }
   await service(host(f.g, f.report), {}, stop.signal, f.doors)
-  equal(pushed, ['new:yak-sh'])
+  equal(pushed, ['tip:yak-sh'])
 })
