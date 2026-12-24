@@ -16,6 +16,7 @@ import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/guard'
 import { human } from '@yaks/id'
+import { waitingThreads } from '@yaks/mail/work'
 import type { Attempt, Handlers } from '@yaks/effects'
 import type { Ran, Run } from '@yaks/git/land'
 import { review } from './patch.ts'
@@ -183,6 +184,7 @@ export let patchLanding = (
     let patch = comp(row, 'patch')!, fix = comp(row, 'patch_fix')
     let lander = String(patch.lander)
     let [owner] = await g.get([lander], ['lands'])
+    let threads = await waitingThreads(g, g.vocab, task.entity.eid)
     await g.apply([
       { entity: row.entity, patch_stopped: { step, said } },
       {
@@ -201,12 +203,16 @@ export let patchLanding = (
               String(patch.summary),
               String(patch.diff),
               fix?.bug as string | undefined,
+              threads,
             ),
             fix?.missing
               ? `The cause is not known, so the bug stays open. Missing evidence: ${fix.missing}`
               : `Why it broke, by the fixer: ${fix?.cause}\n` +
                 `Whether it can come back: ${fix?.recur}`,
-          ].join('\n\n'),
+            fix?.reply && threads.length
+              ? `Reply for the person waiting, by the fixer: ${fix.reply}`
+              : '',
+          ].filter(Boolean).join('\n\n'),
         },
         using: { grade: 'small', work: 'code' },
         sending: { tools: doors.landing },
@@ -269,6 +275,23 @@ export let patchLanding = (
         }
         await attempt?.defer?.(LOOK, 'waiting to see the fix live')
         return
+      }
+      // Read now, so a letter that came after the patch was handed over counts.
+      // It goes before the resolution, which completes the task.
+      let threads = await waitingThreads(g, g.vocab, task.entity.eid)
+      if (threads.length && !fix.reply) {
+        throw new Stopped(
+          'answer',
+          'A person is waiting on this and the fixer left no reply.',
+        )
+      }
+      for (let thread of threads) {
+        await use('answer', lander, 'admin_support', {
+          thread,
+          text: fix.reply,
+          fix: sha,
+          complete: true,
+        })
       }
       await use('resolve', lander, 'bug_resolve', {
         bug: fix.bug,

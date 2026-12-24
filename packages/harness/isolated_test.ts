@@ -498,6 +498,53 @@ for (let diff of ['', PATCH]) {
   })
 }
 
+test('a fixer whose bug a person waits on hands over the reply they are sent', async () => {
+  let o = await office()
+  try {
+    let thread = '4c1de0b7-52a4-4f0e-8d63-7a90b1c2d3e4'
+    await o.g.apply([
+      { entity: { eid: 'fixer' }, fixer: { source: 'yaks.app' } },
+      { entity: { eid: 'task' }, task: {}, claim: { session: 'fixer' } },
+      {
+        entity: { eid: 'letter' },
+        mail: {
+          from: 'app@bot.example',
+          to: 'help@bot.example',
+          verified: true,
+        },
+        doc: { title: 'feedback', body: `Broke.\n\n—\nthread ${thread}` },
+      },
+      {
+        entity: { eid: 'waits' },
+        edge: { from: 'task', to: 'letter' },
+        about: {},
+      },
+    ], { trusted: true })
+    let r = await isolate(o.g, { sandbox: o.sandbox, check: './check' })(
+      'fixer',
+      o.runner,
+    )
+    let submit = async (eid: string, more = {}) =>
+      String(
+        await r.tools.find((t) => t.name == 'submit_patch')!.run(
+          { summary: 'Guard it', cause: 'No guard', recur: 'No', ...more },
+          {
+            session: 'fixer',
+            call: { entity: { eid } },
+            entries: () => Promise.resolve([]),
+          },
+        ),
+      )
+    ok((await submit('c1')).includes(thread))
+    equal(await o.g.read('.patch'), [])
+    await submit('c2', { reply: 'It opens now.' })
+    let [row] = await o.g.read('.patch ?patch_fix')
+    equal((row.patch_fix as Comp).reply, 'It opens now.')
+  } finally {
+    await o.host.close()
+  }
+})
+
 test('a fixer names the commit that already fixed its bug, by sha', async () => {
   let o = await office('')
   try {

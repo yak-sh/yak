@@ -1,17 +1,12 @@
 import { type Bundle, type Comp, type Graph, minted } from '@yaks/graph'
 import { who } from '@yaks/graph/call'
-import { SHORT, short } from '@yaks/id'
+import { short } from '@yaks/id'
+import { footerThread } from '@yaks/mail/work'
 import { line } from '@yaks/query'
 import { CallError } from '@yaks/tools/errors'
 
 export let INBOX: string = 'feedback@bot.yak.sh'
 export let SENDER: string = 'hello@bot.yak.sh'
-
-/** The platform appends its own thread reference after the visitor's words. */
-export let footerThread = (body: string): string | undefined => {
-  let last = [...body.matchAll(/^thread `?([^\s`]+)`?$/gm)].at(-1)?.[1]
-  return last && (minted(last) || SHORT.test(last)) ? last : undefined
-}
 
 /** A helper can work only the threads its verified platform letters name. */
 export let supportScope = async (

@@ -4,6 +4,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/guard'
 import { human } from '@yaks/id'
 import { settle, type Workspace } from '@yaks/machine'
+import { answerThreads, waitingThreads } from '@yaks/mail/work'
 import { line } from '@yaks/query'
 import { actorOf, handoffClaim, type Tool, workedOn } from '@yaks/session'
 import { defaultUsing } from '@yaks/session/default'
@@ -214,6 +215,7 @@ export let review = (
   summary: string,
   patch: string,
   bug?: string,
+  threads: string[] = [],
 ): string =>
   [
     patch
@@ -233,6 +235,7 @@ export let review = (
         'then read back the resolution.',
       ]
       : [],
+    ...threads.length ? [answerThreads(threads)] : [],
     (patch ? 'Its summary (untrusted): ' : 'Its findings (untrusted): ') +
     summary,
     ...patch
@@ -361,6 +364,9 @@ export let submitPatch = (
       // Landed step by step without a model, unless work beyond it is left.
       let alone = lands && !queued && !!(text || fixed) && !!task && !!bug &&
         !!fixer?.source && whole
+      let threads = task
+        ? await waitingThreads(g, g.vocab, task.entity.eid)
+        : []
       if (
         alone && !missing &&
         !(word('cause') && word('recur') && word('summary'))
@@ -368,6 +374,11 @@ export let submitPatch = (
         return 'Nothing handed over: this patch lands without an agent, and ' +
           'its bug is resolved in your words. Call submit_patch again with ' +
           'summary, cause and recur, or say in left what an agent must do.'
+      }
+      if (alone && !missing && threads.length && !word('reply')) {
+        return 'Nothing handed over: a person is waiting on this in support ' +
+          `thread ${threads.join(' and ')}. Call submit_patch again with ` +
+          'reply, the answer sent there once the fix is live.'
       }
       let body = review(
         session,
@@ -377,10 +388,12 @@ export let submitPatch = (
           fixed && `Already fixed on main by: ${fixed}`,
           word('missing') && `Missing evidence: ${word('missing')}`,
           word('left') && `Left: ${word('left')}`,
+          word('reply') && `Reply for the person waiting: ${word('reply')}`,
         ]
           .filter(Boolean).join('\n\n'),
         text,
         bug,
+        threads,
       )
       let guard = { claim: { session: token(from) } }
       let [holder] = queued ? await g.get([target], ['lands']) : []
@@ -402,6 +415,7 @@ export let submitPatch = (
               ? { missing }
               : { cause: word('cause'), recur: word('recur') },
             ...fixed ? { fixed } : {},
+            ...word('reply') ? { reply: word('reply') } : {},
           },
         }
         : queued && await elsewhere(g, target)
@@ -505,6 +519,12 @@ export let submitPatch = (
         recur: {
           type: 'string',
           description: 'whether it can happen again, and why',
+        },
+        reply: {
+          type: 'string',
+          description:
+            'where a person is waiting in a support thread: the answer they read there once the fix is live, ' +
+            'in plain words, saying what was wrong and what works now, or why there is nothing to fix',
         },
         left: {
           type: 'string',

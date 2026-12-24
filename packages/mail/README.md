@@ -498,7 +498,8 @@ the project hears the letter once on its bus (@yaks/session) and marks it
   with, links its task to that entity as well. Where an open task is already
   about that entity, the letter joins it: an `about` link and a comment there
   that is also a `knock` at the task, so the session holding it hears now, and
-  no second task. @yaks/heal reuses a task linked to its bug, so a report that
+  no second task. Where the letter names a support thread, the comment says how
+  to answer it. @yaks/heal reuses a task linked to its bug, so a report that
   arrives both as a letter and as a bug is worked once, whichever comes first. A
   letter from a machine's address (`automated` in @yaks/mail/answers: a
   no-reply, a bounce, a notifier) files none, since nobody can answer it. The

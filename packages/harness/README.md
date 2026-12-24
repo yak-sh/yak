@@ -1555,7 +1555,11 @@ which holds the task's claim:
 4. Wait until the fix is live: for a yaks.app bug, `admin_deploys` says the
    served version carries the commit; for a box bug, `restarted` says a whole
    restart begun after the landing has finished.
-5. Resolve the bug with the fixer's explanation, and end the lander.
+5. Answer each support thread waiting on the task (`waitingThreads` in
+   @yaks/mail/work) with the fixer's `reply`, naming the commit and completing
+   the thread. Threads are read at this step, so a letter that arrived after the
+   patch was handed over counts; one with no `reply` for it stops here.
+6. Resolve the bug with the fixer's explanation, and end the lander.
 
 The first step that stops is recorded as `patch_stopped{step, said}` and starts
 the lander's model on the small tier with the patch and the reason. A fix not
@@ -1569,7 +1573,7 @@ Two endings without a fix start no model either:
   the evidence, land as above through step 3, and the bug stays open.
 - `fixed` names a commit on main that already fixed the bug. It is written as a
   `patch` with no diff (`patch_fix{fixed}`), and once that commit is checked to
-  be on main, steps 4 and 5 follow a restart.
+  be on main, steps 4 to 6 follow a restart.
 
 A fixer whose work needs more than landing says so in `left`, and the lander's
 model takes it all.

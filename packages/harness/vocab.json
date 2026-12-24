@@ -157,6 +157,12 @@
           "type": "string",
           "stamped": true,
           "description": "the evidence its cause still needs: the patch lands and the bug stays open"
+        },
+        "reply": {
+          "$id": "urn:uuid:db8bd92a-39a9-48d1-8337-ca0667a22c40",
+          "type": "string",
+          "stamped": true,
+          "description": "the answer sent to each support thread waiting on the bug once the fix is live"
         }
       }
     },
@@ -193,7 +199,7 @@
           "$id": "urn:uuid:0fa0591d-bd7c-4fdf-9684-700528e7343e",
           "type": "string",
           "stamped": true,
-          "description": "`apply`, `test`, `commit`, `land`, `restart`, `live`, `resolve` or `unexpected`"
+          "description": "`apply`, `test`, `commit`, `land`, `restart`, `live`, `answer`, `resolve` or `unexpected`"
         },
         "said": {
           "$id": "urn:uuid:1eca7455-859b-4268-aff9-0ad570671f05",
@@ -210,7 +216,7 @@
       ],
       "target": ".patch !patch_stopped",
       "tries": 4,
-      "description": "land a patch without a model: apply its exact diff to main, run its tests in a sandbox, land, restart, and resolve its bug once the fix is seen live; the step that stops starts the lander's model"
+      "description": "land a patch without a model: apply its exact diff to main, run its tests in a sandbox, land, restart, and once the fix is seen live answer the support threads waiting on it and resolve its bug; the step that stops starts the lander's model"
     },
     "model_list": {
       "tool": true,

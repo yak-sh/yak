@@ -3720,6 +3720,9 @@ importers:
       '@yaks/kernel':
         specifier: 0.2.43
         version: link:../kernel
+      '@yaks/mail':
+        specifier: 0.2.43
+        version: link:../mail
       '@yaks/model':
         specifier: 0.2.43
         version: link:../model
@@ -3763,9 +3766,6 @@ importers:
       '@std/assert':
         specifier: npm:@jsr/std__assert@^1.0.0
         version: '@jsr/std__assert@1.0.19'
-      '@yaks/mail':
-        specifier: 0.2.43
-        version: link:../mail
       '@yaks/notify':
         specifier: 0.2.43
         version: link:../notify

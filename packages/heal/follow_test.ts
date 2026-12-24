@@ -75,7 +75,16 @@ let pick = (doc: VocabDoc, ...names: string[]): VocabDoc => ({
   $defs: Object.fromEntries(names.map((name) => [name, doc.$defs![name]])),
 })
 let vocab = loadVocab([
-  pick(kernelDoc, 'entity', 'completed', 'cancelled', 'about', 'comment'),
+  pick(
+    kernelDoc,
+    'entity',
+    'completed',
+    'cancelled',
+    'about',
+    'archived',
+    'comment',
+  ),
+  pick(mailDoc, 'mail'),
   pick(provenanceDoc, 'created'),
   edgeDoc,
   pick(docDoc, 'doc'),
@@ -893,6 +902,22 @@ let lettered = async (extra: Record<string, unknown> = {}) => {
   ])
   return f
 }
+let thread = '4c1de0b7-52a4-4f0e-8d63-7a90b1c2d3e4'
+let briefed = await lettered()
+let feedback = identityEid('mail', ['feedback'])
+await put(briefed.g, [{
+  entity: { eid: feedback },
+  mail: { from: 'app@bot.example', to: 'help@bot.example', verified: true },
+  doc: { title: 'feedback', body: `It broke.\n\n—\nthread \`${thread}\`` },
+}, link(old, 'about', feedback)])
+await briefed.replay()
+test("a fixer's brief names the support thread waiting on its bug", async () => {
+  let asks = (await rows(briefed.g, 'entry')).filter((row) =>
+    String(comp(row, 'content')?.body).includes(thread)
+  )
+  equal(asks.length, 1)
+  briefed.close()
+})
 let worker = identityEid('session', ['letter worker'])
 let heldLetter = await lettered({ claim: { session: worker } })
 await put(heldLetter.g, [{ entity: { eid: worker }, session: {}, process: {} }])

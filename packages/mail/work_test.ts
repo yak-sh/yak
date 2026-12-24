@@ -17,7 +17,7 @@ import { notifyDoc } from '@yaks/notify'
 import { mailbox } from './plugin.ts'
 import { stash } from './stash.ts'
 import { effects } from './effects.ts'
-import { taskEid } from './work.ts'
+import { taskEid, waitingThreads } from './work.ts'
 
 let pick = (doc: VocabDoc, ...names: string[]): VocabDoc => ({
   $defs: Object.fromEntries(names.map((name) => [name, doc.$defs![name]])),
@@ -179,9 +179,44 @@ test('a letter naming what an open task is about joins that task', async () => {
   for (let [letter, task] of [['h1', 'fix'], ['g2', taskEid('g1')]]) {
     equal(await get(taskEid(letter)), undefined)
     equal(await about(task, letter), true)
-    let said = await g.read(line`.comment.target=${task}&*`)
+    let said = (await g.read(line`.comment.target=${task}&*`))
+      .filter((c) => String(comp(c, 'doc').body).includes(`show ${letter}\``))
     equal(said.length, 1)
     equal(String(comp(said[0], 'doc').body).includes(letter), true)
     equal(comp(said[0], 'knock').target, task)
   }
+})
+
+let thread = '4c1de0b7-52a4-4f0e-8d63-7a90b1c2d3e4'
+let support = (eid: string, from: string, more = {}): Bundle => ({
+  entity: { eid },
+  doc: {
+    title: 'feedback',
+    body: `It broke.\n\nAbout: ${known}\n\n—\nthread \`${thread}\`\nmore`,
+  },
+  mail: {
+    from,
+    to: 'hello@books.example',
+    target: 'hello',
+    verified: true,
+    ...more,
+  },
+})
+await g.apply([
+  support('j1', 'app@books.example'),
+  support('j2', 'ana@else.example'),
+], { trusted: true })
+let threads = await waitingThreads(g, vocab, 'fix')
+await g.apply([{ entity: { eid: 'j1' }, archived: {} }], { trusted: true })
+let after = await waitingThreads(g, vocab, 'fix')
+
+test("a task's waiting threads are those the platform's own letters name, until archived", () => {
+  equal([threads, after], [[thread], []])
+})
+
+test('a letter joining a task tells its holder the thread to answer', async () => {
+  let said = await g.read(line`.comment.target=fix&*`)
+  let naming = said.filter((c) => String(comp(c, 'doc').body).includes(thread))
+  equal(naming.length, 1)
+  equal(comp(naming[0], 'knock').target, 'fix')
 })

@@ -35,6 +35,7 @@
     "@yaks/id": "0.2.43",
     "@yaks/inspect": "0.2.43",
     "@yaks/kernel": "0.2.43",
+    "@yaks/mail": "0.2.43",
     "@yaks/model": "0.2.43",
     "@yaks/process": "0.2.43",
     "@yaks/provenance": "0.2.43",
@@ -50,7 +51,6 @@
   "devDependencies": {
     "@preact/signals": "2.9.4",
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/mail": "0.2.43",
     "@yaks/notify": "0.2.43",
     "@yaks/persona": "0.2.43",
     "@yaks/project": "0.2.43",

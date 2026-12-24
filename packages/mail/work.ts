@@ -35,12 +35,20 @@
 // projects or edges files nothing, or files without the link.
 
 import { and, eq, line, list, present } from '@yaks/query'
-import type { Bundle, Comp, Eid, ReadTx } from '@yaks/graph'
+import {
+  type Bundle,
+  type Comp,
+  type Eid,
+  minted,
+  type ReadTx,
+} from '@yaks/graph'
+import { SHORT } from '@yaks/id'
 import type { Handlers } from '@yaks/effects'
 import type { Vocab } from '@yaks/vocab'
 import { identityEid } from '@yaks/graph/identity'
 import { link } from '@yaks/edge'
 import { DELIVER, DELIVERED, EMAIL, MAIL } from './comp.ts'
+import { parts } from './addr.ts'
 import { answering, automated, sender } from './answers.ts'
 
 /** The task a letter filed: derived from the letter, so it is found again. */
@@ -71,6 +79,66 @@ export let subjects = (body: string): Eid[] => [
       .map(([, eid]) => eid.toLowerCase()),
   ),
 ]
+
+/** The support thread a letter carries on, from the last `thread <id>` line of
+ * its body: the platform appends its own after the person's words.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { footerThread } from './work.ts'
+ * equal(footerThread('It broke.\n\n—\nthread `#0b8f5a526f`\nmore'), '#0b8f5a526f')
+ * equal(footerThread('thread of thought'), undefined)
+ * ```
+ */
+export let footerThread = (body: string): string | undefined => {
+  let last = [...body.matchAll(/^thread `?([^\s`]+)`?$/gm)].at(-1)?.[1]
+  return last && (minted(last) || SHORT.test(last)) ? last : undefined
+}
+
+let domain = (address: unknown) => parts(str(address))?.[1].toLowerCase()
+
+// Anyone can write a thread's id in a letter, so only a verified one from the
+// domain it arrived at, the platform's own, names a thread.
+let threadsOf = (letter: Bundle | undefined): string[] => {
+  let mail = comp(letter, MAIL)
+  let own = domain(mail.from)
+  if (mail.verified !== true || !own || own != domain(mail.to)) return []
+  let thread = footerThread(str(comp(letter, 'doc').body))
+  return thread ? [thread] : []
+}
+
+/** The support threads waiting on `task`: those of the letters it is about,
+ * until a letter is archived, as completing its thread does. */
+export let waitingThreads = async (
+  tx: Pick<ReadTx, 'read' | 'get'>,
+  vocab: Vocab,
+  task: Eid,
+): Promise<string[]> => {
+  if (![MAIL, 'doc', 'edge', 'about'].every((name) => vocab.comp(name))) {
+    return []
+  }
+  let links = await tx.read(line`.about&.edge.from=${task}`)
+  let rows = links.length
+    ? await tx.get(links.map((l) => str(comp(l, 'edge').to)))
+    : []
+  return [
+    ...new Set(
+      rows.filter((row) => row && !row.archived).flatMap(threadsOf),
+    ),
+  ]
+}
+
+/** What an agent working a bug is told of the threads waiting on it. */
+export let answerThreads = (threads: string[]): string =>
+  threads.length
+    ? `A person is waiting on this in support thread ${
+      threads.map((t) => `\`${t}\``).join(' and ')
+    }. Once the fix is seen live, answer there in plain words with ` +
+      '`admin_support` (or `yak admin support`), its `thread`, `text`, ' +
+      '`fix` naming the commit, and `complete`. If there is nothing to fix, ' +
+      'answer with the reason and `complete`. Where you hold `submit_patch` ' +
+      'instead, give those words as its `reply`, and they are sent for you.'
+    : ''
 
 /** The open task already about one of `about`, if any. */
 let openAbout = async (
@@ -121,14 +189,21 @@ let filing = (letter: Bundle, project: Eid): Bundle[] => {
 
 /** What tells whoever works `task` that a letter about it waits too: a comment
  * there that is also a knock at it, so the session holding it hears now. */
-let joining = (letter: Eid, task: Eid, knock: boolean): Bundle => ({
+let joining = (
+  letter: Eid,
+  task: Eid,
+  knock: boolean,
+  threads: string[],
+): Bundle => ({
   entity: { eid: identityEid('mail_joined', [letter]) },
   comment: { target: task },
   ...knock ? { knock: { target: task } } : {},
   doc: {
-    body:
+    body: [
       `A letter about this arrived. Read it with \`yak mail show ${letter}\` ` +
       'and answer it where it asks before completing this task.',
+      answerThreads(threads),
+    ].filter(Boolean).join('\n\n'),
   },
 })
 
@@ -149,7 +224,14 @@ export let work = (vocab?: Vocab): Handlers => ({
       await write([
         link(joined.entity.eid, 'about', eid),
         ...vocab.comp('comment')
-          ? [joining(eid, joined.entity.eid, !!vocab.comp('knock'))]
+          ? [
+            joining(
+              eid,
+              joined.entity.eid,
+              !!vocab.comp('knock'),
+              threadsOf(letter),
+            ),
+          ]
           : [],
       ])
       return

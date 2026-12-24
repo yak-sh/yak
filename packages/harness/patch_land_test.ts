@@ -11,7 +11,8 @@ import {
   patchLanding,
   PATIENCE,
 } from './patch_land.ts'
-import { harness } from './testing.ts'
+import { compose } from '@yaks/cli/host'
+import { at } from './testing.ts'
 
 let DIFF = 'diff --git a/x.ts b/x.ts\n+fixed\r\n'
 let SHA = 'a'.repeat(40), MAIN = 'b'.repeat(40)
@@ -31,10 +32,20 @@ type World = {
   apply?: Ran
   check?: { ok: boolean; said: string }
   answers?: Record<string, Answer>
+  waiting?: boolean
 }
 
+let THREAD = '4c1de0b7-52a4-4f0e-8d63-7a90b1c2d3e4'
+
 let office = async (world: World = {}) => {
-  let h = await harness()
+  let config = at()
+  let host = await compose(
+    { ...config, plugins: [...config.plugins!, '@yaks/mail'] },
+    ['graph'],
+    undefined,
+    {},
+  )
+  let h = { g: host.graph, close: () => host.close() }
   await h.g.apply([
     { entity: { eid: 'fixer' }, session: {} },
     {
@@ -58,6 +69,24 @@ let office = async (world: World = {}) => {
         ...world.fix ?? { cause: 'No guard', recur: 'No: it is guarded' },
       },
     },
+    ...world.waiting
+      ? [
+        {
+          entity: { eid: 'letter' },
+          mail: {
+            from: 'app@bot.example',
+            to: 'help@bot.example',
+            verified: true,
+          },
+          doc: { title: 'feedback', body: `Broke.\n\n—\nthread ${THREAD}` },
+        },
+        {
+          entity: { eid: 'waits' },
+          edge: { from: 'task', to: 'letter' },
+          about: {},
+        },
+      ]
+      : [],
   ], { trusted: true })
   let calls: [string, Record<string, unknown>][] = []
   let did: string[] = []
@@ -160,6 +189,39 @@ test('a patch is tested, landed, restarted and its bug resolved once live, with 
     equal(await o.turns(), [])
     let [lander] = await o.h.g.get(['lander'], ['session'])
     equal((lander.session as Comp).ended, true)
+  } finally {
+    await o.h.close()
+  }
+})
+
+test('a support thread waiting on the bug is answered once the fix is live, before the bug resolves', async () => {
+  let fix = { cause: 'No guard', recur: 'No', reply: 'It opens now.' }
+  let o = await office({ fix, waiting: true })
+  try {
+    await o.step()
+    ok(!o.did.includes('admin_support'))
+    await o.step()
+    equal(o.did.slice(-2), ['admin_support', 'bug_resolve'])
+    equal(o.calls.at(-2)![1], {
+      thread: THREAD,
+      text: 'It opens now.',
+      fix: SHA,
+      complete: true,
+    })
+  } finally {
+    await o.h.close()
+  }
+})
+
+test('a thread that came after the patch, with no reply for it, goes to a model', async () => {
+  let o = await office({ waiting: true })
+  try {
+    await o.step()
+    await o.step()
+    equal((await o.stopped())?.step, 'answer')
+    let [turn] = await o.turns()
+    ok(String((turn.content as Comp).body).includes(THREAD))
+    ok(!o.did.includes('bug_resolve'))
   } finally {
     await o.h.close()
   }

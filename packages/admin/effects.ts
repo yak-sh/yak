@@ -5,12 +5,13 @@
 import type { Handlers } from '@yaks/effects'
 import type { Comp } from '@yaks/graph'
 import type { Host } from '@yaks/host'
+import { footerThread } from '@yaks/mail/work'
 import { ADMIN } from '@yaks/platform/bots'
 import { account } from './account.ts'
 import { supportNow } from './api.ts'
 import type { Options } from './service.ts'
 import { copying } from './support-copy.ts'
-import { footerThread, INBOX, SENDER } from './support-scope.ts'
+import { INBOX, SENDER } from './support-scope.ts'
 
 export let effects = (
   host: Pick<Host, 'vault' | 'config' | 'graph'>,

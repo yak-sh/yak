@@ -6,6 +6,7 @@ import { closing } from './support-task.ts'
 let thread = '0b8f5a52-6f0e-4d3b-9c1a-2f6d8b0e5a13'
 let letter = (eid: string, named: string): Bundle => ({
   entity: { eid },
+  mail: {},
   doc: {
     title: 'feedback',
     body: `It scrolls.\n\n—\nthread \`${named}\`\nmore`,
@@ -21,7 +22,7 @@ let task = (of: string, more = {}): Bundle => ({
 let letters = [
   letter('a', thread),
   letter('b', '#0b8f5a526f'),
-  letter('c', thread),
+  { ...letter('c', thread), archived: {} },
   letter('d', '#0b8f5a52ff'),
 ]
 let tasks = [
@@ -32,16 +33,21 @@ let tasks = [
 ]
 let box: ReadTx = {
   read: () => letters,
-  get: (ids) => tasks.filter((t) => ids.includes(t.entity.eid)),
+  get: (ids) =>
+    [...letters, ...tasks].filter((t) => ids.includes(t.entity.eid)),
 }
 let t = { eid: thread, title: 't', text: 't', link: 'l', completed: null }
 
-test('completing a thread completes the tasks its letters filed', async () => {
+test('completing a thread archives its letters and completes the tasks they filed', async () => {
   let done = await closing(box, {
     ...t,
     completed: { at: 'now', by: null },
   })
-  equal(done.map((b) => b.entity.eid), [taskEid('a'), taskEid('b')])
+  equal(done.filter((b) => b.archived).map((b) => b.entity.eid), ['a', 'b'])
+  equal(done.filter((b) => b.completed).map((b) => b.entity.eid), [
+    taskEid('a'),
+    taskEid('b'),
+  ])
 })
 
 test('a thread still open leaves its tasks', async () => {
