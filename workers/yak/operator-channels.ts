@@ -14,7 +14,7 @@ import { line } from '@yaks/query'
 import { HANDOFF, handoffTask } from '@yaks/operator/operator-handoff'
 import { addressed, type Bundle, type Comp, type Graph } from '@yaks/graph'
 import { short } from '@yaks/id'
-import { decisionWords } from '@yaks/operator/operator-decisions'
+import { CARRIED, decisionWords } from '@yaks/operator/operator-decisions'
 import { copyOf } from '@yaks/session/escalate'
 import type { Give } from '@yaks/operator/operator-given'
 import { tellWatch } from '@yaks/operator/operator-watches'
@@ -746,19 +746,8 @@ async (
   return true
 }
 
-// Decisions whose answer an effect of their own carries on: an approval's
-// outcome is told once its act has run, what a stranger's conversation raised
-// starts their conversation, and an app's goes back to its row.
-const CARRIED = [
-  'operator_approval',
-  'approval_ask',
-  'escalation',
-  'operator_escalation',
-  'app_decision',
-]
-
 /** Give a person's answer to the conversation that asked, as @yaks/session's
- * `session_watch` hands it over (`Runner.answered`). */
+ * `session_watch` hands it over (`Telling.answered`). */
 export let tellAnswer = async (
   give: ReturnType<typeof giving>,
   row: Bundle,

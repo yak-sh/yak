@@ -25,6 +25,7 @@ import {
   steered,
   take,
   taskSession,
+  type Telling,
   unreplied,
 } from '@yaks/session'
 import type { Fragment } from '@yaks/speech'
@@ -55,6 +56,7 @@ import { SYSTEM_CHANNELS, UNASKED } from './operator-source.ts'
 import { startingContext } from './operator-start.ts'
 import type { OperatorStore } from './operator-store.ts'
 import type { Turn } from './operator-timing.ts'
+import { CARRIED } from './operator-decisions.ts'
 import { COMMENT, strictness, THREAD, UNPROVEN } from './operator-trust.ts'
 import { CALLED, channelOf, HEARD, NOTED } from './operator-view.ts'
 import { BROWSER_VOICE } from './operator-voice.ts'
@@ -209,7 +211,15 @@ export type Listens = {
   /** What a session started on a comment works with, and how one already
    * there takes a comment in (@yaks/session `starting`). */
   starts: Pick<Starting, 'opening' | 'admits' | 'away'>
+  /** how a task's watchers hear it change (@yaks/session `watch`) */
+  telling: Omit<Telling, 'answered'>
 }
+
+// What the Operator is told of a task that moved, before what moved.
+let NEWS =
+  'News of a task you filed, follow or spoke of. It asks nothing by itself: ' +
+  'go on with work that waited for it, and tell your person with ' +
+  'notification_send only what they would want to know. Otherwise pass: '
 
 /** What the host lends for words to be taken in. */
 export type Lent = {
@@ -989,6 +999,20 @@ export let listeningOf = ({
   // the directory keeps of an outside agent.
   let speaker = async (comment: Bundle) => {
     let { by, via } = comp(comment, 'created') ?? {}
+    // News the store itself wrote speaks for nobody.
+    let here = comment.knock && !via ? await spaceOf(store) : undefined
+    if (here && (!by || by == here)) {
+      let space = await dir().at(here)
+      return space && !space.trashed
+        ? {
+          by: undefined,
+          space,
+          agent: true,
+          withholds: undefined,
+          heard: false,
+        }
+        : undefined
+    }
     let work = via ? await workingOf(store, String(via)) : undefined
     let [agent] = !work && by
       ? await platform(
@@ -1033,22 +1057,36 @@ export let listeningOf = ({
         workingOf(store, session),
       ])
       if (!from || !o) return
-      let own = o.person == from.by
+      let own = !from.by || o.person == from.by
+      // A knock is for someone who writes here now.
+      if (
+        comment.knock && !writes(await dir().role(from.space, o.person))
+      ) return
       // A run on its person's machine has their shell and asks no tap before
       // an act, so nobody else's words go to it. They stay on the task.
       if (!own && await machineOf(g, session)) return
-      let channel = !own ? THREAD : from.agent ? 'session' : COMMENT
+      // What moved on a task is the platform's word, whoever moved it.
+      let news = !comment.comment
+      let channel = !own
+        ? THREAD
+        : news
+        ? 'tasks'
+        : from.agent
+        ? 'session'
+        : COMMENT
       return {
         entry: {
           channel: channelOf(
             channel,
-            !own
+            news
+              ? NEWS
+              : !own
               ? 'Another member of the space commented: '
               : from.agent
               ? 'An agent working for the same person commented on your task. Take it up as part of your work here: '
               : '',
           ),
-          ...own && from.agent ? { system: {} } : {},
+          ...own && (news || from.agent) ? { system: {} } : {},
           ...!own || from.heard ? { heard: {} } : {},
         },
         beside: [
@@ -1066,8 +1104,32 @@ export let listeningOf = ({
       }
     },
   }
+  // The person's one conversation, where they write in the space and have
+  // begun it.
+  let mainOf = async (person: string) => {
+    let eid = await spaceOf(store)
+    let space = eid ? await dir().at(eid) : null
+    if (!space || space.trashed) return
+    if (!writes(await dir().role(space, person))) return
+    let root = await rootAt(store, space.eid, person)
+    return (await g.get([root], ['native']))[0]?.native ? root : undefined
+  }
+  let telling: Listens['telling'] = {
+    bus: false,
+    // A question put to a person is in their Updates.
+    stands: (person, task) =>
+      task.decision && !task.decided && !task.cancelled
+        ? undefined
+        : mainOf(person),
+    heir: async (watcher) => {
+      let person = (await workingOf(store, watcher))?.person
+      return person ? mainOf(person) : undefined
+    },
+    apart: (task) => CARRIED.some((c) => !!task[c]),
+  }
   return {
     starts,
+    telling,
     listening,
     tasking,
     conversing,

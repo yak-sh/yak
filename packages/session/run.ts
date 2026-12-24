@@ -65,7 +65,7 @@ import {
 import { UnknownSession } from './unknown.ts'
 import { type Naming, replies, said } from './answer.ts'
 import { cleanEnd, requested, rouse, unlinked, waits, wake } from './wake.ts'
-import { watch } from './watch.ts'
+import { type Telling, watch } from './watch.ts'
 import { text } from './texted.ts'
 import { knock } from './woken.ts'
 import { checkSpend } from './spend-check.ts'
@@ -107,10 +107,6 @@ export type Runner = Deps & ChildLimits & {
    * what the reply answers goes back now, read as `ended`'s is (./answer.ts
    * `answerOf`), and the newer words are the next reply's */
   replied?: (session: Eid) => Promise<void>
-  /** a person answered `decision`: tell whoever asked. Only for a graph whose
-   * vocabulary has no `knock`, where `session_watch` can knock nobody. Told
-   * again when a run is tried again, so what it does is idempotent. */
-  answered?: (decision: Bundle) => Promise<void>
   /** a session that is over (ended, stopped or failed), or gone from the
    * graph: end what it left running. Told by `session_release`, again on each
    * later event of that session, so what it does is idempotent. */
@@ -989,6 +985,7 @@ export let running = (
     _session,
     runner,
   ) => runner,
+  telling?: Telling,
 ): Handlers => {
   let pooled = !!g.vocab.comp('effect')
   let asyncTools = pooled && !!g.vocab.comp('tool_async')
@@ -1136,10 +1133,7 @@ export let running = (
       : {},
     ...declared(g, 'session_watch')
       ? {
-        session_watch: (e: Event) =>
-          watch(g, e.entity.eid, e, async (decision) => {
-            await (await ready).answered?.(decision)
-          }),
+        session_watch: (e: Event) => watch(g, e.entity.eid, e, telling),
       }
       : {},
     ...declared(g, 'session_texted')

@@ -49,7 +49,12 @@
 //
 // A person's answer to a decision also asks one session to carry it out
 // (./carry.ts): its knock says so, and it is knocked whoever wrote the answer.
-// Where the graph has no knocks, its host tells whoever asked (`Runner.answered`).
+// A fork working on words said in a conversation is that conversation: what it
+// files is the conversation's to hear about, and what it writes is the
+// conversation's own.
+//
+// A host says what differs there ({@link Telling}): whether a session bus says
+// the knocks, who stands for a person, and whether it tells an asker itself.
 //
 // A mark that keeps a tracker's time (`completed.resolved`,
 // `cancelled.archived`) records an act in another store: @yaks/heal closes a
@@ -84,6 +89,7 @@ import {
   taken,
 } from './listen.ts'
 export { operatorOf } from './listen.ts'
+import { taskSession } from './intake.ts'
 import { HELPING } from './routine.ts'
 
 type G = Pick<Graph, 'vocab' | 'read' | 'get' | 'apply'>
@@ -145,6 +151,51 @@ export let standingFor = async (
     ))[0]?.entity.eid
     : undefined
 
+/** What a host lends `session_watch`. */
+export type Telling = {
+  /** false where no session bus (./bus.ts) runs: each knock is then said by
+   * `session_knock` (./start.ts), and a person's comment on work nobody takes
+   * up is knocked to its filer, which a bus would have told */
+  bus?: boolean
+  /** the session that stands for a person hearing of `task`, where it is not
+   * one standing at a door ({@link standingFor}); none where they hear of it
+   * another way */
+  stands?: (
+    person: Eid,
+    task: Bundle,
+  ) => Eid | undefined | Promise<Eid | undefined>
+  /** who hears for a watcher that can't, a session that is over or an actor
+   * that is no session, in place of its project's operator; none tells
+   * nobody */
+  heir?: (watcher: Eid) => Eid | undefined | Promise<Eid | undefined>
+  /** whether effects of the host's own tell of what happens to `task`, which
+   * then knocks nobody */
+  apart?: (task: Bundle) => boolean
+  /** a person answered `decision`: tell whoever asked, who is then not
+   * knocked. Told again when a run is tried again, so what it does is
+   * idempotent */
+  answered?: (decision: Bundle) => Promise<void>
+}
+
+/** The conversation a fork answers words of, up its line; any other session,
+ * and any other entity, is itself. */
+let conversationOf = async (g: G, eid: Eid): Promise<Eid> => {
+  let names = ['fork', 'spawned'].filter((c) => g.vocab.comp(c))
+  if (names.length < 2) return eid
+  for (let seen = new Set<Eid>(); !seen.has(eid) && seen.size < DEPTH;) {
+    seen.add(eid)
+    let [row] = await g.get([eid], names)
+    let parent = str(comp(row, 'spawned').parent)
+    if (!comp(row, 'fork').request || !parent) break
+    eid = parent
+  }
+  return eid
+}
+
+let conversations = async (g: G, eids: Eid[]): Promise<Eid[]> => [
+  ...new Set(await Promise.all(eids.map((eid) => conversationOf(g, eid)))),
+]
+
 /** Everyone watching `task`, as sessions or actors, those muting it, and
  * the sessions watching it by mention (./mention.ts). */
 export let watchers = async (
@@ -179,14 +230,18 @@ let projectOf = (rows: Map<Eid, Bundle>, eid: Eid): Eid => {
 /** Where each watcher's knock goes: its session while that can hear, else
  * its project's operator, else the project. A person's goes to the session
  * standing for their conversation with their assistant ({@link standingFor}),
- * unless the act is their own (`by`). Anyone muting the task is left out, and
- * with `relay` false, so is a session that is over. */
+ * unless the act is their own (`by`); `stands` finds that session. Anyone
+ * muting the task is left out, and with `relay` false, so is a session that is
+ * over. A host's `heir` stands in for the operator and the project. */
 export let targets = async (
   g: G,
   watching: Eid[],
   muting: Set<Eid>,
   relay = true,
   by?: Eid,
+  stands: (person: Eid) => Promise<Eid | undefined> = (person) =>
+    standingFor(g, person),
+  heir?: Telling['heir'],
 ): Promise<Eid[]> => {
   let rows = new Map(
     (watching.length
@@ -236,8 +291,13 @@ export let targets = async (
       ) continue
     }
     if (rows.get(w)?.person) {
-      let heard = w == by ? undefined : await standingFor(g, w)
+      let heard = w == by ? undefined : await stands(w)
       if (heard) out.add(heard)
+      continue
+    }
+    if (heir) {
+      let next = await heir(w)
+      if (next) out.add(next)
       continue
     }
     if (!project) continue
@@ -280,13 +340,19 @@ let managed = async (g: G, eid: Eid): Promise<Bundle | undefined> =>
 /** The sessions a write through `via` is the own write of: that session, and
  * while it is a subagent (a transcript its harness keeps in a file and runs
  * inside its parent's process, as a Claude Code subagent is), each session up
- * its line. A managed run or a native child is a line of work of its own. */
+ * its line; and for a fork, the conversation it answers. A managed run or any
+ * other native child is a line of work of its own. */
 export let writers = async (g: G, via: Eid): Promise<Set<Eid>> => {
   let own = new Set<Eid>()
   for (let at = via; at && !own.has(at) && own.size < DEPTH;) {
     own.add(at)
     let s = await placed(g, at)
     let parent = str(comp(s, 'spawned').parent)
+    let asked = await conversationOf(g, at)
+    if (asked != at) {
+      at = asked
+      continue
+    }
     at = parent && comp(s, SESSION).transcript &&
         !(await managed(g, at))?.process
       ? parent
@@ -408,6 +474,24 @@ export let reported = async (
   return to ? { tasks, to } : { tasks }
 }
 
+// Whether a session is a helper, whose report is kept on its task and told to
+// its parent when it ends (./finished.ts `kept`), as a managed run's receipt
+// is. A subagent's transcript is a harness's file, and it reports nothing so.
+let helper = async (g: G, eid: Eid): Promise<boolean> => {
+  let row = await placed(g, eid)
+  if (
+    !str(comp(row, 'spawned').parent) || !str(comp(row, SESSION).task) ||
+    comp(row, SESSION).transcript
+  ) return false
+  return !g.vocab.comp('fork') || !(await g.get([eid], ['fork']))[0]?.fork
+}
+
+// Whether `task` keeps a conversation, which it opens and closes with
+// (./conversation-task.ts): the conversation's own notices tell that.
+let keeps = async (g: G, task: Eid): Promise<boolean> =>
+  !!g.vocab.comp('contains') && !!g.vocab.comp('edge') &&
+  !!await taskSession(g, task)
+
 // Who hears a change another way, so is not knocked for it. A comment: the
 // session it knocks itself. A mark a managed run made while still at work on
 // the task: everyone its receipt reaches, which is the session the receipt
@@ -423,13 +507,16 @@ let told = async (
   let none = () => false
   if (row.comment) {
     let to = str(comp(row, 'knock').target)
-    return (t) => t == to
+    let asked = to && await conversationOf(g, to)
+    return (t) => t == to || t == asked
   }
   let run = via ? await managed(g, via) : undefined
-  if (!run?.process || run.exit) return none
+  let child = via && !run?.process && await helper(g, via)
+  if (!child && (!run?.process || run.exit)) return none
   let { tasks, to } = await reported(g, via)
   if (!tasks.includes(task)) return none
-  return (t, person) => t == to || !person
+  let starter = to && await conversationOf(g, to)
+  return (t, person) => t == to || t == starter || !person
 }
 
 /** A change worth telling: what happened, what it says (the task's title, or
@@ -561,12 +648,13 @@ export let knocks = async (
   g: Addressing,
   eid: Eid,
   moved: Moved = {},
+  telling: Telling = {},
 ): Promise<Bundle[]> => {
   if (!g.vocab.comp('knock')) return []
   let [row] = await g.get([eid])
   let on = row?.comment ? str(comp(row, 'comment').target) : eid
   let [task] = on != eid ? await g.get([on]) : [row]
-  if (!task?.task) return []
+  if (!task?.task || telling.apart?.(task)) return []
   let made = comp(row, 'created')
   let given = moved.name == 'filed'
     ? await assigned(g, task, moved.at)
@@ -587,7 +675,19 @@ export let knocks = async (
     ? reopened(g, task, moved)
     : marked(g, task)
   if (!change) return []
-  let { watching, muting, mentioning } = await watchers(g, task)
+  if (!row.comment && !given && await keeps(g, task.entity.eid)) return []
+  let found = await watchers(g, task)
+  let [watching, mentioning] = await Promise.all([
+    conversations(g, found.watching),
+    conversations(g, found.mentioning),
+  ])
+  // Words about work a fork holds are for that fork, which is at it.
+  let held = holder(task)
+  let asked = held && await conversationOf(g, held)
+  if (row.comment && held != asked) {
+    watching = [...watching.filter((w) => w != asked), held]
+  }
+  let { muting } = found
   if (given) watching = [given.to]
   let replied = row.comment ? await answered(g, row) : ''
   let [writer] = change.via ? await g.get([change.via], [SESSION]) : []
@@ -600,30 +700,78 @@ export let knocks = async (
   let heard = given || (row.comment && !author?.person)
     ? []
     : mentioning.filter((w) => !watching.includes(w))
+  let worked = !!row.comment && (await taken(g, [eid])).has(eid)
+  let filer = await conversationOf(g, str(comp(task, 'created').via))
   // A person's comment reaches the session that filed the task, and the one
-  // holding it, through ./listen.ts already.
+  // holding it, through ./listen.ts already. With no bus only the holder is
+  // told so, and whoever takes the comment up.
   if (row.comment && !writer?.[SESSION]) {
-    let told = [str(comp(task, 'created').via), str(comp(task, CLAIM).session)]
+    let told = [
+      telling.bus == false && !worked ? '' : filer,
+      held,
+      asked,
+    ]
     watching = watching.filter((w) => !told.includes(w))
     heard = heard.filter((w) => !told.includes(w))
+  }
+  // A chat that closed is not opened again for work it only named.
+  if (heard.length && g.vocab.comp('completed')) {
+    let closed = new Set(
+      (await g.get(heard, ['completed'])).filter((b) => b.completed)
+        .map((b) => b.entity.eid),
+    )
+    heard = heard.filter((w) => !closed.has(w))
   }
   let own = change.via ? await writers(g, change.via) : new Set<Eid>()
   let knows = await told(g, row, task.entity.eid, change.via)
   watching = watching.filter((w) => !own.has(w))
   heard = heard.filter((w) => !own.has(w))
-  let worked = !!row.comment && (await taken(g, [eid])).has(eid)
+  // The host tells the asker of a person's answer.
+  let handed = !!change.decision && !!telling.answered &&
+    await personal(g, task)
+  if (handed) {
+    watching = watching.filter((w) => w != filer)
+    heard = heard.filter((w) => w != filer)
+  }
   let stands = await standing(g, change.via)
+  // Whom a session the host names stands for, where it watches for nobody else.
+  let lent = new Map<Eid, Eid>()
+  let standsFor = async (person: Eid) => {
+    if (!telling.stands) return await standingFor(g, person)
+    let at = await telling.stands(person, task)
+    if (!at || handed && at == filer) return
+    if (!watching.includes(at) && !heard.includes(at)) lent.set(at, person)
+    return at
+  }
   let to = [
     ...new Set([
-      ...await targets(g, watching, muting, !worked, change.by),
-      ...heard.length ? await targets(g, heard, muting, false, change.by) : [],
+      ...await targets(
+        g,
+        watching,
+        muting,
+        !worked,
+        change.by,
+        standsFor,
+        telling.heir,
+      ),
+      ...heard.length
+        ? await targets(
+          g,
+          heard,
+          muting,
+          false,
+          change.by,
+          standsFor,
+          telling.heir,
+        )
+        : [],
     ]),
   ].filter((t) => !own.has(t) && !stands(t))
   // The person each target stands for, if it stands for one.
   let stood = new Map(
     (to.length ? await g.get(to, [SESSION]) : []).map((b) => [
       b.entity.eid,
-      str(comp(b, SESSION).person),
+      str(comp(b, SESSION).person) || lent.get(b.entity.eid) || '',
     ]),
   )
   to = to.filter((t) => !knows(t, stood.get(t) ?? ''))
@@ -631,7 +779,9 @@ export let knocks = async (
   if (row.comment) {
     to = to.filter((t) => [replied, ''].includes(stood.get(t) ?? ''))
   }
-  let carries = change.decision ? await carrier(g, task, muting) : undefined
+  let carries = change.decision && !handed
+    ? await carrier(g, task, muting)
+    : undefined
   if (carries && !to.includes(carries)) to.push(carries)
   if (!to.length) return []
   let [who] = change.by
@@ -703,20 +853,18 @@ let actorName = async (g: G, who: Bundle): Promise<string> => {
 }
 
 /** The code behind `session_watch`: knock the watchers of the task `eid` is,
- * or that the comment `eid` is on, for what `moved`. A graph with no knocks
- * hands a person's answer to `tell`, which its host lends. */
+ * or that the comment `eid` is on, for what `moved`, as the host's `telling`
+ * has it. */
 export let watch = async (
   g: Addressing,
   eid: Eid,
   moved?: Moved,
-  tell?: (decision: Bundle) => Promise<void>,
+  telling: Telling = {},
 ): Promise<void> => {
-  if (!g.vocab.comp('knock')) {
-    if (!tell || moved?.name != 'decided') return
+  if (telling.answered && moved?.name == 'decided') {
     let [task] = await g.get([eid])
-    if (task && await personal(g, task)) await tell(task)
-    return
+    if (task && await personal(g, task)) await telling.answered(task)
   }
-  let owed = await knocks(g, eid, moved)
+  let owed = await knocks(g, eid, moved, telling)
   if (owed.length) await g.apply(owed, { trusted: true })
 }

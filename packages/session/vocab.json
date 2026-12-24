@@ -2481,6 +2481,11 @@
       "match": ".comment !notified .comment.target.claim.session !comment.target.claim.session.process !comment.target.claim.session.session.transcript",
       "description": "give a comment to the session holding what it is on, native or one the host carries words to where it runs, as its next input, once: whichever of this and the session bus comes first marks it said. The holder's own comment is not said back to it, and where the graph knocks, an agent's comment is left to the knock its watchers get. The host says how a session may take it in, so on a store several people share, one member's comment never runs with another's authority. An outside process hears through its own listener"
     },
+    "session_knock": {
+      "effect": true,
+      "match": ".knock !notified .knock.target.session !knock.target.process",
+      "description": "say a knock at a native session to it, as its next input, once. Owed only on a host that runs no session bus, which otherwise says a session's knocks together. The host says how a session may take it in, by whose act or words it tells (starts.admits)"
+    },
     "session_texted": {
       "effect": true,
       "created": [

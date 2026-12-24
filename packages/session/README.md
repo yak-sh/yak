@@ -2201,9 +2201,19 @@ answer calls for as a task that requires the decision, and to start it, naming
 any unfinished task that requires it already. That session is knocked even when
 the answer was written through it. An answer an agent gives asks nobody, and
 neither does one that cites the message it was given in (`answerAs`,
-@yaks/task), since the turn that read the message is at work on it. A graph with
-no `knock` in its vocabulary hands the answer to its host (`Runner.answered`),
-as yaks.app's Operator store does to give it to the conversation that asked.
+@yaks/task), since the turn that read the message is at work on it. A host may
+tell the asker itself (`Telling.answered`), as yaks.app does to give the answer
+to the conversation that asked; that session is then not knocked.
+
+A fork working on words said in a conversation is that conversation: what it
+files is the conversation's to hear about, and what it writes is the
+conversation's own.
+
+A host says what differs there (`Telling`, given to `handling`): who stands for
+a person, who hears for a session that is over, which tasks its own effects tell
+of, and whether a session bus runs. Where none does, as on yaks.app,
+`session_knock` says each knock to its session as that session's next input,
+taken in as the host's `starts.admits` has it.
 
 ```text
 knock K-10 at S-4: T-7 answered "Bus" by Ada: Which route? This answer is yours to carry out: …
@@ -2842,15 +2852,15 @@ someone else's words (`heard`), and the session goes on working for its own
 person.
 
 An agent's comment reaches the holder too, never the session that wrote it.
-Where the graph has `knock`, as the box does, the holder is knocked as a watcher
-of its task. Where it has none, as in yaks.app's Operator store,
-`session_comment` gives a native holder the comment as its next input. There it
-keeps what the writing session withholds, and is `heard` when its words may be
-someone else's. A holder whose run the host carries words to (`starts.away`), as
-yaks.app does for a helper on a person's own machine, gets the same input, and
-the host sends it on. A comment on a task nobody holds waits there for the next
-run, which opens on the task's newest comments. A comment at a session itself
-stays a message in its thread, and no bus delivers it.
+Where the graph has `knock`, the holder is knocked as a watcher of its task.
+Where it has none, `session_comment` gives the holder the comment as its next
+input. On yaks.app it keeps what the writing session withholds, and is `heard`
+when its words may be someone else's. A holder whose run the host carries words
+to (`starts.away`), as yaks.app does for a helper on a person's own machine,
+gets the same input, and the host sends it on. A comment on a task nobody holds
+waits there for the next run, which opens on the task's newest comments. A
+comment at a session itself stays a message in its thread, and no bus delivers
+it.
 
 ```sh
 yak claim take <task> --session <outside-session>

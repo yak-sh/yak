@@ -425,9 +425,11 @@ test("a graph with no knocks hands its host a person's answer, and nobody else's
       decided: { choice: 'Yes' },
       $actor: { by },
     }], { trusted: true })
-    await watch(g, eid, { name: 'decided' }, (row) => {
-      told.push(row.entity.eid)
-      return Promise.resolve()
+    await watch(g, eid, { name: 'decided' }, {
+      answered: (row) => {
+        told.push(row.entity.eid)
+        return Promise.resolve()
+      },
     })
   }
   equal(told, ['mine'])

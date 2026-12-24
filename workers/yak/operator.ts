@@ -2078,7 +2078,8 @@ export let operating = (
       })
     },
   })
-  let { listening, conversing, note, arriving, starts } = listens
+  let { listening, conversing, note, arriving, starts, telling: taskNews } =
+    listens
 
   // How a turn's answer goes back (@yaks/operator/operator-answering).
   let answered = answeringOf({
@@ -2836,13 +2837,16 @@ export let operating = (
   fx.handle(stepwise(
     handling(g, {
       starts: { ...starts, limit: STARTS },
+      telling: {
+        ...taskNews,
+        answered: (decision) => tellAnswer(give, decision),
+      },
       titles,
       runner: {
         ...runner,
         selectUsing,
         withholds: async (session) => (await workFor(session)).held.withholds,
         worksFor: (session) => worksFor(g, session),
-        answered: (decision) => tellAnswer(give, decision),
         naming: NAMING,
         resolveModel: async (using, row, prior) => {
           let selected = await family(using, row, prior)

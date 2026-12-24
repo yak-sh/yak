@@ -78,11 +78,13 @@ export const ON = [
 ]
 /** What is another entity's owner's, by the property that names that entity:
  * a file by the message it came with, an answer by the request it answers, a
- * comment by what it is on, so words kept on a person's task stay theirs. */
+ * comment by what it is on, so words kept on a person's task stay theirs, and
+ * a knock by the session it is at. */
 export const HUNG: [string, string][] = [
   ['attachment', 'message'],
   ['operator_answer', 'request'],
   ['comment', 'target'],
+  ['knock', 'target'],
 ]
 // What says whom the session that made something works for.
 let WORKING = ['operator_session', 'works_for']

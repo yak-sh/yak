@@ -133,7 +133,8 @@ export let woken = async (g: G, eid: Eid): Promise<Bundle[]> => {
   let wake = comp(row, 'wake')
   let target = str(wake.target)
   let at = str(comp(row, 'fired').at)
-  if (!target || !at) return []
+  // One set for a person is its host's to run as them (@yaks/wake `wake_run`).
+  if (!target || !at || wake.for) return []
   let knock = derivedEid(`session woken ${eid} ${at}`)
   if ((await g.get([knock], ['knock']))[0]?.knock) return []
   let [aim] = await g.get(
@@ -171,7 +172,7 @@ export let woken = async (g: G, eid: Eid): Promise<Bundle[]> => {
   ) return []
   // A timer with no words, or one an entity keeps on itself to be run again,
   // owes nobody who is not there.
-  let owes = !resume && !wake.for && target != eid &&
+  let owes = !resume && target != eid &&
     (str(wake.note) || changes)
   let lost = !to && owes
     ? await instead(g, eid, target, comp(row, 'created'))

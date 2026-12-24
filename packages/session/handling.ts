@@ -6,6 +6,7 @@ import type { Graph } from '@yaks/graph'
 import { type Runner, running } from './run.ts'
 import { type Starting, starting } from './start.ts'
 import { type Titles, titling } from './title.ts'
+import type { Telling } from './watch.ts'
 
 /** What a host lends its sessions. */
 export type Handling = {
@@ -16,6 +17,8 @@ export type Handling = {
   /** what a session started on a comment opens with, and how many may be at
    * work at once */
   starts: Starting
+  /** how a task's watchers hear it change here (./watch.ts) */
+  telling?: Telling
   /** the model that titles a session */
   titles: Titles
 }
@@ -31,9 +34,9 @@ export type Handling = {
  */
 export let handling = (
   g: Graph,
-  { runner, scope, starts, titles }: Handling,
+  { runner, scope, starts, telling, titles }: Handling,
 ): Handlers => ({
-  ...running(g, runner, scope),
-  ...starting(g, starts),
+  ...running(g, runner, scope, telling),
+  ...starting(g, starts, telling?.bus),
   ...titling(g, titles),
 })

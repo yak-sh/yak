@@ -66,7 +66,7 @@ let comment = (eid: string, on: string, actor = JEFF): Bundle => ({
 
 // A project with its operator and a worker at work, Jeff, and a pool worker
 // that starts sessions `limit` at a time.
-let box = async (storage: Storage, limit = 2) => {
+let box = async (storage: Storage, limit = 2, bus = true) => {
   let now = 0
   let fx = effects(vocab, {
     owner: 'pool',
@@ -81,7 +81,7 @@ let box = async (storage: Storage, limit = 2) => {
     limit,
     wait: 10,
     opening: () => ({ persona: 'taskmaster', using: {} }),
-  }))
+  }, bus))
   let agent = (eid: string, more = {}): Bundle[] => [
     { entity: { eid }, session: { id: eid, persona: 'taskmaster', ...more } },
     {
@@ -104,7 +104,7 @@ let box = async (storage: Storage, limit = 2) => {
   let work = async (ms = 0) => {
     now += ms
     await fx.work(g, undefined, 1)
-    await feed(g)
+    if (bus) await feed(g)
   }
   // The sessions started on comments, with each one's inputs and the task it
   // holds.
@@ -217,6 +217,37 @@ for (let [name, storage] of stores) {
   })
   test(`${name}: a task whose holder is over is taken from it`, () => {
     equal(taken(), [['job']])
+  })
+
+  let knocked = await scene(async () => {
+    let b = await box(storage(), 2, false)
+    await b.g.apply([
+      { entity: { eid: 'worker' }, native: {} },
+      { entity: { eid: 'halted' }, session: { id: 'halted' }, native: {} },
+      {
+        entity: { eid: 'halted-stop' },
+        entry: { session: 'halted' },
+        stop: {},
+      },
+    ], { trusted: true })
+    await b.g.apply(
+      ['worker', 'halted'].map((target) => ({
+        entity: { eid: `news-${target}` },
+        knock: { target },
+        doc: { body: 'It is done.' },
+      })),
+      { trusted: true },
+    )
+    await b.work()
+    await b.work()
+    let given = async (session: string) =>
+      (await b.g.read(line`.entry.session=${session}&.intake&*`)).map((e) =>
+        String((e.content as Comp).body).split(': ').at(-1)
+      )
+    return [await given('worker'), await given('halted')]
+  })
+  test(`${name}: with no bus, a knock is its session's next input, once, and a stopped session's stays unsaid`, () => {
+    equal(knocked(), [['It is done.'], []])
   })
 
   let limited = await scene(async () => {

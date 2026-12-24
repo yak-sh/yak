@@ -90,6 +90,7 @@ export {
   operatorOf,
   reported,
   startedBy,
+  type Telling,
   watchers,
   writers,
 } from './watch.ts'

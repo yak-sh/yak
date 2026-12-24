@@ -77,7 +77,8 @@ export type Starting = {
     comment: Bundle,
   ) => Opening | undefined | Promise<Opening | undefined>
   /** how a session already there takes the comment in; nothing where it may
-   * not. A host that gives none lets every session hear. */
+   * not. For a knock it is given the comment or mark told of, wearing the
+   * `knock`. A host that gives none lets every session hear. */
   admits?: (
     session: Eid,
     comment: Bundle,
@@ -125,7 +126,7 @@ let lineOf = async (
   item: Bundle,
   beside: Beside,
 ): Promise<string> => {
-  let on = str(comp(item, 'comment').target)
+  let on = str(comp(item, 'comment').target) || str(comp(item, 'knock').target)
   let by = str(comp(item, 'created').by)
   let names = new Map([on, by].filter(Boolean).map((eid) => [eid, eid]))
   for (let b of await g.get([...names.keys()])) {
@@ -140,6 +141,60 @@ let lineOf = async (
 
 let asIs: Beside = (owed) => Promise.resolve(owed)
 
+// Whose act or words an item tells, as the row a host admits them by: a
+// comment is its own, and a knock about someone's comment or mark (./watch.ts)
+// is that comment, or the knock written as the mark was.
+let toldOf = async (g: Graph, item: Bundle): Promise<Bundle> => {
+  let { about, from } = comp(item, 'knock')
+  if (item.comment || !about) return item
+  let [row] = await g.get([str(about)])
+  if (row?.comment) return { ...row, knock: item.knock }
+  let mark = !from
+    ? undefined
+    : ['decided', 'completed', 'cancelled', 'updated', 'created']
+      .map((name) => comp(row, name)).find((c) => c.by == from)
+  return mark
+    ? {
+      ...item,
+      created: { by: mark.by, ...mark.via ? { via: mark.via } : {} },
+    }
+    : item
+}
+
+// Whether a session here takes an input now: a native transcript that is not
+// over or stopped, nor waiting on its plan, or one the host carries words to
+// (`away`). An outside process hears through its own listener.
+let hears = async (
+  g: Graph,
+  session: Eid,
+  deaf: string[],
+  away?: Starting['away'],
+) => {
+  let [row] = await g.get(
+    [session],
+    ['native', 'process'].filter((c) => g.vocab.comp(c)),
+  )
+  return (!!row?.native && !row.process || !!await away?.(session)) &&
+    !await over(g, session) &&
+    !deaf.includes(await entryStatus(g, session)) &&
+    !(await planWaits(g, [session])).has(session)
+}
+
+/** Say a knock at a native session to it, as its next input, once: for a host
+ * that runs no session bus. What is said to a session by name reaches one whose
+ * last turn failed too, as the bus has it. Answers whether it did. */
+export let hearKnock = async (
+  g: Graph,
+  knock: Eid,
+  options: Pick<Starting, 'admits' | 'away' | 'beside'> = {},
+): Promise<boolean> => {
+  let [item] = await g.get([knock])
+  let to = str(comp(item, 'knock').target)
+  if (!item || item.notified || !to) return false
+  if (!await hears(g, to, ['stopped'], options.away)) return false
+  return tell(g, to, item, options)
+}
+
 // Give `session` the comment as its next input, with `rows` in the same
 // write. False where the host does not admit it, or the comment was said or
 // the rows' guards moved meanwhile.
@@ -150,7 +205,7 @@ let tell = async (
   { admits, beside = asIs }: Pick<Starting, 'admits' | 'beside'>,
   rows: Bundle[] = [],
 ): Promise<boolean> => {
-  let admitted = admits ? await admits(session, item) : {}
+  let admitted = admits ? await admits(session, await toldOf(g, item)) : {}
   if (!admitted) return false
   let line = await lineOf(g, item, beside)
   return deliver(g, null, item, [
@@ -176,28 +231,15 @@ export let hear = async (
   let [target] = on ? await g.get([on], [CLAIM]) : []
   let held = str(comp(target, CLAIM).session)
   if (!item || item.notified || !held) return false
-  let { by, via } = comp(item, 'created')
+  let via = str(comp(item, 'created').via)
   if (via == held) return false
-  // Where the graph knocks, an agent's comment knocks the holder already
-  // (./watch.ts `knocks`).
-  if (g.vocab.comp('knock')) {
-    let [writer, author] = await Promise.all(
-      [[via, SESSION], [by, 'person']].map(async ([eid, name]) =>
-        eid ? (await g.get([str(eid)], [str(name)]))[0]?.[str(name)] : undefined
-      ),
-    )
-    if (writer || !author) return false
-  }
-  let [holder] = await g.get(
-    [held],
-    ['native', 'process'].filter((c) => g.vocab.comp(c)),
-  )
+  // Where the graph knocks, a comment written through a session knocks the
+  // holder already (./watch.ts `knocks`).
   if (
-    !holder || holder.process ||
-    !holder.native && !await options.away?.(held) || await over(g, held) ||
-    ['failed', 'stopped'].includes(await entryStatus(g, held)) ||
-    (await planWaits(g, [held])).has(held)
+    via && g.vocab.comp('knock') &&
+    (await g.get([via], [SESSION]))[0]?.[SESSION]
   ) return false
+  if (!await hears(g, held, ['failed', 'stopped'], options.away)) return false
   return tell(g, held, item, options, [{
     entity: { eid: on },
     $was: { [CLAIM]: { session: token(held) } },
@@ -330,7 +372,8 @@ let serially = () => {
 
 /**
  * The `session_start` and `session_comment` handlers, for a host that can open
- * a session: only the ones the vocabulary declares.
+ * a session, and `session_knock` for one with no `bus`: only the ones the
+ * vocabulary declares.
  *
  * ```ts
  * import { starting } from '@yaks/session'
@@ -338,11 +381,21 @@ let serially = () => {
  * // fx.handle(starting(graph, { opening: (task) => ({ using }) }))
  * ```
  */
-export let starting = (g: Graph, options: Starting): Handlers => {
+export let starting = (
+  g: Graph,
+  options: Starting,
+  bus = true,
+): Handlers => {
   let declared = new Set(effectsIn(g.vocab.docs).map((e) => e.name))
   let { limit = 2, wait = 10_000 } = options
   let serial = serially()
   let handlers: Handlers = {
+    // A bus says knocks together, once a quiet window closes.
+    ...bus ? {} : {
+      session_knock: async (e) => {
+        await hearKnock(g, e.entity.eid, options)
+      },
+    },
     session_comment: async (e) => {
       await hear(g, e.entity.eid, options)
     },

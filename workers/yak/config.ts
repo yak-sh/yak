@@ -150,7 +150,7 @@ export let operatorConfig: Config = {
     {
       use: '@yaks/notify',
       facets: ['vocab'],
-      words: ['notification', 'reply', 'subscription'],
+      words: ['knock', 'notification', 'reply', 'subscription'],
     },
     { use: '@yaks/draft', facets: ['vocab', 'graph'] },
     // Its tasks, goals and memories are numbered, each in its letter's
