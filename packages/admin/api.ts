@@ -42,6 +42,7 @@ import { GIT_STORE } from '@yaks/platform/door'
 import type { Swept } from '@yaks/admin/mover'
 import type { Asked } from './move.ts'
 import { COOKIE } from '@yaks/platform/cookie'
+import { WORKER_VERSION } from '@yaks/platform/worker-version'
 import { BROWSE, SPEECH_SETUP } from '@yaks/platform/routes'
 import { type PosterPage, VIDEO_POSTERS } from '@yaks/platform/poster-backfill'
 import { type IconPage, ICONS } from '@yaks/platform/app-icon'
@@ -934,6 +935,31 @@ export let operatorGraph = (
       rereads: 'q' in asked,
     },
   ))
+}
+
+/** The Worker version the space's Operator store runs, which a busy one keeps
+ * for up to 30 minutes after a deploy; none where its code is too old to say. */
+export let operatorRunning = async (
+  session: string,
+  space: string,
+): Promise<string | undefined> => {
+  let version: string | undefined
+  await said(
+    sent(
+      apex(`${OPERATOR_GRAPH}?${new URLSearchParams({ space })}`),
+      session,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ q: '.person .limit=1 .fields=entity.eid' }),
+        rereads: true,
+      },
+    ).then((r) => {
+      version = r.headers.get(WORKER_VERSION) ?? undefined
+      return r
+    }),
+  )
+  return version
 }
 
 /** A space's Operator store read out a page at a time (workers/yak/sweep.ts

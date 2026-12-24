@@ -22,7 +22,7 @@ type Host = {
   /** the Operator itself, made only for a tool that starts work */
   work: () => Promise<Operator>
   /** operator_chat, its answer waited on as the host can */
-  chat: (operator: Operator, args: Args) => Promise<unknown>
+  chat: (operator: Operator, held: Held, args: Args) => Promise<unknown>
 }
 
 let READS = new Set(['conversation_read', 'conversation_recent'])
@@ -42,7 +42,7 @@ let chatting = async ({ store, work, chat }: Host, held: Held, args: Args) => {
       ),
     )
   }
-  return chat(await work(), args)
+  return chat(await work(), held, args)
 }
 
 let reading = async ({ store }: Host, held: Held, to: string, args: Args) => {
@@ -91,11 +91,12 @@ let working = async (
 
 export let calledIn = async (
   host: Host,
-  held: Held,
+  asker: Held,
   space: Space,
   calling: Calling,
 ): Promise<unknown> => {
-  let { to, args, files = [] } = calling
+  let { to, args, files = [], talk } = calling
+  let held = talk?.run ? { ...asker, run: talk.run } : asker
   await caughtUp(host.store)
   if (WORK.has(to)) {
     let { g } = host.store

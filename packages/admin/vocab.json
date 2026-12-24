@@ -1289,7 +1289,7 @@
       "noun": "admin",
       "verb": "deploys",
       "title": "List yaks.app versions and deployments",
-      "description": "The kernel and front versions observed through yaks.app's public gateway, beside recent kernel promotions and their commits; ~ marks a commit inferred by time. If the gateway cannot be reached, only promotion history is shown. Promotion percentages do not prove what the gateway serves. Migration boundaries survive code rollbacks, and unknown history refuses a rollback. Infrastructure requires the platform admin or the configured person’s own account. With live, it waits in this one call until the version the gateway serves carries that commit (it or a later commit on main), so a lander sees its change live without polling.",
+      "description": "The kernel and front versions observed through yaks.app's public gateway, beside recent kernel promotions and their commits; ~ marks a commit inferred by time. If the gateway cannot be reached, only promotion history is shown. Promotion percentages do not prove what the gateway serves. Migration boundaries survive code rollbacks, and unknown history refuses a rollback. Infrastructure requires the platform admin or the configured person’s own account. With live, it waits in this one call until the version the gateway serves carries that commit (it or a later commit on main), so a lander sees its change live without polling. With space, it names the version and commit that space’s Operator store runs, which can be older than the deployed one for up to 30 minutes; with both, it waits until that store runs the commit too, so a live check there tests the new code.",
       "input": {
         "as": {
           "type": "string",
@@ -1301,7 +1301,11 @@
         },
         "minutes": {
           "type": "number",
-          "description": "how long live waits before answering that it is not live yet (default 20)"
+          "description": "how long live waits before answering that it is not live yet (default 20, or 40 with space)"
+        },
+        "space": {
+          "type": "string",
+          "description": "a space, to read which version and commit its Operator store runs"
         }
       },
       "readOnly": true,

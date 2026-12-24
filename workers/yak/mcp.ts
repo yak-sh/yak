@@ -435,8 +435,10 @@ let talkOf = (
 ): Outside => {
   let meta = metaOf(rpc)
   let cli = meta?.[CLIENT_META] == 'yak' || agent.toLowerCase() == 'yak'
+  let named = conversationIn(meta)
   return {
     agent: activityAgent(cli ? 'yak' : agent),
+    ...cli && named && isEid(named) ? { run: named } : {},
     conversation: binding(
       auth.person,
       auth.connection ?? auth.grant ?? auth.agent ?? auth.via ?? '',

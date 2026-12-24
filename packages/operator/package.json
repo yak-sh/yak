@@ -83,6 +83,7 @@
     "./operator-activity-view": "./operator-activity-view.ts",
     "./operator-owner": "./operator-owner.ts",
     "./operator-handoff": "./operator-handoff.ts",
+    "./operator-maker": "./operator-maker.ts",
     "./operator-memory": "./operator-memory.ts",
     "./operator-own": "./operator-own.ts",
     "./operator-docs": "./operator-docs.ts",

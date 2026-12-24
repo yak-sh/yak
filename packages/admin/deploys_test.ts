@@ -13,6 +13,7 @@ import {
   compilerProtocolAt,
   compilerProtocolIn,
   compilerRefusal,
+  current,
   type Deploy,
   type Deployment,
   deploymentReport,
@@ -21,6 +22,7 @@ import {
   marksIn,
   rollbackTarget,
   rowsIn,
+  runningOf,
   servedWith,
   type Sources,
   table,
@@ -672,4 +674,29 @@ test('a commit deployed over an unchanged kernel version is live', async () => {
   assertEquals((await run(before, [...before, named(2, 'v1')])).live, true)
   assertEquals((await run(before)).live, false)
   assertEquals((await run([...before, named(2, 'v1', 'rollback')])).live, false)
+})
+
+test("a store's version is read beside the one its host now serves", async () => {
+  let made = (id: string, sha: string) =>
+    [`/versions/${id}`, {
+      id,
+      annotations: { 'workers/message': `inputs:x\n${sha}` },
+    }] as const
+  let answers = new Map<string, unknown>([
+    ['/deployments', {
+      deployments: [deployment(2, 'v2'), deployment(1, 'v1')],
+    }],
+    made('v1', OLD),
+    made('v2', NEW),
+  ])
+  let ask = (path: string) => Promise.resolve(answers.get(path))
+  let behind = await runningOf(ask, 'v1')
+  assertEquals(behind, {
+    version: 'v1',
+    commit: OLD,
+    deployed: 'v2',
+    deployedCommit: NEW,
+  })
+  assertEquals(current(behind), false)
+  assertEquals(current(await runningOf(ask, 'v2')), true)
 })

@@ -425,8 +425,8 @@ export let operatorService = (
                   {
                     store,
                     work: () => Promise.resolve(operator),
-                    chat: (operator, args) =>
-                      chatted(operator, asker, space, args, env.CLOCK),
+                    chat: (operator, held, args) =>
+                      chatted(operator, held, space, args, env.CLOCK),
                   },
                   asker,
                   space,

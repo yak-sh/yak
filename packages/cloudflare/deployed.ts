@@ -118,12 +118,16 @@ export let credentials = async (
 
 /** Ask Cloudflare's API about the Worker a config under `root` names, by the
  * path under its script. An answer Cloudflare or the credentials refuse is
- * thrown; `WORKERS_API` aims it at a stand-in, as it does every account call. */
+ * thrown; `WORKERS_API` aims it at a stand-in, as it does every account call.
+ * `named` turns the config's script into another asked in its place, such as
+ * the host of its objects. */
 export let asking = (
   root: string,
   headers: () => Promise<Record<string, string>>,
   send: (url: string, init: RequestInit) => Promise<Response> = resent,
-  { WORKERS_API }: Pick<Account, 'WORKERS_API'> = {},
+  { WORKERS_API, named = (kernel) => kernel }:
+    & Pick<Account, 'WORKERS_API'>
+    & { named?: (script: string) => string } = {},
 ) =>
 async (config: string, path: string, env: string[] = []): Promise<unknown> => {
   let { account, name } = script(
@@ -134,7 +138,7 @@ async (config: string, path: string, env: string[] = []): Promise<unknown> => {
     await send(
       accountUrl(
         { CF_ACCOUNT: account, WORKERS_API },
-        `/workers/scripts/${name}${path}`,
+        `/workers/scripts/${named(name ?? '')}${path}`,
       ),
       { headers: await headers() },
     ),

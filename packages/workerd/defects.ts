@@ -408,6 +408,8 @@ type Details = {
   /** A report about a recorded occurrence keeps that occurrence's time. */
   at?: string
   commit?: string | null
+  /** The session whose work the report is about, and how (`kind`). */
+  during?: { session: string; kind: string }
   // How a page's reporter met it and what the page did before.
   page?: Pick<Break, 'mechanism' | 'breadcrumbs'> & { version?: number }
 }
@@ -446,6 +448,9 @@ let captured = (
   capture(error, {
     ...invocation.origin,
     ...details.page,
+    ...details.during
+      ? { during: { ...invocation.origin?.during, ...details.during } }
+      : {},
     ...details.at ? { at: details.at } : {},
     ...details.level ? { level: details.level } : {},
     eid,

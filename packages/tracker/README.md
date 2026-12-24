@@ -530,8 +530,9 @@ A bug wears `during{session, entity, kind}` from the occurrence that opened it,
 first or reopening, when that occurrence names a session: the session whose work
 raised it, the work it was doing and its kind, so the bug goes to them
 (@yaks/heal). A `ci` kind says CI on main blamed the commit that session landed
-(`bench/ci.ts`); any other names a session that only saw the failure. An opening
-that names none clears it.
+(`bench/ci.ts`); a `made` kind says the report is about something that session
+made on yaks.app; any other names a session that only saw the failure. An
+opening that names none clears it.
 
 Bundle content hashes are omitted from fault keys and the bug's fallback spot,
 including nested esbuild bundle names. Captured stacks keep their original

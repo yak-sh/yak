@@ -1,5 +1,6 @@
 // The Operator's platform_bug report about a break the tracker already has
 // joins that break's bug; only a failure no break records is a bug of its own.
+import { operatorMemory } from './operator-testing.ts'
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
 import type { Bundle } from '@yaks/graph'
@@ -188,4 +189,36 @@ test("a follow-up on a report's open thread is a message there, not a report", a
 
   let apart = await report({ text, thread: crypto.randomUUID() })
   assertEquals((apart.row!.error as { fault?: string }).fault, undefined)
+})
+
+test('a report about what a yak.sh session made names that session', async () => {
+  await using p = platform('unseen-secret')
+  let { env } = p
+  let { dir, space } = await seeded(env)
+  let sent: Bundle[] = []
+  let send = env.ERRORS!.send.bind(env.ERRORS)
+  env.ERRORS = { send: (rows) => (sent.push(...rows), send(rows)) }
+  let { g } = operatorMemory()
+  let [task, run] = [crypto.randomUUID(), crypto.randomUUID()]
+  await g.apply([{
+    entity: { eid: task },
+    task: {},
+    doc: { title: 'water the made-up ferns' },
+    yak_run: { id: run },
+  }], { trusted: true })
+  await within(
+    { ...env, CF_VERSION_METADATA: { id: crypto.randomUUID() } },
+    {},
+    () =>
+      platformBug({ env, dir, person: ADA }, space, g).run(
+        { text: `${task} has no notice in Updates` },
+        {} as never,
+      ),
+    { now: Date.now, after: () => () => {} },
+  )
+  let { session, kind } = sent.find((r) => r.error)!.during as {
+    session: string
+    kind: string
+  }
+  assertEquals([session, kind], [run, 'made'])
 })

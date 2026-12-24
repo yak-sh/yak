@@ -38,6 +38,7 @@ import { background as retain, caught } from '@yaks/workerd/defects'
 import { reached } from '@yaks/workerd/hops'
 import type { Directory } from '@yaks/directory/directory'
 import type { Role, Space } from '@yaks/platform/directory-types'
+import { ranBy } from '@yaks/connector/person-said'
 import { conversant, type Reader, seenBy } from './operator-access.ts'
 import { conversed, workingOf } from './operator-acting.ts'
 import { chatFork } from './operator-chat-fork.ts'
@@ -944,6 +945,7 @@ export let listeningOf = ({
             ),
             using: usingOf(selected.model, selected.provider, asked.effort),
             files: files.map(attachedOf),
+            with: { ...words.with, ...ranBy(held.run) },
           },
           beside: [
             await carrying(words.session, held, space, {}),

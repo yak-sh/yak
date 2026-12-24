@@ -3130,6 +3130,63 @@ test('a bug a session only saw does not start it again once it ended', () => {
   equal(comp(opened, 'claim').session, fixers[0].entity.eid)
   equal(knocks.map((k) => comp(k, 'knock').target), [project])
 })
+let maker = await raised('resumable', 'made')
+test('a report on what an ended session made asks it whether it was its test', () => {
+  let { session, opened, fixers, told, replayed } = maker
+  equal(comp(opened, 'claim').session, session)
+  equal([fixers, told.length, replayed.length], [[], 1, 1])
+  let body = String(comp(told[0], 'content').body)
+  ok(body.includes('your own test or a fault') && body.includes('bug archive'))
+  ok(!body.includes('TypeError: missing row'))
+})
+let filedFirst = await fixture()
+let [letterTask, author] = [crypto.randomUUID(), crypto.randomUUID()]
+await put(filedFirst.g, [
+  { entity: { eid: author }, session: {}, process: { pid: 1 } },
+  { entity: { eid: letterTask }, task: {}, doc: { title: 'Letter' } },
+  link(letterTask, 'about', bug),
+])
+await put(filedFirst.tracker, [{
+  entity: { eid: bug },
+  during: { session: author, kind: 'made' },
+}])
+await filedFirst.replay()
+test('a report whose letter filed its task first still asks its maker, once', async () => {
+  let { g, replay, close } = filedFirst
+  let held = async () => comp((await g.get([letterTask]))[0], 'claim')?.session
+  try {
+    equal([await held(), await count(g, 'fixer')], [author, 0])
+    await put(g, [{ entity: { eid: letterTask }, claim: null }])
+    await replay()
+    equal(await count(g, 'fixer'), 1)
+    equal(await count(g, 'knock'), 1)
+  } finally {
+    close()
+  }
+})
+let letGo = await fixture()
+let tester = crypto.randomUUID()
+await put(letGo.g, [{
+  entity: { eid: tester },
+  session: {},
+  process: { pid: 1 },
+}])
+await put(letGo.tracker, [{
+  entity: { eid: bug },
+  during: { session: tester, kind: 'made' },
+}])
+await letGo.replay()
+test('a fixer starts once the session that made it lets the task go', async () => {
+  let { g, replay, close } = letGo
+  try {
+    equal(await count(g, 'fixer'), 0)
+    await put(g, [{ entity: { eid: taskEid(bug) }, claim: null }])
+    await replay()
+    equal(await count(g, 'fixer'), 1)
+  } finally {
+    close()
+  }
+})
 // A hooked session with no process and no turn going on shows no work.
 let quiet = await raised('quiet', 'call')
 test('a bug a quiet session only saw goes to a fixer, not to it', () => {

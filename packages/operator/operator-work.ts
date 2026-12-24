@@ -18,7 +18,12 @@ import { goalDoc } from '@yaks/goal/vocab'
 import { kernelDoc } from '@yaks/kernel/vocab'
 import { sessionDoc } from '@yaks/session/vocab'
 import { spawnDoc } from '@yaks/spawn/vocab'
-import { keepSaid, type Outside, saidFrom } from '@yaks/connector/person-said'
+import {
+  keepSaid,
+  type Outside,
+  ranBy,
+  saidFrom,
+} from '@yaks/connector/person-said'
 import { opened, type Requesting } from '@yaks/task/tools'
 import { taskDoc } from '@yaks/task/vocab'
 import { invoke, keeps } from '@yaks/tools'
@@ -171,7 +176,9 @@ export let working = async (
       }
       let words = (b: Bundle) =>
         (b.output as Comp | undefined)?.source == call.entity.eid
+      // What a yak CLI call writes says which yak.sh session made it.
       let rows = answer.filter((b) => !words(b))
+        .map((b) => b.edge || b.$delete ? b : { ...b, ...ranBy(talk?.run) })
       return [
         ...rows.length ? await self.apply(rows) : [],
         ...answer.filter(words),

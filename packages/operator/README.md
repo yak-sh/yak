@@ -75,19 +75,19 @@ Each name below is an export of `@yaks/operator`.
   `operator-images`, `operator-picture`, `operator-record`, `operator-recall`,
   `operator-selection`, `operator-reach`, `operator-beyond`, `operator-own`,
   `operator-docs`, `operator-notes`, `operator-words`, `operator-source`,
-  `operator-start`, `operator-brief`, `operator-handoff`, `operator-memory`,
-  `operator-replies`, `operator-safety`, `operator-odd`, `operator-route`,
-  `operator-rooms`, `operator-escalate`, `operator-sent`, `operator-settle`,
-  `operator-wait`, `operator-watches`, `operator-given`, `operator-tasks`,
-  `operator-work`, `operator-update-title`, `operator-file-marks`,
-  `operator-machine`, `operator-machine-helper`, `operator-answering`,
-  `operator-listening`, `operator-models`, `operator-offering`,
-  `operator-reads`, `operator-telling`, `operator-receive`, `operator-trust`,
-  `operator-acting`, `operator-chat-fork`, `operator-chat-move`,
-  `operator-helpers`, `operator-skills`, `operator-skill-copy`,
-  `operator-decisions`, `operator-alerts`, `operator-push`,
-  `operator-schedule-move`, `operator-escalation-move`. The shared build queue
-  is `@yaks/platform/build-queue`.
+  `operator-start`, `operator-brief`, `operator-handoff`, `operator-maker`,
+  `operator-memory`, `operator-replies`, `operator-safety`, `operator-odd`,
+  `operator-route`, `operator-rooms`, `operator-escalate`, `operator-sent`,
+  `operator-settle`, `operator-wait`, `operator-watches`, `operator-given`,
+  `operator-tasks`, `operator-work`, `operator-update-title`,
+  `operator-file-marks`, `operator-machine`, `operator-machine-helper`,
+  `operator-answering`, `operator-listening`, `operator-models`,
+  `operator-offering`, `operator-reads`, `operator-telling`, `operator-receive`,
+  `operator-trust`, `operator-acting`, `operator-chat-fork`,
+  `operator-chat-move`, `operator-helpers`, `operator-skills`,
+  `operator-skill-copy`, `operator-decisions`, `operator-alerts`,
+  `operator-push`, `operator-schedule-move`, `operator-escalation-move`. The
+  shared build queue is `@yaks/platform/build-queue`.
 
 ## Operator screen tools
 

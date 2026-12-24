@@ -27,7 +27,9 @@ export let operatorsHost = (
     remote: ctx.remote,
     call: async (space, who, to, args) => {
       if (to != 'task_new' && to != 'task_update') {
-        return await storeCall(ctx.env, space, who, to, args)
+        return await storeCall(ctx.env, space, who, to, args, {
+          talk: ctx.talk,
+        })
       }
       // A client with an older tool list says the request with any call.
       let request = args.request ?? ctx.appWork?.words

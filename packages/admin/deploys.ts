@@ -17,7 +17,10 @@ import {
 import { resent } from '@yaks/cloudflare/api'
 import {
   asking,
+  commitIn,
   type Deployment as Cloudflare,
+  messageOf,
+  newest as latestOf,
   shaIn,
 } from '@yaks/cloudflare/deployed'
 import { measured } from '@yaks/tools/measurements'
@@ -424,6 +427,66 @@ export let servedWith = async (o: {
   }
 }
 
+/** What one store runs, beside what its host's newest deployment serves. */
+export type Running = {
+  version?: string
+  commit?: string
+  deployed?: string
+  deployedCommit?: string
+}
+
+/** Read the commits of the version a store says it runs and of the one its
+ * host serves now. `ask` reads the host's script. */
+export let runningOf = async (
+  ask: Sources['ask'],
+  version?: string,
+): Promise<Running> => {
+  let made = async (id?: string) =>
+    id
+      ? commitIn(
+        messageOf(await ask(`/versions/${encodeURIComponent(id)}`) as Version),
+      )
+      : undefined
+  let deployments = rowsIn<Deployment>(await ask('/deployments'), 'deployments')
+  let deployed = latestOf(deployments)?.versions
+    .toSorted((a, b) => b.percentage - a.percentage)[0]?.version_id
+  let [commit, deployedCommit] = await Promise.all([
+    made(version),
+    version == deployed ? undefined : made(deployed),
+  ])
+  return {
+    version,
+    commit,
+    deployed,
+    deployedCommit: version == deployed ? commit : deployedCommit,
+  }
+}
+
+/// current({ version: 'a', deployed: 'a' }) -> true
+/// current({ version: 'a', deployed: 'b' }) -> false
+/// current({ deployed: 'b' }) -> false
+/** Whether the store runs its host's deployed version. The host is deployed
+ * only by a commit that changes what it runs, so its commit can be older than
+ * the kernel's and still be current. */
+export let current = ({ version, deployed }: Running): boolean =>
+  !!version && version == deployed
+
+/// runningSaid('checks', { version: 'a', commit: '1234567890', deployed: 'a' }) -> "checks' Operator store runs version a, commit 12345678: the version now deployed."
+/// runningSaid('ada', { version: 'a', deployed: 'b', deployedCommit: '1234567890' }) -> "ada's Operator store runs version a, commit unknown. Version b, commit 12345678, is deployed: a busy store takes it up within 30 minutes, an idle one in seconds."
+/** That, in words. */
+export let runningSaid = (space: string, at: Running): string => {
+  let commit = (sha?: string) => `commit ${sha?.slice(0, 8) ?? 'unknown'}`
+  let whose = `${space}'${space.endsWith('s') ? '' : 's'} Operator store`
+  let runs = at.version
+    ? `${whose} runs version ${at.version}, ${commit(at.commit)}`
+    : `${whose} runs code too old to name its version`
+  return current(at)
+    ? `${runs}: the version now deployed.`
+    : `${runs}. Version ${at.deployed ?? 'unknown'}, ${
+      commit(at.deployedCommit)
+    }, is deployed: a busy store takes it up within 30 minutes, an idle one in seconds.`
+}
+
 /** Keep promotion history when the gateway is unreachable, without claiming
  * which version is served. Shutdown and invalid responses still fail the read. */
 export let deploymentReport = async (
@@ -556,12 +619,14 @@ export type Sources = {
 
 /** The {@link Sources} of this box: one checkout, and Cloudflare's API with the
  * scoped token. Asking it directly spares a Wrangler process per read, each
- * over a second, and never touches Wrangler's own sign-in. */
+ * over a second, and never touches Wrangler's own sign-in. `named` asks of
+ * another script than the kernel's, such as its object host's. */
 export let sources = (
   root: string,
   stopping: AbortSignal,
   token: string,
   go: typeof fetch = fetch,
+  named?: (script: string) => string,
 ): Sources => {
   let ask = asking(
     root,
@@ -573,6 +638,7 @@ export let sources = (
         { fetch: go },
         (ms) => sleep(ms, stopping),
       ),
+    { named },
   )
   return {
     ask: async (path) => {

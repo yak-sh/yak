@@ -112,7 +112,10 @@ directory.
 
 Every commit on main deploys the yak worker through Workers Builds and runs CI
 asynchronously. Work is done when its affected tests pass and it lands; no agent
-waits for those background runs. `admin_deploys` as admin says what is live,
+waits for those background runs. `admin_deploys` as admin says what is live
+(with `space`, what that space's Operator store runs: a busy one keeps the old
+code for up to 30 minutes, so before testing a change there call it with `live`
+and `space`),
 `admin_errors` what broke, and a new failure reaches the tracker when it happens
 (M-37965). A live check reads the rows the change wrote, including a turn's `using{provider, model}` and
 `cost{dollars}` (`conversation_read --lines`), spend rows, the entities it

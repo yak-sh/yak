@@ -1060,6 +1060,18 @@
         }
       }
     },
+    "yak_run": {
+      "$id": "urn:uuid:4e9ba892-a11d-46d9-8e5a-61efb28dd260",
+      "component": true,
+      "description": "On what a yak CLI call made in this store (a task, a comment, the words of a chat) and on the `relayed` session standing for its conversation: the session on the caller's own yak.sh that made the call. A `platform_bug` report about it goes to that session first (@yaks/operator/operator-maker).",
+      "properties": {
+        "id": {
+          "$id": "urn:uuid:f9425dd9-594a-46fb-926f-1c28b16e0706",
+          "type": "string",
+          "description": "That session's id, in the graph of the yak.sh it runs on, which this store does not hold."
+        }
+      }
+    },
     "operator_memory": {
       "$id": "urn:uuid:d6e1657c-a356-4bd1-9f80-a14b25601e2a",
       "component": true,

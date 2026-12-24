@@ -28,11 +28,16 @@ import {
   workingOn,
 } from '@yaks/session/changes'
 import { citeRequest } from '@yaks/task/tools'
-import { keepSaid, saidRows, saidSession } from '@yaks/connector/person-said'
+import {
+  keepSaid,
+  type Outside,
+  saidRows,
+  saidSession,
+} from '@yaks/connector/person-said'
 
 /** The conversation an agent works in: one held outside yaks.app, by the
  * assistant's name and an opaque reference, or the Operator's own session. */
-export type Talk = { agent: string; conversation: string } | { session: string }
+export type Talk = Outside | { session: string }
 
 /** One agent's work on an app: the assistant, and the person it works for. */
 export type AppWorking = Working & { agent: string; person?: string }

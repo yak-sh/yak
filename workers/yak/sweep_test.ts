@@ -1,3 +1,4 @@
+import { WORKER_VERSION } from '@yaks/platform/worker-version'
 import type { Bundle } from '@yaks/graph'
 import { meta, storeOf } from './speaks.ts'
 // The mover's sweep door (sweep.ts) over the platform in memory: the owner of
@@ -78,7 +79,7 @@ let spaces = async () => {
       }),
       env,
     )
-    return { status: r.status, body: await r.json() }
+    return { status: r.status, headers: r.headers, body: await r.json() }
   }
   return { scenario, door, dir }
 }
@@ -238,6 +239,16 @@ test('the platform’s owner reads the Git store’s objects and marks, and writ
   assertEquals(refused.body.error.code, 'read_only')
   assertEquals(await ids('.gitobj&.order=entity.eid'), [kept, marked])
   assertEquals((await ask({ q: '.gitobj' }, ADA)).status, 403)
+})
+
+test('an Operator query answers the version its store runs', async () => {
+  let { scenario, door } = await spaces()
+  await using _ = scenario
+  scenario.env.CF_VERSION_METADATA = { id: 'v7' }
+  let r = await door(JEFF, '?space=ada', 'POST', sweep.OPERATOR_GRAPH_PATH, {
+    q: '.task',
+  })
+  assertEquals(r.headers.get(WORKER_VERSION), 'v7')
 })
 
 test('an Operator query that reduces answers its count, tally or distinct', async () => {

@@ -36,6 +36,8 @@ export type Asker = {
   /** the outside agent whose words they are, where not the person's own */
   actor?: string
   withholds?: Withholds
+  /** the session on their own yak.sh whose yak CLI call says it (`yak_run`) */
+  run?: string
 }
 
 /** Whom work with no words of its own is for, such as a scheduled run: the

@@ -36,6 +36,7 @@ import { PLATFORM_STORE } from '@yaks/platform/names'
 import { familyChoice } from '@yaks/platform/app-models'
 import { line as q, whole as wholeLine } from '@yaks/query'
 import { inputBody, inputSource, UNASKED } from '@yaks/operator/operator-source'
+import { makerOf } from '@yaks/operator/operator-maker'
 import { questionNotice } from '@yaks/operator/operator-helpers'
 import {
   type Bundle,
@@ -1463,6 +1464,27 @@ export let operatorRoster = async (
   ]
 }
 
+// The yak.sh session that made what a report is about. A lookup that fails
+// leaves the report to file without one.
+let makerIn = async (
+  g: Graph,
+  ctx: Ctx,
+  space: Space,
+  { app, ...said }: { text: string; session?: string; app?: unknown },
+): Promise<string | undefined> => {
+  try {
+    let slug = typeof app == 'string' ? app.split('/').at(-1)! : ''
+    let at = slug ? await ctx.dir.app(space, slug) : null
+    return await makerOf(
+      g,
+      { ...said, app: at?.eid },
+      ctx.env.CLOCK?.now() ?? Date.now(),
+    )
+  } catch (error) {
+    caught(error, { request: 'operator report maker' })
+  }
+}
+
 // What the Operator does when yaks.app, not the app, is at fault: it tells
 // the platform's tracker (M-37965), where its people fix it, and changes
 // nothing in the app to get around it. A report about a break the tracker
@@ -1476,8 +1498,10 @@ export let operatorRoster = async (
 // starts its fixer as realtime work (@yaks/heal `waited`). It also opens a
 // support thread, as feedback does (feedback.ts), or adds to the one it
 // names, so the people who run yaks.app hear it at once and their answer
-// comes back to this conversation (support-reply.ts).
-export let platformBug = (ctx: Ctx, space: Space): Tool => ({
+// comes back to this conversation (support-reply.ts). Where a session on
+// someone's yak.sh made what it is about (@yaks/operator/operator-maker), the
+// report names it, and heal asks that session first whether it is its own test.
+export let platformBug = (ctx: Ctx, space: Space, g?: Graph): Tool => ({
   name: 'platform_bug',
   title: 'Report a yaks.app fault',
   step: {
@@ -1505,7 +1529,7 @@ export let platformBug = (ctx: Ctx, space: Space): Tool => ({
     },
     required: ['text'],
   },
-  run: async (args) => {
+  run: async (args, context) => {
     let text = String(args.text ?? '').trim()
     if (!text) throw refuse('arguments', 'say what is wrong in yaks.app')
     let word = typeof args.error == 'string' ? args.error.trim() : ''
@@ -1553,6 +1577,12 @@ export let platformBug = (ctx: Ctx, space: Space): Tool => ({
       })
       return `Added to support thread ${earlier.eid}. Their answer comes back to this conversation.`
     }
+    let maker = g && await makerIn(g, ctx, space, {
+      text,
+      session: context?.session,
+      app: args.app,
+    })
+    let made = maker ? { during: { session: maker, kind: 'made' } } : {}
     let occurrence = filed(
       text,
       {
@@ -1563,8 +1593,8 @@ export let platformBug = (ctx: Ctx, space: Space): Tool => ({
         ...about ? { scope: space.eid, occurrence: about.occurrence } : {},
       },
       about
-        ? { fault: about.fault, at: about.at, commit: about.commit }
-        : { fault: earlier?.fault },
+        ? { fault: about.fault, at: about.at, commit: about.commit, ...made }
+        : { fault: earlier?.fault, ...made },
     )
     let told = await feedback.faultFeedback(
       ctx,
@@ -2342,7 +2372,7 @@ export let operating = (
         ? [designModelSet(g, personaFor(space.eid), space.eid)]
         : [],
       ...!heard && (channel == 'chat' || channel == 'voice') ? [goTo] : [],
-      platformBug(ctx, space),
+      platformBug(ctx, space, g),
       ...channel == 'error' ? [] : [
         textSend(env, ctx, space, store),
         textStatus(store.g, ctx.person),

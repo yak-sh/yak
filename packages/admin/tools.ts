@@ -58,6 +58,7 @@ import {
   moveIn,
   operatorGraph,
   operatorPage,
+  operatorRunning,
   operatorSpaces,
   payPlan,
   planNow,
@@ -102,12 +103,15 @@ import { visit } from './browse.ts'
 import { receiveScreenshot } from './screenshot.ts'
 import { frameAt, type Timing } from '@yaks/browser/visit'
 import {
+  current,
   deploymentReport,
   deploys,
   git,
   type Login,
   needGit,
   rollback,
+  runningOf,
+  runningSaid,
   servedWith,
   sources,
   table,
@@ -122,6 +126,7 @@ import { closing } from './support-task.ts'
 import type { Options } from './service.ts'
 import { gateway } from './gateway.ts'
 import { sleep } from '@yaks/fp'
+import { objectScript } from '@yaks/directory/object-hosts'
 import { erase } from './erase.ts'
 import { marked, select, sweep } from './move.ts'
 import { relocate } from './relocate.ts'
@@ -487,12 +492,13 @@ export let runs = (
   }
   // The deployment history is read with the scoped token, whoever asks:
   // getting Wrangler's sign-in takes a process of its own, over a second.
-  let deployed = async () =>
+  let deployed = async (named?: (script: string) => string) =>
     sources(
       checkout,
       host.stopping,
       (await workersLogin(host.vault)).CLOUDFLARE_API_TOKEN,
       host.fetch,
+      named,
     )
   let verb = (run: Verb) => async (call: Bundle, graph: Graph) => {
     let keep: Bundle[] = []
@@ -1701,12 +1707,21 @@ export let runs = (
 
     admin_deploys: verb(async (call) => {
       let args = argsOf(call)
-      await measured('account_ms', () => platform(args))
-      let from = await measured('token_ms', deployed)
+      let at = await measured('account_ms', () => platform(args))
+      let from = await measured('token_ms', () => deployed())
+      let space = word(args, 'space')
+      // The store's own answer, beside its host's deployments.
+      let running = async () => {
+        let { ask } = await deployed((name) => objectScript(name, 'Builder'))
+        return runningOf(ask, await operatorRunning(at.bearer, space!))
+      }
       let history = () => deploys(from)
       let observe = () =>
         measured('gateway_ms', () => gateway(host.stopping, host.fetch))
       let live = word(args, 'live')
+      if (!live && space) {
+        return [said(call, runningSaid(space, await running()))]
+      }
       if (!live) {
         let report = await deploymentReport(
           history(),
@@ -1726,7 +1741,8 @@ export let runs = (
         host.stopping,
         `No commit ${live} in the box's checkout; land it first.`,
       )
-      let minutes = Number(args.minutes ?? 20)
+      let minutes = Number(args.minutes ?? (space ? 40 : 20))
+      let until = Date.now() + minutes * 60_000
       let got = await servedWith({
         history,
         observe,
@@ -1737,8 +1753,27 @@ export let runs = (
             host.stopping,
           )).ok,
         wait: (ms) => sleep(ms, host.stopping),
-        until: Date.now() + minutes * 60_000,
+        until,
       })
+      // The host is deployed before the kernel, so once the kernel carries the
+      // commit, a store on the deployed version runs it too.
+      if (space && got.live) {
+        let store = await running()
+        while (!current(store) && Date.now() + 20_000 < until) {
+          await sleep(20_000, host.stopping)
+          store = await running()
+        }
+        let ready = current(store)
+        return [{
+          ...said(
+            call,
+            `${sha.slice(0, 8)} is live on yaks.app and ${
+              ready ? '' : 'not yet '
+            }in ${space}. ${runningSaid(space, store)}`,
+          ),
+          output: { source: call.entity.eid, value: { live: ready } },
+        }]
+      }
       return [{
         ...said(
           call,

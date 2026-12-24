@@ -102,6 +102,8 @@ export type Held = {
   actor?: string
   /** the outputs that agent may have no model make (session.ts `Who`) */
   withholds?: Withholds
+  /** the session on their own yak.sh whose yak CLI call this is (`yak_run`) */
+  run?: string
   // What the space's Operator is called, and where a conversation opens by
   // its id, for a page watching it.
   called?: string

@@ -42,11 +42,21 @@ export type Said = {
   agent: string
   conversation: string
   words: string
+  /** the session on the person's own yak.sh that a yak CLI call came from, by
+   * its id there */
+  run?: string
 }
 
 /** A conversation held outside yaks.app: the assistant, and an opaque
  * reference to it. */
-export type Outside = Pick<Said, 'agent' | 'conversation'>
+export type Outside = Pick<Said, 'agent' | 'conversation' | 'run'>
+
+/// ranBy('s') -> { yak_run: { id: 's' } }
+/// ranBy(undefined) -> {}
+/** The mark of the yak.sh session `run` on what its call makes, by which a
+ * problem reported about that finds who made it. */
+export let ranBy = (run?: string): { yak_run?: { id: string } } =>
+  run ? { yak_run: { id: run } } : {}
 
 /// let one = { person: 'p', agent: 'ChatGPT', conversation: 'c' }
 /// saidSession(one) == saidSession({ ...one }) ~> true
@@ -64,13 +74,14 @@ export let saidEntry = (session: string, words: string): string =>
 /** The message, as an Operator store keeps it: its session, and the entry
  * by the person, which the assistant passed on through that session. */
 export let saidRows = (said: Said): Bundle[] => {
-  let { person, agent, conversation, words } = said
+  let { person, agent, conversation, words, run } = said
   let session = saidSession(said)
   return [
     {
       entity: { eid: session },
       session: {},
       relayed: { person, agent, conversation },
+      ...ranBy(run),
       $actor: { by: person },
     },
     {
@@ -91,7 +102,7 @@ export let saidRows = (said: Said): Bundle[] => {
 /// saidFrom('p', { agent: 'ChatGPT', conversation: 'c', words: 'x'.repeat(64_001) }).words.length ~> 64_000
 /** The message a request names for `person`, or a refusal. */
 export let saidFrom = (person: string, args: Record<string, unknown>): Said => {
-  let { agent, conversation, words } = args
+  let { agent, conversation, words, run } = args
   let text = typeof words == 'string' ? words.trim().slice(0, MOST) : ''
   if (
     !person || typeof agent != 'string' || !agent ||
@@ -102,7 +113,13 @@ export let saidFrom = (person: string, args: Record<string, unknown>): Said => {
       "Name the assistant (agent), its conversation and the person's words.",
     )
   }
-  return { person, agent, conversation, words: text }
+  return {
+    person,
+    agent,
+    conversation,
+    words: text,
+    ...typeof run == 'string' ? { run } : {},
+  }
 }
 
 /** What keeping a message answers: its entry, and whether this wrote it. */

@@ -59,6 +59,7 @@ import { managePath } from '@yaks/platform/routes'
 import type { Reading } from '@yaks/operator/operator-reading'
 import type { Handoff } from '@yaks/operator/operator-handoff'
 import { HEARD, WAKE, WARM } from '@yaks/platform/door'
+import { WORKER_VERSION } from '@yaks/platform/worker-version'
 import { type Tab, tabSaid, tabsState } from '@yaks/notify/whereabouts'
 import { COPY, copying } from './store-copy.ts'
 import { GRAPH, type Graphed } from './operator-graph.ts'
@@ -402,8 +403,12 @@ export class Builder extends Durable {
     // The platform's admin reading or writing the Operator's store, through
     // the kernel (sweep.ts `graphing`): a query, or bundles applied as the
     // admin, through the store's own rules, journal and trash.
+    // The answer names the version this object runs, which can be older than
+    // the one deployed.
     if (url.pathname == GRAPH) {
       if (request.headers.get('x-yak-kernel') != '1') return no(403, NOBODY)
+      let running = this.#env.CF_VERSION_METADATA?.id
+      let headers = running ? { [WORKER_VERSION]: running } : undefined
       let asked = await request.json() as Graphed
       let { store } = await this.#stored()
       try {
@@ -426,6 +431,7 @@ export class Builder extends Durable {
               op
                 ? reduced(op, await store.g.rows(line))
                 : await store.g.read(line),
+              { headers },
             ),
           { admission: 'page', signal: request.signal },
         )
@@ -879,7 +885,7 @@ export class Builder extends Durable {
                 {
                   store: read.store,
                   work: () => this.#work(),
-                  chat: (operator, args) =>
+                  chat: (operator, held, args) =>
                     chat(operator, held, space, args, (s) =>
                       settled(operator.store.g, s, { heard })),
                 },
