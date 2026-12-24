@@ -20,6 +20,7 @@
     "./bundled": "./bundled.ts",
     "./service": "./service.ts",
     "./file": "./file.ts",
+    "./frames": "./frames.ts",
     "./views": "./views.ts",
     "./routes": "./routes.ts",
     "./ticket": "./ticket.ts",

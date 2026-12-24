@@ -11,7 +11,7 @@ import doc from './vocab.json' with { type: 'json' }
 import { toolHelp } from './show.ts'
 import { commandFor, GLOBALS } from './run.ts'
 import { reported, unknownIn } from './named.ts'
-import { queue, restarted, type RestartOptions } from './restart.ts'
+import type { RestartOptions } from './restart.ts'
 
 export let definitions = toolsIn([doc])
 
@@ -40,6 +40,7 @@ export let operations = (
             `${tool.name} needs $XDG_RUNTIME_DIR`,
           )
         }
+        let { queue, restarted } = await import('./restart.ts')
         if (tool.name == 'restarted') {
           let since = Date.parse(String(argsOf(call).since))
           let last = await restarted(runtimeDir, since)

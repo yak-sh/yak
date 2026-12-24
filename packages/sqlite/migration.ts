@@ -1,6 +1,5 @@
 /** Cooperative, preannounced SQLite migrations. Not a distributed lock service. */
 import {
-  catalogue,
   col,
   type Driver,
   eq,
@@ -84,7 +83,11 @@ export function migrations(db: Driver): MigrationControl {
   const set = (set: Record<string, Expr>) =>
     db.query({ t: 'update', table: CONTROL, set, where: one })
   const read = (): MigrationState | undefined => {
-    if (!catalogue(db).some((o) => o.name == CONTROL)) return undefined
+    // Asked by name: every command that opens a graph asks this, and the whole
+    // catalogue is thousands of rows.
+    if (!db.query({ t: 'pragma', name: 'table_info', arg: CONTROL }).length) {
+      return undefined
+    }
     const r = db.query(reading)[0]
     return r && {
       generation: Number(r.generation),

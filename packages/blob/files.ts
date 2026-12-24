@@ -4,6 +4,8 @@ import { CallError } from '@yaks/tools/errors'
 import { type ChatFile, downloadChatFile } from './chat.ts'
 import { addressed } from './representation.ts'
 import { type Streamed, streamOf } from './stream.ts'
+import { fileFields } from './fields.ts'
+export { fileFields } from './fields.ts'
 
 type Fields = Record<string, Record<string, unknown>>
 type Args = Record<string, unknown>
@@ -22,12 +24,6 @@ let FILE = {
   },
   required: ['download_url'],
 }
-
-export let fileFields = (schema: Args): Fields =>
-  Object.fromEntries(
-    Object.entries(schema.properties as Fields ?? {})
-      .filter(([, prop]) => prop?.file === true),
-  )
 
 /** MCP's file parameter and ChatGPT's discovery hint. A standalone host
  * also accepts the immutable address a client got back from /blob. */

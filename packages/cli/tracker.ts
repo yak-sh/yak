@@ -9,7 +9,7 @@
 import type { sourceFrames, SourceOptions } from '@yaks/code/source'
 import type { commitsOf } from '@yaks/git/source'
 import type { Options } from '@yaks/host/config'
-import { enrichFrames } from '@yaks/tracker'
+import { enrichFrames } from '@yaks/tracker/frames'
 import type { Bundles } from '@yaks/tracker/bundled'
 import { once } from '@yaks/fp'
 

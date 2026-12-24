@@ -6,6 +6,7 @@
     "./memory": "./memory.ts",
     ".": "./mod.ts",
     "./files": "./files.ts",
+    "./fields": "./fields.ts",
     "./chat": "./chat.ts",
     "./attachment": "./attachment.ts",
     "./identify": "./identify.ts",

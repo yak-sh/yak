@@ -8,7 +8,7 @@
 // (./warm.ts), and only where none can answer it imports the code that opens
 // the graph here (./local.ts).
 
-import { fileFields } from '@yaks/blob/files'
+import { fileFields } from '@yaks/blob/fields'
 import { type Config, implied, read, subpath } from './config.ts'
 import type { CliFacet } from './host.ts'
 import { type Declarations, declarations } from './declarations.ts'
@@ -18,7 +18,7 @@ import { traceCommand } from './trace_control.ts'
 import { shortLived, slow, waiting } from './slow.ts'
 import { warm } from './warm.ts'
 import { restartAfter, withRestart } from './land.ts'
-import { nounsIn } from '@yaks/vocab/runtime'
+import { nounsIn } from '@yaks/vocab/nouns'
 import cliDoc from './vocab.json' with { type: 'json' }
 
 /** The one-line description of each command group: the groups this program's

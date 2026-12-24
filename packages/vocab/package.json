@@ -10,7 +10,8 @@
     "./constraints": "./constraints.ts",
     "./runtime": "./runtime.ts",
     "./wire": "./wire.ts",
-    "./minted": "./minted.ts"
+    "./minted": "./minted.ts",
+    "./nouns": "./nouns.ts"
   },
   "license": "Apache-2.0",
   "description": "Loads and checks component vocabularies expressed as JSON Schema, and reads their property types, references, display ordering, tool declarations, rules and effects.",

@@ -1,9 +1,7 @@
 // Bind sandbox intentions separately from existing computer transports.
-import { Refused } from '@yaks/graph'
+import { Refused } from '@yaks/graph/errors'
 import { unlent } from '@yaks/machine/targets'
 import type { Config, Host } from '@yaks/host'
-import { resolveOptions } from '@yaks/sandbox/configuration'
-import { sandboxNew } from '@yaks/sandbox/lifecycle'
 
 export let sandboxCapabilities = (
   host: Pick<Host, 'graph'>,
@@ -14,6 +12,10 @@ export let sandboxCapabilities = (
     if (!provider) {
       throw await unlent(host.graph)
     }
+    let [{ resolveOptions }, { sandboxNew }] = await Promise.all([
+      import('@yaks/sandbox/configuration'),
+      import('@yaks/sandbox/lifecycle'),
+    ])
     let { providers } = await resolveOptions(host, config.sandboxes)
     let binding = providers[provider]
     if (!binding) {

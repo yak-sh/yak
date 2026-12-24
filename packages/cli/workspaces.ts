@@ -3,12 +3,17 @@ import { importing } from '@yaks/fp/imports'
 // Bind explicitly configured computer transports to existing workspace records.
 // No connector is enabled by the graph server's own launch directory.
 import type { Config, Host } from '@yaks/host'
-import { localConnector, sshConnector } from '@yaks/machine/connectors'
-import { workspaces } from '@yaks/machine/workspaces'
 import type { ComputerConnector } from '@yaks/machine'
-import { resolveOptions } from '@yaks/sandbox/configuration'
-import { sandboxConnect } from '@yaks/sandbox/lifecycle'
-import { sessionVars } from '@yaks/session/who'
+
+// Every command composes a host and few reach a workspace, so what connects
+// one loads when one is asked for.
+let connecting = async () => ({
+  ...await import('@yaks/machine/connectors'),
+  ...await import('@yaks/machine/workspaces'),
+  ...await import('@yaks/sandbox/configuration'),
+  ...await import('@yaks/sandbox/lifecycle'),
+  ...await import('@yaks/session/who'),
+})
 
 export let workspaceCapabilities = (
   host: Pick<Host, 'graph'>,
@@ -26,6 +31,14 @@ export let workspaceCapabilities = (
   }
   return {
     connect: async (id) => {
+      let {
+        localConnector,
+        resolveOptions,
+        sandboxConnect,
+        sessionVars,
+        sshConnector,
+        workspaces,
+      } = await connecting()
       let connectors: Record<string, ComputerConnector> = {
         local: localConnector(),
       }
