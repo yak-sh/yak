@@ -4,7 +4,7 @@
 // the home app's files, taken again with `yak admin browse
 // https://yourname.yaks.app/game-night/ --width 1280 --height 900
 // --touch=false --stranger` and sent up with `yak admin upload yak/home`.
-import { url } from '../host.ts'
+import { url } from '@yaks/platform/host'
 import {
   built,
   buyDomain,

@@ -1,4 +1,7 @@
 import { identityPages } from '@yaks/platform/identity-ui'
+import { Sky } from '@yaks/site/home/sky'
+import { Idle } from '@yaks/site/mascot'
+import { createElement as h } from 'react'
 import { page } from './pages.ts'
 
 export type { Failed } from '@yaks/platform/identity-ui'
@@ -15,4 +18,7 @@ export let {
   askLink,
   askHandoff,
   askAllow,
-} = identityPages(page)
+} = identityPages(page, {
+  sky: () => Sky({ landscape: true }),
+  yak: () => h(Idle, { className: 'Wander_Image' }),
+})

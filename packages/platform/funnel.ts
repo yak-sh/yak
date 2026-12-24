@@ -494,9 +494,9 @@ export let STAGES = [
 }[]
 
 /** Each call to action on the home page, by the name its `data-cta` gives it
- * (site/home.tsx, and the sign the yak holds up in the margin, home/sky.js),
- * and what the admin calls it. The Operator's page (site/operator.tsx) names
- * its hero's and closing card's alike. */
+ * (@yaks/site pages/home.tsx, and the sign the yak holds up in the margin,
+ * home/sky.js), and what the admin calls it. The Operator's page (@yaks/site
+ * pages/operator.tsx) names its hero's and closing card's alike. */
 export let CTAS = [
   { name: 'start', say: 'Start free, the code or Build it, in the hero' },
   { name: 'signup', say: "Or sign up first, under the hero's box" },

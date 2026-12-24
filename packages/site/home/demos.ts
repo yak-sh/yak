@@ -1,5 +1,5 @@
-import { url } from '../host.ts'
-import { PICTURES } from '../routes.ts'
+import { url } from '@yaks/platform/host'
+import { PICTURES } from '@yaks/platform/routes'
 
 type Link = { label: string; href: string }
 type Shot = { src: string; width: number; height: number }
@@ -14,11 +14,11 @@ export type Demo = { slug: string; name: string; turn: Line[][] }
 
 /** Where the demos' pictures are: on yaks.app's apex, as their apps are in
  * its demo space (`DEMO_AT`). */
-export const SHOT = url({}, PICTURES)
+export const SHOT: string = url({}, PICTURES)
 export const DEMO_AT = 'https://yourname.yaks.app/'
 /** The demos' addresses, which stay production's on a page another
  * deployment serves (@yaks/platform/host `hosted`). */
-export const DEMOED = [DEMO_AT, SHOT]
+export const DEMOED: string[] = [DEMO_AT, SHOT]
 export const you = (text: string): Line => ({
   who: 'you',
   text: text[0].toUpperCase() + text.slice(1),
@@ -30,7 +30,8 @@ export const built = (text: string, d: { slug: string; shot: Shot }): Line => ({
   text,
   app: { ...d.shot, href: `${DEMO_AT}${d.slug}/` },
 })
-export const live = (domain: string) => them(`Your app is ready at ${domain}.`)
+export const live = (domain: string): Line =>
+  them(`Your app is ready at ${domain}.`)
 /** Where to buy a domain and have it connected to the app. */
 export const buyDomain: Line = {
   who: 'them',

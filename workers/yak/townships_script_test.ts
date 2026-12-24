@@ -7,7 +7,7 @@ import { test, until } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import { page } from './site/mod.ts'
-import { DUES } from './site/townships.tsx'
+import { DUES } from '@yaks/site/townships'
 
 let code = await Deno.readTextFile(
   new URL('./public/township-dues.js', import.meta.url),

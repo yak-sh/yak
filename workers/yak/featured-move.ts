@@ -1,6 +1,6 @@
 // What yaks.app features was said in two places that were not the platform's
 // mark: `integration.featured`, a property of the integration's own row, and
-// the list of apps the home pages show (demos.ts `DEMOS`), which gallery.ts
+// the list of apps the home pages show (@yaks/site/examples `DEMOS`), which gallery.ts
 // read as the featured apps. Both are the platform's `featured{at, by, via}`
 // now (@yaks/platform, T-160642), server-owned, on the thing featured. These
 // move each into the mark, and the first sheds the old column. Only the

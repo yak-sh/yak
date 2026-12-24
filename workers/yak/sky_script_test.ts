@@ -7,9 +7,9 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { parseHTML } from 'linkedom'
-import { skyScript, skyStyle } from '@yaks/platform/home/assets'
+import { skyScript, skyStyle } from '@yaks/site/home/assets'
 import { page as home } from './site/mod.ts'
-import { DEPTH, HILLS, MOON, SINK, SUN } from '@yaks/platform/home/sky'
+import { DEPTH, HILLS, MOON, SINK, SUN } from '@yaks/site/home/sky'
 
 // The page Site keeps a home page's path in (site.ts `HOME`).
 let file = (path: string) =>

@@ -10,7 +10,7 @@
 // Dashboard button where they are: the page leaves with it (sheets.ts
 // `sheeted`). The mark in both is the seated yak,
 // idling (mascot.ts `Idle`, idle.js); the home page's hero is its own.
-import type { ReactNode } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import type { CopyJSON } from '@yaks/platform/page-copy'
 import { SiteHeader } from '@yaks/platform/site-header'
 import { Address } from '@yaks/ui'
@@ -19,14 +19,14 @@ import {
   PLATFORM_BACKGROUND,
   PLATFORM_DARK_BACKGROUND,
 } from '@yaks/platform/woven'
-import { Idle } from '@yaks/platform/mascot'
-import { fields } from '../link-preview.ts'
+import { Idle } from '../mascot.ts'
+import { fields } from '@yaks/platform/link-preview'
 import { attr, json, said, text } from './copy.ts'
 
-let SITE = url({})
+let SITE: string = url({})
 
 // Home stays mounted when the Operator takes over the document's address.
-export let SiteYak = ({ className }: { className: string }) => (
+export let SiteYak = ({ className }: { className: string }): ReactElement => (
   <Idle className={className} base={SITE} />
 )
 
@@ -38,14 +38,16 @@ export let Yours = (
     path?: string
     [x: string]: unknown
   },
-) => (
+): ReactElement => (
   <Address {...rest}>
     <Address.Name>{name}</Address.Name>.yaks.app{path}
   </Address>
 )
 
 // A meta tag by its name: Open Graph's are properties.
-let Meta = ({ name, ...rest }: { name: string; [x: string]: unknown }) => (
+let Meta = (
+  { name, ...rest }: { name: string; [x: string]: unknown },
+): ReactElement => (
   <meta
     {...{ [name.startsWith('og:') ? 'property' : 'name']: name }}
     {...rest}
@@ -54,7 +56,11 @@ let Meta = ({ name, ...rest }: { name: string; [x: string]: unknown }) => (
 
 // A preview field's content: a title says the page's name and a description
 // its description, each by its key; the rest are as given.
-let words = (field: string, page: string, value: string) =>
+let words = (
+  field: string,
+  page: string,
+  value: string,
+): Record<string, string> =>
   /title$/.test(field)
     ? attr('content', `${page}.name`)
     : /description$/.test(field)
@@ -69,7 +75,7 @@ let Head = (
     sheet?: string
     children?: ReactNode
   },
-) => (
+): ReactElement => (
   <head>
     <meta charSet='utf-8' />
     <meta name='viewport' content='width=device-width, initial-scale=1' />
@@ -126,7 +132,7 @@ let FOOT = [
   'cookies',
 ]
 
-let Foot = () => (
+let Foot = (): ReactElement => (
   <footer className='Foot'>
     <SiteYak className='Yak Yak-small' />
     <p {...text('frame.foot.by')} />
@@ -180,7 +186,7 @@ export let Page = (
     dates?: boolean
     children: ReactNode
   },
-) => (
+): ReactElement => (
   <html lang='en'>
     <Head page={copy} path={path} robots={robots} sheet={sheet}>
       {head}

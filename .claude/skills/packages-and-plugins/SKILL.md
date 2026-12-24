@@ -96,6 +96,9 @@ packages/draft is a good small one to copy:
   and values declare their types, return types included, because jsr refuses to
   publish an export whose type it has to infer. `deno task test` dry-runs the
   publish of each package a change touches, so it fails on one.
+  JSR skips that check for a package exporting a JavaScript file, as
+  @yaks/platform does, so files moved out of one can need written types that
+  nothing asked for before.
 - **Its line in packages/README.md's index.**
 
 ## Facets: where things run

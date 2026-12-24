@@ -1,29 +1,39 @@
+import { ANCHORS } from '@yaks/platform/routes'
+
+/** A feature, by its name. */
+export type Feature = keyof typeof ANCHORS
+
+/** What a feature's section shows. */
+export type Section = {
+  section: string
+  poses: readonly string[]
+  points: readonly number[]
+}
+
 /** Each feature a landing page's story can tell, by its name: the id of its
  * section, which the tabs and the phone's messages jump to, the poses the
  * yak plays beside it (mascot/<pose>.webp), and the points (`point1`…) its
  * words list under it. A page tells the ones it names, in its order, `build`
  * first as the hero (mod.tsx `Landing`). */
-export const FEATURES = {
-  build: { section: 'hello', poses: [], points: [] },
-  change: { section: 'how', poses: ['typing'], points: [2, 3] },
-  connect: { section: 'integrations', poses: ['plug'], points: [1, 2, 3] },
-  email: { section: 'work', poses: ['plane', 'letter'], points: [1, 2, 3] },
-  sell: { section: 'payments', poses: ['calculating'], points: [1, 2, 3] },
-  helper: { section: 'helpers', poses: ['thinking'], points: [1, 2, 3] },
-  team: { section: 'people', poses: ['wave'], points: [1, 3] },
-  domain: { section: 'domains', poses: ['flag'], points: [1, 2] },
-  play: { section: 'play', poses: ['wave'], points: [1, 2, 3] },
-  code: { section: 'code', poses: ['typing'], points: [1, 2, 3] },
-} as const
-
-/** A feature, by its name. */
-export type Feature = keyof typeof FEATURES
-
-/** Every feature's section id. */
-export const SECTIONS = Object.values(FEATURES).map((f) => f.section)
+export const FEATURES: Record<Feature, Section> = {
+  build: { section: ANCHORS.build, poses: [], points: [] },
+  change: { section: ANCHORS.change, poses: ['typing'], points: [2, 3] },
+  connect: { section: ANCHORS.connect, poses: ['plug'], points: [1, 2, 3] },
+  email: {
+    section: ANCHORS.email,
+    poses: ['plane', 'letter'],
+    points: [1, 2, 3],
+  },
+  sell: { section: ANCHORS.sell, poses: ['calculating'], points: [1, 2, 3] },
+  helper: { section: ANCHORS.helper, poses: ['thinking'], points: [1, 2, 3] },
+  team: { section: ANCHORS.team, poses: ['wave'], points: [1, 3] },
+  domain: { section: ANCHORS.domain, poses: ['flag'], points: [1, 2] },
+  play: { section: ANCHORS.play, poses: ['wave'], points: [1, 2, 3] },
+  code: { section: ANCHORS.code, poses: ['typing'], points: [1, 2, 3] },
+}
 
 /** Every pose a feature's yak plays. */
-export const POSES = [
+export const POSES: string[] = [
   ...new Set(Object.values(FEATURES).flatMap((f) => f.poses)),
 ]
 

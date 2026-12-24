@@ -405,6 +405,9 @@ grouped approximately by function, **not** by dependency order.
 - **[@yaks/friends](./friends)** — friendship, presence, conversations and the
   friends dock on yaks.app.
 
+- **[@yaks/site](./site)** — yaks.app's public pages, drawn from the copy and
+  kit a host hands in, and the brand they share.
+
 - **[@yaks/lens](./lens)** — reversible JSON document operations (from
   @yaks/fp/lens), including bundle patches. Private `_lens{package, step, ops}`
   rows compile vocabulary changes into writes, old read views, queries, and rows

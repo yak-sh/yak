@@ -123,7 +123,7 @@ import { parts } from './form.ts'
 import { capped } from '@yaks/blob/reader'
 import { fromChunks, holding } from '@yaks/blob'
 import { refuse } from '@yaks/tools/arguments'
-import { MOVES } from '@yaks/platform/mascot'
+import { MOVES } from '@yaks/site/mascot'
 import { Ask, type Asking, emptied } from '@yaks/operator/operator-box'
 import {
   alertingOf,

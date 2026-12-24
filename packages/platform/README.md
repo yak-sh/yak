@@ -1101,13 +1101,14 @@ that draws them and a `-browser` module that runs it in the browser.
   `person-said`, `wire`.
 - Site search: `jump`, `jump-browser`, `jump-docs`, `jump-listings`,
   `jump-pages`, `jump-updates`, `directory-jump`.
-- Public site and page frame: `home/sky`, `home/assets`, `home/demos`,
-  `home-router`, `hosted-page`, `link-preview`, `public-site`,
-  `public-site-choice`, `site-assets`, `site-header`, `site-nav`,
-  `site-validation`, `home`, `still`, `hold`, `ui`, `skins`, `skin-assets`,
-  `icons`, `mascot`, `monogram`, `app-icon`, `install-icons`, `opening`,
-  `splash`, `dates`, `dates-browser`, `page-parts`, `page-copy`, `page-script`,
-  `page-graph`, `page-links`, `partials`, `open-script`, `early-report`.
+- Public site and page frame: `home-router`, `hosted-page`, `link-preview`,
+  `public-site`, `public-site-choice`, `site-assets`, `site-header`, `site-nav`,
+  `site-validation`, `still`, `hold`, `ui`, `skins`, `skin-assets`, `icons`,
+  `monogram`, `app-icon`, `install-icons`, `opening`, `splash`, `dates`,
+  `dates-browser`, `page-parts`, `page-copy`, `page-script`, `page-graph`,
+  `page-links`, `partials`, `open-script`, `early-report`. The public pages
+  themselves and the brand they share are [@yaks/site](../site/README.md), which
+  this package does not import.
 - Releases, drafts and routing: `app-file`, `file-redirects`, `file-root`,
   `bucket`, `release-asset`, `release-file`, `release-files`, `release-record`,
   `written`, `git-objects`, `app-bindings`, `app-birth`, `app-copies`, `ship`,

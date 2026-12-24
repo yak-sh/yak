@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import type { ReactElement } from 'react'
 import { Button, Card, IconButton } from '@yaks/ui'
 // @ts-types="@yaks/ui/lucide"
 import chevronLeft from 'lucide/dist/esm/icons/chevron-left.mjs'
@@ -66,7 +67,7 @@ let logoOf = (feature: Feature, scene?: Scene) =>
 
 let Conversation = (
   { demo, first, told }: { demo: Demo; first: boolean; told: Told },
-) => (
+): ReactElement => (
   <div
     className='Home_Track'
     data-conversation={demo.slug}
@@ -98,7 +99,7 @@ let Conversation = (
 
 // The demo the phone plays, named between the buttons that step to the one
 // before and after it.
-export let Picks = ({ demos }: { demos: readonly Demo[] }) => (
+export let Picks = ({ demos }: { demos: readonly Demo[] }): ReactElement => (
   <div
     className='Home_Picks'
     role='group'
@@ -135,7 +136,7 @@ export let Picks = ({ demos }: { demos: readonly Demo[] }) => (
   </div>
 )
 
-export let Phone = ({ told }: { told: Told }) => (
+export let Phone = ({ told }: { told: Told }): ReactElement => (
   <Card className='Home_Phone'>
     <div className='Home_Log' data-log=''>
       {told.demos.map((demo, i) => (

@@ -5537,6 +5537,7 @@
             "npm:@yaks/render@0.2.43",
             "npm:@yaks/secrets@0.2.43",
             "npm:@yaks/session@0.2.43",
+            "npm:@yaks/site@0.2.43",
             "npm:@yaks/spawn@0.2.43",
             "npm:@yaks/speech@0.2.43",
             "npm:@yaks/spend@0.2.43",
@@ -6152,6 +6153,23 @@
             "npm:lucide@1.31.0",
             "npm:preact-render-to-string@6.7.0",
             "npm:preact@10.29.7",
+            "npm:react-dom@19.3.0",
+            "npm:react@19.3.0"
+          ]
+        }
+      },
+      "packages/site": {
+        "packageJson": {
+          "dependencies": [
+            "npm:@jsr/std__assert@1",
+            "npm:@yaks/copy@0.2.43",
+            "npm:@yaks/html@0.2.43",
+            "npm:@yaks/platform@0.2.43",
+            "npm:@yaks/testing@0.2.43",
+            "npm:@yaks/ui@0.2.43",
+            "npm:@yaks/ux@0.2.43",
+            "npm:linkedom@~0.18.12",
+            "npm:lucide@1.31.0",
             "npm:react-dom@19.3.0",
             "npm:react@19.3.0"
           ]
@@ -7081,6 +7099,7 @@
             "npm:@yaks/sandbox@0.2.43",
             "npm:@yaks/secrets@0.2.43",
             "npm:@yaks/session@0.2.43",
+            "npm:@yaks/site@0.2.43",
             "npm:@yaks/slack@0.2.0",
             "npm:@yaks/spawn@0.2.43",
             "npm:@yaks/speech@0.2.43",

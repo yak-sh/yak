@@ -25,7 +25,7 @@ import { Search } from '@yaks/ui/Search'
 import { CONVERSATION_RESULTS } from './talk-views.ts'
 import { Rows } from '@yaks/ui/parts'
 import { pretty } from '@yaks/ui/relative'
-import type { Doing } from '@yaks/platform/mascot'
+import type { Doing } from '@yaks/site/mascot'
 import {
   asked,
   briefs,

@@ -19,11 +19,10 @@ import {
   PublicPlanCredit,
   PublicPlanNote,
   PublicPlanPrice,
-} from '@yaks/platform/home'
+} from '../home/mod.tsx'
 import { planFacts } from '@yaks/platform/plan-details'
 import type { Tier } from '@yaks/platform/plans'
-import { GET_PLAN } from '@yaks/platform/routes'
-import { START } from '../newcomer.ts'
+import { GET_PLAN, START } from '@yaks/platform/routes'
 import { Page, Yours } from './frame.tsx'
 import { attr, type Slots, text } from './copy.ts'
 import { SupportContract } from './home.tsx'

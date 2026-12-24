@@ -1442,7 +1442,7 @@
 
 /* The sign-in's door (signin-pages.ts `door`): the home page's hero, its
    sky over it and the yak on its line, the words laid in the sky as the
-   hero's are (@yaks/platform/home sky.css `.Door_Words`). Here only how this
+   hero's are (@yaks/site/home sky.css `.Door_Words`). Here only how this
    page frames them. */
 @layer sections {
   body.Door {

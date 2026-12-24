@@ -1,5 +1,6 @@
 import { BRANDS, POSES } from './parts.ts'
 
+export const nunito: URL = new URL('../nunito.css', import.meta.url)
 export const layout: URL = new URL('./layout.css', import.meta.url)
 export const homeStyle: URL = new URL('./style.css', import.meta.url)
 export const homeScript: URL = new URL('./story.js', import.meta.url)

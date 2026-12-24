@@ -27,7 +27,7 @@ import {
   withContents,
 } from '@yaks/ui/parts'
 import { going, Mark, type Standing, tone, word } from './work-standing.ts'
-import type { Doing } from '@yaks/platform/mascot'
+import type { Doing } from '@yaks/site/mascot'
 
 /** What a conversation's turn is doing while it runs, and since when. */
 export type Turn = { what: string; since: string }

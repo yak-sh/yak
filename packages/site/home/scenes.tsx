@@ -1,7 +1,7 @@
 /** @jsxImportSource react */
 import { Card, Icon } from '@yaks/ui'
-import type { ReactNode } from 'react'
-import { LOGOS } from '../routes.ts'
+import type { ReactElement, ReactNode } from 'react'
+import { LOGOS } from '@yaks/platform/routes'
 import type { Demo, Scene as Pictured } from './demos.ts'
 import { BRANDS } from './parts.ts'
 import { chat, ICONS, sms } from './icons.ts'
@@ -27,7 +27,7 @@ let In = (i: number) => ({ style: { '--i': i } })
 
 export let ServiceLogo = (
   { slug }: { slug: string },
-) => (
+): ReactElement => (
   <img
     className='Home_Logo'
     src={BRANDS.some((name) => name == slug)
@@ -40,7 +40,9 @@ export let ServiceLogo = (
   />
 )
 
-export let Services = ({ short = false }: { short?: boolean }) => (
+export let Services = (
+  { short = false }: { short?: boolean },
+): ReactElement => (
   <ul className={short ? 'Home_Services Home_Services-short' : 'Home_Services'}>
     {SERVICES.slice(0, short ? 7 : undefined).map(([slug, name], i) => (
       <li

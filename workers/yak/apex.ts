@@ -58,7 +58,7 @@ import {
 import { apex } from '@yaks/platform/host'
 import { MCP_REPL, mcpReplView } from '@yaks/platform/mcp-repl'
 import { INVITE, INVITED } from '@yaks/platform/names'
-import { START } from './newcomer.ts'
+import { START } from '@yaks/platform/routes'
 import * as pageReport from './page-report.ts'
 import { INTERACTION_PATH } from '@yaks/timing/interaction'
 import { DOOR as REPLAY } from '@yaks/replay/privacy'

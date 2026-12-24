@@ -30,9 +30,10 @@ import {
   homeScript,
   homeStyle,
   layout,
+  nunito,
   skyScript,
   skyStyle,
-} from '@yaks/platform/home/assets'
+} from '@yaks/site/home/assets'
 import { playerStyle } from '@yaks/replay/assets'
 import {
   FEEDBACK_PILL,
@@ -424,7 +425,7 @@ export let ASSETS: Asset[] = [
   { name: '_layout.css', file: layout },
   {
     name: '_nunito.css',
-    file: new URL('../../packages/platform/nunito.css', import.meta.url),
+    file: nunito,
   },
   {
     name: '_style-guide.css',

@@ -207,7 +207,7 @@ export let platformFee = (
  * showcase is (gallery.ts `made`). The number in the file stays the fallback,
  * which is what a crawler reading the repo sees and what serves if the
  * directory will not answer. The element may carry more attributes than its
- * class, as the slot of the sentence it sits in (site/copy.ts).
+ * class, as the slot of the sentence it sits in (@yaks/site/copy).
  */
 export let quoted = (file: string, bps: number): string => {
   return file.replace(

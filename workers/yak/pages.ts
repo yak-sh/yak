@@ -210,7 +210,7 @@ ${
     main.includes('data-fit-list')
       ? `\n<script type="module" src="${module('_fit-list.js')}"></script>`
       : ''}${
-    // The home page's sky (@yaks/platform/home/sky), on a page that draws
+    // The home page's sky (@yaks/site/home/sky), on a page that draws
     // it: its sheet in the page's own layer, as the site's (style.css), so
     // the page's rules for what stands in it answer to the cascade as there.
     main.includes(' data-sink=')

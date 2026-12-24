@@ -15,13 +15,13 @@ import { importMap } from './page-imports.ts'
 import { island } from '@yaks/platform/site-nav'
 import { SiteHeader } from '@yaks/platform/site-header'
 import { COPY, said, worded } from './site/copy.ts'
-import { Idle } from '@yaks/platform/mascot'
+import { Idle } from '@yaks/site/mascot'
 import { tags as previewTags } from './link-preview.ts'
 
 let SHEET = 'style.css'
 
 // What every drawn page wears in its head, in the shape the file pages wear it
-// (site/frame.tsx, site_test.ts): the title and the line, the canonical, the
+// (@yaks/site pages/frame.tsx, site_test.ts): the title and the line, the canonical, the
 // Open Graph pair a link unfurls with, and the site's own stylesheet.
 export let head = (
   env: Host,

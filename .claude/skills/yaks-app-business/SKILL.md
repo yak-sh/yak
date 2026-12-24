@@ -322,21 +322,22 @@ Jeff's: a reading writes nothing in Meta.
   refusals work is `yaks-app`.
 - **The site.** The files named here are where today's pages are; a new page
   is a component in the package that owns what it shows (`ui-building`,
-  "yaks.app's own pages"), never another file in workers/yak/site/ (M-17).
+  "yaks.app's own pages"), never another file in workers/yak/site/ (M-17). The pages are @yaks/site
+  (packages/site/pages/), which workers/yak/site/ draws with the home app's copy.
   A home page is data in workers/yak/variant.ts: a name, the page
   it is drawn from and its share of the visitors `/` draws. A page with a share
-  is one `/` is split with (today's page, and site/build.tsx, which leads with
+  is one `/` is split with (today's page, and build.html, which leads with
   the app a visitor gets). A page with none is a landing page for one audience,
   shown only at its own address, where an ad for that audience points:
-  site/churches.tsx at /churches, site/organizations.tsx at /organizations,
-  site/townships.tsx at /townships, and the Operator page at /operator.
+  pages/churches.tsx at /churches, pages/organizations.tsx at /organizations,
+  pages/townships.tsx at /townships, and the Operator page at /operator.
   A landing page that wants the home page's sky, yak, tabs, phone, plans and
   questions is told with them, never copied: home.tsx `Told` draws a
-  `Landing` (@yaks/platform/home: its features from parts.ts `FEATURES`, its
+  `Landing` (@yaks/site/home: its features from parts.ts `FEATURES`, its
   demos and their pictures, its questions) in the words under its own key in
-  the copy, each the home page's where it has none (site/copy.ts `voiced`).
-  The home page is the first, site/games.tsx at /games the second and
-  site/clubs.tsx at /clubs, for board game and tabletop clubs, the third.
+  the copy, each the home page's where it has none (pages/copy.ts `voiced`).
+  The home page is the first, pages/games.tsx at /games the second and
+  pages/clubs.tsx at /clubs, for board game and tabletop clubs, the third.
   /townships says what the township app does (published as `township-office`,
   its sample at yourname.yaks.app/township) and holds no box: its button
   installs that app, and its calculator of Open Meetings Act dates imports the
@@ -356,7 +357,7 @@ Jeff's: a reading writes nothing in Meta.
   (`yak admin funnel`, "By home page variant"). A page names an audience only
   with what yaks.app has built for one, and names or quotes a customer only once
   they have said we may, in their own words (T-157489; nobody has yet). The home
-  page is workers/yak/site/home.tsx, drawn from the kit's parts into the `home`
+  page is packages/site/pages/home.tsx, drawn from the kit's parts into the `home`
   app in the `yak` space (apps/home, written by `deno task content` and released
   by the box's deploy catch-up once main's head is live), which the apex answers
   it from. It carries a JSON-LD copy of the plans and a card for each of the

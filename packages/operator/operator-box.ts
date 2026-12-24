@@ -26,7 +26,7 @@ import type { Bundle } from '@yaks/graph'
 import type { Drafts } from '@yaks/ux'
 import { Conversation } from '@yaks/ux/conversation'
 import { Attachments, Composer, Drop, Form, Icon, Pills } from '@yaks/ui/parts'
-import { Idle } from '@yaks/platform/mascot'
+import { Idle } from '@yaks/site/mascot'
 import { icons } from '@yaks/platform/icons'
 import { Filed } from '@yaks/session/conversation'
 

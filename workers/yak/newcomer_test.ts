@@ -44,9 +44,9 @@ import {
   opened,
   PER_BUILD,
   PER_SOURCE,
-  START,
   unkeptTool,
 } from './newcomer.ts'
+import { START } from '@yaks/platform/routes'
 import { collected } from './erase.ts'
 import { answer } from './admin.ts'
 import { type Id, idOf, META } from './directory.ts'

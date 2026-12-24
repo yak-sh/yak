@@ -1,7 +1,7 @@
 /** @jsxImportSource react */
 import { keys, read } from '@yaks/copy'
 import { Button, Card, Field, Form, Plans } from '@yaks/ui'
-import type { ReactNode } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import {
   Billing,
   FEATURES,
@@ -10,11 +10,11 @@ import {
   Plan,
   Story,
   StoryFooter,
-} from '@yaks/platform/home'
-import { START } from '../newcomer.ts'
+} from '../home/mod.tsx'
+import { START } from '@yaks/platform/routes'
 import { Data, Page, SiteYak, Yours } from './frame.tsx'
-import { attr, COPY, field, type Slots, text, voiced } from './copy.ts'
-import { Sky, Walk } from '@yaks/platform/home/sky'
+import { attr, field, held, type Slots, text, voiced } from './copy.ts'
+import { Sky, Walk } from '../home/sky.tsx'
 import { buildingCredit, planFacts } from '@yaks/platform/plan-details'
 import {
   CURRENCY,
@@ -26,7 +26,7 @@ import {
   TIERS,
 } from '@yaks/platform/plans'
 import { amount, planPrice } from '@yaks/platform/price'
-import { BUILD, DEMO_AT, type Example, HOME } from '../demos.ts'
+import { BUILD, DEMO_AT, type Example, HOME } from '../examples.ts'
 
 // A plan's offer: its name, its card's price, and what it is for.
 let offer = (plan: Tier) => ({
@@ -93,7 +93,7 @@ export let data = () => ({
       'applicationCategory': 'DeveloperApplication',
       'operatingSystem': 'Web browser',
       'description': field('home.data.app'),
-      'featureList': keys(COPY)
+      'featureList': keys(held('home.data.features'))
         .filter((key) => key.startsWith('home.data.features.'))
         .map((key) => field(key)),
       'publisher': {
@@ -182,7 +182,7 @@ export let CostNote = ({ className = 'Note' }: { className?: string }) => (
 
 /** Support beyond the Pro plan's email support: a contract, asked for by
  * mail. Every page that sells a plan says it in these words. */
-export let SupportContract = () => (
+export let SupportContract = (): ReactElement => (
   <p
     className='Note Note-small'
     {...text('pricing.plans.support', {
@@ -251,7 +251,8 @@ export let Cost = ({ story }: { story?: boolean } = {}) => (
 
 /** A link's arrow, which a screen reader skips: the slot `arrow` of a
  * snippet. */
-export let arrow = (glyph: string) => <span aria-hidden='true'>{glyph}</span>
+export let arrow = (glyph: string): ReactElement =>
+  <span aria-hidden='true'>{glyph}</span>
 
 /**
  * What one of the home pages (variant.ts), `/` or /build, says of its
@@ -288,7 +289,7 @@ let yak = () => (
 )
 
 /**
- * A landing page told with the home page's parts (@yaks/platform/home
+ * A landing page told with the home page's parts (@yaks/site/home
  * `Story`): the sky, the yak, the phone and its demos, the feature tabs,
  * the plans and the questions. Its words are the copy's under `copy`, each
  * the home page's where it has none of its own (copy.ts `voiced`), at
@@ -377,9 +378,8 @@ export let Home = ({ pitch }: { pitch: Pitch }) => {
           <h1 className='Title Title-hero' id='hello'>
             <Form.Label htmlFor='say' {...own.text('home.hello.title')} />
           </h1>
-          {read(COPY, own.key('home.hello.lead')) != null && (
-            <p className='Note' {...own.text('home.hello.lead')} />
-          )}
+          {read(held('home.hello.lead'), own.key('home.hello.lead')) != null &&
+            <p className='Note' {...own.text('home.hello.lead')} />}
           <Form className='Hello_Ask' method='post' action={START}>
             <Form.Field>
               <Field

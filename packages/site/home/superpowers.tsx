@@ -4,9 +4,9 @@
 // it makes, and one button, which connects it. Its words are the copy's under
 // `superpowers`; the page that frames it gives the yak, the address and the
 // plans, which are the site's.
-import type { ReactNode } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { Button, Card } from '@yaks/ui'
-import { managePath } from '../routes.ts'
+import { managePath } from '@yaks/platform/routes'
 import type { Copy } from './words.ts'
 
 /** Where the page lives. */
@@ -15,7 +15,7 @@ export const SUPERPOWERS = '/superpowers'
 /** Where its button goes: the Agents page, which says how to connect each
  * AI. A stranger signs up first and lands there, so sign-in stays the way
  * in. */
-export const CONNECT = managePath('agents')
+export const CONNECT: string = managePath('agents')
 
 // What the page says an AI's work gains, and the steps from a chat to a
 // link, each a name and its detail under `superpowers.gains` and
@@ -23,7 +23,7 @@ export const CONNECT = managePath('agents')
 const GAINS = ['address', 'data', 'people', 'reach']
 const STEPS = ['connect', 'say', 'send']
 
-let Connect = ({ copy, cta }: { copy: Copy; cta: string }) => (
+let Connect = ({ copy, cta }: { copy: Copy; cta: string }): ReactElement => (
   <Button
     mod='go'
     href={CONNECT}
@@ -41,7 +41,7 @@ export let Superpowers = (
     yours: ReactNode
     plans: ReactNode
   },
-) => (
+): ReactElement => (
   <>
     <section className='Hello' aria-labelledby='hello'>
       <div className='Hello_Copy'>

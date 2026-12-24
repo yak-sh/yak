@@ -959,8 +959,27 @@ export let signInReturn = (req: Request, env: Host): Response => {
     headers: { location: signInAt(url(env, pathname + search), env) },
   })
 }
-/** Where a paid plan's Get Started sends a stranger (site/home.tsx,
- * site/pricing.tsx): signing in, then the Billing page of the space they open
+/** Where the home page's box posts (workers/yak newcomer.ts). */
+export let START: string = '/start'
+
+/** The section of the home page each feature of its story is under, in the
+ * order it tells them: what the page draws (@yaks/site/home) and an
+ * interaction report names (interaction.ts). */
+export const ANCHORS = {
+  build: 'hello',
+  change: 'how',
+  connect: 'integrations',
+  email: 'work',
+  sell: 'payments',
+  helper: 'helpers',
+  team: 'people',
+  domain: 'domains',
+  play: 'play',
+  code: 'code',
+} as const
+
+/** Where a paid plan's Get Started sends a stranger (@yaks/site
+ * pages/home.tsx, pages/pricing.tsx): signing in, then the Billing page of the space they open
  * first, whose plan card is the button that buys the plan. Not the connector
  * page, where the card waits closed below the setup. */
 export let GET_PLAN = `/login?return=${

@@ -26,7 +26,7 @@ ROOT = 'packages/platform'
 # (package, regex on the path below packages/platform); first match wins.
 RULES = [
     ('platform', r'^(admin-nav|stages|turn-carry|space-switch|local-time|directory-types|routes\.|host\.|names\.|config\.|facets\.|schema\.|vocab\.|mod\.|README|package\.json|deno\.json)'),
-    ('site', r'^home/|^(public-site|site-assets|site-validation|site-preview|link-preview|mascot|pages\.css|nunito|variant|robots)'),
+    ('site', r'^home/|^(mascot|nunito)'),
     ('operator', r'^(operator-|updates-browser|updates-list-browser|talk-views|entry-actions|work-standing|task-rows|tasks-view|ask-entity|screen-(browser|pair|tools)|app-canvas|app-decision|visitor-chat|visitor-stream|visitor-tools|channel-move|phone-move|oracle-move|app-sidecar|vocab/(operator|app-canvas|screen-tools))'),
     ('connector', r'^(person-said|attachment-text|app-agent\b|connector-|connected-activity|connected-work|agents|agent-guide|agent-page|agent-token|agent-consent|app-guide|guide-door|app-mcp|mcp-repl|preauth|listings|command-|app-command|tool-reach|refusal-loop|wire\.|anon|support-tools|app-tools|kit-advice|aim|address-arguments|vocab/(agents|app-tools|command-tools|support-tools|mcp-retirement))'),
     ('identity', r'^(signin|signed-in|identity-|passkey|cookie|token|handoff|link\.|caller|admission|authorization|instrument|socket-bearer|site-data|grants|consent\.|attribution|account-|profile-|customer-view|skins|skin-assets|vocab/(account|attribution|registration))'),
@@ -49,11 +49,11 @@ RULES = [
     ('visits', r'^(own-network|visit|visits|visitor\.|visitor-location|arrival|platform-arrival|funnel|firsts|facebook|meta-ads|ads|conversions|view-point|bots|admin-visits|admin-funnel|stats-tools|place|fingerprint|vocab/(visits|stats-tools))'),
     ('gallery', r'^(gallery|listing\.|shelf|installs|install-|app-install|app-publish|app-update-tool|app-copies|upstream|uptake|vocab/builder-install)'),
     ('admin', r'^(admin-|census|idle-spaces|mover|graves|vocab/admin)'),
-    ('dashboard', r'^(side-|page-parts|page-graph|page-presentation|site-header|site-nav|updates|update-|dashboard|views\.|ui\.|blockers|stamps|dates|icons|escape|toast|monogram|qr|space-pick|space-apps|space-pages|app-tile|app-actions|app-window-view|version-view|jump|directory-jump|confirm-kind|opening|app-link|vocab/(dashboard|side|space-apps|space-pages|update|waiting|blockers))'),
+    ('dashboard', r'^(pages\.css|side-|page-parts|page-graph|page-presentation|site-header|site-nav|updates|update-|dashboard|views\.|ui\.|blockers|stamps|dates|icons|escape|toast|monogram|qr|space-pick|space-apps|space-pages|app-tile|app-actions|app-window-view|version-view|jump|directory-jump|confirm-kind|opening|app-link|vocab/(dashboard|side|space-apps|space-pages|update|waiting|blockers))'),
     ('directory', r'^(build-queue|chat-accounts|directory|fence|eid-keeper|store-wake|object-hosts|named|person-lines|(wrap|kills|remake|toolkit|plan-trial)-graph|sweep|erase|running|route-memory|space-mutations|space-settings-tools|space-trash-tools|app-birth|app-address|app-list-tool|app-new-tool|app-settings-tool|app-trash-tools|app-bindings|app-transfer|pages-vocab|vocab/(directory|space-mutations|sweep|trash|pages|sweep-install|serving))'),
     ('store', r'^(csv|store-|meta\.|door|write-|parts|seed|reseed|trash|graph-trash|lent|lenses|app-(graph|vocab|effects|writes|words|read|subs|outbox|migrations)|(lower|describe|weigh|rouse|embed|lexicon|log|admit|authorship|publishing)-graph|page-query|page-wire|query-|attached|app-client|client|_client|_edit-query|release-seed|declaration|vocab/(store-tools|apps|kernel))'),
-    ('release', r'^(corner|screen-answer|release|app-release|app-rerelease|draft|written|preview|versions|manifest|app-(files-tool|deploy-tool|rollback-tool|versions-tool|test-tool|tests|patch|file|starter|style-guide|made|proposal|recovery)|file-read|file-operation|copy|framed-draft|app-worker|app-outbound|outbound|local-worker|released|cli\.|vocab/(app-proposal|preview))'),
-    ('serving', r'^(front|regional-route|files|woven|kept|asset-|page-script|page-copy|page-links|hosted-page|open-script|edit|hold|splash|badge|repair|still|partials|file-redirects|home-globs|home-router|ladder|worker-routes|drawing)'),
+    ('release', r'^(site-preview|corner|screen-answer|release|app-release|app-rerelease|draft|written|preview|versions|manifest|app-(files-tool|deploy-tool|rollback-tool|versions-tool|test-tool|tests|patch|file|starter|style-guide|made|proposal|recovery)|file-read|file-operation|copy|framed-draft|app-worker|app-outbound|outbound|local-worker|released|cli\.|vocab/(app-proposal|preview))'),
+    ('serving', r'^(public-site|site-assets|site-validation|link-preview|variant\.|front|regional-route|files|woven|kept|asset-|page-script|page-copy|page-links|hosted-page|open-script|edit|hold|splash|badge|repair|still|partials|file-redirects|home-globs|home-router|ladder|worker-routes|drawing)'),
     ('platform', r'.'),
 ]
 # Packages that exist and that packages/platform imports today.
@@ -61,7 +61,7 @@ LOW = ['dashboard', 'member', 'connections', 'domains', 'mail', 'phone',
        'browser', 'sandbox', 'blob', 'git', 'esbuild', 'model', 'tracker',
        'store']
 WHAT = {
-    'site': 'yaks.app\'s public site: the home page, its scenes and the pages yak-front answers from its cache',
+    'site': 'yaks.app\'s public pages: the home page, its scenes and the brand they share',
     'operator': 'what yaks.app adds to a space\'s Operator: how words reach it and go back by each channel, whose authority they carry, its tools, its settings, and the chat beside an app',
     'connector': 'the MCP connector: a person\'s connected agents, the guide they read, commands, and what a host lends tools that work across a person\'s spaces',
     'identity': 'who is asking: sign-in by code, link and passkey, the session token and cookie, the caller of a request, and a person\'s account and profile pages',
@@ -74,7 +74,7 @@ WHAT = {
     'admin': 'the platform admin\'s reads: the directory census, idle spaces, graves and the store mover',
     'directory': 'the directory store: the rows of every space and app, its graph plugins and sweeps, its door, and the space and app tools',
     'release': 'an app from draft to live: drafts and what its files held, previews, compiling and deploying a release, versions and rollback, tests, and its Worker',
-    'serving': 'answering a request for an app: which file answers, what is woven into its page, what a cache may keep, and the scripts every hosted page carries',
+    'serving': 'answering a request for an app or the public site: which file answers, what is woven into its page, what a cache may keep, the scripts every hosted page carries, and the home pages\' route table (variant.ts, which stays light for yak-front and is lent to visits)',
     'store': 'an app\'s Store on a host: its plugins, door, query and wire, seeds, trash and the client its pages import',
     'dashboard': 'the signed-in pages around a person\'s work: the sidebar, page parts, Updates, a space\'s Dashboard, Apps, Settings and Trash pages, and site search',
     'member': 'invitations, a space\'s People page, app roles and authority, passes and referrals',
@@ -90,7 +90,6 @@ WHAT = {
     'model': 'hosted model calls for an app: inference, model routes and effects, families, icons drawn from SVG',
     'tracker': 'what broke in a space\'s apps: unseen exceptions, refusals, browser reports and interaction timing',
 }
-HOME = {'site': 'plugins/yaks-app'}
 NEW = [t for t, _ in RULES if t not in LOW and t not in ('platform', 'admin')]
 
 
@@ -187,10 +186,10 @@ def first():
 
 def task(i, name):
     low = name in LOW
-    home = HOME.get(name, f'@yaks/{name}')
+    home = f'@yaks/{name}'
     fl, cs = files(name), cuts(name)
     body = [f'D-{{design}}, step {i}. `bin/platform-split.py files {name}` and `cuts {name}` say these lists again from the tree as it is now.', '',
-            f'**Goes to {home}** ({"it exists: grow it" if low or name in ("admin", "site") else "new: copy packages/draft for package.json, deno.json and README, add its line to packages/README.md, run `pnpm install`"}): {WHAT[name]}.', '']
+            f'**Goes to {home}** ({"it exists: grow it" if low or name == "admin" else "new: copy packages/draft for package.json, deno.json and README, add its line to packages/README.md, run `pnpm install`"}): {WHAT[name]}.', '']
     if low:
         body += [f'{home} sits below the packages that came out of packages/platform, so these files import none of them. What one reads of a space, an app or the directory it takes as an option its host lends (the way lent.ts and tool-reach.ts say what a host lends), and the config gives it. A file that needs only names, addresses, words or the directory\'s row types imports @yaks/platform, unless that makes a cycle: routes.ts imports @yaks/member, @yaks/domains and @yaks/git today, so for those three the helper routes.ts reads moves into @yaks/platform first.', '']
     else:

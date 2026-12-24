@@ -3,7 +3,7 @@
 // pages (desk-pages.ts), and @yaks/dashboard/Sidebar draws it.
 import { createElement as h } from 'react'
 import { Sidebar } from '@yaks/dashboard/Sidebar'
-import { brand } from '@yaks/platform/mascot'
+import { brand } from '@yaks/site/mascot'
 import { aboutPath } from '@yaks/platform/side-parts'
 import { sideTree } from '@yaks/platform/side-tree'
 import type { Env } from './env.ts'

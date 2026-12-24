@@ -168,7 +168,7 @@ import { adminWho } from './asking.ts'
 import { browsingAdmin } from './browse.ts'
 import type { Item } from '@yaks/dashboard/places'
 import { Sidebar } from '@yaks/dashboard/Sidebar'
-import { brand } from '@yaks/platform/mascot'
+import { brand } from '@yaks/site/mascot'
 import { type Clock, clock } from '@yaks/workerd/timing'
 
 export let PATH = ADMIN

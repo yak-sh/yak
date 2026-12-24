@@ -19,6 +19,7 @@
 // doing (T-144829, `MOVES`), and once it rests, what its helpers are
 // (operator-aside.ts `showing`).
 
+import type { ReactNode } from 'react'
 import { createElement as h } from 'react'
 import { Loading } from '@yaks/ui/parts'
 import { MOVES as MOVING } from '@yaks/ui/interaction'
@@ -32,7 +33,7 @@ export type Pose =
   | 'searching'
 
 /** The srcset of one of the yak's files, `name` under `base`. */
-let srcset = (name: string, base: string) =>
+let srcset = (name: string, base: string): string =>
   [['-1x', '1x'], ['', '2x'], ['-3x', '3x']]
     .map(([file, density]) => `${base}/mascot/${name}${file}.webp ${density}`)
     .join(', ')
@@ -40,7 +41,9 @@ let srcset = (name: string, base: string) =>
 /** The yak doing `pose`, the kit's mark of something at work (@yaks/ui
  * `Loading.Mark`), its files under `base` (the apex's address on a page
  * served from another host, '' on the apex). */
-export let Yak = ({ pose, base = '' }: { pose: Pose; base?: string }) =>
+export let Yak = (
+  { pose, base = '' }: { pose: Pose; base?: string },
+): ReactNode =>
   h(
     Loading.Mark,
     { 'data-pose': pose },
@@ -100,7 +103,7 @@ export let Idle = ({ className, base = '', size = 128 }: {
   className?: string
   base?: string
   size?: number
-}) =>
+}): ReactNode =>
   h('img', {
     className,
     src: `${base}/mascot/idle-rest-128.webp`,
@@ -115,7 +118,7 @@ export let Idle = ({ className, base = '', size = 128 }: {
 
 /** yaks.app's mark and name, as its sidebar heads with them
  * (@yaks/dashboard/Sidebar). */
-export let brand = (base: string) => ({
+export let brand = (base: string): { mark: ReactNode; name: string } => ({
   mark: h(Idle, { base, size: 36 }),
   name: 'yaks.app',
 })

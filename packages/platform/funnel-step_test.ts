@@ -428,19 +428,6 @@ test('a click on a call to action is counted by its button, campaign and the hom
   assertEquals((await clicked(new Request(beacon('x').url), env)).status, 405)
 })
 
-test('each call to action a home page script adds is one the funnel counts', async () => {
-  let sky = await Deno.readTextFile(
-    new URL('./home/sky.js', import.meta.url),
-  )
-  let names = [...sky.matchAll(/data-cta="([^"]+)"/g)].map((m) => m[1])
-  assertEquals(names.length > 0, true)
-  let views = dataset()
-  for (let name of names) {
-    await clicked(beacon(name), { VIEWS: views })
-  }
-  assertEquals(views.points.map((p) => p.blobs![7]), names)
-})
-
 test("a home page's visit is counted by its own script, by the page it names and its visitor's campaign, and nothing else is", async () => {
   let views = dataset()
   let env = { VIEWS: views }

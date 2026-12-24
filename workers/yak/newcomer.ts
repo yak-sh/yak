@@ -49,9 +49,6 @@ export { DAILY, PER_BUILD, PER_SOURCE } from '@yaks/platform/newcomer-builds'
 // the site that brought them here. Their existing previews keep their marks.
 let PREVIEW_WINDOW = 7 * 86_400_000
 
-/** Where the home page's box posts. */
-export let START = '/start'
-
 /**
  * The web address a box's words are, whole, or '' for words that are not one
  * address and nothing else. Whole because the API's page fetch reads only an

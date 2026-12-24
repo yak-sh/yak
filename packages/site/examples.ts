@@ -1,4 +1,4 @@
-// The apps the home pages show (site/home.tsx): each one's
+// The apps the home pages show (pages/home.tsx): each one's
 // address in the demo space (gallery-demo.ts `DEMO`), its name and what it is
 // for. A page names its demos in its file. Each wears the platform's
 // `featured` mark (featured-move.ts), which is what lets the gallery serve a
@@ -6,7 +6,7 @@
 // with `gallery_feature` so its card has its picture.
 
 /** Where the demo space's apps are, each at its slug under it. */
-export { DEMO_AT } from '@yaks/platform/home/demos'
+export { DEMO_AT } from './home/demos.ts'
 
 /** One example: its address, its name, and what it is for. */
 export type Example = [slug: string, title: string, sub: string]
@@ -78,4 +78,6 @@ export let BUILD: Example[] = [
 ]
 
 /** Every app a home page shows, each once. */
-export let DEMOS = [...new Set([...HOME, ...BUILD].map(([slug]) => slug))]
+export let DEMOS: string[] = [
+  ...new Set([...HOME, ...BUILD].map(([slug]) => slug)),
+]

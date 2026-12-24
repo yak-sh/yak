@@ -1,11 +1,11 @@
-// Going to sign in from the home page (@yaks/platform/home door.js), run over
+// Going to sign in from the home page (@yaks/site/home door.js), run over
 // index.html: the sign-in's own page, as signin-pages.ts draws it, comes in
 // to the hero, and Back takes it out again.
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { DOMParser, parseHTML } from 'linkedom'
 import { PAUSE, PRIVACY } from '@yaks/replay/privacy'
-import { doorScript } from '@yaks/platform/home/assets'
+import { doorScript } from '@yaks/site/home/assets'
 import { page as home } from './site/mod.ts'
 import { askEmail } from './signin-pages.ts'
 

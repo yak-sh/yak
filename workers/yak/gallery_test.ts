@@ -42,7 +42,7 @@ import {
 import { said } from '@yaks/platform/gallery-listings'
 import { token } from '@yaks/graph'
 import { reputed, standing } from './gallery-row.ts'
-import { DEMOS } from './demos.ts'
+import { DEMOS } from '@yaks/site/examples'
 import type { Env } from './env.ts'
 import { markup } from './html.ts'
 import { app, cards, space } from './testing.ts'

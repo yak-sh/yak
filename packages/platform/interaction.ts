@@ -2,14 +2,16 @@
 // ids, space names, app names, search terms or an arbitrary element selector.
 import {
   ACCOUNT_VIEWS,
+  ANCHORS,
   managed,
   SPACE_VIEWS,
   spaced,
   type SpaceView,
 } from './routes.ts'
 import { INVITE, INVITED } from './names.ts'
-import { SECTIONS } from './home/parts.ts'
 import { SLOW } from '@yaks/timing/interaction'
+
+let SECTIONS: string[] = Object.values(ANCHORS)
 
 let MARKETING = [
   'home',

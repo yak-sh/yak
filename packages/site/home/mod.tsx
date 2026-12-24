@@ -16,17 +16,17 @@ import chevronLeft from 'lucide/dist/esm/icons/chevron-left.mjs'
 // @ts-types="@yaks/ui/lucide"
 import chevronRight from 'lucide/dist/esm/icons/chevron-right.mjs'
 import { WARM } from '@yaks/ui/ahead'
-import { buildingCredit, planFacts } from '../plan-details.ts'
-import { domainCredit, NAMES, type Tier } from '../plans.ts'
+import { buildingCredit, planFacts } from '@yaks/platform/plan-details'
+import { domainCredit, NAMES, type Tier } from '@yaks/platform/plans'
 import {
   amount,
   type Interval,
   planAmount,
   planPrice,
   planSaving,
-} from '../price.ts'
-import { GET_PLAN, managePath } from '../routes.ts'
-import { INVITE_CODE } from '../site-nav.ts'
+} from '@yaks/platform/price'
+import { GET_PLAN, managePath } from '@yaks/platform/routes'
+import { INVITE_CODE } from '@yaks/platform/site-nav'
 import { CLUB_DEMOS, CLUB_FEATURES, CLUB_SCENES } from './clubs.ts'
 import { DEMOS, SCENES, TURNS } from './demos.ts'
 import { GAME_DEMOS, GAME_FEATURES, GAME_SCENES } from './games.ts'
@@ -90,7 +90,7 @@ let Ask = (
     cta: string
     hint?: string
   },
-) => {
+): ReactElement => {
   let main = id == 'say'
   return (
     <Form
@@ -128,7 +128,7 @@ let Ask = (
 /** The hero yak's run, as yak.js plays it: a step a click, each with its
  * line, and the start step with the words it types and what it says when
  * the box already holds the person's own. */
-let YakRun = ({ copy }: { copy: Copy }) => (
+let YakRun = ({ copy }: { copy: Copy }): ReactElement => (
   <ol className='Home_YakRun' data-yak-run='' hidden>
     {RUN.map((step) => (
       <li
@@ -151,8 +151,8 @@ let YakRun = ({ copy }: { copy: Copy }) => (
 /** What a person signed in finds under the hero's box in place of Sign up:
  * their own invite code, large enough for a friend to scan off their
  * screen, and what each friend who builds earns them. Its image is filled
- * in once the page knows they are signed in (../site-nav.ts `island`). */
-let Invite = ({ copy }: { copy: Copy }) => (
+ * in once the page knows they are signed in (@yaks/platform/site-nav `island`). */
+let Invite = ({ copy }: { copy: Copy }): ReactElement => (
   <Card className='Hello_Invite'>
     <a className='Hello_InviteCode' href={managePath('invite')}>
       <img
@@ -187,7 +187,7 @@ let Hero = (
     works: boolean
     offer?: boolean
   },
-) => (
+): ReactElement => (
   <section
     className='Hello Story_Hero'
     aria-labelledby='hello'
@@ -250,7 +250,7 @@ let Hero = (
 // keyboard focus scrolls the row on its own, so the chevrons stay out of it.
 let FeatureNav = (
   { copy, landing }: { copy: Copy; landing: Landing },
-) => (
+): ReactElement => (
   <nav
     className='Home_Contents'
     {...copy.attr('aria-label', 'home.story.features')}
@@ -300,7 +300,7 @@ let FeatureNav = (
 
 let Features = (
   { copy, landing }: { copy: Copy; landing: Landing },
-) => (
+): ReactElement => (
   <div className='Home_Features' id='examples'>
     {landing.features.slice(1).map((turn, j) => {
       let i = j + 1, key = `home.story.turn.${turn}`
@@ -361,7 +361,7 @@ let Features = (
 
 let Details = (
   { copy, questions }: { copy: Copy; questions: readonly string[] },
-) => (
+): ReactElement => (
   <div className='Home_Details'>
     <section className='Home_Detail' aria-labelledby='assistant'>
       <h2
@@ -425,7 +425,7 @@ export let Story = (
     plans: ReactNode
     landing?: Landing
   },
-) => (
+): ReactElement => (
   <div className='Home_Story' data-story=''>
     <div className='Home_SkySpace' aria-hidden='true'>
       <span className='Home_MoonSlot' data-moon-at='' />
@@ -491,14 +491,14 @@ let COLUMNS = [
 // press waits for it to be drawn. So is a stranger's sign-in card; identity.ts
 // answers a look ahead at it for nobody else, so it signs nobody in.
 let PERSONAL = ['/agent']
-let warmed = (href: string) =>
+let warmed = (href: string): Record<string, string> =>
   !href.includes('#') && !PERSONAL.includes(href) ? { [WARM]: href } : {}
 
 /** Monthly or Yearly: which price the plan cards beside it show. The kit's
  * pills as radios, so it turns them with no script: the site's sheet shows
  * what a card says for the chosen interval (`Per`). Monthly until a visitor
  * chooses. */
-export let Billing = ({ copy }: { copy: Copy }) => (
+export let Billing = ({ copy }: { copy: Copy }): ReactElement => (
   <Pills
     className='Billing'
     role='radiogroup'
@@ -520,7 +520,9 @@ export let Billing = ({ copy }: { copy: Copy }) => (
 
 // What a card says for one billing interval, shown while the Billing
 // switch beside it says that interval.
-let Per = ({ per, children }: { per: Interval; children: ReactNode }) => (
+let Per = (
+  { per, children }: { per: Interval; children: ReactNode },
+): ReactElement => (
   <span data-per={per}>{children}</span>
 )
 
@@ -529,7 +531,7 @@ let ListPrice = ({ copy, plan, per }: {
   copy: Copy
   plan: Tier
   per: Interval
-}) => (
+}): ReactElement => (
   <>
     {amount(planAmount(plan, per))}{' '}
     <Offer.Per {...copy.text(`home.cost.${per == 'year' ? 'year' : 'per'}`)} />
@@ -542,7 +544,7 @@ export let PublicPlanPrice = ({ copy, plan, yearly }: {
   copy: Copy
   plan: Tier
   yearly?: boolean
-}) => (
+}): ReactElement => (
   <Offer.Price>
     {plan == 'free'
       ? NAMES.free
@@ -557,7 +559,9 @@ export let PublicPlanPrice = ({ copy, plan, yearly }: {
 )
 
 /** The one-time grant in the public card's words. */
-export let PublicPlanCredit = ({ copy, plan }: { copy: Copy; plan: Tier }) => (
+export let PublicPlanCredit = (
+  { copy, plan }: { copy: Copy; plan: Tier },
+): ReactElement => (
   <span
     {...copy.text(`home.cost.${plan}.credit`, {
       credit: <span>{buildingCredit(plan)}</span>,
@@ -573,7 +577,7 @@ export let PublicPlanNote = ({ copy, plan, at, yearly }: {
   plan: Tier
   at?: string
   yearly?: boolean
-}) => {
+}): ReactElement => {
   let note = at ?? `home.cost.${plan}.note`
   if (plan == 'free') {
     return <Offer.Note className='Note Note-small' {...copy.text(note)} />
@@ -617,7 +621,7 @@ export let Plan = (
     slots?: Record<string, ReactElement>
     cta?: string
   },
-) => {
+): ReactElement => {
   let at = `home.cost.${plan}`
   let free = plan == 'free'
   return (
@@ -656,7 +660,7 @@ export let Plan = (
 
 export let StoryFooter = (
   { copy, action, yak }: { copy: Copy; action: string; yak: ReactNode },
-) => (
+): ReactElement => (
   <footer className='Foot Home_Foot'>
     <div className='Home_FootLead' id='join'>
       {yak}

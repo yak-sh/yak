@@ -14,7 +14,7 @@ import { Button, Card, Field, Form } from '@yaks/ui'
 import { attr, type Slots, text } from './copy.ts'
 import { Page, SiteYak, Yours } from './frame.tsx'
 import { Examples } from './home.tsx'
-import { Sky, Walk } from '@yaks/platform/home/sky'
+import { Sky, Walk } from '../home/sky.tsx'
 import type { ReactElement } from 'react'
 
 type By = 'text' | 'email'

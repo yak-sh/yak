@@ -476,7 +476,7 @@ if (!system.args.includes('--modules')) {
   // ---- the home app's pages ----------------------------------------------
   //
   // yaks.app's own pages are the files of the home app (site/mod.ts), drawn
-  // from site/*.tsx and kept in apps/home beside its copy.json, which
+  // from @yaks/site and kept in apps/home beside its copy.json, which
   // `yak admin push` releases.
   let site = await import('./site/mod.ts')
   for (let [name, text] of Object.entries(site.drawn())) {

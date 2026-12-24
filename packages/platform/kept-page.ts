@@ -264,7 +264,7 @@ export let LISTINGS: string[] = [
 ]
 
 /** The apex's own pages that are the same for every visitor of a release: the
- * site's files (site/mod.ts `PAGES`), the manifest its pages link (the home
+ * site's files (@yaks/site `PAGES`), the manifest its pages link (the home
  * app's, apps/home), and the guide's pages (docs.ts). Site keeps them too, so
  * a visit never waits on the kernel's placement. */
 export let STATICS: string[] = [

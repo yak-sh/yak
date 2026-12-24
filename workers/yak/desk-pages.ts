@@ -104,7 +104,7 @@ import {
   type PaymentView,
   paymentView,
 } from '@yaks/platform/payment-view'
-import { brand, Yak } from '@yaks/platform/mascot'
+import { brand, Yak } from '@yaks/site/mascot'
 
 import {
   type DeskPage,

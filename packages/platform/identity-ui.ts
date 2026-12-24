@@ -10,8 +10,6 @@ import { SENT } from '@yaks/ux/sending'
 import { createElement as h, Fragment } from 'react'
 import type { Face } from './connections-page.ts'
 import { appTile as tile } from './app-tile.ts'
-import { Sky } from './home/sky.tsx'
-import { Idle } from './mascot.ts'
 import { shown } from '@yaks/phone'
 import type { Failed } from './signin-page.ts'
 import { CODE_NOTE } from './signin-copy.ts'
@@ -41,15 +39,19 @@ import { credentialLabel } from './connect-parts.ts'
 export type { Failed } from './signin-page.ts'
 export type Page = (env: Host, at: Said, ...parts: Kids[]) => Response
 
+/** What the sign-in's door is pictured with: the sky over it, and the yak on
+ * its line. */
+export type Scenery = { sky: () => Kids; yak: () => Kids }
+
 /** Sign-in and consent pages drawn through the host's page shell. */
-let pages = (page: Page) => {
-  /** The sign-in's door: the home page's hero (@yaks/platform/home), its sky
+let pages = (page: Page, { sky, yak }: Scenery) => {
+  /** The sign-in's door: the home page's hero (@yaks/site/home), its sky
    * over it and the yak on its line, with the sign-in's words laid out in the
    * sky as the hero's are, and no card. The lead, when it is the pitch, is the
    * hero's kicker over the title; any other lead is said under it. The words
    * and the parts are the page's own, so this is only how they look
    * (pages.css `.Door`). Its id is what the home page swaps in when somebody
-   * on it goes to sign in (@yaks/platform/home door.js). */
+   * on it goes to sign in (@yaks/site/home door.js). */
   let door = (env: Host, at: Said & { lead: string }, ...parts: Kids[]) => {
     let kicker = at.lead == PITCH
     return page(
@@ -63,7 +65,7 @@ let pages = (page: Page) => {
           description: at.lead,
         },
       },
-      Sky({ landscape: true }),
+      sky(),
       h(
         'section',
         { className: 'Door', id: 'door', 'aria-labelledby': 'door-title' },
@@ -82,7 +84,7 @@ let pages = (page: Page) => {
         h(
           'div',
           { className: 'Hello_Yak' },
-          h(Idle, { className: 'Wander_Image' }),
+          yak(),
         ),
         h('div', { className: 'Sky_End', 'aria-hidden': 'true' }),
       ),
@@ -1000,4 +1002,7 @@ let pages = (page: Page) => {
 }
 
 export type IdentityPages = ReturnType<typeof pages>
-export let identityPages: (page: Page) => IdentityPages = pages
+export let identityPages: (
+  page: Page,
+  scenery: Scenery,
+) => IdentityPages = pages

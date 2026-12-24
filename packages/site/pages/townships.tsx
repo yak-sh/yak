@@ -14,9 +14,10 @@
 // promises is the app's: the Record page, the drafted minutes, the due dates
 // and the reminder are in its deadlines.js, minutes.js and record.js, the
 // search and the notices in its site.js.
+import type { ReactElement } from 'react'
 import { Button, Card, Check, Field, Form } from '@yaks/ui'
 import { installAt } from '@yaks/platform/routes'
-import { type Slots, text } from './copy.ts'
+import { type Shown, type Slots, text } from './copy.ts'
 import { Page, Yours } from './frame.tsx'
 import { arrow, SupportContract } from './home.tsx'
 
@@ -54,7 +55,7 @@ let RULES = {
 } as const
 
 // A statute, linked to where the state publishes it.
-let cite = (law: keyof typeof LAW) => (
+let cite = (law: keyof typeof LAW): ReactElement => (
   <a href={LAW[law]} {...text(`townships.dues.cite.${law}`)} />
 )
 
@@ -62,7 +63,7 @@ let cite = (law: keyof typeof LAW) => (
 // `townships.<group>.<item>`, filling the detail's slots.
 let Terms = (
   { group, items }: { group: string; items: Record<string, Slots> },
-) => (
+): ReactElement => (
   <dl className='Yours_List'>
     {Object.entries(items).map(([item, slots]) => (
       <div>
@@ -80,9 +81,9 @@ let Terms = (
 )
 
 // A link to the sample township's site, its arrow after its words.
-let sample = (key: string) => text(key, { arrow: arrow('↗') })
+let sample = (key: string): Shown => text(key, { arrow: arrow('↗') })
 
-export let Townships = () => (
+export let Townships = (): ReactElement => (
   <Page
     copy='townships'
     path={PATH}

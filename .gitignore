@@ -69,7 +69,7 @@ node_modules
 /workers/yak/public/_ui/
 /workers/yak/public/_*.css
 
-# The site's own pages, drawn from the kit's parts (workers/yak/site/), and
+# The site's own pages, drawn from the kit's parts (packages/site/pages/), and
 # the documentation's (workers/yak/docs.ts `DRAWINGS`).
 /workers/yak/public/*.html
 /workers/yak/public/_docs/

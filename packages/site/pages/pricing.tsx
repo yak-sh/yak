@@ -1,6 +1,6 @@
 /** @jsxImportSource react */
 import { Button, Card, Plan as Offer, Plans } from '@yaks/ui'
-import { Billing, Plan } from '@yaks/platform/home'
+import { Billing, Plan } from '../home/mod.tsx'
 import { planLimits } from '@yaks/platform/plan-details'
 import { NAMES, TIERS } from '@yaks/platform/plans'
 import { Page } from './frame.tsx'

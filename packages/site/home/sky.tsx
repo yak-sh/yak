@@ -12,7 +12,7 @@
 // is as the page scrolls (DEPTH), and answers a touch on the sun, the moon
 // and the stars. Both scenes are always drawn, so a touch on the sun or the
 // moon can turn the sky through the other one and back.
-import type { JSX, ReactNode } from 'react'
+import type { JSX, ReactElement, ReactNode } from 'react'
 
 /** How far the line he sits on is above the bottom of his hooves, in his
  * units: far enough that the tip of his tail touches it. */
@@ -28,7 +28,7 @@ export const SHOOT = '20 45'
 const FROM = -3000, TO = 3000
 
 /** A seeded random number between 0 and 1 (mulberry32). */
-export let rand = (seed: number) => () => {
+export let rand = (seed: number): () => number => () => {
   seed = (seed + 0x6d2b79f5) | 0
   let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
@@ -72,7 +72,7 @@ export let roll = (
 }
 
 /** A smooth path through y(x), as cubic curves. */
-export let line = (f: Line, step = 25) => {
+export let line = (f: Line, step = 25): string => {
   let ps: [number, number][] = []
   for (let x = FROM; x <= TO + .01; x += step) ps.push([x, f(x)])
   let d = `M${n1(ps[0][0])} ${n1(ps[0][1])}`
@@ -134,7 +134,12 @@ export const DEPTH = {
 
 // the line he sits on, and the three ranges of hills behind it
 let G = roll({ seed: 13, amp: 10, lens: [2300, 1200, 700], lean: 1, pin: true })
-export const HILLS = [
+type Hill = readonly [
+  'Farthest' | 'Farther' | 'Near',
+  (x: number) => number,
+]
+
+export const HILLS: readonly Hill[] = [
   ['Farthest', roll({ seed: 51, base: -104, amp: 26, lens: [1900, 900, 480] })],
   ['Farther', roll({ seed: 53, base: -62, amp: 22, lens: [1700, 820, 430] })],
   ['Near', roll({ seed: 57, base: -27, amp: 13, lens: [1500, 700] })],
@@ -356,7 +361,7 @@ let night = () => {
  * walk (public/wander.js) and the sky he walks under (public/sky.js). Every
  * such page lays the `Sky` first in its body (frame.tsx `Page` `before`), so
  * each home page (variant.ts) wears the same hero. */
-export let Walk = () => (
+export let Walk = (): ReactElement => (
   <>
     <script src='wander.js' defer />
     <script src='sky.js' defer />
@@ -367,7 +372,9 @@ export let Walk = () => (
  * hero. It is drawing only, so a screen reader passes over it. Its birds move
  * every frame, which is no change to keep the page again for
  * (`data-kept-moves`, @yaks/ui `MOVES`). */
-export let Sky = ({ landscape = false }: { landscape?: boolean } = {}) => {
+export let Sky = (
+  { landscape = false }: { landscape?: boolean } = {},
+): ReactElement => {
   let { stars, flies } = night()
   let ground = under(G, 240)
   let hills = landscape ? LANDSCAPE : HILLS

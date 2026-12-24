@@ -237,7 +237,7 @@ package each area goes to; the move for your area is the one to do or to follow.
   tag for a person who may write the app. Only the app's own page asks for it,
   so a page answered from the Worker's copy has no pencil. The app's page is
   served where its drawing matches the deploy's, a hash of markup and copy keys
-  that leaves out the words (site/mod.ts `page`), so read no word outside a
+  that leaves out the words (@yaks/site `site().page`), so read no word outside a
   draw. The pencil's doors and every open tab's release check are
   the app's own `api/` at the apex's `/home/api/` (site.ts `HOME_API`, the tags'
   `data-yak-api`), since `/api/` there is the apex's. A release check sets no

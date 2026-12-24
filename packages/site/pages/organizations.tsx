@@ -15,9 +15,8 @@
 // and directory.ts.
 import type { ReactNode } from 'react'
 import { Button, Card, Field, Form, Plan, Plans } from '@yaks/ui'
-import { PublicPlanPrice } from '@yaks/platform/home'
-import { GET_PLAN } from '@yaks/platform/routes'
-import { START } from '../newcomer.ts'
+import { PublicPlanPrice } from '../home/mod.tsx'
+import { GET_PLAN, START } from '@yaks/platform/routes'
 import { PRICE } from '@yaks/platform/plans'
 import { Page } from './frame.tsx'
 import { attr, list, type Slots, text } from './copy.ts'

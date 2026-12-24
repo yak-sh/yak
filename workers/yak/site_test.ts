@@ -45,12 +45,12 @@ import { count } from '@yaks/text/money'
 import { plans as refused } from '@yaks/platform/standing'
 import { GET_PLAN, installAt } from '@yaks/platform/routes'
 import { DEEPGRAM } from '@yaks/speech'
-import * as townships from './site/townships.tsx'
+import * as townships from '@yaks/site/townships'
 import { sheeted } from './sheets.ts'
 import { top } from './shell.ts'
 import { CAP } from './invite.ts'
 import { CODE_NOTE } from '@yaks/platform/signin'
-import { START } from './newcomer.ts'
+import { START } from '@yaks/platform/routes'
 import { quoted } from './sell.ts'
 import { rate } from '@yaks/platform/fee'
 import { DRAWN, MARKDOWN } from '../../plugins/yaks-app/docs.ts'
@@ -87,7 +87,7 @@ let texts = new Map<string, string>([
   [
     '_layout.css',
     Deno.readTextFileSync(
-      new URL('../../packages/platform/home/layout.css', import.meta.url),
+      new URL('../../packages/site/home/layout.css', import.meta.url),
     ),
   ],
   [
@@ -134,7 +134,7 @@ let pages = [
   'cookies.html',
 ]
 
-// The landing pages told with the home page's story (site/home.tsx `Told`).
+// The landing pages told with the home page's story (@yaks/site pages/home.tsx `Told`).
 let STORIES = ['games.html', 'clubs.html']
 
 // The pages whose hero holds a yak of its own, beside the header's mark.
