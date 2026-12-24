@@ -34,6 +34,7 @@ import { input } from './bus.ts'
 import { CLAIM, SESSION } from './comp.ts'
 import { atWork, deliver, said } from './listen.ts'
 import type { Beside } from './recall.ts'
+import { underway } from './task-session.ts'
 
 let str = (v: unknown): string => typeof v == 'string' ? v : ''
 let comp = (b: Bundle | undefined, name: string): Comp =>
@@ -85,10 +86,11 @@ let over = async (g: Pick<Graph, 'read'>, session: Eid): Promise<boolean> =>
   ).ended == true
 
 /** Start a session on the task `comment` is on, as its holder, with the
- * comment as its first input. Answers the session, or nothing where the
+ * comment as its first input; one started for the task and still at work hears
+ * it instead. Answers the session, or nothing where the
  * comment or its task has moved since the commit that owed the start. */
 export let start = async (
-  g: Pick<Graph, 'vocab' | 'read' | 'get' | 'apply'>,
+  g: Graph,
   comment: Eid,
   opening: Starting['opening'],
   beside: Beside = (owed) => Promise.resolve(owed),
@@ -121,6 +123,20 @@ export let start = async (
     item,
     line: said(g.vocab, item, (eid) => names.get(eid) ?? eid, undefined, by),
   }])
+  // A session started for the task and still at work hears the comment, and
+  // holds the task again: a second one would work beside it.
+  let live = held ? undefined : await underway(g, on)
+  if (live) {
+    let heard = await deliver(g, null, item, [
+      input(live, comment, line),
+      {
+        entity: { eid: on },
+        [CLAIM]: { session: live },
+        $was: { [CLAIM]: { session: token(null) } },
+      },
+    ])
+    return heard ? live : undefined
+  }
   let { persona, using } = await opening(on)
   let project = str(comp(task, 'filed').project)
   let unmarked = ['completed', 'cancelled'].filter((c) => g.vocab.comp(c))

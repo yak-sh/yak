@@ -18,7 +18,7 @@ import {
   order,
   present,
 } from '@yaks/query'
-import { atRest, lastUsing } from '@yaks/session'
+import { atRest, lastUsing, underway } from '@yaks/session'
 import { accountFull } from '@yaks/session/accounts'
 import { cheaply } from '@yaks/session/low-risk'
 import { findings } from './findings.ts'
@@ -417,6 +417,10 @@ export let fixing = (g: Graph, options: Options = {}) => {
     }
     let held = await blocked(work, continuing ? [] : history, pass)
     if (held) return { ...none, said: held }
+    // A session started for the task may still be at work without its claim.
+    if (!holder && !continuing && await underway(g, task.entity.eid)) {
+      return none
+    }
     // A fresh fixer on work a person's task holds up would only find the same
     // wait, so none starts until that task closes; a later pass starts it.
     if (!continuing && await awaitingPerson(g, task.entity.eid)) {

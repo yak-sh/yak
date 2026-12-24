@@ -152,8 +152,9 @@ tools has it too. It adds any `instruction`, and the memories named in `from`,
 which the request cites.
 
 A task takes one run at a time. A spawn on a task that a run is parked on
-([below](#carrying-a-session-on)), or whose run a wake has asked for or started,
-starts nothing: that run gets the instruction, and the answer says so.
+([below](#carrying-a-session-on)), whose run a wake has asked for or started, or
+whose earlier session is still at work after losing its claim, starts nothing:
+that run gets the instruction, and the answer says so.
 
 ### Choosing the provider and model
 

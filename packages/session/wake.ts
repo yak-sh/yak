@@ -36,6 +36,7 @@ import { CLAIM, SESSION } from './comp.ts'
 import { STOP_ENTRY } from './native.ts'
 import { currentStatus } from './react.ts'
 import { unattended } from './dependencies.ts'
+import { underway } from './task-session.ts'
 import { enqueue } from '@yaks/effects'
 
 let comp = (b: Bundle | undefined, name: string) =>
@@ -352,7 +353,8 @@ let onward = async (g: Graph, session: Eid, task: Eid): Promise<boolean> => {
 /**
  * The transcript already on `task`, where a new run would be a second writer:
  * its holder where that {@link onward stands to carry on}, or, its claim let
- * go, a transcript still running the wake it was given for the task. Nothing
+ * go, a transcript still running the wake it was given for the task, or one
+ * started for the task and still at work ({@link underway}). Nothing
  * where it can be given no next turn, having asked for none.
  *
  * ```ts
@@ -375,6 +377,9 @@ export let carrying = async (g: Graph, task: Eid): Promise<Eid | undefined> => {
       return session
     }
   }
+  if (holder) return
+  let live = await underway(g, task)
+  return live && await inForce(g, live) ? live : undefined
 }
 
 // The `using` a transcript's newest request carries.

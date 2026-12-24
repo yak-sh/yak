@@ -542,6 +542,10 @@ test('a spawn names its account by its directory or its name, and refuses one no
     await g.apply([{ entity: { eid: 'the-task' }, claim: null }, {
       entity: { eid: entry.entity.eid },
       using: null,
+    }, {
+      entity: { eid: mint() },
+      entry: { session: String(comp(entry, 'entry')?.session) },
+      stop: {},
     }])
   }
   let refused = await assertRejects(() =>
@@ -715,10 +719,14 @@ test('a spawn runs natively on any provider but an outside agent’s command lin
     },
   ])
   let native = async (provider: string) => {
-    await g.apply([{ entity: { eid: 'the-task' }, claim: null }])
     await through(g, 'session_spawn', { task: 'the-task', provider })
     let [held] = await g.get(['the-task'], ['claim'])
-    let [row] = await g.get([String(comp(held, 'claim')?.session)])
+    let session = String(comp(held, 'claim')?.session)
+    let [row] = await g.get([session])
+    await g.apply([
+      { entity: { eid: mint() }, entry: { session }, stop: {} },
+      { entity: { eid: 'the-task' }, claim: null },
+    ])
     return !!row.native
   }
   assertEquals([await native(web), await native(P), await native(cli)], [
@@ -828,6 +836,22 @@ test('a woken run whose claim was let go still gets the work, and the claim', as
     },
     { entity: { eid: 'y' }, claim: null },
   ])
+  await spawnGoesTo(g, 'run')
+})
+
+test('a spawn on a task whose earlier session is at work without its claim goes to that session', async () => {
+  let { g } = host()
+  await g.apply([
+    ...shelf,
+    { entity: { eid: 'y' }, task: {}, doc: { title: 'do it' } },
+    { entity: { eid: 'run' }, session: { task: 'y' }, native: {} },
+    {
+      entity: { eid: 'in' },
+      entry: { session: 'run' },
+      content: { body: 'go on' },
+      using: { provider: P, model: M },
+    },
+  ], { trusted: true })
   await spawnGoesTo(g, 'run')
 })
 

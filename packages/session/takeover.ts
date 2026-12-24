@@ -6,9 +6,11 @@
 
 import { line } from '@yaks/query'
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
+import { Bounced } from './bounce.ts'
 import { CLAIM } from './comp.ts'
 import { handoffClaim } from './lease.ts'
 import { entryStatus } from './reach.ts'
+import { underway } from './task-session.ts'
 import { parked, requested, waits } from './wake.ts'
 import { awaited } from './woken.ts'
 import { workingChildren } from './working.ts'
@@ -100,7 +102,8 @@ export let atRest = async (
  * The write by which a new run `to` takes `task`: its claim, or, where the
  * holder has come to rest ({@link atRest}), the guarded handoff of the
  * holder's, which takes a trusted apply. Any other holder keeps it, and the
- * write bounces.
+ * write bounces. A task nobody holds bounces too while a session started for
+ * it is still at work ({@link underway}).
  *
  * ```ts
  * import { taking } from '@yaks/session'
@@ -111,6 +114,10 @@ export let atRest = async (
 export let taking = async (g: Graph, task: Eid, to: Eid): Promise<Bundle> => {
   let [row] = await g.get([task], [CLAIM])
   let from = (row?.[CLAIM] as Comp | undefined)?.session
+  if (!from) {
+    let live = await underway(g, task, to)
+    if (live) throw new Bounced(task, to, live, 'still being worked on')
+  }
   return from && from != to && await atRest(g, String(from), task)
     ? handoffClaim(task, String(from), to)
     : { entity: { eid: task }, [CLAIM]: { session: to } }

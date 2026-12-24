@@ -214,13 +214,14 @@ while its prerequisite is open; the first pass after it closes starts one.
 Another session takes a claim only from a holder that has come to rest, as a
 spawn does ([@yaks/session `atRest`](../session/takeover.ts)): one at work,
 unknown, parked on a dependency, waiting on a wake, or waiting on its own helper
-or spawned run keeps it. The continuation observes the cap and `nofix`, but not
-cooldown, which limits new fixer starts. Stopped, failed or explicitly ended
-native sessions are not resumed. An open bug gets a replacement after cooldown
-only if its report count grew since the last fixer or the tracker reopened it. A
-deploy alone does not start a replacement. The same applies to a managed fixer
-that exited or never started. An old fixer without a recorded report count takes
-the current count as its baseline without starting a run.
+or spawned run keeps it. No fixer starts on an unclaimed task either while a
+session started for it is still at work. The continuation observes the cap and
+`nofix`, but not cooldown, which limits new fixer starts. Stopped, failed or
+explicitly ended native sessions are not resumed. An open bug gets a replacement
+after cooldown only if its report count grew since the last fixer or the tracker
+reopened it. A deploy alone does not start a replacement. The same applies to a
+managed fixer that exited or never started. An old fixer without a recorded
+report count takes the current count as its baseline without starting a run.
 
 Before ending a turn with the bug open, a fixer leaves its findings on the task.
 A replacement starts with the previous fixer's comment or, if it left none, its

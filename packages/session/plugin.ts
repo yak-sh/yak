@@ -22,6 +22,7 @@ import { leasing } from './lease.ts'
 import { addressingMail } from './mail-route.ts'
 import { naming } from './naming.ts'
 import { mentioning } from './mention.ts'
+import { reclaiming } from './reclaim.ts'
 import { reopening } from './reopen.ts'
 import { routing } from './routine.ts'
 import { attributing, runners, sessionEid } from './who.ts'
@@ -32,7 +33,8 @@ export type SessionOpts = AuditOpts
 
 /**
  * The session plugin: the vocabulary ({@link sessionDoc}), a `precondition`
- * hook that refuses a take of a held lock, refuses a component of this
+ * hook that has a resumed session take its task back (./reclaim.ts), refuses
+ * a take of a held lock, refuses a component of this
  * package's that names the wrong kind of entity, and weighs a request's `cost`
  * at its model's price where the provider reported none ({@link weighing}),
  * marks a knock that is a helper's to take (./routine.ts), and links a
@@ -65,7 +67,10 @@ export let sessions = (opts: SessionOpts = {}): Plugin => {
   let lease = leasing(opts)
   let precondition: Hook = (bundles, tx, err, ctx) =>
     after(
-      lease(bundles, tx, err, ctx),
+      after(
+        reclaiming(bundles, tx, err, ctx),
+        (b) => lease(b, tx, err, ctx),
+      ),
       (b) =>
         after(naming(b, tx, err), (named) =>
           after(resultEntries(named, tx, err), (joined) =>

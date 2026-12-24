@@ -1,7 +1,7 @@
 import { edgeDoc, edgeKeywords } from '@yaks/edge'
 import { docDoc } from '@yaks/doc'
 import { type Bundle, graph, identityEid } from '@yaks/graph'
-import { idDoc } from '@yaks/id'
+import { human, idDoc } from '@yaks/id'
 import { ids } from '@yaks/id/graph'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel'
 import type { Request } from '@yaks/model'
@@ -162,4 +162,50 @@ test('a reply does not close a session whose assigned task is open', async () =>
   await open.run()
   equal(open.asked.length, 1)
   equal(await open.ended(), false)
+})
+
+// A run that failed and let its claim go, then the input that resumes it.
+let resume = async (marks: Partial<Bundle> = {}) => {
+  let one = await setup({})
+  await one.g.apply([
+    { entity: { eid: 'next' }, native: {}, session: { task: 'task' } },
+    { entity: { eid: 'halt' }, entry: { session: 'run' }, stop: {} },
+    { entity: { eid: 'task' }, ...marks },
+  ], { trusted: true })
+  let holder = async () =>
+    ((await one.g.get(['task'], ['claim']))[0]?.claim as
+      | { session: string }
+      | undefined)?.session
+  let again = () => one.g.apply([input('go on')], { trusted: true })
+  return { ...one, holder, again }
+}
+
+let back = await resume()
+test('a resumed session takes back the task it was started for', async () => {
+  equal(await back.holder(), undefined)
+  await back.again()
+  equal(await back.holder(), 'run')
+})
+
+let passed = await resume({ claim: { session: 'next' } })
+test('a resumed session leaves its task to the session that holds it, and is told', async () => {
+  await passed.again()
+  equal(await passed.holder(), 'next')
+  await passed.run()
+  let [req] = passed.asked
+  let [next] = await passed.g.get(['next'])
+  let told = `now held by session ${human(vocab)(next)},`
+  ok(
+    [...req.items, ...req.turnContext ?? []].some((i) =>
+      'text' in i && i.text.includes(told)
+    ),
+  )
+})
+
+let finished = await resume({ completed: {} })
+let stuck = await resume({ blocked: { on: 'a key' } })
+test('a resume claims no finished or blocked task', async () => {
+  await finished.again()
+  await stuck.again()
+  equal([await finished.holder(), await stuck.holder()], [undefined, undefined])
 })

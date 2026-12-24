@@ -22,13 +22,15 @@ export class Bounced extends Error {
    * @param on the entity both sessions wanted
    * @param loser the session whose take was refused
    * @param holder the session that already held the lock
+   * @param how how the holder has it, as the message says it
    */
   constructor(
     public on: Eid,
     public loser: Eid,
     public holder: Eid,
+    how = 'already claimed',
   ) {
-    super(`${on} is already claimed by ${holder}`)
+    super(`${on} is ${how} by ${holder}`)
     this.name = 'Bounced'
   }
 }

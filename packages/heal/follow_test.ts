@@ -2282,6 +2282,47 @@ for (let [why, rows] of waitingOn) {
   })
 }
 
+// The bug's last fixer failed, and a session started for its task goes on
+// after losing the claim.
+let lapsed = await settledCase()
+await report(lapsed.f)
+await put(lapsed.f.g, [
+  {
+    entity: { eid: lapsed.holder },
+    created: { at: '2026-01-01T00:00:00.000Z' },
+  },
+  {
+    entity: { eid: 'broke' },
+    entry: { session: lapsed.holder },
+    exception: {},
+  },
+  { entity: { eid: taskEid(bug) }, claim: null },
+  {
+    entity: { eid: 'going' },
+    session: { task: taskEid(bug) },
+    native: {},
+  },
+  {
+    entity: { eid: 'going-on' },
+    entry: { session: 'going' },
+    content: { body: 'go on' },
+    using: {},
+  },
+])
+test('no fixer starts beside a session at work on the task without its claim', async () => {
+  let { f } = lapsed
+  await f.replay()
+  equal(await count(f.g, 'fixer'), 1)
+  await put(f.g, [{
+    entity: { eid: 'halt' },
+    entry: { session: 'going' },
+    stop: {},
+  }])
+  await f.replay()
+  equal(await count(f.g, 'fixer'), 2)
+  f.close()
+})
+
 let neverRan = await settledCase()
 await report(neverRan.f)
 await put(neverRan.f.g, [

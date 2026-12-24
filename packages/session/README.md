@@ -1298,6 +1298,13 @@ its own or run it spawned still working and no wake to come. A person's
 conversation, a standing session and an outside harness's session keep theirs
 until they end. Release a claim by hand only when it is your own.
 
+A session that failed or was stopped lets go of its claims. Input that resumes
+it takes back the task it was started for (`session.task`) in the same write,
+when the task is open, not blocked and unclaimed. If another session holds the
+task by then, the resumed session's next request names that holder and tells it
+to leave the work there. A task nobody holds still takes no new run while a
+session started for it is at work.
+
 Reclaiming with the same session is harmless. Set `claim: null` to release a
 claim; release is unguarded so a caller can hand a claim over. The collision
 check runs in the transaction's `precondition` phase, before cascades change
@@ -1403,7 +1410,8 @@ a transcript was told that its last turn or run was not given, and
 person, and `parkedAsks(graph, session)` lists the tasks it is parked on that
 wait on a person: their open dependencies assigned to one. A wake records the
 task it woke its transcript for (`woken{task}`), so `carrying(graph, task)`
-finds the transcript already on a task, its claim held or let go, and
+finds the transcript already on a task, its claim held or let go (one started
+for the task and still at work counts), and
 `handing(graph, session, task, body)` gives it an instruction instead of a
 second run starting (`@yaks/spawn`), on the provider, model and account its last
 request named; a transcript never given one gets none. @yaks/heal hands a

@@ -189,3 +189,28 @@ test('a blocked leaf stays with a holder that has a wake due', async () => {
   await assertRejects(waitingLeaf.take, Bounced)
   assertEquals(await waitingLeaf.holder(), 'held')
 })
+
+let unheld = await taken(
+  { entity: { eid: 'work' }, claim: null },
+  { entity: { eid: 'held' }, session: { task: 'work' } },
+)
+test('a new run takes an unclaimed task its earlier session has finished with', async () => {
+  await unheld.take()
+  assertEquals(await unheld.holder(), 'next')
+})
+
+let lapsed = await taken(
+  { entity: { eid: 'work' }, claim: null },
+  { entity: { eid: 'held' }, session: { task: 'work' } },
+  // News wakes it without a resume, so it is at work and holds nothing.
+  {
+    entity: { eid: 'news' },
+    entry: { session: 'held', seq: 4 },
+    intake: { item: 'work' },
+    content: { body: 'and this' },
+  },
+)
+test('a new run starts on no unclaimed task whose earlier session is at work', async () => {
+  await assertRejects(lapsed.take, Bounced, 'still being worked on by held')
+  assertEquals(await lapsed.holder(), undefined)
+})
