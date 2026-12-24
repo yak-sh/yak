@@ -401,6 +401,9 @@ export let BOUNDARIES = [
   // A saved deletion keeps a pooled text's address (@yaks/sqlite/trash
   // `$text`); code before it would restore the row without the text (T-10125).
   'yak/store/trash-text/1',
+  // What was in the trash is dated (trash-date-move.ts, T-10738), and code
+  // before it would restore a thing whose erasure has begun.
+  'yak/store/trash-date/1',
 ]
 
 /** The column the interruption contract emptied before `attempt.state` and

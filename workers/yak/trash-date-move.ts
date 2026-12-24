@@ -37,6 +37,7 @@ export let trashDateRule: Rule = {
   mark: 'yak/store/trash-date/1',
   stores: 'directory',
   core: ['trashed'],
+  live: 'all',
   find: line`.trashed.at&!trashed.until&(.app|.space|.phone_line)&*`,
   move: (row) => trashDateMove(row),
 }
