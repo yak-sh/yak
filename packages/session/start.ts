@@ -147,6 +147,7 @@ export let start = async (
         id: session.slice(0, 8),
         operator: false,
         source: comment,
+        task: on,
         ...persona ? { persona } : {},
       },
       native: {},

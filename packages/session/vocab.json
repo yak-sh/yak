@@ -888,7 +888,7 @@
           "type": "string",
           "ref": "task",
           "death": "keep",
-          "description": "the task this session was spawned to do, retained after its claim is released"
+          "description": "the task this session was started to do, retained after its claim is released"
         },
         "persona": {
           "$id": "urn:uuid:763380f9-715f-4a07-81c1-1d9f99c8258c",

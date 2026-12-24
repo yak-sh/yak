@@ -328,6 +328,7 @@ test('submit_patch hands a fixer’s patch and claim, not old task or prompt tex
     let [lander] = await o.g.read('.lands.from=fixer ?session ?native')
     ok(String(said).includes(lander.entity.eid))
     ok(lander.native)
+    equal((lander.session as Comp).task, 'task')
     equal(await exposed(o.g, lander.entity.eid), false)
     let [first] = await o.g.read(
       line`.entry.session=${lander.entity.eid} ?content ?using`,

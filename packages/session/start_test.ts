@@ -285,6 +285,30 @@ test('his comment on a task whose session lost its claim reaches that session, w
   equal(lapsed(), { begun: [], told: [FIRST], holder: 'run' })
 })
 
+// A started session is stopped, which lets its claim go, then resumed.
+let resumed = await scene(async () => {
+  let b = await box(stores[0][1]())
+  await b.g.apply([task('job')], { trusted: true })
+  await b.say(comment('first', 'job'))
+  await b.work()
+  let [{ entity: { eid } }] = await b.g.read('.session.source=first')
+  await b.g.apply([
+    { entity: { eid: 'halt' }, entry: { session: eid }, stop: {} },
+    { entity: { eid: 'job' }, claim: null },
+  ], { trusted: true })
+  let before = (await b.begun())[0].holds
+  await b.g.apply([{
+    entity: { eid: 'again' },
+    entry: { session: eid },
+    content: { body: 'go on' },
+    using: {},
+  }], { trusted: true })
+  return { before, after: (await b.begun())[0].holds }
+})
+test('a session started on a comment takes its task back when it is resumed', () => {
+  equal(resumed(), { before: [], after: ['job'] })
+})
+
 // Filed by a session that is over, held by a spawned outside run: the
 // operator's listener asks first, and the comment is still the run's.
 let relayed = await scene(async () => {

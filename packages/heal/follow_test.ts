@@ -2366,6 +2366,56 @@ for (let closed of ['resolved', 'archived']) {
   })
 }
 
+// The session runner ends a fixer once its task is done (@yaks/session).
+let closedWith = await settledCase()
+closedWith.f.g.use(sessions())
+await report(closedWith.f)
+await put(closedWith.f.g, [
+  {
+    entity: { eid: closedWith.holder },
+    session: { ended: true, task: taskEid(bug) },
+  },
+  { entity: { eid: taskEid(bug) }, completed: {}, claim: null },
+])
+test('a fixer ended with its completed task goes on when its open bug is reported again', async () => {
+  let { f, holder } = closedWith
+  let before = await count(f.g, 'entry')
+  await f.replay()
+  equal(await count(f.g, 'fixer'), 1)
+  equal(await count(f.g, 'entry'), before + 1)
+  let [task] = await f.g.get([taskEid(bug)])
+  let [fixer] = await f.g.get([holder])
+  ok(!task.completed)
+  equal(comp(task, 'claim').session, holder)
+  ok(!comp(fixer, 'session').ended)
+  f.close()
+})
+
+// A fixer that was stopped let its claim go, then hears explicit input.
+let again = await fixture()
+again.g.use(sessions())
+await again.replay()
+let [begun] = await rows(again.g, 'fixer')
+await put(again.g, [
+  {
+    entity: { eid: crypto.randomUUID() },
+    entry: { session: begun.entity.eid },
+    stop: {},
+  },
+  { entity: { eid: taskEid(bug) }, claim: null },
+])
+test('a resumed fixer takes its task back', async () => {
+  await put(again.g, [{
+    entity: { eid: crypto.randomUUID() },
+    entry: { session: begun.entity.eid },
+    content: { body: 'go on' },
+    using: {},
+  }])
+  let [task] = await again.g.get([taskEid(bug)])
+  equal(comp(task, 'claim')?.session, begun.entity.eid)
+  again.close()
+})
+
 // A terminal transcript is never resumed. A deploy does not give a new
 // fixer new evidence, but a tracker report can.
 for (let terminal of ['ended', 'stop', 'failed']) {

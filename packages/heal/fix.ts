@@ -199,6 +199,7 @@ export let fixing = (g: Graph, options: Options = {}) => {
     'fixer.hits',
     'fixer.deployed',
     'session.ended',
+    'session.task',
     'process.pid',
     'created.at',
   ]
@@ -310,14 +311,26 @@ export let fixing = (g: Graph, options: Options = {}) => {
       )[0]
     let holder = comp(task, 'claim')?.session
     if (history.some((f) => active(f))) return none
-    let terminal = latest && (latest.exit || latest.stop ||
-      comp(latest, 'session')?.ended ||
-      comp(latest, 'session')?.status == 'failed')
+    // A fixer whose task was completed is ended with it (@yaks/session), and
+    // the bug still open brings both back. One ended any other way is over.
+    let ended = !!comp(latest, 'session')?.ended
+    let status = comp(latest, 'session')?.status
+    if (
+      ended && latest.native && task.completed &&
+      comp(latest, 'session')?.task == task.entity.eid
+    ) {
+      let [row] = await g.read(
+        line`.entity.eid=${latest.entity.eid}&.fields=session.status`,
+      )
+      status = comp(row, 'session')?.status
+      ended = status != 'settled'
+    }
+    let terminal = latest &&
+      (latest.exit || latest.stop || ended || status == 'failed')
     let handoff = terminal
       ? await findings(g, task.entity.eid, latest.entity.eid)
       : undefined
     if (handoff?.write) none.asked.push(handoff.write)
-    let status = comp(latest, 'session')?.status
     let retry = latest && status == 'failed' && g.vocab.comp('refusal') &&
       comp(
           (await g.read(
@@ -328,8 +341,7 @@ export let fixing = (g: Graph, options: Options = {}) => {
     let continuing = !reopen &&
       (!opening || str(comp(latest, 'created')?.at) >= opening) &&
       latest?.native && !latest.exit &&
-      !latest.stop &&
-      !comp(latest, 'session')?.ended &&
+      !latest.stop && !ended &&
       (status == 'settled' || retry)
     let seen = comp(latest, 'fixer')
     let previousHits = Number(seen?.hits ?? hits)
@@ -461,7 +473,10 @@ export let fixing = (g: Graph, options: Options = {}) => {
       ...handoff?.write ? [handoff.write] : [],
       {
         entity: { eid: session },
-        ...continuing ? {} : { session: { operator: false } },
+        session: {
+          task: task.entity.eid,
+          ...continuing ? {} : { operator: false },
+        },
         ...!continuing ? { native: {} } : {},
         ...receipt,
         ...trial ? { bakeoff: { task: task.entity.eid } } : {},

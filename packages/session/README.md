@@ -1362,12 +1362,13 @@ await g.apply([{ entity: { eid: 'page' }, claim: null }])
 equal(await holder(), undefined)
 ```
 
-A native session spawned on a task retains the assignment in `session.task`
-after its claim is released. Requests include the task's terminal status when it
-is done or cancelled. Once the transcript has settled and its children have
-reported, the runner marks it `session.ended`. An explicit input can reopen it;
-later child receipts are passive, and knocks and mention notices go to the
-project instead of reopening the task session. A knock with no project waits for
+A native session started on a task (by a spawn, a person's comment, heal or a
+patch handed to a lander) retains the assignment in `session.task` after its
+claim is released. Requests include the task's terminal status when it is done
+or cancelled. Once the transcript has settled and its children have reported,
+the runner marks it `session.ended`. An explicit input can reopen it; later
+child receipts are passive, and knocks and mention notices go to the project
+instead of reopening the task session. A knock with no project waits for
 explicit input. Other sessions still reopen on an addressed knock or letter.
 
 What its entries leave unfinished then reads `stopped`; settled, failed and
@@ -2519,12 +2520,13 @@ committed before the effect was declared owes none either, and nothing looks
 back for one.
 
 The run is one write, guarded by what the commit saw: the session
-(`session{persona, source, operator: false}`, `native{}`, `filed{project}`), its
-claim on the task, the input that asks its model for a turn, and `notified` on
-the comment. A comment someone heard meanwhile, or a task closed, blocked or
-taken meanwhile, starts nothing. `session.source` names the comment. The input
-is the bus's line for the comment, then a request to reply first with a comment
-on the task, so its writer sees it was picked up.
+(`session{persona, source, task, operator: false}`, `native{}`,
+`filed{project}`), its claim on the task, the input that asks its model for a
+turn, and `notified` on the comment. A comment someone heard meanwhile, or a
+task closed, blocked or taken meanwhile, starts nothing. `session.source` names
+the comment and `session.task` the task, which input that resumes the session
+takes back. The input is the bus's line for the comment, then a request to reply
+first with a comment on the task, so its writer sees it was picked up.
 
 From that write on the task is held, so his next comment reaches the same
 session as an input ([claimed-work comments](#claimed-work-comments)) and owes

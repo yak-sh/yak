@@ -387,7 +387,11 @@ export let submitPatch = (
         await g.apply([
           ...queued ? [] : [{
             entity: { eid: lander },
-            session: { operator: false, ...persona ? { persona } : {} },
+            session: {
+              operator: false,
+              ...task ? { task: task.entity.eid } : {},
+              ...persona ? { persona } : {},
+            },
             native: {},
             lands: { from: session },
           }],
