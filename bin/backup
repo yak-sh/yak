@@ -93,7 +93,6 @@ sqlite=$(deno run -q -A --config "$config" "$here/sqlite.ts" shell) ||
 PATH="${sqlite%/*}:$PATH"
 
 data="${YAK_DATA:-$HOME/.yak}"
-failed_copies="${YAK_BACKUP_TRASH_DIR:-$data/trash/backups}"
 remote="${YAK_BACKUP_REMOTE:-r2:yak-graph-backups}"
 keep=7
 # KiB the live graph keeps free to grow into, whatever a night writes.
@@ -423,10 +422,17 @@ backup() {
     deno run -q -A --config "$config" "$here/storage-upkeep.ts"
   fi
 
-  # The compressed copies go where YAK_BACKUP_SNAPSHOT_DIR says, by default
-  # the system's temporary directory, one at a time: each is uploaded and
-  # released before the next is taken. None may reach into the reserve.
-  dir=${YAK_BACKUP_SNAPSHOT_DIR:-${TMPDIR:-/tmp}}
+  # Copies are staged, and a failed run's kept, on the disk that holds the
+  # graph itself: $data/yak.db can be a link to a larger one, and a run by hand
+  # that staged in /tmp left 9.8 GB on the box's root disk (T-5390).
+  # YAK_BACKUP_SNAPSHOT_DIR and YAK_BACKUP_TRASH_DIR name other places.
+  disk=$(dirname -- "$(readlink -f -- "$data/yak.db")")
+  failed_copies=${YAK_BACKUP_TRASH_DIR:-$disk/backup-failures}
+  # The copies are staged one at a time: each is uploaded and released before
+  # the next is taken. None may reach into the reserve.
+  dir=${YAK_BACKUP_SNAPSHOT_DIR:-$disk/backup-staging}
+  [ -n "${YAK_BACKUP_SNAPSHOT_DIR:-}" ] || [ -d "$dir" ] ||
+    mkdir -m 700 -- "$dir"
   case "$dir" in
     /*) ;;
     *) die "snapshot directory must be absolute" ;;

@@ -1693,11 +1693,13 @@ Reporting failure never changes the backup's exit code. A restore
 newest seven completed nights stay in `snapshots/`; older and incomplete nights
 move to `trash/snapshots/`, which is never automatically purged.
 `bin/backup restore <new dir> trash/<night>` restores a completed trashed night.
-Failed and interrupted local snapshot work moves into private
-`~/.yak/trash/backups/` records with its original path, time and bytes. The
-filesystem `restore(record)` operation recovers it. Interrupted runs discard raw
-database copies when the retained compressed copy decodes to the same bytes.
-Unique local snapshots are kept.
+Copies are staged in `backup-staging/` beside the real `yak.db`, wherever
+`~/.yak/yak.db` links to, unless `YAK_BACKUP_SNAPSHOT_DIR` names a directory.
+Failed and interrupted local snapshot work moves into private records in
+`backup-failures/` there, or in `YAK_BACKUP_TRASH_DIR`, with its original path,
+time and bytes. The filesystem `restore(record)` operation recovers it.
+Interrupted runs discard raw database copies when the retained compressed copy
+decodes to the same bytes. Unique local snapshots are kept.
 
 Before copying databases, the nightly job trims local filesystem trash to 8 GiB,
 process output trash to 2 GiB, and the selected build and download caches to 8

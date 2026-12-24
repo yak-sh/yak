@@ -56,10 +56,14 @@ exec "$@"
     'create table reports(n); insert into reports values(42);',
   )
   return {
+    root,
     data,
     remote,
     restore,
-    run: (args: string[], free: number) =>
+    run: (args: string[], free: number, places: Record<string, string> = {
+      YAK_BACKUP_SNAPSHOT_DIR: stage,
+      YAK_BACKUP_TRASH_DIR: `${root}/failed`,
+    }) =>
       new Deno.Command(script, {
         args,
         env: {
@@ -67,8 +71,7 @@ exec "$@"
           FIXTURE_FREE: String(free),
           YAK_BACKUP_BOUND: '1',
           YAK_DATA: data,
-          YAK_BACKUP_SNAPSHOT_DIR: stage,
-          YAK_BACKUP_TRASH_DIR: `${root}/failed`,
+          ...places,
           YAK_BACKUP_REMOTE: remote,
           YAK_BACKUP_RESERVE: '100',
         },
@@ -245,6 +248,40 @@ test(
       assert(!restored.success)
       assertMatch(text(restored.stderr), /no complete night at all/)
       await assertRejects(() => Deno.stat(f.restore), Deno.errors.NotFound)
+    } finally {
+      await f.close()
+    }
+  },
+  { skip: !supported },
+)
+
+test(
+  'a failed backup told no directories keeps its copy on the disk the graph is on',
+  async () => {
+    let f = await fixture()
+    try {
+      let disk = `${f.root}/disk`
+      await Deno.mkdir(disk)
+      await sqlite(
+        `${disk}/yak.db`,
+        'create table entity(body); insert into entity values(randomblob(300000));',
+      )
+      await Deno.symlink(`${disk}/yak.db`, `${f.data}/yak.db`)
+      let backup = await f.run([], 145, {})
+      assert(!backup.success)
+      let kept = [...Deno.readDirSync(`${disk}/backup-failures`)]
+      assertEquals(kept.length, 1)
+      let { path } = JSON.parse(
+        await Deno.readTextFile(
+          `${disk}/backup-failures/${kept[0].name}/source.json`,
+        ),
+      )
+      assert(path.startsWith(`${disk}/backup-staging/yak-backup.`), path)
+      assertEquals([...Deno.readDirSync(`${disk}/backup-staging`)], [])
+      await assertRejects(
+        () => Deno.stat(`${f.data}/trash`),
+        Deno.errors.NotFound,
+      )
     } finally {
       await f.close()
     }
