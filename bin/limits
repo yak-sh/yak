@@ -26,16 +26,23 @@
 # session's is lower, so a few fit together and one cannot take the slice: one
 # session's 48 type-checking `deno test` runs at once reached 15 GB with 7 GB
 # in swap, and yak-mail stalled 42 s for memory with yak.db's write lock held.
-# A session is a managed run's process-* service or a tmux pane's tmux-spawn-*
-# scope (older runs still use process-* scopes). A session at its cap gives
+# A session is a managed run's process-* service, a tmux pane's tmux-spawn-*
+# scope, or, for a harness session, the yak-process-* scope each of its commands
+# runs in (@yaks/machine/execution). A session at its cap gives
 # back page cache, swaps within the shared 2 GB app.slice budget, and then
 # the kernel kills a test run's process first (bin/test.ts raises its
 # oom_score_adj), else the largest; OOMPolicy=continue keeps the rest of the
 # session, where a scope's default stops it whole. The caps are Max, never
 # High: over High the kernel throttles every process in the group, the agent's
 # own included, and a runaway sits there frozen instead of failing. They go on
-# those two names, not scope.d, since a drop-in overrides a scope's own
+# those names, not scope.d, since a drop-in overrides a scope's own
 # properties and bin/capped's 512M must stand.
+#
+# The tasks (processes and threads). Two git wrappers that called each other
+# filled the box with 51,000 tasks, at load 179 (T-10513). Each of the groups
+# above may hold 2048, where a busy tmux pane peaked at 133 and three test runs
+# at once in one command at about 300: past that its next fork fails with
+# "Resource temporarily unavailable", and only its own does.
 #
 # A cap alone does not keep the servers' memory. Everything of user 1000 shares
 # the 21 GB its slice may hold, 3 GB under the container's 24 GB so root can
@@ -168,6 +175,7 @@ servers="MemoryMin=$floor"
 user_max="MemoryMax=21G"
 session="MemoryMax=6G
 MemorySwapMax=2G
+TasksMax=2048
 OOMPolicy=continue"
 dirty=$((256 << 20))
 backup_kib=$((30 * 1024))
@@ -200,7 +208,7 @@ printf '[Slice]\n%s\n' "$sessions" >"$user/app.slice.d/memory.conf"
 printf '[Unit]\nDescription=SQLite database copies\n\n[Slice]\n%s\n' "$copies" \
   >"$user/app-copy.slice"
 printf '[Scope]\n%s\n' "$job" >"$user/scope.d/io.conf"
-for name in process- tmux-spawn-; do
+for name in yak-process- tmux-spawn-; do
   mkdir -p "$user/$name.scope.d"
   printf '[Scope]\n%s\n' "$session" >"$user/$name.scope.d/memory.conf"
 done
