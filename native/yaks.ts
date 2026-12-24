@@ -16,6 +16,9 @@ export type App = { slug: string; title: string; url: string; access: string }
 
 /** A space and its apps. */
 export type Space = {
+  /** what its Operator's store is asked by; a listing kept on the phone from
+   * before it was said lacks it until the next one arrives */
+  eid?: string
   slug: string
   title: string
   role: string

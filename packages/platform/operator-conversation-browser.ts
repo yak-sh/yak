@@ -37,7 +37,6 @@ import { type Filed, opening, unsaid } from '@yaks/session/conversation'
 import { inputOf } from '@yaks/session/intake'
 import {
   CHAT_SESSION,
-  drawLines,
   FOLD_RETRY,
   type Kept,
   type Lines,
@@ -45,6 +44,7 @@ import {
   standsFor,
 } from './operator-draw.ts'
 import {
+  drawnFrom,
   heard,
   type Held,
   prior,
@@ -52,6 +52,8 @@ import {
   removed,
   replyFold,
   reread,
+  type Stepped,
+  stepped,
   Talk,
   type TalkProps,
   type TalkRead,
@@ -290,40 +292,8 @@ export let mountTalk = (
       }
       draw()
     })
-  // Each line a step sent, drawn from its entries as the server draws it.
-  // The person's words sent with files this page holds (a page's picture)
-  // stay drawn from their entry however the line comes back, so the
-  // picture shown at once stays, never swapped for the server's copy.
-  let shown = ({ lines, beside }: Pick<Held, 'lines' | 'beside'>) =>
-    lines.map((line) => {
-      let { id, of, live, transient, html, chat, at, seq, running } = line
-      let props = {
-        id,
-        of,
-        chat,
-        at,
-        seq,
-        transient,
-        running,
-        ...live ? { live } : {},
-      }
-      let uses = line.uses ??
-        (shownFiles[id] && front.ent(id) ? [id] : undefined)
-      if (!uses) return { ...props, html, is: line.is }
-      let [drawn] = drawLines({
-        ...beside,
-        files: { ...beside.files, ...shownFiles },
-        lines: [{ id, uses, of, chat }],
-        entries: uses.flatMap((eid) => front.ent(eid) ?? []),
-      })
-      return {
-        ...props,
-        at: drawn?.at ?? at,
-        seq: drawn?.seq ?? seq,
-        node: drawn?.node ?? null,
-        ...drawn?.is ? { is: drawn.is } : {},
-      }
-    })
+  let shown = (talk: Pick<Held, 'lines' | 'beside'>) =>
+    drawnFrom(talk, (eid) => front.ent(eid), shownFiles)
   // The person's words this page sent, drawn at once as the line the store
   // gives them (@yaks/session `inputOf` of the request the page chose) until
   // a step or a read brings that line, or the send fails (`sent`).
@@ -678,30 +648,11 @@ export let mountTalk = (
     from: () => held?.from,
     /** a step's frame (./operator-view.ts `frame`) */
     heard: (
-      o: {
-        task: string
-        lines?: Lines
-        now?: string
-        doing?: string
-        turn?: { since: string } | null
-        caption?: string
-        writing?: boolean
-      },
+      o: Stepped & { caption?: string; writing?: boolean },
     ) => {
       if (!held || o.task != held.task || !o.lines) return
       typing = !!(o.caption || o.writing) && typing
-      let next = heard(held, o.lines)
-      let written = typingAt(held.task)
-      held = {
-        ...next,
-        ...typing ? {} : {
-          lines: next.lines.filter((l) => l.id != written),
-          now: o.now ?? '',
-          pending: !!o.now,
-          ...o.doing ? { doing: o.doing } : {},
-          since: o.turn?.since,
-        },
-      }
+      held = stepped(held, o, typing)
       put(o.lines.entries, () => draw())
     },
     /** The caller's words so far, using the final line's id in the transcript. */

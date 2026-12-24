@@ -1957,6 +1957,10 @@ importers:
         version: link:../testing
 
   packages/dom:
+    dependencies:
+      htmlparser2:
+        specifier: 10.1.0
+        version: 10.1.0
     devDependencies:
       '@std/assert':
         specifier: npm:@jsr/std__assert@^1.0.0

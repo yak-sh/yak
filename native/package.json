@@ -22,6 +22,7 @@
     "expo-sqlite": "~58.0.19",
     "expo-status-bar": "~58.0.4",
     "expo-updates": "~58.0.21",
+    "htmlparser2": "10.1.0",
     "lucide": "^1.31.0",
     "marked": "18.2.0",
     "node-diff3": "4.0.0",

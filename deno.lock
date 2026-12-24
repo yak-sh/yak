@@ -4321,7 +4321,8 @@
         "packageJson": {
           "dependencies": [
             "npm:@jsr/std__assert@1",
-            "npm:@yaks/testing@0.2.43"
+            "npm:@yaks/testing@0.2.43",
+            "npm:htmlparser2@10.1.0"
           ]
         }
       },

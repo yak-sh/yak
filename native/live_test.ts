@@ -1,6 +1,6 @@
 import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
-import { following, type Read } from './live.ts'
+import { following } from './live.ts'
 
 let settle = () => new Promise((done) => setTimeout(done))
 
@@ -12,20 +12,25 @@ let rig = (standing = 's1') => {
   let up: ((open: boolean) => void) | undefined
   let f = following({
     at: 'https://yaks.app/manage/s/operator',
+    space: 'S',
     heard: {
-      read: (r: Read) => got.push(`read ${r.task}`),
-      lines: (l) => lines.push(JSON.stringify(l)),
+      read: (r) => got.push(`read ${r.person} ${r.place}`),
+      step: (s) => lines.push(JSON.stringify(s.lines)),
       typing: (t) => got.push(`typing ${t}`),
       online: (o) => got.push(o ? 'online' : 'offline'),
     },
     read: (url) => (
       reads.push(url),
-        Promise.resolve(Response.json({
-          task: 'T1',
-          standing,
-          person: 'P',
-          space: 'S',
-        }))
+        Promise.resolve(Response.json([{
+          entity: { eid: 'r' },
+          operatorReading: {
+            space: 'S',
+            task: 'T1',
+            standing,
+            person: 'P',
+            begun: 'B',
+          },
+        }]))
     ),
     graph: () => ({
       watch: (line: string) => {
@@ -50,7 +55,11 @@ test('it reads the conversation, then follows its row in the page graph', async 
   let r = rig()
   await settle()
   equal(r.asked, ['.operatorTalk.space=S&.operatorTalk.task=T1&*'])
-  equal(r.got, ['read T1', 'online'])
+  equal(r.got, ['read P operator:B', 'online'])
+  equal(
+    new URL(r.reads[0]).searchParams.get('q'),
+    '.operatorReading.space=S',
+  )
 })
 
 test('a row answered whole reads again only when the conversation moved', async () => {

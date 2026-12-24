@@ -1,47 +1,43 @@
-// One conversation as its chat page answers it, kept current as the web page
-// keeps it: read whole (`?talk=<open>&lines=1`), then followed in the
-// person's page graph (graph.ts), where the space's Operator answers the
-// conversation's line with one row (@yaks/platform/operator-talk). The row is
-// answered whole each time its watch opens (`opened`), again after every
-// reconnect, saying where the conversation stands, and the conversation is
-// read again when that moved; then each step comes on it numbered (`n`), its
-// lines as the entries they draw, and a step skipped reads it again; the
-// reply as it is written rides on `typing`. The socket's opening again is
-// the page graph's (@yaks/sync): soon after a drop, and at once when the
-// network or the app comes back. The reads and the graph are given.
+// One conversation as its space's Operator store answers it, kept current as
+// the web page keeps it: read through the store's `/query`
+// (@yaks/platform/operator-reading), then followed in the person's page graph
+// (graph.ts), where the Operator answers the conversation's line with one row
+// (@yaks/platform/operator-talk). What the row asks of whoever hears it is
+// `heed`'s to say, as it is the web page's: read again when a reopened watch
+// says the conversation moved or a step was skipped, or take the step. The
+// reply as it is written rides on `typing`. The socket's opening again is the
+// page graph's (@yaks/sync): soon after a drop, and at once when the network or
+// the app comes back. The reads and the graph are given.
 import type { Client } from '@yaks/client'
-import type { Lines } from '@yaks/platform/operator-draw'
-import { operatorTalk, type Told } from '@yaks/platform/operator-talk'
+import type { Bundle } from '@yaks/graph'
+import type { Stepped, TalkRead } from '@yaks/platform/operator-conversation'
+import {
+  operatorReading,
+  type Read,
+  type Reading,
+  readingOf,
+} from '@yaks/platform/operator-reading'
+import {
+  heed,
+  type Heeded,
+  operatorTalk,
+  rereading,
+  type Told,
+} from '@yaks/platform/operator-talk'
 
-/** The conversation read whole: its task and lines, what it is doing now,
- * where it stands, and who reads it, the space it is with, and where their
- * draft is kept (operator-page.ts). */
-export type Read = {
-  task: string
-  lines?: Lines
-  now?: string
-  standing?: string
-  person?: string
-  space?: string
-  place?: string
-}
+/** The conversation read: its lines, whose it is, and where their draft for it
+ * is kept. */
+export type Got = { person: string; place: string; read?: TalkRead }
 
-/** One step the Operator took, as its row carries it (operator-view.ts
- * `frame`). */
-type Step = {
-  task?: string
-  lines?: Lines
-  now?: string
-  refresh?: boolean
-}
+/** One step the Operator took, as its row carries it. */
+type Step = Stepped & { refresh?: boolean; at?: string }
 
 /** What the conversation tells whoever follows it. */
 export type Heard = {
-  read?: (got: Read) => void
-  lines?: (lines: Lines) => void
+  read?: (got: Got) => void
+  step?: (step: Stepped) => void
   /** the reply as written so far, '' once none is being written */
   typing?: (text: string) => void
-  now?: (now: string) => void
   online?: (open: boolean) => void
   trouble?: (e: Error) => void
 }
@@ -50,13 +46,16 @@ type Graph = Pick<Client, 'watch' | 'wire'>
 
 export let following = ({
   at,
+  space,
   open = '',
   heard,
   graph,
   read = (url) => fetch(url),
 }: {
-  /** the space's chat page */
+  /** the space's chat page, whose store's doors stand under it */
   at: string
+  /** the space's eid */
+  space: string
   /** the conversation: '' for the person's own, else its task or session */
   open?: string
   heard: Heard
@@ -65,57 +64,53 @@ export let following = ({
   read?: (url: string) => Promise<Response>
 }) => {
   let gone = false, task = '', standing: string | undefined
-  let reading: Promise<void> | undefined, again = false
   let stop: (() => void)[] = []
-  let fetchAll = async (): Promise<void> => {
-    if (reading) return void (again = true)
-    reading = (async () => {
-      try {
-        let r = await read(`${at}?talk=${encodeURIComponent(open)}&lines=1`)
-        if (!r.ok) throw new Error('Your conversation could not be read.')
-        let got = await r.json() as Read
-        if (gone) return
-        task = got.task || task
-        standing = got.standing
-        heard.read?.(got)
-        if (!stop.length && got.person && got.space && task) {
-          follow(graph(got.person), got.space)
-        }
-      } catch (e) {
-        if (!gone) heard.trouble?.(e as Error)
-      }
-    })()
-    await reading
-    reading = undefined
-    if (again && !gone) {
-      again = false
-      return fetchAll()
+  let ask = async (
+    asked: Omit<Reading, 'space' | 'open'> = {},
+  ): Promise<Read> => {
+    let q = operatorReading({ space, open, ...asked })
+    let r = await read(`${at}/query?q=${encodeURIComponent(q)}`)
+    let got = r.ok ? readingOf(await r.json() as Bundle[]) : undefined
+    if (!got) throw new Error('Your conversation could not be read.')
+    return got
+  }
+  let reads = rereading(async () => {
+    try {
+      let got = await ask()
+      if (gone) return
+      task = got.task || task
+      standing = got.standing
+      let { person = '', begun } = got
+      heard.read?.({
+        person,
+        place: 'operator:' + (begun || open),
+        read: got.read,
+      })
+      if (!stop.length && person && task) follow(graph(person))
+      return got
+    } catch (e) {
+      if (!gone) heard.trouble?.(e as Error)
     }
-  }
+  })
   let step = (s: Step) => {
-    if (s.refresh) return void fetchAll()
+    if (s.refresh) return void reads.read()
     if (s.task != task) return
-    if (s.lines) heard.lines?.(s.lines)
-    heard.now?.(s.now ?? '')
+    standing = undefined
+    reads.heard(s.at)
+    heard.step?.(s)
   }
-  let follow = (g: Graph, space: string) => {
-    let opened: string | undefined, n = 0, writing = ''
+  let follow = (g: Graph) => {
+    let was: Heeded = { n: 0 }, writing = ''
     let watch = g.watch(operatorTalk(space, task), { evaluate: 'server' })
     let unheard = watch.subscribe((rows) => {
       let told = rows.find((b) => b.operatorTalk)?.operatorTalk as
         | (Told & { typing?: string })
         | undefined
       if (!told) return
-      if (told.opened != opened) {
-        opened = told.opened
-        n = told.n
-        if (told.standing == null || told.standing !== standing) fetchAll()
-      } else if (told.n > n) {
-        let skipped = told.n > n + 1
-        n = told.n
-        if (told.step) step(told.step as Step)
-        if (skipped) fetchAll()
-      }
+      let next = heed(was, told, standing)
+      was = next.at
+      if (next.step) step(next.step as Step)
+      if (next.read) reads.read()
       let typing = told.typing ?? ''
       if (typing != writing) heard.typing?.(writing = typing)
     })
@@ -129,11 +124,13 @@ export let following = ({
       watch.close()
     })
   }
-  fetchAll()
+  reads.read()
   return {
+    /** Read part of it: its earlier lines, or one line whole. */
+    ask,
     /** Read the conversation again now: the app came back to the front, for
-     * what it missed while it slept, or an archive changed it. */
-    reread: fetchAll,
+     * what it missed while it slept. */
+    reread: reads.read,
     /** Stop following it. */
     stop: () => {
       gone = true

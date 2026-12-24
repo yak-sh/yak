@@ -11,6 +11,8 @@
  * @module
  */
 
+import { Parser } from 'htmlparser2'
+
 let paint = { fn: () => {} }
 
 /** Register the repaint the next dirty tree asks for. */
@@ -307,6 +309,32 @@ export class TElement extends TNode {
     if (text) this.appendChild(new TText(text))
     touch()
   }
+  private markup = ''
+  /** The markup it was last given. */
+  get innerHTML(): string {
+    return this.markup
+  }
+  /** Its children become what `html` says, parsed as a browser parses it. */
+  set innerHTML(html: string) {
+    this.textContent = ''
+    this.markup = html
+    let open: TElement[] = [this]
+    let parser = new Parser({
+      onopentag: (name, attrs) => {
+        let el = new TElement(name)
+        for (let [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+        open.push(open.at(-1)!.appendChild(el))
+      },
+      ontext: (text) => {
+        let at = open.at(-1)!
+        let last = at.childNodes.at(-1)
+        if (last instanceof TText) last.data += text
+        else at.appendChild(new TText(text))
+      },
+      onclosetag: () => void open.pop(),
+    })
+    parser.end(html)
+  }
   getAttribute(k: string): string | null {
     return this.attr(k.toLowerCase()) ?? null
   }
@@ -441,6 +469,12 @@ export class TElement extends TNode {
     this.attrs.delete(k.toLowerCase())
     touch()
   }
+  /** Set or remove an attribute that is on or off; answers whether it is on. */
+  toggleAttribute(k: string, on: boolean = !this.hasAttribute(k)): boolean {
+    if (!on) this.removeAttribute(k)
+    else if (!this.hasAttribute(k)) this.setAttribute(k, '')
+    return on
+  }
   /** Record a listener. Pointer events bubble here; keys go through `screen`. */
   addEventListener(t: string, fn: unknown) {
     let set = this.listeners.get(t) ?? new Set<EventListener>()
@@ -512,6 +546,17 @@ export let dispatch = (target: TElement, event: Event): boolean => {
   return !event.defaultPrevented
 }
 
+// The root `install` handed out last, which the document's elements are under.
+let screen: TElement | null = null
+let byId = (el: TElement, id: string): TElement | null => {
+  if (el.attr('id') == id) return el
+  for (let c of el.childNodes) {
+    let found = c instanceof TElement ? byId(c, id) : null
+    if (found) return found
+  }
+  return null
+}
+
 /** The document Preact reaches for globally, over these node types. */
 export let doc: {
   createElement: (t: string) => TElement
@@ -522,6 +567,7 @@ export let doc: {
   removeEventListener: typeof globalThis.removeEventListener
   getSelection: () => null
   querySelector: (s: string) => null
+  getElementById: (id: string) => TElement | null
 } = {
   createElement: (t: string): TElement => new TElement(t),
   createElementNS: (_ns: string, t: string): TElement => new TElement(t),
@@ -531,6 +577,7 @@ export let doc: {
   removeEventListener: globalThis.removeEventListener.bind(globalThis),
   getSelection: () => null,
   querySelector: (_s: string) => null,
+  getElementById: (id: string) => screen && byId(screen, id),
 }
 
 /** Install that document, returning a fresh render root and the restore. */
@@ -550,9 +597,11 @@ export let install = (): { root: TElement; free: () => void } => {
     value: doc,
     configurable: true,
   })
+  let root = screen = new TElement('root')
   return {
-    root: new TElement('root'),
+    root,
     free: () => {
+      if (screen == root) screen = null
       for (
         let [name, descriptor] of [['Element', priorElement], [
           'HTMLElement',

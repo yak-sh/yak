@@ -38,30 +38,34 @@ as their web pages in a web view holding the same session (D-148409).
   posted to the chat page with `to=machine`, which begins and carries on that
   conversation (`conversation_start` and `conversation_send` on the provider
   `machine`) and hands each whole turn, files and all, to that agent. Each
-  conversation is read from its chat page (`?talk=<open>&lines=1`), kept on the
-  phone so the next launch draws it at once, and followed in the phone's page
-  graph (`live.ts`). Each line is drawn by the drawing the web page uses
-  (packages/platform/operator-draw.ts `Lines`) and painted by @yaks/native in
-  the person's skin, one row of a list at a time, the newest sixty first and
-  more as the person scrolls up. The box is iOS's own text view, outside the
-  drawing, so a keystroke redraws nothing else, and the reply as it is written
-  is a text view of its own. Its words are the person's draft in the Operator's
-  store, the one the web page's box types (`drafts.ts`). A message sent is kept
-  on the phone until the Operator takes it (`outbox.ts`), posted again under its
-  own request id after a failure that reached nobody and at once when the
-  network or the app comes back, and shown with the Operator's reason where it
-  was refused, to send again or delete. Photos, screenshots, a photo taken then
-  and files from Files go with it (`files.ts`), kept in the app's own files
-  until it is taken; a file a line links to opens in iOS's viewer, which shares
-  or saves it.
+  conversation is read from its space's Operator store, kept on the phone so the
+  next launch draws it at once, and followed in the phone's page graph
+  (`live.ts`). It is drawn by the web page's own conversation
+  (packages/platform/operator-conversation.ts `Talk`, @yaks/ux's `Conversation`)
+  and painted by @yaks/native in the person's skin, one row of a list at a time,
+  the newest forty lines first and more as the person scrolls up. The box is
+  iOS's own text view, outside the drawing, so a keystroke redraws nothing else,
+  and the reply as it is written is a text view of its own. Its words are the
+  person's draft in the Operator's store, the one the web page's box types
+  (`drafts.ts`). A message sent is kept on the phone until the Operator takes it
+  (`outbox.ts`), posted again under its own request id after a failure that
+  reached nobody and at once when the network or the app comes back, and shown
+  with the Operator's reason where it was refused, to send again or delete.
+  Photos, screenshots, a photo taken then and files from Files go with it
+  (`files.ts`), kept in the app's own files until it is taken; a file a line
+  links to opens in iOS's viewer, which shares or saves it.
 - `graph.ts`: the phone's page graph, over the door a yaks.app page's is
   (`/manage/account/reach`), holding the conversations' rows and the drafts. Its
   socket says where the person is, as a browser tab does: looking at an Operator
   while its conversation is on screen with the app in front, so the Operator
   pushes a reply only when they are not.
-- `live.ts`: one conversation kept current: read whole, then each step from its
-  row (@yaks/platform/operator-talk), read again when a reopened watch says it
-  moved or a step was skipped.
+- `live.ts`: one conversation kept current: read through the store's `/query`
+  (@yaks/platform/operator-reading), then each step from its row
+  (@yaks/platform/operator-talk), read again when a reopened watch says it moved
+  or a step was skipped.
+- `talking.ts`: what the phone holds of a conversation, by the web page's own
+  functions: its lines and entries, which folds are open, and what is still to
+  be read (earlier lines, and what a lazy fold holds once it is opened).
 - `kit.tsx`: the React Native host for @yaks/native's nodes.
 - `push.ts`: notifications. On every launch, whenever iOS hands the app a new
   token, and on each return to the foreground until yaks.app took it, the

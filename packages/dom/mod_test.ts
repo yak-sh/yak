@@ -137,3 +137,23 @@ test('a cancelled click leaves a control as it was', () => {
   assertEquals([f.box.checked, f.a.checked, f.b.checked], [false, false, true])
   assertEquals(f.heard, ['click box', 'click a', 'click go'])
 })
+
+test('markup given to an element becomes its children, found by id and toggled', () => {
+  let { root, free } = install()
+  let el = root.appendChild(new TElement('div'))
+  el.innerHTML =
+    '<p id="a" class="x">one &amp; <b>two</b><br>three</p><details open><summary>s</summary></details>'
+  let texts = el.children.map((c) => c.textContent)
+  let p = root.ownerDocument.getElementById('a')
+  let fold = el.querySelector('details')!
+  let on = [fold.toggleAttribute('open'), fold.toggleAttribute('open', true)]
+  let nested = p?.children.map((c) => c.localName)
+  let open = fold.hasAttribute('open')
+  el.innerHTML = 'plain'
+  let after = [el.textContent, el.children.length]
+  free()
+  assertEquals(texts, ['one & twothree', 's'])
+  assertEquals([p?.className, nested], ['x', ['b', 'br']])
+  assertEquals([on, open], [[false, true], true])
+  assertEquals(after, ['plain', 0])
+})

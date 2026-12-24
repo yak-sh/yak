@@ -64,7 +64,9 @@ config.resolver.resolveRequest = (context, name, platform) => {
     }
     name = compat[name] ?? name
   }
-  if (own(name)) {
+  // A package the shell installed finds its own dependencies as npm laid them
+  // out: the version nested beside it, not the shell's top one.
+  if (!context.originModulePath.startsWith(__dirname + path.sep) && own(name)) {
     return context.resolveRequest(
       { ...context, originModulePath: here },
       name,

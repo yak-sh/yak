@@ -1,10 +1,9 @@
 // The Operator, drawn natively, and the person's conversation with the agent
 // on their own machine (on the box, Shep's native session) beside it, for an
-// owner. Each conversation's lines come from its chat page and its socket
-// (live.ts), each drawn by the drawing the web page uses
-// (@yaks/platform/operator-draw `Lines`) and painted by @yaks/native under
-// that file's `look`, one row of a list at a time, so only the rows on screen
-// are views. The box to write in is iOS's own text view, apart from the
+// owner. Each conversation is read from its space's Operator store and followed
+// in the page graph (live.ts), held as the web page holds it (talking.ts), drawn
+// by the page's own `Talk` and painted by @yaks/native in the person's skin, one
+// row of a list at a time, so only the rows on screen are views. The box to write in is iOS's own text view, apart from the
 // drawing, so a keystroke redraws nothing else; what is typed is the person's
 // draft in the Operator's store (drafts.ts), the one the web page's box
 // types. A message sent is kept on the phone until the Operator takes it
@@ -23,19 +22,25 @@ import {
   View,
 } from 'react-native'
 import NetInfo from '@react-native-community/netinfo'
-import { h, type VNode } from 'preact'
+import { h } from 'preact'
 import { useEffect as useSoon, useState as useHeld } from 'preact/hooks'
-import { Running, Transcript } from '@yaks/ui/parts'
 import { mount, type Node } from '@yaks/native/paint'
-import { DatedRows } from '@yaks/ux/conversation'
-import { drawLines, type Lines, put } from '@yaks/platform/operator-draw'
+import { disclosed, isOpen } from '@yaks/ux/conversation'
+import {
+  drawnFrom,
+  type Kept,
+  Talk as Conversation,
+} from '@yaks/platform/operator-conversation'
+import { CHAT_SESSION } from '@yaks/platform/operator-draw'
+import { operatorRetry } from '@yaks/platform/operator-retry'
 import { BROWSER_ZONE } from '@yaks/platform/local-time'
 import { Draw, Host, Icon } from './kit.tsx'
 import { styled, Text, useDrawing } from './appearance.tsx'
 import plus from 'lucide/dist/esm/icons/plus.mjs'
 import { report } from './report.ts'
 import { APEX, MACHINE_MODEL, type Space } from './yaks.ts'
-import { following, type Read } from './live.ts'
+import { following, type Got } from './live.ts'
+import { filling, rowsOf, type Talking, talking } from './talking.ts'
 import {
   type Carried,
   flushing,
@@ -47,35 +52,6 @@ import { draftsIn } from './drafts.ts'
 import { looking, phoneGraph } from './graph.ts'
 import * as files from './files.ts'
 
-/** The lines drawn at first, and how many more each reach back draws. */
-let WINDOW = 60
-
-// Each line drawn, by the id it is put by, in the order the page shows them,
-// each put where the web page puts it (operator-draw.ts `put`).
-type Drawn = {
-  id: string
-  at?: string
-  node: VNode
-  of?: string[]
-  live?: boolean
-}[]
-let drawnOf = (sent: Lines | null | undefined, into: Drawn = []) =>
-  (sent ? drawLines(sent) : []).reduce(
-    (held, { id, at, node, of, live, is }) =>
-      put(
-        held,
-        {
-          id,
-          at,
-          node: node as VNode,
-          ...of ? { of } : {},
-          ...live ? { live } : {},
-        },
-        is == 'theirs',
-      ),
-    into,
-  )
-
 // The space's chat page, which answers the conversation and the files its
 // lines link to (`?attachment=`).
 let chatOf = (space: Space) => `${APEX}/manage/${space.slug}/operator`
@@ -83,20 +59,6 @@ let chatOf = (space: Space) => `${APEX}/manage/${space.slug}/operator`
 // Where the phone keeps the session of the person's conversation with their
 // machine in `space`, once it has begun.
 let machineKey = (space: Space) => `yaks:machine:${space.slug}`
-
-// A value the drawing (Preact) and the screen (React) both follow.
-let cell = <T,>(value: T) => {
-  let hear = new Set<(v: T) => void>()
-  return {
-    get: () => value,
-    set: (v: T) => {
-      value = v
-      for (let f of hear) f(v)
-    },
-    on: (f: (v: T) => void) => (hear.add(f), () => void hear.delete(f)),
-  }
-}
-type Cell<T> = ReturnType<typeof cell<T>>
 
 // --- Sending ---------------------------------------------------------------
 
@@ -197,67 +159,68 @@ NetInfo.addEventListener((n) => n.isConnected && comeBack())
 
 // --- The drawing -----------------------------------------------------------
 
-// The conversation's newest lines, as the web page draws them. A press on an
-// archive control acts here, as the page's own does.
-let Drawing = (
-  { lines, shown, running, at, reread, fail }: {
-    lines: Cell<Drawn>
-    shown: Cell<number>
-    /** whether a turn is under way, when the newest line says its latest
-     * step */
-    running: Cell<boolean>
-    at: string
-    reread: () => void
-    fail: (e: Error) => void
-  },
-) => {
-  let [all, setAll] = useHeld(lines.get())
-  let [n, setN] = useHeld(shown.get())
-  useSoon(() => lines.on(setAll), [])
-  useSoon(() => shown.on(setN), [])
-  let [going, setGoing] = useHeld(running.get())
-  useSoon(() => running.on(setGoing), [])
-  let drawn = all.slice(-n)
-  let newest = drawn.at(-1)?.id
-  return h(
-    Transcript.Lines,
-    {
-      as: 'main',
-      onClick: async (e: Event) => {
-        let button = (e.target as Element).closest?.('[data-intake-retry]')
-        if (!button) return
-        let request = button.getAttribute('data-intake-retry')
-        try {
-          let r = await fetch(`${at}?retry=1`, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ request }),
-          })
-          if (!r.ok) {
-            throw new Error('Message saved. Retry not confirmed. Try again.')
-          }
-          reread()
-        } catch (e) {
-          fail(e as Error)
-        }
-      },
-    },
-    h(DatedRows<Drawn[number]>, {
-      lines: drawn,
-      row: ({ id, node }, divider) =>
-        h(
-          Running.Provider,
-          { key: id, value: going && id == newest },
-          h(Transcript.Row, { key: id }, divider, node),
-        ),
-    }),
-  )
+// The line a pressed element stands in. A line can hold rows of its own.
+let lineAt = (talk: Talking, el: Element): Kept | undefined => {
+  let row = el.closest('[data-eid]')
+  while (row) {
+    let line = talk.line(row.getAttribute('data-eid')!)
+    if (line) return line
+    row = row.parentElement?.closest('[data-eid]') ?? null
+  }
 }
 
-// The rows a painted conversation holds, newest first, as the list draws
-// them from its foot.
-let rowsOf = (painted: Node | null): Node[] =>
-  painted?.kind == 'box' ? [...painted.children].reverse() : []
+// The conversation, drawn as the web page draws it. A press on Retry, or on a
+// fold whose words the phone does not hold, acts here, as the page's own does;
+// so does one on any fold of a line held as the server drew it, which has no
+// listeners of its own.
+let Drawing = (
+  { talk, retry, chat }: {
+    talk: Talking
+    retry: (request: string) => void
+    chat: (line: Kept, chat: string) => void
+  },
+) => {
+  let [, again] = useHeld(0)
+  useSoon(() => talk.on(() => again((n) => n + 1)), [])
+  let held = talk.held()
+  if (!held) return null
+  let { beside, ...rest } = held
+  let press = (e: Event) => {
+    let target = e.target as Element
+    let request = target.closest('[data-intake-retry]')
+      ?.getAttribute('data-intake-retry')
+    if (request) return retry(request)
+    let eid = target.closest('[data-disclosure-mark]')
+      ?.getAttribute('data-disclosure-mark') ??
+      target.closest('summary')?.closest('[data-disclosure]')
+        ?.getAttribute('data-disclosure')
+    let fold = eid &&
+      (e.currentTarget as Element).querySelector(`[data-disclosure="${eid}"]`)
+    let line = fold && lineAt(talk, fold)
+    if (!eid || !fold || !line) return
+    if (!line.uses) {
+      e.preventDefault()
+      talk.change(disclosed({ entity: { eid } }, !isOpen(talk.ent(eid))))
+    }
+    if (!isOpen(talk.ent(eid))) return
+    let session = fold.querySelector('summary')
+      ?.querySelector(`[${CHAT_SESSION}]`)?.getAttribute(CHAT_SESSION)
+    if (session) chat(line, session)
+    else if (!line.uses && fold.hasAttribute('data-lazy')) talk.unfold(line.id)
+  }
+  return h(
+    'main',
+    { onClick: press },
+    h(Conversation as never, {
+      ...rest,
+      called: beside.called,
+      lines: drawnFrom(held, talk.ent),
+      e: talk.reader(),
+      state: talk.ent,
+      onChange: talk.change,
+    } as never),
+  )
+}
 
 // A link pressed in a line: a file it sent or was sent opens in iOS's viewer,
 // anything else in the browser.
@@ -297,7 +260,7 @@ let Talk = (
   // The conversation as read last, kept on the phone, drawn at once while
   // it is read again.
   let keptAt = `yaks:talk:${at}:${open}`
-  let kept = useMemo((): Read | null => {
+  let kept = useMemo((): Got | null => {
     try {
       return open == null
         ? null
@@ -306,17 +269,18 @@ let Talk = (
       return null
     }
   }, [keptAt])
-  let lines = useMemo(() => cell<Drawn>(drawnOf(kept?.lines)), [kept])
-  let shown = useMemo(() => cell(WINDOW), [kept])
-  let running = useMemo(() => cell(false), [kept])
+  let talk = useMemo(() => {
+    let talk = talking()
+    if (kept?.read) talk.read(kept.read)
+    return talk
+  }, [kept])
   let [rows, setRows] = useState<Node[]>([])
   let [typing, setTyping] = useState('')
-  let [now, setNow] = useState('')
   let [trouble, setTrouble] = useState('')
   let [online, setOnline] = useState(true)
   let [mine, setMine] = useState<Mine | null>(() =>
-    kept?.person && kept.place && kept.space
-      ? { person: kept.person, place: kept.place, space: kept.space }
+    kept?.person && kept.place && space.eid
+      ? { person: kept.person, place: kept.place, space: space.eid }
       : null
   )
   let [letters, setLetters] = useState(() => room.box.all())
@@ -330,48 +294,76 @@ let Talk = (
   useEffect(() =>
     mounted.current = mount(
       h(Drawing, {
-        lines,
-        shown,
-        running,
-        at,
-        reread: () => follower.current?.reread(),
-        fail,
+        talk,
+        retry: async (request) => {
+          try {
+            let r = await fetch(`${at}/apply`, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify([operatorRetry(request, { chat: true })]),
+            })
+            if (!r.ok) {
+              throw new Error('Message saved. Retry not confirmed. Try again.')
+            }
+            await follower.current?.reread()
+          } catch (e) {
+            fail(e as Error)
+          }
+        },
+        chat: async (line, chat) => {
+          let held = talk.held()?.beside.threads ?? {}
+          let had = Object.values(held).some((t) =>
+            t.session == chat && t.lines
+          )
+          if (had && line.uses) return
+          try {
+            let got = await follower.current?.ask({
+              line: line.id,
+              chat,
+              ...line.before ? { before: Number(line.before) } : {},
+            })
+            if (got?.lines) talk.opened(got.lines)
+          } catch (e) {
+            fail(e as Error)
+          }
+        },
       }),
       drawing,
       (painted) => setRows(rowsOf(painted)),
       { fell: report, follow: follow(at) },
-    ), [lines])
+    ), [talk])
   // The conversation, kept current, and the phone looking at it while it
   // is on screen (graph.ts).
   useEffect(() => looking(), [])
   useEffect(() => {
-    if (open == null) return
+    let { eid } = space
+    if (open == null || !eid) return
     let f = follower.current = following({
       at,
+      space: eid,
       open,
       graph: phoneGraph,
       heard: {
         read: (got) => {
           localStorage.setItem(keptAt, JSON.stringify(got))
           setTrouble('')
-          lines.set(drawnOf(got.lines))
-          setNow(got.now ?? '')
-          if (got.person && got.place && got.space) {
-            let { person, place, space } = got
-            setMine((was) =>
-              was && was.person == person && was.place == place
-                ? was
-                : { person, place, space }
-            )
-          }
+          if (got.read) talk.read(got.read)
+          let { person, place } = got
+          setMine((was) =>
+            was && was.person == person && was.place == place
+              ? was
+              : { person, place, space: eid }
+          )
         },
-        lines: (sent) => lines.set(drawnOf(sent, lines.get())),
+        step: talk.step,
         typing: setTyping,
-        now: setNow,
         online: setOnline,
         trouble: fail,
       },
     })
+    let fill = filling(talk, f.ask, fail)
+    let unfilled = talk.on(fill)
+    fill()
     // What came while the app slept is read as it wakes.
     let woke = AppState.addEventListener(
       'change',
@@ -379,11 +371,11 @@ let Talk = (
     )
     return () => {
       woke.remove()
+      unfilled()
       f.stop()
       follower.current = null
     }
-  }, [at, open])
-  useEffect(() => running.set(!!now), [running, now])
+  }, [at, open, space.eid, talk])
   useEffect(() => room.on(() => setLetters(room.box.all())), [room])
   let waiting = letters.filter((l) => l.to == which)
   return (
@@ -405,12 +397,8 @@ let Talk = (
           windowSize={9}
           keyboardDismissMode='interactive'
           keyboardShouldPersistTaps='handled'
-          // Reaching the top draws more of the lines read.
-          onEndReached={() => {
-            if (lines.get().length > shown.get()) {
-              shown.set(shown.get() + WINDOW)
-            }
-          }}
+          // Reaching the top draws earlier lines, read where it holds none.
+          onEndReached={talk.more}
           onEndReachedThreshold={0.5}
           maintainVisibleContentPosition={{ minIndexForVisible: 1 }}
           ListHeaderComponent={
@@ -433,7 +421,6 @@ let Talk = (
                   }}
                 />
               ))}
-              {now ? <Text style={styles.now}>{now}</Text> : null}
               {!online
                 ? (
                   <Text style={styles.now}>

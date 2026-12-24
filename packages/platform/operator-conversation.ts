@@ -421,6 +421,72 @@ export let removed = (held: Held, ids: string[]): Held => ({
   lines: held.lines.filter((l) => !ids.includes(l.id)),
 })
 
+/** The lines as {@link Talk} draws them: each a step or a read sent, from its
+ * entries (`ent`) as the server draws it, and one held as the server drew it
+ * as it is. The person's words sent with `files` the page holds (a page's
+ * picture) stay drawn from their entry however the line comes back, so the
+ * picture shown at once stays, never swapped for the server's copy. */
+export let drawnFrom = (
+  { lines, beside }: Pick<Held, 'lines' | 'beside'>,
+  ent: (eid: string) => Bundle | undefined,
+  files: NonNullable<Lines['files']> = {},
+): TalkLine[] =>
+  lines.map((line) => {
+    let { id, of, live, transient, html, chat, at, seq, running } = line
+    let props = {
+      id,
+      of,
+      chat,
+      at,
+      seq,
+      transient,
+      running,
+      ...live ? { live } : {},
+    }
+    let uses = line.uses ?? (files[id] && ent(id) ? [id] : undefined)
+    if (!uses) return { ...props, html, is: line.is }
+    let [drawn] = drawLines({
+      ...beside,
+      files: { ...beside.files, ...files },
+      lines: [{ id, uses, of, chat }],
+      entries: uses.flatMap((eid) => ent(eid) ?? []),
+    })
+    return {
+      ...props,
+      at: drawn?.at ?? at,
+      seq: drawn?.seq ?? seq,
+      node: drawn?.node ?? null,
+      ...drawn?.is ? { is: drawn.is } : {},
+    }
+  })
+
+/** What a step's frame (./operator-view.ts `frame`) says of a conversation. */
+export type Stepped = {
+  task: string
+  lines?: Lines
+  now?: string
+  doing?: string
+  turn?: { since: string } | null
+}
+
+/** What the page holds once a step's frame came: its lines, and what the
+ * conversation is doing now, unless a reply is still being written
+ * (`typing`), which says that itself. */
+export let stepped = (was: Held, step: Stepped, typing = false): Held => {
+  if (step.task != was.task || !step.lines) return was
+  let next = heard(was, step.lines)
+  if (typing) return next
+  let written = typingAt(was.task)
+  return {
+    ...next,
+    lines: next.lines.filter((l) => l.id != written),
+    now: step.now ?? '',
+    pending: !!step.now,
+    ...step.doing ? { doing: step.doing } : {},
+    since: step.turn?.since,
+  }
+}
+
 /** The page-only row of the reply being written in `task`. */
 export let typingAt = (task: string): string =>
   derivedEid(['Operator reply being written', task].join('|'))
