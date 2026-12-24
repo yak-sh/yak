@@ -14,6 +14,10 @@ let vocab = loadVocab([effectDoc, words as VocabDoc, {
     app: mark,
     connection: mark,
     failed: mark,
+    limited: {
+      component: true,
+      properties: { calls: { type: 'array', items: string } },
+    },
     secret: { component: true, properties: { value: string } },
     uses: {
       component: true,
@@ -81,6 +85,15 @@ test('a failed app update survives a worker restart and retries only the affecte
   await work()
   equal(calls, [apps[0]])
   equal(await g.read('.connection_binding'), [])
+  // Limiting a connection, changing the limit and taking it off each change
+  // what an app is handed.
+  for (let limited of [{ calls: ['a'] }, { calls: ['b'] }, null]) {
+    calls.splice(0)
+    await write([{ entity: { eid: connection }, limited }])
+    await work()
+    await work()
+    equal(calls.sort(), [...apps].sort())
+  }
 })
 
 let removed = graph({

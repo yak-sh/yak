@@ -111,7 +111,13 @@ export {
   type Way,
   WITHHELD,
 } from './mint.ts'
-export { callsOf, limitCalls, reachOf } from './limits.ts'
+export {
+  callable,
+  callsOf,
+  limitCalls,
+  reachOf,
+  unlimitCalls,
+} from './limits.ts'
 export {
   allowMinting,
   type Ask,

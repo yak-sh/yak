@@ -140,6 +140,9 @@ export type Shown = {
   keyed: boolean
   /** the hosts its key may be sent to */
   hosts: string[]
+  /** the only calls it may be sent on, as its owner limited it
+   * (@yaks/connections `limitCalls`); none where it has no limit */
+  calls?: string[]
   /** its integration was made by the space or person it is kept for, who may
    * change what is said about it: these, as written */
   about: About | null

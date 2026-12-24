@@ -846,6 +846,16 @@ maps and weather, start with it on. An owner can change visitor access where the
 integration permits it, under **Advanced** in the connection dialog. Use a
 per-person connection when each person needs their own account.
 
+An owner can limit a connection to some calls on the connections page, as they
+paste the key or later under **Advanced**: one call per line, a method and an
+address such as `GET https://api.example.com/items/{id}`, with braces around a
+path segment that varies. Every other call through it is refused, for each app
+using it. The query and body are not checked. While a limit stands, a `direct`
+connection hands the app a sentinel instead of the key, so a worker that signs
+with the key stops working. Only the owner sets a limit, on that page; no tool
+does. If a call is refused as outside the limit, tell the owner which method and
+address the app needs.
+
 A connection that is made or attached is available to the app immediately,
 whatever release it is running: there is nothing to redeploy.
 

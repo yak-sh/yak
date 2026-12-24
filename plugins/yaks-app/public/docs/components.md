@@ -945,13 +945,14 @@ The complete list of reserved names:
     chat_private chat_room chat_serves checkout chosen cites
     clear_face_templates cli_grant code_review comment commit comp compat
     completed connection connection_binding connection_given connection_gone
-    connection_hold_lapse connection_holds connection_linked
-    connection_owner_gone connection_sealed contains content conversation
-    cost counted created credential_purge credential_purged decided decision
-    decision_ask delegates delete_retired_files delete_upload deliver
-    delivered demo deploy desk_aside desk_sidebar desk_sidecar desk_skin
-    directions directory_indexed directory_order dismissed_suggestions
-    dispatch doc document_extract document_page document_text domain_choice
+    connection_hold_lapse connection_holds connection_limited
+    connection_linked connection_owner_gone connection_sealed contains
+    content conversation cost counted created credential_purge
+    credential_purged decided decision decision_ask delegates
+    delete_retired_files delete_upload deliver delivered demo deploy
+    desk_aside desk_sidebar desk_sidecar desk_skin directions
+    directory_indexed directory_order dismissed_suggestions dispatch doc
+    document_extract document_page document_text domain_choice
     domain_courtesy domain_credit_used domain_order domain_refunded
     domain_refused domain_registered domain_renewal domain_renewal_failing
     domain_renewal_paid domain_renewal_refused domain_renewals_due

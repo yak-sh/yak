@@ -7,6 +7,13 @@
       "target": ".connection&.secret.value",
       "description": "Once a credential is sealed, update every app using it independently."
     },
+    "connection_limited": {
+      "effect": true,
+      "created": ["limited"],
+      "changed": ["limited.calls"],
+      "removed": ["limited"],
+      "description": "Once a connection's calls are limited, or no longer are, refresh every app using it: one handed the credential itself gets a sentinel while the limit stands."
+    },
     "connection_linked": {
       "effect": true,
       "created": ["uses"],

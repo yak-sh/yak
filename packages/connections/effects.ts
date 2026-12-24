@@ -207,6 +207,11 @@ export let bindingEffects = (
       let rows = await requests(links, tx)
       if (rows.length) await write(rows)
     },
+    connection_limited: async ({ entity }, tx, write) => {
+      let links = await tx.read(line`.edge.to=${entity.eid}&.uses&.edge`)
+      let rows = await requests(links, tx)
+      if (rows.length) await write(rows)
+    },
     connection_linked: async ({ entity }, tx, write) => {
       let links = await tx.get([entity.eid], ['edge', 'uses'])
       let rows = await requests(links.filter((b) => b.uses), tx)

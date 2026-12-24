@@ -8,6 +8,7 @@ import {
   pageAsked,
 } from './connections-page.ts'
 import { holds } from './connections-view.ts'
+import type { Shown } from './connections-page.ts'
 import {
   connections,
   connectionsViewOf,
@@ -404,4 +405,22 @@ test('a custom credential is named throughout its paste box', async () => {
       .includes('signing secret'),
     true,
   )
+})
+
+test('a limited connection lists its calls and offers them for editing, and one with no key can be given them with it', () => {
+  let calls = ['GET https://api.weather.test/days/{day}']
+  let drawn = (c: Shown) =>
+    page(undefined, connections({ open: 'weather', list: [c] }))
+  let box = (root: ReturnType<typeof drawn>, act: string) =>
+    root.querySelector(`form:has(input[name="do"][value="${act}"])`)
+      ?.querySelector('textarea[name="calls"]')
+  let held = drawn({ ...shown('weather'), calls })
+  equal(
+    [...held.querySelectorAll('code')].map((c) => c.textContent)
+      .includes(calls[0]),
+    true,
+  )
+  equal(box(held, 'limit')?.textContent, calls[0])
+  equal(!!box(held, 'key'), false)
+  equal(!!box(drawn(shown('weather', 'unheld')), 'key'), true)
 })

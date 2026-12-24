@@ -305,9 +305,9 @@ test('a saved grant survives a partial purge and the final purge retries after t
 test('purging a saved version keeps the grant of a restored connection', async () => {
   let { g, eid, saved, versions, purge, work, broker } = await disconnected()
   let [version] = versions()
-  let [row] = (await g.storage.trash!([eid]))[0].bundles.filter((b) =>
-    b.entity.eid == eid && b.connection
-  )
+  // Deletions saved in one millisecond come in either order.
+  let [row] = (await g.storage.trash!([eid])).flatMap((t) => t.bundles)
+    .filter((b) => b.entity.eid == eid && b.connection)
   await purge(version)
   await g.apply([{
     entity: { eid },

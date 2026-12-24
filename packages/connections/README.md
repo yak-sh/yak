@@ -1406,8 +1406,15 @@ key goes to no `keep` place. The host's own code can still read it
 `minting.calls` limits what is minted, and `connection_mint`'s `calls` narrows
 it further. A minted credential with calls takes no `keep`, since nothing holds
 it to them outside the vault. A limit on the minting connection itself does not
-pass to what it mints. In code, `limitCalls(ctx, connection, calls)` is the
-owner's act, as `allowMinting` is.
+pass to what it mints. In code, `limitCalls(ctx, connection, calls)` sets a
+limit and `unlimitCalls(ctx, connection)` takes it off. Both are the owner's
+act, as `allowMinting` is: a host calls them only once it knows it is them.
+
+On yaks.app the owner writes the calls on the Connections page, one a line, as
+they paste a key or later under Advanced, where they can be changed or cleared.
+The page refuses them from an agent holding the owner's credential. Every app
+using the connection is bound again, so a `direct` one holds a sentinel while
+the limit stands.
 
 ## Terminal sign-in
 

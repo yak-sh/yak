@@ -9,6 +9,8 @@ import {
   ABOUT,
   attach,
   BrokerError,
+  callable,
+  callsOf,
   catalogued,
   connect,
   connectable,
@@ -20,11 +22,14 @@ import {
   keyed,
   known,
   lend,
+  limitCalls,
+  LIMITED,
   need,
   type Read,
   recall,
   set,
   signsInWith,
+  unlimitCalls,
   USES,
   visitorPolicy,
   visitorsAllowed,
@@ -36,13 +41,14 @@ import type { Bundle } from '@yaks/graph'
 import { givenOf, loginFields } from '@yaks/connections/form'
 import type { Space } from './directory-types.ts'
 import { comp, integrationOf, pageOf } from './connection-reads.ts'
+import { vouched, type Who } from './caller.ts'
+import { KERNEL } from './store-wake.ts'
 import { strs } from './connections-rows.ts'
 import { enabling } from './routes.ts'
 import { caught, caughtAs } from '@yaks/workerd/defects'
 import { EID } from '@yaks/tools/arguments'
 import { vaulted, vaultOf } from './vault.ts'
 import { adopting, offersOf } from './connection-catalog.ts'
-import type { Who } from './caller.ts'
 import type { Directory } from './directory.ts'
 import type { ConnectionReads } from './connection-reads.ts'
 import type { Settling, SettlingEnv } from './connection-settling.ts'
@@ -77,7 +83,27 @@ export let no = (say: string, filed?: string): Said => ({
 let hostsOf = (text: string): string[] =>
   text.toLowerCase().split(/[\s,]+/).filter(Boolean)
 
+// The calls a connection may be sent on, as a person typed them: one a line,
+// the method in either case.
+let callsIn = (text: string): string[] =>
+  text.split('\n').map((l) =>
+    l.trim().replace(/^[a-z]+/i, (m) => m.toUpperCase())
+  )
+    .filter(Boolean)
+
 let HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/
+
+// Those calls checked against the hosts, a refusal said as a sentence.
+let limited = (calls: string[], hosts: readonly string[]) => {
+  try {
+    return callable(calls, hosts)
+  } catch (e) {
+    if (e instanceof CallError) {
+      throw new CallError('calls', `${e.message}.`)
+    }
+    throw e
+  }
+}
 
 // Whether a connection is an app's ask that each person answers with their
 // own, which is nobody's to connect.
@@ -261,6 +287,13 @@ export let connectionActs = <E extends ActsEnv>({
     let field = (k: string) => String(form.get(k) ?? '').trim()
     let act = field('do')
     let c = ctxOf(env, who)
+    // The host's graph, stamped as the owner: a connection's limit is a
+    // component only the host writes (@yaks/connections `limitCalls`).
+    let host = ctxOf(env, who, {
+      read: c.graph.read,
+      apply: (rows) => meta(env).apply(rows, { ...vouched(who), ...KERNEL }),
+    })
+    let calls = callsIn(field('calls'))
     // What was typed into the key box, for a connection through `integration`.
     let pasted = async (integration: string) =>
       givenOf(form, fieldsOf(await known(c.graph.read, integration)))
@@ -268,7 +301,12 @@ export let connectionActs = <E extends ActsEnv>({
     if (who.role != 'owner') {
       return no('Only an owner of this space can change its connections.')
     }
-    if (['key', 'add', 'own'].includes(act) && !vaulted(env)) {
+    // Whoever sets a limit can widen it, so it is the person's own act: never
+    // an agent holding their credential, nor a page rendered for one.
+    if ((act == 'limit' || calls.length) && (who.agent || who.render)) {
+      return no('Only an owner signed in to yaks.app can limit a connection.')
+    }
+    if (['key', 'add', 'own', 'limit'].includes(act) && !vaulted(env)) {
       return no('Saving credentials is currently unavailable.')
     }
     if (act.startsWith('mcp-') || act.startsWith('source-')) {
@@ -331,7 +369,16 @@ export let connectionActs = <E extends ActsEnv>({
         if (!one) {
           return no('The saved credential is no longer available in the space.')
         }
-        return { say: await restoreCredential(env, dir, one, who), no: false }
+        let say = await restoreCredential(env, dir, one, who)
+        // The vault kept its limit; the copy the page reads went with the row.
+        let kept = await callsOf(c.vault, one.row)
+        if (kept) {
+          await host.graph.apply([{
+            entity: { eid: one.eid },
+            [LIMITED]: { calls: kept },
+          }])
+        }
+        return { say, no: false }
       }
       let eid = field('connection')
       if (act == 'add') {
@@ -355,6 +402,9 @@ export let connectionActs = <E extends ActsEnv>({
           )
           i = await known(c.graph.read, name)
         }
+        // Refused before anything is made, so a key is never kept without the
+        // limit given with it.
+        if (calls.length) limited(calls, hosts.length ? hosts : i?.hosts ?? [])
         // A person's own account says who they are, so it is theirs wherever
         // they connect it: a space's would stand for whichever of its owners
         // there is, and for nobody once it has two. One the space's plan has
@@ -508,6 +558,18 @@ export let connectionActs = <E extends ActsEnv>({
           no: false,
         }
       }
+      if (act == 'limit') {
+        if (!calls.length) {
+          await unlimitCalls(host, eid)
+          return { say: 'This connection can be used for any call.', no: false }
+        }
+        let i = await known(c.graph.read, integrationOf(b))
+        await limitCalls(host, eid, limited(calls, i?.hosts ?? []))
+        return {
+          say: 'Only the calls listed can use this connection.',
+          no: false,
+        }
+      }
       if (act == 'lend') {
         let cap = field('cap') == '' ? null : Number(field('cap'))
         let [l] = await c.graph.read(
@@ -617,6 +679,10 @@ export let connectionActs = <E extends ActsEnv>({
       let given = givenOf(form, fields)
       let login = !!i?.owner && loginFields(fields)
       if (typeof given == 'string') return no(given)
+      // Before the key arrives, so it is never held without its limit.
+      if (calls.length) {
+        await limitCalls(host, eid, limited(calls, i?.hosts ?? []))
+      }
       await timing.time('connection_write', () =>
         connect(
           {

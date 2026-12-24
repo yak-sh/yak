@@ -352,11 +352,38 @@ let visitorAccess = (
 let accessCredential = (c: Pick<Shown, 'face' | 'keyed'>) =>
   c.keyed ? credentialLabel(c.face) : 'connected account'
 
-let credentialFields = (face: Face, id: string) => [
+let credentialFields = (face: Face, id: string, more: Kids = null) => [
   h(Form.Hint, null, credentialHelp(face)),
   keyBox(id, credentialLabel(face), null, '', face.fields),
+  more,
   h(Save.Slot, { label: 'Save' }),
 ]
+
+// The calls a connection may be sent on, one a line.
+let callsBox = (id: string, host = '', calls: string[] = []) =>
+  labeled(
+    id,
+    optional('Allowed calls'),
+    h(Field, {
+      lines: true,
+      id,
+      name: 'calls',
+      spellcheck: 'false',
+      autocomplete: 'off',
+      placeholder: `GET https://${host || 'api.example.com'}/items/{id}`,
+      value: calls.join('\n'),
+    }),
+    'Limit what can be done with this connection: one call per line, a method and an address, with {braces} around a part that varies. Leave empty to allow any call.',
+  )
+
+// The same, folded in the form a new credential is given in.
+let callsFold = (id: string, host?: string) =>
+  h(
+    More,
+    null,
+    h(More.Summary, null, 'Limit what it can be used for'),
+    h(More.Body, null, callsBox(id, host)),
+  )
 
 let APP_NAMES = new Intl.ListFormat('en', { type: 'conjunction' })
 
@@ -655,7 +682,16 @@ let connection = (
     : null
   let fields = keying
     ? form(
-      [held('do', 'key'), credentialFields(c.face, id('key'))],
+      [
+        held('do', 'key'),
+        credentialFields(
+          c.face,
+          id('key'),
+          c.held || c.calls || !c.hosts.length
+            ? null
+            : callsFold(id('key-calls'), c.hosts[0]),
+        ),
+      ],
       { 'data-save': id('key'), 'data-save-reset': '' },
     )
     : null
@@ -904,6 +940,24 @@ let connection = (
   let lent = lendable
     ? c.apps.filter((a) => a.borrower == null && !a.direct).map(lend)
     : []
+  // The calls its owner limits it to. An app handed the credential itself is
+  // handed a sentinel while a limit stands, so one that signs with it stops.
+  let bare = c.apps.filter((a) => a.direct).map((a) => a.title)
+  let limit = !ask && on && (c.held || c.calls) && c.hosts.length
+    ? editing('limit', [
+      callsBox(id('calls'), c.hosts[0], c.calls ?? []),
+      bare.length
+        ? h(
+          Form.Hint,
+          null,
+          `${APP_NAMES.format(bare)} ${
+            bare.length == 1 ? 'reads' : 'read'
+          } the ${credential} itself, which a limit prevents. Anything signed with it there will stop working.`,
+        )
+        : null,
+      h(Save.Slot, { label: 'Save' }),
+    ])
+    : null
   let folded = [
     c.scopes.length
       ? h(Section.Sub, null, 'Scopes ', h('code', null, c.scopes.join(', ')))
@@ -930,6 +984,7 @@ let connection = (
       ),
     keying && open ? null : howTo(c.face, false),
     technical(c.face),
+    limit,
     ...lent,
     listing,
     told,
@@ -973,6 +1028,18 @@ let connection = (
       as && usable(c)
         ? h(Section.Sub, null, 'Connected as ', h('strong', null, as))
         : null,
+      c.calls
+        ? h(
+          Section.Sub,
+          null,
+          c.calls.length
+            ? 'Used only for these calls:'
+            : 'Limited, with no calls allowed. Set them under Advanced.',
+        )
+        : null,
+      ...(c.calls ?? []).map((call) =>
+        h(Section.Sub, { key: call }, h('code', null, call))
+      ),
       mailing,
       keying && open ? howTo(c.face, true) : null,
       paste,
@@ -1875,7 +1942,14 @@ export let connectionsView = (
           held('integration', i.name),
           howTo(i.face, true),
           i.keyed
-            ? [held('do', 'add'), credentialFields(i.face, `add-${i.name}`)]
+            ? [
+              held('do', 'add'),
+              credentialFields(
+                i.face,
+                `add-${i.name}`,
+                callsFold(`add-calls-${i.name}`),
+              ),
+            ]
             : h(Form.Actions, null, signingIn(i.face, 'Connect', 'add')),
         ),
       // A service with its own MCP server is signed in to there, as a server
@@ -1956,6 +2030,7 @@ export let connectionsView = (
           placeholder: 'Where to find the API key',
         }),
       ),
+      callsFold('new-calls'),
       h(Save.Slot, { label: 'Save' }),
     ),
   )

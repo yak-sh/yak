@@ -489,7 +489,11 @@ can hand out another credential. Its owner limits it as they give it, `yak auth
 and the egress refuse every other method and path. The vault keeps the list, so
 no graph write widens it; the connection's `limited{calls}` is a copy to read.
 Query and body are not checked, so this does not narrow a GraphQL service
-(packages/connections/README.md, "Limits").
+(packages/connections/README.md, "Limits"). On yaks.app the owner writes the
+calls on the space's Connections page, as they paste the key or later under
+Advanced (@yaks/platform/connection-acts, `limit`). No tool sets them, since
+whoever sets the list can widen it: ask the owner, naming the calls. Trusted
+code that reads a key whole (`keysOf`, `credential`) is not held by a limit.
 
 ## Minting a Cloudflare token
 

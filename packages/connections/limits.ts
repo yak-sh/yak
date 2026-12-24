@@ -260,3 +260,14 @@ export let limitCalls = async (
     await limiting(c.vault, connection, callable(said, i?.hosts ?? [])),
   ])
 }
+
+/** Take a connection's limit off, so its credential goes on any call again:
+ * its owner's act, as `limitCalls` is. The vault's list goes first, so a
+ * failure in between leaves the connection sent nowhere. */
+export let unlimitCalls = async (
+  c: Ctx,
+  connection: Eid,
+): Promise<Bundle[]> => {
+  await c.vault.drop(limitsEid(connection))
+  return c.graph.apply([{ entity: { eid: connection }, [LIMITED]: null }])
+}

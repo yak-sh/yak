@@ -46,6 +46,7 @@ import {
   known,
   knownIn,
   lacking,
+  LIMITED,
   list,
   type Offer,
   type Path,
@@ -578,6 +579,7 @@ export let connectionRows = <E extends RowsEnv>(
           title: String(c.title ?? ''),
           keyed: !i || keyed(i),
           hosts: i?.hosts ?? [],
+          ...b[LIMITED] ? { calls: strs(comp(b, LIMITED).calls) } : {},
           about: i && !i.built && i.owner == c.owner
             ? Object.fromEntries(ABOUT.map((k) => [k, i[k] ?? '']))
             : null,

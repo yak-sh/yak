@@ -20,6 +20,7 @@ import {
 import {
   BrokerError,
   brokerKey,
+  call,
   CONNECTION,
   envOf,
   integrationEid,
@@ -612,6 +613,126 @@ test('the owner can change connection_need direct mode in both directions while 
   })
   let env = await envOf(ctxOf(s.p.env), s.app.eid)
   assert(env.RENAMED && env.RENAMED != 'fixture-key')
+})
+
+let WEATHER = 'https://api.weather.test'
+test('a key added with its calls is limited to them, and its owner changes them and takes them off', async () => {
+  let s = await setup()
+  let add = (calls: string) =>
+    s.post({
+      do: 'add',
+      integration: 'Weather',
+      hosts: 'api.weather.test',
+      key: 'k',
+      calls,
+    })
+  // A call elsewhere is refused before anything is kept.
+  assertEquals(((await add('GET https://evil.test/x')) as Said).no, true)
+  assertEquals((await s.shown()).list, [])
+  assertEquals(
+    ((await add(`get ${WEATHER}/days/{day}\n\n`)) as Said).no,
+    false,
+  )
+  let [one] = (await s.shown()).list
+  assertEquals(one.calls, [`GET ${WEATHER}/days/{day}`])
+  let sent: string[] = []
+  let c = {
+    ...ctxOf(s.p.env),
+    fetch: (r: Request | URL | string) => {
+      sent.push(new URL(new Request(r).url).pathname)
+      return Promise.resolve(new Response('ok'))
+    },
+  }
+  let ask = (path: string) => call(c, one.eid, new Request(WEATHER + path))
+  let limit = (calls: string) =>
+    s.post({ do: 'limit', connection: one.eid, calls })
+  await ask('/days/1')
+  await assertRejects(() => ask('/keys'), Error, 'limited')
+  assertEquals(((await limit(`GET ${WEATHER}/keys`)) as Said).no, false)
+  await ask('/keys')
+  await assertRejects(() => ask('/days/1'), Error, 'limited')
+  assertEquals(((await limit('')) as Said).no, false)
+  assertEquals((await s.shown()).list[0].calls, undefined)
+  await ask('/days/1')
+  assertEquals(sent, ['/days/1', '/keys', '/days/1'])
+})
+
+test('only the owner at their own browser changes a limit', async () => {
+  let s = await setup()
+  await s.post({
+    do: 'add',
+    integration: 'Weather',
+    hosts: 'api.weather.test',
+    key: 'k',
+    calls: `GET ${WEATHER}/days`,
+  })
+  let [one] = (await s.shown()).list
+  for (
+    let who of [
+      { role: 'editor' as const },
+      { role: 'owner' as const, agent: 'Claude' },
+      { role: 'owner' as const, render: true as const },
+    ]
+  ) {
+    let form = new FormData()
+    form.set('do', 'limit')
+    form.set('connection', one.eid)
+    form.set('calls', '')
+    let said = await connecting(
+      new Request('https://yaks.app/manage/connections?space=ada'),
+      s.p.env,
+      s.space,
+      { person: s.person, ...who },
+      form,
+    )
+    assertEquals((said as Said).no, true)
+  }
+  // Nor does a write of the person's own through the directory.
+  await s.at.apply([{ entity: { eid: one.eid }, limited: null }], {
+    'x-yak-person': s.person,
+    'x-yak-role': 'owner',
+  }).catch(() => {})
+  await assertRejects(
+    () => call(ctxOf(s.p.env), one.eid, new Request(`${WEATHER}/keys`)),
+    Error,
+    'limited',
+  )
+})
+
+test('a limit outlives disconnecting: restored, the connection still has and shows it', async () => {
+  let s = await setup()
+  await s.post({
+    do: 'add',
+    integration: 'Weather',
+    hosts: 'api.weather.test',
+    key: 'k',
+    calls: `GET ${WEATHER}/days`,
+  })
+  let [one] = (await s.shown()).list
+  await s.post({ do: 'disconnect', connection: one.eid })
+  let [saved] = await retainedCredentials(s.p.env, s.dir, s.space)
+  await s.post({ do: 'restore-credential', retained: saved.id })
+  assertEquals((await s.shown()).list[0].calls, [`GET ${WEATHER}/days`])
+})
+
+test('an app handed the key itself gets a sentinel while the connection is limited', async () => {
+  let s = await modeFixture()
+  await s.run(s.person, 'connection_need', {
+    integration: 'Weather',
+    hosts: ['api.weather.test'],
+    direct: true,
+  })
+  let one = (await s.shown()).list.find((c) => c.integration == 'Weather')!
+  await s.post({ do: 'key', connection: one.eid, key: 'weather-key' })
+  let read = async () => (await envOf(ctxOf(s.p.env), s.app.eid)).WEATHER
+  assertEquals(await read(), 'weather-key')
+  await s.post({
+    do: 'limit',
+    connection: one.eid,
+    calls: `GET ${WEATHER}/days`,
+  })
+  let limited = await read()
+  assert(limited && limited != 'weather-key')
 })
 
 test('the owner can attach a connected space key to a live app from the page', async () => {
