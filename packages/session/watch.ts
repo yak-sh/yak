@@ -570,13 +570,19 @@ let marked = (g: G, task: Bundle): Change | undefined => {
   }
 }
 
+// Who wrote a change: its commit's actor whole, else the row's own stamp. A
+// session is never borrowed from one for the other.
+let actorOf = (actor: Moved['actor'], stamp: Comp): { by: Eid; via: Eid } => {
+  let who = actor?.by || actor?.via ? actor : stamp
+  return { by: str(who.by), via: str(who.via) }
+}
+
 // A task a mark was taken off, open again, by whoever took it off. Like a
 // mark, one taken off by nobody named is another store's act, and its own.
 let reopened = (g: G, task: Bundle, moved: Moved): Change | undefined => {
   if (task.completed || task.cancelled) return
   let touched = comp(task, 'updated')
-  let by = moved.actor?.by ?? str(touched.by)
-  let via = moved.actor?.via ?? str(touched.via)
+  let { by, via } = actorOf(moved.actor, touched)
   if (!by && !via) return
   return {
     key: `${task.entity.eid} reopened ${moved.at ?? str(touched.at)}`,
@@ -595,7 +601,7 @@ let reopened = (g: G, task: Bundle, moved: Moved): Change | undefined => {
 let assigned = async (
   g: G,
   task: Bundle,
-  at = '',
+  { at = '', actor }: Moved = {},
 ): Promise<Change & { to: Eid } | undefined> => {
   let to = str(comp(task, 'filed').assignee)
   if (!to || task.completed || task.cancelled) return
@@ -614,8 +620,7 @@ let assigned = async (
     title: str(comp(task, 'doc').title),
     done,
     yours: 'assigned to you',
-    by: str(comp(task, wrote).by),
-    via: str(comp(task, wrote).via),
+    ...actorOf(actor, comp(task, wrote)),
   }
 }
 
@@ -656,9 +661,7 @@ export let knocks = async (
   let [task] = on != eid ? await g.get([on]) : [row]
   if (!task?.task || telling.apart?.(task)) return []
   let made = comp(row, 'created')
-  let given = moved.name == 'filed'
-    ? await assigned(g, task, moved.at)
-    : undefined
+  let given = moved.name == 'filed' ? await assigned(g, task, moved) : undefined
   let change: Change | undefined = moved.name == 'filed'
     ? given
     : row.comment
@@ -832,6 +835,7 @@ export let knocks = async (
       // moved, so a reader tells a task's change from talk about it.
       about: row.comment ? eid : task.entity.eid,
       ...change.by ? { from: change.by } : {},
+      ...change.via ? { via: change.via } : {},
     },
     doc: { body: n.body },
   }))

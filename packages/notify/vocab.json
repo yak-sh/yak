@@ -57,6 +57,13 @@
           "death": "keep",
           "description": "whose act or words it tells, where it tells someone's: the actor who finished a task or commented on it, the person who sent a text"
         },
+        "via": {
+          "$id": "urn:uuid:a4d73e1c-0f77-40ce-87b0-2f58c652f041",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "description": "the session that act or those words came through, where they came through one"
+        },
         "about": {
           "$id": "urn:uuid:a259ac68-6ad7-4301-b954-ff6ab766a6d5",
           "type": "string",

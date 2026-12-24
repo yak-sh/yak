@@ -47,11 +47,12 @@ equal(!!row.opened, true)
 
 ## Components
 
-- `knock{target, from}` records a nudge aimed at another entity, one that asks
-  for attention. Put its message in a `doc{body}` component from
+- `knock{target, from, via}` records a nudge aimed at another entity, one that
+  asks for attention. Put its message in a `doc{body}` component from
   [@yaks/doc](../doc) on the same record. `from` names whose act or words it
   tells, where it tells someone's: the actor who finished a task, the person who
-  sent a text. A knock its writer says for itself leaves it out.
+  sent a text. `via` is the session it came through, where there was one. A
+  knock its writer says for itself leaves both out.
 - `notification{to, about, from}` records words emitted, not said, telling `to`
   what happened to `about` (either may live in another graph). `to` is a person,
   or a space or project for everyone standing in it. `from` is the entry it was

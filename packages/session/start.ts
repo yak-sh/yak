@@ -142,21 +142,17 @@ let lineOf = async (
 let asIs: Beside = (owed) => Promise.resolve(owed)
 
 // Whose act or words an item tells, as the row a host admits them by: a
-// comment is its own, and a knock about someone's comment or mark (./watch.ts)
-// is that comment, or the knock written as the mark was.
+// comment is its own, a knock about a comment is that comment, and any other
+// knock is by whoever it says acted (`from`, `via`).
 let toldOf = async (g: Graph, item: Bundle): Promise<Bundle> => {
-  let { about, from } = comp(item, 'knock')
+  let { about, from, via } = comp(item, 'knock')
   if (item.comment || !about) return item
   let [row] = await g.get([str(about)])
   if (row?.comment) return { ...row, knock: item.knock }
-  let mark = !from
-    ? undefined
-    : ['decided', 'completed', 'cancelled', 'updated', 'created']
-      .map((name) => comp(row, name)).find((c) => c.by == from)
-  return mark
+  return from || via
     ? {
       ...item,
-      created: { by: mark.by, ...mark.via ? { via: mark.via } : {} },
+      created: { ...from ? { by: from } : {}, ...via ? { via } : {} },
     }
     : item
 }

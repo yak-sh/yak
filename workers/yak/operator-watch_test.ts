@@ -117,6 +117,14 @@ test("a task a fork filed is its conversation's to hear of, and another member's
   equal(await news(fork, 'Tune the organ'), [])
 })
 
+test("another member's reopening is someone else's act too", async () => {
+  await write([{ entity: { eid: organ }, completed: null }], { by: cal })
+  equal(await news(chat.eid, 'Tune the organ'), [
+    ['thread', true],
+    ['thread', true],
+  ])
+})
+
 test('a conversation is not told what it did to a task its fork filed', async () => {
   equal(await news(chat.eid, 'Print the rota'), [])
   equal(await news(fork, 'Print the rota'), [])
