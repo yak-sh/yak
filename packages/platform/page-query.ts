@@ -115,21 +115,38 @@ export let lined = (search: string, tokenize = lex): string =>
     }),
   )
 
+// A clause, or the whole line, sent through encodeURIComponent: a stretch
+// between bare `&`s with nothing bare that function escapes, which decodes to
+// the grammar. It is the line `?q=` would carry, so it is decoded once here;
+// read as it stands, its operators make it one full-text term matching no row.
+// A quoted value written bare is passed over whole.
+let ESCAPED = new RegExp(
+  `${QUOTED.source}|(?<![^&])[\\w\\-.!~*'()%]+(?![^&])`,
+  'gi',
+)
+let CLAUSE = /^[\s(]*(?:[.!?*#$]|(?:id|limit|after)=)/
+let unescaped = (search: string) =>
+  search.replace(ESCAPED, (said) => {
+    let line = plain(said)
+    return CLAUSE.test(line) ? line : said
+  })
+
 /**
  * The line a page's `query` door was asked, in the store's grammar: the query
- * string itself, or escaped once as `?q=`, which a live read names it by. A
- * live read that names none has none (null).
+ * string itself, bare or escaped, or escaped once as `?q=`, which a live read
+ * names it by. A live read that names none has none (null).
  */
 /// lineOf(new URL('http://h/api/query?.doc&limit=2')) -> '.doc&.limit=2'
 /// lineOf(new URL('http://h/api/query?q=id%3Dx')) -> '.entity.eid=x'
 /// lineOf(new URL('http://h/api/query?.a&limit=2; .b')) -> '.a&.limit=2;&.b'
 /// lineOf(new URL('http://h/api/query?.a=x%3B&.b')) -> '.a="x;"&.b'
 /// lineOf(new URL('http://h/api/query?.a="x; .b"')) -> '.a="x; .b"'
+/// lineOf(new URL('http://h/api/query?.a%3D%22x%26y%22%26limit%3D2')) -> '.a="x&y"&.limit=2'
 /// lineOf(new URL('http://h/api/query?live=1')) -> null
 export let lineOf = (url: URL, tokenize = lex): string | null => {
   let { searchParams: params } = url
   let line = params.get('live') == '1' || params.has('q')
     ? params.get('q')
-    : url.search.slice(1)
+    : unescaped(url.search.slice(1))
   return line == null ? null : lined(line, tokenize)
 }

@@ -87,6 +87,34 @@ test('an escaped OR between components stays grammar at the page door', () => {
   }
 })
 
+test('a line escaped whole after the ? is the line ?q= carries', () => {
+  for (
+    let q of [
+      '.farm_change.document="elm-check-counter"&.limit=10000',
+      '.doc.title="salt & pepper|x"&?doc',
+      ".doc.title='a&b'&?doc",
+      '(.doc.title="a|b"|.image)&.limit=3',
+      '(.doc.title=a)&(.image.title=b)',
+      '.recipe.minutes<=30&!task&.count',
+      '.doc.title="50% off"',
+      '$t .task; .comment.target=$t',
+      'id=x&limit=2',
+    ]
+  ) {
+    let at = (search: string) =>
+      lineOf(new URL('https://page.test/api/query?' + search))
+    let whole = encodeURIComponent(q)
+    assertEquals(at(whole), at('q=' + whole), q)
+    // Escaped clause by clause, beside a bare one.
+    assertEquals(at(whole + '&.created'), at('q=' + whole + '%26.created'), q)
+  }
+})
+
+test('an escaped full-text term stays one term', () => {
+  let url = new URL('https://page.test/api/query?salt%26pepper&?doc')
+  assertEquals(parse(lineOf(url)!), parse('"salt&pepper"&?doc'))
+})
+
 test('escaped pipes in values stay literal at the page door', () => {
   for (
     let [q, expected] of [

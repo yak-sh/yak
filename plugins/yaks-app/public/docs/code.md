@@ -537,6 +537,13 @@ same file and gets the same 404), and a member reads these files back through
     let r = await env.STORE.fetch('/query?.recipe&?doc')
     let rows = await r.json()
 
+When the filter holds a value the worker was given, escape the whole filter with
+`encodeURIComponent` and send it as `?q=`. A `&`, `#` or space in the value then
+stays in the value:
+
+    let filter = `.recipe.cuisine=${JSON.stringify(cuisine)}&?doc`
+    let r = await env.STORE.fetch('/query?q=' + encodeURIComponent(filter))
+
 `env.STORE.fetch(path, init)` calls the same HTTP endpoints that `client.js`
 wraps, under the app's own `/api/`. Two things to know about it:
 
