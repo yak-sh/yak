@@ -256,6 +256,7 @@ export let landing =
     let said: string[] = []
     let outcome = await run({
       cwd,
+      ...typeof args.branch === 'string' ? { branch: args.branch } : {},
       allow: str(args['allow-revert']).split(',').filter(Boolean),
       ...typeof args['expect-head'] === 'string'
         ? { expectHead: args['expect-head'] }
@@ -280,9 +281,10 @@ export let landing =
     let ids = [...new Set(named.filter((id): id is string => !!id))]
     let at = ids.length ? await graph!.address(ids) : new Map<string, string>()
     let moved = graph
-      ? await movedBy(graph, cwd, outcome.commits.map((c) => c.sha)).catch(
-        (error) => (report?.(error, { tags: { step: 'cites' } }), []),
-      )
+      ? await movedBy(graph, outcome.root, outcome.commits.map((c) => c.sha))
+        .catch(
+          (error) => (report?.(error, { tags: { step: 'cites' } }), []),
+        )
       : []
     let stale = moved.length
       ? [

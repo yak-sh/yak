@@ -46,9 +46,11 @@ let fixture = (answers: Record<string, Answer | Answer[]> = {}) => {
     formatCommit?: string,
     strictPush?: boolean,
     expectHead?: string,
+    branch?: string,
   ) =>
     land({
       cwd: '/work',
+      branch,
       run,
       format: (files, cwd) => {
         formats.push({ files, cwd })
@@ -415,6 +417,70 @@ test('an exact landing refuses when there is no upstream to push to', async () =
   let f = exact({ 'rev-parse --abbrev-ref main@{u}': { code: 128 } })
   await assertRejects(f.land, LandError, 'no resolvable upstream')
   assert(!f.calls.some((c) => ['push', 'merge', 'rebase'].includes(c.args[0])))
+})
+
+// A branch another machine pushed, landed from the shared checkout.
+let arrival = '+refs/heads/far:refs/remotes/origin/far'
+let publishing = `push --quiet origin ${expected}:refs/heads/main`
+let far = (answers: Record<string, Answer | Answer[]> = {}) => {
+  let f = fixture({
+    'rev-parse --show-toplevel': { out: '/repo' },
+    'symbolic-ref -q --short HEAD': { out: 'main' },
+    'status --porcelain=v1 --untracked-files=all': { out: ' M other.ts\n' },
+    'rev-parse --verify refs/remotes/origin/far^{commit}': { out: expected },
+    'rev-parse HEAD': { out: expected },
+    ...answers,
+  })
+  let land = (branch = 'far', head?: string) =>
+    f.invoke(undefined, {}, {}, undefined, undefined, undefined, head, branch)
+  return { ...f, land }
+}
+let merges = (f: { commands: () => string[] }) =>
+  f.commands().filter((c) => /^(merge|rebase) /.test(c))
+
+test('a pushed branch lands from the shared checkout, as pushed', async () => {
+  let f = far()
+  assertEquals(await f.land(), { ...landed, landed: expected })
+  let at = f.commands()
+  assert(at.indexOf(`fetch --quiet origin ${arrival}`) < at.indexOf('hold'))
+  assert(at.indexOf(publishing) < at.indexOf(`merge --ff-only ${expected}`))
+  assertEquals(merges(f), [`merge --ff-only ${expected}`])
+  assertEquals(f.formats, [])
+})
+
+test('a pushed branch is refused when the base moved, after publishing the base', async () => {
+  let f = far({ [`merge-base --is-ancestor main ${expected}`]: { code: 1 } })
+  await assertRejects(f.land, LandError, 'Rebase far onto origin/main')
+  assert(f.commands().includes('push --quiet origin main:main'))
+  assert(!f.commands().includes(publishing))
+  assertEquals(merges(f), [])
+})
+
+test('a pushed branch is refused when the upstream moved, and the base catches up', async () => {
+  let f = far({
+    [publishing]: { code: 1, err: '! [rejected] (fetch first)' },
+    'rev-parse --verify FETCH_HEAD^{commit}': { out: 'up\n' },
+    [`merge-base --is-ancestor up ${expected}`]: { code: 1 },
+  })
+  await assertRejects(f.land, LandError, 'Rebase far onto origin/main')
+  assertEquals(merges(f), ['merge --ff-only up'])
+})
+
+test('a branch the remote does not have is refused', async () => {
+  let err = "fatal: couldn't find remote ref refs/heads/far"
+  let f = far({ [`fetch --quiet origin ${arrival}`]: { code: 128, err } })
+  await assertRejects(f.land, LandError, err)
+  assertEquals(merges(f), [])
+})
+
+test('a pushed branch at another commit than the one expected is refused', async () => {
+  let f = far()
+  await assertRejects(() => f.land('far', move), LandError, `expected ${move}`)
+  assertEquals(merges(f), [])
+})
+
+test('the base branch does not land onto itself', async () => {
+  await assertRejects(() => far().land('main'), LandError, 'is the base branch')
 })
 
 test('a strict push requires an upstream', async () => {

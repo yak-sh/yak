@@ -761,7 +761,19 @@ current working directory in the same process.
 ```sh
 yak land                            # fast-forward this branch into the base
 yak land --allow-revert=a.ts,b.ts   # …and accept those files' rewind
+yak land --branch=session-1         # land a branch pushed to origin
 ```
+
+`yak land --branch=<name>` lands work done on another machine, such as a
+sandbox, which pushes its branch to the base's upstream remote. It runs from any
+checkout of the repository, the shared one included, and ignores what that
+checkout has checked out. Landing fetches the branch, fast-forwards the base to
+the commit it stands at and pushes. The commits land exactly as pushed: they are
+not rebased or formatted, and the lockfile is not updated. If the base moved,
+nothing lands. Rebase the branch in its own checkout, push it and land again.
+Commits only the local base holds are published before that refusal, so the
+rebase can reach them. A push that fails lands nothing. The branch stays on the
+remote.
 
 Use `yak land --expect-head=<full-sha>` to publish an exact commit from a
 trusted checkout. The branch head must match, and the commit must fast-forward

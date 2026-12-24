@@ -358,14 +358,18 @@
     },
     "land": {
       "tool": true,
-      "title": "Land the current branch",
-      "description": "Land the branch the current checkout is on. Fast-forwards it into the base branch (the one the shared checkout has checked out) and pushes if the base has an upstream. If the base has moved, rebases the branch onto it, prints what the rebase pulled in, and lands when the branch changes none of those files. When both sides changed a file, or the rebase conflicts, returns without merging so the caller can re-run its tests or resolve the conflict and land again; that counts as a failure, because nothing landed. Refuses to land when a file would end up with content no commit on the branch wrote, unless allow-revert names that file. Runs no tests: everything comes from Git, in the checkout explicitly named by cwd. Records each commit it lands as `commit{target, message}`, its id the sha, created through the caller's session, its target the task its first line names (T-12). The CLI supplies its current directory; MCP callers must name their own checkout, including sub-agents sharing a connection. Returns Git\u2019s output and the landed commit SHA in content.body.",
+      "title": "Land a branch",
+      "description": "Land the branch the current checkout is on. Fast-forwards it into the base branch (the one the shared checkout has checked out) and pushes if the base has an upstream. If the base has moved, rebases the branch onto it, prints what the rebase pulled in, and lands when the branch changes none of those files. When both sides changed a file, or the rebase conflicts, returns without merging so the caller can re-run its tests or resolve the conflict and land again; that counts as a failure, because nothing landed. Refuses to land when a file would end up with content no commit on the branch wrote, unless allow-revert names that file. With `branch`, lands that branch as pushed to the base's upstream remote (work done on another machine, such as a sandbox) from any checkout of the repository: its commits land exactly as pushed, and if the base has moved it refuses, so rebase the branch where it was made, push it and land again. Runs no tests: everything comes from Git, in the checkout explicitly named by cwd. Records each commit it lands as `commit{target, message}`, its id the sha, created through the caller's session, its target the task its first line names (T-12). The CLI supplies its current directory; MCP callers must name their own checkout, including sub-agents sharing a connection. Returns Git\u2019s output and the landed commit SHA in content.body.",
       "required": ["cwd"],
       "input": {
         "cwd": {
           "type": "string",
           "pattern": "^/",
-          "description": "absolute working directory of the checkout to land; supply your own checkout even on a shared MCP connection"
+          "description": "absolute working directory of the checkout to land; supply your own checkout even on a shared MCP connection. With branch, any checkout of the repository on this machine"
+        },
+        "branch": {
+          "type": "string",
+          "description": "a branch on the base's upstream remote to land, by its name there (session-1, not origin/session-1); without it, the branch checked out at cwd lands"
         },
         "expect-head": {
           "type": "string",

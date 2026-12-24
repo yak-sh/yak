@@ -28,6 +28,12 @@ export { formatting } from './format.ts'
 //     lockfile both sides changed is no reason to return: landing resolves the
 //     lockfile again and goes on.
 //
+// A branch pushed to the base's upstream remote from another machine lands by
+// name (`branch`), from any checkout here. Its commits land exactly as pushed,
+// since the checkout that could rebase or format them is elsewhere: when the
+// base moved, the landing is refused and that machine rebases, pushes and asks
+// again.
+//
 // A landing is also guarded: before the fast-forward, land refuses a branch
 // whose files carry content no commit on it wrote — the rebase artifact that
 // quietly reverts the base (see {@link reverts}). `allow` names the files
@@ -183,6 +189,9 @@ export type Outcome = Landed | Diverged
  * print, and the files whose rewind has been approved. */
 export type LandOps = {
   cwd?: string
+  /** Land this branch as pushed to the base's upstream remote, rather than the
+   * one checked out at cwd, which may then be any checkout. */
+  branch?: string
   run?: Run
   /** Format changed paths; Deno selects file types and honors checkout config. */
   format?: Run
@@ -365,6 +374,7 @@ let refusal = async (
   ask: (args: string[]) => Promise<string>,
   base: string,
   found: Revert[],
+  tip = 'HEAD',
 ) => {
   let at = await Promise.all(
     found.map((r) =>
@@ -378,7 +388,7 @@ let refusal = async (
       names.length == 1 ? '' : 's'
     } at content no commit on this branch wrote:`,
     ...found.map((r, i) => why(r, base, at[i])),
-    `  inspect: git diff ${base}...HEAD -- ${names.join(' ')}`,
+    `  inspect: git diff ${base}...${tip} -- ${names.join(' ')}`,
     `  deliberate: land --allow-revert=${names.join(',')}`,
   ].join('\n')
 }
@@ -419,10 +429,12 @@ let rounds = 5
 export let dependency = (path: string): boolean =>
   manifest(path) || path == lockfile
 
-/** Land the branch you are standing on: fast-forward it into the base, first
+/** Land the branch you are standing on, or the pushed one `branch` names:
+ * fast-forward it into the base, first
  * rebasing onto a base that moved. A rebase that conflicts, or that pulls in a
  * file the branch also changes (a {@link dependency} aside), returns instead,
- * for the caller to resolve or test and land again. */
+ * for the caller to resolve or test and land again. A pushed branch is never
+ * rebased here: a moved base refuses it. */
 export let land = async (ops: LandOps = {}): Promise<Outcome> => {
   let command = ops.run ?? run
   let write = ops.write ?? defaultWrite
@@ -466,25 +478,33 @@ export let land = async (ops: LandOps = {}): Promise<Outcome> => {
   // onto, so refuse rather than guess. A directory git does not know is where
   // the caller stood, and so is a worktree with no branch checked out. The
   // worktree's branch, the list and its status need nothing from each other,
-  // so they are asked at once and judged in that order.
+  // so they are asked at once and judged in that order. A pushed branch asks
+  // nothing of the worktree the caller stands in.
   let top = await git(cwd, ['rev-parse', '--show-toplevel'], false)
   if (top.code) throw new LandError(message('land: find worktree', top))
   let tree = top.out.trim()
   // The common Git directory is the shared checkout's own, where its lock
   // lives.
+  let pushed = ops.branch !== undefined
   let [on, listed, status, common] = await Promise.all([
-    git(tree, ['symbolic-ref', '-q', '--short', 'HEAD'], false),
+    pushed
+      ? undefined
+      : git(tree, ['symbolic-ref', '-q', '--short', 'HEAD'], false),
     git(tree, ['worktree', 'list', '--porcelain'], false),
-    git(tree, ['status', '--porcelain=v1', '--untracked-files=all'], false),
+    pushed ? undefined : git(
+      tree,
+      ['status', '--porcelain=v1', '--untracked-files=all'],
+      false,
+    ),
     git(
       tree,
       ['rev-parse', '--path-format=absolute', '--git-common-dir'],
       false,
     ),
   ])
-  if (on.code == 1) throw new LandError('land: the worktree is detached')
-  if (on.code) throw new Error(message('read branch', on))
-  let branch = on.out.trim()
+  if (on?.code == 1) throw new LandError('land: the worktree is detached')
+  if (on?.code) throw new Error(message('read branch', on))
+  let branch = ops.branch ?? on!.out.trim()
   let list = must('list worktrees', listed)
   let head = list.split('\n\n')[0].split('\n')
   let root = head.find((l) => l.startsWith('worktree '))?.slice(9) ?? ''
@@ -495,18 +515,22 @@ export let land = async (ops: LandOps = {}): Promise<Outcome> => {
       'land: the shared checkout is detached — no base to land onto',
     )
   }
-  if (same(tree, root)) {
+  if (!pushed && same(tree, root)) {
     throw new LandError(
       'land: run it inside a linked worktree, not the shared checkout',
     )
   }
   if (branch == base) {
-    throw new LandError('land: the worktree is on the base branch')
+    throw new LandError(
+      pushed
+        ? `land: ${base} is the base branch`
+        : 'land: the worktree is on the base branch',
+    )
   }
 
   // Uncommitted work would not land and would break a rebase, so a dirty
   // worktree is refused: what you land must be what you tested.
-  let dirty = must('git status', status)
+  let dirty = status && must('git status', status)
   if (dirty) {
     let writer = ops.writer ? `\n  writer: ${ops.writer}` : ''
     throw new LandError(
@@ -524,10 +548,11 @@ export let land = async (ops: LandOps = {}): Promise<Outcome> => {
   ) {
     throw new LandError('land: --expect-head needs a full commit SHA')
   }
+  let source = pushed ? await arrive(git, root, base, branch) : undefined
   let ref = `refs/heads/${branch}`
   let verify = async () => {
     if (expected === undefined) return
-    let actual = await need('read branch head', tree, [
+    let actual = source?.sha ?? await need('read branch head', tree, [
       'rev-parse',
       '--verify',
       ref,
@@ -539,7 +564,9 @@ export let land = async (ops: LandOps = {}): Promise<Outcome> => {
     }
   }
   await verify()
-  let target = expected ?? branch
+  // The commit that lands as it is, never formatted or rebased.
+  let exact = source?.sha ?? expected
+  let target = exact ?? branch
   let ancestry = async () => {
     let r = await git(
       tree,
@@ -557,14 +584,16 @@ export let land = async (ops: LandOps = {}): Promise<Outcome> => {
     if (await ancestry()) return
     // The base has not moved: the branch is rebased onto it (or never left it),
     // so `base...HEAD` is the landing diff and the guard can read it.
-    let found = await reverts(read, base, expected)
+    let found = await reverts(read, base, exact)
     let allow = new Set(ops.allow ?? [])
     let refuse = found.filter((r) => !allow.has(r.file))
-    if (refuse.length) throw new LandError(await refusal(read, base, refuse))
+    if (refuse.length) {
+      throw new LandError(await refusal(read, base, refuse, exact))
+    }
     for (let r of found) {
       write(`land: --allow-revert — landing anyway:${why(r, base, '')}`, true)
     }
-    let changed = expected ? '' : await read([
+    let changed = exact ? '' : await read([
       'diff',
       '--raw',
       '-z',
@@ -632,7 +661,7 @@ export let land = async (ops: LandOps = {}): Promise<Outcome> => {
       }
     }
     let up = await upstream(git, root, base)
-    if (!up && (ops.strictPush || expected)) {
+    if (!up && (ops.strictPush || exact)) {
       throw new LandError(
         `land: ${base} has no resolvable upstream; nothing landed`,
       )
@@ -661,11 +690,19 @@ export let land = async (ops: LandOps = {}): Promise<Outcome> => {
       if (!moved && up) {
         let to = await timed(
           'publish',
-          () => publish(git, write, ops, root, target, up),
+          () =>
+            publish(
+              git,
+              write,
+              { ...ops, expectHead: exact },
+              root,
+              target,
+              up,
+            ),
         )
-        if (to && expected) {
+        if (to && exact && !source) {
           throw new LandError(
-            `land: upstream moved; cannot fast-forward exact commit ${expected}`,
+            `land: upstream moved; cannot fast-forward exact commit ${exact}`,
           )
         }
         if (to) await catchUp(git, write, root, base, up, to)
@@ -691,7 +728,7 @@ export let land = async (ops: LandOps = {}): Promise<Outcome> => {
       // worktree out locked it to mark it as in use, and this is that worker
       // reporting it has finished. The unlock's exit code decides nothing: the
       // only failure reachable is "not locked".
-      await git(root, ['worktree', 'unlock', tree], false)
+      if (!source) await git(root, ['worktree', 'unlock', tree], false)
       return { landed: sha, root, commits: landing }
     }
   }
@@ -722,12 +759,34 @@ export let land = async (ops: LandOps = {}): Promise<Outcome> => {
     return lines(theirs).filter((file) => mine.has(file) && !dependency(file))
   }
 
+  // The other machine rebases onto the upstream, so commits only this base
+  // holds are published first: without them every rebase would be refused.
+  let share = async (up: Upstream) => {
+    let release = await (ops.hold ?? ((dir) => hold(dir, true)))(gitdir)
+    try {
+      let strict = { ...ops, expectHead: undefined, strictPush: true }
+      let to = await publish(git, write, strict, root, base, up)
+      if (to) await catchUp(git, write, root, base, up, to)
+    } finally {
+      release()
+    }
+  }
+
   for (let round = 0; round < rounds; round++) {
     let landed = await forward()
     if (landed) return landed
-    if (expected) {
+    if (source) {
+      let { up } = source
+      await share(up)
       throw new LandError(
-        `land: ${base} moved; rebase would change exact commit ${expected}`,
+        `land: ${base} moved; nothing landed. Rebase ${branch} onto ` +
+          `${up.remote}/${up.branch} in its own checkout, push it, then land ` +
+          'again.',
+      )
+    }
+    if (exact) {
+      throw new LandError(
+        `land: ${base} moved; rebase would change exact commit ${exact}`,
       )
     }
     let shared = await pull()
@@ -836,6 +895,34 @@ let upstream = async (
   let ref = up.out.trim()
   let cut = ref.indexOf('/')
   return { remote: ref.slice(0, cut), branch: ref.slice(cut + 1) }
+}
+
+// Fetch a branch pushed to the base's upstream remote, and answer the commit it
+// stands at. It is read from its own tracking ref, forced because a rebased
+// branch is pushed over itself: another fetch here rewrites FETCH_HEAD.
+let arrive = async (
+  git: Git,
+  root: string,
+  base: string,
+  branch: string,
+): Promise<{ sha: string; up: Upstream }> => {
+  let up = await upstream(git, root, base)
+  if (!up) {
+    throw new LandError(
+      `land: ${base} has no resolvable upstream to fetch ${branch} from`,
+    )
+  }
+  let at = `refs/remotes/${up.remote}/${branch}`
+  let label = `land: fetch ${branch} from ${up.remote}`
+  let fetched = await git(
+    root,
+    ['fetch', '--quiet', up.remote, `+refs/heads/${branch}:${at}`],
+    false,
+  )
+  if (fetched.code) throw new LandError(message(label, fetched))
+  let tip = await git(root, ['rev-parse', '--verify', `${at}^{commit}`], false)
+  if (tip.code) throw new LandError(message(label, tip))
+  return { sha: tip.out.trim(), up }
 }
 
 // Push the landing branch to the base's upstream, under the land lock and
