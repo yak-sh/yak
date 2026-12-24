@@ -1,6 +1,7 @@
 {
   "$id": "urn:uuid:b47e3c8f-3def-4a79-aeec-955a37480fd2",
   "nouns": {
+    "subscription": "A subscription tells you when a query's rows change.",
     "wake": "A wake returns a session to its target at a set time."
   },
   "title": "wake",
