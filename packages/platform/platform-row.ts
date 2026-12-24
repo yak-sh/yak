@@ -188,7 +188,12 @@ export type Row = MeteredRow & {
     version?: number | null
     release?: string | null
   }
-  trashed?: { at?: string | null; by?: Id | null }
+  trashed?: {
+    at?: string | null
+    by?: Id | null
+    until?: string | null
+    erasing?: string | null
+  }
   untrashed?: { at?: string | null; by?: Id | null }
   theme?: { theme_color?: string | null; background_color?: string | null }
   rooted?: Record<string, never>

@@ -379,7 +379,8 @@ let settingsPage = (view: SpaceView, rows: SpaceRows) => {
       {
         mod: 'danger',
         ...heading(settingsSections.remove),
-        subtitle: 'Its apps, people and data stay recoverable in the trash.',
+        subtitle:
+          'Its apps, people and data stay in the trash for 30 days, then are erased for good.',
         empty: true,
         actions: h(Card.Action, {
           href: `https://${view.apex}/space/${
@@ -404,9 +405,11 @@ let binnedRow = (view: SpaceView, s: SpaceSettings, b: Binned) =>
       h(
         Rows.Meta,
         null,
-        `Kept until restored or purged${
-          b.monthly ? ` · ${perUnit(b.monthly, 'month')}` : ''
-        }`,
+        `${
+          b.goes
+            ? `Erased for good on ${b.goes}`
+            : 'Kept until you restore or erase it'
+        }${b.monthly ? ` · ${perUnit(b.monthly, 'month')}` : ''}`,
       ),
     ),
     h(
@@ -433,7 +436,7 @@ let trashPage = (view: SpaceView, rows: SpaceRows) => {
         h(
           'p',
           null,
-          'The trash keeps deleted apps, removed domains and released phone numbers until you restore the items or confirm permanent erasure.',
+          'Deleted apps and released phone numbers stay in the trash for 30 days, then are erased for good. Removed domains stay until you restore or release them.',
         ),
       ),
     ]
@@ -443,7 +446,7 @@ let trashPage = (view: SpaceView, rows: SpaceRows) => {
     {
       title: 'Trash',
       subtitle:
-        'Apps, domains and phone numbers stay recoverable until restored or you confirm permanent erasure. Numbers stop taking calls and texts, and still cost their monthly price until returned to the phone company. Restoring a number brings back its assignment.',
+        'You can restore anything here until its date. Numbers stop taking calls and texts, and still cost their monthly price until returned to the phone company. Restoring a number brings back its assignment.',
     },
     note,
     h(

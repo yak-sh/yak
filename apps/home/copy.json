@@ -682,7 +682,7 @@
       },
       "back": {
         "term": "Any change can be put back",
-        "detail": "The last 20 versions of your site are kept, so you can ask for it as it was before a change. Sign-ups or directory entries changed or lost by mistake can be restored as they stood at any time in the last 30 days, and a deleted app stays in the trash, where you can restore it, until you choose to erase it."
+        "detail": "The last 20 versions of your site are kept, so you can ask for it as it was before a change. Sign-ups or directory entries changed or lost by mistake can be restored as they stood at any time in the last 30 days, and a deleted app stays in the trash for 30 days, where you can restore it."
       },
       "yours": {
         "term": "The site and what is in it are yours",
@@ -1173,7 +1173,7 @@
     "out": {
       "title": "How do I export or delete an app?",
       "lead": "Ask your assistant to export the app: %{said} It can return the app's data as a list or spreadsheet and provide the app files.",
-      "delete": "To delete it, ask %{said} A deleted app stays in the trash, and you can restore it at any time. Nothing in the trash is erased until the space's owner chooses to erase it. To do that, ask your assistant to erase the app permanently. It emails you a link, and the app is erased once you open the link and confirm.",
+      "delete": "To delete it, ask %{said} Deleted apps stay in the trash for 30 days. You can restore them during that time; after 30 days, they are permanently erased. To erase one sooner, ask your assistant to erase the app permanently. It emails you a link, and the app is erased once you open the link and confirm.",
       "account": "To ask for a copy of everything we hold about you, or for your account to be closed, write to %{email}. The %{privacy} says what we keep and for how long.",
       "privacy": "privacy page",
       "says": {
@@ -1334,7 +1334,7 @@
     },
     "ending": {
       "title": "Termination",
-      "yours": "You can stop using yaks.app at any time. Deleting an app moves it and its data to the trash, where you can restore it or erase it permanently. To close your account entirely, email %{mail} and we'll remove what we hold, as described in the %{privacy}.",
+      "yours": "You can stop using yaks.app at any time. Deleting an app moves it and its data to the trash, where you can restore it for 30 days. After that, both are permanently erased. To close your account entirely, email %{mail} and we'll remove what we hold, as described in the %{privacy}.",
       "privacy": "privacy policy",
       "ours": "We may suspend or close an account that breaks the acceptable use policy, or when the law requires us to. Where we can, we'll tell you why and give you a chance to retrieve your content."
     },
@@ -1456,7 +1456,7 @@
       "card": "Some yaks apps sell things. When one does, the seller is the merchant, not us (see the %{terms}). Your card details go to %{stripe} on Stripe's own page and never touch this platform or the app. Neither we nor the seller ever see your card number.",
       "terms": "terms",
       "card-stripe": "Stripe",
-      "order": "We do see the order, and it goes to two places. %{seller} receives what you bought, what it cost, and the email address you gave at checkout, stored in the seller's app so the seller can send you what you bought. %{stripe} takes the payment and holds the record of it under the seller's account. We keep our copy of the order for as long as the seller keeps the app. If the seller deletes the app, the order stays with it in the trash until the seller erases the app. The seller can also delete a single order.",
+      "order": "We do see the order, and it goes to two places. %{seller} receives what you bought, what it cost, and the email address you gave at checkout, stored in the seller's app so the seller can send you what you bought. %{stripe} takes the payment and holds the record of it under the seller's account. We keep our copy of the order for as long as the seller keeps the app. If the seller deletes the app, the order stays with it in the trash for 30 days, and is then erased with the app. The seller can also delete a single order.",
       "seller": "The seller",
       "order-stripe": "Stripe",
       "receipt": "We use your email address only for the receipt the app sends you. We don't add you to a list, and we never sell your address."
@@ -1485,8 +1485,8 @@
     "retention": {
       "title": "Data retention",
       "account": "We keep your information for as long as you have an account.",
-      "apps": "When you delete an app, it goes to the trash. It stops responding at its address immediately, and we keep its data and files so you can restore it. It stays in the trash until you restore it or erase it; we don't erase it after a set time. To erase it, ask your assistant to erase the app permanently. It emails the space's owner a link, and once they confirm, we erase the app's data, its files and its versions. This can't be undone.",
-      "spaces": "You can close a space by asking your assistant to delete it and confirming the link we email you, or by deleting it yourself while signed in. The whole space goes to the trash. It stops responding at all of its addresses immediately, and we keep its apps, their saved data and files, and your conversation with our builder so you can restore it. We also hold the space's address for you. The space stays in the trash until you restore it or erase it; we don't erase it after a set time. To erase it, ask your assistant to erase the space permanently once it is in the trash. It emails you a link, and once you confirm, we erase everything in the space and its address becomes available to others. This can't be undone.",
+      "apps": "When you delete an app, it goes to the trash. It stops responding at its address immediately, and we keep its data and files for 30 days so you can restore it. After 30 days we erase the app's data, its files and its versions, and this can't be undone. To erase it sooner, ask your assistant to erase the app permanently. It emails the space's owner a link, and once they confirm, we erase it right away.",
+      "spaces": "You can close a space by asking your assistant to delete it and confirming the link we email you, or by deleting it yourself while signed in. The whole space goes to the trash. It stops responding at all of its addresses immediately, and we keep its apps, their saved data and files, and your conversation with our builder for 30 days so you can restore it. We also hold the space's address for you during those 30 days. After that, we erase everything in the space and its address becomes available to others. To erase it sooner, ask your assistant to erase the space permanently once it is in the trash. It emails you a link, and once you confirm, we erase it right away.",
       "closing": "If you ask us to close your account, we remove everything else, including our record of you. Backups and server records expire on their own in the following weeks.",
       "recordings": "We delete a recording of our pages 90 days after it was made."
     },

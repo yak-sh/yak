@@ -489,7 +489,7 @@ export let passEnded = (env: Host = {}) =>
 // their apps are listed on. A 404 with words in it, because the address
 // really is answering nothing.
 export let binned = (
-  at: { space: string; title: string; days: number },
+  at: { space: string; title: string; goes: string | null },
   env: Host = {},
 ) =>
   page(
@@ -497,7 +497,9 @@ export let binned = (
     {
       title: `${at.title} is in the trash.`,
       lead: `${at.title} stays offline until you restore the app. ` +
-        'App data is kept until you restore the app or confirm permanent erasure.',
+        (at.goes
+          ? `On ${at.goes} the app and its data are erased for good.`
+          : 'App data is kept until you restore the app or confirm permanent erasure.'),
       status: 404,
     },
     h(
@@ -520,7 +522,7 @@ export let binned = (
 export let spaceBinned = (at: {
   slug: string
   title: string
-  days: number
+  goes: string | null
 }, env: Host = {}) => {
   let host = spaceHost(env, at.slug)
   return page(
@@ -529,8 +531,10 @@ export let spaceBinned = (at: {
       title: `${at.title} is in the trash.`,
       lead:
         `Apps and pages at ${host} stay offline until you restore the space. ` +
-        'Space data is kept until you restore the space or ' +
-        'confirm permanent erasure.',
+        (at.goes
+          ? `On ${at.goes} the space and its data are erased for good.`
+          : 'Space data is kept until you restore the space or ' +
+            'confirm permanent erasure.'),
       status: 404,
     },
     h(

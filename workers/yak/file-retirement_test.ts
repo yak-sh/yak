@@ -7,6 +7,8 @@ import { bucketObjects, STAGING } from '@yaks/blob'
 import { memoryBucket } from '../../packages/blob/testing.ts'
 import type { Directory } from './directory.ts'
 import {
+  deleted,
+  owing,
   purgedPrefix,
   reclaimed,
   retired,
@@ -298,6 +300,33 @@ test('the app sweep retires a staged stream its process left a day ago', async (
   equal(candidates, [])
   await pruned(dir, blobs, [], 1 + GRACE, retire)
   equal(candidates, [`${STAGING}left`])
+})
+
+test('content an erased app named goes once nothing else names it', async () => {
+  let g = ledger(), blobs = bucketObjects(memoryBucket().bucket)
+  let [only, shared, swept] = ['b', 'c', 'd'].map((c) => 'sha/' + c.repeat(64))
+  for (let key of [only, shared, swept]) await blobs.put(key, bytes)
+  let app = crypto.randomUUID()
+  await g.apply([{ entity: { eid: app }, app: { name: 'old' } }], {
+    trusted: true,
+  })
+  // A sweep listed this one itself: no owner erased it, so it is kept.
+  await retiring(g, [swept], now)
+  await owing(g, [only, shared], app)
+  let day = 86_400_000
+  // `shared` is still named by another app, so a sweep never lists it.
+  let loose = [only, swept]
+  equal(await deleted(g, blobs, loose, now + 400 * day), [])
+  await g.apply([{ entity: { eid: app }, $delete: true }], { trusted: true })
+  equal(await deleted(g, blobs, loose, now), [])
+  equal(await deleted(g, blobs, loose, now + day - 1), [])
+  equal(await deleted(g, blobs, loose, now + day), [only])
+  equal(await Promise.all([only, shared, swept].map((k) => blobs.has(k))), [
+    false,
+    true,
+    true,
+  ])
+  equal((await g.read('.file_retirement')).length, 1)
 })
 
 // Both apps' immutable release manifests name the same global content object.

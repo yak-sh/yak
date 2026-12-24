@@ -12,7 +12,7 @@ import type { Answer } from '@yaks/platform/app-answer'
 import { bindingLines } from '@yaks/platform/app-worker-config'
 import { billedTo } from '@yaks/billing/billing'
 import type { Directory, Listing } from '@yaks/platform/directory-client'
-import { daysLeft } from './directory.ts'
+import { daysLeft, goesOn } from '@yaks/platform/trash-expiry'
 import { mailbox } from './directory.ts'
 import type { Seat } from '@yaks/platform/directory-decisions'
 import type { Access, App, Role, Space } from '@yaks/platform/directory-types'
@@ -162,7 +162,8 @@ export type Listed = {
   title: string
   url: string
   role: Role
-  trashed: { days: number } | null
+  /** days until it is erased, null where it is kept */
+  trashed: { days: number | null } | null
   apps: {
     slug: string
     title: string
@@ -195,7 +196,10 @@ export type Listed = {
     eid: string
     slug: string
     title: string
-    days: number
+    /** days until it is erased, null where it is kept */
+    days: number | null
+    /** the date it is erased, null where it is kept */
+    goes: string | null
     held: Held
     drafts?: string[]
   }[]
@@ -418,7 +422,8 @@ export let list = async (
       eid: a.eid,
       slug: a.slug,
       title: a.title,
-      days: daysLeft(a.trashed!),
+      days: daysLeft(a.trashed),
+      goes: goesOn(a.trashed),
       held: hold.apps.get(a.eid)!,
       ...draftList(a),
     }))
@@ -465,8 +470,10 @@ export let list = async (
         }${
           space.trashed
             ? ` — in the trash: ${
-              spaceRestoreHint(space.slug, role == 'owner')
-            }`
+              goesOn(space.trashed)
+                ? `erased for good on ${goesOn(space.trashed)}, and until then `
+                : ''
+            }${spaceRestoreHint(space.slug, role == 'owner')}`
             : ''
         }`,
       // Its plan and whom it bills, and whether it takes payments, as
@@ -527,7 +534,9 @@ export let list = async (
             trash.map((a) =>
               [
                 `${a.title} (${a.slug})`,
-                'kept until restored or purged',
+                a.goes
+                  ? `erased for good on ${a.goes}`
+                  : 'kept until restored or erased',
                 a.drafts ? `open drafts ${a.drafts.join(', ')}` : '',
                 heldAloud(a.held),
               ].filter(Boolean).join(', ')

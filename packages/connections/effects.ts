@@ -44,7 +44,7 @@ import { install } from './integrations.ts'
 import { given, type Host as Giving } from './given.ts'
 import { ended, forgetPurged, grantOf, lapse } from './connections.ts'
 import { connectionHistory } from './history.ts'
-import { recordKept } from './limits.ts'
+import { limitsEid, recordKept } from './limits.ts'
 import { APPROVING, CONNECTION } from './identity.ts'
 
 /** What the handlers are given: the graph, its vault, the keepers the host
@@ -90,6 +90,20 @@ export let purgingCredential = (
     : []
 }
 
+// Once a connection's owner is erased nothing can restore it, so no version of
+// its credential stays, nor what a person allowed of it. Run after the broker
+// has forgotten its grants, which are found through these versions.
+let wiped = async ({ vault }: Pick<Host, 'vault'>, connection: string) => {
+  for (let eid of [connection, limitsEid(connection)]) {
+    await vault.lock(eid, async () => {
+      if (await vault.read(eid)) await vault.drop(eid)
+      for (let one of await vault.trash()) {
+        if (one.eid == eid) await vault.purge(one.id)
+      }
+    })
+  }
+}
+
 let disconnected = async (host: Host, owner: string) => {
   let trash = host.graph.storage.trash
   if (!trash) return []
@@ -108,7 +122,7 @@ let disconnected = async (host: Host, owner: string) => {
       )).values()
     ) {
       let connection = row[CONNECTION] as Comp
-      if (connection.owner == owner && connection.broker) rows.push(row)
+      if (connection.owner == owner) rows.push(row)
     }
   }
   return rows
@@ -135,11 +149,20 @@ export let effects = (host: Host): Handlers => ({
     if (!was) return
     let c = { ...host, graph: { read: host.graph.read, apply: write } }
     await ended(c, event.entity.eid, was).catch(again)
+    let [owner] = await host.graph.read(
+      line`.entity.eid=${String(was.owner)}`,
+    )
+    let [back] = await host.graph.read(
+      line`.entity.eid=${event.entity.eid}&.${CONNECTION}`,
+    )
+    if (!owner && !back) await wiped(host, event.entity.eid).catch(again)
   },
   connection_owner_gone: async (event, _tx, write) => {
     let c = { ...host, graph: { read: host.graph.read, apply: write } }
     for (let row of await disconnected(host, event.entity.eid).catch(again)) {
       await ended(c, row.entity.eid, row[CONNECTION] as Comp).catch(again)
+      await wiped(host, row.entity.eid).catch(again)
+      await purgeEntities(host.graph, [row.entity.eid])
     }
   },
   credential_purged: async ({ entity }, tx, write) => {

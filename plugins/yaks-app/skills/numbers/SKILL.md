@@ -131,11 +131,11 @@ texts only people who already agreed to yaks.app's own texts.
 `number_release(space, number)` puts the number in the space's trash. Texts stop
 at once and calls stop shortly after, and the space keeps paying its monthly
 price. Restore it on the manage page's Trash tab, beside deleted apps, to bring
-back where it was assigned and its softphone sign-ins. Nothing returns it to the
-phone company on its own: calling `number_release` again for a number in the
-trash emails an owner a confirmation link, good for an hour, and their press on
-that page returns it. Permanently erasing the space returns every number it
-holds. A number returned to the phone company may never be available to buy
-again. `number_release` never touches a number connected from a person's own
-account; disconnecting that account on the connections page puts its texts back
-where they went before.
+back where it was assigned and its softphone sign-ins. It goes back to the phone
+company 30 days after its release. To return it sooner, call `number_release`
+again for the number in the trash: it emails an owner a confirmation link, good
+for an hour, and their press on that page returns it. Permanently erasing the
+space returns every number it holds. A number returned to the phone company may
+never be available to buy again. `number_release` never touches a number
+connected from a person's own account; disconnecting that account on the
+connections page puts its texts back where they went before.

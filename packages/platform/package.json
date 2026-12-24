@@ -192,6 +192,8 @@
     "./lexicon-graph": "./lexicon-graph.ts",
     "./lenses": "./lenses.ts",
     "./trash-graph": "./trash-graph.ts",
+    "./trash-expiry": "./trash-expiry.ts",
+    "./erasure": "./erasure.ts",
     "./toolkit-graph": "./toolkit-graph.ts",
     "./csv": "./csv.ts",
     "./aim": "./aim.ts",

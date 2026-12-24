@@ -1,6 +1,45 @@
 {
   "$id": "urn:uuid:db296e5a-5801-43ab-b154-cbb300772313",
   "$defs": {
+    "erasure": {
+      "$id": "urn:uuid:656e02ee-2943-42de-b0ef-c055ede2bc78",
+      "component": true,
+      "fence": "keep",
+      "type": "object",
+      "wire": false,
+      "journal": false,
+      "description": "That an app, a space or a phone number was erased for good, and when. It keeps no name and nothing the thing held.",
+      "properties": {
+        "what": {
+          "$id": "urn:uuid:2539179b-b46f-482a-98db-b0aa7303710f",
+          "type": "string",
+          "enum": ["app", "space", "number"],
+          "description": "which of them it was"
+        },
+        "thing": {
+          "$id": "urn:uuid:c6ac9593-f400-4229-8a82-f8ee707ec823",
+          "type": "string",
+          "description": "the eid it had"
+        },
+        "space": {
+          "$id": "urn:uuid:283a56cf-1ed3-45af-ad5c-fb33d9b58e1e",
+          "type": "string",
+          "description": "the eid of the space it was in, or its own where it was a space"
+        },
+        "at": {
+          "$id": "urn:uuid:61f5416c-d05b-4f71-9404-0c9aa58422c5",
+          "type": "string",
+          "format": "date-time",
+          "description": "when it was erased"
+        },
+        "deleted": {
+          "$id": "urn:uuid:10040f08-4e7c-4774-8c93-e5e29b4ea80c",
+          "type": "string",
+          "format": "date-time",
+          "description": "when it had been put in the trash"
+        }
+      }
+    },
     "file_retirement": {
       "$id": "urn:uuid:c3712a10-6cc4-4987-888d-a12f1d3a2d9d",
       "component": true,
@@ -8,7 +47,7 @@
       "type": "object",
       "wire": false,
       "journal": false,
-      "description": "Unreferenced bucket keys, retained in trash until a person chooses to purge them.",
+      "description": "Bucket keys nothing names, retained in trash. Those an erased owner named are deleted once a sweep finds nothing else naming them.",
       "properties": {
         "keys": {
           "$id": "urn:uuid:a757f5b1-63ed-4df8-84ca-c8e5d7ef9057",

@@ -110,7 +110,7 @@
         "done": "Moved a space to the trash",
         "icon": "delete"
       },
-      "description": "Move a space to recoverable trash. Its apps stop serving, but their files and saved data stay intact. The space slug and shared domains, hostnames and phone numbers remain held. The tool emails the requesting owner a confirmation link valid for one hour. Confirming the request moves the space to trash. space_restore brings it back at any time. With forever: true on a space already in trash, ask an owner to confirm permanent erasure separately. A live space always enters trash first. Only ask for permanent erasure when the person specifically chose it. Documentation: https://yaks.app/docs/errors.",
+      "description": "Move a space to recoverable trash. Its apps stop serving, but their files and saved data stay intact. The space slug and shared domains, hostnames and phone numbers remain held. The tool emails the requesting owner a confirmation link valid for one hour. Confirming the request moves the space to trash. space_restore brings it back for 30 days; after that it is erased for good. With forever: true on a space already in trash, ask an owner to confirm erasing it sooner. A live space always enters trash first. Only ask for permanent erasure when the person specifically chose it. Documentation: https://yaks.app/docs/errors.",
       "destructive": true,
       "input": {
         "space": {
@@ -134,7 +134,7 @@
         "done": "Brought back a deleted space",
         "icon": "restore"
       },
-      "description": "Restore a space from trash, with every app and its files and saved data. Its shared names remain held while trashed, so its original addresses return. The caller must still own it. No confirmation email is needed. Pass the space slug; returns its restored URL. Trash has no automatic expiry. Documentation: https://yaks.app/docs/errors.",
+      "description": "Restore a space from trash, with every app and its files and saved data. Its shared names remain held while trashed, so its original addresses return. The caller must still own it. No confirmation email is needed. Pass the space slug; returns its restored URL. A space is erased for good 30 days after it was deleted, and cannot be restored after that. Documentation: https://yaks.app/docs/errors.",
       "destructive": false,
       "idempotent": true,
       "input": {

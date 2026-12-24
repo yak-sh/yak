@@ -127,7 +127,6 @@ import type {
   Reach,
   Role,
   Space,
-  Trashed,
 } from '@yaks/platform/directory-types'
 import { MODES } from '@yaks/member'
 import { ownerFriend } from '@yaks/platform/friend-relationship'
@@ -255,21 +254,6 @@ export { MODES }
  * keeps its own for its pages and rows, and it ranks ahead of every app born
  * after it came back.
  */
-// Legacy date arithmetic; only daysLeft remains in old view payloads. No
-// purge consumes these functions. Recovery lasts until the owner's purge.
-export let GRACE = 30 * 24 * 60 * 60_000
-
-export let daysLeft = (t: Trashed, now: number = Date.now()): number =>
-  Math.max(0, Math.ceil((Date.parse(t.at) + GRACE - now) / 86_400_000))
-
-export let due = (t: Trashed, now: number = Date.now()): boolean =>
-  !(Date.parse(t.at) + GRACE > now)
-
-export let overdue = <T extends { trashed: Trashed | null }>(
-  rows: T[],
-  now: number = Date.now(),
-): T[] => rows.filter((r) => r.trashed && due(r.trashed, now))
-
 // A hostname a person owns, aimed at one place (platform.rs `Hostname`,
 // T-33037): `serves` is the eid of the space it opens, or of the one app it
 // opens (T-34596). How far provisioning has come, and when that was last read

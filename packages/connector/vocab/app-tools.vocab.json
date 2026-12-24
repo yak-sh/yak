@@ -921,7 +921,7 @@
         "done": "Moved %{app} to the trash",
         "icon": "delete"
       },
-      "description": "Move an app to recoverable trash. Its address stops answering, its tools and pages leave the roster and it stops being the front page. All files, versions and saved data remain. Its slug is free immediately for a new app. Never trash or replace someone's app to rebuild it: a rebuild is a draft of the existing app (app_files), released with app_deploy. app_restore brings it back at any time; permanent erasure requires the owner's separate confirmation through app_erase. A platform admin may trash any app. Returns its trash eid and restore instructions. Documentation: https://yaks.app/docs/errors.",
+      "description": "Move an app to recoverable trash. Its address stops answering, its tools and pages leave the roster and it stops being the front page. All files, versions and saved data remain. Its slug is free immediately for a new app. Never trash or replace someone's app to rebuild it: a rebuild is a draft of the existing app (app_files), released with app_deploy. app_restore brings it back for 30 days; after that it is erased for good. An owner can confirm erasing it sooner through app_erase. A platform admin may trash any app. Returns its trash eid and restore instructions. Documentation: https://yaks.app/docs/errors.",
       "input": {
         "space": {
           "type": "string",
@@ -946,7 +946,7 @@
         "done": "Brought back %{app}",
         "icon": "restore"
       },
-      "description": "Restore an app from trash with all files, versions and saved data. Its old slug is used if free; otherwise it gets a free numbered slug and the answer names the new address. Pass slug to choose another free name. Find the deleted app in app_list's Trash section. Platform admins can also query .app .trashed ?doc ?former in yak/platform and restore any app. Pass the app eid or a short hex id. Its old slug also works while no live app owns it. Trash has no automatic expiry. Documentation: https://yaks.app/docs/errors.",
+      "description": "Restore an app from trash with all files, versions and saved data. Its old slug is used if free; otherwise it gets a free numbered slug and the answer names the new address. Pass slug to choose another free name. Find the deleted app in app_list's Trash section. Platform admins can also query .app .trashed ?doc ?former in yak/platform and restore any app. Pass the app eid or a short hex id. Its old slug also works while no live app owns it. An app is erased for good 30 days after it was deleted, and cannot be restored after that. Documentation: https://yaks.app/docs/errors.",
       "input": {
         "space": {
           "type": "string",
@@ -974,7 +974,7 @@
         "done": "Asked you to confirm erasing %{app}",
         "icon": "ask"
       },
-      "description": "Ask an owner to permanently erase an app already in trash, only when they specifically chose permanent erasure. The tool erases nothing: it emails a confirmation link valid for one hour. Only an owner’s confirmation purges its files, versions and saved data. Pass the app eid from app_delete or app_list. Until confirmed, app_restore brings it back. Documentation: https://yaks.app/docs/errors.",
+      "description": "Ask an owner to permanently erase an app already in trash, only when they specifically chose permanent erasure. The tool erases nothing: it emails a confirmation link valid for one hour. Their confirmation erases its files, versions and saved data at once, before its 30 days in the trash are over. Pass the app eid from app_delete or app_list. Until confirmed, app_restore brings it back. Documentation: https://yaks.app/docs/errors.",
       "input": {
         "space": {
           "type": "string",

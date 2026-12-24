@@ -1,6 +1,6 @@
 ---
 name: errors
-description: 'Errors and Rollback (yaks.app). The error codes an ./api/ endpoint refuses with and how a page shows them, microphone and camera permissions, the error reporter in every page and POST ./api/report, where an error is filed and how the agent is told about it once, app_errors, app_versions and app_rollback, retained trash (app_delete, space_delete, app_restore, space_restore), store_restore and file history, and feedback for anything you or the person have to say about the platform itself.'
+description: 'Errors and Rollback (yaks.app). The error codes an ./api/ endpoint refuses with and how a page shows them, microphone and camera permissions, the error reporter in every page and POST ./api/report, where an error is filed and how the agent is told about it once, app_errors, app_versions and app_rollback, the 30-day trash (app_delete, space_delete, app_restore, space_restore), store_restore and file history, and feedback for anything you or the person have to say about the platform itself.'
 ---
 
 # Errors and Rollback
@@ -432,8 +432,9 @@ wakes stop firing. What does not change: anything it saved.
 
 `app_restore` takes it out of the trash and restores all of that. A wake that
 came due while it was in the trash fires once, the same way any missed period is
-caught up, and then continues at its cadence. Trash has no automatic expiry.
-`app_list` lists retained apps, and the person can restore one from their
+caught up, and then continues at its cadence. An app stays in the trash for 30
+days after it is deleted, then is erased for good. `app_list` lists the apps
+there with the days each has left, and the person can restore one from their
 space's own page without an assistant.
 
     app_delete(app: 'scratch')
@@ -452,10 +453,10 @@ restored app keeps its files, store and deploys; the new app at its old address
 keeps its own data.
 
 Nothing an assistant does erases an app. Every `app_delete` goes to the trash,
-and only an owner’s separate confirmation erases it. When the person chooses
-permanent erasure from trash, `app_erase(app)` mails them a link, good for an
-hour; opening it and pressing the button erases the app, with no undo. Until
-then `app_restore` still brings it back.
+where it is erased 30 days later. When the person chooses to erase it sooner,
+`app_erase(app)` mails them a link, good for an hour; opening it and pressing
+the button erases the app, with no undo. Until then `app_restore` still brings
+it back.
 
     app_erase(app: '<eid from app_list>')
     → nothing is erased. yourname/scratch is still in the trash… a letter is
@@ -466,12 +467,14 @@ then `app_restore` still brings it back.
     space_delete(space, forever?)
     space_restore(space)
 
-A whole space goes into the same retained trash, with the same guarantees:
-nothing is erased, every app in it is kept whole, and the address is held so
-nobody else can take it. While it is in the trash, every hostname of the space
-answers nothing, its apps stop offering their commands and their pages and fire
-none of their wakes, and email to any address under it bounces. `space_restore`
-takes it out of the trash and all of that works as it did before.
+A whole space goes into the same trash for the same 30 days. Until then nothing
+is erased, every app in it is kept whole, and the address is held so nobody else
+can take it. While it is in the trash, every hostname of the space answers
+nothing, its apps stop offering their commands and their pages and fire none of
+their wakes, and email to any address under it bounces. `space_restore` takes it
+out of the trash and all of that works as it did before. After 30 days the space
+is erased for good, and its address is free for somebody else. A space with a
+subscription that has not ended waits until it ends.
 
 `space_delete` is the one deletion **you cannot complete yourself**. It mails an
 owner a link, good for an hour, and reports what that link would take offline;
@@ -498,9 +501,9 @@ already there, with its `space_restore` call.
 Every destructive action on yaks.app can be undone, and each tool's own
 description ends by naming how. There are four ways, at four scopes:
 
-- A deleted app or space stays in recoverable trash, above, and `app_restore` or
-  `space_restore` brings back the files and data; an app may return at a
-  different address.
+- A deleted app or space stays in the trash for 30 days, above, and
+  `app_restore` or `space_restore` brings back the files and data; an app may
+  return at a different address.
 - `store_restore` can recover a store from the last 30 days. A timestamp selects
   an approximate recovery point. Cloudflare does not report the actual recovery
   time, and writes made before the requested time can be missing. Verify the

@@ -42,10 +42,12 @@ import { appTexter } from './app-texts.ts'
 import { phoneOf } from './phones.ts'
 import { rang } from './operator-calls.ts'
 import { monthly } from '@yaks/platform/number-tools'
+import { returnNumber } from './number-release.ts'
 import { released } from './numbers.ts'
 import { allowed, minutes, orders, pointed } from './number-upkeep.ts'
 import { restoredNumber } from './number-trash.ts'
-import { GRACE, stamp } from './directory.ts'
+import { stamp } from './directory.ts'
+import { GRACE } from '@yaks/platform/trash-expiry'
 import { finishRelease } from './number-release.ts'
 import { usage } from '@yaks/platform/numbers'
 import { locatedEid } from '@yaks/friends/located'
@@ -395,14 +397,13 @@ test('a space finds, buys, verifies, assigns and releases a toll-free number of 
     )
 
     let mark = (await k.dir.lines(space))[0].trashed!
-    let trashed = Date.parse(mark.at)
-    await collected(env, new Date(trashed + GRACE - 1))
+    let goes = Date.parse(mark.until!)
+    assert(Math.abs(goes - Date.parse(mark.at) - GRACE) < 60_000)
+    await collected(env, new Date(goes - 1))
     assertEquals(held.size, 1)
-    await collected(env, new Date(trashed + GRACE))
-    assertEquals(held.size, 1)
-    assert((await k.dir.lines(space))[0].trashed)
-    // Only the confirmed purge releases the shared number.
-    await released(env, (await k.dir.lines(space))[0])
+    // On its date the number goes back to the phone company.
+    await collected(env, new Date(goes))
+    assertEquals(held.size, 0)
     assertEquals(await k.dir.lines(space), [])
 
     // Space erasure also honors grace, preserving its ownership and budget.
@@ -438,13 +439,16 @@ test('a space finds, buys, verifies, assigns and releases a toll-free number of 
       role: 'owner',
     })
     space = (await k.dir.space(slug))!
-    let deadline = Date.parse(space.trashed!.at) + GRACE
+    let deadline = Date.parse(space.trashed!.until!)
+    let [last] = await k.dir.lines(space)
     await collected(env, new Date(deadline - 1))
     assertEquals(held.size, 1)
     await collected(env, new Date(deadline))
-    assertEquals(held.size, 1)
-    assertEquals((await k.dir.read(q`.phone_line.number=${FREE}`)).length, 1)
-    assert((await k.dir.space(slug))?.trashed)
+    assertEquals(await k.dir.space(slug), null)
+    // The return is owed in the commit that buried the space, and finished by
+    // its own wake.
+    assert(await returnNumber(env, last.eid))
+    assertEquals(held.size, 0)
   } finally {
     await k.stop()
     await telnyx.stop()

@@ -18,6 +18,7 @@ import { syncVoice, voiceOf } from './number-voice.ts'
 import { perUnit } from '@yaks/text/money'
 import { dollars } from '@yaks/text/money'
 import type { Who } from './session.ts'
+import { goes, goesOn } from '@yaks/platform/trash-expiry'
 
 /** Keep its assignment for an exact restore; phone boundaries read the mark,
  * and its calls stop both ways at its provider. */
@@ -28,13 +29,16 @@ export let binnedNumber = async (
   who: Who,
 ) => {
   let now = new Date(env.CLOCK?.now() ?? Date.now())
-  await trashNumber(dir, line, who, [releaseWork(line.eid, false, now)])
+  await trashNumber(dir, line, who, now.getTime(), [
+    releaseWork(line.eid, false, now),
+  ])
   await stopCalls(env, line.eid)
   return `${shown(line.number)} is in the trash. Texts have stopped. ` +
     `${(await releaseStatus(env, line.eid)).calls} ` +
     `It still costs ${perUnit(dollars(line.monthly), 'month')}. ` +
     'Restore it on the manage page to bring its assignment back. ' +
-    'Only your confirmation returns it to the phone company.'
+    `On ${goesOn({ until: goes(now.getTime()) })} it goes back to the phone ` +
+    'company for good.'
 }
 
 /** Bring a number back from the trash, its calls going again the ways its
@@ -60,11 +64,14 @@ export let heldNumber: Kind<PhoneLine> = {
     (await dir.lines(space)).find((l) => l.eid == eid) ?? null,
   typed: (l) => l.number,
   title: (l) => `Release ${shown(l.number)} to the trash?`,
-  until: () => 'The number is still held by the space.',
+  until: () =>
+    `If you release it now, it goes back to the phone company for good on ${
+      goesOn({ until: goes(Date.now()) })
+    }.`,
   lines: (_space, l) => [
     `${
       shown(l.number)
-    } stops taking calls and texts and waits in the trash until you restore or permanently return it`,
+    } stops taking calls and texts and waits in the trash for 30 days, where you can restore it`,
     `it still costs ${
       perUnit(dollars(l.monthly), 'month')
     } until returned to the phone company`,
@@ -79,9 +86,9 @@ export let trashedNumber: Kind<PhoneLine> = {
   reversible: false,
   title: (l) => `Return ${shown(l.number)} for good?`,
   until: (l) =>
-    `It is in the trash and can be restored. It still costs ${
-      perUnit(dollars(l.monthly), 'month')
-    }.`,
+    `It is in the trash and can be restored${
+      goesOn(l.trashed) ? ` until ${goesOn(l.trashed)}` : ''
+    }. It still costs ${perUnit(dollars(l.monthly), 'month')}.`,
   stop: (l) =>
     l.ordering
       ? 'The phone company is still confirming this order.'

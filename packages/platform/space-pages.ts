@@ -86,6 +86,8 @@ export type Binned = {
   name: string
   /** What a number still costs a month. */
   monthly?: string
+  /** The date it is erased, as a person reads it; absent, it is kept. */
+  goes?: string
 }
 
 let line = (word: string) => {

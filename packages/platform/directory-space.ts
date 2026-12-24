@@ -47,7 +47,12 @@ let planOf = (r: Row): Plan | null =>
 // of it.
 export let trashedOf = (r: Row): Trashed | null =>
   r.trashed
-    ? { at: r.trashed.at ?? '', by: r.trashed.by ? idOf(r.trashed.by) : '' }
+    ? {
+      at: r.trashed.at ?? '',
+      by: r.trashed.by ? idOf(r.trashed.by) : '',
+      ...r.trashed.until ? { until: r.trashed.until } : {},
+      ...r.trashed.erasing ? { erasing: r.trashed.erasing } : {},
+    }
     : null
 
 // The seller's row, or null where nothing has ever connected. An account with

@@ -9,6 +9,7 @@ import type { Who } from '@yaks/platform/caller'
 import { META_STORE } from '@yaks/platform/directory-names'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { restoredAddress, restoredWords } from './erase.ts'
+import { goes, goesOn } from '@yaks/platform/trash-expiry'
 import { appUrl, type Host } from '@yaks/platform/host'
 import { owner } from '@yaks/platform/tool-reach'
 
@@ -31,8 +32,11 @@ let discard = async ({ site, trash }: Work, args: Comp): Promise<Answer> => {
   if (app.store == META_STORE) {
     throw refuse('access', 'The platform directory cannot be deleted.')
   }
+  let date = goesOn(app.trashed ?? { until: goes(Date.now()) })
   let undo = `app_restore(app: '${app.eid}') brings it back whole ` +
-    'until an owner confirms permanent erasure.'
+    (date
+      ? `until ${date}, when it is erased for good.`
+      : 'until an owner confirms permanent erasure.')
   if (app.trashed) {
     return {
       text: `${space.slug}/${app.slug} is already in the trash. ${undo}`,

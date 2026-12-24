@@ -87,6 +87,7 @@ import { checkNewcomerRule } from './check-newcomer-move.ts'
 import { releaserRule } from './releaser-move.ts'
 import { gmailMailboxRule } from './gmail-mailbox-move.ts'
 import { previewUntilRule } from './preview-link-move.ts'
+import { trashDateRule } from './trash-date-move.ts'
 import { returnedRule } from '@yaks/tools/returned'
 import { connectionStatusRule } from './connection-status-move.ts'
 export type MoveContext = { store: string; app?: string; space?: string }
@@ -250,6 +251,7 @@ export let RULES: Rule[] = [
   },
   starterRule,
   holdExpiryRule,
+  trashDateRule,
   {
     mark: 'yak/store/chat-dm-expiry/1',
     stores: 'directory',

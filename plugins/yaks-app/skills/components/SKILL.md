@@ -948,16 +948,16 @@ The complete list of reserved names:
     domain_renewal_paid domain_renewal_refused domain_renewals_due
     domain_transfer domain_transfer_answer domain_unplaced domain_zone
     donation_loan done draft draft_rows draft_writer drops
-    durable_retirement edge effect email entity entry error event exception
-    execution exit face face_copy face_embed_request face_embed_work
-    face_embedded face_group face_import face_index_batch face_index_expand
-    face_index_request face_index_work face_merged face_name_request
-    face_name_suggestion face_note face_recognition face_rejection
-    face_review face_scan_request face_scan_work faces_set_aside failed
-    favorite featured fee feed feedback feedback_page fetch file
-    file_retirement filed files_extra finding fired forget_replays form
-    form_guest form_held form_mail form_phone form_post former forms
-    free_ai_budget free_spaces friend_invite fund fund_receipt
+    durable_retirement edge effect email entity entry erasure error event
+    exception execution exit face face_copy face_embed_request
+    face_embed_work face_embedded face_group face_import face_index_batch
+    face_index_expand face_index_request face_index_work face_merged
+    face_name_request face_name_suggestion face_note face_recognition
+    face_rejection face_review face_scan_request face_scan_work
+    faces_set_aside failed favorite featured fee feed feedback feedback_page
+    fetch file file_retirement filed files_extra finding fired
+    forget_replays form form_guest form_held form_mail form_phone form_post
+    former forms free_ai_budget free_spaces friend_invite fund fund_receipt
     fundraiser_confirmed fundraiser_offer fundraiser_page
     fundraiser_published fundraiser_purchase fundraiser_released
     fundraiser_revision gallery geocode gift git_backfill gitobj

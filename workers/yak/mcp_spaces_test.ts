@@ -1,4 +1,5 @@
 // The connector through the whole kernel (probe.ts `kernel`), by subject.
+import { goes, goesOn } from '@yaks/platform/trash-expiry'
 import {
   assert,
   assertEquals,
@@ -564,7 +565,9 @@ test('an app goes to the trash, and app_restore brings it back', async () => {
     let saying = await agent.answer('app_list', { space: binlab49 })
     assertStringIncludes(
       saying.text,
-      'In the trash: Notes (notes), kept until restored or purged',
+      `In the trash: Notes (notes), erased for good on ${
+        goesOn({ until: goes(Date.now()) })
+      }`,
     )
     assertStringIncludes(saying.text, 'app_restore brings one back')
     assertEquals(
@@ -754,7 +757,7 @@ test(
       assertStringIncludes(mail.subject, 'Delete')
       assertStringIncludes(
         mail.body,
-        'It puts the space in the trash. Nothing is erased',
+        'It puts the space in the trash. You can bring it back until',
       )
       let link = new RegExp(
         `https://yaks\\.app(/space/${binspace50}/delete\\?t=[^\\s]+)`,

@@ -125,13 +125,13 @@ import { languageAt, LANGUAGES } from '@yaks/copy'
 import { door as publicDoor, served as publicFile } from './public-files.ts'
 import {
   appStore,
-  daysLeft,
   type Directory,
   directory,
   storeName,
   url as urlOf,
 } from './directory.ts'
 import type { App, Role, Space } from '@yaks/platform/directory-types'
+import { goesOn } from '@yaks/platform/trash-expiry'
 import * as dirPart from './directory.ts'
 import { ahead, ran } from './dispatch.ts'
 import { bearing } from '@yaks/platform/routes'
@@ -3096,7 +3096,7 @@ export let closed = async (
     return spaceBinned({
       slug: space.slug,
       title: space.title,
-      days: daysLeft(space.trashed!),
+      goes: goesOn(space.trashed),
     }, env)
   }
   let form = await req.formData().catch(() => new FormData())
@@ -4047,7 +4047,7 @@ let served = async (
       ? binned({
         space: space.slug,
         title: step.app.title || step.app.slug,
-        days: daysLeft(step.app.trashed!),
+        goes: goesOn(step.app.trashed),
       }, env)
       : nothingHere(env)
   }

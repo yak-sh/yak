@@ -97,7 +97,7 @@ test('pages: staging sign-in and error pages link to their own apex', async () =
       askEmail({ texts: true }, env),
       askCode({ address: 'ada@example.test' }, env),
       askCode({ address: '+12695550142' }, env),
-      spaceBinned({ slug: 'ada', title: 'Ada', days: 3 }, env),
+      spaceBinned({ slug: 'ada', title: 'Ada', goes: 'January 23, 2027' }, env),
     ]
   ) {
     await staged(response, [

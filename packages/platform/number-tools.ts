@@ -21,6 +21,7 @@
 // Each later month a number is held is charged by a wake on its row, on the
 // day of the month it was bought (@yaks/billing/meter-graph `lines`), and a
 // space that is erased releases every number it holds (erase.ts).
+import { erasure } from './erasure.ts'
 import type { Bundle, Comp } from '@yaks/graph'
 import { token } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
@@ -191,7 +192,18 @@ export let released = async (
   let carrier = await numbersOf(host, line.via)
   if (!line.returned) await returned(host, line, carrier)
   await carrier.cleanup?.(line.number)
-  await host.stamp({ entities: [{ entity: { eid: line.eid }, tombstone: {} }] })
+  await host.stamp({
+    entities: [
+      { entity: { eid: line.eid }, tombstone: {} },
+      erasure(
+        'number',
+        line.eid,
+        line.space,
+        host.clock?.now() ?? Date.now(),
+        line.trashed,
+      ),
+    ],
+  })
 }
 
 // A number the space holds, by the number the call names.

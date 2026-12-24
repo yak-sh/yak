@@ -281,8 +281,8 @@ ${
   }domain_connect returns the two
 nameservers to set at their registrar, app_set and space_set return the new
 address, grant returns the one line to paste. Hand those over as they come
-back. Every app_delete goes to retained trash. Only an owner
-can confirm permanent erasure from trash. Forgetting an old address, submitting an app to
+back. Every app_delete goes to the trash, and is erased for good 30 days later.
+Only an owner can confirm erasing it sooner. Forgetting an old address, submitting an app to
 the gallery, and an email you send for them are the person's decisions; read it
 back to them before it goes, since nothing recalls it. Mail the app's own code
 sends its customers (a receipt, a reminder) is the app's to send (page mail). A
@@ -476,7 +476,7 @@ vectorize, vpc_services and ai. D1 databases, R2 buckets and Vectorize indexes b
 are created at deploy; a new Vectorize index names dimensions and metric, or a
 preset. app_deploy reports unsupported settings and names the bindings, and
 so does app_list(app). Removing a binding keeps its resource and data until
-an owner confirms permanent erasure of the app from trash.
+the app is erased from the trash.
 
 Durable Object deleted_classes migrations keep the retiring class's storage
 under a separate class name, so a new class may reuse the old name. Erasing
@@ -626,17 +626,18 @@ Whatever breaks — a page's own error, a refused write, a request that failed
 change of yours is what broke it, or they simply want it back: app_rollback
 moves the live pointer to a kept version, without making a new deploy,
 and app_versions is the list to pick from. A whole app deleted comes back the
-same way: app_delete puts it in retained trash, keeping everything,
+same way: app_delete puts it in the trash for 30 days, keeping everything,
 and app_restore takes it back out. A whole space uses space_restore.
 A trashed app releases its slug immediately, so a new app may use it. Restore
 uses the old slug when free, otherwise a free numbered slug and says so.
 Never trash or replace someone's app to rebuild it: change the existing app.
 Space slugs, phone numbers, domains and hostnames belong to shared namespaces
-and remain held in trash. Only an owner’s separate confirmation purges trash.
+and remain held in trash. What a person deletes is erased for good 30 days
+later; an owner can confirm erasing it sooner.
 
 number_release stops calls and texts and keeps the number recoverable. Its
-monthly price continues until an owner confirms returning it to the phone
-company. Restore it in the manage page's Trash tab to recover its assignment.
+monthly price continues until it goes back to the phone company, 30 days later
+or sooner if an owner confirms it. Restore it in the manage page's Trash tab to recover its assignment.
 Calling number_release for an already trashed number emails the requesting owner a
 confirmation link for a permanent return. A number a person connected from their
 own account is never cancelled by yaks.app: number_release takes only numbers
@@ -644,8 +645,8 @@ a space bought.
 
 Every file write keeps what it replaced (app_files op history and op restore),
 every deploy can be rolled back, and store_restore can put saved rows back to
-any moment in the last 30 days. Deleted apps and spaces stay in trash until
-restored or an owner confirms a purge.
+any moment in the last 30 days. Deleted apps and spaces stay in trash for 30
+days, then are erased for good.
 
 When they ask whether anyone is reading the thing, app_stats answers: visits a
 day for the last month, the pages opened, the sites that linked there, where

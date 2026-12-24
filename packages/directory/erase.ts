@@ -19,6 +19,7 @@ import { platformSpace, protectedSpace } from '@yaks/platform/names'
 import { dollars, perUnit } from '@yaks/text/money'
 import { planSettings } from '@yaks/platform/routes'
 import { opened, seal } from '@yaks/platform/seal'
+import { goes, goesOn } from '@yaks/platform/trash-expiry'
 
 /** The inventory reads used by a space's confirmation. */
 export type Directory = Parameters<typeof home>[0] & {
@@ -208,11 +209,20 @@ export let naming = (d: Doomed, env: HostEnv = {}): string[] => [
   'somebody else may take it later — any link to it stops being yours',
 ]
 
+// The date a space goes for good: its mark's, or the one a delete made now
+// gives it. None for one the trash keeps.
+let leaving = (d: Doomed, now: number) =>
+  goesOn(d.space.trashed ?? { until: goes(now) })
+
 // The same census said as what a trash does, which is a different list and
 // not a softer wording of that one: nothing here is destroyed, so every line
 // says what stops rather than what goes, and the last line is the opposite of
 // the last line above — the address is held, not released.
-export let keeping = (d: Doomed, env: HostEnv = {}): string[] => [
+export let keeping = (
+  d: Doomed,
+  env: HostEnv = {},
+  now: number = Date.now(),
+): string[] => [
   ...d.apps.map((app) =>
     `${app.title} (${
       appUrl(d.space, app, env)
@@ -237,6 +247,13 @@ export let keeping = (d: Doomed, env: HostEnv = {}): string[] => [
   } is held for you while in the trash — ` +
   'nobody else can take it, and every link to it works again the moment you ' +
   'restore the space',
+  ...(leaving(d, now)
+    ? [
+      `on ${
+        leaving(d, now)
+      } all of it is erased for good, unless you restore the space first`,
+    ]
+    : []),
 ]
 
 // The letter an agent's ask sends, from the space's Operator
@@ -259,9 +276,13 @@ export let letter = (
       asked: `Your assistant asked to delete ${d.space.slug}.${apex(env)}.`,
       link,
       what: erasing ? 'It cannot be undone. What happens:' : 'It puts the ' +
-        'space in the trash. Nothing is erased, and you can bring it back ' +
-        'until you separately choose permanent erasure. What stops until ' +
-        'you do:',
+        'space in the trash. ' + (leaving(d, Date.now())
+          ? `You can bring it back until ${
+            leaving(d, Date.now())
+          }, when it is ` +
+            'erased for good. '
+          : 'You can bring it back at any time. ') +
+        'What stops until you do:',
       lines: erasing ? naming(d, env) : keeping(d, env),
     }),
   }
@@ -276,10 +297,12 @@ export let kept = (d: Doomed, env: HostEnv = {}): string =>
   } is in the trash. Nothing was erased: ${d.apps.length} ${
     d.apps.length == 1 ? 'app' : 'apps'
   }, their files and everything they ` +
-  'saved are all kept, and the address is held. Restore it any time — ' +
+  'saved are all kept, and the address is held. Restore it ' +
+  (leaving(d, Date.now()) ? `before ${leaving(d, Date.now())}` : 'any time') +
+  ' — ' +
   `signed in at https://${d.space.slug}.${apex(env)}/, or ` +
-  `space_restore(space: '${d.space.slug}'). Only your separate confirmation ` +
-  'can erase it from the trash.'
+  `space_restore(space: '${d.space.slug}').` +
+  (leaving(d, Date.now()) ? ' On that date it is erased for good.' : '')
 
 /** The pending phone-number returns included in a purge receipt. */
 export let returnsOf = (numbers: string[]): string =>

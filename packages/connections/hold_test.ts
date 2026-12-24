@@ -273,10 +273,14 @@ let disconnected = async (owner: 'space' | 'person' = 'space') => {
 
 for (let owner of ['space', 'person'] as const) {
   test(`erasing a ${owner} forgets its previously disconnected grant`, async () => {
-    let { g, work, broker } = await disconnected(owner)
+    let { g, work, broker, versions, vault, eid } = await disconnected(owner)
+    assertEquals(versions().length > 0, true)
     await g.apply([{ entity: { eid: owner }, tombstone: {} }])
     await work()
     assertEquals(forgot(broker.asked), 1)
+    // Nor does any version of its credential stay in the vault.
+    assertEquals(versions(), [])
+    assertEquals(vault.read(eid), undefined)
   })
 }
 

@@ -368,7 +368,14 @@ export type Sowed = { at: string; version: number }
 
 // When an app or space entered trash and who requested it. Neither field
 // grants permission for an automatic purge.
-export type Trashed = { at: string; by: string }
+export type Trashed = {
+  at: string
+  by: string
+  /** when it is erased for good; absent, it is kept */
+  until?: string
+  /** when its erasure began, after which nothing restores it */
+  erasing?: string
+}
 
 /** Where a hostname's mail is, and the provider's name that carries it. */
 export type MailDomain = { name: string; via: string }

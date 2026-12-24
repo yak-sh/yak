@@ -46,6 +46,7 @@ import {
 } from './domains.ts'
 import type { Env } from './env.ts'
 import { restoredAddress, untrash } from './erase.ts'
+import { goesOn } from '@yaks/platform/trash-expiry'
 import { sentence } from './html.ts'
 import { logoed } from './logo.ts'
 import { restoredNumber } from './number-trash.ts'
@@ -143,6 +144,7 @@ let pageRows = async (
       item: a.eid,
       kind: 'app' as const,
       name: a.title || a.slug,
+      goes: goesOn(a.trashed) ?? undefined,
     })),
     ...hosts.filter((h) => h.trashed)
       .sort((a, b) => a.name.localeCompare(b.name)).map((h) => ({
@@ -155,6 +157,7 @@ let pageRows = async (
       kind: 'number' as const,
       name: shown(l.number),
       monthly: dollars(l.monthly),
+      goes: goesOn(l.trashed) ?? undefined,
     })),
   ]
   return binnedRows(space.eid, binned)

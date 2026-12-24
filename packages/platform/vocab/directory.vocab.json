@@ -1501,7 +1501,7 @@
       "$id": "urn:uuid:eb1ccf4d-3d31-41f5-a466-68328f6f4e23",
       "component": true,
       "type": "object",
-      "description": "That this app, or this space, is in the trash, and since when. A delete marks it and keeps everything: the bytes, the store, the slug. While it is worn the app answers nothing on the web, leaves everyone's tool and view lists, is not the front page whatever else it wears, and its mail bounces; a space wearing it does all of that for every app in it at once. `app_restore` and `space_restore` take the word off and give all of that back. It has no expiry: only an owner's separate confirmation erases it.",
+      "description": "That this app, or this space, is in the trash, and since when. A delete marks it and keeps everything: the bytes, the store, the slug. While it is worn the app answers nothing on the web, leaves everyone's tool and view lists, is not the front page whatever else it wears, and its mail bounces; a space wearing it does all of that for every app in it at once. `app_restore` and `space_restore` take the word off and give all of that back. A person's delete dates it (`until`), and the daily sweep erases it for good once that date has passed. A mark with no date never expires, and an owner can confirm an earlier erasure.",
       "properties": {
         "at": {
           "$id": "urn:uuid:e4a6e9af-f27d-44c1-9e01-06e3d79d97c6",
@@ -1513,6 +1513,18 @@
           "type": "string",
           "ref": "entity",
           "death": "keep"
+        },
+        "until": {
+          "$id": "urn:uuid:9c44e5f3-239f-44bf-85b7-14cbebd2d6cf",
+          "type": "string",
+          "format": "date-time",
+          "description": "when it is erased for good, 30 days after a person deleted it; absent, it is kept"
+        },
+        "erasing": {
+          "$id": "urn:uuid:0479af9e-32c1-4375-9587-e751ab2543dc",
+          "type": "string",
+          "format": "date-time",
+          "description": "when its erasure began, after which it can no longer be restored"
         }
       },
       "$comment": "erase.ts, T-34430, T-34431. One word on the row rather than a state property beside it, for the reason `home` is one: what is in the trash is what wears this, and a second copy of the same fact drifts from it. That is also why an app and a space share the word — it says one thing, thrown away and since when, and every reader asks the row in front of it."

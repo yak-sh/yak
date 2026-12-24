@@ -1,4 +1,5 @@
 // The connector through the whole kernel (probe.ts `kernel`), by subject.
+import { goes, goesOn } from '@yaks/platform/trash-expiry'
 import { BROWSER_UA } from './report-testing.ts'
 import { test } from '@yaks/testing'
 import {
@@ -1356,7 +1357,9 @@ test(
       let trash = workDetails.find((line) => line.startsWith('In the trash:'))!
       assertStringIncludes(
         trash,
-        'Work garden (garden), kept until restored or purged',
+        `Work garden (garden), erased for good on ${
+          goesOn({ until: goes(Date.now()) })
+        }`,
       )
       assertStringIncludes(trash, 'app_restore brings one back')
 

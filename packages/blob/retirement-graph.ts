@@ -51,6 +51,11 @@ export let reclaimFiles = (): Plugin => ({
           ]),
           (rows) => {
             let keys = new Set([...rows, ...touched].flatMap(referenced))
+            // What a standing row names now, which an erased owner's list
+            // gives up. The rows dying with that owner don't count.
+            let live = new Set(
+              touched.filter((b) => !dead(b)).flatMap(referenced),
+            )
             let prefixes = new Set<string>()
             for (let row of [...rows, ...touched]) {
               if (row.app) prefixes.add(`/.releases/${row.entity.eid}/`)
@@ -74,6 +79,16 @@ export let reclaimFiles = (): Plugin => ({
                   owner?: string | { eid: string }
                 }
                 if (retired.owner) {
+                  let left = retired.keys.filter((key) => !live.has(key))
+                  if (left.length < retired.keys.length) {
+                    out.push({
+                      entity: row.entity,
+                      ...left.length
+                        ? { file_retirement: { keys: left } }
+                        : { $delete: true },
+                    } as Bundle)
+                    continue
+                  }
                   if (
                     owners.has(
                       typeof retired.owner == 'string'

@@ -188,6 +188,10 @@
           "$id": "urn:uuid:dec9b376-78d6-414e-a025-8d356a68dfa3",
           "type": "string"
         },
+        "goes": {
+          "$id": "urn:uuid:5b06f2af-d699-40d3-8c93-d60d4a14285d",
+          "type": "string"
+        },
         "monthly": {
           "$id": "urn:uuid:e4432339-d177-4ec8-a4f8-318b9100077d",
           "type": "string"

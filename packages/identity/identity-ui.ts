@@ -506,8 +506,8 @@ let pages = (page: Page, { sky, yak }: Scenery): IdentityPages => {
         lead: at.stop ?? at.why ??
           (at.forever
             ? 'Permanent erasure deletes all space data and cannot be undone.'
-            : 'It goes to recoverable trash. Nothing is erased, and you ' +
-              'can bring it back until you separately confirm permanent erasure.'),
+            : 'It goes to the trash for 30 days, and you can bring it back ' +
+              'until then. After that it is erased for good.'),
         status: at.status ?? 200,
       },
       at.lines.length
@@ -580,7 +580,7 @@ let pages = (page: Page, { sky, yak }: Scenery): IdentityPages => {
         lead: at.stop ?? at.why ??
           `${
               at.reversible
-                ? 'The item stays in the trash until you restore the item or confirm permanent erasure.'
+                ? 'It goes to the trash, where you can restore it.'
                 : 'Permanent erasure cannot be undone.'
             } ${at.until} Nothing changes until you press ` +
             'the button.',

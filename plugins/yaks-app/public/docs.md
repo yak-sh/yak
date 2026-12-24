@@ -552,9 +552,9 @@ number's 10DLC campaign, which `number_assign` records. `number_status(space)`
 lists what the space holds and what each number is approved for. With one of
 those numbers and `login: true`, it gives an owner a softphone's sign-in.
 `number_release` puts a number in the trash, where it keeps its monthly price
-until an owner confirms returning it; nothing returns it on its own. A person
-can also connect a number they already have from their own voip.ms account on
-the connections page, and their Operator texts from it.
+until it goes back to the phone company, 30 days later or sooner if an owner
+confirms it. A person can also connect a number they already have from their own
+voip.ms account on the connections page, and their Operator texts from it.
 
 Deeper: <https://yaks.app/docs/numbers.md> — every number tool, what a number
 costs, what carriers let it text, the Operator's line, and releasing a number.
@@ -577,8 +577,8 @@ A refusal returns a code for you and a message for the person, and `client.js`
 throws the message. Every page the platform serves reports its own errors, so a
 break is kept for the app and the person's agent hears about it once;
 `app_errors` lists what is still open, and `app_list` says how many. Every
-destructive action can be undone: the trash, which keeps an app or space until
-its owner erases it, `store_restore`, file history, and `app_rollback`.
+destructive action can be undone: the 30-day trash, `store_restore`, file
+history, and `app_rollback`.
 
 Deeper: <https://yaks.app/docs/errors.md> — every refusal, app_errors, and
 rolling back.

@@ -8,7 +8,12 @@ import { operatorReading } from '@yaks/operator/operator-reading'
 import { asked } from '../../packages/durable-object/testing.ts'
 import { col, select, table } from '@yaks/sql'
 import { cleanup, test } from '@yaks/testing'
-import { assert, assertEquals, assertStringIncludes } from '@std/assert'
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertStringIncludes,
+} from '@std/assert'
 import { parse } from 'smol-toml'
 import { next } from '@yaks/wake'
 import { r2Objects, r2RawObjects } from '@yaks/platform/bucket'
@@ -33,16 +38,12 @@ import {
   refused,
   ticket,
   ticketed,
+  trash,
   trashSpace,
+  untrash,
 } from './erase.ts'
-import {
-  daysLeft,
-  directory,
-  due,
-  GRACE,
-  overdue,
-  ranked,
-} from './directory.ts'
+import { directory, ranked } from './directory.ts'
+import { daysLeft, due, goes, GRACE } from '@yaks/platform/trash-expiry'
 import { MORE } from './wake.ts'
 import * as dirPart from './directory.ts'
 import type { Host } from './directory.ts'
@@ -323,20 +324,16 @@ test('apps home words oldest first, a restored one as old as its restore', () =>
 })
 
 test('the trash is thirty days, counted in whole days left', () => {
-  let t = { at: AT, by: 'p1' }
+  let t = { until: goes(then(0)) }
   assertEquals(GRACE, 30 * day)
   assertEquals(daysLeft(t, then(0)), 30)
   // Part of a day left still reads as a day: nobody is told "0 days" about an
   // app they can still have back.
   assertEquals(daysLeft(t, then(29 * day + 1)), 1)
   assertEquals(daysLeft(t, then(30 * day)), 0)
-  // And it never goes negative, however long it has sat past its day.
   assertEquals(daysLeft(t, then(90 * day)), 0)
   assertEquals(due(t, then(30 * day - 1)), false)
   assertEquals(due(t, then(30 * day)), true)
-  // A mark nothing can read the date of is due: an app whose days cannot be
-  // counted is not one the platform keeps forever.
-  assertEquals(due({ at: '', by: 'p1' }, then(0)), true)
 })
 
 // The trash row owns its schedule outright: there is no heartbeat to line it
@@ -352,40 +349,11 @@ test('the trash wake names 04:20 UTC and nothing coarser rounds it off', async (
   assertEquals(next(DAILY, before), '2026-09-07T04:20:00.000Z')
 })
 
-test('the sweep takes the trash that is out of days, and nothing else', () => {
-  let apps = [
-    app({ eid: 'live', slug: 'live' }),
-    app({ eid: 'fresh', slug: 'fresh', trashed: { at: AT, by: 'p1' } }),
-    app({ eid: 'old', slug: 'old', trashed: { at: AT, by: 'p1' } }),
-  ]
-  // A day before the line nothing goes; a day after, only the trashed one
-  // whose thirty days ran out — the app still serving is never a candidate.
-  assertEquals(overdue(apps, then(29 * day)).map((a) => a.eid), [])
-  apps[2].trashed = { at: new Date(then(-31 * day)).toISOString(), by: 'p1' }
-  assertEquals(overdue(apps, then(0)).map((a) => a.eid), ['old'])
-})
-
-// A space wears the same word and is counted out of the trash by the same
-// days (T-34431) — one selection, asked of whichever rows the sweep is
-// holding, because "thirty days ago" cannot be allowed to mean two things.
-test('a space out of days is taken the same way an app is', () => {
-  let spaces = [
-    space({ eid: 'live', slug: 'live' }),
-    space({ eid: 'fresh', slug: 'fresh', trashed: { at: AT, by: 'p1' } }),
-    space({
-      eid: 'old',
-      slug: 'old',
-      trashed: { at: new Date(then(-31 * day)).toISOString(), by: 'p1' },
-    }),
-  ]
-  assertEquals(overdue(spaces, then(0)).map((s) => s.eid), ['old'])
-  // The space still in its days is taken on the day they run out, and never
-  // before: a space erased early is the bug this whole feature prevents.
-  assertEquals(overdue(spaces, then(30 * day - 1)).map((s) => s.eid), ['old'])
-  assertEquals(overdue(spaces, then(30 * day)).map((s) => s.eid), [
-    'fresh',
-    'old',
-  ])
+test('a mark with no readable date is kept, however old', () => {
+  for (let mark of [{}, { until: '' }, { until: 'soon' }, null]) {
+    assertEquals(due(mark, then(3650 * day)), false)
+    assertEquals(daysLeft(mark, then(0)), null)
+  }
 })
 
 // A person signed in on the stand-in, and the space they own — written the
@@ -636,7 +604,7 @@ test('a space enters trash before a separate permanent purge', async () => {
 // its thirty days is a person's app that they can still have back, and a sweep
 // that took one early would be the bug this whole feature exists to prevent.
 test(
-  'the sweep retains old trash and every app byte',
+  'the sweep erases what is past its date, and only that',
   async () => {
     let { env } = platform('a probe secret')
     let { dir, space } = await owned(env)
@@ -670,12 +638,20 @@ test(
       return app
     }
     let ago = (days: number) => ({
-      trashed: { at: new Date(Date.now() - days * day).toISOString(), by: ADA },
+      trashed: {
+        at: new Date(Date.now() - days * day).toISOString(),
+        by: ADA,
+        until: goes(Date.now() - days * day),
+      },
     })
 
     let live = await make('live')
     let fresh = await make('fresh', ago(29))
     let old = await make('old', ago(31))
+    // A mark with no date: everything in the trash before dates were written.
+    await make('undated', {
+      trashed: { at: new Date(Date.now() - 400 * day).toISOString(), by: ADA },
+    })
     // A title from before the one-line rule (T-37885).
     await dir.apply({
       entities: [{
@@ -687,8 +663,8 @@ test(
     // A run out of time stops before the next piece of work and leaves it
     // for the run after (wake.ts `STEP`).
     assertEquals(await collected(env, new Date(), () => true), MORE)
-    assertEquals((await dir.apps(space)).length, 3)
-    assertEquals(await collected(env), 0)
+    assertEquals((await dir.apps(space)).length, 4)
+    assertEquals(await collected(env), 1)
     assertEquals(
       (await dir.app(space, 'live'))!.title,
       `Live ## Heading ${'x'.repeat(64)}`,
@@ -696,15 +672,15 @@ test(
     assertEquals((await dir.apps(space)).map((a) => a.slug), [
       'live',
       'fresh',
-      'old',
+      'undated',
     ])
     // The bytes went with the row, and only that app's.
     let keys = await r2Objects(env.BLOBS).list('ada/')
-    assertEquals(keys.some((k) => k.startsWith('ada/old/')), true)
+    assertEquals(keys.some((k) => k.startsWith('ada/old/')), false)
     assertEquals(keys.some((k) => k.startsWith('ada/fresh/')), true)
     assertEquals(
       await r2Objects(env.BLOBS).has(receiptPrefix(old) + 'recording'),
-      true,
+      false,
     )
     assertEquals(
       await r2Objects(env.BLOBS).has(receiptPrefix(fresh) + 'recording'),
@@ -719,14 +695,62 @@ test(
     assertEquals(await collected(env), 0)
     // Until its own day comes: the clock is the argument, so the sweep can be
     // asked what it would do a month from now.
-    assertEquals(await collected(env, new Date(Date.now() + 2 * day)), 0)
+    assertEquals(await collected(env, new Date(Date.now() + 2 * day)), 1)
     assertEquals((await dir.apps(space)).map((a) => a.slug), [
       'live',
-      'fresh',
-      'old',
+      'undated',
     ])
   },
 )
+
+test('an erasure that fails partway finishes on the next sweep, and nothing restores it meanwhile', async () => {
+  let { env } = platform('a probe secret')
+  let { dir, space } = await owned(env)
+  let who: Who = { person: ADA, role: 'owner' }
+  await dir.apply({
+    entities: [{
+      entity: { eid: '$app' },
+      doc: { title: 'Notes' },
+      app: {
+        slug: 'notes',
+        space: space.eid,
+        version: 1,
+        access: 'public',
+        store: 'ada/notes.aaa111',
+      },
+      former: { slug: 'notes' },
+    }],
+  }, by)
+  let app = (await dir.app(space, 'notes'))!
+  await declared(env, space, app)
+  await trash(env, dir, space, app, who)
+  let held = (await dir.binned(space, app.eid))!
+  let on = new Date(held.trashed!.until!)
+
+  // The bucket goes down for the length of one sweep.
+  let blobs = env.BLOBS
+  env.BLOBS = new Proxy(blobs, {
+    get: (to, name) =>
+      name == 'delete'
+        ? () => Promise.reject(new Error('the bucket is down'))
+        : typeof Reflect.get(to, name) == 'function'
+        ? Reflect.get(to, name).bind(to)
+        : Reflect.get(to, name),
+  })
+  await collected(env, on).catch(() => {})
+  env.BLOBS = blobs
+  let half = (await dir.binned(space, app.eid))!
+  assert(half.trashed!.erasing)
+  assertEquals(half.trashed!.at, held.trashed!.at)
+  await assertRejects(
+    () => untrash(env, dir, space, half, who),
+    Error,
+    'being erased',
+  )
+  // It is due whatever the clock says: what began is finished.
+  await collected(env, new Date())
+  assertEquals(await dir.binned(space, app.eid), null)
+})
 
 // The sweep's marks come from every app's referrers at once (written.ts
 // `pruned`): a deploy's manifest, its release's index, and the history a

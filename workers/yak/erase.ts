@@ -32,13 +32,17 @@ import { declarationsPrefix, releasesPrefix } from '@yaks/platform/file-root'
 import { ownedPrefix } from '@yaks/platform/file-root'
 import { handed, rehome } from '@yaks/platform/manifest'
 import { storagePrefixes } from '@yaks/billing/space-held'
-// Deletion first keeps a recoverable trash mark. Only an owner's confirmed
-// purge removes app stores, files or shared names; the daily sweep never does.
+// Deletion first keeps a recoverable trash mark. App stores, files and shared
+// names go when the mark's date comes (@yaks/platform/trash-expiry), on the
+// daily sweep, or sooner by an owner's confirmed purge.
 import { r2RawObjects } from '@yaks/platform/bucket'
 import { purgeParts } from '@yaks/blob'
 import { blobPrefix, receiptPrefix, uploadPrefix } from './blob-key.ts'
 import { type Bundle, dead, minted } from '@yaks/graph'
+import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
+import { erasure } from '@yaks/platform/erasure'
+import { due, goes, goesOn } from '@yaks/platform/trash-expiry'
 import { declarationOf, keepDeclaration, releasedDoc } from './declaration.ts'
 import { sandboxed } from '@yaks/platform/installs'
 import { componentsOf } from '@yaks/platform/manifest-words'
@@ -68,11 +72,12 @@ import {
   directory,
   draftStore,
   idOf,
+  lineOf,
   type PhoneLine,
   ranked,
   storeName,
 } from './directory.ts'
-import type { App, Space } from '@yaks/platform/directory-types'
+import type { App, Space, Trashed } from '@yaks/platform/directory-types'
 import * as dirPart from './directory.ts'
 import { drop } from '@yaks/cloudflare/app-scripts'
 import { deleteBindings } from '@yaks/directory/app-bindings'
@@ -91,10 +96,16 @@ import { answered } from '@yaks/platform/meta'
 import { plans } from './payments.ts'
 import { type Pinner, versions } from '@yaks/release/release-record'
 import { own } from '@yaks/platform/versions'
-import { holding, pruned } from '@yaks/release/written'
-import { purgedPrefix, retiring, retiringPrefix } from '@yaks/blob/retirement'
+import { contentOf, holding, pruned } from '@yaks/release/written'
+import {
+  deleted,
+  owing,
+  purgedPrefix,
+  retiring,
+  retiringPrefix,
+} from '@yaks/blob/retirement'
 import { refuse } from '@yaks/tools/arguments'
-import { returnWork } from './number-release.ts'
+import { returnNumber, returnWork } from './number-release.ts'
 import { caught } from '@yaks/workerd/defects'
 import { delivered, type Rows } from './trash.ts'
 import { eraseAppGit } from '@yaks/platform/git-objects'
@@ -126,8 +137,10 @@ export let trashedApp: Kind<App> = {
   },
   typed: (a) => a.slug,
   title: (a) => `Erase ${a.title || a.slug} for good?`,
-  until: () =>
-    'It stays in the trash until restored or an owner confirms erasure.',
+  until: (a) =>
+    goesOn(a.trashed)
+      ? `If you do nothing, it is erased on ${goesOn(a.trashed)}.`
+      : 'It stays in the trash until restored or an owner confirms erasure.',
   stop: (a) =>
     a.trashed ? '' : `${a.slug} is not in the trash. An app is erased only ` +
       'from the trash: delete it first, then choose permanent erasure separately.',
@@ -144,6 +157,12 @@ export let trashedApp: Kind<App> = {
   },
 }
 
+// Where the directory keeps which bucket keys are owed to the trash.
+let filesOf = (env: Env) => ({
+  read: (query: Line) => meta(env).query(query),
+  apply: (entities: Bundle[]) => meta(env).apply(entities, KERNEL),
+})
+
 // Ordinary cleanup retains bytes. Only a person's confirmed purge removes them.
 let swept = (
   env: Env,
@@ -152,11 +171,7 @@ let swept = (
   purge = false,
   except: string[] = [],
 ) => {
-  let ledger = {
-    read: (query: Parameters<ReturnType<typeof meta>['query']>[0]) =>
-      meta(env).query(query),
-    apply: (entities: Bundle[]) => meta(env).apply(entities, KERNEL),
-  }
+  let ledger = filesOf(env)
   let blobs = r2RawObjects(env.BLOBS)
   return purge
     ? purgedPrefix(ledger, blobs, prefix, except)
@@ -206,6 +221,13 @@ export let emptied = async (
   let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
   let files = own(await holding(r2RawObjects(env.BLOBS), dir, app))
   if (purge) {
+    // Its files' bytes are shared by content, so they are owed here and go once
+    // a sweep finds nothing else naming them.
+    await owing(
+      filesOf(env),
+      await contentOf(dir, r2RawObjects(env.BLOBS), under(space, app), app),
+      app.eid,
+    )
     await purgeParts(r2RawObjects(env.BLOBS), env.BLOBS, {
       prefix: blobPrefix(space, app),
       ledger: uploadPrefix(blobPrefix(space, app)),
@@ -263,7 +285,6 @@ export let erase = async (
   dir: Directory,
   d: Doomed,
   who: Who,
-  _now = Date.now(),
 ) => {
   let no = await refused(d.space, env)
   if (no) throw refuse('access', no)
@@ -271,6 +292,7 @@ export let erase = async (
     await trashSpace(env, dir, d.space, who)
     return { files: 0, apps: 0, hosts: 0, trashed: true }
   }
+  await claimed(env, dir, d.space.eid, d.space.trashed, who)
   // Cloudflare before anything else, and only if it can be reached: a domain
   // whose row we buried and whose custom hostname we did not is a billable
   // hostname nothing here remembers (T-33038 domain_detach holds the same
@@ -332,6 +354,16 @@ export let erase = async (
         hostname: { space: null, serves: null, to: null },
       })),
       { entity: { eid: d.space.eid }, tombstone: {} },
+      erasure(
+        'space',
+        d.space.eid,
+        d.space.eid,
+        nowOf(env),
+        d.space.trashed,
+      ),
+      ...d.apps.map((a) =>
+        erasure('app', a.eid, d.space.eid, nowOf(env), a.trashed)
+      ),
       ...hosts.filter((h) => !h.space).map((h) => ({
         entity: { eid: h.eid },
         tombstone: {},
@@ -361,8 +393,9 @@ export let erase = async (
 // ---- the trash: deleted, and brought back (T-34430, T-34431) ----
 //
 // Jeff, 2026-09-05: "can deleted apps be brought back if done by mistake?" —
-// "there should be a grace period. like a 30 day trash". His 2026-11-18
-// direction keeps trash until the owner chooses to purge it. `app_delete`
+// "there should be a grace period. like a 30 day trash". What a person deletes
+// is erased 30 days later (M-679). What a sweep put here has no date and is
+// kept (@yaks/platform/trash-expiry). `app_delete`
 // keeps everything and writes one word on the app row (vocab.ts `trashed`),
 // and every reader of an app asks it: the web serves nothing, the roster
 // drops its tools and views, the front page is not it, its mail bounces, and
@@ -405,25 +438,65 @@ export let rostered = async (
 // caller never carries a clock. `trashed: null` drops the whole component,
 // which is the whole of a restore — every other word the row wears was never
 // touched, and that is what makes a restore exact rather than a rebuild.
+// A person's delete also says when its thing goes (`until`). A restore holds
+// only while no erasure has begun, so nothing comes back half erased.
 let mark = (
   dir: Directory,
   eid: string,
   who: Who,
-  trashed: Record<string, never> | null,
+  trashed: { until?: string } | null,
   declarations: Bundle[] = [],
 ) =>
   dir.stamp({
-    entities: [{ entity: { eid }, trashed }, ...declarations],
+    entities: [{
+      entity: { eid },
+      trashed,
+      ...trashed ? {} : { $was: { trashed: { erasing: null } } },
+    }, ...declarations],
+  }, vouched(who)).catch((error) => {
+    if (trashed || !(error instanceof Stale) || error.comp != 'trashed') {
+      throw error
+    }
+    throw refuse(
+      'conflict',
+      'Its 30 days in the trash are over and it is being erased, so it can ' +
+        'no longer be restored.',
+    )
+  })
+
+let nowOf = (env: Pick<Env, 'CLOCK'>) => env.CLOCK?.now() ?? Date.now()
+
+// Take a trashed thing for erasure before anything of it goes. A restore that
+// lands first wins, and one that comes later is refused. The claim stands
+// through a failure, so the next sweep finishes the erasure.
+let claimed = async (
+  env: Env,
+  dir: Directory,
+  eid: string,
+  trashed: Trashed,
+  who: Who,
+) => {
+  if (trashed.erasing) return
+  await dir.stamp({
+    entities: [{
+      entity: { eid },
+      trashed: { erasing: new Date(nowOf(env)).toISOString() },
+      $was: { trashed: { at: token(trashed.at), erasing: null } },
+    }],
   }, vouched(who))
+}
 
 /** A released number uses the same trash mark and sweep as apps. */
 export let trashNumber = (
   dir: Directory,
   line: PhoneLine,
   who: Who,
+  now: number,
   declarations: Bundle[] = [],
 ) =>
-  line.trashed ? Promise.resolve() : mark(dir, line.eid, who, {}, declarations)
+  line.trashed
+    ? Promise.resolve()
+    : mark(dir, line.eid, who, { until: goes(now) }, declarations)
 
 /** Restore the held number at its retained assignment. */
 export let untrashNumber = (dir: Directory, line: PhoneLine, who: Who) =>
@@ -544,7 +617,9 @@ export let trash = async (
   who: Who,
 ) => {
   let declarations = await rehomed(env, dir, space, app, who)
-  await mark(dir, app.eid, who, {}, [{
+  // One already in the trash keeps the date it has, or its having none.
+  let until = app.trashed ? {} : { until: goes(nowOf(env)) }
+  await mark(dir, app.eid, who, until, [{
     entity: { eid: app.eid },
     app: { slug: null, files: ownedPrefix(space, app) },
     untrashed: null,
@@ -673,14 +748,16 @@ let reachMoved = async (env: Env, dir: Directory, space: Space) => {
 // and everyone in it told their views moved. The apps are not touched — not
 // their marks, not their stores, not their bytes — so a space that comes back
 // comes back with the same apps in the same states it had (`space_restore`,
-// tools.ts).
+// tools.ts). A sweep's own trashing is `kept`: it has no date and never
+// expires, because no person asked for it.
 export let trashSpace = async (
   env: Env,
   dir: Directory,
   space: Space,
   who: Who,
+  kept = false,
 ) => {
-  await mark(dir, space.eid, who, {})
+  await mark(dir, space.eid, who, kept ? {} : { until: goes(nowOf(env)) })
   await reachMoved(env, dir, space)
 }
 
@@ -707,6 +784,7 @@ export let erased = async (
   app: App,
   who: Who,
 ) => {
+  if (app.trashed) await claimed(env, dir, app.eid, app.trashed, who)
   let declarations = await rehomed(env, dir, space, app, who)
   if (declarations.length) {
     await dir.stamp({ entities: declarations }, vouched(who))
@@ -723,7 +801,7 @@ export let erased = async (
     space,
     app.eid,
     (guard) =>
-      dir.apply({
+      dir.stamp({
         entities: [
           ...guard ? [guard] : [],
           ...aliases.map((h) => ({
@@ -731,6 +809,7 @@ export let erased = async (
             hostname: { space: space.eid, to: null },
           })),
           { entity: { eid: app.eid }, tombstone: {} },
+          erasure('app', app.eid, space.eid, nowOf(env), app.trashed),
         ],
       }, vouched(who)),
   )
@@ -741,9 +820,86 @@ export let erased = async (
 // Kept at this public seam for callers that describe the trash schedule.
 export { DAILY } from './trash.ts'
 
-// The daily sweep trashes abandoned test and unowned spaces. Apps, spaces,
-// held numbers and visitor stores in the trash stay recoverable until an
-// owner chooses permanent erasure.
+// Whoever an expired thing is erased for: the owner who deleted it, or the
+// space's first owner where an agent did it for them.
+let ownerOf = async (
+  dir: Directory,
+  space: Space,
+  { by }: Trashed,
+): Promise<Who> => {
+  let owners = await dir.owners(space)
+  return {
+    person: owners.includes(by) ? by : owners[0] ?? by,
+    role: 'owner',
+  }
+}
+
+/** Erase what a person deleted and whose date has come: spaces, then numbers
+ * and apps. Each is on its own, so one that fails is reported, holds up none
+ * of the rest and is finished by the next run. Answers how many went, and
+ * whether `spent` stopped it with more to do. */
+export let expired = async (
+  env: Env,
+  dir: Directory,
+  now: number,
+  spent: () => boolean = () => false,
+): Promise<{ gone: number; more: boolean }> => {
+  let gone = 0
+  let each = async (kind: string, eid: string, act: () => Promise<unknown>) => {
+    try {
+      if (await act() !== false) gone++
+    } catch (why) {
+      // Restored since it was read: it is not in the trash any more.
+      if (why instanceof Stale && why.comp == 'trashed') return
+      // Nobody asked, so nobody hears a refusal either: it is a failure here.
+      caught(
+        new Error(`An expired ${kind} was not erased: ${why}`, { cause: why }),
+        { request: `erase an expired ${kind}`, target: eid },
+      )
+    }
+  }
+  let spaces = await dir.all()
+  for (let space of spaces) {
+    let { trashed } = space
+    if (!trashed || !due(trashed, now) || protectedSpace(space)) continue
+    if (spent()) return { gone, more: true }
+    await each('space', space.eid, async () => {
+      // One still subscribed waits until its subscription ends.
+      if (await refused(space, env)) return false
+      let who = await ownerOf(dir, space, trashed)
+      let d = await doomed(dir, space, who.person ?? undefined)
+      await erase(env, dir, d, who)
+    })
+  }
+  let standing = new Map((await dir.all()).map((s) => [s.eid, s]))
+  let lines = (await dir.read(
+    line`.phone_line&.trashed&!phone_line.returned`,
+  )).map(lineOf)
+  for (let held of lines) {
+    let space = standing.get(held.space)
+    let { trashed } = held
+    if (!space || !trashed || held.ordering || !due(trashed, now)) continue
+    if (spent()) return { gone, more: true }
+    await each('number', held.eid, async () => {
+      let who = await ownerOf(dir, space, trashed)
+      await claimed(env, dir, held.eid, trashed, who)
+      return await returnNumber(env, held.eid)
+    })
+  }
+  for (let app of await dir.allApps([...standing.values()])) {
+    let space = standing.get(app.space)
+    let { trashed } = app
+    if (!space || !trashed || !due(trashed, now) || platformSpace(space)) {
+      continue
+    }
+    if (spent()) return { gone, more: true }
+    await each('app', app.eid, async () => {
+      await erased(env, dir, space, app, await ownerOf(dir, space, trashed))
+    })
+  }
+  return { gone, more: false }
+}
+
 let retitled = async (
   dir: Directory,
   rows: { eid: string; title: string }[],
@@ -753,14 +909,20 @@ let retitled = async (
   if (entities.length) await dir.apply({ entities })
 }
 
-/** Trash abandoned spaces, retaining every existing trash entry and its
- * shared names. Answers how many spaces moved, or `MORE` between pieces. */
+/** The daily sweep: erase what has expired, trash abandoned test and unowned
+ * spaces, and let go of bytes nothing names. Answers how many things it erased
+ * or trashed, or `MORE` between pieces. */
 export let collected = async (
   env: Env,
   now = new Date(),
   spent: () => boolean = () => false,
 ): Promise<number | typeof MORE> => {
   let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
+  let out = await expired(env, dir, now.getTime(), spent)
+  if (out.gone) {
+    console.log(`yak-trash: ${out.gone} erased at ${now.toISOString()}`)
+  }
+  if (out.more) return MORE
   let gone = 0
   let more = () => {
     if (gone) console.log(`yak-trash: ${gone} trashed, and more to do`)
@@ -785,7 +947,7 @@ export let collected = async (
       await trashSpace(env, dir, space, {
         person: d.members[0]?.person ?? null,
         role: 'owner',
-      })
+      }, true)
       gone++
     }
   }
@@ -798,7 +960,10 @@ export let collected = async (
   await retitled(dir, [...spaces, ...apps])
   let standing: Pinner[] = apps.flatMap((app) => {
     let space = of.get(app.space)
-    return space ? [{ prefix: under(space, app), app }] : []
+    // One whose erasure began and has yet to finish names no bytes to keep.
+    return space && !app.trashed?.erasing && !space.trashed?.erasing
+      ? [{ prefix: under(space, app), app }]
+      : []
   })
   // And then what those apps are still holding on to: the bytes a write or a
   // deploy pinned that nothing names any more (written.ts `pruned`, T-34508).
@@ -810,19 +975,21 @@ export let collected = async (
     r2RawObjects(env.BLOBS),
     standing,
     now.getTime(),
-    (keys) =>
-      retiring(
-        {
-          read: (query) => meta(env).query(query),
-          apply: (entities) => meta(env).apply(entities, KERNEL),
-        },
-        keys,
+    async (keys) => {
+      let blobs = r2RawObjects(env.BLOBS)
+      let went = new Set(
+        await deleted(filesOf(env), blobs, keys, now.getTime()),
+      )
+      await retiring(
+        filesOf(env),
+        keys.filter((key) => !went.has(key)),
         now.getTime(),
-      ),
+      )
+    },
   )
   if (gone) console.log(`yak-trash: ${gone} trashed at ${now.toISOString()}`)
   if (unpinned) console.log(`yak-trash: ${unpinned} pinned blobs let go`)
-  return gone
+  return out.gone + gone
 }
 
 // ---- an account's end ----

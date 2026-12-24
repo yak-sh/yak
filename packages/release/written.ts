@@ -1606,6 +1606,34 @@ export let pruned = async (
   return keys.length
 }
 
+/** Every content address an app names: its deploys', its releases' and
+ * assets', and what its paths' history keeps. */
+export let contentOf = async (
+  dir: Directory,
+  blobs: Objects,
+  prefix: string,
+  app: Pinner['app'],
+): Promise<string[]> => {
+  let pins = await dir.pins(app)
+  let root = prefix.split('/')[0]
+  let shas = new Set<string>(pins.shas)
+  for (let { sha, was } of await dir.marks(app)) {
+    for (let one of [sha, was]) if (one) shas.add(one)
+  }
+  let sources = new Set(
+    [app.source, ...pins.sources].filter((s): s is string => !!s)
+      .map((s) => root + s.slice(s.indexOf('/'))),
+  )
+  await lanes(LANES)([...sources], async (source) => {
+    let files = await atRelease(blobs, source, { keep: false })
+    for (let { sha, asset } of Object.values(files ?? {})) {
+      shas.add(sha)
+      if (asset) shas.add(asset.sha)
+    }
+  })
+  return [...shas].map((sha) => SHA + sha)
+}
+
 // The keys under `prefix` that `keep` holds, as the bucket lists them. Asking
 // for only those keeps a sweep of a few keys under a large prefix from holding
 // the rest (bug 9a482a0c). An `Objects` may answer keys it was not asked to

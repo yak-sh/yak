@@ -73,16 +73,17 @@ never feels. What makes us wince is a deploy that signs everyone out, a default
 that opens a door, a poll that wakes every store on the platform.
 
 Nothing an agent does erases a person's app or space, the demo space and test
-accounts included. A delete goes to the trash and stays recoverable until the
-person chooses permanent erasure through the shared confirmation page. Time
-passing never erases it. An app already in the trash releases its slug; a
-restore whose old slug was taken gets a free numbered slug and tells the person.
-Shared names (space slugs, phone numbers, domains and hostnames) stay held in
-the trash. A trash full of old apps is fine to leave there. A bot account's
-letters (`yourname@bot.yak.sh` and the other `@bot.yak.sh` owners) land where an
-agent can read them, and an erase link in one is still a person's to press,
-never an agent's. When a reply or a recording mentions the trash, the words are
-what to fix, never the trash.
+accounts included. A delete goes to the trash, dated 30 days on
+(`trashed{until}`, @yaks/platform/trash-expiry), and the daily sweep erases it
+once that date has passed, or the person sooner through the shared confirmation
+page. What a sweep trashed has no date and is kept. An app already in the trash
+releases its slug; a restore whose old slug was taken gets a free numbered slug
+and tells the person. Shared names (space slugs, phone numbers, domains and
+hostnames) stay held in the trash. A trash full of old apps is fine to leave
+there. A bot account's letters (`yourname@bot.yak.sh` and the other
+`@bot.yak.sh` owners) land where an agent can read them, and an erase link in
+one is still a person's to press, never an agent's. When a reply or a recording
+mentions the trash, the words are what to fix, never the trash.
 
 workers/yak/README.md is the reference for bindings, the Worker's own secrets
 and setup; this is the map and the feel.
@@ -838,8 +839,8 @@ is how T-161675 measured 80 of them.
   daily sweep trashes its abandoned spaces after seven idle days.
   `yak admin erase <address> --as
   admin@bot.yak.sh` puts its spaces in the
-  trash now. Nothing is purged by either path; permanent erasure is the person's
-  choice through confirmation.
+  trash now. A sweep's trashing has no date and is kept. One somebody asked for
+  is erased 30 days on, or sooner through the person's confirmation.
 - The space's Operator handles app errors. Tracker intake starts the repair
   (`@yaks/platform/app-recovery`). Read its work with `operator_read` and
   diagnostics with `app_errors`. Report a platform cause with `platform_bug`.
