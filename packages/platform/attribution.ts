@@ -17,13 +17,15 @@ type Owner = { person: string | null; browsers?: string[] }
 export let browsersOf = async <W extends Owner>(
   store: Ledger,
   who: W,
-): Promise<W> => ({
-  ...who,
-  browsers: who.person
-    ? (await store.query(line`.browser.by=${who.person}`, { live: true }))
-      .map((row) => instrumentEid(row.entity.eid))
-    : [],
-})
+): Promise<W> =>
+  who.person
+    ? {
+      ...who,
+      browsers:
+        (await store.query(line`.browser.by=${who.person}`, { live: true }))
+          .map((row) => instrumentEid(row.entity.eid)),
+    }
+    : who
 
 /** Register a committed guest write. A durable app effect owes this receipt,
  * so signing in and a reset may happen before the directory learns about it.

@@ -115,7 +115,9 @@ export let vouchedAs = (headers: Headers): Who => {
       ? { actor: headers.get('x-yak-actor')! }
       : {}),
     ...(headers.has('x-yak-via') ? { via: headers.get('x-yak-via')! } : {}),
-    ...(browsers ? { browsers: browsers.split(',') } : {}),
+    ...(browsers != null
+      ? { browsers: browsers.split(',').filter(Boolean) }
+      : {}),
     ...(headers.get('x-yak-administrative') == '1'
       ? { administrative: true }
       : {}),

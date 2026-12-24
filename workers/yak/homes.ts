@@ -11,7 +11,7 @@
 // read naming one of its words is refused as borrowed from there (`unlent`).
 import type { Eid } from '@yaks/graph'
 import type { VocabDoc } from '@yaks/vocab'
-import { Denied, mode, reads } from '@yaks/member'
+import { builtIn, Denied, mode, reads } from '@yaks/member'
 import { borrowed } from '@yaks/reach'
 import { sandboxed } from '@yaks/platform/installs'
 import { appRoleStanding, type Directory } from './directory.ts'
@@ -33,6 +33,20 @@ export type Homes = { space: Space; app: App; homes: Home[] }
  * an app acting as itself hold their standing in the borrowing store. */
 export let personAtHome = (app: Eid, who: Who): string | null =>
   who.person == app || who.visit ? null : who.person
+
+/** A preview may use its issuer's standing to open a borrowed home, but
+ * its reads there still carry only the link's identity and no browser claims. */
+export let previewHomeReader = async (
+  dir: Pick<Directory, 'previewLinkAt'>,
+  app: Eid,
+  who: Who,
+): Promise<string | null> => {
+  if (who.person || !who.via || who.browsers?.length !== 0 || !who.role) {
+    return personAtHome(app, who)
+  }
+  let link = await dir.previewLinkAt(who.via)
+  return link?.app == app ? link.person : null
+}
 
 /** The homes of the words `app` uses: none where it borrows none or keeps to
  * its own store, and null where the directory has no such app. */
@@ -111,12 +125,20 @@ export let reachIn = (
   let caller = personAtHome(app.eid, who)
     ? who
     : { person: null, role: null, via: who.via, browsers: who.browsers }
+  let preview = !who.person && !!who.role && who.browsers?.length === 0
   return [
     { space, app, who, ...self },
-    ...homes.filter(readable).map(({ app: home, role, roles }) => ({
+    ...homes.filter((home) =>
+      readable(home) &&
+      (!preview || !home.roles?.some((role) => !builtIn(role)))
+    ).map(({ app: home, role, roles }) => ({
       space,
       app: home,
-      who: { ...caller, role, roles },
+      who: {
+        ...caller,
+        role: preview && role ? 'viewer' : role,
+        roles: preview ? undefined : roles,
+      },
       headers: heed,
     })),
   ]

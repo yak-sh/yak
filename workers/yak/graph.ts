@@ -506,6 +506,7 @@ import {
   type Homes,
   homesOf,
   personAtHome,
+  previewHomeReader,
   reachIn,
   unlent,
 } from './homes.ts'
@@ -7396,12 +7397,15 @@ export class Store extends Durable {
     let app = request.headers.get('x-yak-app') ?? this.#get('app')
     if (!app) return null
     let who = vouchedAs(request.headers)
+    let dir = this.#directory()
     let found = await homesOf(
       this.#bind as Env,
-      this.#directory(),
+      dir,
       app,
       uses,
-      personAtHome(app, who),
+      path == '/apply'
+        ? personAtHome(app, who)
+        : await previewHomeReader(dir, app, who),
     )
     let refusal = found && path == '/query' && unlent(found, who, line, uses)
     if (refusal) return this.#refusal(refusal)
@@ -7529,13 +7533,14 @@ export class Store extends Durable {
   // an answer per person, and the next round asks again.
   #lending(branch: number | undefined, feed: () => void): Reached {
     let asking = new Map<string | null, Promise<Homes | null>>()
-    let homes = (app: string, uses: Uses, asker: Who) => {
-      let person = personAtHome(app, asker)
+    let homes = async (app: string, uses: Uses, asker: Who) => {
+      let dir = this.#directory()
+      let person = await previewHomeReader(dir, app, asker)
       let same = asking.get(person)
       if (same) return same
       let found = homesOf(
         this.#bind as Env,
-        this.#directory(),
+        dir,
         app,
         uses,
         person,
