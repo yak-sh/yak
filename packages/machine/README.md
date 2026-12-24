@@ -353,6 +353,13 @@ again. `overdue(graph, workspaces, failed?)`, exported at
 skipping a workspace that refuses to connect and passing any other failure to
 `failed`. The `yak` worker runs it on start and every hour (@yaks/host `bury`).
 
+A command outlives the call that started it, but not its session. Its process
+row is signed with the session (`created.via`), and
+`stopStarted(graph, workspaces,
+session)`, exported at `@yaks/machine/tools`,
+stops each one that has no `exit`: SIGTERM, then SIGKILL after the grace period.
+The harness runs it once a session has ended, stopped or failed.
+
 `@yaks/machine/targets` exports `sessionHome(graph, session, workspace, cwd?)`.
 It validates the target and performs a guarded home write; omitting cwd clears
 the old cwd. The harness offers this as `session_home`. A direct graph write can

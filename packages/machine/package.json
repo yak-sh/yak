@@ -37,6 +37,7 @@
   "devDependencies": {
     "@yaks/harness": "0.2.43",
     "@yaks/kernel": "0.2.43",
+    "@yaks/provenance": "0.2.43",
     "@yaks/ram": "0.2.43",
     "@yaks/session": "0.2.43",
     "@yaks/testing": "0.2.43"

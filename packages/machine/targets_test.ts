@@ -6,19 +6,21 @@ import { loadVocab } from '@yaks/vocab'
 import { kernelDoc } from '@yaks/kernel'
 import { docs as toolsDocs } from '@yaks/tools/vocab'
 import { processDoc } from '@yaks/process'
+import { provenanceDoc } from '@yaks/provenance'
 import { docs as sessionDocs } from '@yaks/session/vocab'
 import { docs as harnessDocs } from '@yaks/harness/vocab'
 import { machineDoc } from './vocab.ts'
 import { workspacePolicy } from './graph.ts'
 import { overdue, processWorkspace, sessionHome, targetFor } from './targets.ts'
 import { executionWorkspace } from './execution.ts'
-import { workspaceTools } from './tools.ts'
+import { stopStarted, workspaceTools } from './tools.ts'
 import type { Workspace } from './workspace.ts'
 
 let vocab = loadVocab([
   kernelDoc,
   ...toolsDocs,
   processDoc,
+  provenanceDoc,
   ...sessionDocs,
   ...harnessDocs,
   machineDoc,
@@ -241,5 +243,46 @@ test('a home is set by the ids a caller says, and a wrong one is refused', async
   equal((await g.get([session]))[0].home, { workspace: b })
   ok(
     await throws(() => sessionHome(called, 'S-2', b), 'S-2') instanceof Refused,
+  )
+})
+
+let over = await fixture()
+let away = mint(), others = mint()
+await over.g.apply([{ entity: { eid: away }, workspace: { root: '/away' } }])
+await over.g.apply([{ entity: { eid: others }, session: {} }])
+let ran = new Map<string, string>()
+let onBox = (workspace: string) =>
+  executionWorkspace(over.g, {
+    execute: (script) => {
+      let id = [...ran.keys()].find((id) => script.includes(id))
+      if (id && script.includes('then kill -')) ran.set(id, 'exit 143')
+      return Promise.resolve(
+        script.includes("printf 'exit '") ? id && ran.get(id) || 'pending' : '',
+      )
+    },
+  }, { workspace, root: '/', receipts: '/receipts' })
+let begin = async (workspace: string, session: string, state: string) => {
+  let id = await onBox(workspace).start('loop', undefined, mint(), session)
+  ran.set(id, state)
+  await onBox(workspace).look(id)
+  return id
+}
+let left = await begin(over.a, over.session, 'running 11')
+let finished = await begin(over.a, over.session, 'exit 0')
+let released = await begin(away, over.session, 'running 12')
+let another = await begin(over.a, others, 'running 13')
+let stops = await stopStarted(over.g, {
+  connect: (id) => {
+    if (id == away) throw new Refused('released')
+    return Promise.resolve(onBox(id))
+  },
+}, over.session)
+
+test('a session that is over has the commands it left running stopped, and no others', async () => {
+  equal(stops, [left])
+  equal(
+    (await over.g.get([left, finished, released, another], ['exit']))
+      .map((b) => b.exit ?? null),
+    [{ code: 143 }, { code: 0 }, null, null],
   )
 })

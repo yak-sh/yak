@@ -97,6 +97,17 @@ export let sessionHome = async (
   }])
 }
 
+/** The ids of the processes each workspace launched. */
+export let byWorkspace = (rows: Bundle[]): Map<string, string[]> => {
+  let held = new Map<string, string[]>()
+  for (let row of rows) {
+    let workspace = component(row.process)?.workspace
+    if (typeof workspace != 'string') continue
+    held.set(workspace, [...held.get(workspace) ?? [], row.entity.eid])
+  }
+  return held
+}
+
 /**
  * Look once more at every workspace process with no `exit`. A look records the
  * ending its receipt holds, so a run whose waiter stopped looking (a shell
@@ -110,12 +121,7 @@ export let overdue = async (
   workspaces: Workspaces,
   failed: (error: unknown, workspace: string) => void = () => {},
 ): Promise<number> => {
-  let held = new Map<string, string[]>()
-  for (let row of await g.read('.process&!exit')) {
-    let workspace = component(row.process)?.workspace
-    if (typeof workspace != 'string') continue
-    held.set(workspace, [...held.get(workspace) ?? [], row.entity.eid])
-  }
+  let held = byWorkspace(await g.read('.process&!exit'))
   let looked = 0
   for (let [workspace, ids] of held) {
     try {

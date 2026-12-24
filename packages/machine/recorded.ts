@@ -83,6 +83,7 @@ export let recordedWorkspace = (
             entity: { eid },
             process: { workspace, command, cwd },
             $was: { process: { workspace: null } },
+            ...session ? { $actor: { via: session } } : {},
           }], { trusted: true }),
       )
       let remote = await port.start(command, cwd, eid, session)

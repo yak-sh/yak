@@ -100,6 +100,10 @@ export type Runner = Deps & ChildLimits & {
    * what the reply answers goes back now, read as `ended`'s is (./answer.ts
    * `answerOf`), and the newer words are the next reply's */
   replied?: (session: Eid) => Promise<void>
+  /** a session that is over (ended, stopped or failed), or gone from the
+   * graph: end what it left running. Told by `session_release`, again on each
+   * later event of that session, so what it does is idempotent. */
+  over?: (session: Eid) => Promise<void>
   /** reconcile borrowed resources after this pass releases its lease */
   idle?: (session: Eid) => Promise<void>
   /** how long a transcript's lease stands between renewals (ms) */
@@ -810,7 +814,12 @@ let unclaim = async (g: Graph, eid: Eid, session: Eid): Promise<void> => {
 // that ended cleanly keeps the others it is parked on (./wake.ts): its next
 // run is owed, or waits on a dependency. A swept claim can also name a holder
 // the graph no longer has.
-let release = async (g: Graph, e: Event, tx: ReadTx): Promise<void> => {
+let release = async (
+  g: Graph,
+  e: Event,
+  tx: ReadTx,
+  over?: Runner['over'],
+): Promise<void> => {
   let b = await one(g, e.entity.eid, ['entry', CLAIM, ...statusComps(g.vocab)])
   let session = b && await isSession(g, b.entity.eid)
     ? b.entity.eid
@@ -846,6 +855,7 @@ let release = async (g: Graph, e: Event, tx: ReadTx): Promise<void> => {
     if (live && status != 'stopped' && status != 'failed') return
   }
   await letGo(g, session, live ? row : undefined)
+  await over?.(session)
 }
 
 /**
@@ -1025,7 +1035,13 @@ export let running = (
       }
       : {},
     ...declared(g, 'session_release')
-      ? { session_release: (e: Event, tx: ReadTx) => release(g, e, tx) }
+      ? {
+        // Claims go first: they need no runner, which may never come.
+        session_release: (e: Event, tx: ReadTx) =>
+          release(g, e, tx, async (session) => {
+            await (await ready).over?.(session)
+          }),
+      }
       : {},
     ...declared(g, 'session_wake')
       ? { session_wake: (e: Event) => woken(g, e) }

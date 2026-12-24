@@ -1377,6 +1377,10 @@ ending, so a later worker releases those claims through the ordinary queue. A
 managed run that ended cleanly keeps the claims it is parked on (see below), and
 lets each go once its task finishes or nothing is left to wait for.
 
+It then tells the runner's `over(session)`, where a host ends what the session
+left running. The harness stops its commands there (@yaks/machine
+`stopStarted`).
+
 ## Parking on a task
 
 A transcript is **parked** on a task when its run is over (a native transcript

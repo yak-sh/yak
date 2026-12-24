@@ -42,8 +42,9 @@ let fixture = (rows: Bundle[], mask?: 'entity' | 'session') => {
   })
   return g
 }
-let release = (g: Graph) =>
+let release = (g: Graph, over?: (session: string) => Promise<void>) =>
   running(g, {
+    over,
     holder: 'worker',
     model: () => Promise.reject(Error('release must not ask a model')),
     tools: [],
@@ -134,3 +135,26 @@ test('claim release still reports a missing transcript ancestor', async () => {
 test('the transcript status API still refuses an unknown root', async () => {
   await assertRejects(() => entryStatus(missing, 'absent'), UnknownSession)
 })
+
+for (
+  let [name, rows, expected] of [
+    ['stopped', stopped, ['holder']],
+    ['ended', [{
+      entity: { eid: 'holder' },
+      session: { ended: true },
+    }], ['holder']],
+    ['working', [stopped[0], {
+      entity: { eid: 'input' },
+      entry: { session: 'holder', seq: 1 },
+      using: {},
+      content: { body: 'work' },
+    }], []],
+  ] as [string, Bundle[], string[]][]
+) {
+  let g = fixture(rows)
+  test(`session_release ${expected.length ? 'says' : 'does not say'} a session is over: ${name}`, async () => {
+    let told: string[] = []
+    await release(g, (s) => Promise.resolve(void told.push(s)))
+    assertEquals(told, expected)
+  })
+}

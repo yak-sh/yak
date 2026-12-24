@@ -25,9 +25,15 @@ export type Tool = {
    * while it runs (@yaks/session `PATIENCE`). */
   waits?: boolean
 }
-import type { Comp, Graph } from '@yaks/graph'
+import { type Comp, type Graph, Refused } from '@yaks/graph'
 import { token } from '@yaks/graph/guard'
-import { processWorkspace, targetFor, type Workspaces } from './targets.ts'
+import {
+  byWorkspace,
+  processWorkspace,
+  targetFor,
+  type Workspaces,
+} from './targets.ts'
+import { line } from '@yaks/query'
 
 import type { Machine, Proc } from './mod.ts'
 import { settle } from './workspace.ts'
@@ -521,3 +527,43 @@ export let workspaceTools = (
         : {},
     }
   })
+
+/**
+ * Stop every command `session` started that has no `exit`, as the `stop` tool
+ * does, for a host whose session is over. A workspace that refuses to connect
+ * is skipped, as `overdue` skips it; any other failure is thrown once the
+ * other commands are stopped. Answers the ids it stopped.
+ */
+export let stopStarted = async (
+  g: Graph,
+  workspaces: Workspaces,
+  session: string,
+): Promise<string[]> => {
+  // A graph that stamps no writer does not know whose a command is.
+  if (!g.vocab.prop('created', 'via')) return []
+  // The session's own row can carry a `process` too: the run it is.
+  let held = byWorkspace(
+    await g.read(line`.process&!exit&!session&.created.via=${session}`),
+  )
+  let stopped = await Promise.allSettled(
+    [...held].map(async ([workspace, ids]) => {
+      let machine
+      try {
+        machine = await workspaces.connect(workspace)
+      } catch (error) {
+        if (error instanceof Refused) return []
+        throw error
+      }
+      let { stop } = machineOperations(machine)
+      let ends = await Promise.allSettled(
+        ids.map((process) => stop({ process })),
+      )
+      for (let end of ends) if (end.status == 'rejected') throw end.reason
+      return ids
+    }),
+  )
+  return stopped.flatMap((s) => {
+    if (s.status == 'rejected') throw s.reason
+    return s.value
+  })
+}

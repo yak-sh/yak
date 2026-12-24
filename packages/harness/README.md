@@ -419,8 +419,9 @@ its process id; `wait` looks for its exit and answers recent output, and `stop`
 sends SIGTERM and then SIGKILL if necessary. On a local machine, a command runs
 with the host environment, including `PATH` and `HOME`, and is a process entity
 written before the program starts; `wait` and `stop` read its persisted exit, so
-they also work for processes that `watch()` adopted after a restart. `read` and
-`write` take a path from the session's directory unless it is rooted.
+they also work for processes that `watch()` adopted after a restart. A command
+still running when its session is over is stopped. `read` and `write` take a
+path from the session's directory unless it is rooted.
 
 `machineTools` takes any machine. This one is a stand-in that keeps its files in
 memory and has each command already ended:

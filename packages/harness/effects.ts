@@ -18,6 +18,7 @@ import { openingFor } from './instructions.ts'
 import type { Handlers } from '@yaks/effects'
 import type { Host } from '@yaks/host'
 import { recordedWorkspace } from '@yaks/machine/recorded'
+import { stopStarted } from '@yaks/machine/tools'
 import { SandboxReleased } from '@yaks/sandbox'
 
 import { recall, type Runner, running, starting, titling } from '@yaks/session'
@@ -267,6 +268,9 @@ export let effects = (
         },
         stopping: host.stopping,
         grace: host.grace,
+        over: async (session) => {
+          if (host.workspaces) await stopStarted(g, host.workspaces, session)
+        },
       }
     }),
     scoped,

@@ -129,19 +129,20 @@ test('each command starts in a scope carrying its workspace limits', async () =>
 })
 
 let told: string[] = []
+let speaker = mint()
 let speaking = executionWorkspace(g, {
   execute: (script) => {
     told.push(script)
     return Promise.resolve(script.includes("printf 'exit '") ? 'pending' : '')
   },
 }, { ...target, env: (session) => ({ WHO: session, OTHER: undefined }) })
-await speaking.start('true', undefined, undefined, 'S1')
+await speaking.start('true', undefined, undefined, speaker)
 let named = told.join('\n')
 told.length = 0
 await speaking.start('true')
 let unnamed = told.join('\n')
 test('a command is run with the variables of the session that starts it', () => {
-  ok(/export WHO=\S*S1/.test(named))
+  ok(new RegExp(`export WHO=\\S*${speaker}`).test(named))
   ok(named.includes('unset OTHER'))
   ok(!unnamed.includes('WHO'))
 })
@@ -153,9 +154,9 @@ await recordedWorkspace(g, workspace, {
     passed.push(session)
     return Promise.resolve('handle')
   },
-}).start('true', undefined, undefined, 'S1')
+}).start('true', undefined, undefined, speaker)
 test('a recorded workspace names the session to the one it records', () => {
-  equal(passed, ['S1'])
+  equal(passed, [speaker])
 })
 
 let asked: unknown[] = []

@@ -173,6 +173,8 @@ else printf 'pending'; fi`,
             entity: { eid: id },
             process: { workspace: target.workspace, command, cwd: directory },
             $was: { process: { workspace: null } },
+            // Whose command it is, so it ends with its session (./targets.ts).
+            ...session ? { $actor: { via: session } } : {},
           }])
         } catch (error) {
           let winner = await row(id)
