@@ -52,7 +52,11 @@ export let facets: Record<string, Specifiers> = {
   'yak/worker': { routes: at('worker-routes') },
   'yak/blob': { routes: at('blob-routes') },
   'yak/publishing': { graph: at('publishing-graph') },
-  'yak/operator': { vocab: at('operator-vocab'), graph: at('operator-graph') },
+  // A space's Operator, and its tools, are @yaks/operator's.
+  'yak/operator': {
+    vocab: '@yaks/operator/operator-vocab',
+    graph: '@yaks/operator/operator-graph',
+  },
   // The platform admin's tools are @yaks/admin's.
   'yak/admin': {
     vocab: '@yaks/admin/admin-vocab',
@@ -125,12 +129,15 @@ export let facets: Record<string, Specifiers> = {
     vocab: at('store-tools-vocab'),
     tools: at('store-tools'),
   },
-  'yak/screens': { vocab: at('screen-tools-vocab'), tools: at('screen-tools') },
+  'yak/screens': {
+    vocab: '@yaks/operator/screen-tools-vocab',
+    tools: '@yaks/operator/screen-tools',
+  },
   'yak/friends': { vocab: at('friend-tools-vocab'), tools: at('friend-tools') },
   'yak/numbers': { vocab: at('number-tools-vocab'), tools: at('number-tools') },
   'yak/operator-tools': {
-    vocab: at('operator-tools-vocab'),
-    tools: at('operator-tools'),
+    vocab: '@yaks/operator/operator-tools-vocab',
+    tools: '@yaks/operator/operator-tools',
   },
   'yak/gmail-mailbox': {
     vocab: at('gmail-mailbox-tool-vocab'),

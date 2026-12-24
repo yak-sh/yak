@@ -491,6 +491,9 @@ importers:
       '@yaks/model':
         specifier: 0.2.43
         version: link:../model
+      '@yaks/operator':
+        specifier: 0.2.43
+        version: link:../operator
       '@yaks/platform':
         specifier: 0.2.43
         version: link:../platform
@@ -4550,6 +4553,217 @@ importers:
         specifier: 0.2.43
         version: link:../testing
 
+  packages/operator:
+    dependencies:
+      '@yaks/api':
+        specifier: 0.2.43
+        version: link:../api
+      '@yaks/blob':
+        specifier: 0.2.43
+        version: link:../blob
+      '@yaks/builders':
+        specifier: 0.2.43
+        version: link:../builders
+      '@yaks/chat':
+        specifier: 0.2.0
+        version: link:../chat
+      '@yaks/cli':
+        specifier: 0.2.43
+        version: link:../cli
+      '@yaks/client':
+        specifier: 0.2.43
+        version: link:../client
+      '@yaks/context':
+        specifier: 0.2.43
+        version: link:../context
+      '@yaks/dashboard':
+        specifier: 0.2.43
+        version: link:../dashboard
+      '@yaks/draft':
+        specifier: 0.2.43
+        version: link:../draft
+      '@yaks/durable-object':
+        specifier: 0.2.43
+        version: link:../durable-object
+      '@yaks/effects':
+        specifier: 0.2.43
+        version: link:../effects
+      '@yaks/embedding':
+        specifier: 0.2.43
+        version: link:../embedding
+      '@yaks/esbuild':
+        specifier: 0.2.43
+        version: link:../esbuild
+      '@yaks/extension':
+        specifier: 0.2.43
+        version: link:../extension
+      '@yaks/feedback':
+        specifier: 0.2.43
+        version: link:../feedback
+      '@yaks/fp':
+        specifier: 0.2.43
+        version: link:../fp
+      '@yaks/fts':
+        specifier: 0.2.43
+        version: link:../fts
+      '@yaks/goal':
+        specifier: 0.2.43
+        version: link:../goal
+      '@yaks/graph':
+        specifier: 0.2.43
+        version: link:../graph
+      '@yaks/harness':
+        specifier: 0.2.43
+        version: link:../harness
+      '@yaks/host':
+        specifier: 0.2.43
+        version: link:../host
+      '@yaks/html':
+        specifier: 0.2.43
+        version: link:../html
+      '@yaks/id':
+        specifier: 0.2.43
+        version: link:../id
+      '@yaks/inbox':
+        specifier: 0.2.43
+        version: link:../inbox
+      '@yaks/kernel':
+        specifier: 0.2.43
+        version: link:../kernel
+      '@yaks/mail':
+        specifier: 0.2.43
+        version: link:../mail
+      '@yaks/markdown':
+        specifier: 0.2.43
+        version: link:../markdown
+      '@yaks/mcp':
+        specifier: 0.2.43
+        version: link:../mcp
+      '@yaks/member':
+        specifier: 0.2.43
+        version: link:../member
+      '@yaks/memory':
+        specifier: 0.2.43
+        version: link:../memory
+      '@yaks/model':
+        specifier: 0.2.43
+        version: link:../model
+      '@yaks/notify':
+        specifier: 0.2.43
+        version: link:../notify
+      '@yaks/persona':
+        specifier: 0.2.43
+        version: link:../persona
+      '@yaks/phone':
+        specifier: 0.2.43
+        version: link:../phone
+      '@yaks/platform':
+        specifier: 0.2.43
+        version: link:../platform
+      '@yaks/push':
+        specifier: 0.2.43
+        version: link:../push
+      '@yaks/query':
+        specifier: 0.2.43
+        version: link:../query
+      '@yaks/react':
+        specifier: 0.2.43
+        version: link:../react
+      '@yaks/render':
+        specifier: 0.2.43
+        version: link:../render
+      '@yaks/secrets':
+        specifier: 0.2.43
+        version: link:../secrets
+      '@yaks/session':
+        specifier: 0.2.43
+        version: link:../session
+      '@yaks/spawn':
+        specifier: 0.2.43
+        version: link:../spawn
+      '@yaks/speech':
+        specifier: 0.2.43
+        version: link:../speech
+      '@yaks/spend':
+        specifier: 0.2.43
+        version: link:../spend
+      '@yaks/sql':
+        specifier: 0.2.43
+        version: link:../sql
+      '@yaks/sqlite':
+        specifier: 0.2.43
+        version: link:../sqlite
+      '@yaks/sync':
+        specifier: 0.2.43
+        version: link:../sync
+      '@yaks/task':
+        specifier: 0.2.43
+        version: link:../task
+      '@yaks/text':
+        specifier: 0.2.43
+        version: link:../text
+      '@yaks/timing':
+        specifier: 0.2.43
+        version: link:../timing
+      '@yaks/tools':
+        specifier: 0.2.43
+        version: link:../tools
+      '@yaks/topic':
+        specifier: 0.2.43
+        version: link:../topic
+      '@yaks/tracker':
+        specifier: 0.2.43
+        version: link:../tracker
+      '@yaks/trial':
+        specifier: 0.2.23
+        version: link:../trial
+      '@yaks/tunnel':
+        specifier: 0.2.43
+        version: link:../tunnel
+      '@yaks/ui':
+        specifier: 0.2.43
+        version: link:../ui
+      '@yaks/ux':
+        specifier: 0.2.43
+        version: link:../ux
+      '@yaks/vocab':
+        specifier: 0.2.43
+        version: link:../vocab
+      '@yaks/wake':
+        specifier: 0.2.43
+        version: link:../wake
+      '@yaks/workerd':
+        specifier: 0.2.43
+        version: link:../workerd
+      lucide:
+        specifier: 1.31.0
+        version: 1.31.0
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
+      react-dom:
+        specifier: 19.3.0
+        version: 19.3.0(react@19.3.0)
+    devDependencies:
+      '@std/assert':
+        specifier: npm:@jsr/std__assert@^1.0.0
+        version: '@jsr/std__assert@1.0.19'
+      '@std/testing':
+        specifier: npm:@jsr/std__testing@^1.0.0
+        version: '@jsr/std__testing@1.0.21'
+      '@yaks/archetype':
+        specifier: 0.2.43
+        version: link:../archetype
+      '@yaks/ram':
+        specifier: 0.2.43
+        version: link:../ram
+      '@yaks/testing':
+        specifier: 0.2.43
+        version: link:../testing
+      linkedom:
+        specifier: ^0.18.12
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
+
   packages/page:
     dependencies:
       '@yaks/api':
@@ -4928,9 +5142,6 @@ importers:
       '@yaks/egress':
         specifier: 0.2.43
         version: link:../egress
-      '@yaks/embedding':
-        specifier: 0.2.43
-        version: link:../embedding
       '@yaks/esbuild':
         specifier: 0.2.43
         version: link:../esbuild
@@ -4958,9 +5169,6 @@ importers:
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph
-      '@yaks/harness':
-        specifier: 0.2.43
-        version: link:../harness
       '@yaks/hook':
         specifier: 0.2.43
         version: link:../hook
@@ -5069,15 +5277,9 @@ importers:
       '@yaks/session':
         specifier: 0.2.43
         version: link:../session
-      '@yaks/spawn':
-        specifier: 0.2.43
-        version: link:../spawn
       '@yaks/speech':
         specifier: 0.2.43
         version: link:../speech
-      '@yaks/spend':
-        specifier: 0.2.43
-        version: link:../spend
       '@yaks/sql':
         specifier: 0.2.43
         version: link:../sql
@@ -5108,9 +5310,6 @@ importers:
       '@yaks/tracker':
         specifier: 0.2.43
         version: link:../tracker
-      '@yaks/trial':
-        specifier: 0.2.23
-        version: link:../trial
       '@yaks/tunnel':
         specifier: 0.2.43
         version: link:../tunnel
@@ -5165,9 +5364,6 @@ importers:
       preact:
         specifier: 10.29.7
         version: 10.29.7(preact-render-to-string@6.7.0)
-      preact-render-to-string:
-        specifier: 6.7.0
-        version: 6.7.0(preact@10.29.7)
       react-dom:
         specifier: 19.3.0
         version: 19.3.0(react@19.3.0)
@@ -8142,6 +8338,9 @@ importers:
       '@yaks/openrouter':
         specifier: 0.2.43
         version: link:../../packages/openrouter
+      '@yaks/operator':
+        specifier: 0.2.43
+        version: link:../../packages/operator
       '@yaks/page':
         specifier: 0.2.43
         version: link:../../packages/page

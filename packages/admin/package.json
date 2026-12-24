@@ -44,6 +44,7 @@
     "@yaks/id": "0.2.43",
     "@yaks/mail": "0.2.43",
     "@yaks/model": "0.2.43",
+    "@yaks/operator": "0.2.43",
     "@yaks/platform": "0.2.43",
     "@yaks/process": "0.2.43",
     "@yaks/query": "0.2.43",

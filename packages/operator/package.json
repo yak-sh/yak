@@ -249,6 +249,7 @@
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
+    "@std/testing": "npm:@jsr/std__testing@^1.0.0",
     "@yaks/archetype": "0.2.43",
     "@yaks/ram": "0.2.43",
     "@yaks/testing": "0.2.43",
