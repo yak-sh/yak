@@ -1672,6 +1672,9 @@ export let channels = (env: Env, g: Source): Record<string, Channel> => {
     [SUPPORT_CHANNEL]: () => Promise.resolve({}),
     // Platform news is private work whose answer stays in the Operator record.
     [PLATFORM]: () => Promise.resolve({}),
+    // A review's outcome is on its proposal; the answer stays in its
+    // conversation.
+    [PROPOSAL_REVIEW]: () => Promise.resolve({}),
     // An event's turn tells its person itself, when they need to know.
     [EVENT]: () => Promise.resolve({}),
     // Someone replying to the Operator's text is answered from the number

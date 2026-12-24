@@ -163,3 +163,21 @@ test('the configured Operator can refer a proposal to the space owners', async (
   equal(proposal.referred?.by, space.eid)
   equal(proposal.published, undefined)
 })
+
+test('each review’s answer is delivered', async () => {
+  await k.settled()
+  let response = await k.builder(space.eid).fetch(
+    new Request('https://builder/api/query', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-yak-person': owner.person,
+        'x-space-eid': space.eid,
+      },
+      body: JSON.stringify({ q: '.operator_answer&?delivered' }),
+    }),
+  )
+  let answers = await response.json() as { delivered?: object }[]
+  ok(answers.length)
+  ok(answers.every((answer) => answer.delivered))
+})
