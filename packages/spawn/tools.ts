@@ -46,8 +46,12 @@ import {
 import { runs as machineRuns } from './machines.ts'
 
 /** What config can set for these tools: how a spawn asked to wait waits, and
- * what the host settles for a run that reports to a chat (./chat.ts). */
-export type Options = Waiting & { chats?: Lent }
+ * what the host settles for a run that reports to a chat (./chat.ts), and what
+ * it keeps on the session of any other, such as whom it works for. */
+export type Options = Waiting & {
+  chats?: Lent
+  session?: Record<string, Comp | null>
+}
 
 /** What these tools are given: the open graph, and the signal that aborts
  * when the process answering them starts to stop. */
@@ -327,6 +331,7 @@ export let runs = (
             ...realtime ? { realtime } : {},
           },
           session: {
+            ...options.session,
             [SESSION]: {
               source: call.entity.eid,
               operator: false,

@@ -310,6 +310,71 @@ test("a session asked of a developer's machine runs there and reports on its tas
   )
 })
 
+test("a session asked of a machine is its asker's alone, and runs on another member's machine", async () => {
+  using db = durable(snapshot(operatorVocab))
+  let store = await operatorStore(db)
+  for (let mark of [OWNERS, ORACLES, MEMORY_OWNERS, SUMMARIES]) {
+    store.marks!.set(mark, 'done')
+  }
+  let ada = crypto.randomUUID(), bea = crypto.randomUUID()
+  let as = (person: string) => (name: string, args: Record<string, unknown>) =>
+    working(store, { person, member: true }, name, args)
+  let sees = async (person: string) =>
+    (await seenBy(store, { person, member: true }).read('.entity&*'))
+      .filter((b) => JSON.stringify(b).includes('Surprise')).length
+  await as(bea)('machine_register', { machine: 'mbp', clis: ['claude'] })
+  let hidden = crypto.randomUUID()
+  await store.g.apply([
+    { entity: { eid: ada }, person: {} },
+    {
+      entity: { eid: hidden },
+      task: {},
+      doc: { title: 'Surprise party' },
+      operator_request: { person: ada, space: crypto.randomUUID() },
+    },
+  ], { trusted: true })
+  let [shared] = await as(ada)('task_new', { title: 'Tune the organ' })
+  let run = async (task: string) => {
+    await as(ada)('session_spawn', { task, provider: 'claude on mbp' })
+    let job = handedOf(body(await as(bea)('session_take', { machine: 'mbp' })))!
+    let [row] = await store.g.get([job.session])
+    equal(row.owner, { person: ada })
+    equal(
+      await seenBy(store, { person: bea, member: true }).get([job.session]),
+      [],
+    )
+    let text = task == hidden ? 'Surprise booked.' : 'Tuned.'
+    await as(bea)('session_log', {
+      machine: 'mbp',
+      session: job.session,
+      lines: [
+        JSON.stringify({
+          type: 'system',
+          subtype: 'init',
+          session_id: job.session,
+        }),
+        JSON.stringify({
+          type: 'assistant',
+          message: { content: [{ type: 'text', text }] },
+        }),
+      ],
+      pid: 9,
+      exit: 0,
+    })
+    let peeked = await as(ada)('session_peek', { session: job.session })
+    equal(body(peeked).includes(text), true)
+  }
+  await run(hidden)
+  equal([await sees(ada) > 0, await sees(bea)], [true, 0])
+  // A shared task's report is on it for everyone.
+  await run(shared.entity.eid)
+  let notes = await seenBy(store, { person: bea, member: true }).read(
+    line`.comment.target=${shared.entity.eid}&*`,
+  )
+  equal(notes.length, 1)
+  equal(String((notes[0].doc as Comp).body).includes('Tuned.'), true)
+})
+
 let approvals = await operatorStore(durable())
 let requester = crypto.randomUUID(), approver = crypto.randomUUID()
 let approval = crypto.randomUUID(), approvalSpace = crypto.randomUUID()

@@ -227,6 +227,7 @@
     },
     "session_take": {
       "tool": true,
+      "applied": true,
       "destructive": false,
       "noun": "session",
       "verb": "take",

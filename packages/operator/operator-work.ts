@@ -21,13 +21,14 @@ import { spawnDoc } from '@yaks/spawn/vocab'
 import { keepSaid, type Outside, saidFrom } from '@yaks/connector/person-said'
 import { opened, type Requesting } from '@yaks/task/tools'
 import { taskDoc } from '@yaks/task/vocab'
-import { invoke } from '@yaks/tools'
+import { invoke, keeps } from '@yaks/tools'
 import { refuse } from '@yaks/tools/arguments'
 import type { CommandRef } from '@yaks/tools/errors'
 import { type ToolDefinition, toolsIn } from '@yaks/vocab/tools'
 import { caught } from '@yaks/workerd/defects'
 import { type Reader, seenBy } from './operator-access.ts'
 import { type Composed, requestOf } from './operator-own.ts'
+import { workingRow } from './operator-working.ts'
 
 /** The declarations of the work the Operator's store keeps. */
 let workDocs = [taskDoc, goalDoc, spawnDoc, kernelDoc]
@@ -60,6 +61,15 @@ let unlisted = new Set([
   'session_wait',
 ])
 
+// The tools a machine calls, each held to the caller's own machine by the tool
+// itself (@yaks/spawn/machines).
+let MACHINE = new Set([
+  'machine_register',
+  'machine_remove',
+  'session_take',
+  'session_log',
+])
+
 /** The declarations the connector lists, and runs in the Operator's store. */
 export let shared = (): ToolDefinition[] =>
   declared().filter((d) => !unlisted.has(d.name!))
@@ -86,11 +96,11 @@ export let working = async (
   lent: Record<string, Options> = {},
 ): Promise<Bundle[]> => {
   let self = seenBy(store, reader)
-  // Registration tools scope their own reads and writes to the caller's
-  // machine. They also need its old identity when it has been retired.
-  let graph = name == 'machine_register' || name == 'machine_remove'
-    ? store.g
-    : self
+  // A machine's tools scope their own reads and writes to the caller's
+  // machine. Registering one needs its old identity when it has been retired,
+  // and a run asked of it may be another member's, whose session the machine's
+  // owner cannot read.
+  let graph = MACHINE.has(name) ? store.g : self
   let requesting: Requesting = {
     ...requestOf(reader.person),
     ...talk
@@ -109,7 +119,18 @@ export let working = async (
       : {},
   }
   let tool = shared().some((d) => d.name == name)
-    ? store.over({ graph, with: { ...lent, '@yaks/task': requesting } }).list()
+    ? store.over({
+      graph,
+      with: {
+        ...lent,
+        '@yaks/task': requesting,
+        // A session they start is theirs to read, as their conversations are.
+        '@yaks/spawn': {
+          ...lent['@yaks/spawn'],
+          session: workingRow({ person: reader.person }),
+        },
+      },
+    }).list()
       .find((
         t,
       ) => t.name == name)
@@ -139,8 +160,10 @@ export let working = async (
     {
       report: (e) => caught(e, { request: 'operator work tool', tool: name }),
     },
-    (answer, state, keeps) =>
-      !tool.readOnly && state == 'done' && keeps !== false
+    // An applied tool's answer is its caller's alone: the job a machine takes
+    // holds the words of whoever asked for it.
+    (answer, state, kept) =>
+      state == 'done' && keeps(tool, state) && kept !== false
         ? self.apply(answer)
         : answer,
   )
