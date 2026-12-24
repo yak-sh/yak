@@ -288,7 +288,7 @@ export let signIn = async (
     button,
     submitting,
     report,
-    2 * wait,
+    wait,
   )
 }
 
@@ -326,7 +326,7 @@ export let verify = async (
     let waiting = before(page.waitForFunction(
       (account, marker) =>
         location.href == account && !!document.querySelector(marker),
-      { timeout: 2 * wait },
+      { timeout: wait },
       account,
       signedIn,
     ))

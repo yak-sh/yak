@@ -56,6 +56,9 @@ export type Checkpoint = SignInState & {
 let WIDTH = 960
 let HEIGHT = 680
 let WAIT = 4_000
+// How long a site's own scripts may take to draw its sign-in form or its
+// signed-in page once the document has loaded.
+let DRAWN = 15_000
 let TARGETS =
   'a[href], button, input:not([type=hidden]), textarea, select, [role=button]'
 let TABS = 4
@@ -722,7 +725,7 @@ let from = async (
         find,
         (allowed) => submitting = allowed,
         report,
-        WAIT,
+        DRAWN,
       )
       verifying = result == 'challenge'
       return result
@@ -735,7 +738,7 @@ let from = async (
         { ...site, login },
         code,
         (allowed) => submitting = allowed,
-        WAIT,
+        DRAWN,
       )
       verifying = result != 'signed-in'
       return result
@@ -743,7 +746,8 @@ let from = async (
     restore: async (state) => {
       let page = await fresh(state, site.signedIn.path, true)
       if (
-        await present(page, site.signedIn.marker) && await signedIn(page, site)
+        await present(page, site.signedIn.marker, false, DRAWN) &&
+        await signedIn(page, site)
       ) {
         credentialsPresent = false
         return true
@@ -764,7 +768,7 @@ let from = async (
       ) return
       let page = await fresh(state, site.signedIn.path, true)
       if (
-        !await present(page, site.signedIn.marker) ||
+        !await present(page, site.signedIn.marker, false, DRAWN) ||
         !await signedIn(page, site)
       ) return
       credentialsPresent = false
