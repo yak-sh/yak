@@ -173,6 +173,13 @@ export let service = async (
   let stopping = signal.aborted ? undefined : signal
   for (;;) {
     let filesystem = await localFilesystem(host.graph)
+    // Most repositories a graph remembers are gone, and few of those left a
+    // checkout to reconcile. One read finds them: a read for each held up the
+    // repositories still here for minutes in a busy worker (T-5390).
+    let observed = new Set(
+      (await host.graph.read(line`.worktree&.worktree.managed!=true`))
+        .map((b) => (b.worktree as Comp).repository),
+    )
     for (
       let r of await host.graph.read(
         line`.repository.workspace=${filesystem.entity.eid}`,
@@ -181,9 +188,11 @@ export let service = async (
       if (stopping?.aborted) return
       let common = (r.repository as Comp).common
       if (typeof common != 'string') continue
+      let here = await there(common)
+      if (!here && !observed.has(r.entity.eid)) continue
       // One repository failing is reported and the pass goes on to the next;
       // what it left is the next pass's to find.
-      let kept: Record<string, Held | Error> = await (await there(common)
+      let kept: Record<string, Held | Error> = await (here
         ? collect(
           host.graph,
           common,
