@@ -16,9 +16,6 @@ let QUIET = 8
 let FADE = 0.7
 let HOLD = 0.65
 let muted = false
-try {
-  muted = localStorage.getItem('mossvale.music.muted') == '1'
-} catch { /* A page without storage keeps its setting for this visit. */ }
 
 type Land = {
   id: string
@@ -198,11 +195,9 @@ export let music = {
   get muted() {
     return muted
   },
-  toggle: () => {
-    muted = !muted
-    try {
-      localStorage.setItem('mossvale.music.muted', muted ? '1' : '0')
-    } catch { /* A page without storage keeps its setting for this visit. */ }
+  mute: (on: boolean) => {
+    if (muted == on) return
+    muted = on
     if (at) update(at)
   },
   duck: (voice: boolean) => {

@@ -67,6 +67,9 @@ import { character } from './character.ts'
 import { anyLook, anyName } from './make.ts'
 import { portrait } from './portrait.ts'
 import { listen } from './input.ts'
+import type { ControlsState } from '@yaks/game/controls'
+import { idb } from '@yaks/client'
+import { preferences } from './settings.ts'
 import { nodes } from './nodes.ts'
 import { friendlyKey, interaction, prompted, workTarget } from './interact.ts'
 import { type Board, noticeboard, notices } from './notices.ts'
@@ -110,13 +113,6 @@ import { village } from './village.ts'
 import { arriveOf } from './ways.ts'
 import { type Job, type Work, working } from './work.ts'
 
-// The voxel edge the ground is grown at, in metres: `?voxel=0.125` grows it
-// finer, to compare. Any edge that divides a chunk's side will do.
-let asked = Number(new URLSearchParams(location.search).get('voxel'))
-let VOX = asked >= 0.125 && asked <= 2 && Number.isInteger(CHUNK / asked)
-  ? asked
-  : VOXEL
-
 let canvas = document.querySelector<HTMLCanvasElement>('.Stage')!
 let gate = document.querySelector<HTMLElement>('.Gate')!
 let card = gateCard(gate.querySelector<HTMLElement>('.Gate_Card')!)
@@ -143,7 +139,10 @@ addEventListener('resize', fit)
 
 let base = new URL('api/', document.baseURI)
 await dressVale()
-let opening = connect(base, await vocabulary(base))
+let opening = connect(base, await vocabulary(base), {
+  // Keeps the page-only rows, a signed-out player's settings, in this browser.
+  vault: globalThis.indexedDB ? idb({ name: 'mossvale' }) : false,
+})
 // What the world grows is rows of the page's own graph, which its workers
 // read.
 keepIn(shelves(opening.client))
@@ -151,6 +150,7 @@ useGraph(opening.client.graph)
 // The world, shops, crafting and item pictures read store designs. Start
 // asking who is here alongside the watches, then grow ground from them.
 let asking = opening.me()
+let prefs = preferences(opening.client)
 let hadThemes = false
 let hadBuildings = false
 let redraw: (affects: Affects, kinds?: Set<string>) => void = () => {}
@@ -169,6 +169,7 @@ let itemReady = opening.designs(['item_design'], (rows) => {
   refreshSprites()
 })
 await Promise.all([
+  asking.then(prefs.open),
   opening.designs(['ability_design'], useAbilities),
   opening.designs(['beast_design'], useBeasts, ['combat', 'loot', 'sounds']),
   opening.designs(['den'], useDens),
@@ -181,6 +182,12 @@ await Promise.all([
 ])
 // Terrain and its first chunk use the store's region and building designs.
 let net = opening.world()
+// The voxel edge the ground is grown at, in metres: the player's own choice, or
+// `?voxel=0.125` to compare. Any edge that divides a chunk's side will do.
+let VOX = [
+  Number(new URLSearchParams(location.search).get('voxel')),
+  prefs.get('graphics').voxel ?? 0,
+].find((n) => n >= 0.125 && n <= 2 && Number.isInteger(CHUNK / n)) ?? VOXEL
 let v = vale(VOX)
 let talk = conversations(net)
 let deal = deals(net, talk)
@@ -208,10 +215,20 @@ let controlId = derivedEid(`Controls|${uiState.owner}`)
 let hands = listen(canvas, glass, elsewhere, {
   get: () => ({
     entity: { eid: controlId },
-    Controls: uiState.row(controlId)
-      .Controls as import('@yaks/game/controls').ControlsBundle['Controls'],
+    // The gestures are this page's; how the player steers is their setting.
+    Controls: {
+      ...uiState.row(controlId)
+        .Controls as import('@yaks/game/controls').ControlsBundle['Controls'],
+      ...prefs.get('steering'),
+    },
   }),
   onChange: (b) => {
+    let { swapped, strafe, hide_cursor } = b.Controls as ControlsState
+    let was = prefs.get('steering')
+    if (
+      swapped != was.swapped || strafe != was.strafe ||
+      hide_cursor != was.hide_cursor
+    ) void prefs.set('steering', { swapped, strafe, hide_cursor })
     uiState.mutate([b as import('@yaks/graph').Bundle])
   },
 })
@@ -340,15 +357,42 @@ h.orbs.mic.button.addEventListener('click', () => void voice.toggle())
 // The menu: the vale's sound, camera, frame rate and ground detail. Reloading through
 // this tab keeps its hero, and the store keeps its position.
 let frameRate: 30 | 60 = 60
-try {
-  if (localStorage.getItem('mossvale.frames') == '30') frameRate = 30
-} catch { /* this page keeps its setting */ }
+prefs.follow(() => {
+  let l = prefs.get('loudness')
+  sound.mute(l.muted)
+  sound.music.mute(l.music_muted)
+  for (let name of ['music', 'effects', 'voice'] as const) {
+    if (sound[name].level != l[name]) sound[name].set(l[name])
+  }
+  frameRate = prefs.get('graphics').frames == 30 ? 30 : 60
+})
+// A slider is heard as it moves and kept once let go.
+let save = (name: 'music' | 'effects' | 'voice') =>
+  void prefs.set('loudness', { [name]: sound[name].level })
+let loud = (name: 'effects' | 'voice') => ({
+  get level() {
+    return sound[name].level
+  },
+  set: sound[name].set,
+  save: () => save(name),
+})
 let settings = menu(h.panels.menu, {
   muted: () => sound.muted,
-  mute: () => sound.toggle(),
-  music: sound.music,
-  effects: sound.effects,
-  voice: sound.voice,
+  mute: () => void prefs.set('loudness', { muted: !sound.muted }),
+  music: {
+    get level() {
+      return sound.music.level
+    },
+    set: sound.music.set,
+    save: () => save('music'),
+    get muted() {
+      return sound.music.muted
+    },
+    toggle: () =>
+      void prefs.set('loudness', { music_muted: !sound.music.muted }),
+  },
+  effects: loud('effects'),
+  voice: loud('voice'),
   swapped: hands.swapped,
   swap: hands.swap,
   hidesCursor: hands.hidesCursor,
@@ -357,22 +401,22 @@ let settings = menu(h.panels.menu, {
   strafe: hands.strafe,
   voxel: {
     current: VOX,
-    apply: (size) => {
+    // Kept, the size is read back after the reload; where it can't be, the
+    // address carries it.
+    apply: async (size) => {
       let url = new URL(location.href)
-      url.searchParams.set('voxel', String(size))
-      location.assign(url.href)
+      if (await prefs.set('graphics', { voxel: size })) {
+        url.searchParams.delete('voxel')
+      } else url.searchParams.set('voxel', String(size))
+      history.replaceState(history.state, '', url.href)
+      location.reload()
     },
   },
   frames: {
     get current() {
       return frameRate
     },
-    set: (rate) => {
-      frameRate = rate
-      try {
-        localStorage.setItem('mossvale.frames', String(rate))
-      } catch { /* this page keeps its setting */ }
-    },
+    set: (rate) => void prefs.set('graphics', { frames: rate }),
   },
 })
 
@@ -1341,7 +1385,7 @@ if (busy) busy.textContent = 'Finding the others…'
 // Saved hero positions resolve regions, so read them only after the store's
 // themes have arrived, just like the ground grown above.
 let me = await asking
-let heroes = me.person ? await opening.heroes(me.person) : []
+let heroes = me.reads ? await opening.heroes(me) : []
 chat.me(me)
 talk.me(me)
 folk.me(me)
@@ -1360,9 +1404,13 @@ if (!me.reads) {
   else if (heroes.length) choose(me, heroes)
   else make(me, null)
 } else {
-  // Signed out: the hero this tab has been playing, or a new one.
+  // Signed out: the heroes this browser made, or a new one. A browser that
+  // keeps no cookie has only the one its tab remembers.
   let played = net.played()
-  if (played && me.writes && await net.known(played)) {
-    begin(played)
-  } else make(me, null)
+  let o = heroes.find((o) => o.eid == played)
+  if (!me.writes) make(me, null)
+  else if (o) begin(o.eid, o.position)
+  else if (heroes.length) choose(me, heroes)
+  else if (played && !me.via && await net.known(played)) begin(played)
+  else make(me, null)
 }

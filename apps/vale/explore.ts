@@ -6,6 +6,7 @@ import type { Bundle, Me } from './net.ts'
 import { regionsFromCells } from './explore-region.ts'
 import { regionOf } from './regions.ts'
 import type { Spot } from './levels.ts'
+import { stored } from './stored.ts'
 
 type Store = {
   readonly hero: string | null
@@ -25,38 +26,32 @@ export let visitedOf = (b: Bundle, hero: string): string | null => {
 
 let storage = (hero: string) => `mossvale.regions.${hero}`
 let oldStorage = (hero: string) => `mossvale.explored.${hero}`
-let fromTab = (key: string): unknown => {
+let fromBrowser = (key: string): unknown => {
   try {
-    return JSON.parse(sessionStorage.getItem(key) ?? '[]')
+    return JSON.parse(stored.get(key) ?? '[]')
   } catch {
     return []
   }
 }
-let tab = {
+let browser = {
   get: (hero: string): Set<string> => {
-    let ids = fromTab(storage(hero))
+    let ids = fromBrowser(storage(hero))
     let known = new Set<string>(
       Array.isArray(ids) ? ids.filter((id) => typeof id == 'string') : [],
     )
-    let old = fromTab(oldStorage(hero))
+    let old = fromBrowser(oldStorage(hero))
     if (Array.isArray(old) && old.length) {
       let cells = old.filter((p): p is Spot =>
         Array.isArray(p) && p.length == 2 &&
         Number.isInteger(p[0]) && Number.isInteger(p[1])
       )
       for (let id of regionsFromCells(cells)) known.add(id)
-      try {
-        sessionStorage.setItem(storage(hero), JSON.stringify([...known]))
-        sessionStorage.removeItem(oldStorage(hero))
-      } catch { /* keep the discoveries in memory until the store answers */ }
+      browser.set(hero, known)
     }
     return known
   },
-  set: (hero: string, ids: Set<string>) => {
-    try {
-      sessionStorage.setItem(storage(hero), JSON.stringify([...ids]))
-    } catch { /* the store still keeps signed-in discoveries */ }
-  },
+  set: (hero: string, ids: Set<string>) =>
+    stored.set(storage(hero), JSON.stringify([...ids])),
 }
 
 /** Record the region this hero enters and expose every known region. */
@@ -79,7 +74,7 @@ export let exploration = (net: Store) => {
     }
     if (heroWas != hero) {
       heroWas = hero
-      known = tab.get(hero)
+      known = browser.get(hero)
       held = null
       heldOld = null
       sent.clear()
@@ -112,7 +107,7 @@ export let exploration = (net: Store) => {
     }
     if (changed) {
       known = new Set(known)
-      tab.set(hero, known)
+      browser.set(hero, known)
     }
   }
   return {
@@ -129,7 +124,7 @@ export let exploration = (net: Store) => {
       if (!known.has(id)) {
         known.add(id)
         known = new Set(known)
-        tab.set(hero, known)
+        browser.set(hero, known)
       }
       // A newly made hero has no created stamp until the store answers it.
       if (

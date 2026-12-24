@@ -105,7 +105,7 @@ let quests = [
   task('offer', 'A lantern for the crossing', 'open'),
 ]
 let settings = (): Settings => {
-  let level = { level: 0.5, set: () => {} }
+  let level = { level: 0.5, set: () => {}, save: () => {} }
   return {
     muted: () => false,
     mute: () => {},

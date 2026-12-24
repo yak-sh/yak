@@ -306,7 +306,7 @@ export let parties = (
     inviteFriend: async (person: string) => {
       if (!ready() || !hero || person == who?.person) return false
       try {
-        let theirs = (await net.heroes(person)).map((h) => h.eid)
+        let theirs = (await net.heroes({ person, via: null })).map((h) => h.eid)
         await net.client.mutate(inviting(theirs))
         yaks ??= friendsOf()
         await yaks.invite(person, `?${LINK}=${encodeURIComponent(hero)}`)

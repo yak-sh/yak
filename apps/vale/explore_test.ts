@@ -10,9 +10,9 @@ import { seedThemes } from './themes_fixture.ts'
 seedThemes()
 
 test('a hero visits whole regions once and keeps them across sessions', () => {
-  let previous = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage')
+  let previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
   let entries = new Map<string, string>()
-  Object.defineProperty(globalThis, 'sessionStorage', {
+  Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
     value: {
       getItem: (k: string) => entries.get(k) ?? null,
@@ -38,6 +38,7 @@ test('a hero visits whole regions once and keeps them across sessions', () => {
     }
     let owner: Me = {
       person: 'owner',
+      via: null,
       name: 'Owner',
       role: null,
       reads: true,
@@ -73,13 +74,12 @@ test('a hero visits whole regions once and keeps them across sessions', () => {
     let migrated = exploration(net)
     migrated.me(owner)
     assertEquals([...migrated.known()], [...regionsFromCells([[2, 2]])])
-    assertEquals(entries.has(`mossvale.explored.${hero}`), false)
     assertEquals(JSON.parse(entries.get(`mossvale.regions.${hero}`)!), [
       ...regionsFromCells([[2, 2]]),
     ])
   } finally {
-    if (previous) Object.defineProperty(globalThis, 'sessionStorage', previous)
-    else Reflect.deleteProperty(globalThis, 'sessionStorage')
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous)
+    else Reflect.deleteProperty(globalThis, 'localStorage')
   }
 })
 

@@ -9,7 +9,7 @@ import type { Panel } from './panel.ts'
 test('menu sections show icons and keep their rows while settings change', () =>
   withDom(({ document, window }) => {
     let chosen: number | null = null
-    let level = { level: 0.5, set: (_: number) => {} }
+    let level = { level: 0.5, set: (_: number) => {}, save: () => {} }
     let frames: Settings['frames'] = {
       current: 60,
       set: (rate) => frames.current = rate,

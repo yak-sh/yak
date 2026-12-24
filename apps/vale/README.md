@@ -32,6 +32,15 @@ beside it:
 - What a person sets or types (settings, drafts) is theirs, kept in the store
   and synced to every device they play on (M-59093). A browser recovery copy
   stays until the store acknowledges its write.
+- The menu's settings are `steering{swapped, strafe, hide_cursor}`,
+  `loudness{muted, music_muted, music, effects, voice}` and
+  `graphics{frames, voxel}` (settings.ts). A signed-in person wears them on
+  their own entity, where only they read them. A stranger's are on a page-only
+  row (`local{}`) their browser keeps, and fill in what the person has not set
+  once they sign in.
+- A hero made signed out belongs to the browser that made it (`created.via`),
+  which finds it on a later visit. Signing in from that browser puts the
+  person's name on it.
 - What a person sees is @yaks/ui parts in Preact, never `innerHTML`.
 
 Moving code's state in means modelling it fresh, not copying its shape: the

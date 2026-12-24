@@ -15,6 +15,15 @@ let NOTE = h(
   'Slimes in the meadow, boars in Whisperwood, walking stones in Craghollow, and something old on Thornback Ridge.',
 )
 
+// What signing in does for a hero made without it.
+let keeping = (signIn: string) =>
+  h(
+    'p',
+    { class: 'Gate_Note' },
+    h('a', { class: 'Gate_Link', href: signIn }, 'Sign in'),
+    ' to keep your heroes on every device. A hero made without signing in stays in this browser.',
+  )
+
 /** What making a hero answers: a colour or the name changed, the name has
  * the keyboard or not, the hero is made, or back to the heroes. */
 export type Making = {
@@ -69,7 +78,7 @@ export let gateCard = (card: HTMLElement) => {
           ),
         ),
         h(Button, { type: 'button', onClick: more }, 'A new hero'),
-        NOTE,
+        !who.person && who.signIn ? keeping(who.signIn) : NOTE,
       ),
     /** make a hero, `look`: a guest is offered the sign-in that keeps
      * heroes, and one who may not write here is sent to it */
@@ -99,14 +108,7 @@ export let gateCard = (card: HTMLElement) => {
           making.back &&
             h(Button, { type: 'button', onClick: making.back }, 'Back'),
         ),
-        guest && who.writes
-          ? h(
-            'p',
-            { class: 'Gate_Note' },
-            h('a', { class: 'Gate_Link', href: who.signIn }, 'Sign in'),
-            ' to keep your heroes on every device. A hero made without signing in lasts as long as this tab.',
-          )
-          : NOTE,
+        guest && who.writes ? keeping(guest) : NOTE,
       )
       picks(
         card.querySelector<HTMLElement>('.Make')!,

@@ -15,7 +15,13 @@ import { mark, picture } from './tile.ts'
 import { split } from './ui/split.ts'
 
 /** What the menu sets, and how it reads what is set. */
-type Level = { readonly level: number; set: (value: number) => void }
+type Level = {
+  readonly level: number
+  /** hear it at `value`, as the slider moves */
+  set: (value: number) => void
+  /** keep it, once the slider is let go */
+  save: () => void
+}
 
 export type Settings = {
   muted: () => boolean
@@ -149,6 +155,9 @@ export let menu = (panel: Page, o: Settings) => {
           level.set(Number((e.target as HTMLInputElement).value) / 100)
           paint()
         },
+        // The browser's own change event, once a drag ends. React's onChange,
+        // which preact/compat copies, is every step of it.
+        onChangeCapture: level.save,
       }),
       h('output', { class: 'Settings_Output' }, `${value}%`),
     )
@@ -340,6 +349,9 @@ export let menu = (panel: Page, o: Settings) => {
         o.strafes(),
         o.frames.current,
         o.hidesCursor(),
+        o.music.level,
+        o.effects.level,
+        o.voice.level,
       ].join()
       if (key == was) return
       was = key

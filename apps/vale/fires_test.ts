@@ -31,10 +31,10 @@ test('travel needs a known destination and a village fire underfoot', () => {
   assertEquals(destination(home[0] + 20, home[1], known, 'birchmere'), null)
 })
 
-test('a fire discovery belongs to its hero and survives a tab reload', () => {
-  let previous = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage')
+test('a fire discovery belongs to its hero and survives a reload', () => {
+  let previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
   let entries = new Map<string, string>()
-  Object.defineProperty(globalThis, 'sessionStorage', {
+  Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
     value: {
       getItem: (key: string) => entries.get(key) ?? null,
@@ -58,6 +58,7 @@ test('a fire discovery belongs to its hero and survives a tab reload', () => {
     }
     let me: Me = {
       person: 'person',
+      via: null,
       name: 'Person',
       role: null,
       reads: true,
@@ -89,7 +90,7 @@ test('a fire discovery belongs to its hero and survives a tab reload', () => {
     assertEquals(writes.length, 2)
     assertEquals(entries.get('mossvale.fires.guest'), '["mossvale"]')
   } finally {
-    if (previous) Object.defineProperty(globalThis, 'sessionStorage', previous)
-    else Reflect.deleteProperty(globalThis, 'sessionStorage')
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous)
+    else Reflect.deleteProperty(globalThis, 'localStorage')
   }
 })

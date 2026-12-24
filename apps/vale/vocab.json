@@ -1595,6 +1595,73 @@
       "description": "A hero belonging to the person who made it, as the row's created stamp says. Their appearance lives in look rows; everything else they earn lives in rows of its own.",
       "properties": {}
     },
+    "steering": {
+      "component": true,
+      "type": "object",
+      "kind": false,
+      "personal": "entity",
+      "description": "How a player steers and looks round, on their own entity, so it follows them to every device. A signed-out player's is on a page-only row their browser keeps.",
+      "properties": {
+        "swapped": {
+          "type": "boolean",
+          "description": "Whether a left drag turns the camera and a right drag steers, instead of the other way round."
+        },
+        "strafe": {
+          "type": "boolean",
+          "description": "Whether A and D step sideways rather than turn."
+        },
+        "hide_cursor": {
+          "type": "boolean",
+          "description": "Whether the cursor hides while a mouse drag steers."
+        }
+      }
+    },
+    "loudness": {
+      "component": true,
+      "type": "object",
+      "kind": false,
+      "personal": "entity",
+      "description": "What a player hears and how loud, on their own entity, kept as `steering` is. Each level is 0 to 1.",
+      "properties": {
+        "muted": {
+          "type": "boolean",
+          "description": "Whether every sound is off."
+        },
+        "music_muted": {
+          "type": "boolean",
+          "description": "Whether the music alone is off."
+        },
+        "music": {
+          "type": "number",
+          "description": "The music's level."
+        },
+        "effects": {
+          "type": "number",
+          "description": "The level of the world's sounds."
+        },
+        "voice": {
+          "type": "number",
+          "description": "The level of other players' voices."
+        }
+      }
+    },
+    "graphics": {
+      "component": true,
+      "type": "object",
+      "kind": false,
+      "personal": "entity",
+      "description": "How finely and how often a player's world is drawn, on their own entity, kept as `steering` is.",
+      "properties": {
+        "frames": {
+          "type": "number",
+          "description": "Frames drawn a second, 30 or 60."
+        },
+        "voxel": {
+          "type": "number",
+          "description": "The edge of the ground's voxels, in metres; absent until the player picks one."
+        }
+      }
+    },
     "party_step": {
       "component": true,
       "type": "object",

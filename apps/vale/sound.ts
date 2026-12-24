@@ -43,28 +43,12 @@ let FROG = { every: 7, within: 5 }
 let ctx: AudioContext | null = null
 // The last stop before the speakers: all three buses play into it.
 let out: AudioNode | null = null
-// Existing player settings stay app-owned until T-64325 moves them to the store.
-let volume = (name: string, fallback: number, boost = 1) => {
-  let key = `mossvale.${name}.level`, value = fallback
-  try {
-    let saved = localStorage.getItem(key)
-    if (saved != null && Number.isFinite(Number(saved))) {
-      value = Math.max(0, Math.min(1, Number(saved)))
-    }
-  } catch { /* This visit still has a volume control. */ }
-  return bus(value, {
-    boost,
-    save: (level) => {
-      try {
-        localStorage.setItem(key, String(level))
-      } catch { /* This visit only. */ }
-    },
-  })
-}
+// How loud each is, and what is muted, is the player's own setting, which the
+// page hands over as it reads or changes (settings.ts).
 let levels = {
-  music: volume('music', 0.6),
-  effects: volume('effects', 1),
-  voice: volume('voice', 1, 2),
+  music: bus(0.6),
+  effects: bus(1),
+  voice: bus(1, { boost: 2 }),
 }
 type Channel = 'effects' | 'voice'
 let destination: Record<Channel, AudioNode | null> = {
@@ -75,9 +59,6 @@ let loops: Record<keyof typeof LOOP, AudioBuffer> | null = null
 let fireGains = new Set<GainNode>()
 let voiceDucking = false
 let muted = false
-try {
-  muted = localStorage.getItem('mossvale.quiet') == '1'
-} catch { /* a page without storage starts with sound */ }
 
 let ears: Ear | null = null
 let spots = new Map<string, Vec3>()
@@ -271,7 +252,7 @@ export let sound = {
     get muted() {
       return music.muted
     },
-    toggle: music.toggle,
+    mute: music.mute,
     duck: music.duck,
   },
   effects: levels.effects,
@@ -288,17 +269,14 @@ export let sound = {
       )
     }
   },
-  toggle: () => {
-    muted = !muted
-    try {
-      localStorage.setItem('mossvale.quiet', muted ? '1' : '0')
-    } catch { /* kept for this page only */ }
+  mute: (on: boolean) => {
+    if (muted == on) return
+    muted = on
     if (muted) ctx?.suspend()
     else {
       wake()
       ctx?.resume()
     }
-    return muted
   },
   /** Each frame: the ears go to the hero `me` of the frame `f`, or to the
    * camera when there is none, and turn the way the camera looks; every

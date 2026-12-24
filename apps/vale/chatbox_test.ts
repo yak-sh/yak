@@ -229,6 +229,7 @@ let setup = (
   )
   chat.me({
     person: player,
+    via: null,
     name: 'Player',
     role: null,
     reads: true,
@@ -662,6 +663,7 @@ test('command replies belong only to their caller, while speech goes to the shar
 
     h.chat.me({
       person: peerPerson,
+      via: null,
       name: 'Another player',
       role: null,
       reads: true,

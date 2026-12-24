@@ -4,10 +4,11 @@
 //
 // A hero belongs to the person who made it: the store stamps every row with
 // who wrote it (`created.by`), so a signed-in person finds their heroes on any
-// device by asking for the ones they made. A tab remembers which of them it
-// is playing (sessionStorage), so two tabs can play two heroes, and a reload
-// keeps playing the same one; a hero made while signed out is known only to
-// its tab.
+// device by asking for the ones they made. A hero made while signed out belongs
+// to the browser that made it (`created.via`), which finds it on a later visit,
+// until its player signs in and the store puts their name on it. A tab
+// remembers which hero it is playing (sessionStorage), so two tabs can play two
+// heroes, and a reload keeps playing the same one.
 //
 // Rows a player earns (a fall, a find, a gathering, a quest step) are written
 // through `keep`, which sends them at once; the page's graph shows them
@@ -45,6 +46,8 @@ export type Bundle = NonNullable<ReturnType<Client['ent']>>
 /** Who is looking, as the app's door answers it. */
 export type Me = {
   person: string | null
+  /** this browser, as the store stamps what it writes */
+  via: string | null
   name: string | null
   role: string | null
   reads: boolean
@@ -115,10 +118,10 @@ export let connect = (
         JSON.stringify(e.sent).slice(0, 300),
       ))
   let c = client(vocab, [], {
-    ...opts,
-    url: base.href.replace(/\/$/, ''),
     vault: false,
     wireVault: false,
+    ...opts,
+    url: base.href.replace(/\/$/, ''),
     report,
   })
   // A bag watch knows gatherings without their place, including while the
@@ -396,11 +399,21 @@ export let connect = (
       followHero(eid)
       syncLooks()
     },
-    /** the heroes a person made, once the store has answered */
-    heroes: async (person: string): Promise<Hero[]> => {
-      let players = await once(
-        `.player&.created.by=${JSON.stringify(person)}&*`,
-      )
+    /** the heroes a player made, once the store has answered: a person's,
+     * and those this browser made signed out that nobody's name is on yet */
+    heroes: async (who: Pick<Me, 'person' | 'via'>): Promise<Hero[]> => {
+      let made = [
+        who.person && `.player&.created.by=${JSON.stringify(who.person)}&*`,
+        who.via &&
+        `.player&.created.via=${JSON.stringify(who.via)}&!created.by&*`,
+      ].filter((q) => !!q) as string[]
+      // The store may name a hero's person between the two answers.
+      let players = [
+        ...new Map(
+          (await Promise.all(made.map(once))).flat()
+            .map((b) => [b.entity.eid, b]),
+        ).values(),
+      ]
       let ids = players.map((b) => b.entity.eid)
       let looks: Bundle[] = []
       // Each temporary query fits beside the page's other subscriptions.
@@ -487,6 +500,7 @@ export let connect = (
       if (r?.status == 404) {
         return {
           person: null,
+          via: null,
           name: null,
           role: null,
           reads: true,
@@ -497,6 +511,7 @@ export let connect = (
       let body = r?.ok ? await r.json() : {}
       return {
         person: body.person ?? null,
+        via: body.via ?? null,
         name: body.name ?? null,
         role: body.role ?? null,
         reads: body.reads ?? true,

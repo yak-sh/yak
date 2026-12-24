@@ -79,6 +79,7 @@ let world = async (
     let party = parties(net, opts)
     party.me({
       person: owner,
+      via: null,
       name: hero,
       role: null,
       reads: true,

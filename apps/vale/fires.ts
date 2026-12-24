@@ -3,6 +3,7 @@
 import { writer } from './chat.ts'
 import { comp } from './bundle.ts'
 import type { Bundle, Me } from './net.ts'
+import { stored } from './stored.ts'
 import { type Village, villageOf, villagesNear } from './terrain.ts'
 
 // Close enough to tend a fire, in metres.
@@ -30,10 +31,10 @@ export let destination = (
 }
 
 let key = (hero: string) => `mossvale.fires.${hero}`
-let tab = {
+let browser = {
   get: (hero: string): string[] => {
     try {
-      let rows: unknown = JSON.parse(sessionStorage.getItem(key(hero)) ?? '[]')
+      let rows: unknown = JSON.parse(stored.get(key(hero)) ?? '[]')
       return Array.isArray(rows)
         ? rows.filter((id): id is string =>
           typeof id == 'string' && !!villageOf(id)
@@ -43,38 +44,35 @@ let tab = {
       return []
     }
   },
-  set: (hero: string, ids: ReadonlySet<string>) => {
-    try {
-      sessionStorage.setItem(key(hero), JSON.stringify([...ids]))
-    } catch { /* a tab without storage starts its discoveries again */ }
-  },
+  set: (hero: string, ids: ReadonlySet<string>) =>
+    stored.set(key(hero), JSON.stringify([...ids])),
 }
 
 /** Discover fires as the hero reaches them; keep signed-in discoveries in
- * the store and a tab copy for the hero made while signed out. */
+ * the store and a browser copy for the hero made while signed out. */
 export let fires = (net: Store) => {
   let me: Me | null = null
   let sent = new Set<string>()
   let heroWas = ''
-  let tabbed = new Set<string>()
+  let reached = new Set<string>()
   let known = (): Set<string> => {
     let hero = net.hero
     if (!hero) return new Set()
     if (heroWas != hero) {
       heroWas = hero
-      tabbed = new Set(tab.get(hero))
+      reached = new Set(browser.get(hero))
       sent.clear()
     }
-    let before = tabbed.size
+    let before = reached.size
     for (let b of net.mine('fire')) {
       let row = comp(b, 'fire')
       if (
         row.player == hero && typeof row.village == 'string' &&
         villageOf(row.village)
-      ) tabbed.add(row.village)
+      ) reached.add(row.village)
     }
-    if (tabbed.size != before) tab.set(hero, tabbed)
-    return new Set(tabbed)
+    if (reached.size != before) browser.set(hero, reached)
+    return new Set(reached)
   }
   return {
     me: (who: Me) => {
@@ -91,11 +89,11 @@ export let fires = (net: Store) => {
       let found = near && !visited.has(near.level) ? near : null
       if (found) {
         visited.add(found.level)
-        tabbed.add(found.level)
-        tab.set(hero, visited)
+        reached.add(found.level)
+        browser.set(hero, visited)
       }
       // A newly made hero may not have its created stamp yet. Once it does,
-      // the same tab discoveries can be written on its behalf.
+      // the same discoveries can be written on its behalf.
       if (writer(net.client.ent(hero)) == me?.person && me?.writes) {
         for (let id of visited) {
           if (
