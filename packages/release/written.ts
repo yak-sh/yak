@@ -241,7 +241,7 @@ export let chosen = (
   drafts: AppDraft[],
   who: Who,
   asked?: Asked,
-  multiple = (own: AppDraft[]) =>
+  multiple: (own: AppDraft[]) => Error = (own: AppDraft[]) =>
     refuse(
       'arguments',
       `this conversation holds ${own.length} drafts of ${app.slug}: ` +

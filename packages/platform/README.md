@@ -474,26 +474,6 @@ equal(link, 'https://yaks.app/docs?ref=abcde')
 equal(referredBy(new URL(link)), { ref: 'abcde' })
 ```
 
-## App tests
-
-`@yaks/platform/app-tests` runs an app's `*_test.ts` and `*_test.js` files
-through functions its host supplies: `runSuite(suite, doors)` compiles every
-file once through one generated entry (`testEntry`), runs each in its own Worker
-on its own branch of the app's store, all at once, and counts the SQL statements
-each test ran in the store. `ratcheted(best, each)` holds each test's count to
-its best with @yaks/benchmark's `past`. `onFail` reads an app's `tests` setting:
-`report`, `gate` or `rollback`. yaks.app's `app_test` and `app_deploy` tools run
-the same suite.
-
-```ts
-import { ratcheted } from '@yaks/platform/app-tests'
-import { equal } from '@yaks/testing'
-
-let { slower, best } = ratcheted({ adds: 4 }, { adds: 30, reads: 2 })
-equal(slower.map((s) => s.test), ['adds'])
-equal(best.reads, 2)
-```
-
 ## Setup blockers
 
 A **blocker** is one thing a person must do before something in a space works,
@@ -928,97 +908,6 @@ the runtime's bindings and compiled WebAssembly.
   behind the `BROWSER` binding for a page (`./browser-visit` is that Worker's
   side). `./browser-testing` has the page actions a test's fake browser needs.
 
-## Local release server
-
-```sh
-yak release serve path/to/app --port 8000
-```
-
-`yak release serve <dir>` (the `./cli` facet) opens a release directory as the
-store yaks.app keeps for its app and serves it through @yaks/api. A **release
-directory** holds an app's files and its **manifest**, the directory's
-`vocab.json` (or `vocab.yml`), which declares the graph's own words. The words
-are read by `manifest`, over `appConfig`'s plugins with the `yak/*` ones
-resolved through `facets` and lent the store by `bare`. The commands its
-manifest declares, and the two each of its kinds is worth (`app-commands`
-`commandsOf`), are the store's own [tools](../graph/README.md#data-model),
-called through its runner like any host's. Its commands run through @yaks/tools
-and its effects through @yaks/effects, and its own files answer at their
-addresses through the `yak/files` routes facet, read from the directory as it
-stands, by the rules yaks.app serves them by (`@yaks/platform/files`): its
-inside (vocab.json, worker.js, seeds) and `.yak/` answer nothing. Each page is
-given its base and the tracker's page reporter (`@yaks/platform/woven`), told it
-is release 0, as yaks.app gives an app's pages theirs, and what the reporter
-posts to `./api/report` reaches the host's telemetry. Its pages import
-`@yaks/client` from `./api/client.js`, which the `yak/client` routes facet
-bundles as the host warms. The same facet answers the client's `query`, `apply`
-and `vocab.json` in the page's wire (`@yaks/platform/page-wire`), asking each of
-the store's own route, and the store's own routes answer beside it under `/api`
-as well as at the root (@yaks/api `under`), so `ws` and `who` are the store's
-own and a page's `query`, `apply` and `subscribe` reach this store. The forms
-its pages link answer at `./api/form/<name>` through @yaks/forms/routes, as on
-yaks.app, though nobody here is known as one of the app's own people and a
-form's file question takes no upload (no `./api/blob`). The store is kept in
-`.yak/store.db` in the directory unless `--db` names another file or `:memory:`;
-`--port` and `--hostname` say where it listens.
-
-`@yaks/platform/released` is the same in code: `release(dir)`, the directory's
-app name and manifest; `releaseConfig`, what its store composes; `reader(dir)`,
-the directory's files as `Lent.file` reads them; `opened(dir, roles)`, its store
-composed by @yaks/cli's host; and `serve`. Of the effects an app's store
-declares, a release served here runs the ones `@yaks/platform/app-effects` holds
-(its builders kept with their provenance) and reads each upload with no model
-([@yaks/documents](../documents/README.md)); the rest (letters, models, the
-trash sweep, attribution) are the Worker's Cloudflare work, which its own facets
-run beside these, and here they owe no run. A command's `floor` is not asked:
-this machine's store has no members.
-
-The app's own server code runs only with `--worker` (`worker: true` in code).
-Without it, a command whose template calls the worker answers that the worker is
-unavailable. With it, the `yak/worker` routes facet asks the worker ahead of the
-files, by the config's `run_worker_first`, and a 404 from it passes the request
-to them. `@yaks/platform/released-worker` builds the source and its imports into
-one module inside the platform's wrapper, again when a file it read changes, and
-`@yaks/native/app-runner` runs each request in a Deno Worker with no
-permissions. `@yaks/platform/local-worker` seals the grants behind `env.STORE`
-(the visitor, who is nobody here), `env.FILES` and `env.APP` (the app), and
-calls carrying one are answered in this process. Every other call goes out
-through @yaks/egress, which lends no connection here and refuses a call carrying
-a connection's sentinel. `env` also holds the config's `vars`; a release whose
-config asks for D1, R2, Vectorize, Durable Objects, a tunnel or models is
-refused, naming them.
-
-Turn it on only for code you trust. A call is limited in wall time and in how
-many requests it makes, but not in CPU or memory, and it can call any address
-this machine reaches, private ones included.
-
-Its scripts are modules of their own, as yaks.app releases them
-(`@yaks/platform/hashed`): `modulesOf(dir, kept, catalog)` compiles each script
-alone with sucrase and each package its lock pins with native esbuild
-(@yaks/esbuild/compile `compilePackage`), keeps them in the folder `kept`
-(`folder`; `.yak/modules` in the directory unless `--modules` names one that
-releases share), and reads the directory's scripts again on each page
-(`sourcesIn`), compiling only what changed. Each page gets the same import map
-and preloads a page on yaks.app gets, its module scripts load beside their own
-paths, as `.js` with `?v=` naming the compiled module, and package modules
-answer at `/__m/`, here on the page's own origin. A release whose lock does not
-pin every package it names loads its scripts as written, as does one naming a
-@yaks package without `--catalog`, the toolkit catalog bin/compiler-packages.ts
-writes. An npm package's own files (its home under `__packages/`) are not served
-here. A page's own modules are packed (`packFor`) the first time the page is
-asked for, which it waits for, and it loads the pack from then on; on yaks.app
-the page loads its modules until the pack made behind it is kept.
-
-```ts
-import { release } from '@yaks/platform/released'
-import { equal } from '@yaks/testing'
-
-let dir = new URL('./fixtures/recipes', import.meta.url).pathname
-let { name, vocab } = await release(dir)
-equal(name, 'recipes')
-equal('recipe' in (vocab.$defs ?? {}), true)
-```
-
 ## MCP conversation metadata
 
 An authenticated MCP client with a durable conversation reference can put its
@@ -1363,20 +1252,3 @@ test money apart, and opens a sale's checkout. `@yaks/platform/payment-doors`
 verifies webhooks through the provider and applies them to billing and selling.
 `@yaks/platform/budget-door` reads and updates the space budget using the host's
 identity check and directory.
-
-## App Worker configuration
-
-`@yaks/platform/app-worker-config` reads an app's Wrangler configuration,
-reports unsupported options, and prepares upload metadata.
-`@yaks/platform/app-migrations` computes pending Durable Object migrations and
-retains retired classes until their owner confirms deletion.
-
-`@yaks/platform/app-worker-shim` generates and versions the entry module that
-provides the scoped `STORE`, `FILES`, and `APP` bindings.
-
-`@yaks/platform/app-worker-grant` issues and verifies the one-minute grants that
-scope those bindings to one app store.
-
-`@yaks/platform/app-worker-run` prepares page and command requests, then invokes
-the runner supplied by the host. It applies the app-worker deadlines and sends
-scoped grants without forwarding the visitor's platform credentials.

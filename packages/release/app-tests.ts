@@ -268,7 +268,9 @@ export let ratcheted = (
 }
 
 /** The figures of the tests that passed. */
-export let passing = (run: Pick<Run, 'tests' | 'each'>) =>
+export let passing = (
+  run: Pick<Run, 'tests' | 'each'>,
+): Record<string, number> =>
   Object.fromEntries(
     run.tests.flatMap(({ path, name, error }) => {
       let key = testKey(path, name)
@@ -294,7 +296,9 @@ export let ranSaid = ({ tests, passed, failed }: Run): string =>
   ].join('\n')
 
 /** One cause for the Operator. The tracker keeps the full run in the stack. */
-export let failedSaid = ({ tests, failed }: Pick<Run, 'tests' | 'failed'>) => {
+export let failedSaid = (
+  { tests, failed }: Pick<Run, 'tests' | 'failed'>,
+): string => {
   let first = tests.find((test) => test.error)
   if (!first) return ''
   let count = failed > 1 ? `${failed} tests failed. First failure: ` : ''

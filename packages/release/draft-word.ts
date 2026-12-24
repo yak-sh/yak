@@ -14,7 +14,7 @@ export let draftWord = async (
   who: Who,
   address: string,
   word: string,
-) => {
+): Promise<import('@yaks/tools/errors').RefusalText | undefined> => {
   let draft = await guessed(dir, app, await draftsOf(dir, app), who)
   if (!draft) return
   let { files, root, view } = await drafting(

@@ -1,5 +1,5 @@
 /**
- * `@yaks/platform/draft-frame` — a draft's preview link as a signed-in writer
+ * `@yaks/release/draft-frame` — a draft's preview link as a signed-in writer
  * of its app opens it: a page of the platform's own, at the link's address,
  * that shows the draft in a frame filling the window and wears the app's
  * side-car beside it.
@@ -14,7 +14,7 @@
  * moves through it.
  *
  * ```ts
- * import { draftFrame } from '@yaks/platform/draft-frame'
+ * import { draftFrame } from '@yaks/release/draft-frame'
  * import { assert } from '@std/assert'
  * let html = draftFrame({
  *   title: 'Messages',
@@ -47,7 +47,7 @@ export type Frame = {
 }
 
 // What a draft may ask of the browser, as a released app's page may.
-let ALLOW = [
+let ALLOW: string = [
   'camera',
   'microphone',
   'geolocation',
@@ -106,7 +106,7 @@ let FOLLOW = `;(() => {
 /** The frame page's whole document. */
 export let draftFrame = (
   { title, src, mount, draft, tags, lang = 'en' }: Frame,
-) =>
+): string =>
   `<!doctype html><html lang="${esc(lang)}"${
     draft ? ` data-yak-draft="${esc(draft)}"` : ''
   }><head><meta charset="utf-8">` +

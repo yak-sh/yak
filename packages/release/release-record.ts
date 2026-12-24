@@ -217,7 +217,7 @@ export let fenced = async (
   app: App,
   taken: AppDraft | null,
   who: Who,
-  fence = drawn(),
+  fence: string = drawn(),
 ): Promise<string> => {
   // A draft eid never holds a colon, so the fence's third part is it.
   if (taken) fence = `${fence}:${taken.eid}`
@@ -288,6 +288,33 @@ export let versions = (
 //
 // The row says what the release's pages speak (lenses.ts `ownSpeaks`), so a
 // page's request reads that and never the release's vocabulary file.
+type CommitHead = Awaited<ReturnType<Directory['deployHead']>>
+type Stamp = {
+  eid: string
+  actor: ReturnType<typeof acting>['who']
+  rows: Bundle[]
+  at: string
+  moved: { at: string; by: string | null; via: string | null }
+}
+type Committed = Stamp & {
+  head: CommitHead
+  appCommit: string | null
+  split: Awaited<ReturnType<typeof prepared>> | undefined
+  history: Recording['refs'] | undefined
+}
+type Git = { made?: Made; canonical?: string }
+export type ReleaseRecord = {
+  actor: Stamp['actor']
+  made: Promise<Made>
+  pointer: Bundle[]
+  version: number
+  own: (canonical: string) => Bundle[]
+  selected: (git?: Git) => Bundle[]
+  committedRows: (made: Made, canonical: string, latest: boolean) => Bundle[]
+  previous: CommitHead['commit']
+  next: Promise<CommitHead>
+}
+
 export let releaseRecord = async (
   dir: Directory,
   who: Who,
@@ -296,7 +323,7 @@ export let releaseRecord = async (
   files: Files,
   worker: string,
   options: Recorded = {},
-) => {
+): Promise<ReleaseRecord> => {
   let {
     homes = [],
     sourceWas = app.source,
@@ -331,7 +358,6 @@ export let releaseRecord = async (
   let releaseView = await view
   // The app's pointer, and the release's own rows, with what its commits
   // name where they are made.
-  type Git = { made?: Made; canonical?: string }
   let pointer = (git?: Git): Bundle[] => [
     {
       entity: { eid: app.eid },
@@ -463,7 +489,7 @@ let gitDeploy = (made?: Made, canonical?: string) => ({
 // its commits both say. The agent writing for a person, or the person
 // (M-31958), with its session. The deploy row's `created` says the same of a
 // new release; `last_deploy` on the app answers for its latest move.
-let stampOf = (who: Who, { target, releaseEid }: Recorded) => {
+let stampOf = (who: Who, { target, releaseEid }: Recorded): Stamp => {
   let { who: actor, rows } = acting(who)
   let at = new Date().toISOString()
   return {
@@ -540,7 +566,7 @@ let commits = async (
     batch,
     ...options
   }: Recorded,
-) => {
+): Promise<Committed> => {
   head ??= await dir.deployHead(
     app,
     !!taken?.commit && !pushed && !target,
@@ -603,8 +629,6 @@ let commits = async (
 type Made = Awaited<ReturnType<typeof commits>> & {
   canonical?: Awaited<ReturnType<typeof spaceCommit>>
 }
-
-export type ReleaseRecord = Awaited<ReturnType<typeof releaseRecord>>
 
 /** A release's commits, its app's and its space's, made and stored. They
  * are immutable objects that nothing names until `record` writes the rows

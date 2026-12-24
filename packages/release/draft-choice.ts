@@ -27,14 +27,17 @@ type Write = {
 }
 
 /** When the draft was last written, or when it opened. */
-export let editedAt = (draft: Draft, writes: Pick<Write, 'at'>[]) =>
+export let editedAt = (
+  draft: Draft,
+  writes: Pick<Write, 'at'>[],
+): string | null =>
   writes.reduce<string | null>(
     (at, w) => w.at && (!at || w.at > at) ? w.at : at,
     null,
   ) ?? draft.at
 
 /** The paths a draft wrote, including paths it deleted. */
-export let draftPaths = (writes: Pick<Write, 'path'>[]) =>
+export let draftPaths = (writes: Pick<Write, 'path'>[]): string[] =>
   [...new Set(writes.map((w) => w.path))].sort()
 
 // Which of two writes came last: the later time, and between two in the same
@@ -49,17 +52,17 @@ export let newest = <W extends Pick<Write, 'eid' | 'at'>>(rows: W[]): W[] =>
   [...rows].sort((a, b) => after(a, b) ? -1 : after(b, a) ? 1 : 0)
 
 /** The paths whose newest write in the draft deleted them. */
-export let draftDeleted = (writes: Write[]) => {
+export let draftDeleted = (writes: Write[]): string[] => {
   let last = new Map(newest(writes).reverse().map((w) => [w.path, w]))
   return draftPaths([...last.values()].filter((w) => !w.sha))
 }
 
 /** Paths as a list says them, each one in `deleted` marked. */
-export let pathWords = (paths: string[], deleted: string[]) =>
+export let pathWords = (paths: string[], deleted: string[]): string[] =>
   paths.map((path) => deleted.includes(path) ? `${path} (deleted)` : path)
 
 /** The paths a draft wrote, as a list says them. */
-export let draftWords = (writes: Write[]) =>
+export let draftWords = (writes: Write[]): string[] =>
   pathWords(draftPaths(writes), draftDeleted(writes))
 
 /** Paths the draft wrote that differ between its base and live. */
@@ -68,7 +71,7 @@ export let crossedPaths = (
   base: number | null,
   live: number | null,
   versions: Version[],
-) => {
+): string[] => {
   if (live == null || (base ?? 0) >= live) return []
   let before = base ? versions.find((v) => v.version == base)?.files : {}
   let after = versions.find((v) => v.version == live)?.files
@@ -77,7 +80,7 @@ export let crossedPaths = (
 
 /** The drafts a call that names none may land in: every open draft but
  * those a release left behind. */
-export let current = <D extends Draft>(drafts: D[]) =>
+export let current = <D extends Draft>(drafts: D[]): D[] =>
   drafts.filter((d) => !d.behind)
 
 /** A named draft, the caller's only current one, or the app's only current one. */
@@ -174,7 +177,7 @@ type App = { slug: string; version: number | null }
  * ```ts
  * import { assertStringIncludes } from '@std/assert'
  * import { commandRef } from '@yaks/tools/errors'
- * import { deployDraftRefusal } from '@yaks/platform/draft-choice'
+ * import { deployDraftRefusal } from '@yaks/release/draft-choice'
  * let app = { slug: 'site', version: 10 }
  * let old = { eid: 'd2', at: null, behind: true as const }
  * let retry = (draft: string) => commandRef('app_deploy', { app: app.slug, draft })
@@ -279,7 +282,11 @@ export let toolDraft = (
   hint: string | RefusalText = 'Choose a draft by calling:',
   owns?: (draft: AppDraft) => boolean,
   live?: { onAmbiguity?: boolean; latestOwn?: boolean; retry: RefusalText },
-) =>
+): <A extends App, D extends AppDraft>(
+  history: History<A>,
+  app: A,
+  drafts: D[],
+) => Promise<D | null> =>
 async <A extends App, D extends AppDraft>(
   history: History<A>,
   app: A,

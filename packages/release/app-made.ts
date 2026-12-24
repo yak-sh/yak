@@ -41,7 +41,9 @@ let plain = (key: string, entry: Record<string, unknown> = {}) =>
 
 // What a kind keeps of one, as a person reads it: all but the properties
 // the app keeps for itself.
-let shown = (properties: Record<string, unknown>) =>
+let shown = (
+  properties: Record<string, unknown>,
+): (readonly [string, Record<string, unknown>])[] =>
   Object.entries(properties).map(([p, s]) => [p, object(s) ? s : {}] as const)
     .filter(([, s]) => !readOnly(s))
 let capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
@@ -63,7 +65,7 @@ let sentence = (text: unknown) => {
  *
  * ```ts
  * import { equal } from '@yaks/testing'
- * import { madeOf } from '@yaks/platform/app-made'
+ * import { madeOf } from '@yaks/release/app-made'
  * equal(madeOf(JSON.stringify({ $defs: {
  *   recipe: { properties: { serves: {}, photo_url: {} } },
  *   starred: { kind: false, properties: {} },
@@ -137,7 +139,7 @@ let text = (html: string) =>
  *
  * ```ts
  * import { equal } from '@yaks/testing'
- * import { pagesOf } from '@yaks/platform/app-made'
+ * import { pagesOf } from '@yaks/release/app-made'
  * equal(pagesOf([
  *   ['about.html', '<h1>About <em>us</em></h1>'],
  *   ['index.html', '<title>Recipes &amp; more</title>'],
@@ -171,12 +173,16 @@ export let pagesOf = (files: [string, string][]): Page[] =>
       a.path == '' ? -1 : b.path == '' ? 1 : a.path < b.path ? -1 : 1
     )
 
-let AND = once(() => new Intl.ListFormat('en', { type: 'conjunction' }))
-let OR = once(() => new Intl.ListFormat('en', { type: 'disjunction' }))
-let a = (word: string) => (/^[aeiou]/i.test(word) ? 'an ' : 'a ') + word
+let AND: () => Intl.ListFormat = once((): Intl.ListFormat =>
+  new Intl.ListFormat('en', { type: 'conjunction' })
+)
+let OR: () => Intl.ListFormat = once((): Intl.ListFormat =>
+  new Intl.ListFormat('en', { type: 'disjunction' })
+)
+let a = (word: string): string => (/^[aeiou]/i.test(word) ? 'an ' : 'a ') + word
 
 // One thing in a list: its name over what describes it.
-let row = (name: string, meta: string) =>
+let row = (name: string, meta: string): Node =>
   h(
     Rows.Item,
     null,
@@ -188,7 +194,7 @@ let row = (name: string, meta: string) =>
     ),
   )
 
-let empty = (said: string) => h(Empty, null, h('p', null, said))
+let empty = (said: string): Node => h(Empty, null, h('p', null, said))
 
 /** Who the panels speak of: the app, and the Operator making it. */
 export type Whose = { app: string; operator: string }
@@ -219,7 +225,7 @@ export let does = (
   live: boolean,
   pages: Page[] = [],
   shows: Shows | null = null,
-) =>
+): Node =>
   made.acts.length || made.finds.length || pages.length
     ? [
       made.acts.length || made.finds.length

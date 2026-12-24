@@ -1,6 +1,6 @@
 /**
  * The picture and outline of a draft the frame page shows
- * (@yaks/platform/draft-frame). The draft is walled, so the page around it
+ * (@yaks/release/draft-frame). The draft is walled, so the page around it
  * cannot draw it or read it: the draft draws itself when its framer asks
  * (public/location.js), and answers with the picture and its screen's
  * outline. This is the side-car's camera on the frame page, in place of the
@@ -35,7 +35,7 @@ let structuredSafe = (value: unknown) => {
 }
 
 /** The frame page's draft frame, if this is one. */
-export let draftFrameOf = (doc: Document) =>
+export let draftFrameOf = (doc: Document): HTMLIFrameElement | null =>
   doc.querySelector<HTMLIFrameElement>('iframe[data-draft]')
 
 /** A camera that asks `frame` to draw itself. A picture and an outline asked

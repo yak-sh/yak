@@ -279,7 +279,7 @@ export let deploy = async (
           `'all' merges ${them(kept.rows)} into the live app`,
       )
     }
-    let { keptMerged } = await import('@yaks/platform/draft-merge')
+    let { keptMerged } = await import('@yaks/release/draft-merge')
     let m = await keptMerged(
       host.merges(),
       space,

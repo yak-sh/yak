@@ -91,7 +91,7 @@ let named = (unread: Unread[], why: Unread['why']) =>
 // The answer in words: each file under its path and sha, fenced, then what
 // was not read and the version a deploy names as its base. claude.ai's model
 // reads only these words, so every fact the value holds is said here too.
-export let perusal = ({ files, unread }: Perused, version?: number) => {
+export let perusal = ({ files, unread }: Perused, version?: number): string => {
   let gone = named(unread, 'missing')
   let binary = named(unread, 'binary')
   let past = named(unread, 'budget')

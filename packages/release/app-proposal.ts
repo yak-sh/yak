@@ -50,7 +50,7 @@ export let proposalAccess = (
   standing: ReturnType<typeof appStanding>,
   proposal: Pick<Proposal, 'by' | 'referred'>,
   reviewer: string | null,
-) => {
+): { view: boolean; review: boolean; source: boolean } => {
   let owner = standing.role == 'owner' && !standing.guest
   let author = standing.role != null && proposal.by == person
   let review = appCodes(standing) &&

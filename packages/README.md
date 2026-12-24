@@ -46,6 +46,9 @@ grouped approximately by function, **not** by dependency order.
 
 ## Package index
 
+- **[@yaks/release](./release)** manages app drafts, previews, releases and
+  rollback.
+
 - **[@yaks/onnx](./onnx)** runs CPU ONNX models and decodes oriented image
   pixels for inference.
 - **[@yaks/face](./face)** detects faces in uploaded photos and saves portrait

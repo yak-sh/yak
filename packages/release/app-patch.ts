@@ -89,7 +89,10 @@ export let patching = (
     missing = (path: string, where: string) =>
       noFile(path, Object.keys(texts), undefined, undefined, where),
   } = {},
-) => {
+): {
+  texts: Record<string, string>
+  results: { path: string; line: number; hits: number }[]
+} => {
   let now = { ...texts }
   let results = list.map((edit, i) => {
     let { path } = edit

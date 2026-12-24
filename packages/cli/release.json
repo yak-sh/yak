@@ -91,6 +91,7 @@
   "@yaks/ram": "0.2.43",
   "@yaks/reach": "0.2.43",
   "@yaks/react": "0.2.43",
+  "@yaks/release": "0.2.43",
   "@yaks/render": "0.2.43",
   "@yaks/resend": "0.2.43",
   "@yaks/rtc": "0.2.43",

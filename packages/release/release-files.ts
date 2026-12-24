@@ -35,8 +35,8 @@ import {
   atRelease,
   filesOf,
   indexAt,
-  releaseFiles,
   release,
+  releaseFiles,
   written,
 } from '@yaks/platform/release-objects'
 export {

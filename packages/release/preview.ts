@@ -1,5 +1,5 @@
 /**
- * `@yaks/platform/preview` — a draft's private preview link, as rules a host
+ * `@yaks/release/preview` — a draft's private preview link, as rules a host
  * serves it by. A link is a short random code mounted under its app,
  * `/<app>/~<code>/…`, naming a stored, revocable `preview_link` row, which
  * reads as a {@link Ticket}. It shows one of the app's drafts as it
@@ -21,7 +21,7 @@
  * (`PRIVATE`).
  *
  * ```ts
- * import { aimed, door } from '@yaks/platform/preview'
+ * import { aimed, door } from '@yaks/release/preview'
  * import { assertEquals } from '@std/assert'
  * let at = aimed('/cookbook/~k3f9x2ab7q1z/api/apply')!
  * assertEquals(at.mount, '/cookbook/~k3f9x2ab7q1z/')
