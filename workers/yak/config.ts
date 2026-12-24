@@ -10,7 +10,6 @@ import {
   machine,
   provenance,
   spine,
-  storePlugins,
 } from '@yaks/platform/config'
 import { beside } from '@yaks/platform/facets'
 import type { Lends } from '@yaks/model/machine'
@@ -28,17 +27,18 @@ export let directoryConfig: Config = directoryConfigWith({
 
 export let gitConfig: Config = {
   numbers: true,
-  plugins: storePlugins([
+  plugins: [
     { use: '@yaks/kernel', facets: ['vocab'], words: spine },
     provenance,
     ...machine(),
     '@yaks/id',
     ...addressed,
-    { use: '@yaks/blob', words: [] },
+    '@yaks/blob',
     // A path in a repository is a `file` rooted in it.
     '@yaks/file',
     // This store's blob is a Git object's bytes, not an app upload.
-    '@yaks/git',
+    // Its tools work a checkout on the host's own disk, which a Worker has none of.
+    { use: '@yaks/git', facets: ['vocab'] },
     { use: '@yaks/tools', facets: ['vocab'], words: ['exception'] },
     {
       use: '@yaks/platform',
@@ -46,7 +46,7 @@ export let gitConfig: Config = {
       words: ['archetype', 'retired'],
     },
     ...behind,
-  ]),
+  ],
 }
 
 /**
