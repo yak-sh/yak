@@ -86,10 +86,12 @@ ends, and one anywhere else is removed once the proof is done.
 
 `bin/backup` puts a snapshot of the box's databases in R2 every night and keeps
 the newest seven; `bin/backup restore <new dir>` brings the newest back (the
-script's header has the rest). Cron runs it at 04:42, and it takes about ten
-minutes under a lock; each run is in ~/.tasks-backup.log, ending
-`backup: <night>: <n> entities, done in <s>s`. When one finished recently, it
-will do; otherwise run `bin/backup` before the migration.
+script's header has the rest). Cron starts it (`crontab -l` has the time and the
+staging directories), and a night takes 30 to 50 minutes. Its output is in the
+journal: `journalctl -t yak-backup | grep 'done in'` lists the nights that
+finished. When one finished recently, it will do; otherwise run `bin/backup`
+before the migration. A move that rewrites few rows can also save their
+originals to `.scratch/` first and compare every live row with them after.
 
 No schema install drops what a migration has yet to move, so the order is
 expand, move, contract, and nothing needs fencing. A table rebuild keeps every

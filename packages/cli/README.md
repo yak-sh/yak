@@ -1708,8 +1708,9 @@ The existing cron command invoking `bin/backup` needs no change. It reads the
 box config (`$YAK_CONFIG`, otherwise `$HOME/.yak/yak.json`) only for reporting,
 and the vault beside the data dir only for the R2 key pair; it opens no graph.
 To use another spool, set `YAK_CONFIG=/path/to/yak.json` on that cron command.
-Keep its existing `>> ~/.tasks-backup.log 2>&1` redirection. `YAK_BACKUP_BOUND`
-is internal to the supervised child, not a cron setting.
+Run under `systemd-cat -t yak-backup`, its output is read with
+`journalctl -t yak-backup`. `YAK_BACKUP_BOUND` is internal to the supervised
+child, not a cron setting.
 
 ### Box request traces
 
