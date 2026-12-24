@@ -1588,6 +1588,15 @@
       "tries": 3,
       "description": "Ask the machine a stopped helper runs on to stop its run there (@yaks/operator/operator-machine-helper `stopOnMachine`); a stop of any other session asks nothing."
     },
+    "operator_machine_tell": {
+      "effect": true,
+      "target": ".entry .channel !output !notice .entry.session.operator_machine",
+      "created": [
+        "channel"
+      ],
+      "tries": 3,
+      "description": "Say to the run on a person's machine what its helper here was given: a comment on its task or a note from another session (@yaks/operator/operator-machine-helper `tellOnMachine`)."
+    },
     "operator_arrive": {
       "effect": true,
       "created": [

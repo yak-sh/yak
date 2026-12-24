@@ -3,15 +3,31 @@
 // where it went (`operator_machine`), which no runner here takes up. The
 // machine's word about that task, which its run's report knocks the
 // conversation with (@yaks/tunnel/effects), is the helper's answer
-// ({@link machineReport}), and a stop of the helper here, however it came,
+// ({@link machineReport}). Words given the helper here, a comment on its task
+// or a note from another session, are said to the run there
+// ({@link tellOnMachine}), and a stop of the helper here, however it came,
 // stops the run there ({@link stopOnMachine}).
 import { type Working, workingRow } from './operator-working.ts'
 import { line } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
-import { assign, atRest, briefTask, deliverChild, kept } from '@yaks/session'
+import {
+  assign,
+  atRest,
+  briefTask,
+  deliverChild,
+  entryStatus,
+  kept,
+  textOf,
+} from '@yaks/session'
 import { refuse } from '@yaks/tools/arguments'
-import { type Asked, spawnThere, stopThere } from '@yaks/spawn/remote'
+import {
+  type Asked,
+  spawnThere,
+  stopThere,
+  tellThere,
+} from '@yaks/spawn/remote'
+import { cameBy } from './operator-source.ts'
 import type { OperatorStore } from './operator-store.ts'
 
 /** A run asked of the machine `reached`, and the child of the chat `parent`
@@ -136,6 +152,28 @@ export let machineReport = async (
   return session
 }
 
+/** Where a helper runs, where that is its person's own machine
+ * (`operator_machine`). */
+export let machineOf = async (
+  g: Pick<OperatorStore['g'], 'get'>,
+  session: string,
+): Promise<Comp | undefined> =>
+  (session ? await g.get([session], ['operator_machine']) : [])[0]
+    ?.operator_machine as Comp | undefined
+
+// The machine a helper runs on, as `reach` finds it for that helper, for what
+// is asked of its run there (`to`).
+let reaching = async (
+  reach: (session: string) => Promise<typeof fetch | null>,
+  session: string,
+  on: Comp,
+  to: string,
+) => {
+  let reached = await reach(session)
+  if (reached) return reached
+  throw new Error(`No machine reaches helper ${session} to ${to} ${on.names}`)
+}
+
 /**
  * The run on its machine of the helper a stop entry (`stop`) ends, asked to
  * stop there (@yaks/spawn/remote `stopThere`), through the machine
@@ -151,14 +189,32 @@ export let stopOnMachine = async (
 ) => {
   let [entry] = await store.g.get([stop], ['entry'])
   let session = String((entry?.entry as Comp | undefined)?.session ?? '')
-  let [helper] = session
-    ? await store.g.get([session], ['operator_machine'])
-    : []
-  let on = helper?.operator_machine as Comp | undefined
+  let on = await machineOf(store.g, session)
   if (!on) return
-  let reached = await reach(session)
-  if (!reached) {
-    throw new Error(`No machine reaches helper ${session} to stop ${on.names}`)
-  }
+  let reached = await reaching(reach, session, on, 'stop')
   await stopThere(reached, String(on.session), String(on.names))
+}
+
+/**
+ * Words given a helper on a machine (the input `said`), said to its run there
+ * with the framing they came in (@yaks/spawn/remote `tellThere`), as
+ * {@link stopOnMachine} stops one. The input names them, so words tried again
+ * are said once. A helper stopped since is told nothing, which would start its
+ * run again.
+ */
+export let tellOnMachine = async (
+  store: Pick<OperatorStore, 'g'>,
+  reach: (session: string) => Promise<typeof fetch | null>,
+  said: string,
+) => {
+  let [entry] = await store.g.get([said])
+  let session = String((entry?.entry as Comp | undefined)?.session ?? '')
+  let on = await machineOf(store.g, session)
+  if (!on || await entryStatus(store.g, session) == 'stopped') return
+  let reached = await reaching(reach, session, on, 'tell')
+  await tellThere(reached, {
+    session: String(on.session),
+    text: (cameBy(entry).framing ?? '') + textOf(entry),
+    key: said,
+  }, String(on.names))
 }

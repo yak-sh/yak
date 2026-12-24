@@ -1,6 +1,6 @@
 // The asking end of ./routes.ts, exported as `@yaks/spawn/remote`: a host with
 // a `fetch` that reaches another machine (a tunnel, a private network) asks it
-// to run an agent and to stop one it asked for. What crosses is said here once
+// to run an agent, to tell one it asked for something, and to stop it. What crosses is said here once
 // for both ends. Nothing here reads a disk or starts a process, so a Worker
 // imports it.
 
@@ -11,6 +11,9 @@ export const PATH = '/session/spawn'
 
 /** Where another host asks this machine to stop an agent it asked for. */
 export const STOP = '/session/stop'
+
+/** Where another host says something to an agent it asked for. */
+export const SEND = '/session/send'
 
 /** What another host sends: what the agent is to do, a short name for it, and
  * the model, by a name this machine knows, where it is not the provider's
@@ -31,7 +34,16 @@ export type Spawned = {
 /** What another host sends to stop a run: its session, by eid here. */
 export type Stopping = { session: string }
 
-let post = (reached: typeof fetch, path: string, body: Asked | Stopping) =>
+/** What another host sends to say something to a run: its session, by eid
+ * here, the words, and a `key` naming them, so words sent again are said
+ * once. */
+export type Telling = { session: string; text: string; key: string }
+
+let post = (
+  reached: typeof fetch,
+  path: string,
+  body: Asked | Stopping | Telling,
+) =>
   reached('http://machine' + path, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -92,5 +104,20 @@ export let stopThere = async (
   if (r.ok) return void await r.body?.cancel()
   throw new Error(
     `The machine did not stop ${name} (${r.status}): ${await r.text()}`,
+  )
+}
+
+/** Say `text` to the run `session` on the machine `reached` goes to, called
+ * `name` in the error thrown where it does not take the words. `key` names
+ * them: sent again, they are said once. */
+export let tellThere = async (
+  reached: typeof fetch,
+  told: Telling,
+  name: string = told.session,
+): Promise<void> => {
+  let r = await post(reached, SEND, told)
+  if (r.ok) return void await r.body?.cancel()
+  throw new Error(
+    `The machine did not tell ${name} (${r.status}): ${await r.text()}`,
   )
 }

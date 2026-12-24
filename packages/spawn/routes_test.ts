@@ -20,6 +20,7 @@ import { runs as taskRuns } from '@yaks/task/tools'
 import { accountEid, modelDoc } from '@yaks/model'
 import { personaDoc } from '@yaks/persona'
 import { sessionDoc, sessions, startedBy } from '@yaks/session'
+import { runs as sessionRuns } from '@yaks/session/tools'
 import { toolsDoc } from '@yaks/tools/vocab'
 import { fileDoc } from '@yaks/file/vocab'
 import { machineDoc } from '@yaks/machine/vocab'
@@ -28,7 +29,7 @@ import { runner } from '@yaks/tools'
 import { provenanceDoc } from '@yaks/provenance'
 import { runs } from './tools.ts'
 import { spawnDoc } from './vocab.ts'
-import { PATH, routes, STOP } from './routes.ts'
+import { PATH, routes, SEND, STOP } from './routes.ts'
 
 let vocab = loadVocab(
   [
@@ -89,6 +90,9 @@ let hosting = async (
   let tools = [
     ...loadTools(taskDoc, taskRuns()),
     ...loadTools(spawnDoc, runs()),
+    ...loadTools(sessionDoc, sessionRuns({ vocab })).filter((t) =>
+      t.name == 'session_send'
+    ),
   ]
   let served = routes({
     graph: g,
@@ -104,7 +108,7 @@ let hosting = async (
       }),
     )
   let as = (who: Actor) => actor = who
-  return { g, ask: at(PATH), stop: at(STOP), as }
+  return { g, ask: at(PATH), stop: at(STOP), send: at(SEND), as }
 }
 
 let comp = (b: Bundle | undefined, name: string) => (b?.[name] ?? {}) as Comp
@@ -168,6 +172,29 @@ test('a run is stopped by the conversation that asked for it, and no other', asy
   equal([stranger.status, untouched], [404, 0])
   equal([stopped.status, await stopped.json()], [200, { session }])
   equal((await stops()).length, 1)
+})
+
+test('words reach a run from the conversation that asked for it, once for each key, and from no other', async () => {
+  let { g, ask, send, as } = await hosting({ by: PERSONA, via: STANDING })
+  let { session } = await (await ask({ brief: 'Go.' })).json()
+  let words = { session, text: 'Keep the old flag.', key: 'first' }
+  as({ by: PERSONA, via: crypto.randomUUID() })
+  let stranger = await send(words)
+  as({ by: PERSONA, via: STANDING })
+  let empty = await send({ session, text: ' ' })
+  let said = await send(words)
+  let again = await send(words)
+  equal([stranger.status, empty.status], [404, 400])
+  equal([said.status, again.status], [200, 200])
+  let heard = [
+    ...await g.read(line`.entry.session=${session}&.content&*`),
+    ...g.vocab.comp('knock')
+      ? await g.read(line`.knock.target=${session}&*`)
+      : [],
+  ].filter((b) =>
+    [comp(b, 'content').body, comp(b, 'doc').body].includes(words.text)
+  )
+  equal(heard.length, 1)
 })
 
 test('a spawn with no account offered says so and starts nothing', async () => {

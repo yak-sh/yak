@@ -1806,8 +1806,12 @@ chat as any helper's report does. A stop of the helper here (`operator_stop` on
 it or the chat above it) asks the machine to stop the run, `POST /session/stop`
 with its session there, as an effect of the helper's stop entry
 (`operator_machine_stop`, @yaks/operator/operator-machine-helper
-`stopOnMachine`). The machine opens both paths to the Operator by listing them
-under its tunnel's `callers.operator.routes`.
+`stopOnMachine`). Words the helper is given here, such as a comment on its task
+or a `session_send`, are said to the run the same way, `POST /session/send`
+(`operator_machine_tell`, `tellOnMachine`). Another member's comment is not: the
+run has its person's shell and asks no tap, so those words stay on the task. The
+machine opens these paths to the Operator by listing them under its tunnel's
+`callers.operator.routes`.
 
 `operator_retry({space, request})` runs a request that could not finish again,
 as itself, once its cause is fixed: its failure and the answer that told of it

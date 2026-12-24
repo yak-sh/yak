@@ -2761,9 +2761,11 @@ Where the graph has `knock`, as the box does, the holder is knocked as a watcher
 of its task. Where it has none, as in yaks.app's Operator store,
 `session_comment` gives a native holder the comment as its next input. There it
 keeps what the writing session withholds, and is `heard` when its words may be
-someone else's. A comment on a task nobody holds waits there for the next run,
-which opens on the task's newest comments. A comment at a session itself stays a
-message in its thread, and no bus delivers it.
+someone else's. A holder whose run the host carries words to (`starts.away`), as
+yaks.app does for a helper on a person's own machine, gets the same input, and
+the host sends it on. A comment on a task nobody holds waits there for the next
+run, which opens on the task's newest comments. A comment at a session itself
+stays a message in its thread, and no bus delivers it.
 
 ```sh
 yak claim take <task> --session <outside-session>

@@ -40,6 +40,7 @@ import { chatFork } from './operator-chat-fork.ts'
 import { attachedOf, type File } from './operator-files.ts'
 import { HANDOFF, handoffNote } from './operator-handoff.ts'
 import type { machinesOf } from './operator-machine.ts'
+import { machineOf } from './operator-machine-helper.ts'
 import { personaFor } from './operator-model.ts'
 import type { Models } from './operator-models.ts'
 import {
@@ -207,7 +208,7 @@ export type Listens = {
   arriving: (session: string, entries: Bundle[]) => Promise<Bundle[]>
   /** What a session started on a comment works with, and how one already
    * there takes a comment in (@yaks/session `starting`). */
-  starts: Pick<Starting, 'opening' | 'admits'>
+  starts: Pick<Starting, 'opening' | 'admits' | 'away'>
 }
 
 /** What the host lends for words to be taken in. */
@@ -1012,6 +1013,8 @@ export let listeningOf = ({
   // permissions. One already there works for its own person, so another
   // member's comment is hearsay to it, as a note from their thread is.
   let starts: Listens['starts'] = {
+    // A helper on a machine is told there (`operator_machine_tell`).
+    away: async (session) => !!await machineOf(g, session),
     opening: async (_task, comment) => {
       let from = await commenter(comment)
       if (!from) return
@@ -1031,6 +1034,9 @@ export let listeningOf = ({
       ])
       if (!from || !o) return
       let own = o.person == from.by
+      // A run on its person's machine has their shell and asks no tap before
+      // an act, so nobody else's words go to it. They stay on the task.
+      if (!own && await machineOf(g, session)) return
       let channel = !own ? THREAD : from.agent ? 'session' : COMMENT
       return {
         entry: {

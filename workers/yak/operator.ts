@@ -2923,8 +2923,8 @@ export let operating = (
     }),
     options.timed,
   ))
-  // A helper on its person's machine stopped here is stopped there
-  // (@yaks/operator/operator-machine-helper `stopOnMachine`).
+  // A helper on its person's machine stopped here is stopped there, and words
+  // it is given here are said there (@yaks/operator/operator-machine-helper).
   fx.handle({
     text_post: operatorTexts(env, store, dir),
     operator_machine_stop: async (event) => {
@@ -2932,6 +2932,12 @@ export let operating = (
         '@yaks/operator/operator-machine-helper'
       )
       await stopOnMachine(store, machines.at, event.entity.eid)
+    },
+    operator_machine_tell: async (event) => {
+      let { tellOnMachine } = await import(
+        '@yaks/operator/operator-machine-helper'
+      )
+      await tellOnMachine(store, machines.at, event.entity.eid)
     },
   })
 

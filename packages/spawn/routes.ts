@@ -1,6 +1,7 @@
 // The routes facet, exported as `@yaks/spawn/routes`: where another host asks
-// this machine to run an agent, `POST /session/spawn` with a brief, and to
-// stop one it asked for, `POST /session/stop` with its session. The brief
+// this machine to run an agent, `POST /session/spawn` with a brief, to say
+// something to one it asked for, `POST /session/send` with its session and the
+// words, and to stop it, `POST /session/stop` with its session. The brief
 // is filed as a task (`task_new`) and an agent is started on it
 // (`session_spawn`), both called as whoever the host says is asking, the way a
 // door calls any tool: through a tunnel, that is the persona the tunnel's
@@ -8,8 +9,8 @@
 // came from (@yaks/tunnel/routes `arrived`). So the run's final report knocks
 // that session (./completion.ts), and the knock goes back to the conversation
 // the way any news for it does (@yaks/tunnel/effects). A stop is
-// `session_stop`, called the same way, on a run the session it comes through
-// started: a host stops only what it asked for.
+// `session_stop` and words are `session_send`, called the same way, on a run
+// the session it comes through started: a host reaches only what it asked for.
 //
 // The route says nothing of who may ask, as @yaks/harness's `/model/step`
 // says nothing: a machine opens it the way it opens any path, such as
@@ -19,6 +20,7 @@
 import type { Authenticate, Route } from '@yaks/api'
 import { fault } from '@yaks/api/refuse'
 import type { Actor, Bundle, Comp, Graph } from '@yaks/graph'
+import { derivedEid } from '@yaks/graph/identity'
 import { human } from '@yaks/id'
 import { labelOf } from '@yaks/model'
 import { line } from '@yaks/query'
@@ -28,12 +30,22 @@ import { type Call, caller, Fault } from './call.ts'
 import {
   type Asked,
   PATH,
+  SEND,
   type Spawned,
   STOP,
   type Stopping,
+  type Telling,
 } from './remote.ts'
 
-export { type Asked, PATH, type Spawned, STOP, type Stopping }
+export {
+  type Asked,
+  PATH,
+  SEND,
+  type Spawned,
+  STOP,
+  type Stopping,
+  type Telling,
+}
 
 /** What a config file can set for this facet. */
 export type Options = {
@@ -57,8 +69,9 @@ let refused = (status: number, code: string, message: string) =>
 let str = (v: unknown) => typeof v == 'string' ? v.trim() : ''
 
 /** `POST /session/spawn`: the brief filed as a task and an agent started on
- * it, answered at once with both ({@link Spawned}). `POST /session/stop`: the
- * run of a session the caller started, asked to stop, answered with it. */
+ * it, answered at once with both ({@link Spawned}). `POST /session/send`: words
+ * to the run of a session the caller started, said once for each `key`.
+ * `POST /session/stop`: that run, asked to stop. Both answer the session. */
 export let routes = (host: Hosting, options: Options = {}): Route[] => [{
   method: 'POST',
   path: PATH,
@@ -74,17 +87,38 @@ export let routes = (host: Hosting, options: Options = {}): Route[] => [{
   }),
 }, {
   method: 'POST',
+  path: SEND,
+  handle: asking(host, async (call, asked: Partial<Telling>, actor) => {
+    let session = str(asked.session), text = str(asked.text)
+    if (!await own(host.graph, session, actor)) return missing(session)
+    if (!text) return refused(400, 'arguments', 'say what the words are')
+    let key = str(asked.key)
+    await call(
+      'session_send',
+      { session, text, wait: false },
+      key ? derivedEid(`session-send|${session}|${key}`) : undefined,
+    )
+    return Response.json({ session })
+  }),
+}, {
+  method: 'POST',
   path: STOP,
   handle: asking(host, async (call, asked: Partial<Stopping>, actor) => {
     let session = str(asked.session)
-    let parent = session ? await startedBy(host.graph, session) : undefined
-    if (!parent || parent != actor.via) {
-      return refused(404, 'missing', `no run ${session} was asked for here`)
-    }
+    if (!await own(host.graph, session, actor)) return missing(session)
     await call('session_stop', { session })
     return Response.json({ session })
   }),
 }]
+
+// Whether the session a request comes through started this run.
+let own = async (graph: Graph, session: string, actor: Actor) => {
+  let parent = session ? await startedBy(graph, session) : undefined
+  return !!parent && parent == actor.via
+}
+
+let missing = (session: string) =>
+  refused(404, 'missing', `no run ${session} was asked for here`)
 
 // A request answered with what it sent, its tools called as whoever the host
 // says asks; a tool's refusal is the request's.

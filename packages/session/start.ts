@@ -82,6 +82,10 @@ export type Starting = {
     session: Eid,
     comment: Bundle,
   ) => Admitted | undefined | Promise<Admitted | undefined>
+  /** whether a session no runner here takes up hears all the same, since the
+   * host carries what is written in its transcript to where it runs. A host
+   * that gives none has no such session. */
+  away?: (session: Eid) => boolean | Promise<boolean>
   /** the most sessions started on comments at work at once (default 2) */
   limit?: number
   /** how long a start past the limit waits before it asks again, in
@@ -157,14 +161,15 @@ let tell = async (
   ])
 }
 
-/** Give a comment to the native session holding what it is on, as its next
- * input. Answers whether it did: not where the comment was said already, or
- * the holder is over, failed, stopped, waiting on its plan, or an outside
- * process, which hears through its own listener. */
+/** Give a comment to the session holding what it is on, as its next input: a
+ * native one, or one the host carries words to (`away`). Answers whether it
+ * did: not where the comment was said already, or the holder is over, failed,
+ * stopped, waiting on its plan, or an outside process, which hears through its
+ * own listener. */
 export let hear = async (
   g: Graph,
   comment: Eid,
-  options: Pick<Starting, 'admits' | 'beside'> = {},
+  options: Pick<Starting, 'admits' | 'away' | 'beside'> = {},
 ): Promise<boolean> => {
   let [item] = await g.get([comment])
   let on = str(comp(item, 'comment').target)
@@ -188,7 +193,8 @@ export let hear = async (
     ['native', 'process'].filter((c) => g.vocab.comp(c)),
   )
   if (
-    !holder?.native || holder.process || await over(g, held) ||
+    !holder || holder.process ||
+    !holder.native && !await options.away?.(held) || await over(g, held) ||
     ['failed', 'stopped'].includes(await entryStatus(g, held)) ||
     (await planWaits(g, [held])).has(held)
   ) return false

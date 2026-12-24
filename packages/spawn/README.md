@@ -769,6 +769,10 @@ equal(spawned.names, { task: 'T-1', session: 'S-1' })
 equal([spawned.machine, spawned.model], ['mbp', 'Example 1'])
 ```
 
+`POST /session/send` with `{session, text, key}` says something to a run the
+caller asked for. It calls `session_send` as the caller, once for each `key`, so
+a host that tries again repeats nothing, and answers `{session}`.
+
 `POST /session/stop` with `{session}` stops a run the caller asked for: one
 whose session was started through the same session the request comes through
 (`spawned.parent`). It calls `session_stop` as the caller and answers
@@ -783,7 +787,12 @@ path, such as through @yaks/tunnel:
   "with": {
     "callers": {
       "operator": {
-        "routes": ["/mcp", "/session/spawn", "/session/stop"],
+        "routes": [
+          "/mcp",
+          "/session/spawn",
+          "/session/send",
+          "/session/stop"
+        ],
         "persona": "N-32"
       }
     }
@@ -951,8 +960,8 @@ equal(told.map((t) => [t.tool, t.pid, t.exit]), [
 | `@yaks/spawn/effects`  | `effects`, `spawning()`                                                                                                                                                                       |
 | `@yaks/spawn/service`  | `service`, `adopting()`: the duty that follows runs after a restart                                                                                                                           |
 | `@yaks/spawn/tools`    | `runs()`                                                                                                                                                                                      |
-| `@yaks/spawn/routes`   | `routes()`, `PATH` (`/session/spawn`), `STOP` (`/session/stop`)                                                                                                                               |
-| `@yaks/spawn/remote`   | `spawnThere(fetch, asked)`, `stopThere(fetch, session, name?)`: the asking end of those routes, and `Asked`, `Spawned`, `Stopping`                                                            |
+| `@yaks/spawn/routes`   | `routes()`, `PATH` (`/session/spawn`), `SEND` (`/session/send`), `STOP` (`/session/stop`)                                                                                                     |
+| `@yaks/spawn/remote`   | `spawnThere(fetch, asked)`, `tellThere(fetch, told, name?)`, `stopThere(fetch, session, name?)`: the asking end of those routes, and `Asked`, `Spawned`, `Telling`, `Stopping`                |
 | `@yaks/spawn/machines` | the tools a developer's machine calls, and `register()`, `take()`, `log()`                                                                                                                    |
 | `@yaks/spawn/runner`   | `run()`, `runOne()`, `launching`, `checkouts`                                                                                                                                                 |
 
