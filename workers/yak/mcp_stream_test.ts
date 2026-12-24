@@ -1,4 +1,5 @@
 // The connector through the whole kernel (probe.ts `kernel`), by subject.
+import { callNow } from '@yaks/platform/tool-by-name'
 import { BROWSER_UA } from './report-testing.ts'
 import {
   assert,
@@ -394,6 +395,24 @@ test(
     }
   },
 )
+
+test('an agent is told of command only where its address lists it', async () => {
+  let k = await kernel()
+  try {
+    let jeff = await signIn(k)
+    let how = callNow(['command'])!
+    for (
+      let [path, lists] of [['/mcp', true], ['/mcp/chatgpt', false]] as const
+    ) {
+      let agent = connector(k, jeff.cookie, undefined, path)
+      let hello = await agent.call('initialize', HELLO)
+      assertEquals(String(hello.instructions).includes(how), lists, path)
+      assertEquals((await agent.tool('about')).includes(how), lists, path)
+    }
+  } finally {
+    await k.stop()
+  }
+})
 
 test('a header naming command agrees with the call it carries', async () => {
   let k = await kernel()

@@ -84,7 +84,8 @@ export let newsBrief = (
   ].join('\n\n')
 
 /**
- * What a connected agent is told at its next write in the space, once.
+ * What a connected agent is told at its next write in the space, once, and in
+ * `how`, how it calls a tool its client does not list yet.
  *
  * ```ts
  * import { newsBlock } from '@yaks/platform/platform-news'
@@ -93,10 +94,14 @@ export let newsBrief = (
  * equal(newsBlock('Uploads can be erased.').startsWith('\n\n## yaks.app changed\n'), true)
  * ```
  */
-export let newsBlock = (body: string | null | undefined) =>
+export let newsBlock = (
+  body: string | null | undefined,
+  how?: string,
+): string =>
   body?.trim()
     ? `\n\n## yaks.app changed\n${body.trim()}\n` +
-      'Read the guide on it before building on it, and use what yaks.app does in place of building the same thing in an app.'
+      'Read the guide on it before building on it, and use what yaks.app does in place of building the same thing in an app.' +
+      (how ? ` ${how}` : '')
     : ''
 
 /** What waits after `words` joins `before`: the same words twice wait once. */

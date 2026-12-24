@@ -300,6 +300,10 @@ adding one row of one component, named as they would say it (`add_agenda`,
       "apply": { "entity": { "eid": "$run" },
                  "jog": { "who": "$who", "miles": "$miles" } } }
 
+A yaks.app tool your own tool list does not show yet is called through
+`command`: `command {app: 'yaks.app', name, args}`, with the tool's name and
+arguments.
+
 Deeper: <https://yaks.app/docs/tools.md> — the whole reference for a command,
 and the view protocol.
 

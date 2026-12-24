@@ -1,6 +1,7 @@
 // Support threads (support.ts): feedback opens one, its person reads and adds
 // to it, Shep answers it through the platform's door, and every message
 // from the thread's side owes a letter that waits out a mail outage.
+import { callNow } from '@yaks/platform/tool-by-name'
 import { cleanup, equal, ok, test, until } from '@yaks/testing'
 import { assertRejects, assertStringIncludes } from '@std/assert'
 import { platform } from './directory-rows-probe.ts'
@@ -530,6 +531,8 @@ test('a thread is opened, answered and read in the same place', async () => {
   equal(read.value.messages[0].fixes.length, 1)
   ok(read.value.completed)
   assertStringIncludes(read.text, 'Fixed: the board wraps now.')
+  // The answer may name a tool this client has not listed.
+  assertStringIncludes(read.text, callNow(['command'])!)
   // Completed, it leaves the open list; the whole list, its words and its
   // person still find it.
   ok(!(await threadIds({ open: 'true' })).includes(thread))

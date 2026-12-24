@@ -12,10 +12,22 @@ export let PLATFORM = 'yaks.app'
 /** The tool whose listing a call made by name is answered under. */
 export let CARRIER = 'command'
 
-/** What news of a tool says to do before the client lists it. */
-export let CALL_NOW = `Call one now through \`${CARRIER}\` with app ` +
-  `"${PLATFORM}", its name and its args; \`commands\` with app ` +
-  `"${PLATFORM}/<name>" says what it takes.`
+let CALL_NOW = `A ${PLATFORM} tool your own tool list does not show yet is ` +
+  `called through \`${CARRIER}\` with app "${PLATFORM}", its name and its ` +
+  `args; \`commands\` with app "${PLATFORM}/<name>" says what it takes.`
+
+/** How an agent calls a tool before its client lists it, said wherever the
+ * agent may meet news of one, or nothing where the door it came through lists
+ * no `command` (a directory listing's address) or no list is known.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(callNow(['about', 'command'])?.includes('`command`'), true)
+ * assertEquals(callNow(['about']), undefined)
+ * ```
+ */
+export let callNow = (names: string[] = []): string | undefined =>
+  names.includes(CARRIER) ? CALL_NOW : undefined
 
 /** The platform tool an address names: '' for all of them, and nothing for an
  * address that is not the platform's.

@@ -41,8 +41,15 @@ export type Roster = { version: string; names: string[] }
 /** What one call asks of its session: the roster the server lists now, and
  * the agent calling ('' or absent for one that named none). `init` records the
  * list a client just cached, as it connected or listed its tools again, and
- * compares nothing. */
-export type Asked = Roster & { session: string; init?: boolean; agent?: string }
+ * compares nothing. `how` says how that agent calls a tool its client has not
+ * listed: it goes with the news of one ({@link rosterLine}) and with a reply,
+ * which may name one. */
+export type Asked = Roster & {
+  session: string
+  init?: boolean
+  agent?: string
+  how?: string
+}
 
 /** The line one result would carry, and the notices and replies in it, which
  * the result that carried them hands back ({@link Log.said}). */
@@ -195,9 +202,6 @@ export type LogOptions = {
   /** names the release being served, so a stream resuming on another hears
    * that the lists may have moved */
   mark: string
-  /** how an agent calls a new tool its client has not listed, said with the
-   * news of one ({@link rosterLine}) */
-  how?: string
   /** what the keepalive is timed by (default: the runtime's) */
   clock?: Clock
 }
@@ -232,7 +236,7 @@ export type Log = {
 }
 
 /** One person's log, over the storage its host lends. */
-export let log = ({ keys, mark, how, clock = system }: LogOptions): Log => {
+export let log = ({ keys, mark, clock = system }: LogOptions): Log => {
   // Only the open streams, oldest first, are lost with the process.
   let streams = new Set<Held>()
   let followers = new Set<{ who: string; hear: (method: string) => void }>()
@@ -351,7 +355,7 @@ export let log = ({ keys, mark, how, clock = system }: LogOptions): Log => {
     },
 
     roster: async (asked) => {
-      let { session, version, names, init } = asked
+      let { session, version, names, how, init } = asked
       // A session not recorded either just listed or names no session, and is
       // recorded silently. So is a release that moved the version alone.
       let who = holder(asked)
@@ -386,8 +390,13 @@ export let log = ({ keys, mark, how, clock = system }: LogOptions): Log => {
       if (init) return {}
       let notices = await pending()
       let mine = owed(await replies(), asked.agent ?? '')
-      let said = [...notices, ...mine.map((r) => r.line), ...line ? [line] : []]
-        .join('\n')
+      // A reply may name a tool shipped since the client listed them.
+      let said = [
+        ...notices,
+        ...mine.map((r) => r.line),
+        ...mine.length && how && !line?.includes(how) ? [how] : [],
+        ...line ? [line] : [],
+      ].join('\n')
       return said
         ? {
           line: said,

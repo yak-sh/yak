@@ -59,6 +59,7 @@ import { elapsed } from '@yaks/workerd/hops'
 import { titling } from './session.ts'
 import { type Ctx, type Tool as Sugar, TOOLS } from './tools.ts'
 import { ceiling, news as told, serve } from './unseen.ts'
+import { callNow } from '@yaks/platform/tool-by-name'
 import { appVocab, directoryAdvice, platformVocab } from './vocab.ts'
 import { operatorDoc } from '@yaks/platform/operator-vocab'
 import { inReach } from './declared.ts'
@@ -158,7 +159,7 @@ export let { answered, running, sugared } = callsOf<Ctx>({
   serve: (ctx, space, who, apps) =>
     serve(ctx.env, space, who, undefined, false, undefined, apps),
   ceiling: (ctx, space, apps) => ceiling(ctx.env, space, apps),
-  news: (ctx, space) => told(ctx.env, space),
+  news: (ctx, space) => told(ctx.env, space, callNow(ctx.roster?.names)),
   remember: (ctx, session, target) =>
     rememberApp(ctx.env, ctx.person, session, target),
   outlast: (ctx, t, args, { call, session, remember }) => {

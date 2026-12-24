@@ -1,3 +1,4 @@
+import { callNow } from '@yaks/platform/tool-by-name'
 import {
   acknowledgement,
   type Capture,
@@ -237,6 +238,10 @@ let support = (
       let next = capture
         ? ''
         : 'New support replies arrive with your next tool result once they are ready. '
+      // An answer may name a tool shipped since the client listed them.
+      let how = !capture && thread.messages.some((m) => m.from == 'platform')
+        ? callNow(ctx.roster?.names)
+        : undefined
       return {
         text: `${lead}\n\n${transcript(thread, person)}` + details + seen(met) +
           (receipt
@@ -245,7 +250,8 @@ let support = (
             ? `\n\n${next}Read the conversation with feedback(thread: '${thread.eid}'), or at ${
               link(env, thread.eid)
             }`
-            : ''),
+            : '') +
+          (how ? `\n\n${how}` : ''),
         value: {
           ...value,
           ...receipt ? { receipt } : {},

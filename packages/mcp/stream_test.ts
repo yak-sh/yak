@@ -191,11 +191,23 @@ test('a client with no session is known by its agent, and followed by name', asy
 })
 
 test('news of a new tool says how to call it before it is listed', async () => {
-  let own = log({ keys: storage(), mark: 'r1', how: 'Call it by name.' })
+  let own = log({ keys: storage(), mark: 'r1' })
   let asked = { session: 'a', version: '1', names: ['about'] }
   await own.roster({ ...asked, init: true })
-  let moved = { ...asked, version: '2', names: ['about', 'mail_send'] }
-  equal((await own.roster(moved)).line?.includes('Call it by name.'), true)
+  let how = 'Call it by name.'
+  let moved = { ...asked, how, version: '2', names: ['about', 'mail_send'] }
+  equal((await own.roster(moved)).line?.split(how).length, 2)
+  // A reply may name one too, and the sentence is said once for both.
+  await own.owe({ agent: 'claude', id: 'm1', line: 'answered' })
+  let claude = { agent: 'claude', session: 'b', how }
+  equal(
+    (await own.roster({ ...asked, ...claude })).line,
+    `answered\n${how}`,
+  )
+  equal(
+    (await own.roster({ ...moved, agent: 'claude' })).line?.split(how).length,
+    2,
+  )
   own.close()
 })
 

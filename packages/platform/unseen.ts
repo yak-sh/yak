@@ -136,7 +136,7 @@ export type Unseen<E extends Watched> = {
     who: Who,
     selection: { seen?: string[]; fixed?: string[] },
   ) => Promise<number>
-  news: (env: E, space: Space) => Promise<string>
+  news: (env: E, space: Space, how?: string) => Promise<string>
   ceiling: (env: E, space: Space, roster?: Promise<App[]>) => Promise<string>
 }
 
@@ -445,12 +445,12 @@ export let unseen = <E extends Watched>(host: UnseenHost<E>): Unseen<E> => {
   // (@yaks/platform/platform-news): the words wait on the space's row until a
   // connected agent's write here carries them, which takes them off. The read is
   // the space row the call already holds; only a space with news writes.
-  let news = async (env: E, space: Space) => {
+  let news = async (env: E, space: Space, how?: string) => {
     if (!space.news) return ''
     await host.stamp(env, {
       entities: [{ entity: { eid: space.eid }, platform_news: null }],
     })
-    return newsBlock(space.news)
+    return newsBlock(space.news, how)
   }
 
   // Where the space stands against its ceilings, said once (T-32758), in the

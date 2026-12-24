@@ -107,4 +107,5 @@ test('a connected agent reads the news once, as a block', () => {
     newsBlock('Uploads can be erased.').split('\n').slice(0, 4),
     ['', '', '## yaks.app changed', 'Uploads can be erased.'],
   )
+  equal(newsBlock('W', 'Call it by name.').endsWith(' Call it by name.'), true)
 })

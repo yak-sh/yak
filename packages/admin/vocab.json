@@ -1857,7 +1857,7 @@
         },
         "text": {
           "type": "string",
-          "description": "the answer, in the words its person reads"
+          "description": "the answer, in the words its person reads. Name a new yaks.app tool by its name and arguments: a connected agent is told beside the answer to call one it does not list yet through command"
         },
         "reply_to": {
           "type": "string",

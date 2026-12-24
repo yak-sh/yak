@@ -6,6 +6,7 @@ import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
 import { saying } from '@yaks/tools/value'
 import type { Directory } from './directory.ts'
+import { callNow } from './tool-by-name.ts'
 
 /** How a caller signed in, and what that reaches. */
 type SignedIn = {
@@ -64,7 +65,8 @@ let rostered = ({ roster }: Lent) =>
     ? `The tools here right now, roster ${roster.version}:\n` +
       `${roster.names.join(', ')}\n\nIf a reply ever says the tool list ` +
       'changed, that is this version moving: reconnect, or call about again ' +
-      'to see what is here.'
+      'to see what is here.' +
+      (callNow(roster.names) ? `\n\n${callNow(roster.names)}` : '')
     : ''
 
 /** The tools anybody may call. */

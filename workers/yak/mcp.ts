@@ -112,7 +112,7 @@ import { ledger } from './ledger.ts'
 import { instructions, pageFor } from '../../plugins/yaks-app/guide.ts'
 import { asking, type Caller, unauthorized } from './asking.ts'
 import { narrowed } from './grants.ts'
-import { carried, CARRIER } from '@yaks/platform/tool-by-name'
+import { callNow, carried, CARRIER } from '@yaks/platform/tool-by-name'
 import { connectorPath, listingOf, withholdsOf } from '@yaks/platform/listings'
 import { inReach, listViews, readView } from './declared.ts'
 import { answer, docs, guideText, SIGNIN } from './preauth.ts'
@@ -288,8 +288,12 @@ let serving = async (
     // `instructed`).
     instructions: async () => {
       let apps = await stood.text()
-      return [limits.note, instructions(ctx.env), apps].filter(Boolean)
-        .join('\n\n---\n\n')
+      return [
+        limits.note,
+        instructions(ctx.env),
+        callNow(ctx.roster?.names),
+        apps,
+      ].filter(Boolean).join('\n\n---\n\n')
     },
     // What a row here is, `kind` beside its components (agent.ts `ROWS`), so
     // a client checking an answer against its tool's listing finds it fits.
@@ -351,6 +355,7 @@ let serving = async (
         noticed(ctx, {
           session,
           ...listed,
+          how: callNow(names),
           agent: ctx.knockRecipient ?? ctx.who?.agent ?? '',
           ...observation ? { activity: observation.start(invocation) } : {},
         }, c),

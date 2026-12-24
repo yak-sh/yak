@@ -20,7 +20,6 @@ import { newsIn } from './connector-news.ts'
 import { activityWire } from './connected-activity-wire.ts'
 import { type Attempt, refusalWire } from './refusal-loop.ts'
 import { VERSION } from './running.ts'
-import { CALL_NOW } from './tool-by-name.ts'
 
 type Meta = { id?: string; timestamp?: string }
 
@@ -46,7 +45,6 @@ export class Wire extends Durable {
     return this.#log ??= log({
       keys: this.keys,
       mark: this.mark,
-      how: CALL_NOW,
     })
   }
 
