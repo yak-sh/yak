@@ -147,7 +147,7 @@ export let build = async (
   // A name no binding holds is a mistake to say, unless the limit cut the
   // run short before reaching it.
   let unbound = (only ?? []).filter((eid) =>
-    !result.plans.some((p) => p.binding.entities.includes(eid))
+    !result.plans.some((p) => p.holds.includes(eid))
   )
   if (unbound.length && (limit == null || result.plans.length < limit)) {
     let named = (await graph.get(unbound)).map(human(vocab))

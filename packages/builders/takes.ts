@@ -10,8 +10,10 @@ let comp = (row: Bundle | undefined, name: string): Comp | undefined =>
   row?.[name] as Comp | undefined
 
 let frozen = (call: Bundle | undefined): string | undefined => {
-  let args = comp(call, 'call')?.args as { binding?: Binding } | undefined
-  return args?.binding ? inputKey(args.binding) : undefined
+  let args = comp(call, 'call')?.args as
+    | { binding?: Binding; per?: string[] }
+    | undefined
+  return args?.binding ? inputKey(args.binding, args.per) : undefined
 }
 
 /** Adopt the existing call's binding, keeping its opaque attempt key. */

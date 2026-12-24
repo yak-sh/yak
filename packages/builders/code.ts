@@ -25,6 +25,8 @@ export type Args = {
   using: Comp
   sending?: Comp
   wiring?: Wiring
+  /** the variables the builder makes one build of each distinct value of */
+  per?: string[]
 }
 
 // What a builder's call carries, as a runner checks it.
@@ -39,6 +41,7 @@ let ASKED = {
     using: { type: 'object' },
     sending: { type: 'object' },
     wiring: { type: 'object' },
+    per: { type: 'array' },
   },
   required: ['binding', 'key'],
 }

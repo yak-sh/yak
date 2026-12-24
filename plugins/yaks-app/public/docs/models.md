@@ -394,6 +394,15 @@ again. A `wake` can check it later, and `builder.immediate: true` also checks
 changed inputs. Only app editors may write a builder, since model turns spend
 the space's budget.
 
+`builder.per` makes one build for each distinct value instead of each row. It
+lists query variables without the `$`: with
+`query: '$m .module, module.source=$source'` and `per: ['source']`, two rows
+holding the same source share one build, and a source changed and changed back
+is not built again. The check is made before the tool is called. Name everything
+the answer depends on, since a change to any other variable starts nothing. Use
+it for expensive work on repeated input, such as a compile
+([shell jobs](./code.md#shell-jobs)).
+
 `builder.to` may instead name one of the app's own `worker` commands, so each
 matched row runs the app's code and the worker answers the outputs: see
 [Backend Code](./code.md), handling each text, email or webhook with the app's

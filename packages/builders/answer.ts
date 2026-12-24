@@ -349,6 +349,7 @@ export let answer = async (
     inputs?: string
     definition?: string
     supplied?: boolean
+    per?: string[]
   }
   if (!args?.binding || !args.key) return []
   let latest = b.call == call.entity.eid
@@ -357,7 +358,7 @@ export let answer = async (
     [BUILD]: {
       ...b,
       key: args.key,
-      inputs: inputKey(args.binding),
+      inputs: inputKey(args.binding, args.per),
       definition: args.definition ?? b.definition,
     },
   }

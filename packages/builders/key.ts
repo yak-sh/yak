@@ -45,10 +45,29 @@ let tree = (binding: Binding): unknown => [
   ),
 ]
 
+/** The values a builder's `per` names, in its order. A name the query does not
+ * bind is a definition that cannot be read, so it throws as one. */
+export let perOf = (binding: Binding, per: string[]): unknown[] =>
+  per.map((name) => {
+    if (!Object.hasOwn(binding.vars, name)) {
+      throw new SyntaxError(`builder.per names $${name}, unbound by its query`)
+    }
+    return binding.vars[name] ?? null
+  })
+
+/** What a build is one of, as JSON: its outer entities or, for a builder with
+ * `per`, the values `per` names, whichever entities hold them. */
+export let matchOf = (binding: Binding, per?: string[] | null): string =>
+  JSON.stringify(per?.length ? perOf(binding, per) : binding.entities)
+
 // A tool receives the frozen binding, not the rest of its entities. Hash only
-// those values, so gameplay and bookkeeping cannot redo unrelated work.
-export let inputKey = (binding: Binding): string =>
-  `binding:${sha256(JSON.stringify(tree(binding)))}`
+// those values, so gameplay and bookkeeping cannot redo unrelated work. With
+// `per`, only its values are hashed: another entity holding the same ones is
+// the same input.
+export let inputKey = (binding: Binding, per?: string[] | null): string =>
+  `binding:${
+    sha256(JSON.stringify(per?.length ? perOf(binding, per) : tree(binding)))
+  }`
 
 /** What a definition is made with beyond its builder row: the template,
  * using and sending a call overrides, and the sandbox image a shell job runs
@@ -106,6 +125,6 @@ export let key = (
 ): string =>
   sha256(JSON.stringify([
     definitionKey(builder, tool, o),
-    inputKey(binding),
+    inputKey(binding, (builder.builder as Comp | undefined)?.per as string[]),
     nonce,
   ]))

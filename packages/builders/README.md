@@ -133,20 +133,21 @@ that graph, with `ids.builder` as the builder's eid and a tool runner.
 
 ## Builders, builds and takes
 
-- `builder{query,to,immediate,floor,wiring}` is the definition. `to` references
-  a `tool` entity. `immediate` reconciles selected changes in their write
-  transaction; `floor` is the earliest scheduled reconciliation. `content.body`
-  is an optional `$var` template; `using{provider,model,effort}` chooses model
-  details. `doc.body` is documentation.
+- `builder{query,to,immediate,per,floor,wiring}` is the definition. `to`
+  references a `tool` entity. `immediate` reconciles selected changes in their
+  write transaction; `floor` is the earliest scheduled reconciliation.
+  `content.body` is an optional `$var` template; `using{provider,model,effort}`
+  chooses model details. `doc.body` is documentation.
 - `build{builder,match,variant,for,key,inputs,definition,call,stale}` is one
-  instance per outer entity-ID tuple and variant. `match` stores that tuple as
-  JSON; `for` names the entity it was built for, the first the tuple holds, as a
-  reference a query can follow: `.build.for=X` is X's builds, and
-  `.built.build.build.for=X&.built.current=true` what was built for X now.
-  Nested bracket collections change the key but keep the build. A vanished
-  binding marks its build stale and retains its outputs; a returning binding
-  reuses the same build. An answer that lands after its binding vanished is kept
-  too, so a binding returning under the same key has it without asking again.
+  instance per outer entity-ID tuple (or per value, with `per`) and variant.
+  `match` stores that tuple as JSON; `for` names the entity it was built for,
+  the first the tuple holds, as a reference a query can follow: `.build.for=X`
+  is X's builds, and `.built.build.build.for=X&.built.current=true` what was
+  built for X now. Nested bracket collections change the key but keep the build.
+  A vanished binding marks its build stale and retains its outputs; a returning
+  binding reuses the same build. An answer that lands after its binding vanished
+  is kept too, so a binding returning under the same key has it without asking
+  again.
 - `built{build,slot,key,inputs,definition,call,artifact?}` is one retained take
   of a named slot. `chosen{at,by,via}` marks the take in use, one per
   build/slot. The newest successful answer is chosen by default. `built.current`
@@ -159,6 +160,56 @@ that graph, with `ids.builder` as the builder's eid and a tool runner.
   `<build>/<slot>/<call>`: replay finds that call's takes, a new call adds new
   ones. `outputFor(graph, build, slot)` finds the chosen take;
   `outputFor(graph, build, slot, call)` finds that call's take by its key.
+
+## One build for each value
+
+A builder normally makes one build for each outer binding, so two rows holding
+the same text are two builds, and a row changed and changed back runs its tool
+each time. `builder.per` lists query variables, without the `$`, and makes one
+build for each distinct set of their values instead. The check happens while the
+build is planned, before any call is written: a value that has a build is not
+asked for again, whichever row holds it now and however long it was away.
+
+```ts
+import { code } from '@yaks/builders'
+import { toolEid } from '@yaks/tools'
+import { equal } from '@yaks/testing'
+import { ids, shop } from './testing.ts'
+
+let asked: unknown[] = []
+let shout = code({
+  name: 'shout',
+  description: 'Say it louder',
+  answer: ({ binding }) => {
+    asked.push(binding.vars.text)
+    return { outputs: [] }
+  },
+})
+let { g } = await shop({ tools: [shout] })
+let say = (eid: string, body: string) =>
+  g.apply([{ entity: { eid }, doc: { title: 'Line', body } }])
+await say('a', 'hello')
+await g.apply([{
+  entity: { eid: ids.builder },
+  builder: {
+    query: '.doc.title=Line, doc.body=$text',
+    to: toolEid('shout'),
+    immediate: true,
+    per: ['text'],
+  },
+}])
+await say('b', 'hello') // another row, the same value
+await say('a', 'goodbye')
+await say('a', 'hello') // changed back
+equal(asked, ['hello', 'goodbye'])
+```
+
+Only the values `per` names decide whether a build runs. The call still freezes
+the whole binding, the first found to hold them, so name in `per` everything the
+tool's answer depends on: a hash of the source, or the source itself. `match`
+holds the values as JSON, and `build.for` names the row the build was first
+asked for. A failed build stays failed for every row holding its values until
+`builder build --rebuild`. A name the query does not bind is refused.
 
 ## Choosing a take
 

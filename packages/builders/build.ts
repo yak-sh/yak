@@ -17,6 +17,7 @@ import {
   definitionKey,
   inputKey,
   key,
+  matchOf,
   membersOf,
   OUTPUT_OF,
   outputOf,
@@ -68,6 +69,10 @@ export type Plan = {
   match: string
   variant: string
   binding: Binding
+  /** the outer entities of every binding this build answers for: more than
+   * its own when `per` finds one value in several */
+  holds: Eid[]
+  per?: string[]
   key: string
   inputs: string
   definition: string
@@ -99,11 +104,12 @@ export let due = (builder: Comp | undefined, at: string): boolean => {
 // takes; replay finds the takes of that same call without replacing earlier
 // answers.
 
-/** The build a builder made for an outer tuple, found by its key. */
+/** The build a builder made for an outer tuple, or for the values its `per`
+ * names, found by its key. */
 export let buildFor = async (
   g: Pick<ReadTx, 'get'>,
   builder: Eid,
-  entities: (Eid | null)[],
+  entities: unknown[],
   variant = 'main',
 ): Promise<Eid | undefined> => {
   let value = buildOf(builder, JSON.stringify(entities), variant)
@@ -216,18 +222,32 @@ export let selected = (
   })
 
 /** The bindings a partial run builds: those whose outer entities include one
- * `only` names, then the first `limit` of them. Every binding without either. */
+ * `only` names. Every binding without it. */
 export let narrow = <T extends { binding: Binding }>(
   chosen: T[],
   only?: Eid[],
-  limit?: number,
-): T[] => {
-  let named = only
+): T[] =>
+  only
     ? chosen.filter(({ binding }) =>
       binding.entities.some((eid) => eid != null && only.includes(eid))
     )
     : chosen
-  return limit == null ? named : named.slice(0, limit)
+
+/** The bindings that are one build each. Without `per` that is every binding;
+ * with it, the first to hold each distinct set of the values `per` names. */
+export let distinct = <T extends { binding: Binding }>(
+  chosen: T[],
+  per?: string[] | null,
+): (T & { match: string; holds: Eid[] })[] => {
+  let found = new Map<string, T & { match: string; holds: Eid[] }>()
+  for (let row of chosen) {
+    let match = matchOf(row.binding, per)
+    let outer = row.binding.entities.filter((eid): eid is Eid => eid != null)
+    let first = found.get(match)
+    if (first) first.holds.push(...outer)
+    else found.set(match, { ...row, match, holds: outer })
+  }
+  return [...found.values()]
 }
 
 /** A tool call freezes one binding tree and the key it was selected under. */
@@ -273,6 +293,7 @@ export let start = (
           template: p.template,
           using: p.using,
           sending: p.sending ?? {},
+          ...p.per ? { per: p.per } : {},
           ...p.wiring ? { wiring: p.wiring } : {},
           ...p.shell_job ? { shell_job: p.shell_job } : {},
         },
@@ -334,9 +355,12 @@ export let reconcile = (
     // The build each outer tuple already has. A new one is written under an
     // alias beside its key, so a reconciliation racing this one to the same
     // tuple resolves onto the build that committed first (@yaks/key).
-    let wanted = narrow(chosen, o.only, o.limit)
-    let values = wanted.map(({ binding }) =>
-      buildOf(builder.entity.eid, JSON.stringify(binding.entities), variant)
+    let per = (definition.per as string[] | null)?.length
+      ? definition.per as string[]
+      : undefined
+    let wanted = distinct(narrow(chosen, o.only), per).slice(0, o.limit)
+    let values = wanted.map(({ match }) =>
+      buildOf(builder.entity.eid, match, variant)
     )
     let owners = yield* step(held(tx, BUILD_OF, values))
     let have = new Map(
@@ -352,9 +376,7 @@ export let reconcile = (
         builder: { definition: latest },
       })
     }
-    for (let { binding } of wanted) {
-      let entities = binding.entities
-      let match = JSON.stringify(entities)
+    for (let { binding, match, holds } of wanted) {
       // The alias names its builder: one write can wake several immediate
       // builders, whose writes resolve together (./change.ts).
       let build = owners.get(buildOf(builder.entity.eid, match, variant)) ??
@@ -373,7 +395,9 @@ export let reconcile = (
         match,
         variant,
         binding,
-        inputs: inputKey(binding),
+        holds,
+        per,
+        inputs: inputKey(binding, per),
         definition: definitionKey(builder, tool, overrides),
         key: key(builder, tool, binding, overrides),
         to,
@@ -397,10 +421,10 @@ export let reconcile = (
       ) {
         let [call] = yield* step(tx.get([str(before, 'call')]))
         let args = comp(call, 'call')?.args as
-          | { binding?: Binding; key?: string }
+          | { binding?: Binding; key?: string; per?: string[] }
           | undefined
         let frozen = args?.binding
-        fingerprint = frozen ? inputKey(frozen) : p.inputs
+        fingerprint = frozen ? inputKey(frozen, args?.per) : p.inputs
         keptKey ??= args?.key
         writes.push({
           entity: { eid: build },

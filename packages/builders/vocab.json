@@ -38,6 +38,15 @@
           "type": "boolean",
           "description": "reconcile when selected graph inputs change"
         },
+        "per": {
+          "$id": "urn:uuid:0d8b9b70-dca2-4ce8-9687-fd3e6c3d49c5",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "query variables, without the $, whose values name a build: one build per distinct set of them, whichever entities hold it, so a value already built is never asked for again. Unset, each outer binding is a build"
+        },
         "wiring": {
           "$id": "urn:uuid:490a5fed-0ec1-411f-95eb-6de564b1da10",
           "type": "object",
@@ -181,7 +190,7 @@
         "match": {
           "$id": "urn:uuid:feec368d-2a73-42f1-a97d-99eae3a448b8",
           "type": "string",
-          "description": "JSON outer entity-ID tuple; with the builder and variant, what the build's `build_of` key says"
+          "description": "JSON outer entity-ID tuple, or the values the builder's `per` names; with the builder and variant, what the build's `build_of` key says"
         },
         "variant": {
           "$id": "urn:uuid:abfa7be2-31c5-46fb-a777-7a1abb81b2a4",
@@ -377,6 +386,13 @@
           "type": "object",
           "description": "the frozen output recipe"
         },
+        "per": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "the frozen variables whose values name the build"
+        },
         "sending": {
           "type": "object"
         }
@@ -419,6 +435,13 @@
           "type": "object",
           "description": "the frozen output recipe"
         },
+        "per": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "the frozen variables whose values name the build"
+        },
         "sending": {
           "type": "object"
         }
@@ -460,6 +483,13 @@
         "wiring": {
           "type": "object",
           "description": "the frozen output recipe"
+        },
+        "per": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "the frozen variables whose values name the build"
         },
         "sending": {
           "type": "object"
@@ -653,6 +683,7 @@
         "builder.query",
         "builder.to",
         "builder.immediate",
+        "builder.per",
         "builder.wiring",
         "content.body",
         "using",

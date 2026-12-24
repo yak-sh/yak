@@ -87,6 +87,15 @@ What still costs: every input write to an immediate builder re-selects the whole
 query, so a builder over thousands of bindings pays for all of them on each
 change.
 
+## One build for each value
+
+`builder.per: ["revision"]` makes one build for each distinct value of those
+query variables, whichever rows hold it. A second row with the same value, or a
+value that went away and came back, lands on the build already there before any
+call is written. Use it for expensive work on repeated input: a compile keyed by
+its source's hash. Only the named values decide whether it runs, so name
+everything the answer depends on (README, "One build for each value").
+
 ## What rebuilds, and why
 
 `build.inputs` hashes the binding's entities and variable values, including

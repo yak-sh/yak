@@ -123,7 +123,7 @@ export let supply = async (
     })
   )
   await graph.apply(signed(plan.writes, actor), { trusted: true })
-  let build = await buildFor(graph, builder, plan.p.binding.entities)
+  let build = await buildFor(graph, builder, JSON.parse(plan.p.match))
   let output = build && await outputFor(graph, build, ask.slot)
   if (!output) throw new Error('supplied output has no output_of owner')
   return output

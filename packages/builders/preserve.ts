@@ -12,7 +12,7 @@ import type { Vocab } from '@yaks/vocab'
 import { selected } from './build.ts'
 import { BUILD_OF, buildOf } from './key.ts'
 import { held } from '@yaks/key'
-import { definitionKey, inputKey } from './key.ts'
+import { definitionKey, inputKey, matchOf } from './key.ts'
 import { step, steps } from './steps.ts'
 
 export let preserve = (
@@ -23,6 +23,7 @@ export let preserve = (
 ): Bundle[] | Promise<Bundle[]> =>
   steps(function* () {
     let definition = builder.builder as Comp
+    let per = definition.per as string[] | null
     let [tool] = yield* step(tx.get([String(definition.to)]))
     if (!tool?.tool) return []
     let writes: Bundle[] = []
@@ -49,7 +50,7 @@ export let preserve = (
         missing.map((row) =>
           buildOf(
             builder.entity.eid,
-            JSON.stringify(binding.entities),
+            matchOf(binding, per),
             String((row.build as Comp).variant),
           )
         )
@@ -65,7 +66,7 @@ export let preserve = (
         let eid = owners.get(
           buildOf(
             builder.entity.eid,
-            JSON.stringify(binding.entities),
+            matchOf(binding, per),
             variant,
           ),
         )
@@ -74,7 +75,7 @@ export let preserve = (
         let b = row.build as Comp
         writes.push({
           entity: row.entity,
-          build: { inputs: inputKey(binding) },
+          build: { inputs: inputKey(binding, per) },
           $was: { build: { key: token(b.key), inputs: token(b.inputs) } },
         })
       }
