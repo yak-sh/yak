@@ -6,6 +6,7 @@ import { ctxOf, dirOf } from './connections.ts'
 import { stamp } from './directory.ts'
 import type { Env } from './env.ts'
 import { fromMachine } from './outbound.ts'
+import { machineSandbox } from './sandbox.ts'
 
 export let fetch = machineDoor<Env>({
   ctxOf,
@@ -16,4 +17,5 @@ export let fetch = machineDoor<Env>({
       actor: { by: who.actor ?? who.person!, via: who.via },
     }),
   send: (env, link, req) => fromMachine(req, env, link),
+  sandbox: machineSandbox,
 })

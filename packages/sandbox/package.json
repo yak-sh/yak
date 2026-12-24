@@ -7,6 +7,8 @@
     "./vocab": "./vocab.ts",
     "./docker": "./docker.ts",
     "./cloudflare": "./cloudflare.ts",
+    "./space": "./space.ts",
+    "./awake": "./awake.ts",
     "./recovery": "./recovery.ts",
     "./bubblewrap": "./bubblewrap.ts",
     "./pve": "./pve.ts",

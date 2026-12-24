@@ -10,7 +10,7 @@ import { docs as sandboxDocs } from '@yaks/sandbox/vocab'
 import { docs as sessionDocs } from '@yaks/session/vocab'
 import { docs as harnessDocs } from '@yaks/harness/vocab'
 import { processDoc } from '@yaks/process'
-import { sandboxCapabilities } from './sandboxes.ts'
+import { sandboxCapabilities, sandboxSecrets } from './sandboxes.ts'
 import { machines } from '../harness/session_machines.ts'
 import { harnessTools } from '../harness/tools.ts'
 import type { SandboxProvider } from '@yaks/sandbox'
@@ -105,4 +105,21 @@ test('unknown sandbox selection and absent host capability are refusals', () => 
 test('a configured sandbox records its intention without provisioning', () => {
   ok(intention.pending)
   equal((intention.sandbox as { provider: string }).provider, 'fixture')
+})
+test("a sandbox provider's option reads its secret when it is used", () => {
+  let held: Record<string, string> = {}
+  let { sandboxes } = sandboxSecrets({
+    sandboxes: {
+      providers: {
+        space: {
+          use: '@yaks/sandbox/space',
+          with: { link: { secret: 'YAK_LINK' } },
+        },
+      },
+    },
+  }, { secret: (name) => held[name] })
+  let space = sandboxes!.providers!.space as { with: { link?: string } }
+  equal(space.with.link, undefined)
+  held.YAK_LINK = 'yak_link_a'
+  equal(space.with.link, 'yak_link_a')
 })

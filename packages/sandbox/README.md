@@ -40,19 +40,21 @@ implicit local computer. Changing a session's home does not release a sandbox.
 
 ## Exports
 
-| Export            | Offers                                                       |
-| ----------------- | ------------------------------------------------------------ |
-| `.`               | `sandboxDoc`, sandbox provider types, export path validation |
-| `./vocab`         | `sandboxDoc`, `docs`, `description`                          |
-| `./docker`        | `dockerSandboxes`                                            |
-| `./pve`           | `pveClones`                                                  |
-| `./bubblewrap`    | `sandboxProvider`, limits and options                        |
-| `./cloudflare`    | `cloudflareProvider`, `hold` and `lending`, SDK types        |
-| `./lifecycle`     | `sandboxNew`, `sandboxConnect`, dispose, restore and export  |
-| `./effects`       | `provisioning`, the `sandbox_provision` effect               |
-| `./tools`         | the `sandbox_new`, `sandbox_dispose`, `sandbox_restore` runs |
-| `./recovery`      | archiving a container's writable files and restoring them    |
-| `./configuration` | `resolveOptions`, binding JSON configuration to providers    |
+| Export            | Offers                                                         |
+| ----------------- | -------------------------------------------------------------- |
+| `.`               | `sandboxDoc`, sandbox provider types, export path validation   |
+| `./vocab`         | `sandboxDoc`, `docs`, `description`                            |
+| `./docker`        | `dockerSandboxes`                                              |
+| `./pve`           | `pveClones`                                                    |
+| `./bubblewrap`    | `sandboxProvider`, limits and options                          |
+| `./cloudflare`    | `cloudflareProvider`, `hold` and `lending`, SDK types          |
+| `./space`         | `sandboxProvider`: a linked machine's, from its yaks.app space |
+| `./awake`         | `awakeMeter`, a container's awake seconds                      |
+| `./lifecycle`     | `sandboxNew`, `sandboxConnect`, dispose, restore and export    |
+| `./effects`       | `provisioning`, the `sandbox_provision` effect                 |
+| `./tools`         | the `sandbox_new`, `sandbox_dispose`, `sandbox_restore` runs   |
+| `./recovery`      | archiving a container's writable files and restoring them      |
+| `./configuration` | `resolveOptions`, binding JSON configuration to providers      |
 
 ## Docker Sandboxes
 
@@ -188,16 +190,16 @@ not supplied by this adapter.
 
 A host that lends one container per person within a group (yaks.app lends one
 per member of a space) names it `named(group, person)` and keeps who has one as
-**lent** rows, `lent{to, within, until}`, in whichever store keeps the group.
-`hold(store, group, person, allowed)` holds the person's sandbox awake for
-`HELD` seconds, the longest command and then the nap, unless `allowed` others
-already are; it answers how many and writes nothing then. It rewrites the row
-only once half the hold is spent; given the `holds()` the host has made, a hold
-with more than half of it left is answered without reading the store. `slept`
-gives the place back when the host stops the container after preserving its
-files. `lending(store, group)` is every sandbox the group has lent, asleep ones
-included, so the host can preserve their files when a group is trashed. A row
-stays discoverable with its group in the trash.
+**lent** rows, `lent{to, within, until, link, disposed}`, in whichever store
+keeps the group. `hold(store, group, person, allowed)` holds the person's
+sandbox awake for `HELD` seconds, the longest command and then the nap, unless
+`allowed` others already are; it answers how many and writes nothing then. It
+rewrites the row only once half the hold is spent; given the `holds()` the host
+has made, a hold with more than half of it left is answered without reading the
+store. `slept` gives the place back when the host stops the container after
+preserving its files. `lending(store, group)` is every sandbox the group has
+lent, asleep ones included, so the host can preserve their files when a group is
+trashed. A row stays discoverable with its group in the trash.
 
 ```ts
 import { equal } from '@yaks/testing'
@@ -220,6 +222,39 @@ equal(await hold(store, space, ada, 1), { held: true })
 equal(await hold(store, space, bob, 1), { held: false, awake: 1 })
 equal((await lending(store, space)).map((l) => l.to), [ada])
 ```
+
+### A linked machine's sandboxes
+
+`./space` is the provider for a machine linked to a yaks.app space
+(@yaks/platform/machine-link). Every call is one request to
+`/api/machine/sandbox` with the link's token, so the machine holds no Cloudflare
+credential:
+
+```json
+{
+  "sandboxes": {
+    "defaultProvider": "space",
+    "providers": {
+      "space": {
+        "use": "@yaks/sandbox/space",
+        "with": { "link": { "secret": "YAK_LINK" } }
+      }
+    }
+  }
+}
+```
+
+`with.url` names another deployment than https://yaks.app. A commit is checked
+out through the config's `sandboxes.origin`; an `image` is refused, since the
+space's containers run one. Files last through idle sleep and disposal, and
+processes end with either.
+
+The space needs a paid plan. The container's object counts the seconds it is
+awake (`awakeMeter`) to the space, a command left running included. These
+sandboxes are `lent` rows with a `link`, held by `holdLinked`: the space's plan
+bounds how many of its machine's are awake, and one bound covers every machine
+on the platform, so members' sandboxes keep places of their own. `disposed`
+marks one its machine let go, until it is restored.
 
 ## Bubblewrap sandboxes
 

@@ -7,6 +7,8 @@
 //                                  it is given, by name
 //   ANY  /api/machine/fetch?url=…  the machine: this request, sent on to that
 //                                  address
+//   POST /api/machine/sandbox?id=…&do=…   the machine: one call on a sandbox of
+//                                  the space's (@yaks/sandbox/space)
 //   GET  /api/machine?space=ada    the owner: the link, and what it is given
 //   POST space=ada do=link         the link's token, once; asked again, a new
 //                                  one, and the old one stops
@@ -37,18 +39,23 @@ import { type Bundle, mint } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
 import { usable } from '@yaks/egress'
+import { evicted } from '@yaks/durable-object/resets'
+import { POOL_BUSY } from '@yaks/sandbox/cloudflare'
+import { asks, DOOR, LINK } from '@yaks/sandbox/space'
 import { EID } from '@yaks/tools/arguments'
+import { CallError } from '@yaks/tools/errors'
+import { caught } from '@yaks/workerd/defects'
 import type { Who } from './caller.ts'
 import { comp, type ConnectionEnv } from './connection-reads.ts'
 import type { Directory } from './directory.ts'
 import type { Space } from './directory-types.ts'
 import { OURS } from './outbound.ts'
 import { opened, seal } from './token.ts'
+import type { LinkedCall } from './workbench.ts'
 
 /** Where the door is, at the apex. */
 export let MACHINE = '/api/machine'
-/** The header a machine sends its link's token in. */
-export let LINK = 'x-yak-link'
+export { LINK }
 /** The component a link is kept in. */
 export let MACHINE_LINK = 'machine_link'
 
@@ -70,6 +77,8 @@ export type Linking<E extends LinkEnv> = {
   write: (env: E, who: Who, rows: Bundle[]) => Promise<unknown>
   /** the egress, for the machine whose link this is */
   send: (env: E, link: string, req: Request) => Promise<Response>
+  /** one call on a sandbox the machine asked the space for */
+  sandbox: (env: E, space: Space, call: LinkedCall) => Promise<unknown>
 }
 
 /** The link of the machine at the end of one tunnel of a space. */
@@ -81,6 +90,18 @@ let no = (status: number, code: string, message: string) =>
 
 let standing = (s: Space | null) =>
   s && !s.trashed && !s.tunnelTrashed ? s.tunnel : null
+
+// What the container answers a caller who named something that isn't there, or
+// asked of a file what it can't give, by the SDK's names for them.
+let ASKED = /^(?:Error: )?(?:File|Command|Process)[A-Za-z]*Error\b/
+
+let STATUSES: Record<string, number> = {
+  limit: 429,
+  missing: 404,
+  plan: 402,
+  released: 410,
+  unavailable: 503,
+}
 
 /** The door (above), over what `host` lends. */
 export let machineDoor = <E extends LinkEnv>(host: Linking<E>) => {
@@ -161,6 +182,54 @@ export let machineDoor = <E extends LinkEnv>(host: Linking<E>) => {
       )
     }
     return new Response(res.body, { status: res.status, headers: back })
+  }
+
+  let boxed = async (
+    env: E,
+    { eid, space }: { eid: string; space: Space },
+    req: Request,
+  ) => {
+    let q = new URL(req.url).searchParams
+    let id = q.get('id') ?? '', ask = q.get('do') ?? ''
+    if (req.method != 'POST' || !EID.test(id) || !asks(ask)) {
+      return no(
+        400,
+        'bad_call',
+        "post id=<uuid>&do=<call>, its arguments' JSON",
+      )
+    }
+    let read = await holding(bodyOf(req), MOST)
+    if (!(read instanceof Uint8Array)) {
+      await read.stream.cancel()
+      return no(413, 'too_large', 'a machine sends at most 25 MiB at once')
+    }
+    let args: unknown
+    try {
+      args = JSON.parse(new TextDecoder().decode(read))
+    } catch {
+      args = null
+    }
+    if (!Array.isArray(args)) {
+      return no(400, 'bad_call', 'the body is a JSON list of arguments')
+    }
+    try {
+      let value = await host.sandbox(env, space, { link: eid, id, ask, args })
+      return Response.json({ value: value ?? null })
+    } catch (e) {
+      if (e instanceof CallError) {
+        return no(STATUSES[e.code] ?? 400, e.code, e.message)
+      }
+      if (!(e instanceof Error)) throw e
+      if (evicted(e)) return no(503, 'moved', e.message)
+      if (e.message.includes(POOL_BUSY)) {
+        return no(503, 'unavailable', POOL_BUSY)
+      }
+      let said = e.name == 'Error' ? e.message : `${e.name}: ${e.message}`
+      if (!ASKED.test(said)) {
+        caught(e, { request: 'machine sandbox', space: space.slug, call: ask })
+      }
+      return no(422, 'sandbox', said)
+    }
   }
 
   let shown = async (env: E, space: Space, more = {}) => {
@@ -291,6 +360,7 @@ export let machineDoor = <E extends LinkEnv>(host: Linking<E>) => {
       }
       let at = await bearing(env, token ?? '')
       if (!at) return no(401, 'no_link', 'this machine is not linked')
+      if (pathname == DOOR) return await boxed(env, at, req)
       return pathname == MACHINE
         ? Response.json({
           space: at.space.slug,

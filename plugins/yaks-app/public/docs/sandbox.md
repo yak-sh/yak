@@ -208,6 +208,30 @@ plan. The monthly compute time (the sandbox's, and compiling TypeScript and npm
 packages at `app_deploy`) is 1 hour for each free space, 10 hours for each space
 on the Plus plan and 50 hours on the Pro plan.
 
+## Sandboxes for a linked machine
+
+On the Plus and Pro plans, a machine linked to the space
+([Backend Code](https://yaks.app/docs/code.md)) can run its own agents' work in
+the space's sandboxes. Save the link's token as a secret of the machine's `yak`,
+such as `YAK_LINK`, and name the provider in its `yak.json`:
+
+    "sandboxes": {
+      "defaultProvider": "space",
+      "providers": {
+        "space": {
+          "use": "@yaks/sandbox/space",
+          "with": { "link": { "secret": "YAK_LINK" } }
+        }
+      }
+    }
+
+The machine can have two awake at a time on the Plus plan and three on the Pro
+plan, beside the members' own. All the time they are awake, a command still
+running included, counts toward the space's monthly compute time. Machines on
+yaks.app share a limited number of sandboxes, so a request can be told to try
+again shortly. They start with no `$YAKS_TOKEN`, and a disposed one keeps its
+files until it is restored.
+
 ## The `yak` CLI and `$YAKS_TOKEN`
 
 The sandbox is signed in as you. Two variables are set in every command's

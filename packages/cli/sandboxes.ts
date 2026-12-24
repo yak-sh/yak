@@ -1,6 +1,7 @@
 // Bind sandbox intentions separately from existing computer transports.
 import { Refused } from '@yaks/graph/errors'
 import type { Config, Host } from '@yaks/host'
+import { type Reveal, revealed } from '@yaks/host/config'
 import type { SandboxSource } from '@yaks/sandbox'
 
 // @yaks/git loads only once a sandbox is asked for or made.
@@ -16,6 +17,25 @@ let sourceOf = (
       await prepare(origin, start, workspace, root)
     },
   }
+
+/** A config whose sandbox providers' options read each `{"secret": "NAME"}`
+ * from the vault when used, as a plugin's do. */
+export let sandboxSecrets = (config: Config, reveal: Reveal): Config => {
+  let { sandboxes } = config
+  if (!sandboxes?.providers) return config
+  let providers = Object.fromEntries(
+    Object.entries(sandboxes.providers).map(([name, entry]) => [
+      name,
+      'use' in entry && entry.with
+        ? {
+          ...entry,
+          with: revealed(entry.with, reveal) as Record<string, unknown>,
+        }
+        : entry,
+    ]),
+  )
+  return { ...config, sandboxes: { ...sandboxes, providers } }
+}
 
 export let sandboxCapabilities = (
   host: Pick<Host, 'graph'>,

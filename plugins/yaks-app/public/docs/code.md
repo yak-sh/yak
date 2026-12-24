@@ -765,6 +765,8 @@ answers a sentinel for each connection by name, and a request to
 sentinel's place, under the same rules as `./api/fetch`. A redirect's address
 comes back as `x-yak-location`. `do=take` with a `connection` withdraws it, and
 `do=unlink`, or disconnecting the tunnel, stops the machine at its next request.
+On a paid plan the same token lets the machine's `yak` run its agents in the
+space's sandboxes ([Sandbox](https://yaks.app/docs/sandbox.md)).
 
 `ai` gives the worker the AI models the space may spend on:
 `"ai": { "binding": "AI" }` gives the worker `env.AI`, and

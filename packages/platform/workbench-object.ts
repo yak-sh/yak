@@ -27,6 +27,7 @@ import {
   RECOVERY_HOST,
   snapshot,
 } from '@yaks/sandbox/recovery'
+import { awakeMeter } from '@yaks/sandbox/awake'
 import { moved } from '@yaks/durable-object/resets'
 import { rehandshake } from '@yaks/workerd/upgrade'
 
@@ -35,6 +36,8 @@ export type Env = Host & {
   KERNEL: {
     fetch(req: Request): Promise<Response>
     fault(message: string, container: string): Promise<void>
+    /** counts seconds a linked machine's container was awake to its space */
+    spent(space: string, seconds: number): Promise<void>
   }
   BLOBS: Parameters<typeof recovery>[2] & Parameters<typeof snapshot>[0]
 }
@@ -96,19 +99,34 @@ export let workbenchObject = (Base: Sdk, env: Env): Sdk => {
   class Workbench extends Base {
     override interceptHttps = true
     override sleepAfter = SLEEP
+    // A member's calls are counted by the kernel as it makes them; a linked
+    // machine's container is billed here ({@link bill}), since its commands
+    // run on between the machine's calls.
+    private meter = awakeMeter(this.ctx.storage, async (space, seconds) => {
+      try {
+        await this.env.KERNEL.spent(space, seconds)
+      } catch (error) {
+        await this.env.KERNEL.fault(
+          `sandbox seconds: ${seconds} uncounted for ${space}: ${error}`,
+          String(this.ctx.id),
+        )
+      }
+    })
     private files = recovery(
       filesystem(
         {
           live: () => this.ctx.container?.running === true,
-          start: () =>
-            admitted(() =>
+          start: async () => {
+            await admitted(() =>
               super.startAndWaitForPorts({
                 cancellationOptions: {
                   instanceGetTimeoutMS: 30_000,
                   portReadyTimeoutMS: 120_000,
                 },
               })
-            ),
+            )
+            await this.meter.started()
+          },
           exec: (command) => super.exec(command, { timeout: TIMEOUT }),
           // The yak launcher, kept with the files, is installed again on each
           // start in case the image or the launcher changed. The warm-up runs
@@ -171,8 +189,13 @@ export let workbenchObject = (Base: Sdk, env: Env): Sdk => {
           return await act()
         } finally {
           this.renewActivityTimeout()
+          await this.meter.tick()
         }
       })
+    }
+    /** From now on this container's awake seconds are `space`'s. */
+    bill(space: string) {
+      return this.meter.bill(space, this.ctx.container?.running === true)
     }
     prepare() {
       return this.use(() => Promise.resolve())
@@ -216,12 +239,15 @@ export let workbenchObject = (Base: Sdk, env: Env): Sdk => {
     }
     override async destroy() {
       await this.files.stop(() => super.destroy())
+      await this.meter.stopped()
     }
-    purge() {
-      return this.files.purge(() => super.destroy())
+    async purge() {
+      await this.files.purge(() => super.destroy())
+      await this.meter.stopped()
     }
     override async onStop(...args: Parameters<SdkSandbox['onStop']>) {
       this.files.reset()
+      await this.meter.stopped()
       await super.onStop(...args)
     }
     // A deploy or move that resets the object mid-snapshot fails this alarm, and
@@ -238,6 +264,8 @@ export let workbenchObject = (Base: Sdk, env: Env): Sdk => {
             ),
           () => super.destroy(),
         )
+        if (this.ctx.container?.running) await this.meter.tick()
+        else await this.meter.stopped()
       } catch (error) {
         if (!moved(error)) {
           await this.env.KERNEL.fault(String(error), String(this.ctx.id))

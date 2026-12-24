@@ -187,32 +187,52 @@ export type Lending = {
   apply(bundles: Bundle[]): unknown
 }
 
-/** One lent sandbox: whom it is lent to, and the second it sleeps by (0 once
- * it is known to be asleep). */
-export type Lent = { to: string; until: number }
+/** One lent sandbox: whom it is lent to, the second it sleeps by (0 once it
+ * is known to be asleep), the group, and for a linked machine's its link and
+ * whether the machine disposed of it. */
+export type Lent = {
+  to: string
+  until: number
+  within?: string
+  link?: string
+  disposed?: boolean
+}
 
-let lentRow = (within: string, to: string, until: number | null): Bundle => ({
-  entity: { eid: identityEid('lent', [within, to]) },
-  lent: {
-    to,
-    within,
-    until: until == null ? null : new Date(until * 1000).toISOString(),
-  },
+let iso = (second: number) => new Date(second * 1000).toISOString()
+let lentEid = (within: string, to: string) => identityEid('lent', [within, to])
+
+let lentRow = (
+  within: string,
+  to: string,
+  until: number | null,
+  more: Comp = {},
+): Bundle => ({
+  entity: { eid: lentEid(within, to) },
+  lent: { to, within, until: until == null ? null : iso(until), ...more },
 })
+
+let lentOf = (row: Bundle): Lent => {
+  let { to, until, within, link, disposed } = row.lent as Comp
+  return {
+    to: String(to),
+    until: until ? Math.floor(Date.parse(String(until)) / 1000) : 0,
+    ...within ? { within: String(within) } : {},
+    ...link ? { link: String(link) } : {},
+    ...disposed ? { disposed: true } : {},
+  }
+}
+
+// Every sandbox awake at second `now`, whichever group's: a handful, found by
+// the index on `until`, however many asleep ones the store keeps.
+let awakeAt = async (store: Lending, now: number): Promise<Lent[]> =>
+  (await store.read(`.lent.until>${iso(now)}`)).map(lentOf)
 
 /** Every sandbox the group has lent, awake or asleep: whose editable files
  * must survive group trash, members who have since left included. */
 export let lending = async (
   store: Lending,
   within: string,
-): Promise<Lent[]> =>
-  (await store.read(`.lent.within=${within}`)).map((row) => {
-    let { to, until } = row.lent as Comp
-    return {
-      to: String(to),
-      until: until ? Math.floor(Date.parse(String(until)) / 1000) : 0,
-    }
-  })
+): Promise<Lent[]> => (await store.read(`.lent.within=${within}`)).map(lentOf)
 
 /** How many of the group's sandboxes are awake at second `now` beside `to`'s. */
 export let awakeBeside = (lent: Lent[], to: string, now: number): number =>
@@ -232,7 +252,7 @@ let holdKey = (within: string, to: string) => `${within} ${to}`
 /**
  * `to`'s sandbox in the group, held awake for {@link HELD} more seconds —
  * unless `allowed` others already are, when nothing is written and the answer
- * is how many. The row is written only once its hold is half spent: a build
+ * is how many. A linked machine's ({@link holdLinked}) are not among them. The row is written only once its hold is half spent: a build
  * calls faster than its store need hear about it.
  *
  * Given the `known` holds this host made, a hold with more than half of it
@@ -252,7 +272,9 @@ export let hold = async (
   let key = holdKey(within, to)
   let was = known?.get(key)
   if (was != null && was - t > HELD / 2) return { held: true }
-  let lent = await lending(store, within)
+  let lent = (await awakeAt(store, t)).filter((l) =>
+    l.within == within && !l.link
+  )
   let awake = awakeBeside(lent, to, t)
   if (awake >= allowed) {
     known?.delete(key)
@@ -266,6 +288,58 @@ export let hold = async (
   }
   known?.set(key, until)
   return { held: true }
+}
+
+/** Whom a linked machine's sandbox `id` is lent to: an id of its own, derived
+ * so that no id a machine sends can name a member's sandbox. */
+export let linkedTo = (within: string, id: string): string =>
+  identityEid('linked_sandbox', [within, id])
+
+/** The sandbox lent to `to` in the group, if one ever was. */
+export let lentTo = async (
+  store: Lending,
+  within: string,
+  to: string,
+): Promise<Lent | undefined> =>
+  (await store.read(`.entity.eid=${lentEid(within, to)}&.lent`)).map(lentOf)[0]
+
+/**
+ * A linked machine's sandbox held awake as {@link hold} holds a member's, but
+ * counted apart: at most `allowed.group` of the group's machine and
+ * `allowed.pool` of every machine's are awake at once, so the containers past
+ * those are always the members'. `ready` runs once it may be held and before
+ * it is. Answers what was full, or nothing once it is held.
+ */
+export let holdLinked = async (
+  store: Lending,
+  { within, to, link }: { within: string; to: string; link: string },
+  allowed: { group: number; pool: number },
+  now: number,
+  ready: () => Promise<unknown>,
+): Promise<'group' | 'pool' | undefined> => {
+  let t = Math.floor(now / 1000)
+  let others = (await awakeAt(store, t)).filter((l) =>
+    l.link && !(l.to == to && l.within == within)
+  )
+  if (others.filter((l) => l.within == within).length >= allowed.group) {
+    return 'group'
+  }
+  if (others.length >= allowed.pool) return 'pool'
+  await ready()
+  await store.apply([lentRow(within, to, t + HELD, { link })])
+}
+
+/** Mark a linked machine's sandbox disposed of, or, with null, restored. */
+export let disposeLinked = async (
+  store: Lending,
+  { within, to }: { within: string; to: string },
+  at: number | null,
+): Promise<void> => {
+  await store.apply([
+    lentRow(within, to, null, {
+      disposed: at == null ? null : new Date(at).toISOString(),
+    }),
+  ])
 }
 
 /** `to`'s sandbox in the group, asleep: a stopped container gives its place

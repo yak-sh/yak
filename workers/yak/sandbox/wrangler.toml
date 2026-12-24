@@ -69,10 +69,10 @@ new_sqlite_classes = ["Workbench"]
 # Cloudflare's rates that is about $0.000035 a second, so a build that spends
 # its whole budget costs about two cents.
 #
-# `max_instances` bounds what can be running at once — one sandbox per space,
-# so five spaces building simultaneously, and one person holds at most one of
-# them on the free tier, two on the Plus plan and three on the Pro plan
-# (../sandbox.ts `AWAKE`).
+# `max_instances` bounds what can be running at once. Linked machines share at
+# most five of them (@yaks/platform/plans `MACHINES_AWAKE`), so five are always
+# left for members and their Operators, one a person and as many a space as its
+# plan allows (`AWAKE`).
 # Raising it is one number.
 #
 # The toolchain image is stable. yak-front's assets supply the CLI workspace
@@ -81,7 +81,7 @@ new_sqlite_classes = ["Workbench"]
 class_name = "Workbench"
 image = "registry.cloudflare.com/0f9613dfd3f0451df0bd0f12a1372ea3/yak-sandbox:base-4075f2f58cabaa94"
 instance_type = "standard-2"
-max_instances = 5
+max_instances = 10
 
 [env.staging]
 name = "yak-sandbox-staging"
@@ -123,4 +123,4 @@ new_sqlite_classes = ["Workbench"]
 class_name = "Workbench"
 image = "registry.cloudflare.com/0f9613dfd3f0451df0bd0f12a1372ea3/yak-sandbox:base-4075f2f58cabaa94"
 instance_type = "standard-2"
-max_instances = 5
+max_instances = 10

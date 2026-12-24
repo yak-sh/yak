@@ -104,7 +104,21 @@
           "$id": "urn:uuid:f9e541dc-3567-4b7a-bc81-6aed3a6072dd",
           "type": "string",
           "format": "date-time",
+          "index": true,
           "description": "when it sleeps on its own unless called again; absent once it is known to be asleep"
+        },
+        "link": {
+          "$id": "urn:uuid:2dabb553-2310-4a02-b66a-7a95fa50fbb2",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "description": "the link of the machine it is lent to, for a sandbox a linked machine asked for; it is counted apart from the members' own"
+        },
+        "disposed": {
+          "$id": "urn:uuid:82b6ccb1-e1fe-4b59-a038-d8cfa0a50a9e",
+          "type": "string",
+          "format": "date-time",
+          "description": "when its machine disposed of it; its files are kept, and it runs nothing until restored"
         }
       }
     },

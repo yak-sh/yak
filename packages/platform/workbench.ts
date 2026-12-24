@@ -72,24 +72,36 @@ import {
   type Box,
   type CloudflareProvider,
   cloudflareProvider,
+  disposeLinked,
+  HELD,
   hold,
+  holdLinked,
   type Holds,
   holds,
   type Lending,
   lending,
+  lentTo,
+  linkedTo,
   named,
   NAP,
   POOL_BUSY,
   type Sandboxes,
   TIMEOUT,
 } from '@yaks/sandbox/cloudflare'
+import { answered, type Ask } from '@yaks/sandbox/space'
 import { granted, Refused } from '@yaks/egress'
 import { DOORS } from '@yaks/git/address'
 import { sentinel } from '@yaks/secrets'
 import { META_STORE } from './directory.ts'
 import type { Space } from './directory-types.ts'
 import type { Fetcher } from './door.ts'
-import { AWAKE, BUILD_SECONDS } from './plans.ts'
+import {
+  AWAKE,
+  BUILD_SECONDS,
+  MACHINES_AWAKE,
+  paid as paying,
+  planName,
+} from './plans.ts'
 import { WOKE } from './operator-timing.ts'
 import { evicted, jittered, retried } from '@yaks/durable-object/resets'
 import type { Namespace } from '@yaks/durable-object/door'
@@ -313,6 +325,15 @@ export type WorkbenchHost = {
   ) => Promise<unknown>
 }
 
+/** One call a linked machine makes on a sandbox it asked its space for. */
+export type LinkedCall = {
+  link: string
+  /** the machine's own id for the sandbox */
+  id: string
+  ask: Ask
+  args: unknown[]
+}
+
 /** A person's sandbox, opened for one build. */
 export type Opened = Awaited<ReturnType<CloudflareProvider['connect']>> & {
   provider: CloudflareProvider
@@ -384,6 +405,11 @@ export type Workbenches = {
     app: string,
     use: (workspace: Workspace) => Promise<T>,
   ) => Promise<T>
+  machineSandbox: (
+    env: Bound,
+    space: Space,
+    call: LinkedCall,
+  ) => Promise<unknown>
 }
 
 /** Sandboxes (above) over the directory `host` lends. */
@@ -717,6 +743,74 @@ export let workbenches = (host: WorkbenchHost): Workbenches => {
     }
   }
 
+  /** A linked machine's sandbox in its space. It wears no grant, its awake
+   * seconds are counted by its own object, and its place is one of the
+   * machines' own, so it takes none from a member or an Operator. A call is
+   * sent once: the machine knows whether it can be sent again. */
+  let machineSandbox = async (
+    env: Bound,
+    space: Space,
+    { link, id, ask, args }: LinkedCall,
+  ): Promise<unknown> => {
+    let ns = env.WORKBENCH
+    let store = lendingOf(env)
+    if (!ns || !store) throw refuse('unavailable', NO_BOX)
+    let to = linkedTo(space.eid, id)
+    let at = { within: space.eid, to }
+    let box = ns.get(ns.idFromName(named(space.eid, to))) as Box & {
+      bill(space: string): Promise<void>
+    }
+    let mine = await lentTo(store, space.eid, to)
+    // Letting go is never refused for want of a plan or of seconds.
+    if (ask == 'destroy') {
+      if (!mine || mine.disposed) return null
+      await box.destroy()
+      await disposeLinked(store, at, Date.now())
+      return null
+    }
+    if (ask == 'restore') {
+      if (!mine) throw refuse('missing', `this space keeps no sandbox ${id}`)
+      if (mine.disposed) await disposeLinked(store, at, null)
+      return null
+    }
+    if (mine?.disposed) {
+      throw refuse('released', 'this sandbox was disposed of; restore it first')
+    }
+    if (!paying(space.tier)) {
+      throw refuse(
+        'plan',
+        `Sandboxes for a linked machine come with the Plus and Pro plans, ` +
+          `and ${space.slug} is on ${planName(space.tier)}.`,
+      )
+    }
+    let now = env.CLOCK?.now() ?? Date.now()
+    let no = refusedSpend(space, 'seconds', env, 0, new Date(now))
+    if (no) throw refuse('limit', no)
+    // A command may run for its whole ceiling after this call, so starting one
+    // renews the place it holds; other calls renew it once half is spent.
+    let starts = ask == 'startProcess' || ask == 'exec'
+    let least = starts ? HELD - 30 : HELD / 2
+    if (!mine || mine.until - now / 1000 <= least) {
+      let group = AWAKE[space.tier!]
+      let full = await holdLinked(
+        store,
+        { ...at, link },
+        { group, pool: MACHINES_AWAKE },
+        now,
+        () => box.bill(space.eid),
+      )
+      if (full == 'group') {
+        throw refuse(
+          'limit',
+          `${space.slug}'s machine has ${group} sandboxes awake, as many as ` +
+            `${planName(space.tier)} allows. Try again when one goes idle.`,
+        )
+      }
+      if (full) throw refuse('unavailable', POOL_BUSY)
+    }
+    return await answered(box, ask, args)
+  }
+
   return {
     awake,
     signed,
@@ -728,5 +822,6 @@ export let workbenches = (host: WorkbenchHost): Workbenches => {
     destroyedAll,
     purgedAll,
     storeWorkspace,
+    machineSandbox,
   }
 }

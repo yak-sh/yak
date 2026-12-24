@@ -5,7 +5,7 @@ import * as disk from '@yaks/file/io'
 import { getStarts } from './get_starts.ts'
 import { workspaceCapabilities } from './workspaces.ts'
 import { resolveHome } from './machines.ts'
-import { sandboxCapabilities } from './sandboxes.ts'
+import { sandboxCapabilities, sandboxSecrets } from './sandboxes.ts'
 import { trackerOptions } from './tracker.ts'
 /**
  * The graph a config file names, opened by a process for the roles it serves.
@@ -603,6 +603,7 @@ let composed = async (
       secretNames(given(p)).map((name) => ({ name, package: used(p) }))
     )
     let plugins = configured(config, revealing(vault))
+    config = sandboxSecrets(config, revealing(vault))
     let declared = load === facet ? await declarations(config) : undefined
     let stored = new Map(
       declared?.vocabs.filter((v) => v.value !== null).map((

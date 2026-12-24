@@ -396,7 +396,7 @@ export let classes: Record<string, Deferred> = {
   // `swapped`). `send` is the JS RPC form an earlier yak-sandbox calls.
   SandboxOutbound: entered(
     WorkerEntrypoint,
-    ['send', 'fetch', 'fault'],
+    ['send', 'fetch', 'fault', 'spent'],
     async (_ctx, env) => {
       let { swapped } = await import('../sandbox.ts')
       let { caught } = await import('@yaks/workerd/defects')
@@ -410,6 +410,10 @@ export let classes: Record<string, Deferred> = {
             request: 'workbench snapshot',
             container,
           })
+        },
+        spent: async (space: string, seconds: number) => {
+          let { countedSpend } = await import('../meter.ts')
+          await countedSpend(env, { eid: space }, 0, seconds)
         },
       }
     },
