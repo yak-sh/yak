@@ -381,6 +381,10 @@ packages, and
 [Document Processing Workflows](https://yaks.app/docs/code#document-processing-workflows)
 with uploaded scans and rows for review.
 
+A builder can also run a [shell job](https://yaks.app/docs/code#shell-jobs): a
+native command, such as a compiler, in a container of the app's own, once for
+each row its query matches.
+
 ## Workflow Steps From Claude Code
 
 A step of a workflow can be done by the person's own agent, such as Claude Code

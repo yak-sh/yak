@@ -618,6 +618,22 @@ let { short, long } = handles(binding)
 equal([short.get('a1'), long.get('@1')], ['@1', 'a1'])
 ```
 
+## Shell jobs
+
+A builder whose tool is `builder_shell` runs a **shell job**: a command in its
+host's workspace, in place of a model. Its `shell_job` component (vocab.json)
+says what runs: `command`, and optionally `setup` (run under `set -e`, once for
+each distinct text in a workspace), `files` (each value a template filled from
+the binding and written into the job directory), `timeout` (seconds: 60 by
+default, 240 at most) and `bytes` (the largest `outputs.json`: 1 MiB by default,
+8 MiB at most). The guide for app builders is
+[Shell jobs](https://yaks.app/docs/code#shell-jobs).
+
+The command's `outputs.json` answers the build the way a tool's answer does (see
+A tool's answer above). A job that fails writes `failed{reason}` on its build.
+For a command that failed, the reason is its exit code or its timeout, then the
+last lines it printed.
+
 ## Workflows
 
 A workflow is builders reading each other's outputs. Each step is an `immediate`
