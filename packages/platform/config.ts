@@ -79,10 +79,7 @@ export let storePlugins = (plugins: Plug[]): Plug[] =>
 export let spine: string[] = ['entity']
 // The stamps every write leaves and who wrote the words a row still holds,
 // beside the kernel in every store.
-export let provenance: Plug = {
-  use: '@yaks/provenance',
-  facets: ['vocab', 'graph'],
-}
+export let provenance: Plug = '@yaks/provenance'
 export let relations: string[] = [
   'about',
   'cites',
