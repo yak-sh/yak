@@ -1,11 +1,10 @@
 ---
 name: search-and-embeddings
 description: >
-  Use for full-text search, .near, embeddings, vectors, similarity,
-  neighbours, recall, ranking, search/embed vocabulary flags, embedder
-  configuration and re-embedding, or missing/slow results. Covers @yaks/fts
-  and @yaks/embedding locally and on yaks.app. Query syntax is
-  query-grammar.
+  Use for full-text search, .near, embeddings, vectors, similarity, neighbours,
+  recall, ranking, search/embed vocabulary flags, embedder configuration and
+  re-embedding, or missing/slow results. Covers @yaks/fts and @yaks/embedding
+  locally and on yaks.app. Query syntax is query-grammar.
 ---
 
 # Search
@@ -195,6 +194,13 @@ a caller may read. The `search` tool merges it with full-text hits.
   to 51,075; ranking each index's best N and reading only those took it to
   2,073 (T-131858). Check ranking decisions through the in-process search
   interface; observe billing from the live platform after deployment.
+- **Read chosen rows by key, never by matching again.** Any FTS5 match merges
+  every posting of every word, whichever rows it is kept to. Snippets and word
+  counts for about a hundred ranked rows took 6 s of a 700-character search;
+  their text is read by key in milliseconds and matched in memory
+  (packages/fts/texts.ts, snippet.ts). To compare old and new code on the live
+  graph, run both in one read transaction, since rows arrive between runs
+  (T-156073).
 - **bm25 over a question's words is the floor.** FTS5 counts the 6,411
   transcript rows holding all of "what is it that we would have done if all
   of them were out there" in 56 ms and ranks them in about 0.5 s, walking
