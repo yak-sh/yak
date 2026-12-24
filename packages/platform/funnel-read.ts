@@ -6,7 +6,7 @@
  * @module
  */
 import { type Engine, KEPT_DAYS, ran } from '@yaks/cloudflare/analytics-engine'
-import { PER, queries } from '@yaks/cloudflare/funnel-queries'
+import { PER, PER_CAMPAIGN, queries } from '@yaks/cloudflare/funnel-queries'
 import { DATASET, whole } from '@yaks/cloudflare/view-queries'
 import { elapsed } from '@yaks/workerd/hops'
 import { CHECK } from './bots.ts'
@@ -14,7 +14,6 @@ import {
   CTAS,
   type Funnel,
   type FunnelFollowed,
-  type FunnelSplit,
   SORTED,
   STAGES,
   STEPS,
@@ -133,17 +132,19 @@ export let bySpace = async (
     .sort((a, b) => b.n - a.n || b.loaded - a.loaded)
 }
 
-let split = (rows: Record<string, unknown>[]): FunnelSplit[] =>
+let split = <S extends string>(
+  rows: Record<string, unknown>[],
+  steps: readonly S[],
+): ({ name: string } & Record<S, number>)[] =>
   [...Map.groupBy(rows, (r) => String(r.key))].map(([name, rows]) => {
     let n = (step: string) => Number(rows.find((r) => r.step == step)?.n) || 0
     return {
       name,
-      ...Object.fromEntries(PER.map((s) => [s, n(s)])) as Record<
-        typeof PER[number],
-        number
-      >,
+      ...Object.fromEntries(steps.map((s) => [s, n(s)])) as Record<S, number>,
     }
   })
+
+let testCampaign = (r: Record<string, unknown>) => Number(r.test) == 1
 
 /** The funnel from `since`, from the counts as the SQL API answers them: a
  * step nobody took is a zero, not a gap, and a share of one is no share. */
@@ -195,8 +196,9 @@ export let shaped = (
         ? [{ button: cta.name, say: cta.say, n: Number(r.n) || 0 }]
         : []
     }),
-    campaigns: split(by),
-    variants: split(shown),
+    campaigns: split(by.filter((r) => !testCampaign(r)), PER_CAMPAIGN),
+    testCampaigns: split(by.filter(testCampaign), PER_CAMPAIGN),
+    variants: split(shown, PER),
     badges: followed,
   }
 }

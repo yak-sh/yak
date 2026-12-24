@@ -110,6 +110,7 @@ let counts = (f: Funnel) =>
     ...([
       ['Came from campaigns', f.campaigns],
       ['Home page variants', f.variants],
+      ['Test accounts and visits by campaign', f.testCampaigns ?? []],
     ] as const).map(([title, all]) =>
       section(title, all.map((r) => [r.name, splitSays(r)]))
     ),

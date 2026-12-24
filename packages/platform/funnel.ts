@@ -15,7 +15,8 @@ export type FunnelCount = {
 
 /** The home page's requests naming a browser (`home`), its visits, counted
  * once the page's script ran (`home_loaded`), clicks, builds begun in its box,
- * sign-ups and checkouts under one campaign or variant. A Worker older than
+ * sign-ups and checkouts under one campaign or variant. Campaigns also count
+ * first apps and first deploys. A Worker older than
  * the builds begun, or the script's count, has none of them. */
 export type FunnelSplit = {
   name: string
@@ -25,6 +26,8 @@ export type FunnelSplit = {
   started?: number
   signup: number
   checkout: number
+  first_app?: number
+  first_deploy?: number
 }
 
 /** A space's badges and lines "Website by yaks.app" followed: by the
@@ -186,6 +189,7 @@ export type Funnel = {
   from: { site: string; n: number }[]
   buttons: { button: string; say: string; n: number }[]
   campaigns: FunnelSplit[]
+  testCampaigns?: FunnelSplit[]
   variants: FunnelSplit[]
   /** Each person who signed up in the window, oldest first, and where they
    * came from. A Worker older than these has none. */
@@ -249,7 +253,10 @@ let pct = (share: number) => `${Math.round(share * 100)}%`
 export let splitSays = (s: FunnelSplit) =>
   `${s.home_loaded ?? 0} visits (${s.home} requests naming a browser) · ` +
   `${s.click} clicks · ${s.started ?? 0} builds begun · ` +
-  `${s.signup} sign-ups · ${s.checkout} checkouts`
+  `${s.signup} sign-ups · ${s.checkout} checkouts` +
+  (s.first_app == null
+    ? ''
+    : ` · ${s.first_app} first apps · ${s.first_deploy ?? 0} first deploys`)
 
 let split = (s: FunnelSplit) => `  ${s.name}: ${splitSays(s)}`
 
@@ -342,6 +349,11 @@ export let funnelLines = (f: Funnel): string[] => {
     ),
     ...group('By campaign:', f.campaigns, split),
     ...group('By home page variant:', f.variants, split),
+    ...group(
+      'Test accounts and visits by campaign:',
+      f.testCampaigns ?? [],
+      split,
+    ),
     ...group(`Signed up since ${f.since}:`, f.people ?? [], cameLine),
     ...group(
       'Not strangers, counted apart:',

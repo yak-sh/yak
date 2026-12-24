@@ -4397,13 +4397,13 @@ export let directoryRows = (rows: {
     },
     // Whom a funnel step this person takes away from any request is for, and
     // the campaign it counts under (funnel.ts `step`): their address, the
-    // campaign a newcomer came to the box by (identity.ts `begun`), and
+    // campaign they first arrived by (`arrived`, or a legacy newcomer), and
     // whether they are nobody's (`testIs`).
     stepper: async (person: string): Promise<Stepper> => {
       let row = await one(line`.entity.eid=${person}`)
       return {
         who: row?.email?.address ?? null,
-        campaign: row?.newcomer?.campaign ?? '',
+        campaign: row?.arrived?.campaign ?? row?.newcomer?.campaign ?? '',
         test: testIs(row),
       }
     },

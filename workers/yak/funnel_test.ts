@@ -291,6 +291,63 @@ test("signing in through the doors in a browser counts a person's steps, and a t
   ])
 })
 
+test('a connector publish keeps the campaign from a tagged landing and sign-up', async () => {
+  let k = await kernel()
+  let before = k.views.points.length
+  let address = `${unique('superpowers')}@bot.yak.sh`
+  let browser = { 'user-agent': BROWSER }
+  let opened = await k.at(
+    k.host,
+    '/superpowers?utm_source=agent-check&utm_campaign=superpowers',
+    { headers: browser },
+  )
+  let cookie = opened.headers.getSetCookie().map((c) => c.split(';')[0]).join(
+    '; ',
+  )
+  await opened.body?.cancel()
+  let form = (path: string, fields: Record<string, string>) =>
+    k.at(k.host, path, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: {
+        ...browser,
+        cookie,
+        'content-type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams(fields).toString(),
+    })
+  let asked = await form('/login', { address })
+  cookie += '; ' +
+    asked.headers.getSetCookie().find((c) => c.startsWith('yak_session='))!
+      .split(';')[0]
+  await asked.body?.cancel()
+  let signed = await form('/login/code', {
+    address,
+    code: await mailed(k, address),
+  })
+  assertEquals(signed.status, 303)
+  let session =
+    signed.headers.getSetCookie().find((c) => c.startsWith('yak_session='))!
+      .split(';')[0]
+  await signed.body?.cancel()
+  let mcp = connector(k, session)
+  let app = unique('trail')
+  await mcp.tool('app_new', { slug: app, title: 'Trail', blank: true })
+  await mcp.tool('app_files', {
+    app,
+    path: 'index.html',
+    content: '<h1>Trail</h1>',
+  })
+  await mcp.tool('app_deploy', { app })
+  let published = k.views.points.slice(before).map((p) => p.blobs!).filter((
+    p,
+  ) => ['first_app', 'first_deploy'].includes(p[1]))
+  assertEquals(published.map((p) => [p[1], p[5], p[6]]), [
+    ['first_app', 'test', 'agent-check//superpowers'],
+    ['first_deploy', 'test', 'agent-check//superpowers'],
+  ])
+})
+
 test('the admin funnel counts verified yak.sh first sign-ins and apps beside its existing totals', async () => {
   let k = await kernel()
   let now = new Date().toISOString()

@@ -23,18 +23,9 @@ import {
   table,
 } from '@yaks/sql/core'
 
-// The steps counted for each campaign and variant: those a request takes, so
-// its arrival and its variant name them. A plan bought is heard from the
-// payment provider and names neither, and a first app is made by an Operator
-// or an assistant, away from the browser that holds them.
-export let PER: readonly [
-  'home',
-  'home_loaded',
-  'click',
-  'started',
-  'signup',
-  'checkout',
-] = [
+// The steps counted for each home page variant. A first app or deploy is
+// made away from the browser, under the campaign kept at sign-up.
+export let PER = [
   'home',
   'home_loaded',
   'click',
@@ -42,6 +33,9 @@ export let PER: readonly [
   'signup',
   'checkout',
 ] as const
+
+/** The variant steps plus first apps and first releases by campaign. */
+export let PER_CAMPAIGN = [...PER, 'first_app', 'first_deploy'] as const
 
 let second = (at: Date) =>
   fn('toDateTime', lit(Math.floor(at.getTime() / 1000)))
@@ -191,25 +185,34 @@ export let queries = (
       limit: lit(TOP),
     })
 
-  // The home page's visits, clicks, builds begun, sign-ups and checkouts by what
-  // a step says in `blob`, busiest first.
-  let by = (blob: string) => (since: Date, dataset = DATASET) =>
+  /** Campaign counts, including publishing away from the browser. Keep
+   * tagged test runs separate from the counts of people's steps. */
+  let campaigns = (since: Date, dataset = DATASET) => {
+    let test = eq(who, lit('test'))
+    return select({
+      cols: [as(col(CAMPAIGN), 'key'), as(STEP, 'step'), as(test, 'test'), N],
+      ...over(
+        since,
+        dataset,
+        or(people, test),
+        among(STEP, PER_CAMPAIGN.map(lit)),
+        said(CAMPAIGN),
+      ),
+      group: [col('key'), col('step'), col('test')],
+      order: busiest,
+      limit: lit(2 * TOP * PER_CAMPAIGN.length),
+    })
+  }
+
+  /** The home pages visitors were shown, and the steps taken on them. */
+  let variants = (since: Date, dataset = DATASET) =>
     select({
-      cols: [as(col(blob), 'key'), as(STEP, 'step'), N],
-      ...over(since, dataset, people, among(STEP, PER.map(lit)), said(blob)),
+      cols: [as(col(VARIANT), 'key'), as(STEP, 'step'), N],
+      ...over(since, dataset, people, among(STEP, PER.map(lit)), said(VARIANT)),
       group: [col('key'), col('step')],
       order: busiest,
       limit: lit(TOP * PER.length),
     })
-
-  /** The campaigns that brought people to the home page, and how many of them
-   * clicked a call to action, began a build, signed up and started a checkout
-   * (arrival.ts `campaign`). */
-  let campaigns = by(CAMPAIGN)
-
-  /** The home pages visitors were shown, and the steps taken on them
-   * (variant.ts). */
-  let variants = by(VARIANT)
 
   /** How many times each call to action was clicked, busiest first. */
   let buttons = (since: Date, dataset = DATASET) =>

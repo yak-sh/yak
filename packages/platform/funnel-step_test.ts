@@ -198,6 +198,14 @@ test('the funnel reads each step, a share of the one it follows, and where visit
         { key: 'meta//pilot', step: 'click', n: 4 },
         { key: 'meta//pilot', step: 'signup', n: '2' },
         { key: 'meta//pilot', step: 'checkout', n: 1 },
+        { key: 'meta//pilot', step: 'first_app', n: 2, test: 0 },
+        { key: 'agent-check//superpowers', step: 'home_loaded', n: 1, test: 1 },
+        {
+          key: 'agent-check//superpowers',
+          step: 'first_deploy',
+          n: 3,
+          test: 1,
+        },
       ]
       : q.includes('blob9')
       ? [
@@ -282,8 +290,21 @@ test('the funnel reads each step, a share of the one it follows, and where visit
         started: 0,
         signup: 2,
         checkout: 1,
+        first_app: 2,
+        first_deploy: 0,
       },
     ])
+    assertEquals(f.testCampaigns, [{
+      name: 'agent-check//superpowers',
+      home: 0,
+      home_loaded: 1,
+      click: 0,
+      started: 0,
+      signup: 0,
+      checkout: 0,
+      first_app: 0,
+      first_deploy: 3,
+    }])
     assertEquals(f.variants, [
       {
         name: 'ask',
