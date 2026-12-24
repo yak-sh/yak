@@ -1,5 +1,5 @@
 import { equal, test } from '@yaks/testing'
-import { observe, type Progress, stalled } from './test.ts'
+import { excused, observe, type Progress, stalled } from './test.ts'
 
 let progress = (): Progress => ({
   name: 'loading tests',
@@ -42,6 +42,21 @@ test('a hung startup or fixture load expires even under scheduler contention', a
   equal(late(p, 600, 60_699), false)
   equal(late(p, 600, 60_700), true)
   equal(p.name, 'loading b_test.ts')
+})
+
+test('time the watch was held counts only toward the wall deadline', async () => {
+  let p = progress()
+  await says('first ... ', p, 100)
+  // Held from 200 to 900: the test has had 100 of its 300.
+  p.at = excused(p.at, 900, 700, 50)
+  equal(late(p, 900), false)
+  // Looks on time again, a test that never ends still expires.
+  p.at = excused(p.at, 1_099, 50, 50)
+  equal(late(p, 1_099), false)
+  equal(late(p, 1_100), true)
+  // Held at every look, it expires by the wall.
+  p.at = excused(p.at, 60_100, 60_000, 50)
+  equal(late(p, 60_100), true)
 })
 
 test('a hung cleanup is named separately from the test that passed', async () => {

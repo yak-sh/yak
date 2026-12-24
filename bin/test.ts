@@ -392,6 +392,18 @@ export let stalled = (
     wall - progress.wall >= Math.max(60_000, 2 * limit)
 }
 
+/// excused(4_000, 20_000, 1_000, 1_000) -> 4_000
+/// excused(4_000, 20_000, 7_000, 1_000) -> 11_000
+/// excused(18_000, 20_000, 7_000, 1_000) -> 20_000
+/** When a step counts as begun, by its runtime's own clock, at a look that
+ * came `since` ms after the one before. A look more than a pulse late means
+ * the watch itself was held, by the computer or by its own work: what the
+ * runtime said meanwhile is unread, and the runtime may have been held too.
+ * That span is not counted against the step; the wall deadline of `stalled`
+ * still counts it. */
+export let excused = (at: number, now: number, since: number, pulse: number) =>
+  since > 2 * pulse ? Math.min(now, at + since) : at
+
 /// hung({ phase: 'testing', at: 2_000 }, 5_200) -> true
 /// hung({ phase: 'testing', at: 5_000 }, 6_200) -> false
 /// hung({ phase: 'loading', at: 5_000 }, 9_000) -> false
@@ -1026,15 +1038,24 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
       finish()
     }, late ? GRACE / 4 : GRACE)
   }
+  let looked = performance.now()
   let watch = setInterval(() => {
     if (Deno.ppid != parent) {
       end('test bulk: parent exited; ending its platforms')
       return
     }
+    let since = performance.now() - looked
+    looked += since
+    if (verbose && since > 2 * pulse) {
+      console.error(
+        `test bulk: the watch was held ${(since / 1000).toFixed(1)}s`,
+      )
+    }
     for (let [i, p] of progress.entries()) {
       if (p.done) continue
       let name = runs[i].name
       let now = p.now()
+      p.at = excused(p.at, now, since, pulse)
       let wall = performance.now()
       let idle = wall - p.wall
       let told = news(name, p, idle, Date.now() - p.reported, verbose)
