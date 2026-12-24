@@ -27,7 +27,7 @@ import type { StoreKind } from './store-words.ts'
 /** What a host lends the roster: each store's plugins, their words and code,
  * and the tools its Operator's store runs beside them. */
 export type RosterHost = {
-  stores: Record<StoreKind, Config>
+  stacks: Record<StoreKind, Config>
   facets: Record<string, VocabFacet>
   load: Load
   shared: () => ToolDefinition[]
@@ -161,10 +161,10 @@ export let callStored = async (
 
 /** The roster over a host's stores. */
 export let rosterOf = (
-  { stores, facets, load, shared }: RosterHost,
+  { stacks, facets, load, shared }: RosterHost,
 ): Roster => {
   let contributions = (kind: StoreKind) =>
-    (stores[kind].plugins ?? []).flatMap((p) => {
+    (stacks[kind].plugins ?? []).flatMap((p) => {
       let named = facetsOf(p)
       if (named && !named.includes('tools')) return []
       let plugin = used(p)

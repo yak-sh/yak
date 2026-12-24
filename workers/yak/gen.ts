@@ -399,7 +399,7 @@ manifests.push(
     ),
   })),
 )
-let stores = Object.values(worker.stores)
+let stacks = Object.values(worker.stacks)
 let transport = [
   ...Object.values(posts),
   phoneConfig,
@@ -412,7 +412,7 @@ await put(
   loader(
     [
       ...new Set([
-        ...imports([...stores, connector, ...transport], manifests),
+        ...imports([...stacks, connector, ...transport], manifests),
         ...vocabs(manifests),
       ]),
     ],
@@ -443,7 +443,7 @@ await put(
 await put(
   GATEWAY,
   loader([
-    ...imports([...stores, connector], manifests, ['tools']),
+    ...imports([...stacks, connector], manifests, ['tools']),
     ...imports(transport, manifests, ['graph']),
   ], local),
 )

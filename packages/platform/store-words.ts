@@ -57,7 +57,7 @@ export type StoreKind = 'app' | 'directory' | 'git'
 /** What a host lends: each store's plugins, and every package's vocabulary by
  * the name a config gives it. */
 export type StoreHost = {
-  stores: Record<StoreKind, Config>
+  stacks: Record<StoreKind, Config>
   facets: Record<string, VocabFacet>
 }
 
@@ -124,9 +124,9 @@ export type StoreWords = {
 }
 
 /** The stores' words over what the host lends. */
-export let storesOf = ({ stores, facets }: StoreHost): StoreWords => {
+export let storesOf = ({ stacks, facets }: StoreHost): StoreWords => {
   let configured = Object.fromEntries(
-    Object.entries(stores).map(([kind, config]) => [
+    Object.entries(stacks).map(([kind, config]) => [
       kind,
       vocabsOf(config, facets),
     ]),

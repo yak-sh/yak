@@ -787,17 +787,17 @@ let unheld = (seq: number, done: 'dry-run' | 'retried') =>
       (done == 'dry-run' ? '; omit seq to inspect the store’s size' : ''),
   )
 
-let storeKind = (name: string): keyof typeof worker.stores =>
+let storeKind = (name: string): keyof typeof worker.stacks =>
   name == PLATFORM_STORE ? 'directory' : name == GIT_STORE ? 'git' : 'app'
 // Which plan a store composes: its kind's, or, for an app store whose data
 // requires @yaks/journal, `versions` (config.ts `appVersionsConfig`).
-type PlanKind = keyof typeof worker.stores | 'versions'
+type PlanKind = keyof typeof worker.stacks | 'versions'
 let planKind = (name: string, versioned: boolean): PlanKind => {
   let kind = storeKind(name)
   return kind == 'app' && versioned ? 'versions' : kind
 }
 let configOf = (kind: PlanKind) =>
-  kind == 'versions' ? appVersionsConfig : worker.stores[kind]
+  kind == 'versions' ? appVersionsConfig : worker.stacks[kind]
 // Whether a composition meets what a store's data requires (@yaks/host `meet`).
 let composes = (config: Parameters<typeof meet>[0], held: string[]) => {
   try {

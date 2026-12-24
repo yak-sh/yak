@@ -32,7 +32,7 @@ let unfit = (v: Vocab): string[] => {
 }
 
 let stores: [string, Vocab][] = [
-  ...(Object.keys(worker.stores) as StoreKind[])
+  ...(Object.keys(worker.stacks) as StoreKind[])
     .map((kind): [string, Vocab] => [kind, storeWords(kind).vocab]),
   ['operator', operatorVocab],
 ]

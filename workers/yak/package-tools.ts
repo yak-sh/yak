@@ -14,7 +14,7 @@ import { meta, storeOf } from './speaks.ts'
 import { type Args, type Ctx, inApp, inSpace, noApp } from './tool.ts'
 
 let roster = rosterOf({
-  stores: worker.stores,
+  stacks: worker.stacks,
   facets: vocabFacets,
   load,
   shared,

@@ -37,4 +37,4 @@ export let {
   meant,
   appWords,
   appVocab,
-}: StoreWords = storesOf({ stores: worker.stores, facets: vocabFacets })
+}: StoreWords = storesOf({ stacks: worker.stacks, facets: vocabFacets })

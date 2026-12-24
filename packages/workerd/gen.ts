@@ -25,7 +25,7 @@ import { type Config, facetsOf, used } from '@yaks/host/config'
 
 /** The module of `config`'s plugins, exported as `config`, and their
  * `./worker` facets, exported as `facets` by plugin. What else the config
- * says (its `stores`) is read by the code that serves it, so the entry
+ * says (its `stacks`) is read by the code that serves it, so the entry
  * evaluates none of it. A plugin `local` names is imported from
  * that path, relative to the module; any other from its package's `./worker`
  * subpath. */

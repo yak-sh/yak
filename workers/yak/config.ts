@@ -525,8 +525,8 @@ export let embedding: Config = {
 }
 
 /** The Worker itself (index.ts, @yaks/workerd `compose`): each plugin's
- * `./worker` facet, in the order the router asks them, and the kinds of store
- * its Store object serves, each by its own plugins (graph.ts `storeKind`).
+ * `./worker` facet, in the order the router asks them, and the kinds of child
+ * stack its Store object serves, each by its own plugins (graph.ts `storeKind`).
  * The deploy's version answers first, before the kernel's router is loaded. */
 export let worker = {
   plugins: [
@@ -536,7 +536,7 @@ export let worker = {
     },
     'yak/kernel',
   ],
-  stores: {
+  stacks: {
     app: appConfig,
     directory: directoryConfig,
     git: gitConfig,
@@ -546,7 +546,7 @@ export let worker = {
 /** The plugins whose tools the connector offers across a person's spaces
  * (connector-tools.ts), each lent the caller's reach
  * (@yaks/platform/tool-reach). A tool that works inside one store is its
- * store's instead (`worker.stores`). */
+ * store's instead (`worker.stacks`). */
 export let connector: Config = {
   plugins: [
     'yak/support',
