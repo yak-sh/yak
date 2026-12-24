@@ -13,6 +13,7 @@ import { granting, owning } from './app-worker-grant.ts'
 import { DISPATCH_TRACE, SELF, WARMING } from './app-worker-shim.ts'
 import {
   AppWorkerTimeout,
+  dispatchRetryWindow,
   type DispatchTiming,
   stalledBy,
   workerLimits,
@@ -380,7 +381,10 @@ export let called = <T>(
   // A refused read may be sent again until 15 s past the page's own wait, and
   // `hold` keeps the wait open to match. A read the runtime never refuses keeps
   // its cap, and the caller's deadline still ends everything.
-  let reach = Math.min(started + ms + 15_000, opts.deadline ?? Infinity)
+  let reach = Math.min(
+    started + ms + dispatchRetryWindow,
+    opts.deadline ?? Infinity,
+  )
   return before(req, ms, timeout, async (req, hold) => {
     if (env.browsers && who.person && who.person !== app.eid) {
       who = opts.browsers

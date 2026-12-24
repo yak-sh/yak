@@ -9,6 +9,10 @@ export let workerWaits: Record<
   command: 20_000,
 }
 
+/** Additional time for dispatch retries after a runtime refusal, not time
+ * for an otherwise slow app worker. */
+export const dispatchRetryWindow = 15_000
+
 /** What one call to an app worker may spend: CPU in milliseconds, for an
  * ordinary request and for a declared command's one bounded step, and the
  * subrequests either may make. */

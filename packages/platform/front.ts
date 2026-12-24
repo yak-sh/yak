@@ -94,7 +94,7 @@ import {
   readWithFallback,
   resending,
 } from '@yaks/workerd/fetch'
-import { workerWaits } from './app-worker.ts'
+import { dispatchRetryWindow, workerWaits } from './app-worker.ts'
 import { gzipped } from '@yaks/workerd/gzip'
 import { ANSWERS, pageKind } from './interaction.ts'
 import { releaseFile, releaseScript } from '@yaks/web/release-assets'
@@ -200,6 +200,9 @@ let SITE_WAIT = 60
 // A bare app file may still need the app worker after Site passes. Give Site
 // time for a normal hit without putting a slow fill and the app in series.
 let FILE_SITE_WAIT = 250
+// Let the kernel finish retrying a refused app dispatch before treating
+// its entire hop as lost. The kernel still times out an ordinary slow app.
+let APP_HOP_WAIT = workerWaits.page + dispatchRetryWindow + 5_000
 // No other Site hop holds a visitor longer than this: the kernel answers
 // whatever Site holds, and a Site that stalls finishes behind it.
 let SITE_STALL = 2_000
@@ -482,7 +485,7 @@ let publicReadRace = async (
         env.KERNEL,
         new Request(req, { headers, signal }),
         env.CLOCK,
-        workerWaits.page + 5_000,
+        APP_HOP_WAIT,
       )
     },
     grace,
@@ -860,7 +863,7 @@ let serving = async (
   // lost kernel hop. Platform doors keep the shorter retry interval.
   let app = hostOf(req, env) != apex(env) || homed(path) ||
     path.startsWith('/home/')
-  let retry = app ? workerWaits.page + 5_000 : undefined
+  let retry = app ? APP_HOP_WAIT : undefined
   let connections = manage && (
     'view' in manage && manage.view == 'connections' ||
     'legacy' in manage && manage.legacy == 'connections'

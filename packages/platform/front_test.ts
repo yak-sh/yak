@@ -1386,6 +1386,34 @@ test('a release file whose kernel hop stalls is asked for again at half a second
   first.resolve(new Response(null))
 })
 
+test('the front keeps a kernel read that recovers after the normal page wait', async () => {
+  for (let race of [false, true]) {
+    let time = clock()
+    let first = Promise.withResolvers<Response>()
+    let retry = new Response('second kernel hop')
+    let calls = 0
+    let f = front(
+      () => new Response(null, { status: 404 }),
+      () => ++calls == 1 ? first.promise : retry,
+    )
+    f.env.CLOCK = time
+    if (race) f.env.PUBLIC_SITE = f.env.SITE
+    let result = race
+      ? f.go(at)
+      : f.go('https://their-domain.com/env-config.js', {
+        headers: { 'Cloudflare-Workers-Version-Overrides': '{}' },
+      })
+    await time.advance(22_000)
+    first.resolve(new Response('recovered on the first kernel hop'))
+    assertEquals(
+      await (await result).text(),
+      'recovered on the first kernel hop',
+    )
+    assertEquals(f.forwarded.map((r) => r.signal.aborted), [false])
+    assertEquals(f.forwarded[0].headers.has(FRONT_VIEW), race)
+  }
+})
+
 test('a failed immutable module can be read from the release archive', async () => {
   let address = 'https://yaks.app/_yak/_friends.2cbf9b4156.js'
   let f = front(() => page(), () => new Response(null, { status: 500 }))
