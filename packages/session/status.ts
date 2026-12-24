@@ -493,10 +493,9 @@ export let sessionStatus = {
     )
     let marked = (entry: Expr, names: string[]) =>
       names.map((name) => not(wears(name, entry)))
-    // Four last turns the rule can only read as finished: prose that asks for
-    // nothing, a refusal naming no request, a turn given up on, and news
-    // delivered to a transcript no runner answers. Nothing about them needs
-    // the exact rule, and they are nearly every transcript.
+    // Three last turns the rule can only read as finished: prose that asks for
+    // nothing, a refusal naming no request, and a turn given up on. Nothing
+    // about them needs the exact rule, and they are nearly every transcript.
     // A background call still unanswered: probed in each candidate's own
     // entries where the candidates are the few not ended, and read once for
     // the store where every ended session is one too.
@@ -540,38 +539,7 @@ export let sessionStatus = {
         owner,
         select({ cols: [col('session')], from: table('__status_waiting') }),
       )
-    // Whether a runner may answer this transcript, or a background call may
-    // wake it: any request, model chosen or background call its entries hold,
-    // but for a request recorded as a passive notice.
-    let answerable = exists(select({
-      cols: [lit(1)],
-      from: table('entry', 'e'),
-      joins: shapes,
-      where: and(
-        eq(col('session', 'e'), owner),
-        or(
-          walks('tool_async', col('entity', 'e')),
-          and(
-            or(
-              walks('using', col('entity', 'e')),
-              walks('ask', col('entity', 'e')),
-            ),
-            or(
-              not(walks('notice', col('entity', 'e'))),
-              cancelled(col('entity', 'e')),
-            ),
-          ),
-        ),
-      ),
-    }))
     let atRest = or(
-      and(
-        wears('attention', newest),
-        input(newest),
-        ...marked(newest, ['attempt', 'using']),
-        not(answerable),
-        notQueued,
-      ),
       and(
         wears('output', newest),
         ...marked(newest, ['ask', 'refusal']),
@@ -1090,6 +1058,7 @@ export let sessionStatus = {
       'output',
       'attempt',
       'execution',
+      'attention',
     ]
     let joins: Join[] = []
     if (!typed) {
@@ -1241,6 +1210,7 @@ export let sessionStatus = {
       'output',
       'attempt',
       'attempt_by',
+      'attention',
       'refused_source',
       'boundary_seq',
     ]
@@ -1345,7 +1315,6 @@ export let sessionStatus = {
         ...askNames.map((name) =>
           as(fn('max', iff(asked, col(name, 't'), lit(null))), 'a_' + name)
         ),
-        as(fn('max', iff(newest, col('entity', 't'), lit(null))), 'n_entity'),
         as(fn('max', col('entity', 't')), 'any'),
       ],
       from: from(turn, 't'),
@@ -1424,17 +1393,8 @@ export let sessionStatus = {
       [f('served'), lit('pending')],
       [and(isNull(f('a_seq')), chosen), lit('pending')],
       // News delivered to a transcript no runner answers waits there: it is
-      // no sign of a harness at work. Sought only when the verdict reaches it.
-      ...declared('attention')
-        ? [[
-          exists(select({
-            cols: [lit(1)],
-            from: table('attention', 'news'),
-            where: eq(col('entity', 'news'), f('n_entity')),
-          })),
-          lit('settled'),
-        ] as [Expr, Expr]]
-        : [],
+      // no sign of a harness at work.
+      [n('attention'), lit('settled')],
     ], lit('running'))
     // Once these branches decline, only nonterminal answers remain. A test
     // for stopped/failed needs none of the historical progress census below.
