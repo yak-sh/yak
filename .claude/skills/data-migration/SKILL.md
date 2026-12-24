@@ -188,6 +188,11 @@ alarm once it serves, fifty rows to a transaction. workers/yak/README.md,
   store's marks. A reader's answer is compared by running the same script from
   an export of main (`git archive main`, its dependencies installed) on the copy
   as it stood.
+- A one-time repair of a few hundred Operator rows needs no pass and no deploy: a
+  script reads each store with `yak admin query <space> --operator` and writes
+  with `yak admin apply <space> @<file> --operator --as admin@bot.yak.sh`, each
+  bundle guarded by `$was`, rehearsed on the live store with `--check` first
+  (T-8853: 144 titles in 20 stores).
 - That copy includes the spaces in the trash, and reads each file without opening
   its store, so it counts them and changes nothing. A store moves only once it is
   opened: `yak admin query <space> '.<word>&.count' --operator --as
