@@ -33,7 +33,12 @@ export let commands: CliCommand[] = [{
       mints: {
         type: 'string',
         description:
-          'let agents mint narrower credentials from this one, within these bounds, as JSON: {"accounts": ["<id>"], "permissions": ["Workers CI Read"], "longest": "90d"}; hosts, tap and way are optional',
+          'let agents mint narrower credentials from this one, within these bounds, as JSON: {"accounts": ["<id>"], "permissions": ["Workers CI Read"], "longest": "90d"}; hosts, calls, tap and way are optional',
+      },
+      calls: {
+        type: 'string',
+        description:
+          'the only calls it may be sent on, as a JSON list of METHOD url with a {slot} for each segment that varies: ["GET https://api.cloudflare.com/client/v4/zones/{zone}"]',
       },
     },
   },

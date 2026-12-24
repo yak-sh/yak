@@ -119,6 +119,9 @@ Before a sentinel is swapped:
 - The request must go over https to a host the connection's integration names,
   and to another port only where the integration names it with one. Its URL must
   have no username or password; Basic credentials go in the header.
+- It must be one of the calls the connection is limited to, where its owner
+  limited it (@yaks/connections `limited{calls}`), and never one that answers
+  with a credential. Both are checked again once the credential is in place.
 - The app's `uses` link must not have made the calls its `cap` allows this month
   (below).
 
@@ -195,16 +198,18 @@ equal([spent(link, '2026-10'), spent(link, '2026-11')], [0, 1])
 ## Grants
 
 A **grant** is a credential and the destinations a trusted host authorized for
-one call: `{sentinel, value, hosts, withheld}`, `withheld` being the calls never
-sent because they answer with a credential. `grants(ctx, caller, sentinels)`
-authorizes the requested sentinels through the caller's app, level and person,
-and reads their current credentials, refreshing access tokens when needed. A
-grant is lent for one call, so each is counted on its link as it is lent, and a
-link at its cap lends none. `granted(grants, request, send?)` forwards using
-those grants without reading a graph or vault. A separate executor can obtain
-grants from its host at I/O and send a long response directly, keeping the host
-outside the response stream. It keeps the grant only while sending; durable
-requests carry sentinels, never credential values.
+one call: `{sentinel, value, hosts, withheld, calls}`, `withheld` being the
+calls never sent because they answer with a credential, and `calls` the only
+ones sent where its connection is limited to some.
+`grants(ctx, caller, sentinels)` authorizes the requested sentinels through the
+caller's app, level and person, and reads their current credentials, refreshing
+access tokens when needed. A grant is lent for one call, so each is counted on
+its link as it is lent, and a link at its cap lends none.
+`granted(grants, request, send?)` forwards using those grants without reading a
+graph or vault. A separate executor can obtain grants from its host at I/O and
+send a long response directly, keeping the host outside the response stream. It
+keeps the grant only while sending; durable requests carry sentinels, never
+credential values.
 
 ```ts
 import { granted } from '@yaks/egress'

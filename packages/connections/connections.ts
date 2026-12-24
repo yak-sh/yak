@@ -115,8 +115,8 @@ import {
 } from './identity.ts'
 import { through } from './graph.ts'
 import { holds, marksFor, probeOf, refusedFor } from './answers.ts'
-import { among, waits, WITHHELD } from './mint.ts'
-import { reachOf } from './limits.ts'
+import { among, outside, permitted, waits, WITHHELD } from './mint.ts'
+import { callsOf, reachOf } from './limits.ts'
 import { pasted } from './paste.ts'
 import { type Why, whyOf } from './why.ts'
 import { loginFields } from './field.ts'
@@ -1339,7 +1339,8 @@ let keyEntries = async (
 }
 
 // Each connected connection `app` uses, by the name it reads it by: the
-// credential where `direct` says so, else its sentinel.
+// credential where `direct` says so, else its sentinel. One limited to some
+// calls is only ever a sentinel, since nothing holds code that has the key.
 let bound = async (
   c: Ctx,
   app: Eid,
@@ -1351,8 +1352,9 @@ let bound = async (
     let u = comp(r.link, USES)
     if (typeof u.binding != 'string') continue
     let names = namesOf(u.binding, Object.keys(r.sentinels))
+    let bare = direct(u) && !await callsOf(c.vault, r.connection)
     for (let [f, name] of Object.entries(names)) {
-      let value = direct(u)
+      let value = bare
         ? await credential(c, r.connection.entity.eid, f)
         : r.sentinels[f]
       if (value) out[name] = value
@@ -2499,7 +2501,8 @@ export let refresh = async (
  * credential is marked on the connection (./answers.ts). A queued write can
  * check that the saved account is still connected and distinguish a failure
  * getting its token from losing a receipt after handover. A call that would
- * answer with a credential is refused (./mint.ts). */
+ * answer with a credential is refused (./mint.ts), and so is one outside the
+ * calls the connection is limited to (./limits.ts). */
 export let call = (
   c: Ctx,
   connection: Eid,
@@ -2508,7 +2511,7 @@ export let call = (
 ): Promise<Response> => sending(c, connection, req, { beforeSend })
 
 /** `call`, for this package alone: only minting (./minting.ts) says `minting`,
- * which lets through a call that answers with a credential. */
+ * which lets through the integration's own minting calls. */
 export let sending = async (
   c: Ctx,
   connection: Eid,
@@ -2533,8 +2536,12 @@ export let sending = async (
   }
   let waiting = waits(b)
   if (waiting) throw new CallError('access', waiting)
-  if (!minting && among(withheldFor(i), req)) {
-    throw new CallError('access', WITHHELD)
+  if (!minting) {
+    if (among(withheldFor(i), req)) throw new CallError('access', WITHHELD)
+    let calls = await callsOf(c.vault, b)
+    if (calls && !permitted(calls, req)) {
+      throw new CallError('access', outside(calls))
+    }
   }
   return sent(c, b, i, req, true, beforeSend)
 }
@@ -2561,13 +2568,10 @@ export let probe = async (
   ) {
     return undefined
   }
-  let res = await sent(
-    c,
-    b,
-    i,
-    new Request(check.url, { method: check.method }),
-    !fresh,
-  )
+  let req = new Request(check.url, { method: check.method })
+  let calls = await callsOf(c.vault, b)
+  if (calls && !permitted(calls, req)) return undefined
+  let res = await sent(c, b, i, req, !fresh)
   await res.body?.cancel()
   return res
 }

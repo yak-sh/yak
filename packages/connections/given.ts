@@ -21,6 +21,7 @@ import { reveal, type Vault } from '@yaks/secrets'
 import { type Ctx, probe } from './connections.ts'
 import { keyed, known } from './integrations.ts'
 import { holds } from './answers.ts'
+import { callsOf, VAULTED } from './limits.ts'
 import { ANSWERED, ASKS, CONNECTION, REFUSED } from './identity.ts'
 
 /** What it needs of the host: its graph, its vault, and the keepers it lends. */
@@ -74,6 +75,8 @@ export let given = (host: Host): Handler => async (event, _tx, write) => {
   // refusal the new credential had already earned (bug aa7d9ec0).
   if (!await works(host, eid)) return
   if (keep.length) {
+    // `keep` is ordinary graph data, so a limited key would leave by it.
+    if (await callsOf(host.vault, b)) throw new Error(VAULTED)
     let name = String(comp(b, 'secret').name)
     let value = await reveal(host.vault, name, { env: () => undefined })
     if (!value) throw new Error(`${name} holds no key to keep`)

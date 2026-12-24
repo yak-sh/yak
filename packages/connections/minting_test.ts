@@ -25,12 +25,14 @@ import {
   install,
   type Integration,
   integrationEid,
+  limitCalls,
   mintToken,
   need,
   pick,
   request,
   seeds,
 } from './mod.ts'
+import { callable } from './limits.ts'
 import { runs } from './tools.ts'
 
 let mark = { component: true, type: 'object', properties: {} }
@@ -489,3 +491,153 @@ test('a custom integration on the same host may not mint either', async () => {
   )
   assertEquals(sent, [])
 })
+
+// A key its owner limited to one call.
+let ZONE = `GET ${API}/zones/{zone}`
+let limitedTo = async (calls = [ZONE]) => {
+  let s = await setup('cloudflare', null)
+  await limitCalls(s.c, s.from, calls)
+  return s
+}
+let bound = await limitedTo()
+for (
+  let [method, path] of [
+    ['GET', '/zones'],
+    ['DELETE', '/zones/z1'],
+    ['GET', '/zones/z1/turnstile'],
+    ['GET', '/zones/z1%2Fturnstile'],
+    ['GET', '/user/..%2Fzones/z1'],
+    ['POST', '/accounts/acc/challenges/widgets'],
+  ]
+) {
+  test(`a limited connection does not send ${method} ${path}`, async () => {
+    let { c, from, sent } = bound
+    let url = API + path
+    await assertRejects(
+      () => call(c, from, new Request(url, { method })),
+      Error,
+      'limited',
+    )
+    await assertRejects(
+      () =>
+        request(c, {
+          at: `connection:${from}`,
+          owners: ['ann'],
+          name: 'request',
+          args: { method, url },
+        }),
+      Error,
+      'limited',
+    )
+    assertEquals(sent, [])
+  })
+}
+
+let allowed = await limitedTo()
+test('a limited connection sends its own calls', async () => {
+  let { c, from, sent } = allowed
+  await call(c, from, new Request(`${API}/zones/z1?page=2`))
+  assertEquals(sent.map((s) => s.at), [`GET ${API}/zones/z1?page=2`])
+})
+
+// Every plain write somebody might widen a limit with.
+let widenings: [string, (s: Awaited<ReturnType<typeof setup>>) => unknown][] = [
+  [
+    'taken off',
+    ({ g, from }) => g.apply([{ entity: { eid: from }, limited: null }]),
+  ],
+  ['rewritten', ({ g, from }) =>
+    g.apply([{
+      entity: { eid: from },
+      limited: { calls: [`GET ${API}/{any}`] },
+    }])],
+  ['rewritten by the host', ({ g, from }) =>
+    g.apply([{
+      entity: { eid: from },
+      limited: { calls: [`GET ${API}/{any}`] },
+    }], { trusted: true })],
+  [
+    'taken off by the host',
+    ({ g, from }) =>
+      g.apply([{ entity: { eid: from }, limited: null }], { trusted: true }),
+  ],
+]
+for (let [how, widen] of widenings) {
+  let s = await limitedTo()
+  await widen(s)
+  test(`a limit ${how} in the graph still holds`, async () => {
+    await assertRejects(
+      () => call(s.c, s.from, new Request(`${API}/zones`)),
+      Error,
+      'limited',
+    )
+    assertEquals(s.sent, [])
+  })
+}
+
+let twin = await limitedTo()
+test('another connection naming a limited key’s secret does not send it', async () => {
+  let { g, c, from, sent } = twin
+  let [b] = await g.read(line`.entity.eid=${from}&*`)
+  let [other] = await g.apply(
+    await need(g.read, { owner: 'ann', integration: 'resend' }),
+  )
+  let send = async () => {
+    await g.apply([{
+      entity: { eid: other.entity.eid },
+      connection: { integration: 'cloudflare', owner: 'ann' },
+      secret: { name: (b.secret as Comp).name },
+    }])
+    await call(c, other.entity.eid, new Request(`${API}/zones`))
+  }
+  await assertRejects(send)
+  assertEquals(sent, [])
+})
+
+let within = {
+  accounts: ['acc'],
+  permissions: ['CI Read'],
+  longest: '90d',
+  calls: [ZONE],
+}
+let capped = await setup('cloudflare', within)
+test('a minted credential is limited as its owner said, or more narrowly', async () => {
+  let { c, mint } = capped
+  let all = (await mint()).entity.eid
+  await call(c, all, new Request(`${API}/zones/z2`))
+  let one = (await mint({ calls: [`GET ${API}/zones/z1`] })).entity.eid
+  await call(c, one, new Request(`${API}/zones/z1`))
+  await assertRejects(
+    () => call(c, one, new Request(`${API}/zones/z2`)),
+    Error,
+    'limited',
+  )
+})
+let over = await setup('cloudflare', within)
+for (
+  let [why, ask, said] of [
+    ['a call outside the owner’s', { calls: [`GET ${API}/user`] }, 'outside'],
+    ['a copy kept outside the vault', {
+      keep: [{ via: 'worker', at: 'a/B' }],
+    }, 'only in the vault'],
+  ] as [string, Partial<Ask>, string][]
+) {
+  test(`${why} is not minted`, async () => {
+    await assertRejects(() => over.mint(ask), Error, said)
+    assertEquals(over.sent, [])
+  })
+}
+
+for (
+  let call of [
+    'zones',
+    'GET http://api.cloudflare.com/x',
+    'GET https://evil.example/x',
+    'GET https://api.cloudflare.com/x?y=1',
+    'GET https://api.cloudflare.com/%zz',
+  ]
+) {
+  test(`${call} is refused as a limit`, () => {
+    assertThrows(() => callable([call], ['api.cloudflare.com']), Error)
+  })
+}

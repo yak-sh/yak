@@ -19,6 +19,8 @@ export let APPROVING = 'approving'
  * minted as (./minting.ts). Only the host writes either. */
 export let MINTING = 'minting'
 export let MINTED = 'minted'
+/** The calls a connection is held to (./limits.ts). Only the host writes it. */
+export let LIMITED = 'limited'
 /** The marks the newest call through a connection leaves: its service took
  * the credential, or refused it (./answers.ts). */
 export let ANSWERED = 'answered'

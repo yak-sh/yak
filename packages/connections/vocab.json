@@ -556,6 +556,12 @@
           "items": { "type": "string" },
           "description": "the hosts a minted credential may be sent to; none is every host of the integration"
         },
+        "calls": {
+          "$id": "urn:uuid:da3728fe-4eea-4a78-823f-ff50085628ac",
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "the only calls a minted credential may be sent on, METHOD url with a {slot} for each segment that varies; none is every call"
+        },
         "tap": {
           "$id": "urn:uuid:81d9e569-9c86-40aa-94f7-ae82b03f7a08",
           "type": "boolean",
@@ -620,6 +626,21 @@
           "$id": "urn:uuid:39405993-a425-42a8-80d8-cd28ef0a6d63",
           "type": "string",
           "description": "which of the integration's ways minted it; none is the first"
+        }
+      }
+    },
+    "limited": {
+      "$id": "urn:uuid:59f34420-65bf-4379-b1c1-734a1e1c6fd3",
+      "component": true,
+      "type": "object",
+      "wire": false,
+      "description": "a connection whose credential is sent only on the calls its owner named, so whoever sends through it cannot use the service's other calls. A copy to read: the vault keeps the list that is checked, so no graph write widens it",
+      "properties": {
+        "calls": {
+          "$id": "urn:uuid:b87416c6-3fac-4468-9e71-2bd03ff80419",
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "each call it may be sent on, METHOD url with a {slot} for each segment that varies: GET https://api.example.com/zones/{zone}"
         }
       }
     },
@@ -998,6 +1019,11 @@
           "type": "array",
           "items": { "type": "string" },
           "description": "the only hosts it may be sent to; omit for every host allowed"
+        },
+        "calls": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "the only calls it may be sent on, METHOD url with a {slot} for each segment that varies: GET https://api.cloudflare.com/client/v4/zones/{zone}. Omit for every call allowed. A credential with calls takes no keep"
         },
         "keep": {
           "type": "array",

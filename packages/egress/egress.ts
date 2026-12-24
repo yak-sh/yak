@@ -36,6 +36,7 @@ import { callsOut, type Level } from '@yaks/member'
 import { sentinels, swap, swapBytes } from '@yaks/secrets'
 import {
   among,
+  callsOf,
   CONNECTION,
   credential,
   type Ctx,
@@ -44,6 +45,8 @@ import {
   known,
   knownAll,
   knownIn,
+  outside,
+  permitted,
   reachOf,
   refresh,
   type Resolved,
@@ -71,6 +74,9 @@ export type Grant = {
   /** the calls that answer with a credential, never sent (@yaks/connections
    * `among`) */
   withheld?: readonly string[]
+  /** the only calls it may be sent on (@yaks/connections `permitted`); every
+   * call where absent */
+  calls?: readonly string[]
 }
 
 /** What calling out needs of its host: @yaks/connections' context, and how
@@ -167,8 +173,14 @@ let destination = (hosts: readonly string[], url: URL, name: string) => {
   }
 }
 
-let withheld = (calls: readonly string[], req: Request) => {
-  if (among(calls, req)) throw new Refused(WITHHELD)
+// Whether a credential may go on this call: never on one that answers with a
+// credential, and only on its own calls where it is limited to some.
+let bounded = (
+  { withheld, calls }: Pick<Grant, 'withheld' | 'calls'>,
+  req: Request,
+) => {
+  if (among(withheld ?? [], req)) throw new Refused(WITHHELD)
+  if (calls && !permitted(calls, req)) throw new Refused(outside(calls))
 }
 
 // Whether the caller may call out through a link: a person's own connection
@@ -203,13 +215,16 @@ let admitted = async (
   }
   let waiting = waits(r.connection)
   if (waiting) throw new Refused(waiting)
-  let hosts = await reachOf(c.vault, i, r.connection)
+  let [hosts, calls] = await Promise.all([
+    reachOf(c.vault, i, r.connection),
+    callsOf(c.vault, r.connection),
+  ])
   // Refused here, before its credential is read or renewed.
   if (!hosts.length) throw new Refused(`${name} is sent to no host`)
-  let held = withheldFor(i)
+  let withheld = withheldFor(i)
   if (req) {
     destination(hosts, new URL(req.url), name)
-    withheld(held, req)
+    bounded({ withheld, calls }, req)
   }
   let cap = capOf(r.link)
   if (cap != null && spent(r.link, month) >= cap) {
@@ -219,7 +234,8 @@ let admitted = async (
   return {
     name,
     hosts,
-    withheld: held,
+    withheld,
+    calls,
     oauth: !keyed(i!),
     link: r.link.entity.eid,
   }
@@ -311,11 +327,12 @@ export let grants = async (
   let month = now(c)
   let hits = await check(c, caller, found, month)
   count(c, hits, month)
-  return hits.map(({ sentinel, value, hosts, withheld }) => ({
+  return hits.map(({ sentinel, value, hosts, withheld, calls }) => ({
     sentinel,
     value,
     hosts,
     ...withheld?.length ? { withheld } : {},
+    ...calls ? { calls } : {},
   }))
 }
 
@@ -341,15 +358,17 @@ let prepare = async (
         ? b.scheme + btoa(swap(b.pair, raw))
         : swap(v, values)
     }
-    return send(
-      new Request(url.origin + swap(tail, values), {
-        method: req.method,
-        headers: headers.map(([k, v]): [string, string] => [k, header(v)]),
-        body: body == null ? null : swapBytes(body, values),
-        redirect: by.length ? 'manual' : req.redirect,
-        signal: req.signal,
-      }),
-    )
+    let out = new Request(url.origin + swap(tail, values), {
+      method: req.method,
+      headers: headers.map(([k, v]): [string, string] => [k, header(v)]),
+      body: body == null ? null : swapBytes(body, values),
+      redirect: by.length ? 'manual' : req.redirect,
+      signal: req.signal,
+    })
+    // Checked as it leaves: a value swapped into the path or a header can make
+    // it another call than the one its caller wrote.
+    for (let grant of by) bounded(grant, out)
+    return send(out)
   }
   return { url, found, sent }
 }
@@ -367,7 +386,6 @@ export let granted = async (
     let grant = grants.find((g) => g.sentinel == sentinel)
     if (!grant) throw new Refused('a sentinel has no grant for this call')
     destination(grant.hosts, url, 'the granted credential')
-    withheld(grant.withheld ?? [], req)
     return grant
   })
   return sent(hits)

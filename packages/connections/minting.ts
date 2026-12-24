@@ -18,11 +18,12 @@ import { holds, reasonOf } from './answers.ts'
 import { type Ctx, fresh, placesOf, sending } from './connections.ts'
 import { CONNECTION, MINTED, MINTING } from './identity.ts'
 import { type Integration, known } from './integrations.ts'
-import { boundsEid } from './limits.ts'
+import { boundsEid, callable, limiting, VAULTED } from './limits.ts'
 import {
   at,
   filled,
   type Mint,
+  narrows,
   type Permissions,
   rendered,
   requested,
@@ -39,6 +40,9 @@ export type Minting = {
   longest?: string
   /** the hosts it may be sent to; the integration's where none are named */
   hosts?: string[]
+  /** the only calls it may be sent on, `METHOD url` with a `{slot}` for each
+   * segment that varies; every call where none are named */
+  calls?: string[]
   /** each send waits for the owner's approval */
   tap?: boolean
   /** the way it mints, of the ones its integration names */
@@ -56,6 +60,8 @@ export type Ask = {
   /** a delay or an instant; the longest allowed when omitted */
   expires?: string
   hosts?: string[]
+  /** the only calls it may be sent on; all the owner allows when omitted */
+  calls?: string[]
   keep?: Place[]
 }
 
@@ -64,6 +70,7 @@ let BOUNDS = [
   'permissions',
   'longest',
   'hosts',
+  'calls',
   'tap',
   'way',
 ] as const
@@ -126,13 +133,17 @@ export let bounded = (
       `${title}'s tokens never expire, so none can be held to a longest`,
     )
   }
+  let hosts = said.hosts == null
+    ? undefined
+    : within(words(said.hosts, 'hosts'), i.hosts, 'hosts')
   return {
     accounts: words(said.accounts, 'accounts'),
     permissions: words(said.permissions, 'permissions'),
     ...m.expires ? { longest: String(said.longest) } : {},
-    ...said.hosts == null
+    ...hosts ? { hosts } : {},
+    ...said.calls == null
       ? {}
-      : { hosts: within(words(said.hosts, 'hosts'), i.hosts, 'hosts') },
+      : { calls: callable(said.calls, hosts ?? i.hosts) },
     ...said.tap === true ? { tap: true } : {},
     ...said.way == null ? {} : { way: String(said.way) },
   }
@@ -227,7 +238,9 @@ let granted = async (
       return { value: as(p.words![word]), scopes: [] }
     })
   }
-  let res = await sending(c, from, requested(p.list, { account }))
+  let res = await sending(c, from, requested(p.list, { account }), {
+    minting: true,
+  })
   if (!res.ok) {
     throw new CallError(
       'service',
@@ -358,7 +371,21 @@ export let mintToken = async (c: Ctx, a: Ask): Promise<Bundle> => {
     throw new CallError('permissions', 'one token holds one permission here')
   }
   let expires = expiry(m, bounds, a.expires, (c.now ?? Date.now)())
+  let calls = a.calls == null ? bounds.calls : callable(a.calls, hosts)
+  let over = bounds.calls
+    ? calls!.filter((call) => !narrows(bounds.calls!, call))
+    : []
+  if (over.length) {
+    throw new CallError(
+      'calls',
+      `${over.join(', ')} is outside what this connection may mint: calls ` +
+        `are ${bounds.calls!.join(', ')}`,
+    )
+  }
   let keep = placesOf(a.keep)
+  if (calls && keep.length) {
+    throw new CallError('keep', VAULTED)
+  }
   let owner = String((from[CONNECTION] as { owner?: string }).owner)
   await c.admit?.(owner)
   let account = accounts[0]
@@ -392,7 +419,9 @@ export let mintToken = async (c: Ctx, a: Ask): Promise<Bundle> => {
   let id = at(answer, m.id)
   let revoke = async () => {
     if (typeof id != 'string') return
-    let gone = await sending(c, a.from, requested(m.revoke, { account, id }))
+    let gone = await sending(c, a.from, requested(m.revoke, { account, id }), {
+      minting: true,
+    })
     await gone.body?.cancel()
     if (!gone.ok) {
       throw new Error(`token ${id} was not revoked (${gone.status})`)
@@ -407,7 +436,9 @@ export let mintToken = async (c: Ctx, a: Ask): Promise<Bundle> => {
   let { eid } = made.entity
   let name = String((made.secret as { name: string }).name)
   try {
+    let limited = calls && await limiting(c.vault, eid, calls)
     await c.graph.apply([{
+      ...limited,
       ...made,
       [CONNECTION]: {
         ...made[CONNECTION] as object,

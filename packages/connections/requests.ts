@@ -13,7 +13,7 @@ import { line } from '@yaks/query'
 import type { Bundle, Comp, Eid } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
 import { call, type Ctx } from './connections.ts'
-import { CONNECTION } from './identity.ts'
+import { CONNECTION, LIMITED } from './identity.ts'
 import { holds } from './answers.ts'
 import { hostsOf } from './mint.ts'
 import { type Integration, known, type Read } from './integrations.ts'
@@ -132,6 +132,7 @@ export let sendable = async (
 let described = (b: Bundle, i: Integration): SourceCommand => {
   let title = i.title || i.name
   let account = comp(b, CONNECTION).account
+  let { calls } = comp(b, LIMITED) as { calls?: string[] }
   return {
     at: addressOf(b.entity.eid),
     name: REQUEST,
@@ -140,7 +141,9 @@ let described = (b: Bundle, i: Integration): SourceCommand => {
       account ? ` of ${account}` : ''
     }, its credential added on the way. It reaches ${
       hostsOf(i, b).join(', ')
-    } and no other host.`,
+    } and no other host.${
+      calls ? ` It is limited to these calls: ${calls.join(', ')}.` : ''
+    }`,
     readOnly: false,
     input: INPUT,
   }

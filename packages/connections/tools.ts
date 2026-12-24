@@ -76,6 +76,7 @@ export let runs = (host: Host = {}): Runs => ({
       accounts: strs(args.accounts),
       expires: args.expires == null ? undefined : str(args.expires),
       hosts: args.hosts == null ? undefined : strs(args.hosts),
+      calls: args.calls == null ? undefined : strs(args.calls),
       keep: Array.isArray(args.keep) ? args.keep : undefined,
     })
     let { integration } = made[CONNECTION] as { integration: string }

@@ -1,7 +1,8 @@
 /** Terminal authorization over integration data. Discovery and unattended
  * callbacks can be supplied by a CLI host without depending on the harness. */
+import { callable, limitCalls } from './limits.ts'
 import { allowMinting, bounded } from './minting.ts'
-import type { Eid, Graph } from '@yaks/graph'
+import type { Bundle, Eid, Graph } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import type { Vault } from '@yaks/secrets'
 import { install, type Integration } from './integrations.ts'
@@ -31,6 +32,8 @@ export type AuthOptions = {
   fetch?: typeof fetch
   /** what the connection signed in to may mint (./minting.ts) */
   mints?: Record<string, unknown>
+  /** the only calls it may be sent on (./limits.ts) */
+  calls?: unknown
   /** The integrations `prepare` can sign in to before the graph holds them,
    * listed beside the ones it does. */
   offers?: string[]
@@ -90,10 +93,11 @@ export let authorize = (
             ? 'http://127.0.0.1:1455/auth/callback'
             : REDIRECT),
       }
-      if (options.mints) {
+      if (options.mints || options.calls) {
         let i = integrations.find((i) => i.name == target!.integration)
         if (!i) throw new Refused('Unknown integration')
-        bounded(i, options.mints)
+        if (options.mints) bounded(i, options.mints)
+        if (options.calls) callable(options.calls, i.hosts)
       }
       targets.set(name, target)
       let begun = await signin.begin(
@@ -123,19 +127,15 @@ export let authorize = (
       returned.callback,
       returned.session,
     )
-    if (options.mints) {
-      await allowMinting(
-        {
-          graph: {
-            read: h.graph.read,
-            apply: (b) => h.graph.apply(b, { trusted: true }),
-          },
-          vault: h.vault,
-        },
-        eid,
-        options.mints,
-      )
+    let c = {
+      graph: {
+        read: h.graph.read,
+        apply: (b: Bundle[]) => h.graph.apply(b, { trusted: true }),
+      },
+      vault: h.vault,
     }
+    if (options.calls) await limitCalls(c, eid, options.calls)
+    if (options.mints) await allowMinting(c, eid, options.mints)
     targets.delete(name)
     replies.delete(name)
     return {

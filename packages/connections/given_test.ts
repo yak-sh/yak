@@ -23,6 +23,7 @@ import {
   need,
   registration,
 } from './mod.ts'
+import { limiting } from './limits.ts'
 import { effects as connections } from './effects.ts'
 import { given } from './given.ts'
 import { refusedFor } from './answers.ts'
@@ -102,7 +103,7 @@ let asked = async (
   }
   let at = async (id: string) =>
     (await g.read(line`.entity.eid=${id}&*`))[0] as Record<string, Comp>
-  return { run, at, eid, handed, service, give, g }
+  return { run, at, eid, handed, service, give, g, vault }
 }
 
 test('a key that works is kept where the ask says, and the ask is done', async () => {
@@ -159,6 +160,13 @@ test('a keeper nobody lends fails the run, and the ask stays open', async () => 
   let { run, at } = await asked()
   await assertRejects(run, Error, 'nothing lends the keeper worker')
   equal(!!(await at('ask')).completed, false)
+})
+
+let boxed = await asked({ lent: ['vault', 'worker'] })
+await limiting(boxed.vault, boxed.eid, [CHECK])
+test('a key limited to some calls is handed to no keeper', async () => {
+  await assertRejects(boxed.run, Error, 'only in the vault')
+  equal(boxed.handed, {})
 })
 
 // A person signs in to Google Search Console, the token endpoint and the

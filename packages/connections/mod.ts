@@ -93,6 +93,7 @@ export {
   CONNECTION,
   INTEGRATION,
   integrationEid,
+  LIMITED,
   MINTED,
   MINTING,
   REFUSED,
@@ -102,12 +103,15 @@ export {
   among,
   hostsOf,
   type Mint,
+  narrows,
+  outside,
   type Permissions,
+  permitted,
   waits,
   type Way,
   WITHHELD,
 } from './mint.ts'
-export { reachOf } from './limits.ts'
+export { callsOf, limitCalls, reachOf } from './limits.ts'
 export {
   allowMinting,
   type Ask,

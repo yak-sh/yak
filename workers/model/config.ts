@@ -8,7 +8,7 @@ import * as openai from '@yaks/openai/provider'
 import * as openrouter from '@yaks/openrouter/provider'
 
 export let model: ModelExecutor<Grant> = executor({
-  release: 'yak-model-v6',
+  release: 'yak-model-v7',
   plugins: [{ facet: openai }, { facet: openrouter }],
   granted,
 })

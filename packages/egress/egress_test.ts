@@ -15,9 +15,11 @@ import {
   begin,
   connect,
   connectionsDoc,
+  envOf,
   install,
   type Integration,
   integrationEid,
+  limitCalls,
   need,
   registration,
   resolve,
@@ -658,4 +660,52 @@ test('a minted connection reaches only the hosts it was minted for', async () =>
     'no host',
   )
   await g.apply([{ entity: { eid: cloud }, minted: null }], { trusted: true })
+})
+
+await g.apply([{ entity: { eid: 'capp' }, app: {} }])
+let [boxed] = await g.apply(
+  await need(g.read, {
+    app: 'capp',
+    owner: 'space',
+    integration: 'cloudflare',
+    binding: 'CF',
+    direct: true,
+  }),
+)
+let trusted = {
+  ...c,
+  graph: {
+    read: g.read,
+    apply: (b: Parameters<typeof g.apply>[0]) => g.apply(b, { trusted: true }),
+  },
+}
+await limitCalls(trusted, boxed.entity.eid, [
+  `GET ${CF}/zones/{zone}`,
+])
+await connect(c, boxed.entity.eid, { key: 'cf-boxed' })
+
+test('a limited connection sends only its own calls, by a sentinel or a grant', async () => {
+  answering([200, 200])
+  let caller = { ...viewer, app: 'capp' }
+  // Even a direct link hands over a sentinel, never the key.
+  let { CF: sentinel } = await envOf(c, 'capp')
+  assertEquals(sentinel.startsWith(SENTINEL), true)
+  let ask = (path: string, headers = {}) =>
+    new Request(CF + path, {
+      headers: { authorization: `Bearer ${sentinel}`, ...headers },
+    })
+  let lent = await grants(c, caller, [sentinel])
+  for (
+    let req of [
+      () => ask('/zones'),
+      () => ask('/zones/z1', { 'x-http-method-override': 'DELETE' }),
+    ]
+  ) {
+    await assertRejects(() => forward(c, caller, req()), Refused, 'limited')
+    await assertRejects(() => granted(lent, req(), net), Refused, 'limited')
+  }
+  assertEquals(seen.length, 0)
+  await forward(c, caller, ask('/zones/z1'))
+  await granted(lent, ask('/zones/z1'), net)
+  assertEquals(seen.length, 2)
 })

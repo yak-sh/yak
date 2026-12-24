@@ -237,9 +237,12 @@ them.
   permissions, withheld, ways}`
   says how the service mints a narrower credential from one it gave (./mint.ts,
   and Minting below). It is server-owned.
-- `minting{accounts, permissions, longest, hosts, tap, way}` on a connection is
-  what its owner lets be minted from it. Clients only read it, and it is a copy:
-  each mint reads the bounds the vault keeps beside the key.
+- `limited{calls}` on a connection names the only calls its credential is sent
+  on (Limits, below). Clients only read it, and it is a copy: the vault keeps
+  the list that is checked.
+- `minting{accounts, permissions, longest, hosts, calls, tap, way}` on a
+  connection is what its owner lets be minted from it. Clients only read it, and
+  it is a copy: each mint reads the bounds the vault keeps beside the key.
 - `minted{from, id, permissions, accounts, hosts, expires, for, way}` marks a
   connection whose credential was minted. It is sent only to its own `hosts`, of
   those its integration names, and is never picked in place of the key its owner
@@ -1329,13 +1332,15 @@ yak auth cloudflare --key --mints '{"accounts": ["<account id>"], "permissions":
 ```
 
 `accounts` and `permissions` are required, and `longest` is too where the
-service gives its tokens an expiry. `hosts` narrows the integration's own, `way`
-picks one of the ways the integration names (Cloudflare's `user`, for tokens a
-person owns), and `tap` holds every send for the owner's approval. Nothing asks
-for that approval yet, so a connection with `tap` sends nothing. A permission
-name the service uses twice is given by its id.
+service gives its tokens an expiry. `hosts` narrows the integration's own,
+`calls` is the only calls a minted credential may be sent on (Limits, below),
+`way` picks one of the ways the integration names (Cloudflare's `user`, for
+tokens a person owns), and `tap` holds every send for the owner's approval.
+Nothing asks for that approval yet, so a connection with `tap` sends nothing. A
+permission name the service uses twice is given by its id.
 
-The `connection_mint{from, for, permissions, accounts, expires, hosts, keep}`
+The
+`connection_mint{from, for, permissions, accounts, expires, hosts, calls, keep}`
 tool refuses anything outside those bounds, sends the service's `create` with
 `from`'s credential, seals what it answers as a new connection of the same
 owner, and answers that connection, never the value. `keep` hands the value to
@@ -1350,12 +1355,43 @@ allowed it: written onto another integration, it is sent nowhere.
 through any integration on the same host: each `create`, and those
 `mint.withheld` lists, among them the update that would widen a minted token.
 `withheld` is a list of known calls, so a service's new one is let through until
-it is added.
+it is added. A connection limited to some calls has no such gap.
 
 `cloudflare` and `resend` mint. Cloudflare's permissions are read from its
 permission groups, and its tokens reach whole accounts, with every zone in them.
 Resend mints only `sending_access`; its `accounts` is one domain's id, and its
 keys never expire.
+
+## Limits
+
+A credential can open more of its service than a job needs, and some calls
+answer with another credential. Its owner can limit a connection to the calls it
+is for:
+
+```sh
+yak auth cloudflare --key --calls '["GET https://api.cloudflare.com/client/v4/zones/{zone}/dns_records"]'
+```
+
+Each call is `METHOD url`, with a `{slot}` for one path segment that varies.
+`call`, `request` and the egress refuse every other call: another method, a
+longer path, another spelling of the path, or a second method in an override
+header. The query and the body are not checked, so a service that names its
+operation there (GraphQL) is not narrowed by its path. An integration's check
+outside the calls is not sent, so such a connection stands as Saved until it is
+used.
+
+The vault keeps the calls beside the key, so no graph write widens them or takes
+them off, and a connection marked `limited` whose list the vault lacks is sent
+nowhere. Pasting a new key with `--as` keeps the limit. An app whose link is
+`direct` gets a sentinel for a limited connection, never the key, and a limited
+key goes to no `keep` place. The host's own code can still read it
+(`credential`).
+
+`minting.calls` limits what is minted, and `connection_mint`'s `calls` narrows
+it further. A minted credential with calls takes no `keep`, since nothing holds
+it to them outside the vault. A limit on the minting connection itself does not
+pass to what it mints. In code, `limitCalls(ctx, connection, calls)` is the
+owner's act, as `allowMinting` is.
 
 ## Terminal sign-in
 
