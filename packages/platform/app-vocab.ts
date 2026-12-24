@@ -1,4 +1,5 @@
-// An app store's own words, plugin `yak/app`'s; package words stay in their facets.
+// The words a hosted store keeps, which a config takes from @yaks/platform by
+// name (./vocab.ts `named`); package words stay in their facets.
 import type { VocabDoc } from '@yaks/vocab'
 import { archetypeDoc } from '@yaks/archetype/vocab'
 import { noticesDoc } from './notices-vocab.ts'
@@ -11,9 +12,6 @@ import referencedJson from './vocab/referenced.vocab.json' with { type: 'json' }
 import kernelJson from './vocab/kernel.vocab.json' with { type: 'json' }
 import uploadJson from './vocab/upload.vocab.json' with { type: 'json' }
 import appsJson from './vocab/apps.vocab.json' with { type: 'json' }
-import builderInstallJson from './vocab/builder-install.vocab.json' with {
-  type: 'json',
-}
 let referencedDoc: VocabDoc = referencedJson as VocabDoc
 
 export let exceptionDoc: VocabDoc = exceptionJson as VocabDoc
@@ -38,5 +36,7 @@ export let docs: VocabDoc[] = [
   uploadJson as VocabDoc,
   appsDoc,
   classificationDoc,
-  builderInstallJson as VocabDoc,
 ]
+
+/** Every word of {@link docs}, as an app store's config names them. */
+export let hosted: string[] = docs.flatMap((d) => Object.keys(d.$defs ?? {}))

@@ -129,6 +129,11 @@ speaker 0 (a recording's words as one turn). Nova-3 tells a recording's and a
 stream's speakers apart; Flux and OpenAI's models tell none apart.
 `heard(entry, seconds)` prices seconds on any of them.
 
+`@yaks/speech/effects` runs `speech_hear`, which hears a stored upload whole and
+writes each turn as a `heard_turn` row and `heard` last
+(`@yaks/speech/hearing`), where the host lends `listen`: the bytes, the provider
+and who pays.
+
 ## Hearing a stream
 
 `turns({provider, key, format, told, model?})` hears audio as it streams, on one

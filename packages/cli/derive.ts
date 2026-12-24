@@ -8,7 +8,7 @@ import { toolsIn } from '@yaks/vocab/tools'
 import { loadVocab, nounsIn } from '@yaks/vocab/runtime'
 import { declared, graphDoc, offered, toolName } from '@yaks/graph/vocab'
 import { fields } from '@yaks/fts/fields'
-import { docsOf, selected } from '@yaks/host/documents'
+import { docsOf, entered } from '@yaks/host/documents'
 import { chosen, facetsOf } from '@yaks/host/config'
 import { understood } from '@yaks/host/keywords'
 import { type Taken, wordsOf } from '@yaks/host/words'
@@ -58,9 +58,7 @@ export let derive = async (
     }
   })
   let documents = (value: VocabFacet | null, i: number) =>
-    allows(i, 'vocab')
-      ? selected(value?.docs ?? [], chosen(inputs[i]), plugins[i])
-      : []
+    allows(i, 'vocab') ? entered(value, chosen(inputs[i]), plugins[i]) : []
   let docs = docsOf(
     vocabs.flatMap(({ plugin, value }, i) =>
       documents(value, i).map((d) => ({

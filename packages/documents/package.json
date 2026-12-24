@@ -16,12 +16,16 @@
     "./raster-pdf": "./raster-pdf.ts",
     "./graph": "./graph.ts",
     "./effects": "./effects.ts",
-    "./extracting": "./extracting.ts"
+    "./extracting": "./extracting.ts",
+    "./metadata-effect": "./metadata-effect.ts",
+    "./pdf-metadata": "./pdf-metadata.ts"
   },
   "license": "Apache-2.0",
   "description": "An upload read as cited pages: conversion, extraction, search over the pages, and the library tools.",
   "dependencies": {
     "@hyzyla/pdfium": "3.0.0",
+    "@xmldom/xmldom": "0.9.12",
+    "@yaks/api": "0.2.43",
     "@yaks/blob": "0.2.43",
     "@yaks/effects": "0.2.43",
     "@yaks/file": "0.2.43",
@@ -34,11 +38,13 @@
     "@yaks/query": "0.2.43",
     "@yaks/tools": "0.2.43",
     "@yaks/vocab": "0.2.43",
-    "fast-png": "8.0.0"
+    "exifreader": "4.56.0",
+    "fast-png": "8.0.0",
+    "pdf-lib": "1.17.1"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
     "@yaks/testing": "0.2.43",
-    "pdf-lib": "1.17.1"
+    "@yaks/ram": "0.2.43"
   }
 }

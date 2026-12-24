@@ -36,7 +36,8 @@ import { type Audience, audienceOf } from './app-session-access.ts'
 import { whoseOf } from './app-whose.ts'
 import { privateImages } from './private-model-images.ts'
 import { sharing } from './shown.ts'
-import { maintenance, type Options } from './lent.ts'
+import { maintenance } from '@yaks/effects'
+import type { Options } from './lent.ts'
 
 type Place = { app: App; space: Space }
 type Directory = { appAt(app: string): Promise<Place | null> }

@@ -40,7 +40,11 @@ export let gitConfig: Config = {
     // This store's blob is a Git object's bytes, not an app upload.
     '@yaks/git',
     { use: '@yaks/tools', facets: ['vocab'], words: ['exception'] },
-    { use: 'yak/app', words: ['archetype', 'retired'] },
+    {
+      use: '@yaks/platform',
+      facets: ['vocab'],
+      words: ['archetype', 'retired'],
+    },
     ...behind,
   ]),
 }
@@ -649,7 +653,6 @@ export let domains = beside({
     tools: '@yaks/tracker/platform-tools',
   },
   'yak/kernel': { worker: './facets/kernel-worker.ts' },
-  'yak/app': { effects: './facets/app-effects.ts' },
   'yak/documents': { effects: './facets/documents-effects.ts' },
   'yak/directory': {
     effects: './facets/directory-effects.ts',

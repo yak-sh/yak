@@ -3,7 +3,7 @@
 // both claim one, and the base an app reads keeps one word per label. Two
 // packages' words of one label without identities are refused at load
 // (@yaks/vocab `loadVocab`); with them, each is held under its full label,
-// which is what this names. A store's own words (`yak/app`) are laid over the
+// which is what this names. A store's own words (@yaks/platform/vocab `named`) are laid over the
 // packages' instead (@yaks/host `beneath`), so only packages are asked here.
 import { equal, test } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'

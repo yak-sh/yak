@@ -43,7 +43,10 @@ equal(await directory.count(line`.space`), 0)
   deliver each mark (`notify_trash`) to the child stacks it puts to sleep or
   wakes, through the children the host lends (`Lent.directory.children`). In a
   child stack lent its `kernel`, `graph` reports the bytes the child holds
-  (`weigh`), read from its storage's `size()`, and that its data changed.
+  (`weigh`), read from its storage's `size()`, and that its data changed;
+  `effects` tells the space's other apps of an entity that died
+  (`notify_deaths`, lent `mourn`) and withdraws an upload no row names any more
+  (`delete_upload`, lent `withdraw`).
 - `directory-door` serves requests and seeds the directory before its first
   write. `space-mutations-tools` implements space settings, selling and trash.
   The host lends each tool the actions the caller can perform.

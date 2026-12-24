@@ -4,6 +4,7 @@
 
 import type { VocabDoc } from '@yaks/vocab'
 import doc from './vocab.json' with { type: 'json' }
+import { docs as hosted } from './app-vocab.ts'
 import manifest from './package.json' with { type: 'json' }
 
 /** The platform vocabulary, in the form `loadVocab` accepts. */
@@ -15,3 +16,7 @@ export let description: string = manifest.description
 
 /** Every document this plugin declares. */
 export let docs: VocabDoc[] = [platformDoc]
+
+/** The words of a store the platform hosts, taken by name: `blob`, `error` and
+ * `web` are other packages' words where this package is listed whole. */
+export let named: VocabDoc[] = hosted

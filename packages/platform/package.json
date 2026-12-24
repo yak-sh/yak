@@ -260,7 +260,6 @@
     "./app-worker": "./app-worker.ts",
     "./app-worker-config": "./app-worker-config.ts",
     "./app-migrations": "./app-migrations.ts",
-    "./app-effects": "./app-effects.ts",
     "./publishing-graph": "./publishing-graph.ts",
     "./app-recovery": "./app-recovery.ts",
     "./app-models": "./app-models.ts",
@@ -304,7 +303,6 @@
     "./workbench-object": "./workbench-object.ts",
     "./cli-assets": "./cli-assets.ts",
     "./compiler-worker": "./compiler-worker.ts",
-    "./pdf-metadata": "./pdf-metadata.ts",
     "./app-session-access": "./app-session-access.ts",
     "./updates-day-browser": "./updates-day-browser.ts",
     "./friend-relationship": "./friend-relationship.ts",
@@ -363,7 +361,9 @@
     "./spending": "./spending.ts",
     "./trial-state": "./trial-state.ts",
     "./seal": "./seal.ts",
-    "./page-feedback": "./page-feedback.ts"
+    "./page-feedback": "./page-feedback.ts",
+    "./effects": "./effects.ts",
+    "./notices": "./notices.ts"
   },
   "yaksMoved": {
     "./operator-chat": "@yaks/operator/operator-chat"
@@ -399,7 +399,6 @@
   "dependencies": {
     "@resvg/resvg-wasm": "2.6.2",
     "@types/ua-parser-js": "0.7.39",
-    "@xmldom/xmldom": "0.9.12",
     "@yaks/alias": "0.2.43",
     "@yaks/api": "0.2.43",
     "@yaks/archetype": "0.2.43",
@@ -494,11 +493,9 @@
     "csv-parse": "^7.0.3",
     "entities": "6.0.1",
     "es-module-lexer": "2.3.2",
-    "exifreader": "4.56.0",
     "fast-png": "8.0.0",
     "idiomorph": "0.8.0",
     "lucide": "1.31.0",
-    "pdf-lib": "1.17.1",
     "preact": "10.29.7",
     "react-dom": "19.3.0",
     "ua-parser-js": "1.0.41",

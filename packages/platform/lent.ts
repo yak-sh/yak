@@ -5,12 +5,10 @@ import type { Host as Running } from '@yaks/host'
 // write owes where the store runs. yaks.app's Store lends its own (workers/yak
 // graph.ts `Stored`); another host lends what it has.
 import type { Blobs, Loaded } from '@yaks/blob'
-import type { Handler } from '@yaks/effects'
 import type { Telling } from '@yaks/fts/telling'
 import type { Bound, Bundle, Comp, Graph, Tx } from '@yaks/graph'
 import type { Children } from '@yaks/host/children'
 import type { VocabDoc } from '@yaks/vocab'
-import type { PdfMetadata } from './pdf-metadata.ts'
 import type { Hashed } from './hashed.ts'
 import type { Assets, Packing } from './fingerprint.ts'
 import type { Kept } from '@yaks/esbuild/file'
@@ -99,8 +97,6 @@ export type Lent = {
   modelRequest?: (request: Request) => Promise<ModelRequest>
   /** The bytes behind this app’s upload door, if separate from host artifacts. */
   uploadBlobs?: () => Blobs | Promise<Blobs>
-  /** Parse PDF metadata outside the process that owns the graph. */
-  pdfMetadata?: (body: ReadableStream<Uint8Array>) => Promise<PdfMetadata>
 }
 
 /** The options each of these facets is bound with. */
@@ -139,8 +135,3 @@ export let uploadsOf =
   (host: Pick<Running, 'artifacts'>, store: Lent) =>
   (): Blobs | Promise<Blobs> =>
     store.uploadBlobs ? store.uploadBlobs() : host.artifacts
-
-/** A handler that is the store's own upkeep, not anyone's use of it: a host
- * that measures use does not count its run (yaks.app's dormancy). */
-export let maintenance = (run: Handler): Handler & { maintenance: true } =>
-  Object.assign(run, { maintenance: true as const })

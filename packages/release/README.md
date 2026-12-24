@@ -65,12 +65,12 @@ directory unless `--db` names another file or `:memory:`; `--port` and
 app name and manifest; `releaseConfig`, what its store composes; `reader(dir)`,
 the directory's files as `Lent.file` reads them; `opened(dir, roles)`, its store
 composed by @yaks/cli's host; and `serve`. Of the effects an app's store
-declares, a release served here runs the ones `@yaks/platform/app-effects` holds
-(its builders kept with their provenance) and reads each upload with no model
-([@yaks/documents](../documents/README.md)); the rest (letters, models, the
-trash sweep, attribution) are the Worker's Cloudflare work, which its own facets
-run beside these, and here they owe no run. A command's `floor` is not asked:
-this machine's store has no members.
+declares, a release served here keeps its builders with their provenance
+([@yaks/builders](../builders/README.md)) and reads each upload and its metadata
+with no model ([@yaks/documents](../documents/README.md)); the rest (letters,
+models, the trash sweep, attribution) are the Worker's Cloudflare work, which
+its own facets run beside these, and here they owe no run. A command's `floor`
+is not asked: this machine's store has no members.
 
 The app's own server code runs only with `--worker` (`worker: true` in code).
 Without it, a command whose template calls the worker answers that the worker is

@@ -481,7 +481,7 @@ let owing = async (work: (at: Stored) => Promise<unknown>, buckets: object) => {
   let { ctx, request, expected, owner } = await cookbook()
   let time = clock(Date.now()), errors = tracker()
   let working: Load = async (plugin, facet) =>
-    plugin == 'yak/app' && facet == 'effects'
+    plugin == '@yaks/directory' && facet == 'effects'
       ? {
         effects: (_host: unknown, options: unknown) => ({
           delete_upload: () => work((options as { store: Stored }).store),

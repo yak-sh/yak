@@ -2,7 +2,7 @@
 // store applies a delete to its own rows (@yaks/graph cascade.ts), and a
 // reference in one app to an entity of another is an eid like any other, so a
 // death in one store is told to the others: the dying store's `notify_deaths`
-// effect (facets/app-vocab.ts) delivers it to every sibling whose words declare
+// effect (@yaks/directory/effects) delivers it to every sibling whose words declare
 // a reference with a rule to apply, and each applies its own rules
 // (@yaks/graph `bereft`) at `MOURN`.
 //

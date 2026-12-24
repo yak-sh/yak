@@ -16,8 +16,8 @@
 // store's own beside them under `/api`, and
 // its commands (./app-commands.ts `commandsOf`) are the store's own tools,
 // called through its runner as any host's are.
-// Of the effects the store's plugins declare it runs this package's own
-// (./app-effects.ts) and @yaks/documents's, which reads an upload with no
+// Of the effects the store's plugins declare it runs @yaks/builders's and
+// @yaks/documents's, which reads an upload with no
 // model; the rest are yaks.app's Cloudflare work, which owes no
 // run here.
 //

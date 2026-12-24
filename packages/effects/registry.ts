@@ -149,6 +149,11 @@ export type Handlers = Record<string, DeclaredHandler>
 export let ranked = (run: Handler, rank: Rank): Handler & { rank: Rank } =>
   Object.assign(run, { rank })
 
+/** A handler that is the store's own upkeep, not anyone's use of it: a host
+ * that measures use does not count its run (yaks.app's dormancy). */
+export let maintenance = (run: Handler): Handler & { maintenance: true } =>
+  Object.assign(run, { maintenance: true as const })
+
 let rankOf = (run: Handler): Rank | undefined =>
   'rank' in run && typeof run.rank == 'function' ? run.rank as Rank : undefined
 

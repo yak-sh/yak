@@ -393,7 +393,9 @@ import { owning } from '@yaks/release/app-worker-grant'
 import { storeWorkspace } from './sandbox.ts'
 import { heldBy } from '@yaks/mail/mailboxes'
 import { posting } from '@yaks/mail/posting'
-import { subscription } from './notices.ts'
+import { subscription } from '@yaks/platform/notices'
+import { noticing } from './notices.ts'
+import { loansOf } from './app-loans.ts'
 import { door as formDoor, FORM } from '@yaks/forms/routes'
 import { formsOptions } from './forms-host.ts'
 import {
@@ -2283,7 +2285,10 @@ export class Store extends Durable {
     ): Lend => {
       let lend = lends(stored)
       return (plugin, configured) => {
-        let options = lend(plugin, configured)
+        let options = {
+          ...lend(plugin, configured),
+          ...this.kind == 'app' ? loansOf(plugin, stored) : {},
+        }
         if (plugin == '@yaks/api') return { ...options, log: stored.log }
         if (plugin == '@yaks/mail') {
           return {
@@ -7805,7 +7810,7 @@ export class Store extends Durable {
       return await this.#form(request, this.#graph)
     }
     if (path == '/notices' && kernel) {
-      return subscription(request, this.#stored(this.#graph))
+      return subscription(request, noticing(this.#stored(this.#graph)))
     }
     if (path == '/person/ws' && kernel && this.kind == 'directory') {
       let read = this.#callerRead(request)

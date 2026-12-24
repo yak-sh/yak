@@ -219,7 +219,8 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
     },
     { use: '@yaks/session', facets: ['vocab'], words: ['using', 'drops'] },
     {
-      use: 'yak/app',
+      use: '@yaks/platform',
+      facets: ['vocab'],
       words: [
         'archetype',
         'retired',

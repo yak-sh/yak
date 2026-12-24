@@ -5,6 +5,7 @@
 import type { Config, Plug } from '@yaks/host/config'
 import type { FacetName } from '@yaks/host'
 import { sessionLens } from '@yaks/session/lens'
+import { hosted } from './app-vocab.ts'
 
 // A model selector's provider, version pattern and output. The first group
 // names the release. Apps can pin snapshots and specialized variants by exact
@@ -286,6 +287,7 @@ let appStack: Plug[] = storePlugins([
       'builder_answer',
       'builder_model_answer',
       'builder_build',
+      'builder_install',
       'builder_supply',
       'builder_choose',
       'builder_model',
@@ -317,9 +319,14 @@ let appStack: Plug[] = storePlugins([
   },
   { use: '@yaks/effects', words: ['provisional', 'effect', 'lease'] },
   '@yaks/rtc',
-  'yak/app',
-  // Fundraising's words, which an app's store holds.
-  { use: '@yaks/selling', facets: ['vocab'] },
+  // An app store's own words, and the letters its notices owe.
+  { use: '@yaks/platform', words: hosted },
+  // Its decisions asked in their person's Updates.
+  { use: '@yaks/operator', facets: ['effects'] },
+  // Its recordings heard whole.
+  { use: '@yaks/speech', facets: ['effects'] },
+  // Fundraising's words, which an app's store holds, and its refunds.
+  { use: '@yaks/selling', facets: ['vocab', 'effects'] },
   { use: 'yak/documents', facets: ['graph', 'effects'] },
   { use: 'yak/models', with: {} },
   {
@@ -332,7 +339,7 @@ let appStack: Plug[] = storePlugins([
 // What an app store does once a write commits: it tells its kernel what it
 // holds and the words the write brought, then what every store does.
 let appBehind: Plug[] = storePlugins([
-  { use: '@yaks/directory', facets: ['graph'] },
+  { use: '@yaks/directory', facets: ['graph', 'effects'] },
   { use: '@yaks/fts', facets: ['graph'] },
   ...behind,
 ])

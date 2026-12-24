@@ -622,16 +622,16 @@ exports none of a process's facets contributes nothing to that process.
 }
 ```
 
-| Subpath     | Role       | Expected exports                                                                                                                   |
-| ----------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `./vocab`   | `graph`    | `docs?`, `keywords?`, `derived?` and `backed?` declarations, and `description?` from package.json                                  |
-| `./graph`   | `graph`    | `schema?`, `plugins?: (host, options) => Plugin[]`, `extend?`, `reply?`, `meaning?`, `feed?`, and at most one `authenticate?`      |
-| `./tools`   | `graph`    | `runs?: (host, options) => Runs`, keyed by declared tool name, and `recovers?` likewise for tools that declare `outlasts.recovers` |
-| `./cli`     | `yak`      | `commands?: CliCommand[]`, direct terminal controls with a composed host                                                           |
-| `./effects` | `effects`  | `effects?: (host, options) => Handlers`, keyed by declared effect name                                                             |
-| `./routes`  | `web`      | `routes?: (host, options) => Route[]`, `filter?`, and at most one `handler?`                                                       |
-| `./service` | its plugin | `service?: (host, options, signal)` for a duty                                                                                     |
-| `.`         |            | Public types and library functions; not loaded by `compose`                                                                        |
+| Subpath     | Role       | Expected exports                                                                                                                               |
+| ----------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `./vocab`   | `graph`    | `docs?`, `named?` (taken only by a config's `words`), `keywords?`, `derived?` and `backed?` declarations, and `description?` from package.json |
+| `./graph`   | `graph`    | `schema?`, `plugins?: (host, options) => Plugin[]`, `extend?`, `reply?`, `meaning?`, `feed?`, and at most one `authenticate?`                  |
+| `./tools`   | `graph`    | `runs?: (host, options) => Runs`, keyed by declared tool name, and `recovers?` likewise for tools that declare `outlasts.recovers`             |
+| `./cli`     | `yak`      | `commands?: CliCommand[]`, direct terminal controls with a composed host                                                                       |
+| `./effects` | `effects`  | `effects?: (host, options) => Handlers`, keyed by declared effect name                                                                         |
+| `./routes`  | `web`      | `routes?: (host, options) => Route[]`, `filter?`, and at most one `handler?`                                                                   |
+| `./service` | its plugin | `service?: (host, options, signal)` for a duty                                                                                                 |
+| `.`         |            | Public types and library functions; not loaded by `compose`                                                                                    |
 
 The web UI separately imports `./vocab` and `./views`, and `yak` imports
 `./views` to show a tool's answer. Those modules must work in a browser and must

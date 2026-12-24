@@ -35,8 +35,10 @@ table resolves it here:
 
 - `./graph` keeps a document's pages with it (`documentPages`), in a store whose
   words have `document_page`.
-- `./effects` runs `document_extract` with the converter the host lends, or with
-  `local`. A host that lends its own composes `./extracting` instead, so it
+- `./effects` runs `metadata_extract`, which keeps the metadata embedded in an
+  upload's bytes (`./metadata-effect`; a host may lend `pdfMetadata` to read a
+  PDF's elsewhere), and `document_extract` with the converter the host lends, or
+  with `local`. A host that lends its own composes `./extracting` instead, so it
   never bundles the local reader.
 
 ## Search and questions

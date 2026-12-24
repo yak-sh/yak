@@ -171,7 +171,9 @@
     "./operator-store": "./operator-store.ts",
     "./phone-move": "./phone-move.ts",
     "./operator-update-title": "./operator-update-title.ts",
-    "./operator-updates": "./operator-updates.ts"
+    "./operator-updates": "./operator-updates.ts",
+    "./effects": "./effects.ts",
+    "./app-decision-ask": "./app-decision-ask.ts"
   },
   "runs": {
     "./operator-chat": [

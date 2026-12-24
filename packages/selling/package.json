@@ -40,7 +40,8 @@
     "./space-selling-tools": "./space-selling-tools.ts",
     "./vocab": "./vocab.ts",
     "./vocab/fundraising.vocab.json": "./vocab/fundraising.vocab.json",
-    "./vocab/payment.vocab.json": "./vocab/payment.vocab.json"
+    "./vocab/payment.vocab.json": "./vocab/payment.vocab.json",
+    "./effects": "./effects.ts"
   },
   "runs": {
     "./vocab": [

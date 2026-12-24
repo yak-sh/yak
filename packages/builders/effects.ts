@@ -12,7 +12,7 @@ import type { Bundle, Comp, NamedTool, ReadTx } from '@yaks/graph'
 import { Refused, Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import { derivedEid, mint } from '@yaks/graph/identity'
-import type { Handler, Handlers } from '@yaks/effects'
+import { type Handler, type Handlers, maintenance } from '@yaks/effects'
 import type { Vocab } from '@yaks/vocab'
 import { next, WAKE } from '@yaks/wake'
 import { BUILD, clock, due, type Options, reconcile } from './build.ts'
@@ -339,6 +339,16 @@ export let shelling =
     }])
   }
 
+// A store's builders kept with their provenance once a release brings them.
+let installing = (o: Options): Handler => async (_event, tx, write) => {
+  if (!o.vocab.comp('builder')) return
+  let writes: Bundle[] = []
+  for (let builder of await tx.read('.builder&*')) {
+    writes.push(...await preserve(tx, builder, o.vocab, o.image))
+  }
+  if (writes.length) await write(writes)
+}
+
 export let watches = (o: Options): Handlers => ({
   builder_open: opening(o),
   builder_edit: editing(o),
@@ -358,5 +368,6 @@ export let effects = (
     )
     return {}
   }
-  return watches({ stand: standing(host), ...options, vocab: host.vocab })
+  let o: Options = { stand: standing(host), ...options, vocab: host.vocab }
+  return { builder_install: maintenance(installing(o)), ...watches(o) }
 }

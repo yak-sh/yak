@@ -1,9 +1,8 @@
 // Durable registration and handover of guest writes.
 import type { Comp } from '@yaks/graph'
-import type { Handlers } from '@yaks/effects'
+import { type Handlers, maintenance } from '@yaks/effects'
 import { effectsIn } from '@yaks/vocab'
 import { contributed } from './attribution.ts'
-import { maintenance } from '@yaks/platform/lent'
 import type { Graph } from '@yaks/graph'
 import type { Ledger } from '@yaks/platform/directory-types'
 import type { App, Space } from '@yaks/platform/directory-types'

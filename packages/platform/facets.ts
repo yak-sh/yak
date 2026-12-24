@@ -11,10 +11,6 @@ export type Specifiers = Partial<Record<FacetName, string>>
 let at = (name: string): string => `@yaks/platform/${name}`
 
 export let facets: Record<string, Specifiers> = {
-  'yak/app': {
-    vocab: at('app-vocab'),
-    effects: at('app-effects'),
-  },
   'yak/directory': {
     vocab: '@yaks/directory/directory-vocab',
     graph: '@yaks/directory/directory-graph',
@@ -147,8 +143,8 @@ export let facets: Record<string, Specifiers> = {
 
 /** `facets` with a host's own beside them, plugin by plugin. */
 /// beside({ 'yak/x': { effects: './x.ts' } })['yak/x'] -> { effects: './x.ts' }
-/// beside({ 'yak/app': { effects: './a.ts' } })['yak/app'].effects -> './a.ts'
-/// beside({ 'yak/app': { effects: './a.ts' } })['yak/app'].vocab -> '@yaks/platform/app-vocab'
+/// beside({ 'yak/refusals': { effects: './a.ts' } })['yak/refusals'].effects -> './a.ts'
+/// beside({ 'yak/refusals': { effects: './a.ts' } })['yak/refusals'].vocab -> '@yaks/platform/refusals-vocab'
 export let beside = <O extends Record<string, Record<string, string>>>(
   own: O,
 ): Record<string, Record<string, string>> =>

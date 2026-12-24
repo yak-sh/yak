@@ -49,6 +49,9 @@ The `yak/operator` facet supplies the store's vocabulary and graph rules;
   never an Update (`happened`): a line that waits in the conversation of whoever
   it concerns, or, where it may need them (`needs`), a turn that decides whether
   they hear of it
+- `effects`: `decision_ask`, an app's decision asked in its person's Updates and
+  closed once answered (`app-decision-ask`), where the host lends the way there
+  (`updates`)
 
 ## Pages and tools
 

@@ -11,6 +11,7 @@
 import type { Derived } from '@yaks/sql'
 import type { Vocab, VocabDoc } from '@yaks/vocab'
 import doc from './vocab.json' with { type: 'json' }
+import install from './install.vocab.json' with { type: 'json' }
 import { buildCost } from './cost.ts'
 import { buildOutdated, builtCurrent } from './current.ts'
 import manifest from './package.json' with { type: 'json' }
@@ -34,4 +35,4 @@ export let builderDoc: VocabDoc = doc as VocabDoc
 export let description: string = manifest.description
 
 /** Every document this plugin declares. */
-export let docs: VocabDoc[] = [builderDoc]
+export let docs: VocabDoc[] = [builderDoc, install as VocabDoc]

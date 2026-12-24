@@ -508,8 +508,13 @@ its callers use. Three documents only point at another package's words:
 `classificationDoc` (app-vocab.ts) and the providers in models-vocab.ts are
 @yaks/archetype's and @yaks/model's words kept off the wire.
 
-- `app-vocab`, `models-vocab`, `refusals-vocab`: the `docs` of the `yak/app`,
-  `yak/models` and `yak/refusals` plugins' vocab facets
+- `app-vocab`: a hosted store's own words. `./vocab` offers them as `named`, so
+  a config takes them by listing them in `words`; one that lists @yaks/platform
+  whole does not get them
+- `effects`: `notice_post`, where the host lends what notices are sent with
+  (`notices`, `Noticing`)
+- `models-vocab`, `refusals-vocab`: the `docs` of the `yak/models` and
+  `yak/refusals` plugins' vocab facets
 - `directory-row`, `directory-space`, `directory-decisions`: the directory's
   read model, space projection, and seat and landing decisions. `inside(tx)`
   uses the write's transaction and stays synchronous with synchronous storage.
@@ -606,8 +611,6 @@ its callers use. Three documents only point at another package's words:
   as `friends`
 - `escape`: `esc(s)`: text escaped for HTML and quoted attributes, on server and
   browser
-- `pdf-metadata`: `pdfMetadata` reads a PDF's author and dates from its bytes,
-  and `rasterMetadata` asks them of the `RASTER` binding.
 - `app-authority`: `Vouch` and `vouchOf`, who the kernel vouches a request for;
   `authenticating`; `FLOORS` and `floorsOf`, the level each write needs;
   `appGuard`

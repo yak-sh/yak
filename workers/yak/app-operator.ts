@@ -29,7 +29,7 @@ import { wholeObject } from '@yaks/blob'
 import { sleep } from '@yaks/fp'
 import type { Bundle } from '@yaks/graph'
 import { line } from '@yaks/query'
-import { type ReviewDelivery, sendReview } from '@yaks/workflow/effects'
+import type { ReviewDelivery } from '@yaks/workflow/effects'
 import type { Answer } from './apps.ts'
 import { appStore, directory, directoryOf, walkTo } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
@@ -289,8 +289,8 @@ let deliverRecord = async (
 }
 
 /** Deliver a workflow review as the person who saved the submission. */
-export let reviewHandoff = (at: Stored): ReturnType<typeof sendReview> =>
-  sendReview(async (review: ReviewDelivery) => {
+export let reviewHandoff =
+  (at: Stored) => async (review: ReviewDelivery): Promise<void> => {
     if (at.context || !at.app || !at.env.STORE) return
     let env = at.env as Env
     let found = await directoryOf(env.STORE).appAt(at.app)
@@ -324,7 +324,7 @@ export let reviewHandoff = (at: Stored): ReturnType<typeof sendReview> =>
     if (!request) {
       throw new Error('A saved lookup attachment could not be found.')
     }
-  })
+  }
 
 export let chat: Answer = async (asked) => {
   if (asked.path != '/operator/chat') return null

@@ -11,7 +11,7 @@ import { loadTools } from '@yaks/graph/tools'
 import type { Host, Load, VocabFacet } from '@yaks/host'
 import type { Composition } from '@yaks/host/anatomy'
 import { chosen, type Config, facetsOf, given, used } from '@yaks/host/config'
-import { selected } from '@yaks/host/documents'
+import { entered } from '@yaks/host/documents'
 import { refuse, rejected, str } from '@yaks/tools/arguments'
 import { type ToolDefinition, toolsIn } from '@yaks/vocab/tools'
 import { APP, SPACE } from './aim.ts'
@@ -168,7 +168,7 @@ export let rosterOf = (
       let named = facetsOf(p)
       if (named && !named.includes('tools')) return []
       let plugin = used(p)
-      let docs = selected(facets[plugin]?.docs ?? [], chosen(p), plugin)
+      let docs = entered(facets[plugin], chosen(p), plugin)
       return [{ plugin, docs, options: given(p) }]
     })
 

@@ -7,7 +7,8 @@ import { parseTools } from '@yaks/tools/declared'
 import { appStore, storeName } from './directory.ts'
 import type { App } from '@yaks/platform/directory-types'
 import { ADA_OWNS, platform, seeded } from './serving-probe.ts'
-import { effects } from './facets/app-effects.ts'
+import { effects } from '@yaks/directory/effects'
+import { loansOf } from './app-loans.ts'
 import type { Stored } from './graph.ts'
 import { lending } from './inference.ts'
 import { appVocab } from './vocab.ts'
@@ -134,13 +135,13 @@ p.env.BLOBS.delete = (keys) => {
   return Promise.resolve()
 }
 let waited: number[] = []
-await effects({} as never, { store: at }).delete_upload!(
+await effects({}, loansOf('@yaks/directory', at)).delete_upload!(
   { entity: { eid: sha }, at: new Date().toISOString() } as never,
   {} as never,
   {} as never,
   { defer: (ms: number) => (waited.push(ms), Promise.resolve()) } as never,
 )
-await effects({} as never, { store: at }).delete_upload!(
+await effects({}, loansOf('@yaks/directory', at)).delete_upload!(
   // Old queued runs must retain bytes even after their former retention window.
   { entity: { eid: sha }, at: '2000-01-01T00:00:00Z' } as never,
   {} as never,

@@ -1,11 +1,17 @@
 // The post-commit scan belongs to the content address, shared by every attachment.
 import { fault } from '@yaks/api'
 import { type Blobs, holding, type Opened } from '@yaks/blob'
-import type { Handler } from '@yaks/effects'
-import type { Comp } from '@yaks/graph'
+import { effectInvocation, type Handler } from '@yaks/effects'
+import type { Bundle, Comp } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
-import type { Lent } from './lent.ts'
+import { type Line, line } from '@yaks/query'
+import type { PdfMetadata } from './pdf-metadata.ts'
+
+/** Parse a PDF's metadata outside the process that owns the graph. */
+export type PdfReader = (
+  body: ReadableStream<Uint8Array>,
+) => Promise<PdfMetadata>
 
 let prefix = async (source: Opened | Uint8Array, size: number) => {
   if (source instanceof Uint8Array) return source.subarray(0, size)
@@ -17,7 +23,7 @@ let prefix = async (source: Opened | Uint8Array, size: number) => {
   throw new Error('Upload metadata read exceeded its requested range')
 }
 
-let scan = async (source: Opened | Uint8Array, pdf?: Lent['pdfMetadata']) => {
+let scan = async (source: Opened | Uint8Array, pdf?: PdfReader) => {
   let bytes = source instanceof Uint8Array ? source.byteLength : source.size
   if (!bytes) return {}
   let { fileMetadata } = await import('./file-metadata.ts')
@@ -35,7 +41,7 @@ let scan = async (source: Opened | Uint8Array, pdf?: Lent['pdfMetadata']) => {
 
 export let extractMetadata = (
   store: () => Blobs | Promise<Blobs>,
-  pdf?: Lent['pdfMetadata'],
+  pdf?: PdfReader,
 ): Handler =>
 async (event, tx, write) => {
   let { eid } = event.entity
@@ -59,4 +65,24 @@ async (event, tx, write) => {
   } catch (error) {
     if (!(error instanceof Stale)) throw error
   }
+}
+
+// Existing content goes through the same durable scan as newly added blobs.
+export let metadataBackfill: {
+  mark: 'yak/store/upload-metadata/2'
+  stores: 'app'
+  live: 'apps'
+  core: string[]
+  find: Line
+  move: (row: Bundle) => Bundle[]
+} = {
+  mark: 'yak/store/upload-metadata/2',
+  stores: 'app',
+  live: 'apps',
+  core: ['metadata'],
+  find: line`.blob !metadata`,
+  move: ({ entity }: Bundle) =>
+    /^[a-f0-9]{64}$/.test(entity.eid)
+      ? [effectInvocation('metadata_extract', entity.eid)]
+      : [],
 }

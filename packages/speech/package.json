@@ -7,7 +7,9 @@
     "./service": "./service.ts",
     "./vocab": "./vocab.ts",
     "./ui": "./ui.ts",
-    "./voices": "./voices.ts"
+    "./voices": "./voices.ts",
+    "./effects": "./effects.ts",
+    "./hearing": "./hearing.ts"
   },
   "runs": {
     ".": [
@@ -36,8 +38,11 @@
     "react-dom": "19.3.0"
   },
   "dependencies": {
+    "@yaks/effects": "0.2.43",
     "@yaks/fp": "0.2.43",
+    "@yaks/graph": "0.2.43",
     "@yaks/model": "0.2.43",
+    "@yaks/query": "0.2.43",
     "@yaks/ui": "0.2.43",
     "@yaks/vocab": "0.2.43",
     "lucide": "1.31.0",

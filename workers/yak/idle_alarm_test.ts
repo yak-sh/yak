@@ -196,7 +196,7 @@ test('a new incarnation re-arms the alarm its pending effects owe', async () => 
 // Hold or observe a handler at the effects facet. Legacy upload deletion
 // needs no target row, and the fixture needn't contact another store.
 let uploadEffect = (delete_upload: Handler): Load => async (plugin, facet) =>
-  plugin == 'yak/app' && facet == 'effects'
+  plugin == '@yaks/directory' && facet == 'effects'
     ? { effects: () => ({ delete_upload }) }
     : await load(plugin, facet)
 
@@ -260,7 +260,7 @@ test('a later alarm runs available work while a document is still extracting', a
       }
       : await load(plugin, facet)
   let controlled: Load = async (plugin, facet) =>
-    plugin == 'yak/app' && facet == 'effects'
+    plugin == '@yaks/directory' && facet == 'effects'
       ? { effects: () => ({ delete_upload: () => void (deleted = true) }) }
       : await extracting(plugin, facet)
   await using p = platform('overlapping-effect-alarms')

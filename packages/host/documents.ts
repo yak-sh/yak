@@ -31,6 +31,17 @@ export let selected = (
     .filter((d) => Object.keys(d.$defs!).length || d.kinds)
 }
 
+/** What a config's entry takes of a vocabulary facet: the words it names, from
+ * every document, or each of `docs` where it names none. */
+export let entered = (
+  facet: { docs?: VocabDoc[]; named?: VocabDoc[] } | null | undefined,
+  names: string[] | undefined,
+  plugin: string,
+): VocabDoc[] =>
+  names
+    ? selected([...facet?.docs ?? [], ...facet?.named ?? []], names, plugin)
+    : facet?.docs ?? []
+
 /** A graph's own component declarations replace the plugins' declarations
  * and extensions of those components. Its extensions still add to plugins. */
 export let beneath = (docs: VocabDoc[], own: VocabDoc[]): VocabDoc[] => {

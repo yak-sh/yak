@@ -72,3 +72,5 @@ equal(charge({ cents: 10000, cover: true }, card, 50), {
 - Support contracts: `support-contract`, `support-contract-service`,
   `support-contract-view`.
 - `vocab`: the words fundraising adds to an app's store.
+- `effects`: `refund_sale`, a merchant's payment refunded under its durable
+  request identity, where the host lends the store's `shop`.

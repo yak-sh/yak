@@ -15,7 +15,7 @@ import { type Backings, backingsIn, type Derived, derivedIn } from '@yaks/sql'
 import type { Configured, Options } from './config.ts'
 import type { FacetName, Facets, Load, VocabFacet } from './facets.ts'
 import { understood } from './keywords.ts'
-import { beneath, docsOf, selected } from './documents.ts'
+import { beneath, docsOf, entered, selected } from './documents.ts'
 // One facet of every plugin a config names, each beside the options it was
 // named with, the package it came from and its chosen words: what a process
 // runs is one plugin's module handed one plugin's config. The package comes third, because a duty's
@@ -155,7 +155,7 @@ let spoken = (
   // transcripts are calls — keeps its own definitions, so only the components
   // nobody supplied are added.
   let docs: VocabDoc[] = vocabs.flatMap(([v, , plugin, names]) =>
-    selected(v.docs ?? [], names, plugin).map((d) => ({
+    entered(v, names, plugin).map((d) => ({
       ...d,
       label: plugin,
       description: v.description,

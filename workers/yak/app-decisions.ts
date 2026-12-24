@@ -15,7 +15,6 @@
 // A question the app's own code asks with nobody named is the space owner's,
 // a person's before the fleet's (directory.ts `asked`).
 // A changed `filed.assignee` asks the question of its new person.
-import { line } from '@yaks/query'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import {
@@ -23,6 +22,7 @@ import {
   type AppAsking,
   keepAppAnswer,
 } from '@yaks/operator/app-decision'
+import type { Updates } from '@yaks/operator/app-decision-ask'
 import { appStore, directoryOf } from './directory.ts'
 import { builderOf, SPACE } from './build-door.ts'
 import type { Stored } from './graph.ts'
@@ -60,70 +60,18 @@ let telling = (env: Env, space: string) => {
   }
 }
 
-let tellAnswer = async (
-  g: Graph,
-  app: string,
-  eid: string,
-  tell: ReturnType<typeof telling>,
-) => {
-  let [row] = await g.get([eid], ['decision', 'decided', 'cancelled'])
-  let decided = comp(row, 'decided')
-  if (
-    !decided || row.cancelled ||
-    typeof comp(row, 'decision')?.question != 'string'
-  ) return
-  await tell({ app, row: eid, decided })
-}
-
-/** The app store's `decision_ask` effect keeps the decision in Updates. */
-export let syncing = async (at: Stored, eid: string) => {
+/** The way from this app's store to its space's Updates, null where it holds
+ * no app or runs a preview. */
+export let updating = (at: Stored) => async (): Promise<Updates | null> => {
   let { STORE } = at.env
-  if (!STORE || !at.app || at.context) return
-  let [row] = await at.graph.get([eid])
-  let decision = comp(row, 'decision')
-  // An app that declared its own `decision` before the platform did keeps
-  // it (vocab.ts `unsaid`), and its rows ask nothing.
-  if (typeof decision?.question != 'string' || row.cancelled) {
-    return
-  }
+  if (!STORE || !at.app || at.context) return null
   let dir = directoryOf(STORE)
   let found = await dir.appAt(at.app)
-  if (!found) return
-  let tell = telling(at.env as unknown as Env, found.space.eid)
-  let decided = comp(row, 'decided')
-  if (decided) {
-    await tell({ app: at.app, row: eid, decided })
-    return
-  }
-  let assignee = comp(row, 'filed')?.assignee
-  let { by: to, via } = assignee
-    ? { by: assignee, via: undefined }
-    : await stepper(at.graph, row) ??
-      { by: await dir.asked(found.space), via: undefined }
-  if (!to) {
-    throw new Error(`decision ${eid} has nobody to ask: its space has no owner`)
-  }
-  await tell({
-    to: String(to),
-    ...(via ? { via: String(via) } : {}),
+  return found && {
     app: at.app,
-    row: eid,
-    title: String(comp(row, 'doc')?.title ?? decision.question),
-    decision,
-  })
-  // An answer may have reached the Operator while the question was in flight.
-  await tellAnswer(at.graph, at.app, eid, tell)
-}
-
-// Who wrote the builder a row is an output of, and through what session.
-let stepper = async (g: Graph, row: Bundle): Promise<Comp | undefined> => {
-  let build = comp(row, 'built')?.build
-  if (!build) return undefined
-  let [made] = await g.read(line`.entity.eid=${String(build)}&.build`)
-  let builder = comp(made, 'build')?.builder
-  if (!builder) return undefined
-  let [b] = await g.read(line`.entity.eid=${String(builder)}&.created`)
-  return comp(b, 'created')
+    tell: telling(at.env as unknown as Env, found.space.eid),
+    owner: () => dir.asked(found.space),
+  }
 }
 
 /** The Operator store's `app_decision_answer` effect: the person answered

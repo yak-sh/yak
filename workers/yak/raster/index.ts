@@ -7,7 +7,7 @@ import { draw } from '@yaks/platform/raster-draw'
 import { PDFiumLibrary } from '@hyzyla/pdfium'
 import pdfWasm from '@hyzyla/pdfium/pdfium.wasm'
 import { pdf, split } from '@yaks/documents/raster-pdf'
-import { pdfMetadata } from '@yaks/platform/pdf-metadata'
+import { pdfMetadata } from '@yaks/documents/pdf-metadata'
 
 let ready: Promise<void> | undefined
 let pdfReady: Promise<PDFiumLibrary> | undefined

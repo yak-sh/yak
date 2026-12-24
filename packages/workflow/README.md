@@ -72,7 +72,7 @@ deno add jsr:@yaks/workflow
 | `@yaks/workflow/work`    | task history queries and patches for claims, attempts, evidence, questions and handoffs                                                                                                                                             |
 | `@yaks/workflow/vocab`   | `workflowDoc`, `docs`, `description`                                                                                                                                                                                                |
 | `@yaks/workflow/graph`   | `plugins()`: the step runner                                                                                                                                                                                                        |
-| `@yaks/workflow/effects` | `effects(host)`: `step_run` and `step_fire`, the runs the step runner owes                                                                                                                                                          |
+| `@yaks/workflow/effects` | `effects(host, {deliver})`: `step_run` and `step_fire`, the runs the step runner owes, and `work_review_send` where the host lends `deliver`                                                                                        |
 | `@yaks/workflow/views`   | `inspectViews`, `tabs`, `places`: a workflow's page in browse, in a browser and a terminal                                                                                                                                          |
 
 ## A step

@@ -48,7 +48,7 @@ import type { Duty, FacetName, Load, Meaning } from './facets.ts'
 import { type Composition, compositionAnatomy } from './anatomy.ts'
 import { common, ROLES } from './roles.ts'
 import { type Taken, taking, type Words, wordsOf } from './words.ts'
-import { selected } from './documents.ts'
+import { entered } from './documents.ts'
 import { lending } from './lending.ts'
 
 /** The parts built from facets, rather than lent by a concrete host. */
@@ -353,19 +353,24 @@ export let assemble = (
   let words = opts.words ?? wordsOf(vocabs, opts.docs)
   let { docs, vocab, derived } = words
   let contributions = vocabs.map(([v, options, plugin, names, facets]) => {
-    let docs = selected(v.docs ?? [], names, plugin)
+    let docs = entered(v, names, plugin)
     return { docs, options, plugin, facets, effects: effectsIn(docs) }
   })
   let declared = new Set(effectsIn(docs).map((e) => e.name))
   let original = new Set(
-    vocabs.flatMap(([v]) => effectsIn(v.docs ?? []).map((e) => e.name)),
+    vocabs.flatMap(([v]) =>
+      effectsIn([...v.docs ?? [], ...v.named ?? []]).map((e) => e.name)
+    ),
   )
   let omissions = imported.effects.map(([, options, plugin, names]) => {
     let vocabulary = vocabs.find(([, o, p, n]) =>
       p == plugin && o === options && n === names
     )
     return new Set(
-      names === undefined ? [] : effectsIn(vocabulary?.[0].docs ?? [])
+      names === undefined ? [] : effectsIn([
+        ...vocabulary?.[0].docs ?? [],
+        ...vocabulary?.[0].named ?? [],
+      ])
         .filter((e) => !names.includes(e.name)).map((e) => e.name),
     )
   })
