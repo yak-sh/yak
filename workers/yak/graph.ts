@@ -430,7 +430,7 @@ import { answerOf, toolEid } from '@yaks/tools/result'
 import { OPEN, runner } from '@yaks/tools'
 import { commands, type ToolDef, type Tools } from '@yaks/tools/declared'
 import { readTools } from '@yaks/connector/app-commands'
-import { rousing, soonest, tick, type Ticked } from '@yaks/wake'
+import { due, lapsed, rousing, soonest, tick, type Ticked } from '@yaks/wake'
 import { armed } from '@yaks/wake/cloudflare'
 import {
   asking,
@@ -4809,6 +4809,37 @@ export class Store extends Durable {
     return fired
   }
 
+  // The directory's due wakes, fired one at a time beside the alarm that found
+  // them, which comes back when they end. An instance that dies meanwhile
+  // leaves its job marked begun, and the next one fires it again (`resumed`).
+  #wakeWork: Promise<void> | null = null
+  #workingWakes = () => {
+    let work = apart(() =>
+      this.#alarmJob('wakes', async () => {
+        let leave = await this.#enter(false)
+        try {
+          let now = this.#now(), fired = await this.#fire(now)
+          return earliest(
+            await soonest(this.#graph, now),
+            this.#again(fired, now),
+          )
+        } finally {
+          leave()
+        }
+      })
+    ).catch((error) => {
+      defect(error, { request: 'alarm wakes', store: this.#name() })
+      return this.#now() + resting(error, Store.RETRY)
+    }).then((next) => {
+      this.#wakeWork = null
+      return this.#arm(next)
+    }).catch((error) =>
+      defect(error, { request: 'wake arming', store: this.#name() })
+    )
+    this.#wakeWork = work
+    this.#ctx.waitUntil?.(work)
+  }
+
   // Each refused wake's streak, reported once it lasts (wake.ts `refusals`).
   #refusals = refusals()
 
@@ -5109,8 +5140,24 @@ export class Store extends Durable {
     }),
     wakes: this.#own(async () => {
       let now = this.#now()
-      let fired = await this.#fire(now)
-      return earliest(await soonest(this.#graph, now), this.#again(fired, now))
+      if (this.kind != 'directory') {
+        let fired = await this.#fire(now)
+        return earliest(
+          await soonest(this.#graph, now),
+          this.#again(fired, now),
+        )
+      }
+      // A platform job runs as its wake's write is observed, for minutes in
+      // the meter's case, so the directory's wakes are worked beside the
+      // slice: waited for here, they would hold the effects work below, and a
+      // sign-in letter with it.
+      if (this.#wakeWork) return now + Store.RETRY
+      if (
+        !(await due(this.#graph, now)).length &&
+        !(await lapsed(this.#graph, now)).length
+      ) return await soonest(this.#graph, now)
+      this.#workingWakes()
+      return now + Store.RETRY
     }),
     effects: this.#own(async () => {
       let now = this.#now()

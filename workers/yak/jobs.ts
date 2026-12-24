@@ -11,8 +11,8 @@ import { ledgerOf } from './visit.ts'
 // the directory's own isolate that ran it out of memory, resetting every
 // request the directory was answering (bug 5151ee22). Collecting Git objects
 // holds the id of every one still needed. The directory keeps the job's row,
-// its retries and its report, and its alarm holds the call open, so the job
-// still has an alarm's time.
+// its retries and its report, and holds the call open beside its alarm
+// (graph.ts `#workingWakes`), so a slow job holds up no other work.
 import type { Bound } from '@yaks/graph'
 import { marked } from '@yaks/cloudflare/alarm-logs'
 import { evicted } from '@yaks/durable-object/resets'
