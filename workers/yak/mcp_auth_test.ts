@@ -851,6 +851,45 @@ test('discovery requires sign-in unless auth=mixed', async () => {
       arguments: {},
     })
     assert(JSON.stringify(fullShare).includes('free month'))
+    let claude = await tools('/mcp/claude')
+    let claudeOmissions = listingOf('/mcp/claude').omits!
+    assertEquals(claude, strict.filter((name) => !claudeOmissions.test(name)))
+    for (let name of ['app_upload', 'store_trace', 'gallery_review']) {
+      assert(strict.includes(name))
+      assert(!claude.includes(name))
+    }
+    for (
+      let params of [
+        { name: 'store_trace', arguments: {} },
+        {
+          name: 'command',
+          arguments: { app: 'yaks.app', name: 'store_trace', args: {} },
+        },
+      ]
+    ) {
+      let r = await k.at('yaks.app', '/mcp/claude', {
+        method: 'POST',
+        headers: {
+          cookie: jeff.cookie,
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 4,
+          method: 'tools/call',
+          params,
+        }),
+      })
+      let said = await r.json()
+      assert(said.error || said.result.isError, JSON.stringify(said))
+    }
+    // OpenAI's listing leaves out what its rules bar, and runs none of it,
+    // called by name or through `command`.
+    let { omits } = listingOf('/mcp/chatgpt')
+    let chatgpt = await tools('/mcp/chatgpt')
+    assertEquals(chatgpt, strict.filter((name) => !omits!.test(name)))
+    assert(strict.includes('code_mode') && !chatgpt.includes('code_mode'))
     for (
       let name of ['space_sell', 'domain_search', 'number_find', 'number_buy']
     ) {

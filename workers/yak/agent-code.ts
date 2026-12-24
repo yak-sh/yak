@@ -80,8 +80,9 @@ export let coded = <T extends Options>(
 ) => {
   let { own } = opts
   let names = new Set(own?.tools.map((t) => t.name))
+  let kept = (all: Tool[]) => opts.limits ? offeredBy(opts.limits, all) : all
   let appTools = (tools: Tool[]) =>
-    tools.filter((t) =>
+    kept(tools).filter((t) =>
       !names.has(t.name!) && !opts.unscripted?.has(toolName(t))
     )
   let tools = [...listing(opts), ...resultTools(ctx, local)]
@@ -386,7 +387,6 @@ export let coded = <T extends Options>(
       { name: 'mcp', tools: remoteTools },
       { name: 'code', tools: [code] },
     ])
-  let kept = (all: Tool[]) => opts.limits ? offeredBy(opts.limits, all) : all
   let catalog = registry([
     { name: 'yaks', tools: kept(tools) },
     { name: 'code', tools: kept([code]) },

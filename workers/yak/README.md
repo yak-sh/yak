@@ -1723,10 +1723,11 @@ there is no round limit.
 
 A directory listing may withhold kinds of model output (@yaks/platform/listings
 `withholdsOf`): calls to `/mcp/claude`, the address Claude's directory lists,
-start no image, video or audio model. A custom connector in Claude, at `/mcp`,
-and every other client are withheld nothing. The limit is kept on the
-conversation as `withholds`, and on the helpers, wakes, notes and handoffs it
-leaves behind.
+start no image, video or audio model and omit platform-admin, machine and
+coding-session tools and the ChatGPT-only upload tool. Omitted tools cannot be
+called at that address. A custom connector in Claude, at `/mcp`, and every other
+client are withheld nothing. The limit is kept on the conversation as
+`withholds`, and on the helpers, wakes, notes and handoffs it leaves behind.
 
 The result includes `task`, `session`, `text`, `status`, `model` and `cost` in
 USD. After 25 seconds of work, a call returns its progress while the task keeps
