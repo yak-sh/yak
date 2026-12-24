@@ -5,6 +5,7 @@ import type {
   SandboxFile,
   SandboxProvider,
   SandboxRef,
+  SandboxSource,
 } from './provider.ts'
 import { exportPath } from './provider.ts'
 
@@ -12,7 +13,11 @@ import { exportPath } from './provider.ts'
  * which cannot disclose placement. Never inferred from the executing host. */
 export type SandboxBinding = { provider: SandboxProvider; machine?: string }
 export type SandboxBindings = Record<string, SandboxBinding>
-export type SandboxOptions = { providers: SandboxBindings }
+export type SandboxOptions = {
+  providers: SandboxBindings
+  /** The commit a request that names none starts from. */
+  tip?: SandboxSource['tip']
+}
 /** Serializable adapter selection, separate from the module that connects it. */
 export type Configuration = {
   providers?: Record<
@@ -30,6 +35,7 @@ export type SandboxNew = {
   machine?: string
   provider: string
   from?: string
+  branch?: string
   image?: string
 }
 let comp = (b: Bundle, name: string): Comp => (b[name] ?? {}) as Comp
@@ -68,11 +74,14 @@ export let sandboxRow = async (
 }
 
 /** Persist this intention before provisioning. A caller may supply its durable
- * call-derived id, making a repeated request name the same resource. */
+ * call-derived id, making a repeated request name the same resource. With `tip`,
+ * a request that names no commit starts from the one it answers, and repeating
+ * that request keeps the commit the first one recorded. */
 export let sandboxNew = async (
   graph: Pick<Graph, 'get' | 'apply'>,
   bindings: SandboxBindings,
   request: SandboxNew,
+  tip?: SandboxOptions['tip'],
 ): Promise<Bundle> => {
   let id = request.id ?? mint()
   let existing = (await graph.get([id]))[0]
@@ -84,7 +93,9 @@ export let sandboxNew = async (
     if (
       stored.provider !== request.provider ||
       comp(existing, 'workspace').machine !== request.machine ||
-      stored.from !== request.from || stored.image !== request.image
+      stored.from !== (request.from ?? (tip && stored.from)) ||
+      stored.from && stored.branch !== (request.branch ?? stored.branch) ||
+      stored.image !== request.image
     ) {
       throw new Error(`Sandbox request changed: ${id}`)
     }
@@ -92,11 +103,15 @@ export let sandboxNew = async (
     if (existing.failed) throw new Error(`Sandbox request failed: ${id}`)
     return existing
   }
+  let from = request.from ?? await tip?.()
+  // A branch is where a commit is checked out: without one there is none.
+  let branch = from && (request.branch ?? 'sandbox-' + id)
   let row: Bundle = {
     entity: { eid: id },
     sandbox: {
       provider: request.provider,
-      ...(request.from ? { from: request.from } : {}),
+      ...(from ? { from } : {}),
+      ...(branch ? { branch } : {}),
       ...(request.image ? { image: request.image } : {}),
     },
     workspace: {

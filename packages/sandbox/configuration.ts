@@ -9,11 +9,14 @@ import {
 } from '@yaks/machine/connectors'
 import type { Configuration, SandboxOptions } from './lifecycle.ts'
 export type { Configuration } from './lifecycle.ts'
-import type { SandboxProvider } from './provider.ts'
+import type { SandboxProvider, SandboxSource } from './provider.ts'
 
 export type ConfigurationHost = {
   graph: Graph
   config?: { sandboxes?: Configuration }
+  /** Where the host's sandboxes get their code; every adapter is given its
+   * `prepare`. */
+  sandboxes?: { source?: SandboxSource }
 }
 
 /** Adapter modules export sandboxProvider(host, options, placement). Built-in
@@ -24,6 +27,8 @@ export let resolveOptions = async (
   options: Configuration = {},
 ): Promise<SandboxOptions> => {
   let providers: SandboxOptions['providers'] = {}
+  let source = host.sandboxes?.source
+  let prepare = source?.prepare
   for (
     let [name, entry] of Object.entries(
       options.providers ?? host.config?.sandboxes?.providers ?? {},
@@ -73,6 +78,7 @@ export let resolveOptions = async (
         let { dockerSandboxes } = await import('./docker.ts')
         provider = dockerSandboxes(host.graph, {
           transport,
+          prepare,
           state: settings.state,
           ...(typeof settings.root == 'string' ? { root: settings.root } : {}),
           ...(typeof settings.image == 'string'
@@ -92,6 +98,7 @@ export let resolveOptions = async (
         }
         provider = pveClones(host.graph, {
           transport,
+          prepare,
           state: settings.state,
           template: settings.template,
           storage: settings.storage,
@@ -109,6 +116,7 @@ export let resolveOptions = async (
       provider = await module.sandboxProvider(host, settings, {
         machine: entry.machine,
         transport,
+        prepare,
       })
     }
     providers[name] = {
@@ -116,5 +124,5 @@ export let resolveOptions = async (
       ...(entry.machine ? { machine: entry.machine } : {}),
     }
   }
-  return { providers }
+  return { providers, ...source ? { tip: source.tip } : {} }
 }

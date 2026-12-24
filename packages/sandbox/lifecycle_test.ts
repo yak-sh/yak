@@ -1,6 +1,6 @@
 // Lifecycle contracts use independent RAM graphs allocated before case timing.
 import { equal, test, throws } from '@yaks/testing'
-import { type Bundle, graph } from '@yaks/graph'
+import { type Bundle, type Comp, graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
 import { kernelDoc } from '@yaks/kernel'
@@ -326,4 +326,34 @@ test('provisioning waits for workspace placement in a later write', () => {
   equal(!!beforePlacement.pending, true)
   equal(afterPlacement.pending, undefined)
   equal((afterPlacement.workspace as { root: string }).root, '/triggered')
+})
+
+let tipped = await fixture()
+let moving = ['a', 'b'].map((c) => c.repeat(40))
+let next = () => Promise.resolve(moving.shift()!)
+let ask = (from?: string) =>
+  sandboxNew(tipped.g, tipped.providers, {
+    id,
+    machine: tipped.machine,
+    provider: 'fixture',
+    branch: 'session-one',
+    ...from ? { from } : {},
+  }, next)
+test('a request that names no commit records the tip, and keeps it when repeated', async () => {
+  await ask()
+  await ask()
+  let { from, branch } = (await tipped.g.get([id]))[0].sandbox as Comp
+  equal({ from, branch }, { from: 'a'.repeat(40), branch: 'session-one' })
+  await throws(() => ask('c'.repeat(40)), 'request changed')
+})
+
+let bare = await fixture()
+test('a sandbox that starts from no commit records no branch', async () => {
+  let row = await sandboxNew(bare.g, bare.providers, {
+    id,
+    machine: bare.machine,
+    provider: 'fixture',
+    branch: 'session-one',
+  })
+  equal((row.sandbox as Comp).branch, undefined)
 })

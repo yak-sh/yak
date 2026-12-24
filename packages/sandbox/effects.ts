@@ -17,6 +17,7 @@ export let provisioning =
         provider: token(sandbox.provider),
         address: sandbox.address == null ? null : token(sandbox.address),
         from: sandbox.from == null ? null : token(sandbox.from),
+        branch: sandbox.branch == null ? null : token(sandbox.branch),
         image: sandbox.image == null ? null : token(sandbox.image),
       },
       workspace: {
@@ -33,6 +34,7 @@ export let provisioning =
       let connection = await binding.provider.request({
         ...sandboxRef(row),
         ...(sandbox.from ? { from: String(sandbox.from) } : {}),
+        ...(sandbox.branch ? { branch: String(sandbox.branch) } : {}),
         ...(sandbox.image ? { image: String(sandbox.image) } : {}),
       })
       let root = connection.root

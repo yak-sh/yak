@@ -10,6 +10,7 @@
     "./push": "./push.ts",
     "./host": "./host.ts",
     "./land": "./land.ts",
+    "./prepare": "./prepare.ts",
     "./hold": "./hold.ts",
     "./tools": "./tools.ts",
     "./vocab": "./vocab.ts",

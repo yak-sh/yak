@@ -166,3 +166,24 @@ test('a file export reads inside the workspace root, links followed', async () =
   await throws(() => paths('out'), 'outside its export root')
   await throws(() => paths('/tmp/shot.png'), 'outside its export root')
 })
+
+let asked: unknown[] = []
+let branching = graph({ storage: ram(vocab), vocab })
+await branching.apply([{ entity: { eid: 'lead' }, session: {} }])
+let branched = machines(branching, {
+  request: (id, request) => {
+    asked.push(request)
+    return Promise.resolve(id)
+  },
+})
+test('a session and its child each ask for a sandbox on a branch of their own', async () => {
+  await branched.home('lead')
+  await branched.limits.prepareChild!(
+    {
+      parent: 'lead',
+      child: 'helper',
+      args: await branched.limits.taskDefaults!('lead', 'helper'),
+    } as Parameters<NonNullable<typeof branched.limits.prepareChild>>[0],
+  )
+  equal(asked, [{ branch: 'session-lead' }, { branch: 'session-helper' }])
+})

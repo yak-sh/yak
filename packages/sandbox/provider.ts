@@ -6,7 +6,22 @@ import { CallError } from '@yaks/tools/errors'
 /** A durable sandbox locator; address is never a computer connection address. */
 export type SandboxRef = { id: string; address?: string }
 /** Initial provenance is not a backup of subsequent edits. */
-export type SandboxRequest = SandboxRef & { from?: string; image?: string }
+export type SandboxRequest = SandboxRef & {
+  from?: string
+  /** The Git branch `from` is checked out on. */
+  branch?: string
+  image?: string
+}
+/** Puts the commit a request names in its new workspace's root. Called again
+ * after an interruption, so it finishes what an earlier call began. */
+export type Prepare = (
+  request: SandboxRequest,
+  workspace: Workspace,
+  root: string,
+) => Promise<void>
+/** Where a host's sandboxes get their code: the commit a request that names
+ * none starts from, and what puts a commit in a new workspace. */
+export type SandboxSource = { tip: () => Promise<string>; prepare: Prepare }
 /** A connection to the existing sandbox filesystem. Placement is held by the
  * sandbox's workspace row, not inferred from this connection's implementation. */
 export type SandboxConnection = {

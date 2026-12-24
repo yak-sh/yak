@@ -72,3 +72,25 @@ test('PVE JSON binding requires its explicit reserved pool', async () => {
     })
   )
 })
+
+let sourced = await resolveOptions({
+  graph: g,
+  sandboxes: {
+    source: {
+      tip: () => Promise.resolve('a'.repeat(40)),
+      prepare: async () => {},
+    },
+  },
+}, {
+  providers: {
+    docker: {
+      machine: remote,
+      use: '@yaks/sandbox/docker',
+      with: { state: '/state/yak' },
+    },
+  },
+})
+test("a host's source gives a request that names no commit its tip", async () => {
+  equal(await sourced.tip?.(), 'a'.repeat(40))
+  equal(configured.tip, undefined)
+})

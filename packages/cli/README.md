@@ -670,6 +670,7 @@ refusal, not a process-directory sandbox.
   ],
   "sandboxes": {
     "defaultProvider": "coder",
+    "origin": { "url": "https://github.com/yak-sh/yak.git" },
     "providers": {
       "coder": {
         "use": "@yaks/sandbox/docker",
@@ -686,6 +687,12 @@ address. An omitted workspace requests a sandbox intention on the first file or
 command call; the sandbox effect provisions it. See
 [sandbox configuration](../sandbox/README.md) and
 [workspace tools](../machine/README.md#workspace-tools-and-session-defaults).
+
+`sandboxes.origin{url, branch}` is the Git repository a sandbox's checkout comes
+from. A new sandbox starts at the commit that branch (`main` by default) points
+at when it is asked for, on a branch named for its session. Git in the sandbox
+fetches it with the sandbox's own credential. With no origin, a sandbox starts
+empty.
 
 With no default, a request that names no provider is refused:
 

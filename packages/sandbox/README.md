@@ -4,10 +4,12 @@ Containers and jails recorded separately from computers, with provisioning
 intentions and confirmed disposal in the graph.
 
 A **sandbox** is an actual or requested container or jail. Its
-`sandbox{provider, address, from, image}` records the backend and resource
-locator. Its `workspace{machine, root}` records placement and the default
-absolute directory. A sandbox is not a computer; computers and workspace verbs
-belong to [machine](../machine).
+`sandbox{provider, address, from, branch, image}` records the backend, the
+resource locator, and the Git commit and branch its checkout started on. `from`
+is a commit's SHA, which need not be a row in this graph. Its
+`workspace{machine, root}` records placement and the default absolute directory.
+A sandbox is not a computer; computers and workspace verbs belong to
+[machine](../machine).
 
 ## Read lifecycle status
 
@@ -303,10 +305,10 @@ Output and exit status survive the requesting host's exit; `look`, `tail` and
 the command's process group and PID namespace; dispose stops the entire scope
 while retaining the workspace and receipts. Restore it before exporting files.
 
-`request` optionally calls idempotent `prepare(from, machine, '/workspace')` to
-populate a graph commit. A failed preparation is retried by `request`; `connect`
-refuses incomplete preparation. Preparation is recorded outside the guest
-workspace and reused on retry. `image` and existing-machine attachment are
+`request` optionally calls idempotent `prepare(request, machine, '/workspace')`
+to populate a graph commit. A failed preparation is retried by `request`;
+`connect` refuses incomplete preparation. Preparation is recorded outside the
+guest workspace and reused on retry. `image` and existing-machine attachment are
 unsupported: use the process provider to explicitly attach local disk.
 
 Network is isolated by default. `network: true` explicitly shares the host's
@@ -543,8 +545,10 @@ The computer row's `machine.address` selects `local://` or `ssh://user@host`.
 in graph rows. The binding's `state` path is interpreted on that computer. PVE
 additionally requires `template`, `storage` and a two-number `vmidRange`; linked
 clones require every template volume to use that storage. Built-in JSON bindings
-do not invent Git preparation; a module factory supplies an idempotent `prepare`
-callback when creating from a graph commit.
+are given the host's `sandboxes.source`: `prepare`, which puts a request's
+commit in the new workspace, and `tip`, the commit a request that names none
+starts from. A module factory is given the same `prepare` in its `placement`. A
+host with no source refuses `from`.
 
 `sandbox_new` records an intention and returns its sandbox/workspace row. The
 `sandbox_provision` effect creates the resource later; read `sandbox.status`

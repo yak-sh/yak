@@ -1,11 +1,12 @@
 // PVE LXC clones on an explicitly connected PVE computer. Host receipts reserve
 // one deterministic VMID; the container's description proves its ownership.
 import type { Graph } from '@yaks/graph'
-import type { ComputerTransport, Workspace } from '@yaks/machine'
+import type { ComputerTransport } from '@yaks/machine'
 import { executionWorkspace } from '@yaks/machine/execution'
 import { quote } from '@yaks/machine/connectors'
 import {
   exportPath,
+  type Prepare,
   type SandboxProvider,
   type SandboxRef,
 } from './provider.ts'
@@ -21,7 +22,7 @@ export type PveOptions = {
   /** Inclusive range granted for these clones, excluding the template. */
   vmidRange: readonly [number, number]
   /** Materialize the initial commit; must tolerate retries after interruption. */
-  prepare?: (from: string, workspace: Workspace, root: string) => Promise<void>
+  prepare?: Prepare
 }
 
 let absolute = (path: string) => {
@@ -139,6 +140,7 @@ pct exec "$vmid" --keep-env 0 -- bash -c ${quote(script)} </dev/null`,
         storage: options.storage,
         vmidRange: options.vmidRange,
         from: request.from,
+        branch: request.branch,
       })
       // Description is set by clone itself, not by a later command that could
       // accidentally adopt a foreign container after a failed clone.
@@ -188,7 +190,7 @@ ${running}`,
       )
       if (prepared != 'yes') {
         if (request.from != null) {
-          await options.prepare!(request.from, connected.workspace, root)
+          await options.prepare!(request, connected.workspace, root)
         }
         await control(request, `${present}\ntouch "$d/ready"`)
       }

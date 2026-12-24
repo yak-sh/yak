@@ -1,11 +1,12 @@
 // Docker Sandboxes runs on an explicitly connected computer. Its resource and
 // lifecycle receipts remain there across reconnects; no local Docker is used.
 import type { Graph } from '@yaks/graph'
-import type { ComputerTransport, Workspace } from '@yaks/machine'
+import type { ComputerTransport } from '@yaks/machine'
 import { executionWorkspace } from '@yaks/machine/execution'
 import { quote } from '@yaks/machine/connectors'
 import {
   exportPath,
+  type Prepare,
   type SandboxProvider,
   type SandboxRef,
   type SandboxRequest,
@@ -18,7 +19,7 @@ export type DockerOptions = {
   state: string
   root?: string
   image?: string
-  prepare?: (from: string, workspace: Workspace, root: string) => Promise<void>
+  prepare?: Prepare
 }
 let absolute = (path: string) => {
   if (
@@ -101,7 +102,12 @@ owned || { echo 'Sandbox ownership changed' >&2; exit 1; }`
         throw new Error('Docker commit preparation is not configured')
       }
       let image = request.image ?? options.image
-      let spec = JSON.stringify({ from: request.from, image, root })
+      let spec = JSON.stringify({
+        from: request.from,
+        branch: request.branch,
+        image,
+        root,
+      })
       await control(
         request,
         `test ! -f "$d/released" || { echo 'Sandbox was disposed' >&2; exit 1; }
@@ -140,7 +146,7 @@ sbx exec -u root "$name" chown "$owner" ${quote(root)} </dev/null`,
           `if test -f "$d/prepared"; then printf yes; fi`,
         )
         if (prepared != 'yes') {
-          await options.prepare!(request.from, connected.workspace, root)
+          await options.prepare!(request, connected.workspace, root)
           await control(request, `${present}\ntouch "$d/prepared"`)
         }
       }

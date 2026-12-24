@@ -51,6 +51,9 @@ export type Config = {
   /** Sandbox adapters, separate from computer connection transports. */
   sandboxes?: import('@yaks/sandbox/lifecycle').Configuration & {
     defaultProvider?: string
+    /** The Git repository a sandbox's checkout comes from, and the branch
+     * (`main` by default) whose tip a new one starts at. */
+    origin?: { url: string; branch?: string }
   }
   /** the SQLite file, or `:memory:` for a graph that lasts as long as the
    * process. Required — a host never guesses a database. */

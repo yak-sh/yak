@@ -11,6 +11,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import { CallError } from '@yaks/tools/errors'
 import { type Proc, type Stat, tooBig, type Workspace } from '@yaks/machine'
 import type {
+  Prepare,
   SandboxConnection,
   SandboxProvider,
   SandboxRef,
@@ -56,7 +57,7 @@ export type SandboxProviderOpts = {
    * before `prepare` */
   layers?: (from: string) => Promise<Layer[]>
   env?: (session?: string) => Record<string, string>
-  prepare?: (from: string, workspace: Workspace, cwd: string) => Promise<void>
+  prepare?: Prepare
   /** Milliseconds a supervisor has to start, and to answer anything but a file
    * operation (10 seconds by default) */
   birth?: number
@@ -579,7 +580,7 @@ export let sandboxProvider = (
         let lent = lend(request)
         if (!await exists(`${control}/ready`)) {
           if (request.from != null && o.prepare) {
-            await o.prepare(request.from, lent.workspace, lent.root!)
+            await o.prepare(request, lent.workspace, lent.root!)
           }
           await io.writeTextFile(`${control}/ready`, '', { mode: 0o600 })
         }

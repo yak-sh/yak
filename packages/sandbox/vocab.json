@@ -31,9 +31,14 @@
         "from": {
           "$id": "urn:uuid:82e94613-d442-41f4-a14b-6cccfe10e10c",
           "type": "string",
-          "ref": "gitobj",
+          "ref": "entity",
           "death": "keep",
-          "description": "the initial Git commit; provenance does not reconstruct subsequent edits"
+          "description": "the Git commit it started from, by its SHA, which need not be a row here; provenance does not reconstruct subsequent edits"
+        },
+        "branch": {
+          "$id": "urn:uuid:154bebc5-ce50-4955-9025-cd6c5ed65165",
+          "type": "string",
+          "description": "the Git branch its checkout starts on and its work is pushed to"
         },
         "image": {
           "$id": "urn:uuid:133aa6a9-013a-4ab0-a955-e9d4f7cb96de",
@@ -130,7 +135,11 @@
         },
         "from": {
           "type": "string",
-          "ref": "gitobj"
+          "description": "the full SHA of the Git commit to start from; the host's configured branch as it stands now when omitted"
+        },
+        "branch": {
+          "type": "string",
+          "description": "the Git branch to check it out on; one named for the sandbox when omitted"
         },
         "image": {
           "type": "string"

@@ -47,6 +47,8 @@ Entry points:
 - `@yaks/git/service`: while a process is up, takes back the idle worktrees that
   hold nothing, in every repository the graph knows.
 - `@yaks/git/land`: the filesystem-based branch landing operation.
+- `@yaks/git/prepare`: the commit origin's branch points at, and putting a
+  commit in a new workspace on a branch of its own.
 - `@yaks/git/cites`: how a citation stands against the code it names, derived
   from Git.
 - `@yaks/git/tools`: graph-tool implementations — `land`, `cites check` and
@@ -1101,6 +1103,28 @@ Host-local locking assumes one filesystem and one shared graph, used by
 cooperating processes on that machine. A checkout moved on disk, or changed by
 Git outside this package, is noticed the next time discovery runs; the service
 reconciles missing unmanaged checkouts on each pass.
+
+## Starting a new workspace
+
+`@yaks/git/prepare` puts code in a workspace that was just made, such as a
+sandbox. `tip(origin)` asks the origin repository which commit its branch
+(`main` by default) points at.
+`prepare(origin, {from, branch}, workspace, root)` fetches that commit in the
+workspace, with whatever credential Git has there, and checks it out on
+`branch`. A checkout already in `root` is fetched onto, so only newer objects
+travel; an empty directory gets that one commit. The local base branch moves to
+the same commit. An interrupted start is finished by running it again, and a
+finished one is left alone with the work done since.
+
+This example reaches a network, so it does not run as a doctest:
+
+```ts ignore
+import { prepare, tip } from '@yaks/git/prepare'
+
+let origin = { url: 'https://github.com/yak-sh/yak.git' }
+let from = await tip(origin)
+await prepare(origin, { from, branch: 'session-one' }, workspace, '/workspace')
+```
 
 ## Reading a commit's source paths
 

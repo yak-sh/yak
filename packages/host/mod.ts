@@ -183,8 +183,15 @@ export interface Host {
   sandboxes?: {
     request: (
       id: string,
-      request?: { provider?: string; from?: string; image?: string },
+      request?: {
+        provider?: string
+        from?: string
+        branch?: string
+        image?: string
+      },
     ) => Promise<string>
+    /** Where they get their code, when the config names an origin. */
+    source?: import('@yaks/sandbox').SandboxSource
   }
   /** Host preparation of the checkout a native session works in where its
    * home names none: a fixer's, and that of a session holding a task. */

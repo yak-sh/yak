@@ -21,8 +21,9 @@ export let runs = (
       provider: String(args.provider),
       ...(args.machine ? { machine: String(args.machine) } : {}),
       ...(args.from ? { from: String(args.from) } : {}),
+      ...(args.branch ? { branch: String(args.branch) } : {}),
       ...(args.image ? { image: String(args.image) } : {}),
-    })
+    }, options.tip)
     return [row]
   },
   sandbox_restore: async (call, graph) => {

@@ -1200,9 +1200,10 @@ admit.
 
 Prompt children and forks share the parent's workspace unless given `workspace`
 or a separate `sandbox: {provider?, from?, image?}` request. Task children
-request a separate sandbox by default. An explicit `workspace` selects existing
-files; `from` is provenance for initial sandbox creation, not a backup of later
-edits.
+request a separate sandbox by default, which starts from the host's configured
+origin as it stands then, on the branch `session-<id>`. An explicit `workspace`
+selects existing files; `from` is provenance for initial sandbox creation, not a
+backup of later edits.
 
 Changing `home.workspace` neither moves files nor stops commands. Each process
 keeps its original launch workspace for recovery. Stopping a session or

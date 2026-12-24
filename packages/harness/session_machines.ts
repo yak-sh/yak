@@ -23,6 +23,8 @@ export let sessionCwd = async (
   let home = (await g.get([session], ['home']))[0]?.home as Comp | undefined
   return home?.cwd == null ? fallback : String(home.cwd)
 }
+// The branch a session's work is on, as in a worktree cut for it.
+let branchOf = (session: string) => 'session-' + session
 export type WorkspaceFile = { path: string; bytes: Uint8Array }
 export let machines = (
   g: Graph,
@@ -44,6 +46,7 @@ export let machines = (
         ...at,
         workspace: await sandboxes.request(
           derivedEid('session-sandbox|' + session),
+          { branch: branchOf(session) },
         ),
       }
     }
@@ -65,15 +68,8 @@ export let machines = (
     }
   }
   let limits: ChildLimits = {
-    taskDefaults: async (parent) => {
-      let at = (await g.get([parent], ['home']))[0]?.home as Comp | undefined
-      let source = at?.workspace
-        ? (await g.get([String(at.workspace)], ['sandbox']))[0]?.sandbox as
-          | Comp
-          | undefined
-        : undefined
-      return { sandbox: { ...source?.from ? { from: source.from } : {} } }
-    },
+    // A task's child starts from the host's latest code, not its parent's.
+    taskDefaults: () => Promise.resolve({ sandbox: {} }),
     childProperties: {
       workspace: {
         type: 'string',
@@ -85,7 +81,11 @@ export let machines = (
           'Request a separate sandbox. Omit to share the parent workspace.',
         properties: {
           provider: { type: 'string' },
-          from: { type: 'string' },
+          from: {
+            type: 'string',
+            description:
+              'Full SHA of the Git commit to start from; the latest code when omitted.',
+          },
           image: { type: 'string' },
         },
         additionalProperties: false,
@@ -123,10 +123,13 @@ export let machines = (
         at = {
           workspace: await sandboxes.request(
             derivedEid('session-sandbox|' + child),
-            args.sandbox as {
-              provider?: string
-              from?: string
-              image?: string
+            {
+              ...args.sandbox as {
+                provider?: string
+                from?: string
+                image?: string
+              },
+              branch: branchOf(child),
             },
           ),
         }
