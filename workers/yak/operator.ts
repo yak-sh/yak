@@ -1002,6 +1002,11 @@ export let operatorRoster = async (
   let memories = member
     ? packaged.filter((t) => kept.from(t.name) == '@yaks/memory')
     : []
+  // The generic tools, which work on the apps, or with `self` on its own
+  // store, from a direct call and a script alike.
+  let generics = member
+    ? kept.tools.filter((t) => kept.from(t.name) == GENERIC)
+    : []
   let own = new Map(
     member
       ? [...kept.tools, skillRead].map(namedTool).map((t) => [t.name, t])
@@ -1222,7 +1227,16 @@ export let operatorRoster = async (
       ...connected(ctx, reach, g),
       reach,
       calls: ledger(g, calls),
-      ...member ? { own: { tools: memories, graph: self, calls } } : {},
+      ...member
+        ? {
+          own: {
+            tools: memories,
+            graph: self,
+            calls,
+            self: { tools: generics, property: SELF },
+          },
+        }
+        : {},
       report: (e) => caught(e, { request: 'operator code mode' }),
       refused: hearing(ctx.env, async () => ({
         space,
@@ -1233,7 +1247,10 @@ export let operatorRoster = async (
         hears(
           t,
           out,
-          memories.some((m) => m.name == t.name) ? 'own' : 'apps',
+          memories.some((m) => m.name == t.name) ||
+            args.self && generics.some((m) => m.name == t.name)
+            ? 'own'
+            : 'apps',
           args,
         ),
       unscripted: new Set([...connectorConversations, ...unscripted ?? []]),

@@ -8,7 +8,7 @@ import {
 } from '@yaks/code-mode'
 import { connected, reaching, searching } from './agent.ts'
 import { inReach, picked } from './declared.ts'
-import type { Reach } from './reach.ts'
+import { type Reach, writeSpace } from './reach.ts'
 import { offeredBy } from '@yaks/connector/listings'
 import type { Listing } from '@yaks/platform/routes'
 import { stripping } from '@yaks/esbuild/app-compiler'
@@ -62,8 +62,16 @@ let browsing = (env: Env) => !!env.LOADER && hasScriptBrowser(env)
 // (`unscripted`, operator-approvals.ts), so they are only ever called direct.
 export let coded = <T extends Options>(
   opts: T & Pick<Coding, 'hears'> & {
-    /** The tools this caller keeps in its own graph, under their usual names. */
-    own?: { tools: NamedTool[]; graph: Graph; calls: Graph }
+    /** The tools this caller keeps in its own graph, under their usual names.
+     * Those in `self` share their names with the apps' tools: a call that
+     * says `self` runs the caller's own, over its own graph, and `property`
+     * is how scripts are told of the argument. */
+    own?: {
+      tools: NamedTool[]
+      graph: Graph
+      calls: Graph
+      self?: { tools: NamedTool[]; property: Record<string, unknown> }
+    }
     /** The tools a script may not call, though a direct call may. */
     unscripted?: Set<string>
     /** What the directory listing this door serves leaves out. */
@@ -80,19 +88,78 @@ export let coded = <T extends Options>(
 ) => {
   let { own } = opts
   let names = new Set(own?.tools.map((t) => t.name))
+  let selves = new Map(own?.self?.tools.map((t) => [t.name, t]))
+  // `tool` declared with `more` arguments, which its own run never sees.
+  let choosing = (tool: Tool, more: Record<string, unknown>): Tool => {
+    let schema = tool.inputSchema ?? { type: 'object' }
+    return {
+      ...tool,
+      inputSchema: {
+        ...schema,
+        properties: { ...schema.properties as object | undefined, ...more },
+      },
+      run: (call, ...rest) => {
+        let args = Object.fromEntries(
+          Object.entries(argsOf(call)).filter(([key]) => !(key in more)),
+        )
+        return tool.run(
+          { ...call, call: { ...call.call as object, args } },
+          ...rest,
+        )
+      },
+    }
+  }
   let kept = (all: Tool[]) => opts.limits ? offeredBy(opts.limits, all) : all
-  let appTools = (tools: Tool[]) =>
+  let scriptable = (tools: Tool[]) =>
     kept(tools).filter((t) =>
       !names.has(t.name!) && !opts.unscripted?.has(toolName(t))
+    )
+  let appTools = (tools: Tool[]) =>
+    scriptable(tools).map((t) =>
+      selves.has(t.name!) ? choosing(t, { self: own!.self!.property }) : t
     )
   let tools = [...listing(opts), ...resultTools(ctx, local)]
   let remoteTools = typeof remote == 'function' ? [] : remote
   let codeCatalog: ReturnType<typeof registry> | undefined
   let codeRun: ReturnType<typeof runner> | undefined
   let ownRun: ReturnType<typeof runner> | undefined
+  let selfRun: ReturnType<typeof runner> | undefined
   let ownRunner = () =>
     own && (ownRun ??= runner(own.calls, {
       tools: own.tools,
+      host: own.graph,
+      report: opts.report,
+      refused: opts.refused,
+    }))
+  // The caller's own side of each tool both hold. It is described as the
+  // apps' is, being one tool row, and passes over the space and app that
+  // narrow a read of the apps. What it writes is marked as data, so all of it
+  // lands through the caller's graph, which refuses rows they may not reach,
+  // and only the call's record goes to `calls`.
+  let selfTools = () =>
+    scriptable(tools).flatMap((t) => {
+      let ours = selves.get(t.name!)
+      if (!ours) return []
+      let tool = choosing(ours, {
+        self: own!.self!.property,
+        space: SPACE,
+        app: APP,
+      })
+      return [{
+        ...tool,
+        description: t.description,
+        revision: t.revision,
+        run: async (...input: Parameters<Tool['run']>) => {
+          let made = await tool.run(...input)
+          return ours.readOnly
+            ? made
+            : made.map((b) => ({ ...b, [writeSpace]: undefined }))
+        },
+      }]
+    })
+  let selfRunner = () =>
+    own?.self && (selfRun ??= runner(ledger(own.graph, own.calls), {
+      tools: selfTools(),
       host: own.graph,
       report: opts.report,
       refused: opts.refused,
@@ -124,7 +191,9 @@ export let coded = <T extends Options>(
       refused: opts.refused,
     })
     return {
-      admit: (call: Bundle) => ownRunner()?.admit(call) ?? apps.admit(call),
+      admit: (call: Bundle) =>
+        (argsOf(call).self ? selfRunner()?.admit(call) : undefined) ??
+          ownRunner()?.admit(call) ?? apps.admit(call),
     }
   }
   // The app a script names, from the reach the request already read, while

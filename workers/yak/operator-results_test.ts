@@ -1,7 +1,7 @@
 import { equal, ok, test } from '@yaks/testing'
 import { mint } from '@yaks/graph'
 import { outputView } from '@yaks/context'
-import { keepResult, readResult } from '@yaks/context/kept-result'
+import { keepResult, keptValue, readResult } from '@yaks/context/kept-result'
 import { wordsOf } from '@yaks/session'
 import { toolEid } from '@yaks/tools'
 import { platform } from './directory-probe.ts'
@@ -80,6 +80,75 @@ test('Operator narrows a kept query with jq and reads it inside code mode', asyn
     script: `return await results.read(${JSON.stringify(unknown)})`,
   })
   ok(missed.error.includes(unknown), missed.error)
+})
+
+test('a script reads and writes its own store with self, as a direct call does, within what its person sees', async () => {
+  let { env } = platform('operator-script-self', {
+    CODE_MODE: evaluate,
+    ESBUILD: compiler(),
+  })
+  let person = mint(), dir = directoryOf(env.STORE)
+  let eid = await dir.mint(person, 'selves', 'Selves', {
+    'x-yak-person': person,
+    'x-yak-role': 'owner',
+  })
+  let store = operatorMemory()
+  let mine = mint(), theirs = mint()
+  await store.g.apply([
+    { entity: { eid: mine }, doc: { title: 'Hall keys' } },
+    {
+      entity: { eid: theirs },
+      memory: {},
+      operator_memory: { person: mint() },
+      content: { body: 'Hall keys are under the mat' },
+    },
+  ], { trusted: true })
+  let ctx = await operatorContext(
+    env,
+    { person },
+    (await dir.at(eid))!,
+    () => dir,
+  )
+  let tools = await operatorRoster(ctx, store, { space: eid })
+  let run = async (args: Record<string, unknown>) => {
+    let out = await tools.find((t) => t.name == 'code_mode')!.run(args, {
+      session: mint(),
+      call: { entity: { eid: mint() }, call: { to: toolEid('code_mode') } },
+      entries: () => Promise.resolve([]),
+    })
+    if (typeof out == 'string') throw new Error(out)
+    return keptValue(out.with!.output!.value)!
+  }
+  let found = await run({ search: 'search', limit: 20 })
+  let listed = (found.tools as {
+    path: string[]
+    inputSchema: { properties: object }
+  }[]).find((t) => t.path[1] == 'search')!
+  ok('self' in listed.inputSchema.properties)
+  let ids = `(r) => r.structuredContent.result.map((b) => b.entity.eid)`
+  let read = await run({
+    script: `let ids = ${ids}
+      return {
+        own: ids(await tools.yaks.search({words:'hall keys', self:true})),
+        apps: ids(await tools.yaks.search({words:'hall keys', self:false})),
+        query: ids(await tools.yaks.graph_query({q:'.doc.title="Hall keys"', self:true, app:'any'})),
+        show: ids(await tools.yaks.graph_show({id:'${mine}', self:true})),
+      }`,
+  })
+  equal(read.error, undefined)
+  equal(read.value, { own: [mine], apps: [], query: [mine], show: [mine] })
+  let wrote = await run({
+    script: `let said = async (eid, body) =>
+        !!(await tools.yaks.graph_apply({self:true,
+          bundles:[{entity:{eid}, content:{body}}]})).isError
+      return [await said('${mine}', 'In the drawer'), await said('${theirs}', 'Gone')]`,
+  })
+  equal(wrote.error, undefined)
+  equal(wrote.value, [false, true])
+  let body = async (id: string) =>
+    ((await store.g.get([id]))[0].content as { body: string }).body
+  equal(await body(mine), 'In the drawer')
+  equal(await body(theirs), 'Hall keys are under the mat')
 })
 
 test('Operator keeps extension tool results at its loop and realtime model boundaries', async () => {

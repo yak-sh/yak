@@ -278,6 +278,13 @@ test("a member's own write and the Operator's own rows keep every tool", async (
     false,
   )
   equal(await heard('graph_query', { self: true, q: '.memory' }), false)
+  equal(
+    await heard('code_mode', {
+      script: `await tools.yaks.graph_query({self:true,q:'.memory'})
+        return 'read'`,
+    }),
+    false,
+  )
 })
 
 test('mail_list marks an inbound letter heard and keeps a member’s sent letter trusted', async () => {
