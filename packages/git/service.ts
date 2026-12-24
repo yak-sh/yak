@@ -109,7 +109,8 @@ export let collect = async (
       !inUse(real, await processes())
     let failed = (error: unknown) =>
       error instanceof Error ? error : new Error(String(error))
-    // A checkout still at the commit it was cut from holds no work of its own.
+    // The commit it was cut from: with it, a clean checkout whose HEAD is on
+    // main holds nothing, whatever moved it there.
     let base = (seen.checkout as Comp | undefined)?.base
     let held: Held | Error | undefined = await reclaim(
       path,

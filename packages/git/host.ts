@@ -844,9 +844,10 @@ let committed = async (path: string, branch: string, head: string) => {
   for (let entry of [...entries, ...headLog?.split('\n') ?? []]) {
     let [hash, message] = entry.split('\t')
     if (
-      !/^(commit(?: \([^)]*\))?|cherry-pick|rebase \(pick\)):/.test(
-        message ?? '',
-      )
+      !/^(commit(?: \([^)]*\))?|cherry-pick|rebase \((?:pick|continue)\)):/
+        .test(
+          message ?? '',
+        )
     ) continue
     if (
       await quiet(path, ['merge-base', '--is-ancestor', hash, start]) == null &&
@@ -869,7 +870,7 @@ let holding = async (
   let own = at.branch && `refs/heads/${at.branch}`
   if (landed) {
     let merged = !!own && own != landed &&
-      (at.head == base || await committed(path, own, at.head)) &&
+      (!!base || await committed(path, own, at.head)) &&
       await quiet(path, [
           'merge-base',
           '--is-ancestor',
@@ -897,7 +898,9 @@ let holding = async (
  * branch reflog must prove it committed work still contained in HEAD. A fresh
  * branch or missing reflog evidence is kept. A lock or unfinished Git
  * operation keeps a linked worktree as `busy`. A caller supplying the checkout's
- * pinned `base` can also take back a clean checkout still at that commit. */
+ * pinned `base` needs no reflog evidence: a clean checkout whose HEAD is on
+ * `landed` holds nothing, whether it is still at that commit or was only
+ * brought forward. */
 export let holds = async (
   path: string,
   landed?: string,

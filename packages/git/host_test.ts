@@ -139,6 +139,35 @@ test('a checkout cut while it is taken back grows again once the removal is done
   }
 })
 
+test('a clean checkout only brought forward along main holds nothing', async () => {
+  let { dir, source, close } = await repo()
+  try {
+    let path = `${dir}/S1`
+    let tree = await createWorktree(fixture().g, source, {
+      path,
+      branch: 'session-S1',
+      base: 'refs/heads/main',
+    })
+    let base = String((tree.checkout as Comp).base)
+    let run = async (cwd: string, ...args: string[]) => {
+      let me = ['-c', 'user.name=t', '-c', 'user.email=t@t']
+      let done = await new Deno.Command('git', { args: [...me, ...args], cwd })
+        .output()
+      assertEquals(done.success, true, new TextDecoder().decode(done.stderr))
+    }
+    await run(source, 'commit', '-q', '--allow-empty', '-m', 'two')
+    await run(path, 'merge', '-q', '--ff-only', 'main')
+    // Without the commit it was cut from, nothing says it is not fresh.
+    assertEquals(await holds(path, 'refs/heads/main'), 'unlanded')
+    assertEquals(await holds(path, 'refs/heads/main', base), undefined)
+    // Its own commit is work until main has it.
+    await run(path, 'commit', '-q', '--allow-empty', '-m', 'mine')
+    assertEquals(await holds(path, 'refs/heads/main', base), 'unlanded')
+  } finally {
+    close()
+  }
+})
+
 test('a checkout whose removal was killed partway grows again', async () => {
   let { dir, source, close } = await repo()
   try {

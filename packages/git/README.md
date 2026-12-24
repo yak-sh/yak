@@ -1017,14 +1017,15 @@ checkout itself. Pass a full local branch ref as the second argument to `holds`
 or `reclaim` to require landing there: `reclaim(path, "refs/heads/main")`. The
 branch reflog must also prove the branch committed work still contained in HEAD;
 a fresh branch, a branch only fast-forwarded from main, or missing evidence
-keeps the checkout. A worktree whose gitdir Git has lost (`lost(path)`) is
-always kept, because neither its cleanliness nor its landing can be proved.
-`restore(g, row)` creates a worktree again at the path, branch and commit its
-row recorded, so run `discover` on it before taking it back. `linked(common)`
-names a repository's linked worktrees, and `idleFor(path)` says how long since
-Git last moved one's HEAD, read from its reflog's last entry rather than the
-file's mtime, which `git gc` rewrites in every worktree whenever it expires
-reflogs.
+keeps the checkout. Pass the commit it was cut from as the third argument and no
+such proof is needed: a clean checkout whose HEAD is on that branch holds
+nothing. A worktree whose gitdir Git has lost (`lost(path)`) is always kept,
+because neither its cleanliness nor its landing can be proved. `restore(g, row)`
+creates a worktree again at the path, branch and commit its row recorded, so run
+`discover` on it before taking it back. `linked(common)` names a repository's
+linked worktrees, and `idleFor(path)` says how long since Git last moved one's
+HEAD, read from its reflog's last entry rather than the file's mtime, which
+`git gc` rewrites in every worktree whenever it expires reflogs.
 
 `holds` also returns `busy` for a worktree with a Git lock or an unfinished Git
 operation. The collector checks it again on a later pass, even when it is old
