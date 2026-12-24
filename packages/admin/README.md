@@ -303,10 +303,12 @@ yak admin builds 138a9d6e-1a6b-4354-9257-a06f361d7e3e
 
 ## Keys kept as Worker secrets
 
-`@yaks/admin/graph` lends its host one keeper, `worker`
-([@yaks/host](../host/README.md)): a key pasted for `<script>/<NAME>` becomes a
-secret of that Worker on the configured Cloudflare `account`, put with
-`CLOUDFLARE_ADMIN_TOKEN` from the vault.
+`@yaks/admin/graph` lends its host two keepers
+([@yaks/host](../host/README.md)). `oauth-client` registers a pasted client ID
+on yaks.app as the public OAuth client its place names (`x-ads`), as the
+platform admin. `worker` keeps a Worker's secret: a key pasted for
+`<script>/<NAME>` becomes a secret of that Worker on the configured Cloudflare
+`account`, put with `CLOUDFLARE_ADMIN_TOKEN` from the vault.
 
 ```ts
 import { keepers } from '@yaks/admin/graph'
@@ -991,7 +993,7 @@ yak admin app-icons --queue --as admin@bot.yak.sh
 | `@yaks/admin/tools`   | the tools' implementations over the host's graph, config and vault                   |
 | `@yaks/admin/cli`     | binds `--as` to the tools' `as` input, and `throwaway` and `client`                  |
 | `@yaks/admin/service` | the deploy catch-up and the usage watch                                              |
-| `@yaks/admin/graph`   | `keepers`: the `worker` keeper                                                       |
+| `@yaks/admin/graph`   | `keepers`: `worker`, `oauth-client`                                                  |
 | `@yaks/admin/routes`  | `GET /bot/work`                                                                      |
 | `@yaks/admin/watched` | `WATCHED`                                                                            |
 | `@yaks/admin/action`  | `audit` and `recorded`, which write an `admin_action`                                |

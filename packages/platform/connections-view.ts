@@ -1646,6 +1646,40 @@ let mcpDetails = (
   )
 }
 
+// Who the space's Operator uses a server with, chosen as it is connected. A
+// built service signed in to is named by its `title`, and starts as theirs
+// alone; any other server's choice follows what it turns out to take.
+let whoUses = (at: string, title?: string) =>
+  labeled(
+    `${at}-for-everyone`,
+    `Who can use ${title ?? 'the server'} through the space Operator`,
+    [
+      [
+        'everyone',
+        `Everyone the Operator works with, using your sign-in${
+          title ? '' : ' or key'
+        }`,
+      ],
+      ['me', 'Only me'],
+    ].map(([value, label]) =>
+      h(
+        Check,
+        null,
+        h(Check.Input, {
+          type: 'radio',
+          name: 'for',
+          id: `${at}-for-${value}`,
+          defaultChecked: !!title && value == 'me',
+          value,
+        }),
+        label,
+      )
+    ),
+    title
+      ? undefined
+      : 'Left unchosen: only you for a server you sign in to, everyone for one that takes a key or nothing.',
+  )
+
 let addMcp = (on: boolean, action: string, redirect?: string) =>
   h(
     ConnectionForm,
@@ -1665,30 +1699,7 @@ let addMcp = (on: boolean, action: string, redirect?: string) =>
       }),
       'yaks.app names the server and checks whether the server requires a sign-in or key.',
     ),
-    labeled(
-      'mcp-for-everyone',
-      'Who can use the server through the space Operator',
-      [
-        [
-          'everyone',
-          'Everyone the Operator works with, using your sign-in or key',
-        ],
-        ['me', 'Only me'],
-      ].map(([value, label]) =>
-        h(
-          Check,
-          null,
-          h(Check.Input, {
-            type: 'radio',
-            name: 'for',
-            id: `mcp-for-${value}`,
-            value,
-          }),
-          label,
-        )
-      ),
-      'Left unchosen: only you for a server you sign in to, everyone for one that takes a key or nothing.',
-    ),
+    whoUses('mcp'),
     h(
       More,
       null,
@@ -1937,6 +1948,9 @@ export let connectionsView = (
           ),
           h(Button, { type: 'button', disabled: true }, 'Connect'),
         ]
+        // One signed in to only at its own MCP server has that form alone.
+        : i.face.mcp && !i.keyed
+        ? howTo(i.face, true)
         : h(
           ConnectionForm,
           {
@@ -1968,6 +1982,7 @@ export let connectionsView = (
           ConnectionForm,
           { method: 'post', action },
           held('url', i.face.mcp),
+          i.keyed ? null : whoUses(`add-${i.name}`, i.face.title),
           h(
             Form.Actions,
             null,

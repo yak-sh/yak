@@ -52,9 +52,18 @@ import openaiApi from './openai-api.json' with { type: 'json' }
 import resend from './resend.json' with { type: 'json' }
 import voipms from './voipms.json' with { type: 'json' }
 import visitorDefaults from './visitor-defaults.json' with { type: 'json' }
+import xAds from './x-ads.json' with { type: 'json' }
 import youtube from './youtube.json' with { type: 'json' }
 
 export type VisitorPolicy = 'never' | 'off' | 'on'
+
+/** A call that spends money: a tool, with these arguments where `when` names
+ * any, and what it does, in the words its person approves. */
+export type Spend = {
+  tool: string
+  when?: Record<string, unknown>
+  say: string
+}
 
 /** An outside service, as data. */
 export type Integration = {
@@ -173,6 +182,9 @@ export type Integration = {
   /** its own hosted MCP server's address, which a person connects by signing
    * in to their account there (./mcp.ts), as well as or instead of a key */
   mcp?: string
+  /** the calls of that server's tools that spend the account's money, which
+   * wait for the yes of the person who connected it */
+  spends?: Spend[]
   /** how the space's hosted browser signs in to the service's website with
    * this integration's username and password, as @yaks/browser's `Site`
    * says it; its owner enrolls it (`set`) */
@@ -212,6 +224,7 @@ let SEEDS: Integration[] = [
   resend,
   { ...slack, scope_separator: slack.scope_separator as ',' },
   voipms,
+  { ...xAds, auth: 'post' as const },
   youtube,
 ].map((seed): Integration => ({
   ...seed,
@@ -232,6 +245,46 @@ export let withheldFor = (i?: Integration): string[] => [
       .filter((call) => i?.hosts.includes(new URL(call.split(' ')[1]).host)),
   ]),
 ]
+
+/** Whether the MCP server at `url` is the one `i` names: the same host,
+ * whatever path or query it was connected with.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { serves } from './integrations.ts'
+ * let ads = { mcp: 'https://ads.test/mcp' }
+ * equal(serves(ads, 'https://ads.test/mcp?read_only=true'), true)
+ * equal(serves(ads, 'https://other.test/mcp'), false)
+ * ``` */
+export let serves = (i: Pick<Integration, 'mcp'>, url?: string): boolean =>
+  !!i.mcp && !!url && URL.canParse(url) &&
+  new URL(i.mcp).hostname == new URL(url).hostname.replace(/\.$/, '')
+
+/** The calls that spend money among the tools of the MCP server at `url`. */
+export let spendsAt = (url?: string): Spend[] =>
+  SEEDS.find((i) => serves(i, url))?.spends ?? []
+
+/** What a call of `tool` with `args` spends on, of `spends`; none where it
+ * spends nothing.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { spending } from './integrations.ts'
+ * let spends = [{ tool: 'update', when: { status: 'ACTIVE' }, say: 'Start it' }]
+ * equal(spending(spends, 'update', { status: 'active' }), 'Start it')
+ * equal(spending(spends, 'update', { status: 'PAUSED' }), undefined)
+ * ``` */
+export let spending = (
+  spends: Spend[],
+  tool: string,
+  args: Record<string, unknown>,
+): string | undefined =>
+  spends.find((s) =>
+    s.tool == tool &&
+    Object.entries(s.when ?? {}).every(([k, v]) =>
+      String(args[k]).trim().toUpperCase() == String(v).toUpperCase()
+    )
+  )?.say
 
 export { keyed }
 

@@ -1,6 +1,7 @@
 // A person's MCP servers on their connections page: added with a key, their
 // tools chosen, turned off, removed to the trash and restored, through the
 // page's own forms against a server that takes a key in a header.
+import { listConnectedCommands, runConnectedCommand } from './connected-mcp.ts'
 import { pageRow } from '@yaks/platform/connections-page'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
@@ -373,4 +374,37 @@ test('adding a server asks only for its address, with the rest behind Advanced',
     assert(advanced.querySelector(`[name="${name}"]`), name)
   }
   assert(!advanced.hasAttribute('open'))
+})
+
+test('a person’s connector reaches a server of a space of theirs by naming it, and lists none unnamed', async () => {
+  await post({
+    do: 'mcp-add',
+    name: 'Named',
+    url: 'https://named.test/mcp',
+    header: 'X-API-Key',
+    key: 'k-1',
+  })
+  let server = (await page()).servers.find((s) => s.name == 'Named')!
+  let at = `mcp:${server.id}`
+  let as = (person: string, who: { space?: string } = {}) => ({
+    env: p.env,
+    dir,
+    person,
+    who,
+  })
+  let names = (ctx: ReturnType<typeof as>, said = '') =>
+    reached(async () =>
+      (await listConnectedCommands(ctx, said)).map((c) => c.name)
+    )
+  assertEquals(await names(as(person), at), ['publish_mockup'])
+  assertEquals(await names(as(person)), [])
+  assertEquals(await names(as(person, { space: 'ada' }), at), [])
+  assertEquals(await names(as(crypto.randomUUID()), at), [])
+  let call = (ctx: ReturnType<typeof as>) =>
+    reached(() => runConnectedCommand(ctx, at, 'publish_mockup', { html: 'x' }))
+  await call(as(person))
+  for (let ctx of [as(person, { space: 'ada' }), as(crypto.randomUUID())]) {
+    let refused = await call(ctx).then(() => '', String)
+    assertStringIncludes(refused, 'not connected for you')
+  }
 })

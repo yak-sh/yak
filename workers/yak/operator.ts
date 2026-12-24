@@ -227,11 +227,13 @@ import { placeSet } from '@yaks/platform/located'
 import { nameSet } from '@yaks/platform/named'
 import {
   acquainted,
+  agreed,
   approvals,
   asker,
   confirming,
   ESCALATING,
   type Press,
+  spendingOf,
   type Standing,
   steering,
 } from './operator-approvals.ts'
@@ -1233,6 +1235,7 @@ export let operatorRoster = async (
       binding: JSON.stringify([t.meta?.server, t.meta?.remoteName]),
       run: run(t, g, landing, 'remote'),
       ...recovery(t, g, landing, 'remote'),
+      ...spendingOf(t, (one) => run(one, g, landing, 'remote')),
     })),
     // Their own words, sent on to their machine as theirs: only someone who
     // writes in the space, as the rest of what changes anything is. What
@@ -2357,6 +2360,8 @@ export let operating = (
             ...appConnections(ctx),
           },
         ))
+        : o.approved
+        ? tools.map(agreed)
         : tools
     if (heard) {
       if (channel == PAGE && work?.record_app) {

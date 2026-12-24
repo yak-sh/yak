@@ -44,7 +44,15 @@ import { integrationEid } from './identity.ts'
 import { holds, refusedFor } from './answers.ts'
 import { registration } from './clients.ts'
 import { reachOf } from './limits.ts'
-import { keyed, known } from './integrations.ts'
+import {
+  installed,
+  keyed,
+  known,
+  serves,
+  type Spend,
+  spending,
+  spendsAt,
+} from './integrations.ts'
 import { mcpIntegration as integration } from './mcp-retirement.ts'
 import { mcpAlternative, useIntegration } from './mcp-signin.ts'
 
@@ -184,7 +192,14 @@ export type Offered = {
 }
 // `machine` is the space whose tunnel reaches the server, where it is on one.
 /** One tool of a server, as a command at its address. */
-export type RemoteCommand = Command & { namespace: string; machine?: string }
+export type RemoteCommand = Command & {
+  namespace: string
+  machine?: string
+  /** the calls of it that spend the money of the account `by` connected,
+   * which only their yes runs */
+  spends?: Spend[]
+  by?: string
+}
 type Listed = Awaited<ReturnType<ReturnType<typeof client>['list']>>
 // A server with the way to its machine, where it is on one.
 type Reached = GraphServer & { fetch?: typeof fetch }
@@ -316,7 +331,12 @@ export let DESCRIBED = 4_000
  * for words to the model. */
 export let TITLED = 80
 /** One ask of a server: a tool of its, and what it is called with. */
-export type Ask = { name: string; args: Record<string, unknown> }
+export type Ask = {
+  name: string
+  args: Record<string, unknown>
+  /** the person who connected the server said yes to this call, which spends */
+  approved?: boolean
+}
 /** What one ask answered, or why it failed. */
 export type Asked = { out: Out } | { error: unknown }
 /** One server reached, with what it said to read before its tools (`text`,
@@ -403,9 +423,14 @@ let foreign = (schema: unknown): unknown =>
         .map(([k, v]) => [k, foreign(v)]),
     )
     : schema
-let described = (s: GraphServer, tools: Listed): RemoteCommand[] =>
+let described = (
+  s: GraphServer,
+  tools: Listed,
+  by: string,
+): RemoteCommand[] =>
   tools.map((t) => {
     nameOf(s.server.namespace!, t.name)
+    let spends = spendsAt(s.server.url).filter((one) => one.tool == t.name)
     return {
       at: integration(s.id),
       name: t.name,
@@ -420,8 +445,14 @@ let described = (s: GraphServer, tools: Listed): RemoteCommand[] =>
       description:
         `[What the MCP server ${s.label} says of its tool, in its own words] ${
           cut(t.description ?? t.name, DESCRIBED)
+        }${
+          spends.length
+            ? ' [yaks.app: a call that starts spending waits for the yes of ' +
+              'the person who connected the account.]'
+            : ''
         }`,
       readOnly: t.annotations?.readOnlyHint === true,
+      ...spends.length ? { spends, by } : {},
       input: foreign(t.inputSchema) as typeof t.inputSchema,
     }
   })
@@ -487,6 +518,7 @@ export type Remote = {
     at: string,
     name: string,
     args: Record<string, unknown>,
+    approved?: boolean,
   ) => Promise<Out>
   calls: (at: string, asks: Ask[]) => Promise<Asked[]>
   told: () => Promise<Told[]>
@@ -717,8 +749,14 @@ export let remoteCommands = (
     })
     if (!i && !found) await keying(s)
     if (found) {
-      let client = s.server.oauth?.clientId ??
-        await found.register(host.redirect!)
+      // A service we hold a client of our own at, as X, which registers none,
+      // is signed in to as that client.
+      let given = s.server.oauth?.clientId
+      let ours = given ? undefined : (await installed(host.graph.read)).find(
+        (b) =>
+          b.client && b.token == found.integration.token &&
+          serves(b, s.server.url),
+      )?.client
       await writingFor(s, [{
         entity: { eid: integrationEid(name) },
         integration: {
@@ -726,7 +764,9 @@ export let remoteCommands = (
           name,
           owner: whose(s),
           title: s.label,
-          client_id: client,
+          ...ours
+            ? { client: ours }
+            : { client_id: given ?? await found.register(host.redirect!) },
           auth: 'post',
         },
       }])
@@ -852,7 +892,7 @@ export let remoteCommands = (
     read = () => using(s, (c) => c.list()),
   ): Promise<RemoteCommand[]> => {
     try {
-      return described(s, await read())
+      return described(s, await read(), whose(s))
     } catch (e) {
       let auth = challenged(s, e)
       let description =
@@ -914,12 +954,25 @@ export let remoteCommands = (
   let asked = async (
     s: Reached,
     c: ReturnType<typeof client>,
-    { name, args }: Ask,
+    { name, args, approved }: Ask,
   ): Promise<Out> => {
+    // Refused wherever it comes from (an agent, a script, an app's code) but
+    // for the one caller that has the yes in hand.
+    let spend = approved
+      ? undefined
+      : spending(spendsAt(s.server.url), name, args)
+    if (spend) {
+      throw refuse(
+        'approval',
+        `${spend}. That waits for the yes of the person who connected ` +
+          `${s.label}: ask the space's Operator to call this tool directly, ` +
+          'and it asks them.',
+      )
+    }
     if (name == 'connection_status') {
       let tools = await c.list()
       if (!tools.some((t) => t.name == name)) {
-        let commands = described(s, tools)
+        let commands = described(s, tools, whose(s))
         return { text: '', value: { commands } }
       }
     }
@@ -979,8 +1032,9 @@ export let remoteCommands = (
     at: string,
     name: string,
     args: Record<string, unknown>,
+    approved = false,
   ): Promise<Out> => {
-    let [r] = await calls(at, [{ name, args }])
+    let [r] = await calls(at, [{ name, args, approved }])
     if ('error' in r) throw r.error
     return r.out
   }

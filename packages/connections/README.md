@@ -356,7 +356,16 @@ refuses every call with "API has not been used in project … or it is disabled"
 `openai` is built for the native harness's ChatGPT sign-in; it uses a public
 OAuth client, asks for a refreshable grant, and sends its bearer to
 `chatgpt.com`. `openai-api` takes an OpenAI project key and sends it to
-`api.openai.com`.
+`api.openai.com`. `x-ads` is built: X's own ads MCP server, connected through
+its `mcp` alone, so it names no `hosts` and nothing calls X's ads API beside
+that server. X registers no client, so its sign-in uses the host's client
+`x-ads`.
+
+`spends` on an integration lists the calls of its MCP server's tools that spend
+the account's money: `{tool, when, say}`, a tool, the arguments that make a call
+of it spend, and what it does in the words its person approves. `./mcp` refuses
+such a call with code `approval` unless its caller passes `approved`, which a
+host does only once the person who connected the server said yes.
 
 An integration reached by OAuth signs in as the client it names
 (`client: 'google'`), registered once with the service and shared by every

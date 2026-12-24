@@ -8,11 +8,12 @@ import { assertRejects } from '@std/assert'
 import type { Bundle } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { line } from '@yaks/query'
-import type { Tool } from '@yaks/session'
+import type { Tool, ToolContext } from '@yaks/session'
 import { operatorMemory } from './operator-testing.ts'
 import { opened } from '@yaks/platform/token'
 import {
   acquainted,
+  agreed,
   answered,
   type Approval,
   approvals,
@@ -22,6 +23,7 @@ import {
   confirming,
   digestOf,
   SETTLED,
+  type Spending,
   type Turn,
   waiting,
 } from './operator-approvals.ts'
@@ -1184,4 +1186,44 @@ test("the platform's admin settles a decision the Operator filed for someone, an
   let { settled } = await settle(store.g, [eid], 'A test left it.', admin)
   equal(settled.map((o) => [o.kind, o.say]), [['decision', question]])
   equal((await needing()).includes(question), false)
+})
+
+test('a call that spends runs on the account holder’s own words, and waits for their yes on anyone else’s', async () => {
+  let spent: string[] = [], asked: { say: string; of?: string }[] = []
+  let ads = (by: string): Tool & Spending => ({
+    ...tool('X_Ads__activate_campaign'),
+    run: () => Promise.reject(new Error('refused without a yes')),
+    spending: {
+      name: 'activate_campaign',
+      spends: [{ tool: 'activate_campaign', say: 'Start a campaign' }],
+      by,
+      run: () => (spent.push(by), 'started'),
+    },
+  })
+  let said = (b: object) =>
+    [{
+      entity: { eid: crypto.randomUUID() },
+      entry: { session, seq: 1 },
+      content: { body: 'Start it' },
+      created: { by: person },
+      ...b,
+    }] as unknown as Bundle[]
+  let run = (by: string, entries: Bundle[]) =>
+    confirming(
+      [ads(by)],
+      (act) => (asked.push(act), Promise.resolve('asked')),
+      { known, person, role: 'owner' },
+    )[0].run({ campaign_id: 'c1' }, { entries } as unknown as ToolContext)
+  equal(await run(person, said({})), 'started')
+  equal(spent, [person])
+  let agent = said({ entry: { session, seq: 1, from: 'an outside agent' } })
+  equal(await run(person, agent), 'asked')
+  equal(await run(person, said({ system: {} })), 'asked')
+  equal(await run(jeff, said({})), 'asked')
+  equal(spent, [person])
+  equal(
+    asked.map((a) => [a.say, a.of]),
+    [person, person, jeff].map((of) => ['Start a campaign (campaign c1)', of]),
+  )
+  equal(await agreed(ads(jeff)).run({}), 'started')
 })

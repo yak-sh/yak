@@ -1,0 +1,55 @@
+{
+  "name": "x-ads",
+  "visitors": "never",
+  "title": "X Ads",
+  "tagline": "Your ads on X: drafted, measured and run.",
+  "description": "Reports on the campaigns of an X ads account, and drafts campaigns, audiences and posts in it. Whatever is made stays a draft. An ad starts, and spends the ads account's money, once the person who connected the account says yes.",
+  "site": "https://ads.x.com",
+  "docs": "https://docs.x.com/x-ads-api/mcp",
+  "logo": "<svg fill=\"#000000\" viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M14.234 10.162 22.977 0h-2.072l-7.591 8.824L7.251 0H.258l9.168 13.343L.258 24H2.33l8.016-9.318L16.749 24h6.993zm-2.837 3.299-.929-1.329L3.076 1.56h3.182l5.965 8.532.929 1.329 7.754 11.09h-3.182z\"/></svg>",
+  "categories": [
+    "marketing"
+  ],
+  "authorize": "https://x.com/i/oauth2/authorize",
+  "token": "https://api.x.com/2/oauth2/token",
+  "client": "x-ads",
+  "auth": "post",
+  "scopes": [
+    "ads.read",
+    "ads.write",
+    "media",
+    "offline.access"
+  ],
+  "scope_labels": {
+    "ads.read": "See the ads accounts, campaigns and results",
+    "ads.write": "Create, change and start campaigns",
+    "media": "Upload images and videos for ads",
+    "offline.access": "Stay connected until disconnected"
+  },
+  "hosts": [],
+  "mcp": "https://ads-api.x.com/mcp",
+  "spends": [
+    {
+      "tool": "activate_campaign",
+      "say": "Start an X ad campaign, which spends the ads account's money"
+    },
+    {
+      "tool": "activate_line_item",
+      "say": "Start an X ad group, which spends the ads account's money"
+    },
+    {
+      "tool": "update_campaign",
+      "when": {
+        "entity_status": "ACTIVE"
+      },
+      "say": "Start an X ad campaign, which spends the ads account's money"
+    },
+    {
+      "tool": "update_line_item",
+      "when": {
+        "entity_status": "ACTIVE"
+      },
+      "say": "Start an X ad group, which spends the ads account's money"
+    }
+  ]
+}

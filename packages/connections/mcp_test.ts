@@ -27,6 +27,7 @@ import { provenanceDoc } from '@yaks/provenance'
 import { edgeDoc } from '@yaks/edge'
 import { mcpDoc } from '@yaks/mcp-client/vocab'
 import { fixture } from '../../packages/mcp-client/testing.ts'
+import { clientOf, registration } from './clients.ts'
 import { connectedClients, hostKey, remoteCommands, type Seat } from './mcp.ts'
 
 let setup = async () => {
@@ -950,4 +951,128 @@ test('a catalogue gives what a slow server last offered, and never past a change
   await cold().give(server, 'k-1')
   assertEquals(await said(), [['Publish it anew'], ['Read me first.']])
   assertEquals(failures, [])
+})
+
+// X's own MCP server, as its metadata read on 2026-12-24: it registers no
+// client.
+let xAds = () => {
+  let f = fixture(), registered = 0
+  let fetcher: typeof fetch = (input, init) => {
+    let req = new Request(input, init), path = new URL(req.url).pathname
+    if (path.includes('oauth-protected-resource')) {
+      return Promise.resolve(Response.json({
+        resource: 'https://ads-api.x.com/mcp',
+        authorization_servers: ['https://api.x.com'],
+        scopes_supported: ['ads.read', 'ads.write', 'media', 'offline.access'],
+      }))
+    }
+    if (path.startsWith('/.well-known/')) {
+      return Promise.resolve(Response.json({
+        issuer: 'https://api.x.com',
+        authorization_endpoint: 'https://x.com/i/oauth2/authorize',
+        token_endpoint: 'https://api.x.com/2/oauth2/token',
+        response_types_supported: ['code'],
+        code_challenge_methods_supported: ['S256'],
+      }))
+    }
+    if (path == '/register') registered++
+    if (path == '/2/oauth2/token') {
+      return Promise.resolve(Response.json({
+        access_token: 'x-token',
+        refresh_token: 'x-refresh',
+        token_type: 'bearer',
+        expires_in: 7200,
+      }))
+    }
+    if (req.method == 'POST' && !req.headers.has('authorization')) {
+      return Promise.resolve(
+        new Response(null, {
+          status: 401,
+          headers: {
+            'www-authenticate':
+              'Bearer resource_metadata="https://ads-api.x.com/.well-known/oauth-protected-resource"',
+          },
+        }),
+      )
+    }
+    return f.fetcher(req)
+  }
+  return { ...f, fetcher, registered: () => registered }
+}
+
+test('X Ads signs in as the client yaks.app holds, and a call that spends runs only with a yes', async () => {
+  let { g, host, person, failures } = await setup()
+  await g.apply(await install(g.read), { trusted: true })
+  await g.apply([registration('x-ads', { id: 'our-client' })], {
+    trusted: true,
+  })
+  let x = xAds()
+  let xHost = { ...host, fetch: x.fetcher }
+  let remote = remoteCommands(person, xHost, { fetch: x.fetcher })
+  let made = await remote.configure({ url: 'https://ads-api.x.com/mcp' })
+  assertEquals([made.needs, x.registered()], ['sign-in', 0])
+  let at = `mcp:${made.server}`
+  let held = (await pick(host.graph.read, person, at))!
+  let { url, attempt } = await begin(xHost, held.entity.eid)
+  let asked = new URL(url)
+  assertEquals(
+    ['client_id', 'redirect_uri', 'scope', 'code_challenge_method'].map((k) =>
+      asked.searchParams.get(k)
+    ),
+    [
+      'our-client',
+      host.redirect,
+      'ads.read ads.write media offline.access',
+      'S256',
+    ],
+  )
+  assertEquals(
+    asked.origin + asked.pathname,
+    'https://x.com/i/oauth2/authorize',
+  )
+  await connect(xHost, held.entity.eid, {
+    attempt: attempt!,
+    callback: `${host.redirect}?state=${attempt!.state}&code=granted`,
+  })
+  let sent = () => x.calls.filter((c) => c.method == 'tools/call').length
+  let start = { campaign_id: 'c1' }
+  for (
+    let [name, args] of [
+      ['activate_campaign', start],
+      ['activate_line_item', { line_item_id: 'l1' }],
+      ['update_campaign', { ...start, entity_status: 'ACTIVE' }],
+    ] as const
+  ) {
+    await assertRejects(() => remote.call(at, name, args), Error, 'waits for')
+  }
+  assertEquals(sent(), 0)
+  await remote.call(at, 'update_campaign', {
+    ...start,
+    entity_status: 'PAUSED',
+  })
+  await remote.call(at, 'create_campaign', { name: 'Draft' })
+  await remote.call(at, 'activate_campaign', start, true)
+  assertEquals(sent(), 3)
+  assertEquals(failures, [])
+})
+
+test('an integration somebody made never signs in as a client yaks.app holds elsewhere', async () => {
+  let { g, host } = await setup()
+  await g.apply(await install(g.read), { trusted: true })
+  await g.apply([registration('x-ads', { id: 'our-client' })], {
+    trusted: true,
+  })
+  let as = (token: string, resource: string) =>
+    clientOf(host.vault, g.read, {
+      name: 'mcp:theirs',
+      client: 'x-ads',
+      hosts: [],
+      token,
+      resource,
+    })
+  let token = 'https://api.x.com/2/oauth2/token'
+  let mcp = 'https://ads-api.x.com/mcp'
+  assertEquals((await as(token, mcp))?.id, 'our-client')
+  assertEquals(await as('https://evil.test/token', mcp), undefined)
+  assertEquals(await as(token, 'https://evil.test/mcp'), undefined)
 })

@@ -180,7 +180,14 @@ Every tool outside an app is in one pool, each source named by an address:
   an owner of the space chooses. Left unchosen, a server they sign in to is
   theirs alone and one that takes a key is everyone's. An app calls it only
   where the person using the app allowed it. A server connected before servers
-  had a space reaches its person in every space and at their own connector.
+  had a space reaches its person in every space and at their own connector. The
+  person's connector doesn't list a space's servers, but `commands` and
+  `command` reach one when `app` is its `mcp:<server>` address. **X Ads** is on
+  every space's connections page: its tools report on the campaigns of the
+  person's X ads account and draft new ones. A call that starts a campaign or ad
+  group spends money, so it waits until the person who connected the account
+  approves it with the space's Operator. An app's code, a script or a connector
+  that makes that call is refused with `approval`.
 - `connection:<connection>`: a connection, whether its key was pasted, it signs
   in through a built-in integration or through Nango. Each offers `request`,
   which sends an HTTPS request to the hosts its integration names with the

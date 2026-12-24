@@ -77,6 +77,8 @@ let entry = (i: Found) =>
     i.unchecked ? '  unchecked: this catalog entry has not been verified' : '',
     i.service
       ? `  app: ${i.service.app}; selected operations only, no store membership`
+      : i.mcp && !keyed(i)
+      ? `  used through its MCP server at ${i.mcp}, the one place its sign-in is sent`
       : `  its key is only ever sent to ${i.hosts.join(', ') || 'no host'}`,
     i.service
       ? '  connect selected operations; purchases require checkout or explicit purchase authority'
@@ -87,8 +89,10 @@ let entry = (i: Found) =>
         }`
         : '  connected with a key the person pastes'
       : `  connected by signing in to ${i.title || i.name}`,
-    `  add it: store_connection_need(app, integration: '${i.name}', why) in ` +
-    `a space of theirs, or ${i.add}`,
+    i.mcp && !keyed(i)
+      ? `  add it: mcp_connect(url: '${i.mcp}') in a space of theirs, or ${i.add}`
+      : `  add it: store_connection_need(app, integration: '${i.name}', why) ` +
+        `in a space of theirs, or ${i.add}`,
   ].filter(Boolean).join('\n')
 
 /** What `integration_list` answers for the entries `words` found, with the

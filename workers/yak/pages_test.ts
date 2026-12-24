@@ -1160,6 +1160,40 @@ test('connections: a service with its own MCP server offers signing in there bes
   )
 })
 
+test('connections: a service reached only through its MCP server offers that one sign-in, and who uses it', async () => {
+  let face = { ...CAL, mcp: 'https://cal.test/mcp' }
+  let html = await desk({
+    ...page,
+    view: 'connections',
+    drawn: [pageRow('space', '', {
+      on: true,
+      list: [],
+      services: [],
+      borrowed: [],
+      built: [{ name: 'cal', keyed: false, face }],
+      asked: { name: 'cal', keyed: false, face },
+    })],
+  }, env).text()
+  let card = parseHTML(html).document.querySelector('#connect .Card')!
+  assertEquals(
+    [...card.querySelectorAll('button[name="do"]')].map((b) =>
+      b.getAttribute('value')
+    ),
+    ['mcp-add'],
+  )
+  assertEquals(
+    [...card.querySelectorAll('input[name="for"]')].map((i) =>
+      i.getAttribute('value')
+    ),
+    ['everyone', 'me'],
+  )
+  assertEquals(
+    card.querySelector('input[name="for"][checked]')?.getAttribute('value'),
+    'me',
+  )
+  assert(card.textContent.includes('Who can use Cal through'))
+})
+
 test('a service detail URL is a server-open modal with its pitch, access, provider, space and Connect form', async () => {
   for (let keyed of [false, true]) {
     let face = {

@@ -15,6 +15,7 @@ import { integrationEid } from '@yaks/connections/identity'
 import { ramVault, sealed, secrets, secretsDoc } from '@yaks/secrets'
 import { CallError } from '@yaks/tools'
 import { client, key } from './client.ts'
+import { keepers } from './graph.ts'
 
 let vocab = loadVocab([
   kernelDoc,
@@ -199,4 +200,16 @@ test('a space’s connection key is read from 1Password and pressed on its page,
   } finally {
     globalThis.fetch = fetch
   }
+})
+
+test('a client ID pasted for an ask is registered under the client its place names, as the platform admin', async () => {
+  let kept: unknown[] = []
+  let keeper = keepers(host, {}, (...said) => {
+    kept.push(said)
+    return Promise.resolve([])
+  })['oauth-client']
+  await keeper.keep('x-ads', ' abc123 \n')
+  equal(kept, [['admin-bearer', 'x-ads', { id: 'abc123' }]])
+  await assertRejects(() => keeper.keep('x-ads', 'two words'))
+  equal(kept.length, 1)
 })

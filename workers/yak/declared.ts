@@ -419,7 +419,10 @@ let SOURCES: Record<Kind, {
       runServiceCommand(personal(ctx), said, name, args),
   },
   mcp: {
-    list: (ctx, said) => listConnectedCommands(personal(ctx), said),
+    // Whose account a call spends from stays with the Operator, which asks them.
+    list: async (ctx, said) =>
+      (await listConnectedCommands(personal(ctx), said))
+        .map(({ by: _, spends: __, ...one }) => one),
     run: (ctx, said, name, args) =>
       runConnectedCommand(personal(ctx), said, name, args),
   },

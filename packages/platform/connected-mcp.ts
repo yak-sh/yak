@@ -35,9 +35,11 @@ import {
   argsOf,
   type Bundle,
   type Comp,
+  minted,
   type Tool as GraphTool,
 } from '@yaks/graph'
 import { MCPError, nameOf } from '@yaks/mcp-client'
+import { line } from '@yaks/query'
 import type { Reach } from '@yaks/mcp-client/space-tools'
 import { CallError } from '@yaks/tools/errors'
 import { spanned } from '@yaks/workerd/hops'
@@ -170,6 +172,8 @@ export type ConnectedServers<E extends ConnectionEnv> = {
     args: Record<string, unknown>,
     asking?: Calling,
     clients?: ConnectedClients,
+    /** the person who connected it said yes to a call that spends */
+    approved?: boolean,
   ) => Promise<Heard>
   runConnectedCommands: (
     ctx: ServersCtx<E>,
@@ -399,11 +403,29 @@ export let connectedServers = <E extends ConnectionEnv>(
     return `${app.title} may use it now, whenever you use ${app.title}.`
   }
 
-  let listConnectedCommands = (
+  // The space of the server `said` names. A person's connector is offered no
+  // space's servers (T-1998), but a call that names one is made in that
+  // server's space, by the person's seat there. An Operator, an app's code and
+  // a credential narrowed to a space stay where they are, and a machine is
+  // its space's Operator's alone.
+  let spaceOf = async (ctx: ServersCtx<E>, said: string, asking?: Calling) => {
+    let at = addressed(said)
+    if (
+      at?.kind != 'mcp' || !minted(at.rest) || asking || ctx.app ||
+      !reaches(ctx) || await ctx.dir.narrowedTo()
+    ) return undefined
+    let [row] = await ctxOf(ctx.env).graph.read(
+      line`.entity.eid=${at.rest}&.mcp_server`,
+    )
+    let server = row?.mcp_server as Comp | undefined
+    return server?.space && !server.machine ? String(server.space) : undefined
+  }
+  let listConnectedCommands = async (
     ctx: ServersCtx<E>,
     said = '',
     asking?: Calling,
-  ) => commands(ctx, asking).then((c) => c.list(said))
+  ) =>
+    (await commands(ctx, asking, await spaceOf(ctx, said, asking))).list(said)
   /** MCP replies carry no verified authorship. */
   let runConnectedCommand = async (
     ctx: ServersCtx<E>,
@@ -412,12 +434,14 @@ export let connectedServers = <E extends ConnectionEnv>(
     args: Record<string, unknown>,
     asking?: Calling,
     clients?: ConnectedClients,
+    approved = false,
   ): Promise<Heard> => ({
-    ...await (await commands(ctx, asking, undefined, clients)).call(
-      said,
-      name,
-      args,
-    ),
+    ...await (await commands(
+      ctx,
+      asking,
+      await spaceOf(ctx, said, asking),
+      clients,
+    )).call(said, name, args, approved),
     heard: true,
   })
   /** Several commands of one connected server, asked at once on one
@@ -473,6 +497,7 @@ export let connectedServers = <E extends ConnectionEnv>(
     command: RemoteCommand,
     asking?: Calling,
     clients?: ConnectedClients,
+    approved = false,
   ): GraphTool => ({
     name: nameOf(command.namespace, command.name),
     title: command.title,
@@ -486,6 +511,17 @@ export let connectedServers = <E extends ConnectionEnv>(
       remoteName: command.name,
       namespace: command.namespace,
       ...command.machine ? { machine: command.machine } : {},
+      // What of it spends, whose money, and the tool that runs once they said
+      // yes; this one refuses those calls.
+      ...command.spends && !approved
+        ? {
+          spending: {
+            spends: command.spends,
+            by: command.by,
+            tool: connectedTool(ctx, command, asking, clients, true),
+          },
+        }
+        : {},
     },
     run: async (call) => {
       let out = await runConnectedCommand(
@@ -495,6 +531,7 @@ export let connectedServers = <E extends ConnectionEnv>(
         argsOf(call),
         asking,
         clients,
+        approved,
       )
       return [{
         entity: { eid: '$said' },

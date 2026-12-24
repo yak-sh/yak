@@ -1463,7 +1463,9 @@ listed, and a 401 naming protected-resource metadata registers this host as its
 OAuth client (`discover`), so the page goes straight to its sign-in; `configure`
 answers `needs: 'sign-in' | 'key'`. The page's Advanced settings (closed) take a
 name, an OAuth client id and secret, a key and its header, and this space's
-machine. A server that takes only clients it knows signs in as the person's own
+machine. A server a built integration names (`integration.mcp`) with a `client`
+of ours signs in as that client: X Ads, whose client is `oauth_client x-ads`.
+Any other server that takes only clients it knows signs in as the person's own
 client, made in its developer portal with this host's callback as its redirect
 URI: `signsInAs` keeps its id and secret in the vault as
 `oauth_client

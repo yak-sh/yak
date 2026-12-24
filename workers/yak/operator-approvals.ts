@@ -23,7 +23,11 @@
 // tool would, a privileged act on a text still waiting for its tap. An act
 // beyond the person's role waits for someone whose role allows it, whoever
 // asked (operator-route.ts). An outside service's tools, `api_call` among them, run as asked: what they do
-// is the service's, under the person's own connection.
+// is the service's, under the person's own connection. The exception is a call
+// its integration says spends money (`spends`: starting an X ad campaign). It
+// runs on the own words of the person who connected the account, and otherwise
+// waits for that person's tap, whoever asked: a wake, a helper, another member
+// or an outside agent signed in as them (`asksItself`).
 //
 // The row is also a line of the person's conversation, which the web draws
 // as a card saying what it would do, with Approve and Decline that act in
@@ -65,13 +69,20 @@
 // Not a kind of confirm.ts: that is an owner signed in on the web, mailed a
 // link for an act the kernel does; this is whoever holds the phone, and the
 // act is a call of the Operator's own tools, run in its object.
-import type { Bundle, Comp } from '@yaks/graph'
+import type { Bundle, Comp, Tool as GraphTool } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
 import { caught } from '@yaks/workerd/defects'
+import { type NamedTool, namedTool } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
 import { line } from '@yaks/query'
-import { steered, type Tool, type ToolContext, topOf } from '@yaks/session'
+import {
+  kindOf,
+  steered,
+  type Tool,
+  type ToolContext,
+  topOf,
+} from '@yaks/session'
 import { integrationNamed } from '@yaks/session/conversation'
 import { Button, Form, Logo } from '@yaks/ui/parts'
 import { createElement as h } from 'react'
@@ -99,7 +110,9 @@ import {
   route,
   type Routed,
 } from '@yaks/platform/operator-route'
+import { type Spend, spending } from '@yaks/connections'
 import { directoryOf } from './directory.ts'
+import { ownWords } from './operator-relay.ts'
 import { RELAYED } from '@yaks/platform/operator-trust'
 import type { Role, Space } from '@yaks/platform/directory-types'
 import type { OperatorStore as Store } from '@yaks/platform/operator-store'
@@ -405,6 +418,66 @@ export let ESCALATING: Record<
       : undefined,
 }
 
+/** A connected server's tool some of whose calls spend money: which, the
+ * person who connected the account, and how it runs once they said yes. Its
+ * own `run` refuses those calls. */
+export type Spending = {
+  spending?: {
+    name: string
+    spends: Spend[]
+    by?: string
+    run: Tool['run']
+  }
+}
+
+// What a call of `t` spends on, with the ids it names, or nothing.
+let spendOf = (t: Tool & Spending, args: Args) => {
+  let s = t.spending
+  let say = s && spending(s.spends, s.name, args)
+  if (!s || !say) return undefined
+  let ids = Object.entries(args).filter(([k, v]) => /_id$/.test(k) && v)
+    .map(([k, v]) => `${k.replace(/_id$/, '').replaceAll('_', ' ')} ${v}`)
+  return { ...s, say: ids.length ? `${say} (${ids.join(', ')})` : say }
+}
+
+/** What a connected server's tool says of its calls that spend
+ * (@yaks/platform/connected-mcp `meta.spending`), as {@link Spending}. */
+export let spendingOf = (
+  t: Pick<GraphTool, 'meta'>,
+  run: (t: NamedTool) => Tool['run'],
+): Spending => {
+  let s = t.meta?.spending as
+    | { spends: Spend[]; by?: string; tool: GraphTool }
+    | undefined
+  return s
+    ? {
+      spending: {
+        name: String(t.meta!.remoteName),
+        spends: s.spends,
+        by: s.by,
+        run: run(namedTool(s.tool)),
+      },
+    }
+    : {}
+}
+
+/** `t` once a yes is in hand: its calls that spend run. */
+export let agreed = (t: Tool & Spending): Tool =>
+  t.spending ? { ...t, run: t.spending.run } : t
+
+/** Whether the newest words a turn answers are its person's own, typed by
+ * them: never a wake's, a helper's or an outside agent's, who may ask for an
+ * act that spends but not agree to it. */
+export let asksItself = (
+  context: Pick<ToolContext, 'entries'> | undefined,
+  person?: string,
+) =>
+  !!person &&
+  !!ownWords(
+    context?.entries.findLast((b) => kindOf(b) == 'input' && !b.notice),
+    person,
+  )
+
 /** What a link carries: the space, the approval and its digest, as an
  * array so the texted link stays short. */
 type Pass = [space: string, approval: string, digest: string]
@@ -418,7 +491,14 @@ let secretOf = (env: Env) => {
  * its link texted or handed over, answering what the Operator tells the
  * person. */
 export type Ask = (
-  act: { tool: string; args: Args; say: string; need?: Need },
+  act: {
+    tool: string
+    args: Args
+    say: string
+    need?: Need
+    /** the one person who may approve it, whatever anyone's role */
+    of?: string
+  },
 ) => Promise<string>
 
 /** Where a turn's person reads its answer, which says how they approve:
@@ -578,11 +658,16 @@ export let asker = (
   text: (number: string, words: string) => Promise<unknown>,
   others?: Others,
 ): Ask =>
-async ({ tool, args, say, need }) => {
+async ({ tool, args, say, need, of }) => {
   // Who answers it, by the one rule (operator-route.ts): where the person's
   // role does not allow it and nothing proved who asked, the person first
   // confirms it is theirs, then those whose role allows it are asked.
-  let { why, approvers } = others
+  let { why, approvers } = of
+    ? {
+      why: of == at.person ? 'identity' as const : 'authority' as const,
+      approvers: [of],
+    }
+    : others
     ? route({
       need,
       person: at.person,
@@ -616,7 +701,11 @@ async ({ tool, args, say, need }) => {
   })
   let also = approvers.filter((p) => p != at.person)
   if (why == 'authority' && !first) {
-    return `Nothing has happened yet. Their role does not allow it ` +
+    return `Nothing has happened yet. ${
+      of
+        ? 'The account it spends from is someone else’s'
+        : 'Their role does not allow it'
+    } ` +
       `("${say}"), so it waits for ${await others!.names(also)} to ` +
       `approve it: each is asked in their Updates and alerted to it, and ` +
       `any one of them answers it for the rest. Tell ` +
@@ -701,6 +790,7 @@ export let confirming = (
     connections: string[],
   ) => {
     let call = typeof act == 'string' ? { say: act } : act
+    let of = spendOf(t, args)?.by
     if (call.lacking) throw refuse('arguments', call.lacking)
     let using = connections.length
       ? `, with the app using the space's ${listed(connections)} ` +
@@ -711,6 +801,7 @@ export let confirming = (
       need: needOf(t),
       args: call.args ?? args,
       say: call.say + using,
+      ...of ? { of } : {},
     })
   }
   // A privileged act the person asked for runs, and its answer notes what
@@ -755,6 +846,15 @@ export let confirming = (
       run: () => ReturnType<Tool['run']>
     }
   > => {
+    // Money moves on the yes of whoever's account it is: their own words
+    // here, or their tap. An agent speaking for them may only ask.
+    let spend = spendOf(t, args)
+    if (spend) {
+      return spend.by == turn.person && !steering(turn, context) &&
+          asksItself(context, turn.person)
+        ? { run: () => spend.run(args, context) }
+        : { act: spend.say, connections: [] }
+    }
     let connections = await connectionsFor(t.name, args)
     let act = await ESCALATING[t.name]?.(args, turn, connections)
     if (beyond(t)) return { act: act ?? t.title ?? t.name, connections }
@@ -771,7 +871,7 @@ export let confirming = (
   }
   return [
     ...tools.map((t) =>
-      ESCALATING[t.name] || beyond(t)
+      ESCALATING[t.name] || (t as Spending).spending || beyond(t)
         ? {
           ...t,
           run: (args: Args, context?: ToolContext) => carried(t, args, context),
@@ -829,7 +929,8 @@ export let confirming = (
         // privileged act as its own tool words it, any other beside the
         // name of the tool that runs.
         let said = String(args.say ?? '').trim().replace(/[.?!]+$/, '')
-        let act = await ESCALATING[name]?.(call, turn, connections) ??
+        let act = spendOf(t, call)?.say ??
+          await ESCALATING[name]?.(call, turn, connections) ??
           (said && `${said} (${t.title ?? name})`)
         if (!act) throw refuse('arguments', 'Say what it does.')
         return request(t, call, act, connections)

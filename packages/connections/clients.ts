@@ -11,7 +11,12 @@
 import type { Bundle } from '@yaks/graph'
 import type { Key } from '@yaks/oauth'
 import { reveal, sealed, type Vault } from '@yaks/secrets'
-import { installed, type Integration, type Read } from './integrations.ts'
+import {
+  installed,
+  type Integration,
+  type Read,
+  serves,
+} from './integrations.ts'
 
 /** A client registered with a service: its id, a confidential client's
  * secret, and the token of the bot its application speaks as on a chat
@@ -60,7 +65,9 @@ export let registered = async (
 
 /** The client an integration signs in as. A custom integration never signs in
  * as a client a built one names: that client's secret would go to whatever
- * token endpoint the custom integration gives. */
+ * token endpoint the custom integration gives. The integration of an MCP
+ * server a person connected is custom, and signs in as the client of the built
+ * one naming that server, at that one's own token endpoint. */
 export let clientOf = async (
   vault: Vault,
   read: Read,
@@ -68,7 +75,9 @@ export let clientOf = async (
 ): Promise<Registered | undefined> => {
   if (!i.client) return undefined
   let taken = !i.built &&
-    (await installed(read)).some((b) => b.client == i.client)
+    (await installed(read)).some((b) =>
+      b.client == i.client && !(b.token == i.token && serves(b, i.resource))
+    )
   let client = taken ? undefined : await registered(vault, i.client)
   if (i.chat_grant && (!client?.secret || !client.signing)) return undefined
   return client

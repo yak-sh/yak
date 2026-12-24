@@ -205,7 +205,8 @@ one paste and nothing else to think about.
   box's `yak` host and run as the service account whose token is
   `OP_SERVICE_ACCOUNT_TOKEN` in the box's vault; `worker` with
   `<script>/<NAME>`, a Worker secret put with `CLOUDFLARE_ADMIN_TOKEN`, lent by
-  @yaks/admin; `worker` is never the place for a key yaks.app spends from,
+  @yaks/admin; `oauth-client` with a client's name (`x-ads`), which registers
+  a pasted public client ID on yaks.app; `worker` is never the place for a key yaks.app spends from,
   which is a connection of the `yak` space (above). Every connection is also
   in the box's vault, where
   `accountCredential` and `call` read it. A keeper that fails leaves the
