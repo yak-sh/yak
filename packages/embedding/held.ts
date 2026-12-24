@@ -74,7 +74,7 @@ import {
 } from '@yaks/sql'
 import { BUILD, CODE, DIRTY, JOURNAL, TABLE } from './ddl.ts'
 import { scores, simd } from './scan.ts'
-import { admitted, current, few, only } from './native.ts'
+import { admitted, current, few, installed, only } from './native.ts'
 import { complete } from './coded.ts'
 import type { Near } from './near.ts'
 import { code, cosine, floats } from './vector.ts'
@@ -719,4 +719,24 @@ export let ranked = (
     .filter((n) => n.similarity >= opts.floor)
     .sort((a, b) => b.similarity - a.similarity || a.owner - b.owner)
     .slice(0, opts.limit)
+}
+
+// The connections that have searched shared storage once.
+let searched = new WeakSet<Statements>()
+
+/** The copy a search ranks, or null where it scans the rows instead. Loading
+ * shared storage's copy reads every code into this process, which takes longer
+ * than the native scan of the same codes and pays only where another search
+ * follows. So a connection's first search loads none where the native engine
+ * can answer it, and its second does. One that {@link hold} loaded before any
+ * search is used from the first. */
+export let searching = (db: Statements, model: string): Held | null => {
+  if (
+    db.ownership == 'shared' && !copies.has(db) && !searched.has(db) &&
+    db.facilities?.vector && installed(db)
+  ) {
+    searched.add(db)
+    return null
+  }
+  return hold(db, model)
 }

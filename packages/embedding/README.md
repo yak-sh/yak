@@ -742,16 +742,18 @@ equal([state(db).installed, state(db).model], [true, embedder.model])
 
 A process keeps a database's vectors in its memory as int8, one copy per driver,
 loaded the first time a search asks for them, or before its first read where it
-answers many (a read worker runs the graph facet's `preload`). Each vector is
-one signed byte per coordinate, its coordinates over its own largest in 127
-steps, and one float scaling them back. A search scans every held vector's
-codes, then tests the best against the graph a few at a time until `RESCORE`
-(100, or the limit where that is more) stand: an entity that is buried, or one
-the rest of the query does not admit, is passed over for the next. Where the
-rate so far says a screen admits too few to find by walking the ranking, the
-screen is read whole instead. The float rows of those that stand are read in the
-same statement, and they are ranked by their exact cosine, cut to the floor and
-the limit.
+answers many (a read worker runs the graph facet's `preload`). On shared storage
+with the native engine, a driver's first search scans the codes in place and its
+second loads the copy, so a command that searches once never loads it. Each
+vector is one signed byte per coordinate, its coordinates over its own largest
+in 127 steps, and one float scaling them back. A search scans every held
+vector's codes, then tests the best against the graph a few at a time until
+`RESCORE` (100, or the limit where that is more) stand: an entity that is
+buried, or one the rest of the query does not admit, is passed over for the
+next. Where the rate so far says a screen admits too few to find by walking the
+ranking, the screen is read whole instead. The float rows of those that stand
+are read in the same statement, and they are ranked by their exact cosine, cut
+to the floor and the limit.
 
 Scaling each vector by its own largest coordinate suits an embedding model's
 unit vectors: Qwen3-Embedding's largest coordinate is about 3.8 times its root

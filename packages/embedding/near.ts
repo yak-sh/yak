@@ -32,7 +32,7 @@ import {
   val,
 } from '@yaks/sql'
 import { TABLE } from './ddl.ts'
-import { hold, ranked } from './held.ts'
+import { ranked, searching } from './held.ts'
 import { admitted, candidates } from './native.ts'
 import { floats, unpack } from './vector.ts'
 import { scored, type Vector } from './score.ts'
@@ -151,7 +151,7 @@ export let nearest = (
     from: table('entity'),
     where: eq(col('eid'), val(opts.without)),
   }))[0]?.id
-  let held = hold(db, opts.model)
+  let held = searching(db, opts.model)
   if (held) {
     return ranked(db, held, query, {
       limit,

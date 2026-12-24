@@ -95,13 +95,16 @@ let plugins = (root: string): Plugin[] => [{
     // A module's address stays the one it has in the tree.
     b.onLoad({ filter: /\.[cm]?[jt]sx?$/ }, async ({ path }) => {
       let text = await disk.readTextFile(path)
-      if (!text.includes('import.meta.url')) return
+      if (!/import\.meta\.(url|resolve)/.test(text)) return
       let kind = /[jt]sx?$/.exec(path)![0] as 'ts'
       return {
         loader: kind,
         contents: text.replaceAll(
           'import.meta.url',
           JSON.stringify(slashes(path)),
+        ).replaceAll(
+          'import.meta.resolve',
+          `__resolve(${JSON.stringify(path)})`,
         ),
       }
     })
@@ -164,7 +167,6 @@ let bundle = async (config: string, made: Made, rehearsal: Rehearsal) => {
     define: {
       'process.env.NODE_ENV': '"production"',
       'import.meta.main': 'false',
-      'import.meta.resolve': '__resolve',
     },
     banner: {
       js: `var __lacked = []
@@ -176,9 +178,16 @@ var __lacking = (name) => Object.create(new Proxy({}, {
   },
 }))
 var __table = ${JSON.stringify(table)}
-var __resolve = (s) => {
+var __resolve = (from) => (s) => {
   if (Object.hasOwn(__table, s)) return __table[s]
-  if (!s.startsWith('@yaks/')) return /^[a-z]+:/.test(s) ? s : 'file:///left-out/' + s
+  if (/^[a-z]+:/.test(s)) return s
+  if (!s.startsWith('@yaks/')) {
+    // An npm package is found from the module that names it.
+    try {
+      let at = process.getBuiltinModule('node:module').createRequire(from).resolve(s)
+      return process.getBuiltinModule('node:url').pathToFileURL(at).href
+    } catch { return 'file:///left-out/' + s }
+  }
   let [scope, name, ...rest] = s.split('/')
   throw new TypeError("Unknown export './" + rest.join('/') + "' for '" + scope + '/' + name + "'.")
 }`,

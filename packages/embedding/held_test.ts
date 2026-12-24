@@ -25,6 +25,7 @@ import { bury, SPINE, TOMBSTONE } from '../sqlite/testing.ts'
 import { BUILD, DIRTY, JOURNAL, schema, TABLE } from './ddl.ts'
 import { absorb, FOLLOW, hold, RESCORE } from './held.ts'
 import { heal } from './coded.ts'
+import { install, prepare } from './native.ts'
 import { nearest, type NearOpts } from './near.ts'
 import { pack, unit, unpack } from './vector.ts'
 
@@ -269,6 +270,27 @@ test('a copy of shared storage answers what reading every vector answers, throug
   same()
   assertEquals(top(held, queries[0])[0], `v-${N + 1}`)
   assertEquals(hold(held, model)?.size, N)
+})
+
+test('one search of shared storage scans the codes in place, and a second loads the copy', () => {
+  let base = corpus('shared')
+  heal(base, N)
+  install(base)
+  assert(prepare(base))
+  let paged = 0
+  let db: Statements = {
+    ...base,
+    ownership: 'shared',
+    query: (s) => {
+      let rows = base.query(s)
+      if (rows.length > 1 && rows[0].code) paged += rows.length
+      return rows
+    },
+  }
+  let first = top(db, queries[0])
+  assertEquals(paged, 0)
+  assertEquals(top(db, queries[0]), first)
+  assertEquals(paged, N)
 })
 
 test('a copy behind changes the journal no longer keeps loads again', () => {
