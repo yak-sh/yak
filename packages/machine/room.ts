@@ -161,12 +161,38 @@ export let room = async (
 ): Promise<Room> =>
   roomOf(await transport.execute(slice ? SCRIPT + sliceRoom(slice) : SCRIPT))
 
+/**
+ * What a machine lacks for one more run, with `held` runs admitted but not
+ * yet grown; nothing where it fits.
+ *
+ * ```ts
+ * import { lacks } from '@yaks/machine/room'
+ *
+ * let r = { available: 9 * 1024 ** 3, pressure: 0, ioPressure: 25 }
+ * console.assert(lacks(r) == 'disk I/O pressure is 25%, its limit 20%')
+ * console.assert(lacks({ ...r, ioPressure: 5 }) == undefined)
+ * ```
+ */
+export let lacks = (
+  r: Room,
+  need: Need = NEED,
+  held = 0,
+): string | undefined => {
+  let over = (what: string, at = 0, limit = Infinity) =>
+    at < limit ? undefined : `${what} pressure is ${at}%, its limit ${limit}%`
+  let gb = (bytes: number) => (bytes / 1024 ** 3).toFixed(1)
+  let left = r.available - held * need.memory
+  return over('memory', r.pressure, need.pressure) ??
+    over('CPU', r.cpuPressure, need.cpuPressure) ??
+    over('disk I/O', r.ioPressure, need.ioPressure) ??
+    (left >= need.memory
+      ? undefined
+      : `${gb(left)} GB of memory is free and a run needs ${gb(need.memory)}`)
+}
+
 /** Whether one more run fits, with `held` runs admitted but not yet grown. */
 export let fits = (r: Room, need: Need = NEED, held = 0): boolean =>
-  r.pressure < need.pressure &&
-  (r.cpuPressure ?? 0) < (need.cpuPressure ?? Infinity) &&
-  (r.ioPressure ?? 0) < (need.ioPressure ?? Infinity) &&
-  r.available - held * need.memory >= need.memory
+  !lacks(r, need, held)
 
 /** Read the room left for a start, reserving its need for `settle` ms if it
  * fits. Calls are answered in order so a burst sees its own reservations. */

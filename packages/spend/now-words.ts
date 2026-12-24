@@ -30,6 +30,8 @@ export type Now = {
   next: { tier: string; why: string }[]
   /** absent where the graph keeps no board of what may start */
   ready?: number
+  /** why none of them starts now, where none may */
+  waits?: string
 }
 
 /**
@@ -95,5 +97,7 @@ export let nextLines = (n: Now): string[] => [
   ...n.next.map(({ tier, why }) => `Next ${tier} run: ${why}`),
   n.ready == null
     ? 'No board says what may start by itself.'
-    : `Ready to start by itself: ${n.ready} task${n.ready == 1 ? '' : 's'}`,
+    : `Ready to start by itself: ${n.ready} task${n.ready == 1 ? '' : 's'}; ${
+      n.waits ? `none starts now: ${n.waits}` : 'the next starts now'
+    }`,
 ]

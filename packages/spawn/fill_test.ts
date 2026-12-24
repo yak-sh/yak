@@ -5,7 +5,7 @@ import { identityEid, mint } from '@yaks/graph'
 import { link } from '@yaks/edge'
 import { accountEid } from '@yaks/model'
 import { Fault } from './call.ts'
-import { fill, READY, ready } from './fill.ts'
+import { fill, gate, READY, ready } from './fill.ts'
 import { bare } from './testing.ts'
 
 const NOW = Date.parse('2026-11-14T00:00:00Z')
@@ -107,6 +107,26 @@ test('nothing starts while no week is being lost, or near the five-hour cap', as
   let row = [task(mint(), 1)]
   equal(await box(row, { resets: '2026-11-18T00:00:00Z' }).pass(), undefined)
   equal(await box(row, { hours: 95 }).pass(), undefined)
+})
+
+test('a pass that may start nothing says why', async () => {
+  let why = async (o: Parameters<typeof box>[1], ioPressure = 0) =>
+    (await gate(box([], o).g, {
+      now: () => NOW,
+      usage: () => Promise.resolve([]),
+      room: () =>
+        Promise.resolve({ available: 2 ** 40, pressure: 0, ioPressure }),
+    })).why
+  equal(await why({}), undefined)
+  equal(await why({}, 25), 'disk I/O pressure is 25%, its limit 20%')
+  equal(
+    await why({ hours: 95 }),
+    'the five hours of .claude are nearly used, until they reset',
+  )
+  equal(
+    await why({ resets: '2026-11-18T00:00:00Z' }),
+    'no account is about to lose plan use',
+  )
 })
 
 test('a task that waits on open work or already ran is not ready', async () => {

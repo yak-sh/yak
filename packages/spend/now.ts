@@ -23,7 +23,7 @@ import {
   subscriptionUsing,
 } from '@yaks/session/subscription'
 import { cached } from '@yaks/session/usage'
-import { losing, ready } from '@yaks/spawn/fill'
+import { gate, losing, ready } from '@yaks/spawn/fill'
 import type { Now } from './now-words.ts'
 
 /** Where a provider's CLI signs in on this machine. */
@@ -87,6 +87,11 @@ export let planned = async (
       }
     }),
     next,
-    ...queue ? { ready: queue.length } : {},
+    ...queue
+      ? {
+        ready: queue.length,
+        waits: (await gate(g, { now: () => now, usage })).why,
+      }
+      : {},
   }
 }

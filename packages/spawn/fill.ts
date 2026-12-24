@@ -16,7 +16,7 @@
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/guard'
-import { fits, managedRoom, type Room } from '@yaks/machine/room'
+import { lacks, managedRoom, type Room } from '@yaks/machine/room'
 import { accountHome, type Runner as Cli } from '@yaks/model'
 import type { Burn } from '@yaks/model/route'
 import { env } from '@yaks/process/env'
@@ -167,6 +167,38 @@ let planning = async (g: Graph, burn: Burn, project?: unknown) => {
   return eid
 }
 
+/** The accounts queued work may start on now, or why there are none. */
+export let gate = async (
+  g: Graph,
+  o: Fill = {},
+): Promise<{ open: Burn[]; why?: string }> => {
+  let now = (o.now ?? Date.now)()
+  let none = (why: string) => ({ open: [], why })
+  let losers = await burns(g, now, o.usage ?? cached, login)
+  if (!losers.length) return none('no account is about to lose plan use')
+  let open = losers.filter((b) => b.open)
+  if (!open.length) {
+    return none(
+      `the five hours of ${
+        losers.map((b) => b.name).join(', ')
+      } are nearly used, until they reset`,
+    )
+  }
+  let running = await assigned(g, now)
+  let most = (b: Burn) => Math.min(o.atOnce ?? 20, wanted(b, now))
+  let at = (b: Burn) => running.get(b.account) ?? 0
+  let free = open.filter((b) => at(b) < most(b))
+  if (!free.length) {
+    return none(
+      open.map((b) =>
+        `${b.name} has ${at(b)} sessions at work and wants ${most(b)}`
+      ).join('; '),
+    )
+  }
+  let lack = lacks(await (o.room ?? managedRoom)())
+  return lack ? none(lack) : { open: free }
+}
+
 /** One pass: start the next ready task, or a planning run where the queue is
  * thin, on an account about to lose use. Answers the task started. `calling`
  * calls a tool as the actor it is given. */
@@ -180,13 +212,8 @@ export let fill = async (
   if (!g.vocab.comp('board')) return
   let [board] = await g.get([READY], ['board', 'filed'])
   if (!board?.board) return
-  let open = (await burns(g, now, usage, login)).filter((b) => b.open)
+  let { open } = await gate(g, { ...o, now: () => now })
   if (!open.length) return
-  let running = await assigned(g, now)
-  open = open.filter((b) =>
-    (running.get(b.account) ?? 0) < Math.min(o.atOnce ?? 20, wanted(b, now))
-  )
-  if (!open.length || !fits(await (o.room ?? managedRoom)())) return
   let queue = await ready(g) ?? []
   // The router chooses the account. Where it would not choose one of these,
   // starting work would spend some other plan.
