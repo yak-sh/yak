@@ -243,7 +243,10 @@ export let candidates = (
   if (!c) return null
   if (only(db) != opts.model || !init(db, c, query.length)) return null
   let codes = complete(db) && initCodes(db, c, query.length)
-  if (opts.within && few(db, opts.within, tally(db, TABLE))) {
+  // Counting reads an index whole, so it waits until something turns on it.
+  let counted: number | undefined
+  let corpus = () => counted ??= tally(db, TABLE)
+  if (opts.within && few(db, opts.within, corpus())) {
     return codes ? sparse(db, query, opts.within, pool(opts.need)) : null
   }
   // The codes, where every vector has them: a fifth of the bytes to read.
@@ -252,12 +255,16 @@ export let candidates = (
     : [TABLE, 'vec', pack(query)]
   let v = (name: string) => col(name, 'v')
   let r = (name: string) => col(name, 'r')
+  // The scan keeps its own nearest `draw`: streamed, every stored vector is a
+  // row SQLite sorts to keep a few hundred.
   let nearest = (draw: number) =>
     select({
       cols: [as(v('id'), 'owner'), as(v('distance'), 'distance')],
-      from: call('vector_full_scan', [lit(name), lit(column), val(probe)], 'v'),
-      order: [v('distance'), v('id')],
-      limit: val(draw),
+      from: call(
+        'vector_full_scan',
+        [lit(name), lit(column), val(probe), val(draw)],
+        'v',
+      ),
     })
   let alive = not(exists(select({
     cols: [lit(1)],
@@ -271,11 +278,10 @@ export let candidates = (
   // admitted are the screened scan's own. Too few admitted (a thin screen, a
   // deleted neighbour) draws WIDEN times as many, up to the whole corpus.
   let cut = pool(opts.need)
-  let corpus = tally(db, TABLE)
   for (let draw = opts.within ? cut * WIDEN : cut;; draw *= WIDEN) {
     let rows = db.query(select({
       cols: [r('owner')],
-      from: from(nearest(Math.min(draw, corpus)), 'r'),
+      from: from(nearest(Math.min(draw, counted ?? draw)), 'r'),
       where: and(
         alive,
         ...opts.within ? [admitted(opts.within, r('owner'))] : [],
@@ -283,7 +289,7 @@ export let candidates = (
       order: [r('distance'), r('owner')],
       limit: val(cut),
     }))
-    if (rows.length == cut || draw >= corpus) {
+    if (rows.length == cut || draw >= corpus()) {
       return rows.map((row) => Number(row.owner))
     }
   }

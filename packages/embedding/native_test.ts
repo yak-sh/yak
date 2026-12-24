@@ -149,6 +149,28 @@ test(
 )
 
 test(
+  'an unscreened scan hands SQLite only the nearest it keeps',
+  await scene(() => {
+    let db = native(600)
+    let scanned = 0, tallied = 0
+    let watched: Statements = {
+      ...db,
+      query: (s) => {
+        let rows = db.query(s)
+        let said = render(s).sql
+        if (said.includes('vector_full_scan')) scanned += rows.length
+        if (/count\(/.test(said)) tallied++
+        return rows
+      },
+    }
+    let q = anchor(db, 1)
+    assertEquals(names(watched, q), names(plain(db), q))
+    assert(scanned > 0 && scanned < 600, `${scanned}`)
+    assertEquals(tallied, 0)
+  }),
+)
+
+test(
   'a screen narrows before the nearest are cut, however thin',
   await scene(() => {
     let db = native(600)
