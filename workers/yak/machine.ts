@@ -2,7 +2,7 @@
 // kernel its child stacks (@yaks/host/children) as objects of the STORE
 // namespace. Where those objects stand is said here and nowhere else.
 import type { Children } from '@yaks/host/children'
-import { type Config, configured, holding } from '@yaks/host/config'
+import { type Config, configured, holding, overlaid } from '@yaks/host/config'
 import { lending } from '@yaks/host/lending'
 import type { Namespace } from '@yaks/durable-object/door'
 import * as durable from '@yaks/durable-object/graph'
@@ -28,19 +28,22 @@ export let machine: Config = {
   }],
 }
 
+let lend = (STORE: Namespace): Children => {
+  let [[plugin, options]] = configured(machine, holding({ STORE }))
+  return lending([[durable, options, plugin]], {}, 'children')![
+    'durable-object'
+  ]
+}
+
 let lent = new WeakMap<Namespace, Children>()
 
 /** The child stacks in a namespace: one loan each, since what an isolate
- * remembers of its children is kept by the loan. */
+ * remembers of its children is kept by the loan. An env with no namespace,
+ * as a part run alone has, gets a loan that fails when a child is asked. */
 export let childrenOf = (STORE: Namespace): Children => {
+  if (!STORE) return lend(STORE)
   let held = lent.get(STORE)
-  if (!held) {
-    let [[plugin, options]] = configured(machine, holding({ STORE }))
-    held = lending([[durable, options, plugin]], {}, 'children')![
-      'durable-object'
-    ]
-    lent.set(STORE, held)
-  }
+  if (!held) lent.set(STORE, held = lend(STORE))
   return held
 }
 
@@ -50,11 +53,12 @@ export type LentStore<E extends { STORE?: Namespace }> =
   & (E extends { STORE: Namespace } ? { STORE: Children }
     : { STORE?: Children })
 
-/** A Worker's env as the packages' Git storage takes it, its children lent. */
+/** A Worker's env as the packages' Git storage takes it, its children lent.
+ * It is laid over the env, never copied from it: an env may inherit its
+ * bindings (identity.ts), and a copy keeps only its own. */
 export let lentStore = <E extends { STORE?: Namespace }>(
   env: E,
-): LentStore<E> =>
-  ({
-    ...env,
-    STORE: env.STORE && childrenOf(env.STORE),
-  }) as unknown as LentStore<E>
+): LentStore<E> => {
+  let STORE = env.STORE && childrenOf(env.STORE)
+  return overlaid(env, () => ({ STORE })) as unknown as LentStore<E>
+}
