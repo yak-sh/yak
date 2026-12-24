@@ -2,7 +2,7 @@
 // platform's billing (@yaks/billing/plan-billing, domain-billing).
 import * as domain from '@yaks/billing/domain-billing'
 import * as plan from '@yaks/billing/plan-billing'
-import type { DomainBilling } from '@yaks/platform/billing-host'
+import type { DomainBilling } from '@yaks/billing/billing-host'
 import { registryOf, renewingAt } from './domains.ts'
 import * as dirPart from './directory.ts'
 import { directory, stamp } from './directory.ts'

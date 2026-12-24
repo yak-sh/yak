@@ -85,10 +85,8 @@ import {
   type To,
   wanted,
 } from './billing.ts'
-import type {
-  Billing,
-  BillingDirectory as Dir,
-} from '@yaks/platform/billing-host'
+import type { Billing } from './billing-host.ts'
+import type { BillingDirectory as Dir } from '@yaks/platform/billing-host'
 import type { Plan, Space } from '@yaks/platform/directory-types'
 import { paid, planName, STORES_MORE } from '@yaks/platform/plans'
 import { apex, type Host } from '@yaks/platform/host'

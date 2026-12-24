@@ -18,7 +18,7 @@ import { Stale } from '@yaks/graph/errors'
 import { CallError } from '@yaks/tools/errors'
 import { defect } from '@yaks/workerd/defects'
 import { elsewhere } from './billing.ts'
-import type { DomainBilling as Billing } from '@yaks/platform/billing-host'
+import type { DomainBilling as Billing } from './billing-host.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import {
   boughtRenewal,

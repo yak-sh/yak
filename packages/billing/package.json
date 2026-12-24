@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     "./billing": "./billing.ts",
+    "./billing-host": "./billing-host.ts",
     "./budget": "./budget.ts",
     "./budget-door": "./budget-door.ts",
     "./ceiling-line": "./ceiling-line.ts",
