@@ -1351,7 +1351,9 @@ A builder ([AI Models](./models.md)) runs a shell job when its `to` is the
 carries `shell_job`:
 
 - `command` (required) runs once for each match, in a **job directory** made for
-  that run.
+  that run. To run it once for each distinct value instead, so that the same
+  source in two rows, or one changed and changed back, is compiled once, set
+  [`builder.per`](./models.md#builders-model-output-for-each-stored-row).
 - `setup` installs the tools the command needs. It runs before the command, in
   `/workspace`, once for each distinct `setup` text.
 - `files` are written into the job directory. Each key is a relative path and
