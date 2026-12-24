@@ -113,6 +113,7 @@ import { ADA, ADA_OWNS, as, platform, seeded } from './serving-probe.ts'
 import { manage } from './manage.ts'
 import { within } from '@yaks/workerd/defects'
 import { pageGraph, WHO } from './reach-door.ts'
+import { stamp } from '@yaks/platform/worker-version'
 import { SEAT, seated, seatOf } from './build-door.ts'
 import { blockers } from '@yaks/platform/blockers'
 import {
@@ -1099,6 +1100,69 @@ test('a tab’s socket is held by its person’s object, for whom its session sa
     equal(held, [[ADA, ADA]])
     let unsigned = await pageGraph(env).fetch(upgrade({ [WHO]: '' }))
     equal(unsigned.status, 401)
+  } finally {
+    undo()
+  }
+})
+
+test('a tab’s socket is held by code no older than the kernel that takes it', async () => {
+  await using runtime = platform()
+  await seeded(runtime.env)
+  let old = { id: 'old', timestamp: '2026-12-01T00:00:00Z' }
+  let now = { id: 'now', timestamp: '2026-12-02T00:00:00Z' }
+  let undo = installPair()
+  // The kernel on `kernel`'s deploy, reaching an object on `object`'s.
+  let opened = async (kernel: typeof old, object: typeof old) => {
+    let names: string[] = [], held: number[] = [], reports: Bundle[] = []
+    let env = {
+      ...runtime.env,
+      CF_VERSION_METADATA: kernel,
+      ERRORS: {
+        send: (rows: Bundle[]) => Promise.resolve(void reports.push(...rows)),
+      },
+      PAGE_GRAPH: {
+        idFromName: (name: string) => (names.push(name), name),
+        get: () => ({
+          fetch: async (req: Request) => {
+            // As the door stamps it in a deployed isolate.
+            stamp(req.headers, { id: kernel.id, at: kernel.timestamp })
+            let answer = await pageGraph({
+              ...runtime.env,
+              CF_VERSION_METADATA: object,
+            }).fetch(req)
+            held.push(answer.status)
+            return answer
+          },
+        }),
+      },
+    }
+    let req = new Request(`https://yaks.app${REACH}/ws`, {
+      headers: { upgrade: 'websocket', cookie: await as(ADA) },
+    })
+    let { status } = await within(env, {}, () => manage(req, env))
+    return { status, names, held, reports: reports.length }
+  }
+  try {
+    equal(await opened(old, old), {
+      status: 101,
+      names: [`${ADA}/old`],
+      held: [101],
+      reports: 0,
+    })
+    equal(await opened(now, now), {
+      status: 101,
+      names: [`${ADA}/now`],
+      held: [101],
+      reports: 0,
+    })
+    // A new object started on the code before the deploy: the kernel holds it.
+    equal(await opened(now, old), {
+      status: 101,
+      names: [`${ADA}/now`],
+      held: [409],
+      reports: 0,
+    })
+    equal((await opened(old, now)).held, [101])
   } finally {
     undo()
   }

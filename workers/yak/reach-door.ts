@@ -4,9 +4,10 @@
 // reaches (reach.ts), as the browser's own session. A read is the reach's one
 // answer, a write is the agent door's (agent.ts `reachWrite`, `$app` and all),
 // and a watch is the reach's live watch, each subscription on the tab's one
-// socket. That socket is held by its person's object (`pageGraph`), since
-// Cloudflare sheds a kernel invocation held for long; the kernel holds it only
-// while the runtime cannot reach that object (`socketHeld`).
+// socket. That socket is held by its person's object for this deploy
+// (`pageGraph`), since Cloudflare sheds a kernel invocation held for long; the
+// kernel holds it only while the runtime cannot reach that object, or runs it
+// on an older deploy's code (`socketHeld`).
 //
 // The person's side (@yaks/platform/side-rows) and their Updates badges are
 // reads of the person the directory answers, live on its `/person/ws`; their
@@ -135,6 +136,11 @@ import {
 } from './directory.ts'
 import type { Role } from '@yaks/platform/directory-types'
 import { fetchOf } from '@yaks/platform/door'
+import {
+  caller as callerVersion,
+  newer,
+  versionOf,
+} from '@yaks/platform/worker-version'
 import { storeOf } from './speaks.ts'
 import { jittered, opaque, unserved } from '@yaks/durable-object/resets'
 import { within } from '@yaks/fp'
@@ -325,6 +331,20 @@ export let WHO = 'x-yak-who'
 // handshake after 10 s (@yaks/sync `quiet`), so the kernel must answer sooner.
 let HELD_WAIT = 5_000
 
+// How an object on older code than the kernel's declines a tab's socket.
+let OLDER = 409
+
+// The object holding a person's sockets for the deploy `env` runs. A busy
+// object keeps its code for up to 30 minutes after a deploy (wrangler.toml
+// `code_update_strategy`), and one holding sockets is always busy, so each
+// deploy's tabs meet an object of their own: a line a new page watches never
+// reaches code that does not know it (T-6182). Tabs already open stay where
+// they are until they next connect.
+let holderOf = (env: Env, person: string): string => {
+  let id = env.CF_VERSION_METADATA?.id
+  return id ? `${person}/${id}` : person
+}
+
 // A socket answered after the kernel took the tab itself: nobody reads it.
 let unheard = async (answer: Response) => {
   let socket = (answer as {
@@ -339,14 +359,20 @@ let unheard = async (answer: Response) => {
 // into one object for a minute or leave them waiting (bug e1871a99), while the
 // stores behind the page answer. The object keeps nothing but its sockets, so
 // the kernel then holds this one itself; when Cloudflare sheds it, the page
-// connects again, by then to the object.
+// connects again, by then to the object. It holds the socket too when a new
+// object started on the code before this deploy (`OLDER`), which Cloudflare
+// moves on within seconds: nothing failed, so nothing is reported.
 let socketHeld = async (
   env: Env,
   person: string,
   make: () => Request,
 ): Promise<Response> => {
   let left = false
-  let asked = fetchOf(env.PAGE_GRAPH, person, jittered(env.CLOCK))(() => {
+  let asked = fetchOf(
+    env.PAGE_GRAPH,
+    holderOf(env, person),
+    jittered(env.CLOCK),
+  )(() => {
     // Ends the resends of a call nobody waits for.
     if (left) throw new Error('the kernel holds this socket')
     return make()
@@ -354,6 +380,7 @@ let socketHeld = async (
   let failure: unknown
   try {
     let answer = await within(asked, HELD_WAIT, env.CLOCK)
+    if (answer?.status == OLDER) return await pageGraph(env).fetch(make())
     if (answer) return answer
     asked.then(unheard).catch(() => {})
   } catch (e) {
@@ -1028,16 +1055,21 @@ let socketFor = (
   return response
 }
 
-/** The object a person's page graph sockets are held in, one per person
- * (facets/kernel-worker.ts `PageGraph`): the kernel signs the tab in and hands
- * its upgrade here with who it is for (`reachDoor`), and the object answers
- * the 101 and holds the socket and every socket it opens on for the tab's
- * life. Only the kernel reaches it. */
+/** The object a person's page graph sockets are held in, one per person and
+ * deploy (`holderOf`, facets/kernel-worker.ts `PageGraph`): the kernel signs
+ * the tab in and hands its upgrade here with who it is for (`reachDoor`), and
+ * the object answers the 101 and holds the socket and every socket it opens on
+ * for the tab's life. On code older than the kernel's it declines (`OLDER`).
+ * Only the kernel reaches it. */
 export let pageGraph = (env: Env) => ({
   fetch: (req: Request): Promise<Response> => {
     let said = req.headers.get(WHO)
     let who = said ? JSON.parse(decodeURIComponent(said)) as Who : nobody
     if (!who.person || !upgrading(req)) return Promise.resolve(signIn())
+    let mine = versionOf(env.CF_VERSION_METADATA)
+    if (newer(callerVersion(req.headers), mine)) {
+      return Promise.resolve(new Response(null, { status: OLDER }))
+    }
     try {
       return Promise.resolve(
         socketFor(req, env, directoryAt(env, env), who, who.person),

@@ -247,8 +247,11 @@ package each area goes to; the move for your area is the one to do or to follow.
   has signed the tab in. Cloudflare sheds a stateless invocation held for
   minutes (outcome `loadShed`: 161 of 217 reach sockets in an hour, T-4523),
   so a socket that lives as long as a tab never ends in the kernel. An object
-  holding one is billed for its wall time, so it is one per person, not per
-  tab.
+  holding one is billed for its wall time, so it is one per person and deploy,
+  not per tab. The deploy is in its name (`holderOf`) because an object holding
+  sockets is busy and keeps old code for up to 30 minutes, which refused lines
+  a new page watched (T-6182). An object on older code than the kernel's
+  declines the socket and the kernel holds it.
 - **The connector**: the tools Claude and ChatGPT call. A new tool is declared
   in the owning package's vocab and run by its `./tools` facet, listed in a
   store's config; the older tools are in `tools.ts` and the door in `mcp.ts`,
