@@ -387,11 +387,32 @@ test('an app-only editor writes the same rows from MCP and the app page', async 
   })
   await refused('app_deploy', at)
 
+  let original = (await agent.answer('graph_show', { ids: [eid] })).rows[0]
   await agent.tool('graph_apply', {
     ...at,
     bundles: [{ entity: { eid }, $delete: true }],
   })
   assertStringIncludes(await agent.tool('graph_trash', { ids: [eid] }), eid)
+  await agent.tool('graph_restore', { ids: [eid] })
+  let restored = (await agent.answer('graph_show', { ids: [eid] })).rows[0]
+  assertEquals(restored.authorship, original.authorship)
+  assertEquals(
+    (await agent.answer('graph_query', { ...at, q: '.note' })).rows.map((row) =>
+      row.note
+    ),
+    [{ text: 'page' }],
+  )
+  await agent.tool('graph_apply', {
+    ...at,
+    bundles: [{ entity: { eid }, $delete: true }],
+  })
+
+  let trash = (await agent.answer('graph_trash', { ids: [eid] })).value
+  await agent.tool('graph_restore', { id: trash[0].id })
+  await agent.tool('graph_apply', {
+    ...at,
+    bundles: [{ entity: { eid }, $delete: true }],
+  })
 
   await meta(k).apply([{
     entity: { eid: grants[0] },
@@ -400,6 +421,7 @@ test('an app-only editor writes the same rows from MCP and the app page', async 
   assertEquals((await (await page('who')).json()).role, 'viewer')
   await refused('graph_apply', { ...at, bundles })
   await refused('graph_apply', { bundles })
+  await assertRejects(() => agent.tool('graph_restore', { ids: [eid] }))
   assertEquals<unknown>(
     (await agent.answer('graph_trash', { ids: [eid] })).value,
     [],

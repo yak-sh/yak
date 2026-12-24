@@ -103,6 +103,7 @@ export let needsReach = (rpc: Rpc): boolean => (rpc.method == 'initialize' ||
       'graph_show',
       'graph_schema',
       'graph_trash',
+      'graph_restore',
       'search',
       'code_mode',
     ]

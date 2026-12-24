@@ -4,6 +4,7 @@
 import { after, same } from '@yaks/fp'
 import type { Bundle, Plugin, Tracker, Tx } from '@yaks/graph'
 import { writers } from '@yaks/graph/provenance'
+import { comps, dead } from '@yaks/graph/bundle'
 import type { Vocab } from '@yaks/vocab'
 import { retained } from './authorship.ts'
 
@@ -16,6 +17,11 @@ export let authorship = (vocab: Vocab): Plugin => ({
     let before = new Map<string, Bundle | undefined>()
     let deleted = new Set<string>()
     let writer = writers(context?.bundles ?? [])
+    let restored = new Set(
+      (context?.bundles ?? []).filter((b) => b.$restore).map((b) =>
+        b.entity.eid
+      ),
+    )
     let remember = (eids: string[]) => {
       let missing = [...new Set(eids)].filter((eid) => !before.has(eid))
       let unknown = missing.filter((eid) => found(eid) === undefined)
@@ -48,7 +54,15 @@ export let authorship = (vocab: Vocab): Plugin => ({
           let patches: Bundle[] = []
           let applied = rows.map((row): Bundle => {
             let { eid } = row.entity
-            let fields = retained(before.get(eid), row, writer(eid), vocab)
+            let old = before.get(eid)
+            let fields = retained(
+              restored.has(eid) && (!old || dead(old) || !comps(old).length)
+                ? row
+                : old,
+              row,
+              writer(eid),
+              vocab,
+            )
             let authorship = { fields }
             if (!same(row.authorship, authorship)) {
               patches.push({ entity: { eid }, $quiet: true, authorship })

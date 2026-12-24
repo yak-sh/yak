@@ -98,6 +98,7 @@ export let preconditions = (
         let expected = want ?? null
         // First creation requires an unused identity, including no grave.
         // Other guards keep the existing delete-race semantics below.
+        if (buried && identity && expected === null && b.$restore) continue
         if (buried && comp != TOMBSTONE && !(identity && expected === null)) {
           continue
         }
