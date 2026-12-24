@@ -489,6 +489,10 @@ at once with where the run stands.
 can offer an agent: these three, `session_alert`, `claim_take` and
 `claim_release`. It leaves out `session_wait` where a call can't stay open, and
 `session_alert` where people are never shown dollars, as on yaks.app.
+`session_new` is never in the list: its session records nobody it is for, so on
+a host many people share, each of them could read it. There `spawn`, `fork`,
+`conversation_start` and `session_spawn` under a chat start sessions and say
+whose each is.
 
 ### Tools
 
