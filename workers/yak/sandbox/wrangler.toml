@@ -54,9 +54,17 @@ entrypoint = "SandboxOutbound"
 name = "WORKBENCH"
 class_name = "Workbench"
 
+[[durable_objects.bindings]]
+name = "CODER"
+class_name = "Coder"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Workbench"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Coder"]
 
 # The container uses a prebuilt registry image. Its tag is the toolchain
 # Dockerfile's hash (base.ts); ../sandbox_test.ts checks its SDK against
@@ -81,6 +89,15 @@ new_sqlite_classes = ["Workbench"]
 class_name = "Workbench"
 image = "registry.cloudflare.com/0f9613dfd3f0451df0bd0f12a1372ea3/yak-sandbox:base-4075f2f58cabaa94"
 instance_type = "standard-2"
+max_instances = 10
+
+# A linked machine's coders run in a container of their own size, from an image
+# that already holds the yak repo's checkout, packages and caches
+# (coder/Dockerfile). `standard-4` is 4 vCPU, 12 GiB and 20 GB of disk.
+[[containers]]
+class_name = "Coder"
+image = "registry.cloudflare.com/0f9613dfd3f0451df0bd0f12a1372ea3/yak-coder:base-2f980d010da15861"
+instance_type = "standard-4"
 max_instances = 10
 
 [env.staging]
@@ -115,12 +132,26 @@ entrypoint = "SandboxOutbound"
 name = "WORKBENCH"
 class_name = "Workbench"
 
+[[env.staging.durable_objects.bindings]]
+name = "CODER"
+class_name = "Coder"
+
 [[env.staging.migrations]]
 tag = "v1"
 new_sqlite_classes = ["Workbench"]
+
+[[env.staging.migrations]]
+tag = "v2"
+new_sqlite_classes = ["Coder"]
 
 [[env.staging.containers]]
 class_name = "Workbench"
 image = "registry.cloudflare.com/0f9613dfd3f0451df0bd0f12a1372ea3/yak-sandbox:base-4075f2f58cabaa94"
 instance_type = "standard-2"
+max_instances = 10
+
+[[env.staging.containers]]
+class_name = "Coder"
+image = "registry.cloudflare.com/0f9613dfd3f0451df0bd0f12a1372ea3/yak-coder:base-2f980d010da15861"
+instance_type = "standard-4"
 max_instances = 10

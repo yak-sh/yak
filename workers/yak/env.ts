@@ -363,6 +363,9 @@ export type Env = AdSettings & AiBindings & {
   // workerd probes, where the sandbox tools say so rather than half-running,
   // and unanswered under `wrangler dev`, where yak-sandbox is not running.
   WORKBENCH?: Sandboxes
+  // yak-sandbox's `Coder`: the same object over the coder image, for a linked
+  // machine whose space asks for it.
+  CODER?: Sandboxes
   // yak-browser, which renders a draft for app_preview in Cloudflare's
   // browser (@yaks/platform/browser-render), including under local dev. Absent in a test run and
   // the workerd probes.

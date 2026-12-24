@@ -42,3 +42,37 @@ test("a request that asks no process's status reaches the container as sent", as
   equal(await (await box.containerFetch(...args)).text(), 'container')
   equal(fetched, [[...args]])
 })
+
+test("a class over another image runs that image's own start command", async () => {
+  let ran: string[] = []
+  let started: string[] = []
+  class Started extends Base {
+    override exec(command?: string) {
+      ran.push(command!)
+      return Promise.resolve({ exitCode: 0, stdout: 'existing', stderr: '' })
+    }
+    startAndWaitForPorts() {
+      return Promise.resolve()
+    }
+    startProcess(command: string) {
+      started.push(command)
+      return Promise.resolve()
+    }
+    renewActivityTimeout() {}
+  }
+  let Coder = workbenchObject(Started as unknown as Sdk, env, {
+    name: 'Coder',
+    start: 'yak-coder-start',
+  })
+  equal((Coder as unknown as { name: string }).name, 'Coder')
+  let storage = {
+    get: () => Promise.resolve(undefined),
+    put: () => Promise.resolve(),
+  }
+  let box = new Coder({ id: 'one', storage }, env) as unknown as {
+    prepare(): Promise<void>
+  }
+  await box.prepare()
+  equal(ran.at(-1), 'yak-coder-start')
+  equal(started, [])
+})

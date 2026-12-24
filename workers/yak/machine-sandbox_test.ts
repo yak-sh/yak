@@ -12,6 +12,7 @@ import { sandboxes } from '../../packages/sandbox/testing.ts'
 import { directory, over, stamp } from './directory.ts'
 import type { Env } from './env.ts'
 import { fetch as door } from './machine-link.ts'
+import { purgedAll } from './sandbox.ts'
 import { meta } from './speaks.ts'
 import { preparedPlatform } from './testing.ts'
 
@@ -73,7 +74,7 @@ let setup = async (tier: 'free' | 'plus' = 'plus') => {
     fetch: ((to: URL, init: RequestInit) =>
       door(new Request(to, init), p.env)) as typeof fetch,
   })
-  return { at, ada, billed, box, provider, space, write }
+  return { at, ada, billed, box, env: p.env, provider, space, write }
 }
 
 let refusal = (work: Promise<unknown>) =>
@@ -130,4 +131,25 @@ test('machines together leave the rest of the pool to members', async () => {
     KERNEL,
   )
   assertEquals(await refusal(provider.request!({ id: mint() })), 'unavailable')
+})
+
+test("purging a space reaches a linked machine's files in either kind of container", async () => {
+  let { env, provider, space } = await setup()
+  await provider.request!({ id: mint() })
+  let purged: string[] = []
+  let kind = (name: string) => ({
+    idFromName: (id: string) => id,
+    get: () =>
+      ({
+        purge: () => {
+          purged.push(name)
+          return Promise.resolve()
+        },
+      }) as unknown as Box,
+  })
+  await purgedAll(
+    { ...env, WORKBENCH: kind('WORKBENCH'), CODER: kind('CODER') },
+    space,
+  )
+  assertEquals(purged, ['WORKBENCH', 'CODER'])
 })

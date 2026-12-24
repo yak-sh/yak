@@ -94,8 +94,21 @@ export type Sdk = {
   outboundByHost?: Record<string, Outbound>
 }
 
+/** What one container class differs in from another over the same object. */
+export type Kind = {
+  /** the class's name, as wrangler.toml binds it */
+  name?: string
+  /** a command of the image's own, run at each start once the kept files are
+   * back, in place of installing the platform's `yak` */
+  start?: string
+}
+
 /** The container's class, whose hosts are the deployment's (`env.APEX`). */
-export let workbenchObject = (Base: Sdk, env: Env): Sdk => {
+export let workbenchObject = (
+  Base: Sdk,
+  env: Env,
+  { name = 'Workbench', start }: Kind = {},
+): Sdk => {
   class Workbench extends Base {
     override interceptHttps = true
     override sleepAfter = SLEEP
@@ -133,8 +146,9 @@ export let workbenchObject = (Base: Sdk, env: Env): Sdk => {
           // in the background: the launcher locks its own install, so a
           // command that calls yak meanwhile waits for it, and others don't.
           ready: async () => {
-            let made = await super.exec(INSTALL, { timeout: TIMEOUT })
-            if (made.exitCode) throw new Error(`yak launcher: ${made.stderr}`)
+            let made = await super.exec(start ?? INSTALL, { timeout: TIMEOUT })
+            if (made.exitCode) throw new Error(`sandbox start: ${made.stderr}`)
+            if (start) return
             try {
               await super.startProcess(WARM, {
                 timeout: TIMEOUT,
@@ -275,6 +289,7 @@ export let workbenchObject = (Base: Sdk, env: Env): Sdk => {
     }
   }
 
+  Object.defineProperty(Workbench, 'name', { value: name })
   // The inherited setter registers by class name; an own static field would
   // skip that registration. The hosts are the deployment's (APEX).
   let platform = (req: Request, env: Env, out: { containerId: string }) =>

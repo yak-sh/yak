@@ -383,6 +383,16 @@ registry once per version of that file as `yak-sandbox:base-<its hash>`.
 pin is landed. The CLI sources travel with the live Worker instead of the image,
 so a CLI change adds no Docker work to a deploy.
 
+`yak-sandbox` has a second class, `Coder` (the kernel's `CODER` binding), for
+linked machines that work on the yak repo. It is the same object over
+`sandbox/coder/Dockerfile`: the published coder image (workers/machine), which
+holds the repo's checkout, git objects, packages and caches, with Cloudflare's
+control server added. It runs on `standard-4`. `sandbox/base.ts` provisions this
+image too. At each start `yak-coder-start` gives a new sandbox its own copy of
+the checkout at `/workspace`. A snapshot leaves out files the image has, so the
+copy is what lets work come back whole on a later image. After an image change,
+the next `bin/workspace-dependencies` links the packages again.
+
 ## Store traces
 
 Store requests are recorded in memory. Only requests reading or writing more

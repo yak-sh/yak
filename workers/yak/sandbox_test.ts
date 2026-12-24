@@ -708,28 +708,29 @@ test('the deploy names the container, and the image is the SDK version', () => {
     name: string
   }
 
-  assertEquals(conf.containers.length, 1)
+  assertEquals(conf.containers.map((c) => c.class_name), ['Workbench', 'Coder'])
   let [box] = conf.containers
-  assertEquals(box.class_name, 'Workbench')
   assert(box.image.startsWith('registry.cloudflare.com/'))
   // rustc on a sixteenth of a core would spend the whole budget on one crate,
   // and the image does not fit in `lite`'s disk.
   assertEquals(box.instance_type, 'standard-2')
 
-  // The migration that creates it, and the kernel's binding the tools reach
-  // it through.
-  assert(
-    conf.migrations.some((m) => m.new_sqlite_classes?.includes('Workbench')),
-    'a migration declares the Workbench object',
-  )
+  // The migration that creates each, and the kernel's binding it is reached
+  // through.
   let kernel = parse(at('wrangler.toml')) as typeof conf
-  assert(
-    kernel.durable_objects.bindings.some((b) =>
-      b.name == 'WORKBENCH' && b.class_name == 'Workbench' &&
-      b.script_name == conf.name
-    ),
-    "WORKBENCH is bound to yak-sandbox's Workbench class",
-  )
+  for (let name of ['Workbench', 'Coder']) {
+    assert(
+      conf.migrations.some((m) => m.new_sqlite_classes?.includes(name)),
+      `a migration declares the ${name} object`,
+    )
+    assert(
+      kernel.durable_objects.bindings.some((b) =>
+        b.name == name.toUpperCase() && b.class_name == name &&
+        b.script_name == conf.name
+      ),
+      `${name.toUpperCase()} is bound to yak-sandbox's ${name} class`,
+    )
+  }
 
   let pinned = JSON.parse(at('package.json')) as {
     dependencies: Record<string, string>
@@ -737,6 +738,12 @@ test('the deploy names the container, and the image is the SDK version', () => {
   let tag = /^FROM docker\.io\/cloudflare\/sandbox:(\S+)$/m.exec(baseFile)
   assert(tag, 'the base is FROM the sandbox image')
   assertEquals(tag[1], pinned.dependencies['@cloudflare/sandbox'])
+  assert(
+    at('sandbox/coder/Dockerfile').includes(
+      `FROM docker.io/cloudflare/sandbox:${tag[1]} AS server`,
+    ),
+    'the coder image carries the same control server',
+  )
   // Pinned and checksummed like everything else it downloads.
   assert(/^ARG DENO_VERSION=\d+\.\d+\.\d+$/m.test(baseFile), 'deno is pinned')
   assert(/^ARG DENO_SHA256=[0-9a-f]{64}$/m.test(baseFile), 'and checksummed')

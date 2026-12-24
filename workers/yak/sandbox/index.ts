@@ -13,6 +13,13 @@ export let Workbench = workbenchObject(
   sdk.Sandbox as unknown as Sdk,
   env as unknown as Env,
 )
+/** The same object over the coder image (coder/Dockerfile), whose start command
+ * puts the image's checkout in a new sandbox's workspace. */
+export let Coder = workbenchObject(
+  sdk.Sandbox as unknown as Sdk,
+  env as unknown as Env,
+  { name: 'Coder', start: 'yak-coder-start' },
+)
 export let ContainerProxy = sdk.ContainerProxy
 
 export default {

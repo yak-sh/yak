@@ -216,6 +216,8 @@ export type Keys = Host & {
 /** What running a sandbox takes from a host's environment. */
 export type Bound = Keys & {
   WORKBENCH?: Sandboxes
+  /** the larger containers that start from the yak repo's own checkout */
+  CODER?: Sandboxes
   STORE?: unknown
   META?: Meta
   CLOCK?: Clock
@@ -692,12 +694,15 @@ export let workbenches = (host: WorkbenchHost): Workbenches => {
     let store = lendingOf(env)
     let ns = env.WORKBENCH
     if (!ns || !store) return false
-    for (let { to } of await lending(store, space.eid)) {
+    for (let { to, link } of await lending(store, space.eid)) {
       let name = named(space.eid, to)
-      await retrying(env)(() =>
-        (ns.get(ns.idFromName(name)) as Box & { purge(): Promise<void> })
-          .purge()
-      )
+      // A linked machine's files may be in either kind of container.
+      for (let of of link && env.CODER ? [ns, env.CODER] : [ns]) {
+        await retrying(env)(() =>
+          (of.get(of.idFromName(name)) as Box & { purge(): Promise<void> })
+            .purge()
+        )
+      }
       await bared(env, space, idOf(ns, name))
     }
     return true

@@ -8,30 +8,36 @@ import { createHash } from 'node:crypto'
 export let tag = (dockerfile: string): string =>
   'base-' + createHash('sha256').update(dockerfile).digest('hex').slice(0, 16)
 
-/** The image a Worker's wrangler.toml names. */
-export let pinned = (toml: string): string | undefined =>
-  /^image = "([^"]+)"$/m.exec(toml)?.[1]
+/** The image a Worker's wrangler.toml names: its first, or the one from
+ * repository `repo`. */
+export let pinned = (toml: string, repo?: string): string | undefined =>
+  [...toml.matchAll(/^image = "([^"]+)"$/gm)]
+    .map(([, image]) => image)
+    .find((image) => !repo || image.split('/').at(-1)!.split(':')[0] == repo)
 
 /**
- * Provision the image of `root`'s base/Dockerfile before landing the pin its
+ * Provision the image of `root`'s `dir`/Dockerfile (base by default), pinned
+ * from repository `repo`, before landing the pin its
  * wrangler.toml changes. A dry run
  * builds it and pushes nothing; Worker uploads never call this boundary.
  * `wrangler` is the argv prefix that runs this Worker's pinned wrangler.
  */
 export let based = async (
-  { root, wrangler, dry = false, go, has }: {
+  { root, dir = 'base', repo, wrangler, dry = false, go, has }: {
     root: string
+    dir?: string
+    repo?: string
     wrangler: string[]
     dry?: boolean
     go?: Run
     has?: (ref: string, password: string) => Promise<boolean>
   },
 ): Promise<string> => {
-  let want = tag(await io.readTextFile(`${root}/base/Dockerfile`))
-  let from = pinned(await io.readTextFile(`${root}/wrangler.toml`))
+  let want = tag(await io.readTextFile(`${root}/${dir}/Dockerfile`))
+  let from = pinned(await io.readTextFile(`${root}/wrangler.toml`), repo)
   if (!from?.endsWith(':' + want)) {
     throw new Error(
-      `wrangler.toml names ${from}, but base/Dockerfile is ${want}`,
+      `wrangler.toml names ${from}, but ${dir}/Dockerfile is ${want}`,
     )
   }
   return await imaged({
@@ -41,6 +47,6 @@ export let based = async (
     has,
     ref: from,
     pull: true,
-    context: `${root}/base`,
+    context: `${root}/${dir}`,
   })
 }
