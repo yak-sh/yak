@@ -28,6 +28,12 @@ let ROOT = new URL('../../', import.meta.url)
 let HELD =
   /\/packages\/(cli|host|graph|tools|sqlite|sql|session|query|vocab|render|markdown|task|doc|api|fts|trace|process|file|blob)\/[^/]+$/
 
+// npm modules a read never needs. The lexer is one: it only proves the
+// declarations kept between processes (./memo.ts), which a snapshot holds in
+// memory, and reading typescript's 9 MB in a rehearsal left its 32 MiB buffer
+// in every snapshot, for each command to load.
+let LEFT_OUT = /^(typescript|undici|esbuild|es-module-lexer\/js)$/
+
 // Built-ins a snapshot cannot hold open, asked for when first used.
 let LATER = /^(node:)?(sqlite|http|https|http2|tls)$/
 
@@ -39,7 +45,7 @@ let plugins = (root: string): Plugin[] => [{
     b.onResolve({ filter: /.*/ }, ({ kind, importer, path }) => {
       let out = kind == 'dynamic-import' && importer.startsWith('/') &&
         !HELD.test(importer) && !/^node:/.test(path)
-      return out || /^(typescript|undici|esbuild)$/.test(path)
+      return out || LEFT_OUT.test(path)
         ? { path, namespace: 'left-out' }
         : undefined
     })
