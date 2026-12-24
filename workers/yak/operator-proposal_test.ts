@@ -127,6 +127,10 @@ test('the configured Operator reviews and releases a content pencil proposal', a
     'proposal_source',
   ])
   ok(JSON.stringify(model.asked[first + 2]).includes('Volunteer days'))
+  // The platform queued the review: no person is named as its writer.
+  let input = JSON.stringify(model.asked[first].input.messages)
+  ok(input.includes('From the system (an app proposal to review)'))
+  ok(!input.includes('phone number'))
 })
 
 test('the Operator prepares files and leaves a person’s proposal pending', async () => {

@@ -30,6 +30,7 @@ import { attachedTo } from '@yaks/blob/attachment'
 import type { Choice } from '@yaks/task'
 import {
   ANSWERING,
+  COMMENT,
   confirmOf,
   PAGE,
   SMS,
@@ -413,6 +414,7 @@ let FROM: Record<string, (request: Request) => string | undefined> = {
   app: () => 'the system (an app in the space)',
   escalated: (r) => `your conversation with ${r.address ?? 'the writer'}`,
   linked: () => 'the system (their account was linked)',
+  [PROPOSAL_REVIEW]: () => 'the system (an app proposal to review)',
   voice: (r) => r.call ? 'your voice on the call' : 'the person on the phone',
   letter: (r) => r.address,
   texted: (r) => r.address,
@@ -433,6 +435,10 @@ let FROM: Record<string, (request: Request) => string | undefined> = {
  *   proofOf({ channel: 'discord' }),
  *   'unverified: a Discord account linked to nobody here',
  * )
+ * equal(
+ *   proofOf({ channel: 'a-new-channel' }),
+ *   'unverified: nothing shows who wrote them',
+ * )
  * ```
  */
 export let proofOf = (
@@ -445,13 +451,18 @@ export let proofOf = (
       : `unverified: a ${platform.title} account linked to nobody here`
   }
   if (
-    ['chat', CONTENT_CHAT, 'update', 'connector'].includes(request.channel) ||
+    ['chat', CONTENT_CHAT, 'update', 'connector', COMMENT].includes(
+      request.channel,
+    ) ||
     request.channel == 'voice' && request.via == BROWSER_VOICE
   ) {
     return 'verified: signed in'
   }
   if (LETTERED.has(request.channel)) {
     return 'verified: a letter its domain vouches for'
+  }
+  if (request.channel != 'voice' && !TEXTED.has(request.channel)) {
+    return 'unverified: nothing shows who wrote them'
   }
   // A number is only claimed, a member's included and whatever the carriers
   // vouch: anyone can spoof one (T-2079). What follows is said beside it: the

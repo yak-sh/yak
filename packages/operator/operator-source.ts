@@ -5,6 +5,7 @@
 import type { Bundle, Comp } from '@yaks/graph/bundle'
 import { refuse } from '@yaks/tools/arguments'
 import { entityReference, type ReplyReference } from './entry-actions.ts'
+import { PROPOSAL_REVIEW } from './operator-arrival.ts'
 
 /** The reference attached to a message, separate from the person's words. */
 export let replyReference = (field: string): ReplyReference | undefined => {
@@ -131,6 +132,7 @@ export let SYSTEM_CHANNELS: Set<string> = new Set([
   'page',
   'wake',
   'subscription',
+  PROPOSAL_REVIEW,
 ])
 
 /** The channels whose words bring routine news nobody asked for at that
