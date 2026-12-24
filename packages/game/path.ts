@@ -166,9 +166,8 @@ export let course = (
   }
 }
 
-/** A course's sample interval, retaining at least two samples. */
-export let partCourse = (c: Course, lo: number, hi = c.xs.length): Course => {
-  let xs = c.xs.slice(lo, hi), zs = c.zs.slice(lo, hi)
+/** The course its samples describe. */
+export let courseOf = (xs: Float64Array, zs: Float64Array): Course => {
   if (xs.length < 2) throw new RangeError('A course needs at least two samples')
   return {
     a: [xs[0], zs[0]],
@@ -179,6 +178,10 @@ export let partCourse = (c: Course, lo: number, hi = c.xs.length): Course => {
     box: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)],
   }
 }
+
+/** A course's sample interval, retaining at least two samples. */
+export let partCourse = (c: Course, lo: number, hi = c.xs.length): Course =>
+  courseOf(c.xs.slice(lo, hi), c.zs.slice(lo, hi))
 
 /** A bounding-box rejection test, not an exact distance test. */
 export let nearCourse = (

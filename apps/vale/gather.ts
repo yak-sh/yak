@@ -12,6 +12,7 @@ import { hopsOf, levelOf } from './levels.ts'
 import { hashOf, rand, uuidOf } from '@yaks/game'
 import { fallOf } from '@yaks/game'
 import { FORMATION, type Natural, NATURE } from './nature.ts'
+import { memos } from './memos.ts'
 import { nearby, originOf, regionOf } from './regions.ts'
 import {
   type Prop,
@@ -495,8 +496,6 @@ let HOMELY = 16
 // The directions a shoal looks for a bank to be fished from.
 let ROUND = Array.from({ length: 8 }, (_, i) => (i / 8) * Math.PI * 2)
 
-let placed = new Map<string, Node[]>()
-
 /** Every herb and shoal a level grows, and where: for each kind that suits
  * the level, round each place of a kind it grows near, on
  * ground they can stand on (a shoal on deep water a hero can reach from the
@@ -515,7 +514,7 @@ let placed = new Map<string, Node[]>()
  * ```
  */
 export let nodesOf = (id: string): Node[] => {
-  let got = placed.get(id)
+  let got = memos.forage.get(id)
   if (got) return got
   let lv = levelOf(id)!, hops = Math.min(8, hopsOf(id)), v = vale()
   let [ox, oz] = originOf(id)
@@ -579,16 +578,14 @@ export let nodesOf = (id: string): Node[] => {
       }
     }
   }
-  if (placed.size >= 64) placed.delete(placed.keys().next().value!)
-  placed.set(id, out)
-  return out
+  return memos.forage.put(id, out)
 }
 
 // How far past its level's cell a node may grow, in metres: as far as a
 // region reaches past its cell.
 let PAST = 48
 
-let near = nearby(nodesOf)
+let near = nearby((id) => memos.forage.get(id), nodesOf)
 
 let wild = new WeakMap<Prop, Node>()
 export let naturalEid = (prop: Prop): string =>

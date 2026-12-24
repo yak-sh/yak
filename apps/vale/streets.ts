@@ -195,6 +195,16 @@ export let streets = (
     if (!moved) break
   }
   for (let j of order) cells.set(j, ys[j])
+  return streetOf({ at, cells, doors, entries })
+}
+
+/** What a street is laid as: its cells' heights, its doors and its entries. */
+export type Laid = Pick<Street, 'at' | 'cells' | 'doors' | 'entries'>
+
+/** A street as laid, answering for its ground. */
+export let streetOf = ({ at, cells, doors, entries }: Laid): Street => {
+  let ys = new Float64Array(count + SIDE).fill(NaN)
+  for (let [j, y] of cells) ys[j] = y
   // A street cell's height, or undefined off the streets.
   let held = (j: number) => ys[j] === ys[j] ? ys[j] : undefined
   let lay = (x: number, z: number, h: number) => {

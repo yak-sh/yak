@@ -14,6 +14,7 @@ import { PLANS } from './buildings.ts'
 import { isA } from './features.ts'
 import { hopsOf, type Level, levelOf, type Place } from './levels.ts'
 import { hashOf, rand, uuidOf } from '@yaks/game'
+import { memos } from './memos.ts'
 import { nearby, originOf, regionOf } from './regions.ts'
 import { sheltered } from './sim.ts'
 import { onFoot } from './solid.ts'
@@ -96,33 +97,34 @@ export type Home = {
   spawned?: boolean
 }
 
-// Each level's homes, with the dens they grew from and the creature index
-// they were last checked against.
-type Listed = { from: typeof BEASTS; dens: string; homes: Home[] }
-let listed = new Map<string, Listed>()
+/** A level's homes, with the dens they grew from. */
+export type Wildlife = { dens: string; homes: Home[] }
+
+// The levels whose homes were checked against the creature index since it
+// last changed. New buildings grow every level's homes again, and new
+// creatures those of the levels whose dens they change.
+let checked = new Set<string>()
 let from = BEASTS
 let buildings = PLANS
-
-// Both caches are views of the creature index and the buildings, so a new
-// store answer gives each land fresh homes, including the levels already
-// visited: new buildings grow every level's again, and new creatures the
-// levels whose dens they change.
 let refresh = () => {
   if (from == BEASTS && buildings == PLANS) return
-  if (buildings != PLANS) listed.clear()
-  near = nearby(homesOf)
+  if (buildings != PLANS) memos.wildlife.drop()
+  checked.clear()
   from = BEASTS
   buildings = PLANS
 }
+let held = (id: string): Home[] | undefined =>
+  checked.has(id) ? memos.wildlife.get(id)?.homes : undefined
 
 /** Every creature a level grows, and where. */
 export let homesOf = (id: string): Home[] => {
   refresh()
-  let got = listed.get(id)
-  if (got?.from == BEASTS) return got.homes
+  let known = held(id)
+  if (known) return known
+  let got = memos.wildlife.get(id)
   let lv = levelOf(id)!, found = dens(lv), key = JSON.stringify(found)
   if (got?.dens == key) {
-    got.from = BEASTS
+    checked.add(id)
     return got.homes
   }
   let v = vale(), [ox, oz] = originOf(id)
@@ -218,16 +220,15 @@ export let homesOf = (id: string): Home[] => {
     let at = byEid.get(h.eid)
     return at ? [at] : []
   })
-  if (!got && listed.size >= 64) listed.delete(listed.keys().next().value!)
-  listed.set(id, { from: BEASTS, dens: key, homes })
-  return homes
+  checked.add(id)
+  return memos.wildlife.put(id, { dens: key, homes }).homes
 }
 
 // How far past its level's cell a creature may live, in metres: as far as a
 // region reaches past its cell.
 let PAST = 48
 
-let near = nearby(homesOf)
+let near = nearby(held, homesOf)
 
 /** The creatures that live within `r` metres of (x, z), as far as they are
  * found yet: the levels near are looked at one a call, nearest first. */

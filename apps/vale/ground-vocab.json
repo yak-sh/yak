@@ -61,7 +61,9 @@
         },
         "regions": {
           "type": "array",
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "description": "The level ids the region bytes index."
         },
         "seq": {
@@ -87,8 +89,221 @@
         },
         "props": {
           "type": "array",
-          "items": { "type": "object" },
+          "items": {
+            "type": "object"
+          },
           "description": "Each prop's kind, place in metres, seed and turn, read whole."
+        },
+        "seq": {
+          "type": "integer",
+          "description": "The order it was kept in: the oldest is let go first."
+        }
+      }
+    },
+    "road": {
+      "component": true,
+      "type": "object",
+      "sync": "none",
+      "durable": "connection",
+      "description": "A road between two levels as laid for this page, on the entity its ends derive. Samples are a metre apart along it, read whole.",
+      "properties": {
+        "from": {
+          "type": "string",
+          "description": "The level it leaves."
+        },
+        "to": {
+          "type": "string",
+          "description": "The level it reaches."
+        },
+        "xs": {
+          "type": "string",
+          "contentEncoding": "base64",
+          "description": "Float64 metres east of each sample."
+        },
+        "zs": {
+          "type": "string",
+          "contentEncoding": "base64",
+          "description": "Float64 metres south of each sample."
+        },
+        "bed": {
+          "type": "string",
+          "contentEncoding": "base64",
+          "description": "Float64 height of its bed at each sample, in metres."
+        },
+        "river": {
+          "type": "string",
+          "contentEncoding": "base64",
+          "description": "Float64 strength of a river border at each sample, from 0 to 1."
+        },
+        "signs": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "The signpost at each end: its level, where it points, its place and heading."
+        },
+        "seq": {
+          "type": "integer",
+          "description": "The order it was kept in: the oldest is let go first."
+        }
+      }
+    },
+    "street": {
+      "component": true,
+      "type": "object",
+      "sync": "none",
+      "durable": "connection",
+      "description": "A village's square and streets as laid at one voxel size, on the entity its level and voxel edge derive.",
+      "properties": {
+        "level": {
+          "type": "string",
+          "description": "The level whose village it is."
+        },
+        "voxel": {
+          "type": "number",
+          "description": "The voxel edge its buildings stand at, in metres."
+        },
+        "at": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "The village's middle, metres east and south."
+        },
+        "cells": {
+          "type": "string",
+          "contentEncoding": "base64",
+          "description": "Int32 index of each street cell in the village's square grid."
+        },
+        "heights": {
+          "type": "string",
+          "contentEncoding": "base64",
+          "description": "Float64 height of each of those cells, in metres."
+        },
+        "doors": {
+          "type": "array",
+          "items": {
+            "type": "array"
+          },
+          "description": "Where it meets each door, metres east and south."
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "array"
+          },
+          "description": "Where it meets each outer way, metres east and south."
+        },
+        "seq": {
+          "type": "integer",
+          "description": "The order it was kept in: the oldest is let go first."
+        }
+      }
+    },
+    "profile": {
+      "component": true,
+      "type": "object",
+      "sync": "none",
+      "durable": "connection",
+      "description": "The bounds and face planes of a prop's model, which space it from its neighbours, on the entity its look derives.",
+      "properties": {
+        "look": {
+          "type": "string",
+          "description": "The model's kind, shape, turn and detail."
+        },
+        "room": {
+          "type": "array",
+          "items": {
+            "type": "array"
+          },
+          "description": "Its lowest and highest corners, in metres."
+        },
+        "planes": {
+          "type": "array",
+          "items": {
+            "type": "array"
+          },
+          "description": "Where its faces lie along each axis, in metres."
+        },
+        "seq": {
+          "type": "integer",
+          "description": "The order it was kept in: the oldest is let go first."
+        }
+      }
+    },
+    "route": {
+      "component": true,
+      "type": "object",
+      "sync": "none",
+      "durable": "connection",
+      "description": "A walk found between two points of the world, on the entity its ground and ends derive.",
+      "properties": {
+        "ground": {
+          "type": "string",
+          "description": "The voxel edge walked on, and whether gathered props were left out."
+        },
+        "ends": {
+          "type": "string",
+          "description": "The two points it joins, in metres."
+        },
+        "path": {
+          "type": "array",
+          "items": {
+            "type": "array"
+          },
+          "description": "Each step's place, in metres; its start alone when there is no way."
+        },
+        "seq": {
+          "type": "integer",
+          "description": "The order it was kept in: the oldest is let go first."
+        }
+      }
+    },
+    "forage": {
+      "component": true,
+      "type": "object",
+      "sync": "none",
+      "durable": "connection",
+      "description": "The herbs and shoals a level grows, on the entity the level derives.",
+      "properties": {
+        "level": {
+          "type": "string",
+          "description": "The level they grow in."
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "Each one's eid, kind and place in metres, read whole."
+        },
+        "seq": {
+          "type": "integer",
+          "description": "The order it was kept in: the oldest is let go first."
+        }
+      }
+    },
+    "wildlife": {
+      "component": true,
+      "type": "object",
+      "sync": "none",
+      "durable": "connection",
+      "description": "The creatures that live in a level, on the entity the level derives.",
+      "properties": {
+        "level": {
+          "type": "string",
+          "description": "The level they live in."
+        },
+        "dens": {
+          "type": "string",
+          "description": "The dens they grew from, as JSON: other dens grow them again."
+        },
+        "homes": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "Each one's eid, creature, home in metres and roaming, read whole."
         },
         "seq": {
           "type": "integer",

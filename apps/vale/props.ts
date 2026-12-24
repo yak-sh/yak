@@ -17,6 +17,7 @@ import {
   profileOf,
   unkey,
 } from '@yaks/voxel/mesh'
+import { memos } from './memos.ts'
 import { COAST } from './props/coast.ts'
 import { DEEP } from './props/deep.ts'
 import { FIRE } from './props/fire.ts'
@@ -51,7 +52,8 @@ export let KINDS: Record<string, Kind> = natural
 export let useBuildingKinds = (rows: Bundle[], changed?: Set<string>) => {
   useBuildings(rows, changed)
   KINDS = { ...natural, ...BUILDINGS }
-  for (let cache of [made, meshed, profiled]) {
+  memos.profile.drop(changed && ((look) => changed.has(look.split('.')[0])))
+  for (let cache of [made, meshed]) {
     if (!changed) cache.clear()
     else {for (let key of cache.keys()) {
         if (changed.has(key.split('.')[0])) cache.delete(key)
@@ -95,7 +97,6 @@ let edgeOf = (m: Model, cell: number) =>
   cell == 0.125 && m.size > cell ? m.size / 2 : m.size
 
 let meshed = new Map<string, Out>()
-let profiled = new Map<string, Profile>()
 
 /** The same model wherever its kind, shape, turn and detail are drawn. */
 export let modelKey = (
@@ -170,12 +171,10 @@ export let modelProfile = (
   voxel = Infinity,
 ): Profile => {
   let look = modelKey(kind, seed, turn, near, voxel)
-  let p = profiled.get(look)
-  if (!p) {
-    p = profileOf(meshed.get(look) ?? makeModel(kind, seed, turn, near, voxel))
-    profiled.set(look, p)
-  }
-  return p
+  return memos.profile.get(look) ?? memos.profile.put(
+    look,
+    profileOf(meshed.get(look) ?? makeModel(kind, seed, turn, near, voxel)),
+  )
 }
 
 /** A building's shape, raised (buildings.ts), for a prop of its kind; or

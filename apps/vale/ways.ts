@@ -15,6 +15,7 @@ import {
   SIZE,
   type Spot,
 } from './levels.ts'
+import { memos } from './memos.ts'
 import { boundaryAt, lie } from './regions.ts'
 import {
   alongCourse as along,
@@ -57,12 +58,15 @@ export let VILLAGE_REACH = 48
 
 let norm = (x: number, z: number) => Math.sqrt(x * x + z * z)
 
+// How far a course may stray from the line between its ends, in metres.
+let WOBBLE = 7
+
 /** A trodden course, with Mossvale's seeded wobble and straight approach. */
 export let course = (
   a: Spot,
   b: Spot,
   s: number,
-  wob = 7,
+  wob = WOBBLE,
   straight = 0,
 ): Course => {
   let len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
@@ -191,41 +195,55 @@ let road = (from: string, to: string): Road => {
   }
 }
 
-// Every road, each once, laid the first time one is asked for.
-let laid: Road[] | null = null
-let ROADS = () =>
-  laid ??= Object.values(LEVELS).flatMap((lv) =>
-    Object.values(lv.roads).filter((to) => lv.id < to).map((to) =>
-      road(lv.id, to)
-    )
+// A road by its two ends, laid the first time it is asked for.
+type Ends = [from: string, to: string]
+let nameOf = ([from, to]: Ends) => `${from}/${to}`
+let roadOf = (ends: Ends): Road => {
+  let key = nameOf(ends)
+  return memos.road.get(key) ?? memos.road.put(key, road(...ends))
+}
+
+// Every authored road's ends, each once.
+let authored: Ends[] | null = null
+let AUTHORED = () =>
+  authored ??= Object.values(LEVELS).flatMap((lv) =>
+    Object.values(lv.roads).filter((to) => lv.id < to)
+      .map((to): Ends => [lv.id, to])
   )
 
-// The frontier roads last asked for, most recent last.
-let frontierRoads = new Map<string, Road>()
-let frontierRoad = (a: string, b: string): Road => {
-  let [from, to] = [a, b].sort()
-  let key = `${from}/${to}`
-  let got = frontierRoads.get(key)
-  if (got) {
-    frontierRoads.delete(key)
-    frontierRoads.set(key, got)
-    return got
-  }
-  if (frontierRoads.size >= 128) {
-    frontierRoads.delete(frontierRoads.keys().next().value!)
-  }
-  frontierRoads.set(key, got = road(from, to))
-  return got
-}
-let neighbours = (id: string): Road[] => {
+// The ends of the roads a level grows to its frontier neighbours.
+let neighbours = (id: string): Ends[] => {
   let lv = levelOf(id)
   if (!lv) return []
   let [gx, gz] = lv.cell
   return [[gx - 1, gz], [gx + 1, gz], [gx, gz - 1], [gx, gz + 1]]
     .map(([x, z]) => levelAt(x, z))
     .filter((to) => !LEVELS[id] || !LEVELS[to.id])
-    .map((to) => frontierRoad(id, to.id))
+    .map((to) => [id, to.id].sort() as Ends)
 }
+
+// The ends of the roads that may meet a box: a road strays no further than its
+// wobble from the straight line between its ends, so the rest are never laid.
+let endsIn = (x0: number, z0: number, x1: number, z1: number): Ends[] =>
+  [
+    ...AUTHORED(),
+    ...new Map(
+      levelsIn(x0, z0, x1, z1).flatMap((lv) => neighbours(lv.id))
+        .map((ends) => [nameOf(ends), ends]),
+    ).values(),
+  ].filter(([from, to]) => {
+    let [ax, az] = arriveOf(from), [bx, bz] = arriveOf(to)
+    return Math.min(ax, bx) - WOBBLE < x1 && Math.max(ax, bx) + WOBBLE > x0 &&
+      Math.min(az, bz) - WOBBLE < z1 && Math.max(az, bz) + WOBBLE > z0
+  })
+
+/** The names, in the road memo, of the roads that may meet a box. */
+export let roadNames = (
+  x0: number,
+  z0: number,
+  x1: number,
+  z1: number,
+): string[] => endsIn(x0, z0, x1, z1).map(nameOf)
 
 // A point's road candidates change only when its search box crosses a level
 // cell: the roads that come into the cells a cell round it. Ground generation
@@ -241,15 +259,9 @@ let candidates = (x0: number, z0: number, x1: number, z1: number): Road[] => {
   let key = `${gx0} ${gz0} ${gx1} ${gz1}`
   let got = nearRoads.get(key)
   if (!got) {
-    got = [
-      ...ROADS(),
-      ...new Map(
-        levelsIn(x0, z0, x1, z1).flatMap((lv) => neighbours(lv.id))
-          .map((road) => [`${road.from}/${road.to}`, road]),
-      ).values(),
-    ].filter(({ c: { box } }) =>
-      box[0] < (gx1 + 1) * SIZE && box[2] > gx0 * SIZE &&
-      box[1] < (gz1 + 1) * SIZE && box[3] > gz0 * SIZE
+    let [w, n, e, s] = [gx0, gz0, gx1 + 1, gz1 + 1].map((g) => g * SIZE)
+    got = endsIn(w, n, e, s).map(roadOf).filter(({ c: { box } }) =>
+      box[0] < e && box[2] > w && box[1] < s && box[3] > n
     )
     if (nearRoads.size >= 128) {
       nearRoads.delete(nearRoads.keys().next().value!)
@@ -300,10 +312,11 @@ export let signsNear = (x: number, z: number, r: number): Sign[] =>
 /** The roads out of a level. */
 export let roadsOf = (
   id: string,
-): Road[] => [
-  ...ROADS().filter((r) => r.from == id || r.to == id),
-  ...neighbours(id),
-]
+): Road[] =>
+  [
+    ...AUTHORED().filter((ends) => ends.includes(id)),
+    ...neighbours(id),
+  ].map(roadOf)
 
 /** The height of a bridge deck over a road's river crossing, or null beyond
  * its stone span. Its width includes the parapets beside the walked road. */
@@ -489,6 +502,14 @@ let nearbyWays = (x: number, z: number, room: number) => {
   }
   ways.set(key, got)
   return got
+}
+
+/** Let go of the indexes over the roads, which hold the roads they found. */
+export let forgetWays = (): void => {
+  nearRoads.clear()
+  ways.clear()
+  last = [NaN, NaN, NaN, NaN]
+  lastRoads = []
 }
 
 /** Whether a point is on or within `room` metres of a traveled way. */

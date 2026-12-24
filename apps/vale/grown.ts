@@ -13,6 +13,8 @@ import { veil } from './mapfog.ts'
 import { type Chunk, chunk } from './chunks.ts'
 import type { Answer, Ask } from './grow.ts'
 import { pack, type Packed } from '@yaks/voxel/mesh'
+import { fillMemos } from './kept.ts'
+import { memos } from './memos.ts'
 import type { Bundle } from './net.ts'
 import type { Access } from '@yaks/graph'
 import { serve } from '@yaks/threads/graph'
@@ -49,6 +51,11 @@ let workers = pool<Ask, Answer>(
 export let chartVersion = 0
 let charts = chartbook<Uint8ClampedArray<ArrayBuffer>>(CHUNK)
 export let groundCoverage = coverage()
+
+// Keep what a worker worked out, unless a design changed since it was asked.
+let keepMade = ({ made }: Answer, version: number) => {
+  if (made && version == chartVersion) fillMemos(memos, made)
+}
 
 let loadGround = (cell: Spot) => {
   let v = vale(), p = v.patches.get(...cell)
@@ -107,6 +114,7 @@ export let meshed = async (
   let drawn: Chunk
   try {
     let a = await workers.ask({ voxel, ci, ck, small })
+    keepMade(a, version)
     drawn = a.drawn ?? chunk(vale(voxel), ci, ck, small)
   } catch {
     // The pool reports why it stopped.
@@ -147,7 +155,9 @@ export let charted = async (
   size: number,
   m: number,
 ): Promise<Uint8ClampedArray<ArrayBuffer>> => {
+  let version = chartVersion
   let a = await workers.ask({ chart: [x, z, size], m })
+  keepMade(a, version)
   if (!a.px) throw new Error('grow.ts: a chart reply has no pixels')
   return a.px
 }

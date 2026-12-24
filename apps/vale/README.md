@@ -15,8 +15,17 @@ beside it:
   stands in it `planted{ci, ck, props}` (ground-vocab.json), on eids derived
   from the chunk (kept.ts). The world workers read that ground from the page's
   graph (@yaks/threads) and keep none between asks; terrain.ts knows only the
-  shelves it is given (`keepIn`). The generator's own memos (regions, roads,
-  buildings, streets, walls, routes) are still each thread's.
+  shelves it is given (`keepIn`).
+- What the generator works out once is rows there too (memos.ts, kept.ts):
+  `road{from, to, xs, zs, bed, river, signs}`,
+  `street{level, voxel, at, cells, heights, doors, entries}`,
+  `profile{look, room, planes}`, `route{ground, ends, path}`,
+  `forage{level, nodes}` and `wildlife{level, dens, homes}`. A world worker
+  borrows the roads, streets and profiles near its chunk and hands back those it
+  had to make. A design change drops the rows it reaches.
+- Each thread still keeps what costs as much to send as to make, or is read at
+  every metre of ground: region and border samples, the indexes over roads and
+  lanes, raised buildings and model triangles.
 - What a person sets or types (settings, drafts) is theirs, kept in the store
   and synced to every device they play on (M-59093). A browser recovery copy
   stays until the store acknowledges its write.

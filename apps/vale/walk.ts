@@ -12,7 +12,6 @@ type Step = {
   k: number
   y: number
 }
-let routes = new WeakMap<Vale, Map<string, Vec[]>>()
 let unit = 0.25
 let key = (s: Step) => `${s.i}:${s.k}:${Math.round(s.y / unit)}`
 let id = (p: Vec) => p.map((n) => n.toFixed(3)).join(',')
@@ -24,10 +23,8 @@ export let walk = (v: Vale, from: Vec, to: Vec): Vec[] => {
     Math.hypot(from[0] - to[0], from[2] - to[2]) < 0.2 &&
     Math.abs(from[1] - to[1]) < 0.2
   ) return [from, to]
-  let cache = routes.get(v)
-  if (!cache) routes.set(v, cache = new Map())
   let name = `${id(from)}>${id(to)}`
-  let found = cache.get(name)
+  let found = v.routes.get(name)
   if (found) return found
   let x = (i: number) => from[0] + i * unit
   let z = (k: number) => from[2] + k * unit
@@ -42,7 +39,7 @@ export let walk = (v: Vale, from: Vec, to: Vec): Vec[] => {
     Math.hypot(x(i) - to[0], z(k) - to[2]) < 0.3
   let arrived = (s: Step) => close(s.i, s.k) && Math.abs(s.y - to[1]) < 0.5
   let unreachable = () => {
-    cache.set(name, [from])
+    v.routes.put(name, [from])
     return [from]
   }
   // Every arriving step needs support within the goal's height tolerance.
@@ -99,7 +96,7 @@ export let walk = (v: Vale, from: Vec, to: Vec): Vec[] => {
   if (!steps) return unreachable()
   let path: Vec[] = steps.map((s) => [x(s.i), s.y, z(s.k)])
   path.push(to)
-  cache.set(name, path)
-  cache.set(`${id(to)}>${id(from)}`, [...path].reverse())
+  v.routes.put(name, path)
+  v.routes.put(`${id(to)}>${id(from)}`, [...path].reverse())
   return path
 }

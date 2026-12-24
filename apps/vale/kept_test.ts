@@ -7,8 +7,12 @@ import { client } from '@yaks/client'
 import { remote, serve } from '@yaks/threads/graph'
 import { loadVocab } from '@yaks/vocab'
 import ground from './ground-vocab.json' with { type: 'json' }
-import { borrow, shelves } from './kept.ts'
+import { borrow, borrowMemos, fillMemos, packMemo, shelves } from './kept.ts'
+import { inMemory } from './memos.ts'
+import { streets } from './streets.ts'
 import { flat } from './terrain.ts'
+import type { Road } from './ways.ts'
+import { course } from '@yaks/game'
 
 let page = () => {
   let sent: unknown[] = []
@@ -90,4 +94,95 @@ test('the oldest and the changed are let go, and nothing archives them', () => {
   assertEquals(at.get(5, 0), [{ kind: 'oak', x: 1, z: 2, seed: 3 }])
   assertEquals(c.graph.storage.trash!(), [])
   c.close()
+})
+
+let road: Road = {
+  from: 'here',
+  to: 'there',
+  c: course([0, 0], [3, 4]),
+  bed: new Float64Array([5, 5.5, 6, 6, 6, 6]),
+  river: new Float64Array([0, 0, 1, 1, 0, 0]),
+  signs: [
+    { level: 'here', to: 'there', side: 'east', at: [1, 2], heading: 0 },
+    { level: 'there', to: 'here', side: 'west', at: [2, 3], heading: 4 },
+  ],
+}
+let street = streets([10, 20], [], [], [[30, 20]], (x) => x / 10)
+let profile = {
+  room: [[0, 0, 0], [1, 2, 1]] as [
+    [number, number, number],
+    [number, number, number],
+  ],
+  planes: [[0, 1], [0, 2], [0, 1]] as [number[], number[], number[]],
+}
+
+test('what the generator works out is rows, read back as made', () => {
+  let { c } = page(), { memos } = shelves(c)
+  let node = { eid: 'n', lode: 'carp', x: 1, z: 2 }
+  memos.road.put('here/there', road)
+  memos.street.put('0.25/here', street)
+  memos.profile.put('oak:1:0', profile)
+  memos.route.put('0.25/a>b', [[0, 1, 2], [3, 4, 5]])
+  memos.forage.put('here', [node])
+  memos.wildlife.put('here', { dens: '[]', homes: [] })
+
+  assertEquals(memos.road.get('here/there'), road)
+  let laid = memos.street.get('0.25/here')!
+  assertEquals(laid.cells, street.cells)
+  for (let [x, z] of [[10, 20], [22.4, 20.7], [40, 40]]) {
+    assertEquals(laid.lay(x, z, 3), street.lay(x, z, 3))
+    assertEquals(laid.near(x, z, 2), street.near(x, z, 2))
+  }
+  assertEquals(memos.street.get('0.25/here') === laid, true)
+  assertEquals(memos.profile.get('oak:1:0'), profile)
+  assertEquals(memos.route.get('0.25/a>b'), [[0, 1, 2], [3, 4, 5]])
+  assertEquals(memos.forage.get('here'), [node])
+  assertEquals(memos.wildlife.get('here'), { dens: '[]', homes: [] })
+  assertEquals(c.read('.road').length, 1)
+
+  memos.profile.put('elm:1:0', profile)
+  memos.profile.drop((look) => look.startsWith('oak'))
+  assertEquals(memos.profile.get('oak:1:0'), undefined)
+  assertEquals(memos.profile.get('elm:1:0'), profile)
+  c.close()
+})
+
+test('a memo lets its oldest go', () => {
+  let { c } = page(), { route } = shelves(c, { route: 2 }).memos
+  for (let end of ['a', 'b', 'c']) route.put(`1/${end}`, [])
+  assertEquals(route.get('1/a'), undefined)
+  assertEquals(route.get('1/c'), [])
+  c.close()
+})
+
+test('a thread borrows what the page worked out and hands back its own', async () => {
+  let { c } = page(), held = shelves(c).memos
+  held.road.put('here/there', road)
+  let { port1, port2 } = new MessageChannel()
+  let serving = serve(port1, c.graph)
+  let worker = remote(port2, loadVocab([ground]))
+  try {
+    let own = inMemory()
+    fillMemos(
+      own,
+      await borrowMemos(worker, {
+        road: ['here/there', 'here/nowhere'],
+        street: ['0.25/here'],
+      }),
+    )
+    assertEquals(own.road.get('here/there'), road)
+    assertEquals(own.road.get('here/nowhere'), undefined)
+    fillMemos(held, {
+      street: packMemo('street', [['0.25/here', street]]),
+      profile: packMemo('profile', [['oak:1:0', profile]]),
+    })
+    assertEquals(held.street.get('0.25/here')!.cells, street.cells)
+    assertEquals(held.profile.get('oak:1:0'), profile)
+  } finally {
+    worker.close()
+    serving.close()
+    port1.close()
+    port2.close()
+    c.close()
+  }
 })

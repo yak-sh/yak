@@ -305,6 +305,7 @@ equal([nearCourse(road, 5, 1, 2), nearCourse(road, 5, 20, 2)], [true, false])
 ```
 
 `course` samples a 2D chord with a caller-supplied perpendicular offset.
+`courseOf` makes a course from samples already taken, such as stored ones.
 `partCourse`, `nearCourse`, `clearOfCourse`, `alongCourse` and `offCourse`
 operate on those samples. Road materials, noise policy, standing tests,
 collision, and route caches belong to the game.

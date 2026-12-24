@@ -563,24 +563,24 @@ export let levelsNear = (x: number, z: number, r: number): string[] => {
     .sort((a, b) => gap(a.cell) - gap(b.cell)).map((lv) => lv.id)
 }
 
-/** What each level has (`make`), for the levels whose cells lie within `r`
- * metres of a point: each made the first time it is near, and at most one a
- * call, the nearest first, so a page walking into new country spreads the
- * work over its frames. */
-export let nearby = <T>(make: (id: string) => T[]) => {
-  let made = new Map<string, T[]>()
-  return (x: number, z: number, r: number): T[] => {
-    let fresh = false
-    return levelsNear(x, z, r).flatMap((id) => {
-      let got = made.get(id)
-      if (!got && !fresh) {
-        fresh = true
-        if (made.size >= 64) made.delete(made.keys().next().value!)
-        made.set(id, got = make(id))
-      }
-      return got ?? []
-    })
-  }
+/** What each level has, for the levels whose cells lie within `r` metres of a
+ * point: as `held`, or made the first time it is near, at most one a call,
+ * the nearest first, so a page walking into new country spreads the work over
+ * its frames. */
+export let nearby = <T>(
+  held: (id: string) => T[] | undefined,
+  make: (id: string) => T[],
+) =>
+(x: number, z: number, r: number): T[] => {
+  let fresh = false
+  return levelsNear(x, z, r).flatMap((id) => {
+    let got = held(id)
+    if (!got && !fresh) {
+      fresh = true
+      got = make(id)
+    }
+    return got ?? []
+  })
 }
 
 /** The region (x, z) lies in: a level's id. */
