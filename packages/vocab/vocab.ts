@@ -1099,6 +1099,31 @@ let joining = (v: Vocab, from: string, to: string): string[] => {
   })
 }
 
+/** The properties a component read whole carries: all but those computed only
+ * when a query names them (`whole: false`).
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * import { loadVocab, wholeProps } from '@yaks/vocab'
+ * let v = loadVocab({
+ *   $defs: {
+ *     person: {
+ *       component: true,
+ *       properties: {
+ *         active: { type: 'string', computed: true, whole: false },
+ *       },
+ *     },
+ *   },
+ * })
+ * assertEquals(wholeProps(v, 'person'), [])
+ * ```
+ */
+export let wholeProps = (v: Vocab, comp: string): string[] =>
+  v.props(comp).filter((p) => {
+    let prop = v.def(comp)?.properties?.[p]
+    return !prop?.computed || prop.whole !== false
+  })
+
 /** The refusal for properties a component does not declare: one wording,
  * whether a query or a write named them. Where it can name nothing the caller
  * was closer to (a marker has no properties to be close to), the component is
@@ -1110,6 +1135,13 @@ export let unknownProps = (
   props: string[],
   tail?: string[],
 ): string => {
+  // A store without @yaks/id numbers nothing, so no spelling neighbour and no
+  // human id (`T-12`) would find the row the caller meant.
+  if (comp == SPINE && props.includes('num') && !v.prop(SPINE, 'num')) {
+    return 'unknown property: entity.num — this store numbers no entities. ' +
+      'Name one by its eid (.entity.eid=#<hex>); for newest first use ' +
+      '.order=-created.at'
+  }
   let own = [...comp == SPINE ? [EID] : [], ...v.props(comp)]
   let near = [...new Set(props.flatMap((p) => nearest(p, own)))]
   let first = (c: string) =>

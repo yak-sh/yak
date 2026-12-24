@@ -35,7 +35,7 @@ import {
   map,
   parse,
 } from '@yaks/query/core'
-import type { Hop, Vocab } from '@yaks/vocab'
+import { type Hop, type Vocab, wholeProps } from '@yaks/vocab'
 import { after } from '@yaks/fp'
 import { type Bundle, type Comp, type Eid, reserved } from './bundle.ts'
 import { composed } from './compose.ts'
@@ -102,12 +102,7 @@ let whole = (vocab: Vocab) => (f: FieldSel): FieldSel[] => {
     return [{ ...f, path: [...f.path, 'eid'] }]
   }
   let leaf = vocab.aim(f.path.join('.')).at(-1)
-  let props = leaf && !leaf.prop
-    ? vocab.props(leaf.comp).filter((p) => {
-      let prop = vocab.def(leaf.comp)?.properties?.[p]
-      return !prop?.computed || prop.whole !== false
-    })
-    : []
+  let props = leaf && !leaf.prop ? wholeProps(vocab, leaf.comp) : []
   return props.length ? props.map((p) => ({ ...f, path: [...f.path, p] })) : [f]
 }
 

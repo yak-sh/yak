@@ -2,7 +2,7 @@
 // value it names, on the bundle or on one its references reach, and the
 // smallest set of bundles a query's matches lie inside.
 
-import { type Hop, jsonValued, type Vocab } from '@yaks/vocab'
+import { type Hop, jsonValued, type Vocab, wholeProps } from '@yaks/vocab'
 import { type Tag, Unsupported, whole } from '@yaks/sql/operands'
 import type { Ctx, Need } from './clause.ts'
 import { type Bundle, type Eid, follow, type Index, reader } from './read.ts'
@@ -38,7 +38,7 @@ export let field = (ctx: Ctx, path: string, projection = false): Field => {
   let leaf = hops[hops.length - 1]
   if (!leaf.prop) {
     if (
-      !projection || ctx.v.props(leaf.comp).length ||
+      !projection || wholeProps(ctx.v, leaf.comp).length ||
       ctx.v.comp(leaf.comp)?.computed
     ) {
       throw whole(ctx.v, leaf.comp, BY, path)

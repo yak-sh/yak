@@ -592,4 +592,11 @@ export let queryRefusal = (
         'name, for example .order=-created.at for newest first.',
     )
   }
+  if (name == 'deployed' && at == PLATFORM_STORE) {
+    return explain(
+      'No component is named deployed. Each release is a deploy row, and its ' +
+        'time is created.at. For the latest releases, send q: ' +
+        '".deploy .fields=deploy.app,deploy.version,created.at .order=-created.at .limit=10".',
+    )
+  }
 }

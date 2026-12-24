@@ -345,6 +345,20 @@ test('SQL and RAM project marker presence without widening property selections',
   assertThrows(() => markerSql.rows('.doc .order=native'), Unsupported)
 })
 
+test('SQL and RAM select whole a component computed only when named', () => {
+  let asked = { type: 'string', computed: true, whole: false }
+  let vocab = loadVocab({
+    $defs: {
+      person: { component: true, properties: { active: asked } },
+    },
+  })
+  let bundles = [{ entity: { eid: 'a' }, person: {} }]
+  let expected = [{ eid: 'a', person: 1 }]
+  let q = '.person .fields=person'
+  assertEquals(rows(q, vocab)(bundles), expected)
+  assertEquals(loaded(vocab, bundles).rows(q), expected)
+})
+
 test('SQL and RAM project the marker an entity a reference reaches wears', () => {
   let q = '.pin .fields=pin.to.native .order=pin.to.doc.title'
   let expected = [

@@ -1477,6 +1477,11 @@ test('an unknown property is refused with what its component holds', () => {
     'entity.id (closest declared: entity.eid) — entity has eid (the ' +
       "entity's id: .entity.eid=T-12 or .entity.eid=#<hex>",
   )
+  // where nothing is numbered, a number is refused as such
+  assertStringIncludes(
+    unknownProps(w, 'entity', ['num']),
+    'this store numbers no entities',
+  )
   // a caller's `at` is pointed to the row's time, not to a spelling neighbour
   assertStringIncludes(
     unknownProps(w, 'book', ['at']),

@@ -62,6 +62,15 @@ test('sort advice follows an order that names the unknown word, not any order', 
   equal(await advised('.app&.deployed&.order=-created.at'), false)
 })
 
+test('.deployed in the platform store points at deploy rows and their time', async () => {
+  let advice = await queryRefusal(
+    new Error('unknown prop: .deployed (closest declared: .deploy)'),
+    '.app&.deployed',
+    'yak/platform',
+  )
+  ok(advice?.message.includes('created.at'), advice?.message)
+})
+
 test('asking an app for .claim points to the Operator store, not vocab.json', async () => {
   let advice = await queryRefusal(
     Object.assign(new Error('unknown prop: .claim'), { name: 'Unknown' }),

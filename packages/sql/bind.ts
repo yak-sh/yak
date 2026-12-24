@@ -83,6 +83,7 @@ import {
   Unknown,
   unknownWord,
   valueless,
+  wholeProps,
 } from '@yaks/vocab/runtime'
 import {
   among,
@@ -4557,7 +4558,7 @@ let resolveField = (
     )
   if (!leaf.prop) {
     if (
-      !projection || ctx.v.props(leaf.comp).length ||
+      !projection || wholeProps(ctx.v, leaf.comp).length ||
       computed(ctx.v, leaf.comp)
     ) {
       throw whole(ctx.v, leaf.comp, undefined, pathStr)
