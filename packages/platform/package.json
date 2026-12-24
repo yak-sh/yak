@@ -598,6 +598,9 @@
     "./open-invite": "./open-invite.ts",
     "./ui": "./ui.ts"
   },
+  "yaksMoved": {
+    "./operator-chat": "@yaks/operator/operator-chat"
+  },
   "runs": {
     "./jump-browser": [
       "browser"

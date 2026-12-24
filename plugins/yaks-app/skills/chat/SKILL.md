@@ -50,7 +50,7 @@ such as `gpt-6-luna`. A turn with tools can use several model calls.
 
 ## Kit component
 
-In a [kit app](./kits.md), declare `"@yaks/platform": "platform"` in
+In a [kit app](./kits.md), declare `"@yaks/operator": "platform"` in
 `package.json` dependencies. Import the component in the page module.
 
     import { OperatorChat } from '@yaks/operator/operator-chat'

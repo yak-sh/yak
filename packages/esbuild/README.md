@@ -471,6 +471,13 @@ references to the original package module's absolute logical location, such as
 `file:///__packages/@yaks/ui/Button.tsx`. Hosts retain these assets beside
 compiled output. Comments, strings and the app's own module URLs are unchanged.
 
+`yaksMoved` in a package's `package.json` maps a browser subpath to the export
+of another package that owns it, such as
+`"yaksMoved": { "./operator-chat": "@yaks/operator/operator-chat" }`. The
+generator adds a module at that subpath which re-exports the owner's, and the
+owner to the package's catalog `dependencies`, so an app that imports the
+subpath compiles. The workspace package itself has no dependency on the owner.
+
 A page imports toolkit packages, Preact and Preact Signals as **shared
 modules**: browser modules compiled separately from the app's entry. An npm
 package is a shared module too when more than one of a page's **consumers**

@@ -245,7 +245,6 @@
     "@yaks/wake": "0.2.43",
     "@yaks/workerd": "0.2.43",
     "lucide": "1.31.0",
-    "react": "19.3.0",
     "react-dom": "19.3.0",
     "@yaks/friends": "0.2.43"
   },
@@ -255,7 +254,8 @@
     "@yaks/archetype": "0.2.43",
     "@yaks/ram": "0.2.43",
     "@yaks/testing": "0.2.43",
-    "linkedom": "^0.18.12"
+    "linkedom": "^0.18.12",
+    "react": "19.3.0"
   },
   "peerDependencies": {
     "react": "^18.3.0 || ^19.0.0"

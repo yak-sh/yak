@@ -4804,9 +4804,6 @@ importers:
       lucide:
         specifier: 1.31.0
         version: 1.31.0
-      react:
-        specifier: 19.3.0
-        version: 19.3.0
       react-dom:
         specifier: 19.3.0
         version: 19.3.0(react@19.3.0)
@@ -4829,6 +4826,9 @@ importers:
       linkedom:
         specifier: ^0.18.12
         version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
 
   packages/page:
     dependencies:

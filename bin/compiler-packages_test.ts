@@ -150,6 +150,29 @@ test('compiler catalog refuses unknown exports and excluded source paths', async
   }
 })
 
+test('an export that moved to another package still resolves at its old subpath', async () => {
+  let files = workspace()
+  let manifest = JSON.parse(files['packages/b/package.json'])
+  files['packages/b/package.json'] = json({
+    ...manifest,
+    yaksMoved: { './view': '@yaks/a' },
+  })
+  await scratch(files, async (root) => {
+    let b = (await catalog(root))['@yaks/b']
+    let to = JSON.parse(b.files['package.json']).exports['./view']
+    assertMatch(b.files[to.slice(2)], /export \* from ["']@yaks\/a["']/)
+    // An app that declares only the old package is seeded with the owner.
+    assertEquals(b.dependencies, { '@yaks/a': 'platform' })
+  })
+  files['packages/b/package.json'] = json({
+    ...manifest,
+    yaksMoved: { './view': '@yaks/a/missing' },
+  })
+  await scratch(files, async (root) => {
+    await assertRejects(() => catalog(root), Error, 'does not export')
+  })
+})
+
 test('browser catalog captures declared resource globs, their digests and their exports', async () => {
   let files = workspace()
   files['packages/a/package.json'] = json({

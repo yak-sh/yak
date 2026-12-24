@@ -18,6 +18,10 @@ type Manifest = RuntimeManifest & {
   peerDependencies?: Record<string, string>
   yaksRenderer?: Renderer
   yaksSheets?: Record<string, string[]>
+  /** Browser exports another package owns, by the subpath apps import them
+   * at: `{"./chat": "@yaks/other/chat"}`. Only the catalog forwards them, so
+   * the package never depends on their owner. */
+  yaksMoved?: Record<string, string>
   workspaces?: string[]
 }
 type Member = {
@@ -113,7 +117,7 @@ export let catalog = async (
       manifest,
       exports: typeof manifest.exports == 'string'
         ? { '.': manifest.exports }
-        : manifest.exports,
+        : { ...manifest.exports },
       files: {},
       resources: {},
       dependencies: {},
@@ -143,6 +147,13 @@ export let catalog = async (
     return name
   }
   for (let [name, member] of members) {
+    // A kept app still imports a moved export at its old subpath.
+    for (let [path, to] of Object.entries(member.manifest.yaksMoved ?? {})) {
+      let file = `${path}.moved.js`
+      member.dependencies[exported(to)] = 'platform'
+      member.exports[path] = file
+      member.files[file.slice(2)] = `export * from ${JSON.stringify(to)}\n`
+    }
     let entries = runtimeExports(member.manifest, 'browser')
     if (!entries.length) continue
     for (let pattern of member.manifest.resources ?? []) {
