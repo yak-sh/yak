@@ -8,7 +8,7 @@ import {
   spokenProse,
   unbase64,
 } from '@yaks/speech'
-import { PLATFORM, PLATFORM_WORDS, SLUG } from './names.ts'
+import { PLATFORM_WORDS, SLUG } from './names.ts'
 import { type PageContext, pageContext } from './operator-panel.ts'
 import { cameBy } from './operator-source.ts'
 

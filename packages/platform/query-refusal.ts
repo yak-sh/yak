@@ -279,14 +279,14 @@ let orderingGuess = (line: string, name: string, at?: string): boolean => {
 
 /** Add platform-specific guidance to an unknown-name refusal. The Operator
  * store and platform directory are outside the app's query scope. */
-export let queryRefusal = async (
+export let queryRefusal = (
   error: unknown,
   line: string,
   at?: string,
   page = false,
   /** the words of a space's Operator store, for a host that has one */
   operatorWords?: VocabDoc,
-): Promise<Advice | undefined> => {
+): Advice | undefined => {
   if (!(error instanceof Error)) return
   let message = error.message
   let explain = (message: string | RefusalText): Advice => ({

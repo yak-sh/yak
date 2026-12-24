@@ -9,14 +9,13 @@
 // directory's are the same entity: `choosing` copies the box's whole, price
 // and all, and every step of that model is priced and bounded by it
 // (`listingOf`).
-import type { Bundle, Comp, Eid, Graph, Storage } from '@yaks/graph'
+import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { derivedEid, identityEid } from '@yaks/graph/identity'
 import {
   type Listed,
   MODEL,
   type Model,
   ModelError,
-  type Price,
   PROVIDER,
 } from '@yaks/model'
 import { CallError } from '@yaks/tools'

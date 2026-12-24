@@ -37,7 +37,7 @@ import {
 } from '@yaks/speech/voices'
 import { CONSENT } from './consent.ts'
 import { chatPath, enabling } from './routes.ts'
-import { labeled, said, section } from './page-parts.ts'
+import { labeled, said } from './page-parts.ts'
 import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import { Loading } from '@yaks/ui/Loading'
 import type { Alerting, ReadSettings, Texting } from './operator-settings.ts'
