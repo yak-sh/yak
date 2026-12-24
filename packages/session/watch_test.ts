@@ -259,6 +259,29 @@ test("a session's comment and brief watch what they name by mention; a mute stan
   )
 })
 
+test('a summary asked in passive lines watches nothing it names', async () => {
+  let o = await office()
+  let exchange = (id: string, more = {}) => [
+    agent(id),
+    { entity: { eid: `${id} ask` }, entry: { session: id }, ask: {}, ...more },
+  ]
+  await o.g.apply([
+    ...exchange('summary', { notice: {} }),
+    ...exchange('speaker'),
+  ], { trusted: true })
+  await o.write(['summary', 'speaker'].map((id) => ({
+    entity: { eid: `${id} said` },
+    entry: { session: id },
+    output: { source: `${id} ask` },
+    content: { body: `It worked on ${o.id}` },
+  })))
+  equal(
+    (await o.g.read('.subscription.mode=mention'))
+      .map((b) => b.subscription),
+    [{ actor: 'speaker', target: 't', mode: 'mention' }],
+  )
+})
+
 let ask = {
   entity: { eid: 't' },
   filed: { project: 'p' },

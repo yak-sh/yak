@@ -3,7 +3,8 @@
 // becomes one it watches by mention: a @yaks/notify `subscription` in mode
 // `mention`, once per session and task, written in the batch that carries the
 // words. Reading a task, or being told its id, watches nothing; only what the
-// session wrote.
+// session wrote. The answer to a request recorded as a passive notice, a
+// summary of a transcript (./compact_ask.ts), is no session's own words.
 //
 // It is a write hook, as @yaks/topic links a `[[Name]]`, not an effect: most
 // words name no id, and finding that out is a pattern over the text, where an
@@ -53,7 +54,9 @@ let strings = (v: unknown): string[] =>
 /** Whose own words `b` holds and what they are: an output in a session's
  * log, a brief it calls a tool with, or a comment written through `via`,
  * which is a session's only if it is one (asked after). */
-let words = (b: Bundle): { by: Eid; text: string; comment?: true } | void => {
+let words = (
+  b: Bundle,
+): { by: Eid; text: string; comment?: true; answers?: Eid } | void => {
   if (b.$delete) return
   if (b.comment) {
     let via = str(comp(b, 'created').via) || str(b.$actor?.via)
@@ -63,7 +66,13 @@ let words = (b: Bundle): { by: Eid; text: string; comment?: true } | void => {
   }
   let session = str(comp(b, 'entry').session)
   if (!session) return
-  if (b.output) return { by: session, text: str(comp(b, 'content').body) }
+  if (b.output) {
+    return {
+      by: session,
+      text: str(comp(b, 'content').body),
+      answers: str(comp(b, 'output').source),
+    }
+  }
   let name = str(comp(b, 'call').name).split('__').at(-1) ?? ''
   if (b.call && BRIEFS.has(name)) {
     return { by: session, text: strings(comp(b, 'call').args).join('\n') }
@@ -99,7 +108,12 @@ export let mentioning: Hook = (bundles, tx, _err, ctx) => {
       ...s.eids,
     ]
     let all = [...new Set(said.flatMap(named))]
-    return after(tx.get([...all, ...vias], ['task', SESSION]), (rows) => {
+    let asks = [...new Set(said.flatMap((s) => s.answers || []))]
+    let sought = [...new Set([...all, ...vias, ...asks])]
+    return after(tx.get(sought, ['task', SESSION, 'notice']), (rows) => {
+      let passive = new Set(
+        rows.filter((b) => b?.notice).map((b) => b.entity.eid),
+      )
       let tasks = new Set(rows.filter((b) => b?.task).map((b) => b.entity.eid))
       let sessions = new Set(
         rows.filter((b) => b?.[SESSION]).map((b) => b.entity.eid),
@@ -107,6 +121,7 @@ export let mentioning: Hook = (bundles, tx, _err, ctx) => {
       let pairs = new Map<Eid, [Eid, Eid]>()
       for (let s of said) {
         if (s.comment && !sessions.has(s.by)) continue
+        if (s.answers && passive.has(s.answers)) continue
         for (let t of named(s)) {
           if (!tasks.has(t)) continue
           let eid = derivedEid(`session mention ${s.by} ${t}`)

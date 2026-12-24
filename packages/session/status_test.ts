@@ -62,11 +62,21 @@ let entry = (n: number, kind: Record<string, unknown>): Bundle => ({
   ...kind,
 })
 let input = (n: number) => entry(n, { content: { body: 'hi' } })
+// What the session bus delivers (./bus.ts `give`).
+let news = (n: number) =>
+  entry(n, {
+    content: { body: 'T-1 completed' },
+    attention: {},
+    intake: { item: 'k' },
+  })
 // The input that asks the runner: prose with the model it wants.
 let request = (n: number) =>
   entry(n, { content: { body: 'hi' }, using: { model: M } })
 let said = (n: number, source: string) =>
   entry(n, { content: { body: 'done' }, output: { source } })
+
+let asked = (n: number, through: string, more: Record<string, unknown> = {}) =>
+  entry(n, { ask: { to: M, through }, attempt: { by: null }, ...more })
 
 // Each line a harness wrote, as the importer reads it in: it wears its line.
 let read = (b: Bundle): Bundle => ({
@@ -574,6 +584,45 @@ let shapes: [string, Bundle[], TranscriptStatus][] = [
   // Nothing here asked the runner: a harness runs it, and its hooks record
   // what was typed and what came back. The answer is the harness's to give.
   ['an input nobody here answers', [input(1)], 'running'],
+  ['news delivered to a harness transcript waits', [
+    input(1),
+    said(2, S),
+    news(3),
+  ], 'settled'],
+  ['a harness turn asked after news', [
+    input(1),
+    said(2, S),
+    news(3),
+    input(4),
+  ], 'running'],
+  ['news leaves a harness call open', [
+    ...subagentRun.slice(0, 3),
+    news(4),
+  ], 'running'],
+  // A summary is asked in a conversation of passive lines (./compact_ask.ts).
+  ['news delivered to a passive exchange waits', [
+    entry(1, { content: { body: 'hi' }, notice: {} }),
+    entry(2, {
+      ask: { to: M, through: 'e1' },
+      attempt: { by: null },
+      using: { model: M },
+      notice: {},
+    }),
+    said(3, 'e2'),
+    news(4),
+    news(5),
+  ], 'settled'],
+  ['news to a transcript the runner answers is owed', [
+    request(1),
+    asked(2, 'e1'),
+    said(3, 'e2'),
+    news(4),
+  ], 'pending'],
+  ['news beside a finished background call still wakes the model', [
+    entry(1, { call: { to: T }, tool_async: {} }),
+    entry(2, { result: { call: 'e1' } }),
+    news(3),
+  ], 'pending'],
   ['a harness turn answered', [input(1), said(2, S)], 'settled'],
   ['a harness turn asked again', [input(1), said(2, S), input(3)], 'running'],
   // A Claude Code subagent, read line by line from its file: its asks are its
@@ -709,8 +758,6 @@ let shapes: [string, Bundle[], TranscriptStatus][] = [
 // including when what decides lies further down than it walks.
 let prose = (from: number, n: number) =>
   Array.from({ length: n }, (_, i) => said(from + i, 'e2'))
-let asked = (n: number, through: string, more: Record<string, unknown> = {}) =>
-  entry(n, { ask: { to: M, through }, attempt: { by: null }, ...more })
 let quiet: [string, Bundle[]][] = [
   ['prose in a transcript that asked nothing', [input(1), said(2, S)]],
   ['prose far above an ask', [request(1), asked(2, 'e1'), ...prose(3, 200)]],

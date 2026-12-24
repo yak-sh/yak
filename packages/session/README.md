@@ -259,6 +259,10 @@ errors, or one error coded `limit` (`LIMIT`, a request refused at a ceiling,
 which asking again would meet too) means `failed`. No entries means `empty`.
 There is no separate `input` component.
 
+In a transcript this runner does not answer, a newest input its own harness was
+given means `running`. News the session bus delivered there (`attention`) waits
+and means `settled`, unless a call is still open.
+
 Besides `session.ended`, one mark on the session's row bears on it: a session a
 process of its own runs (@yaks/process `process` with no `exit` yet, as a
 spawned CLI run wears) reads `running` where its entries say `pending`, since
@@ -1943,11 +1947,13 @@ A session whose own words name a task watches it by mention: an id in its
 output, in a comment written through it, or in a brief it hands another agent
 (the session plugin writes a `subscription` in mode `mention` in the batch that
 carries the words, once, and never over one the session already holds). Reading
-a task, or being told its id, watches nothing. A session watching by mention
-hears the task's state, not its traffic: the task completed, cancelled, answered
-or reopened, and a person's own comment on it, while the session can hear. So an
-ask an operator lists for a person reaches it the moment the person does it, and
-an agent's comment on a task named in passing wakes nobody.
+a task, or being told its id, watches nothing, and neither does a summary asked
+in passive lines (`compactAsk`): its output is no session's own words. A session
+watching by mention hears the task's state, not its traffic: the task completed,
+cancelled, answered or reopened, and a person's own comment on it, while the
+session can hear. So an ask an operator lists for a person reaches it the moment
+the person does it, and an agent's comment on a task named in passing wakes
+nobody.
 
 A watcher's session is knocked while it can hear. Once it is over, the knock
 goes to its project's operator (the live session a person opened for that

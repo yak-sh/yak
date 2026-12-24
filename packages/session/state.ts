@@ -237,7 +237,8 @@ export let served = (entries: Bundle[]): boolean =>
 /** The transcripts a runner is working on: the ones the session cap counts
  * and a restart wakes. That is a transcript the runner answers ({@link served})
  * with something outstanding. An empty session has nothing to run, and one run
- * outside the graph reads `running` while its own runner owes the answer; a
+ * outside the graph reads `running` while its own runner owes the answer (news
+ * delivered to it, an `attention` input, is not that runner's work); a
  * graph holds thousands of both (every session a harness's hooks recorded).
  * Unlike `served`, a model chosen by a notice counts as asking. */
 export let live: Built =
@@ -353,7 +354,10 @@ let entriesSay = (entries: Bundle[]): TranscriptStatus => {
     ) return 'pending'
     return 'settled'
   }
-  return served(all) ? 'pending' : 'running'
+  if (served(all)) return 'pending'
+  // News the bus delivered waits in a transcript no runner answers. Only what
+  // its own harness was asked shows that harness at work.
+  return newest.attention ? 'settled' : 'running'
 }
 
 /** `session.status` for an in-memory store (@yaks/ram's `computed`): the rule
