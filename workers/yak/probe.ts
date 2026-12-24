@@ -363,10 +363,12 @@ let boot = async (
   let domains = domainsApi('a-token')
   let views = dataset()
   let model = ai([]) as Env['AI']
-  let prepared = (env: Env) =>
-    signed?.directory ??
-      (!load && env.CLOCK == kernelTime && env.AI == model &&
-        env.CF_VERSION_METADATA?.id == PROBE_DEPLOY)
+  // Whether the directory a standard deploy leaves is this kernel's too.
+  let standard = (env: Env) =>
+    !load && env.CLOCK == kernelTime && env.AI == model &&
+    env.SESSION_SECRET == secret &&
+    env.CF_VERSION_METADATA?.id == PROBE_DEPLOY
+  let prepared = (env: Env) => standard(env) && (signed?.directory ?? true)
   let p = lasting(
     secret,
     {
@@ -447,7 +449,10 @@ let boot = async (
   let door = driven(service.url, secret, log, apex(), cf.url)
   let deliveries = () => drained(held)
   try {
-    let owner = signed?.owner ??
+    // Opened now, before a test changes the bindings it was prepared under.
+    let restored = signed && standard(p.env) ? signed : undefined
+    if (restored) await p.opened()
+    let owner = restored?.owner ??
       await signIn({ ...door, deliveries }, `owner@${apex()}`)
     return {
       ...door,
@@ -500,25 +505,26 @@ export let recording = () => {
   return { purged, PURGER, held }
 }
 
-// The run's deployed directory and signed-in owner come from one boot.
-// A file opens its own copy with private stores and bindings, which it
-// releases together when its last test finishes.
-let signed: SignedDirectory | undefined
+// The run's deployed directory and signed-in owner come from one boot. Every
+// kernel with the standard bindings opens its own copy, with private stores.
+let signing: Promise<SignedDirectory> | undefined
+let signedDirectory = () =>
+  signing ??= (async () => {
+    let k = await boot()
+    try {
+      return await k.checkpoint()
+    } finally {
+      await k.close()
+    }
+  })()
 let shared: ReturnType<typeof boot> | undefined
 
 /** The in-memory kernel shared by a test file. */
 export let kernel = async (): Promise<Kernel> => {
   if (!shared) {
-    let mine = shared = (async () => {
-      let k = await boot({}, undefined, undefined, signed)
-      try {
-        signed ??= await k.checkpoint()
-        return k
-      } catch (error) {
-        await k.close()
-        throw error
-      }
-    })()
+    let mine = shared = signedDirectory().then((signed) =>
+      boot({}, undefined, undefined, signed)
+    )
     afterAll(async () => {
       if (shared == mine) shared = undefined
       await (await mine).close()
@@ -543,6 +549,7 @@ export let fresh = async (
     bindings,
     prepare,
     load,
+    load ? undefined : await signedDirectory(),
   )
   cleanup(close)
   return owning(k, close)

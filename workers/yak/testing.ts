@@ -454,6 +454,7 @@ export let lasting = (
     let alarm = await ctx.storage.getAlarm()
     if (alarm != null) await ctx.storage.setAlarm(alarm)
   }
+  let opened = () => initialized ??= initialize()
   // The object evicted, as the runtime may at any moment: its storage and its
   // hibernated sockets stay, and what reaches it next reaches a new instance.
   let evict = (name: string) => {
@@ -482,7 +483,7 @@ export let lasting = (
           // The deployed directory carries the platform's shipped integrations
           // and wakes. The fixture supplies that deployment once, before reads.
           if (String(n) == PLATFORM_OBJECT) {
-            await (initialized ??= initialize())
+            await opened()
           }
           return inProcess(await object(String(n)).fetch(r))
         },
@@ -626,6 +627,7 @@ export let lasting = (
   return {
     env,
     files,
+    opened,
     object,
     evict,
     register,
