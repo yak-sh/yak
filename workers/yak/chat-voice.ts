@@ -32,7 +32,7 @@ import { callOf, notesOf, type Ticket } from './operator-calls.ts'
 import type { Operator } from './operator.ts'
 import { spaceNow } from './model-spend.ts'
 import { refusedSpend } from '@yaks/platform/standing'
-import { roomAt, roomsOf } from './operator-rooms.ts'
+import { roomAt, roomsOf } from '@yaks/platform/operator-rooms'
 import type { OperatorStore } from '@yaks/platform/operator-store'
 import { refuse } from '@yaks/tools/arguments'
 
@@ -143,7 +143,7 @@ export let voiceJoin = (env: Env, store: Store, space: Space): Tool => ({
   },
   run: async (args, context) => {
     let at = roomAt(
-      context?.session ? await roomsOf(store, context.session) : [],
+      context?.session ? await roomsOf(store, PLATFORMS, context.session) : [],
       args.room,
     )
     let platform = PLATFORMS.get(at.via)
@@ -227,7 +227,7 @@ export let voiceNotes = (
   },
   run: async (args, context) => {
     let at = roomAt(
-      context?.session ? await roomsOf(store, context.session) : [],
+      context?.session ? await roomsOf(store, PLATFORMS, context.session) : [],
       args.room,
     )
     let platform = PLATFORMS.get(at.via)

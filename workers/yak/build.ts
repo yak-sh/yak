@@ -941,12 +941,15 @@ export class Builder extends Durable {
                   begun: await operator.begunWith(held, space, joining.lines),
                 }
               }
-              let { linkedTo } = await import('./operator-escalate.ts')
-              await linkedTo(operator, this.#env, space, joining.from, {
+              let [{ linkedTo }, { giving }] = await Promise.all([
+                import('@yaks/platform/operator-escalate'),
+                import('./operator-channels.ts'),
+              ])
+              await linkedTo(operator.store, space, joining.from, {
                 person,
                 role,
                 name: joining.name || 'the person',
-              })
+              }, giving(operator, this.#env))
               return {}
             },
           }

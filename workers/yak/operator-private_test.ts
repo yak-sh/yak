@@ -3,11 +3,11 @@
 // for, and an approval's Approve or Decline only as the person it asks.
 import { equal, test } from '@yaks/testing'
 import { line } from '@yaks/query'
-import { accountEid, notice, type Press, PRIVATE } from '@yaks/chat'
+import { accountEid, notice, posting, type Press, PRIVATE } from '@yaks/chat'
 import { operatorMemory } from './operator-testing.ts'
 import { approvals, asker, ROOM } from './operator-approvals.ts'
 import { pressAnswer } from './operator-private.ts'
-import { chatRows } from './operator-rooms.ts'
+import { discord } from '@yaks/discord'
 import type { Env } from './env.ts'
 import type { Role, Space } from '@yaks/platform/directory-types'
 
@@ -45,7 +45,7 @@ let room = crypto.randomUUID()
 let secret = crypto.randomUUID()
 let controls = [{ id: 'approve:x', label: 'Approve' }]
 await store.g.apply([
-  ...chatRows('discord', {
+  ...posting(discord, {
     entity: { eid: secret },
     chat_message: { room, connection: 'c1', message_id: 'm1' },
   }, { eid: secret, text: 'Your code is 4411.', to: 'ann', controls }),

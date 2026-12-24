@@ -689,6 +689,8 @@
     "./operator-odd": "./operator-odd.ts",
     "./operator-root": "./operator-root.ts",
     "./operator-route": "./operator-route.ts",
+    "./operator-rooms": "./operator-rooms.ts",
+    "./operator-escalate": "./operator-escalate.ts",
     "./operator-access": "./operator-access.ts",
     "./oracle-move": "./oracle-move.ts",
     "./operator-draw": "./operator-draw.ts",

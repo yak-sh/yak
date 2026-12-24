@@ -570,8 +570,8 @@ equal(reading({ reads: ['rooms/{room}'] }, 'rooms/42'), { room: '42' })
 | `@yaks/chat/events`  | `receive`                                                          |
 
 The root also holds the text helpers (`since`, `chain`, `linked`, `mentionable`,
-`mentioned`, `reading`, `setting`, `showing`, `confined`, `within`) and the
-[queue of direct messages](#queued-direct-messages) (`carryDirect`,
+`mentioned`, `posting`, `reading`, `setting`, `showing`, `confined`, `within`)
+and the [queue of direct messages](#queued-direct-messages) (`carryDirect`,
 `admitDirect`, `expireDirect`).
 
 ## Limits

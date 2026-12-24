@@ -112,11 +112,11 @@ import { refusedSpend } from '@yaks/platform/standing'
 import { channelOf } from '@yaks/platform/operator-view'
 import { handover, naming } from './handover.ts'
 import { rootAt, rootOf, spaceOf } from '@yaks/platform/operator-root'
-import { kindOf } from './operator-escalate.ts'
+import { kindOf } from '@yaks/platform/operator-escalate'
+import { posting } from '@yaks/chat'
 import { linked, PLATFORMS } from './chat.ts'
 import {
   basics,
-  chatRows,
   type Lead,
   leading,
   named,
@@ -1182,7 +1182,7 @@ export let replyRows = async (
   people: Named[] = [],
 ): Promise<Bundle[]> =>
   PLATFORMS.has(channel)
-    ? chatRows(channel, item, reply, people)
+    ? posting(PLATFORMS.get(channel), item, reply, people)
     : LETTERED.has(channel)
     ? await letterRows(env, space, {
       eid: reply.eid,
@@ -2374,7 +2374,7 @@ export let handleChannels = (
     // What a stranger's conversation raised, answered in their Updates:
     // taken up in their conversation, or let go (operator-escalate.ts).
     operator_escalation_take: async (event) => {
-      let { taken } = await import('./operator-escalate.ts')
+      let { taken } = await import('@yaks/platform/operator-escalate')
       await taken(
         operator.store,
         directoryOf(env.STORE),

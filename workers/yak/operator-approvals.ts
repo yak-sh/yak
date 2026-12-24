@@ -470,12 +470,12 @@ let toRoom = async (
 ) => {
   let room = at.room
   if (!room) return false
-  let { directTo } = await import('./chat.ts')
-  let { chatRows } = await import('./operator-rooms.ts')
+  let { directTo, PLATFORMS } = await import('./chat.ts')
+  let { posting } = await import('@yaks/chat')
   let mine = await directTo(env, room.via, space.eid, at.person)
   if (!mine) return false
   let id = crypto.randomUUID()
-  let rows = chatRows(room.via, {
+  let rows = posting(PLATFORMS.get(room.via), {
     entity: { eid: id },
     chat_message: {
       room: room.eid,

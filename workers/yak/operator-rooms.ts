@@ -11,26 +11,29 @@
 import { workingFrom, WORKS } from '@yaks/platform/operator-working'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { line } from '@yaks/query'
-import { derivedEid } from '@yaks/graph/identity'
 import {
   type Basics,
   chain,
-  type Control,
   kept,
-  linked,
   mentionable,
-  mentioned,
   messageEid,
   type Named,
   type Page,
-  pieces,
+  posting,
   recounted,
   roomEid,
   type Said,
   setting,
   since,
 } from '@yaks/chat'
-import { type Tool, topOf } from '@yaks/session'
+import {
+  roomAt,
+  roomsOf,
+  rowsAt,
+  spaceRooms,
+  type Where,
+} from '@yaks/platform/operator-rooms'
+import type { Tool } from '@yaks/session'
 import {
   apiRead,
   basicsOf,
@@ -59,7 +62,6 @@ import { inputOf } from '@yaks/session/intake'
 export let LEAD = 30
 
 type Store = Pick<OperatorStore, 'g'>
-type Where = { via: string; connection?: string; room: string; server?: string }
 type Held = Where & { connection: string }
 
 /** How the Operator reads a room back through the bot that heard it: its
@@ -139,17 +141,6 @@ type Heard = Omit<Where, 'room' | 'server'> & {
   read: Reader
   speakers?: Speakers
   person?: string
-}
-
-// The rows of `eids` in their order, each holding `comps`, and none where
-// the graph holds no such entity: its `get` leaves those out.
-let rowsAt = async (
-  g: Pick<Graph, 'get'>,
-  eids: string[],
-  comps: string[],
-): Promise<(Bundle | undefined)[]> => {
-  let found = new Map((await g.get(eids, comps)).map((b) => [b.entity.eid, b]))
-  return eids.map((eid) => found.get(eid))
 }
 
 // Which conversation took each of `eids`, chat messages: the session of the
@@ -407,100 +398,6 @@ export let replying = async (
   }
 }
 
-/** The rooms words said to the Operator in the conversation `session` is
- * of, a fork's being its top's, newest first: the only ones its `chat_read`
- * reads. Every step of a turn asks, and the words that came by a chat
- * platform are few: @yaks/sql seeks them on `channel.name`'s index rather
- * than walk the conversation's history. */
-export let roomsOf = async ({ g }: Store, at: string) => {
-  let session = await topOf(g, at)
-  let entries = await g.read(
-    line`.channel.name=${[
-      ...PLATFORMS.keys(),
-    ]}&.intake.item&.entry.session=${session}&.order=-entry.seq&.limit=200&.fields=intake.item`,
-  )
-  return roomsIn(
-    g,
-    await g.get(entries.map((b) => String(comp(b, 'intake').item))),
-    true,
-  )
-}
-
-/** Whether the room a conversation was last addressed in is private: one
- * the space says only its own people talk in (`chat_room{private}`), where
- * anyone whose role allows an act may vouch for who asked it
- * (operator-route.ts). */
-export let privateIn = async (store: Store, at: string) =>
-  !!(await roomsOf(store, at))[0]?.private
-
-/** The rooms of the space's chat platforms the Operator heard a message in,
- * in any conversation, newest first: where a member's own turn writes with
- * `chat_send`, as when they ask in their chat about a request said in a
- * room they were not in. */
-export let spaceRooms = async ({ g }: Store) =>
-  roomsIn(
-    g,
-    await g.read(
-      line`.chat_message.room.chat_room.server&.chat_message.connection&.order=-chat_message.at&.limit=200&.fields=chat_message.via,chat_message.room,chat_message.connection,chat_message.message_id`,
-    ),
-  )
-
-// The rooms `items`, chat messages newest first, were said in, each once with
-// its newest message.
-let roomsIn = async (
-  g: Graph,
-  items: (Bundle | null | undefined)[],
-  direct = false,
-) => {
-  let rooms = new Map<string, Where & { message: string }>()
-  for (let b of items) {
-    let m = comp(b ?? undefined, 'chat_message')
-    if (!m.room || rooms.has(String(m.room))) continue
-    rooms.set(String(m.room), {
-      via: String(m.via),
-      ...m.connection ? { connection: String(m.connection) } : {},
-      room: String(m.room),
-      message: String(m.message_id),
-    })
-  }
-  if (!rooms.size) return []
-  let held = await rowsAt(g, [...rooms.keys()], ['chat_room'])
-  return [...rooms.values()].flatMap((r, i) => {
-    let c = comp(held[i], 'chat_room')
-    return c.id &&
-        (c.server ? r.connection : direct && (r.connection || c.platform_bot))
-      ? [{
-        ...r,
-        room: String(c.id),
-        eid: r.room,
-        ...c.server ? { server: String(c.server) } : {},
-        ...c.private ? { private: true } : {},
-      }]
-      : []
-  })
-}
-
-/** The room `named` of `rooms`, by its eid here or the platform's id for
- * it, else the newest; refused, naming each room it could be. */
-export let roomAt = <R extends { eid: string; room: string }>(
-  rooms: R[],
-  named?: unknown,
-  place = 'in this conversation',
-): R => {
-  let at = named
-    ? rooms.find((r) => r.eid == named || r.room == named)
-    : rooms[0]
-  if (at) return at
-  throw refuse(
-    'missing',
-    rooms.length
-      ? `You were not addressed in room ${named} ${place}; you were in ${
-        rooms.map((r) => `${r.room} (${r.eid})`).join(', ')
-      }.`
-      : `Nobody addressed you in a chat room ${place}.`,
-  )
-}
-
 /** `room`, a `chat_room` row about to be kept, with the name its platform
  * calls it where the store holds none yet: read once, by the bot of
  * `connection`. A direct room has no name, and a room that could not be
@@ -703,7 +600,7 @@ export let chatRead = (
   },
   run: async (args, context) => {
     let at = roomAt(
-      context?.session ? await roomsOf(store, context.session) : [],
+      context?.session ? await roomsOf(store, PLATFORMS, context.session) : [],
       args.room,
     )
     let person = await whoseOf(store, context).then(
@@ -739,49 +636,6 @@ export let chatRead = (
     return { text, with: { heard: {} } }
   },
 })
-
-/** A chat answer: a message in the room `item` was said in
- * (`chat_message{room}`), replying to it where it names its message, posted
- * by the bot of its connection (@yaks/chat `chat_post`), its links written
- * as the platform writes them (@yaks/chat `linked`), cut to the platform's
- * limit, one message a piece. Its first `@Name` for each of `people`
- * ({@link peopleIn}) becomes a mention (@yaks/chat `mentioned`), so they are
- * notified. One `to` an account alone (`chat_private`) is
- * one message, never cut, as a press answers it whole; `controls` go with
- * its last piece. */
-export let chatRows = (
-  via: string,
-  item: Bundle,
-  reply: { eid: string; text: string; to?: string; controls?: Control[] },
-  people: Named[] = [],
-): Bundle[] => {
-  let heard = item.chat_message as Comp | undefined
-  let platform = PLATFORMS.get(via)
-  if (
-    !platform || !heard?.room ||
-    (!heard.connection && heard.addressed != 'direct')
-  ) return []
-  let named = platform.mentions
-    ? mentioned(reply.text, people, platform.mentions)
-    : reply.text
-  let text = linked(named, platform.links)
-  let all = reply.to ? [text] : pieces(text, platform.limit)
-  return all.map((body, i) => ({
-    entity: { eid: i ? derivedEid(`${reply.eid}|${i}`) : reply.eid },
-    chat_message: {
-      via,
-      ...heard.connection ? { connection: heard.connection } : {},
-      ...heard.message_id && !i ? { reply_to: heard.message_id } : {},
-      ...heard.thread ? { thread: heard.thread } : {},
-      ...reply.controls?.length && i == all.length - 1
-        ? { controls: reply.controls }
-        : {},
-    },
-    ...reply.to ? { chat_private: { to: reply.to } } : {},
-    doc: { body },
-    deliver: { to: heard.room },
-  }))
-}
 
 /** Those a reply in room `room` (a `chat_room` eid) may mention: whoever
  * spoke there lately, by the name they go by on its platform, and, where
@@ -882,7 +736,9 @@ export let chatSend = (env: Env, store: Store, space = false): Tool => ({
   run: async (args, context) => {
     let text = String(args.text ?? '').trim()
     if (!text) throw refuse('arguments', 'Say what to write.')
-    let here = context?.session ? await roomsOf(store, context.session) : []
+    let here = context?.session
+      ? await roomsOf(store, PLATFORMS, context.session)
+      : []
     let rooms = space
       ? [
         ...here,
@@ -914,8 +770,8 @@ export let chatSend = (env: Env, store: Store, space = false): Tool => ({
     let eid = crypto.randomUUID()
     let people = await peopleIn(env, store.g, at.eid)
     await store.g.apply(
-      chatRows(
-        at.via,
+      posting(
+        PLATFORMS.get(at.via),
         {
           entity: { eid },
           chat_message: {
@@ -1005,7 +861,7 @@ export let roomApi = async (
       'A chat platform is only read here, with GET. Write in a room with chat_send.',
     )
   }
-  let rooms = session ? await roomsOf(store, session) : []
+  let rooms = session ? await roomsOf(store, PLATFORMS, session) : []
   let at = roomAt(rooms, args.room)
   if (!at.connection || !at.server) {
     throw refuse('arguments', 'Use chat_read to read a direct message.')
@@ -1092,7 +948,9 @@ export let chatRoomSet = (store: Store): Tool => ({
   run: async (args, context) => {
     let at = roomAt(
       context?.session
-        ? (await roomsOf(store, context.session)).filter((r) => r.server)
+        ? (await roomsOf(store, PLATFORMS, context.session)).filter((r) =>
+          r.server
+        )
         : [],
       args.room,
     )

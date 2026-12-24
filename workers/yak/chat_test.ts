@@ -7,7 +7,7 @@ import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { test } from '@yaks/testing'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { parseHTML } from 'linkedom'
-import { accountEid, messageEid, roomEid, type Said } from '@yaks/chat'
+import { accountEid, messageEid, posting, roomEid, type Said } from '@yaks/chat'
 import { holds, registration, seeds } from '@yaks/connections'
 import { integrationLogo } from '@yaks/platform/routes'
 import { link } from '@yaks/edge'
@@ -47,7 +47,7 @@ import { chatCard } from '@yaks/platform/operator-settings-view'
 import { chatRows } from './connections.ts'
 import { personRows } from './side.ts'
 import { CHAT_LINKS, chatLinksOf } from '@yaks/platform/account-rows'
-import { chatRows as replyIn, peopleIn, toMention } from './operator-rooms.ts'
+import { peopleIn, toMention } from './operator-rooms.ts'
 import { operatorMemory } from './operator-testing.ts'
 import { builderOf, SPACE as SPACE_HEADER } from './build-door.ts'
 
@@ -762,7 +762,7 @@ test('a room reply resolves explicit mentions by Discord or linked name', async 
     ...said('106256068165799936', 'yaks'),
   ], { trusted: true })
   let eid = crypto.randomUUID()
-  let [row] = replyIn('discord', {
+  let [row] = posting(PLATFORMS.get('discord'), {
     entity: { eid },
     chat_message: { room, connection: 'c1' },
   }, {

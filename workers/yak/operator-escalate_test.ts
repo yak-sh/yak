@@ -23,7 +23,9 @@ import {
   escalate,
   escalationAnswer,
   linkedTo,
-} from './operator-escalate.ts'
+} from '@yaks/platform/operator-escalate'
+import { PLATFORMS } from './chat.ts'
+import { giving } from './operator-channels.ts'
 import {
   investigatorOf,
   ODD_REPORTS,
@@ -92,6 +94,11 @@ await dir.apply({
 }, owner)
 let space = (await dir.at(eid))!
 let held = { person, role: 'owner' as const, space: eid }
+let raising = (home = 'https://yaks.app') => ({
+  dir,
+  platforms: PLATFORMS,
+  home,
+})
 
 type Letter = Parameters<Binding['send']>[0]
 let letters: Letter[] = []
@@ -378,7 +385,7 @@ test('a conversation raises only on a reply of its own, and answers only what wa
   // The person's conversation never wrote the reply.
   await assertRejects(
     async () =>
-      await escalate(store, ctx, space).run(
+      await escalate(store, raising(), space).run(
         { reply: reached, say: 'Anything' },
         as(mine),
       ),
@@ -406,7 +413,7 @@ test("a stranger's conversation raises what needs the space's people with everyo
   })
   let { escalation } = JSON.parse(
     String(
-      await escalate(store, ctx, space).run(
+      await escalate(store, raising(), space).run(
         { say: 'Dr Alvarez asks whether the clinic may text Jeff reminders.' },
         as(theirs),
       ),
@@ -480,10 +487,9 @@ test("a stranger's conversation raises what needs the space's people with everyo
 })
 
 test('a stranger who says they are a member raises it with that member alone, outside a private room', async () => {
-  let ctx = await operatorContext(env, held, space)
   let { escalation } = JSON.parse(
     String(
-      await escalate(store, ctx, space).run(
+      await escalate(store, raising(), space).run(
         { say: 'Says she is Ana and wants a new app.', claims: 'ana' },
         {
           session: theirs,
@@ -527,10 +533,9 @@ test('a stranger who says they are a member raises it with that member alone, ou
 // T-2523: a stranger raises one escalation at a time; more while it is open
 // is added to it, never a new one.
 test('a conversation has one escalation open at a time, and a repeat folds into it', async () => {
-  let ctx = await operatorContext(env, held, space)
   let raise = async (say: string) => {
     let said = String(
-      await escalate(store, ctx, space).run({ say }, {
+      await escalate(store, raising(), space).run({ say }, {
         session: theirs,
         call: { entity: { eid: crypto.randomUUID() } },
         entries: [],
@@ -592,10 +597,9 @@ let guestEscalation = async () => {
     session: {},
     operator_session: { space: eid, person: guest, channel: 'chat' },
   }], { trusted: true })
-  let ctx = await operatorContext(env, { person: guest }, space)
   return async (say: string) => {
     let result = String(
-      await escalate(store, ctx, space).run({ say }, {
+      await escalate(store, raising(), space).run({ say }, {
         session,
         call: { entity: { eid: crypto.randomUUID() } },
         entries: [],
@@ -870,11 +874,10 @@ test("a stranger's turns spend the visitors' share, and a member's do not", asyn
 })
 
 test('a guest who links their account to a member is served within their role, with no one else to wait for; beyond it, it still waits', async () => {
-  let ctx = await operatorContext(env, held, space)
   let raise = async (say: string) =>
     JSON.parse(
       String(
-        await escalate(store, ctx, space).run({ say }, {
+        await escalate(store, raising(), space).run({ say }, {
           session: theirs,
           call: { entity: { eid: crypto.randomUUID() } },
           entries: [],
@@ -890,11 +893,11 @@ test('a guest who links their account to a member is served within their role, w
   // As a viewer, what they asked still waits for those whose role allows it.
   let looked = await raise('Wants the illustrated guide turned into an app.')
   equal(
-    await linkedTo(service.operator, env, space, writer, {
+    await linkedTo(store, space, writer, {
       person: bo,
       role: 'viewer',
       name: 'Bo',
-    }),
+    }, giving(service.operator, env)),
     [],
   )
   equal(await answered(looked), [undefined, undefined])
@@ -924,11 +927,11 @@ test('a guest who links their account to a member is served within their role, w
     { trusted: true },
   )
   // As an editor, it is theirs: closed for the rest, and back with them.
-  let [back] = await linkedTo(service.operator, env, space, writer, {
+  let [back] = await linkedTo(store, space, writer, {
     person: ana,
     role: 'editor',
     name: 'Ana',
-  })
+  }, giving(service.operator, env))
   equal(await answered(looked), [ana, ana])
   let open = await store.g.get([approval, askOf(approval, bo)])
   equal(open.map((b) => !!b.cancelled), [true, true])
@@ -992,9 +995,8 @@ test('a guest speaking from a chat account linked to nobody is sent, privately i
       intake: { item },
     },
   ], { trusted: true })
-  let ctx = await operatorContext(env, held, space)
   let said = String(
-    await escalate(store, ctx, space, 'https://yaks.example').run(
+    await escalate(store, raising('https://yaks.example'), space).run(
       { say: 'hittingkeys wants the illustrated guide made an app.' },
       { session, call: { entity: { eid: crypto.randomUUID() } }, entries: [] },
     ),
@@ -1012,10 +1014,9 @@ test('a guest speaking from a chat account linked to nobody is sent, privately i
 })
 
 test("the platform's admin settles an escalation nobody took up with a note, closing every copy of it", async () => {
-  let ctx = await operatorContext(env, held, space)
   let { escalation } = JSON.parse(
     String(
-      await escalate(store, ctx, space).run(
+      await escalate(store, raising(), space).run(
         { say: 'A test asks for a separate unlisted app.' },
         {
           session: theirs,
@@ -1160,9 +1161,8 @@ test("a reply by text, kept as its writer's item, is raised with the person the 
       doc: { body: 'Tuesday at 3?' },
     },
   ], { trusted: true })
-  let ctx = await operatorContext(env, held, space)
   let { escalation } = JSON.parse(String(
-    await escalate(store, ctx, space).run(
+    await escalate(store, raising(), space).run(
       { reply: item, say: 'They propose Tuesday at 3.' },
       {
         session,

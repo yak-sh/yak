@@ -843,3 +843,63 @@ export let setting = (
   }
   return lines.join('\n')
 }
+
+/**
+ * The rows that answer `heard`, a kept message, in its room: `chat_message`s
+ * the `chat_post` effect posts by the bot that heard it, replying to it where
+ * it names its message. Links are written as the platform writes them
+ * ({@link linked}), the first `@Name` for each of `people` is a mention
+ * ({@link mentioned}), and the text is cut to the platform's limit, one
+ * message a piece. A reply `to` one account alone (`chat_private`) is one
+ * message, never cut, as a press answers it whole; `controls` go with the
+ * last piece. None where the platform is unknown, or no bot can post there.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let heard = {
+ *   entity: { eid: 'm' },
+ *   chat_message: { room: 'r', connection: 'c', message_id: '1' },
+ * }
+ * let rows = posting({ name: 'discord', limit: 6 }, heard, {
+ *   eid: 'a',
+ *   text: 'done. bye',
+ * })
+ * assertEquals(rows.map((b) => b.doc), [{ body: 'done.' }, { body: 'bye' }])
+ * assertEquals(rows[0].deliver, { to: 'r' })
+ * assertEquals(posting(undefined, heard, { eid: 'a', text: 'done' }), [])
+ * ```
+ */
+export let posting = (
+  platform:
+    | Pick<Platform, 'name' | 'limit' | 'links' | 'mentions'>
+    | undefined,
+  heard: Bundle,
+  reply: { eid: string; text: string; to?: string; controls?: Control[] },
+  people: Named[] = [],
+): Bundle[] => {
+  let said = heard.chat_message as Record<string, unknown> | undefined
+  if (
+    !platform || !said?.room ||
+    (!said.connection && said.addressed != 'direct')
+  ) return []
+  let named = platform.mentions
+    ? mentioned(reply.text, people, platform.mentions)
+    : reply.text
+  let text = linked(named, platform.links)
+  let all = reply.to ? [text] : pieces(text, platform.limit)
+  return all.map((body, i) => ({
+    entity: { eid: i ? derivedEid(`${reply.eid}|${i}`) : reply.eid },
+    chat_message: {
+      via: platform.name,
+      ...said.connection ? { connection: said.connection } : {},
+      ...said.message_id && !i ? { reply_to: said.message_id } : {},
+      ...said.thread ? { thread: said.thread } : {},
+      ...reply.controls?.length && i == all.length - 1
+        ? { controls: reply.controls }
+        : {},
+    },
+    ...reply.to ? { chat_private: { to: reply.to } } : {},
+    doc: { body },
+    deliver: { to: said.room },
+  }))
+}

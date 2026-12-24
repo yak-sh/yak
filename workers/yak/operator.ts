@@ -213,7 +213,11 @@ import {
   keptOf,
 } from '@yaks/platform/operator-files'
 import { itemAt } from '@yaks/session/intake'
-import { answeringAt, escalate, escalationAnswer } from './operator-escalate.ts'
+import {
+  answeringAt,
+  escalate,
+  escalationAnswer,
+} from '@yaks/platform/operator-escalate'
 import { investigatorOf, oddReport } from '@yaks/platform/operator-odd'
 import { rootAt, spaceOf } from '@yaks/platform/operator-root'
 import { reviewerTools, reviewInstructions } from './operator-proposal.ts'
@@ -243,12 +247,10 @@ import {
   chatRoomSet,
   chatSend,
   peopleIn,
-  privateIn,
   type Reader as RoomReader,
   readerOf,
-  roomsOf,
-  spaceRooms,
 } from './operator-rooms.ts'
+import { privateIn, roomsOf, spaceRooms } from '@yaks/platform/operator-rooms'
 import { PLATFORMS } from './chat.ts'
 import { phoneNumbers, phoneSend } from './operator-line.ts'
 import { imageNew } from './operator-images.ts'
@@ -2169,7 +2171,7 @@ export let operating = (
       !heard && channel != HANDOFF &&
       admin({ dir: whole, person: ctx.person! }),
       member ? undefined : lastTexted(g, await topOf(g, session)),
-      roomsOf(store, session),
+      roomsOf(store, PLATFORMS, session),
       acts ? spaceRooms(store) : [],
     ])
     // Addressed in a chat room, it reads back what was said there, and
@@ -2302,7 +2304,7 @@ export let operating = (
     // may vouch for them; one their role does not allow waits for someone's
     // whose does, whoever asked (operator-route.ts).
     let closed = asking && PLATFORMS.has(channel) &&
-      await privateIn(store, session)
+      await privateIn(store, PLATFORMS, session)
     // What another conversation raised, which an approval this turn asks is
     // part of (operator-escalate.ts `linkedTo`).
     let answering = asking || channel == 'chat' || channel == 'voice'
@@ -2457,7 +2459,11 @@ export let operating = (
         : [],
       // Whoever may change nothing here (a guest, a viewer) raises what needs
       // more with everyone whose role allows it (operator-route.ts).
-      ...member ? [] : [escalate(store, ctx, space, hostUrl(env))],
+      ...member ? [] : [escalate(
+        store,
+        { dir: ctx.dir, platforms: PLATFORMS, home: hostUrl(env) },
+        space,
+      )],
       ...chat,
       ...api(member),
       ...platform

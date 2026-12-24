@@ -11,7 +11,7 @@ import { toolsDoc } from '@yaks/tools/vocab'
 import { effectDoc } from '@yaks/effects'
 import { chatDoc } from '@yaks/chat/vocab'
 import { sessionDoc } from '@yaks/session/vocab'
-import { stepping } from '../../packages/sqlite/testing.ts'
+import { stepping } from '../sqlite/testing.ts'
 import { roomsOf } from './operator-rooms.ts'
 
 let vocab = loadVocab(
@@ -45,10 +45,11 @@ let said = (session: string, n: number): Bundle[] => [
 ]
 await s.tx((tx) => tx.patch([...said('short', 30), ...said('long', 3000)]))
 
+let vias = new Map([['discord', {}]])
 let rooms = async (session: string) => {
-  await roomsOf({ g } as never, session)
+  await roomsOf({ g } as never, vias, session)
   let before = steps()
-  let found = await roomsOf({ g } as never, session)
+  let found = await roomsOf({ g } as never, vias, session)
   return { rooms: found.map((r) => r.room), steps: steps() - before }
 }
 let short = await rooms('short'), long = await rooms('long')

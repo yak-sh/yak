@@ -18,31 +18,23 @@
 // writer's conversation that starts no turn, and the rest are told it is
 // answered. Each side's words say where they came from (operator-channels.ts
 // `BY`, operator-draw.ts `VIA`).
-import { owns } from '@yaks/platform/operator-access'
+import { owns } from './operator-access.ts'
 import { addressed, type Bundle, type Comp } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { short } from '@yaks/id'
 import { line as q } from '@yaks/query'
 import { type Tool, type ToolContext, topOf } from '@yaks/session'
-import type { Give } from '@yaks/platform/operator-given'
-import type { Role, Space } from '@yaks/platform/directory-types'
-import type { Request } from '@yaks/platform/operator-receive'
-import type { OperatorStore } from '@yaks/platform/operator-store'
-import { rootAt, whoseOf, writerOf } from '@yaks/platform/operator-root'
-import { chatRows, privateIn } from './operator-rooms.ts'
-import { PLATFORMS } from './chat.ts'
-import { accountLink } from '@yaks/platform/routes'
-import {
-  allows,
-  type Member,
-  needOf,
-  route,
-} from '@yaks/platform/operator-route'
-import { type Ctx } from './tool.ts'
+import type { Give } from './operator-given.ts'
+import type { Role, Space } from './directory-types.ts'
+import type { Request } from './operator-receive.ts'
+import type { OperatorStore } from './operator-store.ts'
+import { rootAt, whoseOf, writerOf } from './operator-root.ts'
+import { type Platform, posting } from '@yaks/chat'
+import { privateIn } from './operator-rooms.ts'
+import { accountLink } from './routes.ts'
+import { allows, type Member, needOf, route } from './operator-route.ts'
 import { refuse } from '@yaks/tools/arguments'
 import type { Directory } from './directory.ts'
-import type { Env } from './env.ts'
-import type { Operator } from './operator.ts'
 import {
   answer,
   answered,
@@ -59,10 +51,19 @@ import {
   takenOf,
 } from '@yaks/session/escalate'
 import { inputOf, itemAt } from '@yaks/session/intake'
-import { escalationsMoved } from '@yaks/platform/operator-escalation-move'
-import { ASKED, askedOf } from '@yaks/platform/operator-arrival'
+import { escalationsMoved } from './operator-escalation-move.ts'
+import { ASKED, askedOf } from './operator-arrival.ts'
 
 type Store = OperatorStore
+
+/** What the host lends a conversation that raises something: the directory,
+ * the chat platforms it hears by name, and the site a link opens on. */
+export type Raising = {
+  dir: Pick<Directory, 'known' | 'roles' | 'persons'>
+  platforms: ReadonlyMap<string, Platform>
+  home: string
+}
+
 let part = <T>(b: Bundle | undefined, name: string) => b?.[name] as T
 
 /** What an outsider's letter or text answers of the Operator's, and the
@@ -123,7 +124,7 @@ let noReply = async (store: Store, session: string, id: unknown) => {
 }
 
 /** What a reply was to: a letter or a text. */
-export let kindOf = (reply?: Bundle) =>
+export let kindOf = (reply?: Bundle): 'text' | 'letter' =>
   askedOf(reply)?.channel == 'texted' ? 'text' : 'letter'
 
 // Everyone who may answer what the writer of conversation `from` raises:
@@ -131,7 +132,7 @@ export let kindOf = (reply?: Bundle) =>
 // everyone whose role allows it, by the one rule (operator-route.ts).
 let answerers = async (
   store: Store,
-  dir: Pick<Directory, 'roles' | 'persons'>,
+  { dir, platforms }: Raising,
   space: Space,
   person: string,
   from: string,
@@ -160,7 +161,7 @@ let answerers = async (
   let { approvers } = route({
     person: claimed ?? person,
     seats,
-    private: await privateIn(store, from),
+    private: await privateIn(store, platforms, from),
   })
   return approvers.filter((p) => p != person)
 }
@@ -177,7 +178,7 @@ let verifying = async (
   store: Store,
   space: Space,
   from: string,
-  home: string,
+  { home, platforms }: Raising,
   id: string,
 ) => {
   let [entry] = await store.g.read(
@@ -190,7 +191,7 @@ let verifying = async (
     ? await store.g.get([String(message.author)])
     : []
   let who = part<Comp | undefined>(account, 'chat_account')
-  let platform = PLATFORMS.get(String(message?.via ?? ''))
+  let platform = platforms.get(String(message?.via ?? ''))
   let [room] = message?.room ? await store.g.get([String(message.room)]) : []
   if (!platform?.user || !who?.id || !message?.room) return ''
   let link = accountLink(home, platform.user, space.slug)
@@ -199,7 +200,7 @@ let verifying = async (
     ? String(who.id)
     : undefined
   await store.g.apply(
-    chatRows(platform.name, said!, {
+    posting(platform, said!, {
       eid: id,
       text:
         `To show it's you, link your ${platform.title} account to yaks.app: [Link my ${platform.title} account](${link.href}). It opens on ${platform.title}'s own confirm step, and then what you asked goes on as yours.`,
@@ -301,9 +302,8 @@ let repliedTo = async (
  */
 export let escalate = (
   store: Store,
-  ctx: Pick<Ctx, 'dir'>,
+  host: Raising,
   space: Space,
-  home = 'https://yaks.app',
 ): Tool => ({
   name: 'escalate',
   title: "Raise it with the space's people",
@@ -345,7 +345,7 @@ export let escalate = (
       if (reply) return [await repliedTo(store, space.eid, person, from, reply)]
       let to = await answerers(
         store,
-        ctx.dir,
+        host,
         space,
         person,
         from,
@@ -357,12 +357,12 @@ export let escalate = (
           `${space.slug} has nobody else to raise it with.`,
         )
       }
-      let address = await writerOf(store, ctx.dir, person, from)
+      let address = await writerOf(store, host.dir, person, from)
       return to.map((person) => ({ person, address }))
     }
     let { escalation, folded, full } = await raise(
       store.g,
-      hosting(store, ctx.dir, space.eid),
+      hosting(store, host.dir, space.eid),
       { raised: once('escalated', context), from, say, via: context?.session },
       recipients,
     )
@@ -374,12 +374,12 @@ export let escalate = (
     }
     // A member (a viewer) is who they are already.
     let known = !!reply ||
-      (await ctx.dir.roles(space)).some((s) => s.person == person)
+      (await host.dir.roles(space)).some((s) => s.person == person)
     return JSON.stringify({ escalation }) + (known ? '' : await verifying(
       store,
       space,
       from,
-      home,
+      host,
       derivedEid(`${escalation}|verify`),
     ))
   },
@@ -396,7 +396,7 @@ export let taken = async (
   dir: Pick<Directory, 'known'>,
   eid: string,
   give: Give,
-) => {
+): Promise<void> => {
   await escalationsMoved(store)
   let [row] = await store.g.get([eid], ['filed'])
   let space = String(part<Comp | undefined>(row, 'filed')?.project ?? '')
@@ -422,7 +422,7 @@ export let taken = async (
  */
 export let escalationAnswer = (
   store: Store,
-  ctx: Ctx,
+  ctx: { dir: Pick<Directory, 'known'> },
   space: Space,
 ): Tool => ({
   name: 'escalation_answer',
@@ -542,20 +542,18 @@ let withdrawn = async (
  * it stays with those whose role allows it.
  */
 export let linkedTo = async (
-  operator: Pick<Operator, 'store' | 'listening'>,
-  env: Env,
-  at: Space,
+  store: Store,
+  at: Pick<Space, 'eid'>,
   guest: string,
   { person, role, name }: { person: string; role: Role | null; name: string },
-) => {
-  let { store } = operator
+  give: Give,
+): Promise<string[]> => {
   let space = at.eid
   let from = await rootAt(store, space, guest)
   await escalationsMoved(store)
   let open = await openFrom(store.g, from)
   if (!open.length) return []
   if (!allows(role, needOf())) return []
-  let { hear } = await import('./operator-channels.ts')
   let groups = Map.groupBy(open, (b) => escalationOf(b)!.raised)
   let back: string[] = []
   for (let [raised, copies] of groups) {
@@ -563,19 +561,14 @@ export let linkedTo = async (
     let id = derivedEid(`operator-linked|${raised}`)
     // Given first: were it closed first and the words then failed, linking
     // again would find nothing open to give.
-    await hear(
-      operator,
-      env,
-      at,
-      {
-        space,
-        person,
-        channel: 'linked',
-        ...first.address ? { address: first.address } : {},
-      },
-      raisedWords(copies[0]),
-      { entity: { eid: id } },
-    )
+    let telling = {
+      person,
+      channel: 'linked',
+      ...first.address ? { address: first.address } : {},
+    }
+    if (
+      !await give(telling, raisedWords(copies[0]), { entity: { eid: id } })
+    ) continue
     back.push(inputOf(id))
     await store.g.apply([
       ...closing(copies, person),

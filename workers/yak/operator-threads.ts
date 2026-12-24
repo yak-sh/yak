@@ -18,7 +18,9 @@ import { line } from '@yaks/query'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { topOf } from '@yaks/session'
 import { briefly } from '@yaks/platform/operator-root'
-import { namesOf, roomsOf, SAID, takenBy } from './operator-rooms.ts'
+import { roomsOf } from '@yaks/platform/operator-rooms'
+import { PLATFORMS } from './chat.ts'
+import { namesOf, SAID, takenBy } from './operator-rooms.ts'
 import type { OperatorStore } from '@yaks/platform/operator-store'
 
 type Store = Pick<OperatorStore, 'g'>
@@ -166,7 +168,7 @@ export let threadsOf = async (
   now = Date.now(),
 ) => {
   let own = await topOf(store.g, session)
-  let rooms = (await roomsOf(store, own)).slice(0, ROOMS)
+  let rooms = (await roomsOf(store, PLATFORMS, own)).slice(0, ROOMS)
   return await Promise.all(rooms.map(async (r) => ({
     room: r,
     threads: await threadsIn(store, {
