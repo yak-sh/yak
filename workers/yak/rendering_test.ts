@@ -1,5 +1,6 @@
 import { clock, test } from '@yaks/testing'
 import {
+  assert,
   assertEquals,
   assertInstanceOf,
   assertRejects,
@@ -19,6 +20,7 @@ import {
   CHECK,
   CONNECT,
   type Cookie,
+  DRAWN_READ,
   FIND,
   type Message,
   MOST,
@@ -1260,9 +1262,36 @@ test('slow timing diagnostics preserve the completed accessibility check and vis
   assertEquals((result.accessibility as Audit).problems[0].rule, 'image-alt')
   assertEquals(result.text, 'Meetings\nAgenda')
   assertEquals(result.fit, WIDE)
-  assertStringIncludes(result.errors.at(-1)!, 'reading page timings')
+  assertStringIncludes(
+    result.errors.at(-1)!,
+    "Not a page error: the browser's own read, while reading page timings,",
+  )
   assertEquals(reports, '[]')
   assertEquals(time.pending(), 0)
+})
+
+test('a preview drawn on the CPU gives its page reads longer', async () => {
+  let time = clock()
+  let p = page({
+    webgl: 'load',
+    world: (expression) =>
+      expression.includes('combobox')
+        ? new Promise((done) =>
+          time.after(READ + 1000, () => done(['button#go']))
+        )
+        : axe(expression),
+  })
+  let running = capture(
+    p.browsing,
+    { url: 'https://x.invalid/', view },
+    undefined,
+    time,
+  )
+  await time.advance(READ + 1000)
+  let result = await running
+  assertEquals([result.softwareGL, result.elements], [true, ['button#go']])
+  assertEquals(time.pending(), 0)
+  assert(DRAWN_READ > READ + 1000)
 })
 
 test('a browse whose timing read stalls answers its text and tells only the caller', async () => {

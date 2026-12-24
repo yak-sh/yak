@@ -792,6 +792,8 @@ let isolated = async (page: Page, signal?: AbortSignal) => {
 export let RENDER = 15_000
 export let CHECK = 10_000
 export let READ = 2_500
+// CPU-drawn WebGL can delay each DevTools read by a frame.
+export let DRAWN_READ = 10_000
 // A step's time. Cloudflare's browser has no GPU, so a WebGL page draws each
 // frame in software, and every DevTools command a tap sends waits for one:
 // a tap on a 3D game took 2.6 to 4.4 s there.
@@ -927,7 +929,8 @@ export let visitTime = (
 
 /** Render time reserved for a preview, including its accessibility check. */
 export let previewTime = (visit: Visit, lab?: boolean) =>
-  visitTime(visit, lab) + CHECK + READ + (visit.scroll ? 2 * SCROLL_READ : 0)
+  visitTime(visit, lab) + CHECK + (lab ? DRAWN_READ : READ) +
+  (visit.scroll ? 2 * SCROLL_READ : 0)
 
 /** Allow time for the binding, opening a browser, and cleanup too, and for
  * the second visit a page that draws WebGL takes. */
@@ -1530,6 +1533,7 @@ let checked = async (
   report: (error: unknown) => void,
   scroll: boolean,
   preview: boolean,
+  drawn: boolean,
 ): Promise<Reading> => {
   let read: Reading = { text: '' }
   let world: Awaited<ReturnType<typeof isolated>> | undefined
@@ -1586,8 +1590,8 @@ let checked = async (
   try {
     await bounded(
       time,
-      READ,
-      () => `Page diagnostics while ${stage}`,
+      drawn ? DRAWN_READ : READ,
+      () => `Not a page error: the browser's own read, while ${stage},`,
       async (signal) => {
         let context = world ?? await isolated(page, signal)
         let evaluate = async (name: string, expression: string) => {
@@ -2217,7 +2221,8 @@ export let capture = async (
     // full visit budget; withSession still closes it as soon as we finish.
     let keepAlive = Math.max(
       30_000,
-      OPEN + Math.ceil(render) + (preview ? CHECK : 0) + READ + RELEASE,
+      OPEN + Math.ceil(render) + (preview ? CHECK : 0) +
+        (preview && lab ? DRAWN_READ : READ) + RELEASE,
     )
     let sessions: Sessions<Browser> = {
       ...browsing,
@@ -2264,6 +2269,7 @@ export let capture = async (
           !!visit.scroll && !shot.loading && shot.status >= 200 &&
             shot.status < 300,
           preview,
+          preview && lab,
         )
         browserTiming.diagnostics += time.now() - readingAt
         return {
