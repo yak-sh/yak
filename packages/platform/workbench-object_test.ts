@@ -1,5 +1,7 @@
 // The container's class over a stand-in for the SDK's.
 import { equal, test } from '@yaks/testing'
+import { answered } from '@yaks/sandbox/space'
+import type { Box } from '@yaks/sandbox/cloudflare'
 import { type Env, type Sdk, workbenchObject } from './workbench-object.ts'
 
 let env = {
@@ -47,8 +49,8 @@ test("a class over another image runs that image's own start command", async () 
   let ran: string[] = []
   let started: string[] = []
   class Started extends Base {
-    override exec(command?: string) {
-      ran.push(command!)
+    execWithSessionToken(command: string) {
+      ran.push(command)
       return Promise.resolve({ exitCode: 0, stdout: 'existing', stderr: '' })
     }
     startAndWaitForPorts() {
@@ -56,7 +58,7 @@ test("a class over another image runs that image's own start command", async () 
     }
     startProcess(command: string) {
       started.push(command)
-      return Promise.resolve()
+      return Promise.resolve({ id: 'warm' })
     }
     renewActivityTimeout() {}
   }
@@ -75,4 +77,89 @@ test("a class over another image runs that image's own start command", async () 
   await box.prepare()
   equal(ran.at(-1), 'yak-coder-start')
   equal(started, [])
+})
+
+test('a failed command keeps its exit and logs without breaking the next command', async () => {
+  let processes = new Map<string, { status: string; exitCode: number }>()
+  let failed = "set -eu\nprintf 'before failure\\n'\nfalse"
+  let next = 'echo next'
+  let opts = {
+    cwd: '/workspace/repo',
+    env: { RUN: 'offline' },
+    timeout: 900_000,
+    autoCleanup: false,
+    processId: 'test-run',
+  }
+  class Shell extends Base {
+    override exec(): never {
+      throw new Error('command ran in the persistent shell')
+    }
+    execWithSessionToken(command: string, session: string) {
+      equal(session, '__DISABLE_SESSION__')
+      return Promise.resolve(
+        command == failed ? { exitCode: 1, stderr: '', stdout: '' } : {
+          exitCode: 0,
+          stderr: '',
+          stdout: command == next ? 'next' : 'existing',
+        },
+      )
+    }
+    startProcess(command: string, options: typeof opts, session?: string) {
+      equal(session, '__DISABLE_SESSION__')
+      equal(options, {
+        ...opts,
+        processId: command == failed ? opts.processId : 'next',
+      })
+      processes.set(
+        options.processId,
+        command == failed
+          ? { status: 'failed', exitCode: 1 }
+          : { status: 'completed', exitCode: 0 },
+      )
+      return Promise.resolve({ id: options.processId })
+    }
+    getProcess(id: string) {
+      return Promise.resolve(processes.get(id) ?? null)
+    }
+    getProcessLogs(id: string) {
+      equal(id, opts.processId)
+      return Promise.resolve({ stdout: 'before failure', stderr: '' })
+    }
+    renewActivityTimeout() {}
+  }
+  let Coder = workbenchObject(Shell as unknown as Sdk, env, { start: 'ready' })
+  let storage = { get: () => Promise.resolve(undefined) }
+  let box = new Coder(
+    { id: 'one', storage, container: { running: true } },
+    env,
+  ) as unknown as Box
+  equal(await answered(box, 'startProcess', [failed, opts]), {
+    id: opts.processId,
+    pid: undefined,
+  })
+  equal(await answered(box, 'getProcess', [opts.processId]), {
+    status: 'failed',
+    exitCode: 1,
+    pid: undefined,
+  })
+  equal(await answered(box, 'getProcessLogs', [opts.processId]), {
+    stdout: 'before failure',
+    stderr: '',
+  })
+  await answered(box, 'startProcess', [next, { ...opts, processId: 'next' }])
+  equal(await answered(box, 'getProcess', ['next']), {
+    status: 'completed',
+    exitCode: 0,
+    pid: undefined,
+  })
+  equal(await answered(box, 'exec', [failed, opts]), {
+    exitCode: 1,
+    stdout: '',
+    stderr: '',
+  })
+  equal(await answered(box, 'exec', [next, opts]), {
+    exitCode: 0,
+    stdout: 'next',
+    stderr: '',
+  })
 })

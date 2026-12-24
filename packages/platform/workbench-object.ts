@@ -16,6 +16,7 @@ import { apex, type Host, url } from './host.ts'
 import { INSTALL, WARM } from './launcher.ts'
 import {
   admitted,
+  type Box,
   processStatus,
   SLEEP,
   TIMEOUT,
@@ -42,7 +43,12 @@ export type Env = Host & {
   BLOBS: Parameters<typeof recovery>[2] & Parameters<typeof snapshot>[0]
 }
 
-type Ran = { exitCode: number; stdout: string; stderr: string }
+type Exec = Box['exec']
+type Start = Box['startProcess']
+
+// The token used by the SDK's getSandbox({ enableDefaultSession: false })
+// adapter. Here we own the object itself rather than that client adapter.
+const SESSIONLESS = '__DISABLE_SESSION__'
 
 /** What is used of the SDK's `Sandbox`. */
 export type SdkSandbox = {
@@ -60,11 +66,17 @@ export type SdkSandbox = {
       portReadyTimeoutMS: number
     }
   }): Promise<void>
-  exec(command: string, options: { timeout: number }): Promise<Ran>
+  exec(...args: Parameters<Exec>): ReturnType<Exec>
+  execWithSessionToken(
+    command: string,
+    session: string,
+    options?: Parameters<Exec>[1],
+  ): ReturnType<Exec>
   startProcess(
     command: string,
-    options: { timeout: number; env: Record<string, string> },
-  ): Promise<unknown>
+    options?: Parameters<Start>[1],
+    session?: string,
+  ): ReturnType<Start>
   readFile(path: string, options: { encoding: 'none' }): Promise<{
     content: ReadableStream<Uint8Array>
     size: number
@@ -140,17 +152,17 @@ export let workbenchObject = (
             )
             await this.meter.started()
           },
-          exec: (command) => super.exec(command, { timeout: TIMEOUT }),
+          exec: (command) => this.run(command, { timeout: TIMEOUT }),
           // The yak launcher, kept with the files, is installed again on each
           // start in case the image or the launcher changed. The warm-up runs
           // in the background: the launcher locks its own install, so a
           // command that calls yak meanwhile waits for it, and others don't.
           ready: async () => {
-            let made = await super.exec(start ?? INSTALL, { timeout: TIMEOUT })
+            let made = await this.run(start ?? INSTALL, { timeout: TIMEOUT })
             if (made.exitCode) throw new Error(`sandbox start: ${made.stderr}`)
             if (start) return
             try {
-              await super.startProcess(WARM, {
+              await this.spawn(WARM, {
                 timeout: TIMEOUT,
                 env: { YAKS_HOST: url(this.env) },
               })
@@ -177,8 +189,6 @@ export let workbenchObject = (
       // preparation and wait for a snapshot or shutdown already underway.
       for (
         let method of [
-          'exec',
-          'startProcess',
           'getProcess',
           'killProcess',
           'getProcessLogs',
@@ -196,6 +206,21 @@ export let workbenchObject = (
           },
         })
       }
+    }
+    // Foreground commands can change or exit the SDK shell. Background commands
+    // can exit before its wrapper records their status. Let the SDK spawn and
+    // track a fresh process instead; it also enforces the per-command timeout.
+    private run(...args: Parameters<Exec>): ReturnType<Exec> {
+      return super.execWithSessionToken(args[0], SESSIONLESS, args[1])
+    }
+    private spawn(...args: Parameters<Start>): ReturnType<Start> {
+      return super.startProcess(args[0], args[1], SESSIONLESS)
+    }
+    override exec(...args: Parameters<Exec>): ReturnType<Exec> {
+      return this.use(() => this.run(...args))
+    }
+    override startProcess(...args: Parameters<Start>): ReturnType<Start> {
+      return this.use(() => this.spawn(...args))
     }
     private use<T>(act: () => Promise<T>) {
       return this.files.use(async () => {
