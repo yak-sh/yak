@@ -176,7 +176,12 @@ export let tasksView = (
   person: string,
   rows: Bundle[],
   groups: TaskGroup[],
-  { draft, rest }: { draft?: TaskDraft; rest?: string } = {},
+  { draft, rest, more }: {
+    draft?: TaskDraft
+    rest?: string
+    /** how many open tasks the rows leave out */
+    more?: number
+  } = {},
 ): ReactNode[] => {
   let items = rows.flatMap((row) => taskItem(row, person) ?? [])
   let needs = items.filter((item) => item.needs)
@@ -193,6 +198,9 @@ export let tasksView = (
     ...tasks.map(([title, tasks]) => section(paths, title, tasks)),
     !needs.length && !tasks.length
       ? h(Rows.Note, null, 'No open tasks.')
+      : null,
+    more
+      ? h(Rows.More, null, `${more.toLocaleString('en-US')} more open tasks`)
       : null,
   ]
 }

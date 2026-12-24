@@ -94,6 +94,8 @@ export type Host = {
   kind: (b: Bundle) => string
   /** what to call the entity an eid names, from whatever the host holds */
   name: (eid: string) => string
+  /** the person looking, by eid, where the host knows: a hook */
+  person?: () => string | undefined
   /** a moment, in words */
   when: (at: string) => string
   /** whether its controls take input: a browser's do; a terminal paints

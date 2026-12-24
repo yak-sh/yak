@@ -21,6 +21,7 @@ import {
   apply,
   ent,
   type Hold,
+  owner,
   queryEids,
   querySubscription,
   row,
@@ -164,6 +165,7 @@ export let inspectIo: Io = {
   id: (b) => idIn(b.entity.eid, b),
   kind: kindOf,
   name: named,
+  person: () => useObserved(owner),
   when: ago,
   state: front.ent,
   set: (bs) => {

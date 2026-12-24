@@ -13,6 +13,9 @@
 
 import { parse } from '@yaks/query/core'
 import type { View } from '@yaks/inspect'
+import type { Line } from '@yaks/ui/SideNav'
+// @ts-types="@yaks/ui/lucide"
+import ListChecks from 'lucide/dist/esm/icons/list-checks.mjs'
 import { define, type Registry } from '@yaks/render'
 import { loadVocab } from '@yaks/vocab/runtime'
 import { TASK } from './comp.ts'
@@ -35,5 +38,20 @@ export let views: Registry = define([
 ])
 
 // The inspector asks for its domain pages; a portable printer never does.
-export let inspectViews = (): Promise<View[]> =>
-  import('./inspect.ts').then((m) => m.inspectViews)
+export let inspectViews = async (): Promise<View[]> => {
+  let [page, all] = await Promise.all([
+    import('./inspect.ts'),
+    import('./overview.ts'),
+  ])
+  return [...page.inspectViews, ...all.overviewViews]
+}
+
+/** The page the sidebar offers: the open tasks and the goals. */
+export let places: Line[] = [
+  {
+    href: '/tasks',
+    label: 'Tasks',
+    icon: ListChecks,
+    page: { view: 'Tasks.Page' },
+  },
+]

@@ -651,6 +651,10 @@ form that adds a task. The host says who is asking, reads and adds for them, and
 puts what is drawn in its frame. What a person may open is the host's to decide:
 it answers `detail` with null for the rest.
 
+A browsing app draws the same lists at `/tasks`: `@yaks/task/views` offers the
+page in `places`, read from the app's graph, with tasks under their projects and
+at most 100 rows a list.
+
 ## Limits
 
 This package has no storage and no transport. A query naming an unknown property
@@ -673,7 +677,7 @@ it runs on Deno, Node, browsers and Cloudflare Workers.
 | `@yaks/task/tools` | `runs()`, `marked`, `listing()`.                                                                                                                                                                                                                                                                                                                                             |
 | `@yaks/task/text`  | `taskText()`.                                                                                                                                                                                                                                                                                                                                                                |
 | `@yaks/task/form`  | `DecisionForm`, `answerPlace`.                                                                                                                                                                                                                                                                                                                                               |
-| `@yaks/task/views` | `views`, `inspectViews()`.                                                                                                                                                                                                                                                                                                                                                   |
+| `@yaks/task/views` | `views`, `inspectViews()`, `places`.                                                                                                                                                                                                                                                                                                                                         |
 | `@yaks/task/page`  | `tasksView`, `taskDetail`, `tasksSearch`, `taskActions`, `TaskPaths`, `TaskDetail`, `TaskDraft`.                                                                                                                                                                                                                                                                             |
 | `@yaks/task/rows`  | `taskItem`, `grouped`, `taskPart`, `taskWord`, `TaskItem`, `TaskGroup`.                                                                                                                                                                                                                                                                                                      |
 | `@yaks/task/door`  | `tasksAt`, `PRIVATE`, `TasksHost`, `TasksDrawn`.                                                                                                                                                                                                                                                                                                                             |

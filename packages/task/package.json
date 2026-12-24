@@ -56,6 +56,7 @@
     "@yaks/ui": "0.2.43",
     "@yaks/ux": "0.2.43",
     "@yaks/vocab": "0.2.43",
+    "lucide": "1.31.0",
     "preact": "10.29.7"
   },
   "devDependencies": {

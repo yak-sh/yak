@@ -15,6 +15,7 @@ import { Ux } from '@yaks/ux'
 import { selecting } from '@yaks/ux/select'
 import { panes } from '@yaks/ui/panes-browser'
 import { contextMenus } from '@yaks/ux/context-menu-browser'
+import { searchLists } from '@yaks/ux/search'
 import { swipe } from '@yaks/ux/swipe'
 
 export let mount = async (
@@ -46,6 +47,8 @@ export let mount = async (
   selecting(document)
   // A card's menu, and on a phone the side: opened by its link or a swipe.
   contextMenus(document)
+  // A search over the rows of the page it is on.
+  searchLists(document)
   panes(document, window)
   swipe(document, window)
   render(
