@@ -103,6 +103,30 @@ export let edits = async (
   )
 }
 
+/** `edits` on a thread of its own (./test-edits-worker.ts), started now so
+ * its parser loads before it is asked. It answers one change. */
+export let editsApart = (): typeof edits => {
+  let worker = new Worker(
+    new URL('./test-edits-worker.ts', import.meta.url),
+    { type: 'module' },
+  )
+  let answer = Promise.withResolvers<Awaited<ReturnType<typeof edits>>>()
+  void answer.promise.catch(() => {})
+  worker.onmessage = ({ data }) => {
+    worker.terminate()
+    if (data.error) answer.reject(new Error(data.error))
+    else answer.resolve(data.edits)
+  }
+  worker.onerror = (e) => {
+    e.preventDefault()
+    answer.reject(new Error(e.message))
+  }
+  return ({ at, paths } = {}) => {
+    worker.postMessage({ at, paths })
+    return answer.promise
+  }
+}
+
 // Wrangler and the configuration probes consume the parsed bindings. A
 // comment about a deploy secret does not change any of those bindings.
 let configEdits = async (before: string, after: string) => {

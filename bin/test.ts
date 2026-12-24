@@ -93,7 +93,9 @@ if (driver) {
 let { relative } = await import('node:path')
 let { fileURLToPath } = await import('node:url')
 let { choose } = await import('@yaks/testing/choose')
-let { changes, edits, listed, member } = await import('./test-changes.ts')
+let { changes, edits, editsApart, listed, member } = await import(
+  './test-changes.ts'
+)
 let { check, format } = await import('./test-checks.ts')
 let { excluded, sourceSurvey, warm } = await import(
   './check-types.ts'
@@ -673,7 +675,7 @@ export let prepare = async (
   } = {
     changes,
     listed,
-    edits,
+    edits: import.meta.main && owns(args) ? editsApart() : edits,
     format,
     find: (paths: string[]) => discover(paths, PAGES),
     chosen,
