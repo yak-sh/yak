@@ -51,6 +51,32 @@ export let refused = (error: unknown): error is ModelError =>
   gone(error) || error instanceof ModelError &&
     (dry(error) || error.code == 'no_credential')
 
+// The codes a provider's content filter answers with: Claude's `refusal`,
+// OpenAI's `content_filter`, and `content_policy` as a CLI's own flag is read.
+let DECLINED = new Set(['refusal', 'content_filter', 'content_policy'])
+
+/**
+ * Whether `error` is a model declining what it was asked to read or write, on
+ * its provider's usage policy. The same request is declined again however
+ * often it is sent, and another model may take it. OpenAI answers
+ * `invalid_prompt` for a malformed prompt too, so that one is read by its
+ * words.
+ *
+ * ```ts
+ * import { declined, ModelError } from '@yaks/model'
+ * import { equal } from '@yaks/testing'
+ * let flagged = 'Invalid prompt: your prompt was flagged as potentially violating our usage policy.'
+ * equal(declined(new ModelError('invalid_prompt', flagged)), true)
+ * equal(declined(new ModelError('refusal')), true)
+ * equal(declined(new ModelError('invalid_prompt', 'No input given')), false)
+ * equal(declined(new ModelError('busy')), false)
+ * ```
+ */
+export let declined = (error: unknown): error is ModelError =>
+  error instanceof ModelError &&
+  (DECLINED.has(error.code) ||
+    error.code == 'invalid_prompt' && /\bflagged\b/i.test(error.message))
+
 /** One model of a chain: what asks it, and the name it is asked by. */
 export type Link = { model: Model; name: string }
 

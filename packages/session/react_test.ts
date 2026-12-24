@@ -3264,6 +3264,110 @@ test('a prepared checkpoint reports its defects, not a provider failure that may
   }
 })
 
+test('a summary declined on usage policy is asked of a subscription that accepts it, while one has room', async () => {
+  for (let idle of [true, false]) {
+    for (let then of ['answers', 'spent', 'declines', 'breaks'] as const) {
+      let g = world()
+      let careful = identityEid('model', ['careful'])
+      let provider = identityEid('provider', ['careful-plan'])
+      let account = identityEid('account', ['/home/careful'])
+      await g.apply([
+        { entity: { eid: careful }, model: { name: 'careful' } },
+        { entity: { eid: provider }, provider: { name: 'careful-plan' } },
+        {
+          entity: { eid: account },
+          account: { provider, home: '/home/careful' },
+        },
+      ])
+      if (!idle) await windowed(g, 100_000)
+      await appendEntry(g, ids.s, 'Earlier decision. '.repeat(14_000))
+      await appendEntry(g, ids.s, 'Keep this latest request.')
+      let flagged = () =>
+        new ModelError(
+          'invalid_prompt',
+          'Invalid prompt: your prompt was flagged as potentially violating our usage policy.',
+        )
+      let refusal = flagged()
+      let broken = new TypeError('broken fallback')
+      let kept: Promise<void>[] = []
+      let reported: unknown[] = []
+      let routed: Comp[] = []
+      let took: Request[] = []
+      let declines = 0
+      let { model } = scripted([{
+        ...says('first', 'Answer.'),
+        usage: { input_tokens: 70_000, output_tokens: 4 },
+      }], false)
+      await rest(g, ids.s, {
+        model,
+        tools: [],
+        mint,
+        report: (error) => reported.push(error),
+        account: (using) => {
+          if (!using?.grade) {
+            return Promise.resolve(
+              using?.provider == provider
+                ? { using, home: '/home/careful' }
+                : { using },
+            )
+          }
+          routed.push(using)
+          return Promise.resolve(
+            then == 'spent'
+              ? { spent: 'No subscription has verified room.' }
+              : {
+                using: { ...using, provider, model: careful, account },
+                home: '/home/careful',
+              },
+          )
+        },
+        resolveModel: (using) =>
+          Promise.resolve(
+            using?.grade
+              ? {
+                name: 'careful',
+                provider,
+                model: (req) => {
+                  took.push(req)
+                  if (then == 'declines') throw flagged()
+                  if (then == 'breaks') throw broken
+                  return Promise.resolve(says('sum', 'The story.'))
+                },
+              }
+              : { name: 'fake-1', provider: ids.p, model },
+          ),
+        ...idle
+          ? {
+            compactIdle: {
+              tokens: 30_000,
+              schedule: (work: () => Promise<void>) => kept.push(work()),
+            },
+          }
+          : { compactAt: 0.5 },
+        compactModel: {
+          name: 'fake-1',
+          provider: ids.p,
+          model: () => {
+            declines++
+            throw refusal
+          },
+        },
+      })
+      await Promise.all(kept)
+      let lines = await transcript(g, ids.s)
+      assertEquals(declines, 1)
+      assertEquals(routed, [{ grade: 'strong', work: 'security' }])
+      assertEquals(
+        took.map((r) => [r.model, r.account]),
+        then == 'spent' ? [] : [['careful', '/home/careful']],
+      )
+      assertEquals(lines.some((b) => b.checkpoint), then == 'answers')
+      assertEquals(reported.filter((e) => e === refusal).length, 1)
+      assertEquals(reported.includes(broken), then == 'breaks')
+    }
+  }
+})
+
 test('a failed compaction records reported failure usage and never invents counts', async () => {
   for (let reported of [true, false]) {
     let g = world()

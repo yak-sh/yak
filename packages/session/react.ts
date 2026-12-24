@@ -70,6 +70,7 @@ import type {
 import {
   ANSWER,
   type Answer,
+  declined,
   type Executor,
   type Item,
   type Limit,
@@ -103,6 +104,7 @@ import {
   USAGE,
   type Withholds,
 } from '@yaks/model'
+import { WORK } from '@yaks/model/route'
 import {
   ASK,
   CALL,
@@ -325,6 +327,8 @@ export let ROOM_WAIT = 60_000
 /** A model as one provider serves it: the adapter that asks, and the name
  * that provider knows the model by (`serves.name`). */
 export type Served = {
+  /** the session asks this model and no other (`using.only`) */
+  only?: boolean
   model: Model
   name: string
   provider?: Eid
@@ -1114,8 +1118,66 @@ let summaryLines = (
   )
 }
 
-// Both proactive cuts and a refused request use the same summary door.
+// Who takes a summary its model declined on usage policy: the subscription
+// security work is routed to, whose model accepts it, while its account has
+// verified room. Never a provider paid by the request; nothing where no such
+// subscription has room.
+let accepting = async (g: Graph, deps: Deps): Promise<Served | undefined> => {
+  if (!deps.account || !deps.resolveModel) return
+  let { using, home, spent } = await deps.account(
+    { grade: WORK.security, work: 'security' },
+    { continuing: false },
+  )
+  if (spent || !home || !using?.grade || !using.model) return
+  let [row] = await g.get([String(using.model)])
+  if (!row) return
+  return {
+    ...await deps.resolveModel(using, row),
+    account: using.account as Eid | undefined,
+  }
+}
+
+// Both proactive cuts and a refused request use the same summary door. A
+// summary its model declines is reported here, whoever asked for it, and asked
+// once more of a model that accepts it, unless the session asks its own model
+// and no other. Where none takes it, the refusal stands.
 let summarize = async (
+  ...asked: Parameters<typeof summarizeWith>
+): Promise<string> => {
+  try {
+    return await summarizeWith(...asked)
+  } catch (error) {
+    if (!declined(error)) throw error
+    let [g, parent, source, deps, entries, chunk, tools, results, tasks, was] =
+      asked
+    deps.report?.(error, parent, 'compaction')
+    if (was.only || deps.signal?.aborted) throw error
+    try {
+      let other = await accepting(g, deps)
+      if (!other) throw error
+      return await summarizeWith(
+        g,
+        parent,
+        source,
+        deps,
+        entries,
+        chunk,
+        tools,
+        results,
+        tasks,
+        other,
+      )
+    } catch (failure) {
+      if (
+        failure !== error && !deps.signal?.aborted && !passing(failure) &&
+        !(failure instanceof ModelError && spent(failure))
+      ) deps.report?.(failure, parent, 'compaction')
+      throw error
+    }
+  }
+}
+
+let summarizeWith = async (
   g: Graph,
   parent: Eid,
   source: Eid,
@@ -2597,7 +2659,9 @@ export let react = async (
   let sentMeter: string
   let summarizer = subscription
     ? undefined
-    : using?.only || deps.compactWithCurrent?.(using)
+    : using?.only
+    ? { ...resolved, only: true }
+    : deps.compactWithCurrent?.(using)
     ? resolved
     : compactor
   if (
@@ -3497,8 +3561,12 @@ export let react = async (
         // A summary prepared ahead of time that may yet come (the provider's
         // 5xx, a lost connection, a plan with no capacity left until it
         // resets) is no defect: the next turn that needs it asks again, and
-        // reports it there if it still fails.
-        if (!passing(error) && !(error instanceof ModelError && spent(error))) {
+        // reports it there if it still fails. One the model declined is
+        // reported where it was asked (`summarize`).
+        if (
+          !passing(error) && !declined(error) &&
+          !(error instanceof ModelError && spent(error))
+        ) {
           deps.report?.(error, session, 'idle-compaction')
         }
       })

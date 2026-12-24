@@ -495,6 +495,12 @@ once, so the ask answering it anchors the turns after. Every request names its
 session as `Request.conversation`, so between checkpoints a provider that keys
 its prompt cache by conversation reads the unchanged prefix from it.
 
+A summary the model declines on its provider's usage policy (@yaks/model
+`declined`) is reported, then asked once more of the subscription security work
+is routed to, while its account has verified room, and never of a provider paid
+by the request. With no such room, or where the session asks its model `only`,
+the refusal stands.
+
 An input selects them for its turn and the turns after it:
 
 ```ts

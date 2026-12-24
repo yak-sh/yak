@@ -74,7 +74,7 @@ import { listLabel, listPrice } from './prices.ts'
 export { listLabel, listPrice } from './prices.ts'
 export { deferredModel } from './deferred.ts'
 export { windows } from './windows.ts'
-export { gone, type Link, onward, refused } from './onward.ts'
+export { declined, gone, type Link, onward, refused } from './onward.ts'
 export { type ModelResult, type ModelResults, modelResults } from './results.ts'
 export { message } from './message.ts'
 export {
