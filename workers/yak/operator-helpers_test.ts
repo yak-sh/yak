@@ -227,7 +227,7 @@ await service.store.g.apply([{
 }], { trusted: true })
 let spawning = (args: Record<string, unknown>) =>
   invokePackage(ctx, 'session_spawn', { space: 'home', ...args })
-let spawnedRows = await spawning({ task: direct, chat: task })
+let spawnedRows = await spawning({ task: direct, chat: task, wait: true })
 let [claimed] = await service.store.g.get([direct])
 let denied = await Promise.allSettled([
   spawning({ task: theirs, chat: task }),
@@ -240,6 +240,10 @@ await service.drain()
 test('session_spawn with a chat starts the same helper, refused where helper_spawn is', () => {
   let value = valueIn(spawnedRows)!
   assertEquals(value.parent, parent)
+  assertStringIncludes(
+    String((spawnedRows[0].content as Comp).body),
+    'ask again later',
+  )
   assertEquals((claimed.claim as Comp).session, value.session)
   assertEquals(
     denied.map((r) => r.status == 'rejected' && r.reason instanceof CallError),

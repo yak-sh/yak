@@ -86,6 +86,8 @@ export let operatorConfig: Config = {
       use: '@yaks/spawn',
       facets: ['vocab', 'tools'],
       words: toolsIn([spawnDoc]).map((d) => d.name!),
+      // A Worker answers at once: a spawn asked to wait says where the run is.
+      with: { holds: false },
     },
     // Its model calls, and the replies of the providers that answer them
     // (`operatorProviders`); a model an input names is a row from then on
