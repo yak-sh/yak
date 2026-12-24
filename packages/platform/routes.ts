@@ -23,7 +23,14 @@ import { live } from '@yaks/domains/sweep'
 import { knocks } from '@yaks/git/address'
 import { type Level, writes } from '@yaks/member/words'
 import { apex, type Host, spaceHost, url } from './host.ts'
-import { PLATFORM, REACH, RESERVED, ROOT, SLUG } from './names.ts'
+import {
+  PLATFORM,
+  PLATFORM_SPACE,
+  REACH,
+  RESERVED,
+  ROOT,
+  SLUG,
+} from './names.ts'
 
 /** A request before the router splits the hostname into an app path, in
  * the env `E` of whatever serves it. */
@@ -667,7 +674,8 @@ export let managed = (path: string): Managed | null => {
  * (`rooted`): its Dashboard, its Operator's chat or another page of its
  * Operator, or one of its apps alone in the window; or null where it is
  * none. A conversation's address from before
- * the chat moved under `/operator` is sent on to where it is now.
+ * the chat moved under `/operator` is sent on to where it is now, and the
+ * platform's own space, whose name the apex keeps, on to Manage.
  *
  * ```ts
  * import { spaced } from '@yaks/platform/routes'
@@ -688,11 +696,16 @@ export let managed = (path: string): Managed | null => {
  *   window: { space: 'ada', path: 'roster/' },
  * })
  * assertEquals(spaced('/pricing'), null)
+ * assertEquals(spaced('/yak/tasks'), { moved: '/manage/yak/tasks' })
  * ```
  */
 export let spaced = (path: string): Managed | null => {
   if (path == UPDATES) return { updates: true }
   let [, one, two, ...rest] = path.split('/')
+  if (one == PLATFORM_SPACE) {
+    let moved = [MANAGE, one, two || 'dashboard', ...rest].join('/')
+    return managed(moved) && { moved }
+  }
   if (!rooted(one)) return null
   if (two == 'operator' && rest.length < 2) {
     let open = rest[0] ?? 'new'

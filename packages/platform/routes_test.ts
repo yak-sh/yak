@@ -444,6 +444,12 @@ let addresses: [string, ReturnType<typeof managed>][] = [
     view: 'operator',
     open: ID,
   }],
+  // The platform's own space written as any other space's address is.
+  ['/yak', { moved: '/manage/yak/dashboard' }],
+  ['/yak/tasks', { moved: '/manage/yak/tasks' }],
+  [`/yak/operator/${ID}`, { moved: `/manage/yak/operator/${ID}` }],
+  ['/yak/', { moved: '/manage/yak/dashboard' }],
+  ['/yak/app/roster', null],
 ]
 for (let [path, at] of addresses) {
   test(`${path} asks for ${JSON.stringify(at)}`, () => {
