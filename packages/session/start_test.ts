@@ -25,7 +25,7 @@ import { feed } from './bus.ts'
 import { sessionDoc } from './comp.ts'
 import { hear } from './listen.ts'
 import { sessions } from './plugin.ts'
-import { starting } from './start.ts'
+import { start, starting } from './start.ts'
 import { sessionDerived, statusComputed } from './status.ts'
 import { watch } from './watch.ts'
 
@@ -335,4 +335,50 @@ let relayed = await scene(async () => {
 })
 test('his comment on a task an outside run holds is the run’s, though its filer is over and the operator asks first', () => {
   equal(relayed(), { operator: [], run: [FIRST], begun: [] })
+})
+
+// The task changes hands after the start read it and before its write.
+let during = (more: Bundle[]) =>
+  scene(async () => {
+    let b = await box(stores[0][1]())
+    await b.g.apply([task('job')], { trusted: true })
+    await b.say(comment('first', 'job'))
+    await start(b.g, 'first', async () => {
+      await b.g.apply(more, { trusted: true })
+      return { persona: 'taskmaster', using: {} }
+    })
+    let [job] = await b.g.get(['job'], ['claim'])
+    let [first] = await b.g.get(['first'], ['notified'])
+    return {
+      begun: await b.begun(),
+      holder: (job.claim as Comp | undefined)?.session,
+      said: !!first.notified,
+    }
+  })
+let run: Bundle[] = [
+  { entity: { eid: 'run' }, session: { task: 'job' }, native: {} },
+  {
+    entity: { eid: 'run-asks' },
+    entry: { session: 'run' },
+    content: { body: 'go' },
+    using: {},
+  },
+]
+let claimed = { entity: { eid: 'job' }, claim: { session: 'run' } }
+let rested = {
+  entity: { eid: 'run-says' },
+  entry: { session: 'run' },
+  content: { body: 'done' },
+  output: { source: 'run' },
+}
+let working = await during([...run, claimed])
+let resting = await during([...run, claimed, rested])
+let unclaimed = await during(run)
+test('a task taken while its start is prepared stays with its new holder, and the comment stays owed', () => {
+  let kept = { begun: [], holder: 'run', said: false }
+  equal(working(), kept)
+  equal(resting(), kept)
+})
+test('a session that began on the task while its start is prepared hears the comment and holds the task', () => {
+  equal(unclaimed(), { begun: [], holder: 'run', said: true })
 })

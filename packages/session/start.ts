@@ -8,11 +8,11 @@
 // neither does a comment committed before this effect was declared: nothing
 // looks back for one.
 //
-// The run is the start any door makes (a session, and an entry that asks its
-// model for a turn), as one batch with the claim on the task and the mark
-// that the comment was said (./listen.ts `deliver`). The batch is guarded by
-// what the commit saw, so it lands whole or not at all: a comment someone
-// heard meanwhile, or a task that was closed, blocked or taken, starts
+// The run is the start every door makes (./assign.ts): the session, an entry
+// that asks its model for a turn and the claim on the task, in one batch, here
+// with the mark that the comment was said (./listen.ts `marking`). It is
+// guarded by what the commit saw, so it lands whole or not at all: a comment
+// someone heard meanwhile, or a task that was closed, blocked or taken, starts
 // nothing. From that batch on the task is held, so his next comment reaches
 // this session (`hear`) and owes no second start. The commit owes that too, as
 // `session_comment`, so a host that runs no bus (./bus.ts) delivers it; where
@@ -26,16 +26,18 @@
 // place; two workers could, by one.
 
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
-import { guarded, token } from '@yaks/graph/guard'
+import { guarded, Stale, token } from '@yaks/graph/guard'
 import { derivedEid } from '@yaks/graph/identity'
 import type { Handlers } from '@yaks/effects'
 import { human } from '@yaks/id'
 import { effectsIn } from '@yaks/vocab'
 import { absent, and, eq, fields, present } from '@yaks/query'
+import { assign } from './assign.ts'
+import { Bounced } from './bounce.ts'
 import { input } from './bus.ts'
 import { CLAIM, SESSION } from './comp.ts'
 import { taskSession } from './intake.ts'
-import { atWork, deliver, said } from './listen.ts'
+import { atWork, deliver, marking, said } from './listen.ts'
 import { planWaits } from './plan-wait.ts'
 import { entryStatus } from './reach.ts'
 import type { Beside } from './recall.ts'
@@ -227,11 +229,9 @@ export let start = async (
     }
     if (!await guarded(g, [free], { trusted: true })) return
   }
-  let session = derivedEid(`session start ${comment}`)
-  let id = human(g.vocab)(task)
   // A session started for the task and still at work hears the comment, and
   // holds the task again: a second one would work beside it.
-  let live = held ? undefined : await underway(g, on)
+  let live = await underway(g, on)
   if (live) {
     let heard = await tell(g, live, item, { admits, beside }, [{
       entity: { eid: on },
@@ -251,45 +251,65 @@ export let start = async (
   let opened = await opening(on, item)
   if (!opened) return
   let { persona, using } = opened
-  let line = await lineOf(g, item, beside)
+  let session = derivedEid(`session start ${comment}`)
+  let id = human(g.vocab)(task)
+  let { entity, content, ...first } = input(
+    session,
+    comment,
+    `${await lineOf(g, item, beside)}\n\nNo session held ${id}, so this one ` +
+      `was started on it and holds it now. Reply first with a comment on ` +
+      `${id}, so its writer sees it was picked up, then do what the comment ` +
+      'asks.',
+  )
   let project = str(comp(task, 'filed').project)
   let unmarked = ['completed', 'cancelled'].filter((c) => g.vocab.comp(c))
-  let landed = await deliver(g, null, item, [
-    {
-      entity: { eid: session },
-      [SESSION]: {
-        id: session.slice(0, 8),
-        operator: false,
-        source: comment,
-        task: on,
-        ...persona ? { persona } : {},
-      },
-      native: {},
-      ...opened.session,
-      ...project ? { filed: { project } } : {},
-    },
-    {
-      ...input(
-        session,
-        comment,
-        `${line}\n\nNo session held ${id}, so this one was started on it ` +
-          `and holds it now. Reply first with a comment on ${id}, so its ` +
-          'writer sees it was picked up, then do what the comment asks.',
-      ),
-      ...opened.entry,
-      using,
-    },
-    {
-      entity: { eid: on },
-      [CLAIM]: { session },
-      $was: {
-        [CLAIM]: { session: token(null) },
-        ...Object.fromEntries(unmarked.map((c) => [c, { at: token(null) }])),
-        ...g.vocab.comp('blocked') ? { blocked: { since: token(null) } } : {},
-      },
-    },
-  ])
-  return landed ? session : undefined
+  try {
+    await assign(g, {
+      session,
+      input: entity.eid,
+      task,
+      opens: str((content as Comp).body),
+      choose: () => ({
+        using,
+        session: {
+          [SESSION]: {
+            id: session.slice(0, 8),
+            operator: false,
+            source: comment,
+            ...persona ? { persona } : {},
+          },
+          native: {},
+          ...opened.session,
+          ...project ? { filed: { project } } : {},
+        },
+        input: { ...first, ...opened.entry },
+        rows: [
+          ...marking({ item }),
+          {
+            entity: { eid: on },
+            $was: {
+              [CLAIM]: { session: token(null) },
+              ...Object.fromEntries(
+                unmarked.map((c) => [c, { at: token(null) }]),
+              ),
+              ...g.vocab.comp('blocked')
+                ? { blocked: { since: token(null) } }
+                : {},
+            },
+          },
+        ],
+      }),
+    })
+  } catch (error) {
+    // A session began work on the task meanwhile, without its claim: read
+    // again, it hears the comment.
+    if (error instanceof Bounced) {
+      return await start(g, comment, opening, beside, admits)
+    }
+    if (!(error instanceof Stale)) throw error
+    return
+  }
+  return session
 }
 
 // One decision at a time, so two starts cannot both see the last free place.

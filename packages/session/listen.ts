@@ -1120,7 +1120,8 @@ export let owing = async (
  * and its claim, ./start.ts). */
 export type Said = { item: Bundle; same?: Bundle[]; together?: Bundle[] }
 
-let marking = ({ item, same = [], together = [] }: Said): Bundle[] => [
+/** The rows that mark an item said, guarded so that only one write does. */
+export let marking = ({ item, same = [], together = [] }: Said): Bundle[] => [
   ...together,
   {
     entity: { eid: item.entity.eid },
