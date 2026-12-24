@@ -2125,6 +2125,29 @@ let appDoor = async (
       })
     }
   }
+  // The note edit mode shows with a person's changes, drafted for them.
+  if (path == '/copy/note') {
+    if (req.method != 'POST') return json(405, 'method_not_allowed')
+    if (!editsCopy(who) || sandboxed(app)) return refuse()
+    try {
+      let [{ edited }, { copyNote }, { copies }] = await Promise.all([
+        import('@yaks/copy'),
+        import('@yaks/platform/copy-files'),
+        import('./copy-files.ts'),
+      ])
+      let edit = edited(await req.json().catch(() => null))
+      if (!edit) {
+        return json(400, 'arguments', 'Send each change’s before and after.')
+      }
+      return Response.json({ note: await copyNote(copies(env), space, edit) })
+    } catch (e) {
+      return rejection(e, {
+        request: 'POST /api/copy/note',
+        space: space.slug,
+        app: app.slug,
+      })
+    }
+  }
   // Save sets the drafted snippets in copy.json. A content editor submits
   // the resulting files for review. A code editor can release them and undo
   // a release through the same authority as the file door.

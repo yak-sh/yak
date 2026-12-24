@@ -6,9 +6,11 @@ import {
   coldReader,
   COPY,
   type CopyFiles,
+  type Edited,
   type Feedback,
   isCopyFile,
   isWorded,
+  noting,
   type Odd,
   type Page,
   translateFiles,
@@ -127,6 +129,14 @@ export let coldRead = (
       max_tokens: 1024,
     })
   )(page)
+
+/** The note an edit's release carries, drafted from the edit and its page on
+ * the space's budget: one request of the copy model. */
+export let copyNote = (
+  host: Pick<Copies, 'model'>,
+  space: Space,
+  edit: Edited,
+): Promise<string> => noting(asking(host, space))(edit)
 
 // A cold read is kept by what it asked (the model, its instructions and the
 // words), so the same words are read once, whichever preview asks again.

@@ -1,13 +1,22 @@
 // Edit mode on an app's page (edit-mode.ts), in a linkedom page with the
 // person's real draft desk over a store that answers at once: no network, no
 // browser.
-import { equal, ok, test } from '@yaks/testing'
+import { clock, equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { appSidecarView } from './app-sidecar-view.ts'
 import { browserDrafts } from '@yaks/draft/browser'
 import type { Bundle } from '@yaks/graph'
-import { editMode, hint, listOf, placeOf, SAVED } from './edit-mode.ts'
+import {
+  editMode,
+  hint,
+  listOf,
+  NOTE,
+  NOTING,
+  placeOf,
+  REST,
+  SAVED,
+} from './edit-mode.ts'
 
 let BODY = `
 <h1 data-copy="hero.title">Build your ideas</h1>
@@ -76,6 +85,7 @@ let load = async (
     { by: 'jo', stash: false, pace: 0 },
   )
   let panel = doc.createElement('div')
+  let time = clock()
   let done = 0
   let chat = 0
   let sent: { url: string; body: unknown }[] = []
@@ -105,6 +115,7 @@ let load = async (
       ask: 'https://yaks.app/manage/ada?app=cookbook',
       openChat: propose ? () => chat++ : undefined,
       report: REPORT,
+      clock: time,
       done: () => done++,
     })
   let mode = start()
@@ -136,6 +147,7 @@ let load = async (
     panel.querySelector(`[data-${name}]`) as HTMLButtonElement
   let settled = () => new Promise((go) => setTimeout(go, 0))
   return {
+    time,
     shown,
     start,
     describe,
@@ -371,6 +383,80 @@ test('Save sends the drafts, and the page then shows the saved words as its own'
   )
   p.mode.stop()
   equal(p.q('footer span').textContent, 'Build it by asking')
+})
+
+let WRITTEN = 'The button now says what it starts.'
+let noting = { 'copy/note': OK({ note: WRITTEN }) }
+
+test('a note is written from the edit once typing rests, and Save sends it', async () => {
+  let p = await load(BODY, {
+    ...noting,
+    save: OK({ version: 4, keys: ['cta'] }),
+  })
+  p.heard(placeOf('cta'), 'Start')
+  p.heard(placeOf('cta'), 'Start cooking')
+  equal(p.message().placeholder, NOTING)
+  equal(p.sent, [])
+  await p.time.advance(REST)
+  await p.settled()
+  type Sent = { changes: unknown; words: string; message: string }
+  let [{ url, body }] = p.sent as { url: string; body: Sent }[]
+  equal(url, 'https://ada.yaks.app/cookbook/api/copy/note')
+  equal(body.changes, [{ before: 'Start', after: 'Start cooking' }])
+  ok(body.words.includes('Tax is included.'))
+  equal(p.message().value, WRITTEN)
+  p.press(p.button('save'))
+  await p.settled()
+  equal((p.sent[1].body as Sent).message, WRITTEN)
+  equal(p.sent.length, 2)
+  await p.mode.stop()
+})
+
+test('a note for earlier words is never shown or sent', async () => {
+  let { held, answer } = later()
+  let p = await load(BODY, {
+    'copy/note': held,
+    save: OK({ version: 4, keys: ['cta'] }),
+  })
+  p.heard(placeOf('cta'), 'Start cooking')
+  await p.time.advance(REST)
+  p.heard(placeOf('cta'), 'Cook now')
+  answer(noting['copy/note'])
+  await p.settled()
+  equal(p.message().value, '')
+  p.press(p.button('save'))
+  await p.settled()
+  equal(p.sent.at(-1)!.body, { copy: { cta: 'Cook now' } })
+  await p.mode.stop()
+})
+
+test('a note the person changes or clears is theirs, and none is written over it', async () => {
+  for (let own of ['Shorter.', '']) {
+    let p = await load(BODY, noting)
+    p.heard(placeOf('cta'), 'Start cooking')
+    await p.time.advance(REST)
+    await p.settled()
+    p.message().value = own
+    p.press(p.message(), 'input')
+    p.heard(placeOf('cta'), 'Cook now')
+    await p.time.advance(REST)
+    await p.settled()
+    equal(p.message().value, own)
+    equal(p.sent.length, 1)
+    await p.mode.stop()
+  }
+})
+
+test('a note that could not be written is asked for once and left to the person', async () => {
+  let p = await load(BODY, { 'copy/note': { status: 429, body: {} } })
+  p.heard(placeOf('cta'), 'Start cooking')
+  await p.time.advance(REST)
+  await p.settled()
+  await p.time.advance(REST)
+  equal(p.sent.length, 1)
+  equal(p.message().placeholder, NOTE)
+  equal(p.message().value, '')
+  await p.mode.stop()
 })
 
 test('Save and Send for review need no note', async () => {

@@ -23,7 +23,9 @@
 // The panel beside the pencil counts the person's changes to this app and
 // discards them, which empties each draft (the journal keeps what it held).
 // Save sends them to the app's `api/save` (save.ts), which sets them in its
-// copy.json and releases it. A note saying why is optional; without one the
+// copy.json and releases it. Its note is drafted by a model (`api/copy/note`)
+// once typing pauses, and shown for the person to change or keep; what they
+// type themselves always stands. Save never waits for it: without a note the
 // release is described by the words it changed. The page takes them as its
 // own words the moment Save is pressed, and the panel says so; the drafts are
 // spent only once the
@@ -45,6 +47,7 @@ import {
   parse,
   valueAt as sourceAt,
 } from '@yaks/copy'
+import { type Clock, system } from '@yaks/fp'
 import { phases } from '@yaks/timing/interaction'
 import { editKey } from '@yaks/ux/edit-keys'
 import { composing } from '@yaks/ux/composer'
@@ -79,6 +82,8 @@ export type Opts = {
   /** Where a save's time is sent, as a press's is (page-report.ts
    * `interactions`); none sends nothing. */
   report?: string
+  /** When a pause in typing has passed; the runtime's clock where left out. */
+  clock?: Clock
   /** Edit mode is over: the person pressed Done. */
   done: () => void
 }
@@ -123,6 +128,13 @@ export let pressWord = (win: Pick<Window, 'matchMedia'>) =>
 /** What the panel says before any change. */
 export let hint = (win: Pick<Window, 'matchMedia'>) =>
   `${pressWord(win)} any outlined words to change them.`
+
+/** What the note's box says while it is empty, and while a note is written. */
+export let NOTE = 'What changed and why? (optional)'
+export let NOTING = 'Writing a note…'
+
+/** How long typing rests before a note is written for it. */
+export let REST = 1200
 
 /** What the panel says once Save is pressed, before it has answered. */
 export let SAVED = 'Saved'
@@ -638,7 +650,7 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
   let panel = opts.panel
   let message = doc.createElement('textarea')
   message.rows = 2
-  message.placeholder = 'What changed and why? (optional)'
+  message.placeholder = NOTE
   message.setAttribute(
     'aria-label',
     proposing ? 'Proposal message' : 'Release message',
@@ -646,7 +658,13 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
   message.dataset.releaseMessage = ''
   message.className = 'Field'
   let release = lang ? 'copy-message@' + lang : 'copy-message'
-  message.addEventListener('input', () => drafts.type(release, message.value))
+  // The person's own note, a cleared one included, stands over a written one.
+  let theirs = false
+  message.addEventListener('input', () => {
+    theirs = true
+    drafts.type(release, message.value)
+    redraw()
+  })
   // The kit's press (@yaks/ui Button), as the side-car's sheet draws it.
   let button = (says: string, press: () => void, mod = 'quiet') => {
     let b = doc.createElement('button')
@@ -659,6 +677,7 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
   let done = button('Done', () => opts.done())
   let mine = () => drafts.places().filter(parsed)
   let discard = button('Discard', () => {
+    theirs = false
     if (drafts.text(release)) drafts.spend(release)
     for (let place of mine()) {
       if (!pending.has(place)) drafts.spend(place)
@@ -699,6 +718,54 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
       )
     }
     return await res.json()
+  }
+  // The note written for the changes as they stand, known by those changes, so
+  // one for earlier words is never shown or sent.
+  let noted = { of: '', note: '' }
+  let asked = ''
+  let cancel = () => {}
+  let valueFor = (place: string, text: string) =>
+    parsed(place)!.list ? listOf(text) ?? [] : text
+  let writeNote = async (of: string, changes: unknown) => {
+    try {
+      let { note } = await post('copy/note', {
+        changes,
+        title: doc.title,
+        words: marked.map((el) => el.textContent?.trim()).join('\n')
+          .slice(0, 4000),
+      })
+      noted = { of, note }
+    } catch (e) {
+      // The door reports its own failures; the note stays the person's to
+      // write, or to leave out.
+      problem(e, '')
+    }
+    if (asked == of) asked = ''
+    if (noted.of != of) noted = { of, note: '' }
+    redraw()
+  }
+  // The note to show with `places` changed, asked for once typing rests.
+  let noteOn = (places: string[]) => {
+    let own = drafts.text(release)
+    let changes = places.map((place) => ({
+      before: valueFor(place, confirmed(place)),
+      after: valueFor(place, draftAt(place)),
+    }))
+    let of = places.length ? JSON.stringify([places, changes]) : ''
+    let wanted = of && !own && !theirs && noted.of != of ? of : ''
+    if (wanted != asked) {
+      cancel()
+      cancel = () => {}
+      asked = wanted
+      if (wanted) {
+        cancel = (opts.clock ?? system).after(
+          REST,
+          () => void writeNote(of, changes),
+        )
+      }
+    }
+    message.placeholder = wanted ? NOTING : NOTE
+    return own || (!theirs && noted.of == of ? noted.note : '')
   }
   let review = doc.createElement('section')
   review.hidden = true
@@ -825,6 +892,7 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
       let { key, list } = parsed(place)!
       return [key, list ? listOf(sent[place]) : sent[place]]
     }))
+    theirs = false
     let n = ++saves
     said.textContent = proposing ? 'Sending for review…' : SAVED
     undo.hidden = true
@@ -983,10 +1051,10 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
   // being typed in is left alone while it already shows its draft.
   let redraw = () => {
     if (!ready || closed) return
-    let changes = mine().filter(changed).length
-    count.textContent = changes ? counted(changes) : ''
-    message.hidden = changesRow.hidden = !changes
-    let note = drafts.text(release)
+    let places = mine().filter(changed)
+    count.textContent = places.length ? counted(places.length) : ''
+    message.hidden = changesRow.hidden = !places.length
+    let note = noteOn(places)
     if (message.value != note) message.value = note
     for (let el of marked) {
       let place = placeAt(el), value = shows(place)
@@ -1017,6 +1085,7 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
     picked: () => picked?.isConnected ? picked : null,
     stop: (leaving?: Promise<void>) => {
       closed = true
+      cancel()
       finish()
       stop()
       for (let type of PRESSES) win.removeEventListener(type, pressed, true)

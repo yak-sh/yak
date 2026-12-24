@@ -16,6 +16,15 @@
     border-color: var(--negative);
   }
 }
+/* A textarea grows with its text, then scrolls at its height limit. base.css
+   says so for every textarea on a page; a shadow root wears the parts without
+   it (the side-car's). */
+:where(textarea.Field) {
+  field-sizing: content;
+  width: 100%;
+  max-block-size: 60vh;
+  overflow-y: auto;
+}
 .Field-bare,
 .Field-bare:focus {
   background: none;

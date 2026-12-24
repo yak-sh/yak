@@ -109,6 +109,8 @@ is the text `%{name}`, and a lone `%` is just a percent sign.
 | `format(copy, indent?)`      | a value as file text, one snippet per line                         |
 | `merge(ours, theirs, base?)` | the file with each key `theirs` changed from `base` laid over it   |
 | `changeNote(changes)`        | what an edit changed, said from each value before and after        |
+| `edited(sent)`               | an edit a page sent, bounded for `noting`, or `null`               |
+| `noting(run)`                | a writer of an edit's note, `run` asking a model                   |
 | `marks(attributes)`          | the keys and slot an element's attributes name                     |
 | `names`                      | the attribute names themselves                                     |
 

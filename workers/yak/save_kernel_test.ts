@@ -3,6 +3,8 @@
 // the app's other unreleased edits left in its draft, and Undo going back.
 import { equal, ok, test } from '@yaks/testing'
 import { connector, fresh, kernel, seed, unique } from './probe.ts'
+import { ai } from './testing.ts'
+import type { Env } from './env.ts'
 
 let k = await kernel()
 let space = unique('save')
@@ -249,4 +251,38 @@ test('concurrent private page saves reuse the live declaration and merge both ed
   equal(await undo.json(), { version: 2 })
   let newVersion = await save({ hero: 'Again' })
   equal(newVersion, 4)
+})
+
+let scripted = ai([])
+let writer = await fresh({
+  AI: {
+    ...scripted,
+    run: async (name: string, input: unknown) => ({
+      ...await scripted.run(name, input) as object,
+      response: '{"note":"Greet visitors by name."}',
+    }),
+  } as Env['AI'],
+})
+let noteSpace = unique('note')
+let noteOwner = await seed(writer, [{ slug: noteSpace, apps: ['site'] }])
+let askNote = async (body: unknown, cookie = noteOwner.cookie) => {
+  let r = await writer.at(`${noteSpace}.yaks.app`, '/site/api/copy/note', {
+    method: 'POST',
+    headers: {
+      ...cookie ? { cookie } : {},
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify(body),
+  })
+  return { status: r.status, body: await r.json() }
+}
+
+test('an editor is written a note from their edit; a stranger and an empty edit are not', async () => {
+  let changes = [{ before: 'Hi', after: 'Hi, Ada' }]
+  equal(await askNote({ changes, title: 'Home', words: 'Hi, Ada' }), {
+    status: 200,
+    body: { note: 'Greet visitors by name.' },
+  })
+  equal((await askNote({ changes }, '')).status, 401)
+  equal((await askNote({ changes: [] })).status, 400)
 })
