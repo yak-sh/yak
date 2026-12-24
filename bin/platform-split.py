@@ -25,14 +25,14 @@ import sys
 ROOT = 'packages/platform'
 # (package, regex on the path below packages/platform); first match wins.
 RULES = [
-    ('platform', r'^(admin-nav|stages|turn-carry|space-switch|local-time|directory-(types|client|decisions|names|row|route|space|words)|routes\.|host\.|names\.|versions\.|config\.|facets\.|schema\.|vocab\.|mod\.|README|package\.json|deno\.json|(listing|installs|upstream|uptake-words)(\.|_test)|tool-reach|aim\.|agents\.|agent-page|connector-upload|vocab/agents\.)'),
+    ('platform', r'^(admin-nav|stages|turn-carry|space-switch|local-time|directory-(types|client|decisions|names|row|route|space|words)|routes\.|host\.|names\.|versions\.|config\.|facets\.|schema\.|vocab\.|mod\.|README|package\.json|deno\.json|(listing|installs|upstream|uptake-words)(\.|_test)|tool-reach|aim\.|agents\.|agent-page|connector-upload|vocab/agents\.|plans\.|comp\.|billing-host|spending|space-row|trial-state|plan-words)'),
     ('site', r'^home/|^(mascot|nunito)'),
     ('operator', r'^(operator-|updates-browser|updates-list-browser|talk-views|entry-actions|work-standing|task-rows|ask-entity|screen-(browser|pair|tools)|app-canvas|app-decision|visitor-chat|visitor-stream|visitor-tools|channel-move|phone-move|oracle-move|app-sidecar|vocab/(operator|app-canvas|screen-tools))'),
     ('release', r'^(release-(files|record|reads)\.|released|site-preview|app-(settings-tool|release\.|rerelease|tools\.|new-tool|preview-tool|ship-tool|files-tool|deploy-tool|rollback-tool|versions-tool|test-tool|tests\.|patch|starter|made|proposal|worker-(deploy|grant|modules|run|shim|upload))|draft-(choice|files|frame|merge)|written|preview\.|file-read|copy-files|local-worker\.|draft-word|cli\.)'),
     ('connector', r'^(person-said|attachment-text|app-agent\b|connector-|connected-activity|connected-work|agents|agent-guide|agent-page|agent-token|agent-consent|app-guide|guide-door|app-mcp|mcp-repl|preauth|listings|command-|app-command|tool-reach|refusal-loop|wire\.|anon|support-tools|app-tools|kit-advice|aim|file-operation|address-arguments|vocab/(agents|app-tools|command-tools|support-tools|mcp-retirement))'),
     ('identity', r'^(signin|signed-in|identity-|passkey|cookie|token|handoff|link\.|caller|admission|authorization|instrument|socket-bearer|site-data|grants|consent\.|attribution|account-|profile-|customer-view|skins|skin-assets|vocab/(account|attribution|registration))'),
     ('friends', r'^(sidecar-view|feedback-corner|friend|Friends|presence|located|app-friends|vocab/(app-friends|friend-tools|presence))'),
-    ('billing', r'^(plan|meter|metered|budget|standing|billing|trial|comp\.|provider-credits|limit-notices|counted|model-spend|model-accounting|newcomer|space-held|referral-reward|app-whose|vocab/(meter|use))'),
+    ('billing', r'^(plan|meter|metered|budget|standing|billing|trial|comp\.|provider-credits|limit-notices|counted|model-spend|model-accounting|newcomer|space-held|referral-reward|domain-billing|vocab/(meter|use))'),
     ('member', r'^(app-session-access|invite|Invite|open-invite|sharing|people-|space-people|app-roles|app-role-|app-authority|passes|shared-view|shared-browser|owner-seats|referral|app-referral|vocab/(app-permissions|app-roles|people|referral))'),
     ('selling', r'^(sell|sale|payment|purchases|price|pricing|fee|giving|fundraising|donation|gift|service-|support-contract|embedded-payment|offer|reference-(files|probe)|space-selling|customers|vocab/(payment|purchase|fundraising))'),
     ('domains', r'^domain-'),
@@ -45,7 +45,7 @@ RULES = [
     ('blob', r'^(upload|_uploads|blob-|_client-blobs|file-metadata|metadata-effect|stream-posters|poster|space-logo|bucket|asset-bytes|app-storage|file-root|pdf-metadata|vocab/upload)'),
     ('git', r'^git-'),
     ('esbuild', r'^(app-compiler|compiler-|hashed|packs|package-files|shared-files|text-modules|toolkit)'),
-    ('model', r'^(shown|model-|models-|app-model|inference|private-model|face-input|speech-setup|raster\.|raster-draw|app-icon|vocab/models-install)'),
+    ('model', r'^(shown|model-|models-|app-model|inference|app-whose|private-model|face-input|speech-setup|raster\.|raster-draw|app-icon|vocab/models-install)'),
     ('tracker', r'^(unseen|defects|app-errors|app-recovery|refused|early-report|report-audience|interaction|_client-error|vocab/(exception|refusals)|refusals-vocab)'),
     ('visits', r'^(own-network|visit|visits|visitor\.|visitor-location|arrival|platform-arrival|funnel|firsts|facebook|meta-ads|ads|conversions|view-point|bots|admin-visits|admin-funnel|stats-tools|place|fingerprint|vocab/(visits|stats-tools))'),
     ('gallery', r'^(gallery|shelf|app-install|app-publish|app-update-tool|app-copies|copy-rules)'),

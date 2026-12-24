@@ -182,21 +182,21 @@ import {
   freeBudgetOf,
   unmeasuredBy,
   unmeasuredRows,
-} from '@yaks/platform/budget'
+} from '@yaks/billing/budget'
 import {
   free,
   meterOf,
   monthOf,
   topUp,
   usesFreeBudget,
-} from '@yaks/platform/meter'
+} from '@yaks/billing/meter'
 import {
   type Allowance,
   freeSpaces,
   PRO_GRANT,
   SUBSCRIBED,
 } from '@yaks/platform/plans'
-import { inTrial } from '@yaks/platform/trial'
+import { inTrial } from '@yaks/billing/trial'
 import { priceOf } from '@yaks/selling/price'
 import { token } from '@yaks/graph/sha256'
 import type { Release, Uses } from '@yaks/platform/dashboard'
@@ -238,7 +238,7 @@ import type { Gone, Target } from '@yaks/push'
 import { principals, type Stamp, stampOf, writers } from '@yaks/platform/stamps'
 import { agentName, instrumentEid } from '@yaks/platform/instrument'
 import { type Id, idOf, unnamed } from '@yaks/platform/listing'
-import type { Payment } from '@yaks/platform/plan-payment'
+import type { Payment } from '@yaks/billing/plan-payment'
 import { type AppDraft, withLegacy } from '@yaks/platform/draft-row'
 import type { BrowserSession } from '@yaks/platform/browser-session-rows'
 

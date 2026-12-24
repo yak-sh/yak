@@ -18,7 +18,7 @@ import {
   fetch as directoryFetch,
   META,
 } from './directory.ts'
-import type { Meter } from '@yaks/platform/meter'
+import type { Meter } from '@yaks/billing/meter'
 import { STARTER } from '@yaks/platform/plans'
 import { analytics } from '../../packages/cloudflare/testing.ts'
 import { platform } from './testing.ts'

@@ -1683,7 +1683,7 @@
       "component": true,
       "type": "object",
       "wire": false,
-      "description": "one payment a space made for its plan outside the payment provider: a check, a bank transfer or cash against a paper invoice. Its own entity per payment received. Whether a space is paying is computed from its plan and these (@yaks/platform/plan-payment `paying`).",
+      "description": "one payment a space made for its plan outside the payment provider: a check, a bank transfer or cash against a paper invoice. Its own entity per payment received. Whether a space is paying is computed from its plan and these (@yaks/billing/plan-payment `paying`).",
       "properties": {
         "space": {
           "$id": "urn:uuid:2072adc0-3157-4bf0-9722-1e6266ff8936",

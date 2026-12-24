@@ -555,8 +555,8 @@ export let speechSetup = (
   said(posted(apex(SPEECH_SETUP), { provider, model }, session))
 
 /** A space's monthly model and voice budget (workers/yak/budget.ts). */
-export type { SpaceBudget } from '@yaks/platform/budget'
-import type { FreeBudget, SpaceBudget } from '@yaks/platform/budget'
+export type { SpaceBudget } from '@yaks/billing/budget'
+import type { FreeBudget, SpaceBudget } from '@yaks/billing/budget'
 
 export let BUDGET = '/api/budget'
 
@@ -622,7 +622,7 @@ export let setComp = (
   }, session))
 
 /** Read a space's plan, or give it one for a period with no subscription. */
-import type { SpacePlan } from '@yaks/platform/plan-given'
+import type { SpacePlan } from '@yaks/billing/plan-given'
 export let planNow = (session: string, space: string): Promise<SpacePlan> =>
   said(sent(apex(`/api/plan?space=${encodeURIComponent(space)}`), session))
 export let givePlan = (

@@ -10,7 +10,7 @@ import { effects } from './facets/directory-effects.ts'
 import type { Options } from './facets/store.ts'
 import { codeOf, credit } from '@yaks/platform/referral'
 import { invitation } from './referral.ts'
-import { monthOn } from '@yaks/platform/referral-reward'
+import { monthOn } from '@yaks/billing/referral-reward'
 import { friendsOf } from '@yaks/friends/friend-reads'
 
 let NOW = Date.now()

@@ -18,6 +18,7 @@ import { BUCKET_WAITS, QUEUE_WAITS } from '@yaks/durable-object/binding-waits'
 import { answering } from '@yaks/workerd/stalls'
 import type { Stored } from './graph.ts'
 import { whoseOf } from '@yaks/platform/app-whose'
+import { spending } from '@yaks/billing/model-spend'
 import { ledger } from './model-spend.ts'
 import { capped, frozen as freeze, granted, ownKey } from './providers.ts'
 import { names } from './provider-names.ts'
@@ -33,7 +34,7 @@ let store = (env: Bindings): NonNullable<Env['STORE']> => {
 let appAt = (env: Bindings): AppAt => (app) =>
   directoryOf(store(env)).appAt(app)
 let prefix: Host['prefix'] = ({ space, app }) => blobPrefix(space, app)
-let paying = (env: Bindings) => () => ledger({ STORE: store(env) })
+let paying = (env: Bindings) => () => spending(ledger({ STORE: store(env) }))
 
 export let hosting = (
   env: Bindings,
@@ -46,7 +47,7 @@ export let hosting = (
     appAt: located,
     graph: ({ space, app }) =>
       metaOf(appStore(store(env), space, app, env), KERNEL),
-    ledger: paying(env),
+    spending: paying(env),
     grants: async ({ app, provider: { name, key }, own, confidential }) => [
       ...key
         ? await authorized(egressOf({ ...env, STORE: store(env) }, app), {
@@ -118,7 +119,7 @@ export let lending = async (
       app,
       graph: at.graph,
       appAt: appAt(env),
-      ledger: paying(env),
+      spending: paying(env),
       whose: (conversation) => whoseOf(at, conversation),
       ownKey: () => ownKey(env, app, provider),
       freeze: (model, theirs) =>

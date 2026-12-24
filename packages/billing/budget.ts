@@ -1,15 +1,18 @@
-import type { Compute } from './directory-types.ts'
+import type { Compute } from '@yaks/platform/directory-types'
 // A space's monthly model and voice budget as a person reads it, the same on
 // the box's admin_budget and the platform admin's Operator (workers/yak
 // budget.ts).
 import { perUnit } from '@yaks/text/money'
-import { PLATFORM_SPACE } from './names.ts'
+import { PLATFORM_SPACE } from '@yaks/platform/names'
 import { type Built, line, sub } from '@yaks/query'
 import type { Bundle } from '@yaks/graph'
-import { type Id, idOf } from './listing.ts'
+import { type Id, idOf } from '@yaks/platform/listing'
+import type { Kinds, Unmeasured } from '@yaks/platform/directory-types'
+
+export type { Kinds, Unmeasured }
 
 /** The Free plan's monthly allowance, as set by the platform's owner. */
-export let FREE_BUDGET_QUERY =
+export let FREE_BUDGET_QUERY: Built =
   line`.space.store=${PLATFORM_SPACE}&?free_ai_budget`
 
 export let freeBudgetOf = (
@@ -39,12 +42,6 @@ export type SpaceBudget = {
 // model-spend.ts). A call that ended with nothing measured keeps an estimate,
 // which is read beside the month and never counts against the budget.
 
-/** Dollars of each kind of call a budget pays for. */
-export type Kinds = { models: number; realtime: number; texts: number }
-
-/** A month's open holds, and the estimates of its calls nothing measured. */
-export type Unmeasured = { held: Kinds; estimated: Kinds }
-
 type Paid = {
   space?: Id
   person?: string
@@ -62,7 +59,7 @@ let total = (k: Kinds) => k.models + k.realtime + k.texts
  * estimated at. A call on the app's own key is no part of it.
  *
  * ```ts
- * import { unmeasuredOf } from '@yaks/platform/budget'
+ * import { unmeasuredOf } from '@yaks/billing/budget'
  * import { equal } from '@yaks/testing'
  *
  * let row = (c: object) => ({ entity: { eid: 'a' }, ...c })
@@ -95,7 +92,7 @@ export let unmeasuredOf = (rows: Bundle[]): Unmeasured => {
  * held, with what was estimated beside it.
  *
  * ```ts
- * import { split, unmeasuredOf } from '@yaks/platform/budget'
+ * import { split, unmeasuredOf } from '@yaks/billing/budget'
  * import { equal } from '@yaks/testing'
  *
  * let held = { entity: { eid: 'a' }, model_reservation: { dollars: 0.2 } }
@@ -105,7 +102,10 @@ export let unmeasuredOf = (rows: Bundle[]): Unmeasured => {
  * equal(split(5), { spent: 5, held: 0, estimated: 0 })
  * ```
  */
-export let split = (drawn: number, of?: Unmeasured) => {
+export let split = (
+  drawn: number,
+  of?: Unmeasured,
+): { spent: number; held: number; estimated: number } => {
   let held = of ? total(of.held) : 0
   let estimated = of ? total(of.estimated) : 0
   // To a billionth of a dollar: a float's residue is not spend.
@@ -117,7 +117,7 @@ export let split = (drawn: number, of?: Unmeasured) => {
  * a write not yet made, leaves them.
  *
  * ```ts
- * import { heldAfter } from '@yaks/platform/budget'
+ * import { heldAfter } from '@yaks/billing/budget'
  * import { equal } from '@yaks/testing'
  *
  * let hold = (eid: string, dollars: number) => ({

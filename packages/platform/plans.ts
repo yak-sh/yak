@@ -1,6 +1,6 @@
 // What each plan gives a space: its tier, the ceilings and allowances it
 // answers to, its model and voice budget and what it costs. The space's month
-// is spent against these (./meter.ts) and said aloud (./standing.ts);
+// is spent against these (@yaks/billing/meter) and said aloud (@yaks/billing/standing);
 // workers/yak counts it.
 import type {
   Dollars,
@@ -98,7 +98,7 @@ export let compedSpace = (space: SpacePlan): boolean =>
  * also applies to comps. Their separate app/data exemption is resolved by
  * `ceilings` from the space’s identity. A space given the Plus plan free until a day
  * (`comped`: a month for each person its owner invited who built an app,
- * workers/yak referral.ts, or the day its trial runs through, ./trial.ts
+ * workers/yak referral.ts, or the day its trial runs through, @yaks/billing/trial
  * `freeUntil`) is on it until then. Operational comps are granted through the
  * platform-only door (workers/yak comp.ts).
  *
@@ -194,8 +194,8 @@ export let FILES: Record<Tier, number> = {
 // once its owner chooses how many GB more (`files_extra.gb`, set with
 // space_set and shown with its price on the plan card before anything is
 // charged). What it holds past the allowance is charged by the hour from the
-// space's one budget (M-42105, ./meter.ts `storedDollars`), and past that
-// budget by use, up to the cap its owner set (./meter.ts `overageOf`).
+// space's one budget (M-42105, @yaks/billing/meter `storedDollars`), and past that
+// budget by use, up to the cap its owner set (@yaks/billing/meter `overageOf`).
 
 /** Dollars per GB per month for photos and files past a plan's allowance:
  * Jeff's call (T-7061). R2 keeps a GB for $0.015 per month, and a second copy
@@ -205,7 +205,7 @@ export let FILE_PRICE: number = 0.04
 /** What a dollar of the meter past a plan's budget is billed at: the
  * meter's dollars plus 25%, Jeff's call (T-7082). Its metered price is 1.25
  * cents a unit, each unit a cent of the meter, and the cap its owner sets is
- * in these billed dollars (./meter.ts `overageOf`). */
+ * in these billed dollars (@yaks/billing/meter `overageOf`). */
 export let PAST_RATE: number = 1.25
 
 /** The plans that may hold photos and files past their allowance. */
@@ -294,7 +294,7 @@ export let monthlyBudget = (
 
 // The building credit given once, spent before a space's monthly budget.
 // A person's first space starts its trial with {@link STARTER}, which is the
-// trial's AI use (./trial.ts). Subscribing to the Plus plan while that
+// trial's AI use (@yaks/billing/trial). Subscribing to the Plus plan while that
 // trial runs or is paused adds {@link SUBSCRIBED}, once
 // (`plan_trial.subscribed`); a space never given a trial adds it on its
 // owners' first paid subscription, once a person (`subscribed`).

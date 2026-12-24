@@ -15,7 +15,7 @@ import { START } from '@yaks/platform/routes'
 import { Data, Page, SiteYak, Yours } from './frame.tsx'
 import { attr, field, held, type Slots, text, voiced } from './copy.ts'
 import { Sky, Walk } from '../home/sky.tsx'
-import { buildingCredit, planFacts } from '@yaks/platform/plan-details'
+import { buildingCredit, planFacts } from '@yaks/billing/plan-details'
 import {
   CURRENCY,
   domainCredit,

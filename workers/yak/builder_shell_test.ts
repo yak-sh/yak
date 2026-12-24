@@ -2,7 +2,7 @@
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { type Bundle, type Comp, mint } from '@yaks/graph'
 import { SHELL } from '@yaks/builders/shell'
-import { monthOf } from '@yaks/platform/meter'
+import { monthOf } from '@yaks/billing/meter'
 import { POOL_BUSY } from '@yaks/sandbox/cloudflare'
 import { test } from '@yaks/testing'
 import { toolEid } from '@yaks/tools'

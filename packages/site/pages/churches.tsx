@@ -20,7 +20,7 @@ import {
   PublicPlanNote,
   PublicPlanPrice,
 } from '../home/mod.tsx'
-import { planFacts } from '@yaks/platform/plan-details'
+import { planFacts } from '@yaks/billing/plan-details'
 import type { Tier } from '@yaks/platform/plans'
 import { GET_PLAN, START } from '@yaks/platform/routes'
 import { Page, Yours } from './frame.tsx'

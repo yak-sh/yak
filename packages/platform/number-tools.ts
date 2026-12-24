@@ -19,7 +19,7 @@
 // ticket the kernel's seal on the number (number-door.ts).
 //
 // Each later month a number is held is charged by a wake on its row, on the
-// day of the month it was bought (@yaks/platform/meter-graph `lines`), and a
+// day of the month it was bought (@yaks/billing/meter-graph `lines`), and a
 // space that is erased releases every number it holds (erase.ts).
 import type { Bundle, Comp } from '@yaks/graph'
 import { token } from '@yaks/graph'

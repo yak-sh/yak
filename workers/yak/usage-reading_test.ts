@@ -2,7 +2,7 @@ import { test } from '@yaks/testing'
 import { assertAlmostEquals, assertEquals } from '@std/assert'
 import { FILE_PRICE } from '@yaks/platform/plans'
 import type { App, Space } from '@yaks/platform/directory-types'
-import type { Meter } from '@yaks/platform/meter'
+import type { Meter } from '@yaks/billing/meter'
 import { measured } from './usage.ts'
 
 let NOW = new Date('2026-09-15T12:00:00Z')

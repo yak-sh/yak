@@ -9,8 +9,14 @@ import type {
 } from '@yaks/host/payments'
 import type { Progress } from '@yaks/effects/progress'
 import { sendable } from '@yaks/mail'
-import type { Plan, Space } from './directory-types.ts'
-import { FILES, paid, planTier, STORES_MORE, type Tier } from './plans.ts'
+import type { Plan, Space } from '@yaks/platform/directory-types'
+import {
+  FILES,
+  paid,
+  planTier,
+  STORES_MORE,
+  type Tier,
+} from '@yaks/platform/plans'
 import { likely, OVERAGE, overages, owedOf } from './meter.ts'
 import { freeUntil } from './trial.ts'
 
@@ -199,7 +205,7 @@ export let wanted = (form: FormData | null): Want => ({
 export let freeThrough = (
   space: Pick<Space, 'plan' | 'comped' | 'trial'>,
   tier: Tier = 'plus',
-  now = Date.now(),
+  now: number = Date.now(),
 ): string | null => {
   if (paid(planTier(space.plan, now))) return null
   let comped = space.comped && Date.parse(space.comped) > now
@@ -228,7 +234,7 @@ let heldThrough = (plan: Plan | null, now: number) =>
 export let planCard = (
   lent: Plans,
   space: Space,
-  now = new Date(),
+  now: Date = new Date(),
 ): PlanCard => {
   let free = freeThrough(space)
   let overs = OVERAGE.includes(space.tier ?? 'free') &&

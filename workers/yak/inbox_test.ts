@@ -19,7 +19,7 @@
 // socket, and socket_workerd_test.ts's.
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { test, until } from '@yaks/testing'
-import { monthOf } from '@yaks/platform/meter'
+import { monthOf } from '@yaks/billing/meter'
 import {
   arrives,
   client,

@@ -10,9 +10,7 @@ import {
 } from '@yaks/model'
 import { type Bucket, loadObject } from '@yaks/blob/object'
 import { type Clock, pause } from '@yaks/fp'
-import { CALL } from './model-accounting.ts'
-import { monthOf } from './meter.ts'
-import { type Hold } from './model-spend.ts'
+import { CALL, type Hold, monthOf } from './spending.ts'
 
 export type PrivateRequest = FrozenInference & {
   app: string

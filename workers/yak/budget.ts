@@ -1,10 +1,10 @@
 // Lend the budget door this Worker's directory and website identity.
-import { budgetDoor } from '@yaks/platform/budget-door'
+import { budgetDoor } from '@yaks/billing/budget-door'
 import { directory, fetch as read, stamp } from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { adminWho } from './asking.ts'
 
-export { freePlan, standing } from '@yaks/platform/budget-door'
+export { freePlan, standing } from '@yaks/billing/budget-door'
 
 export let fetch = (req: Request, env: Env): Promise<Response> =>
   budgetDoor(req, {

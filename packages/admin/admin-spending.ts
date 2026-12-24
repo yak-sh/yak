@@ -19,21 +19,21 @@ import { ELEVENLABS } from '@yaks/speech'
 import { series } from '@yaks/ui/chart'
 import { caught } from '@yaks/workerd/defects'
 import { type AdminView, adminView } from '@yaks/platform/admin-nav'
-import { split, unmeasured } from '@yaks/platform/budget'
+import { split, unmeasured } from '@yaks/billing/budget'
 import { fieldsOf, legacyWork, spendingSince, TILES, workOf } from './census.ts'
 import { byEid, keyed, type Reads } from '@yaks/platform/directory-types'
 import { SPACE_PARTS } from '@yaks/platform/directory-route'
 import type { Row } from '@yaks/platform/directory-row'
 import { spaceOf } from '@yaks/platform/directory-space'
 import type { Space } from '@yaks/platform/directory-types'
-import { budget, byPerson, monthOf, SOURCES } from '@yaks/platform/meter'
-import { receiptEid } from '@yaks/platform/model-spend'
+import { budget, byPerson, monthOf, SOURCES } from '@yaks/billing/meter'
+import { receiptEid } from '@yaks/billing/model-spend'
 import { NAMES as PLANS, paid, planTier } from '@yaks/platform/plans'
 import {
   creditFacts,
   creditPools,
   subscriptionCredits,
-} from '@yaks/platform/provider-credits'
+} from '@yaks/billing/provider-credits'
 import { ADMIN } from '@yaks/platform/routes'
 import { personName } from '@yaks/platform/stamps'
 

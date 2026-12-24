@@ -2,15 +2,13 @@
 // the line an agent hears near a ceiling, and every refusal a spend or a
 // write meets there. The arithmetic is ./meter.ts's and the figures
 // ./plans.ts's; each line ends at the page that describes the plans.
-import type { Ceiling } from './directory-types.ts'
+import type { Ceiling } from '@yaks/platform/directory-types'
 import { count, dollars } from '@yaks/text/money'
 import { commandRef, type RefusalText, refusalWords } from '@yaks/tools/errors'
 import { size } from '@yaks/fp'
-import type { Host } from './host.ts'
-import { planSettings } from './routes.ts'
+import type { Host } from '@yaks/platform/host'
+import { planSettings } from '@yaks/platform/routes'
 import {
-  AWAKE,
-  BUDGET,
   budgeted,
   ceilings,
   extraPrice,
@@ -24,15 +22,12 @@ import {
   PAST_RATE,
   planName,
   planTier,
-  PRO,
-  PRO_GRANT,
   SPACES,
   type Spend,
   STORES_MORE,
-  SUBSCRIBED,
   type Tier,
   WARN,
-} from './plans.ts'
+} from '@yaks/platform/plans'
 import { days, trialOf } from './trial.ts'
 import {
   allowed,
@@ -53,6 +48,27 @@ import {
   visitorCalls,
 } from './meter.ts'
 import { split, type Unmeasured } from './budget.ts'
+import {
+  aiUse,
+  beyond,
+  computePlans,
+  connectionsFull,
+  connectionsRefused,
+  domainsFull,
+  domainsIncluded,
+  plans,
+  sandboxBusy,
+} from '@yaks/platform/plan-words'
+
+export {
+  aiUse,
+  beyond,
+  connectionsFull,
+  domainsFull,
+  domainsIncluded,
+  plans,
+  sandboxBusy,
+}
 
 /** What a space, or one of its apps, holds: app data and photos and files. */
 export type Held = { bytes: number; files: number }
@@ -201,8 +217,8 @@ export { planName }
  * no trial, or one a plan has taken over.
  *
  * ```ts
- * import { trialSaid } from '@yaks/platform/standing'
- * import { begun } from '@yaks/platform/trial'
+ * import { trialSaid } from '@yaks/billing/standing'
+ * import { begun } from '@yaks/billing/trial'
  * import { equal } from '@yaks/testing'
  *
  * let at = Date.parse('2026-12-01T00:00:00Z')
@@ -233,7 +249,7 @@ export let trialSaid = (
  * free space's. A comped space reads as the plan it is given.
  *
  * ```ts
- * import { planned } from '@yaks/platform/standing'
+ * import { planned } from '@yaks/billing/standing'
  * import { equal } from '@yaks/testing'
  *
  * equal(
@@ -266,7 +282,7 @@ export let planned = (
  * where that was read.
  *
  * ```ts
- * import { billing } from '@yaks/platform/standing'
+ * import { billing } from '@yaks/billing/standing'
  * import { equal } from '@yaks/testing'
  *
  * equal(
@@ -524,6 +540,9 @@ export let atCeiling = (
   if (
     space.newcomer && what != 'apps' && what != 'connections' && budgeted(what)
   ) return UNKEPT
+  // Only the connect that would make one more stops here: a space holding more
+  // from before the limit keeps every one.
+  if (what == 'connections') return connectionsRefused(space, env)
   let free = ceilings(space.tier, space)!
   let said = {
     apps: () =>
@@ -531,9 +550,6 @@ export let atCeiling = (
         planName(space.tier)
       }, which is ${free.apps} apps` +
       ` — delete one (app_delete) to make another`,
-    // Only the connect that would make one more stops here: a space holding
-    // more from before the limit keeps every one.
-    connections: () => connectionsFull(space),
     // The one refusal both tiers can hit, and the one a person cannot clear
     // by deleting something: the month is what lifts it. An arrival is never
     // refused — a letter turned away at the door is somebody else's words
@@ -583,35 +599,10 @@ export let atCeiling = (
     return `${said}. ${comp}${computePlans(space, env)}. ` +
       'The allowance covers sandbox time and compilation. It resets on the 1st.'
   }
-  let past = what != 'apps' && what != 'connections' && budgeted(what) &&
+  let past = what != 'apps' && budgeted(what) &&
     pastPlan(space, env)
   return past ? `${said}. ${past}` : `${said}. ${plans(space, env)}`
 }
-
-let computePlans = (space: Pick<Metered, 'slug' | 'tier'>, env: Host) => {
-  if (env.commerceRestricted) return 'The space has reached its current limit.'
-  let settings = planSettings(space.slug, env)
-  if (space.tier == 'pro') {
-    return `You can review usage in Settings: ${settings}`
-  }
-  let next = planName(space.tier == 'plus' ? 'pro' : 'plus')
-  return `If you need a higher limit, you can upgrade this space to ${next} in Settings: ${settings}`
-}
-
-/** The space has reached its limit on sandboxes awake at the same time. */
-export let sandboxBusy = (
-  space: Pick<Metered, 'slug' | 'tier'>,
-  awake: number,
-  env: Host,
-): string =>
-  `${space.slug} has ${awake} sandbox${
-    awake == 1 ? '' : 'es'
-  } awake for other ` +
-  `members. On ${planName(space.tier)}, the space can have ${
-    AWAKE[space.tier ?? 'free']
-  } awake at a time. You can still use your apps and edit their files. ` +
-  "Try again after another member's sandbox goes idle. " +
-  computePlans(space, env)
 
 // What stops a newcomer's build at its budget, spent or too little for the
 // next call: their space holds one build (newcomer.ts `oneBuild`), and what
@@ -620,139 +611,6 @@ export let sandboxBusy = (
 export let UNKEPT: string =
   `You've used this guest build's credit. Your app and chat are still here. ` +
   `Add your email above to keep building for free`
-
-/** What a paid plan includes each month for AI use. */
-export let aiUse = (tier: 'plus' | 'pro'): string =>
-  `$${BUDGET[tier]} of AI use per month`
-
-/**
- * What the Pro plan gives beyond the Plus plan, AI use first, from the
- * numbers it holds.
- *
- * ```ts
- * import { beyond } from '@yaks/platform/standing'
- * import { equal } from '@yaks/testing'
- *
- * equal(
- *   beyond(),
- *   '$35 of AI use per month, 50 GB of app data, 250 GB of photos and ' +
- *     'files and 10,000 emails per month',
- * )
- * ```
- */
-export let beyond = (): string =>
-  `${aiUse('pro')}, ${size(PRO.bytes)} of app data, ` +
-  `${size(PRO.files)} of photos and files and ${
-    count(letters('pro'))
-  } emails per month`
-
-// A refusal points to the space's plan settings and says what room an upgrade
-// can give, including the one-time building credit for each paid plan. A
-// space in its trial hears what subscribing during it adds, and one whose
-// trial is over that subscribing keeps it building (D-476).
-export let plans = (space: Metered, env: Host): string =>
-  `${
-    space.tier == 'pro'
-      ? `Manage usage and plan settings`
-      : space.trialing
-      ? `${space.slug} is trying ${planName('plus')}. Subscribing to it ` +
-        `before the trial ends adds $${SUBSCRIBED} of building credit, and ` +
-        `the trial's days left come first. The Pro plan includes ` +
-        `${aiUse('pro')} and adds $${PRO_GRANT} of building credit once ` +
-        `per space. Compare paid plans in its settings`
-      : paid(space.tier)
-      ? `Putting ${space.slug} on ${planName('pro')} allows more: ` +
-        `${beyond()}, and adds $${PRO_GRANT} of building credit once. ` +
-        `Manage usage and plan settings`
-      : space.trial
-      ? `Subscribing to ${planName('plus')} keeps ${space.slug} building, ` +
-        `with as many apps and connections as it likes, more storage and ` +
-        `${aiUse('plus')}. The Pro plan includes ${aiUse('pro')} and ` +
-        `adds $${PRO_GRANT} of building credit once per space. Compare ` +
-        `paid plans in its settings`
-      : `Putting ${space.slug} on ${planName('plus')} allows more apps, ` +
-        `connections and storage and includes ${aiUse('plus')}. A first paid ` +
-        `subscription to ${planName('plus')} adds $${SUBSCRIBED} of ` +
-        `building credit. The Pro plan includes ${aiUse('pro')} and adds ` +
-        `$${PRO_GRANT} of building credit once per space. Compare ` +
-        `paid plans in its settings`
-  }: ${planSettings(space.slug, env)}`
-
-/**
- * What a space at its plan's connections says, before what a plan would
- * give: the limit, and what lifts it.
- *
- * ```ts
- * import { connectionsFull } from '@yaks/platform/standing'
- * import { equal } from '@yaks/testing'
- *
- * equal(
- *   connectionsFull({ slug: 'ada', tier: null }),
- *   'ada is on the free plan, which is 3 connections — disconnect one to ' +
- *     'connect another',
- * )
- * ```
- */
-export let connectionsFull = (space: Pick<Metered, 'slug' | 'tier'>): string =>
-  `${space.slug} is on ${planName(space.tier)}, which is ${
-    ceilings(space.tier, space)?.connections
-  } connections — disconnect one to connect another`
-
-/**
- * What refuses a custom domain, or null when the space's plan has room.
- * `held` is how many domains already serve the space where this makes one
- * more, and null where it makes none more (@yaks/domains/attach `others`), so
- * a space holding more than its plan allows keeps every one. `limit` is the
- * plan's (./plans.ts `domains`).
- *
- * ```ts
- * import { domainsFull } from '@yaks/platform/standing'
- * import { equal, ok } from '@yaks/testing'
- *
- * let ada = { slug: 'ada', tier: 'plus' } as const
- * equal(domainsFull(ada, 40), null)
- * equal(domainsFull(ada, 1, {}, 2), null)
- * equal(domainsFull(ada, null, {}, 2), null)
- * ok(domainsFull(ada, 2, {}, 2)!.startsWith(
- *   'ada is on the Plus plan, which is 2 custom domains, and 2 are attached',
- * ))
- * ok(domainsFull({ slug: 'ada', tier: 'free' }, null)!.startsWith(
- *   'Custom domains require the Plus plan',
- * ))
- * ```
- */
-export let domainsFull = (
-  space: Pick<Metered, 'slug' | 'tier' | 'store'>,
-  held: number | null,
-  env: Host = {},
-  limit: number | null | undefined = ceilings(space.tier, space)?.domains,
-): string | null => {
-  if (limit == null) return null
-  let settings = planSettings(space.slug, env)
-  if (limit == 0) {
-    if (env.commerceRestricted) {
-      return 'The space’s current plan does not include custom domains. No domain or DNS changes have been made.'
-    }
-    return `Custom domains require ${planName('plus')}. Open your space's ` +
-      `plan settings to compare paid plans: ${settings}. Sign in if asked; ` +
-      `you will return to settings. No domain or DNS changes have been made.`
-  }
-  return held == null || held < limit
-    ? null
-    : `${space.slug} is on ${planName(space.tier)}, which is ${count(limit)} ` +
-      `custom ${limit == 1 ? 'domain' : 'domains'}, and ${count(held)} ${
-        held == 1 ? 'is' : 'are'
-      } attached. Detach one to attach another. ` +
-      (env.commerceRestricted
-        ? ''
-        : `What each plan includes is in its settings: ${settings}. `) +
-      'No domain or DNS changes have been made.'
-}
-
-/** Whether a space's plan includes custom domains at all. */
-export let domainsIncluded = (
-  space: Pick<Metered, 'slug' | 'tier' | 'store'>,
-): boolean => ceilings(space.tier, space)?.domains !== 0
 
 /** What refuses one more app in a space holding `apps`, or null when its
  * plan has room: an app in the trash is one its person is done with, so it
@@ -782,7 +640,7 @@ export let PAUSED: string = 'Your apps keep running; subscribe to keep building'
  * space is until trials begin, workers/yak trial.ts) all build.
  *
  * ```ts
- * import { buildPaused } from '@yaks/platform/standing'
+ * import { buildPaused } from '@yaks/billing/standing'
  * import { equal } from '@yaks/testing'
  *
  * let space = (tier: 'plus' | null) => ({ slug: 'ada', tier, budget: null, meter: null })
@@ -891,7 +749,7 @@ export let PAST_RATE_SAID: string = `${
  * stored past the allowance until it has room.
  *
  * ```ts
- * import { unpaidFiles } from '@yaks/platform/standing'
+ * import { unpaidFiles } from '@yaks/billing/standing'
  * import { equal } from '@yaks/testing'
  *
  * equal(
@@ -917,7 +775,7 @@ export let unpaidFiles = (space: Metered, env: Host = {}): string =>
  * None for a space that chose none, or whose plan holds none past it.
  *
  * ```ts
- * import { extraSaid } from '@yaks/platform/standing'
+ * import { extraSaid } from '@yaks/billing/standing'
  * import { equal } from '@yaks/testing'
  *
  * equal(
@@ -974,4 +832,4 @@ export let tooManySpaces = (
   )
 }
 
-export type { Ceiling } from './directory-types.ts'
+export type { Ceiling } from '@yaks/platform/directory-types'

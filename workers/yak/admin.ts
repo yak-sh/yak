@@ -92,7 +92,7 @@ import {
   stamping,
 } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
-import { freeBudgetOf } from '@yaks/platform/budget'
+import { freeBudgetOf } from '@yaks/billing/budget'
 import { opened } from './newcomer.ts'
 import { sessionAt, type Who } from './session.ts'
 import { recorded } from '@yaks/admin/action'

@@ -6,7 +6,7 @@ import { type Progress, progress } from '@yaks/effects/progress'
 import type { Bundle } from '@yaks/graph'
 import { token } from '@yaks/graph/guard'
 import { type Line, line, sub } from '@yaks/query'
-import type { Space } from './directory-types.ts'
+import type { Space } from '@yaks/platform/directory-types'
 
 type At = Pick<Space, 'eid' | 'plan'>
 type Ask = {

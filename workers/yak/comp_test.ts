@@ -3,7 +3,7 @@ import { connector, fresh, seed } from './probe.ts'
 import { stamp } from './directory.ts'
 import type { Env } from './env.ts'
 import { PRO_GRANT, STARTER } from '@yaks/platform/plans'
-import { trialCompMove } from '@yaks/platform/plan-trial-graph'
+import { trialCompMove } from '@yaks/billing/plan-trial-graph'
 import { mint } from '@yaks/graph'
 import { rows } from './directory-probe.ts'
 

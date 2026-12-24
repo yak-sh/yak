@@ -974,7 +974,7 @@ let owed = async (env: Env, person: string) => {
   ])
   if (!referral || !built) return
   let [{ reward }, { plans }] = await Promise.all([
-    import('@yaks/platform/referral-reward'),
+    import('@yaks/billing/referral-reward'),
     import('./payments.ts'),
   ])
   await reward(dir, await plans(env), referral)

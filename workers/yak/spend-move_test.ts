@@ -7,7 +7,7 @@ import { operatorMemory } from './operator-testing.ts'
 import { platform } from './testing.ts'
 import { stamp } from './directory.ts'
 import { meta } from './speaks.ts'
-import type { WorkSpend } from '@yaks/platform/meter'
+import type { WorkSpend } from '@yaks/billing/meter'
 import { spendBackfill, SPENT_PEOPLE } from './spend-move.ts'
 
 let p = platform('spend people')

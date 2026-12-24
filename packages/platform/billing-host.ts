@@ -1,5 +1,5 @@
-/** What a host lends the platform's billing (./plan-billing.ts,
- * ./domain-billing.ts, ./domain-renewal.ts): its payment provider's plans,
+/** What a host lends the platform's billing (@yaks/billing/plan-billing,
+ * @yaks/billing/domain-billing, ./domain-renewal.ts): its payment provider's plans,
  * the directory, the registrar, and where what happened is told. */
 import type { Purchase, Registry } from '@yaks/domains'
 import type { Clock } from '@yaks/fp'

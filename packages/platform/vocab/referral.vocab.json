@@ -179,7 +179,7 @@
           "stamped": true
         }
       },
-      "$comment": "D-476, @yaks/platform/trial"
+      "$comment": "D-476, @yaks/billing/trial"
     },
     "reward_referral": {
       "effect": true,

@@ -1,6 +1,6 @@
 // What a space's Operator spent before spends named a person (T-4174), kept
 // in the space's indexed work-spend rows as its spends now are
-// (@yaks/platform/meter `trended`): each model request's dollars under the
+// (@yaks/billing/meter `trended`): each model request's dollars under the
 // person its conversation works for. Once, from the Builder's alarm beside
 // the store's other passes, over the days the trend still holds and that no
 // spend has named a person on yet, so no day is counted twice.
@@ -11,8 +11,8 @@ import type { Meta } from '@yaks/sqlite'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import type { ByDay } from '@yaks/ui/chart'
-import type { WorkSpend } from '@yaks/platform/meter'
-import { workRow } from '@yaks/platform/meter-graph'
+import type { WorkSpend } from '@yaks/billing/meter'
+import { workRow } from '@yaks/billing/meter-graph'
 import { investigatorOf } from '@yaks/operator/operator-odd'
 import { spaceOf } from '@yaks/operator/operator-root'
 import { KERNEL } from '@yaks/platform/meta'

@@ -7,7 +7,7 @@ import { HOSTED_LIMITS } from '@yaks/code-mode'
 import { ModelError } from '@yaks/model'
 import { line } from '@yaks/query'
 import { meta } from './speaks.ts'
-import { browserDollars, scriptDollars } from '@yaks/platform/meter'
+import { browserDollars, scriptDollars } from '@yaks/billing/meter'
 import type { Space } from '@yaks/platform/directory-types'
 import type {
   ScriptBill as Bill,

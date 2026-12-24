@@ -422,7 +422,7 @@ export let agents: {
     { provider: 'workers-ai', model: '@cf/zai-org/glm-5.3' },
   ],
   // What an app's chat asks in a space whose plan pays for cheaper models only
-  // (@yaks/platform/standing `beyondPlan`), in the order asked.
+  // (@yaks/billing/standing `beyondPlan`), in the order asked.
   free: [
     { provider: 'openai', model: 'gpt-6-luna' },
     { provider: 'anthropic', model: 'claude-haiku-5-5' },

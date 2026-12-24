@@ -27,7 +27,7 @@ import { reached } from '@yaks/workerd/hops'
 import type { Role, Space } from '@yaks/platform/directory-types'
 import { clockItem } from '@yaks/platform/local-time'
 import type { locatedItem as Located } from '@yaks/friends/located'
-import { budget, visiting } from '@yaks/platform/meter'
+import { budget, visiting } from '@yaks/billing/meter'
 import { seenBy } from './operator-access.ts'
 import { channelAt, requestAt, unseated, workingOf } from './operator-acting.ts'
 import { longForFork } from './operator-model.ts'
@@ -39,7 +39,7 @@ import type { OperatorStore } from './operator-store.ts'
 import { naming, proven, type Rooms } from './operator-trust.ts'
 import { workingRow } from './operator-working.ts'
 import { operatorRefusal } from '@yaks/connector/refusal-loop'
-import { planned, share } from '@yaks/platform/standing'
+import { planned, share } from '@yaks/billing/standing'
 
 /** Where the person a turn acts for stands. */
 export type Standing = {
@@ -271,7 +271,7 @@ export let tellingOf = <W extends Work>({
   // other threads in its rooms (operator-threads.ts).
   // The meter line, with spend as a share of the budget the turns spend,
   // the space's or a visitor's share of it, since the budget's dollars are
-  // never shown (@yaks/platform/standing `share`). Without the space read,
+  // never shown (@yaks/billing/standing `share`). Without the space read,
   // the line says the figures alone (M-37965).
   let meter: Tells['meter'] = async (session, figures) => {
     let { spent, ...rest } = figures

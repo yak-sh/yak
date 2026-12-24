@@ -1,9 +1,9 @@
 // The directory adds a space's spends in the transaction that receives them.
 import type { Bundle } from '@yaks/graph'
-import type { Space } from './directory-types.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import { monthOf } from './meter.ts'
 import type { SpendWrite } from './model-spend.ts'
-import type { Spend } from './plans.ts'
+import type { Spend } from '@yaks/platform/plans'
 
 /** What a space spent, sent for the directory to add to its month. */
 let spending = async (
@@ -23,14 +23,16 @@ let spendRow = (
 })
 
 /** One received or sent letter, ready for a directory write. */
-export let mailSpend = (space: Pick<Space, 'eid'>, now = new Date()): Bundle =>
-  spendRow(space, { emails: 1 }, now)
+export let mailSpend = (
+  space: Pick<Space, 'eid'>,
+  now: Date = new Date(),
+): Bundle => spendRow(space, { emails: 1 }, now)
 
 /** One letter, on the space's month: the count, one higher. */
 export let counted = (
   write: SpendWrite,
   space: Pick<Space, 'eid'>,
-  now = new Date(),
+  now: Date = new Date(),
 ): Promise<Bundle[]> => write({ entities: [mailSpend(space, now)] })
 
 // ---- the bytes --------------------------------------------------------------
@@ -66,7 +68,7 @@ export let countedSpend = async (
   space: Pick<Space, 'eid'>,
   cost: number,
   seconds: number,
-  now = new Date(),
+  now: Date = new Date(),
   source?: string,
 ): Promise<void> => {
   if (cost <= 0 && seconds <= 0) return
@@ -84,7 +86,7 @@ export let countedRealtime = async (
   write: SpendWrite,
   space: Pick<Space, 'eid'>,
   cost: number,
-  now = new Date(),
+  now: Date = new Date(),
 ): Promise<void> => {
   if (cost <= 0) return
   await spending(write, space, { realtime: cost }, now)
@@ -95,7 +97,7 @@ export let countedTexts = async (
   write: SpendWrite,
   space: Pick<Space, 'eid'>,
   cost: number,
-  now = new Date(),
+  now: Date = new Date(),
 ): Promise<void> => {
   if (cost <= 0) return
   await spending(write, space, { texts: cost }, now)

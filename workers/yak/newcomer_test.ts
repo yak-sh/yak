@@ -26,13 +26,13 @@ import {
 } from './probe.ts'
 import type { Env } from './env.ts'
 import { dollars } from '@yaks/text/money'
-import { atCeiling, unaffordable, UNKEPT } from '@yaks/platform/standing'
+import { atCeiling, unaffordable, UNKEPT } from '@yaks/billing/standing'
 import {
   added,
   left as creditLeft,
   limitOf,
   meterOf,
-} from '@yaks/platform/meter'
+} from '@yaks/billing/meter'
 import {
   BUILDING,
   confined,

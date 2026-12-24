@@ -18,9 +18,9 @@
 // Invites page), never refused here.
 import type { Plans } from '@yaks/host/payments'
 import type { Bundle } from '@yaks/graph'
-import type { RecordedReferral as Referral } from './referral.ts'
-import type { Space } from './directory-types.ts'
-import { paid } from './plans.ts'
+import type { RecordedReferral as Referral } from '@yaks/platform/referral'
+import type { Space } from '@yaks/platform/directory-types'
+import { paid } from '@yaks/platform/plans'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 
@@ -76,7 +76,7 @@ let grant = async (
   dir: Pick<Rewarding, 'at' | 'owned' | 'stamp'>,
   lent: Plans,
   referral: Referral,
-  now = new Date().toISOString(),
+  now: string = new Date().toISOString(),
 ): Promise<void> => {
   let given = referral.rewarded
   if (given) {
@@ -120,7 +120,7 @@ export let reward = async (
   dir: Pick<Rewarding, 'at' | 'owned' | 'referral' | 'stamp'>,
   lent: Plans,
   referral: Referral,
-  now = new Date().toISOString(),
+  now: string = new Date().toISOString(),
 ): Promise<void> => {
   let current: Referral | null = referral
   while (current) {
@@ -143,7 +143,7 @@ export let rewarding = async (
   dir: Rewarding,
   lent: Plans,
   app: string,
-  now = new Date().toISOString(),
+  now: string = new Date().toISOString(),
 ): Promise<void> => {
   let made = await dir.appAt(app)
   if (!made) return

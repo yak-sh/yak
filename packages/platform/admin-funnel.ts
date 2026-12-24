@@ -22,7 +22,7 @@ import {
 } from './funnel.ts'
 import { type Counted, funnel } from './funnel-read.ts'
 import { idOf } from './listing.ts'
-import { trialsSince } from './trial.ts'
+import { trialsSince } from './trial-state.ts'
 import type { Ledger } from './visits.ts'
 
 /** What the funnel is read with. */

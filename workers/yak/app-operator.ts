@@ -356,7 +356,7 @@ export let chat: Answer = async (asked) => {
         import('./config.ts'),
         import('./providers.ts'),
         import('./platform-keys.ts'),
-        import('@yaks/platform/standing'),
+        import('@yaks/billing/standing'),
         import('@yaks/platform/plans'),
         import('@yaks/model'),
       ])

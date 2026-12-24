@@ -107,7 +107,7 @@ import {
 } from '@yaks/operator/operator-view'
 import { REBUILDING } from './newcomer.ts'
 import { inputOf, type Intake } from '@yaks/session/intake'
-import { refusedSpend } from '@yaks/platform/standing'
+import { refusedSpend } from '@yaks/billing/standing'
 import { channelOf } from '@yaks/operator/operator-view'
 import { handover, naming } from './handover.ts'
 import { rootAt, rootOf, spaceOf } from '@yaks/operator/operator-root'

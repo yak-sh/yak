@@ -42,7 +42,7 @@ import {
 } from '@yaks/platform/plans'
 import { size } from '@yaks/fp'
 import { count } from '@yaks/text/money'
-import { plans as refused } from '@yaks/platform/standing'
+import { plans as refused } from '@yaks/billing/standing'
 import { GET_PLAN, installAt } from '@yaks/platform/routes'
 import { DEEPGRAM } from '@yaks/speech'
 import * as townships from '@yaks/site/townships'

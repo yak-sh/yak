@@ -4,8 +4,8 @@
  * (./plans.ts `planTier`); giving the next period is the renewal. */
 import type { Bundle } from '@yaks/graph'
 import { token } from '@yaks/graph/guard'
-import type { Plan, Space } from './directory-types.ts'
-import { paid, type Tier } from './plans.ts'
+import type { Plan, Space } from '@yaks/platform/directory-types'
+import { paid, type Tier } from '@yaks/platform/plans'
 import { paying, type Payment, periodPayments } from './plan-payment.ts'
 
 type At = Pick<Space, 'eid' | 'plan'>
@@ -59,7 +59,7 @@ let DAY = 86_400_000
  * `$was` refuses the write when the plan moved since `space` was read.
  *
  * ```ts
- * import { givenPlan } from '@yaks/platform/plan-given'
+ * import { givenPlan } from '@yaks/billing/plan-given'
  * import { equal } from '@yaks/testing'
  *
  * let space = { eid: 'a', plan: null }

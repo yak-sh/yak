@@ -18,20 +18,20 @@ import { Stale } from '@yaks/graph/errors'
 import { CallError } from '@yaks/tools/errors'
 import { defect } from '@yaks/workerd/defects'
 import { elsewhere } from './billing.ts'
-import type { DomainBilling as Billing } from './billing-host.ts'
-import type { Space } from './directory-types.ts'
+import type { DomainBilling as Billing } from '@yaks/platform/billing-host'
+import type { Space } from '@yaks/platform/directory-types'
 import {
   boughtRenewal,
   choiceOf,
   paidReceipt,
   refuseRenewal,
   renewalRefunded,
-} from './domain-renewal.ts'
-import { apex } from './host.ts'
-import * as news from './owner-news.ts'
+} from '@yaks/platform/domain-renewal'
+import { apex } from '@yaks/platform/host'
+import * as news from '@yaks/platform/owner-news'
 import { json, payerFor, tagsOf, whose } from './plan-billing.ts'
-import { CURRENCY, planName } from './plans.ts'
-import { manageAt } from './routes.ts'
+import { CURRENCY, planName } from '@yaks/platform/plans'
+import { manageAt } from '@yaks/platform/routes'
 import { domainsFull, domainsIncluded } from './standing.ts'
 
 /** A domain's checkout, paid once at the price the registry asked for its
@@ -45,7 +45,7 @@ export let domainCheckout = async (
   email: string,
   person: string,
   order: Omit<Order, 'space' | 'live'>,
-) => {
+): Promise<string> => {
   let lent = await host.plans()
   if (!lent.on()) throw new Error('payments are not set up here')
   let back = manageAt(space.slug, 'domains', host)
@@ -77,7 +77,7 @@ export let buyDomain = async (
   req: Request,
   space: Space,
   form: FormData,
-) => {
+): Promise<Response> => {
   let person = await host.buyer(req)
   if (!person) return json(401, 'unauthorized', 'sign in first')
   let dir = host.directory()
@@ -148,7 +148,7 @@ export let renewDomain = async (
   req: Request,
   space: Space,
   form: FormData,
-) => {
+): Promise<Response> => {
   let person = await host.buyer(req)
   if (!person) return json(401, 'unauthorized', 'Sign in first.')
   let dir = host.directory()
@@ -255,7 +255,10 @@ let settleRenewal = async (host: Billing, heard: Bought, answer: string) => {
   return answer
 }
 
-export let renewalBought = async (host: Billing, heard: Bought) => {
+export let renewalBought = async (
+  host: Billing,
+  heard: Bought,
+): Promise<string> => {
   if (elsewhere(heard.tags, apex(host))) return 'elsewhere'
   if (!heard.paid) return 'not paid yet'
   let { space: owner, renewal: eid, expires } = heard.tags
@@ -334,7 +337,10 @@ export let renewalBought = async (host: Billing, heard: Bought) => {
 // A domain's checkout heard: the order written once its money is there, by
 // the checkout's own derived eid, so a payment told twice orders once. The
 // directory's `register_domain` effect takes it from there.
-export let domainBought = async (host: Billing, heard: Bought) => {
+export let domainBought = async (
+  host: Billing,
+  heard: Bought,
+): Promise<string> => {
   let here = apex(host)
   if (elsewhere(heard.tags, here)) return 'elsewhere'
   if (!heard.paid) return 'not paid yet'

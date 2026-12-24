@@ -35,7 +35,7 @@ import { offerDomain } from '@yaks/directory/app-transfer-tool'
 import { caught } from '@yaks/workerd/defects'
 import { type Directory, type Host, walkTo } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
-import { domainsIncluded } from '@yaks/platform/standing'
+import { domainsIncluded } from '@yaks/billing/standing'
 import { chooseDomain } from '@yaks/platform/domain-renewal'
 import {
   domainOffers,

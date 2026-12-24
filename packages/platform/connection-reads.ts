@@ -33,7 +33,7 @@ import { sandboxed } from './installs.ts'
 import { KERNEL, type Meta } from './meta.ts'
 import { ceilings } from './plans.ts'
 import { enabling, integrationLogo, manageAt } from './routes.ts'
-import { atCeiling } from './standing.ts'
+import { connectionsRefused } from './plan-words.ts'
 import { type Vaulting, vaultOf } from './vault.ts'
 import { sampling } from './visits.ts'
 
@@ -197,7 +197,7 @@ export let connectionReads = <E extends ConnectionEnv>(
     let space = await directory(env).at(owner)
     let limit = space && ceilings(space.tier, space)?.connections
     if (limit == null || await heldBy(env, owner) < limit) return
-    throw refuse('limit', atCeiling(space!, 'connections', env))
+    throw refuse('limit', connectionsRefused(space!, env))
   }
 
   /** Whose space each app is in (@yaks/connections `Owners`): what its row in

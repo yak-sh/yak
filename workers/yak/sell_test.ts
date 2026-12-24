@@ -11,7 +11,7 @@ import {
   assertStringIncludes,
   assertThrows,
 } from '@std/assert'
-import { moved } from '@yaks/platform/billing'
+import { moved } from '@yaks/billing/billing'
 import {
   backAt,
   backTo,

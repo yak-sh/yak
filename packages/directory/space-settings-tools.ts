@@ -15,9 +15,9 @@ import {
 import { vouched, type Who } from '@yaks/platform/caller'
 import type { Space } from '@yaks/platform/directory-types'
 import { mailFrom, spaceHost, subdomainMail } from '@yaks/platform/host'
-import { VISITOR_CALLS, VISITORS } from '@yaks/platform/meter'
+import { VISITOR_CALLS, VISITORS } from '@yaks/billing/meter'
 import { paid as paying } from '@yaks/platform/plans'
-import { extraSaid, tooManySpaces } from '@yaks/platform/standing'
+import { extraSaid, tooManySpaces } from '@yaks/billing/standing'
 import { logoAt, logoBase64 } from '@yaks/platform/space-logo'
 
 let roomFor = async (reach: SpaceReach) => {

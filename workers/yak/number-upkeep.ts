@@ -10,7 +10,7 @@
 // - `allowed`: every number's calls let go only the ways its space allows
 //   (`waysOf`), after `minutes` has charged the hour's calls. A number in the
 //   trash, or of a space in the trash, takes and makes no call; one whose
-//   space has nothing left of its budget this month (@yaks/platform/meter
+//   space has nothing left of its budget this month (@yaks/billing/meter
 //   `left`) places none, and still takes them, as a text that arrives is
 //   never refused (text-spend.ts). Its calls go out again the hour its budget
 //   has room. Nothing here sees a call while it happens, so a space can still
@@ -30,7 +30,7 @@ import { line as q } from '@yaks/query'
 import { type Bundle, token } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { Unsent } from '@yaks/host/senders'
-import { monthOf } from '@yaks/platform/meter'
+import { monthOf } from '@yaks/billing/meter'
 import { usage } from '@yaks/platform/numbers'
 import { idOf, type PhoneLine, stamp } from './directory.ts'
 import type { Env } from './env.ts'

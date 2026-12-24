@@ -2,7 +2,7 @@
 // write's own transaction, and the platform's hourly meter and each held
 // number's month asked of the host (./lent.ts `job`).
 import { after, each } from '@yaks/fp'
-import { type Bound, hook, type Plugin, type Tx } from '@yaks/graph'
+import { type Bound, type Eid, hook, type Plugin, type Tx } from '@yaks/graph'
 import { type ByDay, kept } from '@yaks/ui/chart'
 import { derivedEid } from '@yaks/graph/identity'
 import { Refused } from '@yaks/graph/errors'
@@ -15,7 +15,7 @@ import {
   unmeasuredOf,
   unmeasuredRows,
 } from './budget.ts'
-import type { Options } from './lent.ts'
+import type { Options } from '@yaks/platform/lent'
 import {
   added,
   meteredOf,
@@ -27,8 +27,9 @@ import {
   trended,
   used,
   usesFreeBudget,
+  type WorkSpend,
 } from './meter.ts'
-import { paid, planTier } from './plans.ts'
+import { paid, planTier } from '@yaks/platform/plans'
 import { dollars } from '@yaks/text/money'
 import { unaffordable } from './standing.ts'
 
@@ -149,10 +150,14 @@ let spent = (
   }
 }
 
-export let workEid = (space: string, person: string) =>
+export let workEid = (space: string, person: string): Eid =>
   derivedEid(JSON.stringify(['work_spend', space, person]))
 
-export let workRow = (space: string, person: string, days: ByDay) => ({
+export let workRow = (
+  space: string,
+  person: string,
+  days: ByDay,
+): { entity: { eid: Eid }; work_spend: WorkSpend } => ({
   entity: { eid: workEid(space, person) },
   work_spend: {
     space,

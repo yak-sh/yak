@@ -9,15 +9,20 @@ import type {
   Answer as TransferAnswer,
   Offer as TransferOffer,
 } from './transfer-types.ts'
-import type { Access, App, MailDomain, Role } from './directory-types.ts'
+import type {
+  Access,
+  App,
+  MailDomain,
+  Payment,
+  Role,
+} from './directory-types.ts'
 import type {
   Answer as DomainTransferAnswer,
   Offer as DomainTransferOffer,
 } from './domain-transfer.ts'
 import type { Id } from './listing.ts'
 import type { Join } from './manifest.ts'
-import type { MeteredRow } from './meter.ts'
-import type { Payment } from './plan-payment.ts'
+import type { MeteredRow } from './space-row.ts'
 import type { Door } from './platform-arrival.ts'
 import type { Allowance } from './plans.ts'
 import type { Reload } from './versions.ts'
@@ -53,7 +58,7 @@ export type GrantRow = {
 
 /** A directory row as a read hands it back: the components the kernel reads,
  * each optional, since a row is whichever of them it wears, a space's plan
- * and meter among them (@yaks/platform/meter `MeteredRow`). */
+ * and meter among them (@yaks/billing/meter `MeteredRow`). */
 export type Row = MeteredRow & {
   // What a read names of the directory's computed words, which no row stores
   // (@yaks/platform/directory-derived).

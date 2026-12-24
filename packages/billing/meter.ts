@@ -2,13 +2,7 @@
 // let it spend, and the patches a spend makes. All of it is arithmetic on a
 // space as the directory reads it (`Metered`). ./counted-spend.ts writes the
 // spends through the host's directory, and ./standing.ts says where a space stands.
-import type {
-  Compute,
-  Meter,
-  Metered,
-  MeteredLimits,
-  Overage,
-} from './directory-types.ts'
+import type { Meter, Metered, Overage } from '@yaks/platform/directory-types'
 import { ModelError } from '@yaks/model'
 import { type ByDay, kept, summed } from '@yaks/ui/chart'
 import {
@@ -22,141 +16,29 @@ import {
   monthlyBudget,
   paid,
   PAST_RATE,
-  planTier,
   type Spend,
   STARTER,
   type Tier,
-  tierOf,
   WARN,
-} from './plans.ts'
-import { freeUntil, type Trial } from './trial.ts'
+} from '@yaks/platform/plans'
+import {
+  billable,
+  meteredOf,
+  type MeteredRow,
+  meterOf,
+  trialRow,
+} from '@yaks/platform/space-row'
+import { browserDollars, monthOf } from '@yaks/platform/spending'
 
-export type MeteredRow = {
-  space?: { slug: string; store?: string | null }
-  plan?: {
-    tier?: Tier | null
-    customer?: string | null
-    per?: 'month' | 'year' | null
-    subscription?: string | null
-    status?: string | null
-    from?: string | null
-    until?: string | null
-    ending?: string | null
-    method?: 'card' | 'invoice' | null
-    at?: string | null
-  }
-  comped?: { until: string }
-  plan_trial?: Partial<Trial>
-  comp?: {
-    tier: 'plus' | 'pro'
-    reason: string
-    by: string | { eid: string }
-  }
-  overage?: {
-    cap?: number | null
-    spent?: number | null
-    billed?: number | null
-  }
-  budget?: { dollars?: number | null; newcomer?: boolean | null }
-  starter?: { dollars?: number | null }
-  visitor_share?: { percent?: number | null; calls?: number | null }
-  files_extra?: { gb?: number | null }
-  compute_allowance?: Compute
-  limits_told?: MeteredLimits
-  meter?: Partial<Meter>
+export {
+  billable,
+  browserDollars,
+  meteredOf,
+  type MeteredRow,
+  meterOf,
+  monthOf,
+  trialRow,
 }
-
-// The meter as a whole number, however little of the row is written: a property
-// nobody has filled reads zero, so nothing downstream tests for null twice.
-export let meterOf = (r: MeteredRow): Meter | null =>
-  r.meter
-    ? {
-      month: r.meter.month ?? '',
-      requests: r.meter.requests ?? 0,
-      ws_messages: r.meter.ws_messages ?? 0,
-      ws_hibernated: r.meter.ws_hibernated ?? 0,
-      rows_read: r.meter.rows_read ?? 0,
-      rows_written: r.meter.rows_written ?? 0,
-      bytes: r.meter.bytes ?? 0,
-      ...r.meter.visits == null ? {} : { visits: r.meter.visits },
-      files: r.meter.files ?? 0,
-      emails: r.meter.emails ?? 0,
-      models: r.meter.models ?? 0,
-      realtime: r.meter.realtime ?? 0,
-      texts: r.meter.texts ?? 0,
-      stored: r.meter.stored ?? 0,
-      seconds: r.meter.seconds ?? 0,
-      drawn: r.meter.drawn ?? 0,
-      visitors: r.meter.visitors ?? 0,
-      refunded: r.meter.refunded ?? 0,
-      overage: r.meter.overage ?? 0,
-      at: r.meter.at ?? '',
-    }
-    : null
-
-/** A trial as its row holds it, or none for a row without one whole. */
-export let trialRow = (r: Pick<MeteredRow, 'plan_trial'>): Trial | null =>
-  r.plan_trial?.at && r.plan_trial.through ? r.plan_trial as Trial : null
-
-/** A space's row as its meter reads it. A trial gives the Plus plan as
- * a comped month does, and while nothing else gives it, the space is
- * `trialing`. */
-export let meteredOf = (r: MeteredRow, now: number = Date.now()): Metered => {
-  let space = r.space!
-  let tier = planTier(r.plan, now)
-  let trial = trialRow(r)
-  let comped = r.comped?.until ?? null
-  let without = tierOf(space, tier, comped, now, r.comp)
-  let until = freeUntil(trial, now)
-  let given = until && (!comped || Date.parse(until) > Date.parse(comped))
-    ? until
-    : comped
-  return {
-    ...metered(r),
-    slug: space.slug,
-    ...(space.store ? { store: space.store } : {}),
-    tier: tierOf(space, tier, given, now, r.comp),
-    trial,
-    trialing: !paid(without) && !!until,
-  }
-}
-
-/** Whether a plan's subscription can be billed for use past the plan now:
- * there is one, and the provider last said it is paid up (`active`, or
- * `trialing` while given time free), never `past_due` or worse.
- *
- * ```ts
- * import { billable } from '@yaks/platform/meter'
- * import { equal } from '@yaks/testing'
- *
- * equal(billable({ subscription: 'sub_1', status: 'active' }), true)
- * equal(billable({ subscription: 'sub_1', status: 'past_due' }), false)
- * equal(billable({ status: 'active' }), false)
- * ```
- */
-export let billable = (plan: MeteredRow['plan']): boolean =>
-  !!plan?.subscription &&
-  (plan.status == 'active' || plan.status == 'trialing')
-
-let metered = (r: MeteredRow) => ({
-  overage: r.overage
-    ? {
-      cap: r.overage.cap ?? 0,
-      spent: r.overage.spent ?? 0,
-      billed: r.overage.billed ?? 0,
-    }
-    : null,
-  billable: billable(r.plan),
-  budget: r.budget?.dollars ?? null,
-  newcomer: !!r.budget?.newcomer,
-  starter: r.starter?.dollars ?? null,
-  visitors: r.visitor_share?.percent ?? null,
-  visitorCalls: r.visitor_share?.calls ?? null,
-  extraFiles: r.files_extra?.gb ?? null,
-  compute: r.compute_allowance ?? null,
-  limitsTold: r.limits_told ?? null,
-  meter: meterOf(r),
-})
 
 // What one store did, as the analytics answer them (usage.ts `read`). Bytes
 // come from the store itself, and the month and the letters from the row being
@@ -175,8 +57,6 @@ export type Counts = {
 // month behind: a new month is a fresh reading, never a running total.
 export let thisMonth = (meter: Meter | null, month: string): Meter | null =>
   meter && meter.month == month ? meter : null
-
-export let monthOf = (at: Date): string => at.toISOString().slice(0, 7)
 
 /** The first instant of the next UTC budget month, in epoch milliseconds. */
 export let nextMonth = (at: Date): number =>
@@ -271,7 +151,7 @@ let drawnBefore = (space: Metered, now: Date) =>
  * before it (./plan-billing.ts `granted`).
  *
  * ```ts
- * import { meterOf, starterOf, topUp } from '@yaks/platform/meter'
+ * import { meterOf, starterOf, topUp } from '@yaks/billing/meter'
  * import { equal } from '@yaks/testing'
  *
  * let now = new Date('2026-11-19T00:00:00Z')
@@ -373,7 +253,7 @@ export let overageLeft = (space: Metered, now: Date = new Date()): number =>
  * drawn anything.
  *
  * ```ts
- * import { likely } from '@yaks/platform/meter'
+ * import { likely } from '@yaks/billing/meter'
  * import { equal } from '@yaks/testing'
  *
  * let space = (drawn: number) => ({
@@ -405,7 +285,7 @@ export let likely = (space: Metered, now: Date = new Date()): number => {
  * for the next.
  *
  * ```ts
- * import { unbilled } from '@yaks/platform/meter'
+ * import { unbilled } from '@yaks/billing/meter'
  * import { equal } from '@yaks/testing'
  *
  * equal(unbilled({ overage: { cap: 50, spent: 12.349, billed: 1000 } } as never), 234)
@@ -429,7 +309,7 @@ export let unbilled = (space: Pick<Metered, 'overage'>): number =>
  * calls still running hold of it, which is never billed.
  *
  * ```ts
- * import { overdrawn } from '@yaks/platform/meter'
+ * import { overdrawn } from '@yaks/billing/meter'
  * import { equal } from '@yaks/testing'
  *
  * let now = new Date('2026-11-07T12:00:00Z')
@@ -494,7 +374,7 @@ export let budget = (space: Metered, now: Date = new Date()): Budget => ({
  * its plan's allowance, nor past what its owner chose to hold.
  *
  * ```ts
- * import { storedDollars } from '@yaks/platform/meter'
+ * import { storedDollars } from '@yaks/billing/meter'
  * import { FILE_PRICE, FILES } from '@yaks/platform/plans'
  * import { equal } from '@yaks/testing'
  *
@@ -604,7 +484,7 @@ export let spent = (space: Metered, now: Date = new Date()): Meter =>
  * the dollars refunded had never been spent.
  *
  * ```ts
- * import { added } from '@yaks/platform/meter'
+ * import { added } from '@yaks/billing/meter'
  *
  * let sep = { month: '2026-09', models: 0.5 }
  * added(sep, { month: '2026-09', models: 0.25 })
@@ -662,7 +542,7 @@ export let SOURCES: Record<string, string> = {
  * (@yaks/durable-object `pays`).
  *
  * ```ts
- * import { rowDollars } from '@yaks/platform/meter'
+ * import { rowDollars } from '@yaks/billing/meter'
  * import { equal } from '@yaks/testing'
  *
  * equal([rowDollars('written', 100_000), rowDollars('read', 50e6)], [0.1, 0.05])
@@ -670,9 +550,6 @@ export let SOURCES: Record<string, string> = {
  */
 export let rowDollars = (kind: 'read' | 'written', rows: number): number =>
   rows * (kind == 'written' ? 1 : 0.001) / 1e6
-
-/** What Browser Rendering charges for a browser kept open `ms`. */
-export let browserDollars = (ms: number): number => ms / 1000 * 0.09 / 3600
 
 /** Marginal price of a fresh Dynamic Worker, one invocation, and its CPU. */
 export let scriptDollars = (cpuMs: number): number =>
@@ -700,7 +577,7 @@ export let sourceOf = (spend: Record<string, unknown>): string =>
  * settled after its day) lands on that day.
  *
  * ```ts
- * import { trended } from '@yaks/platform/meter'
+ * import { trended } from '@yaks/billing/meter'
  * import { equal } from '@yaks/testing'
  *
  * let now = Date.parse('2026-10-31T12:00:00Z')
@@ -746,7 +623,7 @@ export let trended = (
   }
 }
 
-export let spendDollars = (spend: Record<string, unknown>) =>
+export let spendDollars = (spend: Record<string, unknown>): number =>
   DOLLARS.reduce((sum, k) => sum + Number(spend[k] ?? 0), 0)
 
 export type WorkSpend = {
@@ -775,9 +652,9 @@ export let byPerson = (
 let negated = (days: ByDay): ByDay =>
   Object.fromEntries(Object.entries(days ?? {}).map(([d, n]) => [d, -n]))
 
-export type { Overage } from './directory-types.ts'
-export type { Meter } from './directory-types.ts'
-export type { Metered } from './directory-types.ts'
+export type { Overage } from '@yaks/platform/directory-types'
+export type { Meter } from '@yaks/platform/directory-types'
+export type { Metered } from '@yaks/platform/directory-types'
 
 /** A refusal from the space's reservation, before any provider was paid. */
 export class BudgetError extends ModelError {

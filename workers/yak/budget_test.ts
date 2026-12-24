@@ -1,6 +1,6 @@
 // The platform owner's setting changes the Free plan once for all its spaces.
 import { mint } from '@yaks/graph'
-import { budget } from '@yaks/platform/meter'
+import { budget } from '@yaks/billing/meter'
 import { PLATFORM_SPACE } from '@yaks/platform/names'
 import { equal, test } from '@yaks/testing'
 import { assertRejects } from '@std/assert'

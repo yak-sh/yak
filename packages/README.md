@@ -50,6 +50,9 @@ grouped approximately by function, **not** by dependency order.
   writes space and app rows, and serves space and app management tools.
 - **[@yaks/selling](./selling)** sells through yaks.app: seller accounts, sales,
   purchases of priced apps, giving, fundraising, quotes and refunds.
+- **[@yaks/billing](./billing)** is what a space pays and uses: the month's
+  meter and budgets, trials, comps, subscriptions and where a space stands
+  against its plan.
 - **[@yaks/serving](./serving)** answers a request for a hosted app: which file
   answers, what is woven into its page and what a cache may keep.
 - **[@yaks/release](./release)** manages app drafts, previews, releases and

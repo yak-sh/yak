@@ -443,6 +443,9 @@ importers:
       '@yaks/api':
         specifier: 0.2.43
         version: link:../api
+      '@yaks/billing':
+        specifier: 0.2.43
+        version: link:../billing
       '@yaks/blob':
         specifier: 0.2.43
         version: link:../blob
@@ -728,6 +731,58 @@ importers:
       '@std/assert':
         specifier: npm:@jsr/std__assert@^1.0.0
         version: '@jsr/std__assert@1.0.19'
+      '@yaks/testing':
+        specifier: 0.2.43
+        version: link:../testing
+
+  packages/billing:
+    dependencies:
+      '@yaks/domains':
+        specifier: 0.2.43
+        version: link:../domains
+      '@yaks/effects':
+        specifier: 0.2.43
+        version: link:../effects
+      '@yaks/fp':
+        specifier: 0.2.43
+        version: link:../fp
+      '@yaks/graph':
+        specifier: 0.2.43
+        version: link:../graph
+      '@yaks/host':
+        specifier: 0.2.43
+        version: link:../host
+      '@yaks/mail':
+        specifier: 0.2.43
+        version: link:../mail
+      '@yaks/model':
+        specifier: 0.2.43
+        version: link:../model
+      '@yaks/platform':
+        specifier: 0.2.43
+        version: link:../platform
+      '@yaks/query':
+        specifier: 0.2.43
+        version: link:../query
+      '@yaks/text':
+        specifier: 0.2.43
+        version: link:../text
+      '@yaks/tools':
+        specifier: 0.2.43
+        version: link:../tools
+      '@yaks/ui':
+        specifier: 0.2.43
+        version: link:../ui
+      '@yaks/vocab':
+        specifier: 0.2.43
+        version: link:../vocab
+      '@yaks/workerd':
+        specifier: 0.2.43
+        version: link:../workerd
+    devDependencies:
+      '@yaks/ram':
+        specifier: 0.2.43
+        version: link:../ram
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing
@@ -2013,6 +2068,9 @@ importers:
       '@yaks/api':
         specifier: 0.2.43
         version: link:../api
+      '@yaks/billing':
+        specifier: 0.2.43
+        version: link:../billing
       '@yaks/blob':
         specifier: 0.2.43
         version: link:../blob
@@ -3098,6 +3156,9 @@ importers:
 
   packages/gallery:
     dependencies:
+      '@yaks/billing':
+        specifier: 0.2.43
+        version: link:../billing
       '@yaks/blob':
         specifier: 0.2.43
         version: link:../blob
@@ -4921,6 +4982,9 @@ importers:
       '@yaks/api':
         specifier: 0.2.43
         version: link:../api
+      '@yaks/billing':
+        specifier: 0.2.43
+        version: link:../billing
       '@yaks/blob':
         specifier: 0.2.43
         version: link:../blob
@@ -6176,6 +6240,9 @@ importers:
       '@yaks/benchmark':
         specifier: 0.2.43
         version: link:../benchmark
+      '@yaks/billing':
+        specifier: 0.2.43
+        version: link:../billing
       '@yaks/blob':
         specifier: 0.2.43
         version: link:../blob
@@ -6561,6 +6628,9 @@ importers:
 
   packages/selling:
     dependencies:
+      '@yaks/billing':
+        specifier: 0.2.43
+        version: link:../billing
       '@yaks/blob':
         specifier: 0.2.43
         version: link:../blob
@@ -6643,6 +6713,9 @@ importers:
       '@yaks/api':
         specifier: 0.2.43
         version: link:../api
+      '@yaks/billing':
+        specifier: 0.2.43
+        version: link:../billing
       '@yaks/blob':
         specifier: 0.2.43
         version: link:../blob
@@ -6894,6 +6967,9 @@ importers:
 
   packages/site:
     dependencies:
+      '@yaks/billing':
+        specifier: 0.2.43
+        version: link:../billing
       '@yaks/copy':
         specifier: 0.2.43
         version: link:../copy
@@ -8894,6 +8970,9 @@ importers:
       '@yaks/archetype':
         specifier: 0.2.43
         version: link:../../packages/archetype
+      '@yaks/billing':
+        specifier: 0.2.43
+        version: link:../../packages/billing
       '@yaks/blob':
         specifier: 0.2.43
         version: link:../../packages/blob

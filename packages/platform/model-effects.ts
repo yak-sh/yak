@@ -29,8 +29,7 @@ import {
   type Tools,
 } from '@yaks/tools/declared'
 import type { VocabDoc } from '@yaks/vocab'
-import { accounted, type OpenAccount } from './model-accounting.ts'
-import type { Ledger } from './model-spend.ts'
+import type { Accounted, Spending } from './spending.ts'
 import type { App, Space } from './directory-types.ts'
 import { familyChoice } from './app-models.ts'
 import { type Audience, audienceOf } from './app-session-access.ts'
@@ -65,8 +64,8 @@ export type AppModels = {
   contextItems: NonNullable<Deps['contextItems']>
   place: () => Promise<Place | null>
   live: () => Promise<(Place & { root: string }) | null>
-  ledger: () => Ledger | undefined
-  account: OpenAccount<Directory>
+  spending: () => Spending | undefined
+  accounted: Accounted<Directory>
   receipts: { available: boolean; get: () => MediaReceipts | undefined }
   catalog: () => Promise<Bundle[]>
   providers: () => Record<string, Model>
@@ -145,8 +144,7 @@ let transcripts = (at: AppModels, app: string): Handlers => {
     return row?.price as Price | undefined
   }
   let metering = (name: string, model: Model, privatePhoto = false) =>
-    accounted(
-      at.account,
+    at.accounted(
       (dir) => dir.appAt(app).then((found) => found?.space ?? null),
       model,
       price,

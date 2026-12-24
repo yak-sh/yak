@@ -16,6 +16,7 @@
   "license": "Apache-2.0",
   "description": "yaks.app's public pages and the brand they share.",
   "dependencies": {
+    "@yaks/billing": "0.2.43",
     "@yaks/copy": "0.2.43",
     "@yaks/html": "0.2.43",
     "@yaks/platform": "0.2.43",

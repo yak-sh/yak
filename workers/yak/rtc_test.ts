@@ -6,7 +6,7 @@
 import { assert, assertEquals } from '@std/assert'
 import { test, until } from '@yaks/testing'
 import { monthlyBudget, STARTER } from '@yaks/platform/plans'
-import { monthOf } from '@yaks/platform/meter'
+import { monthOf } from '@yaks/billing/meter'
 import { cloudflare, type Track } from './probe.ts'
 import { fetch as appFetch } from './apps.ts'
 import { appStore } from './directory.ts'

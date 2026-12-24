@@ -9,7 +9,7 @@ import {
   budget as meteredBudget,
   monthOf,
   starterOf,
-} from '@yaks/platform/meter'
+} from '@yaks/billing/meter'
 import { monthlyBudget, STARTER } from '@yaks/platform/plans'
 import { reserved } from './model-spend.ts'
 import { personRows } from './side.ts'

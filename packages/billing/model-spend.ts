@@ -13,10 +13,20 @@ import { ModelError } from '@yaks/model'
 import { left, monthOf } from './meter.ts'
 import { BudgetError } from './meter.ts'
 import { beyondPlan, planName, tooManyCalls, unaffordable } from './standing.ts'
-import type { Space } from './directory-types.ts'
-import type { Meta } from './meta.ts'
+import type { Space } from '@yaks/platform/directory-types'
+import type { Meta } from '@yaks/platform/meta'
 import { reached, valuesOnly } from '@yaks/workerd/hops'
-import { PLATFORM_STORE } from './names.ts'
+import { PLATFORM_STORE } from '@yaks/platform/names'
+import {
+  type Hold,
+  type Kind,
+  type Paying,
+  PlanError,
+  type Spending,
+} from '@yaks/platform/spending'
+import { countedMedia } from './model-accounting.ts'
+
+export { type Hold, type Kind, type Paying, PlanError }
 
 /** A plan refusal before any reservation was written. */
 export type PlanRefusal = {
@@ -36,51 +46,6 @@ export type Ledger = Pick<Meta, 'query'> & {
   write: SpendWrite
   unpaid: (refusal: PlanRefusal) => void
 }
-export type Kind = 'models' | 'realtime' | 'texts'
-/** A model the space's plan doesn't pay for: no smaller hold would change it. */
-export class PlanError extends ModelError {}
-export type Hold = {
-  space: string
-  month: string
-  dollars: number
-  what: Kind
-  /** what the dollars buy (./meter.ts `SOURCES`) */
-  source?: string
-  /** a visitor's call, held against their share of the budget as well */
-  visitor?: boolean
-  /** on the app's own key, whose account pays: the receipt is kept and the
-   * space's budget is neither asked nor spent */
-  own?: boolean
-  /** the person whose work it is, for the admin's watching of each person's
-   * use (`work_spend`); none for work no person started */
-  person?: string
-}
-/** Who a hold is spent for: what it buys, the source that sells it (a model
- * provider, voice, texts; ./meter.ts `SOURCES`), and the visitor who
- * asked, named by who they are (their person, else their address or
- * transcript); none is a member's. */
-export type Paying = {
-  what?: Kind
-  source?: string
-  visitor?: string
-  own?: boolean
-  /** a text model yaks.app's key pays for, and what it lists per million
-   * output tokens, which the free plan caps (@yaks/platform/standing
-   * `beyondPlan`) */
-  listed?: { model: string; output: number }
-  /** the person whose work the call is: the one in the Operator conversation,
-   * or the app's caller. None for work no person started (a sweep, an app's
-   * own automation). Billing is the space's either way. */
-  person?: string
-  now?: Date
-  /** what the call most likely costs should it end with nothing measured,
-   * and the moment past which it can no longer be running: a hold still open
-   * then is released, estimated at `likely` ({@link expired}). Without
-   * `until` the hold is its owner's to settle, however long that takes. */
-  likely?: number
-  until?: Date
-}
-
 export let receiptEid = (call: string): Eid =>
   derivedEid('generated-media-spend|' + call)
 let read = async (ledger: Ledger, eid: string) =>
@@ -245,7 +210,7 @@ let SWEPT = 1000
  * (jobs.ts `meter`). */
 export let expired = async (
   ledger: Ledger,
-  now = new Date(),
+  now: Date = new Date(),
 ): Promise<number> => {
   let rows = await ledger.query(
     line`.model_reservation.until<${now.toISOString()}&.limit=${SWEPT}`,
@@ -273,7 +238,7 @@ export let reserved = async <T extends { dollars: number }>(
   ledger: Ledger,
   space: Space,
   quote: (remaining: number) => T | null,
-  call = mint(),
+  call: string = mint(),
   {
     what = 'models',
     source,
@@ -425,7 +390,7 @@ export let tabbed = async <T extends { dollars: number }>(
   ledger: Ledger,
   space: Space,
   quote: (remaining: number) => T | null,
-  call = mint(),
+  call: string = mint(),
   paying: Paying = {},
 ): Promise<
   {
@@ -552,3 +517,14 @@ let overBudget = (e: unknown) => {
   let r = e as { name?: string; comp?: string } | null
   return r?.name == 'Refused' && r.comp == 'spend'
 }
+
+/** A space's model budget over `ledger`, as a call's code asks of it
+ * (@yaks/platform/spending). */
+export let spending = (ledger: Ledger): Spending => ({
+  reservation: (call) => reservation(ledger, call),
+  reserved: (space, quote, call, paying) =>
+    reserved(ledger, space, quote, call, paying),
+  counted: (space, call, dollars, reported, whose) =>
+    countedMedia(ledger, space, call, dollars, reported, whose),
+  estimated: (call, dollars) => estimated(ledger, call, dollars),
+})

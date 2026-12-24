@@ -4,6 +4,7 @@ import { caught } from '@yaks/workerd/defects'
 import type { Tunnel } from '@yaks/tunnel/hosted'
 import type {
   MailDomain,
+  Metered,
   Plan,
   Preview,
   Seller,
@@ -12,7 +13,7 @@ import type {
 } from './directory-types.ts'
 import type { Row } from './directory-row.ts'
 import { slugsOf } from './directory-names.ts'
-import { type Metered, meteredOf } from './meter.ts'
+import { meteredOf } from './space-row.ts'
 import { idOf } from './listing.ts'
 
 export let previewOf = (r: Row): Preview | null =>

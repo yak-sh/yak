@@ -1,6 +1,6 @@
 import { equal, test } from '@yaks/testing'
 import { PRICE, YEARLY } from '@yaks/platform/plans'
-import type { PlanCard } from '@yaks/platform/billing'
+import type { PlanCard } from '@yaks/billing/billing'
 import type { Selling } from './payment-rows.ts'
 import {
   page,

@@ -58,10 +58,11 @@ import type {
   Changed,
   Plans,
   RecurringAddOn,
+  Subscription,
   Tags,
 } from '@yaks/host/payments'
 import { invoiceKey, invoicing, requestInvoice } from './plan-invoice.ts'
-import { planSettings } from './routes.ts'
+import { planSettings } from '@yaks/platform/routes'
 import type { Want } from './billing.ts'
 import {
   alreadyPaid,
@@ -84,15 +85,18 @@ import {
   type To,
   wanted,
 } from './billing.ts'
-import type { Billing, BillingDirectory as Dir } from './billing-host.ts'
-import type { Plan, Space } from './directory-types.ts'
-import { paid, planName, STORES_MORE } from './plans.ts'
-import { apex, type Host } from './host.ts'
+import type {
+  Billing,
+  BillingDirectory as Dir,
+} from '@yaks/platform/billing-host'
+import type { Plan, Space } from '@yaks/platform/directory-types'
+import { paid, planName, STORES_MORE } from '@yaks/platform/plans'
+import { apex, type Host } from '@yaks/platform/host'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import { type Metered, OVERAGE, unbilled } from './meter.ts'
 import { defect } from '@yaks/workerd/defects'
-import * as news from './owner-news.ts'
+import * as news from '@yaks/platform/owner-news'
 
 // The space a subscription is about. The subscription's own tags are the
 // answer we put there at checkout, so they are the one that always works; the
@@ -122,7 +126,7 @@ export let tagsOf = (host: Host, space: Space): Tags => ({
 
 // ---- the doors -----------------------------------------------------------
 
-export let json = (status: number, code: string, message: string) =>
+export let json = (status: number, code: string, message: string): Response =>
   Response.json({ error: { code, message } }, { status })
 
 // The payer this space pays as, minted the first time it needs one and kept
@@ -135,7 +139,7 @@ export let payerFor = async (
   space: Space,
   email: string,
   dir: Dir,
-) => {
+): Promise<string> => {
   if (space.plan?.customer) return space.plan.customer
   let customer = await lent.payer({
     key: `payer|${space.eid}`,
@@ -162,7 +166,7 @@ export let checkout = async (
   req: Request,
   at?: Space,
   want: Want = { tier: 'plus', per: 'month' },
-) => {
+): Promise<Response> => {
   let person = await host.buyer(req)
   if (!person) return json(401, 'unauthorized', 'sign in first')
   let lent = await host.plans()
@@ -234,7 +238,7 @@ export let invoice = async (
   req: Request,
   space: Space,
   to: To,
-) => {
+): Promise<string | null> => {
   let person = await host.buyer(req)
   if (!person) return 'Sign in first'
   let lent = await host.plans()
@@ -274,7 +278,7 @@ export let invoicePlan = async (
   to: To,
   email: string,
   addOn?: RecurringAddOn,
-) => {
+): Promise<Subscription> => {
   let key = invoiceKey(space)
   let payer = await payerFor(host, lent, space, email, dir)
   let previous = addOn &&
@@ -322,7 +326,7 @@ export let setCap = async (
   req: Request,
   space: Space,
   dollars: number,
-) => {
+): Promise<string | null> => {
   let person = await host.buyer(req)
   if (!person) return 'Sign in first'
   if (await host.directory().role(space, person) != 'owner') {
@@ -370,7 +374,7 @@ export let bill = async (
   host: Billing,
   spaces: (Metered & { eid: string })[],
   now: Date,
-) => {
+): Promise<number> => {
   let owed = spaces.filter((space) => unbilled(space) > 0)
   if (!owed.length) return 0
   let lent = await host.plans()
@@ -418,7 +422,7 @@ export let setFilesExtra = async (
   req: Request,
   space: Space,
   gb: number,
-) => {
+): Promise<string | null> => {
   let person = await host.buyer(req)
   if (!person) return 'Sign in first'
   if (await host.directory().role(space, person) != 'owner') {
@@ -441,7 +445,11 @@ export let setFilesExtra = async (
 // Manage what is already paid for: the provider's own portal, where a person
 // cancels, changes their card and reads their invoices. A portal the provider
 // refuses to open is filed and said rather than swallowed.
-export let portal = async (host: Billing, req: Request, at?: Space) => {
+export let portal = async (
+  host: Billing,
+  req: Request,
+  at?: Space,
+): Promise<Response> => {
   let person = await host.buyer(req)
   if (!person) return json(401, 'unauthorized', 'sign in first')
   let lent = await host.plans()
@@ -501,7 +509,7 @@ export let namedPayer = async (host: Billing, heard: Changed | Bought) => {
 // One verified event, applied. Answers what it did, which is what the door
 // says back — the provider ignores the body, and a person reading the logs
 // does not.
-export let apply = async (host: Billing, heard: Changed) => {
+export let apply = async (host: Billing, heard: Changed): Promise<string> => {
   let lent = await host.plans()
   // Another deployment's purchase is its business, not a fault of ours, and it
   // is let go before a read that our key may not even be able to answer.

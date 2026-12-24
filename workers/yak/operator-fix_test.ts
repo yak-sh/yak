@@ -5,7 +5,7 @@ import { connector, fresh, meta, seed, signIn, unique } from './probe.ts'
 import { ai, type Turn } from './testing.ts'
 import type { Env } from './env.ts'
 import { managePath } from '@yaks/platform/routes'
-import { budgetOf } from '@yaks/platform/meter'
+import { budgetOf } from '@yaks/billing/meter'
 
 let vocab = (defs: Record<string, unknown>) => JSON.stringify({ $defs: defs })
 let recipe = { recipe: { properties: { serves: { type: 'number' } } } }

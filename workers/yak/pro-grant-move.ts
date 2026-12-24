@@ -5,7 +5,7 @@
 import { line } from '@yaks/query'
 import type { Bundle } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
-import { meteredOf, type MeteredRow, topUp } from '@yaks/platform/meter'
+import { meteredOf, type MeteredRow, topUp } from '@yaks/billing/meter'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { PRO_GRANT } from '@yaks/platform/plans'
 import type { Rule } from './mover.ts'

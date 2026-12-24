@@ -1,5 +1,5 @@
 // The doors a space's letters and an app's own model API go through, counted
-// against its allowances (@yaks/platform/meter) where they happen.
+// against its allowances (@yaks/billing/meter) where they happen.
 import { type Host, mailNaming } from '@yaks/platform/host'
 import { type Sender, Undeliverable } from '@yaks/mail'
 import { ModelError, type Native } from '@yaks/model'
@@ -12,8 +12,8 @@ import { outgoing } from './post.ts'
 import { customFrom } from './mail-sender.ts'
 import { defect } from '@yaks/workerd/defects'
 import { ledger } from './model-spend.ts'
-import { tabbed } from '@yaks/platform/model-spend'
-import { charging as charge, metered as meter } from '@yaks/platform/metered'
+import { tabbed } from '@yaks/billing/model-spend'
+import { charging as charge, metered as meter } from '@yaks/billing/metered'
 
 export let charging = (
   bind: Partial<Env> & { STORE: Namespace },

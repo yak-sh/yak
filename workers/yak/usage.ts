@@ -5,7 +5,7 @@
 // name into an object id. Analytics groups by that id, so two deployments
 // may hold the same app handle without mixing their bills.
 //
-// The sweep is the meter plugin's effect rule (@yaks/platform/meter-graph),
+// The sweep is the meter plugin's effect rule (@yaks/billing/meter-graph),
 // matching `fired` on its hourly directory wake: one GraphQL call for the month
 // so far and one write into the meta store — `meter` on each app and each
 // space whose reading moved (a space's is its apps summed, what it spent left
@@ -23,7 +23,7 @@
 // so an app's size is what its own store told the directory when a write last
 // moved it (meter.ts `weighed`). The sweep leaves that figure where it is and
 // adds a space's up from it, and lists the space's photos and files in the
-// bucket, writing what each app's prefix holds on its row (@yaks/platform/space-held).
+// bucket, writing what each app's prefix holds on its row (@yaks/billing/space-held).
 // The datasets are documented at
 // https://developers.cloudflare.com/durable-objects/observability/metrics-and-analytics/
 // which describes namespace and object metrics. Object ids identify the
@@ -60,11 +60,11 @@ import {
   spent,
   storedDollars,
   thisMonth,
-} from '@yaks/platform/meter'
-import { type Read, tellLimits } from '@yaks/platform/limit-notices'
+} from '@yaks/billing/meter'
+import { type Read, tellLimits } from '@yaks/billing/limit-notices'
 import { bound, type Env } from './env.ts'
-import { holders, holding, outside } from '@yaks/platform/space-held'
-import { atStored, capLine, level, unpaidFiles } from '@yaks/platform/standing'
+import { holders, holding, outside } from '@yaks/billing/space-held'
+import { atStored, capLine, level, unpaidFiles } from '@yaks/billing/standing'
 import { ceilings, FILES, filesCeiling, WARN } from '@yaks/platform/plans'
 import { INTERNAL, letterRows } from './mail.ts'
 import { NOREPLY } from './mail-config.ts'
@@ -179,7 +179,7 @@ export let measured = async (
   let read: Read<MeteredSpace>[] = []
   for (let { space, apps } of spaces) {
     let alive = apps.filter((a) => !a.trashed).length
-    // What the space holds, app by app (@yaks/platform/space-held). A space whose files cannot
+    // What the space holds, app by app (@yaks/billing/space-held). A space whose files cannot
     // be listed keeps its figures, its apps' too: with no listing, `holding`
     // reads them off the rows.
     let sizes = await sizesOf(space, apps)
@@ -285,7 +285,7 @@ type Dir = ReturnType<typeof directory>
 
 /** The words a space's owners hear about its cap on use past its plan now, and the
  * name of the one notification they make for each owner: one line at four
- * fifths of the cap and one when no more may be drawn (@yaks/platform/meter
+ * fifths of the cap and one when no more may be drawn (@yaks/billing/meter
  * `capped`), each named by the space, the month and the standing, so the hourly
  * reading that finds it again tells nobody twice. Null for a space with nothing
  * to hear. */
@@ -322,7 +322,7 @@ let capsTold = async (
 }
 
 // Each limit a space has reached, told to its Operator for its owners, and
-// marked on the space once it has been (@yaks/platform/limit-notices).
+// marked on the space once it has been (@yaks/billing/limit-notices).
 let limitsTold = async (
   env: Env,
   dir: Dir,
@@ -489,7 +489,7 @@ export let full = async (
 }
 
 // Space-owned R2 objects, each key with its size: live files, uploaded blobs,
-// trash and local history, and the uploads its apps keep outside it (@yaks/platform/space-held
+// trash and local history, and the uploads its apps keep outside it (@yaks/billing/space-held
 // `outside`). Shared sha/ pins are platform retention, not attributable
 // physical bytes of one space. The trailing slash prevents a space from
 // counting a slug sibling. `tries` and `wait` are `patient`'s: how long a busy

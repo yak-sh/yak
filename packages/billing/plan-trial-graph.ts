@@ -2,11 +2,11 @@
 // take their place.
 import type { Bundle, Plugin } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
-import { line } from '@yaks/query'
-import type { Options } from './lent.ts'
-import type { Comp } from './comp.ts'
-import { PLATFORM_STORE } from './names.ts'
-import { type Tier, TIERS } from './plans.ts'
+import { type Line, line } from '@yaks/query'
+import type { Options } from '@yaks/platform/lent'
+import type { Comp } from '@yaks/platform/comp'
+import { PLATFORM_STORE } from '@yaks/platform/names'
+import { type Tier, TIERS } from '@yaks/platform/plans'
 
 export let plugins = (
   _host: unknown,
@@ -40,11 +40,18 @@ export let plugins = (
 let locustTrial =
   'Trial until the church subscribes. Jeff, 2026-12-02: "can we put locustgrove on a trial so i can get things set up before they pay?"'
 
-export let trialCompMove = {
-  mark: 'yak/store/trial-comp/1' as const,
+export let trialCompMove: {
+  mark: 'yak/store/trial-comp/1'
+  stores: string[]
+  core: string[]
+  live: 'all'
+  find: Line
+  move: (row: Bundle) => Bundle[]
+} = {
+  mark: 'yak/store/trial-comp/1',
   stores: [PLATFORM_STORE],
   core: ['space', 'comp'],
-  live: 'all' as const,
+  live: 'all',
   find:
     line`.space.slug=locustgrove&.comp.tier=pro&.comp.reason=${locustTrial}&!comp.trial`,
   move: ({ entity }: Bundle): Bundle[] => [{

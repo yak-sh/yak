@@ -9,7 +9,7 @@ import { type Built, joined, line, sub } from '@yaks/query'
 import { type ByDay, series } from '@yaks/ui/chart'
 import { isList, type List } from '@yaks/platform/admin-nav'
 import { testIs } from '@yaks/platform/bots'
-import { split, type Unmeasured, unmeasured } from '@yaks/platform/budget'
+import { split, type Unmeasured, unmeasured } from '@yaks/billing/budget'
 import type { Row } from '@yaks/platform/directory-row'
 import {
   appSpace,
@@ -27,7 +27,7 @@ import {
   meteredOf,
   monthOf,
   type WorkSpend,
-} from '@yaks/platform/meter'
+} from '@yaks/billing/meter'
 import { PLATFORM_SPACE, platformSpace } from '@yaks/platform/names'
 import { personName, stampOf } from '@yaks/platform/stamps'
 
@@ -516,7 +516,7 @@ let days = (
  * its database and files, its 30 days' visits as the hourly reading found them,
  * when it was last deployed, written to and last reported an error, who owns its
  * space and its latest use. A person: what their own work spent, in any
- * space (@yaks/platform/meter `byPerson`), the storage and apps of the spaces
+ * space (@yaks/billing/meter `byPerson`), the storage and apps of the spaces
  * they own, and the latest of their last use (a tool call, a page view), last
  * sign-in and their spaces' latest use.
  * A person is a test when they are nobody's (@yaks/platform/bots `testIs`): a test

@@ -448,7 +448,7 @@ export let classes: Record<string, Deferred> = {
           ] = await Promise.all([
             import('../directory.ts'),
             import('../env.ts'),
-            import('@yaks/platform/trial'),
+            import('@yaks/billing/trial'),
           ])
           let since = new Date(now - 86_400_000).toISOString()
           let t = await trialsSince(

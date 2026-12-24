@@ -5,8 +5,8 @@ import { token } from '@yaks/graph/sha256'
 import { effectInvocation } from '@yaks/effects'
 import { ModelError } from '@yaks/model'
 import { line, sub } from '@yaks/query'
-import { nextMonth } from '@yaks/platform/meter'
-import { BudgetError } from '@yaks/platform/meter'
+import { nextMonth } from '@yaks/billing/meter'
+import { BudgetError } from '@yaks/billing/meter'
 
 export let waitForFunds = (
   error: BudgetError,

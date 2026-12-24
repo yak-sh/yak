@@ -9,7 +9,7 @@
 // its use past the plan, an invoice asked for, its seller's account disconnected, and
 // a button that leaves for the provider's page, answered with where to go.
 import { part as readPart, type Progress } from '@yaks/effects/progress'
-import { invoicing } from '@yaks/platform/plan-invoice'
+import { invoicing } from '@yaks/billing/plan-invoice'
 import type { Bundle } from '@yaks/graph'
 import {
   billedRows,
@@ -21,7 +21,7 @@ import {
 } from '@yaks/selling/payment-rows'
 import { CallError } from '@yaks/tools/errors'
 import { type Donations, donationsOf } from '@yaks/selling/donation-loans'
-import { billedTo, planCard } from '@yaks/platform/billing'
+import { billedTo, planCard } from '@yaks/billing/billing'
 import { checkout, invoice, portal, setCap, setFilesExtra } from './billing.ts'
 import { caught, defect } from '@yaks/workerd/defects'
 import type { Directory } from './directory.ts'

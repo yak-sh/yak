@@ -34,7 +34,7 @@ import {
   type View,
   type Visit,
 } from '@yaks/platform/browser-visit'
-import { browserDollars } from '@yaks/platform/meter'
+import { browserDollars } from '@yaks/billing/meter'
 import { waiting } from '@yaks/workerd/waits'
 import { apart } from '@yaks/workerd/hops'
 import type { Comp } from '@yaks/graph'

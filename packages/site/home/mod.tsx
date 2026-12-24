@@ -16,7 +16,7 @@ import chevronLeft from 'lucide/dist/esm/icons/chevron-left.mjs'
 // @ts-types="@yaks/ui/lucide"
 import chevronRight from 'lucide/dist/esm/icons/chevron-right.mjs'
 import { WARM } from '@yaks/ui/ahead'
-import { buildingCredit, planFacts } from '@yaks/platform/plan-details'
+import { buildingCredit, planFacts } from '@yaks/billing/plan-details'
 import { domainCredit, NAMES, type Tier } from '@yaks/platform/plans'
 import { amount } from '@yaks/text/money'
 import { type Interval } from '@yaks/selling/price'

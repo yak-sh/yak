@@ -24,10 +24,10 @@ import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import type { Costs } from '@yaks/host/payments'
 import type { VocabDoc } from '@yaks/vocab'
-import type { Payer, PlanCard } from '@yaks/platform/billing'
+import type { Payer, PlanCard } from '@yaks/billing/billing'
 import type { Door } from '@yaks/platform/leave'
-import type { Budget } from '@yaks/platform/meter'
-import type { Ceiling, Gauge } from '@yaks/platform/standing'
+import type { Budget } from '@yaks/billing/meter'
+import type { Ceiling, Gauge } from '@yaks/billing/standing'
 import type { Donations } from './donation-loans.ts'
 import paymentJson from './vocab/payment.vocab.json' with { type: 'json' }
 

@@ -1,7 +1,7 @@
 // Bind the Worker's payment provider, directory, registrar and sign-in to the
-// platform's billing (@yaks/platform/plan-billing, domain-billing).
-import * as domain from '@yaks/platform/domain-billing'
-import * as plan from '@yaks/platform/plan-billing'
+// platform's billing (@yaks/billing/plan-billing, domain-billing).
+import * as domain from '@yaks/billing/domain-billing'
+import * as plan from '@yaks/billing/plan-billing'
 import type { DomainBilling } from '@yaks/platform/billing-host'
 import { registryOf, renewingAt } from './domains.ts'
 import * as dirPart from './directory.ts'

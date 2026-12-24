@@ -724,7 +724,7 @@ already hold them (staging: the `[env.staging]` copies, `yak-*-staging` names).
 
 | step                           | where                                                                                                                                                                                                                                                                                                                                                                | without it                                                       |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| Managed Payments               | Stripe is the merchant of record for the paid tier (@yaks/platform/plan-billing); enable it on the account                                                                                                                                                                                                                                                           | tax and invoicing fall to us                                     |
+| Managed Payments               | Stripe is the merchant of record for the paid tier (@yaks/billing/plan-billing); enable it on the account                                                                                                                                                                                                                                                            | tax and invoicing fall to us                                     |
 | Plus plan product              | Product catalog: $12 monthly and $120 yearly prices, tax-inclusive, `STRIPE_PRICE{,_YEAR}`; a price it replaces stays active, in `STRIPE_PRICE_KEPT`                                                                                                                                                                                                                 | checkout has nothing to sell                                     |
 | Pro plan product               | Product catalog: $49 monthly and $490 yearly prices, `STRIPE_PRICE_PRO{,_YEAR}`                                                                                                                                                                                                                                                                                      | the Pro plan is not offered                                      |
 | Use past the plan              | Billing → Meters: a meter summing `value` by `stripe_customer_id`, its event name `STRIPE_METER`; then a product with a monthly metered price on it at 1.25 cents a unit (@yaks/platform/plans `PAST_RATE`), `STRIPE_PRICE_PAST{,_YEAR}`. The account's API version is 2025-06-30.basil or later, which the flexible billing mode a yearly plan's metered line needs | use past a plan cannot be billed                                 |
@@ -1155,15 +1155,15 @@ receipt.
 
 ## STRIPE_WEBHOOK_SECRET — the billing door's events
 
-@yaks/platform/plan-billing is the platform's own plan: Stripe sells to us, and
+@yaks/billing/plan-billing is the platform's own plan: Stripe sells to us, and
 tells us at `POST /stripe/webhook`. @yaks/stripe serves that door (its `webhook`
 door, lent through config.ts `payments`, which names this secret beside the key
 and price ids above, and served by @yaks/selling/payment-doors): it verifies
 each event and reads six v1 events and nothing else, and passes the house's
 sales, refunds and disputes to sell.ts (below). Use past a plan is a metered
-line on the plan's own subscription (@yaks/platform/plan-billing `setCap`), told
-to Stripe hourly as Billing Meter events (@yaks/platform/plan-billing `bill`),
-so it needs no event of its own. The dashboard steps are the Connect ones below
+line on the plan's own subscription (@yaks/billing/plan-billing `setCap`), told
+to Stripe hourly as Billing Meter events (@yaks/billing/plan-billing `bill`), so
+it needs no event of its own. The dashboard steps are the Connect ones below
 with these differences:
 
 | step | where                                                                                                                                                                                                                                                                                                                                                                                    |
@@ -1176,7 +1176,7 @@ with these differences:
 ## A plan paid by invoice
 
 An organization that pays by check or bank transfer asks for the yearly Pro plan
-by invoice from the plan card on its Billing page (@yaks/platform/plan-billing
+by invoice from the plan card on its Billing page (@yaks/billing/plan-billing
 `invoice`). Stripe emails each invoice to the address given, due 60 days after
 it is sent; the first goes out within the hour, and each renewal's the day the
 year turns. The plan starts when the first invoice is paid, not when it is asked
@@ -1193,7 +1193,7 @@ tax on them.
 
 An organization that pays a paper invoice of ours instead, with no Stripe
 invoice at all, is given its plan for the period by a platform owner (plan.ts,
-@yaks/platform/plan-given):
+@yaks/billing/plan-given):
 
 ```sh
 yak admin plan nottawatownship pro 2026-12-21 2027-12-21
@@ -1278,8 +1278,8 @@ account does those steps in its dashboard, as
 ## STRIPE_CONNECT_WEBHOOK_SECRET — the selling door's own secret
 
 Selling (sell.ts) is a **second** Stripe relationship, not an extension of the
-first. @yaks/platform/plan-billing is the platform's own plan, where Stripe
-sells to us; this is Connect, where a space's own Stripe account sells to its
+first. @yaks/billing/plan-billing is the platform's own plan, where Stripe sells
+to us; this is Connect, where a space's own Stripe account sells to its
 customers and we take a fee on the way past. Stripe delivers
 **connected-account** events to their own endpoint with their own signing
 secret, so there are two `whsec_…` and neither verifies the other's events.

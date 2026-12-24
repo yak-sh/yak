@@ -37,7 +37,7 @@ import {
 import { reachableSpaces } from '@yaks/friends/friend-reads'
 import { invoiceProgress, paymentRead } from './payment-reads.ts'
 import { allowancesLine, type Part } from '@yaks/selling/payment-rows'
-import { monthOf } from '@yaks/platform/meter'
+import { monthOf } from '@yaks/billing/meter'
 import { type DeskPage, nothingHere, page, sentence } from './pages.ts'
 import { appWindow } from '@yaks/platform/app-window-view'
 import { askOf } from '@yaks/platform/connections-page'

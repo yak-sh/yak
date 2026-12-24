@@ -20,7 +20,7 @@ import {
   vocabFile,
 } from './probe.ts'
 import { FREE } from '@yaks/platform/plans'
-import { monthOf } from '@yaks/platform/meter'
+import { monthOf } from '@yaks/billing/meter'
 import type { Listed } from '@yaks/directory/app-list-tool'
 import { minted } from './mcp-probe.ts'
 import type { Hit } from '@yaks/graph/hit'
@@ -438,7 +438,7 @@ test('app_list answers what the month cost', async () => {
     at,
   }
   // What the sweep read of the space's photos and files: all of them the
-  // app's (@yaks/platform/space-held).
+  // app's (@yaks/billing/space-held).
   let files = 5 * 1024 ** 2
   await meta(k).apply([
     {

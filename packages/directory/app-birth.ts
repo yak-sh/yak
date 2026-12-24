@@ -8,7 +8,7 @@ import {
 } from '@yaks/platform/directory-types'
 import { rootedPrefix } from '@yaks/platform/file-root'
 import { type Host } from '@yaks/platform/host'
-import { buildPaused } from '@yaks/platform/standing'
+import { buildPaused } from '@yaks/billing/standing'
 import { type Visit } from '@yaks/platform/visits'
 import { type Bundle } from '@yaks/graph'
 import { refuse } from '@yaks/tools/arguments'

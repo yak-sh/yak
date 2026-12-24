@@ -10,7 +10,7 @@ import { caught } from '@yaks/workerd/defects'
 import { boundOf } from './app-bindings.ts'
 import type { Answer } from '@yaks/platform/app-answer'
 import { bindingLines } from '@yaks/platform/app-worker-config'
-import { billedTo } from '@yaks/platform/billing'
+import { billedTo } from '@yaks/billing/billing'
 import type { Directory, Listing } from '@yaks/platform/directory-client'
 import { daysLeft } from './directory.ts'
 import { mailbox } from './directory.ts'
@@ -19,12 +19,12 @@ import type { Access, App, Role, Space } from '@yaks/platform/directory-types'
 import { spaceRestoreHint } from './erase.ts'
 import { rate } from '@yaks/selling/fee'
 import { appUrl, type Host, spaceHost, subdomainBox } from '@yaks/platform/host'
-import { monthOf, requestUnits } from '@yaks/platform/meter'
+import { monthOf, requestUnits } from '@yaks/billing/meter'
 import { fileAppMatches } from '@yaks/platform/names'
 import { perUnit } from '@yaks/text/money'
 import { addressOf } from '@yaks/platform/query-line'
 import { selling } from '@yaks/selling/sell'
-import { holding } from '@yaks/platform/space-held'
+import { holding } from '@yaks/billing/space-held'
 import {
   aloud,
   peopleOwned,
@@ -37,7 +37,7 @@ import {
   type Held,
   heldAloud,
   standingOf,
-} from '@yaks/platform/standing'
+} from '@yaks/billing/standing'
 import type { Reach } from '@yaks/platform/tool-reach'
 import { sampleProgress } from '@yaks/platform/visits'
 

@@ -3,29 +3,16 @@
  * `plan_payment` row for the plan period it pays, and whether a space is
  * paying is computed from its plan and those rows, never stored. */
 import type { Bundle } from '@yaks/graph'
-import type { Plan } from './directory-types.ts'
+import type { Plan } from '@yaks/platform/directory-types'
 import { billable } from './meter.ts'
-import { paid, planTier } from './plans.ts'
+import { paid, planTier } from '@yaks/platform/plans'
+import {
+  type Method,
+  METHODS,
+  type Payment,
+} from '@yaks/platform/directory-types'
 
-/** How money arrives outside the payment provider. */
-export let METHODS = ['check', 'transfer', 'cash'] as const
-export type Method = typeof METHODS[number]
-
-/** One payment received, as its `plan_payment` row holds it. */
-export type Payment = {
-  cents: number
-  currency: string
-  /** when it was received */
-  at: string
-  method: Method
-  /** a check number or the like */
-  reference: string | null
-  /** the plan period it pays */
-  from: string
-  until: string
-  /** who recorded it */
-  by: string | null
-}
+export { type Method, METHODS, type Payment }
 
 type Period = { from?: string | null; until?: string | null }
 type Held =
@@ -41,7 +28,7 @@ let within = ({ from, until }: Period, now: number) =>
  * period given but not yet paid holds its tier without paying.
  *
  * ```ts
- * import { paying } from '@yaks/platform/plan-payment'
+ * import { paying } from '@yaks/billing/plan-payment'
  * import { equal } from '@yaks/testing'
  *
  * let from = '2026-12-21T00:00:00.000Z', until = '2027-12-21T00:00:00.000Z'
@@ -99,7 +86,7 @@ export type Paid = {
  * plan names no period, has nothing to pay for.
  *
  * ```ts
- * import { paidPlan } from '@yaks/platform/plan-payment'
+ * import { paidPlan } from '@yaks/billing/plan-payment'
  * import { equal } from '@yaks/testing'
  *
  * let from = '2026-12-21T00:00:00.000Z', until = '2027-12-21T00:00:00.000Z'

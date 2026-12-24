@@ -40,7 +40,7 @@ import { artifactStore } from '@yaks/blob/identify'
 import { assertRejects } from '@std/assert'
 import { system } from '@yaks/fp'
 import { PLATFORM_STORE } from '@yaks/platform/names'
-import { visiting } from '@yaks/platform/meter'
+import { visiting } from '@yaks/billing/meter'
 
 import * as apps from './apps.ts'
 import { ctxOf } from './connections.ts'

@@ -1,5 +1,6 @@
 // The sandboxes of yaks.app's spaces (@yaks/platform/workbench), over this
 // Worker's directory and its spend counter.
+import { refusedSpend } from '@yaks/billing/standing'
 import { workbenches } from '@yaks/platform/workbench'
 import * as dir from './directory.ts'
 import { bound, type Env } from './env.ts'
@@ -26,4 +27,6 @@ export let {
   stamp: (env, entities) => dir.stamp(env, { entities }),
   count: (env, space, seconds, now) =>
     countedSpend(env, space, 0, seconds, now),
+  refused: (space, env, more, now) =>
+    refusedSpend(space, 'seconds', env, more, now),
 })

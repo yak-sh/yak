@@ -53,6 +53,7 @@
   "description": "Answering a request for a hosted app: which file answers, what is woven into its page, what a cache may keep, and the scripts its pages carry.",
   "dependencies": {
     "@yaks/api": "0.2.43",
+    "@yaks/billing": "0.2.43",
     "@yaks/blob": "0.2.43",
     "@yaks/client": "0.2.43",
     "@yaks/copy": "0.2.43",

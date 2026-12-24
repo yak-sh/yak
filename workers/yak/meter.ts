@@ -9,7 +9,7 @@ import {
   countedSpend as work,
   countedTexts as texts,
   weighed as bytes,
-} from '@yaks/platform/counted-spend'
+} from '@yaks/billing/counted-spend'
 import {
   accounted as account,
   countedMedia as media,
@@ -17,13 +17,13 @@ import {
   type OpenAccount,
   resultOf as resultsFor,
   type Whose,
-} from '@yaks/platform/model-accounting'
+} from '@yaks/billing/model-accounting'
 import type { Space } from '@yaks/platform/directory-types'
 import { type Directory, directoryOf, stamp } from './directory.ts'
 import { ledger } from './model-spend.ts'
 
-export { mailSpend } from '@yaks/platform/counted-spend'
-export { CALL, type Keys, type Whose } from '@yaks/platform/model-accounting'
+export { mailSpend } from '@yaks/billing/counted-spend'
+export { CALL, type Keys, type Whose } from '@yaks/billing/model-accounting'
 
 type Env = { STORE: Namespace }
 let write = (env: Env) => (mutation: Parameters<typeof stamp>[1]) =>

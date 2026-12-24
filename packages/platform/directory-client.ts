@@ -24,22 +24,22 @@ import type {
   GitStorage,
   MailDomain,
   Panes,
+  Payment,
   Reach,
   Role,
   Space,
   Texting,
   Trashed,
+  Unmeasured,
   Written,
 } from './directory-types.ts'
 import type { RecordedReferral as Referral } from './referral.ts'
 import type { Restored } from './trash-wire.ts'
-import type { Unmeasured } from './budget.ts'
 import type { Allowance } from './plans.ts'
 import type { Release, Uses } from './dashboard.ts'
 import type { Upstream } from './upstream.ts'
 import type { Stamp } from './stamps.ts'
 import type { InviteLink } from './invite.ts'
-import type { Payment } from './plan-payment.ts'
 import type { BrowserSession } from './browser-session-rows.ts'
 import type { Gallery, Offer } from './directory-types.ts'
 import type { Walk } from './platform-helpers.ts'

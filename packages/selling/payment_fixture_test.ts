@@ -17,7 +17,7 @@ import {
   sellingLine,
   sellingRow,
 } from './payment-rows.ts'
-import type { PlanCard } from '@yaks/platform/billing'
+import type { PlanCard } from '@yaks/billing/billing'
 
 export let SPACE = 'space-ada'
 export let ADA = 'person-ada'

@@ -19,8 +19,7 @@ import {
 import { capture } from '@yaks/tracker/report'
 import type { App, Space } from './directory-types.ts'
 import type { Meta } from './meta.ts'
-import { countedMedia } from './model-accounting.ts'
-import { estimated, type Ledger, reservation, reserved } from './model-spend.ts'
+import type { Spending } from './spending.ts'
 import {
   bucket,
   expiring,
@@ -41,7 +40,7 @@ export type Host = Receipts & {
   blobs?: Bucket
   appAt: AppAt
   graph: (found: Located) => Meta
-  ledger: () => Ledger
+  spending: () => Spending
   grants: (frozen: PrivateRequest) => Promise<Grant[]>
   prefix: (found: Located) => string
   reread: (found: Located, source: string) => Promise<Uint8Array>
@@ -123,13 +122,12 @@ export let hosting = (host: Host): InferenceKernel<Grant> => ({
         },
       }
     }
-    let prior = await reservation(host.ledger(), job.call)
+    let prior = await host.spending().reservation(job.call)
     if (!prior) {
       // A job frozen by an earlier release has no hold. Its immutable request
       // can proceed only if its whole existing output limit still fits.
       try {
-        await reserved(
-          host.ledger(),
+        await host.spending().reserved(
           found.space,
           (remaining) => {
             let quote = weighed(frozen, context, remaining)
@@ -144,7 +142,7 @@ export let hosting = (host: Host): InferenceKernel<Grant> => ({
         }
         throw error
       }
-      prior = await reservation(host.ledger(), job.call)
+      prior = await host.spending().reservation(job.call)
     }
     try {
       let hold = matching(prior, found.space.eid)
@@ -204,7 +202,7 @@ export let hosting = (host: Host): InferenceKernel<Grant> => ({
       host,
       `inference/${job.executor}/${job.call}/media`,
     )
-    let hold = await reservation(host.ledger(), job.call)
+    let hold = await host.spending().reservation(job.call)
     if (hold && (hold.space != found.space.eid || hold.what != 'models')) {
       throw new ModelError('inference_identity')
     }
@@ -228,8 +226,7 @@ export let hosting = (host: Host): InferenceKernel<Grant> => ({
       cost = { dollars: 0, reported: false }
     }
     if (cost) {
-      await countedMedia(
-        host.ledger(),
+      await host.spending().counted(
         found.space,
         job.call,
         cost.dollars,
@@ -239,8 +236,7 @@ export let hosting = (host: Host): InferenceKernel<Grant> => ({
     } else if (hold) {
       // The call ended with nothing measured: its hold is released, and what
       // it most likely cost is kept as an estimate, which counts for nothing.
-      await estimated(
-        host.ledger(),
+      await host.spending().estimated(
         job.call,
         hold.likely ?? hold.dollars,
       )

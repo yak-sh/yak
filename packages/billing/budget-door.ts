@@ -6,7 +6,7 @@
 //
 // POST `space`, `refund` and `why` refunds dollars the space spent this month
 // (T-145906): a spend of its own, `refunded`, which the meter takes off what
-// the month spent and off `drawn` (@yaks/platform/meter `added`), so its
+// the month spent and off `drawn` (@yaks/billing/meter `added`), so its
 // budget, plan and starter read as if those dollars had not been spent. Who
 // refunded, how much and why are in the journal, where the spend is written.
 // Both writes are stamped for the reason the fee is (sales fees): a budget
@@ -15,7 +15,7 @@
 
 import type { Bundle } from '@yaks/graph'
 import type { Line } from '@yaks/query'
-import type { Compute, Role, Space } from './directory-types.ts'
+import type { Compute, Role, Space } from '@yaks/platform/directory-types'
 import { allowed, budget, monthOf, starterOf } from './meter.ts'
 import {
   type FreeBudget,
@@ -28,7 +28,7 @@ import {
   CODERS_AWAKE,
   FREE_BUDGET_FROM,
   MACHINES_AWAKE,
-} from './plans.ts'
+} from '@yaks/platform/plans'
 
 export type BudgetDirectory = {
   withBudget: (space: Space) => Promise<Space>
@@ -95,7 +95,7 @@ let planBudget = async (
 export let standing = async (
   dir: BudgetDirectory,
   space: Space,
-  at = new Date(),
+  at: Date = new Date(),
 ): Promise<SpaceBudget> => {
   let [paying, unsure] = await Promise.all([
     dir.withBudget(space),

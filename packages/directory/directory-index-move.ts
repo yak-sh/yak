@@ -1,8 +1,8 @@
 import { type Bundle, type Comp } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { type Line, line } from '@yaks/query'
-import { workRow } from '@yaks/platform/meter-graph'
-import type { WorkSpend } from '@yaks/platform/meter'
+import { workRow } from '@yaks/billing/meter-graph'
+import type { WorkSpend } from '@yaks/billing/meter'
 import { type ByDay, summed } from '@yaks/ui/chart'
 
 export const DIRECTORY_INDEX = 'yak/store/directory-index/1'

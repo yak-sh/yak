@@ -4,10 +4,10 @@
  *
  * @module
  */
-import type { Told } from './directory-types.ts'
+import type { Told } from '@yaks/platform/directory-types'
 import { size } from '@yaks/fp'
 import { type Metered, monthOf } from './meter.ts'
-import { planName, STORES_MORE, type Tier, WARN } from './plans.ts'
+import { planName, STORES_MORE, type Tier, WARN } from '@yaks/platform/plans'
 import { count } from '@yaks/text/money'
 import {
   type Ceiling,
@@ -16,7 +16,7 @@ import {
   type Held,
   plans,
 } from './standing.ts'
-import type { Host } from './host.ts'
+import type { Host } from '@yaks/platform/host'
 
 let REACHED: Record<
   Ceiling,
@@ -60,7 +60,7 @@ export type Read<S> = {
  * four fifths of it.
  *
  * ```ts
- * import { owed } from '@yaks/platform/limit-notices'
+ * import { owed } from '@yaks/billing/limit-notices'
  * import { equal } from '@yaks/testing'
  *
  * let space = { slug: 'ada', tier: null, budget: null, meter: null }
@@ -143,4 +143,4 @@ export let tellLimits = async <S extends Metered & { eid: string }>(
   return marks
 }
 
-export type { Told } from './directory-types.ts'
+export type { Told } from '@yaks/platform/directory-types'

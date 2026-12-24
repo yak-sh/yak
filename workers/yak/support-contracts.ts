@@ -22,7 +22,7 @@ import { CallError } from '@yaks/tools/errors'
 import { admin } from './tool.ts'
 import { ADMIN } from '@yaks/platform/bots'
 import { adminWho } from './asking.ts'
-import { badTo, DUE } from '@yaks/platform/billing'
+import { badTo, DUE } from '@yaks/billing/billing'
 import { invoicePlan } from './billing.ts'
 import { storeSupport } from './build-door.ts'
 import {

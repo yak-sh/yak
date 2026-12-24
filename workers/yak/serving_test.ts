@@ -50,7 +50,7 @@ import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { sweep } from './usage.ts'
 import { FREE, PLUS } from '@yaks/platform/plans'
-import { monthOf } from '@yaks/platform/meter'
+import { monthOf } from '@yaks/billing/meter'
 import { size } from '@yaks/fp'
 import {
   ADA,
@@ -3015,7 +3015,7 @@ for (let tier of ['free', 'plus'] as const) {
     let listing = await call({ env, dir, person: ADA }, 'app_list', {
       space: 'ada',
     })
-    // The space's line says where it stands (@yaks/platform/standing `gauged`),
+    // The space's line says where it stands (@yaks/billing/standing `gauged`),
     // and its value carries the reading whole. The app's own files are stored
     // by their content, once for the whole bucket, as its releases always were
     // (written.ts), so what the reading holds is the photos.

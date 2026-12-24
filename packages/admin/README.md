@@ -408,7 +408,7 @@ row against the plan's current period. `--method` is `check`, `transfer` or
 `cash`; `--at` is the day it came, today when left out. The read lists the
 period's payments and says whether the space is paying: its plan gives a paid
 tier and either its subscription is paid up or a payment covers today
-(@yaks/platform/plan-payment `paying`). A comp, a trial and a period given but
+(@yaks/billing/plan-payment `paying`). A comp, a trial and a period given but
 not yet paid are not paying.
 
 ```sh

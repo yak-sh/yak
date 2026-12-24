@@ -1,5 +1,5 @@
 // Wrap a mail sender or native model provider in the space's meter.
-import type { Host } from './host.ts'
+import type { Host } from '@yaks/platform/host'
 import { type Sender, Undeliverable } from '@yaks/mail'
 import {
   type Listed,
@@ -8,7 +8,7 @@ import {
   type Price,
   type Spending,
 } from '@yaks/model'
-import type { Space } from './directory-types.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import { counted } from './counted-spend.ts'
 import { type Ledger, reserved, type SpendWrite } from './model-spend.ts'
 import { refusedSpend } from './standing.ts'

@@ -12,7 +12,7 @@ import { platform as isolated } from './deploy-probe.ts'
 import { r2Objects } from '@yaks/platform/bucket'
 import { blobPrefix } from './blob-key.ts'
 import { publicPrefix } from './public-files.ts'
-import { holding } from '@yaks/platform/space-held'
+import { holding } from '@yaks/billing/space-held'
 import { effects } from './facets/trash-effects.ts'
 import type { Stored } from './graph.ts'
 

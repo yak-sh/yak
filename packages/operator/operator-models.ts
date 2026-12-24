@@ -2,7 +2,7 @@
 // named, what it costs, whose budget its steps spend, where a step its
 // provider refuses goes on to, and when design work or its person's machine
 // takes it. The rules as data are ./operator-model.ts's, the machine's legs
-// ./operator-machine.ts's and the charge @yaks/platform/model-accounting's; the host
+// ./operator-machine.ts's and the charge @yaks/billing/model-accounting's; the host
 // lends the providers it serves, its account and its clocks on a step.
 import type { Comp, Graph } from '@yaks/graph'
 import { derivedEid, identityEid } from '@yaks/graph/identity'
@@ -33,7 +33,7 @@ import {
   type OpenAccount,
   resultOf,
   type Whose,
-} from '@yaks/platform/model-accounting'
+} from '@yaks/billing/model-accounting'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { type Acting, workingOf } from './operator-acting.ts'
 import { EVENT } from './operator-event.ts'
@@ -64,7 +64,7 @@ import { investigatorOf } from './operator-odd.ts'
 import { payerOf, spaceOf, type Store } from './operator-root.ts'
 import { workingFrom, WORKS } from './operator-working.ts'
 import { resumeWaiting, waitForFunds } from './operator-wait.ts'
-import { BudgetError } from '@yaks/platform/meter'
+import { BudgetError } from '@yaks/billing/meter'
 
 /** What a step works with, as the host has read it. */
 export type Work = {
@@ -300,10 +300,10 @@ export let modelsOf = <Directory>({
     listed,
     mine,
   })
-  // Who a session's turns are for (@yaks/platform/model-accounting `Whose`). The person is whoever
+  // Who a session's turns are for (@yaks/billing/model-accounting `Whose`). The person is whoever
   // it acts for: the person in the conversation, or the member whose words
   // in a room it answers. The visitor, whose share of the space's budget the
-  // turns spend (@yaks/platform/meter `visiting`) as an app visitor's do, is
+  // turns spend (@yaks/billing/meter `visiting`) as an app visitor's do, is
   // that person when they hold no seat in the space (a stranger's guest
   // helper); a member's spend none. An investigation is no person's work, and
   // spends the share of the visitor who reported what it looks into.

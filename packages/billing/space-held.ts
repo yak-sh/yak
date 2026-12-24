@@ -1,4 +1,8 @@
-import { declarationsPrefix, ownedPrefix, releasesPrefix } from './file-root.ts'
+import {
+  declarationsPrefix,
+  ownedPrefix,
+  releasesPrefix,
+} from '@yaks/platform/file-root'
 // What a space holds and how it divides across its apps (T-124320): the two
 // stored ceilings a plan sets, app data and photos and files, for the space
 // whole and for each app. Every reader takes it from here: the hourly sweep
@@ -16,8 +20,8 @@ import { declarationsPrefix, ownedPrefix, releasesPrefix } from './file-root.ts'
 // the space (`app.blobs`), and they count for it and its space too
 // (`prefixes`). A key under no app's prefix still counts for the space, so the
 // apps' files can sum to less than the space's. The shapes, `Held` and
-// `Holding`, are @yaks/platform/standing's.
-import type { App, Space } from './directory-types.ts'
+// `Holding`, are @yaks/billing/standing's.
+import type { App, Space } from '@yaks/platform/directory-types'
 import type { Held, Holding } from './standing.ts'
 
 let sum = (ns: Iterable<number>) => [...ns].reduce((a, b) => a + b, 0)

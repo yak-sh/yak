@@ -49,7 +49,7 @@ import {
   countBuild,
   dayOf,
   NEWCOMER_BUILD,
-} from '@yaks/platform/newcomer-builds'
+} from '@yaks/billing/newcomer-builds'
 import { directorySeed, SEED_DIRECTORY } from './directory-seed.ts'
 import { idOf } from '@yaks/platform/listing'
 import { inside } from '@yaks/platform/directory-decisions'

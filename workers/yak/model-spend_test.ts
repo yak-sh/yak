@@ -9,10 +9,10 @@ import { mint } from '@yaks/graph'
 import { test } from '@yaks/testing'
 import { platform } from './testing.ts'
 import { directoryOf, META_STORE, stamp } from './directory.ts'
-import { byPerson, monthOf, type WorkSpend } from '@yaks/platform/meter'
+import { byPerson, monthOf, type WorkSpend } from '@yaks/billing/meter'
 import { line } from '@yaks/query'
 import { meta } from './speaks.ts'
-import { plans } from '@yaks/platform/standing'
+import { plans } from '@yaks/billing/standing'
 import {
   expired,
   receiptEid,

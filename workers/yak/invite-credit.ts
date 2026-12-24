@@ -67,7 +67,7 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
   ])
   if (referral && built) {
     let [{ reward }, { plans }] = await Promise.all([
-      import('@yaks/platform/referral-reward'),
+      import('@yaks/billing/referral-reward'),
       import('./payments.ts'),
     ])
     await reward(dir, await plans(env), referral)

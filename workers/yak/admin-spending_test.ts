@@ -16,7 +16,7 @@ import { platform } from './testing.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
 import { rootOf } from '@yaks/operator/operator-root'
 import { COOKIE, sign } from '@yaks/platform/token'
-import { monthOf } from '@yaks/platform/meter'
+import { monthOf } from '@yaks/billing/meter'
 import { receiptEid } from './model-spend.ts'
 
 let p = platform('admin-spending', { SESSION_SECRET: 'secret' })

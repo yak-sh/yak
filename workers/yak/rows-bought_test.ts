@@ -3,7 +3,7 @@
 // import of their own rows is a cost, never a count that stops it. Only a
 // space whose budget is spent stops its store, until the window ends.
 import { equal, ok, test, until } from '@yaks/testing'
-import { monthOf } from '@yaks/platform/meter'
+import { monthOf } from '@yaks/billing/meter'
 import { appStore, stamp } from './directory.ts'
 import { ADA_OWNS, platform, seeded } from './serving-probe.ts'
 

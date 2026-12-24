@@ -41,7 +41,7 @@ import { mint } from '@yaks/graph'
 import { PLATFORM, SLUG } from '@yaks/platform/names'
 import { browserLanguages } from '@yaks/copy'
 import type { VoiceLine } from '@yaks/operator/operator-talk'
-import { refusedSpend } from '@yaks/platform/standing'
+import { refusedSpend } from '@yaks/billing/standing'
 import {
   BROWSER_VOICE,
   browserApp,

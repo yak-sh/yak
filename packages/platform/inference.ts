@@ -28,8 +28,7 @@ import {
   requestAt,
   validate,
 } from './inference-private.ts'
-import type { Whose } from './model-accounting.ts'
-import { type Ledger, PlanError, reservation, reserved } from './model-spend.ts'
+import { PlanError, type Spending, type Whose } from './spending.ts'
 import { outputTokens } from './model-tokens.ts'
 
 /** The executor binding takes only identities. Request and receipt access
@@ -43,7 +42,7 @@ export type AppHost = Receipts & {
   app: string
   graph: Pick<Graph, 'get' | 'apply'>
   appAt: AppAt
-  ledger: () => Ledger
+  spending: () => Spending
   whose: (conversation?: string) => Promise<Whose>
   ownKey: () => Promise<string | undefined>
   freeze: (
@@ -105,7 +104,7 @@ export let lending = async (
           // A request priced by the call is quoted by its model alone, as
           // an inline call is (meter.ts `accounted`).
           let priced = lent?.quote?.(req, 0) !== undefined
-          let prior = await reservation(host.ledger(), call)
+          let prior = await host.spending().reservation(call)
           // Held at `input` tokens, the request's bound where none is given.
           let holding = async (input?: number) => {
             let weigh = (remaining: number) =>
@@ -126,8 +125,7 @@ export let lending = async (
                 : quoted(req, price, context, remaining, input)
             let quote = prior
               ? weigh(matching(prior, found.space.eid).dollars)
-              : (await reserved(
-                host.ledger(),
+              : (await host.spending().reserved(
                 found.space,
                 weigh,
                 call,

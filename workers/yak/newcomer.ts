@@ -8,7 +8,7 @@
 // The spending is a pilot with caps said in dollars, all of them here:
 //
 //   per build     a newcomer's space may spend PER_BUILD dollars on models
-// (its `budget`, with no starter), which @yaks/platform/meter `limitOf` and
+// (its `budget`, with no starter), which @yaks/billing/meter `limitOf` and
 // model-spend.ts `reserved` hold it to like any space per day       DAILY
 // newcomers' spaces open a UTC day, across everybody, and PER_SOURCE from one
 // address, counted as each opens. Each newcomer space gets its build budget
@@ -29,7 +29,7 @@ import {
   dayOf,
   NEWCOMER_BUILD,
   tallyEid,
-} from '@yaks/platform/newcomer-builds'
+} from '@yaks/billing/newcomer-builds'
 import { type Directory, idOf, stamp } from './directory.ts'
 import type { Preview, Space } from '@yaks/platform/directory-types'
 import type { Namespace } from '@yaks/durable-object/door'
@@ -42,8 +42,8 @@ import { refuse } from '@yaks/tools/arguments'
 
 type Env = { STORE: Namespace }
 
-import { PER_BUILD } from '@yaks/platform/newcomer-builds'
-export { DAILY, PER_BUILD, PER_SOURCE } from '@yaks/platform/newcomer-builds'
+import { PER_BUILD } from '@yaks/billing/newcomer-builds'
+export { DAILY, PER_BUILD, PER_SOURCE } from '@yaks/billing/newcomer-builds'
 
 // After verifying an address, a space's later apps can be independent of
 // the site that brought them here. Their existing previews keep their marks.

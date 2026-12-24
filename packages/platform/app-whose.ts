@@ -4,13 +4,13 @@ import type { Comp, Graph } from '@yaks/graph'
 import { type Level, writes } from '@yaks/member'
 import { audienceOf } from './app-session-access.ts'
 import { grantEid } from './app-writes.ts'
-import type { Whose } from './model-accounting.ts'
+import type { Whose } from './spending.ts'
 import type { VocabDoc } from '@yaks/vocab'
 
 /**
  * The person whose work a call on `transcript` is, and the visitor whose share
- * of the space's budget it spends (@yaks/platform/meter `visiting`) and their
- * calls of the day (@yaks/platform/meter `visitorCalls`), if it is a visitor's.
+ * of the space's budget it spends (@yaks/billing/meter `visiting`) and their
+ * calls of the day (@yaks/billing/meter `visitorCalls`), if it is a visitor's.
  *
  * The turn is the transcript's starter's, since a visitor writes lines only in
  * transcripts they started (app-authority.ts `WITHIN`). One signed in is its

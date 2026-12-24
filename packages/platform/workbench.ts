@@ -34,7 +34,7 @@
 // call in a build to the moment the build lets it go ({@link Spend}) — the
 // figure Cloudflare bills on, not a sum of command durations. Past
 // {@link BUDGET} the tools refuse in a sentence, the way every other ceiling
-// on this platform refuses (@yaks/platform/standing): the person reading it
+// on this platform refuses (@yaks/billing/standing): the person reading it
 // asked for an app, not for a stack trace. The month's seconds land on
 // `meter.seconds` (meter.ts `countedSpend`) — its own property beside `models`,
 // because a model call and a container-second are billed separately and one
@@ -112,7 +112,7 @@ import type { Clock } from '@yaks/fp'
 import { type Grant, ledger, mint, type Rows, tokenOf } from './grants.ts'
 import { apex, type Host, spaceHost, url } from './host.ts'
 import { refuse } from '@yaks/tools/arguments'
-import { refusedSpend, sandboxBusy } from './standing.ts'
+import { sandboxBusy } from './plan-words.ts'
 import { background, caught } from '@yaks/workerd/defects'
 import type { Clock as Stopwatch } from '@yaks/workerd/timing'
 import { apart, elapsed, valuesOnly } from '@yaks/workerd/hops'
@@ -328,6 +328,13 @@ export type WorkbenchHost = {
     seconds: number,
     now: Date,
   ) => Promise<unknown>
+  /** why `space` has no compute seconds left for `more` of them, or null */
+  refused: (
+    space: Space,
+    env: Host,
+    more?: number,
+    now?: Date,
+  ) => string | null
 }
 
 /** One call a linked machine makes on a sandbox it asked its space for. */
@@ -626,7 +633,7 @@ export let workbenches = (host: WorkbenchHost): Workbenches => {
     body: (box: Opened) => Promise<T>,
   ): Promise<T> => {
     let spend = held ?? spending()
-    let no = refusedSpend(space, 'seconds', env, seconds(spend))
+    let no = host.refused(space, env, seconds(spend))
     if (no) throw refuse('limit', no)
     doing?.(WAKING)
     let prepare = () =>
@@ -736,7 +743,7 @@ export let workbenches = (host: WorkbenchHost): Workbenches => {
     if (!ns) throw refuse('workspace', NO_BOX)
     let id = named(space.eid, app)
     let now = () => env.CLOCK?.now() ?? Date.now()
-    let no = refusedSpend(space, 'seconds', env, 0, new Date(now()))
+    let no = host.refused(space, env, 0, new Date(now()))
     if (no) throw refuse('limit', no)
     await awake(env, space, app, now())
     let provider = cloudflareProvider(ns, {
@@ -818,7 +825,7 @@ export let workbenches = (host: WorkbenchHost): Workbenches => {
       )
     }
     let now = env.CLOCK?.now() ?? Date.now()
-    let no = refusedSpend(space, 'seconds', env, 0, new Date(now))
+    let no = host.refused(space, env, 0, new Date(now))
     if (no) throw refuse('limit', no)
     // A command may run for its whole ceiling after this call, so starting one
     // renews the place it holds; other calls renew it once half is spent.

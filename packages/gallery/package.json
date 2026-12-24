@@ -17,6 +17,7 @@
   "license": "Apache-2.0",
   "description": "Publishing an app for other spaces: listings, review, installs, copies and their updates.",
   "dependencies": {
+    "@yaks/billing": "0.2.43",
     "@yaks/blob": "0.2.43",
     "@yaks/connections": "0.2.43",
     "@yaks/connector": "0.2.43",

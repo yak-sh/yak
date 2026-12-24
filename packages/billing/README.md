@@ -1,0 +1,80 @@
+# @yaks/billing
+
+What a space on a hosting platform pays and uses: its month's meter and budget,
+where it stands against its plan, its trial, comps and subscription. The plans
+themselves, their prices and ceilings, are
+[@yaks/platform](../platform/README.md)'s `plans`; this package imports
+@yaks/platform, which never imports it. What it reads of a host it takes as an
+option: a directory, a ledger, a payment provider.
+
+## Terms
+
+- A **space** is where a person's apps live and what a plan is bought for. Its
+  **tier** is the plan in effect: free, plus or pro.
+- The **meter** is what a space used this month.
+- A **budget** is the dollars of model, voice, text and storage use a space may
+  spend in a month.
+- A **hold** is budget kept for a model call before it runs, settled at what it
+  cost.
+
+## A space's month
+
+- `meter`: a space's month as its plan and meter read it (`Metered`,
+  `meteredOf`, `Meter`, `spent`): its budget, credit and visitors' share
+  (`budget`, `limitOf`, `credited`, `visiting`, `left`), and the patches a spend
+  makes (`added`, `trended`)
+- `standing`: where a space stands against its plan, said aloud: the plan by
+  name and what it allows (`planName`, `planned`), what the Pro plan gives
+  beyond the Plus plan (`beyond`), its gauges (`gauges`, `level`, `gauged`,
+  `standingOf`) and every refusal there (`atCeiling`, `unaffordable`,
+  `refusedSpend`, `atStored`, `tooManySpaces`)
+- `limit-notices`: telling a space's owners once that it reached a limit of its
+  plan, from the hourly reading or a refused write (`owed`, `tellLimits`)
+- `budget`: `SpaceBudget`, a space's monthly model and voice budget, and
+  `budgetLines`, the lines a person reads it in
+- `ceiling-line`: the line a connected agent hears when a space nears a ceiling,
+  said once
+- `meter-graph`, `meter-vocab`, `plan-trial-graph`: the store plugins that keep
+  the meter and a trial
+
+## Spending
+
+`@yaks/billing/counted-spend` records mail, store bytes, model dollars,
+container seconds, realtime and texts through a directory write.
+`@yaks/billing/model-spend` reserves and settles a call's cost against the
+shared space budget. Its `Ledger` supplies directory reads and transactional
+writes. `@yaks/billing/model-accounting` quotes hosted model calls and settles
+measured usage. A completed call with no measurement releases its reservation;
+its estimate does not count against the budget. A recovered result uses the same
+receipt as the original call.
+
+`@yaks/billing/billing` derives plan entitlement and billing terms from provider
+subscriptions. `@yaks/billing/plan-billing` opens a plan's checkout, portal and
+invoice, applies what a subscription changing does to the plan, and bills use
+past it. `@yaks/billing/domain-billing` sells and renews domains. Both take a
+`Billing` host (`@yaks/platform/billing-host`): the payment provider's plans,
+the directory, the registrar and the signed-in buyer.
+`@yaks/billing/budget-door` reads and updates the space budget using the host's
+identity check and directory.
+
+## Trials
+
+`trial` is a space's 30-day trial of the Plus plan, whose clock pauses once its
+owners have been away for a week.
+
+```ts
+import { begun, trialOf } from '@yaks/billing/trial'
+import { equal } from '@yaks/testing'
+
+let day = 86_400_000
+let at = Date.parse('2026-01-01')
+let trial = begun(at)
+equal(trialOf(trial, at + day).state, 'running')
+equal(trialOf(trial, at + 40 * day, at + 2 * day).state, 'paused')
+equal(trialOf(trial, at + 31 * day, at + 30 * day).state, 'ended')
+```
+
+## Limits
+
+The amounts, plan names and refusals are yaks.app's. A host with other plans
+needs other words.

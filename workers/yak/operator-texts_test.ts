@@ -1,7 +1,7 @@
 import { cleanup, clock, equal, ok, test } from '@yaks/testing'
 import type { Bundle, Comp } from '@yaks/graph'
 import { FILES } from '@yaks/platform/plans'
-import { spent } from '@yaks/platform/meter'
+import { spent } from '@yaks/billing/meter'
 import { platform } from './directory-rows-probe.ts'
 import { space as spaceOf } from './directory-fixture.ts'
 import { endpoints } from './endpoints.ts'

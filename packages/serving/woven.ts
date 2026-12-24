@@ -14,7 +14,7 @@ import {
 } from './install-icons.ts'
 import { esc } from '@yaks/platform/escape'
 import { apex, type Host, url } from '@yaks/platform/host'
-import { free, type Metered } from '@yaks/platform/meter'
+import { free, type Metered } from '@yaks/billing/meter'
 import { foreign, MANIFEST, pageAt } from '@yaks/platform/routes'
 import { type Drawn, ICON_512, splashAt, splashMark } from './splash.ts'
 

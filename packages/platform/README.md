@@ -290,27 +290,23 @@ equal(hostable('MIT'), true)
 equal(hostable('All rights reserved'), false)
 ```
 
-### Plans and spending
+### Plans and what a space is told
 
 - `plans`: what each plan gives a space: `Tier`, `paid` and `tierOf`; its
   ceilings and allowances (`FREE`, `PLUS`, `PRO`, `ceilings`, `allowance`); its
   model and voice `BUDGET` and `STARTER`; and what it costs (`PRICE`, `YEARLY`)
-- `meter`: a space's month as its plan and meter read it (`Metered`,
-  `meteredOf`, `Meter`, `spent`): its budget, credit and visitors' share
-  (`budget`, `limitOf`, `credited`, `visiting`, `left`), and the patches a spend
-  makes (`added`, `trended`)
-- `standing`: where a space stands against its plan, said aloud: the plan by
-  name and what it allows (`planName`, `planned`), what the Pro plan gives
-  beyond the Plus plan (`beyond`), its gauges (`gauges`, `level`, `gauged`,
-  `standingOf`) and every refusal there (`atCeiling`, `unaffordable`,
-  `refusedSpend`, `atStored`, `tooManySpaces`)
-- `limit-notices`: telling a space's owners once that it reached a limit of its
-  plan, from the hourly reading or a refused write (`owed`, `tellLimits`)
-- `budget`: `SpaceBudget`, a space's monthly model and voice budget, and
-  `budgetLines`, the lines a person reads it in
+- `plan-words`: what a space is told where its plan stops it (`plans`,
+  `connectionsRefused`, `domainsFull`, `sandboxBusy`)
+- `space-row`: a space's row made into the space its plan is asked about
+  (`meteredOf`)
+- `trial-state`: where a trial stands (`trialOf`, `tally`)
+- `spending`: the port a model call holds and spends a budget through
+  (`Spending`), which [@yaks/billing](../billing/README.md) answers
 - `numbers`: what a space pays over a phone provider's charges (`MARKUP`): for a
   number (`numberPrice`) and for each minute and text (`usage`), what a number's
   line approves it for (`uses`), and whether it is a public line (`many`)
+
+What a space has used, and where that leaves it, is @yaks/billing's.
 
 ```ts
 import { allowance, ceilings, paid, tierOf } from '@yaks/platform/plans'
@@ -855,26 +851,12 @@ equal(visitCounts('s1'), '.visitCount.space=s1&.visitCount.bots=false')
 equal(countsOf(countRows('s1', null), 's1'), null)
 ```
 
-### Billing and trials
+### Selling
 
-`trial` is a space's 30-day trial of the Plus plan, whose clock pauses once its
-owners have been away for a week. Selling, giving and the sale routes are
-[@yaks/selling's](../selling/README.md), which this package does not import.
-What the two share is here: `leave`, the button that leaves for the payment
-provider's page, and `reference-read`, where a reference photo's bytes are kept
-and how they are read.
-
-```ts
-import { begun, trialOf } from '@yaks/platform/trial'
-import { equal } from '@yaks/testing'
-
-let day = 86_400_000
-let at = Date.parse('2026-01-01')
-let trial = begun(at)
-equal(trialOf(trial, at + day).state, 'running')
-equal(trialOf(trial, at + 40 * day, at + 2 * day).state, 'paused')
-equal(trialOf(trial, at + 31 * day, at + 30 * day).state, 'ended')
-```
+Selling, giving and the sale routes are [@yaks/selling's](../selling/README.md),
+which this package does not import. What the two share is here: `leave`, the
+button that leaves for the payment provider's page, and `reference-read`, where
+a reference photo's bytes are kept and how they are read.
 
 ### Site search
 
@@ -1011,23 +993,3 @@ system for another host. `@yaks/platform/vocab` is a JSON document with no
 runtime calls. The routes and graph facets act through what a host lends them,
 and the kernel's own exports (`door`, `meta`, `vault`) need Cloudflare's
 bindings. `released` and `cli` read a directory on this machine.
-
-## Space spending
-
-`@yaks/platform/counted-spend` records mail, store bytes, model dollars,
-container seconds, realtime and texts through a directory write.
-`@yaks/platform/model-spend` reserves and settles a call's cost against the
-shared space budget. Its `Ledger` supplies directory reads and transactional
-writes. `@yaks/platform/model-accounting` quotes hosted model calls and settles
-measured usage. A completed call with no measurement releases its reservation;
-its estimate does not count against the budget. A recovered result uses the same
-receipt as the original call.
-
-`@yaks/platform/billing` derives plan entitlement and billing terms from
-provider subscriptions. `@yaks/platform/plan-billing` opens a plan's checkout,
-portal and invoice, applies what a subscription changing does to the plan, and
-bills use past it. `@yaks/platform/domain-billing` sells and renews domains.
-Both take a `Billing` host (`@yaks/platform/billing-host`): the payment
-provider's plans, the directory, the registrar and the signed-in buyer.
-`@yaks/platform/budget-door` reads and updates the space budget using the host's
-identity check and directory.

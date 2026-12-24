@@ -64,7 +64,6 @@ import type { App, Space } from './directory-types.ts'
 import { ESM, type Module } from '@yaks/cloudflare/app-scripts'
 import { prefixOf } from './file-root.ts'
 import { r2Objects } from './bucket.ts'
-import { refusedSpend } from './standing.ts'
 import { background, caught } from '@yaks/workerd/defects'
 import { Unsent } from '@yaks/host/senders'
 import { refuse } from '@yaks/tools/arguments'
@@ -114,6 +113,9 @@ export type Count = (
   cost: number,
   seconds: number,
 ) => Promise<unknown>
+
+/** Why `space` has no compile seconds left, or null while it has some. */
+export type Refused = (space: Space, env: Env) => string | null
 
 /** Who a compile's seconds are spent from: the space, for its own deploy, or
  * yaks.app, for a release it makes again to carry a fix of its own. */
@@ -404,7 +406,7 @@ let asked = async (
 
 /** Compile an executable module with the same compiler and dependencies as
  * an app release, leaving the draft and published files untouched. */
-export let compileEntry = (count: Count) =>
+export let compileEntry = (count: Count, refused: Refused) =>
 async (
   ctx: Ctx,
   space: Space,
@@ -414,7 +416,7 @@ async (
   if (!ctx.env.ESBUILD) {
     throw refuse('unavailable', 'The app compiler is unavailable')
   }
-  let no = refusedSpend(space, 'seconds', ctx.env)
+  let no = refused(space, ctx.env)
   if (no) throw refuse('limit', no)
   let entry
   try {
@@ -935,7 +937,7 @@ export let leftover = (
  * every key under the app, from its root, and `left` the {@link leftover} a
  * caller began reading earlier.
  */
-export let compiled = (count: Count) =>
+export let compiled = (count: Count, refused: Refused) =>
 async (
   ctx: Ctx,
   space: Space,
@@ -1056,7 +1058,7 @@ async (
       )
     }
     let paying = payer == 'space'
-    let no = paying && refusedSpend(space, 'seconds', ctx.env)
+    let no = paying && refused(space, ctx.env)
     if (no) {
       throw refuse(
         'limit',

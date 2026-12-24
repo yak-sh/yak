@@ -520,7 +520,7 @@ import {
   whereaboutsAsked,
 } from './directory.ts'
 import type { Role } from '@yaks/platform/directory-types'
-import { monthOf, rowDollars } from '@yaks/platform/meter'
+import { monthOf, rowDollars } from '@yaks/billing/meter'
 import type { Payer } from '@yaks/durable-object/ceiling'
 import { beside, computed, type Reached, reached } from '@yaks/api/reached'
 import { recallFrom, type Shelf } from '@yaks/api/recall'
@@ -1221,7 +1221,7 @@ let killed = (bundles: Bundle[]): Eid[] => [
 
 // A hold on a space's budget raises no fence either (T-141144): a `held`
 // spend the directory's own transaction refuses past the budget
-// (@yaks/platform/meter-graph `spend`), and what that rule commits with it.
+// (@yaks/billing/meter-graph `spend`), and what that rule commits with it.
 let HOLD = -3
 
 // The eid a reference property names (a read hands one back bare or as
@@ -4244,7 +4244,7 @@ export class Store extends Durable {
   // `pays`): a person's import of their own rows is a cost their space pays,
   // never a count that stops it, and only a space whose budget is spent stops
   // its store, until the window ends. The directory refuses the spend
-  // (@yaks/platform/meter-graph `spending`), and says why. A store with no
+  // (@yaks/billing/meter-graph `spending`), and says why. A store with no
   // space to pay from (none bound, or its app not in the directory) stops at
   // its windows, as every object does.
   #paying = (name: string | null) => {

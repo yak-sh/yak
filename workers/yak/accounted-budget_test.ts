@@ -15,7 +15,7 @@ import {
 import { test } from '@yaks/testing'
 import { directoryOf, stamp } from './directory.ts'
 import { accounted } from './meter.ts'
-import { monthOf } from '@yaks/platform/meter'
+import { monthOf } from '@yaks/billing/meter'
 import { metered } from './metered.ts'
 import { platform } from './testing.ts'
 import { receiptEid, reservation, settled } from './model-spend.ts'

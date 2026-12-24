@@ -43,7 +43,7 @@ import { spacePick } from '@yaks/platform/space-pick'
 import { type Host, spaceHost, url } from '@yaks/platform/host'
 import { kept, rate } from './fee.ts'
 import { extraPrice } from '@yaks/platform/plans'
-import { buildingCredit, planFacts } from '@yaks/platform/plan-details'
+import { buildingCredit, planFacts } from '@yaks/billing/plan-details'
 import {
   DOMAIN_RENEWAL,
   NAMES,
@@ -63,7 +63,7 @@ import {
   FILE_PRICE_SAID,
   PAST_RATE_SAID,
   share,
-} from '@yaks/platform/standing'
+} from '@yaks/billing/standing'
 import {
   billingSections,
   heading,
@@ -76,7 +76,7 @@ import {
 import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import type { Allowances, Selling } from './payment-rows.ts'
 import type { Door } from '@yaks/platform/leave'
-import type { Payer, PlanCard, Want } from '@yaks/platform/billing'
+import type { Payer, PlanCard, Want } from '@yaks/billing/billing'
 import { managePath } from '@yaks/platform/routes'
 import type { Bundle } from '@yaks/graph'
 import {

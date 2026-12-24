@@ -14,14 +14,42 @@ import {
   STORES_MORE,
   SUBSCRIBED,
   type Tier,
-} from './plans.ts'
+} from '@yaks/platform/plans'
 import { amount, perUnit } from '@yaks/text/money'
 import { OVERAGE } from './meter.ts'
 import { count } from '@yaks/text/money'
 import { FILE_PRICE_SAID } from './standing.ts'
 
+/** A plan's limits, each as the comparison says it. */
+export type PlanLimits = Record<
+  | 'apps'
+  | 'connections'
+  | 'data'
+  | 'files'
+  | 'more'
+  | 'visits'
+  | 'emails'
+  | 'ai'
+  | 'past'
+  | 'compute'
+  | 'sandboxes',
+  string
+>
+
+/** A plan's card, a line for each allowance. */
+export type PlanFacts = Record<
+  | 'ai'
+  | 'apps'
+  | 'connections'
+  | 'visitors'
+  | 'data'
+  | 'files'
+  | 'emails',
+  string
+>
+
 /** The limits as displayed in the plan comparison. */
-export let planLimits = (tier: Tier) => {
+export let planLimits = (tier: Tier): PlanLimits => {
   let limits = ceilings(tier)!
   let hours = SECONDS[tier] / 3600
   return {
@@ -44,7 +72,7 @@ export let planLimits = (tier: Tier) => {
 }
 
 /** The plan's allowances as short lines for its card. */
-export let planFacts = (tier: Tier) => {
+export let planFacts = (tier: Tier): PlanFacts => {
   let at = planLimits(tier)
   return {
     ai: perUnit(

@@ -15,12 +15,12 @@ import {
   settled as settle,
   spaceNow as current,
   tabbed as tab,
-} from '@yaks/platform/model-spend'
+} from '@yaks/billing/model-spend'
 import { directoryOf, spaceOf, stamp } from './directory.ts'
 import { meta } from './speaks.ts'
 import { unpaid } from './refusals.ts'
 
-export { PlanError, receiptEid, TAB } from '@yaks/platform/model-spend'
+export { PlanError, receiptEid, TAB } from '@yaks/billing/model-spend'
 
 type Env = { STORE: Namespace }
 

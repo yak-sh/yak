@@ -5,7 +5,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import { after, each, together } from '@yaks/fp'
 import { line } from '@yaks/query'
 import { ceilings } from '@yaks/platform/plans'
-import { meteredOf, type MeteredRow } from '@yaks/platform/meter'
+import { meteredOf, type MeteredRow } from '@yaks/billing/meter'
 
 import type { Answer, Offer } from '@yaks/platform/transfer-types'
 export type { Answer, Offer } from '@yaks/platform/transfer-types'

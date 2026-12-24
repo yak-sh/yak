@@ -8,7 +8,7 @@ import bindingJson from '@yaks/platform/vocab/connection-binding.vocab.json' wit
 import proposalJson from '@yaks/platform/vocab/app-proposal.vocab.json' with {
   type: 'json',
 }
-import useJson from '@yaks/platform/vocab/use.vocab.json' with { type: 'json' }
+import useJson from '@yaks/billing/vocab/use.vocab.json' with { type: 'json' }
 import servingJson from './vocab/serving.vocab.json' with { type: 'json' }
 import referralJson from '@yaks/platform/vocab/referral.vocab.json' with {
   type: 'json',

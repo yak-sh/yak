@@ -5,7 +5,7 @@ import { ram } from '@yaks/ram'
 import { clock, equal, match, test } from '@yaks/testing'
 import { loadVocab, pick } from '@yaks/vocab'
 import { directoryDoc } from '../directory/directory-vocab.ts'
-import { platformDoc } from './vocab.ts'
+import { platformDoc } from '@yaks/platform/vocab'
 import { invoicing, issuingInvoices, requestInvoice } from './plan-invoice.ts'
 
 let vocab = loadVocab([

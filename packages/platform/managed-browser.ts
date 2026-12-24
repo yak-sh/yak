@@ -11,7 +11,6 @@ import {
 import type { Checkpoint, ManagedOptions } from '@yaks/browser/driver'
 import type { Credential, SignInState, Site } from '@yaks/browser/site'
 import { type Clock, type Hold, locks, system } from '@yaks/fp'
-import { browserDollars } from './meter.ts'
 import {
   type Command,
   type Lease,
@@ -19,6 +18,7 @@ import {
   type Usage,
   viewerMessage,
 } from './managed-browser-wire.ts'
+import { browserDollars } from './spending.ts'
 
 export let BROWSER_INCREMENT: number = 60_000
 export let BROWSER_IDLE: number = 5 * 60_000

@@ -1,7 +1,7 @@
 // yaks.app's own funnel as the platform answers it (./admin-funnel.ts)
 // and as a person reads it, the same on the box's admin_funnel and wherever
 // else it is shown in lines.
-import { type Tally, tallyLines } from './trial.ts'
+import { type Tally, tallyLines } from './trial-state.ts'
 
 /** One step's count over the window, and its share of the step it is
  * measured against (`of`), where that step was taken. */
@@ -200,7 +200,7 @@ export type Funnel = {
   badges?: FunnelFollowed[]
   badgeReferrals?: BadgeReferralCount[]
   signupSources?: SignupSourceCounts[]
-  /** Every trial of the Plus plan (./trial.ts `tally`), read from the
+  /** Every trial of the Plus plan (@yaks/billing/trial `tally`), read from the
    * spaces' own rows. A Worker older than these has none. */
   trials?: Tally
 }
@@ -443,7 +443,7 @@ export let STEPS = [
   // A trial's clock stopping while its owners were away, starting again when
   // they came back, ending, and its space subscribing (D-476, trial.ts and
   // plan-billing.ts `granted`). Where each trial stands now is admin_funnel's
-  // trials line, read from the rows (@yaks/platform/trial `tally`).
+  // trials line, read from the rows (@yaks/billing/trial `tally`).
   { name: 'trial_paused', say: 'Trials paused while their owners were away' },
   { name: 'trial_resumed', say: 'Paused trials whose owners came back' },
   { name: 'trial_ended', say: 'Trials ended without a subscription' },

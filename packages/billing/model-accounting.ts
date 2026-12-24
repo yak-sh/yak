@@ -2,7 +2,7 @@
 // paying directory and the provider, including the provider's recovery door.
 import { reached } from '@yaks/workerd/hops'
 import { caught } from '@yaks/workerd/defects'
-import type { Space } from './directory-types.ts'
+import type { Space } from '@yaks/platform/directory-types'
 import { monthOf } from './meter.ts'
 import {
   affordable,
@@ -19,9 +19,12 @@ import {
 } from '@yaks/model'
 import { type Ledger, receiptEid, reserved, settled } from './model-spend.ts'
 import { BudgetError } from './meter.ts'
-import { outputTokens } from './model-tokens.ts'
+import { outputTokens } from '@yaks/platform/model-tokens'
 import { mint } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
+import { CALL, type Keys, type Whose } from '@yaks/platform/spending'
+
+export { CALL, type Keys, type Whose }
 
 /** Read the paying directory and the ledger that records the model's cost. */
 export type OpenAccount<Directory = unknown> = () =>
@@ -172,11 +175,6 @@ let unboundable = (
   return null
 }
 
-/** How long a model call can run in the isolate that asked it: a hold still
- * open past it outlived its caller, and the hourly sweep releases it
- * (model-spend.ts `expired`). */
-export let CALL = 3_600_000
-
 // Bytes of streamed text a token covers on average.
 let BYTES = 4
 
@@ -200,22 +198,6 @@ let inputOf = async (
     }
   }
   return requestBound(req, window)
-}
-
-/** Who a model call is for: the visitor whose share of the space's budget it
- * spends, if it is a visitor's, and the person whose work it is, if a person
- * started it (model-spend.ts `Paying`). */
-export type Whose = { visitor?: string; person?: string }
-
-/** Whose key an app transcript's call goes on. */
-export type Keys = {
-  /** the provider on the app's own key, where it connected one: that account
-   * pays for a member's call, and the space's budget is neither asked nor
-   * spent. A visitor's call never goes on it, so their share bounds it. */
-  theirs?: () => Promise<Model | undefined>
-  /** yaks.app's key pays for the rest, which the free plan holds to its
-   * cheaper models (@yaks/platform/standing `beyondPlan`) */
-  capped?: boolean
 }
 
 /** A hosted provider spends from the same space budget as every other door.

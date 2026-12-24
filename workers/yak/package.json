@@ -16,6 +16,7 @@
     "@yaks/anthropic": "0.2.43",
     "@yaks/api": "0.2.43",
     "@yaks/archetype": "0.2.43",
+    "@yaks/billing": "0.2.43",
     "@yaks/blob": "0.2.43",
     "@yaks/browser": "0.2.43",
     "@yaks/builders": "0.2.43",

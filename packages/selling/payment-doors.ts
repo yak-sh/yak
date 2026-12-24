@@ -7,8 +7,8 @@
 import type { Heard } from '@yaks/host/payments'
 import { defect } from '@yaks/workerd/defects'
 import type { DomainBilling } from '@yaks/platform/billing-host'
-import { domainBought, renewalBought } from '@yaks/platform/domain-billing'
-import { apply as subscribed, namedPayer } from '@yaks/platform/plan-billing'
+import { domainBought, renewalBought } from '@yaks/billing/domain-billing'
+import { apply as subscribed, namedPayer } from '@yaks/billing/plan-billing'
 import { apply as shopped, sandboxGift, type Selling } from './sell.ts'
 
 /** Payment lending and what the platform's billing and selling take. */

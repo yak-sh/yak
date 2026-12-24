@@ -47,6 +47,7 @@
   "runs": {},
   "dependencies": {
     "@yaks/api": "0.2.43",
+    "@yaks/billing": "0.2.43",
     "@yaks/blob": "0.2.43",
     "@yaks/cli": "0.2.43",
     "@yaks/cloudflare": "0.2.43",

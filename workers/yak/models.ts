@@ -12,6 +12,7 @@ import {
   ModelError,
 } from '@yaks/model'
 import { records } from '@yaks/secrets'
+import { spending } from '@yaks/billing/model-spend'
 import { background, invocationKey } from '@yaks/workerd/defects'
 import { blobPrefix, receiptPrefix } from '@yaks/platform/blob-prefix'
 import type { AppModels } from '@yaks/platform/model-effects'
@@ -30,6 +31,7 @@ import { appStore, directoryOf, url } from './directory.ts'
 import type { Stored } from './graph.ts'
 import { images, privateModels, serving } from './config.ts'
 import { metered } from './metered.ts'
+import { accounted } from './meter.ts'
 import { ledger } from './model-spend.ts'
 import { lending } from './inference.ts'
 import { outbound } from './outbound.ts'
@@ -161,13 +163,9 @@ export let appModels = (at: Stored): AppModels | undefined => {
       let found = await directory()?.appAt(app)
       return found ? { ...found, root: url(found.space, found.app, env) } : null
     },
-    ledger: () => env.STORE ? ledger({ STORE: env.STORE }) : undefined,
-    account: () => {
-      let STORE = env.STORE
-      return STORE
-        ? { directory: directoryOf(STORE), ledger: ledger({ STORE }) }
-        : undefined
-    },
+    spending: () =>
+      env.STORE ? spending(ledger({ STORE: env.STORE })) : undefined,
+    accounted: (...args) => accounted(env, ...args),
     receipts: { available: vaulted(env), get: () => receiptsFor(at) },
     contextItems: modelInputs({
       graph: at.graph,

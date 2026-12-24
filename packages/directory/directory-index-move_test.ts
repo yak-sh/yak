@@ -1,7 +1,7 @@
 import { mint } from '@yaks/graph'
 import { equal, test } from '@yaks/testing'
 import { directoryIndexMove } from './directory-index-move.ts'
-import { workRow } from '@yaks/platform/meter-graph'
+import { workRow } from '@yaks/billing/meter-graph'
 
 let day = '2026-12-06'
 let space = mint()

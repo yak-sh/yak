@@ -65,7 +65,7 @@ export type Seller = {
 }
 
 /** A space as the directory reads it: what its plan and meter read
- * (@yaks/platform/meter `Metered`), and everything else it is. */
+ * (@yaks/billing/meter `Metered`), and everything else it is. */
 export type Space = Metered & {
   eid: string
   // The space's handle: the root of every key it keeps in the bucket — its
@@ -484,7 +484,7 @@ export type Metered = {
   // What this space pays (D-32751), a comp or a trial read as the plan it
   // gives (`tierOf`). Null for a space on no plan.
   tier: Tier | null
-  // Its trial of the Plus plan (./trial.ts), where it was given one: a
+  // Its trial of the Plus plan (@yaks/billing/trial), where it was given one: a
   // person's first space. Null on every other.
   trial?: Trial | null
   // Whether that trial is all that gives it the Plus plan now: while it
@@ -499,7 +499,7 @@ export type Metered = {
   // The GB of photos and files its owner lets it hold past its plan's
   // allowance (plans.ts `filesCeiling`), where they chose any.
   extraFiles?: number | null
-  // The limits it is at whose owners were told (./limit-notices.ts).
+  // The limits it is at whose owners were told (@yaks/billing/limit-notices).
   limitsTold?: MeteredLimits | null
   // An override in dollars for the space's model and voice budget. It renews
   // monthly for an admin override and is one-time for a newcomer's build.
@@ -508,7 +508,7 @@ export type Metered = {
   freeMonthly?: number | null
   // Whether that budget is a newcomer's one build (newcomer.ts `oneBuild`):
   // what lifts it is keeping the app, so its refusals ask for their email
-  // rather than offering a plan (./standing.ts `UNKEPT`).
+  // rather than offering a plan (@yaks/billing/standing `UNKEPT`).
   newcomer?: boolean
   // The dollars this space holds once, before its monthly budget, where it
   // holds other than `STARTER`: none for a person's later spaces
@@ -741,3 +741,30 @@ export type Telling = {
 export type Happened =
   & Pick<Telling, 'to' | 'words' | 'subject' | 'about' | 'by' | 'id'>
   & { needs?: true; heard?: true; gather?: string }
+
+/** How money arrives outside the payment provider. */
+export let METHODS = ['check', 'transfer', 'cash'] as const
+
+export type Method = typeof METHODS[number]
+
+/** One payment received, as its `plan_payment` row holds it. */
+export type Payment = {
+  cents: number
+  currency: string
+  /** when it was received */
+  at: string
+  method: Method
+  /** a check number or the like */
+  reference: string | null
+  /** the plan period it pays */
+  from: string
+  until: string
+  /** who recorded it */
+  by: string | null
+}
+
+/** Dollars of each kind of call a budget pays for. */
+export type Kinds = { models: number; realtime: number; texts: number }
+
+/** A month's open holds, and the estimates of its calls nothing measured. */
+export type Unmeasured = { held: Kinds; estimated: Kinds }

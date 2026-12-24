@@ -2,7 +2,7 @@
 // Plus plan is given one, and every trial is kept: its clock stopped
 // while its owners are away and started again when they are back, and the
 // note it is owed sent by the space's Operator to its owners' own addresses.
-// What a trial is and when a note is due is @yaks/platform/trial's; this
+// What a trial is and when a note is due is @yaks/billing/trial's; this
 // reads the directory, writes the marks and sends the letters.
 //
 // Nothing happens until `TRIALS` names the moment yaks.app began giving
@@ -23,9 +23,9 @@ import {
   type Trial,
   trialOf,
   upkept,
-} from '@yaks/platform/trial'
+} from '@yaks/billing/trial'
 import { paid, planName, PRICE, STARTER } from '@yaks/platform/plans'
-import { starterOf, topUp } from '@yaks/platform/meter'
+import { starterOf, topUp } from '@yaks/billing/meter'
 import { planSettings } from '@yaks/platform/routes'
 import { isFleetAddress, isTestAddress } from '@yaks/platform/bots'
 import * as dirPart from './directory.ts'

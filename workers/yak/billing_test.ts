@@ -19,11 +19,11 @@ import {
   planOf,
   stale,
   wanted,
-} from '@yaks/platform/billing'
+} from '@yaks/billing/billing'
 import { plans } from './payments.ts'
 import type { Plan } from '@yaks/platform/directory-types'
 import { tierOf } from '@yaks/platform/plans'
-import { begun } from '@yaks/platform/trial'
+import { begun } from '@yaks/billing/trial'
 
 // --- the plan, derived --------------------------------------------------
 

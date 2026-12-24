@@ -3,6 +3,7 @@
 import type { Bundle } from '@yaks/graph'
 import { KERNEL } from '@yaks/platform/meta'
 import { unseen } from '@yaks/platform/unseen'
+import { ceilingLine } from '@yaks/billing/ceiling-line'
 import { appStore, directory, directoryOf, fetch, stamp } from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { sessionAt } from './session.ts'
@@ -21,10 +22,8 @@ export let {
   serve,
   archive,
   news,
-  ceiling,
 } = unseen<Env>({
   directory: (env) => directory(bound(env.DIRECTORY, fetch, env)),
-  budgets: (env) => directoryOf(env.STORE),
   store: (env, space, app) => appStore(env.STORE, space, app, env),
   stamp: (env, body) => stamp(env, body),
   viewer: async (env, space, request) =>
@@ -38,6 +37,13 @@ export let {
       request,
     })
   },
+})
+
+/** Where a space stands against its ceilings, said once beside a reply. */
+export let ceiling = ceilingLine<Env>({
+  directory: (env) => directory(bound(env.DIRECTORY, fetch, env)),
+  budgets: (env) => directoryOf(env.STORE),
+  stamp: (env, body) => stamp(env, body),
 })
 
 export type Breaks = (bundles: Bundle[]) => Promise<unknown>

@@ -34,10 +34,6 @@ import type { Directory } from './directory-client.ts'
 import type { Host } from './host.ts'
 import { vouched } from './caller.ts'
 import { KERNEL, metaOf } from './meta.ts'
-import { divided, gauged, level } from './standing.ts'
-import { unmeasured } from './budget.ts'
-import { monthOf } from './meter.ts'
-import { holding } from './space-held.ts'
 import { caught } from '@yaks/workerd/defects'
 import { Pending } from '@yaks/api/log'
 import { faultOf, queue } from '@yaks/tracker/report'
@@ -57,8 +53,6 @@ type Letter = Parameters<Parameters<typeof repair>[4]>[2]
 /** What a host lends: its directory, its stores and who is looking. */
 export type UnseenHost<E extends Watched> = {
   directory: (env: E) => Directory
-  /** the directory read with nothing kept from a moment ago */
-  budgets: (env: E) => Directory
   store: (env: E, space: Space, app: App) => Door
   stamp: (env: E, body: { entities: Bundle[] }) => Promise<unknown>
   /** the person signed in to this space on a request */
@@ -137,7 +131,6 @@ export type Unseen<E extends Watched> = {
     selection: { seen?: string[]; fixed?: string[] },
   ) => Promise<number>
   news: (env: E, space: Space, how?: string) => Promise<string>
-  ceiling: (env: E, space: Space, roster?: Promise<App[]>) => Promise<string>
 }
 
 export let unseen = <E extends Watched>(host: UnseenHost<E>): Unseen<E> => {
@@ -272,7 +265,6 @@ export let unseen = <E extends Watched>(host: UnseenHost<E>): Unseen<E> => {
     )
   }
 
-  let appsOf = (env: E, space: Space) => dirOf(env).apps(space)
   let liveOf = (env: E, space: Space) => dirOf(env).live(space)
 
   // One app's store in the graph's own wire, with this caller vouched: what a
@@ -453,46 +445,6 @@ export let unseen = <E extends Watched>(host: UnseenHost<E>): Unseen<E> => {
     return newsBlock(space.news, how)
   }
 
-  // Where the space stands against its ceilings, said once (T-32758), in the
-  // line app_list says for the space (@yaks/platform/standing `gauged`). It rides
-  // this channel because it is the same kind of news as a break — something the
-  // agent has to know and nobody said — and it wears the same mark: `notified`,
-  // here on the space itself, cleared by the hourly sweep when the standing moves
-  // (usage.ts). So the agent hears a line when it is news, and not on every reply
-  // after. Nothing is said while a space is under 80% of every ceiling. Near a
-  // stored one, it also says what each app holds of it (@yaks/platform/space-held), since what to
-  // delete is the agent's next question. An app in the trash counts against no
-  // app ceiling (tools.ts `app_new`), but its data and files count until it is
-  // erased. The space's apps out of the trash are read unless the caller has
-  // them (agent.ts `answered`), and not at all once it has been told; those in
-  // it only when what each app holds is said.
-  let ceiling = async (
-    env: E,
-    space: Space,
-    roster?: Promise<App[]>,
-  ) => {
-    if (space.told) return ''
-    let live = await (roster ?? liveOf(env, space))
-    let alive = live.filter((a) => !a.trashed).length
-    let now = new Date()
-    if (level(space, alive, now) == 'ok') return ''
-    let apps = await appsOf(env, space)
-    let dir = host.budgets(env)
-    let [paying, unsure] = await Promise.all([
-      dir.withBudget(space),
-      unmeasured((q) => dir.read(q), monthOf(now), 'space', [space.eid]),
-    ])
-    await host.stamp(env, {
-      entities: [{ entity: { eid: space.eid }, notified: {} }],
-    })
-    return [
-      `\n\n## ceiling\n${space.slug}: ${
-        gauged(paying, alive, now, env, undefined, unsure.get(space.eid))
-      }`,
-      ...divided(space, alive, holding(space, apps), now),
-    ].join('\n')
-  }
-
   return {
     serving,
     platformFault,
@@ -505,6 +457,5 @@ export let unseen = <E extends Watched>(host: UnseenHost<E>): Unseen<E> => {
     serve,
     archive,
     news,
-    ceiling,
   }
 }

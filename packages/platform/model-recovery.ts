@@ -4,7 +4,6 @@ import { derivedEid } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
 import { billed, ModelError, type Price } from '@yaks/model'
 import { whoseOf } from './app-whose.ts'
-import { countedMedia } from './model-accounting.ts'
 import type { AppModels } from './model-effects.ts'
 
 // The transcript an ask was asked in.
@@ -37,8 +36,8 @@ export let recovering = async (
   call: string,
 ): Promise<Bundle[]> => {
   let [ask] = at ? await at.graph.get([call]) : []
-  let ledger = at?.ledger()
-  if (!at || !ask?.ask || !ask.entry || !ledger) {
+  let spending = at?.spending()
+  if (!at || !ask?.ask || !ask.entry || !spending) {
     throw new ModelError('media_missing', 'No original media ask in this app')
   }
   let found = await at.place()
@@ -52,8 +51,7 @@ export let recovering = async (
     if (!source && at.receipts.available) {
       source = (await at.receipts.get()?.read(call))?.provider
     }
-    await countedMedia(
-      ledger,
+    await spending.counted(
       found.space,
       call,
       cost.dollars,
@@ -85,8 +83,7 @@ export let recovering = async (
   if (!charge) {
     throw new ModelError('media_cost', 'No recording cost')
   }
-  await countedMedia(
-    ledger,
+  await spending.counted(
     found.space,
     call,
     charge.dollars,
