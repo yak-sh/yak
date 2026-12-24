@@ -15,8 +15,39 @@ const key = Symbol.for('@yaks/platform/ask-entity')
 type Attach = (ref: ReplyReference) => void
 type Box = Element & { [key]?: Attach | ReplyReference }
 
-export let receiveEntity = (box: Box, attach: Attach): () => void => {
-  let waiting = box[key]
+// An item on its way to a conversation whose page loads whole, which nothing
+// held on this document outlives: kept for the tab with the path it is for.
+const CARRIED = 'yak-ask-entity'
+type Carrying = {
+  sessionStorage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
+  location: Pick<Location, 'pathname' | 'assign'>
+}
+
+let carry = (win: Carrying, to: URL, ref: ReplyReference) => {
+  win.sessionStorage.setItem(
+    CARRIED,
+    JSON.stringify({ path: to.pathname, ref }),
+  )
+  win.location.assign(to.href)
+}
+
+let carried = (win: Carrying): ReplyReference | undefined => {
+  try {
+    let said = win.sessionStorage.getItem(CARRIED)
+    if (!said) return
+    let { path, ref } = JSON.parse(said)
+    if (path != win.location.pathname) return
+    win.sessionStorage.removeItem(CARRIED)
+    return ref
+  } catch { /* a page with no storage carries nothing */ }
+}
+
+export let receiveEntity = (
+  box: Box,
+  attach: Attach,
+  win: Carrying = globalThis as unknown as Carrying,
+): () => void => {
+  let waiting = box[key] ?? carried(win)
   box[key] = attach
   if (waiting && typeof waiting != 'function') attach(waiting)
   return () => {
@@ -33,6 +64,7 @@ export let askEntity = async (
   item: MenuEntity,
   here: string,
   open = visit,
+  win: Carrying = globalThis as unknown as Carrying,
 ): Promise<void> => {
   let ref = entityReference(item.eid, item.title)
   if (!ref) return
@@ -43,6 +75,9 @@ export let askEntity = async (
       let to = new URL(chatPath(space), doc.URL)
       let result = await open(doc, to, () => true, () => composer(doc))
       if (result == 'superseded') return
+      // This page is left by loading the next (@yaks/ui/navigate `stays`,
+      // `DEPLOY`), where the conversation takes the item up as it mounts.
+      if (result == 'deferred') return carry(win, to, ref)
       if (result != 'opened') throw new Error(result)
     }
     let box = composer(doc)

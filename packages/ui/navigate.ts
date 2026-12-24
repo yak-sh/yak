@@ -7,9 +7,10 @@
  * image beside a link never loads again.
  *
  * A page takes part by loading the navigator in a script marked
- * `data-navigate` (`TAKES`, `start`); a link to a page that
- * does not load it, a failed fetch or an answer that is not HTML is followed
- * as the browser would follow it, and so is one whose swap fails.
+ * `data-navigate` (`TAKES`, `start`); a link to a page that does not load it
+ * or that another deploy drew (`DEPLOY`), a failed fetch or an answer that is
+ * not HTML is followed as the browser would follow it, and so is one whose
+ * swap fails.
  *
  * What scripts do across a swap:
  *
@@ -295,6 +296,19 @@ export let rerun = (s: Element): void => {
  * page is left by loading the next. */
 export let stays = (doc: Document): boolean =>
   !!doc.querySelector('script[data-stays]')
+
+/** The mark on a page's script saying which deploy drew the page. */
+export let DEPLOY = 'data-deploy'
+
+// Whether two different deploys drew these pages. Laid over the other, the
+// newer one's scripts would run on what the older document holds, such as a
+// socket to the older deploy's code, so it is loaded whole instead.
+let apart = (doc: Document, next: Document): boolean => {
+  let [mine, theirs] = [doc, next].map((d) =>
+    d.querySelector(`script[${DEPLOY}]`)?.getAttribute(DEPLOY)
+  )
+  return !!mine && !!theirs && mine != theirs
+}
 
 /**
  * Lay the page `next` over `doc`: its head and its body changed in place
@@ -935,6 +949,7 @@ export let start = (
     visit?: Visit,
   ) => {
     if (!answer.page.querySelector(`script[${TAKES}]`)) return false
+    if (apart(doc, answer.page)) return false
     let at = new URL(answer.url)
     at.hash = to.hash
     let change = () => {
@@ -1077,6 +1092,9 @@ export let start = (
     let again = now()
     let newer = await ask(to).answer
     if (mine != turn || !newer || newer.text == answer.text) return
+    // The page is already on screen, so a newer deploy waits for the next
+    // link rather than reloading it under the person.
+    if (apart(doc, newer.page)) return
     if (!draw(to, newer, 'fresh', again, now() - again, 'pop')) {
       load(new URL(newer.url), true)
     }
@@ -1138,6 +1156,7 @@ export let start = (
         if (pages.get(page(to)) == using) pages.delete(page(to))
         return 'destination absent from page'
       }
+      if (apart(doc, answer.page)) return 'deferred'
       let wait = now() - began
       own = drawing(to, answer.page)
       if (own) return show(own, wait)

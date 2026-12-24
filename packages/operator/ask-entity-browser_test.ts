@@ -4,7 +4,7 @@ import { markup } from '@yaks/html'
 import { browserDrafts } from '@yaks/draft/browser'
 import { mint } from '@yaks/graph'
 import { equal, test } from '@yaks/testing'
-import { askEntity } from './ask-entity-browser.ts'
+import { askEntity, receiveEntity } from './ask-entity-browser.ts'
 import { Ask } from './operator-box.ts'
 import { mountAsk } from './operator-box-browser.ts'
 import { Talk } from './operator-conversation.ts'
@@ -81,6 +81,39 @@ test('Ask opens the selected space and delivers the reference when its conversat
     box.close()
     drafts.close()
   }
+})
+
+test('Ask carries the item to a conversation whose page loads whole, once and only there', async () => {
+  let { doc } = page()
+  let kept = new Map<string, string>()
+  let loaded: string[] = []
+  let at = (pathname: string) => ({
+    sessionStorage: {
+      getItem: (k: string) => kept.get(k) ?? null,
+      setItem: (k: string, v: string) => void kept.set(k, v),
+      removeItem: (k: string) => void kept.delete(k),
+    },
+    location: {
+      pathname,
+      assign: (to: string | URL) => void loaded.push(new URL(to).pathname),
+    },
+  })
+  await askEntity(
+    doc,
+    { ...item, space: 'club' },
+    'ada',
+    () => Promise.resolve('deferred'),
+    at('/ada/tasks'),
+  )
+  equal(loaded, [chatPath('club')])
+  let received = (path: string) => {
+    let got: unknown[] = []
+    receiveEntity(page().root, (ref) => got.push(ref), at(path))
+    return got
+  }
+  equal(received(chatPath('ada')), [])
+  equal(received(chatPath('club')), [reference])
+  equal(received(chatPath('club')), [])
 })
 
 test('Ask reveals a hidden conversation instead of putting the item on a dashboard suggestion', async () => {

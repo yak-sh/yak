@@ -7,6 +7,7 @@ import {
   AHEAD,
   arrived,
   type Browsing,
+  DEPLOY,
   DRAW,
   type Drawing,
   type Entering,
@@ -670,6 +671,51 @@ test('a page holding a script that stays still draws in place what it draws itse
   b.click('a[href="/updates"]')
   assertEquals(b.loaded, ['https://y.test/updates'])
   assertEquals(b.fetched, [])
+})
+
+// The site as `deploy` draws it.
+let drawnBy = (deploy: string, words = '') => {
+  let mark = `<script src="/deploy.js" ${DEPLOY}="${deploy}"></script>`
+  let ready = `<a id="ready" href="/updates" ${READY}>Updates</a>`
+  return {
+    '/apps': framed('apps', `<h1>Apps</h1>${ready}`, mark),
+    '/updates': framed('updates', `<h1>Updates${words}</h1>`, mark),
+  }
+}
+
+test('a page another deploy drew is loaded whole, and one the same deploy drew is laid over', async () => {
+  for (let [deploy, loaded] of [['a', []], ['b', ['/updates']]] as const) {
+    let b = browsing({
+      '/apps': framed('apps', '', `<script ${DEPLOY}="a"></script>`),
+      '/updates': drawnBy(deploy)['/updates'],
+    })
+    b.click('a[href="/updates"]')
+    await settled()
+    assertEquals(b.loaded, loaded.map((path) => `https://y.test${path}`))
+  }
+})
+
+test('a proposed page another deploy drew is deferred', async () => {
+  let b = browsing({ ...drawnBy('a'), '/updates': drawnBy('b')['/updates'] })
+  let to = new URL('https://y.test/updates')
+  assertEquals(await visit(b.doc, to, () => true, () => null), 'deferred')
+  assertEquals([b.loaded, b.entries], [[], []])
+})
+
+test('a held page on screen is not reloaded when its refresh comes from a newer deploy', async () => {
+  let pages = drawnBy('a')
+  let b = browsing(pages)
+  await settled()
+  assertEquals(b.fetched, ['https://y.test/updates prefetch'])
+  b.again.add('/updates')
+  pages['/updates'] = drawnBy('b', ' again')['/updates']
+  b.tick(3_600_000)
+  b.click('#ready')
+  await settled()
+  await settled()
+  assertEquals(b.fetched.length, 2)
+  assertEquals(b.loaded, [])
+  assertEquals(b.doc.querySelector('h1')?.textContent, 'Updates')
 })
 
 test('Back swaps the page it comes to without a new history entry', async () => {

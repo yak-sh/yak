@@ -461,7 +461,8 @@ in the document's life and binds what each swap brings on `yak-page` (`arrived`
 binds each element once); a script written into the page (pages.ts `run`) runs
 again after every swap onto its page and adds its listeners with the `signal`
 aborted on `yak-leave`. One that holds its page (the chat's socket) is marked
-`data-stays`, and a link away from it loads the next page. An image the frame
+`data-stays`, and a link away from it loads the next page. So does a link to a
+page another deploy drew (`DEPLOY`). An image the frame
 shows has an address that changes only with its bytes (@yaks/platform/routes
 `iconAt`, `logoPath`, updates.ts `bySha`), so even a new document keeps it.
 
