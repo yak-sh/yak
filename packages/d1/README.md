@@ -175,7 +175,9 @@ the complete list.
 first use: `yak_vault` holds each secret, and the salt its sentinels are hashed
 under, encrypted with AES-GCM under `key`; `yak_vault_lock` holds the leases
 that make a read, a change and its write back one step across isolates. It meets
-[@yaks/secrets](../secrets)' vault by shape without importing it:
+[@yaks/secrets](../secrets)' vault by shape without importing it. Changing `key`
+strands every value; `@yaks/secrets/export` moves a vault to a new database
+under a new key:
 
 ```ts
 import { equal } from '@yaks/testing'

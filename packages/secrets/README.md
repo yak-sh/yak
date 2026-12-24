@@ -162,11 +162,11 @@ equal(swap(header, new Map([[stand, 'key']])), 'Bearer key')
 
 ## Vaults
 
-A `Vault` is the interface a host implements: `salt`, `read`, `seal`, `drop`,
-`lock`, `all`, the trash methods, and optionally `readMany` and `sealMany`.
-Every method may answer at once or with a promise. `ramVault()` keeps values in
-memory, for a test or a graph that lasts as long as its process. A vault that
-stores somewhere lives with that storage: private files on a box in
+A `Vault` is the interface a host implements: `salt`, `resalt`, `read`, `seal`,
+`drop`, `lock`, `all`, the trash methods, and optionally `readMany` and
+`sealMany`. Every method may answer at once or with a promise. `ramVault()`
+keeps values in memory, for a test or a graph that lasts as long as its process.
+A vault that stores somewhere lives with that storage: private files on a box in
 [@yaks/cli](../cli), a D1 database in [@yaks/d1](../d1).
 
 A rotated or removed value goes to the vault's trash. `trash()` lists it without
@@ -186,6 +186,41 @@ let [was] = vault.trash()
 equal(vault.past(was.id)?.value, 'old')
 vault.restore(was.id)
 equal(vault.read('e1')?.value, 'old')
+```
+
+## Exports of a vault
+
+`exported(vault, recipients)` answers everything a vault keeps, its salt
+included, as one text file encrypted to [age](https://age-encryption.org)
+recipients (public keys). Any one of the matching identities (private keys)
+opens it, here or with the `age` command. `restored(vault, text, identity)` puts
+it all back into another vault, whatever key that vault encrypts under: each
+secret keeps its entity id, handle and terms, and the salt comes back, so
+sentinels already handed out keep working. `opened(text, identity)` reads an
+export without writing anything. Trash is not exported.
+
+Restore into an empty vault. When a vault's key is lost, that means a new
+database: rows the lost key encrypted can't be opened, so in the old one `all()`
+and `trash()` would keep failing. In a vault already in use, a secret the export
+also holds is replaced, its old value going to trash, and sentinels made under
+the replaced salt stop working.
+
+```ts
+import { generateIdentity, identityToRecipient } from 'age-encryption'
+import { ramVault, secretEid, sentinelOf } from '@yaks/secrets'
+import { exported, restored } from '@yaks/secrets/export'
+import { equal } from '@yaks/testing'
+
+let identity = await generateIdentity()
+let vault = ramVault()
+vault.seal(secretEid('API'), { handle: 'yak_secret_a', value: 'key' })
+let text = await exported(vault, [await identityToRecipient(identity)])
+equal(text.includes('key'), false)
+
+let next = ramVault()
+await restored(next, text, identity)
+equal(next.all(), vault.all())
+equal(await sentinelOf(next, 'API'), await sentinelOf(vault, 'API'))
 ```
 
 ## Private records
@@ -277,6 +312,7 @@ equal(render(views, row, 'Title', loadVocab([secretsDoc])), 'stripe')
 | `@yaks/secrets/graph`   | `plugins(host)`, the plugin over the host's vault.                               |
 | `@yaks/secrets/sealed`  | `sealed`, `unsealed`, `secretEid`, without loading anything that reads values.   |
 | `@yaks/secrets/vault`   | `Vault`, `Local`, `ramVault`, `queue`.                                           |
+| `@yaks/secrets/export`  | `exported`, `opened`, `restored`, `Export`.                                      |
 | `@yaks/secrets/op`      | `opRead`, `opRun`, `opKeep`, `opKeeper`. Needs an operating system.              |
 | `@yaks/secrets/signed`  | `signed`, `opened`, `claimed`, `signedWith`, `openedWith`, key functions.        |
 | `@yaks/secrets/session` | `session`.                                                                       |

@@ -24,6 +24,7 @@ export type HostedVault = Vault & Pick<D1Vault, 'erase'>
 
 let shut: HostedVault = {
   salt: no,
+  resalt: no,
   read: no,
   seal: no,
   all: no,
@@ -59,6 +60,7 @@ let timed = (vault: D1Vault): D1Vault => {
   return {
     ...vault,
     salt: waiting(vault.salt),
+    resalt: waiting(vault.resalt),
     read: waiting(vault.read),
     readMany: waiting(vault.readMany),
     seal: waiting(vault.seal),

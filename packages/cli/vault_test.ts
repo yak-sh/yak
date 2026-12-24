@@ -2,7 +2,7 @@
 // into through the graph like any other vault.
 
 import { test } from '@yaks/testing'
-import { assertEquals } from '@std/assert'
+import { assertEquals, assertNotEquals } from '@std/assert'
 import { graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import {
@@ -110,6 +110,20 @@ test('vault trash retains removed and rotated secrets', async () => {
     let left = vault.trash()[0]
     vault.purge(left.id)
     assertEquals(vault.trash(), [])
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})
+
+test('a restored salt replaces the one the file vault made, for the next process too', async () => {
+  let dir = await Deno.makeTempDir()
+  try {
+    let vault = fileVault(`${dir}/secrets`)
+    let was = crypto.getRandomValues(new Uint8Array(32))
+    assertNotEquals(await vault.salt(), was)
+    await vault.resalt(was)
+    assertEquals(await vault.salt(), was)
+    assertEquals(await fileVault(`${dir}/secrets`).salt(), was)
   } finally {
     await Deno.remove(dir, { recursive: true })
   }

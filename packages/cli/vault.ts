@@ -145,6 +145,10 @@ export let fileVault = (dir: string): Local => {
       writeIn(dir, `${dir}/salt`, hex(salt) + '\n')
       return salt
     },
+    resalt: (was) => {
+      writeIn(dir, `${dir}/salt`, hex(was) + '\n')
+      salt = was.slice()
+    },
     read: (eid) => {
       if (!OURS.test(eid)) return undefined
       let text = readIn(file(eid))

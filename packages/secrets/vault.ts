@@ -46,6 +46,10 @@ export type Vault = {
   /** the key every sentinel this vault hands out is hashed under
    * (./sentinel.ts) */
   salt: () => Maybe<Uint8Array>
+  /** Put back the salt of the vault an export came from (./export.ts), so the
+   * sentinels it handed out keep working. Sentinels made under the salt this
+   * replaces stop working. */
+  resalt: (salt: Uint8Array) => Maybe<void>
   read: (eid: Eid) => Maybe<Sealed | undefined>
   /** Read selected secrets together when the storage can share a round trip.
    * An unreadable value can fail independently of the other rows. */
@@ -109,6 +113,7 @@ export let ramVault = (): Local => {
   let salt = crypto.getRandomValues(new Uint8Array(32))
   return {
     salt: () => salt,
+    resalt: (was) => void (salt = was.slice()),
     read: (eid) => kept.get(eid),
     seal,
     drop: (eid) => {

@@ -62,6 +62,9 @@ export type Trashed = {
 /** A vault in D1, answering with promises. */
 export type D1Vault = {
   salt: () => Promise<Uint8Array>
+  /** Replace the salt with one from an export. Another isolate that has read
+   * the old one keeps it until it ends. */
+  resalt: (salt: Uint8Array) => Promise<void>
   read: (eid: string) => Promise<Sealed | undefined>
   readMany: (
     eids: readonly string[],
@@ -353,6 +356,10 @@ export let d1Vault = <S extends Prepared<S>>(
       await run(put(SALT, await seal(SALT, base64(offer)), false))
       let [row] = await run(get(SALT))
       return salt = unbase64(await open(SALT, row.v))
+    },
+    resalt: async (was) => {
+      await run(put(SALT, await seal(SALT, base64(was)), true))
+      salt = was.slice()
     },
     read: async (eid) => {
       let [row] = await run(get(eid))

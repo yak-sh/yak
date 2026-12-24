@@ -14,10 +14,13 @@ import {
   secretEid,
   secrets,
   secretsDoc,
+  sentinelOf,
   unsealed,
   type Vault,
 } from '@yaks/secrets'
+import { exported, restored } from '@yaks/secrets/export'
 import { loadVocab } from '@yaks/vocab'
+import { generateIdentity, identityToRecipient } from 'age-encryption'
 import { sleep } from '@yaks/fp'
 import { provisionalDoc } from '@yaks/effects'
 import { col, select, table } from '@yaks/sql'
@@ -410,4 +413,78 @@ test('D1 retains rotations and dropped credentials, restoring and purging only c
   await vault.purge(displaced.id)
   assertEquals(await vault.trash(), [])
   assertEquals((await vault.read(eid))?.value, 'second')
+})
+
+// Everything a vault answers for its secrets, and the sentinel of each.
+let whole = async (vault: Vault) => ({
+  all: (await vault.all()).sort(([a], [b]) => a < b ? -1 : 1),
+  sentinels: await Promise.all(['A', 'B'].map((n) => sentinelOf(vault, n))),
+})
+
+// A vault, its export to two owners, and what it held.
+let drill = async () => {
+  let db = d1()
+  let was = await key()
+  let vault = d1Vault(db, was)
+  await vault.seal(secretEid('A'), {
+    name: 'A',
+    handle: 'yak_secret_a',
+    value: 'first',
+    terms: { hosts: ['api.example.com'] },
+  })
+  await vault.seal(secretEid('B'), {
+    name: 'B',
+    handle: 'yak_secret_b',
+    value: 'sécond',
+  })
+  let owners = [await generateIdentity(), await generateIdentity()]
+  let text = await exported(
+    vault,
+    await Promise.all(owners.map(identityToRecipient)),
+  )
+  return { db, was, owners, text, held: await whole(vault) }
+}
+
+let lostDatabase = await drill()
+test('a vault whose database is lost comes back whole from its export', async () => {
+  let { was, owners, text, held } = lostDatabase
+  let vault = d1Vault(d1(), was)
+  await restored(vault, text, owners[0])
+  assertEquals(await whole(vault), held)
+})
+
+let lostKey = await drill()
+test('a vault whose key is lost comes back whole under a new one, and the old key opens nothing', async () => {
+  let { db: old, was, owners, text, held } = lostKey
+  let now = await key()
+  await assertRejects(() => d1Vault(old, now).all())
+  // Into a new database: the old one's rows open under no key anyone has.
+  let db = d1()
+  await restored(d1Vault(db, now), text, owners[0])
+  // As another isolate reads it, with nothing remembered.
+  assertEquals(await whole(d1Vault(db, now)), held)
+  await assertRejects(() => d1Vault(db, was).salt())
+  await assertRejects(() => d1Vault(db, was).read(secretEid('A')))
+  await assertRejects(() => d1Vault(db, was).read(secretEid('B')))
+})
+
+let lostBoth = await drill()
+test('a vault whose database and key are lost comes back whole, for any one owner', async () => {
+  let { was, owners, text, held } = lostBoth
+  let db = d1()
+  let now = await key()
+  await restored(d1Vault(db, now), text, owners[1])
+  assertEquals(await whole(d1Vault(db, now)), held)
+  await assertRejects(() => d1Vault(db, was).salt())
+  await assertRejects(() => d1Vault(db, was).read(secretEid('A')))
+  await assertRejects(() => d1Vault(db, was).read(secretEid('B')))
+})
+
+test('an export opens for nobody but its recipients, and writes nothing for them', async () => {
+  let { text } = lostBoth
+  let vault = d1Vault(d1(), key())
+  await assertRejects(async () =>
+    await restored(vault, text, await generateIdentity())
+  )
+  assertEquals(await vault.all(), [])
 })
