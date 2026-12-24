@@ -1,7 +1,7 @@
 // A command sees a live position when a page is playing, then the saved place.
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
-import { flat } from './terrain.ts'
+import { flat, installThemeDesigns } from './terrain.ts'
 import { placeOf } from './place.ts'
 import { seedDesigns } from './designs_fixture.ts'
 
@@ -12,7 +12,6 @@ test('a connected position can name a generated land', () => {
   assertEquals(placeOf({ position: where }, 'position'), where)
 })
 import { workerOf } from './worker.js'
-import { useThemes } from './levels.ts'
 import { rows as themeRows } from './themes_fixture.ts'
 import { rows as planRows } from './buildings_fixture.ts'
 
@@ -60,7 +59,7 @@ test('where returns a live position, then the saved spot, to its owner', async (
       body: JSON.stringify({ player: 'hero' }),
     })
   // A fresh worker knows no land until it reads the store's themes.
-  useThemes([])
+  installThemeDesigns([])
   let worker = workerOf(flat(5))
   let first = await worker.fetch(ask('person'), env)
   assertEquals(first.status, 200)
