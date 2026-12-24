@@ -475,6 +475,8 @@ test('an upload that keeps arriving, however slowly, restarts nothing', async ()
 
 // A Store owing one effect, `work`, run from its alarm over `buckets`, and the
 // fresh Store that starts on what its restart leaves and makes the work again.
+// The alarm starts the effect without waiting for it, so `rung` can resolve
+// before a stall restarts the store: `restarted` resolves as it does.
 let owing = async (work: (at: Stored) => Promise<unknown>, buckets: object) => {
   let { ctx, request, expected, owner } = await cookbook()
   let time = clock(Date.now()), errors = tracker()
@@ -518,9 +520,11 @@ let owing = async (work: (at: Stored) => Promise<unknown>, buckets: object) => {
   equal(owed.status, 200, await owed.text())
   await ctx.settled()
   let left: ReturnType<typeof ctx.storage.checkpoint> | undefined
+  let restarted = resolvers<void>()
   ctx.abort = () => {
     ctx.pitr.aborts++
     left ??= ctx.storage.checkpoint()
+    restarted.resolve()
   }
   await ctx.storage.deleteAlarm()
   let rung = errors.run(() => store.alarm())
@@ -539,7 +543,7 @@ let owing = async (work: (at: Stored) => Promise<unknown>, buckets: object) => {
     }
     equal([after.pitr.aborts, errors.filed().length], [0, 1])
   }
-  return { ctx, time, errors, rung, next }
+  return { ctx, time, errors, rung, restarted: restarted.promise, next }
 }
 
 // An effect that keeps a file too large for one put, its bucket never
@@ -575,7 +579,7 @@ for (
           }
         },
       }
-    let { ctx, time, errors, rung, next } = await owing(
+    let { ctx, time, errors, rung, restarted, next } = await owing(
       (at) =>
         r2RawObjects(at.env.BLOBS!)
           .put(key, { stream: new Blob([film]).stream() }),
@@ -587,6 +591,7 @@ for (
     equal([ctx.pitr.aborts, errors.filed()], [0, []])
     await time.advance(1_000)
     await rung
+    await restarted
     equal(ctx.pitr.aborts, 1)
     let call = hangs == 'createMultipartUpload'
       ? hangs
@@ -637,7 +642,7 @@ for (let taken of [0, 1, 3]) {
   let when = taken == 3 ? 'never answers for' : `takes ${taken} chunks of`
   test(`a bucket that ${when} a streamed put is reported once and restarts the store, which puts it again`, async () => {
     let { bucket, held, stuck, asked, take } = taking()
-    let { ctx, time, errors, rung, next } = await owing(paging, {
+    let { ctx, time, errors, rung, restarted, next } = await owing(paging, {
       BLOBS: stuck,
     })
     using _db = ctx.storage
@@ -652,6 +657,7 @@ for (let taken of [0, 1, 3]) {
     equal([ctx.pitr.aborts, errors.filed()], [0, []])
     await time.advance(1_000)
     await rung
+    await restarted
     equal(ctx.pitr.aborts, 1)
     equal(errors.filed(), [
       { fault: STORE_STALL, store: name, call: 'BLOBS.put', key: page },
@@ -732,7 +738,7 @@ let copying = async (at: Stored) => {
 
 test('a model receipt whose read hangs is reported once and restarts the store, which reads it again', async () => {
   let asked = resolvers<string>(), { bucket } = memoryBucket()
-  let { ctx, time, errors, rung, next } = await owing(resuming, {
+  let { ctx, time, errors, rung, restarted, next } = await owing(resuming, {
     BLOBS: bucket,
     MODEL_RECEIPTS: {
       ...bucket,
@@ -748,6 +754,7 @@ test('a model receipt whose read hangs is reported once and restarts the store, 
   equal([ctx.pitr.aborts, errors.filed()], [0, []])
   await time.advance(1_000)
   await rung
+  await restarted
   equal(ctx.pitr.aborts, 1)
   equal(errors.filed(), [
     { fault: STORE_STALL, store: name, call: 'MODEL_RECEIPTS.get', key },
@@ -790,7 +797,10 @@ let filming = () => {
 
 test('a model artifact whose bytes stop arriving is reported once and restarts the store, which copies it again', async () => {
   let { feed, files, bucket, held, buckets } = filming()
-  let { ctx, time, errors, rung, next } = await owing(copying, buckets)
+  let { ctx, time, errors, rung, restarted, next } = await owing(
+    copying,
+    buckets,
+  )
   using _db = ctx.storage
   let bytes = await feed
   bytes.enqueue(film3.subarray(0, 1))
@@ -798,6 +808,7 @@ test('a model artifact whose bytes stop arriving is reported once and restarts t
   equal([ctx.pitr.aborts, errors.filed()], [0, []])
   await time.advance(1_000)
   await rung
+  await restarted
   equal(ctx.pitr.aborts, 1)
   equal(errors.filed(), [{
     fault: STORE_STALL,
