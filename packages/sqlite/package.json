@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./mod.ts",
+    "./shape": "./shape.ts",
     "./vocab": "./vocab.ts",
     "./tools": "./tools.ts",
     "./db": "./db.ts",

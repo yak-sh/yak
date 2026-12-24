@@ -241,7 +241,9 @@ ok(!mayHold(filter, 'b4f19c02-4b00-4000-8000-000000000002'))
 
 ## Other exports
 
-- `homeOf(bundle)`: the remote member `entity`, and so `num`, came from.
+- `homeOf(bundle)`: the remote member `entity`, and so `num`, came from. Code
+  that only draws bundles imports it from `@yaks/reach/home`, which loads none
+  of the routing.
 - `borrowed(line, uses)`, `borrows(line, uses)` and
   `withBorrowedDocs(own, homes)`: for a page that uses components another graph
   declares. `uses` maps each borrowed word to where it lives, `borrowed` lists

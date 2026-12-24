@@ -18,7 +18,7 @@
 import type { Bundle } from '@yaks/graph'
 import { type Built, joined as among, type Line, line, sub } from '@yaks/query'
 import { human, idOf, short } from '@yaks/id'
-import { homeOf } from '@yaks/reach'
+import { homeOf } from '@yaks/reach/home'
 import {
   contributed,
   define,

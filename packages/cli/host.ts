@@ -4,7 +4,6 @@ import * as process from '@yaks/process/system'
 import * as disk from '@yaks/file/io'
 import { getStarts } from './get_starts.ts'
 import { workspaceCapabilities } from './workspaces.ts'
-import { overdue } from '@yaks/machine/targets'
 import { resolveHome } from './machines.ts'
 import { sandboxCapabilities } from './sandboxes.ts'
 import { trackerOptions } from './tracker.ts'
@@ -77,7 +76,7 @@ import type { History, Store } from '@yaks/sqlite'
 import type { Stmt } from '@yaks/sql'
 import { migrations, migrationSchema } from '@yaks/sqlite/migration'
 import { add, follow, lendPrint, printing, printOf } from '@yaks/sqlite/follow'
-import { bindStorage } from '@yaks/sqlite'
+import { bindStorage } from '@yaks/sqlite/shape'
 import { requirements, requires } from '@yaks/sqlite/meta'
 import { filler, SCHEMA_DUTY, tend } from '@yaks/sqlite/owe'
 import { survey } from '@yaks/sqlite/survey'
@@ -894,6 +893,7 @@ let composed = async (
           // A workspace command records its ending when it is looked at, and
           // whoever waited on it may have stopped looking first.
           if (host.workspaces) {
+            let { overdue } = await import('@yaks/machine/targets')
             await overdue(
               g,
               host.workspaces,

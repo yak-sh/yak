@@ -114,6 +114,7 @@ try {
 | `@yaks/sqlite/physical`   | Inspection of installed tables, columns and schema objects                                                                             |
 | `@yaks/sqlite/import`     | Read-only source and resumable group imports into a separate graph                                                                     |
 | `@yaks/sqlite/migration`  | Migration readiness, monitoring and explicit installation control                                                                      |
+| `@yaks/sqlite/shape`      | Binding a connection to the layout its file stores, without the store                                                                  |
 | `@yaks/sqlite/meta`       | The store's own key/value and the plugins its data requires, without loading storage                                                   |
 | `@yaks/sqlite/writes`     | `writeLog(sql)`: the write log beside a graph (`@yaks/sql` `WriteLog`), which `storage` hands out as `writes`                          |
 | `@yaks/sqlite/beside`     | `keyed`, `single`, `ordered` and `parted`: the tables a host keeps beside its graph, in no vocabulary                                  |
