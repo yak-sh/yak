@@ -128,7 +128,7 @@ export let opening = async (g: Graph, tasks: Bundle[]): Promise<string[]> => {
     let name = human(g.vocab)(task)
     let held = await spelled(
       g,
-      `Your task is ${name}, and it is yours: you hold its claim. Keep what you find or decide on it, as a comment or in its body. If it is already done or no longer wanted, close it and say why; if only a person can decide something it needs, ask with a decision and stop. Before you finish, read it and its comments again and check each outcome asked for against the result. Your final reply is kept as its report.`,
+      `Your task is ${name}, and it is yours: you hold its claim. Keep what you find or decide on it, as a comment or in its body. If it is already done or no longer wanted, close it and say why; if only a person can decide something it needs, ask with a decision and stop. Before you finish, read it and its comments again and check each outcome asked for against the result. Mark it done when its work is complete; otherwise leave it open and say what is left. Your final reply is kept as its report.`,
     )
     return [held, said[i]].filter(Boolean).join('\n\n')
   }))

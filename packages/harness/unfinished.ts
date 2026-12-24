@@ -9,7 +9,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/sha256'
 import type { Host } from '@yaks/host'
 import { human } from '@yaks/id'
-import { line } from '@yaks/query'
+import { line, sub } from '@yaks/query'
 import {
   atRest,
   currentStatus,
@@ -165,13 +165,17 @@ let handBack = async (
   let id = task.entity.eid
   let ask = String(comp(reply, 'output')?.source ?? reply.entity.eid)
   let eid = derivedEid(`native-unfinished|${session}|${id}|${ask}`)
-  let [owner] = await g.get([session], ['filed', 'session'])
+  let [owner] = await g.get([session], ['filed', 'session', 'spawned', 'fork'])
+  // A helper's report is kept on the task it was started on (@yaks/session
+  // `kept`), so its reply is not quoted there a second time.
+  let reports = owner?.spawned && !owner.fork &&
+    comp(owner, 'session')?.task == id
   let by = comp(owner, 'filed')?.project ?? comp(owner, 'session')?.persona ??
     comp(reply, 'created')?.by
   let body = String(comp(reply, 'content')?.body ?? '')
   let applied = await g.apply([
     { ...guard(session, task), claim: null },
-    {
+    ...reports ? [] : [{
       entity: { eid: derivedEid(`native-handoff|${eid}`) },
       comment: { target: id },
       doc: {
@@ -182,7 +186,7 @@ let handBack = async (
             : ''),
       },
       $actor: { ...by ? { by: String(by) } : {}, via: session },
-    },
+    }],
   ], {
     trusted: true,
     when: async (tx) => await tailOf(tx, session) == tail,
@@ -217,7 +221,11 @@ export let recoverSettled = (g: Graph, report?: Report) => {
       (await openOf(g, session)).length
     ) return false
     let [reply] = await g.read(
-      line`.entry.session=${session}&.output&.content&!result&!reasoning&!notice&!lines&.order=-entry.seq&.limit=1&.fields=entity.eid,output.source,content.body,created.by`,
+      line`.entry.session=${session}&.output&.content&!result&!reasoning&!notice${
+        // Only a graph that imports command lines' transcripts has `lines`.
+        sub(
+          g.vocab.comp('lines') ? line`&!lines` : line``,
+        )}&.order=-entry.seq&.limit=1&.fields=entity.eid,output.source,content.body,created.by`,
     )
     if (!reply || await currentStatus(g, session) != 'settled') return false
     let worked = await lastCall(g, session)
