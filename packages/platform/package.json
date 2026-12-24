@@ -471,6 +471,7 @@
     "./manifest-words": "./manifest-words.ts",
     "./store-reach": "./store-reach.ts",
     "./store-sockets": "./store-sockets.ts",
+    "./store-composition": "./store-composition.ts",
     "./store-roster": "./store-roster.ts",
     "./store-words": "./store-words.ts",
     "./released": "./released.ts",
