@@ -54,8 +54,9 @@ let reading = async ({ store }: Host, held: Held, to: string, args: Args) => {
 }
 
 let working = async (
-  { store }: Host,
+  { store, work }: Host,
   held: Held,
+  space: Space,
   { to, args, talk }: Calling,
 ) => {
   if (
@@ -73,7 +74,17 @@ let working = async (
     member: writes(held.role),
     ...held.actor ? { actor: held.actor } : {},
   }
-  return store.readable(await tasks.working(store, reader, to, args, talk))
+  let lent = to == 'session_spawn'
+    ? {
+      '@yaks/spawn': {
+        chats: (await import('@yaks/operator/operator-helpers'))
+          .helpersFor(work, held, space),
+      },
+    }
+    : undefined
+  return store.readable(
+    await tasks.working(store, reader, to, args, talk, lent),
+  )
 }
 
 export let calledIn = async (
@@ -96,15 +107,11 @@ export let calledIn = async (
     )
   }
   if (to == 'operator_chat') return chatting(host, held, args)
-  if (to == 'helper_spawn') {
-    let { spawnHelper } = await import('@yaks/operator/operator-helpers')
-    return spawnHelper(await host.work(), held, space, args)
-  }
   if (READS.has(to)) return reading(host, held, to, args)
   if (TALKS.has(to)) {
     let { converse } = await import('./operator-conversations.ts')
     let kept = files.map((f) => keptOf(space, f))
     return converse(await host.work(), held, space, to, args, kept)
   }
-  return working(host, held, calling)
+  return working(host, held, space, calling)
 }

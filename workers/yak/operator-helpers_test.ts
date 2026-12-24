@@ -16,6 +16,8 @@ import { Work } from '@yaks/operator/operator-aside'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { call, type Ctx } from './tools.ts'
+import { invokePackage } from './package-tools.ts'
+import { valueIn } from '@yaks/tools/value'
 
 let person = crypto.randomUUID()
 let { env } = platform('outside-helpers')
@@ -215,6 +217,44 @@ test('a helper takes the task it is named, opens on it and leaves its report the
   assertStringIncludes(String((kept[0].doc as Comp).body), 'Tuesday is free')
   assertEquals((kept[0].owner as Comp).person, person)
   assertEquals(left.completed, undefined)
+})
+let direct = crypto.randomUUID()
+await service.store.g.apply([{
+  entity: { eid: direct },
+  task: {},
+  doc: { title: 'Monday check', body: 'Say whether Monday is free.' },
+  operator_item: { person },
+}], { trusted: true })
+let spawning = (args: Record<string, unknown>) =>
+  invokePackage(ctx, 'session_spawn', { space: 'home', ...args })
+let spawnedRows = await spawning({ task: direct, chat: task })
+let [claimed] = await service.store.g.get([direct])
+let denied = await Promise.allSettled([
+  spawning({ task: theirs, chat: task }),
+  spawning({ task: direct, chat: root }),
+  spawning({ title: 'Nobody is told of this' }),
+])
+let carriedOn = await spawning({ task: direct })
+let [stillHeld] = await service.store.g.get([direct])
+await service.drain()
+test('session_spawn with a chat starts the same helper, refused where helper_spawn is', () => {
+  let value = valueIn(spawnedRows)!
+  assertEquals(value.parent, parent)
+  assertEquals((claimed.claim as Comp).session, value.session)
+  assertEquals(
+    denied.map((r) => r.status == 'rejected' && r.reason instanceof CallError),
+    [true, true, true],
+  )
+})
+test('session_spawn naming only a task tells the run already on it to carry on', () => {
+  assertStringIncludes(
+    String((carriedOn[0].content as Comp).body),
+    'no second run started',
+  )
+  assertEquals(
+    (stillHeld.claim as Comp).session,
+    (claimed.claim as Comp).session,
+  )
 })
 test('a helper is refused a task its person cannot see', () => {
   assertEquals(hidden instanceof Error, true)

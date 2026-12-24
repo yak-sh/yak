@@ -1883,7 +1883,7 @@ export let operating = (
       }))
   // A machine serves only its person's own conversation. What that
   // conversation starts, a fork or a helper, asks the hosted model as every
-  // Operator's helpers do. A helper runs on a machine only where helper_spawn
+  // Operator's helpers do. A helper runs on a machine only where session_spawn
   // names one.
   let { children, consulting } = consultingOf(g, {
     using: (u, parent) => childUsing(u, parent),

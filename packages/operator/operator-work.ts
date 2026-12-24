@@ -13,6 +13,7 @@
 // person's own, called through the connector; of them the Operator holds
 // `comment_new` alone, for what is found or asked on a task.
 import type { Bundle, Comp } from '@yaks/graph'
+import type { Options } from '@yaks/host'
 import { goalDoc } from '@yaks/goal/vocab'
 import { kernelDoc } from '@yaks/kernel/vocab'
 import { sessionDoc } from '@yaks/session/vocab'
@@ -22,6 +23,7 @@ import { opened, type Requesting } from '@yaks/task/tools'
 import { taskDoc } from '@yaks/task/vocab'
 import { invoke } from '@yaks/tools'
 import { refuse } from '@yaks/tools/arguments'
+import type { CommandRef } from '@yaks/tools/errors'
 import { type ToolDefinition, toolsIn } from '@yaks/vocab/tools'
 import { caught } from '@yaks/workerd/defects'
 import { type Reader, seenBy } from './operator-access.ts'
@@ -72,7 +74,8 @@ export let workNames: Set<string> = new Set(
  * the store's composed tool (@yaks/host `over`), run as they read the store,
  * its answer applied there, and the applied bundles returned. A `request` is
  * kept as the reader's words in `talk`, the outside conversation the call came
- * from, whose transcript is not here.
+ * from, whose transcript is not here. `lent` is what the host lends a package's
+ * tools, by its name.
  */
 export let working = async (
   store: Composed,
@@ -80,6 +83,7 @@ export let working = async (
   name: string,
   args: unknown,
   talk?: Outside,
+  lent: Record<string, Options> = {},
 ): Promise<Bundle[]> => {
   let self = seenBy(store, reader)
   // Registration tools scope their own reads and writes to the caller's
@@ -105,9 +109,10 @@ export let working = async (
       : {},
   }
   let tool = shared().some((d) => d.name == name)
-    ? store.over({ graph, with: { '@yaks/task': requesting } }).list().find((
-      t,
-    ) => t.name == name)
+    ? store.over({ graph, with: { ...lent, '@yaks/task': requesting } }).list()
+      .find((
+        t,
+      ) => t.name == name)
     : undefined
   if (!tool) throw refuse('missing', `no Operator work tool ${name}`)
   // An agent asking for the person writes as itself (M-31958).
@@ -141,10 +146,11 @@ export let working = async (
   )
   let refusal = out.find((b) => b.refusal)
   if (refusal) {
-    throw refuse(
-      String((refusal.refusal as Comp).code),
-      String((refusal.content as Comp | undefined)?.body),
-    )
+    let { code, commands = [] } = refusal.refusal as Comp
+    throw refuse(String(code), {
+      text: String((refusal.content as Comp | undefined)?.body),
+      commands: commands as CommandRef[],
+    })
   }
   return out
 }

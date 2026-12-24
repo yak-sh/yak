@@ -608,6 +608,7 @@ let delegation = (
         task,
         files: !!minted || assigns && args.task == null,
         words: extra,
+        from: submitted && Array.isArray(args.from) ? args.from : undefined,
         opens,
         parent: ctx.session,
         sight: seen,

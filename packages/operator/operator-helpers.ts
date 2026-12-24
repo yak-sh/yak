@@ -12,12 +12,10 @@ import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import {
   briefing,
-  calledIn,
   type ChildLimits,
   noticeParent,
   raiseNotice,
   sessionTools,
-  spawnChild,
   taskRow,
   type Tool,
   type ToolContext,
@@ -27,6 +25,7 @@ import { owns } from './operator-access.ts'
 import { helperFamily, usingFamily } from './operator-model.ts'
 import { appRecap } from './operator-replies.ts'
 import type { OperatorStore } from './operator-store.ts'
+import type { Lent } from '@yaks/spawn/chat'
 import { refuse } from '@yaks/tools/arguments'
 import { commandRef, refusalWords } from '@yaks/tools/errors'
 import type { Space } from '@yaks/platform/directory-types'
@@ -91,61 +90,39 @@ export let helperParent = async (
   return row.entity.eid
 }
 
-/** A helper started under the caller's private chat (`helperParent`) on the
- * task `args.task`, with the model `args.model` names or the Operator's own
- * (`choose`), hosted as every Operator's helpers are unless `args.machine`
- * names a machine (`children`), answered at once; its report is kept on the
- * task and reaches the chat as the session tools' helpers' do (@yaks/session
- * `spawnChild`). A caller that learned the tool earlier names its chat as
- * `task` and sends a `brief`, which becomes the body of a task made for it. */
-export let spawnHelper = async (
-  { store, choose, design, machine, children }: Helping,
+/** What `session_spawn` is lent for `held` in `space` (@yaks/spawn/chat): the
+ * private chats they may start work under, the Operator's model for a name,
+ * what each child starts with, and their own machine. The Operator is made only
+ * once a run asks for it. */
+export let helpersFor = (
+  work: () => Promise<Helping>,
   held: Asker,
   space: Space,
-  args: Record<string, unknown>,
-): Promise<{ session: string; parent: string; text: string }> => {
-  let brief = typeof args.brief == 'string' ? args.brief.trim() : ''
-  let chat = args.chat ?? (brief ? args.task : undefined)
-  if (!chat) {
-    throw refuse(
-      'arguments',
-      refusalWords(
-        'Name the chat the helper reports to: the task or session returned by ',
-        commandRef('operator_chat'),
-        ', as chat.',
-      ),
-    )
-  }
-  let parent = await helperParent(
-    store,
-    { ...held, space: space.eid },
-    String(chat),
-  )
-  // The work it names, which is the chat itself only for an older caller.
-  let work = args.chat != null && args.task != null
-    ? String(args.task)
-    : undefined
-  if (!work && !brief) throw refuse('arguments', 'Name the task to start.')
-  let scope = await workingAt(store.g, parent)
-  // The same person may have used the admin door earlier; a connector
-  // helper must not borrow that authority from an older chat.
-  if (
-    scope?.administrative &&
-    !held.administrative
-  ) {
-    throw refuse('access', 'Start a chat with your current permissions first.')
-  }
-  let title = typeof args.title == 'string' ? args.title.trim() : ''
-  let model = typeof args.model == 'string' ? args.model : undefined
-  let at = typeof args.machine == 'string' ? args.machine.trim() : ''
-  let report = args.report == 'resume'
-    ? 'resume' as const
-    : args.report == 'record'
-    ? 'record' as const
-    : undefined
-  let source = crypto.randomUUID()
-  let routed: Comp | undefined
-  if (at) {
+): Lent => ({
+  graph: async () => (await work()).store.g,
+  parent: async (chat) => {
+    let { store } = await work()
+    let parent = await helperParent(store, { ...held, space: space.eid }, chat)
+    // The same person may have used the admin door earlier; a connector
+    // helper must not borrow that authority from an older chat.
+    if (
+      (await workingAt(store.g, parent))?.administrative &&
+      !held.administrative
+    ) {
+      throw refuse(
+        'access',
+        'Start a chat with your current permissions first.',
+      )
+    }
+    return parent
+  },
+  children: async () => (await work()).children,
+  ...held.withholds ? { carries: { withholds: held.withholds } } : {},
+  choose: async (model) =>
+    (await (await work()).choose(held, space, model)).model,
+  machine: async (at, run) => {
+    let { store, design, machine, children } = await work()
+    let { parent, source, model, report } = run
     let mine = at == space.slug
     let reached = mine && await machine(held, space, parent)
     if (!reached) {
@@ -159,7 +136,7 @@ export let spawnHelper = async (
       )
     }
     let seen = await children.sight?.(parent) ?? store.g
-    let task = work ? await taskRow(seen, work) : undefined
+    let task = run.task ? await taskRow(seen, run.task) : undefined
     let words = [
       ...task
         // The title crosses beside the words.
@@ -168,80 +145,53 @@ export let spawnHelper = async (
           doc: { ...task.doc as Comp, title: undefined },
         }])
         : [],
-      brief,
+      run.words,
     ].filter(Boolean).join('\n\n')
-    title ||= String((task?.doc as Comp | undefined)?.title ?? '')
-    routed = await design(parent, source, words || title)
-    if (!routed) {
-      let { helperOnMachine } = await import(
-        './operator-machine-helper.ts'
-      )
-      let run = await helperOnMachine(store, reached, {
-        brief: words || title,
-        title,
-        task: task?.entity.eid,
-        made: await children.briefTask?.(parent),
-        ...model ? { model } : {},
-        report,
-        space: space.eid,
-        parent,
-        scope,
-      })
-      return await started(
-        store,
-        parent,
-        run.session,
-        report,
-        ` on your machine as ${run.names}`,
-      )
-    }
-  }
-  let selected = routed ? undefined : await choose(held, space, model)
-  let session = await spawnChild(
-    store.g,
-    parent,
-    {
-      ...work ? { task: work } : {},
-      ...brief ? { prompt: brief } : {},
-      ...selected ? { model: selected.model } : {},
-      ...title ? { title } : {},
-      ...report ? { report } : {},
-      ...held.withholds ? { withholds: held.withholds } : {},
-    },
-    routed ? { ...children, using: () => routed } : children,
-    source,
-  )
-  // The chat takes up the report when it comes, however long ago it closed.
-  if (report != 'record') {
-    await store.g.apply([{ entity: { eid: parent }, completed: null }], {
-      trusted: true,
+    let title = run.title ||
+      String((task?.doc as Comp | undefined)?.title ?? '')
+    let using = await design(parent, source, words || title)
+    if (using) return { using }
+    let { helperOnMachine } = await import('./operator-machine-helper.ts')
+    let { session, names } = await helperOnMachine(store, reached, {
+      brief: words || title,
+      title,
+      task: task?.entity.eid,
+      made: await children.briefTask?.(parent),
+      ...model ? { model } : {},
+      report,
+      space: space.eid,
+      parent,
+      scope: await workingAt(store.g, parent),
     })
-  }
-  return await started(store, parent, session, report)
-}
-
-// What starting a helper answers: it, named as its report will name it, and
-// where that report goes.
-let started = async (
-  store: OperatorStore,
-  parent: string,
-  session: string,
-  report?: 'resume' | 'record',
-  where = '',
-) => ({
-  session,
-  parent,
-  text: `Helper ${await called(store, session)} started${where}. ${
-    report == 'record'
-      ? 'Its report will appear in Activity.'
-      : `Its report goes to chat ${parent}.`
-  }`,
+    return { session, where: ` on your machine as ${names}` }
+  },
 })
 
-// A helper as its report will name it (@yaks/session `calledIn`).
-let called = async (store: OperatorStore, session: string) => {
-  let [row] = await store.g.get([session], ['session'])
-  return row ? calledIn(store.g, row) : session
+/** `helper_spawn`'s arguments as `session_spawn` takes them. A caller that
+ * learned it earlier names its chat as `task` and sends a `brief`, which
+ * becomes the body of a task made for it. */
+export let helperAsked = (args: Comp): Comp => {
+  let { brief: said, chat: named, task: about, ...rest } = args
+  let brief = typeof said == 'string' ? said.trim() : ''
+  let chat = named ?? (brief ? about : undefined)
+  if (!chat) {
+    throw refuse(
+      'arguments',
+      refusalWords(
+        'Name the chat the helper reports to: the task or session returned by ',
+        commandRef('operator_chat'),
+        ', as chat.',
+      ),
+    )
+  }
+  let task = named != null ? about : undefined
+  if (!task && !brief) throw refuse('arguments', 'Name the task to start.')
+  return {
+    ...rest,
+    chat,
+    ...task ? { task } : {},
+    ...brief ? { [task ? 'instruction' : 'body']: brief } : {},
+  }
 }
 
 /** Tell the conversation above a helper, passively, that the helper asked the

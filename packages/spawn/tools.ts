@@ -36,6 +36,7 @@ import {
 import { graded, spelling } from './asked.ts'
 import { type Grade, WORK, type Work } from '@yaks/model/route'
 import { adapters } from './adapters.ts'
+import { type Lent, underChat } from './chat.ts'
 import { taskText } from '@yaks/task/text'
 import { importing } from '@yaks/fp/imports'
 import {
@@ -44,8 +45,9 @@ import {
 } from '@yaks/session/subscription'
 import { runs as machineRuns } from './machines.ts'
 
-/** What config can set for these tools: how a spawn asked to wait waits. */
-export type Options = Waiting
+/** What config can set for these tools: how a spawn asked to wait waits, and
+ * what the host settles for a run that reports to a chat (./chat.ts). */
+export type Options = Waiting & { chats?: Lent }
 
 /** What these tools are given: the open graph, and the signal that aborts
  * when the process answering them starts to stop. */
@@ -185,6 +187,22 @@ export let runs = (
       // reference); what is left to ask is whether this provider serves this
       // model.
       let args = argsOf(call)
+      if (args.chat) {
+        let { text, ...value } = await underChat(graph, args, options.chats)
+        let ended = args.wait
+          ? '\n' + await watched(graph, value.session, args.timeout, {
+            ...options,
+            stopping: host.stopping,
+          })
+          : ''
+        let answer = said(call, text + ended)
+        return [{ ...answer, [OUTPUT]: { ...answer[OUTPUT] as Comp, value } }]
+      }
+      for (let name of ['report', 'machine']) {
+        if (args[name] != null) {
+          throw new CallError('chat', `name the chat with ${name}`)
+        }
+      }
       let filed = filing(args)
       let task = filed?.entity.eid ?? str(args.task)
       let provider = str(args.provider)
@@ -222,6 +240,14 @@ export let runs = (
       let realtime = args.force === true && !owner?.session
       let speaker = owner?.session ? await actorOf(graph, parent) : undefined
       let choose = async (): Promise<Choice> => {
+        // A host that lends chats has no subscription here to choose. A run
+        // already on the task was told to carry on before this is asked.
+        if (options.chats && !provider) {
+          throw new CallError(
+            'chat',
+            'name the chat the run reports to, or a provider to run it',
+          )
+        }
         if (!provider && args.account != null) {
           throw new CallError(
             'provider',

@@ -1772,19 +1772,21 @@ the reason when the chat failed or was stopped. A new input clears those marks;
 closing again updates its existing notice. Each turn uses the caller's current
 permissions.
 
-`helper_spawn({space, task, chat, model?, report?, machine?})` queues a helper
-on `task` under the private chat named by `chat` (its task or session id), and
-returns `{session, parent, text}` immediately. The helper holds the task's
-claim, opens on what the task says (@yaks/session `opening`), and its report is
-kept there as a comment. A caller that learned the tool earlier names its chat
-as `task` and sends a `brief`, which becomes the body of a task made for the
-helper and closed when it finishes. The helper uses the caller's permissions and
-the space's shared budget. `operator_read` and `operator_stop` accept its
-session id. Helpers report by passive notice to the thread that started them;
-their results are included in that chat's closing notice. A failure also reaches
-the main thread immediately, and a question filed with `decision_new` sends a
-passive notice there pointing to the choices in Updates. Routine helper
-completions start no model turn in either thread.
+`session_spawn({space, task, chat, model?, report?, machine?})` (@yaks/spawn)
+queues a helper on `task` under the private chat named by `chat` (its task or
+session id), and answers `{session, parent}` immediately. What differs here is
+lent to it (@yaks/operator `helpersFor`): whose chats, the model, the person's
+machine. The helper holds the task's claim, opens on what the task says
+(@yaks/session `opening`), and its report is kept there as a comment.
+`helper_spawn` is the tool's older name: it takes the same arguments, and from a
+caller that names its chat as `task` and sends a `brief`, the brief becomes the
+body of a task made for the helper and closed when it finishes. The helper uses
+the caller's permissions and the space's shared budget. `operator_read` and
+`operator_stop` accept its session id. Helpers report by passive notice to the
+thread that started them; their results are included in that chat's closing
+notice. A failure also reaches the main thread immediately, and a question filed
+with `decision_new` sends a passive notice there pointing to the choices in
+Updates. Routine helper completions start no model turn in either thread.
 
 With `machine` (a space the caller owns whose tunnel goes to their own machine,
 as `mcp_server.machine` names one), the helper runs on that machine instead of
@@ -1874,10 +1876,11 @@ member's, a stranger's text, a form) runs on the hosted model as before, and so
 do words that name their own model, as a call's do. `operator_chat` takes
 `provider: "machine"` with a `model` from the machine's owner alone. The machine
 answers only the conversation itself: what it starts (a `fork`, a `spawn`, a
-`helper_spawn` naming no `machine`) runs on the hosted model as every Operator's
-helpers do, the stronger one where it asked the machine for its stronger one
-(operator.ts `children`, @yaks/session `ChildLimits.using`), and the space pays
-for it. A helper runs on the machine only where `helper_spawn` names it.
+`session_spawn` naming no `machine`) runs on the hosted model as every
+Operator's helpers do, the stronger one where it asked the machine for its
+stronger one (operator.ts `children`, @yaks/session `ChildLimits.using`), and
+the space pays for it. A helper runs on the machine only where `session_spawn`
+names it.
 
 A step the machine fails before its first output (the tunnel or the machine does
 not answer, a provider's allowance is spent, a provider takes no such input) is

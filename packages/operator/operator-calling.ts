@@ -1,5 +1,5 @@
 /**
- * A tool called in a space's Operator (operator_chat, helper_spawn, the
+ * A tool called in a space's Operator (operator_chat, session_spawn, the
  * conversation tools, the work tools), written through its store's `/apply`
  * (yaks.app's operator-api.ts) as `call{to, args}` with the files kept for its
  * words, and answered with its `result`, whose `content` is the value as JSON.

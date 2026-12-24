@@ -17,6 +17,7 @@ import { kernelDoc, kernelKeywords, spineDoc } from '@yaks/kernel'
 import { ids } from '@yaks/id/graph'
 import { ram } from '@yaks/ram'
 import { effects } from '@yaks/effects'
+import { contextDoc } from '@yaks/context/vocab'
 import { docDoc } from '@yaks/doc'
 import { taskDoc } from '@yaks/task'
 import { notifyDoc } from '@yaks/notify'
@@ -64,6 +65,7 @@ let host = () => {
       personaDoc,
       processDoc,
       docDoc,
+      contextDoc,
       taskDoc,
       spawnDoc,
       edgeDoc,
@@ -516,6 +518,57 @@ test('a spawn given a title files the task and starts its run in one write', asy
   assertEquals((await reported(g, session.entity.eid)).tasks, [
     task.entity.eid,
   ])
+})
+
+let chatting = host()
+await chatting.g.apply([
+  ...shelf,
+  { entity: { eid: 'chat' }, session: {}, native: {} },
+  { entity: { eid: 'outside' }, session: {} },
+  {
+    entity: { eid: 'said' },
+    entry: { session: 'chat' },
+    content: { body: 'Ship it.' },
+    using: { provider: P, model: M },
+  },
+])
+
+test('a spawn naming a chat starts a child of it on the task, on the chat’s own model', async () => {
+  let { g } = chatting
+  let [answer] = await through(g, 'session_spawn', {
+    task: 'the-task',
+    chat: 'chat',
+    report: 'record',
+  })
+  let value = comp(answer, 'output')?.value as Comp
+  assertEquals(value.parent, 'chat')
+  let [run] = await g.get([String(value.session)])
+  assertEquals(comp(run, 'spawned')?.parent, 'chat')
+  assertEquals(comp(run, 'spawned')?.report, 'record')
+  let [task] = await g.get(['the-task'], ['claim'])
+  assertEquals(comp(task, 'claim')?.session, value.session)
+  let [request] = await g.read(
+    line`.entry.session=${String(value.session)} .using *`,
+  )
+  assertEquals(comp(request, 'using')?.model, M)
+  assertStringIncludes(
+    String(comp(request, 'content')?.body),
+    'Keep the owner’s exact requirement.',
+  )
+})
+
+test('a spawn refuses a chat it cannot report to, and what only a chat takes', async () => {
+  let { g } = chatting
+  for (
+    let args of [
+      { title: 'New', chat: 'outside' },
+      { title: 'New', chat: 'chat', provider: P },
+      { title: 'New', chat: 'chat', machine: 'laptop' },
+      { chat: 'chat' },
+      { title: 'New', provider: P, report: 'record' },
+    ]
+  ) await assertRejects(() => through(g, 'session_spawn', args))
+  assertEquals((await g.read('.task&*')).length, 1)
 })
 
 let refusing = host()

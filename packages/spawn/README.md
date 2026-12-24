@@ -175,6 +175,14 @@ the memories named in `from`, which the request cites. Nothing else describes
 the work: say it on the task, where the next run reads it too. An `instruction`
 from a caller that learned the tool earlier is added to the task's body.
 
+Given a `chat`, the run is a helper of that session (`./chat.ts`): a child of
+it, queued among its helpers, whose report arrives there (`report`: `resume` or
+`record`) as well as on the task. A task somebody is on refuses it. The host
+lends what it settles for such a run as the plugin's `chats` option: who may
+start work under a chat, which model answers, what a child starts with and which
+`machine` can be reached. A host that lends nothing starts the child on the
+chat's own model. yaks.app lends @yaks/operator's `helpersFor`.
+
 A task takes one run at a time. A spawn on a task that a run is parked on
 ([below](#carrying-a-session-on)), whose run a wake has asked for or started, or
 whose earlier session is still at work after losing its claim, starts nothing:

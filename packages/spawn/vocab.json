@@ -11,7 +11,7 @@
       "noun": "session",
       "verb": "spawn",
       "title": "Start an agent on a task",
-      "description": "Start an agent on a task: one that exists (task), or one this call files (title, body, project) in the same write, so a start refused for want of plan room files nothing. It runs in the native harness unless the provider named is an outside agent's command line. Creates a session record for the run, an initial log entry naming the provider (agent runner), model and reasoning effort, and a claim reserving the task for that session; committing that starts the agent, so a task a run still going holds refuses the whole request; one whose holder has come to rest, with nothing to resume it, passes to the new run. A task a parked run is waiting on, whose run a wake has asked for or started, or whose earlier session is still at work without its claim, starts nothing: that run is told to carry on, on its own provider, and the answer says so. The task is all the agent is given: its title and body, the words it cites, what it requires and what those came to, and its comments. Say what you want on the task, before or after starting it: a comment on it reaches the run. With wait, returns how the run ended (its brief or final output, and its exit code when recorded) instead of the session id. Returns text in content.body. A wait timeout reports that the run is still running and does not kill it.",
+      "description": "Start an agent on a task: one that exists (task), or one this call files (title, body, project) in the same write, so a start refused for want of plan room files nothing. It runs in the native harness unless the provider named is an outside agent's command line. Creates a session record for the run, an initial log entry naming the provider (agent runner), model and reasoning effort, and a claim reserving the task for that session; committing that starts the agent, so a task a run still going holds refuses the whole request; one whose holder has come to rest, with nothing to resume it, passes to the new run. A task a parked run is waiting on, whose run a wake has asked for or started, or whose earlier session is still at work without its claim, starts nothing: that run is told to carry on, on its own provider, and the answer says so. The task is all the agent is given: its title and body, the words it cites, what it requires and what those came to, and its comments. Say what you want on the task, before or after starting it: a comment on it reaches the run. With wait, returns how the run ended (its brief or final output, and its exit code when recorded) instead of the session id. Returns text in content.body. A wait timeout reports that the run is still running and does not kill it. With chat, the run is a helper of that session: it has its own place there, its report arrives there as well as on the task, a task somebody is on refuses it, and a task this call files is done when the run's work is.",
       "input": {
         "from": {
           "type": "array",
@@ -28,7 +28,7 @@
         },
         "title": {
           "type": "string",
-          "description": "With no task: the title of the task to file and start on, a one-line summary of the work"
+          "description": "With no task: the title of the task to file and start on, a one-line summary of the work. With chat, it also names the run there"
         },
         "body": {
           "type": "string",
@@ -39,6 +39,22 @@
           "type": "string",
           "ref": "project",
           "description": "The new task's project: its id (P-3), #… handle, eid or exact title"
+        },
+        "chat": {
+          "type": "string",
+          "description": "The session the run reports to, by its id (on yaks.app, the task or session operator_chat returned). The host then settles the provider and account, and model may be any name it knows"
+        },
+        "report": {
+          "type": "string",
+          "enum": [
+            "resume",
+            "record"
+          ],
+          "description": "With chat: resume the chat when the run finishes, or record a successful report without starting a turn"
+        },
+        "machine": {
+          "type": "string",
+          "description": "With chat: run on your own machine instead of the host's, by the name the host knows it under (on yaks.app, the slug of a space you own whose tunnel goes to it)"
         },
         "provider": {
           "type": "string",
@@ -64,7 +80,12 @@
         },
         "grade": {
           "type": "string",
-          "enum": ["small", "mid", "strong", "frontier"],
+          "enum": [
+            "small",
+            "mid",
+            "strong",
+            "frontier"
+          ],
           "description": "compatibility spelling for tier",
           "short": "g"
         },
@@ -101,12 +122,16 @@
         },
         "alert": {
           "type": "array",
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "description": "be knocked when the run's tree has spent this: '$5', or plan points as '2pt' (session alert)"
         },
         "limit": {
           "type": "array",
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "description": "stop the run's tree at this spend, at the end of each step: '$20' (session alert)"
         },
         "wait": {
@@ -120,6 +145,9 @@
       },
       "positional": [
         "task"
+      ],
+      "scope": [
+        "chat"
       ]
     },
     "session_stop": {
@@ -167,7 +195,10 @@
           "description": "SHA-256 of the connector credential to attach a browser, or an empty string to detach it"
         }
       },
-      "required": ["machine", "clis"],
+      "required": [
+        "machine",
+        "clis"
+      ],
       "idempotent": true
     },
     "machine_remove": {
@@ -182,9 +213,15 @@
           "description": "the name it was registered under (its hostname, unless `yak start` was given another)"
         }
       },
-      "required": ["machine"],
-      "positional": ["machine"],
-      "surfaces": ["mcp"],
+      "required": [
+        "machine"
+      ],
+      "positional": [
+        "machine"
+      ],
+      "surfaces": [
+        "mcp"
+      ],
       "destructive": true,
       "idempotent": true
     },
@@ -201,7 +238,9 @@
           "description": "the machine, by the name it was registered under (its hostname, unless `yak start` was given another)"
         }
       },
-      "required": ["machine"]
+      "required": [
+        "machine"
+      ]
     },
     "session_log": {
       "tool": true,
@@ -243,12 +282,17 @@
           "description": "the CLI's exit code, once it ended; null when its end was seen and its code was not"
         }
       },
-      "required": ["machine", "session"]
+      "required": [
+        "machine",
+        "session"
+      ]
     },
     "spawn_complete": {
       "effect": true,
       "target": ".entry .ask.through !lines",
-      "created": ["stop"],
+      "created": [
+        "stop"
+      ],
       "description": "publish the final report on the task and deliver it to the spawning session after a managed run’s final log import"
     },
     "spawn_start": {
