@@ -11,9 +11,14 @@ export let vocabsOf = (
   vocabFacets: Record<string, VocabFacet>,
 ): Taken<'vocab'> =>
   (config.plugins ?? []).flatMap((plug): Taken<'vocab'> => {
-    // A plugin that declares no words (yak/pages, which only purges).
-    if (facetsOf(plug)?.includes('vocab') === false) return []
+    let facets = facetsOf(plug)
+    if (facets?.includes('vocab') === false) return []
     let plugin = used(plug), facet = vocabFacets[plugin]
-    if (!facet) throw new Error(`no vocabulary facet for ${plugin}`)
+    if (!facet) {
+      // A plugin listed whole may declare no words (@yaks/markdown); one whose
+      // entry names its words or its vocab facet must have them.
+      if (!facets && !chosen(plug)?.length) return []
+      throw new Error(`no vocabulary facet for ${plugin}`)
+    }
     return [[facet, given(plug), plugin, chosen(plug), facetsOf(plug)]]
   })

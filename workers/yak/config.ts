@@ -64,7 +64,7 @@ export let operatorConfig: Config = {
     // that serves them, with their tools, which the Operator holds over the
     // store as its person reads it (@yaks/operator/operator-own).
     '@yaks/task',
-    { use: '@yaks/goal', facets: ['vocab', 'tools'] },
+    '@yaks/goal',
     '@yaks/project',
     { use: '@yaks/persona', facets: ['vocab'] },
     // Of its tools a turn holds the general ones, and `session_send` lent whom
@@ -92,11 +92,11 @@ export let operatorConfig: Config = {
     // Its model calls, and the replies of the providers that answer them
     // (`operatorProviders`); a model an input names is a row from then on
     // (`requesting`).
-    { use: '@yaks/model', facets: ['vocab', 'graph'] },
+    '@yaks/model',
     // How its persona speaks on a call (operator-persona.ts).
-    { use: '@yaks/speech', facets: ['vocab'] },
-    { use: '@yaks/anthropic', facets: ['vocab'] },
-    { use: '@yaks/openai', facets: ['vocab'] },
+    '@yaks/speech',
+    '@yaks/anthropic',
+    '@yaks/openai',
     // A wake's call is `wake_run`'s to run, as the person it is set for
     // (@yaks/wake below), so the store owes no `call_woken`.
     {
@@ -105,7 +105,7 @@ export let operatorConfig: Config = {
       words: Object.keys(toolsDoc.$defs ?? {}).filter((w) => w != 'call_woken'),
     },
     // Its REPLs and their cells (repl.ts).
-    { use: '@yaks/code-mode', facets: ['vocab'] },
+    '@yaks/code-mode',
     { use: '@yaks/context', facets: ['vocab'] },
     { use: '@yaks/effects', facets: ['vocab'] },
     { use: '@yaks/edge', facets: ['vocab'] },
@@ -143,7 +143,7 @@ export let operatorConfig: Config = {
     // What it hears and answers on a chat platform a space connected
     // (chat.ts): each answer a row @yaks/chat's `chat_post` posts through the
     // chatter the store lends for its platform.
-    { use: '@yaks/chat', facets: ['vocab', 'effects'] },
+    '@yaks/chat',
     // A person's Updates from the Operator (@yaks/operator/operator-updates): what it
     // tells them, which of it answers what they wrote, and what each has
     // read.
@@ -152,16 +152,16 @@ export let operatorConfig: Config = {
       facets: ['vocab'],
       words: ['knock', 'notification', 'reply', 'subscription'],
     },
-    { use: '@yaks/draft', facets: ['vocab', 'graph'] },
+    '@yaks/draft',
     // Its tasks, goals and memories are numbered, each in its letter's
     // series from 1 (operator-store.ts `NUMBERS`), and its tools take back
     // the id or the `#id` they were shown.
-    { use: '@yaks/id', facets: ['vocab', 'graph'] },
+    '@yaks/id',
     // Its prose keeps the eid each id typed in it names, drawn back as the
     // id for whoever reads it (@yaks/markdown/graph).
-    { use: '@yaks/markdown', facets: ['graph'] },
-    { use: '@yaks/key', facets: ['vocab', 'graph'] },
-    { use: '@yaks/alias', facets: ['vocab', 'graph'] },
+    '@yaks/markdown',
+    '@yaks/key',
+    '@yaks/alias',
     { use: '@yaks/memory', facets: ['vocab', 'tools'] },
     // The wake-ups and subscriptions set for the people it works for. The
     // store lends it `run`, since it runs their firings (`wake_run`,
@@ -177,7 +177,7 @@ export let operatorConfig: Config = {
     { use: 'yak/tracker', facets: ['vocab', 'tools'] },
     { use: 'yak/admin', facets: ['vocab', 'tools'] },
     // Bodies kept once by their address, in the store's own file.
-    { use: '@yaks/blob', facets: ['vocab', 'graph'] },
+    '@yaks/blob',
     // What was said, embedded and ranked by meaning. Its readers see different
     // rows, so a write is not answered with neighbours.
     { use: '@yaks/embedding', facets: ['graph'], with: { reply: false } },
