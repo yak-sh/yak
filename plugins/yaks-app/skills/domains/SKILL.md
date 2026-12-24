@@ -502,9 +502,10 @@ The app and its data remain at `<space>.yaks.app`.
 
 Permanently erasing a space gives back its hostnames and removes all the DNS
 records of each domain it connected by its nameservers, mail included. The
-confirmation letter and page name each one. Before the owner confirms, have them
-set up its DNS with another provider, mail records included, and change the
-nameservers at their registrar.
+confirmation letter and page name each one. A deleted space is erased this way
+30 days after it was deleted, with no letter first. Before then, or before the
+owner confirms erasing it sooner, have them set up its DNS with another
+provider, mail records included, and change the nameservers at their registrar.
 
 A domain bought through yaks.app is not erased. It stays registered, its name
 stays held, and it moves to a space the owner owns, serving nothing until they

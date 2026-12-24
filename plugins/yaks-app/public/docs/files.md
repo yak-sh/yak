@@ -1479,7 +1479,7 @@ delete it.
 Deleted uploads remain in recoverable trash and count toward the space's storage
 limit until they are erased (Erasing an upload, below). Replacing a photo or
 video removes its old serving rows the same way; its original bytes remain
-recoverable until they are erased or the person purges the app from trash.
+recoverable until they are erased or the app is erased from the trash.
 
 Whoever may delete an upload's row may delete the upload: an owner or editor any
 upload, and on an `open` app, anyone else only what they uploaded. A refused
@@ -1487,9 +1487,9 @@ delete throws like any refused `apply`. The same bytes sent twice are one
 upload, so deleting it deletes it for everyone who sent it.
 
 Deleting the app (`app_delete`) puts it in the trash and keeps every byte, so
-`app_restore` brings its uploads back with everything else. The trash stays
-until the person confirms a permanent purge on the confirmation page. That purge
-has no undo.
+`app_restore` brings its uploads back with everything else. The app and its
+uploads are erased for good 30 days after it was deleted, or sooner if an owner
+confirms it on the confirmation page. That has no undo.
 
 ## Erasing an upload
 

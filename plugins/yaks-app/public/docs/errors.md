@@ -499,10 +499,10 @@ tell them to check their email. They can also do it themselves, signed in, at
 The person restores it from the space's own address: signed in,
 `https://<slug>.yaks.app/` is the one page a trashed space serves, and it has
 the restore button. `space_new` at that slug is refused for its owner, with the
-reason. `forever: true` on an already trashed space emails a link for a separate
-permanent purge, only when the person specifically chose it. A live space always
-enters trash first. Space slugs, phone numbers, domains and hostnames stay held
-while in trash; only an app's owner-scoped slug is freed.
+reason. `forever: true` on an already trashed space emails a link that erases it
+before its 30 days are over, only when the person specifically chose it. A live
+space always enters trash first. Space slugs, phone numbers, domains and
+hostnames stay held while in trash; only an app's owner-scoped slug is freed.
 
 Deleting a space already in the trash changes nothing and answers that it is
 already there, with its `space_restore` call.
@@ -534,9 +534,10 @@ every write. When the person hesitates ("will I lose everything?"), tell them
 which of these covers them. Usually the risk they are worried about does not
 exist.
 
-Only a few things cannot be undone: a space its owner erased from the link in
-the letter, and a disconnected connection, whose key is deleted, so the person
-has to connect it again.
+Only a few things cannot be undone: an app, a space or a phone number erased
+from the trash, after its 30 days or sooner by an owner's confirmation, and a
+disconnected connection, whose key is deleted, so the person has to connect it
+again.
 
 ## Feedback from a page
 

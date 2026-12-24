@@ -737,9 +737,10 @@ or a list of paths such as `["/p/*"]` keeps it to those. `kv_namespaces`,
 `queues` and `triggers.crons` are refused, each with what to use instead:
 Durable Object storage or the app's store, and a `wake` for a schedule
 ([Scheduling](./wakes.md)). Removing a binding keeps its resource and data while
-the app is in the trash. Only the person's confirmed permanent purge removes
-them. A declared binding keeps its name, including `STORE`, `FILES` or `APP`;
-otherwise those names are the bindings described above.
+the app is in the trash. They are removed when the app is erased, 30 days after
+it was deleted or sooner if an owner confirms it. A declared binding keeps its
+name, including `STORE`, `FILES` or `APP`; otherwise those names are the
+bindings described above.
 
 `vpc_services` connects the worker to a machine an owner of the space runs, such
 as a server on their computer, without opening a port on it. An owner first

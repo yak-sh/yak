@@ -918,7 +918,8 @@ Connectivity Directory · Bind**, the last for the gateway of a space's tunnel t
 a machine (tunnel.ts), which is the only script bound to its VPC Service. The
 token stays a Worker secret. Resources follow the app's immutable store handle
 through renames; config removal unbinds them and permanent app erasure deletes
-them. Trash keeps them for restoration until the owner confirms a purge.
+them. Trash keeps them for restoration until then: 30 days after the app was
+deleted, or sooner if an owner confirms it.
 
 Vectorize creation takes `dimensions` and `metric`, or `preset`, on its binding
 entry; these extend Wrangler's binding configuration because a new index needs

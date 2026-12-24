@@ -410,8 +410,8 @@ is read back to check the whole. A broken chain, or a part of the wrong length,
 throws `Wrong`. `Gone` says the upload is not under way, so it is begun again.
 `memoryMultipart(put)` holds the parts in memory for a bucket with no multipart
 of its own. A verified whole removes its active receipts and recovery copies of
-the same valid parts. Other accepted attempts remain private until a person
-chooses permanent purge.
+the same valid parts. Other accepted attempts remain private until their owner
+is erased.
 
 The complete three-part bucket example runs in
 [`multipart_example_test.ts`](./multipart_example_test.ts): a third part lands,
