@@ -229,6 +229,14 @@ space's monthly compute time. Machines on yaks.app share a limited number of
 sandboxes, so a request can be told to try again shortly. They start with no
 `$YAKS_TOKEN`, and a disposed one keeps its files until it is restored.
 
+Each command's environment has a sentinel for every connection the machine is
+given, under the connection's binding. In a sandbox of the larger instance size
+(`standard-4`), a request to `github.com` with a sentinel in its `Authorization`
+header, Basic auth included, goes out with the key in its place, so `git push`
+works without the sandbox holding the key. A sentinel in the address is answered
+403, and one in the body is sent unchanged. Other hosts receive the sentinel
+itself, which is useless to them.
+
 ## The `yak` CLI and `$YAKS_TOKEN`
 
 The sandbox is signed in as you. Two variables are set in every command's
