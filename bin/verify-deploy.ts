@@ -50,7 +50,7 @@ export let DOORS = [
 // price is on the page, and the page does not leak the checkout door to a
 // stranger.
 export let PRICING = {
-  has: `$${PRICE.plus} a month`,
+  has: `$${PRICE.plus} per month`,
   hasnt: 'checkout.stripe.com',
 }
 
