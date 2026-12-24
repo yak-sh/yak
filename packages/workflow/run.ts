@@ -52,7 +52,7 @@ import {
   signed,
 } from '@yaks/graph'
 import type { Actor } from '@yaks/graph'
-import { and, limit, parse, whole } from '@yaks/query'
+import { whole } from '@yaks/query'
 import type { Vocab } from '@yaks/vocab'
 import type { Handlers, Write } from '@yaks/effects'
 import { OCCURRENCE, occurrenceOf } from '@yaks/wake'
@@ -96,19 +96,20 @@ let plan = (text: string): Match => {
   return held
 }
 
-// Whether a graph holds any step: one row, read on every write, so a store
-// with none pays an index probe rather than a whole read.
-let any = and(...parse('.step').clauses, limit(1))
-
 /** The steps a graph holds, each with the workflow that contains it. */
-export let steps = (tx: ReadTx): Step[] | Promise<Step[]> =>
-  after(
-    tx.read(any) as Bundle[] | Promise<Bundle[]>,
-    (one) => one.length ? held(tx) : [],
+export let steps = (tx: ReadTx): Step[] | Promise<Step[]> => held(tx, '.step')
+
+// A scheduled step is read when it fires, not while another write is
+// committing. Exclude it before reading or translating its match.
+let onWrite = (tx: ReadTx, v: Vocab) =>
+  held(
+    tx,
+    '.step' + ['wake', 'watch'].filter((n) => v.comp(n))
+      .map((n) => `&!${n}`).join(''),
   )
 
-let held = (tx: ReadTx): Step[] | Promise<Step[]> =>
-  after(q(tx, '.step'), (rows) => {
+let held = (tx: ReadTx, query: string): Step[] | Promise<Step[]> =>
+  after(q(tx, query), (rows) => {
     if (!rows.length) return []
     return after(q(tx, '.workflow'), (flows) =>
       after(
@@ -462,9 +463,9 @@ let inWrite = (report?: Report): Hook => (bundles, tx, _err, context) => {
   if (!bundles.length || !v || !tx.bindings || context?.admission) {
     return bundles
   }
-  return after(steps(tx), (all) => {
-    let list = all.filter((s) => s.when == 'write' && !s.fires)
-    let commit = all.filter((s) => s.when == 'commit' && !s.fires)
+  return after(onWrite(tx, v), (all) => {
+    let list = all.filter((s) => s.when == 'write')
+    let commit = all.filter((s) => s.when == 'commit')
     if (!list.length && !commit.length) return bundles
     let tell = report && teller(report, bundles)
     let ran = new Set<string>()

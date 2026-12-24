@@ -241,12 +241,14 @@ test('a step with a wake runs when it fires, over the whole graph', async () => 
     },
     wake: { at: '2026-11-27T00:00:00Z' },
   }])
+  await apply([{ entity: { eid: 'o3' }, order: {} }])
   equal(await read('.note'), [])
   await tick(g, Date.parse('2026-11-27T01:00:00Z'))
   await settle()
   equal((await read('.note')).map((n) => (n.note as Comp).text).sort(), [
     'o1',
     'o2',
+    'o3',
   ])
 })
 
