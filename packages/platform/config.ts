@@ -69,12 +69,6 @@ export let THROUGH: Record<string, string> = {
 
 export let storeFacets: FacetName[] = ['vocab', 'graph', 'effects']
 export let toolFacets: FacetName[] = [...storeFacets, 'tools']
-export let storePlugins = (plugins: Plug[]): Plug[] =>
-  plugins.map((plug) =>
-    typeof plug == 'string'
-      ? { use: plug, facets: storeFacets }
-      : { ...plug, facets: plug.facets ?? storeFacets }
-  )
 
 export let spine: string[] = ['entity']
 // The stamps every write leaves and who wrote the words a row still holds,
@@ -106,9 +100,8 @@ export let machine = (persona: string[] = ['person']): Plug[] => [
   '@yaks/edge',
   '@yaks/key',
 ]
-export let addressed: Plug[] = ['@yaks/alias', '@yaks/wake']
 export let links: Plug[] = [
-  { use: '@yaks/goal', words: ['satisfies'] },
+  { use: '@yaks/goal', facets: ['vocab'], words: ['satisfies'] },
   { use: '@yaks/dreaming', facets: ['vocab'], words: ['recalled'] },
 ]
 
@@ -137,7 +130,7 @@ export let appLending: Record<string, { use: string; words: string[] }[]> = {
 }
 
 // An app store's plugins but for those that work once a write commits.
-let appStack: Plug[] = storePlugins([
+let appStack: Plug[] = [
   ...ahead,
   {
     use: '@yaks/kernel',
@@ -168,7 +161,9 @@ let appStack: Plug[] = storePlugins([
   },
   // Apps have no numbers, but every store accepts human ids on input.
   { use: '@yaks/id', words: [] },
-  ...addressed,
+  '@yaks/alias',
+  // Its tools would be listed on the connector, beside the Operator's own.
+  { use: '@yaks/wake', facets: storeFacets },
   '@yaks/doc',
   '@yaks/forms',
   // Only the rule a sign-up's people settle by: an app names @yaks/people
@@ -222,6 +217,7 @@ let appStack: Plug[] = storePlugins([
   '@yaks/hook',
   {
     use: '@yaks/session',
+    facets: storeFacets,
     words: [
       'session',
       'entry',
@@ -314,7 +310,11 @@ let appStack: Plug[] = storePlugins([
       'work_review_send',
     ],
   },
-  { use: '@yaks/effects', words: ['provisional', 'effect', 'lease'] },
+  {
+    use: '@yaks/effects',
+    facets: storeFacets,
+    words: ['provisional', 'effect', 'lease'],
+  },
   '@yaks/rtc',
   // An app store's own words, and the letters its notices owe.
   { use: '@yaks/platform', words: hosted },
@@ -331,15 +331,15 @@ let appStack: Plug[] = storePlugins([
     facets: ['vocab', 'effects'],
     words: ['register_writes'],
   },
-])
+]
 
 // What an app store does once a write commits: it tells its kernel what it
 // holds and the words the write brought, then what every store does.
-let appBehind: Plug[] = storePlugins([
+let appBehind: Plug[] = [
   { use: '@yaks/directory', facets: ['graph', 'effects'] },
   { use: '@yaks/fts', facets: ['graph'] },
   ...behind,
-])
+]
 
 export let appConfig: Config = { plugins: [...appStack, ...appBehind] }
 

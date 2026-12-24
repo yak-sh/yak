@@ -4,7 +4,6 @@ import { PAYMENT_PREFIX } from '@yaks/platform/directory-names'
 // @yaks/platform/config's `appConfig`.
 import type { Config, Plug } from '@yaks/host/config'
 import {
-  addressed,
   appConfig,
   behind,
   machine,
@@ -32,7 +31,8 @@ export let gitConfig: Config = {
     provenance,
     ...machine(),
     '@yaks/id',
-    ...addressed,
+    '@yaks/alias',
+    '@yaks/wake',
     '@yaks/blob',
     // A path in a repository is a `file` rooted in it.
     '@yaks/file',

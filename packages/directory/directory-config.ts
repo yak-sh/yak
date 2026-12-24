@@ -4,7 +4,6 @@ import type { Config, Plug } from '@yaks/host/config'
 import { connectionsDoc } from '@yaks/connections/vocab'
 import { memoryDoc } from '@yaks/memory/vocab'
 import {
-  addressed,
   behind,
   links,
   machine,
@@ -12,14 +11,14 @@ import {
   provenance,
   relations,
   spine,
-  storePlugins,
+  storeFacets,
   toolFacets,
 } from '@yaks/platform/config'
 
 /** Directory configuration, with the hosted audit vocabulary when supplied. */
 export let directoryConfigWith = (audit?: Plug): Config => ({
   numbers: true,
-  plugins: storePlugins([
+  plugins: [
     {
       use: '@yaks/kernel',
       facets: ['vocab'],
@@ -68,9 +67,11 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
     ...machine(['person', 'persona', 'skill', 'relationship']),
     // How every Operator's calls are answered, on that base persona: the
     // platform's choice (operator-voice.ts).
-    { use: '@yaks/speech', facets: ['vocab'] },
+    '@yaks/speech',
     '@yaks/id',
-    ...addressed,
+    '@yaks/alias',
+    // Its tools would be listed on the connector, beside the Operator's own.
+    { use: '@yaks/wake', facets: storeFacets },
     '@yaks/doc',
     '@yaks/draft',
     // doc.body uses the blob keyword and graph hooks without artifact words.
@@ -85,6 +86,7 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
     { use: '@yaks/inbox', facets: ['vocab'], words: ['conversation'] },
     {
       use: '@yaks/mail',
+      facets: storeFacets,
       words: [
         'notified',
         'mail',
@@ -120,19 +122,9 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
     // The browsers and phone apps a person allowed notifications on, and
     // each phone message Expo took until its receipt is read
     // (operator-alerts.ts).
-    {
-      use: '@yaks/push',
-      facets: ['vocab'],
-      words: [
-        'push_subscription',
-        'push_device',
-        'push_loss',
-        'push_ticket',
-        'push_receipts',
-      ],
-    },
+    '@yaks/push',
     // The passkeys a person signs in with (@yaks/identity/passkeys).
-    { use: '@yaks/passkey', facets: ['vocab'], words: ['passkey'] },
+    '@yaks/passkey',
     // Where each person is available now, channel by channel (whereabouts.ts):
     // read by their own Operator, and by friends as their presence. A message
     // between friends is a knock aimed at the person it is for (friends.ts).
@@ -190,7 +182,11 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
     // The pool's rows: the directory's effects (a deploy's Git commit, trash
     // delivery) are recorded beside the write and run after it, durably, so
     // no writer waits on them.
-    { use: '@yaks/effects', words: ['provisional', 'effect', 'lease'] },
+    {
+      use: '@yaks/effects',
+      facets: storeFacets,
+      words: ['provisional', 'effect', 'lease'],
+    },
     {
       use: '@yaks/tools',
       words: [
@@ -242,17 +238,23 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
     // yaks.app's letters to its members and who unsubscribed from them
     // (@yaks/platform/member-letters).
     'yak/letters',
-    'yak/domains',
+    // Its tools are the connector's, through @yaks/domains.
+    { use: 'yak/domains', facets: storeFacets },
     'yak/pages',
     { use: 'yak/publishing', facets: ['graph'] },
-    { use: '@yaks/git', words: ['ref', 'repository', 'commit'] },
+    // Its tools work a checkout on the host's own disk, which a Worker has none of.
+    {
+      use: '@yaks/git',
+      facets: storeFacets,
+      words: ['ref', 'repository', 'commit'],
+    },
     { use: 'yak/wrap', facets: ['graph'] },
     { use: 'yak/remake', facets: ['graph'] },
     { use: 'yak/toolkit', facets: ['graph'] },
     { use: 'yak/kills', facets: ['graph'] },
     { use: '@yaks/identity', words: ['browser', 'attribute_writes'] },
     ...behind,
-  ]),
+  ],
 })
 
 /** The directory configuration for a host with no hosted audit plugin. */
