@@ -8264,7 +8264,7 @@ export class Store extends Durable {
       return Response.json({ seq, writes: writes(this.#writes, seq) })
     }
     // Failed effect runs back to pending with a fresh allowance, for
-    // tools.ts store_effect_retry once their cause is fixed: the write
+    // store_effect_retry once their cause is fixed: the write
     // @yaks/effects' own effect_retry applies, then the pool works them.
     // Kernel only, like the kept writes: a run's state is the server's.
     if (path == '/effects') {
