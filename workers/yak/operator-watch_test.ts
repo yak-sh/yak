@@ -27,17 +27,20 @@ await dir.stamp({
     member: { space, person: cal, role: 'editor' },
   }],
 })
+// What the model was sent, a request each.
+let asked: string[] = []
 let service = operatorService(
   env,
   { person: ada, space, role: 'owner' },
-  operatorModel((req) =>
-    Promise.resolve({
+  operatorModel((req) => {
+    asked.push(JSON.stringify(req))
+    return Promise.resolve({
       id: crypto.randomUUID(),
       model: req.model,
       cost: 0.001,
       items: [{ kind: 'assistant', text: 'Noted.' }],
     })
-  ),
+  }),
 )
 let { store } = service
 spacedAt(store, space)
@@ -200,6 +203,31 @@ test('news quotes what its task says and the request it was filed for', async ()
     equal(framing.includes('The task says: “Only the nave.”'), true)
     equal(framing.includes('filed for this request: “Hello.”'), true)
   }
+})
+
+test('a turn on news of a task is given no link to that task, only to others', async () => {
+  let asking = await conversation()
+  let other = await filed('Stack the chairs', asking.eid)
+  let task = await filed('Air the vestry', asking.eid)
+  // The brief lists the first few of the queue, so both stand at its front.
+  await write(
+    [other, task].map((eid) => ({ entity: { eid }, filed: { priority: 0 } })),
+    { by: space, via: asking.eid },
+  )
+  await write([{ entity: { eid: task }, completed: {} }], { by: ada })
+  await write([{ entity: { eid: task }, completed: null }], { by: ada })
+  let turn =
+    asked.findLast((items) =>
+      items.includes('Standing brief') && items.includes('reopened') &&
+      items.includes('Air the vestry')
+    ) ?? ''
+  equal(!!turn, true)
+  // The model reads the framing, not the news line alone.
+  equal(turn.includes('a task this conversation filed. It is now open'), true)
+  equal([other, task].map((eid) => turn.includes(`[Source](#${eid})`)), [
+    true,
+    false,
+  ])
 })
 
 test('news quotes a request kept as a memory', async () => {

@@ -240,7 +240,8 @@ let newsOf = (
   `It is now ${status}. ` +
   (body && `The task says: “${body}” `) +
   (asked && `It was filed for this request: “${asked}” `) +
-  'The news is whole as it reads here. Go on with work of yours that waited ' +
+  'Answer from this, and open the task only for its history. ' +
+  'Go on with work of yours that waited ' +
   `for it, ${title && 'answer on the task what it asks of you, '}and tell ` +
   'your person with notification_send only what they would want to know. ' +
   'When there is nothing to do, answer (listening): '

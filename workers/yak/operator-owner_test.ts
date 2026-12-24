@@ -420,9 +420,10 @@ test('the standing brief reads pending helpers through Operator visibility under
   equal(text.includes('Hidden helper'), false)
 })
 
-test('the standing brief lists only replies that said something, and activity_read opens each by any id', async () => {
+test('the standing brief says replies that said something, linking only one it cut, and activity_read opens each by any id', async () => {
   let at = await operatorStore(durable())
   let s = id(), said = id(), blank = id(), quiet = id(), theirs = id()
+  let long = id()
   let line = (eid: string, seq: number, body: string) => ({
     entity: { eid },
     entry: { session: s, seq },
@@ -434,14 +435,16 @@ test('the standing brief lists only replies that said something, and activity_re
     line(said, 1, 'Booked the hall'),
     line(blank, 2, ''),
     line(quiet, 3, '(listening)'),
+    line(long, 4, 'Set out the chairs. '.repeat(20)),
     session(bea, theirs),
   ], { trusted: true })
   let g = seenBy(at, { person: ada, member: true })
   let text = await standingBrief(g, { person: ada, session: s }, at.g)
   equal(
-    [said, blank, quiet].map((eid) => text.includes(eid)),
-    [true, false, false],
+    [said, blank, quiet, long].map((eid) => text.includes(eid)),
+    [false, false, false, true],
   )
+  equal(text.includes('- Booked the hall'), true)
   let missed: string[] = []
   let tool = activitySource(g, async (eid) => {
     missed.push(await missing(at.g, eid))

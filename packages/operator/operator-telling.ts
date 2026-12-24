@@ -21,6 +21,7 @@ import {
   textOf,
   topOf,
 } from '@yaks/session'
+import { origins } from '@yaks/session/answer'
 import { ORACLE } from '@yaks/topic'
 import { caught, defect } from '@yaks/workerd/defects'
 import { reached } from '@yaks/workerd/hops'
@@ -293,6 +294,27 @@ export let tellingOf = <W extends Work>({
       return meterLine(rest)
     }
   }
+  // The tasks the inputs a turn answers are news of (@yaks/session `knocks`).
+  let toldOf = async (entries: readonly Bundle[]): Promise<Set<string>> => {
+    let named = async (ids: unknown[], comps: string[]) => {
+      let eids = [...new Set(ids.filter(Boolean).map(String))]
+      return eids.length ? await g.get(eids, comps) : []
+    }
+    let inputs = origins([...entries], entries.length, new Map()) ?? []
+    let taken = await named(inputs.map((b) => b.entity.eid), ['intake'])
+    let items = await named(taken.map((b) => comp(b, 'intake')?.item), [
+      'knock',
+      'comment',
+    ])
+    let on = items.map((b) =>
+      comp(b, 'knock')?.about ?? comp(b, 'comment')?.target
+    )
+    let comments = await named(on, ['comment'])
+    return new Set(
+      [...on, ...comments.map((b) => comp(b, 'comment')?.target)]
+        .filter(Boolean).map(String),
+    )
+  }
   let turnItems: Tells['turnItems'] = async (
     { session, background, entries },
   ) => {
@@ -318,6 +340,7 @@ export let tellingOf = <W extends Work>({
         }),
         { person: ctx.person, session },
         store.g,
+        await toldOf(entries),
       )
       let why = work.held.withholds?.why
       return reached('turn_items', [
