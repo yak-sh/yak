@@ -388,10 +388,12 @@ value readers) is never cut. The full result remains in the transcript and
 blob-backed storage. This applies equally to shell output, graph tools and
 third-party MCP tools. Programs and connector clients receive complete answers.
 User messages and instruction snapshots are unchanged. Set `outputLimit` on
-`agent()` or `local()` to change the threshold. `result_query` also reads a
-result line by its own id, the way a session reads again a result it dropped
-(@yaks/session `drop`); `expand` reads back what one of its summaries stands in
-for (@yaks/session `summarize`).
+`agent()` or `local()` to change the threshold. `result_query` and the two value
+readers also take the id of the call that made a result (the one over it in the
+transcript), found in the caller's own transcript and those it was forked from,
+and read a result line by its own id, the way a session reads again a result it
+dropped (@yaks/session `drop`); `expand` reads back what one of its summaries
+stands in for (@yaks/session `summarize`).
 
 Read accepts `entity`, `component`, `property`, `start`, `count`, and optional
 `revision`. Search accepts the same address with a literal `query` and bounded

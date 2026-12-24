@@ -44,8 +44,7 @@ import {
   type Request,
   TOOL,
 } from '@yaks/model'
-import { resultTool } from './results.ts'
-import { valueTools } from '@yaks/blob'
+import { resultTool, valueReaders } from './results.ts'
 import { toolEid } from '@yaks/tools/result'
 import {
   admit,
@@ -501,8 +500,7 @@ export let lend = <H extends Host>(
     ...opts.tools ?? [],
     ...[
       resultTool(h.g),
-      ...valueTools(async (id) => (await h.g.get([id]))[0])
-        .map((t) => ({ ...t, whole: true })),
+      ...valueReaders(h.g).map((t) => ({ ...t, whole: true })),
     ]
       .filter((t) => !opts.tools?.some((own) => own.name == t.name)),
   ]

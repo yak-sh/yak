@@ -41,6 +41,7 @@ export let snapshot = async (
 export {
   type KeepOutput,
   OUTPUT_LIMIT,
+  outputBody,
   outputValue,
   outputView,
 } from './output.ts'

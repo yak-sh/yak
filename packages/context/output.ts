@@ -34,6 +34,21 @@ let valued = async (g: Graph, entry: Bundle): Promise<Comp> => {
   return (row?.result as Comp | undefined) ?? result
 }
 
+/** A result line's complete text, as a kept copy holds it: its value where the
+ * tool answered one (`result{value}`, or `output{value}` before it lands), else
+ * its words. */
+export let outputBody = (entry: Bundle): string => {
+  let text = String((entry.content as Comp | undefined)?.body ?? '')
+  let kept = (entry.result as Comp | undefined)?.value ??
+    (entry.output as Comp | undefined)?.value
+  let value = kept ?? outputValue(text)
+  return typeof value == 'string'
+    ? value
+    : kept == null
+    ? text
+    : JSON.stringify(value)
+}
+
 /** A result as the model reads it: whole within `limit`, else a summary naming
  * the complete copy kept in the graph. Plain text past {@link TEXT_LIMIT} is
  * shown by its start, its end and its failing lines. The source entry remains
@@ -58,19 +73,15 @@ export const outputView = async (
   if (fits && !long && text.length > 0) return text
   // A result keeps its tool's answer as data in `result{value}`; an answer
   // not yet landed carries it in `output{value}`.
-  let kept = (await valued(g, entry)).value ??
-    (entry.output as Comp | undefined)?.value
+  let whole = { ...entry, result: await valued(g, entry) }
+  let kept = whole.result.value ?? (entry.output as Comp | undefined)?.value
   let value = kept ?? outputValue(text)
   let prose = !keep && typeof value == 'string'
   if (fits && !(long && prose) && (text || resultBytes(value) <= limit)) {
     return text
   }
   if (keep) return JSON.stringify(await keep(value, entry))
-  let body = prose
-    ? value as string
-    : kept == null
-    ? text
-    : JSON.stringify(value)
+  let body = outputBody(whole)
   let revision = (await snapshot(body, entry.entity.eid)).revision
   let handle = derivedEid('output:' + entry.entity.eid + ':' + revision)
   let [existing] = await g.get([handle], ['context_output'])

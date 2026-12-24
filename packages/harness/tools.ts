@@ -1,6 +1,5 @@
 import { derivedEid, mint } from '@yaks/graph/identity'
 import { toolName } from '@yaks/graph/call'
-import { line } from '@yaks/query'
 import type { Reply } from '@yaks/tools'
 import { shown } from '@yaks/tools/readable'
 import { answerOf, faultOf, toolEid, worded } from '@yaks/tools/result'
@@ -9,7 +8,8 @@ import { runner } from '@yaks/tools'
 import { artifactTools } from './artifact_tools.ts'
 import { skillRead } from './skills.ts'
 
-import { type Blobs, valueTools } from '@yaks/blob'
+import type { Blobs } from '@yaks/blob'
+import { valueReaders } from './results.ts'
 // What the agent can do here: run a program, and read and write its own graph.
 //
 // Both halves already exist — ./machine.ts declares the machine tools over
@@ -343,8 +343,6 @@ export let harnessTools = (
     ...graphTools(g, { reply: opts.reply }).filter((t) =>
       t.name != 'session_home'
     ),
-    ...valueTools(async (entity) =>
-      (await g.read(line`.entity.eid=${entity}`))[0]
-    ),
+    ...valueReaders(g),
   ]
 }
