@@ -137,6 +137,12 @@ crons = []
 binding = "ERRORS"
 queue = "yak-errors"
 
+# Rings yak-git (git/) for the directory's Git work. Without this binding the
+# directory does that work itself.
+[[queues.producers]]
+binding = "GIT_RINGS"
+queue = "yak-git"
+
 [[queues.consumers]]
 queue = "yak-builds"
 
