@@ -28,7 +28,7 @@
 import type { Bundle, Eid } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { Stale } from '@yaks/graph/errors'
-import { line } from '@yaks/query'
+import { type Built, line } from '@yaks/query'
 import { toBase64 } from '@yaks/fp'
 import { CONNECTION, type Read, vaultEids } from '@yaks/connections'
 import { challenge, request } from '@yaks/passkey'
@@ -120,10 +120,14 @@ type Held = {
 
 let nowOf = (env: RecoveryEnv) => env.CLOCK?.now() ?? Date.now()
 
+/** The line that reads the recovery keys of the spaces `which` names. */
+export let recoveryLine = (which: Built): Built =>
+  line`${which}&.space&?recovery&?recovery_next`
+
 let rowOf = async (read: Read, space: string) =>
-  (await read(
-    line`.entity.eid=${space}&.space&?recovery&?recovery_next`,
-  ))[0] as Bundle | undefined
+  (await read(recoveryLine(line`.entity.eid=${space}`)))[0] as
+    | Bundle
+    | undefined
 
 /** A space's recovery keys now. */
 export let recoveryAt = async (

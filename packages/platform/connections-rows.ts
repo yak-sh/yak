@@ -4,7 +4,7 @@
 // person and the page of their MCP servers.
 import { accessOf, whyOf } from '@yaks/connections/why'
 import { personalSpace, retainedCredentials } from './credential-trash.ts'
-import { recoveryAt } from './recovery.ts'
+import { recoveryAt, recoveryLine, recoveryOf } from './recovery.ts'
 import { type Built, line, sub } from '@yaks/query'
 import { GMAIL } from '@yaks/mail/gmail'
 import { gmailMailboxOf, mailboxQuery, mailboxReady } from './gmail-mailbox.ts'
@@ -340,6 +340,11 @@ export let connectionRows = <E extends RowsEnv>(
         read(
           by ? line`.gmail_mailbox.space${sub(by)}&*` : mailboxQuery(await eid),
         ),
+        optional(
+          'recovery keys',
+          async () =>
+            read(recoveryLine(by ? sub(by) : line`.entity.eid=${await eid}`)),
+        ),
       ],
     )
   }
@@ -381,6 +386,7 @@ export let connectionRows = <E extends RowsEnv>(
       mcpRead,
       bindings = [],
       boxes,
+      recovering,
     ] = reached(
       'connections_read',
       await connectionsAsked(env, space, person, { ...at, dir, optional }),
@@ -403,7 +409,14 @@ export let connectionRows = <E extends RowsEnv>(
       ).then((loans) => reached('connections_loans', loans)))
     let recoveryRead = optional(
       'recovery keys',
-      () => recoveryAt(env, read, here.eid),
+      async () => {
+        let row = recovering?.find((b) => b.entity.eid == here.eid)
+        // A walk that missed the space is asked again by its eid. A read that
+        // failed was already reported, and says nothing of the keys.
+        return row
+          ? recoveryOf(row, env.CLOCK?.now() ?? Date.now())
+          : recovering && await recoveryAt(env, read, here.eid)
+      },
     )
     // The live apps of this space, which a connection of its own may be given.
     let available = roster.filter((app) => !app.trashed)
