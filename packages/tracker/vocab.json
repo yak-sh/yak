@@ -893,6 +893,20 @@
           "type": "object",
           "description": "Its hits by day, YYYY-MM-DD, for the last thirty days; a quiet day is absent."
         },
+        "minutes": {
+          "$id": "urn:uuid:762e3c8a-881f-4a64-877b-51e46673b007",
+          "type": "object",
+          "stamped": true,
+          "description": "Capped hit counts by UTC epoch minute, for the five minutes ending with the latest report."
+        },
+        "mirror": {
+          "$id": "urn:uuid:0ce21bc2-7a8d-400a-987e-5310ad6959a1",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "stamped": true,
+          "description": "The platform tracker bug that mirrors reports from this app bug."
+        },
         "people": {
           "$id": "urn:uuid:88ad70aa-e3e9-46b2-bf6d-b5bc25cd3796",
           "type": "number",

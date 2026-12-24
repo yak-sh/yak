@@ -1,6 +1,8 @@
 // Capture an app failure and its independently resolved platform copy.
 import { derivedEid } from '@yaks/graph/identity'
+import type { Comp } from '@yaks/graph'
 import { reportId } from './app-hit.ts'
+import { bugEid, faultOf } from './fault.ts'
 import {
   type Break,
   capture,
@@ -218,21 +220,21 @@ export let noted = async (broke: Failure, at: At): Promise<void> => {
     },
     tags: { ...place.tags, ...reached },
   })
-  await at.deliver(owned)
   if (account != 'test' && !broke.mistake && broke.mirror !== false) {
-    await at.deliver(
-      seenByPlatform(
-        error,
-        broke.version,
-        at,
-        {
-          ...reached,
-          scope: at.space.eid,
-          occurrence: owned[0].entity.eid,
-        },
-        page,
-        eid && derivedEid(`platform copy of ${eid}`),
-      ),
+    let copy = seenByPlatform(
+      error,
+      broke.version,
+      at,
+      { ...reached, scope: at.space.eid, occurrence: owned[0].entity.eid },
+      page,
+      eid && derivedEid(`platform copy of ${eid}`),
     )
-  }
+    let report = owned[0].error as Comp
+    report.tags = {
+      ...report.tags as object,
+      mirror: bugEid('', faultOf(copy[0])),
+    }
+    await at.deliver(owned)
+    await at.deliver(copy)
+  } else await at.deliver(owned)
 }

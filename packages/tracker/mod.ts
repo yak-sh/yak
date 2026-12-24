@@ -19,3 +19,5 @@ export { enrichFrames, type Resolve, stackFrames } from './frames.ts'
 export { remoteBug, reopened } from './reading.ts'
 
 export { attemptEid } from './attempt.ts'
+
+export { minuteRate } from './activity.ts'

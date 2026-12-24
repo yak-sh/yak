@@ -141,6 +141,16 @@ let take = async (
   }], [bug.regressed ?? null, bug.taken ?? null])
 }
 
+export type WorkGroup = {
+  id: string
+  peers: string[]
+  lead: boolean
+  /** A peer still reports this fault open. */
+  open?: boolean
+  pace?: number
+  waiting?: boolean
+}
+
 /** Reconciles one bug of a pass. `turn` is when the bug last had a fixer's
  * turn since it opened, '' for never, which a caller orders a pass by. */
 export type Settle = ((bug: Bundle) => Promise<void>) & {
@@ -158,6 +168,7 @@ export let follow = (
   url: string,
   mutate: Client['mutate'],
   scope?: string,
+  groups?: Map<string, WorkGroup>,
 ) => Promise<Settle> => {
   let decide = fixing(g, options)
   // Scope the acknowledgement to a tracker's address: a box copy and the
@@ -259,11 +270,16 @@ export let follow = (
       'Resolve only after verifying the fix live. Going quiet or passing on ' +
       'a rerun is not evidence of a fix.',
     ].filter(Boolean).join('\n\n')
-  return async (bugs, url, mutate, scope) => {
+  return async (bugs, url, mutate, scope, groups = new Map()) => {
     bugs = bugs.filter((bug) => bug.bug)
-    let { fix, home, fixers, turn } = decide(
-      bugs.map((bug) => bug.entity.eid),
-    )
+    let group = (eid: string): WorkGroup =>
+      groups.get(eid) ?? { id: eid, peers: [eid], lead: true }
+    let peers = (eid: string) => group(eid).peers
+    let { fix, home, fixers, turn } = decide([
+      ...new Set(bugs.flatMap((bug) => peers(bug.entity.eid))),
+    ])
+    let history = async (eid: string, read = fixers) =>
+      (await Promise.all(peers(eid).map(read))).flat()
     // Where each bug's work item may be: a task an about edge links, or the
     // derived one. A pass writes only derived tasks and their edges, so one
     // read of the links serves the whole pass.
@@ -284,8 +300,13 @@ export let follow = (
     }
     // The candidates as the pass found them, read together. A decision that
     // wrote, or failed to, reads its own again.
+    let workOf = (eid: string) => {
+      let { id, peers } = group(eid)
+      return [...new Set(peers.flatMap((peer) => candidates.get(peer) ?? []))]
+        .filter((task) => task != taskEid(id)).concat(taskEid(id))
+    }
     let known = new Map<string, Bundle | undefined>()
-    let taskIn = async (eids: string[]) => {
+    let taskIn = async (eids: string[], shared = false) => {
       let unread = eids.filter((eid) => !known.has(eid))
       if (unread.length) {
         let rows = await g.get(unread, parts)
@@ -298,7 +319,8 @@ export let follow = (
       // letter's says the letter needs no answer, never that the bug needs no
       // fix, so only the bug's own stands cancelled.
       let own = eids.at(-1)
-      return tasks.find((row) => !row!.completed && !row!.cancelled) ??
+      let open = tasks.filter((row) => !row!.completed && !row!.cancelled)
+      return (shared ? open.find((row) => row!.claim) : undefined) ?? open[0] ??
         tasks.find((row) => row!.entity.eid == own) ??
         tasks.find((row) => !row!.cancelled)
     }
@@ -357,7 +379,7 @@ export let follow = (
           owner.task ? ` on ${human(g.vocab)(owner.task)}` : ''
         }: ${where}\n\nFix it forward first, before any other ` +
         `work.\n\n${last(bug, url, scope)}`
-      let eid = heard(bug, undid)
+      let eid = heard({ ...bug, entity: { eid: group(evidence).id } }, undid)
       let resumed = owner.ended
         ? (await handing(g, owner.ended, task, yours, { eid }))
           .filter((row) => row.entity.eid != task)
@@ -392,14 +414,18 @@ export let follow = (
         knocks: told ? [] : knocks,
       }
     }
-    let record = async (bug: Bundle, task: Bundle | undefined) => {
+    let record = async (
+      bug: Bundle,
+      task: Bundle | undefined,
+      read = history,
+    ) => {
       if (!task) return
       for (
         let attempt of await attempts(
           g,
           bug,
           task,
-          await fixers(bug.entity.eid),
+          await read(bug.entity.eid),
         )
       ) {
         let key = `${url}|${scope ?? ''}|${attempt.entity.eid}`
@@ -409,10 +435,20 @@ export let follow = (
         published.set(key, outcome)
       }
     }
+    let links = async (task: string, evidence: string) => {
+      if (peers(evidence).length < 2) return []
+      let edges = peers(evidence).map((peer) => link(task, 'about', peer))
+      let held = new Set(
+        (await g.get(edges.map((edge) => edge.entity.eid), ['about']))
+          .filter((row) => row.about).map((row) => row.entity.eid),
+      )
+      return edges.filter((edge) => !held.has(edge.entity.eid))
+    }
     // Whether the decision wrote the box.
     let reconcile = async (bug: Bundle, eids: string[]) => {
       let closed = false
-      let pace = rate(bug, (options.now ?? Date.now)())
+      let pace = group(bug.entity.eid).pace ??
+        rate(bug, (options.now ?? Date.now)())
       let store = storeFailure(bug)
       let rank = priority(pace)
       let pressure = (task: Bundle) => ({
@@ -428,16 +464,18 @@ export let follow = (
                 await home(),
                 pace,
                 command('show', bug.entity.eid, url, scope),
+                group(bug.entity.eid).id,
               ),
           }
           : {}),
       })
       return await fix(async () => {
         let evidence = bug.entity.eid
-        let eid = taskEid(evidence)
-        let task = await taskIn(eids)
+        let eid = taskEid(group(evidence).id)
+        let task = await taskIn(eids, peers(bug.entity.eid).length > 1)
         if (task) {
-          let close = bug.archived && !task.cancelled
+          let close = bug.archived && !task.cancelled &&
+              !(peers(evidence).length > 1 && task.completed)
             ? 'cancelled'
             : bug.resolved && !task.completed && !task.cancelled &&
                 !(moment(comp(task, 'started')?.at) >
@@ -499,7 +537,7 @@ export let follow = (
           let cleanTitle = workTitle(evidence)
           let repair = task.entity.eid == eid && title != cleanTitle &&
             title == str(comp(bug, 'doc')?.title).split('\n')[0]
-          let writes: Bundle[] = []
+          let writes = await links(task.entity.eid, evidence)
           let filed = comp(task, 'filed')?.priority
           let raise = rank < 1 && (filed == null || rank < Number(filed))
           let unmark = store && !!task.low_risk
@@ -530,9 +568,10 @@ export let follow = (
             task,
             ...pressure(task),
             bug: evidence,
+            peers: peers(evidence),
             hits: Number(comp(bug, 'bug')?.hits ?? 0),
             reported: String(comp(bug, 'bug')?.last ?? ''),
-            waiting: waited(bug),
+            waiting: group(evidence).waiting ?? waited(bug),
             reopen,
             opening: str(comp(bug, 'regressed')?.at),
             open: true,
@@ -585,19 +624,23 @@ export let follow = (
           task,
           ...pressure(task),
           bug: evidence,
+          peers: peers(evidence),
           hits: Number(comp(bug, 'bug')?.hits ?? 0),
           reported: String(comp(bug, 'bug')?.last ?? ''),
-          waiting: waited(bug),
+          waiting: group(evidence).waiting ?? waited(bug),
           handed: !!session,
           source: url == 'yaks.app' ? 'yaks.app' : 'box',
           scope,
           last: last(bug, url, scope),
-          writes: [task, link(eid, 'about', evidence)],
+          writes: [
+            task,
+            ...peers(evidence).map((peer) => link(eid, 'about', peer)),
+          ],
           knocks,
         }
       }) || closed
     }
-    await locate(bugs.map((bug) => bug.entity.eid))
+    await locate([...new Set(bugs.flatMap((bug) => peers(bug.entity.eid)))])
     await taskIn([...candidates.values()].flat())
     // The work commits first; telling the tracker a fixer took the bug comes
     // after, so a tracker that cannot take the mark yet (an older Worker
@@ -605,12 +648,23 @@ export let follow = (
     // failed. A bug the pass was not given is located alone.
     let settle = async (bug: Bundle) => {
       if (!bug.bug) return
-      if (!candidates.has(bug.entity.eid)) await locate([bug.entity.eid])
-      let eids = candidates.get(bug.entity.eid)!
+      if (!candidates.has(bug.entity.eid)) await locate(peers(bug.entity.eid))
+      let eids = workOf(bug.entity.eid)
       let closed = bug.resolved || bug.archived
       // A departing bug remains owed until the tracker acknowledges its
       // fixer history and the box has applied the closure.
-      if (closed) await record(bug, await taskIn(eids))
+      if (closed || !group(bug.entity.eid).lead) {
+        for (let eid of eids) known.delete(eid)
+        let task = await taskIn(eids, peers(bug.entity.eid).length > 1)
+        let read = peers(bug.entity.eid).length > 1 ? decide([]).fixers : fixers
+        let fresh = (eid: string) => history(eid, read)
+        await record(bug, task, fresh)
+        if (group(bug.entity.eid).open) return
+        if (!closed) {
+          await take(g, bug, task, fresh, mutate)
+          return
+        }
+      }
       let wrote = true
       try {
         wrote = await reconcile(bug, eids)
@@ -618,13 +672,17 @@ export let follow = (
         if (wrote) { for (let eid of eids) known.delete(eid) }
       }
       if (closed) return
-      let task = await taskIn(eids)
-      await take(g, bug, task, fixers, mutate)
+      let task = await taskIn(eids, peers(bug.entity.eid).length > 1)
+      await take(g, bug, task, history, mutate)
       await record(bug, task)
     }
     return Object.assign(settle, {
-      turn: (bug: Bundle) =>
-        turn(bug.entity.eid, str(comp(bug, 'regressed')?.at)),
+      turn: async (bug: Bundle) =>
+        (await Promise.all(
+          peers(bug.entity.eid).map((eid) =>
+            turn(eid, str(comp(bug, 'regressed')?.at))
+          ),
+        )).sort().at(-1) ?? '',
     })
   }
 }

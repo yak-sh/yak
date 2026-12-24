@@ -110,6 +110,7 @@ let serially = () => {
 export type Work = {
   task: Bundle
   bug: string
+  peers?: string[]
   hits: number
   /** When the newest of those reports happened. */
   reported?: string
@@ -310,7 +311,7 @@ export let fixing = (g: Graph, options: Options = {}) => {
     ) {
       return none
     }
-    let history = await pass.fixers(bug)
+    let history = await historyOf(work, pass)
     let latest =
       history.toSorted((a, b) =>
         str(comp(b, 'created')?.at).localeCompare(str(comp(a, 'created')?.at))
@@ -540,9 +541,11 @@ export let fixing = (g: Graph, options: Options = {}) => {
     }
   }
 
+  let historyOf = async (work: Work, pass: Pass) =>
+    (await Promise.all((work.peers ?? [work.bug]).map(pass.fixers))).flat()
   // A parked claim may prevent takeover, but it is not work in progress.
   let working = async (work: Work, pass: Pass): Promise<boolean> => {
-    if ((await pass.fixers(work.bug)).some((f) => active(f))) return true
+    if ((await historyOf(work, pass)).some((f) => active(f))) return true
     let task = work.task.entity.eid
     if (await underway(g, task)) return true
     let holder = str(comp(work.task, 'claim')?.session)

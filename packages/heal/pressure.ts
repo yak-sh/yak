@@ -4,16 +4,10 @@ import { identityEid } from '@yaks/graph/identity'
 import { human, short } from '@yaks/id'
 import { operatorOf } from '@yaks/session'
 
-/** Average hits per minute while the bug is still reporting. A one-minute
- * denominator keeps a few reports at the same instant from paging anyone. */
-export let rate = (row: Bundle, now: number): number => {
-  let bug = row.bug as Comp
-  let first = Date.parse(String(bug?.first ?? ''))
-  let last = Date.parse(String(bug?.last ?? ''))
-  if (!(last >= first && now - last < 5 * 60_000)) return 0
-  return Math.max(0, Number(bug.hits ?? 0) - 1) /
-    Math.max(1, (last - first) / 60_000)
-}
+import { minuteRate } from '@yaks/tracker'
+
+export let rate = (row: Bundle, now: number): number =>
+  minuteRate((row.bug as Comp | undefined)?.minutes, now)
 
 export let urgent = (rate: number): boolean => rate >= 10
 export let priority = (rate: number): number =>
@@ -38,13 +32,14 @@ export let incidentKnock = async (
   home: string | undefined,
   pace: number,
   read: string,
+  work: string,
 ): Promise<Bundle[]> => {
   let filed = (task.filed as Comp | undefined)?.project
   let project = home || String(filed ?? '')
   if (!project || !g.vocab.comp('knock')) return []
   let opening = (bug.regressed as Comp | undefined)?.at
   let eid = identityEid('heal_incident', [
-    bug.entity.eid,
+    work,
     String(opening ?? ''),
   ])
   // The document is the receipt, independent of delivery marks or routing.
@@ -60,7 +55,7 @@ export let incidentKnock = async (
       body:
         `Unattended bug ${short(bug.entity.eid)}: ${
           Math.round(pace)
-        } hits/min.\n\n` +
+        } capped hits/min over the last five minutes.\n\n` +
         `Work: ${human(g.vocab)(task)}. Read the bug with \`${read}\`.`,
     },
   }]

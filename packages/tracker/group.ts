@@ -22,6 +22,7 @@ import { bugEid, faultOf, rerunOf, stablePlace } from './fault.ts'
 import { enrichFrames } from './frames.ts'
 import { comp, type Desk, type Frame, str, title } from './model.ts'
 import { SPAN } from './digest.ts'
+import { minuteHit, minutes } from './activity.ts'
 
 export type Enrich = (row: Bundle) => Bundle | Promise<Bundle>
 export let release = (row: Bundle): string => {
@@ -102,9 +103,15 @@ let placed = (frames: Frame[]): Comp => {
 // What an occurrence adds to its bug's counters, `old` holding them.
 let counts = (old: Comp, e: Comp): Comp => {
   let at = str(e.at), hits = Number(e.hits ?? 1)
+  let last = str(old.last) > at ? str(old.last) : at
   return {
     first: str(old.first) && str(old.first) < at ? old.first : at,
-    last: str(old.last) > at ? old.last : at,
+    last,
+    minutes: minutes(
+      Date.parse(last),
+      old.minutes,
+      minuteHit(Date.parse(at), hits),
+    ),
     hits: Number(old.hits ?? 0) + hits,
     days: kept(old.days as ByDay, hits, Date.parse(at) || Date.now()),
   }
@@ -200,6 +207,9 @@ export let grouped = (
           }
           : {},
         ...counts(old, e),
+        ...(app && (e.tags as Comp | undefined)?.mirror
+          ? { mirror: (e.tags as Comp).mirror }
+          : {}),
       },
       ...marks,
       ...!bug || back ? whose(context, !!bug) : {},
@@ -230,6 +240,7 @@ let ITS = ['error', 'exception', 'during', 'refusal', 'probe', ...MARKS]
 let COUNTED = fields(
   'bug.hits',
   'bug.days',
+  'bug.minutes',
   'bug.first',
   'bug.last',
   'bug.culprit',

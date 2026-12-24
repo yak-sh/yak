@@ -523,3 +523,22 @@ test('grouping an occurrence trims its bug to what it keeps', async () => {
   equal(rows.map((b) => b.entity.eid).sort(), ['1', '3', '4'])
   equal(comp((await bugs(g))[0], 'bug').hits, 4)
 })
+
+let activity = fixture()
+test('grouping keeps capped minute counts independently of raw hits', async () => {
+  let at = '2026-10-02T00:00:59.000Z'
+  let sample = occurrence('minute-burst')
+  sample.error = { ...comp(sample, 'error'), at, hits: 60 }
+  await put(activity, sample)
+  let next = occurrence('minute-next')
+  next.error = {
+    ...comp(next, 'error'),
+    at: '2026-10-02T00:01:00.000Z',
+    hits: 7,
+  }
+  await put(activity, next)
+  let [bug] = await activity.read('.bug')
+  let minute = Math.floor(Date.parse(at) / 60_000)
+  equal(comp(bug, 'bug').minutes, { [minute]: 20, [minute + 1]: 7 })
+  equal(comp(bug, 'bug').hits, 67)
+})

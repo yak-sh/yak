@@ -43,6 +43,7 @@ import {
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
 import { follow, owed, type Settle, waited } from './follow.ts'
 import type { Options as FixOptions } from './fix.ts'
+import { incidents, type Report } from './incidents.ts'
 import { priority, rate } from './pressure.ts'
 
 export { follow, taskEid } from './follow.ts'
@@ -348,6 +349,16 @@ export let service = async (
       return false
     }
   }
+  let openReports = (): Report[] =>
+    urls().flatMap((name) => {
+      let scope = scopes.get(name)
+      let watch = watches.get(name)
+      return (watch?.ready ? watch.value : []).map((bug) => ({
+        bug,
+        url: scope ? PLATFORM : name,
+        scope,
+      }))
+    })
   let readHistory = async (scan: boolean) => {
     let owing: string[] = []
     if (scan) {
@@ -361,31 +372,56 @@ export let service = async (
       let known = new Set([...members.values()].flatMap((held) => [...held]))
       owing = owing.filter((eid) => !known.has(eid))
     }
-    for (let name of urls()) {
-      if (stopped()) return
-      let watch = watches.get(name)
-      let seen = members.get(name)
-      if (!watch?.ready || !seen) continue
-      let held = new Set(watch.value.map((bug) => bug.entity.eid))
-      let left = [...seen].filter((eid) => !held.has(eid))
-      let asked = [...new Set([...left, ...owing])].filter((eid) =>
-        !held.has(eid)
-      )
-      if (!asked.length) continue
-      let step = 'read by id'
-      try {
-        let rows = await watch.get(asked)
+    let histories = await Promise.all(
+      urls().map(async (name) => {
         if (stopped()) return
-        if (watches.get(name) != watch || !watch.ready) continue
-        fine(step, name)
-        step = 'reconcile'
-        let closed = rows.filter((bug) => bug.resolved || bug.archived)
-        let scope = scopes.get(name)
+        let watch = watches.get(name)
+        let seen = members.get(name)
+        if (!watch?.ready || !seen) return
+        let held = new Set(watch.value.map((bug) => bug.entity.eid))
+        let left = [...seen].filter((eid) => !held.has(eid))
+        let asked = [...new Set([...left, ...owing])].filter((eid) =>
+          !held.has(eid)
+        )
+        if (!asked.length) return
+        try {
+          let rows = await watch.get(asked)
+          if (stopped() || watches.get(name) != watch || !watch.ready) return
+          fine('read by id', name)
+          return {
+            name,
+            watch,
+            seen,
+            left,
+            closed: rows.filter((bug) => bug.resolved || bug.archived),
+          }
+        } catch (error) {
+          if (!stopped()) await fail('read by id', name, error)
+        }
+      }),
+    )
+    let reports = openReports()
+    for (let found of histories) {
+      if (!found) continue
+      let { name, closed } = found
+      let scope = scopes.get(name)
+      reports.push(
+        ...closed.map((bug) => ({ bug, url: scope ? PLATFORM : name, scope })),
+      )
+    }
+    let groups = incidents(reports, now())
+    for (let found of histories) {
+      if (stopped()) return
+      if (!found) continue
+      let { name, watch, seen, left, closed } = found
+      let scope = scopes.get(name)
+      try {
         let settle = await reconcile(
           closed,
           scope ? PLATFORM : name,
           marks(name, watch.mutate),
           scope,
+          scope || name == PLATFORM ? groups : undefined,
         )
         let retry = new Set<string>()
         for (let bug of closed) {
@@ -396,14 +432,14 @@ export let service = async (
             retry.add(eid)
           }
         }
-        held = new Set(watch.value.map((bug) => bug.entity.eid))
+        let held = new Set(watch.value.map((bug) => bug.entity.eid))
         for (let eid of left) {
           if (!held.has(eid) && !retry.has(eid)) seen.delete(eid)
         }
-        fine(step, name)
+        fine('reconcile', name)
       } catch (error) {
         if (stopped()) return
-        await fail(step, name, error)
+        await fail('reconcile', name, error)
       }
     }
   }
@@ -425,6 +461,8 @@ export let service = async (
           await fail('space list', PLATFORM, error)
         }
       }
+      // Take a cross-scope view before deciding which tracker owns the work.
+      let upcoming: { name: string; watch: Tracker; scope?: string }[] = []
       // Every tracker's due bugs, settled together below.
       let queue: {
         bug: Bundle
@@ -432,6 +470,8 @@ export let service = async (
         row: string
         turn: string
         pace: number
+        waiting: boolean
+        lead: boolean
         settle: Settle
       }[] = []
       for (let name of urls()) {
@@ -473,41 +513,65 @@ export let service = async (
             }
             for (let eid of held) seen.add(eid)
           }
-          step = 'reconcile'
-          let due = watch.value.flatMap((bug) => {
-            let key = `${name} ${bug.entity.eid}`
-            // Each new report can wake this bug's waiting fixer. The
-            // periodic pass retries outstanding work and sees live deploys.
-            let tracked = bug.bug as Record<string, unknown>
-            let row = JSON.stringify([
-              tracked.fault,
-              tracked.hits,
-              tracked.first,
-              tracked.last,
-              bug.doc,
-              bug.regressed,
-              bug.taken,
-            ])
-            return all || replayed.get(key) != row ? [{ bug, key, row }] : []
-          })
+          upcoming.push({ name, watch, scope })
+        } catch (error) {
+          covered = false
+          await fail(step, name, error)
+        }
+      }
+      let groups = incidents(openReports(), began)
+      let refresh = new Set<string>()
+      let pending = upcoming.map(({ name, watch, scope }) => ({
+        name,
+        watch,
+        scope,
+        rows: watch.value.map((bug) => {
+          let key = `${name} ${bug.entity.eid}`
+          let group = groups.get(bug.entity.eid)
+          let tracked = bug.bug as Record<string, unknown>
+          let row = JSON.stringify([
+            tracked.fault,
+            tracked.hits,
+            tracked.first,
+            tracked.last,
+            tracked.minutes,
+            group?.id,
+            group?.peers,
+            group?.lead,
+            bug.doc,
+            bug.regressed,
+            bug.taken,
+          ])
+          if (group && (all || replayed.get(key) != row)) refresh.add(group.id)
+          return { bug, key, row, group }
+        }),
+      }))
+      for (let { name, watch, scope, rows } of pending) {
+        try {
+          let due = rows.filter(({ key, row, group }) =>
+            all || replayed.get(key) != row || group && refresh.has(group.id)
+          )
           if (!due.length) continue
           let settle = await reconcile(
             due.map(({ bug }) => bug),
-            url,
+            scope ? PLATFORM : name,
             marks(name, watch.mutate),
             scope,
+            name == PLATFORM || scope ? groups : undefined,
           )
-          for (let each of due) {
+          for (let { group, ...each } of due) {
             queue.push({
               ...each,
               settle,
               turn: await settle.turn(each.bug),
-              pace: rate(each.bug, began),
+              pace: group?.pace ?? rate(each.bug, began),
+              waiting: group?.waiting ?? waited(each.bug),
+              lead: group?.lead ?? true,
             })
           }
         } catch (error) {
           covered = false
-          await fail(step, name, error)
+          await fail('reconcile', name, error)
         }
       }
       // A bug no fixer has had since it opened takes a slot first, then the
@@ -516,7 +580,8 @@ export let service = async (
       // the trackers' order stands.
       // Waiting people go first, then active incidents by their hit rate.
       queue.sort((a, b) =>
-        Number(waited(b.bug)) - Number(waited(a.bug)) ||
+        Number(b.lead) - Number(a.lead) ||
+        Number(b.waiting) - Number(a.waiting) ||
         (priority(Math.max(a.pace, b.pace)) < 1 ? b.pace - a.pace : 0) ||
         (a.turn < b.turn ? -1 : a.turn > b.turn ? 1 : 0)
       )

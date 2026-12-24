@@ -5,6 +5,7 @@ import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import { comp, type Desk, str } from './model.ts'
 import { stablePlace } from './fault.ts'
+import { minutes } from './activity.ts'
 import { trim } from './group.ts'
 
 /** Follow a consolidated identity at the same boundary that reads its entity. */
@@ -50,6 +51,11 @@ export let consolidation = (rows: Bundle[], errors: Bundle[]): Bundle[] => {
   let held = comp(kept, 'bug')
   let fault = stablePlace(str(held.fault))
   let notified = kept.notified ?? rows.find((r) => r.notified)?.notified
+  let byLast = rows.toSorted((a, b) =>
+    str(comp(b, 'bug').last).localeCompare(str(comp(a, 'bug').last))
+  )
+  let last = str(comp(byLast[0], 'bug').last)
+  let mirror = byLast.map((r) => comp(r, 'bug').mirror).find(Boolean)
   return [
     {
       entity: kept.entity,
@@ -59,7 +65,12 @@ export let consolidation = (rows: Bundle[], errors: Bundle[]): Bundle[] => {
         spot: stablePlace(str(held.spot)) || null,
         hits: rows.reduce((n, r) => n + Number(comp(r, 'bug').hits ?? 0), 0),
         first: rows.map(first).sort()[0],
-        last: rows.map((r) => str(comp(r, 'bug').last)).sort().at(-1),
+        last,
+        minutes: minutes(
+          Date.parse(last),
+          ...rows.map((r) => comp(r, 'bug').minutes),
+        ),
+        ...(mirror ? { mirror } : {}),
       },
       ...notified ? { notified } : {},
     },

@@ -199,16 +199,22 @@ Three gates precede the request; a gate refusing it still leaves the task filed:
   start under five minutes old;
 - cooling down: a fixer for the bug started within `cooldown`.
 
-Heal measures hits per minute from the tracker’s first and latest report, with a
-one-minute minimum interval. The latest report must be less than five minutes
-old. At five hits per minute Heal raises the priority of its task to `0.5`; at
-ten it raises it to `0`. It never lowers a task’s urgency. Bugs at ten hits per
-minute or more go ahead of routine bugs, fastest first, and can use one extra
-fixer slot. A person waiting on a bug still goes first. The extra slot does not
-bypass subscription pace, `nofix`, cooldown, or task ownership. If nobody is
-working on an incident and Heal cannot start a fixer, it knocks the operator
-once per bug opening. With no operator session to tell, it leaves the knock at
-the home project for the next operator, not its routine helper.
+Heal measures the rate over five UTC minute buckets, counting at most twenty
+hits in each. One burst cannot raise priority or take the extra fixer slot. At
+five capped hits per minute Heal raises the task priority to `0.5`; at ten it
+raises it to `0`. It never lowers a task's urgency. Incidents go ahead of
+routine bugs, fastest first, and can use one extra fixer slot. A person waiting
+on a bug still goes first. The extra slot does not bypass subscription pace,
+`nofix`, cooldown, or task ownership. If nobody is working on an incident and
+Heal cannot start a fixer, it knocks the operator once per opening. With no
+operator session to tell, it leaves the knock at the home project for the next
+operator, not its routine helper.
+
+An app bug that identifies its platform mirror shares the task, fixer and
+incident knock with that mirror. Heal uses the highest rate, not the sum of both
+copies. The trackers keep separate bug records and marks; Heal leaves the shared
+task open while either tracker reports the bug open. Old reports without a
+mirror reference are not matched by title or fault text alone.
 
 A native fixer remains active beyond five minutes without a process. A `settled`
 fixer with an open bug waits for another tracker report or a newer

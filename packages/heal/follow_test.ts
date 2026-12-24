@@ -3084,6 +3084,13 @@ test('a replacement inherits the previous findings and the tracker records its l
 
 let incidentFirst = '2026-10-02T00:00:00.000Z'
 let incidentLast = '2026-10-02T00:02:00.000Z'
+let activity = (hits: number) =>
+  Object.fromEntries(
+    Array.from(
+      { length: 5 },
+      (_, i) => [Date.parse(incidentLast) / 60_000 - i, hits],
+    ),
+  )
 let storageFault = 'a versioned write outside a unit of the store'
 let incident = async (available: boolean) => {
   let f = await fixture({
@@ -3119,6 +3126,7 @@ let incident = async (available: boolean) => {
         hits,
         first: incidentFirst,
         last: incidentLast,
+        minutes: activity(hits < 5 ? 1 : hits < 20 ? 6 : hits < 70 ? 12 : 19),
         spot: 'packages/example/mod.ts:7',
       },
     }])
@@ -3189,6 +3197,7 @@ test('the fastest incident gets the one extra slot and the other knocks the oper
       bug: {
         fault: 'another store write failed',
         hits: 101,
+        minutes: activity(19),
         first: incidentFirst,
         last: incidentLast,
       },
@@ -3203,6 +3212,100 @@ test('the fastest incident gets the one extra slot and the other knocks the oper
       (await f.alerts()).map((row) => comp(row, 'knock').target).sort(),
       [f.operator, project].sort(),
     )
+  } finally {
+    f.close()
+  }
+})
+
+let paired = async (available: boolean) => {
+  let f = await incident(available)
+  let appTracker = trackerGraph()
+  let scope = crypto.randomUUID()
+  let app = crypto.randomUUID()
+  let copy = crypto.randomUUID()
+  let seen = watches(appTracker)
+  let record = (minutes: Record<string, number>) =>
+    Promise.all([
+      put(f.tracker, [{
+        entity: { eid: bug },
+        bug: { fault: storageFault, hits: 20, last: incidentLast, minutes },
+      }]),
+      put(appTracker, [{
+        entity: { eid: copy },
+        bug: {
+          app,
+          mirror: bug,
+          fault: storageFault,
+          hits: 20,
+          last: incidentLast,
+          minutes,
+        },
+      }]),
+    ])
+  let run = () =>
+    service(f.host, {
+      ...f.config,
+      remote: { url: 'https://tracker.example' },
+      trackers: [],
+      spaces: () => Promise.resolve([scope]),
+      open: (url, scope) =>
+        scope ? door(appTracker, seen) : f.config.open!(url),
+    })
+  return { ...f, run, record, appTracker, copy }
+}
+
+let burst = await paired(true)
+test('one burst in both trackers files one ordinary task without spending the incident slot', async () => {
+  let f = burst
+  try {
+    await f.record({ [Date.parse(incidentLast) / 60_000]: 20 })
+    await f.run()
+    let task = await f.task()
+    equal(comp(task, 'filed').priority, 1)
+    equal(await count(f.g, 'task'), 1)
+    equal(await count(f.g, 'fixer'), 1)
+    equal(await count(f.g, 'about'), 2)
+    equal((await f.alerts()).map((row) => comp(row, 'knock').target), [project])
+  } finally {
+    f.close()
+  }
+})
+
+let sharedAlert = await paired(false)
+test('a sustained incident in both trackers alerts once across service restarts', async () => {
+  let f = sharedAlert
+  try {
+    await f.record(activity(12))
+    await f.run()
+    await f.run()
+    equal(await count(f.g, 'task'), 1)
+    equal((await f.alerts()).map((row) => comp(row, 'knock').target), [
+      f.operator,
+    ])
+  } finally {
+    f.close()
+  }
+})
+
+let sharedWork = await paired(true)
+test('mirrored bugs share a fixer, and either open tracker keeps the task open', async () => {
+  let f = sharedWork
+  try {
+    await f.record(activity(12))
+    await f.run()
+    let task = await f.task()
+    ok(task.claim)
+    equal(await count(f.g, 'fixer'), 2) // including the already busy fixer
+    let [own] = await f.appTracker.get([f.copy])
+    let [mirror] = await f.tracker.get([bug])
+    equal(comp(own, 'taken')?.task, ok(comp(mirror, 'taken')?.task))
+    await put(f.tracker, [{ entity: { eid: bug }, archived: {} }])
+    await f.run()
+    ok(!(await f.task()).cancelled)
+    await put(f.appTracker, [{ entity: { eid: f.copy }, resolved: {} }])
+    await f.run()
+    ok((await f.task()).completed)
+    equal(await count(f.g, 'task'), 1)
   } finally {
     f.close()
   }
