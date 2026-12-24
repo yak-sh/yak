@@ -24,6 +24,8 @@ import { door as confirmationDoor } from './confirm.ts'
 //   POST /api/operator-graph?space=<slug>  that space's Operator store:
 //                                           {q} queried, or {bundles, check}
 //                                           applied as the admin
+//   POST /api/operator-graph?store=yak/git  the Git object store: {q} alone,
+//                                           never a write
 //   GET  /api/store-copy                    every app's store, its sample's
 //                                           and its visitors'
 //   POST /api/store-copy?store=<name>       a page of that store
@@ -46,13 +48,13 @@ import { door as confirmationDoor } from './confirm.ts'
 import * as dirPart from './directory.ts'
 import { appStore, directory, stamping, storeName } from './directory.ts'
 import { mode } from '@yaks/member'
-import { GIT_STORE } from '@yaks/platform/door'
+import { GIT, GIT_STORE } from '@yaks/platform/door'
 import { derivedEid } from '@yaks/graph/identity'
 import { storeOf } from './speaks.ts'
 import { DIRECTORY, PLATFORM_STORE } from '@yaks/platform/names'
 import { rehearsal, type Swept } from '@yaks/admin/mover'
 import { bound, type Env } from './env.ts'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { adminWho } from './asking.ts'
 import { type Who } from './session.ts'
@@ -364,10 +366,21 @@ let graphing = async (
   if (req.method != 'POST') {
     return json(405, 'method_not_allowed', "query or write a space's Operator")
   }
-  let slug = new URL(req.url).searchParams.get('space') ?? ''
+  let params = new URL(req.url).searchParams
+  let asked = await req.json() as Graphed
+  // The Git store holds ids, sizes and marks. Only @yaks/git writes it.
+  if (params.get('store') == GIT_STORE) {
+    if (asked.bundles || !asked.q) {
+      return json(400, 'read_only', `${GIT_STORE} is only read here: send q`)
+    }
+    return Response.json(
+      await metaOf(storeOf(env.STORE, GIT)).query(asked.q as never),
+      { headers: { 'cache-control': 'private, no-store' } },
+    )
+  }
+  let slug = params.get('space') ?? ''
   let space = slug ? await dir.space(slug) : null
   if (!space) return json(404, 'no_space', `no space is ${slug || '(nothing)'}`)
-  let asked = await req.json() as Graphed
   if (asked.bundles && !asked.check) {
     await audit(stamping(env), who, {
       operation: 'operator_apply',

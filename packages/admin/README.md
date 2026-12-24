@@ -922,6 +922,7 @@ from the apps beside it, and `faces` what its face tagger reads.
 
 ```sh
 yak admin schema ada/recipes --as admin
+yak admin query yak/git '.unreached .count' --as admin   # Git objects marked for removal
 yak admin apply ada/recipes @fix.json --check
 yak admin uses ada/recipes --as admin
 yak admin faces ada/family --untagged

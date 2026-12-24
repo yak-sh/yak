@@ -38,6 +38,7 @@ import {
   REACH,
   SLUG,
 } from '@yaks/platform/names'
+import { GIT_STORE } from '@yaks/platform/door'
 import type { Swept } from '@yaks/admin/mover'
 import type { Asked } from './move.ts'
 import { COOKIE } from '@yaks/platform/cookie'
@@ -1325,6 +1326,19 @@ export let storeQuery = (
   at: string,
   filters: string[],
 ) => {
+  // The Git object store is no app's, so the platform's own door reads it.
+  if (at == GIT_STORE) {
+    return said(sent(
+      apex(`${OPERATOR_GRAPH}?${new URLSearchParams({ store: at })}`),
+      session,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ q: filters.join('&') }),
+        rereads: true,
+      },
+    ))
+  }
   let [space, app] = where(at)
   if (app || space == PLATFORM_STORE.split('/')[0]) {
     return graphed(session, 'graph_query', {

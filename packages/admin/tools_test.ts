@@ -975,6 +975,32 @@ test('store calls use checks for a test copy and honor an explicit account', asy
   }
 })
 
+test('the Git store is read through the platform’s own door', async () => {
+  let { host, kept, ask } = await box()
+  try {
+    await kept(ADMIN, 'admin-bearer')
+    let seen: string[] = []
+    await answering(
+      (url, init) => {
+        seen.push(String(url), String(init?.body))
+        return Response.json([])
+      },
+      async () => {
+        await ask('admin_query', {
+          where: 'yak/git',
+          filters: ['.unreached', '.gitobj'],
+          as: ADMIN,
+        })
+      },
+    )
+    equal(seen.length, 2)
+    ok(seen[0].endsWith('/api/operator-graph?store=yak%2Fgit'))
+    equal(JSON.parse(seen[1]), { q: '.unreached&.gitobj' })
+  } finally {
+    await host.close()
+  }
+})
+
 test("an app's vocabulary is read from its store's vocab door, never probed for", async () => {
   let { host, kept, ask } = await box()
   try {

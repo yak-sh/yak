@@ -1,5 +1,5 @@
 import type { Bundle } from '@yaks/graph'
-import { meta } from './speaks.ts'
+import { meta, storeOf } from './speaks.ts'
 // The mover's sweep door (sweep.ts) over the platform in memory: the owner of
 // the platform's space lists every store and reaches one at a time; nobody
 // else does, and a name the directory does not hold wakes nothing.
@@ -14,7 +14,7 @@ import type { Grave } from '@yaks/admin/graves'
 import type { Swept } from '@yaks/admin/mover'
 import { platform } from './testing.ts'
 import { builderOf } from './build-door.ts'
-import { WAKE } from '@yaks/platform/door'
+import { GIT, WAKE } from '@yaks/platform/door'
 import { within } from '@yaks/workerd/defects'
 import * as identity from './identity.ts'
 
@@ -212,6 +212,32 @@ test('the platform’s owner queries a space’s Operator store and trashes its 
     (await ask({ q: '.task' }, 'nobody')).body.error.code,
     'no_space',
   )
+})
+
+test('the platform’s owner reads the Git store’s objects and marks, and writes none', async () => {
+  let { scenario, door } = await spaces()
+  await using _ = scenario
+  let [kept, marked] = ['a'.repeat(40), 'b'.repeat(40)]
+  await metaOf(storeOf(scenario.env.STORE, GIT)).apply([
+    { entity: { eid: kept }, gitobj: { type: 'blob', size: 1 } },
+    {
+      entity: { eid: marked },
+      gitobj: { type: 'tree', size: 2 },
+      unreached: { at: '2026-12-25T00:00:00.000Z' },
+    },
+  ], KERNEL)
+  let ask = (body: unknown, who = JEFF) =>
+    door(who, '?store=yak/git', 'POST', sweep.OPERATOR_GRAPH_PATH, body)
+  let ids = async (q: string) =>
+    (await ask({ q })).body.map((b: Bundle) => b.entity.eid)
+  assertEquals(await ids('.gitobj&.order=entity.eid'), [kept, marked])
+  assertEquals(await ids('.unreached'), [marked])
+  let refused = await ask({
+    bundles: [{ entity: { eid: kept }, $delete: true }],
+  })
+  assertEquals(refused.body.error.code, 'read_only')
+  assertEquals(await ids('.gitobj&.order=entity.eid'), [kept, marked])
+  assertEquals((await ask({ q: '.gitobj' }, ADA)).status, 403)
 })
 
 test('an Operator query that reduces answers its count, tally or distinct', async () => {
