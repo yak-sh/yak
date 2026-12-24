@@ -151,8 +151,7 @@
         "blob"
       ],
       "target": ".blob !metadata",
-      "description": "Read embedded metadata from the original upload once per content address.",
-      "fifo": true
+      "description": "Read embedded metadata from the original upload once per content address."
     },
     "attachment": {
       "$id": "urn:uuid:bfb45c00-9e84-4fa5-9e47-ae95ef5f9408",
