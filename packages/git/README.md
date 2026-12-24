@@ -40,6 +40,9 @@ Entry points:
 - `@yaks/git/door`: a repository's door, the clone and fetch addresses of
   repositories its host finds by name, with the credential challenge and the
   refusals.
+- `@yaks/git/effects`: what a directory of apps owes the history of their
+  source: release commits, clone packs, pruning and imports. A host lends it
+  `app` (`AppGit`), and without that it runs nothing.
 - `@yaks/git/workspace`: explicit filesystem transport discovery, creation and
   reclamation.
 - `@yaks/git/host`: local checkout discovery, and creating, taking back and

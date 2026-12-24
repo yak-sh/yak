@@ -4,7 +4,6 @@ import {
   ObjectChanged,
   type Objects as Bucket,
 } from '@yaks/blob'
-import { type Clock, system, turns } from '@yaks/fp'
 import { mint } from '@yaks/graph'
 import {
   type Catalog,
@@ -21,27 +20,6 @@ let HEADER = 44
 let INDEX_LIMIT = 8 * 1024 * 1024
 let PACK_HEADER = 12
 let PACK_TRAILER = 20
-
-/** Runs one pack build at a time. */
-export type Building = <T>(build: () => Promise<T>) => Promise<T>
-
-/** A queue of pack builds. A canceled build never reaches its `finally`, so a
- * build shows it is alive as it goes and a silent one is passed in a second. */
-export let building = (clock: Clock = system): Building => {
-  let turn = turns(clock, 1_000, 5 * 60_000, 10, true)
-  return async (build) => {
-    let mine = turn()
-    try {
-      await mine.ready
-      return await build()
-    } finally {
-      mine.end()
-    }
-  }
-}
-
-// Limit multipart buffering to one build per isolate.
-let oneBuild = building()
 
 let legacyPack = async (bucket: Bucket, key: string) => {
   let object = await bucket.open(key)
@@ -92,7 +70,8 @@ let anew = async <T>(step: () => Promise<T>): Promise<T> => {
 
 export type StoredPacks = {
   refresh: (tip: string) => Promise<void>
-  /** Drop the stored pack, and rebuild it for `tip` while the ref is there. */
+  /** Replace the stored pack by one built whole for where the ref now is, and
+   * remove every older one; with no `tip`, remove them all. */
   repack: (tip: string | null) => Promise<void>
   /** Which of these objects the ref's history reaches, from the stored index.
    * Throws where no index describes the ref's tip, never answering less. */
@@ -100,20 +79,28 @@ export type StoredPacks = {
   objects: (failed?: (error: unknown) => void) => Objects
 }
 
-/** A chain of immutable packs and a sharded reachability index for main. */
+/** A chain of immutable packs and a sharded reachability index for main.
+ * Builds of one repository may overlap, in any process: each writes under names
+ * of its own, and its head replaces only the head it was built on, so one that
+ * lost looks again. */
 export let storedPacks = (
   from: History,
   bucket: Bucket,
   key: string,
   current: () => Promise<string | null>,
-  alone: Building = oneBuild,
 ): StoredPacks => {
   let headKey = key + '/head'
   let archive = key + '/archive/'
-  let saved = async (): Promise<Head | null> => {
-    let bytes = await bucket.read(headKey)
-    return bytes && JSON.parse(decode.decode(bytes))
+  let stood = async (): Promise<
+    { head: Head | null; version: string | null }
+  > => {
+    let at = await bucket.load(headKey)
+    return {
+      head: at && JSON.parse(decode.decode(at.bytes)),
+      version: at?.version ?? null,
+    }
   }
+  let saved = async () => (await stood()).head
   let legacy = () => legacyPack(bucket, key)
   let segment = async (prefix: string, id: string): Promise<Segment> =>
     JSON.parse(decode.decode(await bucket.get(prefix + id + '/segment')))
@@ -169,11 +156,14 @@ export let storedPacks = (
     return { links, append }
   }
 
+  // Whether the pack it built was published: not where the ref or the head
+  // (`version`) moved meanwhile.
   let make = async (
     tip: string,
     old: Head | null,
     prior: Awaited<ReturnType<typeof legacy>>,
-  ) => {
+    version: string | null,
+  ): Promise<boolean> => {
     let before = await prior?.catalog()
     let readIndex = old && packIndex(bucket, archive + old.generation + '/')
     let { links, append } = await linksAfter(
@@ -204,10 +194,6 @@ export let storedPacks = (
       encode.encode(JSON.stringify(part)),
     )
 
-    if (await current() != tip) {
-      await bucket.delete(await bucket.list(prefix + build + '/'))
-      return
-    }
     let next: Head = {
       tip,
       generation,
@@ -218,32 +204,59 @@ export let storedPacks = (
       previousTip: append ? old?.tip ?? prior?.tip : undefined,
       legacyTip: append ? old?.legacyTip ?? prior?.tip : undefined,
     }
-    await bucket.put(headKey, encode.encode(JSON.stringify(next)))
+    // A write the bucket took but could not say so is refused the second time,
+    // so a refusal is checked against the head that stands.
+    let published = await current() == tip &&
+      (await bucket.swap(
+        headKey,
+        encode.encode(JSON.stringify(next)),
+        version,
+      ) || (await saved())?.segment == build)
+    if (!published) {
+      await bucket.delete(await bucket.list(prefix + build + '/'))
+    }
+    return published
   }
 
   let refresh = (tip: string) =>
-    alone(() =>
-      anew(async () => {
+    anew(async () => {
+      for (;;) {
         if (await current() != tip) return
-        let old = await saved()
-        let prior = old?.legacyTip || !old ? await legacy() : null
-        // An older Worker can still replace the legacy key during rollout.
-        // Its replacement cannot be combined with an already published delta.
-        if (old?.legacyTip && prior?.tip != old.legacyTip) {
-          await make(tip, null, null)
-        } else if ((old?.tip ?? prior?.tip) != tip) {
-          await make(tip, old, old ? null : prior)
+        let { head: old, version } = await stood()
+        let build = async () => {
+          let prior = old?.legacyTip || !old ? await legacy() : null
+          // An older Worker can still replace the legacy key during rollout.
+          // Its replacement cannot be combined with an already published delta.
+          if (old?.legacyTip && prior?.tip != old.legacyTip) {
+            return await make(tip, null, null, version)
+          }
+          return (old?.tip ?? prior?.tip) == tip ||
+            await make(tip, old, old ? null : prior, version)
         }
-      })
-    )
+        let done = await build().catch(async (error) => {
+          // A repack removes the packs this build was reading.
+          if ((await stood()).version == version) throw error
+          return false
+        })
+        if (done) return
+      }
+    })
 
   return {
     refresh,
-    repack: (tip) =>
-      alone(async () => {
-        await bucket.delete([headKey, key, ...await bucket.list(archive)])
-        if (tip && await current() == tip) await make(tip, null, null)
-      }),
+    repack: async (tip) => {
+      for (;;) {
+        // Listed before the build: a build that starts on the new head is not
+        // among these, and one that started before it cannot publish.
+        let { version } = await stood()
+        let old = await bucket.list(archive)
+        let at = tip && await current()
+        if (!at) return await bucket.delete([headKey, key, ...old])
+        if (await make(at, null, null, version)) {
+          return await bucket.delete([key, ...old])
+        }
+      }
+    },
     holds: (oids) =>
       anew(async () => {
         let tip = await current()

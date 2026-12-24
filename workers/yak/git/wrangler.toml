@@ -1,0 +1,100 @@
+# yak-git does the directory's Git work (@yaks/directory/git-worker). The
+# directory's Store rings it through the yak-git Queue, its GIT_RINGS binding,
+# and it claims each run through that Store's door. A message names the store
+# and no run, so one lost or sent twice costs nothing. It has no address and no
+# secret, and deploys after the kernel (../wrangler.ts `after`). The queues are
+# account resources, made once: `wrangler queues create yak-git`, and
+# `yak-git-staging`.
+name = "yak-git"
+main = "index.ts"
+account_id = "0f9613dfd3f0451df0bd0f12a1372ea3"
+compatibility_date = "2025-05-08"
+compatibility_flags = [
+  "nodejs_compat",
+  "global_fetch_strictly_public",
+  "enable_nodejs_process_v2",
+]
+workers_dev = false
+preview_urls = false
+minify = true
+
+[limits]
+cpu_ms = 300000
+subrequests = 200000
+
+[observability]
+redact_query_string = true
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+
+[observability.traces]
+enabled = true
+
+[version_metadata]
+binding = "CF_VERSION_METADATA"
+
+[vars]
+APEX = "yaks.app"
+WORKER_NAME = "yak-git"
+ENVIRONMENT = "production"
+
+[[r2_buckets]]
+binding = "BLOBS"
+bucket_name = "yak-blobs"
+
+[[durable_objects.bindings]]
+name = "STORE"
+class_name = "Store"
+script_name = "yak"
+
+[[queues.consumers]]
+queue = "yak-git"
+max_batch_size = 1
+max_batch_timeout = 0
+
+[[queues.producers]]
+binding = "ERRORS"
+queue = "yak-errors"
+
+[env.staging]
+name = "yak-git-staging"
+workers_dev = false
+preview_urls = false
+
+[env.staging.observability]
+redact_query_string = true
+
+[env.staging.observability.logs]
+enabled = true
+invocation_logs = true
+
+[env.staging.observability.traces]
+enabled = true
+
+[env.staging.version_metadata]
+binding = "CF_VERSION_METADATA"
+
+[env.staging.vars]
+APEX = "yaks.fyi"
+WORKER_NAME = "yak-git-staging"
+ENVIRONMENT = "staging"
+
+[[env.staging.r2_buckets]]
+binding = "BLOBS"
+bucket_name = "yak-blobs-staging"
+
+[[env.staging.durable_objects.bindings]]
+name = "STORE"
+class_name = "Store"
+script_name = "yak-staging"
+
+[[env.staging.queues.consumers]]
+queue = "yak-git-staging"
+max_batch_size = 1
+max_batch_timeout = 0
+
+[[env.staging.queues.producers]]
+binding = "ERRORS"
+queue = "yak-errors"

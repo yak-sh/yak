@@ -214,6 +214,7 @@ let made = () => {
         bytes.set(key, got)
       })
     },
+    swap: () => Promise.reject(new Error('nothing here swaps')),
     read: (key) => Promise.resolve(bytes.get(key) ?? null),
     get: (key) =>
       answer(() => {

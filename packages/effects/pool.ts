@@ -352,6 +352,8 @@ export type Owed = { eid: Eid; row: Comp }
 export type Ctx = {
   /** every registration, declared and observed */
   slots: () => Slot[]
+  /** whether a worker beside the store runs this effect */
+  theirs: (effect: string) => boolean
   /** the write callback a run writes through, a generation on */
   writer: (gen: number, context?: HookContext) => Write
   report: Report
@@ -1379,8 +1381,9 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
   }
 
   // Start-up work: a run of each `start` effect this process has the code
-  // for, its target this process. The host may owe these explicitly rather
-  // than on joining, so a store waking need not be a store starting.
+  // for, or a worker beside it has, its target this process. The host may owe
+  // these explicitly rather than on joining, so a store waking need not be a
+  // store starting.
   //
   // A single-owner host owes its start-up pass until the runs it started
   // there have ended, so a run it starts at once keeps no row: the pass is
@@ -1395,8 +1398,9 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
     let rows: Bundle[] = []
     let first = leading()
     for (let s of ctx.slots()) {
-      if (s.kind != 'started' || !s.run) continue
-      let ours = immediate && priority(s) == first && !s.effect?.resource &&
+      if (s.kind != 'started' || !s.run && !ctx.theirs(s.id)) continue
+      let ours = immediate && !!s.run && priority(s) == first &&
+        !s.effect?.resource &&
         !disabled.has(s.id) &&
         limit(s) > 0 &&
         mine.length < page && room(mine.length)

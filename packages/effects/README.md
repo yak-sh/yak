@@ -962,13 +962,13 @@ reusing existing outputs.
 with `singleOwner: true`. `startup: 'join'` chooses joining explicitly; a single
 owner that joins starts these runs at once and keeps a row only for one that
 fails or waits for a slot, since it joins again whenever it starts again. Each
-`fx.startup(g)` call persists a fresh run for every handled start-up effect,
-without joining or executing handlers. A persistence failure rejects the call;
-after it succeeds, `work` executes those runs with ordinary attempts and
-retries. The host keeps track of which deployments owe the call. Without the
-`effect` component, `startup` awaits the handled start-up effects inline. A
-handler failure is reported and rejects the call, so the host can retry the
-start-up work.
+`fx.startup(g)` call persists a fresh run for every start-up effect handled here
+or by a hired worker, without joining or executing handlers. A persistence
+failure rejects the call; after it succeeds, `work` executes those runs with
+ordinary attempts and retries. The host keeps track of which deployments owe the
+call. Without the `effect` component, `startup` awaits the handled start-up
+effects inline. A handler failure is reported and rejects the call, so the host
+can retry the start-up work.
 
 Commit-triggered runs can be gated with `active`, a query that must match an
 entity. A `target` query limits triggers to subjects matching before or after

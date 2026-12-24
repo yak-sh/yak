@@ -208,7 +208,11 @@ packages/host/README.md, "Workers"). The store owes those runs but loads none of
 their code. The worker opens no graph: it is rung, claims runs through the
 store's door and answers each with bundles. So a handler a worker takes uses
 `tx` and `write`, never `host.graph`, and lands what must be on record before it
-reaches outside with `attempt.land`.
+reaches outside with `attempt.land`. On Cloudflare a `realtime` worker is rung by
+a service call and has 30 seconds; any other is rung through a Queue and has 15
+minutes (packages/durable-object/README.md, "Workers beside an object"). Two runs
+of one handler may overlap in different isolates, so nothing kept in module scope
+takes turns between them.
 
 ### Where reads run
 

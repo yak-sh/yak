@@ -65,6 +65,7 @@ import {
 import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { GIT } from '@yaks/platform/door'
 import { meta } from './speaks.ts'
+import gitWorker from './git/index.ts'
 import { storeOf } from './speaks.ts'
 import { retryEffects } from '@yaks/platform/write-log'
 import { unpack } from '../../packages/git/unpack.ts'
@@ -409,6 +410,80 @@ let pushPage = async (
   assertStringIncludes(await response.text(), `ok ${MAIN}`)
   return after
 }
+
+// A platform whose directory leaves its Git work to yak-git, each reached only
+// as its binding reaches it. The directory doing any itself fails the test.
+let withGitWorker = () => {
+  let bell = { cut: 0, rings: [] as unknown[], own: 0 }
+  let p = platform(SECRET, {
+    GIT_RINGS: {
+      send: async (body) => {
+        bell.rings.push(body)
+        if (bell.cut-- > 0) throw new Error('ring dropped')
+        let { STORE, BLOBS, APEX, ERRORS } = p.env
+        await gitWorker.queue(
+          { messages: [{ body }] },
+          { STORE, BLOBS, APEX, ERRORS } as Parameters<
+            typeof gitWorker.queue
+          >[1],
+        )
+      },
+    },
+    GIT_PACKS: { refresh: () => Promise.resolve(void bell.own++) },
+  })
+  return { p, bell }
+}
+
+for (let cut of [0, 1]) {
+  test(`yak-git packs a pushed space${cut ? ' whose ring was dropped' : ''}, and the directory does not`, async () => {
+    let { p, bell } = withGitWorker()
+    let { env } = p
+    let { dir, space, app } = await standing(env, 'private')
+    let tip = () => refAt(held(meta(env), true), space.eid)
+    await deploy(p, app, 1, { 'index.html': 'first' }, true)
+    let released = (await dir.app(space, app.slug))!
+    await keepDeclaration(env, space, released, releaseOf(released), {
+      vocab: {},
+      tools: {},
+    })
+    await p.settled()
+    bell.cut = cut
+    let head = await pushPage(
+      env,
+      await tokenFor(env, ADA),
+      (await tip())!,
+      'Pushed',
+      app.slug,
+    )
+    await until(async () => await packHead(env, space) == head, {
+      label: 'the pack built',
+    })
+    await p.settled()
+    assertEquals(bell.own, 0)
+    assertEquals(bell.rings[0], { kind: 'directory', name: 'yak/platform' })
+    assertEquals(await meta(env).query(unfinished), [])
+  })
+}
+let unfinished = line`.effect.handler=git_pack,git_mint,git_prune`
+
+test('a deployment owes yak-git its start-up work', async () => {
+  let { p, bell } = withGitWorker()
+  let { env } = p
+  let { space, app } = await standing(env, 'private')
+  await deploy(p, app, 1, { 'index.html': 'first' }, true)
+  await p.settled()
+  let ref = refEid(space.eid, MAIN)
+  let marks = () => meta(env).query(pruned(ref))
+  await meta(env).apply(
+    [{ entity: { eid: ref }, history_pruned: null }],
+    KERNEL,
+  )
+  assertEquals((await marks()).length, 0)
+  await deployDirectory(p.object(PLATFORM_OBJECT))
+  await until(async () => (await marks()).length, { label: 'the prune' })
+  assertEquals(bell.own, 0)
+})
+let pruned = (ref: string) => line`.entity.eid=${ref}&.history_pruned`
 
 test('a space push writes only its new objects and clones and fetches see them', async () => {
   let refreshes: string[] = []

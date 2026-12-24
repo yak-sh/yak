@@ -3,6 +3,7 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
+    "./git-runs": "./git-runs.ts",
     "./app-deploy-tool": "./app-deploy-tool.ts",
     "./app-files-tool": "./app-files-tool.ts",
     "./app-made": "./app-made.ts",

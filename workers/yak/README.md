@@ -73,9 +73,17 @@ the kernel's `Mail` or `Texts` entrypoint, so it holds no key. Without the
 binding the directory sends them itself, so removing the binding is the way
 back: what is still owed is rows, and the Store's own pool takes them.
 
-`yak-query` and `yak-letters` deploy after the kernel and `yak-front` deploys
-last. The pinned Wrangler bundles once, including node compatibility code and
-source maps; the upload reads those generated modules without bundling again.
+`yak-git` (`git/`) does the directory's Git work (@yaks/git/effects): release
+commits, clone packs, and pruning and importing history. Where `GIT_RINGS` names
+its Queue, the directory's Store rings it there, and it claims each run through
+the Store's door. Without the binding the directory does the work itself, so
+removing the binding is the way back. The queues, `yak-git` and
+`yak-git-staging`, were made once with `wrangler queues create`.
+
+`yak-query`, `yak-letters` and `yak-git` deploy after the kernel and `yak-front`
+deploys last. The pinned Wrangler bundles once, including node compatibility
+code and source maps; the upload reads those generated modules without bundling
+again.
 
 The front can route a canary host to `yak-site` through `PUBLIC_SITE_HOST`. To
 route traffic back to the kernel, remove `PUBLIC_SITE` from the front and

@@ -76,3 +76,22 @@ test('an effect has one worker, and its plugin is in the stack', async () => {
     'the worker a runs git, which is not in plugins',
   )
 })
+
+test("an entry that names no words takes the stack's own", async () => {
+  let load = ((_plugin: string, name: string) =>
+    Promise.resolve(
+      ({
+        vocab: { docs: [], named: docs },
+        effects: { effects: () => ({ mail_post: run, mail_copy: run }) },
+      } as Record<string, unknown>)[name] ?? null,
+    )) as Load
+  let { handlers } = await hired(
+    {
+      plugins: [{ use: 'mail', words: ['letter', 'mail_post'] }],
+      workers: { letters: { plugins: ['mail'] } },
+    },
+    'letters',
+    load,
+  )
+  equal(Object.keys(handlers), ['mail_post'])
+})

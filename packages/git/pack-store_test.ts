@@ -1,6 +1,6 @@
 // Stored clone packs over a bucket in memory.
 
-import { clock, test } from '@yaks/testing'
+import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import {
   bucketObjects,
@@ -14,7 +14,7 @@ import type { History } from './objects.ts'
 import { concat, oid } from './oid.ts'
 import { pack } from './pack.ts'
 import { unpack } from './unpack.ts'
-import { building, storedPacks } from './pack-store.ts'
+import { storedPacks } from './pack-store.ts'
 
 let A = 'a'.repeat(40), B = 'b'.repeat(40)
 let utf8 = new TextEncoder()
@@ -22,16 +22,13 @@ let utf8 = new TextEncoder()
 let fixture = () => {
   let { bucket: memory } = memoryBucket()
   let bucket = bucketObjects(memory)
-  let seen = { building: 0, most: 0, built: [] as string[] }
+  let seen = { built: [] as string[] }
   let history = (tip: string) =>
     ({
       catalog: () => Promise.resolve(new Map([[tip, []]])),
       packObjects: () =>
         fromChunks((async function* () {
-          seen.most = Math.max(seen.most, ++seen.building)
-          await Promise.resolve()
           seen.built.push(tip)
-          seen.building--
           yield new Uint8Array(32)
         })()),
     }) as unknown as History
@@ -40,17 +37,55 @@ let fixture = () => {
   return { packs, seen, bucket }
 }
 
-test('refreshes started together build one pack at a time, each tip once', async () => {
-  let { packs, seen } = fixture()
-  let a = packs(A), b = packs(B)
-  await Promise.all([
-    a.refresh(A),
-    a.refresh(A),
-    a.refresh(A),
-    b.refresh(B),
-    b.refresh(B),
-  ])
-  assertEquals([seen.built.sort(), seen.most], [[A, B], 1])
+test('builds of one repository started together leave one pack, whole', async () => {
+  let { packs, bucket } = fixture()
+  await Promise.all([1, 2, 3].map(() => packs(A, 'main').refresh(A)))
+  let head = JSON.parse(new TextDecoder().decode(await bucket.get('main/head')))
+  assertEquals(head.tip, A)
+  let kept = await bucket.list('main/archive/')
+  assertEquals(kept.filter((key) => !key.includes(head.segment)), [])
+  assertEquals(
+    (await gathered({ stream: await packs(A, 'main').objects().pack([A]) }))
+      .length,
+    32,
+  )
+})
+
+test('a build a repack overtakes neither replaces its pack nor breaks it', async () => {
+  let { bucket } = fixture()
+  let started = Promise.withResolvers<void>()
+  let gate = Promise.withResolvers<void>()
+  let tip = A, held = false
+  let packs = (byte: number, wait = false) =>
+    storedPacks(
+      {
+        catalog: (at: string) =>
+          Promise.resolve(new Map(at == A ? [[A, []]] : [[A, []], [B, []]])),
+        packObjects: () =>
+          fromChunks((async function* () {
+            if (wait && !held) {
+              held = true
+              started.resolve()
+              await gate.promise
+            }
+            yield new Uint8Array(32).fill(byte)
+          })()),
+      } as unknown as History,
+      bucket,
+      'main',
+      () => Promise.resolve(tip),
+    )
+  await packs(1).refresh(A)
+  tip = B
+  let slow = packs(2, true).refresh(B)
+  await started.promise
+  await packs(3).repack(B)
+  gate.resolve()
+  await slow
+  let head = JSON.parse(new TextDecoder().decode(await bucket.get('main/head')))
+  assertEquals([head.tip, head.count, head.added], [B, 2, 2])
+  let sent = await gathered({ stream: await packs(4).objects().pack([B]) })
+  assertEquals(sent, new Uint8Array(32).fill(3))
 })
 
 let oldPack = (tip: string, data = new Uint8Array(32)) => {
@@ -164,28 +199,4 @@ test('a clone joins a legacy base to the first stored segment', async () => {
   )
   assertEquals([...objects.keys()].sort(), [a, b].sort())
   assertEquals(await bucket.get('main'), oldPack(a, base))
-})
-
-test('a canceled build gives up its turn promptly, a slow live one keeps it', async () => {
-  let time = clock(), canceled = false
-  // A canceled request: its build never settles and its timers never fire.
-  let request = {
-    now: time.now,
-    after: (ms: number, f: () => void) =>
-      time.after(ms, () => canceled && ms == 250 ? undefined : f()),
-  }
-  let alone = building(request)
-  let ran: string[] = []
-  void alone(() => {
-    ran.push('slow')
-    return new Promise<void>(() => {})
-  })
-  let next = alone(() => Promise.resolve(void ran.push('next')))
-  await time.advance(30_000)
-  assertEquals(ran, ['slow'])
-  canceled = true
-  await time.advance(1300)
-  await time.advance(0)
-  assertEquals(ran, ['slow', 'next'])
-  await next
 })

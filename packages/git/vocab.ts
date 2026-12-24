@@ -10,6 +10,7 @@
 import type { VocabDoc } from '@yaks/vocab'
 import { gitDoc, refDoc } from './comp.ts'
 import { checkoutDoc } from './checkout_vocab.ts'
+import appJson from './app.vocab.json' with { type: 'json' }
 import manifest from './package.json' with { type: 'json' }
 
 export { checkoutDoc, gitDoc, refDoc }
@@ -20,3 +21,7 @@ export let description: string = manifest.description
 
 /** Every vocabulary document this plugin declares. */
 export let docs: VocabDoc[] = [gitDoc]
+
+/** What a directory of apps owes the history of their source (./effects.ts),
+ * taken by name: the effects watch components only a directory declares. */
+export let named: VocabDoc[] = [appJson as VocabDoc]

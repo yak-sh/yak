@@ -567,6 +567,13 @@ export type Objects = {
   put(key: string, bytes: Put): Promise<void>
   /** Stream bytes to this key, making them visible only after `check` passes. */
   publish?<T>(key: string, sent: Streamed, check: () => Promise<T>): Promise<T>
+  /** Store these bytes only while the key holds `version` (a {@link Loaded}'s),
+   * or nothing where that is null: whether they were stored. */
+  swap(
+    key: string,
+    bytes: Uint8Array<ArrayBuffer>,
+    version: string | null,
+  ): Promise<boolean>
   /** the bytes under this key, or null; a miss is one round trip, like a hit,
    * where `has` then `get` is two */
   read(key: string): Promise<Uint8Array<ArrayBuffer> | null>
@@ -727,6 +734,15 @@ export let bucketObjects = (
     publish: bucket.createMultipartUpload && bucket.resumeMultipartUpload
       ? publishing(bucket, pause, discard)
       : undefined,
+    swap: async (key, bytes, version) => {
+      let onlyIf = new Headers(
+        version == null
+          ? { 'if-none-match': '*' }
+          : { 'if-match': `"${version}"` },
+      )
+      return await patient(() => bucket.put(key, bytes, { onlyIf }), pause) !=
+        null
+    },
     read: async (key) => (await load(key))?.bytes ?? null,
     load,
     get: async (key) => {

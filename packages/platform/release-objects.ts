@@ -228,6 +228,7 @@ export let releaseFiles = (
       return !!file && (file.text != null || await blobs.has(file.key))
     },
     put: (key, bytes) => blobs.put(key, bytes),
+    swap: (key, bytes, version) => blobs.swap(key, bytes, version),
     publish: blobs.publish,
     delete: (key) => blobs.delete(key),
     list: async (prefix) => {

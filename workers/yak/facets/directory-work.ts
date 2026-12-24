@@ -33,7 +33,6 @@ import { carry, toOperator } from '../support-reply.ts'
 import type { Env } from '../env.ts'
 import { retired } from '@yaks/blob/retirement'
 import { drawingIcons } from './app-icons.ts'
-import { gitWork } from './directory-git.ts'
 import { drawingSplashes } from './app-splash.ts'
 import {
   type Retirement,
@@ -169,7 +168,6 @@ export let owned = (at: Options['store']): Handlers => {
     }
   }
   return {
-    ...gitWork(at),
     sign_up: async ({ entity }) => {
       let env = at.env as Env
       let [

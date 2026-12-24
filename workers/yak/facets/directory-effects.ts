@@ -34,11 +34,6 @@ export let working = (env: Options['store']['env']): string[] => [
     : [],
   'support_title',
   'reward_referral',
-  'git_backfill',
-  'git_mint',
-  'git_pack',
-  'git_prunes',
-  'git_prune',
 ]
 
 // Its handlers are made once for a store: some share what they are doing

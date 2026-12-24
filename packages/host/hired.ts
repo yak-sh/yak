@@ -8,6 +8,7 @@ import { CallError } from '@yaks/tools/errors'
 import { effectsIn } from '@yaks/vocab'
 import type { ChildDoor } from './children.ts'
 import {
+  chosen,
   type Config,
   configured,
   given,
@@ -49,12 +50,14 @@ export type Hired = {
   work: (door: ChildDoor, signal?: AbortSignal) => Promise<number>
 }
 
-// An entry as the worker composes it: with the stack's options where it says
-// none.
+// An entry as the worker composes it: with the stack's options and words where
+// it says none.
 let filled = (config: Config) => (plug: Plug): Plug => {
   let own = (config.plugins ?? []).find((p) => used(p) == used(plug))
+  let words = chosen(plug) ?? (own && chosen(own))
   return {
     ...typeof plug == 'string' ? { use: plug } : plug,
+    ...words ? { words } : {},
     with: Object.keys(given(plug)).length ? given(plug) : own ? given(own) : {},
   }
 }

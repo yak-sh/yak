@@ -37,20 +37,10 @@ export let phone: Plug = {
   with: { sender: { via: 'platform' } },
 }
 
-let workers: Config['workers'] = {
+/** The worker that sends them (./staffed.ts). */
+export let workers: Config['workers'] = {
   letters: { realtime: true, plugins: ['@yaks/mail', '@yaks/phone'] },
 }
-
-/** A directory's config with its letters and texts left to the `letters` worker, which
- * the host's @yaks/durable-object options bind. */
-export let lettered = (config: Config): Config => ({
-  ...config,
-  plugins: [
-    ...config.plugins ?? [],
-    { use: '@yaks/durable-object', facets: ['graph'] },
-  ],
-  workers,
-})
 
 // Imported when first rung, so a ring is answered before the code is read.
 let facets: Record<string, () => Promise<unknown>> = {

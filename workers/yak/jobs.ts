@@ -34,33 +34,6 @@ let AGAIN = 60_000
 let props = (c: unknown): Record<string, unknown> =>
   c && typeof c == 'object' ? Object.fromEntries(Object.entries(c)) : {}
 
-/** Import Git history from the directory's durable effect pool. */
-export let gitSweep = async (
-  env: Pick<Env, 'STORE' | 'BLOBS' | 'META' | 'APEX' | 'CLOCK'>,
-  spent: () => boolean,
-): Promise<boolean> => {
-  let { backfilled, indexManifests } = await import('@yaks/git/app-source')
-  let { held, gitLoan } = await import('@yaks/directory/directory-git')
-  let { importDrafts } = await import('@yaks/release/written')
-  let { r2RawObjects } = await import('@yaks/platform/bucket')
-  let dir = held(meta(env))
-  let made = await backfilled(gitLoan(lentStore(env)), dir, spent)
-  if (made) console.log(`yak-git: ${made} deploys committed`)
-  if (!spent()) {
-    await importDrafts(
-      r2RawObjects(env.BLOBS),
-      gitLoan(lentStore(env))!,
-      dir,
-      spent,
-    )
-  }
-  if (!spent()) {
-    let kept = await indexManifests(gitLoan(lentStore(env)), dir, spent)
-    if (kept) console.log(`yak-git: ${kept} commit manifests kept`)
-  }
-  return spent()
-}
-
 // How long the kernel walks Git objects before it answers that there is more:
 // short, since the directory's other due jobs wait for it.
 let WALK = 45_000

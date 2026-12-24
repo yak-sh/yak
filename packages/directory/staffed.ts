@@ -1,0 +1,20 @@
+// The workers a directory may leave its effects to (@yaks/host `workers`), each
+// where its host binds one: @yaks/durable-object rings it through that binding.
+import type { Config } from '@yaks/host/config'
+import { workers as letters } from './letters.ts'
+import { workers as git } from './git-worker.ts'
+
+let all: NonNullable<Config['workers']> = { ...letters, ...git }
+
+/** A directory's config with the work of the workers `names` left to them. */
+export let staffed = (config: Config, names: string[]): Config =>
+  names.length
+    ? {
+      ...config,
+      plugins: [
+        ...config.plugins ?? [],
+        { use: '@yaks/durable-object', facets: ['graph'] },
+      ],
+      workers: Object.fromEntries(names.map((name) => [name, all[name]])),
+    }
+    : config

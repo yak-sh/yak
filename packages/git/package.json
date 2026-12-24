@@ -7,6 +7,7 @@
     "./cites": "./cites.ts",
     "./collect": "./collect.ts",
     "./door": "./door.ts",
+    "./effects": "./effects.ts",
     "./address": "./address.ts",
     "./push": "./push.ts",
     "./host": "./host.ts",

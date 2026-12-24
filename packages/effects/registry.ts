@@ -1033,7 +1033,12 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
 
   // The pool, where this vocabulary keeps effect rows.
   let pooled = vocab.comp(EFFECT)
-    ? pool({ slots: () => slots, writer, report }, opts)
+    ? pool({
+      slots: () => slots,
+      theirs: (effect) => theirs.has(effect),
+      writer,
+      report,
+    }, opts)
     : undefined
 
   // What this process runs itself after a commit: every observer, and a

@@ -13,7 +13,7 @@ import {
 import { beside } from '@yaks/platform/facets'
 import type { Lends } from '@yaks/model/machine'
 import { directoryConfigWith } from '@yaks/directory/directory-config'
-import { lettered } from '@yaks/directory/letters'
+import { staffed } from '@yaks/directory/staffed'
 import { words as operatorWords } from '@yaks/operator/vocab'
 import { bindingOptions } from '@yaks/workers-ai/bindings'
 import { NANO_BANANA, PROVIDER as VERTEX } from '@yaks/vertex-ai'
@@ -24,8 +24,24 @@ export let directoryConfig: Config = directoryConfigWith({
   words: ['admin_action'],
 })
 
-/** The directory where the deploy binds yak-letters. */
-export let letteredConfig: Config = lettered(directoryConfig)
+/** What rings each of the directory's workers, by the worker's name. */
+export let bells = { letters: 'LETTERS', git: 'GIT_RINGS' } as const
+
+/** The directory with every worker it may have. */
+export let staffedConfig: Config = staffed(directoryConfig, Object.keys(bells))
+
+let staffs = new Map<string, Config>()
+/** The directory where the deploy binds these workers' bells: it does the work
+ * of any other itself. */
+export let directoryFor = (bind: { [B in Bell]?: unknown }): Config => {
+  let names = Object.entries(bells).filter(([, bell]) => bind[bell])
+    .map(([name]) => name)
+  let key = names.join()
+  let made = staffs.get(key)
+  if (!made) staffs.set(key, made = staffed(directoryConfig, names))
+  return made
+}
+type Bell = typeof bells[keyof typeof bells]
 
 export let gitConfig: Config = {
   numbers: true,

@@ -447,7 +447,7 @@ import { type Assembling, lent, planned } from '@yaks/durable-object/compose'
 import { type Host as PluginHost, type Load } from '@yaks/host'
 import type { Words } from '@yaks/host/words'
 import { meet, overlaid } from '@yaks/host/config'
-import { letteredConfig, worker } from './config.ts'
+import { bells, directoryFor, worker } from './config.ts'
 import { appVersionsConfig, versions } from '@yaks/platform/config'
 import { privacyRules } from './privacy-move.ts'
 import { COPY as READ_OUT, copying } from './store-copy.ts'
@@ -777,8 +777,8 @@ let planKind = (kind: StoreKind, versioned: boolean): PlanKind =>
 let configOf = (kind: PlanKind, bind: Partial<Env>) =>
   kind == 'versions'
     ? appVersionsConfig
-    : kind == 'directory' && bind.LETTERS
-    ? letteredConfig
+    : kind == 'directory'
+    ? directoryFor(bind)
     : worker.stacks[kind]
 // Whether a composition meets what a store's data requires (@yaks/host `meet`).
 let composes = (config: Parameters<typeof meet>[0], held: string[]) => {
@@ -1570,6 +1570,7 @@ export class Store extends Durable {
         BLOBS: BUCKET_WAITS,
         MODEL_RECEIPTS: BUCKET_WAITS,
         ERRORS: QUEUE_WAITS,
+        GIT_RINGS: QUEUE_WAITS,
       },
       clockOf(time),
       (binding) => (call, key, error) =>
@@ -2306,7 +2307,10 @@ export class Store extends Durable {
         }
         if (plugin == '@yaks/api') return { ...options, log: stored.log }
         if (plugin == '@yaks/durable-object') {
-          return { ...options, workers: { letters: this.#bind.LETTERS! } }
+          let bound = Object.entries(bells).flatMap(([name, bell]) =>
+            this.#bind[bell] ? [[name, this.#bind[bell]]] : []
+          )
+          return { ...options, workers: Object.fromEntries(bound) }
         }
         if (plugin == '@yaks/mail') {
           return {

@@ -5,6 +5,7 @@ import { connectionsDoc } from '@yaks/connections/vocab'
 import { memoryDoc } from '@yaks/memory/vocab'
 import { words as directoryWords } from './vocab.ts'
 import { mail, phone } from './letters.ts'
+import { git } from './git-worker.ts'
 import {
   behind,
   links,
@@ -226,12 +227,7 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
     '@yaks/replay',
     // Its tools are the connector's.
     { use: '@yaks/domains', facets: storeFacets },
-    // Its tools work a checkout on the host's own disk, which a Worker has none of.
-    {
-      use: '@yaks/git',
-      facets: storeFacets,
-      words: ['ref', 'repository', 'commit'],
-    },
+    git,
     { use: '@yaks/identity', words: ['browser', 'attribute_writes'] },
     ...behind,
   ],

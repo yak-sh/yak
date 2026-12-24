@@ -30,6 +30,7 @@ test('a pool rejects a window that cannot make bounded progress', async () => {
     await throws(() =>
       pool({
         slots: () => [],
+        theirs: () => false,
         writer: () => () => [],
         report: () => {},
       }, { page }), /positive integer/)
@@ -86,6 +87,7 @@ let worker = (
   let fx = effects(words), errors: unknown[] = []
   let p = pool({
     slots: fx.slots,
+    theirs: () => false,
     writer: () => (bs) => g.apply(bs),
     report: (e) => void errors.push(e),
   }, { startup: 'manual', max: 2, ...opts })

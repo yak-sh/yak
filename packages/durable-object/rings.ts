@@ -1,6 +1,8 @@
 // The bell of a stack's workers on Cloudflare (@yaks/host/workers): each
-// worker is a Worker of its own, bound as a service, and rung by one call that
-// says whose work is ready. The Worker answers it before it works (./rung.ts).
+// worker is a Worker of its own, rung by a word that says whose work is ready.
+// One bound as a service hears it in one call and answers before it works; one
+// that no person waits on hears it through a Queue, and may work for minutes
+// (./rung.ts).
 import type { Workers } from '@yaks/host/workers'
 
 /** What a ring says: the child stack that has ready runs. */
@@ -9,8 +11,11 @@ export type Ring = { kind: string; name: string }
 /** A Worker as another reaches it: its service binding. */
 export type Service = { fetch(request: Request): Promise<Response> }
 
-/** Each worker's Worker, by the worker's name. */
-export type Bells = Readonly<Record<string, Service>>
+/** A Queue whose consumer is the Worker: its producer binding. */
+export type Queue = { send(ring: Ring): Promise<unknown> }
+
+/** What rings each worker's Worker, by the worker's name. */
+export type Bells = Readonly<Record<string, Service | Queue>>
 
 /** The bell over these bindings, each read as its worker is rung.
  *
@@ -32,6 +37,9 @@ export let rings = (bells: Bells): Workers => ({
     let bound = Object.hasOwn(bells, worker) ? bells[worker] : undefined
     if (!bound) throw new Error(`no Worker is bound for the worker ${worker}`)
     let said: Ring = { kind, name }
+    // A service binding answers to any method's name, so `fetch` is asked for
+    // first.
+    if (!('fetch' in bound)) return void await bound.send(said)
     let answer = await bound.fetch(
       new Request('https://worker/ring', {
         method: 'POST',

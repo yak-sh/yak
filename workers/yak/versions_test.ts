@@ -69,6 +69,7 @@ let memory = () => {
   let blobs = counted(
     {
       has: (k) => Promise.resolve(m.has(k)),
+      swap: () => Promise.reject(new Error('nothing here swaps')),
       put: async (k, bytes) => {
         m.set(k, await gathered(bytes))
         at.set(k, clock.now)

@@ -291,3 +291,28 @@ check(
     }
   },
 )
+
+check(
+  "a worker's start-up run is owed by the store that hired it",
+  async (s) => {
+    let p = proc({ singleOwner: true, startup: 'manual' }, s)
+    p.fx.hire({
+      workers: { away: ['unhandled'] },
+      ring: () => {},
+      graph: () => p.g,
+    })
+    await p.fx.startup(p.g)
+    equal(
+      (await rows(p.g)).map((r) => (r as { handler: string }).handler).sort(),
+      [
+        'boot',
+        'unhandled',
+      ],
+    )
+    await work(p)
+    equal(p.seen, ['started:store'])
+    equal((await rows(p.g)).map((r) => (r as { attempts: number }).attempts), [
+      0,
+    ])
+  },
+)

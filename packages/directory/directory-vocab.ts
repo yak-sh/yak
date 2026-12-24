@@ -28,7 +28,6 @@ import gmailMailboxJson from '@yaks/platform/vocab/gmail-mailbox.vocab.json' wit
 import needsJson from '@yaks/platform/vocab/needs.vocab.json' with {
   type: 'json',
 }
-import gitJson from './vocab/git.vocab.json' with { type: 'json' }
 import sweepInstallJson from './vocab/sweep-install.vocab.json' with {
   type: 'json',
 }
@@ -71,6 +70,4 @@ export let docs: VocabDoc[] = [
   servingDoc,
   // The release's start-up work that seeds the schedules (workers/yak facets/directory-work.ts).
   sweepInstallJson as VocabDoc,
-  // What a release and a space's ref owe @yaks/git's app source.
-  gitJson as VocabDoc,
 ]

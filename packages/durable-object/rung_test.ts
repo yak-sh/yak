@@ -27,7 +27,7 @@ let vocab = {
 }
 let TRUST = { 'x-trusted': '1' }
 
-let made = (mail_post: Handlers[string]) => {
+let made = (mail_post: Handlers[string], queued = false) => {
   let pending = new Set<Promise<unknown>>()
   let waitUntil = (work: Promise<unknown>) => {
     pending.add(work)
@@ -44,10 +44,21 @@ let made = (mail_post: Handlers[string]) => {
         ? Promise.reject(new Error('the call was dropped'))
         : letters.fetch(request, env, { waitUntil }),
   }
+  // A Queue delivers after the send has answered.
+  let queue = {
+    send: (body: unknown) => {
+      waitUntil(
+        Promise.resolve().then(() =>
+          letters.queue({ messages: [{ body }] }, env)
+        ),
+      )
+      return Promise.resolve()
+    },
+  }
   let config: Config = {
     plugins: ['mail', {
       use: 'machine',
-      with: { workers: { letters: service } },
+      with: { workers: { letters: queued ? queue : service } },
     }],
     workers: { letters: { realtime: true, plugins: ['mail'] } },
   }
@@ -106,7 +117,19 @@ let made = (mail_post: Handlers[string]) => {
   let read = async (q: string): Promise<Bundle[]> =>
     await (await at.object.fetch(new Request(`https://do/query?q=${q}`))).json()
   let restart = () => void (at.object = instance())
-  return { at, send, read, settled, restart, line, errors, storage, service }
+  let consume = (body: unknown) => letters.queue({ messages: [{ body }] }, env)
+  return {
+    at,
+    send,
+    read,
+    settled,
+    restart,
+    line,
+    errors,
+    storage,
+    service,
+    consume,
+  }
 }
 let letter = [{ entity: { eid: 'l1' }, letter: { to: 'ada@example.com' } }]
 let sent = async (read: (q: string) => Promise<Bundle[]>) =>
@@ -175,4 +198,29 @@ test('a caller the store does not trust claims nothing', async () => {
   let ask = { handlers: ['mail_post'], owner: 'x' }
   equal((await s.send('/effects/claim', ask)).status, 404)
   equal((await s.send('/effects/claim', ask, TRUST)).status, 200)
+})
+
+test('a worker rung through a Queue takes the run, and holds its message until it is done', async () => {
+  let gate = Promise.withResolvers<void>()
+  let s = made(async ({ entity }, _tx, write) => {
+    await gate.promise
+    write([{ entity, letter: { sent: true } }])
+  }, true)
+  await s.send('/apply', letter)
+  equal((await s.read('.effect')).length, 1)
+  gate.resolve()
+  await s.settled()
+  equal(await sent(s.read), [true])
+  // A message sent twice finds nothing left.
+  await s.consume({ kind: '', name: 'shop' })
+  equal(s.errors, [])
+})
+
+test('a store its Queue-rung worker cannot reach costs a report, not the message', async () => {
+  let s = made(() => {}, true)
+  s.at.object = {
+    fetch: () => Promise.reject(new Error('gone')),
+  } as unknown as Durable
+  await s.consume({ kind: '', name: 'shop' })
+  equal(s.errors, ['gone'])
 })

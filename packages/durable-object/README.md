@@ -1124,8 +1124,14 @@ The graph facet also lends the bell of a stack's
 `rung(name, config, load, given)` (`@yaks/durable-object/rung`) is that Worker's
 default export. It answers a ring at once, then takes the ringing object's runs
 in `waitUntil`, through the children loan. Cloudflare cuts such work after 30
-seconds, so it stops taking runs after 15; a longer run belongs in a worker that
-is not `realtime`.
+seconds, so it stops taking runs after 15.
+
+A worker that is not `realtime` is bound as a Queue's producer instead, and its
+Worker is that Queue's consumer (`max_batch_size = 1`, `max_batch_timeout = 0`).
+The message says whose work is ready and names no run. The same `rung` export
+answers it, works while it holds the message, and takes runs for the first 5 of
+the 15 minutes Cloudflare gives a consumer. It acknowledges every message: a run
+left undone is still a row, and its store rings again.
 
 ```ts ignore
 export default rung('letters', config, load, (env) => ({

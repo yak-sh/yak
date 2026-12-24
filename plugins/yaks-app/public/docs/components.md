@@ -971,22 +971,21 @@ The complete list of reserved names:
     former forms free_ai_budget free_spaces friend_invite fund fund_receipt
     fundraiser_confirmed fundraiser_offer fundraiser_page
     fundraiser_published fundraiser_purchase fundraiser_released
-    fundraiser_revision gallery geocode gift git_backfill git_retirement
-    gitobj gmail_cursor gmail_mailbox gmail_outbox gmail_poll grant
-    grants_listed handoff_spent heard heard_turn hearing held history_pruned
-    holds home hook hostname identified image inference install installed
-    integration integration_install interrupted invite invite_link
-    invite_used inviting invoice_attempt issue_plan_invoice
-    keep_domain_zones key keyword_replies knock last_deploy lease lent
-    lent_turn limited limits_told lines located machine_link made mail
-    mail_answered mail_copy mail_dismissed mail_domain mail_post mail_task
-    mcp_list mcp_server member member_letter member_letter_proof
-    member_letter_prove member_letter_send member_letter_sent memory
-    mentions metadata metadata_extract meter minted minting miss model
-    model_estimate model_reservation model_result need newcomer
-    newcomer_builds notice notice_confirmed notice_letter notice_posted
-    notice_subscription notified notify_deaths notify_trash oauth_grant
-    occupancy occurrence offer openai opened openrouter operator
+    fundraiser_revision gallery geocode gift git_retirement gitobj
+    gmail_cursor gmail_mailbox gmail_outbox gmail_poll grant grants_listed
+    handoff_spent heard heard_turn hearing held history_pruned holds home
+    hook hostname identified image inference install installed integration
+    integration_install interrupted invite invite_link invite_used inviting
+    invoice_attempt issue_plan_invoice keep_domain_zones key keyword_replies
+    knock last_deploy lease lent lent_turn limited limits_told lines located
+    machine_link made mail mail_answered mail_copy mail_dismissed
+    mail_domain mail_post mail_task mcp_list mcp_server member member_letter
+    member_letter_proof member_letter_prove member_letter_send
+    member_letter_sent memory mentions metadata metadata_extract meter
+    minted minting miss model model_estimate model_reservation model_result
+    need newcomer newcomer_builds notice notice_confirmed notice_letter
+    notice_posted notice_subscription notified notify_deaths notify_trash
+    oauth_grant occupancy occurrence offer openai opened openrouter operator
     operator_alerts operator_funds operator_reach order output output_of
     outreach_batch outreach_letter outreach_read outreach_trial
     outreach_write outreach_written overage own_number owner_network

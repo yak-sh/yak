@@ -44,7 +44,6 @@ import {
   connector,
   domains,
   embedding,
-  letteredConfig,
   mailDomains,
   payments,
   phoneConfig,
@@ -52,6 +51,7 @@ import {
   providing,
   sandboxPayments,
   serving,
+  staffedConfig,
   worker,
 } from './config.ts'
 import {
@@ -402,7 +402,7 @@ for (let [name, facets] of Object.entries(domains)) {
 }
 // A space's stack has a loader of its own (OPERATED).
 let { space, ...stores } = worker.stacks
-let stacks = [...Object.values(stores), letteredConfig]
+let stacks = [...Object.values(stores), staffedConfig]
 let transport = [
   ...Object.values(posts),
   phoneConfig,

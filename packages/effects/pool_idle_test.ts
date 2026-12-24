@@ -70,6 +70,7 @@ let waiting = async (boundary: 'discovery' | 'claim') => {
   }
   let p = pool({
     slots: fx.slots,
+    theirs: () => false,
     writer: () => (bundles) => g.apply(bundles),
     report: (error) => void errors.push(error),
   }, { singleOwner: true, startup: 'manual', max: 1 })

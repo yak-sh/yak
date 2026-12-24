@@ -4,12 +4,18 @@
   "$defs": {
     "git_mint": {
       "effect": true,
-      "created": ["deploy"]
+      "created": [
+        "deploy"
+      ]
     },
     "git_pack": {
       "effect": true,
-      "created": ["ref"],
-      "changed": ["ref.commit"],
+      "created": [
+        "ref"
+      ],
+      "changed": [
+        "ref.commit"
+      ],
       "target": ".ref.name=\"refs/heads/main\" .ref.app.space",
       "description": "Refresh the stored clone pack when the space's main branch advances."
     },
@@ -20,9 +26,22 @@
     },
     "git_prune": {
       "effect": true,
-      "created": ["ref"],
+      "created": [
+        "ref"
+      ],
       "target": ".ref.name=\"refs/heads/main\" .ref.app.space !history_pruned",
       "description": "Once for each unpruned main branch, when it is made or owed by git_prunes: remove from a space's Git history every path under apps/ that no standing app holds, as an app erased before erasure rewrote history left behind; rebuild its clone pack and mark its main branch history_pruned."
+    },
+    "git_backfill": {
+      "effect": true,
+      "created": [
+        "fired"
+      ],
+      "changed": [
+        "fired.at"
+      ],
+      "target": ".wake&.sweep.kind=git",
+      "description": "Import retained app releases and drafts into Git when the directory's Git wake fires."
     }
   }
 }

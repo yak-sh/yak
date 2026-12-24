@@ -24,7 +24,8 @@ let ticks = () => {
 }
 
 /** A bucket in this process's memory that answers as R2 does: an object is
- * tagged by its bytes, and one put with `If-None-Match: *` lands once. `now`
+ * tagged by its bytes, and one put with `If-None-Match: *` or `If-Match` lands
+ * only as that allows. `now`
  * is when an object lands, by default a tick after the one before. */
 export let memoryBucket = (now: () => number = ticks()): MemoryBucket => {
   let held: MemoryBucket['held'] = new Map()
@@ -50,6 +51,8 @@ export let memoryBucket = (now: () => number = ticks()): MemoryBucket => {
     if (options?.onlyIf.get('if-none-match') == '*' && held.has(key)) {
       return null
     }
+    let match = options?.onlyIf.get('if-match')
+    if (match && match != `"${read(key)?.etag}"`) return null
     let bytes = value instanceof ReadableStream
       ? new Uint8Array(await new Response(value).arrayBuffer())
       : typeof value == 'string'

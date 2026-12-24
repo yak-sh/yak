@@ -4,7 +4,11 @@
 import type { Lent as Platform } from '@yaks/platform/effects'
 import type { Lent as Replay } from '@yaks/replay/effects'
 import { r2RawObjects } from '@yaks/platform/bucket'
+import type { Lent as Git } from '@yaks/git/effects'
+import { gitRuns } from '@yaks/release/git-runs'
 import type { Stored } from './graph.ts'
+import { lentStore } from './machine.ts'
+import { meta } from './speaks.ts'
 
 let rows = async (at: Stored) =>
   (await import('./facets/directory-work.ts')).inStore(at)
@@ -74,7 +78,18 @@ let replay = (at: Stored): Replay => ({
   objects: at.env.BLOBS && r2RawObjects(at.env.BLOBS),
 })
 
+let git = ({ env }: Stored): Git => {
+  let { GIT_PACKS, STORE } = env
+  if (!STORE) return {}
+  return {
+    app: gitRuns(lentStore(env), () => meta({ ...env, STORE }), {
+      pack: GIT_PACKS && ((space, tip) => GIT_PACKS.refresh(space, tip)),
+    }),
+  }
+}
+
 let loans: Record<string, (at: Stored) => object> = {
+  '@yaks/git': git,
   '@yaks/platform': platform,
   '@yaks/replay': replay,
 }

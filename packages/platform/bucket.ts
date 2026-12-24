@@ -56,6 +56,10 @@ export let counted = (objects: Objects, tally?: Tally): Objects => {
         () => objects.publish!(key, bytes, check),
       )
     }),
+    swap: (key, bytes, version) => {
+      trip('swap')
+      return elapsed('r2_put_wait', () => objects.swap(key, bytes, version))
+    },
     read: (key) => {
       trip('read')
       return elapsed('r2_wait', () => objects.read(key))

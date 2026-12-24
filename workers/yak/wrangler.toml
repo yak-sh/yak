@@ -787,6 +787,12 @@ consumers = []
 binding = "ERRORS"
 queue = "yak-errors"
 
+# Rings yak-git (git/) for the directory's Git work. Without this binding the
+# directory does that work itself.
+[[env.staging.queues.producers]]
+binding = "GIT_RINGS"
+queue = "yak-git-staging"
+
 [env.staging.vars]
 APEX = "yaks.fyi"
 CF_ACCOUNT = "0f9613dfd3f0451df0bd0f12a1372ea3"

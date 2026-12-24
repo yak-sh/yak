@@ -360,6 +360,13 @@ export let viewOf = (
       key.startsWith(at)
         ? put(key.slice(at.length), bytes)
         : raw.put(key, bytes),
+    swap: async (key, bytes, version) => {
+      let sha = named(key)
+      if (sha === undefined) return raw.swap(key, bytes, version)
+      if ((sha?.slice(0, 24) ?? null) != version) return false
+      await put(key.slice(at.length), bytes)
+      return true
+    },
     delete: async (keys) => {
       let all = [keys].flat()
       let outside = all.filter((key) => !key.startsWith(at))

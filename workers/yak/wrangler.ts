@@ -39,6 +39,7 @@ let QUERY = 'query/wrangler.toml'
 let FRONT = 'front/wrangler.toml'
 let SITE = 'public-serving/wrangler.toml'
 let LETTERS = 'letters/wrangler.toml'
+let GIT = 'git/wrangler.toml'
 
 // The kernel's modules read tracked source and the client, whose byte name
 // they carry (assets.ts `planned`); the catalog and the other generated assets
@@ -151,8 +152,8 @@ export let warmDashboard = async (
 // is what the BROWSER binding renders a draft with for app_preview;
 // yak-sandbox (sandbox/) holds the Sandbox object and container the WORKBENCH
 // binding names. After the kernel, yak-query binds its Store classes,
-// yak-letters (letters/) its Store and its `Mail` entrypoint, and yak-front
-// binds the kernel and yak-query.
+// yak-letters (letters/) its Store and its `Mail` entrypoint, yak-git (git/)
+// its Store, and yak-front binds the kernel and yak-query.
 export let door: Door = {
   root,
   repo,
@@ -166,9 +167,10 @@ export let door: Door = {
     SITE,
     QUERY,
     LETTERS,
+    GIT,
     FRONT,
   ],
-  after: [QUERY, LETTERS, FRONT],
+  after: [QUERY, LETTERS, GIT, FRONT],
   refreshed: [FRONT],
   bundled: [QUERY, SITE],
   dev: [FRONT, 'wrangler.toml', QUERY, SITE],

@@ -31,6 +31,7 @@ let memory = () => {
   let files: Objects = {
     has: (key) => Promise.resolve(held.has(key)),
     put: async (key, bytes) => void held.set(key, await gathered(bytes)),
+    swap: () => Promise.reject(new Error('nothing here swaps')),
     read: (key) => Promise.resolve(held.get(key) ?? null),
     load: async (key) => {
       let bytes = held.get(key)
