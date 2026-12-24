@@ -3,7 +3,11 @@ import type { Item } from '@yaks/model'
 import { spacedAt } from '@yaks/platform/operator-root'
 import { SUMMARIES } from '@yaks/platform/operator-summary-move'
 import { ownCommits } from '@yaks/platform/operator-watches'
-import { reviewTasks, tasksChanged } from '@yaks/platform/operator-tasks'
+import {
+  pageTasks,
+  reviewTasks,
+  tasksChanged,
+} from '@yaks/platform/operator-tasks'
 import { platform } from './directory-probe.ts'
 import { directoryOf } from './directory.ts'
 import { owned } from './directory-fixture.ts'
@@ -15,7 +19,7 @@ import {
 } from './operator-testing.ts'
 import { giving } from './operator-channels.ts'
 import { answerFor } from '@yaks/session/answer'
-import { tasksFromPage, working } from './operator-tasks.ts'
+import { working } from '@yaks/platform/operator-work'
 
 let { env } = platform('operator-task-review')
 let person = crypto.randomUUID()
@@ -121,9 +125,8 @@ let write = (tool: string, args: object) =>
 let make = (title: string) => write('task_new', { title })
 
 await check(at)
-await tasksFromPage(inbox, { space, person, role: 'owner' }, {
-  add: { id: crypto.randomUUID(), title: 'Already delivered in chat' },
-}, () => undefined)
+await pageTasks(inbox, { space, person, role: 'owner' }, () => undefined)
+  .add({ id: crypto.randomUUID(), title: 'Already delivered in chat' })
 let direct = await pass()
 let [held] = await write('task_new', {
   title: 'Waiting',

@@ -13,7 +13,8 @@ import { operatorStore, operatorVocab } from './operator-store.ts'
 import { durable } from '../../packages/durable-object/testing.ts'
 import { askOf, waiting } from './operator-approvals.ts'
 import { seenBy } from '@yaks/platform/operator-access'
-import { tasksFromPage, working } from './operator-tasks.ts'
+import { pageTasks } from '@yaks/platform/operator-tasks'
+import { working } from '@yaks/platform/operator-work'
 import { conversationTask } from '@yaks/platform/task-rows'
 import { taskTextBackfill } from '@yaks/platform/operator-task-text'
 import { handedOf, registeredMachines } from '@yaks/spawn/machines'
@@ -70,18 +71,14 @@ test('Tasks leaves conversation anchors in their chats and keeps shared work', a
     { entity: { eid: link }, edge: { from: repair, to: run }, contains: {} },
     { entity: { eid: task }, task: {}, doc: { title: 'Shared work' } },
   ], { trusted: true })
-  let read = (person: string, args: Record<string, unknown> = {}) =>
-    tasksFromPage(
-      work,
-      { person, space, role: 'editor' },
-      args,
-      () => undefined,
-    )
+  let read = (person: string, item?: string) =>
+    pageTasks(work, { person, space, role: 'editor' }, () => undefined)
+      .read(item)
   equal(titles(await read(other) as Bundle[]), ['Shared work'])
   equal(titles(await read(person) as Bundle[]), ['Shared work'])
-  equal(await read(person, { item: repair }), null)
-  equal(await read(other, { item: anchor }), null)
-  equal(!!await read(person, { item: anchor }), true)
+  equal(await read(person, repair), null)
+  equal(await read(other, anchor), null)
+  equal(!!await read(person, anchor), true)
 })
 
 test('existing task paragraphs move into the body with all their details', async () => {

@@ -79,7 +79,7 @@ export let operatorConfig: Config = {
     },
     { use: '@yaks/process', facets: ['vocab'], words: ['process', 'exit'] },
     // The tools those sessions are asked for and run by, called through the
-    // connector (operator-tasks.ts). Its effects start a run on the host's own
+    // connector (@yaks/platform/operator-work). Its effects start a run on the host's own
     // machine, which this store has none of.
     {
       use: '@yaks/spawn',

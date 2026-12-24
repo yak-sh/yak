@@ -57,7 +57,7 @@ let working = async ({ store }: Host, held: Held, to: string, args: Args) => {
       'Only a space owner can attach a browser to the space.',
     )
   }
-  let tasks = await import('./operator-tasks.ts')
+  let tasks = await import('@yaks/platform/operator-work')
   let reader = {
     person: held.person,
     member: writes(held.role),

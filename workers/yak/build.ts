@@ -851,7 +851,7 @@ export class Builder extends Durable {
         ms: Date.now() - awake,
       })
     if (API.test(new URL(request.url).pathname)) {
-      let { pageTasks } = await import('./operator-tasks.ts')
+      let { pageTasks } = await import('@yaks/platform/operator-tasks')
       let asker = {
         person,
         space: spaceId,

@@ -115,7 +115,7 @@ import {
   own as ownOf,
 } from '@yaks/platform/operator-own'
 import { bound as trackerAt } from '@yaks/tracker/remote'
-import { workNames } from './operator-tasks.ts'
+import { workNames } from '@yaks/platform/operator-work'
 import { worded } from '@yaks/tools'
 import { resultValue } from '@yaks/context/kept-result'
 import type { Handlers } from '@yaks/effects'

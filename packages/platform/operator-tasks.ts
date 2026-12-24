@@ -1,12 +1,21 @@
 import type { Bundle, Comp, Graph } from '@yaks/graph'
-import { derivedEid } from '@yaks/graph/identity'
+import { derivedEid, minted } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
 import { type Level, writes } from '@yaks/member'
 import { ownerOf, seenBy } from './operator-access.ts'
 import { SUMMARIES } from './operator-summary-move.ts'
 import { spaceOf, type Store } from './operator-root.ts'
 import type { Give } from './operator-given.ts'
-import { conversationTask, taskPart } from './task-rows.ts'
+import { conversationTask, taskPart, taskWord } from './task-rows.ts'
+import { taskText } from '@yaks/task/text'
+import { refuse } from '@yaks/tools/arguments'
+import { receive } from './operator-receive.ts'
+import type { OperatorStore } from './operator-store.ts'
+import type {
+  TaskAdded,
+  TaskAdding,
+  TaskDetail,
+} from './operator-tasks-page.ts'
 import { askedOf } from './operator-arrival.ts'
 
 export let conversationTasks = (links: Bundle[]) =>
@@ -183,3 +192,128 @@ let askReview = (
       },
     },
   )
+
+/** Who opens the Tasks page: a person, and their role in the space. */
+export type Opener = {
+  person: string
+  space: string
+  role: Level | null
+  administrative?: boolean
+}
+
+let detailOf = async (
+  store: OperatorStore,
+  who: Opener,
+  item: string,
+): Promise<TaskDetail | null> => {
+  if (!minted(item)) return null
+  let reader = { person: who.person, member: true }
+  let graph = seenBy(store, reader)
+  let [row] = await graph.get([item], [
+    'task',
+    'doc',
+    'filed',
+    'decision',
+    'decided',
+    'goal',
+    'blocked',
+    'completed',
+    'cancelled',
+    'memory',
+    'entry',
+    'content',
+    'comment',
+    'created',
+    'prompt',
+    'notice',
+  ])
+  if (!row || !await opensItem(store, who, row)) return null
+  if (!row.task) return { row: (await store.readable([row]))[0] }
+  let [[old], [arrived], [carried]] = await Promise.all([
+    graph.read(
+      line`.operator_request.task=${item}&.operator_request.person=${who.person}&.fields=entity.eid&.limit=1`,
+    ),
+    graph.read(
+      line`.operator_arrival.about=${item}&.operator_arrival.channel=chat&.operator_item.person=${who.person}&.fields=entity.eid&.limit=1`,
+    ),
+    graph.read(
+      line`.operator_arrival.task=${item}&.operator_item.person=${who.person}&.fields=entity.eid&.limit=1`,
+    ),
+  ])
+  let request = old ?? arrived ?? carried
+  let [answer] = request && !writes(who.role)
+    ? await graph.read(
+      line`.operator_answer.request=${request.entity.eid}&.fields=operator_answer.text&.order=-created.at&.limit=1`,
+    )
+    : []
+  return {
+    row: (await store.readable([row]))[0],
+    conversation: request && {
+      request: request.entity.eid,
+      answer: (answer?.operator_answer as { text?: string } | undefined)?.text,
+    },
+  }
+}
+
+let addFromPage = async (
+  store: OperatorStore,
+  who: Opener,
+  form: TaskAdding,
+): Promise<TaskAdded> => {
+  let id = taskWord(form.id)
+  let text = taskWord(form.title)
+  if (!id || !minted(id) || !text?.trim()) {
+    throw refuse('arguments', 'Enter what needs doing.')
+  }
+  if (who.administrative) throw refuse('access', 'Use your seat to add a task.')
+  let { space, person } = who
+  let request = derivedEid(
+    'tasks-page|' + JSON.stringify([space, person, id, text.trim()]),
+  )
+  let task = derivedEid(`tasks-page-task|${request}`)
+  let doc = taskText(text)
+  await receive(
+    store,
+    { space, person, channel: 'chat', task, about: task },
+    text,
+    {
+      id: request,
+      title: doc.title,
+      first: [{
+        entity: { eid: task },
+        task: {},
+        doc,
+        filed: { project: space },
+        $actor: { by: person },
+      }],
+    },
+  )
+  return { request, task }
+}
+
+/** The Tasks page as `who` opens it (./operator-tasks-page.ts): the open tasks
+ * and the goals, one `item` with the conversation about it, and a task added
+ * there. `armed` settles once the store will give an added one its turn. */
+export let pageTasks = (
+  store: OperatorStore,
+  who: Opener,
+  armed: () => Promise<void> | undefined,
+): {
+  read: (item?: string) => Promise<Bundle[] | TaskDetail | null>
+  add: (adding: TaskAdding) => Promise<TaskAdded>
+} => ({
+  read: async (item) => {
+    if (item != null) return detailOf(store, who, item)
+    let graph = seenBy(store, { person: who.person, member: true })
+    let [tasks, goals] = await Promise.all([
+      openTasks(store.g, graph),
+      graph.read(line`.goal ?doc`),
+    ])
+    return [...goals, ...tasks]
+  },
+  add: async (adding) => {
+    let filed = await addFromPage(store, who, adding)
+    await armed()
+    return filed
+  },
+})

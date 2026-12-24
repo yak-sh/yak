@@ -206,7 +206,7 @@ export let rosterOf = (
   // Read from the declarations the first time the connector asks, not when the
   // module loads: most requests an isolate starts for never list a tool. Beside
   // the stores' own are the space's tasks and goals, which its Operator keeps
-  // (operator-tasks.ts).
+  // (operator-work.ts).
   let declarations = once(() =>
     [
       ...(['directory', 'app'] as const).flatMap((kind) =>
