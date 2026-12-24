@@ -26,8 +26,15 @@ fi
 tag="$image:$revision"
 context=$(mktemp -d)
 # The registry retains revision tags; the builder only needs the current image.
-# A failed run drops its tag too, or each one leaves a whole image on the disk.
-trap 'rm -rf "$context"; docker image rm "$tag" >/dev/null 2>&1 || true' EXIT
+# Every run drops its own tag, then the untagged images of this repository: moving
+# `main` leaves the image it named before, about 4 GB, on the disk.
+cleanup() {
+  rm -rf "$context"
+  docker image rm "$tag" >/dev/null 2>&1 || true
+  docker image prune --force \
+    --filter label=org.opencontainers.image.source=https://github.com/yak-sh/yak || true
+}
+trap cleanup EXIT
 git --git-dir=main.git archive "$revision" workers/machine | tar -xf - -C "$context"
 build="$context/workers/machine"
 docker build --platform linux/amd64 --build-arg "REPO_COMMIT=$revision" -t "$tag" "$build"
