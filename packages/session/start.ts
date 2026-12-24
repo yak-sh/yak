@@ -30,6 +30,8 @@ import { guarded, Stale, token } from '@yaks/graph/guard'
 import { derivedEid } from '@yaks/graph/identity'
 import type { Handlers } from '@yaks/effects'
 import { human } from '@yaks/id'
+import { called } from '@yaks/id/graph'
+import { eids as mentioned } from '@yaks/markdown/structural'
 import { effectsIn } from '@yaks/vocab'
 import { absent, and, eq, fields, present } from '@yaks/query'
 import { assign } from './assign.ts'
@@ -37,7 +39,7 @@ import { Bounced } from './bounce.ts'
 import { input } from './bus.ts'
 import { CLAIM, SESSION } from './comp.ts'
 import { taskSession } from './intake.ts'
-import { atWork, deliver, marking, said } from './listen.ts'
+import { atWork, deliver, marking, said, words } from './listen.ts'
 import { planWaits } from './plan-wait.ts'
 import { entryStatus } from './reach.ts'
 import type { Beside } from './recall.ts'
@@ -132,9 +134,18 @@ let lineOf = async (
   for (let b of await g.get([...names.keys()])) {
     names.set(b.entity.eid, human(g.vocab)(b))
   }
+  // The words say the id a person knows, which the store keeps as its eid.
+  let ids = await called(g, mentioned(words(item)))
   let [{ line }] = await beside([{
     item,
-    line: said(g.vocab, item, (eid) => names.get(eid) ?? eid, undefined, by),
+    line: said(
+      g.vocab,
+      item,
+      (eid) => names.get(eid) ?? eid,
+      undefined,
+      by,
+      (eid) => ids.get(eid),
+    ),
   }])
   return line
 }

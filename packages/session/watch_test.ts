@@ -150,7 +150,7 @@ test('Jeff completing a task an agent filed knocks that session once, about the 
   await o.write(done)
   equal(
     (await o.g.read('.knock.target=worker')).map((k) => k.knock),
-    [{ target: 'worker', about: 't', from: 'jeff' }],
+    [{ target: 'worker', about: 't', from: 'jeff', via: 'web' }],
   )
   equal(await o.heard('worker'), [`${o.id} completed by Jeff: ${TITLE}`])
   await watch(o.g, 't')
