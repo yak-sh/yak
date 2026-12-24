@@ -36,6 +36,28 @@
         }
       }
     },
+    "stack": {
+      "$id": "urn:uuid:fefa78ac-fd51-47f7-889f-2675e9d7c9e6",
+      "component": true,
+      "identity": [
+        "kind",
+        "name"
+      ],
+      "type": "object",
+      "description": "a child stack this one serves as a process of its own: its kind is one of the config's `stacks`, and its `service`, `process` and `wake` are on the same entity",
+      "properties": {
+        "kind": {
+          "$id": "urn:uuid:3a5d3643-1e07-49d1-976a-d15372c3e726",
+          "type": "string",
+          "description": "which of the config's `stacks` it runs"
+        },
+        "name": {
+          "$id": "urn:uuid:4d2e0227-476c-4214-889c-2b21f5f8ca8e",
+          "type": "string",
+          "description": "its name among that kind's children"
+        }
+      }
+    },
     "process": {
       "$id": "urn:uuid:b7a4d4f3-e939-4e29-bdc1-cb82318183a5",
       "component": true,
@@ -144,6 +166,17 @@
           "description": "a storage failure observed while the process was ending, or the machine restarting under it (reboot), which ends a run with no code"
         }
       }
+    },
+    "stack_look": {
+      "effect": true,
+      "created": [
+        "fired"
+      ],
+      "changed": [
+        "fired.at"
+      ],
+      "target": ".stack",
+      "description": "Look at a child stack whose wake fired: start one that is down and has something due, and stop one that is up and idle."
     }
   },
   "kinds": {

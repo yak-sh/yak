@@ -387,6 +387,8 @@ export let freezing = async (path: string): Promise<void> => {
   let from = runtimeRoot() && system.env.get('YAK_RUNTIME_FROM')
   let commit = system.env.get('YAK_RUNTIME_COMMIT')
   if (!from || !commit || system.env.get('YAK_RUNTIME_EDITED')) return
+  // A snapshot is of a config file, and a child stack has none.
+  if (path.includes('#')) return
   let config = disk.resolve(path)
   let at = frozenAt(
     fileURLToPath(from),

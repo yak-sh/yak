@@ -100,12 +100,12 @@ test('a dedicated listener sets ingress authority even when callers omit or repl
   let handlers = new Map<number, Incoming>()
   let closed: number[] = []
   let listen: Listen = (opts, handle) => {
-    handlers.set(opts.port, handle)
+    handlers.set(opts.port!, handle)
     let done = Promise.withResolvers<void>()
     return {
       finished: done.promise,
       shutdown: () => {
-        if (!closed.includes(opts.port)) closed.push(opts.port)
+        if (!closed.includes(opts.port!)) closed.push(opts.port!)
         done.resolve()
         return Promise.resolve()
       },
@@ -148,7 +148,7 @@ test('an idle listener closing leaves another listener time to finish its reply'
   let handlers = new Map<number, Incoming>()
   let drained = Promise.withResolvers<void>()
   let reply = Promise.withResolvers<void>()
-  let listen: Listen = ({ port }, handle) => {
+  let listen: Listen = ({ port = 0 }, handle) => {
     handlers.set(port, handle)
     let finished = Promise.withResolvers<void>()
     return {
@@ -223,5 +223,54 @@ test("a listener's marked request still upgrades to a socket that answers", asyn
   } finally {
     ws.close()
     await server.shutdown()
+  }
+})
+
+test('serve on a socket opens no port and answers at the address asked for', async () => {
+  let stopping = new AbortController()
+  let bound: Parameters<Listen>[0][] = []
+  let handle: Incoming | undefined
+  let listen: Listen = (opts, incoming) => {
+    bound.push(opts)
+    handle = incoming
+    let done = Promise.withResolvers<void>()
+    return {
+      finished: done.promise,
+      shutdown: () => Promise.resolve(done.resolve()),
+    }
+  }
+  let host = {
+    config: { port: 5173 },
+    stopping: stopping.signal,
+    duties: () => Promise.resolve(),
+    handler: (r: Request) => new Response(r.url),
+  } as unknown as Serving
+  let work = runs(host, { listeners: [{ port: 5174 }] }, listen).serve(
+    {
+      entity: { eid: 'serve' },
+      call: { to: 'serve', args: { socket: '/run/a.sock' } },
+    },
+    {} as Graph,
+  )
+  try {
+    await tick()
+    equal(bound.map((o) => [o.path, o.port]), [['/run/a.sock', undefined]])
+    let ask = async (headers: Record<string, string>) => {
+      let request = new Request('http://ada.test/x?q=1', { headers })
+      // Deno names a socket's requests by a scheme no Request can be made with.
+      Object.defineProperty(request, 'url', {
+        value: 'http+unix://ada.test/x?q=1',
+      })
+      let answer = await handle!(request, { remoteAddr: { transport: 'unix' } })
+      return await answer.text()
+    }
+    equal(await ask({}), 'http://ada.test/x?q=1')
+    equal(
+      await ask({ 'x-forwarded-proto': 'https' }),
+      'https://ada.test/x?q=1',
+    )
+  } finally {
+    stopping.abort()
+    await work
   }
 })

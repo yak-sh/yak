@@ -434,6 +434,11 @@ let restarted = async (f: ReturnType<typeof files>, o: Opts) => {
   return at != null && at < (o.booted ?? system.booted)()
 }
 
+/** Whether a run was launched before this machine last started, and so went
+ * with the restart. */
+export let rebooted = (eid: string, o: Opts = {}): Promise<boolean> =>
+  restarted(files(dirOf(o), eid), o)
+
 let mtimeOf = async (path: string) => {
   try {
     return (await disk.stat(path)).mtime?.getTime() ?? null

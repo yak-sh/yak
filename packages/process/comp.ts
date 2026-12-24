@@ -1,7 +1,8 @@
-// The four components this package ships, as one vocabulary document to load
+// The five components this package ships, as one vocabulary document to load
 // beside your own.
 //
 //   service{command, cwd, restart, attempts}   a program that should run
+//   stack{kind, name}                          the child stack it serves
 //   process{pid, command, cwd}                 a program that is running
 //   runtime{name, version, os}                 what one of ours runs on
 //   exit{code}                                 it is over, and how
@@ -45,6 +46,9 @@ import doc from './vocab.json' with { type: 'json' }
 
 /** The component recording that a program should be running. */
 export let SERVICE = 'service'
+
+/** The component naming a child stack served as a process. */
+export let STACK = 'stack'
 
 /** The component naming a running program. */
 export let PROCESS = 'process'

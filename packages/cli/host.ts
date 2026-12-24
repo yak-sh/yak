@@ -144,6 +144,7 @@ import { CallError } from '@yaks/tools/errors'
 import { persist } from '@yaks/tools/persist'
 import { feedbackTool } from './send_feedback.ts'
 import { remoteKnocks } from './knocks.ts'
+import { serves } from './serves.ts'
 import { who } from '@yaks/graph/call'
 import { operations } from './operations.ts'
 import { delivery } from './remote.ts'
@@ -838,6 +839,7 @@ let composed = async (
       },
       host: {
         appRunner: opts.appRunner,
+        ...opts.path ? { serves: serves(opts.path) } : {},
         // Past the declared facets, which name only what a role imports.
         load: <M>(plugin: string, name: string) =>
           load(plugin, name as keyof Facets) as Promise<M | null>,

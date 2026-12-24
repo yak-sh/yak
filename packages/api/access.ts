@@ -24,7 +24,9 @@ let matches = (expected: string, supplied: string) => {
  * claim the request is local. This wraps every route before dispatch. */
 export let secured =
   (handler: Handler, token: () => unknown): Incoming => (request, peer) => {
-    if (peer?.remoteAddr && loopback(peer.remoteAddr.hostname)) {
+    let from = peer?.remoteAddr
+    // Whoever reaches a Unix socket was let in by the directory it is in.
+    if (from && (!('hostname' in from) || loopback(from.hostname))) {
       return handler(request)
     }
     let expected = token()

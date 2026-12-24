@@ -57,3 +57,11 @@ test('remote access requires the current nonempty bearer credential', async () =
   equal((await ask('Bearer first')).status, 401)
   equal((await ask('bearer second')).status, 200)
 })
+
+test('a caller on a Unix socket is admitted by its file, with no token', async () => {
+  let door = secured(() => new Response('ok'), () => undefined)
+  let answer = await door(new Request('http://ada.test/'), {
+    remoteAddr: { transport: 'unix' },
+  })
+  equal(answer.status, 200)
+})

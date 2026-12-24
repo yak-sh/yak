@@ -16,7 +16,7 @@
           "$id": "urn:uuid:2fd01bbc-9f32-4252-b22c-b0ceb7320592",
           "type": "string",
           "stamped": true,
-          "description": "the HTTP method: GET, POST, PUT, \u2026"
+          "description": "the HTTP method: GET, POST, PUT, …"
         },
         "url": {
           "$id": "urn:uuid:22a30a9c-8562-4467-bd33-0678d1345dbf",
@@ -68,6 +68,10 @@
         "hostname": {
           "type": "string",
           "description": "the network interface to bind, instead of the configured one"
+        },
+        "socket": {
+          "type": "string",
+          "description": "a Unix socket to listen on instead of any port, for the process that forwards requests to this one"
         },
         "share": {
           "type": "boolean",

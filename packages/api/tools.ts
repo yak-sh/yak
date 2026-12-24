@@ -50,6 +50,7 @@ import {
   type Listen,
   type Listener,
   rebuild,
+  unsocketed,
 } from './deno.ts'
 import { secured } from './access.ts'
 import { DB, HOSTNAME, PORT, served } from './address.ts'
@@ -193,6 +194,7 @@ export let runs = (
     let args = argsOf(call)
     let port = Number(args.port ?? host.config.port ?? PORT)
     let hostname = String(args.hostname ?? host.config.hostname ?? HOSTNAME)
+    let socket = typeof args.socket == 'string' ? args.socket : undefined
     let grace = Number(args.grace ?? GRACE) * 1000
     // Closing for dead processes comes before warming, which starts workers
     // for the duty roles no live process covers, and a dead one would seem
@@ -216,9 +218,23 @@ export let runs = (
       },
     }
     try {
+      // A socket is the whole of where this server is, and no port is opened
+      // beside it. Whoever can reach the file is admitted, so its directory is
+      // the caller's to guard.
+      if (socket) {
+        at = socket
+        servers.push(listen(
+          {
+            path: socket,
+            onListen: () => console.error(listening(socket, '', host)),
+          },
+          (request) => active.handle(unsocketed(request)),
+        ))
+      }
       for (
-        let [i, endpoint] of [{ port, hostname }, ...options.listeners ?? []]
-          .entries()
+        let [i, endpoint]
+          of (socket ? [] : [{ port, hostname }, ...options.listeners ?? []])
+            .entries()
       ) {
         servers.push(listen(
           {

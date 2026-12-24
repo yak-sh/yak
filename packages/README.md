@@ -496,11 +496,13 @@ grouped approximately by function, **not** by dependency order.
   the one that should be, and `exit{code}`; its output stays in its files, read
   with `tail`. Four entry points over one loop — launch a child detached, adopt
   one by pid, re-adopt every unfinished row at start-up, and supervise the ones
-  that should be running on a timer. The program doing the launching gets a row
-  too: `started()`/`ended()` are what a process writes about itself, which is
-  what it signs its writes with and what a start-up effect fires on. The same
-  rows back the harness's `shell`, `wait` and `stop` tools, so a long-running
-  tool call returns the process instead of blocking on it.
+  that should be running on a timer. It also lends a meta-stack its child stacks
+  (`stack{kind, name}`), each a process started by its first request and stopped
+  when idle. The program doing the launching gets a row too:
+  `started()`/`ended()` are what a process writes about itself, which is what it
+  signs its writes with and what a start-up effect fires on. The same rows back
+  the harness's `shell`, `wait` and `stop` tools, so a long-running tool call
+  returns the process instead of blocking on it.
 - **[@yaks/spawn](./spawn)** — combine tools, sessions and processes: a session
   whose provider is an agent CLI. The `using` component on a session's first
   entry is the request; a provider that is a command line (`claude`, `codex`) is

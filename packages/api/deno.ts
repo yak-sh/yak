@@ -39,6 +39,26 @@ export let rebuild = (request: Request, init: RequestInit): Request => {
   return copy
 }
 
+/** A request that came over a Unix socket, at the address its caller asked
+ * for: Deno gives it the scheme `http+unix`, which has no origin, and whoever
+ * forwarded it says the scheme it had in `x-forwarded-proto`. */
+export let unsocketed = (request: Request): Request => {
+  let scheme = request.headers.get('x-forwarded-proto') == 'https'
+    ? 'https'
+    : 'http'
+  let url = request.url.replace(/^http\+unix:/, `${scheme}:`)
+  let copy = new Request(url, {
+    method: request.method,
+    headers: request.headers,
+    body: request.body,
+    signal: request.signal,
+    redirect: request.redirect,
+    ...request.body ? { duplex: 'half' } : {},
+  } as RequestInit)
+  served.set(copy, served.get(request) ?? request)
+  return copy
+}
+
 /**
  * Deno's WebSocket upgrade, as an {@link Upgrade}. The default for `/ws`; on
  * any other runtime it throws, and the application passes its own.
@@ -66,7 +86,7 @@ export type Listener = {
 export type Addr = { hostname: string; port: number }
 
 /** The transport's peer address, supplied by the listener rather than HTTP headers. */
-export type Peer = { remoteAddr: Addr }
+export type Peer = { remoteAddr: Addr | { transport: 'unix' } }
 
 /** A request together with the connection it arrived on. */
 export type Incoming = (
@@ -80,7 +100,9 @@ export type Incoming = (
  * before the server it replaces stops. */
 export type Listen = (
   opts: {
-    port: number
+    port?: number
+    /** a Unix socket to listen on, instead of a port */
+    path?: string
     hostname?: string
     reusePort?: boolean
     onListen?: (addr: Addr) => void

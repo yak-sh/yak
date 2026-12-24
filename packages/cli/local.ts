@@ -52,7 +52,14 @@ import {
 import { ailing } from '@yaks/tools/check'
 import { registry } from './answer.ts'
 import { shown } from './shown.ts'
-import { type Config, exported, pluginViews, read, used } from './config.ts'
+import {
+  childIn,
+  type Config,
+  exported,
+  pluginViews,
+  read,
+  used,
+} from './config.ts'
 import { asides, hosts } from './held.ts'
 import type { Listing } from './subcommands.ts'
 import { filesGiven, receive } from '@yaks/blob/files'
@@ -93,6 +100,20 @@ export let dutiesOf = (
   mine: readonly Role[],
   has: (plugin: string, facet: string) => boolean = exported,
 ): Role[] => dutyRoles(config, !!vocab.comp(EFFECT), mine, has)
+
+// The same, read from the declarations before any graph is composed.
+let dutiesIn = async (
+  config: Config,
+  mine: readonly Role[] = [],
+): Promise<Role[]> => {
+  let said = await declarations(config)
+  return dutyRoles(
+    config,
+    said.pooled,
+    mine,
+    (p, name) => said.facets[p].includes(name),
+  )
+}
 
 // A process that stays up answers its committed reads in a read thread beside
 // it (./read_thread.ts), lent to its graph (@yaks/graph `Lent`): a slow read,
@@ -150,12 +171,23 @@ let open = async (
     })
   }
   if (web) {
-    let served = host = await compose(config, roles, facet, {
+    // A child stack is one process, which its parent stops whole: it works its
+    // own duties beside its web, and has no worker to start or outlive it.
+    let alone = !!childIn(path) && duties
+    let mine = alone ? [...roles, ...await dutiesIn(config, roles)] : roles
+    let served = host = await compose(config, mine, facet, {
       path,
       reader,
       warm,
     })
-    cover = () => covered(served, path, config, roles)
+    cover = alone
+      ? async () => {
+        let { reconcile } = await import('@yaks/tools')
+        void reconcile(served.runner).catch((error) =>
+          served.report?.(error, { tags: { step: 'reconcile' } })
+        )
+      }
+      : () => covered(served, path, config, roles)
     return served
   }
   let aside = thread<string>(new URL('./duties.ts', import.meta.url))
@@ -306,17 +338,15 @@ export let work = async (
     tethered ? system.stdin.readable : undefined,
     ready,
   )
-  let said = await declarations(config)
-  let duties = dutyRoles(
-    config,
-    said.pooled,
-    [],
-    (p, name) => said.facets[p].includes(name),
-  )
+  let duties = await dutiesIn(config)
   let roles = workerRoles(config, duties, only, process)
   let key = JSON.stringify([path, roles])
   let reader = lend(path, config)
-  let opening = compose(config, roles, facet, { reader, grace: GRACE }).catch(
+  let opening = compose(config, roles, facet, {
+    path,
+    reader,
+    grace: GRACE,
+  }).catch(
     async (error) => {
       await reader?.close()
       throw error

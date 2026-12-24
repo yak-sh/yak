@@ -238,7 +238,10 @@ let run = async (argv: string[]): Promise<number> => {
     let cwd = Deno.cwd()
     let named = configOf(argv, env)
     if (!named) return LEFT
-    let path = new URL(named, `file://${cwd}/`).pathname
+    let url = new URL(named, `file://${cwd}/`)
+    // A child stack answers its parent alone, on no port.
+    if (url.hash) return LEFT
+    let path = url.pathname
     at = placed(JSON.parse(Deno.readTextFileSync(path)), path)
     if (!at) return LEFT
     line = lineOf(

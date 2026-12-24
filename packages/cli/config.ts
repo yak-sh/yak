@@ -20,7 +20,7 @@ import { runtimePath } from './runtime.ts'
 
 export type { Config, Options, Plug } from '@yaks/host'
 import type { Config, Plug } from '@yaks/host'
-import { configFormat, facetsOf, used } from '@yaks/host/config'
+import { configFormat, facetsOf, given, used } from '@yaks/host/config'
 import type { Eid, Graph } from '@yaks/graph'
 
 /** Where a machine keeps the config for its own graph. */
@@ -113,8 +113,68 @@ export let names = (path: string | undefined, part: keyof Config): boolean => {
   }
 }
 
+/** The path that names one child stack of the config at `path`: every command
+ * that takes a config takes it too, and opens that child's graph.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(childPath('/y/yak.json', 'app', 'ada'), '/y/yak.json#app/ada')
+ * assertEquals(childPath('/y/yak.json', 'git', '../a'), '/y/yak.json#git/%2E%2E%2Fa')
+ * assertEquals(childIn('/y/yak.json#git/%2E%2E%2Fa'), { kind: 'git', name: '../a' })
+ * assertEquals(childIn('/y/yak.json'), undefined)
+ * ```
+ */
+export let childPath = (path: string, kind: string, name: string): string =>
+  `${path}#${segment(kind)}/${segment(name)}`
+
+// One path segment, whatever the text: no slash, and never `.` or `..`.
+let segment = (text: string) => encodeURIComponent(text).replaceAll('.', '%2E')
+
+/** The child stack a config path names, or none where it names a whole
+ * config. */
+export let childIn = (
+  path: string,
+): { kind: string; name: string } | undefined => {
+  let [, kind, name] = /#([^/]+)\/([^/]+)$/.exec(path) ?? []
+  return kind
+    ? { kind: decodeURIComponent(kind), name: decodeURIComponent(name) }
+    : undefined
+}
+
+// A child's config: its kind's plugins, over a graph kept where the parent's
+// @yaks/sqlite says (`stacks`, a directory; default `stacks` beside the
+// parent's own). Each child has a directory of its own, since its secrets and
+// files are kept beside its graph. Who works here and where failures are
+// reported are this machine's, so they are the parent's.
+let childOf = (
+  config: Config,
+  { kind, name }: { kind: string; name: string },
+  base: URL,
+): Config => {
+  let stacks = config.stacks ?? {}
+  if (!Object.hasOwn(stacks, kind)) {
+    throw new Error(`the config has no stacks.${kind}`)
+  }
+  let sqlite = config.plugins?.find((p) => used(p) == '@yaks/sqlite')
+  let said = sqlite && given(sqlite).stacks
+  let beside = config.db && config.db != ':memory:'
+    ? new URL('stacks', new URL(config.db, base)).pathname
+    : undefined
+  let dir = typeof said == 'string' ? new URL(said, base).pathname : beside
+  if (!dir) {
+    throw new Error("a graph in memory needs @yaks/sqlite's `stacks` directory")
+  }
+  return {
+    person: config.person,
+    tracker: config.tracker,
+    ...stacks[kind],
+    db: `${dir}/${segment(kind)}/${segment(name)}/graph.db`,
+  }
+}
+
 /**
- * Read a config file. Paths inside it — the database, a relative plugin — are
+ * Read a config file, or the one of its child stacks `path` names
+ * ({@link childPath}). Paths inside it — the database, a relative plugin — are
  * resolved against the file itself.
  */
 export let read = (path: string): Config => {
@@ -128,7 +188,8 @@ export let read = (path: string): Config => {
   if (!said || typeof said != 'object' || Array.isArray(said)) {
     throw new Error(`${path}: a config is a JSON object`)
   }
-  let config = said as Config
+  let child = childIn(path)
+  let config = child ? childOf(said as Config, child, base) : said as Config
   return {
     ...config,
     ...config.tracker

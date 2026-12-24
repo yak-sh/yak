@@ -2,7 +2,7 @@ import { test } from '@yaks/testing'
 import { assertEquals, assertThrows } from '@std/assert'
 import { Usage } from './args.ts'
 import { aimed } from './run.ts'
-import { configPath, OWN_CONFIG } from './config.ts'
+import { childPath, configPath, OWN_CONFIG, read } from './config.ts'
 
 // An environment of exactly these variables. The process's own is shared by
 // every test running beside this one, so none is ever set.
@@ -87,4 +87,40 @@ test('a box that keeps a graph of its own is where a bare line runs', () => {
     '/srv/yak.json',
   )
   Deno.removeSync(home, { recursive: true })
+})
+
+test("a child's config is its kind's, over a graph of its own", () => {
+  let dir = Deno.makeTempDirSync()
+  let path = `${dir}/yak.json`
+  let write = (plugins: unknown[]) =>
+    Deno.writeTextFileSync(
+      path,
+      JSON.stringify({
+        db: 'meta.db',
+        person: 'ada',
+        port: 9,
+        plugins,
+        stacks: { app: { plugins: ['@yaks/doc'] } },
+      }),
+    )
+  try {
+    write([])
+    let child = read(childPath(path, 'app', 'a/b'))
+    assertEquals(
+      [child.db, child.person, child.port, child.plugins],
+      [`${dir}/stacks/app/a%2Fb/graph.db`, 'ada', undefined, ['@yaks/doc']],
+    )
+    write([{ use: '@yaks/sqlite', with: { stacks: './kids' } }])
+    assertEquals(
+      read(childPath(path, 'app', 'a')).db,
+      `${dir}/kids/app/a/graph.db`,
+    )
+    assertThrows(
+      () => read(childPath(path, 'shop', 'a')),
+      Error,
+      'no stacks.shop',
+    )
+  } finally {
+    Deno.removeSync(dir, { recursive: true })
+  }
 })

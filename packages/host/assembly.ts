@@ -606,6 +606,8 @@ export let assemble = (
       if (embedders) host.embedders = embedders
       let keepers = lending(graphs, host, 'keepers', lent.keepers)
       if (keepers) host.keepers = keepers
+      let children = lending(graphs, host, 'children', lent.children)
+      if (children) host.children = children
       part?.('storage')
       let extend: Extension[] = []
       let history = graphs.map(([r, options]) => r.history?.(options))

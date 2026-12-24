@@ -126,6 +126,27 @@ export let httpClient = (given?: Dispatcher): Client => {
   }
 }
 
+/** A pool whose every connection is to one Unix socket, whatever host a URL
+ * names. An answer may stay open and silent as long as its server likes. */
+export let socketClient = (path: string): Client => {
+  let client: Client | undefined
+  return {
+    fetch: async (input, init) => {
+      let { Agent } = await loaded()
+      client ??= httpClient(
+        new Agent({
+          connect: { socketPath: path },
+          headersTimeout: 0,
+          bodyTimeout: 0,
+        }),
+      )
+      return await client.fetch(input, init)
+    },
+    close: () => client?.close(),
+    destroy: () => client?.destroy?.(),
+  }
+}
+
 /** Collect each answer before closing its request's private connection pool. */
 export let freshFetch =
   (create: () => Client = httpClient): typeof fetch => async (input, init) => {

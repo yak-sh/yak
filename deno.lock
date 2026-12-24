@@ -6056,6 +6056,8 @@
         "packageJson": {
           "dependencies": [
             "npm:@jsr/std__assert@1",
+            "npm:@yaks/api@0.2.43",
+            "npm:@yaks/effects@0.2.43",
             "npm:@yaks/fp@0.2.43",
             "npm:@yaks/graph@0.2.43",
             "npm:@yaks/model@0.2.43",
@@ -6066,6 +6068,7 @@
             "npm:@yaks/testing@0.2.43",
             "npm:@yaks/tools@0.2.43",
             "npm:@yaks/vocab@0.2.43",
+            "npm:@yaks/wake@0.2.43",
             "npm:undici@^7.28.0"
           ]
         }

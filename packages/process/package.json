@@ -6,6 +6,7 @@
     ".": "./mod.ts",
     "./vocab": "./vocab.ts",
     "./graph": "./graph.ts",
+    "./effects": "./effects.ts",
     "./self": "./self.ts",
     "./wind": "./wind.ts",
     "./isolate": "./isolate.ts",
@@ -49,6 +50,7 @@
   "license": "Apache-2.0",
   "description": "Starts, adopts and supervises operating-system processes, recording each one as a graph entity with its pid and exit code.",
   "dependencies": {
+    "@yaks/api": "0.2.43",
     "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",
     "@yaks/query": "0.2.43",
@@ -58,10 +60,12 @@
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
+    "@yaks/effects": "0.2.43",
     "@yaks/model": "0.2.43",
     "@yaks/ram": "0.2.43",
     "@yaks/session": "0.2.43",
     "@yaks/testing": "0.2.43",
-    "@yaks/tools": "0.2.43"
+    "@yaks/tools": "0.2.43",
+    "@yaks/wake": "0.2.43"
   }
 }

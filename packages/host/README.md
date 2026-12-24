@@ -703,7 +703,9 @@ reaches a child only through a `Children` loan (`@yaks/host/children`):
 where it was not running. The plugin that supplies the machine lends it from its
 graph facet's `children(host, options)`, as
 [@yaks/durable-object](../durable-object/README.md#child-stacks) does on
-Cloudflare, so nothing that asks for a child learns where it runs.
+Cloudflare and [@yaks/process](../process/README.md#child-stacks) on Linux and a
+Mac, so nothing that asks for a child learns where it runs. A composed host has
+them as `host.children`, by the machine's name.
 
 ```ts
 import type { Children } from '@yaks/host/children'

@@ -31,6 +31,7 @@ This package defines:
 | Component                                  | Meaning                        |
 | ------------------------------------------ | ------------------------------ |
 | `service{command, cwd, restart, attempts}` | a program that should run      |
+| `stack{kind, name}`                        | a child stack a service runs   |
 | `process{pid, command, cwd}`               | a tracked running process      |
 | `runtime{name, version, os}`               | what a process of ours runs on |
 | `exit{code, oom, reason}`                  | the observed end of a process  |
@@ -211,6 +212,33 @@ always refuses the supervisor's own command.
 without an exit, and `services()` reads service entities. `store(graph)`
 implements it with graph reads.
 
+## Child stacks
+
+Where a config has `stacks`, the graph facet lends the children named `process`
+([@yaks/host](../host/README.md#child-stacks)): each child is a process of this
+computer, running `yak serve` on its kind's config and a Unix socket.
+
+```json
+{ "use": "@yaks/process", "with": { "idle": 300000 } }
+```
+
+The first request starts a child, and requests that arrive meanwhile wait for
+it. A child that has had no request for `idle` milliseconds (five minutes by
+default) is stopped, unless its own graph has something due within that time.
+`birth` is how long one has to start answering (30 seconds), and `dir` is where
+sockets, pidfiles and output are kept. A child admits whoever reaches its
+socket, so the sockets are in a directory only this user can enter.
+
+A child is one entity in the parent's graph, `stack{kind, name}` beside its
+`service`, `process` and `wake` (@yaks/wake). While the child runs, `wake.at` is
+when to see whether it is idle; once stopped, it is when the child's graph next
+has something due. An answer still being given, or an open WebSocket, keeps a
+child up. The `stack_look` effect answers both, so the parent needs @yaks/wake
+and @yaks/effects, and some process of it working them. A wake is noticed within
+@yaks/wake's `cap` (a minute by default), so a stop or a start for a wake can
+come that much late. The child runs its own effects and services in its one
+process.
+
 ## Exports
 
 <a id="the-store"></a>
@@ -225,8 +253,8 @@ The main module exports:
 - process operations: `dirOf()`, `paths()`, `clean()`, `launch()`, `adopt()`,
   `watch()`, `vanished()`, `gone()`, `signal()`, and `supervise()`.
 
-Additional entry points are `@yaks/process/vocab`, `@yaks/process/graph` and
-`@yaks/process/wind`.
+Additional entry points are `@yaks/process/vocab`, `@yaks/process/graph`,
+`@yaks/process/effects` and `@yaks/process/wind`.
 
 ## Commands
 

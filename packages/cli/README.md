@@ -475,6 +475,7 @@ config file.
 | ---------- | ------------------------------------------------------------------------------------------------- |
 | `db`       | SQLite path or `:memory:`. Required unless `$DB_PATH` is set.                                     |
 | `plugins`  | Package specifiers, optionally paired with plugin-specific options.                               |
+| `stacks`   | The kinds of child stack this one serves, each a config of its own.                               |
 | `port`     | Port the `serve` tool listens on; defaults to `@yaks/api`'s `PORT`.                               |
 | `hostname` | Network interface used by `serve`; defaults to `@yaks/api`'s `HOSTNAME`, `127.0.0.1`.             |
 | `numbers`  | Enables short entity numbers, one series per prefix a component declares (@yaks/id).              |
@@ -491,6 +492,13 @@ components declare no prefix (an edge, an effect, an archetype descriptor) is
 not numbered and shows @yaks/id's short handle (`#` plus ten eid characters),
 accepted by `graph show`, `session peek` and the web view. Existing numbers stay
 valid addresses.
+
+A child stack is named by a fragment on its parent's config:
+`yak --config
+yak.json#app/ada task list` opens the `app` child called `ada`.
+Its graph is `<kind>/<name>/graph.db` under the `stacks` option of the parent's
+@yaks/sqlite, by default a `stacks` directory beside the parent's own graph, and
+`person` and `tracker` are the parent's unless its kind's config names its own.
 
 There is no default database path. `compose` throws unless `db` or `$DB_PATH` is
 present.

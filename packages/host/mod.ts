@@ -32,6 +32,7 @@ import type { Context } from './report.ts'
 import type { Config, Options, Plug } from './config.ts'
 import type { Meaning } from './facets.ts'
 import type { Chatter, Sender, Texter } from './senders.ts'
+import type { Children } from './children.ts'
 import type { Keeper } from './keepers.ts'
 export type {
   Chat,
@@ -164,6 +165,17 @@ export interface Host {
   /** Named keepers this host lends: where a key goes besides the vault, as
    * @yaks/connections' `connection.keep` names them (./keepers.ts). */
   keepers?: Readonly<Record<string, Keeper>>
+  /** The child stacks of this host's config, by the machine that runs them
+   * (./children.ts): @yaks/process lends `process`. */
+  children?: Readonly<Record<string, Children>>
+  /** The command that serves one child stack of this host's config on a Unix
+   * socket, for the plugin that runs children as processes. Absent where the
+   * config came from no file. */
+  serves?: (kind: string, name: string, socket: string) => Promise<{
+    command: string
+    args?: string[]
+    env?: Record<string, string>
+  }>
   /** Named chatters this host lends, one per chat platform, selected by
    * @yaks/chat's `chat_post` by the platform's name. The host owns which
    * bot's credential each connection posts with. */

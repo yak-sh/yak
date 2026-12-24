@@ -7,6 +7,10 @@ import { type Cache, threaded, trim } from './cache.ts'
 export type Options = {
   /** Database paths, each with its byte budget and table-to-file-URL-column map. */
   caches?: Record<string, Cache>
+  /** The directory a config's child stacks keep their graphs in, each at
+   * `<kind>/<name>/graph.db` (default `stacks`, beside the config's own
+   * graph). Read as a child's config is (@yaks/cli/config `read`). */
+  stacks?: string
   /** Milliseconds between passes; defaults to one hour. */
   every?: number
 }
