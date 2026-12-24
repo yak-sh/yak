@@ -478,3 +478,42 @@ test('a passcode-gated worker can replace headers and still serve fingerprinted 
   let dynamic = await at('/gated/images/dynamic.svg', { headers })
   equal([dynamic.status, await dynamic.text()], [200, '<svg>drawn</svg>'])
 })
+
+test("a private app's icon stays its people's where no worker hands it out", async () => {
+  let icon = '<svg>kept icon</svg>'
+  let shut = async (slug: string, files: object[]) => {
+    await agent.tool('app_new', {
+      blank: true,
+      space,
+      slug,
+      title: slug,
+      access: 'private',
+    })
+    await agent.tool('app_files', { space, app: slug, files })
+    await agent.tool('app_deploy', { space, app: slug })
+  }
+  // One app has no worker; the other's worker serves only the root's icon.
+  await shut('bare', [{ path: 'icon.svg', content: icon }])
+  await shut('picky', [serverSource, {
+    path: 'hidden/icon.svg',
+    content: icon,
+  }])
+  let sha = await digest(icon)
+  let status = async (path: string, headers: Record<string, string> = {}) => {
+    let response = await at(path, {
+      headers: { 'sec-fetch-dest': 'image', ...headers },
+    })
+    await response.body?.cancel()
+    return response.status
+  }
+  for (
+    let path of [
+      `/bare/api/assets/${sha}/icon.svg`,
+      `/picky/api/assets/${sha}/hidden/icon.svg`,
+    ]
+  ) {
+    equal(await status(path), 401)
+    // The address names a file: its owner is given it.
+    equal(await status(path, { cookie }), 200)
+  }
+})

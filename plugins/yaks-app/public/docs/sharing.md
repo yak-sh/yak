@@ -193,8 +193,11 @@ or with `space_set(public_name: true)`. This does not list private apps or
 change indexing.
 
 Private app artwork, including generated install icons and splash images, uses
-the app's read access. The sign-in page and the install manifest can use generic
-platform icons without disclosing the app's artwork.
+the app's read access. A page's own link to an icon file in the release follows
+the other release files: a stranger loads it only where `assets.public` lists
+it, the app's worker serves it, or the app publishes that release. The sign-in
+page and the install manifest can use generic platform icons without disclosing
+the app's artwork.
 
 ## Inviting people: `member_add` and `member_remove`
 
