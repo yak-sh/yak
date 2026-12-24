@@ -74,7 +74,9 @@ appId: host.exp.Exponent
 - takeScreenshot: 4-operator
 # Words typed in the box are the draft, kept as they are typed; scrolling
 # back reads earlier lines.
-- tapOn: Message.*
+# The box holds the last run's draft, which is kept with the conversation.
+- tapOn: Message.*|A draft typed.*
+- eraseText: 100
 - inputText: A draft typed on the simulator
 - takeScreenshot: 5-draft
 # Dragging the lines down into the keyboard puts it away, as a finger does.
