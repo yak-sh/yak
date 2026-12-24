@@ -158,7 +158,7 @@ export let WRANGLER = [
   '--allow-write',
   '--allow-env',
   '--allow-sys=uid',
-  '--allow-run=node,pnpm,pgrep,kill',
+  '--allow-run=deno,node,pnpm,git,pgrep,kill,env',
   'workers/yak/wrangler.ts',
 ]
 
@@ -187,6 +187,14 @@ export let events = (text: string): [Row[], string] => {
   return [rows, [...open, rest].join('\n')]
 }
 
+/// ended('Task tail\nerror: NotCapable: no run access\n    at spawn') -> 'error: NotCapable: no run access'
+/// ended('gone\n') -> 'gone'
+// The line of a dead tail's stderr that says why.
+export let ended = (stderr: string) => {
+  let lines = stderr.trim().split('\n')
+  return lines.find((l) => /error/i.test(l)) ?? lines.at(-1)
+}
+
 export let tail = async (secs: number, staging = false) => {
   let faults: string[] = []
   let seen = 0
@@ -199,9 +207,14 @@ export let tail = async (secs: number, staging = false) => {
       ...(staging ? ['--env', 'staging'] : []),
     ],
     stdout: 'piped',
-    stderr: 'null',
+    stderr: 'piped',
   }).spawn()
-  let stop = setTimeout(() => child.kill('SIGINT'), secs * 1000)
+  let stopped = false
+  let stop = setTimeout(() => {
+    stopped = true
+    child.kill('SIGINT')
+  }, secs * 1000)
+  let errors = new Response(child.stderr).text()
   let rest = ''
   for await (let chunk of child.stdout.pipeThrough(new TextDecoderStream())) {
     let rows: Row[]
@@ -214,6 +227,8 @@ export let tail = async (secs: number, staging = false) => {
   }
   clearTimeout(stop)
   await child.status
+  // A tail that ends by itself stopped watching: say what ended it.
+  if (!stopped) faults.push(`tail ended early: ${ended(await errors)}`)
   return [seen, faults] as const
 }
 
@@ -230,7 +245,10 @@ export let main = async (args = Deno.args, get = fetch, follow = tail) => {
 
   let [events, faults] = await follow(secs, staging)
   for (let line of faults) console.error(`FAIL ${line}`)
-  console.log(`ok  ${secs}s tail: ${events} events, ${faults.length} faults`)
+  let mark = faults.length ? 'FAIL' : 'ok '
+  console.log(
+    `${mark} ${secs}s tail: ${events} events, ${faults.length} faults`,
+  )
   return faults.length ? 1 : 0
 }
 
