@@ -23,11 +23,13 @@ if [[ -f published && $(<published) == "$inputs" ]]; then
   exit 0
 fi
 
+tag="$image:$revision"
 context=$(mktemp -d)
-trap 'rm -rf "$context"' EXIT
+# The registry retains revision tags; the builder only needs the current image.
+# A failed run drops its tag too, or each one leaves a whole image on the disk.
+trap 'rm -rf "$context"; docker image rm "$tag" >/dev/null 2>&1 || true' EXIT
 git --git-dir=main.git archive "$revision" workers/machine | tar -xf - -C "$context"
 build="$context/workers/machine"
-tag="$image:$revision"
 docker build --platform linux/amd64 --build-arg "REPO_COMMIT=$revision" -t "$tag" "$build"
 docker run --rm -i --network none --hostname localhost --cpus=1 --memory=2g "$tag" bash -s < "$build/smoke.sh"
 docker push "$tag"
@@ -35,5 +37,3 @@ docker tag "$tag" "$image:main"
 docker push "$image:main"
 printf '%s\n' "$inputs" > published.new
 mv published.new published
-# The registry retains revision tags; the builder only needs the current image.
-docker image rm "$tag"

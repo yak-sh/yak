@@ -44,6 +44,12 @@ RUN curl -fsSL -o /tmp/node.tar.xz "https://nodejs.org/dist/v${NODE_VERSION}/nod
  && rm /tmp/node.tar.xz \
  && node --version
 
+# A GitHub transfer that carries nothing for 30 seconds fails: git by itself
+# waits for as long as the connection stays open. System config, so it holds for
+# every user and beside any ~/.gitconfig a provider writes.
+RUN git config --system http.https://github.com/.lowSpeedLimit 1 \
+ && git config --system http.https://github.com/.lowSpeedTime 30
+
 # A public, shallow checkout at an immutable commit, not COPY of a developer's
 # .git (which could contain credentials, other worktrees and uncommitted work).
 ARG REPO_COMMIT

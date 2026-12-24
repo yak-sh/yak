@@ -56,6 +56,9 @@ The `agent` user owns the checkout and caches. The image includes Git, GitHub
 CLI, ripgrep, curl, jq, OpenSSH client, Python and process tools. It does not
 include Chrome, Docker Engine, a model-agent CLI or account sign-ins.
 
+The system git config ends a GitHub transfer that carries nothing for 30
+seconds. It does not shorten a stall before the TLS handshake is done.
+
 ## Docker Sandboxes contract
 
 This is a shell image for `sbx create --template IMAGE ... shell`, not an image
