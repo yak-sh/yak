@@ -35,6 +35,10 @@ export type SandboxLimits = {
  * only what it changes, so making a sandbox copies none of them. */
 export type Layer = { source: string; target: string }
 
+/** The layers a host made of a commit, and what it could not make, in words
+ * for whoever works in the sandbox. */
+export type Layers = { layers: Layer[]; missing?: string }
+
 /** Where a sandbox's workspace is, in the guest. */
 export const WORKSPACE = '/workspace'
 
@@ -55,7 +59,7 @@ export type SandboxProviderOpts = {
   /** What the host made of commit `from` that the sandbox shares rather than
    * copies (its files, a dependency tree), asked once as the sandbox is made,
    * before `prepare` */
-  layers?: (from: string) => Promise<Layer[]>
+  layers?: (from: string) => Promise<Layers>
   env?: (session?: string) => Record<string, string>
   prepare?: Prepare
   /** Milliseconds a supervisor has to start, and to answer anything but a file
@@ -219,9 +223,15 @@ export let sandboxProvider = (
         all.set(chunk, offset)
         offset += chunk.length
       }
+      if (late || !length) {
+        throw new Error(`sandbox: ${ref.id} gave no answer for ${request.op}`)
+      }
       let result = JSON.parse(new TextDecoder().decode(all))
       if (result.refused) throw new CallError(result.refused, result.error)
       if (result.error != null) throw new Error(`sandbox: ${result.error}`)
+      if (!Object.hasOwn(result, 'value')) {
+        throw new Error(`sandbox: ${ref.id} gave no answer for ${request.op}`)
+      }
       return result.value as T
     } catch (e) {
       if (!late) throw e
@@ -517,9 +527,9 @@ export let sandboxProvider = (
               '--tmpfs',
               '/tmp',
             )
-            let layers = request.from != null && o.layers
+            let { layers, missing }: Layers = request.from != null && o.layers
               ? await o.layers(request.from)
-              : []
+              : { layers: [] }
             if (layers.some(({ target }) => !target.startsWith('/'))) {
               throw new Error('sandbox: a layer target must be absolute')
             }
@@ -561,6 +571,7 @@ export let sandboxProvider = (
                 limits: o.limits,
                 network: !!o.network,
                 from: request.from ?? null,
+                missing,
                 bwrap,
               }),
               { mode: 0o600 },
@@ -577,7 +588,10 @@ export let sandboxProvider = (
           throw new Error('sandbox: id already requested from another commit')
         }
         await ensure(request)
-        let lent = lend(request)
+        let lent = {
+          ...lend(request),
+          ...config.missing ? { missing: String(config.missing) } : {},
+        }
         if (!await exists(`${control}/ready`)) {
           if (request.from != null && o.prepare) {
             await o.prepare(request, lent.workspace, lent.root!)

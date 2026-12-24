@@ -160,8 +160,16 @@ export let blobs = (
       (out, b) => after(stage(b, props, intern), (one) => [...out, one]),
     )
   }
+  let unpack = hook([...keys, STASH], (bundles) => bundles.map(restore))
   return {
     name: '@yaks/blob',
+    packing: {
+      pack: hook(
+        keys,
+        (bundles) => after(prepare(bundles), (ready) => ready.map(swap)),
+      ),
+      unpack,
+    },
     purged: opts.reference ? undefined : purged(store, holders(vocab)),
     // Preparing a body may retain external bytes or mint a local reference.
     admission: (bundles) => bundles.every((b) => !written(b, props).length),
@@ -178,7 +186,7 @@ export let blobs = (
             (ready) => ready.map(swap),
           ),
       ),
-      commit: hook([...keys, STASH], (bundles) => bundles.map(restore)),
+      commit: unpack,
     },
   }
 }

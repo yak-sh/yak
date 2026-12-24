@@ -15,9 +15,12 @@ git -c core.hooksPath=/dev/null worktree add --quiet --detach "$tree" HEAD
 cd "$tree"
 test ! -e node_modules
 
-# Populate the cache from the committed lock and verify it covers a full install.
-deno install --node-modules-dir=none --frozen --quiet
+# Fill the cache the way a sandbox's `warm` does, with the same install that then
+# runs offline. One without node_modules resolves less, and leaves out package
+# metadata the offline install asks for.
+deno task deps:install --quiet
 git diff --exit-code -- deno.lock
+rm -rf node_modules
 
 # Leave the package resolutions in place but make the workspace metadata stale.
 deno eval --no-lock '
@@ -26,8 +29,6 @@ deno eval --no-lock '
   delete lock.workspace
   Deno.writeTextFileSync(path, JSON.stringify(lock))
 '
-deno task deps:install --node-modules-dir=none --cached-only --quiet
-git diff --exit-code -- deno.lock
 deno task deps:install --cached-only --quiet
 test -d node_modules/.deno
 git diff --exit-code -- deno.lock

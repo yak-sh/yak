@@ -8,6 +8,7 @@ import type { Proc, Workspace } from '@yaks/machine'
 import { SandboxReleased } from '@yaks/sandbox'
 import type { SandboxProvider, SandboxRequest } from '@yaks/sandbox'
 import type { Runner, Tool } from '@yaks/session'
+import { runner, toolEid } from '@yaks/tools'
 import { line } from '@yaks/query'
 import * as io from '@yaks/file/io'
 import { command } from '@yaks/process/command'
@@ -782,7 +783,7 @@ test('a sandbox starts from one shared checkout of its commit, made once', async
     let commit = await git(['rev-parse', 'HEAD'])
     let base = async () =>
       (await snapshot(`${dir}/source`, { dir: `${dir}/layers` })
-        .layers('HEAD')).find((l) => l.target == '/workspace')!.source
+        .layers('HEAD')).layers.find((l) => l.target == '/workspace')!.source
     let files = await base()
     equal(await io.readTextFile(`${files}/src/a.ts`), 'a')
     equal(await git(['rev-parse', 'HEAD'], files), commit)
@@ -794,6 +795,62 @@ test('a sandbox starts from one shared checkout of its commit, made once', async
     equal((await io.stat(`${await base()}/src/a.ts`)).ino, ino)
   } finally {
     await io.remove(dir, { recursive: true })
+  }
+})
+
+test('a session is told once what its sandbox is missing, and its commands run', async () => {
+  let o = await office()
+  try {
+    let scope = isolate(o.g, {
+      sandbox: {
+        ...o.sandbox,
+        request: async (r) => ({
+          ...await o.sandbox.request!(r),
+          missing: 'No node_modules.',
+        }),
+      },
+    })
+    let shell = (await scope('fixer', o.runner)).tools
+      .find((t) => t.name == 'shell')!
+    await shell.run({ command: 'echo hello' })
+    await shell.run({ command: 'echo again' })
+    ok(o.ran.includes('echo hello') && o.ran.includes('echo again'))
+    let told = await o.g.read('.entry.session=fixer&.notice&?content')
+    equal(told.map((b) => (b.content as Comp).body), ['No node_modules.'])
+  } finally {
+    await o.host.close()
+  }
+})
+
+test('a tool that throws in a session answers its call with the error’s words', async () => {
+  let o = await office()
+  try {
+    let defect = new Error('The workspace gave no answer.')
+    let reports: unknown[] = []
+    let r = runner(o.g, {
+      onResult: true,
+      report: (error) => reports.push(error),
+      tools: [{
+        name: 'boom',
+        description: 'throws',
+        inputSchema: { type: 'object' },
+        run: () => {
+          throw defect
+        },
+      }],
+    })
+    await r.ensure()
+    await o.g.apply([{
+      entity: { eid: 'boomed' },
+      entry: { session: 'mine' },
+      call: { to: toolEid('boom'), args: {} },
+    }], { trusted: true })
+    await r.run('boomed')
+    let [result] = await o.g.read('.result.call=boomed&?content')
+    equal((result.content as Comp).body, String(defect))
+    equal(reports, [defect])
+  } finally {
+    await o.host.close()
   }
 })
 

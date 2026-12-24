@@ -28,6 +28,9 @@ export type SandboxConnection = {
   workspace: Workspace
   root?: string
   address?: string
+  /** What the host could not put in the sandbox, in words for whoever works in
+   * it. The sandbox runs without it. */
+  missing?: string
 }
 /** One exported file, read inside the sandbox, not through a host symlink. */
 export type SandboxFile = { path: string; bytes: Uint8Array }

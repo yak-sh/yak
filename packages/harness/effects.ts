@@ -63,7 +63,10 @@ export type IsolationConfig = {
 
 // The isolation config names. A sandbox needs a directory, limits and a
 // source; without them an exposed session has its host tools alone.
-let isolation = async (config: IsolationConfig = {}): Promise<Isolation> => {
+let isolation = async (
+  config: IsolationConfig = {},
+  report?: (error: unknown) => unknown,
+): Promise<Isolation> => {
   let { dir, limits, source, tools, landing, check, mailTools } = config
   let offered = { tools, landing, mailTools }
   if (!dir || !limits || !source) {
@@ -86,6 +89,7 @@ let isolation = async (config: IsolationConfig = {}): Promise<Isolation> => {
         env: config.env,
         dir: `${dir}/.layers`,
         used: () => layersUsed(dir),
+        report,
       }),
     }),
   }
@@ -125,11 +129,15 @@ export let effects = (
   let g = host.graph
   // A sandbox config that cannot be built is reported, and exposed sessions
   // keep their host tools alone; every other session goes on as it was.
-  let isolationOf = isolation(options.isolation).catch(async (error) => {
-    await made.then((h) => h.report(error, { phase: 'isolation' }), () => {})
-    let { tools, landing, mailTools } = options.isolation ?? {}
-    return { tools, landing, mailTools }
-  }) as Promise<Isolation>
+  let unbuilt = (error: unknown) =>
+    made.then((h) => h.report(error, { phase: 'isolation' }), () => {})
+  let isolationOf = isolation(options.isolation, unbuilt).catch(
+    async (error) => {
+      await unbuilt(error)
+      let { tools, landing, mailTools } = options.isolation ?? {}
+      return { tools, landing, mailTools }
+    },
+  ) as Promise<Isolation>
   let workspaces = host.workspaces
   if (workspaces && options.isolation?.dir) {
     host.workspaces = {

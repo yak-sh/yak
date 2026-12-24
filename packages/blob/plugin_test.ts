@@ -86,6 +86,19 @@ for (let async of [false, true]) {
   })
 }
 
+test('a receipt reads the text a batch wrote, and its own text is stored', () => {
+  let { g, db } = fixture()
+  let read: unknown[] = []
+  g.apply([{ entity: { eid: 'p1' }, post: { body: 'an essay' } }], {
+    receipt: (applied) => {
+      read = applied.map((b) => post(b).body)
+      return [{ entity: { eid: 'p2' }, post: { body: 'about an essay' } }]
+    },
+  })
+  assertEquals(read, ['an essay'])
+  assertEquals(post(db.read('.entity.eid=p2')[0]).body, 'about an essay')
+})
+
 test('interned references do not survive a rolled-back batch', () => {
   let { g, driver, db } = fixture()
   let fail = true

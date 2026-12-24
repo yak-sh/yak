@@ -150,7 +150,15 @@ export let skillTools = (g: Graph, reply?: Reply): Tool[] =>
 
 let workspaceAnswer = (answer: Bundle): string => {
   if (answer.refusal || answer.exception) throw failure(answer)
-  return String((answer.content as Comp | undefined)?.body ?? '')
+  let body = (answer.content as Comp | undefined)?.body
+  // An empty file reads as ''. No words at all is an answer lost on the way.
+  if (typeof body != 'string') {
+    throw new Error(
+      'The workspace gave no answer. The operation may have run; inspect its ' +
+        'effects before repeating it.',
+    )
+  }
+  return body
 }
 
 let workspaceCall = (call: Bundle) =>

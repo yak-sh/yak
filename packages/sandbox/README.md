@@ -285,7 +285,9 @@ The host supplies these **sandbox limits** for the whole sandbox:
 | `layers`           | What the host made of the commit, each bound read-only at a guest path |
 
 `layersUsed(dir)` answers the layer sources the unreleased sandboxes under `dir`
-were made from, so a host can remove the layers nothing needs.
+were made from, so a host can remove the layers nothing needs. `layers` answers
+`{layers, missing}`: `missing` says what the host could not make, and `request`
+passes it on beside the workspace, which runs without it.
 
 All commands and the detached supervisor share one systemd scope. Starting
 another command does not grant another quota. CPU quota must be finite and at

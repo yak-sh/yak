@@ -447,6 +447,12 @@ export type Plugin = {
    * refused at admission (./request.ts), so asking a graph for something it
    * cannot do is an error rather than silence. */
   requests?: string[]
+  /** How it stores a value in another form than its writer sent, a text as the
+   * address of its bytes, for rows written after the precondition phase, whose
+   * hooks do this for the batch. `pack` turns values to what a row stores and
+   * `unpack` turns them back, both inside the transaction (`apply`'s
+   * `receipt`). */
+  packing?: { pack: Hook; unpack: Hook }
   /** the phases it hooks, at most one hook each */
   hooks?: Partial<Record<Phase, Hook>>
   /** the rules it registers in code: a query over one bundle in the batch,

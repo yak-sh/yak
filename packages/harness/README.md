@@ -1582,7 +1582,7 @@ gets no host checkout. The plugin's `isolation` option says what the sandbox is:
       "source": "/home/me/code/app",
       "setup": {
         "install": "deno task deps:install --cached-only --quiet",
-        "warm": "deno task deps:install --node-modules-dir=none --quiet"
+        "warm": "deno task deps:install --quiet"
       },
       "check": "./bin/test-patch",
       "tools": ["graph_show", "graph_query", "search", "session_handup"]
@@ -1613,12 +1613,17 @@ pinned SQLite builds, which a sandbox without network cannot fetch.
 
 `setup` takes a shell command or an object with `install` and `warm` commands.
 If `install` fails, the host runs `warm` against the same committed manifests
-and cache, then retries `install`. The Deno example downloads workspace
-dependencies into `DENO_DIR` during `warm` and builds `node_modules` during the
-offline `install`. This repository's `deps:install` task uses
-`deno install --frozen=false` so these explicit installs can update the
-snapshot's private lockfile. Run `deno task test:sandbox-install` to check the
-committed lockfile and the install in a fresh worktree.
+and cache, then retries `install`. `warm` is the same install allowed to
+download: one that resolves differently, such as with `--node-modules-dir=none`,
+can succeed and still leave out package metadata the offline `install` asks for.
+This repository's `deps:install` task uses `deno install --frozen=false` so
+these explicit installs can update the snapshot's private lockfile. Run
+`deno task test:sandbox-install` to check the committed lockfile and the install
+in a fresh worktree.
+
+When `setup` still fails, the failure is reported and the sandbox is made
+without its layer: commands and files work, and the session is told once what is
+missing. The next sandbox tries `setup` again.
 
 The commit is the host's own code, and nothing a sandbox writes reaches the
 host. As each sandbox is made, the host removes a commit's layers an hour after

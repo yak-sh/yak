@@ -667,9 +667,10 @@ export let runner = (g: Graph, opts: Opts): Runner => {
       ]
       // An answer that is written is worded as it was written, in the same
       // transaction: each alias under the eid it became, stamped, with no
-      // request keys on it, as a caller reading the result later reads it.
+      // request keys on it, as a caller reading the result later reads it. A
+      // fault's words are already its own.
       let result = ended.find((b) => b.result)!.entity
-      let receipt = keep && words === made
+      let receipt = keep && state == 'done' && words === made
         ? (applied: Bundle[]) => [{
           entity: result,
           content: { body: worded(answerOf(applied, id)) },

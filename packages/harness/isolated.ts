@@ -15,6 +15,7 @@
 // model wrote after reading outside words, and lands it.
 
 import { resolve } from 'node:path/posix'
+import { stripVTControlCharacters } from 'node:util'
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { Refused, Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
@@ -33,7 +34,7 @@ import {
   SandboxReleased,
   type SandboxRequest,
 } from '@yaks/sandbox'
-import { type Layer, WORKSPACE } from '@yaks/sandbox/bubblewrap'
+import { type Layer, type Layers, WORKSPACE } from '@yaks/sandbox/bubblewrap'
 import {
   currentStatus,
   handed,
@@ -339,7 +340,10 @@ let shared = async (root: string, at = ''): Promise<string[]> => {
  * cannot. Nothing a sandbox writes reaches the host.
  *
  * `used` answers the layer sources sandboxes still need. With it a commit's
- * layers go an hour after their last use; without it every layer keeps a day. */
+ * layers go an hour after their last use; without it every layer keeps a day.
+ *
+ * A `setup` that fails is reported and answered as `missing`: the sandbox still
+ * runs commands over the source, and the next one tries `setup` again. */
 export let snapshot = (
   source: string,
   o: {
@@ -347,8 +351,10 @@ export let snapshot = (
     env?: Record<string, string>
     dir: string
     used?: () => Promise<string[]>
+    /** hears why `setup` failed; the sandbox is made without its layer */
+    report?: (error: unknown) => unknown
   },
-): { layers: (from: string) => Promise<Layer[]> } => {
+): { layers: (from: string) => Promise<Layers> } => {
   o = { ...o, dir: resolve(o.dir) }
   let ask = (args: string[]) => host('git', args, { cwd: source })
   // Makes `path` once: built in a staging directory beside it and renamed
@@ -462,7 +468,7 @@ export let snapshot = (
     }))
   }
   return {
-    layers: async (from: string): Promise<Layer[]> => {
+    layers: async (from: string): Promise<Layers> => {
       await io.mkdir(o.dir, { recursive: true, mode: 0o700 })
       let commit = await ask(['rev-parse', '--verify', `${from}^{commit}`])
         .catch(() => {
@@ -472,10 +478,18 @@ export let snapshot = (
       let layers = [
         ...await store(commit, kept),
         ...await tree(commit, kept),
-        ...await installed(commit, kept),
       ]
+      let missing: string | undefined
+      try {
+        layers.push(...await installed(commit, kept))
+      } catch (error) {
+        await o.report?.(error)
+        missing = 'The setup of this sandbox failed, so its installed ' +
+          'dependencies (node_modules) are missing. Commands and files work. ' +
+          'What setup said:\n' + stripVTControlCharacters(String(error)).trim()
+      }
       await prune(kept)
-      return layers
+      return { layers, ...missing ? { missing } : {} }
     },
   }
 }
@@ -521,13 +535,30 @@ export let sandboxed = (g: Graph, sandbox: SandboxProvider): Sandboxed => {
       if (!(error instanceof Stale)) throw error
     }
   }
+  // One line in the transcript for each sandbox, however often it is opened.
+  let tell = async (session: Eid, id: string, body: string) => {
+    let eid = derivedEid(`isolated missing ${id}`)
+    if ((await g.get([eid], ['entry']))[0]?.entry) return
+    try {
+      await g.apply([{
+        entity: { eid },
+        entry: { session },
+        notice: {},
+        content: { body },
+        $was: { entity: { eid: null } },
+      }], { trusted: true })
+    } catch (error) {
+      if (!(error instanceof Stale)) throw error
+    }
+  }
   let open = async (session: Eid) => {
     let root = await seed(session)
     for (;;) {
       let previous = await current(root)
       let at = request(previous ?? root)
       try {
-        let { workspace, root } = await sandbox.request!(at)
+        let { workspace, root, missing } = await sandbox.request!(at)
+        if (missing) await tell(session, at.id, missing)
         return { at, workspace, root }
       } catch (error) {
         if (!(error instanceof SandboxReleased)) throw error

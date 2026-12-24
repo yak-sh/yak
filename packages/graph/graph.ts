@@ -974,6 +974,23 @@ export let graph = (opts: Options): Graph => {
     }
     return bundles
   }
+  // Values as rows store them, or back as their writers sent them, for what is
+  // read and written after the precondition phase (`Plugin.packing`).
+  let packing = (
+    run: Run,
+    way: 'pack' | 'unpack',
+    tx: Tx,
+    bundles: Bundle[],
+  ) =>
+    runHooks(
+      run,
+      'stamp',
+      tx,
+      plugins.flatMap((p) =>
+        p.packing ? [[p, p.packing[way]] as HookCall] : []
+      ),
+      bundles,
+    )
   let runPhase = (
     run: Run,
     name: Phase,
@@ -1559,11 +1576,20 @@ export let graph = (opts: Options): Graph => {
                 (b: Bundle[]) =>
                   o.receipt
                     ? after(
-                      o.receipt(label(answer(b))),
+                      after(
+                        packing(run, 'unpack', held, b),
+                        (said) => o.receipt!(label(answer(said))),
+                      ),
                       (more) =>
                         more.length
                           ? after(
-                            after(run.admit(more, held, b), write),
+                            after(
+                              after(
+                                run.admit(more, held, b),
+                                (rows) => packing(run, 'pack', held, rows),
+                              ),
+                              write,
+                            ),
                             (wrote) => [...b, ...wrote],
                           )
                           : b,

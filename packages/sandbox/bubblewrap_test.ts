@@ -111,6 +111,11 @@ test('a file operation outlasts the control deadline, and an unanswered request 
     await answer(slow, btoa('hello'))
     equal(await reading, 'hello')
 
+    let silent = throws(() => workspace.look('p'), 'gave no answer for look')
+    let unanswered = await taken()
+    unanswered.close()
+    await silent
+
     let looking = throws(
       () => workspace.look('p'),
       'w did not answer look in 1 s',
