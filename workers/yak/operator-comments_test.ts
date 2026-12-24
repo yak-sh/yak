@@ -4,14 +4,13 @@
 // titled by a small model, also at the space's cost.
 import type { Bundle, Comp } from '@yaks/graph'
 import type { Request as ModelRequest } from '@yaks/model'
-import { workingFrom } from '@yaks/operator/operator-working'
+import { workingFrom, workingRow } from '@yaks/operator/operator-working'
 import { working } from '@yaks/operator/operator-work'
 import { payerOf, spacedAt, titleAt } from '@yaks/operator/operator-root'
 import { line } from '@yaks/query'
 import { equal, test } from '@yaks/testing'
 import { directoryOf } from './directory.ts'
 import { operatorChoice } from './operator.ts'
-import { call, type Ctx } from './tools.ts'
 import { platform } from './directory-rows-probe.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
 
@@ -64,7 +63,6 @@ let service = operatorService(
     }),
   },
 )
-env.BUILDER = service.binding
 let { store } = service
 // As the store's object is told by each request (build.ts).
 spacedAt(store, space)
@@ -126,20 +124,26 @@ test("another member's comment reaches it as someone else's words, and it goes o
   equal(workingFrom(now)?.person, ada)
 })
 
-test('a helper given no title is titled once by the small model, and a session on a task never is', async () => {
-  let ctx: Ctx = { env, dir, person: ada }
-  let chat = (await call(ctx, 'operator_chat', {
-    space: 'home',
-    say: 'ROTA: look at Friday.',
-  })).value!
-  let queued = (await call(ctx, 'helper_spawn', {
-    space: 'home',
-    task: String(chat.task),
-    brief: 'ROTA: see who is on for Friday.',
-  })).value!
+test('a session that works no task is titled once by the small model, and one on a task never is', async () => {
+  let eid = crypto.randomUUID()
+  await store.g.apply([
+    {
+      entity: { eid },
+      session: {},
+      native: {},
+      ...workingRow({ person: ada, channel: 'chat' }),
+    },
+    {
+      entity: { eid: crypto.randomUUID() },
+      entry: { session: eid },
+      content: { body: 'ROTA: see who is on for Friday.' },
+      using: { provider: operatorChoice(env).provider, model: 'test-model' },
+      $actor: { by: ada },
+    },
+  ], { trusted: true })
   await service.drain()
-  let [helper] = await store.g.get([String(queued.session)])
-  equal(await titleAt(store, helper), 'Check the Friday rota')
+  let [row] = await store.g.get([eid])
+  equal(await titleAt(store, row), 'Check the Friday rota')
   equal(asked.filter((r) => r.model == TITLER).length, 1)
 })
 
