@@ -99,20 +99,26 @@ test('a thread blocked in ZFS carries what its write throttle reads', async () =
     '/proc/spl/kstat/zfs/arcstats':
       'name type data\nc_min 4 1\nc   4 3400000000\nanon_size 4 2200000000\n',
     '/proc/spl/kstat/zfs/dmu_tx':
-      'name type data\ndmu_tx_dirty_throttle 4 148\n',
+      'name type data\ndmu_tx_dirty_throttle 4 148\ndmu_tx_quota 4 293\n',
   }
   let seen = await kernelWait(
     '12/task/13',
     (path) => Promise.resolve(ok(files[path])),
     'x64',
   )
-  equal(seen.zfs, { target: 3.4e9, dirty: 2.2e9, held: 148 })
+  equal(seen.zfs, { target: 3.4e9, dirty: 2.2e9, held: 148, quota: 293 })
   let log = waitLog()
   log.add({ at: 1000, ...seen })
   equal(log.read(), [{ at: 1000, ...seen }])
   ok(
     waits(log.read(), 0, 2000).includes(
       'cache target 3.40–3.40 GB, unwritten 2.20–2.20 GB',
+    ),
+  )
+  log.add({ at: 1250, ...seen, zfs: { ...ok(seen.zfs), quota: 325 } })
+  ok(
+    waits(log.read(), 0, 2000).includes(
+      'held for that: 0 (148 since boot), for a quota: 32 (325 since boot)',
     ),
   )
 })

@@ -10,8 +10,15 @@ let epoch = () => performance.timeOrigin + performance.now()
 
 /** What decides whether ZFS holds a write until its next sync: it does once
  * `dirty`, the bytes not yet on disk, passes half of `target`, the size its
- * cache aims for. `held` counts the writes held that way since boot. */
-export type Zfs = { target: number; dirty: number; held: number }
+ * cache aims for. `held` counts the writes held that way since boot, and
+ * `quota` those held because a dataset's quota had no room for the unwritten
+ * bytes, which ZFS counts there at many times their size. */
+export type Zfs = {
+  target: number
+  dirty: number
+  held: number
+  quota: number
+}
 export type WaitSample = {
   at: number
   state: string
@@ -81,6 +88,7 @@ let zfsNow = async (
       target: kstat(arc, 'c'),
       dirty: kstat(arc, 'anon_size'),
       held: kstat(tx, 'dmu_tx_dirty_throttle'),
+      quota: kstat(tx, 'dmu_tx_quota'),
     }
     return Object.values(zfs).every(Number.isFinite) ? zfs : undefined
   } catch { /* no ZFS here, or not readable: the wait is still evidence */ }
@@ -266,11 +274,15 @@ export let waits = (
   }
   let zfs = kept.flatMap((s) => s.zfs ?? [])
   if (zfs.length) {
+    let rose = (name: 'held' | 'quota') =>
+      `${zfs.at(-1)![name] - zfs[0][name]} (${zfs.at(-1)![name]} since boot)`
     lines.push(
       `ZFS while blocked: cache target ${
         range(zfs.map((z) => z.target))
       }, unwritten ${range(zfs.map((z) => z.dirty))} (writes are held past ` +
-        `half the target), ${zfs.at(-1)!.held} writes held since boot`,
+        `half the target); pool-wide meanwhile, writes held for that: ${
+          rose('held')
+        }, for a quota: ${rose('quota')}`,
     )
   }
   if (groups.size > 6) {
