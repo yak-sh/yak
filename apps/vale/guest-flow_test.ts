@@ -169,7 +169,8 @@ test('a visitor talks, takes the job offered, and keeps both when they sign in',
     let agreement = `.agreed.deal=${offer}&?created`
     await until(async () => {
       let [row] = await store.read(whole(agreement))
-      return row?.created?.via == browser && !row.created.by
+      let created = comp(row, 'created')
+      return created.via == browser && !created.by
     }, { label: 'stored with the visitor’s provenance before sign-in' })
 
     // The limit is said by the villager, and never as the platform's words.
