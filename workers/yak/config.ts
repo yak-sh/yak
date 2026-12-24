@@ -107,7 +107,6 @@ export let operatorConfig: Config = {
     // `operatorPost`).
     {
       use: '@yaks/mail',
-      facets: ['vocab', 'effects'],
       with: { sender: { via: 'operator' } },
     },
     // Its own words, and the `owner{person}` a person's reads are screened
@@ -126,11 +125,7 @@ export let operatorConfig: Config = {
     // file finds its rows again by.
     '@yaks/trial',
     // The texts it sends and receives for a person (operator-texts.ts).
-    {
-      use: '@yaks/phone',
-      facets: ['vocab'],
-      words: ['text', 'sender', 'text_post'],
-    },
+    '@yaks/phone',
     // What it hears and answers on a chat platform a space connected
     // (chat.ts): each answer a row @yaks/chat's `chat_post` posts through the
     // chatter the store lends for its platform.

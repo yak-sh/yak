@@ -49,7 +49,12 @@ let ADMIN = ['yak/tracker', 'yak/admin']
 // tools of the same names, which are lent what they reach.
 let STORE = ['@yaks/effects', '@yaks/embedding', '@yaks/context']
 
-let apart = new Set([...CONNECTOR, ...ADMIN, ...STORE])
+// Whose tools the host answers with its own: `mail_send` and `text_send` go
+// from the space, for the person a turn works for, and a letter an app holds
+// is read and answered through the apps' tools.
+let HOST = ['@yaks/mail', '@yaks/phone']
+
+let apart = new Set([...CONNECTOR, ...ADMIN, ...STORE, ...HOST])
 
 // A turn is no command line: a tool that keeps its process is not offered.
 let served = offered('mcp')
