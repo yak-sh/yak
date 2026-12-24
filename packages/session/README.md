@@ -2250,7 +2250,11 @@ comment on its task that knocks whoever started it, or the nearest session up
 that one's line once it is over (`reported`, which @yaks/spawn's completion
 writes by). The session that receipt knocks is knocked neither for the comment a
 second time nor for the run completing or cancelling the task a little earlier.
-The receipt is said with where the task stands:
+Nor is it knocked for any other task the run, or a helper of it, completes or
+cancels: the report ends with one line that counts them and names the first ten
+([`closings.ts`](./closings.ts)), so a sweep that closes sixty tasks is one
+knock. A session that watches one of those tasks and did not start the run still
+hears of it. The receipt is said with where the task stands:
 
 ```text
 knock K-12 on T-8 (done) from S-6: S-6 — exited 0 Landed 3f9f64d. The site is up.

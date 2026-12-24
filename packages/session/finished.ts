@@ -12,6 +12,7 @@ import { signed } from '@yaks/graph/provenance'
 import { human } from '@yaks/id'
 import { settled, statusOf } from '@yaks/task'
 import { answerOf, type Naming } from './answer.ts'
+import { closings } from './closings.ts'
 import { keptBy } from './conversation-task.ts'
 import { forkAnswer } from './fork.ts'
 import { briefTask } from './opening.ts'
@@ -48,7 +49,8 @@ export type Ending = {
 /**
  * Publish a run's end: a comment on each task it worked, which is also the
  * knock to whoever started it, or the knock alone where it worked none. Once
- * per end, so telling it again writes nothing.
+ * per end, so telling it again writes nothing. The body ends with what else
+ * the run closed (./closings.ts).
  *
  * ```ts
  * import { publish } from '@yaks/session'
@@ -65,6 +67,7 @@ export let publish = async (
   let { tasks, to } = await reported(g, session)
   let notify = to && g.vocab.comp('knock') ? to : ''
   let actor = await speaking(g, row)
+  body = [body, await closings(g, session, tasks)].filter(Boolean).join('\n\n')
   for (let target of tasks.length ? tasks : ['']) {
     if (!target && !notify) continue
     let eid = derivedEid(`spawn completion ${session} ${end} ${target}`)
@@ -123,7 +126,11 @@ export let kept = async (g: Graph, row: Bundle): Promise<void> => {
   let [task] = await g.get([target])
   if (!task?.task) return
   let why = status == 'settled' ? '' : `Its helper ${status}.`
-  let body = [why, await reportOf(g, row)].filter(Boolean).join('\n\n')
+  let body = [
+    why,
+    await reportOf(g, row),
+    await closings(g, session, [target]),
+  ].filter(Boolean).join('\n\n')
   let parent = str(comp(row, 'spawned')?.parent)
   let told = parent && g.vocab.comp('knock') && g.vocab.comp('notified')
   let closes = status == 'settled' && target == briefTask(session) &&

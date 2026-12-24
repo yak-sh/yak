@@ -69,8 +69,11 @@
 // comment a second time, and nobody it reaches, that session or a watcher
 // knocked about the comment, is knocked a little earlier for the run marking
 // the task completed or cancelled. Each would be a second helper's batch for
-// one report (./help.ts). Only a person's assistant, which hears no such
-// comment, hears of the mark.
+// one report (./help.ts). Whoever started the run, up the line of runs still
+// at work, is knocked for no other task it completes or cancels either: its
+// report counts them (./closings.ts), so a sweep that closes sixty tasks is one
+// knock. Any other watcher of those tasks hears of each. Only a person's
+// assistant, which hears no such comment, hears of the mark.
 
 import { line, sub } from '@yaks/query'
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
@@ -495,6 +498,41 @@ let reports = async (g: Addressing, eid: Eid): Promise<boolean> => {
   return !!(await sourceOf(g, row))?.call
 }
 
+// Whether a session at work will tell whoever started it what it closed: a
+// run's receipt (./finished.ts) or a child's (./children.ts `deliverChild`). A
+// passive chat's closing notice counts nothing, and a project's helper and a
+// fixer report to nobody.
+let counts = async (g: Addressing, eid: Eid): Promise<boolean> => {
+  let [run] = await g.get(
+    [eid],
+    ['spawned', 'native', 'fixer', HELPING, 'process', 'exit']
+      .filter((c) => g.vocab.comp(c)),
+  )
+  if (!run || run[HELPING] || run.fixer) return false
+  if (run.process) return !run.exit
+  let link = comp(run, 'spawned')
+  if (link.parent) {
+    return link.quiet == null && !(link.notice && link.report == null)
+  }
+  return !!run.native && !!(await sourceOf(g, await placed(g, eid)))?.call
+}
+
+// Everyone up the line of runs above `via` whose own run's report will count
+// what `via` closed.
+let starters = async (g: Addressing, via: Eid): Promise<Set<Eid>> => {
+  let out = new Set<Eid>()
+  let seen = new Set<Eid>()
+  for (let at = via; at && !seen.has(at) && seen.size < DEPTH;) {
+    seen.add(at)
+    if (!await counts(g, at)) break
+    let { to } = await reported(g, at)
+    if (!to) break
+    out.add(to).add(await conversationOf(g, to))
+    at = to
+  }
+  return out
+}
+
 // Whether `task` keeps a conversation, which it opens and closes with
 // (./conversation-task.ts): the conversation's own notices tell that.
 let keeps = async (g: G, task: Eid): Promise<boolean> =>
@@ -504,28 +542,31 @@ let keeps = async (g: G, task: Eid): Promise<boolean> =>
 // Who hears a change another way, so is not knocked for it. A comment: the
 // session it knocks itself. A mark a managed run made while still at work on
 // the task: everyone its receipt reaches, which is the session the receipt
-// knocks and every watcher the receipt, a comment, knocks in turn. A person's
-// assistant hears no comment that does not answer them, so for it the mark is
-// the news.
+// knocks and every watcher the receipt, a comment, knocks in turn. Where the
+// mark closed any other task (`closes`), whoever started the run, whose report
+// counts it. A person's assistant hears no comment that does not answer them,
+// so for it the mark is the news.
 let told = async (
   g: Addressing,
   row: Bundle,
   task: Eid,
   via: Eid,
+  closes: boolean,
 ): Promise<(target: Eid, person: Eid) => boolean> => {
-  let none = () => false
   if (row.comment) {
     let to = str(comp(row, 'knock').target)
     let asked = to && await conversationOf(g, to)
     return (t) => t == to || t == asked
   }
+  let above = closes && via ? await starters(g, via) : new Set<Eid>()
+  let none = (t: Eid) => above.has(t)
   let run = via ? await managed(g, via) : undefined
   let child = via && !run?.process && await reports(g, via)
   if (!child && (!run?.process || run.exit)) return none
   let { tasks, to } = await reported(g, via)
   if (!tasks.includes(task)) return none
   let starter = to && await conversationOf(g, to)
-  return (t, person) => t == to || t == starter || !person
+  return (t, person) => none(t) || t == to || t == starter || !person
 }
 
 /** A change worth telling: what happened, what it says (the task's title, or
@@ -735,7 +776,8 @@ export let knocks = async (
     heard = heard.filter((w) => !closed.has(w))
   }
   let own = change.via ? await writers(g, change.via) : new Set<Eid>()
-  let knows = await told(g, row, task.entity.eid, change.via)
+  let closes = !given && !!(task.completed || task.cancelled)
+  let knows = await told(g, row, task.entity.eid, change.via, closes)
   watching = watching.filter((w) => !own.has(w))
   heard = heard.filter((w) => !own.has(w))
   // The host tells the asker of a person's answer.

@@ -642,16 +642,58 @@ test('a native run a spawn call started tells of finishing its task by its repor
   equal((await o.heard('worker')).length, 1)
 })
 
-test('a run completing a task its receipt is not about knocks for it', async () => {
-  let o = await started()
-  await o.g.apply([{
-    entity: { eid: 'other' },
+// Tasks `gone` filed, so news of them goes to the project's operator.
+let filed = (ids: string[], via: string): Bundle[] =>
+  ids.map((eid) => ({
+    entity: { eid },
     task: {},
-    doc: { title: 'Another' },
-    $actor: { by: 'taskmaster', via: 'worker' },
-  }], { trusted: true })
-  await o.write([{ entity: { eid: 'other' }, completed: {} }], o.run)
-  equal((await o.heard('worker')).length, 1)
+    doc: { title: eid },
+    $actor: { by: 'taskmaster', via },
+  }))
+
+test('whoever started a run is not knocked for the other tasks it closes, and another watcher is', async () => {
+  let o = await started()
+  await o.g.apply([
+    ...filed(['other', 'twin'], 'worker'),
+    {
+      entity: { eid: 's2' },
+      subscription: { actor: 'operator', target: 'twin', mode: 'watch' },
+    },
+  ], { trusted: true })
+  await o.write([
+    { entity: { eid: 'other' }, completed: {} },
+    { entity: { eid: 'twin' }, cancelled: { reason: 'Duplicate' } },
+  ], o.run)
+  equal(await o.heard('worker'), [])
+  equal((await o.heard('operator')).length, 1)
+})
+
+test("an operator hears of no task its run's helper closes, whoever filed it", async () => {
+  let o = await office('gone', [
+    {
+      entity: { eid: 'sweep' },
+      session: { id: 'sweep', persona: 'taskmaster' },
+      spawned: { parent: 'operator' },
+      native: {},
+    },
+    {
+      entity: { eid: 'hand' },
+      session: { id: 'hand', persona: 'taskmaster' },
+      spawned: { parent: 'sweep' },
+      native: {},
+    },
+  ])
+  await o.g.apply(filed(['a', 'b'], 'gone'), { trusted: true })
+  await o.write([{ entity: { eid: 'a' }, cancelled: {} }], {
+    by: 'taskmaster',
+    via: 'hand',
+  })
+  equal(await o.heard('operator'), [])
+  await o.write([{ entity: { eid: 'b' }, cancelled: {} }], {
+    by: 'taskmaster',
+    via: 'worker',
+  })
+  equal((await o.heard('operator')).length, 1)
 })
 
 test("a sub-project's watcher that is over is told through the operator above it", async () => {

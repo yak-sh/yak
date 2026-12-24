@@ -29,6 +29,7 @@ import { endOf, entryStatus, newestOf, openOf, usingOf } from './reach.ts'
 import { live, newestAsk, seqOf, textOf, usingBefore } from './state.ts'
 import { type Clock, system } from '@yaks/fp'
 import { changes } from './wait.ts'
+import { closings } from './closings.ts'
 import { calledIn, childNotice, overheard } from './child-notice.ts'
 import { askedFor, steered } from './answer.ts'
 import { coldFork, forkMark, forkRequest } from './fork.ts'
@@ -946,6 +947,11 @@ export let deliverChild = async (
     ? textOf(notice) + '\nOutcome: child ' + status +
       (ready ? '; task ' + taskStatus(g.vocab, task!) : '') + '\nResult:\n'
     : ''
+  let closed = await closings(g, child, [
+    briefTask(child),
+    String(comp(self, 'session')?.task ?? ''),
+    ...task ? [task.entity.eid] : [],
+  ])
   let parent = String(link.parent)
   let [parentRow] = await g.rows(
     line`.entity.eid=${parent}&.fields=session.ended,session.task`,
@@ -973,7 +979,10 @@ export let deliverChild = async (
         entry: {
           session: parent,
         },
-        content: { body: message + '\n' + context + textOf(last) },
+        content: {
+          body: message + '\n' + context + textOf(last) +
+            (closed ? '\n\n' + closed : ''),
+        },
         delivery: {
           child,
           outcome: status,

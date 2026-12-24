@@ -25,6 +25,8 @@ import { sessionDoc } from './comp.ts'
 import { statusComputed } from './state.ts'
 import { sessions } from './plugin.ts'
 import { finished } from './finished.ts'
+import { closings } from './closings.ts'
+import { deliverChild } from './children.ts'
 
 let vocab = loadVocab([
   kernelDoc,
@@ -146,5 +148,79 @@ test('a harness child, or a run no spawn started, publishes nothing', async () =
   equal(
     await ended({ entity: { eid: 'run' }, session: {}, native: {} }),
     [],
+  )
+})
+
+// A locus's helper `run` on task `gate`, which cancelled eleven tasks, and
+// whose own helper finished one; another session finished `else`.
+let swept = async () => {
+  let g = graph({
+    storage: ram(vocab, { computed: statusComputed, number: true }),
+    vocab,
+    plugins: [ids(vocab), sessions()],
+  })
+  let twins = Array.from({ length: 11 }, (_, n) => `twin${n}`)
+  await g.apply([
+    { entity: { eid: 'locus' }, session: { id: 'locus' } },
+    {
+      entity: { eid: 'run' },
+      session: { task: 'gate' },
+      native: {},
+      spawned: { parent: 'locus' },
+    },
+    {
+      entity: { eid: 'hand' },
+      session: {},
+      native: {},
+      spawned: { parent: 'run' },
+    },
+    ...['gate', 'one', 'else', ...twins].map((eid) => ({
+      entity: { eid },
+      task: {},
+      doc: { title: eid },
+    })),
+  ], { trusted: true })
+  let mark = (eids: string[], name: string, via: string) =>
+    g.apply(
+      signed(eids.map((eid) => ({ entity: { eid }, [name]: {} })), { via }),
+      { trusted: true },
+    )
+  await mark(['gate'], 'completed', 'run')
+  await mark(twins, 'cancelled', 'run')
+  await mark(['one'], 'completed', 'hand')
+  await mark(['else'], 'completed', 'locus')
+  return g
+}
+
+test('what a run and its helpers closed is one line, counted, the first ten named', async () => {
+  let said = await closings(await swept(), 'run', ['gate'])
+  equal(
+    said.startsWith(
+      'This run also closed 12 other tasks (1 done, 11 cancelled): T-',
+    ),
+    true,
+  )
+  equal(said.match(/T-\d+/g)?.length, 10)
+  equal(said.endsWith(' and 2 more.'), true)
+})
+
+test('a run that closed only its own task says nothing of others', async () => {
+  equal(await closings(await swept(), 'hand', ['one']), '')
+})
+
+test("a helper's report to its parent carries the count", async () => {
+  let g = await swept()
+  await g.apply([
+    { entity: { eid: 'h1' }, entry: { session: 'hand' }, stop: {} },
+    { entity: { eid: 'r1' }, entry: { session: 'run' }, stop: {} },
+  ], { trusted: true })
+  await deliverChild(g, 'run')
+  let told = await g.read(line`.delivery&.entry.session=locus&*`)
+  equal(
+    told.map((b) =>
+      String((b.content as { body?: string }).body)
+        .includes('This run also closed 12 other tasks')
+    ),
+    [true],
   )
 })
