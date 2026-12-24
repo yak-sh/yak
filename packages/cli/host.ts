@@ -1218,8 +1218,10 @@ let composed = async (
     // index holds every row, refilling in windows one that drifted. Between
     // them it makes the pieces of the texts longer than a substring index
     // holds (@yaks/fts `pieces`), a window each.
-    let upkeep: Served['upkeep'] = (signal, report) =>
-      tend(sql, {
+    // Beside that it moves deletions nobody is likely to ask for again to packs
+    // in the byte store (@yaks/sqlite/archive).
+    let upkeep: Served['upkeep'] = async (signal, report) => {
+      let tended = tend(sql, {
         signal,
         daily: text.length
           ? [{
@@ -1232,6 +1234,23 @@ let composed = async (
           : [],
         report,
       })
+      // Loaded here, since only the process doing upkeep archives.
+      let packs = async () => {
+        let [{ archivable, archiving }, { holders }] = await Promise.all([
+          import('@yaks/sqlite/archive'),
+          import('@yaks/blob'),
+        ])
+        await archiving({
+          driver: sql,
+          vocab,
+          derived,
+          store: artifacts,
+          holders: holders(vocab),
+          goes: archivable(vocab),
+        }, { signal, report })
+      }
+      await Promise.all([tended, sql.file && artifacts.now && packs()])
+    }
     let tending: Served['upkeep'] = sql.file
       ? (signal, tell) => upkeepThread(config, signal, tell)
       : upkeep
