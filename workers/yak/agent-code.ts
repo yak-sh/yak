@@ -9,6 +9,8 @@ import {
 import { connected, reaching, searching } from './agent.ts'
 import { inReach, picked } from './declared.ts'
 import type { Reach } from './reach.ts'
+import { offeredBy } from '@yaks/platform/listings'
+import type { Listing } from '@yaks/platform/routes'
 import { stripping } from '@yaks/platform/app-compiler'
 import { ledger } from './ledger.ts'
 import { argsOf, type Bundle } from '@yaks/graph'
@@ -64,8 +66,8 @@ export let coded = <T extends Options>(
     own?: { tools: NamedTool[]; graph: Graph; calls: Graph }
     /** The tools a script may not call, though a direct call may. */
     unscripted?: Set<string>
-    /** The tools this door neither lists nor runs. */
-    omits?: RegExp
+    /** What the directory listing this door serves leaves out. */
+    limits?: Listing
     scriptRun?: ScriptRun
     /** The caller's reach as this request already read it (an Operator's
      * step reads it once): a script naming an app it holds is admitted from
@@ -384,8 +386,7 @@ export let coded = <T extends Options>(
       { name: 'mcp', tools: remoteTools },
       { name: 'code', tools: [code] },
     ])
-  let kept = (all: Tool[]) =>
-    opts.omits ? all.filter((t) => !opts.omits!.test(toolName(t))) : all
+  let kept = (all: Tool[]) => opts.limits ? offeredBy(opts.limits, all) : all
   let catalog = registry([
     { name: 'yaks', tools: kept(tools) },
     { name: 'code', tools: kept([code]) },

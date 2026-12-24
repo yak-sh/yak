@@ -1849,6 +1849,10 @@ export type Listing = {
   withholds?: Withholds
   /** the tools it neither lists nor runs */
   omits?: RegExp
+  /** the sentences left out of its tools' descriptions */
+  unsaid?: RegExp
+  /** the arguments left out of its tools' schemas, by tool */
+  unasked?: Record<string, string[]>
   /** what its instructions say of them */
   note?: string
 }
@@ -1874,6 +1878,12 @@ export let LISTINGS = new Map<string, Listing>([
   ['/mcp/chatgpt', {
     omits:
       /^(commands?|code_mode|sandbox_(shell|exec)|(app_)?secret_set|platform_connection_import|grant|browser_(start|act)|face_.+|space_sell|domain_search|number_(find|buy|verify))$/,
+    unsaid:
+      /free month|gives their month|monthly plan|page selling|what a copy costs|buyer pays|keeps the price|paid plan whose/,
+    unasked: {
+      app_publish: ['price', 'interval', 'free'],
+      space_set: ['files_extra'],
+    },
     note:
       'This address leaves out some tools the text below may name: commands, ' +
       'command, code_mode, sandbox_shell, secret_set, browser_start, the face ' +

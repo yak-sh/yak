@@ -34,4 +34,54 @@ export let withholdsOf = (path: string): Withholds | undefined =>
  */
 export let listingOf = (path: string): Listing => LISTINGS.get(path) ?? {}
 
+type Listed = { name?: string; description?: string; inputSchema?: unknown }
+
+/** The tools a listing offers, each described and asked for as it allows.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let tool: { name: string; description: string; inputSchema: unknown } = {
+ *   name: 'sell',
+ *   description: 'Offer it. A buyer pays first.',
+ *   inputSchema: { properties: { app: {}, price: {} } },
+ * }
+ * let limits = { omits: /^buy$/, unsaid: /buyer/, unasked: { sell: ['price'] } }
+ * assertEquals(offeredBy(limits, [tool, { ...tool, name: 'buy' }]), [{
+ *   name: 'sell',
+ *   description: 'Offer it.',
+ *   inputSchema: { properties: { app: {} } },
+ * }])
+ * ```
+ */
+export let offeredBy = <T extends Listed>(
+  { omits, unsaid, unasked }: Listing,
+  tools: T[],
+): T[] =>
+  tools.filter((t) => !omits?.test(t.name ?? '')).map((t) => {
+    let args = unasked?.[t.name ?? '']
+    let wordy = unsaid?.test(t.description ?? '')
+    if (!args && !wordy) return t
+    let schema = t.inputSchema as { properties?: Record<string, unknown> }
+    return {
+      ...t,
+      ...wordy
+        ? {
+          description: t.description!.split(/(?<=[.!?]) +/)
+            .filter((said) => !unsaid!.test(said)).join(' '),
+        }
+        : {},
+      ...args
+        ? {
+          inputSchema: {
+            ...schema,
+            properties: Object.fromEntries(
+              Object.entries(schema.properties ?? {})
+                .filter(([name]) => !args.includes(name)),
+            ),
+          },
+        }
+        : {},
+    }
+  })
+
 export { connectorPath } from './routes.ts'

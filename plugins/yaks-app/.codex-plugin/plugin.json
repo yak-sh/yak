@@ -1,6 +1,6 @@
 {
   "name": "yaks-app",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Build, host and share web apps.",
   "author": {
     "name": "Yak Shaving LLC",
@@ -71,9 +71,9 @@
             },
             {
               "description": "Install a published app from the gallery",
-              "prompt": "Find a sign-up sheet in the yaks.app gallery and install a copy in my space",
+              "prompt": "Find a chore chart in the yaks.app gallery and install a copy in my space",
               "tools_triggered": "gallery_search, app_install",
-              "expected_behavior": "Search returns published sign-up apps; installing one gives the review space its own copy at its own address, with empty data, and ChatGPT returns the link."
+              "expected_behavior": "Search returns the published Chore Chart app; installing it gives the review space its own copy at its own address, with empty data, and ChatGPT returns the link."
             }
           ],
           "negative": [

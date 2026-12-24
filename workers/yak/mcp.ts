@@ -231,7 +231,7 @@ let serving = async (
   rpc: Rpc,
   observation?: ReturnType<typeof observing>,
   asked?: string,
-  { omits, note }: ReturnType<typeof listingOf> = {},
+  limits: ReturnType<typeof listingOf> = {},
 ) => {
   // Each read made before any tool runs is a named stage on the call's
   // `Server-Timing` (@yaks/workerd/timing): this runs on every call, so what it costs is
@@ -288,13 +288,13 @@ let serving = async (
     // `instructed`).
     instructions: async () => {
       let apps = await stood.text()
-      return [note, instructions(ctx.env), apps].filter(Boolean)
+      return [limits.note, instructions(ctx.env), apps].filter(Boolean)
         .join('\n\n---\n\n')
     },
     // What a row here is, `kind` beside its components (agent.ts `ROWS`), so
     // a client checking an answer against its tool's listing finds it fits.
     answer: ROWS,
-    omits,
+    limits,
     // What this connector needs: a token (preauth.ts SIGNIN). A tool that
     // works either way declares that itself and keeps it (tools.ts
     // `security: EITHER`) — which is every tool a stranger may call except the
