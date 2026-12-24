@@ -21,7 +21,6 @@ import { connecting, graphOf, zonesOf } from './domain-zone.ts'
 import {
   bareType,
   customOf,
-  forwardsOnly,
   lookup as lookupDns,
   provision,
   reachable,
@@ -64,7 +63,6 @@ export let domainReach = (ctx: Ctx): Reach<Space, App, Custom, Hostname> => ({
       manage: manageAt(space.slug, 'domains', env),
       gated: (held) => domainsFull(space, held, env),
       reachable: () => reachable(env),
-      forwardsOnly: (row) => forwardsOnly(env, row),
       bought: async (name) =>
         (await ctx.dir.domainOrders(space))
           .some((o) => o.order.name == name && !o.refused),

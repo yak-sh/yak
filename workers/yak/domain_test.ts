@@ -1118,7 +1118,7 @@ test('a domain still being attached is left to its attach, and one cut off is fi
   let { k, space } = undomained
   // Whether a look asks for the hostname of a row written `ago`.
   let asked = async (ago: number) => {
-    let name = unique('ourchurch') + '.org'
+    let name = `www.${unique('ourchurch')}.org`
     await meta(k).apply([{
       hostname: {
         name,
@@ -1154,13 +1154,13 @@ let lovedfirst = await (async () => {
   return { k, slug, space, agent, bare, www, attach }
 })()
 
-test('a bare name that only forwards is restored with its mail, and asks for no record at the name', async () => {
+test('a bare name that needs a nameserver switch is restored without provisioning', async () => {
   let { k, slug, space, agent, bare, attach } = lovedfirst
   let kept = async () =>
     (await k.dir.hosts({ eid: space })).find((h) => h.name == bare)!
   await attach()
-  let { mail } = await kept()
-  assertEquals(mail?.name, `mail.${bare}`)
+  let first = await kept()
+  assertEquals(first.mail, null)
   await agent.tool('domain_detach', { space: slug, hostname: bare })
   let restored = await attach()
   let status = await agent.tool('domain_status', {
@@ -1169,11 +1169,12 @@ test('a bare name that only forwards is restored with its mail, and asks for no 
   })
   // A visitor's look sets nothing up either.
   await (await k.at(bare, '/')).body?.cancel()
-  assertEquals((await kept()).mail, mail)
+  assertEquals((await kept()).mail, null)
+  assertEquals((await kept()).eid, first.eid)
   assert(!(await kept()).trashed)
   assertEquals(await attached(k, bare), false)
   for (let said of [restored, status]) {
-    assertStringIncludes(said, `mail.${bare}`)
+    assertStringIncludes(said, `domain_connect(hostname: '${bare}')`)
     assert(!said.includes(`CNAME  ${bare}`), said)
     assert(!said.includes('_cf-custom-hostname'), said)
     assert(!/redirect|forward/i.test(said), said)
@@ -1393,6 +1394,29 @@ let ring = async (
   }])
   await k.settled()
 }
+
+test('looking at an old bare reservation cannot provision it', async () => {
+  let { k, slug, space, agent } = undomained
+  let bare = `${unique('reservation')}.com`
+  let args = { space: slug, hostname: bare }
+  let kept = async () =>
+    (await k.dir.hosts({ eid: space }))
+      .find((h) => h.name == bare)!
+  let said = await agent.tool('domain_attach', args)
+  let { eid, mail, stage } = await kept()
+  assertStringIncludes(said, 'Finish setting up')
+  assertEquals([mail, stage], [null, 'pending'])
+  await meta(k).apply([{
+    entity: { eid },
+    hostname: { at: new Date(Date.now() - 3_600_000).toISOString() },
+  }])
+  let page = await agent.tool('domain_status', args)
+  assertStringIncludes(page, `domain_connect(hostname: '${bare}')`)
+  await (await k.at(bare, '/')).body?.cancel()
+  await ring(k, 'domains')
+  assertEquals(await attached(k, bare), false)
+  assertEquals((await kept()).eid, eid)
+})
 
 let arriving = await watched()
 let forgotten = await watched()

@@ -82,9 +82,14 @@ export type Attached = {
   /** the ownership challenge its custom hostname was given; a name never given
    * one has none */
   verification?: { value?: string } | null
+  verified?: string | null
   trashed?: unknown
   mail: MailDomain | null
 }
+
+/** A bare name with evidence it has already served or was shown to be owned. */
+export let established = (row: Pick<Attached, 'stage' | 'verified'>): boolean =>
+  row.stage == 'active' || !!row.verified
 
 /** How many domains already serve a space where attaching `name` makes one
  * more, or null where it makes none more: it serves already, or it only
@@ -185,11 +190,6 @@ export type Opened<
   gated: (held: number | null) => string | null
   /** refuse unless the provider can be reached */
   reachable: () => void
-  /** whether `row` is a bare name sent to its www name whose DNS takes no
-   * record at it (setup.ts `onlyForwards`); it gets no custom hostname */
-  forwardsOnly: (
-    row: Pick<Attached, 'name' | 'to' | 'stage' | 'verification'>,
-  ) => Promise<boolean>
   /** whether `name` was bought through the host, which holds its DNS: there is
    * nothing for its owner to change */
   bought: (name: string) => Promise<boolean>

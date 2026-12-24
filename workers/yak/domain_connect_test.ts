@@ -51,9 +51,13 @@ let pages = async () => ({
 await onPlus(k, eids[slug])
 // The space holds a preview rebuilt from the domain's present site.
 await previewed(env, (await k.dir.space(slug))!, `https://www.${domain}/`)
-await dnsNs(k, domain, 'dns1.registrar-servers.com.')
+await dnsNs(k, domain, 'dns1.namecheaphosting.com.')
 await dnsMx(k, domain, '10 mx.fastmail.com.')
 let agent = connector(k, cookie)
+await agent.tool('domain_attach', { space: slug, hostname: domain })
+let reserved = (await k.dir.hosts({ eid: eids[slug] })).find((h) =>
+  h.name == domain
+)!
 let connect = await agent.tool('domain_connect', {
   space: slug,
   hostname: domain,
@@ -141,6 +145,11 @@ test('connecting a domain answers its registrar and nameservers, and copies its 
   )
   ok(connect.includes(`${domain} has email`), connect)
   equal(copied, [`MX ${domain} mx.fastmail.com`])
+})
+
+test('domain_connect reuses a bare name reserved by domain_attach', () => {
+  equal(reserved.mail, null)
+  equal(unasked.find((h) => h.name == domain)?.eid, reserved.eid)
 })
 
 test('before the switch the domain waits at its registrar', () => {

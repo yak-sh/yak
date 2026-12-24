@@ -18,6 +18,7 @@ import {
   apex,
   type Attached,
   bareOf,
+  established,
   hostname,
   type Line,
   type Mail,
@@ -516,11 +517,28 @@ export let runs = <
     let mine = rows.find((h) =>
       h.name == name && (!h.serves || h.serves == aim || h.trashed)
     )
+    if (!mine && taken) {
+      throw refuse(
+        'conflict',
+        rows.some((h) => h.name == name)
+          ? `${name} already serves another address in this space — move it from Domains`
+          : refusalWords(
+            `${name} is attached to another space on this platform. If it `,
+            "is the person's domain, whoever attached it has to release it through ",
+            commandRef('domain_detach', { hostname: name, purge: true }),
+            ' and an owner’s confirmation page first',
+          ),
+      )
+    }
     // What attaching a bare name says: what it opens and, while it or its
     // mail waits, the one thing its owner does, then its records where its
     // DNS provider takes one there. One bought here waits on nothing of
     // theirs, and one connected by its nameservers has its DNS here, so
     // neither has a record to list.
+    let bought = apex(name) && await p.bought(name)
+    let zoned = apex(name) && !bought && (await p.connecting.graph.read(
+          line`.domain_zone.name=${name}&.domain_zone.space=${space.eid}&!trashed`,
+        )).length > 0
     let bare = async (
       stands: string,
       live: boolean,
@@ -528,11 +546,7 @@ export let runs = <
       m: Mail | null,
       look?: () => Promise<Reading | null>,
     ) => {
-      let ours = await p.bought(name)
-      let zoned = !ours && (await p.connecting.graph.read(
-            line`.domain_zone.name=${name}&.domain_zone.space=${space.eid}&!trashed`,
-          )).length > 0
-      let view = ours || zoned || !look
+      let view = bought || zoned || !look
         ? null
         : await byHand(p, name, { live, mail, m, look })
       let listed = view && (view.records || view.hint) ? byHandText(view) : null
@@ -545,35 +559,51 @@ export let runs = <
             }`,
           ]
           : [],
-        ...ours || (live && (!m || ready(m))) ? [] : [bareWay(name, !!view)],
+        ...bought || (live && (!m || ready(m))) ? [] : [bareWay(name, !!view)],
         ...listed ? [listed] : [],
         ...view && mail && m && !ready(m) && !m.records.length
           ? [unready(name, mail.name, m)]
           : [],
-        ...ours || live ? [] : [STEPPED(name)],
+        ...bought || live ? [] : [STEPPED(name)],
       ].join('\n\n'))
     }
-    // One that only forwards: its mail is set up at the provider, its
-    // records to be written once its DNS is the host's.
-    let sent = async (to: string, mail: MailDomain | null) => {
-      if (mail) await p.mail.setUp(mail)
-      return await bare(unpointed(name, to), false, mail, null)
-    }
-    // A domain attached before it took mail is given mail now, and one
-    // whose mail could not be set up then is set up now.
-    if (mine) {
-      // One that only forwarded was never given a hostname.
-      let lost = (mine.stage == 'error' || mine.trashed ||
-        (mine.to && mine.stage != 'active')) &&
-        !await asked(p.custom(name))
-      let forward = !!to && await p.forwardsOnly({
-        name,
+    let staged = (eid: string, mail: MailDomain | null = null): Bundle => ({
+      entity: { eid },
+      hostname: {
+        serves: aim,
         to,
-        stage: lost ? 'pending' : mine.stage,
-        // A dropped hostname's challenge went with it.
-        verification: lost ? null : mine.verification,
-      })
-      let custom = lost && !forward ? await asked(p.provision(name)) : null
+        ...mine ? {} : {
+          name,
+          stage: 'pending',
+          verification: {},
+          at: new Date().toISOString(),
+        },
+      },
+      ...mine?.trashed ? { trashed: null } : {},
+      ...mail ? { mail_domain: mail } : {},
+    })
+    // The nameserver path reserves the name and its destination, without
+    // buying a custom hostname or setting up mail nobody can configure yet.
+    if (
+      apex(name) && !bought && !(mine && established(mine)) &&
+      (zoned || !await p.bareType(name))
+    ) {
+      await p.apply([staged(mine?.eid ?? mint())])
+      let mail = mine?.mail ?? null
+      return await bare(
+        to ? unpointed(name, to) : bareServing(name, app, to, false, reached),
+        false,
+        mail,
+        null,
+      )
+    }
+    // An attachment on the records path gets any mail it was missing.
+    if (mine) {
+      let lost = (mine.stage == 'error' || mine.trashed ||
+        (mine.to && mine.stage != 'active') ||
+        (apex(name) && !established(mine) && !mine.verification?.value)) &&
+        !await asked(p.custom(name))
+      let custom = lost ? await asked(p.provision(name)) : null
       let verification = custom ? p.challenge(custom) : {}
       // Not serving yet, its records are a step for the space's owners.
       let stepped = !!custom || mine.stage != 'active'
@@ -584,7 +614,7 @@ export let runs = <
         hostname: {
           to,
           serves: aim,
-          ...custom || forward
+          ...custom
             ? {
               verification,
               stage: 'pending',
@@ -595,7 +625,6 @@ export let runs = <
         ...mine.trashed ? { trashed: null } : {},
         ...mine.mail || !mail ? {} : { mail_domain: mail },
       }])
-      if (to && forward) return await sent(to, mail)
       let m = mail ? await p.mail.setUp(mail) : null
       let row = custom && (await p.hosts()).find((h) => h.eid == mine.eid)
       let now = row ? await p.refresh(row, custom) : null
@@ -635,42 +664,12 @@ export let runs = <
           (stepped ? `\n\n${STEPPED(name)}` : ''),
       )
     }
-    if (taken) {
-      throw refuse(
-        'conflict',
-        rows.some((h) => h.name == name)
-          ? `${name} already serves another address in this space — move it from Domains`
-          : refusalWords(
-            `${name} is attached to another space on this platform. If it `,
-            "is the person's domain, whoever attached it has to release it through ",
-            commandRef('domain_detach', { hostname: name, purge: true }),
-            ' and an owner’s confirmation page first',
-          ),
-      )
-    }
     p.reachable()
     let mail = takesMail(name) ? await p.mail.place(name) : null
-    // The row first, then the provider. The unique index on the name is
-    // what decides who gets a hostname, so it decides before a billable
-    // custom hostname is spent on it; an attach the provider then refuses
-    // takes its own row back out.
-    let eid = crypto.randomUUID()
-    let at = new Date().toISOString()
-    await p.apply([{
-      entity: { eid },
-      hostname: {
-        name,
-        serves: aim,
-        stage: 'pending',
-        verification: {},
-        at,
-        to,
-      },
-      ...mail ? { mail_domain: mail } : {},
-    }])
-    if (to && await p.forwardsOnly({ name, to, stage: 'pending' })) {
-      return await sent(to, mail)
-    }
+    // Reserve the name before spending a custom hostname on it. If the
+    // provider refuses the attachment, return its reservation.
+    let eid = mint()
+    await p.apply([staged(eid, mail)])
     let custom
     try {
       custom = await asked(p.provision(name))
@@ -797,10 +796,7 @@ export let runs = <
         }. ${them}${policy}`
       }
       if (apex(name) && !listed) {
-        return m.absent
-          ? `✗ mail: not set up at ${mail.name}. domain_attach(hostname: ` +
-            `'${name}') again sets it up.`
-          : ours
+        return ours
           ? `… mail at ${mail.name} is still being set up. ${them}`
           : `… mail at ${mail.name} is not set up yet: it comes with the ` +
             `nameserver change. ${them}`
@@ -870,18 +866,6 @@ export let runs = <
       // into this space, so no app here is the space's own form and never
       // a row we cannot read.
       let app = apps.find((a) => a.eid == row.serves) ?? null
-      if (row.to && await p.forwardsOnly(row)) {
-        lines.push(
-          [
-            `${row.name} → ${place(space, app)}. ${
-              unpointed(row.name, row.to)
-            }`,
-            bareWay(row.name),
-            await mailStatus(row.name, row.mail, app),
-          ].join('\n'),
-        )
-        continue
-      }
       let now = await p.custom(row.name).then((k) => p.refresh(row, k))
         .catch(failing(p, 'domain_status'))
       let live = (now ?? row).stage == 'active'
@@ -901,16 +885,14 @@ export let runs = <
         })
         : null
       let listed = view && (view.records || view.hint) ? byHandText(view) : null
+      let stands = bare && !live && !ours && !view && row.to
+        ? unpointed(row.name, row.to)
+        : (bare ? bareServing : serving)(row.name, app, row.to, live, reached)
       lines.push(
         [
-          `${row.name} → ${place(space, app)}${live ? ' — live.' : '.'} ` +
-          (bare ? bareServing : serving)(
-            row.name,
-            app,
-            row.to,
-            live,
-            reached,
-          ),
+          `${row.name} → ${place(space, app)}${
+            live ? ' — live.' : '.'
+          } ${stands}`,
           ...!now
             ? [
               'Its status is unavailable right now. Try again in a few ' +

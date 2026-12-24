@@ -276,16 +276,16 @@ This section and the ones after it, through "Troubleshooting a domain that stays
 pending", are for a person who keeps managing their own DNS: they add the
 records where that DNS is. Use this path for customer domains.
 
-- `domain_attach(app?, hostname, to?)` provisions the hostname and, for any name
-  but a `www` one, queues mail setup. It lists the site and ownership TXT
-  records for the web alongside any available mail records; for a bare domain,
-  only where its DNS provider takes a record there. With `app`, the domain is
-  attached to that app; without it, to the space. With `to`, another domain
-  already attached to the same place, this one sends every visitor there once
-  both are live, instead of serving the place itself. Attaching an attached
-  domain again sets `to`, finishes its mail if that could not be set up before,
-  and restores an attachment from the trash, as Restore on the space's **Trash**
-  page does. Only an owner may attach a domain.
+- `domain_attach(app?, hostname, to?)` lists the site and ownership TXT records
+  alongside any available mail records. A `www` name takes no mail. If the DNS
+  provider does not take a site record at a bare domain, the tool only saves the
+  attachment and its setup step. It does not provision the web address or mail.
+  With `app`, the domain is attached to that app; without it, to the space. With
+  `to`, another domain already attached to the same place, this one sends every
+  visitor there once both are live, instead of serving the place itself.
+  Attaching an attached domain again sets `to`, retries mail setup on the
+  records path, and restores an attachment from the trash, as Restore on the
+  space's **Trash** page does. Only an owner may attach a domain.
 - `domain_status(hostname?)` — reports what each domain points at, which of its
   web records have been found (see "Provisioning status" below), and which of
   its mail records have arrived. While a bare domain waits, the answer gives the

@@ -22,7 +22,14 @@ import {
   type Zone,
 } from '@yaks/cloudflare/hostnames'
 import type { Env } from './env.ts'
-import { apex, attaching, bareOf, others, ready } from '@yaks/domains/attach'
+import {
+  apex,
+  attaching,
+  bareOf,
+  established,
+  others,
+  ready,
+} from '@yaks/domains/attach'
 import { type Glanced, nextStep } from '@yaks/domains/zone'
 import { apex as hostApex, type Host } from '@yaks/platform/host'
 import {
@@ -81,7 +88,7 @@ import { type Who } from './session.ts'
 import { vouched } from '@yaks/platform/caller'
 import { domainMail } from './mail-domains.ts'
 import { dnsHostOf } from '@yaks/domains/dns-hosts'
-import { elsewhere, onlyForwards, toAdd } from '@yaks/domains/setup'
+import { elsewhere, toAdd } from '@yaks/domains/setup'
 import {
   answered,
   doh,
@@ -212,32 +219,6 @@ let awayAt = async (env: Env, host: string) => {
     elsewhere(host, origin, answers, await ours())
 }
 
-/** Whether `row` is a bare name sent to www whose DNS provider takes no record
- * at it (@yaks/domains/setup `onlyForwards`), so it gets no custom hostname.
- * One serving here already goes on serving. Where DNS cannot say who the
- * provider is, the name stays as it was set up: one given a hostname has its
- * challenge (`verification`) and is still looked at, and any other is asked
- * for no record. The next look asks again. */
-export let forwardsOnly = async (
-  env: Env,
-  row: {
-    name: string
-    to?: string | null
-    stage: string | null
-    verification?: Partial<Rec> | null
-  },
-) => {
-  // Asked before DNS is: whether any provider could make it one.
-  if (row.stage == 'active' || !onlyForwards(row)) return false
-  return await zoneOf(env, row.name).then(
-    (where) => onlyForwards(row, where && dnsHostOf(where.ns)),
-    (e) => {
-      report(e, 'look up nameservers', row.name)
-      return !txt(row.verification)
-    },
-  )
-}
-
 /** The type of record the DNS provider of the bare name `name` takes at it
  * (@yaks/domains/dns-hosts `bare`), or undefined where it takes none, is not
  * known, or DNS cannot say who it is. */
@@ -261,15 +242,9 @@ export type Look = {
   gone?: boolean
 }
 
-/** How `row` stands, advanced by this look (`refresh`). One that only forwards
- * (`forwards`) has nothing here to set up. */
-export let look = async (
-  env: Env,
-  row: Hostname,
-): Promise<Look & { forwards?: boolean }> =>
-  await forwardsOnly(env, row)
-    ? { stage: 'pending', records: [], forwards: true }
-    : await refresh(env, row, await customOf(env, row.name))
+/** How `row` stands (`refresh`). Used by the pages, visitors and sweeps. */
+export let look = async (env: Env, row: Hostname): Promise<Look> =>
+  await refresh(env, row, await customOf(env, row.name))
 
 // How `row` stands (`look`), or null when that could
 // not be read, which the tracker hears.
@@ -277,7 +252,7 @@ let standing = async (
   env: Env,
   row: Hostname,
   recall: Recall = afresh,
-): Promise<(Look & { forwards?: boolean }) | null> => {
+): Promise<Look | null> => {
   // What a look is about: the row's stage and the challenge it is held to.
   let about = (stage: string | null, held?: Partial<Rec> | null) =>
     `${stage} ${held?.value}`
@@ -412,6 +387,15 @@ export let refresh = async (
   row: Hostname,
   found: Custom | null,
 ): Promise<Look> => {
+  // A nameserver-only reservation is not a dropped custom hostname. Never
+  // create one on a look unless its owner can add records or it has served
+  // before. An existing provider attachment is always safe to check.
+  if (
+    !found && apex(row.name) && !established(row) &&
+    !await bareType(env, row.name)
+  ) {
+    return { stage: 'pending', records: [] }
+  }
   let serves = row.stage == 'active' && found?.status == 'active'
   let away = serves ? undefined : await awayAt(env, row.name)
     .catch((e) => report(e, 'look up where a domain points', row.name))
@@ -704,7 +688,7 @@ let statusOf = async (
   // `attachOwned`): it says where the switch stands.
   if (glance) {
     let now = host.verified ? await standing(env, host, recall) : null
-    return now?.stage == 'active' && !now.forwards
+    return now?.stage == 'active'
       ? { stage: 'active' }
       : { stage: 'pending', status: glance.said }
   }

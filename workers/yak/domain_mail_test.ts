@@ -11,7 +11,10 @@ import {
   attached,
   connector,
   dnsMx,
+  dnsNs,
+  dnsTxt,
   domainDropped,
+  domainState,
   fresh,
   type Kernel,
   kernel,
@@ -47,11 +50,13 @@ test('a domain takes mail at itself, or at mail.<domain> when it already takes m
     let status = (hostname: string) =>
       agent.tool('domain_status', { space: ada, hostname })
 
+    for (let name of [bare, taken]) {
+      await dnsNs(k, name, 'ada.ns.cloudflare.com')
+    }
     // No MX: mail is at the domain, and its records follow the web's.
     let said = await attach(bare)
     assertStringIncludes(said, `Mail is at ${bare}.`)
-    // A bare name is asked for no record.
-    assert(!said.includes('→'), said)
+    assertStringIncludes(said, `_cf-custom-hostname.${bare}`)
     assertStringIncludes(said, `recipes@${bare}`)
     assertStringIncludes(said, `such as clerk@${bare}`)
     assertEquals(held(), [bare])
@@ -59,8 +64,14 @@ test('a domain takes mail at itself, or at mail.<domain> when it already takes m
     // Status reads each record's arrival from the provider.
     assertStringIncludes(
       await status(bare),
-      `… mail at ${bare} is not set up yet`,
+      `… mail: 0 of 5 records at ${bare} have arrived.`,
     )
+    let proof = (await domainState(k, bare)).ownership_verification!
+    await dnsTxt(k, proof.name, proof.value)
+    // Once live, keep checking its mail even if DNS no longer identifies the
+    // provider as one that can set up a new bare name by hand.
+    await status(bare)
+    await dnsNs(k, bare, 'dns1.namecheaphosting.com.')
     api.arrive(bare)
     assertStringIncludes(
       await status(bare),
@@ -112,6 +123,10 @@ test('a domain takes mail at itself, or at mail.<domain> when it already takes m
     let repaired = await status(bare)
     assert(await attached(k, bare))
     assert(!repaired.includes('→  origin'), repaired)
+    assertStringIncludes(
+      repaired,
+      `✓ mail: every record at ${bare} has arrived`,
+    )
     assertEquals(
       (await k.dir.hosts(space)).find((h) => h.name == bare)!.eid,
       original.eid,
@@ -181,7 +196,7 @@ test('a domain is released for good where the box removes its mail', async () =>
     let { cookie, eids } = await seed(k, [{ slug: ada, apps: ['recipes'] }])
     await onPlus(k, eids[ada])
     let agent = connector(k, cookie)
-    let name = unique('boxed') + '.org'
+    let name = `shop.${unique('boxed')}.org`
     await agent.tool('domain_attach', { space: ada, hostname: name })
     await agent.tool('domain_detach', { space: ada, hostname: name })
     let host = (await k.dir.hosts((await k.dir.space(ada))!)).find((h) =>
@@ -193,7 +208,7 @@ test('a domain is released for good where the box removes its mail', async () =>
     assertEquals(await k.dir.trash([host.eid]), [])
     assertEquals(
       (await boxMail(k.env).work()).jobs.map(({ job }) => job),
-      [{ op: 'remove', name }],
+      [{ op: 'remove', name: `mail.${name}` }],
     )
   } finally {
     await k.stop()

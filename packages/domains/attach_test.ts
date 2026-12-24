@@ -148,7 +148,6 @@ let opened = (
     manage: 'https://yaks.app/manage/ada/domains',
     gated: () => null,
     reachable: () => {},
-    forwardsOnly: () => Promise.resolve(false),
     bought: () => Promise.resolve(false),
     platform: 'yaks.app',
     bareType: () => Promise.resolve(undefined),
@@ -364,18 +363,24 @@ test('a provider that fails is heard by the tracker in its words, and by the cal
 let RECORD = /\b(CNAME|TXT|MX|apex|flatten\w*|ALIAS|ANAME)\b|_dmarc/i
 
 test('a bare name is asked for no record, only the nameserver switch', async () => {
-  let { p, app } = opened([])
-  let mx = { type: 'MX', name: 'mail.example.com', value: 'mx.example.net' }
-  let waiting = () => Promise.resolve({ records: [mx] })
-  let t = tools(
-    { ...p, mail: { ...p.mail, setUp: waiting, read: waiting } },
-    app,
-  )
+  let wrote: Bundle[][] = []
+  let { p, app } = opened([], wrote)
+  let notNeeded = () => {
+    throw new Error('provider setup before nameservers')
+  }
+  let t = tools({
+    ...p,
+    provision: notNeeded,
+    mail: { ...p.mail, place: notNeeded, setUp: notNeeded },
+  }, app)
   let said = [
     await t.domain_attach({ hostname: 'example.com' }),
     await t.domain_attach({ hostname: 'example.com' }),
     await t.domain_status({}),
   ]
+  equal(wrote.length, 2)
+  equal(wrote[0][0].entity.eid, wrote[1][0].entity.eid)
+  assert(wrote.flat().every((b) => b.hostname && !b.mail_domain))
   for (let { text } of said) {
     assert(!RECORD.test(text), text)
     assert(text.includes('It is not live yet.'), text)
@@ -390,10 +395,7 @@ test('a bare name sent on is told only of the nameserver switch', async () => {
     { ...at, eid: 'w', name: www, to: null },
     { ...at, eid: 'b', name: bare, to: www },
   ])
-  let { text } = await tools({
-    ...p,
-    forwardsOnly: ({ to }) => Promise.resolve(to == www),
-  }).domain_status({ hostname: bare })
+  let { text } = await tools(p).domain_status({ hostname: bare })
   assert(!RECORD.test(text), text)
   assert(!text.includes('domain_attach'), text)
   assert(text.includes(`domain_connect(hostname: '${bare}')`), text)
@@ -422,15 +424,18 @@ test('a trashed bare name that only forwards comes back with its mail and no cus
     },
   ], wrote)
   let provisioned: string[] = []
-  let mx = { type: 'MX', name: `mail.${bare}`, value: 'mx.example.net' }
   let { text } = await tools({
     ...p,
-    forwardsOnly: ({ to }) => Promise.resolve(to == www),
     provision: (host) => {
       provisioned.push(host)
       return Promise.resolve({ id: 'c' })
     },
-    mail: { ...p.mail, setUp: () => Promise.resolve({ records: [mx] }) },
+    mail: {
+      ...p.mail,
+      setUp: () => {
+        throw new Error('reset existing mail')
+      },
+    },
   }).domain_attach({ hostname: bare, to: www })
   equal(provisioned, [])
   equal(wrote.flat().map((b) => b.trashed), [null])
@@ -450,7 +455,9 @@ test('a name set to send visitors on says it does only once it is live', async (
   let status = async (stage: string) =>
     (await tools({
       ...p,
-      refresh: () => Promise.resolve({ read: '', stage, records: [] }),
+      bareType: () => Promise.resolve('ALIAS'),
+      refresh: () =>
+        Promise.resolve({ read: '', stage, records: [], held: true }),
     }).domain_status({ hostname: 'example.com' })).text
   let waiting = await status('pending')
   let live = await status('active')

@@ -232,7 +232,8 @@ equal(relative('ada.com', 'ada.com'), '@')
 - `apex(host)` says whether a name is a bare name. One connects by its
   nameservers (`domain_connect`). `domain_attach` and `domain_status` also list
   its records where its DNS provider takes one there, for an owner who keeps
-  that DNS.
+  that DNS. Without that option, `domain_attach` reserves the `hostname` for
+  setup without provisioning a new custom hostname or mail domain.
 - `ready(mail)`: whether every record a mail domain asked for has arrived.
 - `attaching(row, now)`: whether an attach is still at work on a `hostname` row.
   A look at the domain leaves asking for its hostname to that attach.
