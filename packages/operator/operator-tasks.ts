@@ -1,6 +1,7 @@
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { derivedEid, minted } from '@yaks/graph/identity'
-import { line } from '@yaks/query'
+import { line, parse } from '@yaks/query'
+import { type Asked, ready } from '@yaks/task'
 import { type Level, writes } from '@yaks/member'
 import { ownerOf, seenBy } from './operator-access.ts'
 import { SUMMARIES } from './operator-summary-move.ts'
@@ -17,6 +18,10 @@ import type {
   TaskDetail,
 } from './operator-tasks-page.ts'
 import { askedOf } from './operator-arrival.ts'
+
+let QUEUED = parse(
+  '.order=queue&.fields=doc.title,task.status',
+)
 
 export let conversationTasks = (links: Bundle[]): Set<string> =>
   new Set(links.flatMap((link) => {
@@ -54,7 +59,7 @@ export let openTasks = async (
   reader: Pick<Graph, 'read'>,
 ): Promise<Bundle[]> => {
   let tasks = await reader.read(
-    line`.task.status=open,wip&(!decision|!decided)&.fields=doc.title,task.status,decision.question,blocked.on,filed`,
+    line`.task.status=open,wip&(!decision|!decided)&.fields=doc.title,task.status,decision.question,blocked.on,filed&.order=queue`,
   )
   if (!tasks.length) return []
   let [links, repairs] = await Promise.all([
@@ -93,21 +98,11 @@ export let openTasks = async (
   })
 }
 
-let ready = (b: Bundle) =>
-  !b.decision && !b.blocked && (b.task as Comp | undefined)?.status == 'open'
-
-export let readyTasks = async (
-  store: Pick<Graph, 'read'>,
-  reader: Pick<Graph, 'read'>,
-): Promise<Bundle[]> => {
-  let tasks = (await openTasks(store, reader)).filter(ready)
-  if (!tasks.length) return []
-  let awaiting = await reader.read(
-    line`(.requires|.contains)&.edge.to.task.status=open,wip&.fields=edge.from`,
-  )
-  let waiting = new Set(awaiting.map((link) => (link.edge as Comp).from))
-  return tasks.filter((task) => !waiting.has(task.entity.eid))
-}
+/** The tasks an Operator may take up, in the order to take them
+ * (@yaks/task `ready`). A conversation's or repair's own task contains its
+ * session, which never settles, so it is never one of them. */
+export let readyTasks = (store: Asked, reader: Asked): Promise<Bundle[]> =>
+  ready(reader, QUEUED, store)
 
 let NEXT = 'operator:tasks:next'
 let SEEN = 'operator:tasks:seen'
@@ -126,16 +121,18 @@ export let tasksChanged = (
     !marks ||
     !changes.some((b) =>
       b.task || 'blocked' in b || 'filed' in b || 'requires' in b ||
-      'started' in b || 'completed' in b || 'cancelled' in b
+      'snoozed' in b || 'started' in b || 'completed' in b ||
+      'cancelled' in b
     )
   ) return
-  let edits = changes.filter((b) =>
-    b.started === null || b.blocked === null || askedOf(b)
-  )
+  // Work put down, freed or back from a snooze is handed over again.
+  let back = (b: Bundle) =>
+    b.started === null || b.blocked === null || b.snoozed === null
+  let edits = changes.filter((b) => back(b) || askedOf(b))
   if (edits.length) {
     let known = seen(marks)
     for (let b of edits) {
-      if (b.started === null || b.blocked === null) known.delete(b.entity.eid)
+      if (back(b)) known.delete(b.entity.eid)
       let request = askedOf(b)
       if (
         request?.channel == 'chat' && request.task &&
@@ -185,8 +182,11 @@ export let reviewTasks = async (
     let person = await owner(space)
     if (!person) return null
     let reader = seenBy(store, { person, member: true })
-    let visible = await reader.get(fresh, ['task', 'blocked', 'decision'])
-    let work = visible.filter(ready).map((b) => b.entity.eid).sort()
+    let shown = new Set(
+      (await reader.get(fresh, ['task'])).filter((b) => b?.task)
+        .map((b) => b.entity.eid),
+    )
+    let work = fresh.filter((id) => shown.has(id))
     if (marks.get(NEXT) != next) return Number(marks.get(NEXT))
     if (work.length) await askReview(give, space, person, next, work)
   }
@@ -210,7 +210,13 @@ let askReview = (
     {
       entity: {
         eid: derivedEid(
-          JSON.stringify(['operator-tasks', space, person, next, ids]),
+          JSON.stringify([
+            'operator-tasks',
+            space,
+            person,
+            next,
+            ids.toSorted(),
+          ]),
         ),
       },
     },

@@ -19,9 +19,9 @@ let section = (title: string, rows: Bundle[], fallback: string) => {
 /** The current work a background turn needs, read through the receiving
  * person's own graph. The transcript and its reports remain available by id. */
 export let standingBrief = async (
-  g: Pick<Graph, 'read' | 'vocab'>,
+  g: Pick<Graph, 'read' | 'get' | 'vocab'>,
   who: { person: string; session: string },
-  store: Pick<Graph, 'read' | 'vocab'> = g,
+  store: Pick<Graph, 'read' | 'get' | 'vocab'> = g,
 ): Promise<string> => {
   let { person, session } = who
   let [goals, talks, older, decisions, helpers, actions, tasks] = await Promise
@@ -37,7 +37,7 @@ export let standingBrief = async (
         line`.operator_session.person=${person}&.operator_session.conversation=true&.session&.fields=doc.title,updated.at&.order=-updated.at&.limit=3`,
       ),
       g.read(
-        line`.decision&.filed.assignee=${person}&!decided&!cancelled&.fields=doc.title,doc.body&.order=-created.at&.limit=3`,
+        line`.decision&.filed.assignee=${person}&.task.status=open,wip&!decided&.fields=doc.title,doc.body&.order=queue&.limit=3`,
       ),
       helping(g, session, 3, store),
       g.read(

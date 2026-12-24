@@ -80,7 +80,8 @@ const statementFinalizer = new FinalizationRegistry(
 // https://github.com/sqlite/sqlite/blob/195611d8e6fc0bba559a49e91e6ceb42e4bdd6ba/src/json.c#L125-L126
 const JSON_SUBTYPE = 74
 
-const utf8 = new TextDecoder()
+// Text comes back as it was kept, a leading byte-order mark included.
+const utf8 = new TextDecoder('utf-8', { ignoreBOM: true })
 
 function getColumn(
   handle: Deno.PointerValue,

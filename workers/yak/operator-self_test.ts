@@ -48,9 +48,9 @@ let script = (req: Request): Item[] => {
     if (tool == 'fork') return say('On it.')
     if (tool == 'search') {
       // A hit is a line: the row's id, what it is, and the words around the
-      // match.
+      // match. An entry quoting other hits may come before the message itself.
       let hit = last.output.split('\n').find((l) =>
-        l.includes('· entry') && /Dr Alvarez/.test(l)
+        /· entry — My \*?dentist\*? is Dr Alvarez/.test(l)
       )
       return hit
         ? call('memory_save', {

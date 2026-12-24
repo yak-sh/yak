@@ -4,6 +4,7 @@ import { ok, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { seenBy } from '@yaks/operator/operator-access'
 import { standingBrief } from '@yaks/operator/operator-brief'
+import { extend } from '@yaks/project/graph'
 import { sessionDerived } from '@yaks/session/status'
 import { storage } from '@yaks/sqlite'
 import { stepping } from '../../packages/sqlite/testing.ts'
@@ -15,6 +16,7 @@ let { driver, steps } = stepping()
 let sqlite = storage(driver, operatorVocab, {
   number: NUMBERS,
   derived: sessionDerived(operatorVocab),
+  extend: extend(),
 })
 sqlite.install()
 let store = operatorMemory(sqlite)

@@ -65,7 +65,7 @@ export let operatorConfig: Config = {
     // store as its person reads it (@yaks/operator/operator-own).
     { use: '@yaks/task', facets: ['vocab', 'tools'] },
     { use: '@yaks/goal', facets: ['vocab', 'tools'] },
-    { use: '@yaks/project', facets: ['vocab'] },
+    '@yaks/project',
     { use: '@yaks/persona', facets: ['vocab'] },
     { use: '@yaks/session', facets: ['vocab', 'graph'] },
     // The sessions a developer's own machine takes and runs for the space

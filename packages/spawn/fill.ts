@@ -5,8 +5,8 @@
 // The queue is a board, {@link READY}, so a person sees and edits what may
 // start with nobody asking: its query and order choose the tasks, and its
 // project is who the runs are started as. A graph without that board starts
-// nothing. Of the board's tasks, one that waits on open work, came from a
-// letter or already had a run is passed over: each wants someone's judgement.
+// nothing. Of the board's tasks that are ready (@yaks/task `ready`), one that
+// came from a letter or already had a run is passed over: each wants someone's judgement.
 //
 // A pass starts at most one run, so the plan's meter and the machine's room
 // are read again before the next. Near the five-hour cap no account is `open`,
@@ -20,7 +20,7 @@ import { lacks, managedRoom, type Room } from '@yaks/machine/room'
 import { accountHome, type Runner as Cli } from '@yaks/model'
 import type { Burn } from '@yaks/model/route'
 import { env } from '@yaks/process/env'
-import { line, whole } from '@yaks/query'
+import { line, parse } from '@yaks/query'
 import { assigned, type ReadUsage } from '@yaks/session/accounts'
 import {
   burns,
@@ -28,7 +28,7 @@ import {
   subscriptionUsing,
 } from '@yaks/session/subscription'
 import { cached } from '@yaks/session/usage'
-import { settled, statusComps, statusOf } from '@yaks/task'
+import { ready as open } from '@yaks/task'
 import { type Call, Fault } from './call.ts'
 
 /** The board whose tasks may start by themselves. */
@@ -58,35 +58,27 @@ export let ready = async (g: Graph): Promise<Bundle[] | undefined> => {
   if (!g.vocab.comp('board') || !g.vocab.comp('task')) return
   let query = comp((await g.get([READY], ['board']))[0], 'board').query
   if (!query) return
-  let rows = await g.read(
-    whole(`${query} .limit=${PAGE} .fields=doc.title,low_risk`),
+  let rows = await open(
+    g,
+    parse(`${query} .limit=${PAGE} .fields=doc.title,low_risk`),
   )
   let ids = rows.map((b) => b.entity.eid)
   if (!ids.length) return []
   let about = g.vocab.comp('about') && g.vocab.comp('mail')
-  let [ran, needs, said] = await Promise.all([
+  let [ran, said] = await Promise.all([
     g.read(line`.session.task=${ids} .fields=session.task`),
-    g.read(line`.edge.from=${ids} (.requires|.contains) .fields=edge`),
     about ? g.read(line`.edge.from=${ids} .about .fields=edge`) : [],
   ])
-  let to = (b: Bundle) => String(comp(b, 'edge').to)
-  let ends = async (edges: Bundle[], comps: string[]) =>
-    new Map(
-      (edges.length ? await g.get([...new Set(edges.map(to))], comps) : [])
-        .filter(Boolean).map((b) => [b.entity.eid, b]),
-    )
-  let [work, letters] = await Promise.all([
-    ends(needs, statusComps(g.vocab)),
-    ends(said, ['mail']),
-  ])
-  let from = (b: Bundle) => String(comp(b, 'edge').from)
+  let end = (b: Bundle, at: 'from' | 'to') => String(comp(b, 'edge')[at])
+  let letters = new Set(
+    (said.length
+      ? await g.get([...new Set(said.map((b) => end(b, 'to')))], ['mail'])
+      : []).filter((b) => b?.mail).map((b) => b.entity.eid),
+  )
   let passed = new Set([
     ...ran.map((b) => String(comp(b, 'session').task)),
-    ...needs.filter((b) => {
-      let end = work.get(to(b))
-      return !end || !settled(statusOf(g.vocab, end))
-    }).map(from),
-    ...said.filter((b) => letters.get(to(b))?.mail).map(from),
+    ...said.filter((b) => letters.has(end(b, 'to')))
+      .map((b) => end(b, 'from')),
   ])
   return rows.filter((b) => !passed.has(b.entity.eid))
 }
