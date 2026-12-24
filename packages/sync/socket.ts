@@ -663,9 +663,8 @@ export let wire = (opts: WireOpts): Wire => {
       // any more, so nobody hears it. Only a refusal naming no subscription
       // (a malformed or relay request) is the client's own failure.
       if (frame.id) return
-      let error = new Error(frame.refused.message)
-      error.name = frame.refused.error
-      opts.report(error)
+      let { error: name, message, ...detail } = frame.refused
+      opts.report(Object.assign(new Error(message), detail, { name }))
       return
     }
     if (!asks.has(frame.id)) return

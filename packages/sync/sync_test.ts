@@ -899,6 +899,50 @@ test("a peer's value reaches the others, and is stored nowhere", async () => {
   b.wire.close()
 })
 
+// A server that refuses every relayed `pointing` with the error it is given,
+// and a client that points once.
+let unheard = async (no: Error) => {
+  let srv = server()
+  srv.graph.use({
+    name: 'the door',
+    hooks: {
+      precondition: (bundles) => {
+        if (bundles.some((b) => b.pointing)) throw no
+        return bundles
+      },
+    },
+  })
+  let c = client(srv)
+  c.wire.subscribe('.recipe.course=dinner', 'dinners')
+  c.graph.apply([dal()])
+  await c.idle()
+  c.graph.apply([{ entity: { eid: 'r1' }, pointing: { x: 3 } }])
+  await c.idle()
+  c.wire.close()
+  return c
+}
+let denied = await unheard(
+  Object.assign(new Error('sign in to point'), {
+    name: 'Denied',
+    need: 'editor',
+  }),
+)
+let unfit = await unheard(new Refused('no such finger'))
+
+test('a relayed value the writer may not say is a refusal, and stays here', () => {
+  assertEquals(denied.trouble, [{
+    sent: [],
+    refused: { error: 'Denied', message: 'sign in to point', need: 'editor' },
+    reverted: false,
+  }])
+  assertEquals(comp(at(denied.graph, 'r1'), 'pointing'), { x: 3 })
+})
+
+test('a relayed value refused for what it says is an error', () => {
+  assertEquals(unfit.trouble.map((t) => (t.error as Error)?.name), ['Refused'])
+  assertEquals(unfit.trouble[0].refused, undefined)
+})
+
 test("a peer's value goes with its connection", async () => {
   let { a, b, finger, point } = await pointing()
   await point({ x: 3, y: 9 })

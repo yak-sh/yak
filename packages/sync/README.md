@@ -19,8 +19,10 @@ An **optimistic write** is a batch committed locally before the server answers
 it. `report` receives a `Trouble`: the sent bundles,
 [refusal](../api/README.md#refusals-and-request-reports) or transport error, and
 whether the optimistic write was reverted. A subscription the server refuses is
-reported the same way, with no bundles and its id as `subscription`. `Refusal`
-carries the server's `error`, `message`, and optional error-specific fields.
+reported the same way, with no bundles and its id as `subscription`. So is a
+`sync: peers` value the writer may not relay (a 401 or 403), with neither: the
+value stays in the local graph and no peer hears it. `Refusal` carries the
+server's `error`, `message`, and optional error-specific fields.
 
 ## Install
 

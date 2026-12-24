@@ -567,11 +567,16 @@ export let sync = (graph: Graph, opts: SyncOpts): Sync => {
       return received(frame)
     },
     report: (error) => {
-      if (
-        !(error instanceof WriteUnknown) && !(error instanceof WriteRefused)
-      ) {
-        report({ sent: [], error, reverted: false })
+      if (error instanceof WriteUnknown || error instanceof WriteRefused) return
+      // A relayed value this writer may not say (a signed-out visitor's
+      // presence, where only editors write) is the server's answer, as a
+      // refused query is. It was never a saved write, so no outbox holds it.
+      if (error instanceof Error && [401, 403].includes(status(error))) {
+        let { name, message, ...detail } = error
+        let refused = { ...detail, error: name, message }
+        return report({ sent: [], refused, reverted: false })
       }
+      report({ sent: [], error, reverted: false })
     },
   })
   let heard = new Set<string>()

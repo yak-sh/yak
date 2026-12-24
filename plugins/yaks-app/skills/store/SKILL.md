@@ -255,8 +255,10 @@ An entity wearing `local: {}` is never sent: it stays in this browser, whatever
 else it wears ([Realtime Sync and Persistence](./storage.md)).
 
 Components declared `sync: peers` go over the subscription WebSocket. The client
-relays them after any stored part of the same call is acknowledged. See
-[Realtime Sync and Persistence](./storage.md) for delivery and lifetime.
+relays them after any stored part of the same call is acknowledged. A value from
+someone who may not write the app stays on their own page: nobody else sees it,
+and the page hears no error. See [Realtime Sync and Persistence](./storage.md)
+for delivery and lifetime.
 
 The promise stays pending during a transient failure. The outbox sends the same
 write again until the store accepts or refuses it. Keep the same key when
