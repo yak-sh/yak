@@ -41,19 +41,19 @@ first, within a four-second budget. The no-paths run has a deadline under ten
 seconds, including dependency setup and selection. If it hits that deadline
 before producing a result, it prints `INCOMPLETE` and leaves the remaining work
 to CI. Main's CI runs every test the push reaches, with no budget (`--reached`),
-and splits the Deno files among four runtimes at once (`--jobs=4`); a run
-elsewhere keeps one, so it takes one of a shared box's cores. The closing line
-counts deferred files. It applies formatting to changed files, lints changed
-code, checks the public API of each changed package for slow types, and checks
-the types of the modules a change reaches, those changed, those importing one,
-and those of their package importing one however far, with their doc comment
-examples (`deno task
-check:types` alone). The changed modules come first, and
-the run says how many of the others it left to main's CI. Paths and tags narrow
-a run while iterating; the finished change uses the no-path command to include
-its consumers. Tests run in process; page behavior uses linkedom, and terminal
-behavior uses @yaks/tui's `lay`. There are no browser tests or slow platform
-tier.
+on eight runtimes at once (`--jobs=8`), each taking the next Deno file as it
+comes free; a run elsewhere keeps one, so it takes one of a shared box's cores.
+The closing line counts deferred files. It applies formatting to changed files,
+lints changed code, checks the public API of each changed package for slow
+types, and checks the types of the modules a change reaches, those changed,
+those importing one, and those of their package importing one however far, with
+their doc comment examples (`deno task
+check:types` alone). The changed modules
+come first, and the run says how many of the others it left to main's CI. Paths
+and tags narrow a run while iterating; the finished change uses the no-path
+command to include its consumers. Tests run in process; page behavior uses
+linkedom, and terminal behavior uses @yaks/tui's `lay`. There are no browser
+tests or slow platform tier.
 
 ## Exports
 
@@ -290,7 +290,7 @@ try {
 ```sh
 deno run -A jsr:@yaks/testing/main [--tag=t]... [--platform=p] [--all] \
   [--also=path]... [--keys=file] [--timeout=ms] [--times=dir] [--rest=file] \
-  [--part=n] [--verbose] path...
+  [--claims=dir] [--part=n] [--verbose] path...
 ```
 
 A path names a test module, a page, or a directory holding them. Files load one
@@ -336,8 +336,10 @@ it skipped and files it left out as unchanged.
 A runtime keeps loaded modules and their reachable state until it exits. When
 its resident memory crosses the limit after a file, `--rest` lets it release
 shared fixtures and check again. If it still exceeds the limit, it records the
-remaining files for a fresh runtime. The standalone limit is 1 GiB. The repo
-runner uses 3 GiB and combines each platform's reports in order.
+remaining files for a fresh runtime. Runtimes given the same files and one
+`--claims` directory divide them: each file runs in the first to claim it. The
+standalone limit is 1 GiB. The repo runner uses 3 GiB and combines each
+platform's reports in order.
 
 The process's other threads are left out because their work is not the test's.
 V8 compiles and collects garbage on background threads whenever it likes, often
