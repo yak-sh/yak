@@ -1672,11 +1672,19 @@ export let foundation = (
   let [w, d] = span
   let base = groundAt(v, p.x, p.z)
   let low = base
-  let step = v.voxel / 2
-  for (let x = p.x - w / 2; x <= p.x + w / 2 + 1e-6; x += step) {
-    for (let z = p.z - d / 2; z <= p.z + d / 2 + 1e-6; z += step) {
-      low = Math.min(low, groundAt(v, x, z))
+  // The ground is level across a column, so each column under it is asked once.
+  let columns = (mid: number, wide: number) => {
+    let at: number[] = [], last = NaN
+    for (let m = mid - wide / 2; m <= mid + wide / 2 + 1e-6; m += v.voxel / 2) {
+      let column = Math.floor(m / v.voxel)
+      if (column != last) at.push(m)
+      last = column
     }
+    return at
+  }
+  let zs = columns(p.z, d)
+  for (let x of columns(p.x, w)) {
+    for (let z of zs) low = Math.min(low, groundAt(v, x, z))
   }
   if (low >= base) return null
   return [[p.x - w / 2, low, p.z - d / 2], [w, base - low - 0.02, d]]
