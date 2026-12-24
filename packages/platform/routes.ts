@@ -1890,7 +1890,7 @@ let EXECUTORS = 'commands?|code_mode|sandbox_(shell|exec)'
 export let LISTINGS = new Map<string, Listing>([
   ['/mcp/claude', {
     omits: new RegExp(
-      `^(?:${EXECUTORS}|app_upload|store_trace|admin_store_inspect|gallery_review|gallery_feature|gallery_code_review|platform_connection_import|machine_(register|remove)|session_(spawn|stop|wait|peek|take|log))$`,
+      `^(?:${EXECUTORS}|app_upload|store_trace|admin_store_inspect|gallery_review|gallery_feature|gallery_code_review|platform_connection_import|service_connect|connection_lend|face_(propose_name|record_name)|store_(effect_retry|retry)|operator_retry|search_(inspect|sitemap|stats)|machine_(register|remove)|session_(spawn|stop|wait|peek|take|log))$`,
     ),
     note:
       'This directory connector offers named tools, not app command dispatch, ' +

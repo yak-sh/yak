@@ -854,7 +854,15 @@ test('discovery requires sign-in unless auth=mixed', async () => {
     let claude = await tools('/mcp/claude')
     let claudeOmissions = listingOf('/mcp/claude').omits!
     assertEquals(claude, strict.filter((name) => !claudeOmissions.test(name)))
-    for (let name of ['app_upload', 'store_trace', 'gallery_review']) {
+    for (
+      let name of [
+        'app_upload',
+        'store_trace',
+        'gallery_review',
+        'connection_lend',
+        'store_retry',
+      ]
+    ) {
       assert(strict.includes(name))
       assert(!claude.includes(name))
     }
