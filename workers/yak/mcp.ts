@@ -86,8 +86,8 @@ import { copyOf } from '@yaks/platform/directory-copy'
 // existing connectors. These three share one resource and OAuth flow.
 //
 // `/mcp/claude` is the address Claude's directory lists, the same door with
-// its own resource metadata, whose calls start no image, video or audio model
-// (@yaks/platform/listings). `/mcp/chatgpt` is OpenAI's, which leaves out the
+// its own resource metadata. It omits generic executors and starts no image,
+// video or audio models (@yaks/platform/listings). `/mcp/chatgpt` is OpenAI's, which leaves out the
 // tools its rules bar.
 import {
   door,
@@ -472,6 +472,7 @@ let stranger = async (
     // one a directory snapshots at submission, and a name missing from that
     // snapshot is a tool the published connector can never offer its signed-in
     // people.
+    limits: listingOf(new URL(req.url).pathname),
     security: asked,
     scope: scope(env),
     scopeRequired: ['app'],
@@ -535,6 +536,7 @@ let answered = async (
   if (!connectorPath(url.pathname)) {
     return json(404, { error: { code: 'not_found' } })
   }
+  let limits = listingOf(url.pathname)
   let base = directory(bound(env.DIRECTORY, dirPart.fetch, env), {
     git: env,
     copy: copyOf(env),
@@ -544,7 +546,9 @@ let answered = async (
     c.time('asking', () =>
       asking(env, req, (who) => {
         let rpc = message as Rpc | null | undefined
-        if (rpc?.method) {
+        if (
+          rpc?.method && !limits.omits?.test(String(rpc.params?.name ?? ''))
+        ) {
           void ahead(
             who.space || who.spaceEid
               ? narrowed(base, who.space ?? undefined, who.spaceEid)

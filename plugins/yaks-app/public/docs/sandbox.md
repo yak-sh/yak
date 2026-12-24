@@ -20,7 +20,8 @@ guide:
 The **sandbox** is a private Linux container in the space where an agent runs
 commands and keeps files while it works. `sandbox_write` puts a file in,
 `sandbox_shell` runs a command, `sandbox_read` reads a file out, and
-`sandbox_ship` copies files into an app.
+`sandbox_ship` copies files into an app. The directory connectors do not expose
+`sandbox_shell` or `sandbox_exec`.
 
 ## Uses
 

@@ -22,7 +22,9 @@ for the private URL, examples and limits.
 ## JavaScript and TypeScript Scripts
 
 Use `code_mode` to run a JavaScript or TypeScript async function body. Use
-`return` for the answer and `await` for file, HTTP and tool calls.
+`return` for the answer and `await` for file, HTTP and tool calls. `code_mode`
+is available on the custom connector at `https://yaks.app/mcp`, not on either
+directory connector.
 
 ```ts ignore
 const report = JSON.parse(

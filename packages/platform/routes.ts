@@ -1857,16 +1857,20 @@ export type Listing = {
   note?: string
 }
 
-// Each listing's path and its limits. Claude's directory takes no connector
-// that generates images, video or audio
-// (https://claude.com/docs/connectors/building/review-criteria). OpenAI's takes
-// no generic executor that reaches tools it was not shown, no keys, tokens,
-// sign-in codes or government identifiers, no biometrics without consent, and
-// no sale of anything digital
-// (https://developers.openai.com/plugins/plugin-guidelines 4.2, 5.1, 6.2). A
-// sandbox's shell is such an executor: its `yak` is signed in at `/mcp`.
+// Both directories exclude generic executors. The sandbox's shell is one too:
+// its `yak` is signed in at `/mcp`. Claude also disallows generating media
+// (https://claude.com/docs/connectors/building/review-criteria). OpenAI
+// excludes credential tools, certain biometrics and digital sales as well
+// (https://developers.openai.com/plugins/plugin-guidelines).
+let EXECUTORS = 'commands?|code_mode|sandbox_(shell|exec)'
+
 export let LISTINGS = new Map<string, Listing>([
   ['/mcp/claude', {
+    omits: new RegExp(`^(?:${EXECUTORS})$`),
+    note:
+      'This directory connector offers named tools, not app command dispatch, ' +
+      'code mode, or the sandbox shell. Read and change app data with ' +
+      'graph_query and graph_apply. Read and edit app files with app_files.',
     withholds: {
       outputs: ['image', 'video', 'audio'],
       why:
@@ -1876,8 +1880,9 @@ export let LISTINGS = new Map<string, Listing>([
     },
   }],
   ['/mcp/chatgpt', {
-    omits:
-      /^(commands?|code_mode|sandbox_(shell|exec)|(app_)?secret_set|platform_connection_import|grant|browser_(start|act)|face_.+|space_sell|domain_search|number_(find|buy|verify))$/,
+    omits: new RegExp(
+      `^(?:${EXECUTORS}|(app_)?secret_set|platform_connection_import|grant|browser_(start|act)|face_.+|space_sell|domain_search|number_(find|buy|verify))$`,
+    ),
     unsaid:
       /free month|gives their month|monthly plan|page selling|what a copy costs|buyer pays|keeps the price|paid plan whose/,
     unasked: {

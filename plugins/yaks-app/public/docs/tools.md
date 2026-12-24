@@ -144,10 +144,12 @@ at deploy, with a message that says where each of its entries goes now.
 ## Command names, listing and calling
 
 A command's name is exactly the entry's key, `log_run`, not one prefixed with
-the app (`runs__log_run`). A command is not an MCP tool and never appears in the
-connector's tool list. Two fixed MCP tools serve every app's commands:
-**`commands`** lists the available commands and **`command`** runs one, with the
-app passed as a separate argument rather than joined into the command's name.
+the app (`runs__log_run`). The account connector does not list app commands as
+individual MCP tools. The custom connector at `https://yaks.app/mcp` exposes two
+tools for app commands: **`commands`** lists the available commands and
+**`command`** runs one, with the app passed as a separate argument rather than
+joined into the command's name. Neither directory connector exposes these tools.
+An app's own MCP server lists that app's commands individually.
 
     command { name: 'log_run', args: { who: 'Ada', miles: 5 } }
 

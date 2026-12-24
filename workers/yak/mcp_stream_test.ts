@@ -402,7 +402,10 @@ test('an agent is told of command only where its address lists it', async () => 
     let jeff = await signIn(k)
     let how = callNow(['command'])!
     for (
-      let [path, lists] of [['/mcp', true], ['/mcp/chatgpt', false]] as const
+      let [path, lists] of [['/mcp', true], ['/mcp/claude', false], [
+        '/mcp/chatgpt',
+        false,
+      ]] as const
     ) {
       let agent = connector(k, jeff.cookie, undefined, path)
       let hello = await agent.call('initialize', HELLO)

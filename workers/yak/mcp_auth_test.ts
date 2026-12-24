@@ -822,40 +822,43 @@ test('discovery requires sign-in unless auth=mixed', async () => {
     let strict = await tools('/mcp?auth=required')
     assertEquals(strict, await tools('/mcp'))
     assertEquals(strict, await tools('/mcp?auth=mixed'))
-    assertEquals(strict, await tools('/mcp/claude'))
-    // OpenAI's listing leaves out what its rules bar, and runs none of it,
-    // called by name or through `command`.
-    let { omits } = listingOf('/mcp/chatgpt')
-    let chatgpt = await tools('/mcp/chatgpt')
-    assertEquals(chatgpt, strict.filter((name) => !omits!.test(name)))
-    assert(strict.includes('code_mode') && !chatgpt.includes('code_mode'))
-    for (
-      let params of [
-        { name: 'grant', arguments: {} },
-        {
-          name: 'command',
-          arguments: { app: 'yaks.app', name: 'grant', args: {} },
-        },
-      ]
-    ) {
-      let r = await k.at('yaks.app', '/mcp/chatgpt', {
-        method: 'POST',
-        headers: {
-          cookie: jeff.cookie,
-          'content-type': 'application/json',
-          accept: 'application/json, text/event-stream',
-        },
-        body: JSON.stringify({
-          jsonrpc: '2.0',
-          id: 3,
-          method: 'tools/call',
-          params,
-        }),
-      })
-      let said = await r.json()
-      assert(said.error || said.result.isError, JSON.stringify(said))
-      assert(!JSON.stringify(said).includes('yak login'))
+    let executors = [
+      'commands',
+      'command',
+      'code_mode',
+      'sandbox_shell',
+      'sandbox_exec',
+    ]
+    for (let name of executors) assert(strict.includes(name), name)
+    for (let path of ['/mcp/claude', '/mcp/chatgpt']) {
+      let { omits } = listingOf(path)
+      let listed = await tools(path)
+      assertEquals(listed, strict.filter((name) => !omits!.test(name)))
+      let agent = connector(k, jeff.cookie, undefined, path)
+      await agent.tool('app_list')
+      for (let name of executors) {
+        assert(!listed.includes(name), `${path} lists ${name}`)
+        // A stripped tool must be unknown, not merely refusing bad arguments.
+        // In particular, command must not forward to the listed app_list.
+        let args = name == 'command'
+          ? { app: 'yaks.app', name: 'app_list', args: {} }
+          : {}
+        await assertRejects(
+          () => agent.tool(name, args),
+          Error,
+          `Tool ${name} not found`,
+        )
+      }
+      let mixed = connector(k, undefined, undefined, `${path}?auth=mixed`)
+      let open = (await mixed.call('tools/list')).tools as { name: string }[]
+      assertEquals(open.map((t) => t.name), listed)
     }
+    await assertRejects(
+      () =>
+        connector(k, jeff.cookie, undefined, '/mcp/chatgpt').tool('grant', {}),
+      Error,
+      'Tool grant not found',
+    )
     assert(strict.includes('app_new'), 'the whole list, not the public one')
     assert(strict.length > 1)
   } finally {

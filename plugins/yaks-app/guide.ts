@@ -346,8 +346,8 @@ Call about at the start of a conversation: it names the tools this connector
 has right now and the version of that list, so a tool list your MCP client
 cached from an older release is caught before you try to use it. The list is
 the same for everybody and changes only when this platform is released — what
-an app of the person's own can do is a command, which the commands tool lists
-and the command tool runs.
+an app of the person's own can do is a command, separate from the account
+connector's tool list.
 
 Never guess at a component's properties: graph_schema says what each
 component is and what it holds. Called bare, an index of every one of them; graph_schema({component: 'mail'}) for that one component in
@@ -373,12 +373,10 @@ A page reads a sibling app the same way, with store('/lending/api/') from
 
 An app can carry its own commands: a $defs entry of its vocab.json marked
 "tool": true declares one — a name, a sentence, an argument schema, and an
-apply or query template over the app's store — and after app_deploy anyone who
-can reach the app runs them with
-the command tool, and lists what there is with commands. They are commands
-rather than entries in this connector's tool list because that list never
-changes: a directory snapshots it when a connector is submitted and serves
-that snapshot forever. Call guide with page tools for the shape.
+apply or query template over the app's store — and after app_deploy an app's own MCP server lists the commands the caller may
+use. The custom account connector at ${url(env, '/mcp')} lists commands with
+the commands tool and runs them with the command tool. Neither tool is served
+on the directory connectors. Call guide with page tools for the shape.
 
 An app can keep notes about itself: a NOTES.md beside its index.html, up to
 4 KB, holding whatever the person wants written down about how that app is

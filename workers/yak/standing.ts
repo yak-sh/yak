@@ -396,9 +396,8 @@ An ask that belongs in one of these — another recipe, another chore, another
 entry — has somewhere to go already, rather than a second app for the same
 thing.
 
-An app's own verbs are commands, not tools of this list: run one with the
-command tool — the app, the command's name, and its arguments as args — and
-the commands tool says which there are and what each one takes.
+An app's own verbs are commands, separate from the account connector's tools.
+Each app's own MCP server lists its commands as individual tools.
 
 Some apps keep notes of their own about how they are kept: the about tool
 returns them, along with anything the person has said here.`
