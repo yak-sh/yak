@@ -41,7 +41,7 @@ import { isFleetAddress, testIs } from './bots.ts'
 import { type Host, replyTo, url } from './host.ts'
 import { INVITED } from './names.ts'
 import { qrPng } from './qr.ts'
-import { opened, seal } from './token.ts'
+import { opened, seal } from './seal.ts'
 
 /** Where a member's one-click unsubscribe link opens. */
 export let UNSUBSCRIBE = '/unsubscribe'

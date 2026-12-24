@@ -20,7 +20,7 @@ import { fragment } from '@yaks/html/dom'
 import type { Client } from '@yaks/client'
 import { mint } from '@yaks/graph/identity'
 import { leaving, morph, PAGE } from '@yaks/ui/navigate'
-import { actionFailure, tell } from '@yaks/platform/account-browser'
+import { actionFailure, tell } from '@yaks/platform/page-feedback'
 import { pageGraph } from '@yaks/platform/page-graph'
 import {
   type Matches,

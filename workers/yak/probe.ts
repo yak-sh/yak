@@ -8,7 +8,8 @@ import { apex } from '@yaks/platform/host'
 import { routesOf } from '@yaks/platform/route-memory'
 import { challenge } from '@yaks/oauth'
 import { afterAll, cleanup, clock } from '@yaks/testing'
-import { COOKIE, sign, verify } from '@yaks/platform/token'
+import { COOKIE } from '@yaks/platform/cookie'
+import { sign, verify } from '@yaks/identity/token'
 import { unsealed } from './invite.ts'
 import type { Custom } from '@yaks/cloudflare/hostnames'
 import type { Command } from './declared.ts'
@@ -279,7 +280,7 @@ let owning = <K extends Door>(k: K, close = () => Promise.resolve()) => ({
 let account =
   (env: Env, host: string) => async (email = `${unique('probe')}@${host}`) => {
     let [{ arrive }, { meta }, { minted, sessionStart }] = await Promise.all([
-      import('@yaks/platform/signin'),
+      import('@yaks/identity/signin'),
       import('./speaks.ts'),
       import('./session.ts'),
     ])

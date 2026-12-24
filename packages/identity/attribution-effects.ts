@@ -3,10 +3,10 @@ import type { Comp } from '@yaks/graph'
 import type { Handlers } from '@yaks/effects'
 import { effectsIn } from '@yaks/vocab'
 import { contributed } from './attribution.ts'
-import { maintenance } from './lent.ts'
+import { maintenance } from '@yaks/platform/lent'
 import type { Graph } from '@yaks/graph'
-import type { Ledger } from './directory-types.ts'
-import type { App, Space } from './directory-types.ts'
+import type { Ledger } from '@yaks/platform/directory-types'
+import type { App, Space } from '@yaks/platform/directory-types'
 
 type Target = { app: App; space: Space }
 type Pass = { filled: number; more: boolean }

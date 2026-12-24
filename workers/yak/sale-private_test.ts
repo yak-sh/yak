@@ -5,7 +5,7 @@ import {
   artifactTicket,
   mayReceive,
 } from '@yaks/selling/sale-private'
-import { seal } from '@yaks/platform/token'
+import { seal } from '@yaks/platform/seal'
 
 test('customer authority follows the person, with guest browser continuation', () => {
   assertEquals(

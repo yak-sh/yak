@@ -5,7 +5,7 @@ import type { Given, Handed } from '@yaks/connector/app-command'
 import { appRoleStanding } from './directory.ts'
 import { releasesPrefix } from '@yaks/platform/file-root'
 import { carried, fitted, unpacked } from '@yaks/visits/arrival'
-import { browsersOf } from '@yaks/platform/attribution'
+import { browsersOf } from '@yaks/identity/attribution'
 import {
   firstImport,
   poured,
@@ -17,7 +17,7 @@ import {
   writeOptions,
 } from '@yaks/api'
 import { decodedPath } from './request-path.ts'
-import { serves, stamped } from '@yaks/platform/site-data'
+import { serves, stamped } from '@yaks/identity/site-data'
 import { BINARY } from '@yaks/vocab/wire'
 import {
   anonymousPage,
@@ -923,7 +923,7 @@ export let wearing = (
 }
 
 // Where someone who has not signed in is sent: the app's own sign-in page
-// (@yaks/platform/signin-page), under the address the browser asked, to hand
+// (@yaks/identity/signin-page), under the address the browser asked, to hand
 // them back to that address. An `api/` door has nowhere to hand them back to,
 // so it names the page that asked (`referred`, the Referer).
 let appSignIn = (req: Request, env: Env, app: App, referred = false) => {
@@ -4131,7 +4131,7 @@ let served = async (
       (who) => acting(env, space, app, who),
     )
   }
-  // The app's own sign-in page (@yaks/platform/signin-page), ahead of the
+  // The app's own sign-in page (@yaks/identity/signin-page), ahead of the
   // walls a signed-out visitor meets and of the app's files and worker.
   if (path == SIGNIN_PAGE) {
     if (edge) return passed()

@@ -4,7 +4,7 @@ import type { Who } from '@yaks/platform/caller'
 import type { App, Role } from '@yaks/platform/directory-types'
 import { instrumentEid } from '@yaks/platform/instrument'
 import { GRANT } from '@yaks/platform/routes'
-import { opened, seal } from '@yaks/platform/token'
+import { opened, seal } from '@yaks/platform/seal'
 
 // Long enough for an app's worker to answer, short enough that a grant that
 // leaks is worth nothing by the time anyone has it.

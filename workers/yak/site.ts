@@ -13,7 +13,7 @@ import { copyOf } from '@yaks/directory/directory-copy'
 // app serves (page-cache.ts, @yaks/serving/kept), keyed by the address it
 // answers. The uncached gateway sends only canonical,
 // uncredentialed requests here.
-import { FEEDBACK_PILL, sidecarScript } from '@yaks/platform/skins'
+import { FEEDBACK_PILL, sidecarScript } from '@yaks/identity/skins'
 import { ACCOUNT_SIDECAR_FOLD, HOME_APP } from '@yaks/platform/names'
 import { sidecarFoldAttrs } from '@yaks/ux/sidecar-fold'
 import { cornerAt, edged } from './apps.ts'

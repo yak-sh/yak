@@ -10,7 +10,7 @@ import { Refused } from '@yaks/graph/errors'
 import { line } from '@yaks/query'
 import type { Tool, ToolContext } from '@yaks/session'
 import { operatorMemory } from './operator-testing.ts'
-import { opened } from '@yaks/platform/token'
+import { opened } from '@yaks/platform/seal'
 import {
   acquainted,
   agreed,

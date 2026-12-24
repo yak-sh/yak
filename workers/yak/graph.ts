@@ -131,7 +131,7 @@ import { handoff } from '@yaks/durable-object/rewind'
 import { mint, minted as mintedEid } from '@yaks/graph/mint'
 import { replaySales, salesForRestore } from '@yaks/selling/sale-recovery'
 import { embeddings } from './metered.ts'
-import { attributed } from '@yaks/platform/attribution'
+import { attributed } from '@yaks/identity/attribution'
 import { backed as journalBacked, type Choice, merge } from '@yaks/journal'
 import { Stale } from '@yaks/graph/errors'
 import {
@@ -1154,7 +1154,7 @@ installContext({
 // writes until it runs, so what it will decide is foreseen first, by a read
 // of committed state outside any transaction (@yaks/graph `foreseen`): a
 // guess that opens writes the person signing in only when it mints or names
-// them (@yaks/platform/signin-graph), and a wrong one writes nothing but sign-in
+// them (@yaks/identity/graph), and a wrong one writes nothing but sign-in
 // rows. One foreseen to name what a copied line does takes its fence before
 // it writes. Trying it under no fence instead would cost the fence a wait:
 // a transaction rolled back still holds the object's output until storage

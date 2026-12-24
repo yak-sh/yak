@@ -12,7 +12,7 @@
 // out. Cookies an app sets itself outlive the change, which is why the guide
 // has apps keep local data in local storage (public/docs/storage.md).
 // Imported by yak-front (kept-page.ts), so it reaches nothing else.
-import { cookieValue } from './cookie.ts'
+import { cookieValue } from '@yaks/platform/cookie'
 
 /** The cookie naming the space whose page this hostname last served the
  * browser: its handle (directory.ts `Space.store`), which no rename moves. */

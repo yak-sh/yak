@@ -35,6 +35,26 @@ export let section = (
   query = '',
 ): PageSection => ({ id, title, keywords, query })
 
+/** The Profile page's sections, which site search lists. */
+export let profileSections: Record<
+  'name' | 'skin' | 'passkeys' | 'browsers',
+  PageSection
+> = {
+  name: section('your-name', 'Your name', 'display name email'),
+  skin: section('your-skin', 'Skin', 'appearance theme dark mode'),
+  passkeys: section('passkeys', 'Passkeys', 'security sign in fingerprint'),
+  browsers: section(
+    'signed-in-browsers',
+    'Signed-in browsers',
+    'sessions devices sign out',
+  ),
+}
+export let openFirst: PageSection = section(
+  'your-first',
+  'Open first',
+  'default starting space',
+)
+
 /** The Billing and Selling pages' sections, which site search lists. */
 export let billingSections = {
   plan: section(
@@ -233,7 +253,7 @@ export let facts = (all: [string, string][]) =>
     ),
   )
 
-/** What came of a write, beside its button (./account-browser.ts `tell`). */
+/** What came of a write, beside its button (@yaks/identity/account-browser `tell`). */
 export let said = (
   words = '',
   refused = false,
@@ -278,7 +298,7 @@ export let saving = (action: string, card: Kids, label = 'Save') =>
   )
 
 /** What a settings form saves through in place of posting, set on the form by
- * the script that draws its page from the page graph (./account-browser.ts)
+ * the script that draws its page from the page graph (@yaks/identity/account-browser)
  * and called by the page's Save bar (yaks.app's settings.ts) with what the
  * form holds. What it resolves to is what the bar says, or that and the
  * address the page moves to once saved (`Saved`). */

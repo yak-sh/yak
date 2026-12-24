@@ -19,7 +19,8 @@ import { operatorModel, operatorService } from './operator-testing.ts'
 import { rootOf } from '@yaks/operator/operator-root'
 import { conversationOf, historyIn } from './operator-host.ts'
 import { dates } from '@yaks/platform/dates'
-import { COOKIE, sign } from '@yaks/platform/token'
+import { COOKIE } from '@yaks/platform/cookie'
+import { sign } from '@yaks/identity/token'
 
 let p = platform('admin-operator', { SESSION_SECRET: 'secret' })
 let dir = directoryOf(p.env.STORE)

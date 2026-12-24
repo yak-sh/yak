@@ -7,8 +7,8 @@ import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { guarded } from '@yaks/graph/guard'
 import { token } from '@yaks/graph/sha256'
-import { instrumentEid } from './instrument.ts'
-import type { Ledger } from './directory-types.ts'
+import { instrumentEid } from '@yaks/platform/instrument'
+import type { Ledger } from '@yaks/platform/directory-types'
 
 export type Browser = { via: string; source?: string }
 type Owner = { person: string | null; browsers?: string[] }
@@ -36,7 +36,7 @@ export let contributed = async (
   store: Ledger,
   via: string,
   app: string,
-) => {
+): Promise<void> => {
   via = instrumentEid(via)
   await store.apply([
     { entity: { eid: via }, browser: {} },
@@ -97,7 +97,7 @@ export let attributed = async (
   via: string,
   by: string,
   size = 30,
-) => {
+): Promise<{ filled: number; more: boolean }> => {
   let vias = [...new Set([via, instrumentEid(via)])]
   while (true) {
     let rows = await graph.read(
@@ -123,4 +123,4 @@ export let attributed = async (
   }
 }
 
-export { attributionDoc, registrationDoc } from './attribution-vocab.ts'
+export { attributionDoc, registrationDoc } from './vocab.ts'

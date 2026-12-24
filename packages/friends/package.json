@@ -37,12 +37,16 @@
   "dependencies": {
     "@yaks/client": "0.2.43",
     "@yaks/dashboard": "0.2.43",
+    "@yaks/directory": "0.2.43",
     "@yaks/feedback": "0.2.43",
     "@yaks/graph": "0.2.43",
     "@yaks/html": "0.2.43",
+    "@yaks/identity": "0.2.43",
     "@yaks/mail": "0.2.43",
     "@yaks/notify": "0.2.43",
+    "@yaks/platform": "0.2.43",
     "@yaks/query": "0.2.43",
+    "@yaks/testing": "0.2.43",
     "@yaks/text": "0.2.43",
     "@yaks/tools": "0.2.43",
     "@yaks/ui": "0.2.43",
@@ -50,10 +54,7 @@
     "@yaks/vocab": "0.2.43",
     "@yaks/workerd": "0.2.43",
     "lucide": "1.31.0",
-    "@yaks/testing": "0.2.43",
-    "react": "19.3.0",
-    "@yaks/platform": "0.2.43",
-    "@yaks/directory": "0.2.43"
+    "react": "19.3.0"
   },
   "peerDependencies": {
     "react": "^18.3.0 || ^19.0.0"

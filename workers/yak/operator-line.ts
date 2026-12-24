@@ -70,7 +70,7 @@ import { ctxOf, ownConnection } from './connections.ts'
 import { pageOf } from '@yaks/platform/connection-reads'
 import { apex } from '@yaks/platform/host'
 import { isTestNumber } from '@yaks/platform/bots'
-import { opened, seal } from '@yaks/platform/token'
+import { opened, seal } from '@yaks/platform/seal'
 import { meta } from './speaks.ts'
 import type { OperatorStore } from '@yaks/operator/operator-store'
 import {

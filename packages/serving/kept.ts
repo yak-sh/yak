@@ -57,7 +57,7 @@
  *
  * @module
  */
-import { FEEDBACK_PILL, sidecarScript, SKINS } from '@yaks/platform/skins'
+import { FEEDBACK_PILL, sidecarScript, SKINS } from '@yaks/identity/skins'
 import { CLIENT_MODULES } from '@yaks/platform/client-modules'
 import { EDIT_CLIENT } from '@yaks/platform/edit-client-path'
 import { UPLOAD_CLIENT } from '@yaks/platform/upload-client-path'

@@ -11,11 +11,11 @@ import { Form } from '@yaks/ui/Form'
 import { Icon } from '@yaks/ui/Icon'
 import { Rows } from '@yaks/ui/Rows'
 import { NAMES } from '@yaks/ui/navigate'
-import { type Host, url } from './host.ts'
-import { icons } from './icons.ts'
-import { INVITE_PANE } from './invite-view.ts'
-import { LOGOUT, managePath, viewTitles } from './routes.ts'
-import { helpAt } from './side-tree.ts'
+import { type Host, url } from '@yaks/platform/host'
+import { icons } from '@yaks/platform/icons'
+import { INVITE_PANE } from '@yaks/platform/invite-view'
+import { LOGOUT, managePath, viewTitles } from '@yaks/platform/routes'
+import { helpAt } from '@yaks/platform/side-tree'
 
 let pages = [
   ['profile', icons.user, 'Name, passkeys and browsers'],

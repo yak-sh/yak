@@ -1,5 +1,5 @@
 // The identity endpoints the OAuth provider delegates to the platform.
-import { INVITE, LINK } from './names.ts'
+import { INVITE, LINK } from '@yaks/platform/names'
 import {
   HANDOFF,
   INVITE_CODE,
@@ -8,8 +8,8 @@ import {
   PASSKEY,
   SEARCH,
   WHO,
-} from './routes.ts'
-import { inviteAt } from './referral-link.ts'
+} from '@yaks/platform/routes'
+import { inviteAt } from '@yaks/platform/referral-link'
 import type { SigninProvider } from './signin-rules.ts'
 
 type Provider = { name: SigninProvider; at: 'begin' | 'callback' }

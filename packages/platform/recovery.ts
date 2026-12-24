@@ -31,7 +31,7 @@ import { Stale } from '@yaks/graph/errors'
 import { type Built, line } from '@yaks/query'
 import { toBase64 } from '@yaks/fp'
 import { CONNECTION, type Read, vaultEids } from '@yaks/connections'
-import { challenge, request } from '@yaks/passkey'
+import { challenge, type Relying, request } from '@yaks/passkey'
 import type { Sealed } from '@yaks/secrets'
 import type { Export } from '@yaks/secrets/export'
 import type { ConnectionEnv } from './connection-reads.ts'
@@ -43,12 +43,11 @@ import {
 } from './connections-page.ts'
 import type { Letter } from './directory-letter.ts'
 import type { Space } from './directory-types.ts'
-import { url } from './host.ts'
+import { type Host, url } from './host.ts'
 import { envelope, signed, type Writer } from './letters.ts'
 import { platformSpace } from './names.ts'
-import { passkeysOf, proved, relying } from './passkeys.ts'
 import { managePath } from './routes.ts'
-import { opened, seal } from './token.ts'
+import { opened, seal } from './seal.ts'
 import { vaulted, vaultOf } from './vault.ts'
 
 /** How long a change waits before exports use it. */
@@ -104,6 +103,33 @@ export type Recovering = {
   apply: (bundles: Bundle[]) => Promise<unknown>
   addresses: () => Promise<string[]>
   letterRows: (letter: Letter) => Bundle[]
+  passkeys: Passkeys
+}
+
+/** What a change asks of the passkeys its owner signs in with
+ * (@yaks/identity/passkeys), which a host lends. */
+export type Passkeys = {
+  /** the passkeys `person` holds */
+  passkeysOf(store: Pick<Store, 'query'>, person: string): Promise<unknown[]>
+  /** the site a passkey is made for */
+  relying(env: Host): Relying
+  /** the kept passkey that signed `challenge` in `said`, or why none did */
+  proved(
+    env: Host,
+    store: Store,
+    said: string,
+    challenge: string,
+    now?: number,
+  ): Promise<
+    | { kept: { person: string; used?: string; made?: string } }
+    | { why: string }
+  >
+}
+
+// The read and the write a passkey check takes of the directory.
+type Store = {
+  query: (line: Built) => Promise<Bundle[]>
+  apply: (bundles: Bundle[]) => Promise<unknown>
 }
 
 type RecoveryEnv = ConnectionEnv & { SESSION_SECRET?: string }
@@ -170,8 +196,8 @@ export let ask = async (
   if (recipients.some((r) => r.length > 4096) || !await accepts(recipients)) {
     return no('That is not a recovery key this space can use.')
   }
-  let store = { query: async (q: Parameters<Read>[0]) => await host.read(q) }
-  if (!(await passkeysOf(store as never, owner.person)).length) {
+  let store = { query: async (q: Built) => await host.read(q) }
+  if (!(await host.passkeys.passkeysOf(store, owner.person)).length) {
     return no(
       'Changing recovery keys takes a passkey. Add one in your Profile, then try again.',
     )
@@ -188,7 +214,7 @@ export let ask = async (
     say: '',
     no: false,
     passkey: {
-      options: request(relying(env), held.challenge),
+      options: request(host.passkeys.relying(env), held.challenge),
       held: await seal('recovery', held, secret),
     },
   }
@@ -245,7 +271,7 @@ export let change = async (
   let row = await rowOf(host.read, space.eid)
   let stands = recoveryOf(row, now)
   if (printOf(stands) != h.was) return no(LAPSED)
-  let one = await proved(
+  let one = await host.passkeys.proved(
     env,
     { query: async (q) => await host.read(q), apply: host.apply },
     said,

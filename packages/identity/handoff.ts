@@ -8,12 +8,12 @@
 // name another person, nor used twice. No Cloudflare provider import lives here
 // (unlike identity.ts), so this contract is unit-testable on its own; the
 // handler there adds only the cookie and the redirect.
-import type { Host } from './host.ts'
+import type { Host } from '@yaks/platform/host'
 import type { Bundle } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
-import { opened, seal } from './token.ts'
-import { foreign, HANDOFF } from './routes.ts'
+import { opened, seal } from '@yaks/platform/seal'
+import { foreign, HANDOFF } from '@yaks/platform/routes'
 
 export { HANDOFF }
 export let HANDOFF_LIFE: number = 60
@@ -95,7 +95,7 @@ export let handoffTo = async (
   dir: Serves,
   person: string,
   back: string,
-  now = Date.now(),
+  now: number = Date.now(),
   env: Host = {},
   space?: string,
   began?: string,
@@ -132,7 +132,7 @@ export let opener = async (
   secret: string,
   host: string,
   spend: (jti: string) => Promise<boolean>,
-  now = Date.now(),
+  now: number = Date.now(),
 ): Promise<
   { person: string; space: string | null; began?: string } | null
 > => {

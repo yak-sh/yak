@@ -15,14 +15,9 @@ import {
   assertMatch,
   assertStringIncludes,
 } from '@std/assert'
-import {
-  COOKIE,
-  CUT,
-  seal,
-  sealedOld,
-  sign,
-  verify,
-} from '@yaks/platform/token'
+import { COOKIE } from '@yaks/platform/cookie'
+import { CUT, seal, sealedOld } from '@yaks/platform/seal'
+import { sign, verify } from '@yaks/identity/token'
 import { GRANT as VISIT } from '@yaks/platform/routes'
 import { granted, granting } from '@yaks/release/app-worker-grant'
 import { GRANT, tokenOf } from './grants.ts'

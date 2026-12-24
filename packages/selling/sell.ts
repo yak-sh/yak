@@ -71,7 +71,7 @@ import {
   receipt as giftReceipt,
   statement,
 } from './giving.ts'
-import { opened, seal } from '@yaks/platform/token'
+import { opened, seal } from '@yaks/platform/seal'
 import { type Door, MANAGE, manageAt } from '@yaks/platform/routes'
 import { telling } from '@yaks/platform/cookie'
 import { type Host, url as hostUrl } from '@yaks/platform/host'

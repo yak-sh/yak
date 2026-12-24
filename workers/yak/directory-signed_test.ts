@@ -1,7 +1,7 @@
 // Signed serving uses the real Apps/MCP doors and directory Store. Only the
 // transport's stall, independent copy RPC and remote worker are fixtures.
 import { PLATFORM_OBJECT } from './machine.ts'
-import { sign } from '@yaks/platform/token'
+import { sign } from '@yaks/identity/token'
 import { SECRET } from './serving-data-probe.ts'
 import type { Clock } from '@yaks/fp'
 import { clock, equal, ok, test, tick } from '@yaks/testing'

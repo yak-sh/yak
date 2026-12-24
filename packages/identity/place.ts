@@ -18,7 +18,7 @@ let countries = once(() => new Intl.DisplayNames(['en'], { type: 'region' }))
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
- * import { placeOf } from '@yaks/platform/place'
+ * import { placeOf } from '@yaks/identity/place'
  * assertEquals(placeOf({ city: 'Berlin', country: 'DE' }), 'Berlin, Germany')
  * assertEquals(placeOf({}), '')
  * ```

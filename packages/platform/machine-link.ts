@@ -57,7 +57,7 @@ import { comp, type ConnectionEnv } from './connection-reads.ts'
 import type { Directory } from './directory-client.ts'
 import type { Space } from './directory-types.ts'
 import { OURS } from './outbound.ts'
-import { opened, seal } from './token.ts'
+import { opened, seal } from './seal.ts'
 import type { LinkedCall } from './workbench.ts'
 
 /** Where the door is, at the apex. */

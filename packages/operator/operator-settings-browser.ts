@@ -34,7 +34,7 @@ import {
 } from '@yaks/push/browser'
 import { leaving, morph, PAGE } from '@yaks/ui/navigate'
 import { ACCOUNT, accountOf, accountWords } from '@yaks/platform/account-rows'
-import { actionFailure, tell } from '@yaks/platform/account-browser'
+import { actionFailure, tell } from '@yaks/platform/page-feedback'
 import { pageGraph } from '@yaks/platform/page-graph'
 import { SAVE_THROUGH, type SavingForm } from '@yaks/platform/page-parts'
 import {

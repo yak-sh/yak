@@ -8,8 +8,8 @@ import { Reason } from '@yaks/ui/Reason'
 import { Button, Card, Field, Form, Loading, Rows } from '@yaks/ui/parts'
 import { SENT } from '@yaks/ux/sending'
 import { createElement as h, Fragment } from 'react'
-import type { Face } from './connections-page.ts'
-import { appTile as tile } from './app-tile.ts'
+import type { Face } from '@yaks/platform/connections-page'
+import { appTile as tile } from '@yaks/platform/app-tile'
 import { shown } from '@yaks/phone'
 import type { Failed } from './signin-page.ts'
 import { CODE_NOTE } from './signin-copy.ts'
@@ -21,12 +21,12 @@ import {
   MCP_REPL,
   PASSKEY,
   PASSKEY_OPTIONS,
-} from './routes.ts'
-import { destination, type Preview } from './link-preview.ts'
+} from '@yaks/platform/routes'
+import { destination, type Preview } from '@yaks/platform/link-preview'
 import type { Copy } from './signin-copy.ts'
-import { apex, type Host, spaceHost, url } from './host.ts'
-import { INVITE, PITCH } from './names.ts'
-import { STARTER } from './plans.ts'
+import { apex, type Host, spaceHost, url } from '@yaks/platform/host'
+import { INVITE, PITCH } from '@yaks/platform/names'
+import { STARTER } from '@yaks/platform/plans'
 
 import {
   about,
@@ -36,10 +36,10 @@ import {
   run,
   type Said,
   said,
-} from './page-presentation.ts'
-import { held, send, status } from './page-parts.ts'
-import { howTo, keyBox, logo, signingIn } from './connect-parts.ts'
-import { credentialLabel } from './connect-parts.ts'
+} from '@yaks/platform/page-presentation'
+import { held, send, status } from '@yaks/platform/page-parts'
+import { howTo, keyBox, logo, signingIn } from '@yaks/platform/connect-parts'
+import { credentialLabel } from '@yaks/platform/connect-parts'
 
 export type { Failed } from './signin-page.ts'
 export type Page = (env: Host, at: Said, ...parts: Kids[]) => Response
@@ -49,7 +49,7 @@ export type Page = (env: Host, at: Said, ...parts: Kids[]) => Response
 export type Scenery = { sky: () => Kids; yak: () => Kids }
 
 /** Sign-in and consent pages drawn through the host's page shell. */
-let pages = (page: Page, { sky, yak }: Scenery) => {
+let pages = (page: Page, { sky, yak }: Scenery): IdentityPages => {
   /** The sign-in's door: the home page's hero (@yaks/site/home), its sky
    * over it and the yak on its line, with the sign-in's words laid out in the
    * sky as the hero's are, and no card. The lead, when it is the pitch, is the
@@ -188,21 +188,7 @@ let pages = (page: Page, { sky, yak }: Scenery) => {
   // the card says who invited them and what their own space starts with, and
   // the code is kept on their browser (arrival.ts), so signing up here, in the
   // home page's box or by a copy of an app credits that person.
-  let askEmail = (at: {
-    q?: string | null
-    back?: string | null
-    who?: string
-    why?: string
-    status?: number
-    texts?: boolean
-    preview?: Preview
-    copy?: Copy
-    providers?: Offered[]
-    by?: string
-    /** what signing in here joins, for an invite link (invite.ts `joining`) */
-    join?: { title: string; lead: string }
-    shop?: string
-  }, env: Host = {}) => {
+  let askEmail: IdentityPages['askEmail'] = (at, env = {}) => {
     let copy = at.copy && copying(at.copy)
     let invite = at.join ??
       (at.by == null ? null : inviteCard(at.by))
@@ -362,7 +348,7 @@ let pages = (page: Page, { sky, yak }: Scenery) => {
     )
   }
 
-  // Signing in with a passkey instead of a code (@yaks/platform/passkeys):
+  // Signing in with a passkey instead of a code (@yaks/identity/passkeys):
   // shown where the browser can use one, saying "Or" itself when no provider's
   // button said it first.
   let passkeyForm = (q: string | null, back?: string | null, or = true) =>
@@ -414,14 +400,7 @@ let pages = (page: Page, { sky, yak }: Scenery) => {
   // shown and pressable meanwhile (pages.ts `later`): nobody waits on it, and no
   // later card has to ask (T-150301).
 
-  let askCode = (at: {
-    address: string
-    q?: string | null
-    back?: string | null
-    why?: string
-    status?: number
-    letter?: Promise<Failed | null>
-  }, env: Host = {}) => {
+  let askCode: IdentityPages['askCode'] = (at, env = {}) => {
     let { address } = at
     let q = at.q ?? null, back = at.back ?? null
     let text = texted(address)
@@ -518,20 +497,7 @@ let pages = (page: Page, { sky, yak }: Scenery) => {
   // The form POSTs to its own address and needs no script, like every other
   // card here. Whoever may not delete this space never sees this page: the door
   // answers them exactly what it answers for a space that does not exist.
-  let askDelete = (at: {
-    slug: string
-    lines: string[]
-    token?: string | null
-    // Whether this link erases the space instead of trashing it (erase.ts
-    // `Ticket`). Only a ticket the platform signed can say so.
-    forever?: boolean
-    // Why this cannot happen at all — a space that is still paying, or one
-    // already in the trash (erase.ts `refused`, identity.ts `closing`). The page
-    // then names the reason and offers no form.
-    stop?: string
-    why?: string
-    status?: number
-  }, env: Host = {}) => {
+  let askDelete: IdentityPages['askDelete'] = (at, env = {}) => {
     let host = spaceHost(env, at.slug)
     return page(
       env,
@@ -606,19 +572,7 @@ let pages = (page: Page, { sky, yak }: Scenery) => {
   // An act only a person may confirm (confirm.ts, identity.ts `confirming`):
   // what it destroys, where things stand until they press, and the press, with
   // the letter's ticket held or the target's name to type back.
-  let askConfirm = (at: {
-    action: string
-    title: string
-    until: string
-    typed: string
-    press: string
-    reversible?: boolean
-    lines: string[]
-    token?: string | null
-    stop?: string
-    why?: string
-    status?: number
-  }, env: Host = {}) =>
+  let askConfirm: IdentityPages['askConfirm'] = (at, env = {}) =>
     page(
       env,
       {
@@ -683,14 +637,14 @@ let pages = (page: Page, { sky, yak }: Scenery) => {
     )
 
   // And after an act a person confirmed: what was done.
-  let acted = (said: string, env: Host = {}) =>
+  let acted: IdentityPages['acted'] = (said, env = {}) =>
     page(env, { title: "That's done.", lead: said }, home(env))
 
   // And after: what went, and the one thing worth knowing next — the address
   // belongs to nobody now, theirs to take again or somebody else's to take
   // later. A space that went to the trash has the opposite next thing: the
   // address is still theirs, and so is everything under it.
-  let deleted = (said: string, forever = true, env: Host = {}) =>
+  let deleted: IdentityPages['deleted'] = (said, forever = true, env = {}) =>
     page(
       env,
       { title: "That's done.", lead: said },
@@ -727,16 +681,7 @@ let pages = (page: Page, { sky, yak }: Scenery) => {
     )
 
   /** An invite link opened by somebody signed in: one press joins. */
-  let joinPage = (
-    at: {
-      title: string
-      lead: string
-      as: string | null
-      action: string
-      headers: Record<string, string>
-    },
-    env: Host = {},
-  ) =>
+  let joinPage: IdentityPages['joinPage'] = (at, env = {}) =>
     page(
       env,
       { title: at.title, lead: at.lead, headers: at.headers },
@@ -753,7 +698,7 @@ let pages = (page: Page, { sky, yak }: Scenery) => {
   // for (invite.ts): who invited them to what, the app drawn as the dashboard
   // draws it, the address it went to, and the press that signs in as that
   // address and accepts.
-  let invited = (o: Offer, env: Host = {}) => {
+  let invited: IdentityPages['invited'] = (o, env = {}) => {
     let host = spaceHost(env, o.space.slug)
     let what = o.app ? o.app.title || o.app.slug : `${o.space.title} at ${host}`
     return page(
@@ -794,25 +739,7 @@ let pages = (page: Page, { sky, yak }: Scenery) => {
   // looks, whether this person's is connected, and the one form that connects
   // it — a key pasted, or a sign-in at the service. The form posts back to this
   // page.
-  let askConnect = (at: {
-    app: string
-    face: Face
-    keyed: boolean
-    /** whether a key can be kept here at all */
-    on: boolean
-    /** whether this person's connection holds a credential */
-    held: boolean
-    /** whether its service refused the credential it holds */
-    refused: boolean
-    /** the app's own address, to go back to */
-    back: string
-    /** why the app asks, in its maker's words */
-    why?: Why
-    /** what connecting asks for, in plain words */
-    access?: string[]
-    say?: string
-    no?: boolean
-  }, env: Host = {}) => {
+  let askConnect: IdentityPages['askConnect'] = (at, env = {}) => {
     let what = credentialLabel(at.face)
     return page(
       env,
@@ -894,16 +821,12 @@ let pages = (page: Page, { sky, yak }: Scenery) => {
   // whose a standing link is. `keeps` says the build this browser began signed
   // out goes to that account on the press (newcomer.ts `keep`), and `shop` names
   // the app the letter was for, as its card and the letter did.
-  let askLink = (
-    t: string,
-    back: string | null,
-    env: Host = {},
-    account: string,
-    { once = false, keeps = false, shop }: {
-      once?: boolean
-      keeps?: boolean
-      shop?: string
-    } = {},
+  let askLink: IdentityPages['askLink'] = (
+    t,
+    back,
+    env = {},
+    account,
+    { once = false, keeps = false, shop } = {},
   ) =>
     page(
       env,
@@ -931,11 +854,11 @@ let pages = (page: Page, { sky, yak }: Scenery) => {
     )
 
   // A custom domain asking to sign in: consent names its host and its space.
-  let askHandoff = (
-    host: string,
-    back: string,
-    consent: string,
-    env: Host = {},
+  let askHandoff: IdentityPages['askHandoff'] = (
+    host,
+    back,
+    consent,
+    env = {},
   ) =>
     page(
       env,
@@ -961,13 +884,13 @@ let pages = (page: Page, { sky, yak }: Scenery) => {
   // whole consent. `consent` is the form's own token (identity.ts `consenting`).
   // `shop` names the one app it asks to use (app-mcp.ts), where it asks for
   // that alone rather than the person's apps.
-  let askAllow = (
-    email: string,
-    q: string,
-    who: string,
-    consent: string,
-    env: Host = {},
-    shop?: string,
+  let askAllow: IdentityPages['askAllow'] = (
+    email,
+    q,
+    who,
+    consent,
+    env = {},
+    shop?,
   ) =>
     page(
       env,
@@ -1006,7 +929,112 @@ let pages = (page: Page, { sky, yak }: Scenery) => {
   }
 }
 
-export type IdentityPages = ReturnType<typeof pages>
+export type IdentityPages = {
+  askEmail: (at: {
+    q?: string | null
+    back?: string | null
+    who?: string
+    why?: string
+    status?: number
+    texts?: boolean
+    preview?: Preview
+    copy?: Copy
+    providers?: Offered[]
+    by?: string
+    /** what signing in here joins, for an invite link (invite.ts `joining`) */
+    join?: { title: string; lead: string }
+    shop?: string
+  }, env?: Host) => Response
+  askCode: (at: {
+    address: string
+    q?: string | null
+    back?: string | null
+    why?: string
+    status?: number
+    letter?: Promise<Failed | null>
+  }, env?: Host) => Response
+  askDelete: (at: {
+    slug: string
+    lines: string[]
+    token?: string | null
+    // Whether this link erases the space instead of trashing it (erase.ts
+    // `Ticket`). Only a ticket the platform signed can say so.
+    forever?: boolean
+    // Why this cannot happen at all — a space that is still paying, or one
+    // already in the trash (erase.ts `refused`, identity.ts `closing`). The page
+    // then names the reason and offers no form.
+    stop?: string
+    why?: string
+    status?: number
+  }, env?: Host) => Response
+  askConfirm: (at: {
+    action: string
+    title: string
+    until: string
+    typed: string
+    press: string
+    reversible?: boolean
+    lines: string[]
+    token?: string | null
+    stop?: string
+    why?: string
+    status?: number
+  }, env?: Host) => Response
+  acted: (said: string, env?: Host) => Response
+  deleted: (said: string, forever?: boolean, env?: Host) => Response
+  joinPage: (at: {
+    title: string
+    lead: string
+    as: string | null
+    action: string
+    headers: Record<string, string>
+  }, env?: Host) => Response
+  invited: (o: Offer, env?: Host) => Response
+  askConnect: (at: {
+    app: string
+    face: Face
+    keyed: boolean
+    /** whether a key can be kept here at all */
+    on: boolean
+    /** whether this person's connection holds a credential */
+    held: boolean
+    /** whether its service refused the credential it holds */
+    refused: boolean
+    /** the app's own address, to go back to */
+    back: string
+    /** why the app asks, in its maker's words */
+    why?: Why
+    /** what connecting asks for, in plain words */
+    access?: string[]
+    say?: string
+    no?: boolean
+  }, env?: Host) => Response
+  askLink: (
+    t: string,
+    back: string | null,
+    env: Host | undefined,
+    account: string,
+    options?: {
+      once?: boolean
+      keeps?: boolean
+      shop?: string
+    },
+  ) => Response
+  askHandoff: (
+    host: string,
+    back: string,
+    consent: string,
+    env?: Host,
+  ) => Response
+  askAllow: (
+    email: string,
+    q: string,
+    who: string,
+    consent: string,
+    env?: Host,
+    shop?: string,
+  ) => Response
+}
 export let identityPages: (
   page: Page,
   scenery: Scenery,

@@ -131,7 +131,7 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
         'push_receipts',
       ],
     },
-    // The passkeys a person signs in with (@yaks/platform/passkeys).
+    // The passkeys a person signs in with (@yaks/identity/passkeys).
     { use: '@yaks/passkey', facets: ['vocab'], words: ['passkey'] },
     // Where each person is available now, channel by channel (whereabouts.ts):
     // read by their own Operator, and by friends as their presence. A message
@@ -245,13 +245,12 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
     'yak/domains',
     'yak/pages',
     { use: 'yak/publishing', facets: ['graph'] },
-    { use: 'yak/attribution', words: ['browser', 'attribute_writes'] },
     'yak/git',
     { use: 'yak/wrap', facets: ['graph'] },
     { use: 'yak/remake', facets: ['graph'] },
     { use: 'yak/toolkit', facets: ['graph'] },
     { use: 'yak/kills', facets: ['graph'] },
-    { use: 'yak/signin', facets: ['graph'] },
+    { use: '@yaks/identity', words: ['browser', 'attribute_writes'] },
     ...behind,
   ]),
 })

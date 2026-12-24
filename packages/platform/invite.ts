@@ -5,7 +5,7 @@
 // invitation used to be the seat itself, which let anybody put their space
 // into a stranger's agent by naming the stranger's address.
 //
-// The letter carries a link sealed under the session secret (lib/token.ts)
+// The letter carries a link sealed under the session secret (@yaks/platform/seal)
 // naming the invitation. The seal keeps the link out of the inviter's hands,
 // since only the letter ever holds it, so a page of theirs cannot accept on
 // the invitee's behalf. And only the invited address receives the letter, so
@@ -13,7 +13,7 @@
 // (link.ts, T-162634): while the invitation stands, the link signs its holder
 // in as the person it names, creating their account if they are new, and
 // accepts. A browser already signed in as them accepts on opening it; anybody
-// else is shown one button, and the press does both (identity.ts `POST
+// else is shown one button, and the press does both (workers/yak identity.ts `POST
 // /invite`), so a mail scanner fetching every link accepts nothing. A browser
 // signed in as somebody else is asked which account, never switched on
 // opening. Accepting takes the invitation away, so the link signs in once;
@@ -36,7 +36,7 @@ import { refuse } from '@yaks/tools/arguments'
 import { CallError } from '@yaks/tools/errors'
 import { Stale } from '@yaks/graph/errors'
 import { type AppGrant, roleGrants } from './app-roles.ts'
-import { opened, seal } from './token.ts'
+import { opened, seal } from './seal.ts'
 import type { App, Role, Space } from './directory-types.ts'
 import { appUrl, type Host, spaceHost, url as hostUrl } from './host.ts'
 import { invitation } from './letters.ts'
@@ -819,7 +819,7 @@ export let invitations = <E extends Host>({
    * The press (`POST /invite`): the invitation accepted for the person it
    * names, who the letter's link proved, and that person and where to land
    * them, for the sign-in door to sign them in and send them there
-   * (identity.ts). Null for an invitation accepted or withdrawn since, which
+   * (workers/yak identity.ts). Null for an invitation accepted or withdrawn since, which
    * is what makes it work once.
    */
   let taken = async (

@@ -48,7 +48,7 @@ import {
   transcriptOf,
   voiced,
 } from './operator-calls.ts'
-import { opened, seal } from '@yaks/platform/token'
+import { opened, seal } from '@yaks/platform/seal'
 import { directoryOf } from './directory.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from './operator-store.ts'

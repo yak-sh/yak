@@ -1,7 +1,7 @@
 import { AHEAD, READY } from '@yaks/ui/navigate'
 import { MANAGE } from './routes.ts'
-import { WHO } from './identity-paths.ts'
-export { INVITE_CODE, SEARCH, WHO } from './identity-paths.ts'
+import { WHO } from './routes.ts'
+export { INVITE_CODE, SEARCH, WHO } from './routes.ts'
 
 /** The site's sign-in check also answers the Dashboard the nav opens, and
  * wakes its Operator, whose part the Dashboard waits on. */

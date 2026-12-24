@@ -25,7 +25,7 @@ import { directory, META, over, storeName } from './directory.ts'
 import { Store } from './graph.ts'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { minted } from '@yaks/platform/page-wire'
-import { mint, personOf, spend } from '@yaks/platform/signin'
+import { mint, personOf, spend } from '@yaks/identity/signin'
 import { doorOf } from '@yaks/platform/door'
 import { DIRECTORY, PLATFORM_STORE } from '@yaks/platform/names'
 

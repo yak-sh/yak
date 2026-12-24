@@ -66,6 +66,7 @@
     "@yaks/graph": "0.2.43",
     "@yaks/host": "0.2.43",
     "@yaks/html": "0.2.43",
+    "@yaks/identity": "0.2.43",
     "@yaks/mcp": "0.2.43",
     "@yaks/mcp-client": "0.2.43",
     "@yaks/member": "0.2.43",

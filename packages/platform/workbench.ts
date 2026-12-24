@@ -110,7 +110,6 @@ import { WOKE } from './stages.ts'
 import { evicted, jittered, retried } from '@yaks/durable-object/resets'
 import type { Namespace } from '@yaks/durable-object/door'
 import type { Clock } from '@yaks/fp'
-import { type Grant, ledger, mint, type Rows, tokenOf } from './grants.ts'
 import { apex, type Host, spaceHost, url } from './host.ts'
 import { refuse } from '@yaks/tools/arguments'
 import { sandboxBusy } from './plan-words.ts'
@@ -257,7 +256,7 @@ let retained = async (_ref: unknown, box: Box) => {
 // Whether a grant has enough life left to hand to a command. One command may
 // run for {@link TIMEOUT}, so a grant with less than that left is one that
 // would die under the command holding it — mint a fresh one instead.
-let alive = (g: Grant | null, now: number): g is Grant =>
+let alive = (g: Worn | null, now: number): g is Worn =>
   !!g && g.exp * 1000 - now > TIMEOUT
 
 /** Authenticate a platform request without lending the token to app code or
@@ -317,10 +316,43 @@ export let paid = async (
 /** A credential lent for one call: what stands for it, and where it may go. */
 export type Loan = { sentinel: string; value: string; hosts: string[] }
 
+/** The grant a container wears: one person's, in one space or their whole
+ * reach, until the unix second `exp`. */
+export type Worn = {
+  id: string
+  person: string
+  space: string | null
+  exp: number
+}
+
+/** The grants a host's containers wear (@yaks/identity/grants `keyring`). */
+export type Grants = {
+  /** the grant `holder` was last given, if it names one */
+  wearing(holder: string): Promise<{ person: string; id: string } | null>
+  /** that grant, where it still stands */
+  held(person: string, id: string): Promise<Worn | null>
+  mint(
+    secret: string,
+    want: {
+      person: string
+      space?: Pick<Space, 'eid' | 'slug'> | null
+      hours?: number
+    },
+    now?: number,
+  ): Promise<Worn>
+  wear(holder: string, grant: Worn, now?: number): Promise<void>
+  /** `holder` wears none from here */
+  bare(holder: string): Promise<void>
+  /** end a grant */
+  drop(person: string, id: string): Promise<void>
+  /** the bearer a grant is, sealed under `secret` */
+  token(grant: Worn, secret: string): Promise<string>
+}
+
 /** What a host lends its sandboxes: its directory, and its spend counter. */
 export type WorkbenchHost = {
-  /** the directory's rows, where a container's grant is kept */
-  directory: (env: Keys) => Rows
+  /** the grants its containers wear, or null where nothing can keep one */
+  grants: (env: Keys) => Grants | null
   meta: (env: { STORE: Namespace; META?: Meta }) => Meta
   stamp: (env: { STORE: Namespace }, rows: Bundle[]) => Promise<Bundle[]>
   count: (
@@ -473,15 +505,6 @@ export let workbenches = (host: WorkbenchHost): Workbenches => {
     if (!was.held) throw refuse('limit', sandboxBusy(space, was.awake, env))
   }
 
-  // The grants a container wears (grants.ts `ledger`), kept in the directory.
-  // Every caller is handed the Worker's whole env, which the directory's
-  // in-process door reads when no binding is wired.
-  let bookOf = (env: Keys) =>
-    ledger(
-      env.OAUTH_KV,
-      host.directory(env),
-    )
-
   /**
    * The container's environment: the platform to talk to, and the placeholder
    * for the grant that is the caller. `yaks` reads both by name and so does a
@@ -489,8 +512,7 @@ export let workbenches = (host: WorkbenchHost): Workbenches => {
    * the person's own agent has — as the person, narrowed to this space, and no
    * longer than the container lives ({@link LIFE}).
    *
-   * One grant per container, not one per command: the ledger row (grants.ts
-   * `wear`), under the container's id, is what the next wake reuses and what
+   * One grant per container, not one per command: the ledger row (`Grants.wear`), under the container's id, is what the next wake reuses and what
    * {@link swapped} reads the token from, since the token itself is kept
    * nowhere and re-derived from what the ledger holds. A grant revoked by hand
    * (tools.ts `grant`) is gone from the ledger, so the next wake mints rather
@@ -507,7 +529,7 @@ export let workbenches = (host: WorkbenchHost): Workbenches => {
     person: string,
     now = Date.now(),
   ): Promise<Record<string, string>> => {
-    let book = bookOf(env)
+    let book = host.grants(env)
     let secret = env.SESSION_SECRET
     if (!book || !secret) return {}
     let was = await book.wearing(container)
@@ -519,8 +541,8 @@ export let workbenches = (host: WorkbenchHost): Workbenches => {
       // the seat it was admitted with (agent.ts `answered`): counted as a
       // routing write, it read the seat and the space's apps again after the
       // command, 1.5 s on a busy directory (bug 860dea81).
-      let { grant } = await valuesOnly(META_STORE, () =>
-        mint(secret, book, {
+      let grant = await valuesOnly(META_STORE, () =>
+        book.mint(secret, {
           person,
           space,
           hours: LIFE,
@@ -538,14 +560,14 @@ export let workbenches = (host: WorkbenchHost): Workbenches => {
   // and the address of the one space the grant reaches, where a clone of its
   // apps knocks (git_door.ts). None when it wears none.
   let lent = async (env: Keys, container: string) => {
-    let book = bookOf(env)
+    let book = host.grants(env)
     let secret = env.SESSION_SECRET
     let was = book && await book.wearing(container)
     let grant = was && await book!.held(was.person, was.id)
     if (!grant || !secret) return []
     return [{
       sentinel: await placeholder(secret, container),
-      value: await tokenOf(grant, secret),
+      value: await book!.token(grant, secret),
       hosts: [apex(env), ...grant.space ? [spaceHost(env, grant.space)] : []],
     }]
   }
@@ -568,7 +590,7 @@ export let workbenches = (host: WorkbenchHost): Workbenches => {
   // who was closing their space.
   let bared = async (env: Keys, space: Space, holder: string) => {
     try {
-      let book = bookOf(env)
+      let book = host.grants(env)
       if (!book) return
       let was = await book.wearing(holder)
       if (!was) return

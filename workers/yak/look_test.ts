@@ -1,5 +1,5 @@
 import { equal, test } from '@yaks/testing'
-import { verify } from '@yaks/platform/token'
+import { verify } from '@yaks/identity/token'
 import { type LookDirectory, lookFor } from './look.ts'
 import type { Action } from '@yaks/admin/action'
 import type { Env } from './env.ts'

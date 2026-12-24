@@ -14,7 +14,7 @@ import { fragment } from '@yaks/html/dom'
 import type { Client } from '@yaks/client'
 import { leaving, morph, PAGE } from '@yaks/ui/navigate'
 import { ACCOUNT, accountOf, accountWords } from '@yaks/platform/account-rows'
-import { savesAccount } from '@yaks/platform/account-browser'
+import { savesAccount } from '@yaks/identity/account-browser'
 import { type FriendsView, friendsView } from './friends-view.ts'
 import { pageGraph } from '@yaks/platform/page-graph'
 

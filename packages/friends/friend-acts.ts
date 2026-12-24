@@ -225,7 +225,7 @@ export let otherOf = async (
     }
     return person
   }
-  let { canon } = await import('@yaks/platform/signin')
+  let { canon } = await import('@yaks/identity/signin')
   let email = canon(text(args.email, 'email'))
   if (!sendable(email)) {
     throw refuse('arguments', 'Give their yaks.app sign-in email.')

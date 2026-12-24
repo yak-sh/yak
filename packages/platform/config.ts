@@ -324,7 +324,11 @@ export let appConfig: Config = {
     { use: 'yak/trash', words: [] },
     { use: '@yaks/billing', words: [] },
     { use: 'yak/models', with: {} },
-    { use: 'yak/attribution', words: ['register_writes'] },
+    {
+      use: '@yaks/identity',
+      facets: ['vocab', 'effects'],
+      words: ['register_writes'],
+    },
     // What the app holds, told to the directory (weigh-graph.ts), and
     // the words a write brought, told to the Lexicon.
     { use: 'yak/weigh', facets: ['graph'] },

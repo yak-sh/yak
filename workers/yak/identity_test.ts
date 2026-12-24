@@ -36,11 +36,12 @@ import {
   spaceAct,
   unique,
 } from './probe.ts'
-import { COOKIE, cookieValue, verify } from '@yaks/platform/token'
-import { SENDS } from '@yaks/platform/signin'
+import { COOKIE, cookieValue } from '@yaks/platform/cookie'
+import { verify } from '@yaks/identity/token'
+import { SENDS } from '@yaks/identity/signin'
 import { NO_MAIL, NO_MAILBOX, NOT_EMAIL } from './identity.ts'
 import { INVITE_CODE } from '@yaks/platform/site-nav'
-import { ours } from '@yaks/platform/authorization'
+import { ours } from '@yaks/identity/authorization'
 import { chatPath, dashboardPath, managePath } from '@yaks/platform/routes'
 import { REACH, TAB_PERSON } from '@yaks/platform/page-graph'
 import { settingsEid as spaceEid } from '@yaks/platform/space-pages'
@@ -1592,7 +1593,7 @@ test("a new person's first page works right after the code", async () => {
 })
 
 // Somebody lands on their own space by the code's one trip: the write that
-// spends it says where (@yaks/platform/signin-graph `landing`), new, back, or
+// spends it says where (@yaks/identity/graph `landing`), new, back, or
 // renamed, minting a new person theirs.
 test('a code lands somebody on their own space in one trip', async () => {
   let k = await kernel()

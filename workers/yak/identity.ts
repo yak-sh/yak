@@ -82,7 +82,7 @@ import { mode, reads } from '@yaks/member'
 // only way that row is ever written: nothing serves the meta store at an
 // address (apps.ts), so no request can write the directory from outside.
 import { line } from '@yaks/query'
-import { claimed } from '@yaks/platform/attribution'
+import { claimed } from '@yaks/identity/attribution'
 import { apex, type Host, url as hostUrl } from '@yaks/platform/host'
 import {
   AuthorizationError,
@@ -93,8 +93,8 @@ import {
   type OAuthHelpers,
   OAuthProvider,
 } from '@yaks/cloudflare/oauth-provider'
-import { cookieValue } from '@yaks/platform/token'
-import { consented, consenting } from '@yaks/platform/identity-consent'
+import { cookieValue } from '@yaks/platform/cookie'
+import { consented, consenting } from '@yaks/identity/identity-consent'
 import {
   agentsOf,
   disconnect,
@@ -111,8 +111,8 @@ import {
   opener,
   safeNext,
   spender,
-} from '@yaks/platform/handoff'
-export { HANDOFF } from '@yaks/platform/handoff'
+} from '@yaks/identity/handoff'
+export { HANDOFF } from '@yaks/identity/handoff'
 import {
   type Directory,
   directory,
@@ -135,7 +135,7 @@ import {
   sendAway,
   shownName,
   signInPage,
-} from '@yaks/platform/signin-page'
+} from '@yaks/identity/signin-page'
 import { staged } from '@yaks/web/stage'
 import { type Book, listing, through } from '@yaks/cloudflare/oauth-provider'
 import {
@@ -239,7 +239,7 @@ import {
   SIGNIN_PAGE,
   YAK_SH,
 } from '@yaks/platform/routes'
-import * as passkeys from '@yaks/platform/passkeys'
+import * as passkeys from '@yaks/identity/passkeys'
 import { woken } from './build-door.ts'
 import { LINK, SLUG } from '@yaks/platform/names'
 import {
@@ -274,7 +274,7 @@ import {
   texted,
   type Via,
   visitor,
-} from '@yaks/platform/signin'
+} from '@yaks/identity/signin'
 import { system } from '@yaks/fp'
 import { textable } from './phones.ts'
 import { place, RETRY, source, within } from '@yaks/workerd/rate'
@@ -316,7 +316,7 @@ import { qr } from '@yaks/platform/qr'
 import { asking, unauthorized, withAuth } from './asking.ts'
 import { instrumentEid } from '@yaks/platform/instrument'
 import * as oidc from './oidc.ts'
-import { identityRoute } from '@yaks/platform/identity-routes'
+import { identityRoute } from '@yaks/identity/identity-routes'
 
 import { endpoints, forUs } from './oauth.ts'
 import { type Props, providerOptions } from '@yaks/cloudflare/oauth-provider'
@@ -1883,7 +1883,7 @@ let returned = async (
   )
 }
 
-/** An app's own sign-in page (@yaks/platform/signin-page, D-523), wired to
+/** An app's own sign-in page (@yaks/identity/signin-page, D-523), wired to
  * this sign-in: the same asks, limits, guesses and landing as yaks.app's
  * card, on the app's host. `mount` is the root the app answers at. */
 export let appSignInPage = async (
@@ -2123,7 +2123,7 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
   let path = url.pathname
   let provider = oidc.routed(path)
   // What an app's page sent somebody here with, to sign in by Google, Apple
-  // or a passkey (@yaks/platform/signin-page `sendAway`).
+  // or a passkey (@yaks/identity/signin-page `sendAway`).
   let sent = req.method == 'GET' &&
       (path == PASSKEY || provider?.at == 'begin')
     ? url.searchParams.get('app')
@@ -2386,7 +2386,7 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
         return timed(await landed(req, env, arrived, q, back, c), c)
       })
     },
-    // A passkey (@yaks/platform/passkeys): the sign-in card's button and its
+    // A passkey (@yaks/identity/passkeys): the sign-in card's button and its
     // address field's autofill sign in whoever holds one, landing them as a
     // letter's link would, and a person signed in adds or removes their own
     // from their Profile.

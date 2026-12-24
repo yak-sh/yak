@@ -46,6 +46,7 @@
     "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",
     "@yaks/html": "0.2.43",
+    "@yaks/identity": "0.2.43",
     "@yaks/member": "0.2.43",
     "@yaks/platform": "0.2.43",
     "@yaks/query": "0.2.43",

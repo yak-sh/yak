@@ -8,7 +8,7 @@ import {
   assertRejects,
   assertStringIncludes,
 } from '@std/assert'
-import { opened } from '@yaks/platform/token'
+import { opened } from '@yaks/platform/seal'
 import { test, until } from '@yaks/testing'
 import {
   connector,

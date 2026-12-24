@@ -7,24 +7,16 @@
  *
  * @module
  */
-import { type Client, WriteRefused, WriteUnknown } from '@yaks/client'
+import type { Client } from '@yaks/client'
 import { CallError } from '@yaks/tools/errors'
-import { showError } from '@yaks/ui/ErrorNotice'
+import { refusal } from '@yaks/platform/page-feedback'
 import {
   type Account,
   accountEid,
   accountOf,
   type AccountWrite,
-} from './account-rows.ts'
-import { SAVE_THROUGH, type SavingForm } from './page-parts.ts'
-
-/** What a page says of a write the door refused, or `unreached` of one that
- * could not reach it; anything else is a failure, thrown on. */
-export let refusal = (error: unknown, unreached: string): string => {
-  if (error instanceof WriteRefused) return error.message
-  if (error instanceof WriteUnknown) return unreached
-  throw error
-}
+} from '@yaks/platform/account-rows'
+import { SAVE_THROUGH, type SavingForm } from '@yaks/platform/page-parts'
 
 /** What a settings form holding `body` makes of `account`; a blank name
  * leaves the saved one. */
@@ -76,22 +68,4 @@ export let savesAccount = (
       return undefined
     }
   }
-}
-
-/** An action's expected refusal or a plain fallback for a failed request. */
-export let actionFailure = (error: unknown, fallback: string): string => {
-  if (error instanceof WriteRefused) return error.message
-  if (!(error instanceof WriteUnknown)) globalThis.reportError?.(error)
-  return fallback
-}
-
-/** Say what came of a write in its own action's feedback. */
-export let tell = (
-  scope: HTMLElement | null,
-  words: string,
-  refused = false,
-): void => {
-  let status = scope?.querySelector<HTMLElement>('[data-said]')
-  if (status) status.textContent = refused ? '' : words
-  showError(scope, refused ? words : '')
 }

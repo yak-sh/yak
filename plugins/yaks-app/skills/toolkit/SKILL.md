@@ -155,6 +155,9 @@ To inspect an app's store, a space owner calls `store_inspect`.
   composes.
 - **@yaks/id**: Formatting and resolution of human ids with opt-in entity
   numbers and vocabulary-declared prefixes.
+- **@yaks/identity**: Who is asking: sign-in by code, link and passkey, the
+  session token, admitting a caller to a space or app, and a person's account
+  and profile pages.
 - **@yaks/inbox**: Exact person and thread attention policy, with server-owned
   summaries and lazy conversation reads shared by inbox doors.
 - **@yaks/inspect**: Inspect views: graph entities, vocabulary components,

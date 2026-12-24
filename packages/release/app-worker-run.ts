@@ -28,8 +28,8 @@ import { appUrl, type Host, spaceHost } from '@yaks/platform/host'
 import { storeName } from '@yaks/platform/names'
 import { ADDRESS, aim, GRANT, MOUNT } from '@yaks/platform/routes'
 import { running } from '@yaks/directory/running'
-import { COOKIE } from '@yaks/platform/token'
-import { ours } from '@yaks/platform/authorization'
+import { COOKIE } from '@yaks/platform/cookie'
+import { ours } from '@yaks/identity/authorization'
 import { atApp } from '@yaks/visits/visits'
 
 /** Capabilities the serving host lends to the app-worker call. */

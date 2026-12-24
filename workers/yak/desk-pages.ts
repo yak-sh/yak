@@ -17,8 +17,8 @@ import type { SidecarFold } from '@yaks/ux/sidecar-fold'
 import { SearchButton } from '@yaks/platform/site-header'
 import { Sidebar } from '@yaks/dashboard/Sidebar'
 import { sideTree } from '@yaks/platform/side-tree'
-import { accountPage, accountTools } from '@yaks/platform/account-view'
-import { startBuilding, usedApps } from '@yaks/platform/customer-view'
+import { accountPage, accountTools } from '@yaks/identity/account-view'
+import { startBuilding, usedApps } from '@yaks/identity/customer-view'
 import {
   accountFrame,
   type DeskFrame,
@@ -82,7 +82,7 @@ import {
   viewTitles as titles,
 } from '@yaks/platform/routes'
 import { apex, type Host, spaceHost, url } from '@yaks/platform/host'
-import { type ProfileView, profileView } from '@yaks/platform/profile-view'
+import { type ProfileView, profileView } from '@yaks/identity/profile-view'
 import {
   accountOf,
   chatLinksOf,
@@ -286,7 +286,7 @@ let agentsPage = (at: DeskPage, env: Host, page: 'agents' | 'new') => {
 }
 
 // Profile (Your account), drawn from the person's rows as the browser draws
-// it again (@yaks/platform/profile-view), which the page carries for its
+// it again (@yaks/identity/profile-view), which the page carries for its
 // first paint (`data-view`).
 let profile = (
   at: DeskPage,

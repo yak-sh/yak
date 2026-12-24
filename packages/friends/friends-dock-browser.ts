@@ -46,7 +46,7 @@ import {
   friendsOf,
   messagesOf,
 } from '@yaks/platform/account-rows'
-import { refusal, tell } from '@yaks/platform/account-browser'
+import { refusal, tell } from '@yaks/platform/page-feedback'
 import {
   DOCK,
   type DockAt,

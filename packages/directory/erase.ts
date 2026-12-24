@@ -18,7 +18,7 @@ import { confirmation, envelope } from '@yaks/platform/letters'
 import { platformSpace, protectedSpace } from '@yaks/platform/names'
 import { dollars, perUnit } from '@yaks/text/money'
 import { planSettings } from '@yaks/platform/routes'
-import { opened, seal } from '@yaks/platform/token'
+import { opened, seal } from '@yaks/platform/seal'
 
 /** The inventory reads used by a space's confirmation. */
 export type Directory = Parameters<typeof home>[0] & {

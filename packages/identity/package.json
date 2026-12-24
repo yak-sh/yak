@@ -1,0 +1,78 @@
+{
+  "name": "@yaks/identity",
+  "version": "0.2.43",
+  "type": "module",
+  "exports": {
+    "./account-browser": "./account-browser.ts",
+    "./account-view": "./account-view.ts",
+    "./admission": "./admission.ts",
+    "./attribution-effects": "./attribution-effects.ts",
+    "./vocab": "./vocab.ts",
+    "./attribution": "./attribution.ts",
+    "./authorization": "./authorization.ts",
+    "./customer-view": "./customer-view.ts",
+    "./grants": "./grants.ts",
+    "./handoff": "./handoff.ts",
+    "./identity-consent": "./identity-consent.ts",
+    "./identity-routes": "./identity-routes.ts",
+    "./identity-ui": "./identity-ui.ts",
+    "./link": "./link.ts",
+    "./passkey-browser": "./passkey-browser.ts",
+    "./passkeys": "./passkeys.ts",
+    "./place": "./place.ts",
+    "./profile-browser": "./profile-browser.ts",
+    "./profile-view": "./profile-view.ts",
+    "./signed-in": "./signed-in.ts",
+    "./signin-copy": "./signin-copy.ts",
+    "./graph": "./graph.ts",
+    "./signin-page": "./signin-page.ts",
+    "./signin-provider": "./signin-provider.ts",
+    "./signin-rules": "./signin-rules.ts",
+    "./signin": "./signin.ts",
+    "./site-data": "./site-data.ts",
+    "./skin-assets": "./skin-assets.ts",
+    "./skins": "./skins.ts",
+    "./socket-bearer": "./socket-bearer.ts",
+    "./token": "./token.ts"
+  },
+  "runs": {
+    "./vocab": [
+      "browser"
+    ]
+  },
+  "license": "Apache-2.0",
+  "description": "Who is asking: sign-in by code, link and passkey, the session token, admitting a caller to a space or app, and a person's account and profile pages.",
+  "dependencies": {
+    "@yaks/client": "0.2.43",
+    "@yaks/connections": "0.2.43",
+    "@yaks/durable-object": "0.2.43",
+    "@yaks/edge": "0.2.43",
+    "@yaks/effects": "0.2.43",
+    "@yaks/fp": "0.2.43",
+    "@yaks/graph": "0.2.43",
+    "@yaks/html": "0.2.43",
+    "@yaks/member": "0.2.43",
+    "@yaks/passkey": "0.2.43",
+    "@yaks/phone": "0.2.43",
+    "@yaks/platform": "0.2.43",
+    "@yaks/query": "0.2.43",
+    "@yaks/secrets": "0.2.43",
+    "@yaks/tools": "0.2.43",
+    "@yaks/ui": "0.2.43",
+    "@yaks/ux": "0.2.43",
+    "@yaks/vocab": "0.2.43",
+    "@yaks/workerd": "0.2.43",
+    "ua-parser-js": "1.0.41",
+    "@types/ua-parser-js": "0.7.39"
+  },
+  "devDependencies": {
+    "@std/assert": "npm:@jsr/std__assert@^1.0.0",
+    "@yaks/testing": "0.2.43",
+    "linkedom": "^0.18.12",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "peerDependencies": {
+    "react": "^18.3.0 || ^19.0.0"
+  }
+}

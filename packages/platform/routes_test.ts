@@ -207,7 +207,7 @@ test("platform: a grant on our name is not an app's to make", () => {
     ['jeff.yaks.app', '/.well-known/security.txt', true],
     ['jeff.yaks.app', '/.well-known/', true],
     ['yaks.app', '/.well-known/openai-apps-challenge', true],
-    // identity.ts's own metadata is under the prefix too, and stays its
+    // workers/yak identity.ts's own metadata is under the prefix too, and stays its
     // door's: the apex answers what it owns (index.ts).
     ['yaks.app', '/.well-known/oauth-authorization-server', true],
     // A grant is read at the root, so the same name under an app's own

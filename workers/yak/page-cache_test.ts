@@ -14,7 +14,8 @@ import { keepable, kept, passed, visitor } from '@yaks/serving/kept'
 import { clock } from '@yaks/workerd/timing'
 import { within } from '@yaks/workerd/defects'
 import { WAKE } from '@yaks/platform/door'
-import { seal, sign } from '@yaks/platform/token'
+import { seal } from '@yaks/platform/seal'
+import { sign } from '@yaks/identity/token'
 import { dataset } from '../../packages/cloudflare/testing.ts'
 
 let space = { eid: 's', slug: 'ada', store: 'ada.5e1f00' }

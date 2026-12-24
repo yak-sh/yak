@@ -9,7 +9,8 @@ import {
   assertRejects,
   assertStringIncludes,
 } from '@std/assert'
-import { COOKIE, sign } from '@yaks/platform/token'
+import { COOKIE } from '@yaks/platform/cookie'
+import { sign } from '@yaks/identity/token'
 import {
   allowed,
   client,

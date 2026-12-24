@@ -11,21 +11,30 @@ import {
   kits,
   linen,
   linenLight,
+  type Native,
   native,
   pencil,
+  type Skin,
+  type Theme,
 } from '@yaks/ui'
 import { skin } from './skins.ts'
 
-let looks = {
+type Look = { theme: Theme; skin: Skin; light: Colors }
+
+let looks: Record<string, Look> = {
   clover: { theme: clover, skin: cloverSkin, light: cloverLight },
   pencil: { theme: linen, skin: pencil, light: linenLight },
 }
 
-export let productSkin = (name?: string | null) => looks[skin(name)]
+export let productSkin = (name?: string | null): Look => looks[skin(name)]
 
 /** The phone receives just its skin, with both system appearances so a
  * change between light and dark works offline. */
-export let nativeLooks = (name: string) => {
+type Appearance = { colors: Colors; classes: Native }
+
+export let nativeLooks = (
+  name: string,
+): { light: Appearance; dark: Appearance } => {
   let { theme, skin, light } = productSkin(name)
   let appearance = (colors: Colors) => ({
     colors,

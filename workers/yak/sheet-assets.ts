@@ -29,8 +29,8 @@ import {
   UI as GUIDE,
 } from './ui-guide.ts'
 import type { Asset } from '@yaks/web/assets'
-import { kitSheet, SKINS as choices } from '@yaks/platform/skins'
-import { kitAssets, productSkin } from '@yaks/platform/skin-assets'
+import { kitSheet, SKINS as choices } from '@yaks/identity/skins'
+import { kitAssets, productSkin } from '@yaks/identity/skin-assets'
 
 /** The kit's parts yaks.app's pages wear, in the order their sheets go,
  * which settles a tie, the order controls.css had them in: rows before the

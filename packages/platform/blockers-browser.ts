@@ -27,7 +27,7 @@ import { leaving, morph, PAGE } from '@yaks/ui/navigate'
 import { copying, shown as copiable } from '@yaks/ui/copy-browser'
 import { type Change, sidecar } from '@yaks/ux/sidecar'
 import { pageGraph } from './page-graph.ts'
-import { actionFailure } from './account-browser.ts'
+import { actionFailure } from './page-feedback.ts'
 import {
   type Blocker,
   blockers,

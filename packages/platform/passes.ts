@@ -18,7 +18,7 @@ import { type Bundle, type Comp } from '@yaks/graph'
 import { PASS, passLeft, passOpen } from '@yaks/member/passes'
 import { type Built, line } from '@yaks/query'
 import { cookieValue } from './cookie.ts'
-import { opened, seal } from './token.ts'
+import { opened, seal } from './seal.ts'
 
 /** The cookie a browser's passes on one app ride in, under the app's path. */
 export let PASS_COOKIE = 'yak_pass'

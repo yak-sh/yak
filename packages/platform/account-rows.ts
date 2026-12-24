@@ -40,7 +40,7 @@ export let FRIENDS = '.befriended'
 /** The browsers signed in as the person. */
 export let SIGNED_IN = '.signedIn'
 
-/** The passkeys the person signs in with (./passkeys.ts). */
+/** The passkeys the person signs in with (@yaks/identity/passkeys). */
 export let PASSKEYS = '.ownPasskey'
 
 /** The apps of other people's spaces the person may open. */

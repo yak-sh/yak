@@ -23,6 +23,7 @@ import { connectionActs } from '@yaks/platform/connection-acts'
 import { connectionDoors } from '@yaks/platform/connection-doors'
 import { connectionApps } from '@yaks/platform/connection-apps'
 import { spaceExport } from '@yaks/platform/recovery'
+import { passkeysOf, proved, relying } from '@yaks/identity/passkeys'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Who } from '@yaks/platform/caller'
 import { workerKeys } from './platform-keys.ts'
@@ -145,6 +146,7 @@ export let { connecting, ended } = connectionActs<Env>({
   meta: (env) => meta(env),
   directory: (env) => dirOf(env),
   letterRows: (env, letter) => letterRows(letter, env),
+  passkeys: { passkeysOf, proved, relying },
   pageServers: async (env, dir, who, space) =>
     (await import('./connected-mcp.ts')).pageServers(env, dir, who, space),
   sourceActed: async (env, dir, who, act, field) =>

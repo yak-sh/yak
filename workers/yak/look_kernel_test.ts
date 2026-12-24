@@ -3,7 +3,7 @@
 import { equal, test } from '@yaks/testing'
 import { COOKIE, HOST_COOKIE } from '@yaks/platform/cookie'
 import { dashboardPath } from '@yaks/platform/routes'
-import { sign } from '@yaks/platform/token'
+import { sign } from '@yaks/identity/token'
 import { kernel, signIn } from './probe.ts'
 
 test('a look reads the owner’s spaces and is refused everything else', async () => {

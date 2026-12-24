@@ -46,12 +46,12 @@
 //
 // A forged pass fails its mac before any read. A letter's signed pass selects
 // only its own code, so an old link spends none of another browser's tries.
-import { opened, seal } from './token.ts'
-import { type Row, type Rows, shelf } from './grants.ts'
+import { opened, seal } from '@yaks/platform/seal'
+import { type Row, type Rows, type Shelf, shelf } from './grants.ts'
 import { line } from '@yaks/query'
-import { onZone } from './routes.ts'
-import { LINK, PLATFORM } from './names.ts'
-import type { Host } from './host.ts'
+import { onZone } from '@yaks/platform/routes'
+import { LINK, PLATFORM } from '@yaks/platform/names'
+import type { Host } from '@yaks/platform/host'
 import { refuse } from '@yaks/tools/arguments'
 import { secretKey } from '@yaks/secrets/signed'
 
@@ -79,7 +79,10 @@ export type Standing = Row
 export type Pass = { once?: Once; standing?: Standing }
 
 /** Where the standing links are written down (grants.ts `shelf`). */
-export let links = (kv: unknown, dir: Rows | null | undefined) =>
+export let links = (
+  kv: unknown,
+  dir: Rows | null | undefined,
+): Shelf<Standing> | null =>
   shelf<Standing>(kv, dir, {
     what: 'link',
     component: 'standing_link',
@@ -99,12 +102,19 @@ let sealedOnce = (secret: string, once: Once) =>
   seal('link', { once } satisfies Pass, secret)
 
 /** The one-click link for a code just minted, for the letter to carry. */
-export let onceLink = async (secret: string, once: Once, at = PLATFORM) =>
-  linkTo(await sealedOnce(secret, once), at)
+export let onceLink = async (
+  secret: string,
+  once: Once,
+  at = PLATFORM,
+): Promise<string> => linkTo(await sealedOnce(secret, once), at)
 
 /** The same link for a code asked on an app's own sign-in page (`page`),
  * which spends it on that host (./signin-page). */
-export let onceOn = async (secret: string, once: Once, page: string) => {
+export let onceOn = async (
+  secret: string,
+  once: Once,
+  page: string,
+): Promise<string> => {
   let to = new URL(page)
   to.searchParams.set('t', await sealedOnce(secret, once))
   return to.href
@@ -136,7 +146,7 @@ export let relink = async (
   text: string,
   env: Host,
   to: (href: string) => Promise<string | null>,
-) => {
+): Promise<string> => {
   let said = new Map<string, string>()
   for (let href of new Set(text.match(HREF) ?? [])) {
     let as = onZone(href, env) && await to(href)
@@ -154,7 +164,7 @@ export let stand = async (
   secret: string,
   book: Links,
   want: { person: string; days?: number; host?: string },
-  now = Date.now(),
+  now: number = Date.now(),
 ): Promise<{ standing: Standing; url: string; password: string }> => {
   let days = want.days ?? DAYS
   if (!(days > 0) || days > MOST) {
@@ -207,7 +217,7 @@ export let passOf = async (
 export let whose = async (
   standing: Standing,
   book: Links | null,
-  now = Date.now(),
+  now: number = Date.now(),
 ): Promise<string | null> =>
   book && standing.exp * 1000 > now &&
     await book.held(standing.person, standing.id)
@@ -225,7 +235,7 @@ let DIGITS = 20
 export let password = async (
   secret: string,
   { person, id }: Pick<Standing, 'person' | 'id'>,
-) => {
+): Promise<string> => {
   let mac = new Uint8Array(
     await crypto.subtle.sign(
       'HMAC',
@@ -240,7 +250,7 @@ export let password = async (
 
 /** What somebody typed into the code box, as a password, or null when it is
  * not one: the six digits a letter carries are not. */
-export let typedPassword = (code: string) => {
+export let typedPassword = (code: string): string | null => {
   let bare = code.replace(/[\s-]/g, '')
   return bare.length == DIGITS && /^\d+$/.test(bare)
     ? bare.match(/.{4}/g)!.join('-')
@@ -256,7 +266,7 @@ export let opens = async (
   book: Links | null,
   person: string,
   typed: string,
-  now = Date.now(),
+  now: number = Date.now(),
 ): Promise<string | null> => {
   if (!book) return null
   for (let id of await book.ids(person)) {

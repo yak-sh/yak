@@ -1,10 +1,10 @@
-import { identityPages } from '@yaks/platform/identity-ui'
+import { identityPages } from '@yaks/identity/identity-ui'
 import { Sky } from '@yaks/site/home/sky'
 import { Idle } from '@yaks/site/mascot'
 import { createElement as h } from 'react'
 import { page } from './pages.ts'
 
-export type { Failed } from '@yaks/platform/identity-ui'
+export type { Failed } from '@yaks/identity/identity-ui'
 export let {
   askEmail,
   askCode,

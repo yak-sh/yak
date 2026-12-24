@@ -683,7 +683,7 @@ export let domains = beside({
     graph: './facets/pages-graph.ts',
     effects: './facets/pages-effects.ts',
   },
-  'yak/attribution': { effects: './facets/attribution-effects.ts' },
+  '@yaks/identity': { effects: './facets/attribution-effects.ts' },
   'yak/git': {
     vocab: './facets/git-vocab.ts',
     effects: './facets/git-effects.ts',

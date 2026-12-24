@@ -20,7 +20,9 @@ import { domainOf } from '@yaks/platform/routes'
 // is minted as, and the renewal that makes a session slide. The doors that
 // mint one (identity.ts) and the router the renewal hangs off (index.ts) are
 // elsewhere; what a session is belongs beside who is asking.
-import { COOKIE, cookie, opened, seal, sign } from '@yaks/platform/token'
+import { COOKIE } from '@yaks/platform/cookie'
+import { opened, seal } from '@yaks/platform/seal'
+import { cookie, sign } from '@yaks/identity/token'
 import type { Directory } from './directory.ts'
 import type { Role } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
@@ -29,7 +31,7 @@ import { hostOf } from '@yaks/platform/routes'
 import { instrumentEid } from '@yaks/platform/instrument'
 import { sha256 } from '@yaks/graph/sha256'
 import type { Withholds } from '@yaks/model'
-import type { Claims } from '@yaks/platform/token'
+import type { Claims } from '@yaks/identity/token'
 import * as browsers from './browser-sessions.ts'
 import {
   HOST_COOKIE,

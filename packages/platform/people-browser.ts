@@ -19,7 +19,7 @@ import { leaving, PAGE } from '@yaks/ui/navigate'
 import { showError } from '@yaks/ui/ErrorNotice'
 import { copying } from '@yaks/ui/copy-browser'
 import { share, type Sharer } from './invite-binding.ts'
-import { actionFailure, tell } from './account-browser.ts'
+import { actionFailure, tell } from './page-feedback.ts'
 import { drawn, pageGraph } from './page-graph.ts'
 import {
   PEOPLE_ACTS,

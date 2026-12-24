@@ -63,9 +63,9 @@ import {
   SIGNED_IN,
   signedInRows,
 } from '@yaks/platform/account-rows'
-import { skin } from '@yaks/platform/skins'
+import { skin } from '@yaks/identity/skins'
 import { invitation } from './referral.ts'
-import { passkeysOf } from '@yaks/platform/passkeys'
+import { passkeysOf } from '@yaks/identity/passkeys'
 import { friendList, messagesOf } from '@yaks/friends/friend-acts'
 import { friendsOf } from '@yaks/friends/friend-reads'
 import {

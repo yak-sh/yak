@@ -94,7 +94,7 @@ import {
 
 import { versionOf } from '@yaks/directory/running'
 
-import { pageSheet, SKINS } from '@yaks/platform/skins'
+import { pageSheet, SKINS } from '@yaks/identity/skins'
 import { asset, links, preloads, styleHint } from './sheets.ts'
 import { FRAMED } from './frame.ts'
 import { EntityPopup } from '@yaks/ux/entity-popup'

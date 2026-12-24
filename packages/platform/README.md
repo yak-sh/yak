@@ -329,27 +329,23 @@ equal(envelope(space), { from: 'ada@yaks.app', name: 'Nova' })
 equal(signed(space), 'Nova\nGarden’s Operator')
 ```
 
-## Sessions and sealed values
+## Sealed values
 
-`token` signs a person's session and seals other values for one named use each.
-`vault` keeps a connection's credential (below).
+`seal` signs a value for one named use, and `opened` reads it back for that use
+alone. A person's session is one such use
+([@yaks/identity](../identity/README.md)). `vault` keeps a connection's
+credential (below).
 
 ```ts
-import { sign, verify } from '@yaks/platform/token'
+import { opened, seal } from '@yaks/platform/seal'
 import { equal } from '@yaks/testing'
 
-let exp = 2_000_000_000
-let session = await sign({ person: 'p1', space: null, exp }, 'secret')
-equal((await verify(session, 'secret'))?.person, 'p1')
-equal(await verify(session, 'another'), null)
-equal(await verify(session, 'secret', (exp + 1) * 1000), null)
+let ticket = await seal('invite', { to: 'ada' }, 'secret')
+equal(await opened('invite', ticket, 'secret'), { to: 'ada' })
+equal(await opened('session', ticket, 'secret'), null)
 ```
 
-## Attribution and sign-up referrals
-
-`./attribution` and `./attribution-effects` record and reconcile browser guest
-writes after sign-in. The host verifies the browser and supplies the directory
-and app stores.
+## Sign-up referrals
 
 `@yaks/platform/referral` issues personal invite and public share codes and
 records who brought each new account in. `./referral-link` carries the most
@@ -512,13 +508,12 @@ its callers use. Three documents only point at another package's words:
 `classificationDoc` (app-vocab.ts) and the providers in models-vocab.ts are
 @yaks/archetype's and @yaks/model's words kept off the wire.
 
-- `app-vocab`, `trash-vocab`, `models-vocab`, `attribution-vocab`,
-  `refusals-vocab`: the `docs` of the `yak/app`, `yak/trash`, `yak/models`,
-  `yak/attribution` and `yak/refusals` plugins' vocab facets
+- `app-vocab`, `trash-vocab`, `models-vocab`, `refusals-vocab`: the `docs` of
+  the `yak/app`, `yak/trash`, `yak/models` and `yak/refusals` plugins' vocab
+  facets
 - `directory-row`, `directory-space`, `directory-decisions`: the directory's
   read model, space projection, and seat and landing decisions. `inside(tx)`
   uses the write's transaction and stays synchronous with synchronous storage.
-- `signin-graph`: the `yak/signin` graph facet.
 - `model-routes`, `model-effects`: the `yak/models` facets serve `/api/ai/run`
   and `/api/ai/recover` and run app model turns through `@yaks/session`. A host
   supplies authenticated app requests, providers, egress and the space ledger.
@@ -639,10 +634,8 @@ its callers use. Three documents only point at another package's words:
   `VAULT` D1 database with every value sealed under `VAULT_KEY` (@yaks/d1
   `d1Vault`), each wait timed, or a shut vault where either is missing;
   `vaulted(env)` says which
-- `token`: the platform session token and the seals under it:
-  `seal(use, value, secret)` and `opened`, a signed value for one named use;
-  `sign` and `verify`, a session's `{person, space, exp}`; `cookie`, the header
-  that sets one
+- `seal`: `seal(use, value, secret)` and `opened`, a signed value for one named
+  use
 - `door`: the kernel's requests to one store:
   `storeOf(ns, name, app?, wait?, vocab?, clock?)` builds every request to an
   object, resent across a reset; `vocab` is what the store speaks, handed by its
@@ -726,13 +719,12 @@ that draws them and a `-browser` module that runs it in the browser.
 - Billing: `billing`, `billing-host`, `plan-billing`, `domain-billing`,
   `domain-renewal`, `plan-details`, `plan-invoice`, `plan-given`,
   `plan-payment`, `trial`, `comp`, `leave`.
-- Account pages: `account-rows`, `account-browser`, `person-lines`,
-  `profile-view`, `profile-browser`, `account-view`, `customer-view`,
-  `shared-view`, `shared-browser`, `agents`, `invite-view`, `invite-binding`,
-  `invite-browser`, `settings-drafts`, `settings-drafts-browser`,
-  `credential-drafts`, `credential-draft-move`, `passkeys`, `passkey-browser`,
-  `recovery` (a space's recovery keys and the export they open),
-  `recovery-browser`, `consent`.
+- Account pages: `account-rows`, `page-feedback`, `person-lines`, `shared-view`,
+  `shared-browser`, `agents`, `invite-view`, `invite-binding`, `invite-browser`,
+  `settings-drafts`, `settings-drafts-browser`, `credential-drafts`,
+  `credential-draft-move`, `recovery` (a space's recovery keys and the export
+  they open), `recovery-browser`, `consent`. The account and profile pages
+  themselves are [@yaks/identity's](../identity/README.md).
 - Administration: `admin-nav` (the admin's page addresses and what a page is
   drawn as), `directory-row`, `directory-view`, `stamps`. The directory census,
   spending, letters and replays pages are
@@ -747,10 +739,10 @@ that draws them and a `-browser` module that runs it in the browser.
 - Site search: `jump`, `jump-browser`, `jump-docs`, `jump-listings`,
   `jump-pages`, `jump-updates`, `directory-jump`.
 - Public site and page frame: `link-preview`, `site-assets`, `site-header`,
-  `site-nav`, `ui`, `skins`, `skin-assets`, `icons`, `monogram`, `app-icon`,
-  `opening`, `dates`, `dates-browser`, `page-parts`, `page-graph`,
-  `early-report`. The public pages themselves and the brand they share are
-  [@yaks/site](../site/README.md), which this package does not import.
+  `site-nav`, `ui`, `icons`, `monogram`, `app-icon`, `opening`, `dates`,
+  `dates-browser`, `page-parts`, `page-graph`, `early-report`. The public pages
+  themselves and the brand they share are [@yaks/site](../site/README.md), which
+  this package does not import.
 - Releases, drafts and routing: `file-root`, `bucket`, `release-files`,
   `release-record`, `written`, `git-objects`, `app-bindings`, `app-birth`,
   `ship`, `raster`, `release-index`, `release-seed`, `release-reads`,
@@ -771,9 +763,9 @@ that draws them and a `-browser` module that runs it in the browser.
 - Managed browser: `managed-browser`, `managed-browser-wire`,
   `managed-browser-pilot`, `managed-browser-sites`, `browser-visit`,
   `browser-viewer`, `browser-mockup`, `browser-wire`.
-- Requests and visitors: `bots`, `signed-in`, `place`, `local-time`, `located`,
-  `report-audience`, `interaction`, `interaction-browser`, `interaction-report`,
-  `socket-bearer`, `query-refusal`, `write-owner`, `eid-keeper`.
+- Requests and visitors: `bots`, `local-time`, `located`, `report-audience`,
+  `interaction`, `interaction-browser`, `interaction-report`, `query-refusal`,
+  `write-owner`, `eid-keeper`.
 - Directory reads and upkeep: `directory-index`, `directory-index-move`,
   `directory-derived`, `directory-eid-filter`, `directory-pages`, `store-wake`,
   `store-listing`, `newcomer-builds`, `sweep-vocab`, `outreach-vocab`,

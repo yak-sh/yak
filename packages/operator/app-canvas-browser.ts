@@ -45,7 +45,7 @@ import {
   VIEW,
 } from './app-canvas-view.ts'
 import type { SideView } from '@yaks/platform/side-parts'
-import { refusal } from '@yaks/platform/account-browser'
+import { refusal } from '@yaks/platform/page-feedback'
 
 // The rows the page carried for its first paint stay as they are.
 let KEPT = { leave: (n: Node) => (n as Element).localName == 'script' }

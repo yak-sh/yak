@@ -14,8 +14,8 @@ import {
   opener,
   safeNext,
   spender,
-} from '@yaks/platform/handoff'
-import { opened, seal } from '@yaks/platform/token'
+} from '@yaks/identity/handoff'
+import { opened, seal } from '@yaks/platform/seal'
 import type { Bundle } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 

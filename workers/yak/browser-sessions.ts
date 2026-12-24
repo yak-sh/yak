@@ -13,10 +13,10 @@ export {
   type SessionSeed,
 } from '@yaks/platform/browser-session-rows'
 
-import { placeOf, type Whereabouts } from '@yaks/platform/place'
+import { placeOf, type Whereabouts } from '@yaks/identity/place'
 import { type Directory, directoryAt } from './directory.ts'
 import type { Env } from './env.ts'
-import type { Claims } from '@yaks/platform/token'
+import type { Claims } from '@yaks/identity/token'
 
 import { background, caught } from '@yaks/workerd/defects'
 

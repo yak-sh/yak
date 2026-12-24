@@ -1,6 +1,6 @@
 import { sha256 } from '@yaks/graph/sha256'
 import { instrumentEid } from '@yaks/platform/instrument'
-import { opened, seal } from '@yaks/platform/token'
+import { opened, seal } from '@yaks/platform/seal'
 
 export let AGENT_APPROVAL = '/connect/agent'
 export let agentApproval = (app: string) =>

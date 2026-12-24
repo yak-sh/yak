@@ -71,6 +71,7 @@
     "@yaks/host": "0.2.43",
     "@yaks/html": "0.2.43",
     "@yaks/id": "0.2.43",
+    "@yaks/identity": "0.2.43",
     "@yaks/inbox": "0.2.43",
     "@yaks/journal": "0.2.43",
     "@yaks/kernel": "0.2.43",

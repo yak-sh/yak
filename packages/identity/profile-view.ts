@@ -21,44 +21,34 @@ import { Form } from '@yaks/ui/Form'
 import { Rows } from '@yaks/ui/Rows'
 import { Select } from '@yaks/ui/Select'
 import { Time } from '@yaks/ui/Time'
-import type { Account, ChatLink, OwnPasskey, SignedIn } from './account-rows.ts'
-import { showing } from './person-presence-view.ts'
+import type {
+  Account,
+  ChatLink,
+  OwnPasskey,
+  SignedIn,
+} from '@yaks/platform/account-rows'
+import { showing } from '@yaks/platform/person-presence-view'
 import {
   fieldsOf,
   heading,
   labeled,
+  openFirst,
   option,
+  profileSections,
   said,
   saving,
-  section,
   send,
-} from './page-parts.ts'
+} from '@yaks/platform/page-parts'
 import {
   MANAGE,
   managePath,
   PASSKEY_ADD,
   PASSKEY_ADD_OPTIONS,
   PASSKEY_REMOVE,
-} from './routes.ts'
-import type { Picked } from './side-rows.ts'
+} from '@yaks/platform/routes'
+import type { Picked } from '@yaks/platform/side-rows'
 import { browserName } from './signed-in.ts'
 import { skin, SKINS } from './skins.ts'
-
-export let profileSections = {
-  name: section('your-name', 'Your name', 'display name email'),
-  skin: section('your-skin', 'Skin', 'appearance theme dark mode'),
-  passkeys: section('passkeys', 'Passkeys', 'security sign in fingerprint'),
-  browsers: section(
-    'signed-in-browsers',
-    'Signed-in browsers',
-    'sessions devices sign out',
-  ),
-}
-export let openFirst = section(
-  'your-first',
-  'Open first',
-  'default starting space',
-)
 
 /** What the Profile page says about itself beside the rows: whose it is, the
  * zone its spaces answer under, and the browser it is open in. */

@@ -42,8 +42,8 @@ import {
   pageSheet,
   sidecarScript,
   SKINS,
-} from '@yaks/platform/skins'
-import { nativeLooks } from '@yaks/platform/skin-assets'
+} from '@yaks/identity/skins'
+import { nativeLooks } from '@yaks/identity/skin-assets'
 import { operatorChatScript } from '../../packages/operator/operator-chat-asset.ts'
 import { kit } from './sheet-assets.ts'
 import { SHEETS } from './ui-guide.ts'
@@ -259,17 +259,17 @@ export let ASSETS: Asset[] = [
     ...operator,
     named: true,
   },
-  // The Profile page kept current (@yaks/platform/profile-browser).
+  // The Profile page kept current (@yaks/identity/profile-browser).
   {
     name: '_profile.js',
-    bundle: of('@yaks/platform/profile-browser'),
+    bundle: of('@yaks/identity/profile-browser'),
     ...paged,
     named: true,
   },
-  // The sign-in card's passkeys (@yaks/platform/passkey-browser).
+  // The sign-in card's passkeys (@yaks/identity/passkey-browser).
   {
     name: '_passkey.js',
-    bundle: of('@yaks/platform/passkey-browser'),
+    bundle: of('@yaks/identity/passkey-browser'),
     ...paged,
     named: true,
   },

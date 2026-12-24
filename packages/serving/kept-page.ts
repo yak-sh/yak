@@ -32,7 +32,7 @@ import { COOKIE, HOST_COOKIE } from '@yaks/platform/cookie'
 import { ADDRESS, PICTURES, signInAppAt, signInAt } from '@yaks/platform/routes'
 import { appReferralLink } from '@yaks/platform/app-referral'
 import { url } from '@yaks/platform/host'
-import { claimed, SPACE } from '@yaks/platform/site-data'
+import { claimed, SPACE } from '@yaks/identity/site-data'
 
 // A deploy probe picks a version at the gateway; a miss is served by Site at
 // the same one (kernel.ts says the same of the apex's pages).

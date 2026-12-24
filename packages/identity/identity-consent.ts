@@ -1,4 +1,4 @@
-import { opened, seal } from './token.ts'
+import { opened, seal } from '@yaks/platform/seal'
 
 // The consent form's own token: this person, this authorize request, the next
 // hour, sealed for nothing but this (lib/token.ts). The Allow button is the

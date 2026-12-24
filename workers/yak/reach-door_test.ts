@@ -76,7 +76,7 @@ import {
 import type { AppsView } from '@yaks/platform/space-apps-view'
 import { chatPath, managePath, talkPath } from '@yaks/platform/routes'
 import { paneUrl } from '@yaks/friends/friends-pane'
-import { pageSheet, sidecarScript } from '@yaks/platform/skins'
+import { pageSheet, sidecarScript } from '@yaks/identity/skins'
 import {
   binnedOf,
   domainOffers,

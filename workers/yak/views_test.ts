@@ -29,7 +29,7 @@ import { referred } from '@yaks/visits/arrival'
 import type { Env } from './env.ts'
 import { fetch as siteFetch } from './site.ts'
 import { SINCE } from '@yaks/visits/visitor'
-import { seal } from '@yaks/platform/token'
+import { seal } from '@yaks/platform/seal'
 import {
   cut,
   daily,

@@ -40,7 +40,7 @@ import {
   unread,
 } from '@yaks/operator/operator-sent'
 import { caught, defect } from '@yaks/workerd/defects'
-import { drawn, mint } from '@yaks/platform/signin'
+import { drawn, mint } from '@yaks/identity/signin'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { derivedEid } from '@yaks/graph/identity'

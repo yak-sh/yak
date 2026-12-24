@@ -6,7 +6,7 @@ import { ADA, ADA_OWNS, as, SECRET, seeded } from './serving-data-probe.ts'
 import { platform } from './directory-probe.ts'
 import { operators } from './operator-service-probe.ts'
 import { type Ctx, TOOLS } from './tools.ts'
-import { LIFE } from '@yaks/platform/signin'
+import { LIFE } from '@yaks/identity/signin'
 import { code, LENGTH, LETTERS, shown, typed } from '@yaks/operator/screen-pair'
 import { screens, standing } from './screen.ts'
 

@@ -41,15 +41,15 @@ import { type Line } from '@yaks/query'
 import { type Bundle } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 
-import { KERNEL, type Meta } from './meta.ts'
-import { minted } from './page-wire.ts'
+import { KERNEL, type Meta } from '@yaks/platform/meta'
+import { minted } from '@yaks/platform/page-wire'
 import { secretKey } from '@yaks/secrets/signed'
 
 import { network } from '@yaks/workerd/rate'
-import { type NameSource, nameVersion } from './person-naming.ts'
-import { type Host, signupAddress } from './host.ts'
-import type { Letter } from './directory-letter.ts'
-import type { SessionSeed } from './browser-session-rows.ts'
+import { type NameSource, nameVersion } from '@yaks/platform/person-naming'
+import { type Host, signupAddress } from '@yaks/platform/host'
+import type { Letter } from '@yaks/platform/directory-letter'
+import type { SessionSeed } from '@yaks/platform/browser-session-rows'
 
 // Five texted codes an hour from any one visitor. A text costs us and lands on
 // a stranger's phone, and the form texts whatever number is typed into it, so
@@ -142,7 +142,11 @@ let hex = (b: ArrayBuffer) => new Uint8Array(b).toHex()
 
 let enc = new TextEncoder()
 
-export let mac = async (address: string, code: string, secret: string) =>
+export let mac = async (
+  address: string,
+  code: string,
+  secret: string,
+): Promise<string> =>
   hex(
     await crypto.subtle.sign(
       'HMAC',
@@ -188,7 +192,7 @@ let recent = async (store: Meta, all: Signin[]) => {
  * which one subscriber can hold whole and walk. Empty for a request from
  * inside, which is never counted.
  */
-export let visitor = async (secret: string, source: string) =>
+export let visitor = async (secret: string, source: string): Promise<string> =>
   source
     ? hex(
       await crypto.subtle.sign(
@@ -200,7 +204,7 @@ export let visitor = async (secret: string, source: string) =>
     : ''
 
 /** Whether this visitor may have another code texted this hour (VISITS). */
-export let mayText = async (store: Meta, from: string) =>
+export let mayText = async (store: Meta, from: string): Promise<boolean> =>
   !from ||
   (await recent(store, await signins(store, sentFrom(from))))
       .filter((r) => r.signin.phone).length < VISITS
@@ -226,7 +230,7 @@ export let mint = async (
   address: string,
   from = '',
   scope?: SigninScope,
-) => {
+): Promise<string | null> => {
   let ask = drawn()
   return await lodge(store, secret, address, ask, from, scope) ? ask.code : null
 }
@@ -236,7 +240,7 @@ export let mint = async (
  * that write. */
 export type Ask = { code: string; expires: string }
 
-export let drawn = (now = Date.now()): Ask => ({
+export let drawn = (now: number = Date.now()): Ask => ({
   code: digits(),
   expires: new Date(now + LIFE).toISOString(),
 })
@@ -297,7 +301,8 @@ export let spend = async (
   address: string,
   code: string,
   opts: Arrival = {},
-) => guess(store, address, await mac(address, code, secret), opts)
+): Promise<Arrived | null> =>
+  guess(store, address, await mac(address, code, secret), opts)
 
 /** Who a code signed in, whether it is the first time they ever got in,
  * which is when where they came from is kept (arrivals.ts `welcomed`), and the
@@ -316,7 +321,7 @@ export type Arrived = {
 /** Spend a prepared code digest: one trip, which the store answers with the
  * address's rows buried when it opened (`guessed`), and the person signing
  * in, found or minted (`arriving`) and stamped as signed in (`stamped`), at
- * `$who`, beside their own space as it stands (@yaks/platform/signin-graph
+ * `$who`, beside their own space as it stands (@yaks/identity/graph
  * `landing`); or null when the code did not open. */
 export let guess = async (
   store: Meta,
@@ -362,7 +367,7 @@ export let guess = async (
 
 /** Sign in whoever wears an email address another provider vouched for
  * (oidc.ts): the person found or minted, stamped and landed exactly as a
- * code that opened would have them (@yaks/platform/signin-graph `$arrive`), with
+ * code that opened would have them (@yaks/identity/graph `$arrive`), with
  * no code to spend. Only trusted code proves an address this way. */
 export let arrive = async (
   store: Meta,
@@ -436,7 +441,7 @@ export let addressee = async (
   address: string,
   name?: string,
   source?: NameSource,
-) => {
+): Promise<{ eid: string; fresh: boolean; write: Bundle[] }> => {
   let found = await personAt(store, address)
   let who = arriving(address, name, found, undefined, source)
   if (found && who.doc) who.$was = nameVersion(found)
@@ -452,7 +457,7 @@ export let personOf = async (
   address: string,
   name?: string,
   source?: NameSource,
-) => {
+): Promise<string> => {
   for (;;) {
     let who = await addressee(store, address, name, source)
     if (!who.write.length) return who.eid

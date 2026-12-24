@@ -11,9 +11,10 @@ import { authenticating } from './graph.ts'
 import { instrumentEid } from '@yaks/platform/instrument'
 import { assertRejects, assertThrows } from '@std/assert'
 import { Denied } from '@yaks/member'
-import { attributed } from '@yaks/platform/attribution'
+import { attributed } from '@yaks/identity/attribution'
 import { browserOf, SESSION } from './session.ts'
-import { COOKIE, seal } from '@yaks/platform/token'
+import { COOKIE } from '@yaks/platform/cookie'
+import { seal } from '@yaks/platform/seal'
 
 let vocab = loadVocab({
   $defs: {

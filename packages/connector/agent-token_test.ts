@@ -1,7 +1,7 @@
 import { assert as ok } from '@std/assert'
 import { equal, test } from '@yaks/testing'
 import { AGENT_PREFIX, agentOf, agentToken } from './agent-token.ts'
-import { opened } from '@yaks/platform/token'
+import { opened } from '@yaks/platform/seal'
 
 let approval = {
   app: 'ideas',

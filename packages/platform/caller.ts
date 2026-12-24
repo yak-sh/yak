@@ -61,7 +61,7 @@ export type Who = {
   until?: number
   /** The revocable browser credential behind a page token. */
   session?: string
-  /** The caller came in on a sign-in lent to one render (lib/token.ts
+  /** The caller came in on a sign-in lent to one render (@yaks/platform/seal
    * `render`), which names no session row, and neither does its page token. */
   render?: true
   /** That render is a look (look.ts), asked for by this platform admin: the

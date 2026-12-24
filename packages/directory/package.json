@@ -61,6 +61,7 @@
     "@yaks/graph": "0.2.43",
     "@yaks/host": "0.2.43",
     "@yaks/id": "0.2.43",
+    "@yaks/identity": "0.2.43",
     "@yaks/mail": "0.2.43",
     "@yaks/match": "0.2.43",
     "@yaks/member": "0.2.43",

@@ -25,13 +25,13 @@
 // pages-graph.ts `quietened`), and its counts are checked by the core's
 // `$was` like any caller's.
 import { type Line, line } from '@yaks/query'
-import { instrumentEid } from './instrument.ts'
-import { suppliedName } from './person-naming.ts'
+import { instrumentEid } from '@yaks/platform/instrument'
+import { suppliedName } from '@yaks/platform/person-naming'
 import type { Bundle, Plugin, Tx } from '@yaks/graph'
 import { hook } from '@yaks/graph/plugin'
 import { Refused } from '@yaks/graph/errors'
 import { after, each } from '@yaks/fp'
-import type { Options } from './lent.ts'
+import type { Options } from '@yaks/platform/lent'
 import {
   type Arrival,
   arriving,
@@ -50,12 +50,16 @@ import {
   stamped,
   type Via,
 } from './signin-rules.ts'
-import { texts } from './consent-rows.ts'
+import { texts } from '@yaks/platform/consent-rows'
 import { consentEid } from '@yaks/phone'
-import { idOf } from './listing.ts'
-import { inside } from './directory-decisions.ts'
-import { newcomerIs, type Row } from './platform-row.ts'
-import { ended, sessionRow, type SessionSeed } from './browser-session-rows.ts'
+import { idOf } from '@yaks/platform/listing'
+import { inside } from '@yaks/platform/directory-decisions'
+import { newcomerIs, type Row } from '@yaks/platform/directory-row'
+import {
+  ended,
+  sessionRow,
+  type SessionSeed,
+} from '@yaks/platform/browser-session-rows'
 
 type Guess = {
   browser?: string
@@ -211,7 +215,7 @@ let ending = (tx: Tx, person: string) =>
 let asking = (b: Bundle) => !!(b.signin as { code?: string } | undefined)?.code
 
 export let plugins = (_host: unknown, options: Options): Plugin[] => [{
-  name: 'yak/signin',
+  name: '@yaks/identity',
   requests: ['$guess', '$arrive', '$signinMail'],
   authorize: hook(
     ['signin', '$guess', '$arrive', '$signinMail'],

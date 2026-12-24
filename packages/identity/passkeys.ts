@@ -29,9 +29,10 @@ import {
   type Relying,
   request,
 } from '@yaks/passkey'
-import { apex, type Host, url } from './host.ts'
-import { cookieValue, opened, seal } from './token.ts'
-import { PASSKEY } from './routes.ts'
+import { apex, type Host, url } from '@yaks/platform/host'
+import { cookieValue } from '@yaks/platform/cookie'
+import { opened, seal } from '@yaks/platform/seal'
+import { PASSKEY } from '@yaks/platform/routes'
 
 /** The two reads and a write passkeys take of the directory. */
 export type Store = {

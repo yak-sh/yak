@@ -23,7 +23,7 @@ import { appReads } from '@yaks/platform/app-authority'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { instrumentEid } from '@yaks/platform/instrument'
 import { KERNEL, type Meta } from '@yaks/platform/meta'
-import { seal } from '@yaks/platform/token'
+import { seal } from '@yaks/platform/seal'
 import { visitorTools } from './visitor-tools.ts'
 import { type Audience } from '@yaks/platform/app-session-access'
 

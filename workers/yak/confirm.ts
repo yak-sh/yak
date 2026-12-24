@@ -19,7 +19,7 @@ import { bullets, confirmation, envelope } from '@yaks/platform/letters'
 import type { Directory } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
-import { opened, seal } from '@yaks/platform/token'
+import { opened, seal } from '@yaks/platform/seal'
 import { mail } from './mail.ts'
 import { refuse } from '@yaks/tools/arguments'
 

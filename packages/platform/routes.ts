@@ -848,10 +848,10 @@ export let adminPage = (href: unknown, env: Host = {}): boolean => {
     adminPath(url.pathname)
 }
 
-/** Where signing out is posted (identity.ts). */
+/** Where signing out is posted (workers/yak identity.ts). */
 export let LOGOUT = '/logout'
 
-// Passkeys (./passkeys.ts): where one signs somebody in, where a sign-in's
+// Passkeys (@yaks/identity/passkeys): where one signs somebody in, where a sign-in's
 // options are asked for, where a new one is handed back and its options
 // asked for, and where one is removed.
 export let PASSKEY = '/login/passkey'
@@ -886,7 +886,7 @@ export let MCP_ASK = `${MCP}?auth=required`
 // same line for somebody who has never been here (signin.ts). It is here
 // beside the other two for the same reason: everything that says it must say
 // the same string, and the tools that name it in a refusal (tools.ts, anon.ts)
-// cannot import identity.ts, which re-exports it, without dragging the
+// cannot import workers/yak identity.ts, which re-exports it, without dragging the
 // runtime's own modules into a Deno test.
 export let SIGN_IN: string = url({}, '/login')
 
@@ -899,7 +899,7 @@ export let signInAt = (page: string, env: Host): string => {
   return to.href
 }
 
-/** An app's own sign-in page, under its address (./signin-page.ts). */
+/** An app's own sign-in page, under its address (@yaks/identity/signin-page). */
 export let SIGNIN_PAGE = '/_yaks/signin'
 
 /** Where signing in on `page` may hand a person back to: `to` where it is
@@ -1005,13 +1005,13 @@ export let says = (env: Host = {}): string =>
 // And the sentence every refusal says about it: what a person's agent reads
 // when it asked for something nobody signed in may have. It lives here beside
 // the address rather than at one of the doors, because three of them say it —
-// the 401 and its challenge (identity.ts), and the tools a stranger is shown
+// the 401 and its challenge (workers/yak identity.ts), and the tools a stranger is shown
 // but may not call (anon.ts `barred`).
 export let SAYS: string = says()
 
 // And what an agent's connector form asks for when it will not go and find it
 // (T-34414): the authorization server's own addresses and the one scope.
-// identity.ts configures the provider with these, so they are the same strings
+// workers/yak identity.ts configures the provider with these, so they are the same strings
 // the two `/.well-known` documents serve, and the connect page types them out
 // for a person whose form has empty boxes. Paths, not absolute URLs, because
 // the provider matches an endpoint by hostname and path and the probe kernel
@@ -1191,7 +1191,7 @@ export let shownRoot = (req: Request, mount: string): URL =>
 export let HANDOFF = '/__yak/signin'
 
 /** Whether this is a custom domain's sign-in handoff, the one identity door
- * a customer's own hostname answers (identity.ts `handoff`). */
+ * a customer's own hostname answers (workers/yak identity.ts `handoff`). */
 export let handedOff = (
   host: string,
   pathname: string,

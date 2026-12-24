@@ -1,7 +1,7 @@
 import { assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
 import { bearerFor, connector, kernel, signIn } from './probe.ts'
-import { sign } from '@yaks/platform/token'
+import { sign } from '@yaks/identity/token'
 import { line } from '@yaks/query'
 
 let k = await kernel(), gone = await signIn(k), live = await signIn(k)

@@ -4,8 +4,9 @@ import { parseHTML } from 'linkedom'
 import { createElement as h } from 'react'
 import { markup } from '@yaks/html'
 import { SiteDashboard } from './site-header.ts'
-import { FEEDBACK_PILL } from './skins.ts'
 import { INVITE_CODE, island } from './site-nav.ts'
+
+let FEEDBACK_PILL = '_feedback-pill.js'
 
 let page = (
   prerendering = false,

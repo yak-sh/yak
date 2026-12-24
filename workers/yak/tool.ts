@@ -1,7 +1,7 @@
 import type { NamedTool } from '@yaks/graph'
 import type { ConnectorTool } from '@yaks/connector/connector-roster'
 export { runOf, type Shape } from '@yaks/connector/connector-roster'
-import { admissionOf, type Entered } from '@yaks/platform/admission'
+import { admissionOf, type Entered } from '@yaks/identity/admission'
 export {
   admin,
   apart,
@@ -10,7 +10,7 @@ export {
   notMember,
   seatIn,
   unavailable,
-} from '@yaks/platform/admission'
+} from '@yaks/identity/admission'
 export type { Entered }
 import type { Answer as Out } from '@yaks/release/app-tools'
 export type { Out }
@@ -229,7 +229,7 @@ export let reporter =
     }, { hit: await accountOf(ctx) })
   }
 
-/** Admission (@yaks/platform/admission) over this Worker's stores and
+/** Admission (@yaks/identity/admission) over this Worker's stores and
  * directory. */
 export let {
   byCaller,

@@ -4,21 +4,21 @@
 // Until 2c05d0f6 every token was sealed under the raw secret with no use, so
 // the mac alone cannot say what an old token is for. Its claims can: every
 // kind had its own exact shape, and `oldUse` answers the one use whose shape a
-// value matches, or null when it matches none or more than one. token.ts
+// value matches, or null when it matches none or more than one. seal.ts
 // `open` accepts an old token only for that use, so a grant or a visitor's
 // token never became a session under the new keys either (T-37873).
 //
 // The code that minted them last served at 2026-09-22T19:43:31Z; CUT is that
 // moment rounded up. The longest life any old kind could carry is a 365-day
 // standing link, so the last old token dies at 2027-09-22T20:00:00Z. After
-// that date this file and its one call in token.ts go (T-37927).
+// that date this file and its one call in seal.ts go (T-37927).
 //
 // The one pair of kinds with the same key set is a session and an erase
 // ticket (`person`, `space`, `exp`, the ticket maybe with `forever`). They
 // part on the unit of `exp`: a session's is a unix second, the old ticket's a
 // millisecond, and each kind's `exp` is bounded by CUT plus its own life, so
 // no number is both.
-import type { Use } from './token.ts'
+import type { Use } from './seal.ts'
 
 export let CUT = Date.parse('2026-09-22T20:00:00Z') / 1000
 let DAY = 86_400

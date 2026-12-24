@@ -1,6 +1,6 @@
 import { ledgerOf } from './visit.ts'
 // A stranger signs in on an app's own page at the business's own domain
-// (@yaks/platform/signin-page, D-523): the address, the code from the letter,
+// (@yaks/identity/signin-page, D-523): the address, the code from the letter,
 // then `me()` on that host, with nothing asked of yaks.app. The same page on
 // the space's address, and the letter's link spent on the host that asked.
 // Google and a passkey happen at yaks.app's own address and hand the browser

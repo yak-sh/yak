@@ -1,5 +1,5 @@
 // The cookie the platform session rides in, read with no key: the kernel
-// (workers/yak lib/token.ts) seals and opens what's in it, yak-front only reads
+// (@yaks/platform/seal) seals and opens what's in it, yak-front only reads
 // its way past one, and `yak admin` sends one it was handed.
 export let COOKIE = 'yak_session'
 export let HOST_COOKIE = '__Host-yak_session'

@@ -27,7 +27,7 @@ let browser = (name: string) =>
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
- * import { browserName } from '@yaks/platform/signed-in'
+ * import { browserName } from '@yaks/identity/signed-in'
  * let mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ' +
  *   'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36'
  * assertEquals(browserName(mac), 'Chrome on Mac')

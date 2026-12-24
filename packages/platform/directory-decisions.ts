@@ -264,7 +264,7 @@ export let decisions = (
 }
 
 /** The directory's decisions over a write's own transaction, for a hook
- * deciding inside it (directory-graph.ts, signin-graph.ts): its
+ * deciding inside it (directory-graph.ts, @yaks/identity/graph): its
  * reads are the write's, and it writes nothing itself. Over a synchronous
  * store they answer synchronously, so the write stays inside the transaction
  * its storage holds open only until the body returns (a Durable Object's

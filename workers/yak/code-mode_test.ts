@@ -15,7 +15,8 @@ import {
 import { source, STOPPED } from '@yaks/code-mode/source'
 import { strip } from '@yaks/esbuild/strip'
 import { compiler } from '../../packages/esbuild/testing.ts'
-import { COOKIE, sign } from '@yaks/platform/token'
+import { COOKIE } from '@yaks/platform/cookie'
+import { sign } from '@yaks/identity/token'
 import { type as typeOf } from '../../packages/code-mode/types.ts'
 import {
   argsOf,

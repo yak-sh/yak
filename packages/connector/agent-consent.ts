@@ -10,7 +10,8 @@ import { appReads } from '@yaks/platform/app-authority'
 import type { App, Role, Space } from '@yaks/platform/directory-types'
 import { apex, type Host } from '@yaks/platform/host'
 import { hostOf, signInReturn } from '@yaks/platform/routes'
-import { type Claims, opened, seal } from '@yaks/platform/token'
+import { opened, seal } from '@yaks/platform/seal'
+import { type Claims } from '@yaks/identity/token'
 
 type Consent = Omit<Approval, 'until'> & { write: boolean; exp: number }
 

@@ -13,7 +13,9 @@ import {
   seed,
   signIn,
 } from './probe.ts'
-import { COOKIE, seal, sign } from '@yaks/platform/token'
+import { COOKIE } from '@yaks/platform/cookie'
+import { seal } from '@yaks/platform/seal'
+import { sign } from '@yaks/identity/token'
 import { browserOf, SESSION } from './session.ts'
 import { GRANT } from '@yaks/platform/routes'
 import { granting } from '@yaks/release/app-worker-grant'

@@ -16,9 +16,9 @@ import { mode, reads } from '@yaks/member'
 import { shown } from '@yaks/phone'
 import { Button, Card, Field, Form } from '@yaks/ui/parts'
 import { createElement as h, type ReactNode } from 'react'
-import { esc } from './escape.ts'
-import { type Host, url as hostUrl } from './host.ts'
-import { type Preview, tags } from './link-preview.ts'
+import { esc } from '@yaks/platform/escape'
+import { type Host, url as hostUrl } from '@yaks/platform/host'
+import { type Preview, tags } from '@yaks/platform/link-preview'
 import {
   APP_GUIDE_CSS,
   PASSKEY,
@@ -26,9 +26,9 @@ import {
   returnOn,
   shownRoot,
   SIGNIN_PAGE,
-} from './routes.ts'
-import { asset } from './site-assets.ts'
-import { opened, seal } from './token.ts'
+} from '@yaks/platform/routes'
+import { asset } from '@yaks/platform/site-assets'
+import { opened, seal } from '@yaks/platform/seal'
 
 /** What a code that opened nothing is told. */
 export let MISTYPED =
@@ -107,7 +107,7 @@ type Drawn = Look & { head?: string }
  * a guessed address never says a private app's title.
  *
  * ```ts
- * import { shownName } from '@yaks/platform/signin-page'
+ * import { shownName } from '@yaks/identity/signin-page'
  * import { assertEquals } from '@std/assert'
  * let space = { slug: 'ada', title: 'Ada' }
  * let app = { slug: 'books', title: 'Books', access: 'private' }
@@ -143,7 +143,7 @@ let luminance = (color: string): number | null => {
  * prefers. A colour that is no hex one leaves the page's own.
  *
  * ```ts
- * import { painted } from '@yaks/platform/signin-page'
+ * import { painted } from '@yaks/identity/signin-page'
  * import { assertEquals } from '@std/assert'
  * assertEquals(
  *   painted({ themeColor: '#123', backgroundColor: 'red;}' }),

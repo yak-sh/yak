@@ -36,11 +36,11 @@ import * as dirPart from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { issued, linkOf } from './preview.ts'
 import { draftsOf } from '@yaks/release/written'
-import { opened, seal } from '@yaks/platform/token'
+import { opened, seal } from '@yaks/platform/seal'
 import { sessionAt } from './session.ts'
 import { place, within } from '@yaks/workerd/rate'
 import { failing } from '@yaks/workerd/defects'
-import { LIFE } from '@yaks/platform/signin'
+import { LIFE } from '@yaks/identity/signin'
 import { pairing, screenCode, watching } from './pages.ts'
 
 /** How often a TV asks whether it is paired, and then what to show: RFC

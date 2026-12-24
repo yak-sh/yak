@@ -18,10 +18,10 @@ import {
   PASSKEYS,
   SIGNED_IN,
   signedInRows,
-} from './account-rows.ts'
-import { type Picked, SIDE_SPACES, spaceRows } from './side-rows.ts'
-import { SAVE_THROUGH, type SavingForm } from './page-parts.ts'
-import { graph } from './page-graph_fixture_test.ts'
+} from '@yaks/platform/account-rows'
+import { type Picked, SIDE_SPACES, spaceRows } from '@yaks/platform/side-rows'
+import { SAVE_THROUGH, type SavingForm } from '@yaks/platform/page-parts'
+import { graph } from '../platform/page-graph_fixture_test.ts'
 
 let ADA = 'person-ada'
 let view: ProfileView = {

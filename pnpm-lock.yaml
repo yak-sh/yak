@@ -1809,6 +1809,9 @@ importers:
       '@yaks/html':
         specifier: 0.2.43
         version: link:../html
+      '@yaks/identity':
+        specifier: 0.2.43
+        version: link:../identity
       '@yaks/mcp':
         specifier: 0.2.43
         version: link:../mcp
@@ -2131,6 +2134,9 @@ importers:
       '@yaks/id':
         specifier: 0.2.43
         version: link:../id
+      '@yaks/identity':
+        specifier: 0.2.43
+        version: link:../identity
       '@yaks/mail':
         specifier: 0.2.43
         version: link:../mail
@@ -3113,6 +3119,9 @@ importers:
       '@yaks/html':
         specifier: 0.2.43
         version: link:../html
+      '@yaks/identity':
+        specifier: 0.2.43
+        version: link:../identity
       '@yaks/mail':
         specifier: 0.2.43
         version: link:../mail
@@ -3878,6 +3887,88 @@ importers:
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing
+
+  packages/identity:
+    dependencies:
+      '@types/ua-parser-js':
+        specifier: 0.7.39
+        version: 0.7.39
+      '@yaks/client':
+        specifier: 0.2.43
+        version: link:../client
+      '@yaks/connections':
+        specifier: 0.2.43
+        version: link:../connections
+      '@yaks/durable-object':
+        specifier: 0.2.43
+        version: link:../durable-object
+      '@yaks/edge':
+        specifier: 0.2.43
+        version: link:../edge
+      '@yaks/effects':
+        specifier: 0.2.43
+        version: link:../effects
+      '@yaks/fp':
+        specifier: 0.2.43
+        version: link:../fp
+      '@yaks/graph':
+        specifier: 0.2.43
+        version: link:../graph
+      '@yaks/html':
+        specifier: 0.2.43
+        version: link:../html
+      '@yaks/member':
+        specifier: 0.2.43
+        version: link:../member
+      '@yaks/passkey':
+        specifier: 0.2.43
+        version: link:../passkey
+      '@yaks/phone':
+        specifier: 0.2.43
+        version: link:../phone
+      '@yaks/platform':
+        specifier: 0.2.43
+        version: link:../platform
+      '@yaks/query':
+        specifier: 0.2.43
+        version: link:../query
+      '@yaks/secrets':
+        specifier: 0.2.43
+        version: link:../secrets
+      '@yaks/tools':
+        specifier: 0.2.43
+        version: link:../tools
+      '@yaks/ui':
+        specifier: 0.2.43
+        version: link:../ui
+      '@yaks/ux':
+        specifier: 0.2.43
+        version: link:../ux
+      '@yaks/vocab':
+        specifier: 0.2.43
+        version: link:../vocab
+      '@yaks/workerd':
+        specifier: 0.2.43
+        version: link:../workerd
+      ua-parser-js:
+        specifier: 1.0.41
+        version: 1.0.41
+    devDependencies:
+      '@std/assert':
+        specifier: npm:@jsr/std__assert@^1.0.0
+        version: '@jsr/std__assert@1.0.19'
+      '@yaks/testing':
+        specifier: 0.2.43
+        version: link:../testing
+      linkedom:
+        specifier: ^0.18.12
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
+      react-dom:
+        specifier: 19.3.0
+        version: 19.3.0(react@19.3.0)
 
   packages/inbox:
     dependencies:
@@ -5084,6 +5175,9 @@ importers:
       '@yaks/id':
         specifier: 0.2.43
         version: link:../id
+      '@yaks/identity':
+        specifier: 0.2.43
+        version: link:../identity
       '@yaks/inbox':
         specifier: 0.2.43
         version: link:../inbox
@@ -6336,6 +6430,9 @@ importers:
       '@yaks/id':
         specifier: 0.2.43
         version: link:../id
+      '@yaks/identity':
+        specifier: 0.2.43
+        version: link:../identity
       '@yaks/inbox':
         specifier: 0.2.43
         version: link:../inbox
@@ -6785,6 +6882,9 @@ importers:
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph
+      '@yaks/identity':
+        specifier: 0.2.43
+        version: link:../identity
       '@yaks/member':
         specifier: 0.2.43
         version: link:../member
@@ -8576,6 +8676,9 @@ importers:
       '@yaks/html':
         specifier: 0.2.43
         version: link:../html
+      '@yaks/identity':
+        specifier: 0.2.43
+        version: link:../identity
       '@yaks/member':
         specifier: 0.2.43
         version: link:../member
@@ -9265,6 +9368,9 @@ importers:
       '@yaks/id':
         specifier: 0.2.43
         version: link:../../packages/id
+      '@yaks/identity':
+        specifier: 0.2.43
+        version: link:../../packages/identity
       '@yaks/inbox':
         specifier: 0.2.43
         version: link:../../packages/inbox

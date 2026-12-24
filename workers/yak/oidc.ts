@@ -1,11 +1,11 @@
-import type { SigninProvider } from '@yaks/platform/signin-rules'
+import type { SigninProvider } from '@yaks/identity/signin-rules'
 // Signing in with an account somewhere else, "Continue with Google" or with
 // Apple: the OpenID Connect authorization-code flow (@yaks/oauth `client`,
 // `identity`) over each provider given as data in PROVIDERS. Nothing here
 // knows Google or Apple but their rows.
 //
 // A sign-in begins at `POST /login/<name>`, or `GET /login/<name>?app=` for a
-// person an app's sign-in page sent (@yaks/platform/signin-page), which sends
+// person an app's sign-in page sent (@yaks/identity/signin-page), which sends
 // the browser to the provider holding the attempt in a sealed cookie, and
 // returns at `/login/<name>/callback`, where the code is exchanged and the id_token read.
 // A provider that posts its return as a form (`response_mode: 'form_post'`,
@@ -38,7 +38,8 @@ import {
 } from '@yaks/oauth'
 import { type Registered, registered } from '@yaks/connections'
 import { url } from '@yaks/platform/host'
-import { cookieValue, opened, seal } from '@yaks/platform/token'
+import { cookieValue } from '@yaks/platform/cookie'
+import { opened, seal } from '@yaks/platform/seal'
 import { vaulted, vaultOf } from '@yaks/platform/vault'
 import { caught } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
@@ -112,8 +113,8 @@ export let PROVIDERS = {
 export type Named = keyof typeof PROVIDERS
 
 /** Where a sign-in at `name` begins. */
-export { beginPath, type Offered } from '@yaks/platform/signin-provider'
-import type { Offered } from '@yaks/platform/signin-provider'
+export { beginPath, type Offered } from '@yaks/identity/signin-provider'
+import type { Offered } from '@yaks/identity/signin-provider'
 
 /** Where a sign-in at `name` returns, as registered with the provider. */
 export let callbackPath = (name: Named) => `/login/${name}/callback`
@@ -165,7 +166,7 @@ export let offered = async (env: Partial<Env>): Promise<Offered[]> => {
 // The attempt in flight, sealed into a cookie only the callback reads, with
 // what the sign-in card carried: an authorize request's query and the page to
 // hand them back to, or the errand of the app's page that sent them here
-// (@yaks/platform/signin-page).
+// (@yaks/identity/signin-page).
 let ATTEMPT = 'yak_oidc'
 let AGE = 600
 

@@ -147,6 +147,8 @@ export type Acts<E extends ActsEnv> =
   & {
     meta: (env: E) => Meta
     directory: (env: E) => Directory
+    /** the passkeys a change of recovery keys takes (@yaks/identity) */
+    passkeys: recovery.Passkeys
     /** the rows that send a letter from the platform */
     letterRows: (env: E, letter: Letter) => Bundle[]
     /** a person's MCP servers in a space */
@@ -214,6 +216,7 @@ export let connectionActs = <E extends ActsEnv>({
   meta,
   directory,
   letterRows,
+  passkeys,
   pageServers,
   sourceActed,
   mailboxFor,
@@ -389,6 +392,7 @@ export let connectionActs = <E extends ActsEnv>({
             return all.filter((to): to is string => !!to)
           },
           letterRows: (letter) => letterRows(env, letter),
+          passkeys,
         }
         if (act == 'recovery-ask') {
           return await recovery.ask(env, lent, space, owner, {

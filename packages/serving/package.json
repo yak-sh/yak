@@ -64,6 +64,7 @@
     "@yaks/feedback": "0.2.43",
     "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",
+    "@yaks/identity": "0.2.43",
     "@yaks/member": "0.2.43",
     "@yaks/platform": "0.2.43",
     "@yaks/timing": "0.2.43",

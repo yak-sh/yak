@@ -5,7 +5,7 @@
 import type { Own, Sender } from '@yaks/phone'
 import { apex } from '@yaks/platform/host'
 import type { Env } from './env.ts'
-import { opened, seal } from '@yaks/platform/token'
+import { opened, seal } from '@yaks/platform/seal'
 import { Unsent } from '@yaks/host/senders'
 
 let secretOf = (env: Env) => {

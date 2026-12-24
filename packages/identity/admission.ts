@@ -1,10 +1,10 @@
 // Admitting a caller to the space or app a call names: which one it means,
 // whether they hold the seat it needs, and the refusal that says what to do
 // where they do not. A host lends the stores and its whole directory.
-import { asCaller, vouched, type Who } from './caller.ts'
-import { below, owner } from './tool-reach.ts'
+import { asCaller, vouched, type Who } from '@yaks/platform/caller'
+import { below, owner } from '@yaks/platform/tool-reach'
 import { edits, mode, writes } from '@yaks/member'
-import { appCodes, appStanding } from './app-authority.ts'
+import { appCodes, appStanding } from '@yaks/platform/app-authority'
 import type { Comp } from '@yaks/graph'
 import {
   CallError,
@@ -12,13 +12,13 @@ import {
   refusalWords,
   refusalWords as words,
 } from '@yaks/tools/errors'
-import { type Directory, type Page } from './directory-client.ts'
-import { trashAdvice } from './platform-helpers.ts'
+import { type Directory, type Page } from '@yaks/platform/directory-client'
+import { trashAdvice } from '@yaks/platform/platform-helpers'
 import { EID, refuse, text } from '@yaks/tools/arguments'
 import { Refused } from '@yaks/graph/errors'
 import { nearest } from '@yaks/vocab'
-import { restoreDrafts } from './draft-row.ts'
-import { addressOf } from './query-line.ts'
+import { restoreDrafts } from '@yaks/platform/draft-row'
+import { addressOf } from '@yaks/platform/query-line'
 import {
   closestApps,
   fileAppMatches,
@@ -26,13 +26,13 @@ import {
   rankedApps,
   RESERVED,
   SLUG,
-} from './names.ts'
-import type { App, Role, Space } from './directory-types.ts'
+} from '@yaks/platform/names'
+import type { App, Role, Space } from '@yaks/platform/directory-types'
 import { routed } from '@yaks/workerd/hops'
-import { allows, type Need } from './directory-types.ts'
+import { allows, type Need } from '@yaks/platform/directory-types'
 import type { Door } from '@yaks/durable-object/door'
-import type { Seat } from './directory-decisions.ts'
-import { PLATFORM_STORE as META_STORE } from './names.ts'
+import type { Seat } from '@yaks/platform/directory-decisions'
+import { PLATFORM_STORE as META_STORE } from '@yaks/platform/names'
 
 /** What admission reads of a call, and marks on it. */
 export type Admitting = Parameters<typeof asCaller>[0] & {

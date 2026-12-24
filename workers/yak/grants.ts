@@ -1,1 +1,1 @@
-export * from '@yaks/platform/grants'
+export * from '@yaks/identity/grants'

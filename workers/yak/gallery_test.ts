@@ -46,7 +46,7 @@ import { DEMOS } from '@yaks/site/examples'
 import type { Env } from './env.ts'
 import { markup } from './html.ts'
 import { app, cards, space } from './testing.ts'
-import { seal } from '@yaks/platform/token'
+import { seal } from '@yaks/platform/seal'
 import { parseHTML } from 'linkedom'
 
 let counted = (n: Record<string, number> = {}) => (made: { of: string }[]) =>

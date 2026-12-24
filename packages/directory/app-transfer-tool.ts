@@ -14,7 +14,7 @@ import type {
 import { mint } from '@yaks/graph/identity'
 import { line, sub } from '@yaks/query'
 import { sendable } from '@yaks/mail'
-import { canon } from '@yaks/platform/signin'
+import { canon } from '@yaks/identity/signin'
 import { type Directory } from '@yaks/platform/directory-client'
 import { idOf } from '@yaks/platform/listing'
 import { type Walk, walkTo } from './directory.ts'

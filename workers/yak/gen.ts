@@ -391,14 +391,15 @@ let local = Object.fromEntries(
     Object.entries(facets).map(([facet, path]) => [`${plugin}/${facet}`, path])
   ),
 )
-manifests.push(
-  ...Object.entries(domains).map(([name, facets]) => ({
-    name,
-    exports: Object.fromEntries(
-      Object.entries(facets).map(([facet, path]) => [`./${facet}`, path]),
-    ),
-  })),
-)
+// A Worker domain's facets stand beside its package's own exports.
+for (let [name, facets] of Object.entries(domains)) {
+  let exports = Object.fromEntries(
+    Object.entries(facets).map(([facet, path]) => [`./${facet}`, path]),
+  )
+  let at = manifests.find((m) => m.name == name)
+  if (!at) manifests.push({ name, exports })
+  else at.exports = { ...at.exports as Record<string, string>, ...exports }
+}
 let stacks = Object.values(worker.stacks)
 let transport = [
   ...Object.values(posts),

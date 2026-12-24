@@ -618,7 +618,7 @@ config, for wrangler.
   owner-configured credential keeps the auth he gave it.
 - **What people hold keeps working** (M-37923). Sessions, the CLI's bearer,
   sign-in links and a letter's tickets are sealed under keys derived from
-  `SESSION_SECRET` (packages/platform/token.ts); every kept key is encrypted under
+  `SESSION_SECRET` (packages/platform/seal.ts); every kept key is encrypted under
   `VAULT_KEY`, which the README marks never changed; every sentinel an app was
   handed is a handle hashed under its vault's salt. Rotating any of them, or
   changing how a token is sealed, a value is encrypted or a sentinel is derived,

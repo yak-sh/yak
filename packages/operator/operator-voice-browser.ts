@@ -11,7 +11,7 @@ type Door = {
   worklet: string
   style: string
   /** the subprotocols its socket bears its credential in, in a frame that
-   * signs in by ticket (@yaks/platform/socket-bearer) */
+   * signs in by ticket (@yaks/identity/socket-bearer) */
   protocols?: string[]
   /** the page the call is beside, which goes to the Operator as it starts
    * and each time it changes (`voicePage`) */

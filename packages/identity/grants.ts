@@ -25,13 +25,14 @@
 // `cancelled`. The directory is one strongly consistent store, so a grant
 // revoked is refused at once everywhere; KV, eventually consistent, kept a
 // revoked grant answering for a minute wherever it had been read (T-1353).
-import { opened, seal } from './token.ts'
+import { opened, seal } from '@yaks/platform/seal'
 import type { Bundle } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { type Line, line } from '@yaks/query'
-import { type Directory } from './directory-client.ts'
-import { type Seat } from './directory-decisions.ts'
-import type { Reach, Role, Space } from './directory-types.ts'
+import type { Grants } from '@yaks/platform/workbench'
+import { type Directory } from '@yaks/platform/directory-client'
+import { type Seat } from '@yaks/platform/directory-decisions'
+import type { Reach, Role, Space } from '@yaks/platform/directory-types'
 import { refuse } from '@yaks/tools/arguments'
 
 // What a grant token opens with, so identity.ts knows to open it here.
@@ -65,7 +66,24 @@ export type Kv = {
   list(o: { prefix: string }): Promise<{ keys: { name: string }[] }>
 }
 
-export type Ledger = NonNullable<ReturnType<typeof ledger>>
+/** Revocable credentials as the directory keeps them (`shelf`). */
+export type Shelf<T extends Row> = {
+  key: (person: string, id: string) => string
+  kv: Kv | null
+  ttl: (r: Row, now?: number) => number
+  keep: (r: T, now?: number) => Promise<void>
+  held: (person: string, id: string) => Promise<T | null>
+  stands: (person: string, id: string) => Promise<boolean>
+  ids: (person: string) => Promise<string[]>
+  drop: (person: string, id: string) => Promise<void>
+}
+
+/** The grants' shelf, with which grant each holder wears. */
+export type Ledger = Shelf<Grant> & {
+  wear: (holder: string, g: Grant, now?: number) => Promise<void>
+  wearing: (holder: string) => Promise<{ person: string; id: string } | null>
+  bare: (holder: string) => Promise<void>
+}
 
 // What every revocable thing this kernel mints says about itself: whose it is,
 // which one it is, and the second it dies at.
@@ -110,7 +128,7 @@ export let shelf = <T extends Row>(
   kv: unknown,
   dir: Rows | null | undefined,
   kind: Kind<T>,
-) => {
+): Shelf<T> | null => {
   let store = (kv as Kv | undefined)?.get ? kv as Kv : null
   if (!dir) return null
   let key = (person: string, id: string) => `${kind.what}:${person}:${id}`
@@ -208,7 +226,10 @@ let GRANTS: Kind<Grant> = {
 
 // Where a grant is written down: the shelf above, plus the one row a grant has
 // that a sign-in link does not.
-export let ledger = (kv: unknown, dir: Rows | null | undefined) => {
+export let ledger = (
+  kv: unknown,
+  dir: Rows | null | undefined,
+): Ledger | null => {
   let book = shelf<Grant>(kv, dir, GRANTS)
   let worns = book?.kv
   if (!book || !worns) return null
@@ -248,7 +269,7 @@ export let ledger = (kv: unknown, dir: Rows | null | undefined) => {
 // lets one build container keep one grant across every command that wakes it
 // (sandbox.ts `swapped`) instead of minting one per command. It is not a way to
 // recover a token somebody lost: nothing but this kernel can read the ledger.
-export let tokenOf = async (g: Grant, secret: string) =>
+export let tokenOf = async (g: Grant, secret: string): Promise<string> =>
   GRANT + await seal('grant', g, secret)
 
 // A grant, and the token that carries it. The token is answered once and kept
@@ -262,7 +283,7 @@ export let mint = async (
     space?: Pick<Space, 'eid' | 'slug'> | null
     hours?: number
   },
-  now = Date.now(),
+  now: number = Date.now(),
 ): Promise<{ grant: Grant; token: string }> => {
   let hours = want.hours ?? DEFAULT
   // Refused, never clamped: a caller told "24" and handed one hour would
@@ -293,7 +314,7 @@ export let held = async (
   token: string,
   secret: string,
   book: Ledger | null,
-  now = Date.now(),
+  now: number = Date.now(),
 ): Promise<Grant | null> => {
   if (!book) return null
   let g = await sealed(token, secret, now)
@@ -305,7 +326,7 @@ export let held = async (
 export let sealed = async (
   token: string,
   secret: string,
-  now = Date.now(),
+  now: number = Date.now(),
 ): Promise<Grant | null> => {
   if (!token.startsWith(GRANT)) return null
   let g = await opened<Grant>('grant', token.slice(GRANT.length), secret)
@@ -536,4 +557,23 @@ export let narrowed = (
     narrowedTo,
   }
   return self
+}
+
+/** The grants a host's containers wear (@yaks/platform/workbench), kept in
+ * `rows`, or null where nothing can keep one. */
+export let keyring = (
+  kv: unknown,
+  rows: Rows | null | undefined,
+): Grants | null => {
+  let book = ledger(kv, rows)
+  return book && {
+    wearing: book.wearing,
+    held: book.held,
+    wear: book.wear,
+    bare: book.bare,
+    drop: book.drop,
+    mint: async (secret, want, now) =>
+      (await mint(secret, book, want, now)).grant,
+    token: tokenOf,
+  }
 }

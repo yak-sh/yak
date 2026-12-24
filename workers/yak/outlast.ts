@@ -29,7 +29,7 @@ import type { PreparedPreview, PreviewWork } from '@yaks/release/preview'
 import type { Caller } from './session.ts'
 import type { Outside } from '@yaks/connector/person-said'
 import { reported } from '@yaks/workerd/defects'
-import { opened, seal } from '@yaks/platform/token'
+import { opened, seal } from '@yaks/platform/seal'
 import { left } from '@yaks/workerd/waits'
 import { homeOf } from './outlast-home.ts'
 

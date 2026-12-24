@@ -8,9 +8,9 @@ import {
   type NameSource,
   type PersonName,
   personNamePatch,
-} from './person-naming.ts'
-import type { SessionSeed } from './browser-session-rows.ts'
-import type { Arrived as SignupArrival } from './platform-row.ts'
+} from '@yaks/platform/person-naming'
+import type { SessionSeed } from '@yaks/platform/browser-session-rows'
+import type { Arrived as SignupArrival } from '@yaks/platform/directory-row'
 
 /** Identity providers whose verified address can sign a person in. */
 export type SigninProvider = Extract<NameSource, 'google' | 'apple'>

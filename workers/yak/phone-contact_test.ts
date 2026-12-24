@@ -12,7 +12,7 @@ import {
   mint,
   spend,
   TRIES,
-} from '@yaks/platform/signin'
+} from '@yaks/identity/signin'
 import { costOf } from './text-spend.ts'
 import { consentEid } from '@yaks/phone'
 import { REPLIES } from './operator-texts.ts'

@@ -2,17 +2,10 @@
 // signed, unexpired, and nothing else.
 import { test } from '@yaks/testing'
 import { assertEquals, assertMatch } from '@std/assert'
-import {
-  cookie,
-  cookieValue,
-  opened,
-  seal,
-  sealedOld,
-  sign,
-  type Use,
-  verify,
-} from './token.ts'
-import { CUT } from './token_legacy.ts'
+import { cookieValue } from '@yaks/platform/cookie'
+import { opened, seal, sealedOld, type Use } from '@yaks/platform/seal'
+import { cookie, sign, verify } from './token.ts'
+import { CUT } from '@yaks/platform/seal'
 
 let secret = 'a-test-secret'
 let claims = { person: 'u-1', space: null, exp: 2_000_000_000 }

@@ -20,7 +20,7 @@ import { FIT } from '@yaks/platform/preview-fit'
 import { checking } from '@yaks/platform/bots'
 import { actions } from '@yaks/platform/browser-testing'
 import { connector, fresh, type Kernel, seed } from './probe.ts'
-import { verify } from '@yaks/platform/token'
+import { verify } from '@yaks/identity/token'
 
 let visits: Visit[] = []
 let did: string[] = []

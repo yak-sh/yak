@@ -25,7 +25,7 @@ import { refuse } from '@yaks/tools/arguments'
 import { type Who } from './session.ts'
 import { vouched } from '@yaks/platform/caller'
 import type { Command } from './declared.ts'
-import { opened, seal } from '@yaks/platform/token'
+import { opened, seal } from '@yaks/platform/seal'
 import { atApp } from '@yaks/visits/visits'
 import {
   serviceRead as read,

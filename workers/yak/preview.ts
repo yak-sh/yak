@@ -74,7 +74,7 @@ import { bound, type Env } from './env.ts'
 import { answered } from '@yaks/platform/meta'
 import { newest } from '@yaks/release/draft-choice'
 import { writes } from '@yaks/member'
-import { ours } from '@yaks/platform/authorization'
+import { ours } from '@yaks/identity/authorization'
 import { admin, type Args, type Ctx, reacquire } from './tool.ts'
 import { compiled } from './esbuild.ts'
 import {

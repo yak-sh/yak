@@ -19,7 +19,7 @@ import pencil from 'lucide/dist/esm/icons/pencil.mjs'
 // @ts-types="@yaks/ui/lucide"
 import message from 'lucide/dist/esm/icons/message-circle.mjs'
 import { kit, stylesheet } from '@yaks/ui'
-import { kitAssets, productSkin } from '@yaks/platform/skin-assets'
+import { kitAssets, productSkin } from '@yaks/identity/skin-assets'
 import { translationNote } from '@yaks/serving/edit-note'
 import { CHAT } from './operator-corner.ts'
 import { DOCK, FRIENDS_TAB, friendsTab } from '@yaks/friends/friends-dock-view'

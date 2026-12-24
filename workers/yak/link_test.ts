@@ -7,7 +7,7 @@ import { test } from '@yaks/testing'
 import { kv } from '../../packages/workerd/testing.ts'
 import { kernel } from './probe.ts'
 import { assert, assertEquals, assertRejects } from '@std/assert'
-import { seal } from '@yaks/platform/token'
+import { seal } from '@yaks/platform/seal'
 import {
   DAYS,
   links,
@@ -19,7 +19,7 @@ import {
   whose,
 } from './link.ts'
 import { held } from './signin-fixture.ts'
-import { mac, mint, spend } from '@yaks/platform/signin'
+import { mac, mint, spend } from '@yaks/identity/signin'
 
 let SECRET = 'a probe secret'
 let ELSE = 'somebody else’s secret'

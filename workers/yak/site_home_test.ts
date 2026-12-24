@@ -18,7 +18,7 @@ import { edged, fetch as appsFetch } from './apps.ts'
 import { unfound } from '@yaks/serving/asset-url'
 import { aim } from '@yaks/platform/routes'
 import { ACCOUNT_SIDECAR_FOLD } from '@yaks/platform/names'
-import { FEEDBACK_PILL } from '@yaks/platform/skins'
+import { FEEDBACK_PILL } from '@yaks/identity/skins'
 import { FUNNEL } from '@yaks/visits/view-point'
 import { dataset } from '../../packages/cloudflare/testing.ts'
 

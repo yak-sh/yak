@@ -52,7 +52,7 @@ import {
   ServingCopyUnavailable,
 } from '@yaks/durable-object/serving-copy'
 import { db, keep, slot, state } from './testing.ts'
-import { mint, spend } from '@yaks/platform/signin'
+import { mint, spend } from '@yaks/identity/signin'
 import { metaKeywords } from '@yaks/platform/manifest-words'
 import { vaultOf } from '@yaks/platform/vault'
 
@@ -588,7 +588,7 @@ await proof(
 // when it is minted or named, beside the space minted them then (T-151251):
 // someone the directory already holds, named, signs in under none, and the
 // space they land on is said as it stands, which writes nothing
-// (@yaks/platform/signin-graph `landing`). A guess that fences
+// (@yaks/identity/graph `landing`). A guess that fences
 // raises its fence before it opens any transaction: one rolled back would
 // hold the fence's ask until storage confirmed it (graph.ts `foreseeing`).
 await proof(

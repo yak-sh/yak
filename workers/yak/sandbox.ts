@@ -1,6 +1,7 @@
 // The sandboxes of yaks.app's spaces (@yaks/platform/workbench), over this
 // Worker's directory and its spend counter.
 import { refusedSpend } from '@yaks/billing/standing'
+import { keyring } from '@yaks/identity/grants'
 import { workbenches } from '@yaks/platform/workbench'
 import * as dir from './directory.ts'
 import { bound, type Env } from './env.ts'
@@ -21,8 +22,11 @@ export let {
   machineSandbox,
   linkedBox,
 } = workbenches({
-  directory: (env) =>
-    dir.directory(bound(env.DIRECTORY, dir.fetch, env as Env)),
+  grants: (env) =>
+    keyring(
+      env.OAUTH_KV,
+      dir.directory(bound(env.DIRECTORY, dir.fetch, env as Env)),
+    ),
   meta,
   stamp: (env, entities) => dir.stamp(env, { entities }),
   count: (env, space, seconds, now) =>

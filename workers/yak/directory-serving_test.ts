@@ -15,7 +15,7 @@ import {
 import type { Env } from './env.ts'
 import { memoryBucket } from '@yaks/blob/memory'
 import { pageAt, SEEN } from '@yaks/serving/kept'
-import { sign } from '@yaks/platform/token'
+import { sign } from '@yaks/identity/token'
 import { fetch as siteFetch } from './site.ts'
 import { asked } from '@yaks/serving/kept-page'
 import { wrap } from './kernel.ts'

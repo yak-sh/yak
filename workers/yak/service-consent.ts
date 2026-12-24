@@ -9,7 +9,7 @@ import { type Directory, directory } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import * as dirPart from './directory.ts'
 import { bound, type Env } from './env.ts'
-import { opened, seal } from '@yaks/platform/token'
+import { opened, seal } from '@yaks/platform/seal'
 import { held, page, send } from './pages.ts'
 import { type Who, whoIs } from './session.ts'
 import {

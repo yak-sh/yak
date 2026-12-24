@@ -10,7 +10,7 @@ import type { Who } from './session.ts'
 import { pageScript } from './page-script.ts'
 import { readAsset } from './site-assets-probe.ts'
 import { assets } from '../../packages/workerd/testing.ts'
-import { FEEDBACK_PILL } from '@yaks/platform/skins'
+import { FEEDBACK_PILL } from '@yaks/identity/skins'
 import { chatPath } from '@yaks/platform/routes'
 
 let ASSETS = assets(readAsset)

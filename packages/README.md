@@ -57,6 +57,9 @@ grouped approximately by function, **not** by dependency order.
   answers, what is woven into its page and what a cache may keep.
 - **[@yaks/release](./release)** manages app drafts, previews, releases and
   rollback.
+- **[@yaks/identity](./identity)** is who is asking: sign-in by code, link and
+  passkey, the session token, admitting a caller to a space or app, and a
+  person's account and profile pages.
 - **[@yaks/connector](./connector)** is yaks.app's MCP connector: a person's
   connected agents, the guide they read, commands, and what a host lends their
   tools.
@@ -550,7 +553,7 @@ grouped approximately by function, **not** by dependency order.
   options a browser makes or uses one with, the checks on its answers with Web
   Crypto, the forms that run each ceremony in the browser (with the address
   field's autofill), and `passkey{person, credential, key, alg, signs}` kept in
-  the graph. yaks.app's sign-in uses it (@yaks/platform/passkeys).
+  the graph. yaks.app's sign-in uses it (@yaks/identity/passkeys).
 - **[@yaks/anthropic](./anthropic)** — Implement the model interface over
   Anthropic's Messages API over fetch, with no SDK: streamed text, tool use,
   automatic prompt caching and Stop. The application supplies the key.

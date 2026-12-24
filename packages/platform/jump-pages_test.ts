@@ -6,7 +6,6 @@ import { pageDestinations } from './jump-pages.ts'
 import { page as connections } from './connections_fixture_test.ts'
 import { friendsView } from '@yaks/friends/friends-view'
 import { page as people } from './people_fixture_test.ts'
-import { profileView } from './profile-view.ts'
 import { page as space, spaceView } from './space-pages_fixture_test.ts'
 
 let ada = {
@@ -65,9 +64,6 @@ test('site search includes the admin directory and skips disabled sales', () => 
 let account = { name: 'Ada', email: 'ada@example.org', hidden: false }
 let spaces = [ada, { ...team, owner: true }]
 let pages: Record<string, string> = {
-  '/manage/account/profile': renderToStaticMarkup(
-    profileView({ person: 'ada', apex: 'yaks.app' }, account, spaces, [], []),
-  ),
   '/manage/account/friends': renderToStaticMarkup(
     friendsView({ person: 'ada' }, account),
   ),

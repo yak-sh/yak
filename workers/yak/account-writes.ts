@@ -17,7 +17,7 @@ import {
   type AccountWrite,
   FRIENDS,
 } from '@yaks/platform/account-rows'
-import { skin } from '@yaks/platform/skins'
+import { skin } from '@yaks/identity/skins'
 import { CallError } from '@yaks/tools/errors'
 import { browsers, end, endAll } from './browser-sessions.ts'
 import type { Directory } from './directory.ts'

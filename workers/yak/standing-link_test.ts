@@ -1,7 +1,8 @@
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { test } from '@yaks/testing'
 import { connector, kernel, signIn } from './probe.ts'
-import { cookieValue, verify } from '@yaks/platform/token'
+import { cookieValue } from '@yaks/platform/cookie'
+import { verify } from '@yaks/identity/token'
 
 let k = await kernel(), owner = await signIn(k), visitor = await signIn(k)
 let post = (
@@ -36,7 +37,7 @@ await k.dir.stamp({
     phone: { number: '+12025550123' },
   }],
 })
-let phoneCookie = `yak_session=${await (await import('@yaks/platform/token'))
+let phoneCookie = `yak_session=${await (await import('@yaks/identity/token'))
   .sign({
     person: phonePerson,
     space: null,
