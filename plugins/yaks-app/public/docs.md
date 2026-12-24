@@ -515,7 +515,8 @@ with the `.yaks.app` address still working. For a customer domain, use
 ownership TXT record and a site record pointing at `origin.saas.yaks.app`. Use
 `domain_status` to check which records have arrived. Keep the nameservers as
 they are. If their DNS provider cannot take a site record at the bare domain,
-serve the site at `www` and leave the bare domain alone. A name that already
+`domain_attach` saves the setup step but provisions neither the bare web address
+nor mail. Serve the site at `www` to keep the current DNS. A name that already
 shows a site keeps its record until `domain_status` lists the site record.
 Custom domains need a paid plan. `domain_connect` is the nameserver path for
 domains yaks.app owns in its own spaces.
