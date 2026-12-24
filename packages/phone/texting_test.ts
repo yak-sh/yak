@@ -229,6 +229,26 @@ test('a text its sender is unsure of and never lists is bounced as our fault aft
   assertEquals(text.handed(), 1)
 })
 
+// A worker's `write` is only collected until its answer; `land` is written now.
+test('a text cut off after its handover is not handed over again', async () => {
+  let vocab = loadVocab([docDoc, mailDoc, phoneDoc])
+  let g = graph({ storage: ram(vocab), vocab, plugins: [docs()] })
+  let eid = crypto.randomUUID()
+  let texts = stash()
+  await g.apply([...person, outbound(eid)])
+  let post = sending({ sender: texts })
+  let cutOff = () =>
+    post({ entity: { eid } } as never, g as never, (b) => b, {
+      land: async (b: Bundle[]) => await g.apply(b, { trusted: true }),
+      last: () => false,
+      progressed: () => Promise.resolve(),
+    })
+  await cutOff()
+  assertEquals(!!(await one(g, eid))?.deliver?.tried, true)
+  await cutOff()
+  assertEquals(texts.sent.length, 1)
+})
+
 test('a text to someone who has not agreed is bounced and never handed over', async () => {
   let texts = stash()
   let g = rig(texts)

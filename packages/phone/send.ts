@@ -189,9 +189,12 @@ async (event, tx, write, attempt) => {
   if (!control && !agreed && !path && !await consented(tx, person)) {
     return await bounce('This number has not agreed to texts.')
   }
+  // Written before the provider is called: a worker's `write` waits for its
+  // answer, and a text cut off before that would be sent again.
+  let landing = attempt?.land ?? write
   let stamp = now()
   if (
-    !await claim(write, deliver, {
+    !await claim(landing, deliver, {
       entity,
       deliver: { tried: stamp, waiting: null, stopped: null },
     })
@@ -205,7 +208,7 @@ async (event, tx, write, attempt) => {
       return await later(attempt, error.message)
     }
     if (error instanceof Unsent) {
-      return await release(write, text!, stamp, error, attempt)
+      return await release(landing, text!, stamp, error, attempt)
     }
     let why = error instanceof Error ? error.message : String(error)
     let expected = error instanceof Blocked ||

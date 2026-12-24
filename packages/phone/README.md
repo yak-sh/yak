@@ -239,13 +239,15 @@ is told when their settings open nothing or none of the numbers texts (`said`).
 
 `sending({ sender })` is the `text_post` effect's handler: after the write
 commits, it claims `deliver.tried`, hands the text over once, and writes the
-outcome back. Nobody is texted before they agree: a text to someone with no
-`sms_consent` is bounced, never handed over, and reports nothing. The
-`./effects` facet sends through the texter lent under the config's `sender.via`
-(`host.texters`), by the host or a provider plugin, or keeps texts in memory for
-`stash`. A sender that reads consent from another directory can provide
-`agreed(person)` to `sending`. Each attempt checks the current number against
-the intended recipient. Mail and texts share
+outcome back. The claim is on record before the texter is called, in a worker
+too, so a text cut off before its outcome is not handed over again. Nobody is
+texted before they agree: a text to someone with no `sms_consent` is bounced,
+never handed over, and reports nothing. The `./effects` facet sends through the
+texter lent under the config's `sender.via` (`host.texters`), by the host or a
+provider plugin, or keeps texts in memory for `stash`. A sender that reads
+consent from another directory can provide `agreed(person)` to `sending`. Each
+attempt checks the current number against the intended recipient. Mail and texts
+share
 [delivery status and Unsend](../mail/README.md#checking-or-withdrawing-a-send).
 A text waits, with the reason on `deliver.waiting`, while nothing lends that
 name or the texter is `waiting()`.
