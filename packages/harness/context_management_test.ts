@@ -6,7 +6,8 @@ import {
 } from '@yaks/model'
 import { settle, textOf, transcript } from '@yaks/session'
 import { equal, ok, test } from '@yaks/testing'
-import { begin, lend, seed } from './agent.ts'
+import { lend, seed } from './agent.ts'
+import { begin } from '@yaks/session/begin'
 import { here, local } from './local.ts'
 import { harness } from './testing.ts'
 

@@ -6858,6 +6858,9 @@ importers:
       '@yaks/claude':
         specifier: 0.2.43
         version: link:../claude
+      '@yaks/context':
+        specifier: 0.2.43
+        version: link:../context
       '@yaks/edge':
         specifier: 0.2.43
         version: link:../edge
@@ -6870,6 +6873,9 @@ importers:
       '@yaks/fp':
         specifier: 0.2.43
         version: link:../fp
+      '@yaks/git':
+        specifier: 0.2.43
+        version: link:../git
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph
@@ -6885,6 +6891,9 @@ importers:
       '@yaks/lens':
         specifier: 0.2.43
         version: link:../lens
+      '@yaks/machine':
+        specifier: 0.2.43
+        version: link:../machine
       '@yaks/markdown':
         specifier: 0.2.43
         version: link:../markdown
@@ -6903,6 +6912,9 @@ importers:
       '@yaks/process':
         specifier: 0.2.43
         version: link:../process
+      '@yaks/project':
+        specifier: 0.2.43
+        version: link:../project
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
@@ -6921,6 +6933,9 @@ importers:
       '@yaks/tools':
         specifier: 0.2.43
         version: link:../tools
+      '@yaks/topic':
+        specifier: 0.2.43
+        version: link:../topic
       '@yaks/ui':
         specifier: 0.2.43
         version: link:../ui
@@ -6949,9 +6964,6 @@ importers:
       '@yaks/cli':
         specifier: 0.2.43
         version: link:../cli
-      '@yaks/context':
-        specifier: 0.2.43
-        version: link:../context
       '@yaks/doc':
         specifier: 0.2.43
         version: link:../doc
@@ -6964,9 +6976,6 @@ importers:
       '@yaks/kernel':
         specifier: 0.2.43
         version: link:../kernel
-      '@yaks/machine':
-        specifier: 0.2.43
-        version: link:../machine
       '@yaks/mail':
         specifier: 0.2.43
         version: link:../mail
@@ -6976,9 +6985,6 @@ importers:
       '@yaks/phone':
         specifier: 0.2.43
         version: link:../phone
-      '@yaks/project':
-        specifier: 0.2.43
-        version: link:../project
       '@yaks/provenance':
         specifier: 0.2.43
         version: link:../provenance
@@ -6991,9 +6997,6 @@ importers:
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing
-      '@yaks/topic':
-        specifier: 0.2.43
-        version: link:../topic
       preact-render-to-string:
         specifier: 6.7.0
         version: 6.7.0(preact@10.29.7)

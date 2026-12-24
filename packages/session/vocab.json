@@ -1769,6 +1769,77 @@
         "session"
       ]
     },
+    "session_new": {
+      "tool": true,
+      "noun": "session",
+      "verb": "new",
+      "applied": true,
+      "title": "Start a session here",
+      "description": "Start a native session. Set wait:false to return immediately; the runner works independently.",
+      "input": {
+        "wait": {
+          "type": "boolean",
+          "description": "wait for the reply (default true)"
+        },
+        "prompt": {
+          "type": "string",
+          "description": "what to do"
+        },
+        "tui": {
+          "type": "boolean",
+          "description": "open an empty session in the terminal"
+        },
+        "effort": {
+          "type": "string",
+          "description": "how hard to think"
+        },
+        "model": {
+          "type": "string",
+          "description": "an explicit model override, by name"
+        },
+        "tier": {
+          "type": "string",
+          "enum": ["small", "mid", "strong", "frontier"],
+          "description": "the model tier to route on available subscription capacity"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["code", "design", "security"],
+          "description": "the routing policy. Design includes planning, strategy, UI and prose for a person; security is audits and security fixes, on a model that accepts them"
+        },
+        "provider": {
+          "type": "string",
+          "description": "the provider that serves it, by name, one the config names (otherwise the default's)"
+        },
+        "persona": {
+          "type": "string",
+          "ref": "persona",
+          "description": "the persona to carry, by id or name (default: the oracle where a topic is given, else the checkout's persona)"
+        },
+        "topic": {
+          "type": "string",
+          "ref": "topic",
+          "description": "the topic to open it on, by id: the topic tree compiled from it (topic_read) follows the persona's text"
+        },
+        "cwd": {
+          "type": "string",
+          "description": "Command directory in the selected workspace filesystem."
+        },
+        "workspace": {
+          "type": "string",
+          "ref": "workspace",
+          "description": "Explicit default workspace."
+        },
+        "work": {
+          "type": "string",
+          "ref": "entity",
+          "description": "the graph task or project whose common persona to admit, independent of the machine checkout"
+        }
+      },
+      "positional": [
+        "prompt"
+      ]
+    },
     "session_list": {
       "tool": true,
       "description": "List agent work sessions, newest first: each row carries its session (with its status), created, spawned, doc and exit, without its command line or context sizes (graph_show a session, or put * in query, for every component). With no arguments, answers the 20 newest live sessions (no session.ended mark). A last row reports sessions waiting for machine room, runs a plan's limit cut off that wait on budget and when their operator is knocked, and how to read the next page when more match. Pass query for other sessions (.session for every status), limit for a longer page.",

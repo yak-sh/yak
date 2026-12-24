@@ -5,7 +5,7 @@ import { targetFor, type Workspaces } from '@yaks/machine/targets'
 import type { Comp, Eid, Graph } from '@yaks/graph'
 import { type Snapshot, snapshot } from '@yaks/context'
 import type { Machine } from '@yaks/machine'
-import { personaOf } from './worn.ts'
+import { personaOf } from './opened.ts'
 import { type As, unsaid, wearing } from '@yaks/persona'
 import { gather } from '@yaks/topic'
 
@@ -104,7 +104,7 @@ export type On = As & { topic?: string; starter?: Eid }
 
 // Who a session wears where nothing chose it a persona and neither its work
 // nor its checkout carries one: the persona of the session that started it
-// (./worn.ts `personaOf`), as a helper works as its starter does.
+// (./opened.ts `personaOf`), as a helper works as its starter does.
 let starting = async (g: Graph, home: Comp, context: On): Promise<On> => {
   if (context.persona || !context.starter) return context
   if (await wearing(g, String(home.cwd ?? ''), context)) return context
@@ -117,7 +117,7 @@ let starting = async (g: Graph, home: Comp, context: On): Promise<On> => {
  * starter's).
  *
  * The persona's text, the topic's tree and the tools the persona offers are
- * not among them: the runner reads all three afresh for every ask (./worn.ts
+ * not among them: the runner reads all three afresh for every ask (@yaks/harness
  * `wornBy`, `offeredTo`), so a file that only projects the persona is left
  * out too (@yaks/persona `unsaid`). A topic that
  * is not there is refused, as a persona is, and so is a projection gone

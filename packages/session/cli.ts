@@ -1,9 +1,15 @@
 import { tailTextSync } from '@yaks/file/io'
+import type { Graph } from '@yaks/graph'
 import type { Host } from '@yaks/host'
-import { env } from '@yaks/process/system'
+import { cwd, env } from '@yaks/process/system'
 // Prompt timing is local. The hook reads its transcript without retrieving
 // historical context or opening a graph.
 import { promptContext, promptHook } from './prompt.ts'
+
+/** The graph a command line opens for a local half that reads it. */
+type Lent = {
+  graph: <T>(use: (g: Graph) => Promise<T>) => Promise<T>
+}
 
 export let tools: {
   session_context: (
@@ -15,7 +21,26 @@ export let tools: {
       report?: Host['report']
     },
   ) => number | undefined | Promise<number>
+  session_new: (
+    args: Record<string, unknown>,
+    context: Lent,
+  ) => Promise<undefined>
 } = {
+  // The local command supplies its own checkout before the stored call. A
+  // remote invocation never observes the server's directory.
+  session_new: async (
+    args: Record<string, unknown>,
+    context: Lent,
+  ): Promise<undefined> => {
+    if (args.workspace != null) return undefined
+    let { homeAt } = await import('./checkout.ts')
+    let home = await context.graph((g) => homeAt(g, cwd()))
+    if (home.workspace) {
+      args.workspace = home.workspace
+      args.cwd ??= home.cwd
+    }
+    return undefined
+  },
   session_context: (args, context) => {
     // Structured output retains the ordinary tool runner's bundle contract.
     if (context.json) return undefined

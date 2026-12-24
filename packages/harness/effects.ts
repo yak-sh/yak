@@ -15,7 +15,7 @@
 import { promptEntry } from '@yaks/context'
 import { type Comp, derivedEid, Refused } from '@yaks/graph'
 import { type Built, line, sub } from '@yaks/query'
-import { openingFor } from './instructions.ts'
+import { openingFor } from '@yaks/session/instructions'
 import type { Handlers } from '@yaks/effects'
 import type { Host } from '@yaks/host'
 import { recordedWorkspace } from '@yaks/machine/recorded'

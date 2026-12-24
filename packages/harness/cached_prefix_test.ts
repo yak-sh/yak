@@ -3,7 +3,8 @@
 // changed context is sent and the conversation is replayed on it.
 import { equal, test } from '@yaks/testing'
 import { prefixCacheMark, type Reply, type Request } from '@yaks/model'
-import { agent, begin } from './agent.ts'
+import { agent } from './agent.ts'
+import { begin } from '@yaks/session/begin'
 import { harness } from './testing.ts'
 
 // Two turns, the context changing between them, on a provider whose cache

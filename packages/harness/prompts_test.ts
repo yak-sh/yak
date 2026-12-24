@@ -8,14 +8,14 @@ import {
   instructionFiles,
   instructionsFor,
   openingFor,
-} from './instructions.ts'
+} from '@yaks/session/instructions'
 
 import type { Harness } from './store.ts'
 import { input } from '../openai/responses.ts'
 import { PART, voice, wear } from '@yaks/persona'
 import { kindsIndex } from '@yaks/vocab'
 import { projection } from '../persona/owed.ts'
-import { begin } from './agent.ts'
+import { begin } from '@yaks/session/begin'
 import { attachedWorkspace, harness } from './testing.ts'
 import { local } from './local.ts'
 import { inheritedInstructions } from './legacy_instructions.ts'

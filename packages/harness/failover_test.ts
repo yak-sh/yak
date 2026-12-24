@@ -12,7 +12,7 @@ import { seed } from './agent.ts'
 import { HARNESS } from '@yaks/session/default'
 import { harness } from './testing.ts'
 import { local } from './local.ts'
-import { runs } from './runs.ts'
+import { runs as sessionRuns } from '@yaks/session/tools'
 
 let mint = () => crypto.randomUUID()
 let asked: string[] = []
@@ -96,7 +96,7 @@ let { reply, lines, using } = await (async () => {
     }],
   })
   try {
-    let [session] = await runs().session_new!({
+    let [session] = await sessionRuns({ vocab: h.g.vocab }).session_new!({
       entity: { eid: mint() },
       call: {
         args: {

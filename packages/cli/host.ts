@@ -271,7 +271,11 @@ export type CliFacet = {
     string,
     (
       args: Record<string, unknown>,
-      context: Ctx & { report?: Host['report'] },
+      context: Ctx & {
+        report?: Host['report']
+        /** Opens the config's graph for `use` alone, and closes it after. */
+        graph: <T>(use: (g: Host['graph']) => Promise<T>) => Promise<T>
+      },
     ) => number | undefined | Promise<number | undefined>
   >
 }

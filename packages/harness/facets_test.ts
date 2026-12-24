@@ -26,10 +26,11 @@ import { answers, textOf, transcript } from '@yaks/session'
 import { changes } from '@yaks/session/wait'
 import { selectedUsing } from '@yaks/session/using'
 import { local } from './local.ts'
-import { runs } from './runs.ts'
+import { runs as sessionRuns } from '@yaks/session/tools'
 import { send as sendWords } from '@yaks/session/send'
 import { HARNESS } from '@yaks/session/default'
-import { docs } from './vocab.ts'
+import { sessionDoc } from '@yaks/session/vocab'
+import { loadVocab } from '@yaks/vocab'
 import { at, harness, working } from './testing.ts'
 import { counting } from '../session/testing.ts'
 
@@ -118,7 +119,7 @@ test('connection authorization is a CLI command without a stored call', async ()
 
 test('session new opens an empty TUI session and requires input otherwise', async () => {
   let h = await harness()
-  let start = runs().session_new!
+  let start = sessionRuns({ vocab: h.g.vocab }).session_new!
   let call = (args: Record<string, unknown>): Bundle => ({
     entity: { eid: crypto.randomUUID() },
     call: { args },
@@ -350,7 +351,7 @@ test('session new keeps an agent instrument when its caller speaks for a person'
       { entity: { eid: 'typist' }, doc: {} },
       { entity: { eid: 'launcher' }, session: { id: 'launcher' } },
     ])
-    let [session] = await runs().session_new!({
+    let [session] = await sessionRuns({ vocab: h.g.vocab }).session_new!({
       entity: { eid: mint() },
       call: { args: { tui: true } },
       created: { by: 'typist', via: 'launcher' },
@@ -382,7 +383,7 @@ let settledReply = await (async () => {
     })
   let runner = working(h, { tools: [echo], model })
   try {
-    let [reply] = await runs().session_new!({
+    let [reply] = await sessionRuns({ vocab: h.g.vocab }).session_new!({
       entity: { eid: mint() },
       call: { args: { prompt: 'echo twice' } },
     }, h.g)
@@ -424,7 +425,7 @@ test('session new wears its chosen graph persona on each ask', async () => {
     alias: { name: 'operator-persona' },
   }])
   try {
-    let [session] = await runs().session_new!({
+    let [session] = await sessionRuns({ vocab: h.g.vocab }).session_new!({
       entity: { eid: crypto.randomUUID() },
       call: { args: { tui: true, persona: 'operator-persona' } },
     }, h.g)
@@ -449,7 +450,7 @@ test('session new wears its chosen graph persona on each ask', async () => {
       },
       { entity: { eid: task }, task: {}, filed: { project } },
     ])
-    let [working] = await runs().session_new!({
+    let [working] = await sessionRuns({ vocab: h.g.vocab }).session_new!({
       entity: { eid: crypto.randomUUID() },
       call: { args: { tui: true, work: task } },
     }, h.g)
@@ -519,7 +520,10 @@ test('JSON Schema tool uses identical metadata and constraints through MCP and p
 })
 
 // The harness's tools as a host joins them (@yaks/cli `compose`).
-let declared = loadTools(docs, runs())
+let declared = loadTools(
+  sessionDoc,
+  sessionRuns({ vocab: loadVocab([sessionDoc]) }),
+)
 
 // session_new answers the session as the graph holds it, stamped properties
 // and all, which the caller's door may not write back: the runner hands that

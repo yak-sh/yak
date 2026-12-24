@@ -8,9 +8,9 @@ import { equal, test } from '@yaks/testing'
 import { compose } from '@yaks/cli/host'
 import { type Comp, identityEid } from '@yaks/graph'
 import { link } from '@yaks/edge'
-import { begin } from './agent.ts'
+import { begin } from '@yaks/session/begin'
 import { effects } from './effects.ts'
-import { openingFor } from './instructions.ts'
+import { openingFor } from '@yaks/session/instructions'
 import { at } from './testing.ts'
 
 let opened = await (async () => {

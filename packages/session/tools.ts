@@ -110,6 +110,7 @@ let sending = () => import('./send.ts')
 let listing = () => import('./list.ts')
 let peeking = () => import('./peek.ts')
 let outcome = () => import('./outcome.ts')
+let opening = () => import('./new.ts')
 
 let str = (v: unknown): string => v == null ? '' : String(v)
 
@@ -284,7 +285,7 @@ let machine =
 /** What these tools take from their host. */
 export type Lending =
   & Pick<Host, 'vocab'>
-  & Partial<Pick<Host, 'load' | 'stopping' | 'tailText'>>
+  & Partial<Pick<Host, 'load' | 'stopping' | 'tailText' | 'workspaces'>>
   & {
     config?: { db?: string; port?: number; hostname?: string; person?: string }
     clock?: Pick<Clock, 'now'>
@@ -329,6 +330,9 @@ export let runs = (host: Lending, options: Options = {}): Runs => ({
       reach: options.reach,
       stopping: host.stopping,
     }),
+
+  session_new: async (call, graph): Promise<Bundle[]> =>
+    await (await opening()).opened(call, graph, host),
 
   session_list: async (call, graph): Promise<Bundle[]> =>
     await (await listing()).sessionList(call, graph),

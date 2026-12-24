@@ -904,7 +904,7 @@ import { seed } from '@yaks/harness'
 import { HARNESS } from '@yaks/session/default'
 import { effects } from '@yaks/harness/effects'
 import { at } from '@yaks/harness/testing'
-import { runs } from '@yaks/harness/tools'
+import { runs } from '@yaks/session/tools'
 import { equal } from '@yaks/testing'
 
 // The config's own harness effects are left out, to lend ours a stand-in.
@@ -2246,12 +2246,12 @@ import { docs } from '@yaks/harness/vocab'
 import { equal } from '@yaks/testing'
 
 let declared = docs.flatMap((doc) => Object.keys(doc.$defs ?? {}))
-equal(['home', 'session_new'].every((name) => declared.includes(name)), true)
+equal(['home', 'model_pin'].every((name) => declared.includes(name)), true)
 equal(commands.map((c) => `${c.noun} ${c.verb}`), ['session tui'])
 ```
 
-`session_new` is offered through MCP and the command line, beside
-@yaks/session's `session_send`
+@yaks/session's `session_new` is offered through MCP and the command line,
+beside its `session_send`
 ([Sending a session words](../session/README.md#sending-a-session-words)). Pass
 `wait: false` to either tool to return the session immediately; the runner
 continues independently. For example, `session_new` with

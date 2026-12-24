@@ -5,7 +5,7 @@ import { equal, test } from '@yaks/testing'
 import { assertRejects } from '@std/assert'
 import { link } from '@yaks/edge'
 import type { Bundle } from '@yaks/graph'
-import { begin } from './agent.ts'
+import { begin } from '@yaks/session/begin'
 import { harness } from './testing.ts'
 import { readOpen } from './worn.ts'
 

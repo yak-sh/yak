@@ -2,7 +2,7 @@ import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { compose } from '@yaks/cli/host'
 import type { Comp } from '@yaks/graph'
-import { begin } from './agent.ts'
+import { begin } from '@yaks/session/begin'
 import { at, PLUGINS } from './testing.ts'
 
 test('native openings distinguish people and their commands from automated callers', async () => {

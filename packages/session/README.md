@@ -369,6 +369,15 @@ it offers, another space's Operator.
 `@yaks/session/using` the one a call names or a follow-up keeps, and
 `@yaks/session/reply` the wait for a session's reply.
 
+### Opening a session
+
+`session_new` opens a native session with its first words, and waits for the
+reply unless `wait` is false (`./new.ts`). It writes the session, the
+instruction files of the workspace it names and its input in one write
+(`begin()`, `@yaks/session/begin`). The runner takes it wherever the host's
+effects are worked. On a command line it defaults to the checkout it is run in
+(`./checkout.ts`).
+
 ### Following a session
 
 `session_list` answers a page of sessions, newest first, `session_peek` the
@@ -3420,6 +3429,7 @@ The entry points:
 | `/tail`, `/files`, `/parts`                                      | the importer, the transcript files each CLI keeps, and what each request carried                                                           |
 | `/transcript`                                                    | `transcript()` alone, for a reader that runs no session                                                                                    |
 | `/status`, `/wait`, `/admission`, `/deferred`, `/told`, `/ended` | session status, waiting on commits, the bound on children, tools loaded on demand, the instructions an ask sent, and marking sessions over |
+| `/begin`, `/instructions`, `/opened`, `/checkout`                | opening a transcript: its write, its instruction files, the persona and topic it is opened as, and the local checkout                      |
 | `/general`                                                       | which of the tools a host offers an agent                                                                                                  |
 | `/over`, `/outcome`                                              | whether a session's run is over, and waiting for how it ended                                                                              |
 | `/escalate`                                                      | raising something with the people who may answer it, and the answer coming back                                                            |

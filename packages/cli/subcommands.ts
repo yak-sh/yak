@@ -68,6 +68,20 @@ export let commands = async (c: Ctx): Promise<Command[]> => {
             let { reporter } = await import('./report.ts')
             await reporter(config)(error, context)
           },
+          graph: async (use) => {
+            let { compose } = await import('./host.ts')
+            let host = await compose(
+              { ...read(c.config!), duties: false },
+              ['graph'],
+              undefined,
+              { process: false },
+            )
+            try {
+              return await use(host.graph)
+            } finally {
+              await host.close()
+            }
+          },
         })
         if (code !== undefined) return code
       }

@@ -21,26 +21,18 @@ import type { Runs } from '@yaks/graph/tools'
 import type { Host } from '@yaks/host'
 
 import { MODEL, PROVIDER, windows } from '@yaks/model'
-import { WORK, type Work } from '@yaks/model/route'
 import { bakeoff, told } from '@yaks/session/bakeoff'
-import { begin } from './agent.ts'
 import {
   defaultOffering,
   defaultUsing,
   pin,
   routing,
-  usingFor,
 } from '@yaks/session/default'
-import { usingNamed } from '@yaks/session/using'
-import { settled } from '@yaks/session/reply'
 import { configured, lending } from './providers.ts'
 import { signins } from '@yaks/connections'
 import * as systemProcess from '@yaks/process/system'
 import { hosted } from './store.ts'
-import { homeAt } from './session_machines.ts'
 import { conversations } from './conversations.ts'
-import { openingFor } from './instructions.ts'
-import { ORACLE } from '@yaks/topic'
 import { sessionHome } from '@yaks/machine/targets'
 
 type Args = Record<string, unknown>
@@ -75,56 +67,6 @@ export let runs = (host?: Host): Runs => ({
       String(args.workspace),
       word(args, 'cwd'),
     )
-  },
-  session_new: async (call, graph) => {
-    let args = argsOf(call)
-    let prompt = word(args, 'prompt')
-    if (!prompt && args.tui !== true) {
-      throw new Refused('session new needs a prompt without --tui')
-    }
-    let provider = word(args, 'provider')
-    let model = word(args, 'model')
-    let tier = word(args, 'tier')
-    let kind = word(args, 'kind') as Work | undefined
-    let work = word(args, 'work')
-    let using = model || provider
-      ? await usingNamed(graph, provider, model)
-      : tier || kind
-      ? { grade: tier ?? WORK[kind!], work: kind ?? 'code' }
-      : work
-      ? await usingFor(graph, work)
-      : await defaultUsing(graph)
-    let effort = word(args, 'effort')
-    // A session opened on a topic wears the oracle unless it names another.
-    let topic = word(args, 'topic')
-    let persona = word(args, 'persona') ?? (topic ? ORACLE : undefined)
-    let home = args.workspace
-      ? {
-        workspace: String(args.workspace),
-        ...args.cwd ? { cwd: String(args.cwd) } : {},
-      }
-      : homeAt(undefined, word(args, 'cwd'))
-    let id = crypto.randomUUID()
-    let via = who(call)?.via
-    let opened = await openingFor(
-      graph,
-      home,
-      host?.workspaces,
-      { persona, work, topic, starter: via },
-    )
-    let s = await begin(graph, prompt || undefined, {
-      eid: id,
-      home,
-      ...opened,
-      work,
-      ...topic ? { topic } : {},
-      by: caller(call),
-      via,
-      using: { ...using, ...effort ? { effort } : {} },
-    })
-    return prompt && args.wait !== false
-      ? await settled(graph, s, host?.stopping)
-      : await graph.get([s])
   },
   model_list: async (call, graph) => {
     if (!host) throw new Error('model list needs a host')
