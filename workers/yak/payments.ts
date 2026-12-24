@@ -9,24 +9,22 @@ import * as policy from '@yaks/selling/payments'
 import { payments as config, sandboxPayments as sandbox } from './config.ts'
 import { type Directory, directory, fetch } from './directory.ts'
 import { bound, type Env } from './env.ts'
+import { keyed } from './platform-keys.ts'
 import { sharing } from '@yaks/workerd/shared'
 
 let borrow: Borrow = async (env, kind, from) =>
   (await import('./lent.ts')).lent(env, kind, from)
 
+// A provider reads its keys from the platform's connections first
+// (platform-keys.ts), then from the Worker's secrets of the same names.
+let lentAs = (from: typeof config): (env: object) => Promise<Payments> => {
+  let lend = lent('payments', from, borrow, sharing)
+  return async (env) => await lend(await keyed(env))
+}
+
 /** The payment provider config.ts `payments` lends as its `via`. */
-export let payments: (env: object) => Promise<Payments> = lent(
-  'payments',
-  config,
-  borrow,
-  sharing,
-)
-export let sandboxPayments: (env: object) => Promise<Payments> = lent(
-  'payments',
-  sandbox,
-  borrow,
-  sharing,
-)
+export let payments: (env: object) => Promise<Payments> = lentAs(config)
+export let sandboxPayments: (env: object) => Promise<Payments> = lentAs(sandbox)
 
 /** The plans it sells a space. */
 export let plans = async (env: object): Promise<Plans> =>

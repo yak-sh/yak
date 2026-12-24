@@ -137,11 +137,12 @@ export let reward = async (
  * What an app being made owes: the month for each owner of its space whom
  * somebody invited, the first time one of them builds; nobody invited owes
  * nothing. A copy of somebody else's app is no app of theirs, so the effect
- * that runs this is never owed one (`reward_referral`'s target).
+ * that runs this is never owed one (`reward_referral`'s target). The plans are
+ * asked for only once a month is owed.
  */
 export let rewarding = async (
   dir: Rewarding,
-  lent: Plans,
+  lent: () => Promise<Plans>,
   app: string,
   now: string = new Date().toISOString(),
 ): Promise<void> => {
@@ -149,6 +150,6 @@ export let rewarding = async (
   if (!made) return
   for (let owner of await dir.owners(made.space)) {
     let referral = await dir.referral(owner)
-    if (referral) await reward(dir, lent, referral, now)
+    if (referral) await reward(dir, await lent(), referral, now)
   }
 }

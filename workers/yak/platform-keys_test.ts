@@ -27,6 +27,7 @@ import { servingCopy } from './serving-probe.ts'
 import { endpoints } from './endpoints.ts'
 import { meta } from './speaks.ts'
 import { invokePackage } from './package-tools.ts'
+import { payments, sandboxPayments } from './payments.ts'
 import { phoneAddress, phoneNamed, phoneOf, textable } from './phones.ts'
 import { keyed, platformKeys } from './platform-keys.ts'
 import { connector, fresh as kernel, signIn } from './probe.ts'
@@ -115,6 +116,21 @@ test('the OAuth sign-in form uses the platform vault for sign-in mail', async ()
   await response.text()
   await p.settled()
   assertEquals(mailSent, ['Bearer mail-key'])
+})
+
+test('payments charge and invoice with the Stripe keys given as connections', async () => {
+  let env = fresh({ STRIPE_KEY: 'rk_test_live' })
+  assertEquals((await sandboxPayments(env)).shops.on(), false)
+  assertEquals((await payments(env)).plans.invoicingOn?.(), false)
+  await given('stripe-sandbox', 'STRIPE_SANDBOX_KEY', 'rk_test_pasted', [
+    'api.stripe.com',
+  ])
+  await given('stripe-invoices', 'STRIPE_INVOICE_KEY', 'rk_test_invoices', [
+    'api.stripe.com',
+  ])
+  let next = fresh({ STRIPE_KEY: 'rk_test_live' })
+  assertEquals((await sandboxPayments(next)).shops.on(), true)
+  assertEquals((await payments(next)).plans.invoicingOn?.(), true)
 })
 
 test('a Worker secret answers until its connection is given, and the connection over it after', async () => {

@@ -371,7 +371,7 @@ export let effects = (_host: unknown, options: Options): Handlers => {
     reward_referral: async (event) =>
       await rewarding(
         dir(),
-        await plans(at.env),
+        () => plans(at.env),
         event.entity.eid,
         new Date(at.env.CLOCK?.now() ?? Date.now()).toISOString(),
       ),

@@ -599,9 +599,9 @@ Receiving remains on Email Routing until Resend's MX, signed webhook, body and
 attachment retrieval, and durable acknowledgement path are configured and
 proved. Existing queued letters and receiving cursors are retained.
 
-**yaks.app's own keys** — the platform's speech, model, Resend sending and
-Telnyx keys are connections of its own space, `yak`, used by its `platform` app
-under the name the table below gives each one (platform-keys.ts).
+**yaks.app's own keys** — the platform's speech, model, Resend sending, Telnyx
+and added Stripe keys are connections of its own space, `yak`, used by its
+`platform` app under the name the table below gives each one (platform-keys.ts).
 
 Import a key already held by the Worker with the platform admin account.
 
@@ -1135,8 +1135,9 @@ there however long it sits idle, and a `space_delete` of it asks by letter.
 
 ## Support contract invoicing
 
-Set `STRIPE_INVOICE_KEY` to a dedicated restricted key from the same Stripe
-account and mode as `STRIPE_KEY`. Give it Write for Products and Invoices,
+Give `STRIPE_INVOICE_KEY`, a dedicated restricted key from the same Stripe
+account and mode as `STRIPE_KEY`, as a connection of the `yak` space
+("yaks.app's own keys" above). Give it Write for Products and Invoices,
 including invoice items. The existing key still creates and updates the space's
 subscription and handles its webhooks. Use a test-mode invoice key on staging.
 
@@ -1344,11 +1345,12 @@ connected (sell.ts `callback`), so there is nothing to be told.
 
 ### Test donations alongside live payments
 
-Give the Worker a dedicated restricted sandbox key in `STRIPE_SANDBOX_KEY`, with
-Checkout Sessions and Customer Portal write permissions on connected accounts.
-Set `STRIPE_SANDBOX_ACCOUNT` to a connected sandbox account with card payments
-and US bank debits enabled. In the same Stripe sandbox, create a Connected
-accounts webhook at `https://yaks.app/stripe/connect-test` for
+Give `STRIPE_SANDBOX_KEY`, a dedicated restricted sandbox key with Checkout
+Sessions and Customer Portal write permissions on connected accounts, as a
+connection of the `yak` space ("yaks.app's own keys" above). Set
+`STRIPE_SANDBOX_ACCOUNT` to a connected sandbox account with card payments and
+US bank debits enabled. In the same Stripe sandbox, create a Connected accounts
+webhook at `https://yaks.app/stripe/connect-test` for
 `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
 `checkout.session.async_payment_failed` and `invoice.paid`. Keep its signing
 secret in `STRIPE_SANDBOX_WEBHOOK_SECRET`.
@@ -1360,12 +1362,12 @@ with it for donations.
 
 In-page payments use the publishable key from the same Stripe account and mode
 as the server key. Set `STRIPE_PUBLISHABLE_KEY` for the main provider and
-`STRIPE_SANDBOX_PUBLISHABLE_KEY` for the separate sandbox. The platform
-registers payment domains on the seller's Stripe account when the account
-becomes ready and when the seller shares it for donations. Checkout also
-registers its current domain to cover domains added later. Set
-`STRIPE_WALLET_KEY` or `STRIPE_SANDBOX_WALLET_KEY` to a restricted key with
-Payment Method Domains write access on connected accounts.
+`STRIPE_SANDBOX_PUBLISHABLE_KEY`, also a connection of the `yak` space, for the
+separate sandbox. The platform registers payment domains on the seller's Stripe
+account when the account becomes ready and when the seller shares it for
+donations. Checkout also registers its current domain to cover domains added
+later. Set `STRIPE_WALLET_KEY` or `STRIPE_SANDBOX_WALLET_KEY` to a restricted
+key with Payment Method Domains write access on connected accounts.
 
 ## Verifying a deploy
 
