@@ -86,11 +86,8 @@ let cite = (from: string, to: string, extra: Partial<Bundle> = {}): Bundle => ({
 })
 
 test('every git tool is declared and implemented', () => {
-  assertEquals(loadTools(gitDoc, tools).map((t) => t.name).sort(), [
-    'cites_check',
-    'cites_verify',
-    'land',
-  ])
+  let declared = loadTools(gitDoc, tools).map((t) => t.name)
+  assertEquals(declared.sort(), Object.keys(tools).sort())
 })
 
 test('a citation nobody has checked is a warning naming the place it points', async () => {

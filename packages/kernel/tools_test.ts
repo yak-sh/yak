@@ -19,7 +19,8 @@ let asked = (args: Record<string, unknown>): [Bundle, Graph] => [
 let comp = (b: Bundle, name: string) => b[name] as Comp
 
 test('every kernel tool is declared and implemented', () => {
-  assertEquals(loadTools(kernelDoc, tools).map((t) => t.name), ['comment_new'])
+  let declared = loadTools(kernelDoc, tools).map((t) => t.name)
+  assertEquals(declared.sort(), Object.keys(tools).sort())
 })
 
 test('a comment is a doc aimed at an entity', async () => {

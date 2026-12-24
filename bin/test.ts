@@ -95,11 +95,11 @@ let { fileURLToPath } = await import('node:url')
 let { choose } = await import('@yaks/testing/choose')
 let { changes, edits, listed, member } = await import('./test-changes.ts')
 let { check, format } = await import('./test-checks.ts')
-let { excluded, sourceSurvey } = await import(
+let { excluded, sourceSurvey, warm } = await import(
   './check-types.ts'
 )
 let { discover, PAGES, tested } = await import('@yaks/testing/find')
-let { FACTS, survey, took } = await import('@yaks/testing/deps')
+let { FACTS, LOADS, survey, took } = await import('@yaks/testing/deps')
 let { own } = await import('@yaks/testing/own')
 let { runTestCommands } = await import('./phases.ts')
 let { budget, measure, OWN, read, say } = await import('./test-budget.ts')
@@ -550,24 +550,36 @@ export let SECONDS = 4_000
 /// expected({})('a_test.ts') -> 20
 /// expected({ 'a_test.ts': { x: 100 } }, { 'a_test.ts': 900 })('a_test.ts') -> 900
 /// expected({}, { 'b_test.ts': 10, 'c_test.ts': 290 })('a_test.ts') -> 150
+/// expected({ 'a_test.ts': { x: 100 } }, { 'a_test.ts': 900 }, { 'a_test.ts': 200 })('a_test.ts', ['x', 'y']) -> 301
+/// expected({}, { 'a_test.ts': 900 })('a_test.ts', ['x']) -> 900
 /** What a file is expected to take: what it took whole as it last ran here
  * (@yaks/testing/deps `took`), loading included; else what its tests over the
  * budget last took (bench/test-budget.json) and a short load, or what a file
  * that ran here took on average, if that is more. Most files take a few
  * milliseconds and a few take seconds, so one costed at the typical file's
- * load would let every file not yet timed into a run and overrun its budget. */
+ * load would let every file not yet timed into a run and overrun its budget.
+ * Given only some of its cases, it is its load as last timed (`loads`) and
+ * what those take, a case under the budget taking its 1 ms. */
 export let expected = (
   list: Record<string, Record<string, number>>,
   took: Record<string, number> = {},
+  loads: Record<string, number> = {},
 ) => {
   let times = Object.values(took)
   let mean = times.reduce((sum, ms) => sum + ms, 0) / (times.length || 1)
-  return (file: string) =>
+  let whole = (file: string) =>
     took[file] ??
       Math.max(
         Object.values(list[file] ?? {}).reduce((sum, ms) => sum + ms, 20),
         mean,
       )
+  return (file: string, cases?: string[]) =>
+    cases && loads[file] != undefined
+      ? Math.min(
+        whole(file),
+        cases.reduce((sum, c) => sum + (list[file]?.[c] ?? 1), loads[file]),
+      )
+      : whole(file)
 }
 
 /// ahead(['a_test.ts'], () => 59_000, ['a']) -> undefined
@@ -616,7 +628,7 @@ export let chosen = async (
     budget: reached ? undefined : SECONDS,
     consumerBudget: changedCases == undefined ? undefined : SECONDS,
     changedCases,
-    cost: expected((await budget()).tests, took()),
+    cost: expected((await budget()).tests, took(), took(LOADS)),
     all,
     changed,
     sources,
@@ -1133,6 +1145,7 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
   // gate (./sqlite.ts). Every file's key holds the library's bytes, so a file
   // that passed on another SQLite runs again. The pinned sqlite3 shell that
   // bin/backup runs is built beside it, once a machine, not inside a test.
+  if (owns(Deno.args)) warm()
   let [sqlite] = await Promise.all([library(), shell()])
   Deno.env.set('DENO_SQLITE_PATH', sqlite)
   let b = await budget()

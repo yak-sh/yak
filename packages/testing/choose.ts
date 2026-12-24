@@ -169,7 +169,8 @@ export let choose = async (
     listed?: string[]
     budget?: number
     consumerBudget?: number
-    cost?: (file: string) => number
+    /** What a file takes to run: whole, or only the `cases` given. */
+    cost?: (file: string, cases?: string[]) => number
     owner?: (path: string) => string | undefined
     /** What the change edits in each module, and the cases it edits in each
      * test file: read once the graph is, so a caller can still be finding
@@ -311,8 +312,8 @@ export let choose = async (
           (nearest, path) => Math.min(nearest, dependency(path)),
           Math.min(far(f), far(root(f))),
         )
-      let use = (f: string) => {
-        kept.add(f)
+      // The cases a file runs when it need not run whole.
+      let pick = (f: string): string[] | undefined => {
         if (!tested(f) || whole(f)) return
         let edited = changedCases[f]
         let namedCases = named.get(f) == 0
@@ -323,7 +324,19 @@ export let choose = async (
           return
         }
         let selected = [...new Set([...(edited ?? []), ...(namedCases ?? [])])]
-        if (selected.length) some.set(f, selected)
+        return selected.length ? selected : undefined
+      }
+      let picks = new Map<string, string[] | undefined>()
+      let picked = (f: string) => {
+        if (!picks.has(f)) picks.set(f, pick(f))
+        return picks.get(f)
+      }
+      // A file is charged for what it will run.
+      let price = (f: string) => cost(f, picked(f))
+      let use = (f: string) => {
+        kept.add(f)
+        let only = picked(f)
+        if (only) some.set(f, only)
       }
       // The test file beside a changed module is the change's own, as an
       // edited test is: it runs whatever it costs.
@@ -340,12 +353,12 @@ export let choose = async (
       for (let f of own) {
         if (!await unpassed(f)) continue
         use(f)
-        spent += cost(f)
+        spent += price(f)
       }
       let remaining = consumerBudget == undefined
         ? Infinity
         : Math.max(budget, consumerBudget - spent)
-      for (let file of ranked(consumers, rank, cost)) {
+      for (let file of ranked(consumers, rank, price)) {
         if (!await unpassed(file.path)) continue
         if (file.cost > remaining) {
           beyond++

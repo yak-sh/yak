@@ -11,7 +11,7 @@ import { channel, peek } from '@yaks/trace'
 import { observe } from './activity.ts'
 import { type Capture, capture } from './capture.ts'
 import { command } from './cli.ts'
-import { select, type Snapshot, snapshot } from './snapshot.ts'
+import { GROUPS, select, type Snapshot, snapshot } from './snapshot.ts'
 import { runs } from './tools.ts'
 import doc from './vocab.json' with { type: 'json' }
 
@@ -137,7 +137,7 @@ test('anatomy tool exposes missing composition as unobserved, not absent', async
   )
   equal(value.anatomy.host, 'unobserved')
   equal(value.selection, { total: 0, matched: 0, shown: 0, truncated: false })
-  equal(Object.keys(value.coverage.observed).length, 17)
+  equal(Object.keys(value.coverage.observed), [...GROUPS])
   ok(Object.values(value.coverage.observed).every((seen) => !seen))
   equal(value.coverage.activity, 'process-local')
   equal(value.coverage.recording, 'subscriber-only')

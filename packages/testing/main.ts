@@ -43,7 +43,7 @@ import * as system from '@yaks/process/system'
 // `brief`) unless `--verbose`. The exit code is 1 when a test failed.
 import { choose } from './choose.ts'
 import { drive } from './drive.ts'
-import { FACTS, note, proof, remember, survey, tally } from './deps.ts'
+import { FACTS, LOADS, note, proof, remember, survey, tally } from './deps.ts'
 import { discover, tested } from './find.ts'
 import { examples } from './load.ts'
 import { observe } from './reads.ts'
@@ -192,6 +192,12 @@ let passing = tags.length
   )
 tally(
   Object.fromEntries(Object.entries(took).filter(([p]) => !(p in some))),
+)
+tally(
+  Object.fromEntries(
+    Object.entries(loads).map(([p, ms]) => [p, Math.round(ms)]),
+  ),
+  LOADS,
 )
 let seen = observation.reads()
 observation.close()

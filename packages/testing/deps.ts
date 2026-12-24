@@ -983,6 +983,10 @@ export let note = (
 /** Where what each file last took to load and run is kept, beside them. */
 export let TOOK: string = `${cache}/yak/tests-took.json`
 
+/** Where what each file last took to load alone is kept: what a run of only
+ * some of its cases pays before the first. */
+export let LOADS: string = `${cache}/yak/tests-loads.json`
+
 /** What each file last took to load and run here, in milliseconds. */
 export let took = (store = TOOK): Record<string, number> => load(store)
 

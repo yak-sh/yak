@@ -54,25 +54,8 @@ let row = (b: Bundle, on: string): Bundle => ({ ...b, $match: { [on]: true } })
 let comp = (b: Bundle, name: string) => b[name] as Comp
 
 test('every session tool is declared and implemented', () => {
-  assertEquals(loadTools(sessionDoc, tools).map((t) => t.name).sort(), [
-    'claim_check',
-    'claim_release',
-    'claim_take',
-    'hooks_install',
-    'session_alert',
-    'session_brief',
-    'session_cache',
-    'session_check',
-    'session_compaction',
-    'session_context',
-    'session_drop',
-    'session_handup',
-    'session_listen',
-    'session_manage',
-    'session_open',
-    'session_pause',
-    'session_wrap',
-  ])
+  let declared = loadTools(sessionDoc, tools).map((t) => t.name)
+  assertEquals(declared.sort(), Object.keys(tools).sort())
 })
 
 test('a claim is taken for whoever is asking', async () => {

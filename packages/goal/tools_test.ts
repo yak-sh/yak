@@ -35,11 +35,8 @@ let [made] = await call('goal_new', {
 let goal = made.entity.eid
 
 test('every goal tool is declared and implemented', () => {
-  equal(loadTools(goalDoc, tools).map((t) => t.name).sort(), [
-    'goal_list',
-    'goal_new',
-    'goal_update',
-  ])
+  let declared = loadTools(goalDoc, tools).map((t) => t.name)
+  equal(declared.sort(), Object.keys(tools).sort())
 })
 
 test('a new goal is goal{} plus its words, served by the work it names', async () => {

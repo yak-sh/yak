@@ -386,6 +386,13 @@ let host = (name: 'workers' | 'browser') =>
 let HOSTS = [host('workers'), host('browser')]
 let hosts = () => Promise.all(HOSTS.map((h) => h()))
 
+/** Starts listing the modules and reading the host programs `sourceSurvey`
+ * asks for, so git lists them while a run finds its change. A failure is
+ * the survey's to say. */
+export let warm = (): void => {
+  void Promise.all([every(), hosts()]).catch(() => {})
+}
+
 /** One command's resolution snapshot, including source roots and hosted entries. */
 export let sourceSurvey = async (
   paths: string[],

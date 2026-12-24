@@ -437,3 +437,18 @@ test('the test file beside a changed module runs whatever it costs, before the c
   equal(selected.run, ['a_test.ts', 'b_test.ts'])
   equal(selected.beyond, 1)
 })
+
+test('a file running only some of its cases is charged for those, leaving the budget to its consumers', async () => {
+  let files = ['slow_test.ts', 'b_test.ts', 'c_test.ts']
+  let s = await importing(files, files)
+  let selected = await choose(files, {
+    changed: ['a.ts', 'slow_test.ts'],
+    changedCases: { 'slow_test.ts': ['one'] },
+    all: true,
+    budget: 30,
+    cost: (f, cases) => f == 'slow_test.ts' && !cases ? 500 : 10,
+    inspect: () => Promise.resolve(s),
+  })
+  equal([...selected.cases], [['slow_test.ts', ['one']]])
+  equal(selected.run, files)
+})

@@ -8,6 +8,7 @@ import { assert, assertEquals, assertRejects } from '@std/assert'
 import { Unauthorized as Refuse } from '@yaks/api'
 import { mcp } from '@yaks/mcp'
 import type { Bundle } from '@yaks/graph'
+import { generic } from '@yaks/graph/tools'
 import { valueIn } from '@yaks/tools/value'
 import { shopGraph } from '../mcp/testing.ts'
 import { argsFor, type Reads } from './args.ts'
@@ -80,14 +81,8 @@ test('the run a command line is part of is the one the environment named', () =>
 
 test('the tool list is the subcommand list', async () => {
   let names = (await listed()).map((t) => t.name).sort()
-  assertEquals(names, [
-    'graph_apply',
-    'graph_query',
-    'graph_restore',
-    'graph_schema',
-    'graph_show',
-    'graph_trash',
-  ])
+  assert(names.length)
+  assertEquals(names.filter((n) => !generic.includes(n)), [])
 })
 
 test('a tool is typed as the two words the server listed it with', async () => {

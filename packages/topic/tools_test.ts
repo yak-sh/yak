@@ -93,12 +93,8 @@ await vale.apply(await ask('topic_add', { topic: 'p1', ids: ['d1'] }, vale))
 let [p1] = await vale.get(['p1'])
 
 test('every topic tool is declared and implemented', () => {
-  assertEquals(loadTools(topicDoc, tools).map((t) => t.name).sort(), [
-    'topic_add',
-    'topic_find',
-    'topic_new',
-    'topic_read',
-  ])
+  let declared = loadTools(topicDoc, tools).map((t) => t.name)
+  assertEquals(declared.sort(), Object.keys(tools).sort())
 })
 
 test('a topic is its name, and a name said twice is one topic', async () => {

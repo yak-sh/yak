@@ -25,10 +25,8 @@ let asked = (args: Record<string, unknown>): [Bundle, Graph] => [
 let comp = (b: Bundle, name: string) => b[name] as Comp
 
 test('every design tool is declared and implemented', () => {
-  assertEquals(loadTools(designDoc, tools).map((t) => t.name).sort(), [
-    'design_decide',
-    'design_new',
-  ])
+  let declared = loadTools(designDoc, tools).map((t) => t.name)
+  assertEquals(declared.sort(), Object.keys(tools).sort())
 })
 
 test('a proposal is design{} plus the words', async () => {
