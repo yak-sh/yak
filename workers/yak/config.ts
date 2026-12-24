@@ -73,11 +73,7 @@ export let operatorConfig: Config = {
     // The sessions a developer's own machine takes and runs for the space
     // (@yaks/spawn/machines): the machine, and each run's process and how it
     // ended.
-    {
-      use: '@yaks/machine',
-      facets: ['vocab'],
-      words: ['machine', 'machine_browser'],
-    },
+    '@yaks/machine',
     { use: '@yaks/process', facets: ['vocab'], words: ['process', 'exit'] },
     // The tools those sessions are asked for and run by, called through the
     // connector (@yaks/operator/operator-work). Its effects start a run on the host's own
@@ -133,7 +129,7 @@ export let operatorConfig: Config = {
     // The rounds a skill is compared and improved in (@yaks/operator/operator-trials),
     // which its public page shows (skill-page.ts), and the names a round's
     // file finds its rows again by.
-    { use: '@yaks/trial', facets: ['vocab', 'tools'] },
+    '@yaks/trial',
     // The texts it sends and receives for a person (operator-texts.ts).
     {
       use: '@yaks/phone',
@@ -147,11 +143,7 @@ export let operatorConfig: Config = {
     // A person's Updates from the Operator (@yaks/operator/operator-updates): what it
     // tells them, which of it answers what they wrote, and what each has
     // read.
-    {
-      use: '@yaks/notify',
-      facets: ['vocab'],
-      words: ['knock', 'notification', 'reply', 'subscription'],
-    },
+    '@yaks/notify',
     '@yaks/draft',
     // Its tasks, goals and memories are numbered, each in its letter's
     // series from 1 (operator-store.ts `NUMBERS`), and its tools take back
@@ -170,7 +162,7 @@ export let operatorConfig: Config = {
     '@yaks/wake',
     // `wake_set`, an older name of its `wake_new`.
     'yak/wake',
-    { use: '@yaks/topic', facets: ['vocab', 'graph'] },
+    '@yaks/topic',
     // What the platform's admin reads of the platform: every tracker's bugs,
     // and any space's budget and fee. Only an admin's turn is offered them,
     // lent what they read (@yaks/operator/operator-own `administering`).

@@ -3,6 +3,7 @@
 // the model calls it, answers nothing of another person's.
 import { equal, ok, test } from '@yaks/testing'
 import { mint } from '@yaks/graph'
+import { line as query } from '@yaks/query'
 import { wordsOf } from '@yaks/session'
 import { sessionDoc } from '@yaks/session/vocab'
 import { toolEid } from '@yaks/tools'
@@ -202,4 +203,38 @@ test("a turn can't record its own answer to a decision as its person's", async (
   ).then(wordsOf, String)
   ok(said.includes('decision_relay'), said.slice(0, 300))
   equal((await store.g.get([decision]))[0].decided, undefined)
+})
+
+test("a turn's topic tools reach none of another person's topics", async () => {
+  let [topic, note] = [mint(), mint()]
+  await store.g.apply([
+    {
+      entity: { eid: topic },
+      topic: { name: 'orthodontics' },
+      doc: { title: 'Orthodontics', body: secret },
+      operator_oracle: { person: ada, subject: eid },
+    },
+    { entity: { eid: note }, doc: { title: 'A shared note' } },
+  ], { trusted: true })
+  let as = async (person: string) => {
+    let ctx = await operatorContext(env, { person }, space, () => dir)
+    let tools = await operatorRoster(ctx, store, { space: eid })
+    return (name: string, args: Record<string, unknown>) => {
+      let call = { entity: { eid: mint() }, call: { to: toolEid(name), args } }
+      return Promise.resolve().then(() =>
+        tools.find((t) => t.name == name)!.run(args, {
+          session: conversation,
+          call,
+          entries: () => Promise.resolve([]),
+        })
+      ).then(wordsOf, String)
+    }
+  }
+  let [a, b] = [await as(ada), await as(bea)]
+  ok((await a('topic_find', { said: 'orthodontics' })).includes(secret))
+  ok((await a('topic_read', { topic })).includes(secret))
+  ok(!(await b('topic_find', { said: 'orthodontics' })).includes(topic))
+  ok(!(await b('topic_read', { topic })).includes(secret))
+  await b('topic_add', { topic, ids: [note] })
+  equal(await store.g.read(query`.contains&.edge.from=${topic}`), [])
 })
