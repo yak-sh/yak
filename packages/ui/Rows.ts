@@ -49,7 +49,7 @@ import {
   type Part,
   type Props,
 } from './el.ts'
-import type { Colors, Specimen } from './theme.ts'
+import type { Colors, Native, Specimen } from './theme.ts'
 import { Dot } from './Dot.ts'
 import { Tile } from './Tile.ts'
 import { Button } from './Button.ts'
@@ -128,6 +128,20 @@ export let sheet = (c: Colors): Sheet => ({
   Rows_Name: { bold: true, ellipsis: true },
   'Rows_Detail-plain': { indent: 0 },
   Rows_Mark: { hidden: true },
+})
+
+/** The same rows on a native host, a name over what describes it. */
+export let native = (c: Colors): Native => ({
+  Rows: { gap: 12 },
+  Rows_Item: { gap: 4 },
+  Rows_Link: { gap: 2 },
+  Rows_Name: {
+    display: 'flex',
+    fontSize: 16,
+    fontWeight: '700',
+    color: c.text,
+  },
+  Rows_Meta: { display: 'flex', fontSize: 14, color: c.muted },
 })
 
 let { Item, More } = Rows

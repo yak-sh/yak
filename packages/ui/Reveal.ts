@@ -1,6 +1,6 @@
 import { createElement as h } from 'react'
 import { Button } from './Button.ts'
-import type { Specimen } from './theme.ts'
+import type { Native, Specimen } from './theme.ts'
 import type { Sheet } from './sheet.ts'
 import { block, type Part } from './el.ts'
 
@@ -17,6 +17,12 @@ export let Reveal: Part & Record<'Subject' | 'Control', Part> = block(
 )
 
 export let sheet = (): Sheet => ({})
+
+/** A native host has no hover, so only a held control shows. */
+export let native = (): Native => ({
+  Reveal_Control: { display: 'none' },
+  'Reveal_Control-held': { display: 'flex' },
+})
 
 export let description = 'Controls revealed on hover or keyboard focus.'
 

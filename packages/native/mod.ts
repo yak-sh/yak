@@ -256,10 +256,13 @@ let pressOf = (el: TElement) =>
   pressable(el) && !el.hasAttribute('disabled') ? () => el.click() : undefined
 
 // Whether everything inside is words: text nodes and inline elements only.
-let worded = (el: TElement): boolean =>
+// One whose look says `display: 'flex'` is a box of its own, as in a browser.
+let worded = (el: TElement, look: Look): boolean =>
   el.childNodes.every((c) =>
     c instanceof TText ||
-    INLINE.has((c as TElement).localName) && worded(c as TElement)
+    INLINE.has((c as TElement).localName) &&
+      styleOf(c as TElement, look).display != 'flex' &&
+      worded(c as TElement, look)
   )
 
 let runs = (el: TElement, look: Look): Run[] =>
@@ -480,7 +483,7 @@ export let paint = (
       ),
     }
   }
-  if (el.childNodes.length && worded(el)) return text(el, look, around)
+  if (el.childNodes.length && worded(el, look)) return text(el, look, around)
   let style = styleOf(el, look)
   let inner = { ...around, ...worn(style) }
   return {

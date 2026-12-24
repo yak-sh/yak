@@ -61,6 +61,31 @@ test('a part paints as a box of words, its look from its tag and classes', async
   free()
 })
 
+test('a span its look sets apart paints on its own line, and none is hidden', async () => {
+  let last: Node | null = null
+  let free = mount(
+    h(
+      'a',
+      { href: '/trip' },
+      h('strong', { className: 'Name' }, 'Trip'),
+      h('span', { className: 'Meta' }, 'Two ', h('b', {}, 'days')),
+      h('span', { className: 'Gone' }, 'Menu'),
+    ),
+    {
+      tags: {},
+      classes: {
+        Name: { display: 'flex' },
+        Meta: { display: 'flex' },
+        Gone: { display: 'none' },
+      },
+    },
+    (n) => last = n,
+  )
+  await settle()
+  assertEquals(words((last as unknown as Box).children[0]), 'Trip|Two days')
+  free()
+})
+
 test('empty containers disappear through the stack and native paints the applicable fallback', async () => {
   let section = (title: string) =>
     h(Card.Head, null, h(Card.Title, null, title))
