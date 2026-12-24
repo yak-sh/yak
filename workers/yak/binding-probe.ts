@@ -1,6 +1,7 @@
 // The runtime's HTMLRewriter, for a run the test runner did not preload it in.
 import './html-rewriter.ts'
 import { memoryBucket } from '@yaks/blob/memory'
+import { type Clock, system } from '@yaks/fp'
 import { ram } from '@yaks/ram'
 import { group } from '@yaks/tracker'
 import {
@@ -23,6 +24,11 @@ import { catalogue } from '../../packages/workers-ai/testing.ts'
  * classes a card wears beside its own. */
 export let cards = (html: string) =>
   html.match(/class="[^"]*\bMake_Card\b[^"]*"/g)?.length ?? 0
+
+/** A test kernel's clock until a test hands it one: the runtime's time and
+ * timers, and a retry's pause (@yaks/fp `pause`) passed at once, since the
+ * fakes a kernel's retries ask fail the same way however long they wait. */
+export let kernelTime: Clock = { ...system, pause: () => Promise.resolve() }
 
 /** Worker bindings independent of Store and Builder hosts. Namespaces are
  * supplied by the scenario that owns their behavior. */
@@ -125,6 +131,7 @@ export let bindings = (secret: string, vars: Vars = {}) => {
     },
     // Cloudflare's model catalogue, which a test never reaches.
     MODEL_FETCH: catalogue(),
+    CLOCK: kernelTime,
     ...vars,
   } as unknown as Env
   // These bindings finish their work inside each request; no background
