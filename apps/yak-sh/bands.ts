@@ -71,12 +71,16 @@ export type Row = {
 // What apply() itself adds to the bundle it was given (DOES.stamp).
 const STAMPED = new Set(['created', 'updated'])
 
+// What the source leaves off: `updated` repeats the marks, and `authorship` is
+// the graph's own record of who wrote which words.
+const ASIDE = new Set(['updated', 'authorship'])
+
 /** An entity as the source of the bundle that wrote it: its id, what it
- * carries, then the marks on it in the order they were made. `updated`
- * repeats the marks and is left off, as the mockup leaves it. */
+ * carries, then the marks on it in the order they were made, less what is
+ * `ASIDE`. */
 export let rowsOf = (b: Bundle, vocab: Ctx['yak']['vocab']): Row[] => {
   let comps = Object.keys(b).filter((k) =>
-    !k.startsWith('$') && k != 'updated' && b[k] && typeof b[k] == 'object'
+    !k.startsWith('$') && !ASIDE.has(k) && b[k] && typeof b[k] == 'object'
   )
   let mark = (k: string) => !!vocab.comp(k)?.mark
   let at = (k: string) => text(b, k, 'at')

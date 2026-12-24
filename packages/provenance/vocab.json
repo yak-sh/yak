@@ -1,7 +1,8 @@
 {
   "$id": "urn:uuid:fe640674-02a0-4cf8-8281-a374152a6e84",
   "$vocabulary": {
-    "https://yak.sh/vocab/core": true
+    "https://yak.sh/vocab/core": true,
+    "https://yak.sh/vocab/fence": true
   },
   "title": "provenance",
   "$defs": {
@@ -73,6 +74,7 @@
       "type": "object",
       "wire": false,
       "journal": false,
+      "fence": "none",
       "description": "the writers of the primitive values and text spans the entity still holds, kept once its created and updated stamps alone can't name them",
       "properties": {
         "fields": {
