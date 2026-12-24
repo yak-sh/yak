@@ -32,7 +32,7 @@ import { ITEMS } from './items.ts'
 import { type Life, lifeOf } from './lives.ts'
 import { LEVELS, type Spot } from './levels.ts'
 import type { Vec } from '@yaks/voxel/mesh'
-import { type Giver, GIVERS, type Quest } from './quests.ts'
+import { type Giver, GIVERS, type Quest, QUESTS } from './quests.ts'
 import { hashOf, stream } from '@yaks/game'
 import { eidOf } from './villager-id.ts'
 export { eidOf }
@@ -716,6 +716,27 @@ export let farewell = (guest: boolean): string =>
     ? 'I have talked myself hoarse, friend, and I still don’t know your name. ' +
       'Sign in, and I’ll remember you and all we’ve said.'
     : 'I have talked myself hoarse, friend. Come and find me another day.'
+
+/** What a villager says to a visitor whose talk is used up, the `nth` time
+ * they answer since: first the {@link farewell} that asks them to sign in,
+ * then the lines written for them, in turn, so they are never struck dumb.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * import { GIVERS } from './quests.ts'
+ * let wren = GIVERS.find((g) => g.id == 'wren')!
+ * assertEquals(written(wren, 0), farewell(true))
+ * assertEquals(written(wren, 1), wren.greets)
+ * ```
+ */
+export let written = (g: Giver, nth: number): string => {
+  let lines = [
+    farewell(true),
+    g.greets,
+    ...QUESTS.filter((q) => q.giver == g.id).map((q) => q.body),
+  ]
+  return lines[nth % lines.length]
+}
 
 /** A villager's own movement choices: those their own model turn wrote, which
  * only the store can say (`going.speaker`). A row from a page, or from another

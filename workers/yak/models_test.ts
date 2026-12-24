@@ -38,6 +38,7 @@ import { workersAi } from '@yaks/workers-ai'
 import { memoryBlobs, objectBlobs } from '@yaks/blob'
 import { artifactStore } from '@yaks/blob/identify'
 import { assertRejects } from '@std/assert'
+import { system } from '@yaks/fp'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { visiting } from '@yaks/platform/meter'
 
@@ -996,9 +997,11 @@ test('a visitor asks an app for a turn only where it opens its models', async ()
   )
   assertEquals((await shut.send('/apply', line(ada), null)).status, 403)
 
+  let time = Date.now()
   let open = await vale(answer, {
     access: 'open',
     manifest: { models: 'open' },
+    env: { CLOCK: { ...system, now: () => time } },
   })
   let s = crypto.randomUUID(), guest = crypto.randomUUID()
   let other = crypto.randomUUID()
@@ -1009,6 +1012,10 @@ test('a visitor asks an app for a turn only where it opens its models', async ()
   await open.settled()
   let paid = (await open.spent()).meter!.models
   assert(paid > 0)
+  // Once a second from one browser, in a new transcript as in this one.
+  assertEquals((await sent(line(s))).status, 429)
+  assertEquals((await sent(asking(crypto.randomUUID(), FLASH))).status, 429)
+  time += 1000
   assertEquals((await sent(line(s))).status, 200)
   await open.settled()
   assertEquals(open.asked.length, 2)

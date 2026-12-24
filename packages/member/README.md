@@ -543,6 +543,15 @@ patches, and derives each entity's writer from the bundles as the graph does.
 The hook supplied by `guarding()` therefore needs `memberDoc` in the graph's
 vocabulary when any component declares a stored pace.
 
+A pace is kept per entity, so it can't hold rows that are each new, such as the
+lines of a transcript that ask for a model's turn. The guard's `asking` option
+(`{comp, within, unless, pace}`) holds those for a visitor: a row carrying
+`comp`, and not `unless`, is taken once every `pace` ms from one `via`,
+whichever `within` parent it names, and one batch may ask in one parent only.
+Its clock is `_asked{at}`, server-owned, on the instrument's entity, or on the
+app for writers with no `via`. Deleting that entity ends the instrument's asks
+rather than clearing its clock. Members and owners are not held to it.
+
 ## Visitors add, and change only their own rows
 
 A visitor (an anonymous caller, a viewer, a stranger signed in to an `open` app)

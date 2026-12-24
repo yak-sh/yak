@@ -169,3 +169,75 @@ export let pacing = (
     return added.length ? [...bundles, ...added] : bundles
   })
 }
+
+/** The rows that ask something of the app at its owner's expense, such as a
+ * transcript's line asking for a model's turn, and how often one writer may
+ * add one, in ms, whichever rows they are in. */
+export type Asking = {
+  /** the component that makes a row one of these */
+  comp: string
+  /** its reference to the row it belongs to: moving it there asks again */
+  within: string
+  /** a component that says a row asks nothing */
+  unless: string
+  pace: number
+}
+
+/**
+ * Refuse a batch that asks sooner than `asking.pace` after its writer's last.
+ * Each ask is a row of its own, so unlike {@link pacing} the clock
+ * (`_asked{at}`) is kept on the writer's instrument, or on `app` for writers
+ * with no via. A batch asks within one parent at most, since each parent is
+ * answered separately.
+ */
+export let askingPace = (
+  asking: Asking,
+  tx: ReadTx,
+  bundles: Bundle[],
+  app: Eid,
+  now: number = Date.now(),
+  instrument?: Instrument,
+): Bundle[] | Promise<Bundle[]> => {
+  let { comp, within, unless, pace } = asking
+  let touched = composed(bundles).filter((b) =>
+    !dead(b) && (b[comp] !== undefined || b[unless] !== undefined)
+  )
+  if (!touched.length) return bundles
+  let writer = writers(bundles)(touched[0].entity.eid)
+  let via = writer.via ? instrument?.(writer.via) ?? writer.via : null
+  let clock = via ?? app
+  return after(tx.get([...touched.map((b) => b.entity.eid), clock]), (rows) => {
+    let held = new Map(rows.map((r) => [r.entity.eid, r]))
+    // The parent a row asks in, or null where it asks nothing.
+    let parent = (row: Bundle | undefined, patch: Bundle = row!) => {
+      let part = (name: string) =>
+        patch?.[name] === undefined ? row?.[name] : patch[name]
+      if (!part(comp) || part(unless)) return null
+      return String(
+        (patch[comp] as Comp | undefined)?.[within] ??
+          (row?.[comp] as Comp | undefined)?.[within],
+      )
+    }
+    let asked = new Set(touched.flatMap((b) => {
+      let row = held.get(b.entity.eid)
+      let next = parent(row, b)
+      return next && next != (row ? parent(row) : null) ? [next] : []
+    }))
+    if (!asked.size) return bundles
+    // The writer may own the row their clock is on. Deleting it buys no asks:
+    // a dead row can keep no clock, so nothing more is taken from them.
+    let kept = held.get(clock)
+    if (kept && dead(kept)) throw new Paced(via, comp, pace, pace, clock)
+    let last = (kept?._asked as Comp | undefined)?.at
+    let wait = typeof last == 'number' ? last + pace - now : 0
+    if (wait > 0 || asked.size > 1) {
+      throw new Paced(via, comp, pace, wait > 0 ? wait : pace)
+    }
+    return [...bundles, {
+      entity: { eid: clock },
+      _asked: { at: now },
+      $actor: writer,
+      $quiet: true,
+    }]
+  })
+}

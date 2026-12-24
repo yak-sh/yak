@@ -221,6 +221,24 @@
         }
       }
     },
+    "_asked": {
+      "$id": "urn:uuid:74e7567a-1fdc-4c3c-8cdf-bc425b5af74d",
+      "component": true,
+      "kind": false,
+      "journal": false,
+      "type": "object",
+      "wire": false,
+      "sync": "none",
+      "description": "When this instrument last asked something of the app at its owner's expense, whichever rows it asked in; on the app itself, for writers with no instrument. Maintained by the write guard in the ask's transaction.",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:edc0fb5c-9f01-4798-a3f8-da3e14658b59",
+          "type": "number",
+          "stamped": true,
+          "description": "The moment the ask was taken, in milliseconds."
+        }
+      }
+    },
     "app_role": {
       "$id": "urn:uuid:6677ebb7-fc2a-42f6-86c6-03a2ced1a3cc",
       "component": true,

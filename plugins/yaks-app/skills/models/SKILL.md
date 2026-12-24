@@ -861,7 +861,10 @@ from 0 to 100. One visitor may ask for 50 model calls per day (UTC), so no one
 stranger spends the whole share; past it, the app tells them it answers them
 again tomorrow. Someone signed out is counted by their browser, across every
 transcript it starts. An owner sets the number with `space_set` and
-`visitor_calls`.
+`visitor_calls`. One visitor's browser may also ask at most once a second,
+across all its transcripts: a transcript line sent sooner is refused with status
+429, and so is one batch asking in several transcripts. An entry with `notice`
+asks for no turn and is not held to it.
 
 Since every line after a `using` asks for a turn, a visitor to an `open` app
 writes entries only in transcripts they started; a line in a member's transcript

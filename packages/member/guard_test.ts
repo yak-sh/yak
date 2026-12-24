@@ -256,6 +256,69 @@ test('a visitor puts a kept row nowhere else, nor moves one there', () => {
   denied(() => put(ids.kim, inside('k3', 'mine')))
 })
 
+// A store whose visitors ask once a second: a pick asks in the space it names,
+// unless it is also a person.
+let asks = () => {
+  let time = 0, storage = opened()
+  let g = graph({
+    storage,
+    vocab: club,
+    plugins: [
+      members({
+        app: ids.list,
+        space: ids.club,
+        vocab: club,
+        asking: { comp: 'pick', within: 'by', unless: 'person', pace: 1000 },
+        now: () => time,
+      }),
+    ],
+  })
+  return (at: number, actor: Actor, ...b: Bundle[]) => {
+    time = at
+    return sync(g.apply(b.map((x) => authored(actor, x))))
+  }
+}
+let guest = { via: browsers.main }
+let quiet = (eid: string, by: string) => ({ ...inside(eid, by), person: {} })
+let tooSoon = (fn: () => unknown) => assertThrows(fn, Paced) as Paced
+
+test('a visitor asks once a pace, whichever rows they ask in', () => {
+  let at = asks()
+  at(0, guest, inside('a', ids.raj))
+  assertEquals(tooSoon(() => at(400, guest, inside('b', ids.mo))).wait, 600)
+  at(400, { via: browsers.owner }, inside('c', ids.mo))
+  at(1000, guest, inside('b', ids.mo))
+})
+
+test('a visitor asks in one place a batch', () => {
+  let at = asks()
+  tooSoon(() => at(0, guest, inside('a', ids.raj), inside('b', ids.mo)))
+})
+
+test('a row that asks nothing is free until it asks', () => {
+  let at = asks()
+  at(0, guest, inside('a', ids.raj))
+  at(1, guest, quiet('b', ids.raj), quiet('c', ids.mo))
+  tooSoon(() => at(2, guest, { entity: { eid: 'b' }, person: null }))
+})
+
+test('deleting the row that keeps the clock buys no asks', () => {
+  let at = asks()
+  at(0, guest, inside('a', ids.raj))
+  try {
+    at(1, guest, { entity: { eid: browsers.main }, $delete: true })
+  } catch (e) {
+    assert(e instanceof Denied)
+  }
+  tooSoon(() => at(2, guest, inside('b', ids.mo)))
+})
+
+test('a member asks as often as they like', () => {
+  let at = asks()
+  at(0, { by: ids.dana }, inside('a', ids.raj), inside('b', ids.mo))
+  at(1, { by: ids.dana }, inside('c', ids.raj))
+})
+
 let visitorStore = opened()
 let visitorGraph = guarded(visitorStore, ids.list)
 visitorGraph.apply([authored({ by: ids.kim }, {

@@ -52,7 +52,13 @@ import { owns } from './owns.ts'
 import { levelOn, modeOn, type Viewer, type Where } from './policy.ts'
 import { Denied } from './deny.ts'
 import { floorsIn, type Permits, permitsIn } from './keywords.ts'
-import { type Instrument, pacesIn, pacing } from './pace.ts'
+import {
+  type Asking,
+  askingPace,
+  type Instrument,
+  pacesIn,
+  pacing,
+} from './pace.ts'
 import { edits, type Floors, type Level, stands, writes } from './words.ts'
 
 /** Which app a guard decides for, and whose roster governs it. */
@@ -75,6 +81,9 @@ export type Guard = Where & {
    * at the account's expense. A row created in the same batch is the
    * principal's own. */
   within?: Record<string, string>
+  /** how often a principal holding no writing level may add a row that asks
+   * something at the account's expense, by its instrument across every row */
+  asking?: Asking
   /** Current standing vouched by the receiving boundary. Null is an
    * authoritative absence; undefined asks the stored roster. */
   level?: (who: Viewer, writer: Actor) => Level | null | undefined
@@ -276,6 +285,9 @@ export let guarding = (where: Guard): Hook => {
   if (Object.keys(paces).length && !where.vocab.comp('_pace')) {
     throw new Error('stored pacing needs memberDoc in the graph vocabulary')
   }
+  if (where.asking && !where.vocab.comp('_asked')) {
+    throw new Error('paced asking needs memberDoc in the graph vocabulary')
+  }
   return (bundles, tx) => {
     if (!bundles.length) return bundles
     let who = actorOf(bundles)
@@ -324,7 +336,20 @@ export let guarding = (where: Guard): Hook => {
                       instrument,
                     ),
                     (b) =>
-                      adding(tx, who, where.app, b, via, permits, instrument),
+                      after(
+                        adding(tx, who, where.app, b, via, permits, instrument),
+                        (b) =>
+                          where.asking
+                            ? askingPace(
+                              where.asking,
+                              tx,
+                              b,
+                              where.app,
+                              now(),
+                              where.instrument,
+                            )
+                            : b,
+                      ),
                   ),
                   (b) => pacing(paces, tx, b, now(), where.instrument),
                 )

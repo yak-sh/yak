@@ -326,6 +326,11 @@ export let floorsOf = (manifest: VocabDoc, visit = false): Floors =>
  * ask for, stay in transcripts they started. */
 let WITHIN = { entry: 'session' }
 
+/** How often an open app's visitor may ask its models for a turn: a line of a
+ * transcript that is not a `notice`, once a second from one browser, however
+ * many transcripts it starts. */
+let ASKING = { comp: 'entry', within: 'session', unless: 'notice', pace: 1000 }
+
 let appShape = (vocab: Vocab) => (component: string, optional: string[]) => {
   // The set of optional aspects is bounded. Test the entity's whole shape
   // directly so a scoped read does not probe the app's component tables.
@@ -362,6 +367,7 @@ export let appGuard = (
     instrumentFloor: visit,
     floors: floorsOf(manifest, visit),
     within: WITHIN,
+    ...manifest.models == 'open' && !visit ? { asking: ASKING } : {},
     ...standing,
   })
   let roles = standing.holder &&

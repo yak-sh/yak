@@ -179,6 +179,17 @@ test('a visitor talks, takes the job offered, and keeps both when they sign in',
     let last = guest.folk.lines().at(-1)!
     assertEquals(last.player, 'wren')
     assertStringIncludes(last.text, 'Sign in')
+    // Spoken to again, they answer from the lines written for them.
+    store.apply([{
+      entity: { eid: crypto.randomUUID() },
+      entry: { session },
+      output: {},
+      refusal: { code: 'limit' },
+    }], { trusted: true })
+    await until(
+      () => (guest.tick(), guest.folk.lines().at(-1)!.text == wren.greets),
+      { label: 'written line' },
+    )
 
     // Signed in at that browser, before the store names the hero's person.
     let theirs = await page({ by: person, via: browser })

@@ -918,28 +918,29 @@ one is refused entirely:
 
 The complete list of reserved names:
 
-    _change _pace _privacy _tx about access account_alert account_usage
-    acts_for admin_action agent_step alias answer answered anthropic app
-    app_ability app_draft app_friend app_friends app_icon app_icon_draw
-    app_permission app_proposal app_proposal_prepared app_proposal_published
-    app_proposal_referred app_proposal_returned app_role app_role_review
-    app_splash app_splash_draw app_transfer app_transfer_answer approving
-    archetype archived arrived artifact ask asks attachment attempt
-    attribute_writes authorship badge_hidden bcc belief bind_connections
-    binding blob bounced browser browser_clock browser_login browser_run
-    browser_session budget build build_of build_slot builder builder_answer
-    builder_dep builder_edit builder_model_answer builder_open builder_ring
-    builder_shell_cut built byline call call_ready call_woken called calls
-    cancel cancelled chat_account chat_hears chat_message chat_post
-    chat_private chat_room chat_serves checkout chosen cites
-    clear_face_templates cli_grant code_review comment commit comp compat
-    completed compute_allowance connection connection_binding
-    connection_given connection_gone connection_hold_lapse connection_holds
-    connection_limited connection_linked connection_owner_gone
-    connection_sealed contains content conversation cost counted created
-    credential_purge credential_purged decided decision decision_ask
-    delegates delete_retired_files delete_upload deliver delivered demo
-    deploy desk_aside desk_sidebar desk_sidecar desk_skin directions
+    _asked _change _pace _privacy _tx about access account_alert
+    account_usage acts_for admin_action agent_step alias answer answered
+    anthropic app app_ability app_draft app_friend app_friends app_icon
+    app_icon_draw app_permission app_proposal app_proposal_prepared
+    app_proposal_published app_proposal_referred app_proposal_returned
+    app_role app_role_review app_splash app_splash_draw app_transfer
+    app_transfer_answer approving archetype archived arrived artifact ask
+    asks attachment attempt attribute_writes authorship badge_hidden bcc
+    belief bind_connections binding blob bounced browser browser_clock
+    browser_login browser_run browser_session budget build build_of
+    build_slot builder builder_answer builder_dep builder_edit
+    builder_model_answer builder_open builder_ring builder_shell_cut built
+    byline call call_ready call_woken called calls cancel cancelled
+    chat_account chat_hears chat_message chat_post chat_private chat_room
+    chat_serves checkout chosen cites clear_face_templates cli_grant
+    code_review comment commit comp compat completed compute_allowance
+    connection connection_binding connection_given connection_gone
+    connection_hold_lapse connection_holds connection_limited
+    connection_linked connection_owner_gone connection_sealed contains
+    content conversation cost counted created credential_purge
+    credential_purged decided decision decision_ask delegates
+    delete_retired_files delete_upload deliver delivered demo deploy
+    desk_aside desk_sidebar desk_sidecar desk_skin directions
     directory_indexed directory_order dismissed_suggestions dispatch doc
     document_extract document_page document_text domain_choice
     domain_courtesy domain_credit_used domain_order domain_refunded

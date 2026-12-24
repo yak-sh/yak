@@ -46,6 +46,7 @@ import {
   TOKENS,
   where,
   WINDOW,
+  written,
 } from './villagers.ts'
 
 // How far back the deeds a villager has heard of go, in ms.
@@ -327,11 +328,14 @@ export let village = (net: Net, deal: Deals, talk: Conversations) => {
      * heads */
     lines: (): Line[] => [
       ...told().lines,
-      ...limits().map(({ eid, id, at }) => ({
+      ...limits().map(({ eid, id, at }, i, all) => ({
         eid,
         player: id,
         by: '',
-        text: farewell(!me?.person),
+        text: me?.person ? farewell(false) : written(
+          byId.get(id)!,
+          all.slice(0, i).filter((s) => s.id == id).length,
+        ),
         at,
       })),
     ],

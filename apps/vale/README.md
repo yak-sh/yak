@@ -66,11 +66,12 @@ editors included. Its id is minted, so nobody can take it first; the page finds
 it again by asking for its own `talk` rows (`conversations.ts`). A visitor who
 isn't signed in talks to villagers and takes their jobs too, through their
 browser's own transcript, never the open chat. The platform holds what they
-spend (`space_set` `visitor_calls` and `visitors`); at the limit the villager
-asks them to sign in, which keeps the hero, the talk and whatever they were
-typing. A deal or a move counts only where that villager's own turn wrote it,
-which the store says in `speaker`, a property a page can't write and everyone
-reads.
+spend (`space_set` `visitor_calls` and `visitors`), and takes one line a second
+from each browser. At the limit the villager asks them to sign in, which keeps
+the hero, the talk and whatever they were typing, and after that answers with
+the lines written for them (villagers.ts `written`). A deal or a move counts
+only where that villager's own turn wrote it, which the store says in `speaker`,
+a property a page can't write and everyone reads.
 
 Vale's chat slash commands use the shared browser-safe `@yaks/cli/grammar` for
 parsing (`argsFor`) and completion (`complete`). Command arguments accept both
