@@ -105,15 +105,14 @@ here reads it.
 any of its numbers and by any program, each as `{id, at}` with the id its
 receipt gave. voip.ms often takes five to ten seconds to answer.
 
-voip.ms allows 100 texts a day through its API by default, SMS and MMS alike,
-raises that on request, and does not cap texts sent by hand in its portal. This
-is from a web search's extracts of its wiki
-([SMS-MMS](https://wiki.voip.ms/article/SMS-MMS),
-[API Overview](https://wiki.voip.ms/article/API_Overview)) on 2026-12-24; the
-SMS-MMS page answered our own fetch with 403. The extracts do not say whether
-the 100 is for each number or the whole account, whether SMS and MMS share it,
-or when the day starts. The list does not say how a text was sent, so a count
-from it may be higher than voip.ms's own.
+voip.ms allows 100 texts a day through its API by default, raises that on
+request, and does not cap texts sent by hand in its portal. This is from a web
+search's summary of its wiki ([SMS-MMS](https://wiki.voip.ms/article/SMS-MMS),
+[API Overview](https://wiki.voip.ms/article/API_Overview)) on 2026-12-24; both
+pages answered our own fetch with 403, so we have not read them. The summary
+found no statement of whether the 100 is for each number or the whole account,
+whether SMS and MMS share one count, or when the day starts. The list does not
+say how a text was sent, so a count from it may be higher than voip.ms's own.
 
 ## Numbers
 
