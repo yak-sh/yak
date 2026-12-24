@@ -19,6 +19,7 @@ import { DRAWING } from '@yaks/platform/drawing'
 import { COPY, worded } from './copy.ts'
 import { AcceptableUse } from './acceptable-use.tsx'
 import { Churches } from './churches.tsx'
+import { Clubs } from './clubs.tsx'
 import { Cookies } from './cookies.tsx'
 import { Games } from './games.tsx'
 import { Help } from './help.tsx'
@@ -45,6 +46,7 @@ export let PAGES: Record<string, FunctionComponent> = {
   'organizations.html': Organizations,
   'townships.html': Townships,
   'games.html': Games,
+  'clubs.html': Clubs,
   'pricing.html': Pricing,
   'help.html': Help,
   'terms.html': Terms,

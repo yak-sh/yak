@@ -237,6 +237,7 @@ export let ROOT: Set<string> = new Set([
   'approve',
   'build',
   'churches',
+  'clubs',
   'connections',
   'cookies',
   'gallery',

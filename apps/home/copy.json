@@ -311,6 +311,7 @@
           "organizations": "Organizations",
           "townships": "Townships",
           "games": "Games",
+          "clubs": "Game clubs",
           "help": "Help",
           "docs": "Documentation",
           "agent": "Claude and ChatGPT",
@@ -884,6 +885,61 @@
     },
     "join": {
       "title": "What game would you like to make?"
+    }
+  },
+  "clubs": {
+    "name": "A website for your game club — yaks.app",
+    "title": "A website for your game club — yaks.app",
+    "description": "Describe your club, and yaks.app builds its website: game nights, seats to sign up for and a leaderboard, online at a web address of its own.",
+    "hello": {
+      "kicker": "For board game and tabletop clubs",
+      "title": "Make a website for your game club.",
+      "hint": "Tell us about your club, like “Board games every Tuesday at 7, with six tables and a leaderboard”",
+      "go": "Build my club site"
+    },
+    "yak": {
+      "typing-type": "Make a site for our game club, with ",
+      "typing": "I’ll start building your club’s site.",
+      "typing-had": "Ready to start building your club’s site.",
+      "flag": "Finish describing your club, then choose Build my club site."
+    },
+    "story": {
+      "lead": "Post game nights, let people sign up for a seat and keep the scores. Describe your club, and an AI assistant builds the site and puts it online.",
+      "prompt": "Make a site for our game club…",
+      "ask": "The club site you would like",
+      "turn": {
+        "build": {
+          "heading": "Describe your club, and its site is built.",
+          "body": "Say when you meet, what you play and how people sign up. An AI assistant builds the site while you watch and puts it online at a web address of its own."
+        },
+        "change": {
+          "body": "Ask for another table, a new season or a page of house rules. Your assistant makes the change, checks the result and puts the new version online."
+        },
+        "email": {
+          "heading": "Email your club about game nights.",
+          "body": "Send news of the next game night from your club’s own address. Email your results or a flyer to that address, and your site can save the message and attachments."
+        },
+        "team": {
+          "heading": "Invite your whole club, free.",
+          "body": "Players, hosts and visitors cost nothing on any plan. Let anyone see the schedule, and choose who can change it or enter scores."
+        },
+        "helper": {
+          "heading": "An AI helper that answers newcomers.",
+          "body": "Give your site a helper that answers what new players ask: where you meet, what to bring, whether beginners can join. The helper answers from what your site keeps."
+        },
+        "domain": {
+          "body": "Give your club its own web address on the Plus or Pro plan. Buy a domain through yaks.app and we’ll connect it for you. You can also connect a domain you already own."
+        }
+      },
+      "faq": {
+        "members": {
+          "question": "Do our players have to pay or sign up?",
+          "answer": "No. Every plan has unlimited visitors, and a public site opens for anyone with the link. People you invite to help run it sign in with a code sent to their email."
+        }
+      }
+    },
+    "join": {
+      "title": "What does your club play?"
     }
   },
   "pricing": {

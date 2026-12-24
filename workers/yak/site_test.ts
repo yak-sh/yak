@@ -124,6 +124,7 @@ let pages = [
   'organizations.html',
   'townships.html',
   'games.html',
+  'clubs.html',
   'help.html',
   'pricing.html',
   'terms.html',
@@ -131,6 +132,9 @@ let pages = [
   'acceptable-use.html',
   'cookies.html',
 ]
+
+// The landing pages told with the home page's story (site/home.tsx `Told`).
+let STORIES = ['games.html', 'clubs.html']
 
 let branded = [...pages, 'style-guide.html']
 for (let name of [...branded, 'style.css', 'connector.svg']) {
@@ -168,11 +172,11 @@ test('every page wears the raster yak', () => {
     )
     assert(!html.includes('yak.svg'), `${page} still uses the old drawing`)
     // The seated yak idles in the footer and in the header or story hero.
-    // The games page has both a header mark and a story hero.
+    // A landing page told as a story has both a header mark and a story hero.
     let marks = document.querySelectorAll(
       '.Top_Name img[data-idle], .Hello_Yak img[data-idle], .Foot img[data-idle]',
     )
-    assertEquals(marks.length, page == 'games.html' ? 3 : 2, page)
+    assertEquals(marks.length, STORIES.includes(page) ? 3 : 2, page)
     assert(
       document.querySelector('script[src="idle.js"]'),
       `${page} has no idle.js`,
@@ -343,7 +347,7 @@ test('the home nav links to its sections and other pages share their nav', () =>
       )
     }
     let links = nav.map((a) => a.getAttribute('href'))
-    if (page == 'index.html' || page == 'games.html') {
+    if (page == 'index.html' || STORIES.includes(page)) {
       for (let to of ['#cost', '/login', '/manage']) {
         assert(links.includes(to), `${page}: ${to}`)
       }
@@ -568,7 +572,7 @@ test('every footer link names a page that is there', () => {
     let foot = parsed(page).querySelector('body > footer')
       ?.outerHTML ?? ''
     assert(foot, `${page} has no footer`)
-    if (page == 'index.html' || page == 'games.html') {
+    if (page == 'index.html' || STORIES.includes(page)) {
       let games = parsed(page).querySelector('footer a[href="/games"]')
       assertEquals(games?.textContent, 'Games')
       assertEquals(
@@ -585,6 +589,7 @@ test('every footer link names a page that is there', () => {
         '/organizations',
         '/townships',
         '/games',
+        '/clubs',
         '/help',
         '/docs',
         '/agent',
@@ -818,6 +823,7 @@ test("a home page's box posts an idea to be built", () => {
     let [name, button, field, org] of [
       ['index.html', 'Build my app', 'textarea'],
       ['build.html', 'Build my app', 'textarea'],
+      ['clubs.html', 'Build my club site', 'textarea'],
       ['churches.html', 'Build my site free', 'input', 'church'],
       ['organizations.html', 'Build a free preview', 'input', 'organization'],
     ]

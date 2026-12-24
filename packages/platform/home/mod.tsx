@@ -27,6 +27,7 @@ import {
 } from '../price.ts'
 import { GET_PLAN, managePath } from '../routes.ts'
 import { INVITE_CODE } from '../site-nav.ts'
+import { CLUB_DEMOS, CLUB_FEATURES, CLUB_SCENES } from './clubs.ts'
 import { DEMOS, SCENES, TURNS } from './demos.ts'
 import { GAME_DEMOS, GAME_FEATURES, GAME_SCENES } from './games.ts'
 import { gift, ICONS, priceTag } from './icons.ts'
@@ -65,6 +66,14 @@ export const GAMES: Landing = {
   demos: GAME_DEMOS,
   scenes: GAME_SCENES,
   questions: ['code', 'friends', 'devices', 'limits', 'leave'],
+}
+
+/** The gaming clubs landing page's story. */
+export const CLUBS: Landing = {
+  features: CLUB_FEATURES,
+  demos: CLUB_DEMOS,
+  scenes: CLUB_SCENES,
+  questions: ['code', 'members', 'access', 'limits', 'leave'],
 }
 
 // The features with a picture of each demo's.
@@ -463,6 +472,7 @@ let COLUMNS = [
     ['organizations', '/organizations'],
     ['townships', '/townships'],
     ['games', '/games'],
+    ['clubs', '/clubs'],
   ]],
   ['help', [['help', '/help'], ['docs', '/docs'], ['agent', '/agent'], [
     'operator',
