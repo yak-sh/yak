@@ -18,6 +18,15 @@ let read = (path: string) => {
   }
 }
 
+/// scripted({ '.': './mod.ts', './page': './page.js' }) -> true
+/// scripted({ '.': './mod.ts' }) -> false
+/// scripted('./mod.ts') -> false
+/** Whether a package exports a JavaScript file. JSR only warns about such a
+ * package, and reads none of its exports for slow types. */
+export let scripted = (exports?: string | Record<string, unknown>): boolean =>
+  Object.values(typeof exports == 'string' ? { '.': exports } : exports ?? {})
+    .some((file) => /\.[cm]?js$/.test(String(file)))
+
 /// lintConfig({ name: '@yaks/a', version: '1.0.0', exports: { '.': './mod.ts' } }, '../../packages/a')
 ///   -> { name: '@yaks/a', version: '1.0.0', exports: { '.': './../../packages/a/mod.ts' }, lint: { rules: { tags: [], include: ['no-slow-types'] } } }
 /** A lint config reading one package's public API, as JSR will, from a
@@ -50,15 +59,17 @@ if (import.meta.main) {
       let pkg = read(`${root}${member}/package.json`)
       let own = read(`${root}${member}/deno.json`)
       if (!pkg?.name || !own || own.publish === false) return undefined
-      let config = `${dir}/${i}.json`
+      let config = jsr(pkg, own)
+      if (scripted(config.exports)) return undefined
+      let file = `${dir}/${i}.json`
       await Deno.writeTextFile(
-        config,
+        file,
         JSON.stringify(
-          lintConfig(jsr(pkg, own), relative(dir, `${root}${member}`)),
+          lintConfig(config, relative(dir, `${root}${member}`)),
         ),
       )
       return await new Deno.Command(Deno.execPath(), {
-        args: ['lint', '--config', config, `${root}${member}`],
+        args: ['lint', '--config', file, `${root}${member}`],
         cwd: root,
         stdout: 'piped',
         stderr: 'piped',
