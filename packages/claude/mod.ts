@@ -308,7 +308,8 @@ export type Turn = {
  * that came to nothing but thinking, which the CLI may ask for again when its
  * stream breaks. Any other second message is a protocol error.
  * A message that requests a call is read through its `message_delta`,
- * which the CLI writes before it dispatches the call, and reading stops there.
+ * which the CLI writes before it dispatches the call, and reading stops there,
+ * or once the CLI has answered each web use written ahead of the call.
  * Otherwise it stops at the turn's `result`. The plan limits the stream
  * reports on the way are kept with the turn, and with the failure where the
  * turn ends in one.
@@ -336,6 +337,11 @@ export let read = async (
   let start = 0
   // Each use of a web tool by its id, and what came back once it has.
   let web = new Map<string, WebRead>()
+  // The uses the CLI has yet to answer of those it runs now: one written after
+  // a harness call waits on that call, which is never answered here.
+  let owed = new Set<string>()
+  // Whether the message that asked for a harness call has ended.
+  let ended = false
   let next = (message: string) => {
     if (message == id) return
     if (turn.reply) {
@@ -380,7 +386,8 @@ export let read = async (
         usage = { ...usage, ...e.usage }
         if (e.delta?.stop_reason == 'max_tokens') more = true
         if (turn.reply) turn.reply.usage = count()
-        if (turn.reply?.items.some((i) => i.kind == 'call')) break
+        ended = !!turn.reply?.items.some((i) => i.kind == 'call')
+        if (ended && !owed.size) break
       }
       if (e.type == 'content_block_start') {
         began(req)
@@ -402,6 +409,10 @@ export let read = async (
         more = true
         let asked = p.input?.url ?? p.input?.query ?? JSON.stringify(p.input)
         web.set(p.id, { tool: p.name, asked: String(asked) })
+        let before = message.content.slice(0, message.content.indexOf(p))
+        let called = prior.some((i) => i.kind == 'call') ||
+          before.some((b: Frame) => b.type == 'tool_use' && !hosted(b))
+        if (!called) owed.add(p.id)
       }
       // The frame's count is the message's start: never below a later one.
       usage = { ...message.usage, ...usage }
@@ -423,7 +434,9 @@ export let read = async (
       for (let p of frame.message.content) {
         let read = p.type == 'tool_result' && web.get(p.tool_use_id)
         if (read) read.got = said(p.content)
+        owed.delete(p.tool_use_id)
       }
+      if (ended && !owed.size) break
     }
     if (frame.type == 'result') {
       turn.terminal = true

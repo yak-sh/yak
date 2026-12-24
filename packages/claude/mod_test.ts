@@ -591,6 +591,38 @@ test('a rate limit or server error passes, deferred until a spent window resets;
   assertEquals([signedOut.code, signedOut.retry], ['no_credential', undefined])
 })
 
+test('a fetch written ahead of a call is read before reading stops, and one written after it is not waited on', async () => {
+  let fetch = {
+    type: 'tool_use',
+    name: 'WebFetch',
+    id: 'w',
+    input: { url: 'https://yak.example/' },
+  }
+  let call = { type: 'tool_use', name: 'mcp__harness__echo', id: 'c' }
+  let delta = event({ type: 'message_delta', usage: {} })
+  let answer = {
+    type: 'user',
+    message: {
+      content: [{ type: 'tool_result', tool_use_id: 'w', content: 'Yaks.' }],
+    },
+  }
+  let after = () => {
+    throw new Error('read on')
+  }
+  let got = async (frames: Frame[]) => {
+    let { reply } = await read(
+      req,
+      (function* () {
+        yield* frames
+        after()
+      })(),
+    )
+    return reply!.web![0].got
+  }
+  assertEquals(await got([said(fetch), said(call), delta, answer]), 'Yaks.')
+  assertEquals(await got([said(call), said(fetch), delta]), undefined)
+})
+
 test('a step reading the web is one reply: the CLI runs its web tools, and the reply holds what the model wrote around them', async () => {
   let start = (id: string) =>
     event({
