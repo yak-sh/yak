@@ -1,10 +1,5 @@
 import type { Bundle } from '@yaks/graph'
-import {
-  hasOutboxIdb,
-  outboxIdb,
-  type OutboxStore,
-  type Pending,
-} from '@yaks/sync'
+import { outboxIdb, type OutboxStore, type Pending } from '@yaks/sync'
 
 type Envelope = { entities: Bundle[]; image?: Bundle[] }
 
@@ -20,7 +15,6 @@ export let appOutbox = (
       // Sandboxed pages expose IndexedDB but cannot open a database in their
       // opaque origin. There is no outbox to look up by person there.
       if (!globalThis.indexedDB || globalThis.origin == 'null') return []
-      if (await hasOutboxIdb() === false) return []
       let person = await identity()
       if (closed) return []
       disk = outboxIdb<Envelope>(`${scope}:${person ?? 'anonymous'}`)

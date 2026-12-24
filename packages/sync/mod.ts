@@ -150,7 +150,6 @@ export {
 
 export {
   durableOutbox,
-  hasOutboxIdb,
   type Outbox,
   outboxIdb,
   type OutboxStore,
