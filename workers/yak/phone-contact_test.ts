@@ -113,18 +113,28 @@ test('someone already wearing a number keeps it and can consent without a new co
   equal(existing.sent.map((s) => s.text), [REPLIES.welcome])
 })
 
-let foreign = crypto.randomUUID()
-await existing.dir.apply({
+let held = await setup('held')
+await held.dir.apply({
   entities: [{
-    entity: { eid: foreign },
+    entity: { eid: crypto.randomUUID() },
     person: {},
     phone: { number: '+12695550143' },
   }],
-}, { 'x-yak-person': existing.person })
-let sentBefore = existing.sent.length
-await assertRejects(() => existing.proof('269-555-0143'))
-test('a number held by another account receives no verification or welcome', () =>
-  equal(existing.sent.length, sentBefore))
+}, { 'x-yak-person': held.person })
+let heldAsk = await held.proof('269-555-0143')
+let heldCode = held.code()
+let freeAsk = await held.proof('269-555-0147')
+let heldProof = await assertRejects(() => held.proof('269-555-0143', heldCode))
+let heldSent = held.sent.map((s) => s.text)
+let heldPhone = await held.dir.phoneAt(held.person)
+test('before proof, a number held by another account reads like any other; only proof says it is taken', () => {
+  equal(heldAsk?.message, freeAsk?.message)
+  equal([heldAsk?.pending, freeAsk?.pending], [true, true])
+  equal(heldSent.length, 2)
+  equal(heldSent.includes(REPLIES.welcome), false)
+  equal((heldProof as Error).message.includes('another account'), true)
+  equal(heldPhone, null)
+})
 
 let scope = await setup('scope')
 await scope.proof('269-555-0144')
@@ -223,6 +233,7 @@ await existing.dir.apply({
 }, { 'x-yak-person': existing.person })
 let destination = (await existing.dir.at(route))!
 let source = crypto.randomUUID()
+let sentBefore = existing.sent.length
 await consentPhone(
   existing.env,
   existing.person,

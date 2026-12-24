@@ -43,13 +43,8 @@ export let provePhone = async (
   let [phone] = texts(person, number, agreed)
   let address = (phone.phone as { number: string }).number
   let dir = directoryOf(env.STORE)
-  let owner = await dir.phoned(address)
-  if (owner && owner != person) {
-    throw refuse(
-      'conflict',
-      'That contact belongs to another account. Sign in with it to use that account.',
-    )
-  }
+  // Another account's number gets the same code as any other; the directory
+  // says it is taken only once the code proves it (signin-graph `consent`).
   if (await dir.phoneAt(person) == address) {
     await consentPhone(env, person, space, address, source)
     return null

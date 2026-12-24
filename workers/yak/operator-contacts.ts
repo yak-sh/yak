@@ -254,8 +254,9 @@ export let contactAdd = (
     if (!given) {
       throw refuse('missing', 'Ask for a contact verification code first.')
     }
+    // Whether someone else holds the address is told only after the code
+    // proves it (`confirmed`), so the ask reads the same either way.
     let address = addressOf(given)
-    await available(ctx, address)
     let row = await pending(store, ctx.person, session, address)
     if (row) await moveContact(store, env, row)
     if (args.code) {

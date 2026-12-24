@@ -646,3 +646,36 @@ test('older pending contact codes move to one scoped proof without losing the re
   assertEquals(await legacy.dir.emailAt(legacy.person), legacyAddress)
   assertEquals(await meta(legacy.env).query('.signin'), [])
 })
+
+let privacy = await setup('privacy')
+await privacy.dir.apply({
+  entities: [{
+    entity: { eid: crypto.randomUUID() },
+    person: {},
+    email: { address: 'held@example.org' },
+  }],
+}, { 'x-yak-person': privacy.person })
+let freeAsk = await privacy.invoke({
+  address: 'free@example.org',
+  source: await privacy.entry('Email me at free@example.org.'),
+})
+let heldAsk = await privacy.invoke({
+  address: 'held@example.org',
+  source: await privacy.entry('Email me at held@example.org.'),
+})
+let privacyLetters = privacy.letters.map((l) => String(l.subject))
+let heldCode = privacyLetters.at(-1)!.match(/\d{6}/)![0]
+let heldInput = await privacy.entry(heldCode)
+let heldProof = await assertRejects(() =>
+  privacy.invoke({
+    address: 'held@example.org',
+    code: heldCode,
+    source: heldInput,
+  })
+)
+test('before proof, an email held by another account reads like any other; only proof says it is taken', async () => {
+  assertEquals({ ...heldAsk, address: '' }, { ...freeAsk, address: '' })
+  assertEquals(privacyLetters.length, 2)
+  assertStringIncludes((heldProof as Error).message, 'another account')
+  assertEquals(await privacy.dir.emailAt(privacy.person), null)
+})
