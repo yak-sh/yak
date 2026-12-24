@@ -98,12 +98,15 @@ export let bare = (name: string, manifest: VocabDoc): Lent => ({
   manifest: () => manifest,
 })
 
-/** What each plugin is bound with beside its configured options: a store's
- * own plugins (`yak/*`) are given the store. */
+/** What each plugin of a store is bound with: its configured options, and the
+ * store. An option of its own named `store` stands (@yaks/openai's). */
 /// lends(bare('a', {}))('yak/weigh', {}).store.name -> 'a'
-/// lends(bare('a', {}))('@yaks/doc', { x: 1 }) -> { x: 1 }
-export let lends = (store: Lent): Lend => (plugin, options) =>
-  plugin.startsWith('yak/') ? { ...options, store } : options
+/// lends(bare('a', {}))('@yaks/doc', {}).store.name -> 'a'
+/// lends(bare('a', {}))('@yaks/openai', { store: false }) -> { store: false }
+export let lends = (store: Lent): Lend => (_plugin, options) => ({
+  store,
+  ...options,
+})
 
 /** A host's plugin options, with what it lends beside them (@yaks/host
  * `Binding.options`). */

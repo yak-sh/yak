@@ -2271,14 +2271,15 @@ export class Store extends Durable {
         : null
       return { held, person, level }
     }
-    // What each plugin is given beside its configured options, the store's
-    // own given `stored`, and its vectors what embeds them.
+    // What each plugin is given beside its configured options: `stored`, and
+    // for some what only this Worker has.
     let optionsOf = (
       stored: Stored,
       vectors: Pick<Embedding, 'embedder' | 'sleeper'> = {},
     ): Lend => {
       let lend = lends(stored)
-      return (plugin, options) => {
+      return (plugin, configured) => {
+        let options = lend(plugin, configured)
         if (plugin == '@yaks/api') return { ...options, log: stored.log }
         if (plugin == '@yaks/mail') {
           return {
@@ -2323,7 +2324,7 @@ export class Store extends Durable {
         if (plugin == '@yaks/rtc') {
           return { ...options, realtime: realtimeOf(this.#bind) }
         }
-        return lend(plugin, options)
+        return options
       }
     }
     // What the store's storage is opened with, main's and each branch's.

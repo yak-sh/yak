@@ -596,8 +596,9 @@ its callers use. Three documents only point at another package's words:
   that keeps the platform's schedules the `job` a rule's row asks for);
   `maintenance(run)`, which marks a handler as the store's upkeep and not
   anyone's use; `bare(name, manifest)`, what a host that keeps no ledger beside
-  the store lends; `lends(store)`, the options that give the store's own plugins
-  their store; and the `yak/weigh`, `yak/lexicon` and `yak/rouse` graph facets
+  the store lends; `lends(store)`, the options that give each of a store's
+  plugins the store; and the `yak/weigh`, `yak/lexicon` and `yak/rouse` graph
+  facets
 - `lenses`, `lenses-graph`: an app's lenses as pure functions of its
   declarations (`lensDocAt`, `ownSpeaks`, `latestSpeaks`, `retainedLenses`,
   `contractedLenses`) and the hosted session lens (`sessionLens`,
