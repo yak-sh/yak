@@ -303,7 +303,7 @@ export let consultingOf = (
   let consulting: Tool = {
     ...spawn,
     description:
-      "Start a fresh helper on a task, when the conversation is very long, the work needs a different model, or you are already in a fork and a separate part needs a clean start. The helper is given the task and nothing else of this conversation: make it with task_new, or pick one that's open, and say there what done looks like, with the person's own words. Several helpers are several tasks, with requires where one waits for another. Its report is kept on the task and comes back here by itself. To consult an app or space oracle, supply the space/app slug, space slug or #id as topic, and a task whose body is the question.",
+      "Start a fresh helper on a task, when the conversation is very long, the work needs a different model, or you are already in a fork and a separate part needs a clean start. The helper is given the task and nothing else of this conversation: make it with task_new, or pick one that's open, and say there what done looks like, with the person's own words. Several helpers are several tasks, with requires where one waits for another. A follow-up is a comment on the task (comment_new), which reaches the running helper. Its report is kept on the task and comes back here by itself. To consult an app or space oracle, supply the space/app slug, space slug or #id as topic, and a task whose body is the question.",
     parameters: {
       ...spawn.parameters,
       properties: {

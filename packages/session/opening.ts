@@ -12,6 +12,7 @@ import { line, sub } from '@yaks/query'
 import { statusComps, statusOf } from '@yaks/task'
 import { spelled } from '@yaks/tools/readable'
 import { asksOn, asksSaid } from './asks.ts'
+import { workingLines, workingOn } from './changes.ts'
 
 let comp = (b: Bundle | undefined, name: string): Comp =>
   (b?.[name] ?? {}) as Comp
@@ -47,6 +48,43 @@ let required = async (g: Graph, task: Eid): Promise<string[]> => {
       }${said ? `:\n  ${indented(said)}` : ''}`
     }),
   )
+}
+
+/** Who else is on what `task` changes, as a run starting on it is told: the
+ * things changed for the task, or by the session `parent` that starts the run
+ * (./changes.ts `workingOn`). Nothing where nobody else is. */
+export let others = async (
+  g: Graph,
+  task: Eid,
+  parent?: Eid,
+  now: number = Date.now(),
+): Promise<string | undefined> => {
+  if (!g.vocab.comp('session_change')) return
+  let rows = (await Promise.all([
+    g.read(line`.session_change.task=${task} .limit=5`),
+    parent
+      ? g.read(
+        line`.session_change.session=${parent} .order=-session_change.at .limit=1`,
+      )
+      : [],
+  ])).flat()
+  let on = [...new Set(rows.map((b) => str(comp(b, 'session_change').target)))]
+  let found = (await Promise.all(on.map((t) => workingOn(g, t, now)))).flat()
+    .filter((r) => r.task != task && r.now)
+  if (!found.length) return
+  let names = new Map(
+    (await g.get(
+      [...new Set(found.map((r) => r.session))],
+      ['session', ...g.vocab.comp('relayed') ? ['relayed'] : []],
+    )).map((b) => [
+      b.entity.eid,
+      str(comp(b, 'relayed').agent) || human(g.vocab)(b),
+    ]),
+  )
+  return [
+    'Others are changing the same things as this task.',
+    ...workingLines(found, now, (r) => names.get(r.session) ?? r.session),
+  ].join('\n')
 }
 
 /** The task made for the helper `child` where its caller sent words and named

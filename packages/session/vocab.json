@@ -2119,8 +2119,8 @@
     },
     "session_comment": {
       "effect": true,
-      "match": ".comment !notified .created.by.person !created.via.session .comment.target.claim.session.native !comment.target.claim.session.process",
-      "description": "give a person's comment to the native session holding what it is on, as its next input, once: whichever of this and the session bus comes first marks it said. The host says how a session may take it in, so on a store several people share, one member's comment never runs with another's authority. An outside process hears through its own listener"
+      "match": ".comment !notified .comment.target.claim.session.native !comment.target.claim.session.process",
+      "description": "give a comment to the native session holding what it is on, as its next input, once: whichever of this and the session bus comes first marks it said. The holder's own comment is not said back to it, and where the graph knocks, an agent's comment is left to the knock its watchers get. The host says how a session may take it in, so on a store several people share, one member's comment never runs with another's authority. An outside process hears through its own listener"
     },
     "session_texted": {
       "effect": true,

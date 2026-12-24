@@ -43,6 +43,7 @@ import {
   handing,
   opening,
   ordered,
+  others,
   OUTPUT,
   parkedLine,
   receiptOf,
@@ -498,6 +499,7 @@ export let runs = (
       let kept = extra ? adding(on, extra) : undefined
       let instruction = [
         ...await opening(graph, [kept?.task ?? on]),
+        await others(graph, task, parent || undefined),
         words,
       ].filter(Boolean).join('\n\n')
       let brief = uuid()

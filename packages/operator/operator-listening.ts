@@ -16,8 +16,10 @@ import { type Built, line } from '@yaks/query'
 import {
   inputOf,
   type Intake,
+  reach,
   recall,
   type Starting,
+  steered,
   take,
   taskSession,
   unreplied,
@@ -1001,6 +1003,31 @@ export let listeningOf = ({
     if (!space || space.trashed) return
     return writes(await dir().role(space, by)) ? { by, space } : undefined
   }
+  // The person a comment speaks for: its writer, or whoever the agent that
+  // wrote it works for, by the session it was written through or by the row
+  // the directory keeps of an outside agent.
+  let speaker = async (comment: Bundle) => {
+    let { by, via } = comp(comment, 'created') ?? {}
+    let work = via ? await workingOf(store, String(via)) : undefined
+    let [agent] = !work && by
+      ? await platform(
+        line`.entity.eid=${String(by)}&.acts_for&.fields=acts_for.person`,
+      )
+      : []
+    let person = work?.person ?? comp(agent, 'acts_for')?.person
+    let from = await commenter(
+      person ? { ...comment, created: { by: person } } : comment,
+    )
+    return from && {
+      ...from,
+      agent: !!person,
+      withholds: work?.withholds,
+      // An outside agent's client reads what it likes before it writes.
+      heard: !!comment.heard || !!agent ||
+        !!work &&
+          steered(await reach(store.g, String(via), { call: true }), undefined),
+    }
+  }
   // A session started on a comment works for whoever wrote it, with their
   // permissions. One already there works for its own person, so another
   // member's comment is hearsay to it, as a note from their thread is.
@@ -1019,24 +1046,36 @@ export let listeningOf = ({
     },
     admits: async (session, comment) => {
       let [from, o] = await Promise.all([
-        commenter(comment),
+        speaker(comment),
         workingOf(store, session),
       ])
       if (!from || !o) return
       let own = o.person == from.by
-      let channel = own ? COMMENT : THREAD
+      let channel = !own ? THREAD : from.agent ? 'session' : COMMENT
       return {
         entry: {
           channel: channelOf(
             channel,
-            own ? '' : 'Another member of the space commented: ',
+            !own
+              ? 'Another member of the space commented: '
+              : from.agent
+              ? 'An agent working for the same person commented on your task. Take it up as part of your work here: '
+              : '',
           ),
-          ...own ? {} : { heard: {} },
+          ...own && from.agent ? { system: {} } : {},
+          ...!own || from.heard ? { heard: {} } : {},
         },
         beside: [
-          await carrying(session, { person: o.person }, from.space, {
-            channel,
-          }),
+          await carrying(
+            session,
+            {
+              person: o.person,
+              // An agent's comment never frees what either withholds.
+              ...from.agent ? { withholds: from.withholds ?? o.withholds } : {},
+            },
+            from.space,
+            { channel },
+          ),
         ],
       }
     },

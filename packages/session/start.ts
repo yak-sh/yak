@@ -169,6 +169,18 @@ export let hear = async (
   let [target] = on ? await g.get([on], [CLAIM]) : []
   let held = str(comp(target, CLAIM).session)
   if (!item || item.notified || !held) return false
+  let { by, via } = comp(item, 'created')
+  if (via == held) return false
+  // Where the graph knocks, an agent's comment knocks the holder already
+  // (./watch.ts `knocks`).
+  if (g.vocab.comp('knock')) {
+    let [writer, author] = await Promise.all(
+      [[via, SESSION], [by, 'person']].map(async ([eid, name]) =>
+        eid ? (await g.get([str(eid)], [str(name)]))[0]?.[str(name)] : undefined
+      ),
+    )
+    if (writer || !author) return false
+  }
   let [holder] = await g.get(
     [held],
     ['native', 'process'].filter((c) => g.vocab.comp(c)),

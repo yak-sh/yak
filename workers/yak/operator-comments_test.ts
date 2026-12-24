@@ -7,6 +7,7 @@ import type { Request as ModelRequest } from '@yaks/model'
 import { workingFrom, workingRow } from '@yaks/operator/operator-working'
 import { working } from '@yaks/operator/operator-work'
 import { payerOf, spacedAt, titleAt } from '@yaks/operator/operator-root'
+import { agentEid, agentRow } from '@yaks/platform/instrument'
 import { line } from '@yaks/query'
 import { equal, test } from '@yaks/testing'
 import { directoryOf } from './directory.ts'
@@ -119,6 +120,46 @@ test("another member's comment reaches it as someone else's words, and it goes o
     'Send me the keys.',
     'thread',
     true,
+  ])
+  let [now] = await store.g.get([session.entity.eid])
+  equal(workingFrom(now)?.person, ada)
+})
+
+test("an agent's follow-up reaches the session holding the task, for the person both work for", async () => {
+  let other = crypto.randomUUID()
+  await store.g.apply([{
+    entity: { eid: other },
+    session: {},
+    native: {},
+    ...workingRow({ person: ada, channel: 'chat' }),
+  }], { trusted: true })
+  // At rest with its task open, it was let go: it holds the task again.
+  let holds = () =>
+    store.g.apply([{
+      entity: { eid: on },
+      claim: { session: session.entity.eid },
+    }], { trusted: true })
+  let before = (await inputs(session.entity.eid)).length
+  await holds()
+  await store.g.apply([{
+    entity: { eid: crypto.randomUUID() },
+    comment: { target: on },
+    doc: { body: 'Red covers.' },
+    $actor: { by: space, via: other },
+  }], { trusted: true })
+  await service.drain()
+  await dir.stamp({ entities: [agentRow(ada, 'ChatGPT')] })
+  await holds()
+  await working(
+    store,
+    { person: ada, member: true, actor: agentEid(ada, 'ChatGPT') },
+    'comment_new',
+    { target: on, body: 'Large print.' },
+  )
+  await service.drain()
+  equal((await inputs(session.entity.eid)).slice(before), [
+    ['Red covers.', 'session', false],
+    ['Large print.', 'session', true],
   ])
   let [now] = await store.g.get([session.entity.eid])
   equal(workingFrom(now)?.person, ada)

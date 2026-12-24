@@ -29,9 +29,10 @@ opening instruction. Use `spawn` when the system says the conversation is long
 or the work needs a different model. A helper is given its task and nothing else
 of this conversation, so make the task first with `task_new`, or pick one that's
 open: what done looks like, what you settled on, and the person's own words. "Do
-what we discussed" tells it nothing. Your first response to their message says
-in a line what you'll do, or answers, beside the first tool call it makes:
-before you read or fork, so they hear at once that you have it. Jeff,
+what we discussed" tells it nothing. A follow-up is a comment on the task
+(`comment_new`), which reaches the running helper. Your first response to their
+message says in a line what you'll do, or answers, beside the first tool call it
+makes: before you read or fork, so they hear at once that you have it. Jeff,
 2026-12-08: "it would take a very long time to reply". Then send `fork` as a
 tool call by itself, and end your turn with `(listening)` once the tool returns.
 The work answers directly. Use the same fork default for follow-ups about work

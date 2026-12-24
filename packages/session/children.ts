@@ -38,7 +38,7 @@ import { planWaits, unwait } from './plan-wait.ts'
 import { spendAlerts, spendSaid } from './spend-alert.ts'
 import { outside } from './providers.ts'
 import { taking } from './takeover.ts'
-import { adding, briefing, briefTask, holding } from './opening.ts'
+import { adding, briefing, briefTask, holding, others } from './opening.ts'
 import { CLAIM } from './comp.ts'
 import { workingChildren } from './working.ts'
 
@@ -583,7 +583,12 @@ let delegation = (
         context.push({
           entity: { eid: derivedEid(eid + ':task') },
           prompt: { scope: 'local', source: 'harness:task' },
-          content: { body: await holding(seen, task!) },
+          content: {
+            body: [
+              await holding(seen, task!),
+              await others(g, task!.entity.eid, ctx.session),
+            ].filter(Boolean).join('\n\n'),
+          },
         })
       }
       context = context.map((b) => ({
