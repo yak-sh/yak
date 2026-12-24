@@ -418,13 +418,15 @@ export let hung = (
   limit = 3_000,
 ) => phase == 'testing' && now - at >= limit
 
-/** Each chunk `stream` says, kept in `into` as it passes. */
+/** Each chunk `stream` says, a copy kept in `into` as it passes. A process's
+ * output arrives as views of 64 KiB read buffers, one for a line or so: kept
+ * as they came, a whole run's 30,000 lines held 2 GB. */
 export async function* kept(
   stream: AsyncIterable<Uint8Array>,
   into: Uint8Array[],
 ) {
   for await (let b of stream) {
-    into.push(b)
+    into.push(b.slice())
     yield b
   }
 }
@@ -1122,11 +1124,7 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
         let [ended] = await Promise.all([
           child.status,
           observe(kept(child.stdout, out), p, p.now),
-          child.stderr.pipeTo(
-            new WritableStream({
-              write: (chunk) => void err.push(chunk),
-            }),
-          ),
+          Array.fromAsync(kept(child.stderr, err), () => {}),
         ])
         children.delete(child)
         status = ended.success && status ? status : ended

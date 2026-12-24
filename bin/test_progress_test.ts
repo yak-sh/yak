@@ -1,5 +1,5 @@
 import { equal, test } from '@yaks/testing'
-import { excused, observe, type Progress, stalled } from './test.ts'
+import { excused, kept, observe, type Progress, stalled } from './test.ts'
 
 let progress = (): Progress => ({
   name: 'loading tests',
@@ -93,4 +93,18 @@ test('what a runtime finished before it was stopped is kept, by file', async () 
     { file: 'b_test.ts', name: 'second', ms: 1000, ok: false },
   ])
   equal(p.files, ['a_test.ts'])
+})
+
+test('output kept from a runtime holds its own bytes, not the buffer it was read into', async () => {
+  let said = new TextEncoder().encode('first ... ok (1ms)\n')
+  let buffer = new Uint8Array(65_536)
+  buffer.set(said)
+  let into: Uint8Array[] = []
+  let stream = async function* () {
+    yield await Promise.resolve(buffer.subarray(0, said.length))
+  }
+  let passed = await Array.fromAsync(kept(stream(), into))
+  equal(passed, [said])
+  equal(into, [said])
+  equal(into[0].buffer.byteLength, said.length)
 })
