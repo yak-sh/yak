@@ -39,6 +39,11 @@ binding = "MAIL"
 service = "yak"
 entrypoint = "Mail"
 
+[[services]]
+binding = "TEXTS"
+service = "yak"
+entrypoint = "Texts"
+
 [[durable_objects.bindings]]
 name = "STORE"
 class_name = "Store"
@@ -75,6 +80,11 @@ ENVIRONMENT = "staging"
 binding = "MAIL"
 service = "yak-staging"
 entrypoint = "Mail"
+
+[[env.staging.services]]
+binding = "TEXTS"
+service = "yak-staging"
+entrypoint = "Texts"
 
 [[env.staging.durable_objects.bindings]]
 name = "STORE"

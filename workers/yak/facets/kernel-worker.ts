@@ -202,6 +202,24 @@ export let classes: Record<string, Deferred> = {
     ])
     return handing(platformPost(env))
   }),
+  // And each of the directory's texts.
+  Texts: entered(WorkerEntrypoint, ['send', 'went'], async (_ctx, env) => {
+    let [{ handing }, { phoneAt }, { Unsent }] = await Promise.all([
+      import('@yaks/phone/handed'),
+      import('../phones.ts'),
+      import('@yaks/host/senders'),
+    ])
+    let phone = async () => {
+      let found = await phoneAt(env)
+      if (!found) throw new Unsent('waiting for a configured phone')
+      return found
+    }
+    return handing({
+      send: async (text) => await (await phone()).send(text),
+      went: async (text, since) =>
+        await (await phone()).went?.(text, since) ?? null,
+    })
+  }),
   GitPacks: entered(WorkerEntrypoint, ['refresh'], async (_ctx, env) => {
     let { refreshSpacePack } = await import('@yaks/git/app-source')
     let { held, gitLoan } = await import('@yaks/directory/directory-git')

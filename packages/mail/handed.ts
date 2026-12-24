@@ -12,13 +12,29 @@ import {
   Unsure,
 } from '@yaks/host/senders'
 
+/** Why a sender did not take what it was handed, as data. */
+export type Refused = {
+  name: string
+  message: string
+  after?: number
+  detail?: string
+}
+
 /** What became of a letter handed over: its receipt, or why it was not
  * taken. */
-export type Handed =
-  | { receipt: Receipt }
-  | {
-    refused: { name: string; message: string; after?: number; detail?: string }
+export type Handed = { receipt: Receipt } | { refused: Refused }
+
+/** A sender's rejection as data, for {@link thrown} to throw again. */
+export let refusedBy = (error: unknown): Refused => {
+  let e = error instanceof Error ? error : new Error(String(error))
+  let { retry, detail } = e as Partial<Unsent>
+  return {
+    name: e.name,
+    message: e.message,
+    ...retry ? { after: retry.after } : {},
+    ...detail ? { detail } : {},
   }
+}
 
 /** The calls a sender answers from another process. */
 export type Handing = {
@@ -45,25 +61,15 @@ export let handing = (sender: Sender): Handing => ({
     try {
       return { receipt: await sender.send(message) }
     } catch (error) {
-      let e = error instanceof Error ? error : new Error(String(error))
-      let { retry, detail } = e as Partial<Unsent>
-      return {
-        refused: {
-          name: e.name,
-          message: e.message,
-          ...retry ? { after: retry.after } : {},
-          ...detail ? { detail } : {},
-        },
-      }
+      return { refused: refusedBy(error) }
     }
   },
   once: async (message) => !!await sender.once?.(message),
 })
 
-let thrown = (
-  { name, message, after, detail }: Extract<Handed, { refused: unknown }>[
-    'refused'
-  ],
+/** The error a {@link Refused} was. */
+export let thrown = (
+  { name, message, after, detail }: Refused,
 ): Error =>
   name == 'AwaitingSender'
     ? new AwaitingSender(message, after, detail)

@@ -4,7 +4,7 @@ import type { Config, Plug } from '@yaks/host/config'
 import { connectionsDoc } from '@yaks/connections/vocab'
 import { memoryDoc } from '@yaks/memory/vocab'
 import { words as directoryWords } from './vocab.ts'
-import { mail } from './letters.ts'
+import { mail, phone } from './letters.ts'
 import {
   behind,
   links,
@@ -92,20 +92,7 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
     // account holds (operator-line.ts), with the words each answers carrier
     // keywords in. The directory sends platform notices using the same text
     // queue an app uses. The Operator keeps its own conversations.
-    {
-      use: '@yaks/phone',
-      facets: ['vocab', 'effects'],
-      words: [
-        'phone',
-        'own_number',
-        'keyword_replies',
-        'sms_consent',
-        'sender',
-        'text',
-        'text_post',
-      ],
-      with: { sender: { via: 'platform' } },
-    },
+    phone,
     // Where a place is, as a geocoder answered it once for every space
     // (@yaks/maps/tools).
     { use: '@yaks/maps', facets: ['vocab'], words: ['geocode'] },

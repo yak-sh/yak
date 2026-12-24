@@ -1,4 +1,4 @@
-// The directory's letters, and the worker that sends them (@yaks/host
+// The directory's letters and texts, and the worker that sends them (@yaks/host
 // `workers`): sign-in codes and the platform's notices, handed over by a
 // process of their own, so no other work of the directory holds one up. Apart
 // from ./directory-config.ts, whose every vocabulary the worker needs none of.
@@ -21,8 +21,24 @@ export let mail: Plug = {
   with: { sender: { via: 'platform' } },
 }
 
+/** @yaks/phone as the directory composes it. */
+export let phone: Plug = {
+  use: '@yaks/phone',
+  facets: ['vocab', 'effects'],
+  words: [
+    'phone',
+    'own_number',
+    'keyword_replies',
+    'sms_consent',
+    'sender',
+    'text',
+    'text_post',
+  ],
+  with: { sender: { via: 'platform' } },
+}
+
 let workers: Config['workers'] = {
-  letters: { realtime: true, plugins: ['@yaks/mail'] },
+  letters: { realtime: true, plugins: ['@yaks/mail', '@yaks/phone'] },
 }
 
 /** A directory's config with its letters left to the `letters` worker, which
@@ -33,19 +49,20 @@ export let lettered = (config: Config): Config => ({
     ...config.plugins ?? [],
     { use: '@yaks/durable-object', facets: ['graph'] },
   ],
-  workers,
+  // Texts are the directory's own until the Worker that sends them is live.
+  workers: { letters: { realtime: true, plugins: ['@yaks/mail'] } },
 })
 
 // Imported when first rung, so a ring is answered before the code is read.
+let facets: Record<string, () => Promise<unknown>> = {
+  '@yaks/mail/vocab': () => import('@yaks/mail/vocab'),
+  '@yaks/mail/effects': () => import('@yaks/mail/effects'),
+  '@yaks/phone/vocab': () => import('@yaks/phone/vocab'),
+  '@yaks/phone/effects': () => import('@yaks/phone/effects'),
+}
 let load: Load =
   (async (plugin: string, facet: string) =>
-    plugin != '@yaks/mail'
-      ? null
-      : facet == 'vocab'
-      ? await import('@yaks/mail/vocab')
-      : facet == 'effects'
-      ? await import('@yaks/mail/effects')
-      : null) as Load
+    await facets[`${plugin}/${facet}`]?.() ?? null) as Load
 
 /** The `letters` Worker, given its environment. */
 export let letters = <Env extends object>(
@@ -53,7 +70,7 @@ export let letters = <Env extends object>(
 ): Working<Env> =>
   rung(
     'letters',
-    { stacks: { directory: { plugins: [mail], workers } } },
+    { stacks: { directory: { plugins: [mail, phone], workers } } },
     load,
     given,
   )
