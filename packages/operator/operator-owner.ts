@@ -8,8 +8,8 @@ import type { Or } from '@yaks/query/core'
 // components that are theirs (`OWNED`), on an entity or on what it hangs on
 // (`ON`): a helper's session by the session it works for, an entry by its
 // session and that session's parent, a request's files by the request. An
-// attachment takes the owner kept on its message, and an answer the one kept on
-// its request (`HUNG`); one whose message is gone, or that names none, is
+// attachment takes the owner kept on its message, an answer the one kept on its
+// request, and a comment the one kept on what it is on (`HUNG`); one whose message is gone, or that names none, is
 // nobody's to read. A call, its result and a model's output are also the
 // person's whose conversation made them. An entity naming nobody is nobody's;
 // one naming one person is theirs; one naming more than one, or a component

@@ -1,6 +1,6 @@
 // Which model a session's next turn asks: the one it has selected, the one a
 // caller names, and how a follow-up changes one into the other.
-import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
+import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { identityEid } from '@yaks/graph/identity'
 import { edgeEid } from '@yaks/edge'

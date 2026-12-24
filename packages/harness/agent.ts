@@ -1,10 +1,8 @@
 import { after } from '@yaks/fp'
 import { type Built, line, sub } from '@yaks/query'
-import { edgeEid } from '@yaks/edge'
 import { CallError } from '@yaks/tools/errors'
 import { inputText, senders } from './input_text.ts'
 import { dispatchStatus } from '@yaks/session/admission'
-import { LOADER } from '@yaks/session/deferred'
 // The harness is its agent: the rows every transcript is read from, the runner
 // it lends them (@yaks/session run.ts), and the operations a caller needs —
 // start a session, send it a message, list sessions, read one back. It runs

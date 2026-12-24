@@ -344,10 +344,10 @@ such as a command line `@yaks/spawn` launches, is left to whoever answers it.
 
 `session_send` gives a session its next input, on every host (`./send.ts`). Name
 the session by its id, its registered name, or `parent` for the session that
-started the caller, and say the words in `text` (`say` is the same argument by
-its other name). Words about the one task the session holds, or the `task` the
-call names, are also a comment on that task, so a run that later starts, resumes
-or compacts on it reads every ask (`./asks.ts`).
+started the caller, and say the words in `text` (`say`, its former name on
+yaks.app, is still taken). Words about the one task the session holds, or the
+`task` the call names, are also a comment on that task, so a run that later
+starts, resumes or compacts on it reads every ask (`./asks.ts`).
 
 A session whose run goes on outside the graph is knocked, and that comment is
 the knock. Any other session takes the words as an entry, and the call waits for

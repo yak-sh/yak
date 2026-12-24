@@ -1,7 +1,6 @@
 /** Model choices are graph records: a choice is one provider's offering of a
  * model, its `serves` edge. */
 import { type Bundle, type Comp, type Graph } from '@yaks/graph'
-import { line, sub } from '@yaks/query'
 import { selectedUsing } from '@yaks/session/using'
 import { type Model, offerFor, offers } from '@yaks/model'
 

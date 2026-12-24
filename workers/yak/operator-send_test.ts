@@ -7,6 +7,7 @@ import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { platform } from './directory-rows-probe.ts'
 import { directoryOf } from './directory.ts'
+import { seenBy } from '@yaks/operator/operator-access'
 import { sending } from '@yaks/operator/operator-own'
 import { type Reach, reaches, sendReach } from './operator-send.ts'
 import { wakeTools } from './operator-schedules.ts'
@@ -187,4 +188,38 @@ test('a session is named by the short id it is read as', async () => {
       { session: eid, status: 'sent' },
     )
   }
+})
+
+test("words about a task the session holds are kept on it, for the task's own readers", async () => {
+  let [theirs, shared] = [crypto.randomUUID(), crypto.randomUUID()]
+  let kept = async (task: string, text: string) => {
+    let held = crypto.randomUUID()
+    await store.g.apply([
+      {
+        entity: { eid: held },
+        session: {},
+        spawned: { parent: adas },
+        operator_session: { space: space.eid, person: ada },
+      },
+      {
+        entity: { eid: task },
+        task: {},
+        claim: { session: held },
+        ...task == theirs
+          ? { operator_request: { person: ada, space: space.eid } }
+          : {},
+      },
+    ], { trusted: true })
+    await send(ada, adas, { session: held, say: undefined, text })
+    let q = line`.comment.target=${task}&*`
+    let [mine, bos] = await Promise.all(
+      [ada, bo].map((person) =>
+        seenBy(store, { person, member: true }).read(q)
+      ),
+    )
+    assertEquals(mine.map((b) => (b.doc as { body: string }).body), [text])
+    return bos.length
+  }
+  assertEquals(await kept(theirs, 'Only for Ada.'), 0)
+  assertEquals(await kept(shared, 'Use the blue one.'), 1)
 })

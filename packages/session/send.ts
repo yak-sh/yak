@@ -7,11 +7,10 @@
 // and how they read there, or delivers them itself where the session is
 // someone else's or kept elsewhere, and answers the receipt. With none lent,
 // any session of the graph may be reached.
-import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
-import type { NamedTool } from '@yaks/graph'
+import type { Bundle, Comp, Eid, Graph, NamedTool } from '@yaks/graph'
 import { argsOf, who } from '@yaks/graph/call'
 import { loadTools } from '@yaks/graph/tools'
-import { edgeEid, linking } from '@yaks/edge'
+import { linking } from '@yaks/edge'
 import { human } from '@yaks/id'
 import { quoted } from '@yaks/memory'
 import { resolveReferences } from '@yaks/tools'

@@ -1760,7 +1760,8 @@
         },
         "say": {
           "type": "string",
-          "description": "another name for text"
+          "deprecated": true,
+          "description": "what text was called on yaks.app"
         },
         "task": {
           "type": "string",
