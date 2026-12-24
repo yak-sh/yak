@@ -149,23 +149,34 @@ export let working = async (
       trusted: true,
     })
   }
+  let call: Bundle = {
+    entity: { eid: crypto.randomUUID() },
+    call: { name, args, actor, person: reader.person },
+    $actor: actor,
+  }
   let out = await invoke(
-    {
-      entity: { eid: crypto.randomUUID() },
-      call: { name, args, actor, person: reader.person },
-      $actor: actor,
-    },
+    call,
     tool,
     graph,
     {
       report: (e) => caught(e, { request: 'operator work tool', tool: name }),
     },
     // An applied tool's answer is its caller's alone: the job a machine takes
-    // holds the words of whoever asked for it.
-    (answer, state, kept) =>
-      state == 'done' && keeps(tool, state) && kept !== false
-        ? self.apply(answer)
-        : answer,
+    // holds the words of whoever asked for it. So are any tool's words about
+    // this call, which is kept nowhere: stored, they would name no
+    // conversation, and so be every member's to read.
+    async (answer, state, kept) => {
+      if (state != 'done' || !keeps(tool, state) || kept === false) {
+        return answer
+      }
+      let words = (b: Bundle) =>
+        (b.output as Comp | undefined)?.source == call.entity.eid
+      let rows = answer.filter((b) => !words(b))
+      return [
+        ...rows.length ? await self.apply(rows) : [],
+        ...answer.filter(words),
+      ]
+    },
   )
   let refusal = out.find((b) => b.refusal)
   if (refusal) {

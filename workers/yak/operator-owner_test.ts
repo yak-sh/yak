@@ -6,7 +6,9 @@
 import { SUMMARIES } from '@yaks/operator/operator-summary-move'
 import { line, sub } from '@yaks/query'
 import { equal, test } from '@yaks/testing'
-import { type Bundle, graph, signed } from '@yaks/graph'
+import { type Bundle, graph, signed, type Tool } from '@yaks/graph'
+import { runner, toolEid } from '@yaks/tools'
+import { Interrupted } from '@yaks/tools/errors'
 import { labelStored } from '@yaks/vocab'
 import { storage } from '@yaks/durable-object/store'
 import { operatorMemory } from './operator-testing.ts'
@@ -209,6 +211,48 @@ test('a call is also the person’s whose conversation made it', async () => {
   )
   equal(await owners(call), [ada])
   await agree()
+})
+
+test('what a call that failed or was cut off is answered is its caller’s alone', async () => {
+  let ran = (verb: string, run: Tool['run']): Tool => ({
+    noun: 'probe',
+    verb,
+    description: verb,
+    inputSchema: { type: 'object', properties: {} },
+    run,
+  })
+  let r = runner(store.g, {
+    tools: [
+      ran('break', () => {
+        throw new Error('no')
+      }),
+      ran('cut', () => {
+        throw new Interrupted('the connection closed', 'transport')
+      }),
+      ran('wait', () => []),
+    ],
+    report: () => {},
+  })
+  await r.ensure()
+  let calls = ['break', 'cut', 'wait'].map((verb) => ({
+    entity: { eid: id() },
+    call: { to: toolEid(`probe_${verb}`), args: {} },
+    $actor: { by: space, via: root },
+  }))
+  await r.call(calls[0])
+  await r.call(calls[1])
+  await write([calls[2]])
+  await r.interruptCall(calls[2].entity.eid, 'the session restarted')
+  for (let { entity: { eid } } of calls) {
+    // Read by their own ids: a query through the call would miss them for
+    // whoever cannot see the call, though the rows themselves were open.
+    let kept = (await store.g.read(
+      line`(.output.source=${eid}|.result.call=${eid})&.fields=entity.eid`,
+    )).map((b) => b.entity.eid)
+    let reads = async (person: string) =>
+      (await seenBy(store, { person, member: true }).get(kept)).length
+    equal([kept.length, await reads(ada), await reads(bea)], [2, 2, 0])
+  }
 })
 
 test('a conversation carried on by another person takes what hangs on it along', async () => {

@@ -227,7 +227,8 @@ export let invoke = async (
     // This catches both the tool's own throw and a rejection of what it
     // returned: a transaction the graph refuses is this call's failure,
     // rather than a call left claimed with nothing recorded about it.
-    let made = await faulted(ended)
+    // Signed as an answer is, since whose a fault is may be read off its writer.
+    let made = signed(await faulted(ended), who(call))
     answered = await land(
       made,
       ended instanceof Interrupted ? 'interrupted' : 'failed',

@@ -169,6 +169,25 @@ test('a developer can retire and register their machine again', async () => {
   equal((await live()).length, 3)
 })
 
+test('what a work tool says to one member is kept for no other', async () => {
+  let store = operatorMemory()
+  let [ada, bea] = [crypto.randomUUID(), crypto.randomUUID()]
+  let out = await working(
+    store,
+    { person: ada, member: true },
+    'machine_remove',
+    { machine: 'nowhere' },
+  )
+  equal(
+    (out[0].content as Comp).body,
+    'nowhere is already absent',
+  )
+  let read = await seenBy(store, { person: bea, member: true }).read(
+    '.output&*',
+  )
+  equal([read, await store.g.read('.output&*')], [[], []])
+})
+
 test('a browser-only registration keeps its machine ID when it detaches', async () => {
   let store = operatorMemory()
   let reader = { person, member: true }

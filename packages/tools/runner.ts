@@ -782,6 +782,15 @@ export let runner = (g: Graph, opts: Opts): Runner => {
     return out
   }
 
+  // What a call that was cut off is answered, signed as its answer would be.
+  let cutOff = (call: Bundle, why: string): Bundle =>
+    signed([{
+      entity: { eid: '$fault' },
+      content: { body: why },
+      output: { source: call.entity.eid },
+      ...(g.vocab.comp('notice') ? { notice: {} } : {}),
+    }], who(call))[0]
+
   let interruptCall = async (
     id: Eid,
     why: string,
@@ -796,13 +805,8 @@ export let runner = (g: Graph, opts: Opts): Runner => {
       throw new UnfinishedCall(id)
     }
     deferred.delete(id)
-    let fault: Bundle = {
-      entity: { eid: '$fault' },
-      content: { body: why },
-      output: { source: id },
-      ...(g.vocab.comp('notice') ? { notice: {} } : {}),
-    }
-    let said = execution && answer ? answer : [fault]
+    let fault = cutOff(call, why)
+    let said = execution && answer ? signed(answer, who(call)) : [fault]
     let state = execution && answer ? 'done' : 'interrupted'
     let end = (said: Bundle[]) =>
       ending(call, undefined, state, said, execution ? 'running' : null)
@@ -894,13 +898,7 @@ export let runner = (g: Graph, opts: Opts): Runner => {
         : (await g.read(line`.execution.by=${holder}&!results&.call&*`))
           .map((call) => ({ call }))
       for (let { call, started } of cut) {
-        let id = call.entity.eid
-        let fault: Bundle = {
-          entity: { eid: '$fault' },
-          content: { body: why },
-          output: { source: id },
-          ...(g.vocab.comp('notice') ? { notice: {} } : {}),
-        }
+        let fault = cutOff(call, why)
         try {
           out.push(
             ...await g.apply([
