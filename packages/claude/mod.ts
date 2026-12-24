@@ -31,6 +31,7 @@ import {
   signingIn,
   submitted,
   type Usage,
+  type WebRead,
 } from '@yaks/model'
 import { metered } from './limits.ts'
 import { stallMs, watchdog, watchedBody } from '@yaks/model/stall'
@@ -195,6 +196,16 @@ export type Frame = Record<string, any>
 // Distinct text items in one message must not share a streaming key.
 let textId = (message: string, at: number) => at ? `${message}:${at}` : message
 
+// A tool result's words, given as a string or as text blocks.
+let said = (content: unknown): string =>
+  typeof content == 'string'
+    ? content
+    : Array.isArray(content)
+    ? content.flatMap((p) => p.type == 'text' ? [String(p.text)] : []).join(
+      '\n',
+    )
+    : ''
+
 // A use of a tool the CLI runs itself.
 let hosted = (p: Frame) => p.type == 'tool_use' && WEB.includes(p.name)
 
@@ -323,6 +334,8 @@ export let read = async (
   let more = false
   // How many of the reply's items came before the message read last.
   let start = 0
+  // Each use of a web tool by its id, and what came back once it has.
+  let web = new Map<string, WebRead>()
   let next = (message: string) => {
     if (message == id) return
     if (turn.reply) {
@@ -385,7 +398,11 @@ export let read = async (
       next(String(message.id))
       let prior = turn.reply?.items ?? []
       let output = items(message)
-      if (message.content.some(hosted)) more = true
+      for (let p of message.content.filter(hosted)) {
+        more = true
+        let asked = p.input?.url ?? p.input?.query ?? JSON.stringify(p.input)
+        web.set(p.id, { tool: p.name, asked: String(asked) })
+      }
       // The frame's count is the message's start: never below a later one.
       usage = { ...message.usage, ...usage }
       turn.reply = {
@@ -401,6 +418,13 @@ export let read = async (
         at++
       }
     }
+    // The CLI answers its own tool in the next user message.
+    if (frame.type == 'user' && Array.isArray(frame.message?.content)) {
+      for (let p of frame.message.content) {
+        let read = p.type == 'tool_result' && web.get(p.tool_use_id)
+        if (read) read.got = said(p.content)
+      }
+    }
     if (frame.type == 'result') {
       turn.terminal = true
       if (frame.is_error || frame.subtype != 'success') {
@@ -412,6 +436,7 @@ export let read = async (
       break
     }
   }
+  if (turn.reply && web.size) turn.reply.web = [...web.values()]
   return turn
 }
 

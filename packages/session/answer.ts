@@ -248,6 +248,9 @@ let writerOf = (b: Bundle) => comp(b, 'created')?.by as string | undefined
  * let words = line(6, { content: { body: 'What do you think?' } })
  * equal(ann([asked, lead, earlier, words]), true)
  * equal(ann([asked, earlier, words]), false)
+ * let page = line(4, { notice: {}, heard: {}, web_read: {}, content: { body: 'A page' } })
+ * equal(ann([asked, page]), true)
+ * equal(ann([asked, page, words]), false)
  * equal(ann([lead, words, line(7, { content: { body: 'My next request' } })]), false)
  * let stranger = by('bo', line(4, { content: { body: 'Hi all' } }))
  * equal(ann([asked, read, letter, stranger]), true)
@@ -275,8 +278,13 @@ export let steered = (
     start = own >= 0 ? own : entries.findIndex((b, i) => i >= from && theirs(b))
   }
   if (start < 0) start = entries.findLastIndex(given)
-  while (start > 0 && entries[start - 1].notice) start--
-  return entries.slice(Math.max(0, start)).some((b) => !!b.heard)
+  let lead = start
+  while (lead > 0 && entries[lead - 1].notice) lead--
+  // A page the model itself read steered the turn that read it, and arrived
+  // with nobody's next words.
+  return entries.slice(Math.max(0, lead)).some((b, i) =>
+    !!b.heard && !(b.web_read && lead + i < start)
+  )
 }
 
 /**

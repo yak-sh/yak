@@ -107,7 +107,7 @@ test('a request held to sites searches only their domains', () => {
   ])
 })
 
-test('each hosted search is counted in the reply usage, a page opened is not', async () => {
+test('each hosted search is counted and each use reported, a page opened uncounted', async () => {
   const output = [
     { type: 'web_search_call', action: { type: 'search', query: 'q' } },
     { type: 'web_search_call', action: { type: 'search', query: 'r' } },
@@ -143,6 +143,11 @@ test('each hosted search is counted in the reply usage, a page opened is not', a
   })
   const reply = await model({ model: 'test', items: [], tools: [] })
   assertEquals(reply.usage?.web_searches, 2)
+  assertEquals(reply.web, [
+    { tool: 'web_search', asked: 'q' },
+    { tool: 'web_search', asked: 'r' },
+    { tool: 'web_fetch', asked: 'u' },
+  ])
   assertEquals(reply.usage?.input_tokens, 5)
 })
 

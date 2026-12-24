@@ -53,6 +53,7 @@ let clip = (text: string, max = 120) =>
 // progress, the source of that call.
 let sourceOf = (b: Bundle, byId: Map<Eid, Bundle>): unknown =>
   comp(b, OUTPUT)?.source ?? comp(b, CALL)?.source ??
+    comp(b, 'web_read')?.source ??
     comp(byId.get(String(comp(b, 'tool_progress')?.call)), CALL)?.source
 
 // The index of the first of ascending `seqs` at or past `seq`.
@@ -327,6 +328,8 @@ export let project = (
         items.push(message({ kind: 'instruction', text: part }, source(b)))
       }
     } else if (kind == 'input') {
+      // The anchored reply's reads are already in the provider's state.
+      if (opts.anchor && comp(b, 'web_read')?.source == opts.anchor) return
       let input = opts.inputText?.(b) ?? textOf(b)
       out.push(message({
         kind: 'user',

@@ -608,9 +608,18 @@ test('a step reading the web is one reply: the CLI runs its web tools, and the r
     begin(0, 'text'),
     piece(0, 'reading'),
     of('m1', { type: 'text', text: 'reading' }),
-    of('m1', use('WebFetch')),
+    of('m1', { ...use('WebFetch'), input: { url: 'https://yak.example/' } }),
     event({ type: 'message_delta', usage: { output_tokens: 4 } }),
-    { type: 'user', message: { content: [{ type: 'tool_result' }] } },
+    {
+      type: 'user',
+      message: {
+        content: [{
+          type: 'tool_result',
+          tool_use_id: 'WebFetch',
+          content: [{ type: 'text', text: 'Yaks are bovines.' }],
+        }],
+      },
+    },
     start('m2'),
     begin(0, 'text'),
     piece(0, 'found it'),
@@ -629,6 +638,11 @@ test('a step reading the web is one reply: the CLI runs its web tools, and the r
     reply!.items.map((i) => 'name' in i ? i.name : 'text' in i && i.text),
     ['reading', 'found it', 'more', 'graph_query'],
   )
+  assertEquals(reply!.web, [{
+    tool: 'WebFetch',
+    asked: 'https://yak.example/',
+    got: 'Yaks are bovines.',
+  }])
   assertEquals(
     [reply!.usage?.input_tokens, reply!.usage?.output_tokens],
     [20, 10],

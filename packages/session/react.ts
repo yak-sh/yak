@@ -102,6 +102,7 @@ import {
   type ToolCall,
   UNANCHORED,
   USAGE,
+  type WebRead,
   type Withholds,
 } from '@yaks/model'
 import { WORK } from '@yaks/model/route'
@@ -925,6 +926,20 @@ let movedFrom = (entries: Bundle[], session: Eid): Set<Eid> => {
   return passed
 }
 
+// How much of what a web read answered its line keeps: every later request of
+// the conversation pays for it again.
+let WEB_KEPT = 8_000
+
+// A web read's line: what was asked, then what came back.
+let webWords = ({ asked, got }: WebRead): string => {
+  if (!got) {
+    return `${asked}\n\n(Its answer is not here: read it again if you need it.)`
+  }
+  let cut = got.length > WEB_KEPT
+  return `${asked}\n\n${got.slice(0, WEB_KEPT)}` +
+    (cut ? '\n\n(Cut here: read it again for the rest.)' : '')
+}
+
 // What a failed request's line carries: the provider's code, and what it sent
 // where this graph keeps it (@yaks/model `response{body, headers}`).
 let failing = (
@@ -1730,6 +1745,18 @@ export let react = async (
         reasoning: {},
         [OUTPUT]: { source: ask.entity.eid },
       }))
+    }
+    // What the provider's own web tools read while writing the reply, kept as
+    // passive lines so the turns after it read it too. A page is someone else's
+    // words (`heard`), so what the turn does after one is steered.
+    for (let read of g.vocab.comp('web_read') ? reply.web ?? [] : []) {
+      let { tool, asked } = read
+      let row = line({
+        notice: {},
+        heard: {},
+        web_read: { source: ask.entity.eid, tool, asked },
+      }, webWords(read))
+      added.push({ ...row, [ENTRY]: { session, from: `the ${tool} tool` } })
     }
     // A step that streamed the reply knows the calls it recorded. One
     // delivering a saved or resumed reply reads those the stream left.

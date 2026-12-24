@@ -467,6 +467,11 @@ export type Answer = {
   probabilities?: Record<string, number>
 }
 
+/** One use a model made of its provider's own web tools while writing a reply:
+ * the tool, the address or query it asked, and what came back, where the
+ * provider says. It is no {@link ToolCall}: nobody owes it an answer. */
+export type WebRead = { tool: string; asked: string; got?: string }
+
 /** One reply: the provider's id, the model that served it, and the items it
  * produced. */
 export type Reply = {
@@ -477,6 +482,9 @@ export type Reply = {
    * provider returns it (a summary, or its thinking): for a person to read,
    * never sent back to a model */
   thought?: string
+  /** what the provider's own web tools read while the model wrote the reply,
+   * which a caller keeps so a later request can read it again */
+  web?: WebRead[]
   /** the answer to each of the request's questions, by the question's name */
   answers?: Record<string, Answer>
   usage?: Usage

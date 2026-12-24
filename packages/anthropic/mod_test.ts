@@ -472,6 +472,11 @@ test('the web is offered beside the tools, and a search is counted and its pages
   ])
   equal(deltas.map((d) => d.index), [0, 0, 0, 0, 1])
   equal(out.usage?.web_searches, 1)
+  equal(out.web, [{
+    tool: 'web_search',
+    asked: 'yak',
+    got: '<https://yak.example/>',
+  }])
   equal(model.hosted?.searches, 4)
 })
 

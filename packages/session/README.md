@@ -117,6 +117,7 @@ The components beside `entry` say what kind of entry it is:
 | `call{to, name, id, args, source}`    | a tool call requested by a model           |
 | `result{call}` with `content`         | a tool result                              |
 | `heard` beside a result or report     | what it brought, a stranger wrote          |
+| `web_read{source, tool, asked}`       | a provider's web read, `heard`             |
 | `using{provider, model, effort, …}`   | model selection on an input or ask         |
 | `usage` and `cost` beside an ask      | what the request used and cost             |
 | `questions{asked}`                    | typed questions for the next ask           |

@@ -25,6 +25,7 @@ import {
   type ToolCall,
   UNANCHORED,
   type Usage,
+  type WebRead,
   withheld,
 } from '@yaks/model'
 import type { Credential } from './credential.ts'
@@ -675,11 +676,13 @@ let delivery = async (
 ): Promise<Reply> => {
   let artifacts = await generatedImages(output, images)
   let thinking = thought(output)
+  let web = webReads(output)
   let tier = response.service_tier
   return {
     id: str(response.id),
     model: str(response.model),
     ...thinking ? { thought: thinking } : {},
+    ...web.length ? { web } : {},
     ...tier == 'fast' || tier == 'priority'
       ? { serviceTier: 'fast' as const }
       : tier == 'default'
@@ -693,6 +696,17 @@ let delivery = async (
     ...searched(tokenUsage(response.usage), output),
   }
 }
+
+// The searches and pages of a reply's hosted web tool. OpenAI returns what was
+// asked and none of what was read.
+let webReads = (output: Frame[]): WebRead[] =>
+  output.flatMap((o) => {
+    if (o.type != 'web_search_call' || !record(o.action)) return []
+    let { type, query, queries, url } = o.action
+    let asked = str(url ?? query ?? (queries as string[] | undefined)?.[0])
+    let tool = type == 'search' ? 'web_search' : 'web_fetch'
+    return asked ? [{ tool, asked }] : []
+  })
 
 // What a reply's usage says with the hosted searches it ran, each billed at
 // the model's `web_search` (@yaks/model `Usage.web_searches`): OpenAI counts

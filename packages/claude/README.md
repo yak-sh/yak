@@ -168,9 +168,10 @@ an API reads it with the API's hosted search and fetch (@yaks/anthropic,
 request held to `sites`, which the CLI cannot enforce. The CLI runs them itself
 within the step, up to eight uses, and the model goes on with what they read in
 a message of its own; the reply holds the text of every message, its usage their
-sum, and ends at a harness call or the turn's result as any step does. What a
-search or fetch read is not kept: the transcript holds what the model wrote of
-it, as it does for an API's.
+sum, and ends at a harness call or the turn's result as any step does. The reply
+lists each use and what it answered (`Reply.web`), which the runner keeps in the
+transcript so later steps read it, as it does for an API's (@yaks/session, "The
+transcript").
 
 The graph records each ask, assistant text, requested call, harness result, CLI
 session/message ids and reported token usage: input, output, what was read from

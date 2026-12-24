@@ -79,6 +79,9 @@ export type Content = {
   input?: unknown
   json?: string
   citations?: Citation[]
+  /** of a web tool's result: the use it answers, and what it answered */
+  tool_use_id?: string
+  content?: unknown
 }
 
 export type Message = {

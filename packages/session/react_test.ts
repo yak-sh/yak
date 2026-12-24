@@ -49,6 +49,7 @@ import {
   ToolError,
   transcript,
 } from './react.ts'
+import { steered } from './answer.ts'
 import { running, runningAt, settle } from './run.ts'
 import { took } from './timing.ts'
 import { GAP, KEEP } from './compact.ts'
@@ -412,6 +413,37 @@ test("a reply's thought is kept before what it wrote, and never sent again", asy
     ['output', 'done'],
   ])
   assertEquals(asked[1].items.map((i) => i.kind), ['user', 'call', 'result'])
+})
+
+test("what a provider's web tools read is read again by the next request", async () => {
+  let g = world()
+  let { model, asked } = scripted([
+    {
+      ...calls(['c1', 'hi']),
+      web: [{ tool: 'WebFetch', asked: 'https://yak.example/', got: 'Yaks.' }],
+    },
+    says('r2', 'done'),
+  ], false)
+  assertEquals(await rest(g, ids.s, { model, tools: [echo], mint }), 'settled')
+  assertEquals(asked[1].items.map((i) => i.kind), [
+    'user',
+    'user',
+    'call',
+    'result',
+  ])
+  assertEquals(asked[1].items[1], {
+    kind: 'user',
+    text: 'From the WebFetch tool:\nhttps://yak.example/\n\nYaks.',
+  })
+  // The page steers the turn that read it, and not the person's next words.
+  let entries = await transcript(g, ids.s)
+  assertEquals(steered(entries, undefined), true)
+  let next = {
+    entity: { eid: 'next' },
+    entry: { session: ids.s, seq: 99 },
+    content: { body: 'now add Eve' },
+  }
+  assertEquals(steered([...entries, next], undefined), false)
 })
 
 test('an anchor the provider no longer holds is answered by the whole conversation, once', async () => {

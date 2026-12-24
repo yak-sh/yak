@@ -831,6 +831,30 @@
       "properties": {},
       "description": "an entry the model reasoned with rather than returned"
     },
+    "web_read": {
+      "$id": "urn:uuid:5f0c2a9e-8d4b-4f57-9b61-2c7a1e0d4b83",
+      "component": true,
+      "type": "object",
+      "properties": {
+        "source": {
+          "$id": "urn:uuid:b7e4d1c6-3a92-4e0f-8c5d-61f9a2b7d340",
+          "type": "string",
+          "ref": "entry",
+          "death": "keep",
+          "description": "the request whose reply read it"
+        },
+        "tool": {
+          "$id": "urn:uuid:0a9d6e3b-74c1-4b28-a5f2-d8c3b1906e57",
+          "type": "string"
+        },
+        "asked": {
+          "$id": "urn:uuid:c2f8b5a1-9e06-4d7c-b314-5a8e0f27c9d6",
+          "type": "string",
+          "description": "the address or the query"
+        }
+      },
+      "description": "on a passive entry, one use a model made of its provider's own web search or page fetch while writing a reply; the entry's words hold what came back, so later requests read it"
+    },
     "resume": {
       "$id": "urn:uuid:30dd5ec0-fc86-4c58-be8b-43fc7afee5d1",
       "component": true,

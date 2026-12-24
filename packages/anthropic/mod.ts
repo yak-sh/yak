@@ -37,6 +37,7 @@ import {
   type Tool,
   type ToolCall,
   type Usage,
+  type WebRead,
 } from '@yaks/model'
 import { stallMs, watched } from '@yaks/model/stall'
 import { type Scope, sharing } from '@yaks/fp'
@@ -307,6 +308,38 @@ export let items = (content: Content[]): Item[] => {
   return out
 }
 
+// What a web result block holds: a search's pages by title and address, a
+// fetched page's text, or the error in its place.
+let found = (content: unknown): string => {
+  if (Array.isArray(content)) {
+    return content.map((r) => `${r.title ?? ''} <${r.url}>`.trim()).join('\n')
+  }
+  let c = content as {
+    error_code?: string
+    content?: { source?: { type?: string; data?: unknown } }
+  } | undefined
+  if (c?.error_code) return `Error: ${c.error_code}`
+  let source = c?.content?.source
+  return source?.type == 'text' ? String(source.data) : ''
+}
+
+/** The searches and fetches the API ran within a reply, each with what it
+ * answered. */
+export let webReads = (content: Content[]): WebRead[] =>
+  content.flatMap((b) => {
+    if (
+      b.type != 'server_tool_use' ||
+      b.name != 'web_search' && b.name != 'web_fetch'
+    ) return []
+    let input = b.input as { url?: string; query?: string } | undefined
+    let got = found(content.find((r) => r.tool_use_id == b.id)?.content)
+    return [{
+      tool: b.name,
+      asked: String(input?.url ?? input?.query ?? ''),
+      ...got ? { got } : {},
+    }]
+  })
+
 /** What a reply's thinking blocks said, one paragraph a block, or nothing
  * where it thought nothing it shows. */
 export let thought = (content: Content[]): string | undefined =>
@@ -496,11 +529,13 @@ export let messages = (options: Options): Model => {
       throw new ModelError('malformed_stream', 'a tool call input is not JSON')
     }
     let thinking = thought(message.content)
+    let looked = webReads(message.content)
     return {
       id: message.id,
       model: message.model,
       items: items(message.content),
       ...thinking ? { thought: thinking } : {},
+      ...looked.length ? { web: looked } : {},
       ...cut ? { cut } : {},
       usage: usage(message.usage),
       cacheExpiresAt: new Date(started + (hour(req) ? 3600 : 300) * 1000)
