@@ -675,7 +675,9 @@ which keeps what the person has open and playing.
 - Prefer a few broad subscriptions to many narrow ones. A socket keeps its
   subscriptions so they survive hibernation: up to about 2 KB of them on the
   socket itself, and past that in the store's storage, which costs a write each
-  time they change.
+  time they change. The store queues subscription openings during a burst. On a
+  socket that acknowledges frames, the next opening can wait for the previous
+  frame's acknowledgement.
 - A filter the store cannot serve is thrown where the page's error reporter
   picks it up, and rejects the subscription's `ready` (below), which is the
   place to catch it.

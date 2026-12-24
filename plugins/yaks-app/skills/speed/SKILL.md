@@ -60,9 +60,8 @@ receives.
 `(.recipe|.chore)&?doc` returns recipes and chores together. Each row carries
 its own components, and `row.recipe` tells you which kind it is. Seven kinds
 queried one at a time make seven requests and seven subscriptions on the socket,
-which holds only about 2 KB of subscription declarations
-([Frontend Data](./store.md)). In one line they make one request and one
-subscription.
+which the store must open and deliver separately. In one line they make one
+request and one subscription ([Frontend Data](./store.md)).
 
 **Call `me()` in parallel with your reads, not before them.** A read does not
 need to know who is looking: the store answers each person with the rows the app
