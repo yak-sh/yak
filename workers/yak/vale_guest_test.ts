@@ -3,6 +3,7 @@
 // day's calls across every villager, and keeping it all once they sign in.
 import type { Bundle, Comp } from '@yaks/graph'
 import { assert, assertEquals } from '@std/assert'
+import { system } from '@yaks/fp'
 import { cleanup, test } from '@yaks/testing'
 import words from '../../apps/vale/vocab.json' with { type: 'json' }
 import {
@@ -21,6 +22,8 @@ let talk = (id: string) => {
   if (!ids.has(id)) ids.set(id, crypto.randomUUID())
   return ids.get(id)!
 }
+// The store's time, which a case moves: a browser asks once a second.
+let time = Date.now()
 let v = await vale((_, n) =>
   n == 1
     ? {
@@ -39,7 +42,11 @@ let v = await vale((_, n) =>
     : {
       response: 'Bring me three tusks.',
       usage: { prompt_tokens: 1000, completion_tokens: 50 },
-    }, { access: 'open', manifest: words })
+    }, {
+  access: 'open',
+  manifest: words,
+  env: { CLOCK: { ...system, now: () => time } },
+})
 let space = (await v.dir.space('ada'))!
 await v.dir.stamp({
   entities: [
@@ -119,6 +126,10 @@ test("a visitor's talk with a villager is answered, bounded and theirs after sig
   assertEquals(aloud.status, 403)
   // Two calls were the day's: another villager is no fresh allowance.
   let before = v.asked.length
+  // Asked within the second, another villager is refused as the same one is.
+  let soon = await send(say('pip', 'And you?'))
+  assertEquals(soon.status, 429, await soon.text())
+  time += 1000
   await ok(await send(say('pip', 'And you?')))
   await v.settled()
   assertEquals(v.asked.length, before)
