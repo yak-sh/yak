@@ -546,6 +546,10 @@ export let burning = (
       : []
   }).sort((x, y) => x.ends.localeCompare(y.ends))
 
+// The caller takes `now` before it reads the plans, so a reading written
+// meanwhile is dated after it: one this much later (ms) is still current.
+const LATE = 60_000
+
 type SubscriptionOffer = Served & { plan: Eid; runner: 'claude' | 'codex' }
 type SubscriptionAccount = Account & { plan: Eid }
 
@@ -648,6 +652,11 @@ const CHEAPEST: Partial<Record<string, SubscriptionOffer['runner']>> = {
  *   })?.model
  * equal(cheap(30), 'luna')
  * equal(cheap(60), 'haiku')
+ * // A reading written while the caller was reading the plans counts.
+ * equal(subscriptionRoute({
+ *   offers, accounts: [accounts[1]], grade: 'strong', work: 'code', now,
+ *   readings: [{ ...week('b', 20), at: '2026-11-14T00:00:05Z' }],
+ * })?.account, 'b')
  * // Security work asked of a tier none of whose models takes it runs on the
  * // strong model that does.
  * let audit = (work?: string[]) =>
@@ -699,7 +708,7 @@ export let subscriptionRoute = ({
   continuing?: boolean
 }): (Routed & { account: Eid; under: number }) | undefined => {
   let fresh = (at: number, start: number) =>
-    at >= start && at <= now && now - at < HOURS * 60_000
+    at >= start && at <= now + LATE && now - at < HOURS * 60_000
   let starts = (r: Reading) => Date.parse(r.resets!) - r.window * 60_000
   // A reading of the window now running, however old.
   let running = (r: Reading | undefined): r is Reading => {
@@ -707,7 +716,8 @@ export let subscriptionRoute = ({
       return false
     }
     let at = Date.parse(r.at ?? '')
-    return Date.parse(r.resets ?? '') > now && at >= starts(r) && at <= now
+    return Date.parse(r.resets ?? '') > now && at >= starts(r) &&
+      at <= now + LATE
   }
   let current = (r: Reading | undefined): r is Reading =>
     running(r) && fresh(Date.parse(r.at!), starts(r))
