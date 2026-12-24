@@ -13,6 +13,31 @@ export let urgent = (rate: number): boolean => rate >= 10
 export let priority = (rate: number): number =>
   urgent(rate) ? 0 : rate >= 5 ? 0.5 : 1
 
+/**
+ * Who a bug hurts, for the order bugs take fixers in: 0 a yaks.app customer,
+ * 1 yaks.app, 2 only this box, such as a bench. A Worker's code runs from
+ * `/bundle`; any other path names a machine of ours.
+ *
+ * ```ts
+ * import { hurts } from './pressure.ts'
+ * import { equal } from '@yaks/testing'
+ *
+ * let bug = (bug: Record<string, unknown>) => ({ entity: { eid: 'b' }, bug })
+ * equal(hurts(bug({ account: 'person' })), 0)
+ * equal(hurts(bug({ account: 'test', spot: 'file:///bundle/entry.js:1' })), 1)
+ * equal(hurts(bug({ spot: 'chunk.js:1' })), 1)
+ * equal(hurts(bug({ spot: 'file:///home/me/code/bench/monitor.ts:189' })), 2)
+ * ```
+ */
+export let hurts = (row: Bundle, box = false): number => {
+  let { account, waited, spot } = row.bug as Comp
+  if (account == 'person' || Number(waited ?? 0) > 0) return 0
+  return box ||
+      /^(?:file:\/\/)?\/(?!bundle\/)|^ext:deno/.test(String(spot ?? ''))
+    ? 2
+    : 1
+}
+
 /** The store's own failures aren't suitable for a small-model trial. The
  * fault wording also covers builds where a source location isn't available. */
 export let storeFailure = (row: Bundle): boolean => {

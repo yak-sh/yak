@@ -169,6 +169,7 @@ export let follow = (
   mutate: Client['mutate'],
   scope?: string,
   groups?: Map<string, WorkGroup>,
+  twins?: Map<string, string[]>,
 ) => Promise<Settle> => {
   let decide = fixing(g, options)
   // Scope the acknowledgement to a tracker's address: a box copy and the
@@ -270,7 +271,14 @@ export let follow = (
       'Resolve only after verifying the fix live. Going quiet or passing on ' +
       'a rerun is not evidence of a fix.',
     ].filter(Boolean).join('\n\n')
-  return async (bugs, url, mutate, scope, groups = new Map()) => {
+  return async (
+    bugs,
+    url,
+    mutate,
+    scope,
+    groups = new Map(),
+    twins = new Map(),
+  ) => {
     bugs = bugs.filter((bug) => bug.bug)
     let group = (eid: string): WorkGroup =>
       groups.get(eid) ?? { id: eid, peers: [eid], lead: true }
@@ -569,6 +577,7 @@ export let follow = (
             ...pressure(task),
             bug: evidence,
             peers: peers(evidence),
+            twins: twins.get(evidence),
             hits: Number(comp(bug, 'bug')?.hits ?? 0),
             reported: String(comp(bug, 'bug')?.last ?? ''),
             waiting: group(evidence).waiting ?? waited(bug),
@@ -625,6 +634,7 @@ export let follow = (
           ...pressure(task),
           bug: evidence,
           peers: peers(evidence),
+          twins: twins.get(evidence),
           hits: Number(comp(bug, 'bug')?.hits ?? 0),
           reported: String(comp(bug, 'bug')?.last ?? ''),
           waiting: group(evidence).waiting ?? waited(bug),

@@ -4,6 +4,7 @@
 
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { addressed } from '@yaks/graph/call'
+import { identityEid } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/sha256'
 import { defaultUsing } from '@yaks/session/default'
 import { human } from '@yaks/id'
@@ -36,6 +37,9 @@ export type Options = {
   project?: string
   /** the most of heal's own fixers running at once (default 2) */
   cap?: number
+  /** how long a fixer may work on one request and still hold its slot (ms,
+   * default {@link HOLD}); it carries on past that, beside the next fixer */
+  hold?: number
   /** how long after a fixer starts before another starts for the same fault
    * (ms, default 30 minutes) */
   cooldown?: number
@@ -48,6 +52,16 @@ export type Options = {
 /** How long a managed fixer counts as running before its process has appeared:
  * the time a start takes, so a start that failed frees its slot. */
 export let STARTING = 5 * 60_000
+
+/** How long a fixer holds a slot on one request. Handing over its patch ends
+ * its work, so one still going after this has handed over nothing. */
+export let HOLD = 90 * 60_000
+
+let STUCK = 'You have worked on this bug for a long time without handing ' +
+  'over a patch, so the next bug has taken your slot. Carry on. If your ' +
+  'change is ready, hand it over with submit_patch now and put what is ' +
+  'unsettled in its summary. If something stops you, say what in one line ' +
+  'with session_handup.'
 
 let uuid = () => crypto.randomUUID() as string
 let comp = (b: Bundle | undefined, name: string) =>
@@ -111,6 +125,9 @@ export type Work = {
   task: Bundle
   bug: string
   peers?: string[]
+  /** Other open bugs with the same fault that began together: while a fixer
+   * holds a slot on one, no second one starts on the same cause. */
+  twins?: string[]
   hits: number
   /** When the newest of those reports happened. */
   reported?: string
@@ -187,8 +204,8 @@ type Pass = {
   muted: (project: string) => Promise<boolean>
   /** the fixers requested for a bug, with their lifecycle (`reading`) */
   fixers: (bug: string) => Promise<Bundle[]>
-  /** heal's own fixers without an exit, with their lifecycle */
-  unexited: () => Promise<Bundle[]>
+  /** heal's own fixers that hold a slot */
+  holding: () => Promise<Bundle[]>
   /** The default request, and whether no plan can start it in this pass:
    * a fixer is automatic work, so it never starts on an account over its
    * weekly pace. */
@@ -254,6 +271,62 @@ export let fixing = (g: Graph, options: Options = {}) => {
     absent('exit'),
     ...g.vocab.prop('created', 'by') ? [absent('created.by')] : [],
   )
+  // When each fixer was last asked to work: a model step's own row and a
+  // notice are no request.
+  let askedAt = async (fixers: Bundle[]) => {
+    let asks = await g.read(and(
+      eq('entry.session', list(...fixers.map((f) => f.entity.eid))),
+      present('using'),
+      present('content'),
+      ...['output', 'notice'].filter((c) => g.vocab.comp(c)).map((c) =>
+        absent(c)
+      ),
+      fields('entry.session', 'created.at'),
+    ))
+    let at = new Map(
+      fixers.map((f) => [f.entity.eid, str(comp(f, 'created')?.at)]),
+    )
+    for (let ask of asks) {
+      let session = str(comp(ask, 'entry')?.session)
+      let when = str(comp(ask, 'created')?.at)
+      if (when > at.get(session)!) at.set(session, when)
+    }
+    return at
+  }
+  // The running fixers that hold a slot, and a notice for each one past its
+  // hold that has not been told.
+  let slots = async (now: number) => {
+    let running = (await reading(unexited)).filter((f) => active(f, now))
+    let hold = options.hold ?? HOLD
+    let old = running.filter((f) => f.native && !young(f, hold, now))
+    if (!old.length) return { holding: running, notices: [] }
+    let at = await askedAt(old)
+    let late = old.filter((f) =>
+      now - Date.parse(at.get(f.entity.eid)!) >= hold
+    )
+    let notices = g.vocab.comp('notice')
+      ? late.map((f): Bundle => ({
+        entity: {
+          eid: identityEid('heal_stuck', [
+            f.entity.eid,
+            at.get(f.entity.eid)!,
+          ]),
+        },
+        entry: { session: f.entity.eid },
+        notice: {},
+        content: { body: STUCK },
+      }))
+      : []
+    let told = new Set(
+      (notices.length
+        ? await g.get(notices.map((n) => n.entity.eid), ['entry'])
+        : []).filter((row) => row.entry).map((row) => row.entity.eid),
+    )
+    return {
+      holding: running.filter((f) => !late.includes(f)),
+      notices: notices.filter((n) => !told.has(n.entity.eid)),
+    }
+  }
   // Fixers requested so far by any pass: one that read the slots before
   // another's request reads them again.
   let requests = 0
@@ -292,7 +365,12 @@ export let fixing = (g: Graph, options: Options = {}) => {
     }
     if (work.waiting) return
     let cap = (options.cap ?? 2) + Number(!!work.urgent)
-    let running = (await pass.unexited()).filter((f) => active(f, now))
+    let running = await pass.holding()
+    if (
+      running.some((f) => work.twins?.includes(str(comp(f, 'fixer')?.bug)))
+    ) {
+      return 'Its fixer starts when the one on the same fault ends.'
+    }
     if (running.length >= cap) {
       return `Its fixer starts when one of the ${cap} running ends.`
     }
@@ -573,6 +651,7 @@ export let fixing = (g: Graph, options: Options = {}) => {
     let held = new Map<string, Bundle[]>()
     let together: Promise<void> | undefined
     let running: { of: number; rows: Promise<Bundle[]> } | undefined
+    let notices: Bundle[] = []
     let lastDeploy: ReturnType<Pass['deployed']> | undefined
     let offering: ReturnType<Pass['offering']> | undefined
     let pass: Pass = {
@@ -605,9 +684,13 @@ export let fixing = (g: Graph, options: Options = {}) => {
         }
         return known
       },
-      unexited: () => {
+      holding: () => {
         if (running?.of != requests) {
-          running = { of: requests, rows: reading(unexited) }
+          let rows = slots((options.now ?? Date.now)()).then((found) => {
+            notices = found.notices
+            return found.holding
+          })
+          running = { of: requests, rows }
         }
         return running.rows
       },
@@ -639,6 +722,7 @@ export let fixing = (g: Graph, options: Options = {}) => {
           ...(!alert.length ? work.knocks ?? [] : []).map((k) => told(k, said)),
           ...asked,
           ...alert.map((k) => told(k, said)),
+          ...notices.splice(0),
         ]
         if (rows.length) await g.apply(rows, { trusted: true })
         return rows.length > 0

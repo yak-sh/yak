@@ -21,7 +21,7 @@ import {
 import { sleep } from '@yaks/effects'
 import { answered, failing, type Outage } from '@yaks/effects/outage'
 import { type Clock, heard } from '@yaks/fp'
-import type { Bundle, Graph } from '@yaks/graph'
+import type { Bundle, Comp, Graph } from '@yaks/graph'
 import type { Host } from '@yaks/host'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel'
 import { provenanceDoc } from '@yaks/provenance'
@@ -43,8 +43,8 @@ import {
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
 import { follow, owed, type Settle, waited } from './follow.ts'
 import type { Options as FixOptions } from './fix.ts'
-import { incidents, type Report } from './incidents.ts'
-import { priority, rate } from './pressure.ts'
+import { incidents, type Report, twins } from './incidents.ts'
+import { hurts, priority, rate } from './pressure.ts'
 
 export { follow, taskEid } from './follow.ts'
 
@@ -470,6 +470,8 @@ export let service = async (
         row: string
         turn: string
         pace: number
+        hurts: number
+        since: string
         waiting: boolean
         lead: boolean
         settle: Settle
@@ -519,7 +521,9 @@ export let service = async (
           await fail(step, name, error)
         }
       }
-      let groups = incidents(openReports(), began)
+      let reports = openReports()
+      let groups = incidents(reports, began)
+      let alike = twins(reports)
       let refresh = new Set<string>()
       let pending = upcoming.map(({ name, watch, scope }) => ({
         name,
@@ -558,6 +562,7 @@ export let service = async (
             marks(name, watch.mutate),
             scope,
             name == PLATFORM || scope ? groups : undefined,
+            alike,
           )
           for (let { group, ...each } of due) {
             queue.push({
@@ -565,6 +570,11 @@ export let service = async (
               settle,
               turn: await settle.turn(each.bug),
               pace: group?.pace ?? rate(each.bug, began),
+              hurts: hurts(each.bug, !scope && name != PLATFORM),
+              since: String(
+                (each.bug.regressed as Comp | undefined)?.at ??
+                  (each.bug.bug as Comp).first ?? '',
+              ),
               waiting: group?.waiting ?? waited(each.bug),
               lead: group?.lead ?? true,
             })
@@ -574,16 +584,19 @@ export let service = async (
           await fail('reconcile', name, error)
         }
       }
-      // A bug no fixer has had since it opened takes a slot first, then the
-      // one whose turn was longest ago, so a fixer that fails again, or wakes
-      // at each deploy, cannot keep the rest of the bugs waiting. Among equals
-      // the trackers' order stands.
-      // Waiting people go first, then active incidents by their hit rate.
+      // Waiting people go first, then active incidents by their hit rate. A
+      // bug no fixer has had since it opened goes before one that has, so a
+      // fixer that fails again, or wakes at each deploy, cannot keep the rest
+      // waiting. Then who it hurts, then whose turn was longest ago, then the
+      // one open longest.
       queue.sort((a, b) =>
         Number(b.lead) - Number(a.lead) ||
         Number(b.waiting) - Number(a.waiting) ||
         (priority(Math.max(a.pace, b.pace)) < 1 ? b.pace - a.pace : 0) ||
-        (a.turn < b.turn ? -1 : a.turn > b.turn ? 1 : 0)
+        Number(!!a.turn) - Number(!!b.turn) ||
+        a.hurts - b.hurts ||
+        a.turn.localeCompare(b.turn) ||
+        a.since.localeCompare(b.since)
       )
       for (let { bug, key, row, settle } of queue) {
         if (stopped()) return

@@ -81,7 +81,16 @@ let vocab = loadVocab([
   pick(taskDoc, 'task', 'started', 'requires', 'blocked', 'low_risk'),
   pick(projectDoc, 'project', 'filed'),
   pick(personaDoc, 'person', 'persona'),
-  pick(sessionDoc, 'session', 'entry', 'claim', 'using', 'native', 'stop'),
+  pick(
+    sessionDoc,
+    'session',
+    'entry',
+    'claim',
+    'using',
+    'native',
+    'stop',
+    'notice',
+  ),
   pick(toolsDoc, 'content', 'output', 'exception', 'refusal'),
   pick(modelDoc, 'provider', 'model', 'account', 'rate_limit'),
   pick(processDoc, 'process', 'exit'),
@@ -1556,10 +1565,12 @@ test("until the platform's first poll settles, no other tracker's bug takes a sl
 
 // Native fixers have no per-session process. Their transcript alone keeps a
 // slot after the managed startup window and releases it at a terminal stop.
-let nativeCase = async (ended: boolean, recent = false) => {
+let nativeCase = async (ended: boolean, recent = false, minutes?: number) => {
   let f = await fixture({ cap: 1 })
   let holder = crypto.randomUUID()
-  let created = recent ? new Date().toISOString() : '2026-01-01T00:00:00.000Z'
+  let created = recent || minutes != null
+    ? new Date(Date.now() - (minutes ?? 0) * 60_000).toISOString()
+    : '2026-01-01T00:00:00.000Z'
   await put(f.g, [
     {
       entity: { eid: holder },
@@ -1573,7 +1584,7 @@ let nativeCase = async (ended: boolean, recent = false) => {
       entry: { session: holder },
       content: { body: 'Fix this bug' },
       using: { provider, model },
-      created: { at: '2026-01-01T00:00:00.000Z' },
+      created: { at: minutes == null ? '2026-01-01T00:00:00.000Z' : created },
     },
     ...(ended
       ? [{
@@ -1585,7 +1596,7 @@ let nativeCase = async (ended: boolean, recent = false) => {
   ])
   return { f, holder }
 }
-let nativeRunning = await nativeCase(false)
+let nativeRunning = await nativeCase(false, false, 10)
 await put(nativeRunning.f.g, [{
   entity: { eid: nativeRunning.holder },
   fixer: { bug: identityEid('bug', ['another-bug']) },
@@ -1595,6 +1606,39 @@ test('a native fixer still holds the cap after five minutes without a process', 
   await f.replay()
   equal(await count(f.g, 'fixer'), 1)
   ok(!(await f.g.get([taskEid(bug)]))[0].claim)
+  f.close()
+})
+let overdue = await nativeCase(false, false, 91)
+await put(overdue.f.g, [{
+  entity: { eid: overdue.holder },
+  fixer: { bug: identityEid('bug', ['another-bug']) },
+}])
+test('a fixer 90 minutes into one request gives up its slot, works on, and is told once', async () => {
+  let { f, holder } = overdue
+  await f.replay()
+  await f.replay()
+  equal(await count(f.g, 'fixer'), 2)
+  let [row] = await f.g.get([holder])
+  ok(!row.stop && !comp(row, 'session')?.ended)
+  let told = (await rows(f.g, 'entry')).filter((e) => e.notice)
+  equal(told.map((e) => comp(e, 'entry').session), [holder])
+  f.close()
+})
+let woken = await nativeCase(false, false, 91)
+await put(woken.f.g, [{
+  entity: { eid: woken.holder },
+  fixer: { bug: identityEid('bug', ['another-bug']) },
+}, {
+  entity: { eid: crypto.randomUUID() },
+  entry: { session: woken.holder },
+  content: { body: 'A new deployment went live' },
+  using: { provider, model },
+  created: { at: new Date().toISOString() },
+}])
+test('a new request to a fixer begins its hold again', async () => {
+  let { f } = woken
+  await f.replay()
+  equal(await count(f.g, 'fixer'), 1)
   f.close()
 })
 let theirs = await nativeCase(false)
@@ -1630,6 +1674,63 @@ test('a bug no fixer has had takes the slot before one that had its turn', async
   let tasks = await turns.g.get([taskEid(bug), taskEid(untried)])
   equal(tasks.map((task) => !!task.claim), [false, true])
   turns.close()
+})
+// Bugs in the order the tracker answers them, and which of them has a fixer.
+let queued = async (cap: number, bugs: Record<string, Comp>) => {
+  let f = await off({ cap })
+  let eids = Object.fromEntries(
+    Object.keys(bugs).map((name) => [name, identityEid('bug', [name])]),
+  )
+  await put(f.tracker, [
+    { entity: { eid: bug }, archived: {} },
+    ...Object.entries(bugs).map(([name, { account: _, ...more }]) => ({
+      entity: { eid: eids[name] },
+      bug: { fault: name, hits: 1, ...more },
+    })),
+    ...Object.entries(bugs).filter(([, b]) => b.account).map(([name, b]) => ({
+      entity: { eid: crypto.randomUUID() },
+      error: {
+        bug: eids[name],
+        at: '2026-10-02T00:00:01.000Z',
+        message: name,
+        tags: { account: String(b.account) },
+      },
+    })),
+  ])
+  await put(f.g, [{ entity: { eid: project }, nofix: null }])
+  await f.run()
+  let names = Object.keys(bugs)
+  let tasks = await f.g.get(names.map((name) => taskEid(eids[name])))
+  f.close()
+  return names.filter((_, i) => tasks[i]?.claim)
+}
+let at = (minute: number) =>
+  new Date(Date.parse('2026-10-02T00:00:00.000Z') + minute * 60_000)
+    .toISOString()
+let hurt = await queued(1, {
+  bench: { spot: 'file:///home/me/bench/monitor.ts:189', first: at(0) },
+  worker: { spot: 'file:///bundle/entry.js:1', first: at(1) },
+  customer: {
+    spot: 'file:///bundle/entry.js:2',
+    first: at(2),
+    account: 'person',
+  },
+})
+let longest = await queued(1, {
+  newer: { spot: 'chunk.js:1', first: at(5) },
+  older: { spot: 'chunk.js:2', first: at(1) },
+})
+let alike = await queued(3, {
+  one: { fault: 'same fault', first: at(0) },
+  two: { fault: 'same fault', first: at(1) },
+  later: { fault: 'same fault', first: at(60) },
+})
+test('a free slot goes to the bug that hurts a customer, then to the one open longest', () => {
+  equal(hurt, ['customer'])
+  equal(longest, ['older'])
+})
+test('bugs that began together with one fault take one slot between them', () => {
+  equal(alike, ['one', 'later'])
 })
 let nativeStopped = await nativeCase(true)
 let { f: stoppedFixture } = nativeStopped

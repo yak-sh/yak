@@ -48,3 +48,33 @@ export let incidents = (
   }
   return groups
 }
+
+/** How far apart two bugs with one fault may begin and still be taken for one
+ * cause. */
+export let TOGETHER = 10 * 60_000
+
+/** For each open bug, the others that broke with the same fault within
+ * {@link TOGETHER} of it, in any tracker. They keep tasks of their own: a
+ * shared fault is a guess at a shared cause, never proof. */
+export let twins = (reports: Report[]): Map<string, string[]> => {
+  let first = (row: Bundle) => Date.parse(String(comp(row).first ?? ''))
+  let faults = new Map<string, Bundle[]>()
+  for (let { bug } of reports) {
+    if (!bug.bug || !open(bug) || !comp(bug).fault) continue
+    let fault = String(comp(bug).fault)
+    faults.set(fault, [...faults.get(fault) ?? [], bug])
+  }
+  let found = new Map<string, string[]>()
+  for (let bugs of faults.values()) {
+    for (let bug of bugs) {
+      let alike = bugs.filter((other) =>
+        other.entity.eid != bug.entity.eid &&
+        Math.abs(first(other) - first(bug)) <= TOGETHER
+      )
+      if (alike.length) {
+        found.set(bug.entity.eid, alike.map((other) => other.entity.eid))
+      }
+    }
+  }
+  return found
+}

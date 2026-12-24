@@ -109,18 +109,21 @@ completed nor cancelled, leaving out what the box itself describes, such as a
 letter or a session), so a bug closed while no pass heard it, before a restart
 say, still closes its work. The platform's bugs reach people, so each pass takes
 them first, then each space's, then the box's. A bug no fixer has had since it
-opened takes a slot before one that has, and those take turns by whose last
-fixer start or prompt was longest ago, so a fixer that fails again, or wakes at
-each deploy, never keeps the rest waiting. After a restart no other tracker's
-bug takes a fixer slot until the platform's first poll settles (answered or
-failed, within a minute). The Worker has no page, so their tasks link the bug's
-page on the first configured tracker web (`/?.bug&side=yaks.app&bug=<eid>`), or
-with none name `yak bug show <eid> --source yaks.app`. Its marks carry no
-precondition. The tracker web role serves that query independently of intake.
-One process holds the `@yaks/heal` service lease: the subscription and the
-serial fixer decisions are a continuing duty, rather than work owed by a box
-commit to the effects pool. Serve that role beside the box's other worker roles,
-for example `yak work --roles effects,@yaks/heal`.
+opened takes a slot before one that has, so a fixer that fails again, or wakes
+at each deploy, never keeps the rest waiting. Within each, a bug that reached a
+person goes first, then yaks.app's own, then one of this box's, such as a bench
+(`hurts`, [`pressure.ts`](./pressure.ts)); then the one whose last fixer start
+or prompt was longest ago, then the one open longest. After a restart no other
+tracker's bug takes a fixer slot until the platform's first poll settles
+(answered or failed, within a minute). The Worker has no page, so their tasks
+link the bug's page on the first configured tracker web
+(`/?.bug&side=yaks.app&bug=<eid>`), or with none name
+`yak bug show <eid> --source yaks.app`. Its marks carry no precondition. The
+tracker web role serves that query independently of intake. One process holds
+the `@yaks/heal` service lease: the subscription and the serial fixer decisions
+are a continuing duty, rather than work owed by a box commit to the effects
+pool. Serve that role beside the box's other worker roles, for example
+`yak work --roles effects,@yaks/heal`.
 
 For a bug without a task, one apply writes the task, its `about` edge and, when
 the gates allow it, the fixer request. A bug whose opening names the session
@@ -190,13 +193,20 @@ low-risk routing row routes, at max effort, asked alone, so it waits for that
 plan and is never moved to another. Its lander asks for the small tier.
 `model_bakeoff` compares the runs.
 
-Three gates precede the request; a gate refusing it still leaves the task filed:
+Four gates precede the request; a gate refusing it still leaves the task filed:
 
 - muted: `nofix` on the task's project or on the home project;
 - at cap: `cap` of heal's own fixers running (one somebody made, whose `created`
   names an actor, holds none of heal's slots): native transcripts in `pending`,
   `running` or `queued`, or managed fixers with no `exit` and a process or a
-  start under five minutes old;
+  start under five minutes old. A native fixer holds its slot for `hold` (90
+  minutes by default) from its last request: handing over a patch ends it, so
+  one still going has handed over nothing. It carries on without the slot, and a
+  notice asks it to submit what it has or say what stops it;
+- same fault: a fixer holding a slot works on another open bug with the same
+  fault, begun within ten minutes of this one in any tracker. The bugs keep
+  tasks of their own, and the next fixer starts if that one ends with this bug
+  still open. A bug a person waits on passes this gate and the cap;
 - cooling down: a fixer for the bug started within `cooldown`.
 
 Heal measures the rate over five UTC minute buckets, counting at most twenty
