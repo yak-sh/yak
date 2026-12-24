@@ -168,8 +168,10 @@ Worker files in a fresh worktree, where `check:types` took 13 s and 0.8 GB at
 most per process.
 TypeScript's native compiler (tsgo) resolves the complete program through Deno,
 then checks diagnostics only in those sources; dependencies supply their full
-inferred types without checking their unrelated bodies. Host entries follow
-the same scope. A selected `conform.ts` beside a `workers.json` is checked in a
+inferred types without checking their unrelated bodies. A changed module that a
+Worker or a browser page loads is checked under that host's globals too, where
+`Response.json()` answers unknown and the browser's language is ES2023; its
+importers are left to CI there. A selected `conform.ts` beside a `workers.json` is checked in a
 separate program under Cloudflare's Workers types, where `cloudflare:workers`
 is typed. Tests and examples run untyped, so a type error fails the run there.
 Main's CI checks every module after the push (`deno task check:types --all`). Markdown

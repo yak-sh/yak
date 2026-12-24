@@ -13,9 +13,9 @@
 // A change's own check, `deno task check:types` with no paths or the one inside
 // `deno task test`, has a deadline. It runs on this computer and checks the
 // changed modules first, then up to NEAR of those importing them, in Deno's
-// program; it checks a host's program only for its changed entries. It says how
-// many it did not reach. Main's CI, which names the commit it compares with
-// (TASKS_TEST_BASE), checks all a push reaches.
+// program; it checks a host's program only for the changed modules the host
+// loads. It says how many it did not reach. Main's CI, which names the commit
+// it compares with (TASKS_TEST_BASE), checks all a push reaches.
 //
 // Deno, browser and Workers programs keep their globals separate. Each run's
 // project and examples are private; resolution, dependency digests and proven
@@ -461,6 +461,24 @@ export let hostRoots = async (
   })
 }
 
+/** The changed modules a host loads, its entries and those of `roots` among
+ * them: what a check with a deadline has time for in the host's program. A
+ * shared module can pass under Deno's globals and fail under the host's. */
+export let hostOwn = async (
+  s: Survey,
+  entries: string[],
+  changed: string[],
+  roots: string[],
+  platform?: string,
+) => [
+  ...entries.filter((e) => changed.includes(e)),
+  ...await hostRoots(
+    s,
+    hostEntries(s, entries, changed, platform),
+    roots.filter((r) => changed.includes(r)),
+  ),
+]
+
 /** The modules a change reaches: those changed, the rest of their package
  * that imports one, each module importing one, and each host's entries
  * reaching one, with the modules among those that the entries load. */
@@ -488,10 +506,10 @@ let reached = async (
     let some = nearest(roots, changed)
     return {
       roots: some,
-      hosted: on.map((h) => ({
+      hosted: await Promise.all(on.map(async (h) => ({
         ...h,
-        entries: h.entries.filter((e) => changed.includes(e)),
-      })),
+        entries: await hostOwn(s, h.entries, changed, some, h.platform.name),
+      }))),
       survey: s,
       preact: [],
       left: roots.length - some.length,

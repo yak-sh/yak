@@ -3,6 +3,7 @@ import { type Info, survey, WIDE } from '@yaks/testing/deps'
 import {
   beside,
   hostEntries,
+  hostOwn,
   hostRoots,
   programs,
   proofs,
@@ -144,6 +145,18 @@ test('a host checks imported source under its globals, excluding named resources
     ['pkg/lock.ts', 'pkg/host.ts'].map(at),
   )
   equal(await hostRoots(s, [], roots), [])
+})
+
+test('a check with a deadline gives a host the changed modules it loads, not their importers', async () => {
+  let { s, all, at } = scoped
+  let entries = ['app/far.ts', 'pkg/apart.ts'].map(at)
+  let own = async (...changed: string[]) =>
+    (await hostOwn(s, entries, changed.map(at), all)).map((p) =>
+      p.slice(at('').length)
+    )
+  equal(await own('pkg/lock.ts'), ['pkg/lock.ts'])
+  equal(await own('app/far.ts', 'pkg/lock.ts'), ['app/far.ts', 'pkg/lock.ts'])
+  equal(await own('app/direct.ts'), [])
 })
 
 // A program: each module of the checkout by path, and what it imports.
