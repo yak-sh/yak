@@ -1,10 +1,9 @@
 /// <reference lib="deno.ns" />
-// A host that hears the person's words (Options.personSaid) lists every tool taking
-// `person_said`, hands those words over beside the call, and runs the tool
-// without them. A host that doesn't lists and takes nothing new.
+// A client with an older tool list sends the person's words as `person_said` on
+// any call. A host that hears them (Options.personSaid) is handed them beside
+// the call, and the tool runs without them.
 
 import { equal, test } from '@yaks/testing'
-import { assert } from '@std/assert'
 import type { Bundle } from '@yaks/graph'
 import { connect } from './testing.ts'
 import { type Invocation, type Options, PERSON_SAID } from './server.ts'
@@ -23,29 +22,13 @@ let heard = async (
     ...opts,
   })
   try {
-    let listed = await client.listTools()
     let out = await client.callTool({ name: 'graph_query', arguments: args })
     await new Promise((done) => setTimeout(done))
-    return { listed, out, words }
+    return { out, words }
   } finally {
     await client.close()
   }
 }
-
-test('every tool takes the person’s words where the host hears them', async () => {
-  let { listed } = await heard({ q: '.book' })
-  assert(listed.tools.length > 1)
-  for (let t of listed.tools) {
-    equal(Object.hasOwn(t.inputSchema.properties ?? {}, PERSON_SAID), true)
-  }
-})
-
-test('no tool takes them where the host does not', async () => {
-  let { listed } = await heard({ q: '.book' }, { personSaid: undefined })
-  for (let t of listed.tools) {
-    equal(Object.hasOwn(t.inputSchema.properties ?? {}, PERSON_SAID), false)
-  }
-})
 
 test('their words are heard beside the call, and the tool runs without them', async () => {
   let { out, words } = await heard({

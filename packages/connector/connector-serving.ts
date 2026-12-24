@@ -407,8 +407,9 @@ export let servingOf = <C extends Served, E>(
     }
   }
 
-  // What the person said to the assistant making a call, passed on as
-  // `person_said` (@yaks/mcp `Options.personSaid`): kept as their words in the
+  // What the person said to the assistant making a call, passed on as a task's
+  // `request`, or as `person_said` by a client with an older tool list
+  // (@yaks/mcp `Options.personSaid`): kept as their words in the
   // Operator store of the space the call acts in, and on their machine through
   // that space's tunnel where they own one (@yaks/connector/person-said). It
   // runs behind the call, which never waits on it.

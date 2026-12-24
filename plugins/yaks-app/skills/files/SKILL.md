@@ -76,7 +76,7 @@ task its conversation holds.
          space: 'ada',
          title: 'Add a map to the farm page',
          status: 'wip',
-         person_said: 'Can the farm page show where we are?'
+         request: 'Can the farm page show where we are?'
        }
 
    To take a task that is already filed, use `task_update` with its id and

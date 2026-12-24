@@ -8,8 +8,8 @@ guide:
     store_memory_save and store_memory_recall: keeping what the person said
     about how they want things done, in their own words rather than your
     summary of them — what belongs in a memory, what context is for and what it is not,
-    when to reach for each tool, how a recall is ranked, what person_said on
-    every call keeps of the person's own message, how a memory differs
+    when to reach for each tool, how a recall is ranked, what a task's
+    request keeps of the person's own message, how a memory differs
     from an app's NOTES.md, and where a document you wrote goes instead:
     project documents, written into the app's store as entities and found
     again with search.
@@ -27,7 +27,7 @@ The main rule: **keep their words, not your summary of them.**
 
 This page covers those two tools: what belongs in a memory, what does not, how
 memories are ranked, and how they differ from an app's `NOTES.md`. It also
-covers `person_said`, which keeps the person's own message with each call.
+covers a task's `request`, which keeps the person's own words with the work.
 
 The map is at <https://yaks.app/docs.md>.
 
@@ -129,41 +129,32 @@ Memories belong to the space, not to an app. Everyone in the space reads them
 and everyone who may write there can save one, so something said to one agent
 about one app is known to every agent working anywhere in that space.
 
-## The person's words on every call: `person_said`
+## The person's request on a task: `request`
 
-Every connector tool takes one more argument, `person_said`: the person's newest
-message to you, exactly as they wrote it. Pass it on the first call that message
-leads to:
+`task_new` and `task_update` take `request`: what the person asked for that the
+task came from, exactly as they wrote it.
 
-    app_files {
-      app: 'ledger',
-      op: 'read',
-      person_said: 'the bank data comes from Plaid now, keep it in production'
+    task_new {
+      space: 'ada',
+      title: 'Read bank data from Plaid',
+      status: 'wip',
+      request: 'the bank data comes from Plaid now, keep it in production'
     }
 
 What a person tells you in your own conversation reaches yaks.app in no other
-way. Without it, the next agent they talk to, their Operator included, has never
-heard it, and they have to say it again.
+way. Give the request once for each task. When they later ask for something that
+changes the work, pass that with `task_update`, and the task keeps both.
 
-yaks.app keeps the words as the person's, not yours. It keeps them in the
-Operator's store of the space the call acts in, or in their own space when the
-call names none, in a conversation of its own for your conversation with them.
-Only that person reads it there, and their Operator recalls it as their words
-when they next talk to it about the same thing. The exception is the request a
-task came from: the words passed with `task_new` or `task_update`, or with a
-change whose task has no request yet, are linked to that task, and everyone who
-can open the task reads them. Don't pass private words there. Where that space
-has a tunnel to a machine they own, the words go to that machine too, for the
-agents there. A machine that is off misses them; nothing is retried.
+yaks.app keeps the words as the person's, not yours, and links them to the task.
+Everyone who can open the task reads them, so don't pass private words there.
+The person's Operator recalls them when they next talk to it about the same
+thing. Where the space has a tunnel to a machine they own, the words go to that
+machine too, for the agents there. A machine that is off misses them; nothing is
+retried.
 
-Nothing answers the words where they are kept, and they start no work: they
-record what the person said to you. The same words passed again in one
-conversation are kept once, so passing them on each call of one reply does no
-harm. Pass their words, never your summary of them, for the reason a memory is
-verbatim.
-
-`person_said` does not replace `store_memory_save`: a preference they state
-still belongs in a memory, which every agent in the space is given.
+Pass their words, never your summary of them, for the reason a memory is
+verbatim. `request` does not replace `store_memory_save`: a preference they
+state still belongs in a memory, which every agent in the space is given.
 
 ## Memories compared with NOTES.md
 

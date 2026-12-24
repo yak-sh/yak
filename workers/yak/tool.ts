@@ -89,6 +89,8 @@ export type Ctx = {
    * whose work it is, for a run that goes on elsewhere. */
   following?: Following
   appWork?: AppWork
+  /** Keeps the person's words a call passed on, in the space named. */
+  saying?: (words: string, space: string) => void
   /** Hears the app this call was let in to change. */
   changing?: Following['changing']
   /** An app admitted for this connector call. */

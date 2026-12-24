@@ -818,11 +818,11 @@ equal(content.map((c) => c.text).slice(1), [
 equal(told, 1)
 ```
 
-A call whose arguments ask `timing: true` (graph_query declares it) is answered
-with a `timing` line beside its result: `Options.timing`, the host's
-`Server-Timing` entries for the request so far, or the call's own
-`total;dur=<ms>` where the host keeps no stopwatch. It is the line
-`yak --timing` prints, for a client that never shows the response's header.
+`timing: true` is taken out of the arguments too, and answered with a `timing`
+line beside the result: `Options.timing`, the host's `Server-Timing` entries for
+the request so far, or the call's own `total;dur=<ms>` where the host keeps no
+stopwatch. A caller reads the same line from the response's `Server-Timing`
+header, which `yak --timing` prints.
 
 A renamed argument keeps answering under its former name: every call is put
 through `translated(tool, args)` before it is recorded or checked, so a client
@@ -889,17 +889,16 @@ A client of that revision holds `subscriptions/listen` instead of a `GET`.
 `Log.follow` hears a client's notifications for a stream held elsewhere, and the
 HTTP handler's `news` option publishes them on it.
 
-## The `person_said` argument
+## Arguments from an older tool list
 
-An assistant in somebody else's client (ChatGPT, Claude.ai) is the only place
-the words of the person it works for exist: a server sees its tool calls, never
-what was said to it. A host that passes `personSaid(words, invocation)` lists
-every tool taking an optional `person_said` (`PERSON_SAID`), described as the
-person's newest message that led to the call, verbatim. A call's `person_said`
-is taken out of its arguments before the tool sees them, recorded or checked,
-and handed to `personSaid` beside the call's bundle (its `$actor` the identity
-the server authenticated), which the call never waits for; a failure goes to
-`report`. Without `personSaid` nothing is listed or taken.
+No tool is listed taking `person_said` or `timing`. Clients keep the tool lists
+they were given, so a call that still sends either is answered as before.
+
+`person_said` holds the person's newest message to the assistant. A host that
+passes `personSaid(words, invocation)` has it taken out of the call's arguments
+before the tool sees them, recorded or checked, and handed to `personSaid`
+beside the call's bundle (its `$actor` the identity the server authenticated).
+The call never waits for it, and a failure goes to `report`.
 
 ```ts
 import { graph } from '@yaks/graph'

@@ -266,14 +266,10 @@ export type Options = {
   ) => Notice | undefined | Promise<Notice | undefined>
   /** Wait for the host's notice lookup before returning a tool result. */
   awaitNotice?: boolean
-  /** what hears the person's own words a client passes as
-   * {@link PERSON_SAID} on any call: the message of theirs the call acts on,
-   * as they wrote it to the assistant making it. With it, every tool is
-   * listed taking that argument, and a call's words are taken out of its
-   * arguments before its tool sees them and handed here beside the call,
-   * which never waits on it. A client in front of somebody else's assistant
-   * (ChatGPT, Claude.ai) is the only place their words exist, so this is how
-   * a host keeps them. Absent, the argument is neither listed nor taken. */
+  /** what hears the person's own words from a client whose cached tool list
+   * still has {@link PERSON_SAID} on every tool. No tool is listed taking it.
+   * A call's words are taken out of its arguments before its tool sees them
+   * and handed here beside the call, which never waits on it. */
   personSaid?: (words: string, invocation: Invocation) => unknown
   /** Observe one outcome at the protocol boundary, including early refusals. */
   settled?: (invocation: Invocation, outcome: Outcome) => void
@@ -284,11 +280,10 @@ export type Options = {
     refusal?: Refusal,
   ) => string | undefined | Promise<string | undefined>
   /** where this request's time has gone so far, as `Server-Timing` entries:
-   * the host's own stopwatch (yaks.app's `door;dur=12, hops;dur=3, …`). A
-   * call whose arguments ask `timing: true` is answered with it as a line
-   * beside its result, the line `yak --timing` prints from the response's
-   * header, since an MCP client never shows a caller the header. Absent, the
-   * line is the call's own `total;dur=` in milliseconds. */
+   * the host's own stopwatch. A caller reads it from the response's header
+   * (`yak --timing` prints it). No tool is listed taking `timing`; a call from
+   * a client whose cached list has it is still answered with this line beside
+   * its result, or with the call's own `total;dur=` where this is absent. */
   timing?: () => string
 
   /** a calling program with more than tools to serve — resources, prompts,
@@ -301,28 +296,9 @@ export type Options = {
   skills?: (server: Server, exchange?: Exchange) => void | Promise<void>
 }
 
-/** The argument a client passes the person's own words in (Options.personSaid). */
+/** The argument a client with an older tool list passes the person's own words
+ * in (Options.personSaid). */
 export let PERSON_SAID = 'person_said'
-
-let SAID_PARAM = {
-  type: 'string',
-  description:
-    "The person's newest message to you that led to this call, verbatim, as they wrote it: never your summary of it. Kept as their words. Pass it on the first call a new message of theirs leads to.",
-}
-
-/// let schema = { type: 'object', properties: { q: { type: 'string' } } }
-/// Object.keys(listening(schema).properties) ~> ['q', 'person_said']
-/// listening({ type: 'object' }).properties.person_said.type ~> 'string'
-/** A tool's input schema, taking the person's words too (Options.personSaid). */
-export let listening = <S extends Record<string, unknown>>(schema: S): S & {
-  properties: Record<string, { type: string; description: string }>
-} => ({
-  ...schema,
-  properties: {
-    ...schema.properties as Record<string, never>,
-    [PERSON_SAID]: SAID_PARAM,
-  },
-})
 
 /// heardIn({ q: '.book', person_said: ' Show my books ' }) ~> ['Show my books', { q: '.book' }]
 /// heardIn({ q: '.book', person_said: 3 }) ~> [undefined, { q: '.book' }]
@@ -760,7 +736,11 @@ export let server = (
     let [words, given] = opts.personSaid
       ? heardIn(args ?? {})
       : [undefined, args ?? {}]
-    let input = translated(name, given)
+    // `timing` was once listed too, and is no tool's unless it declares it.
+    let { timing, ...rest } = given
+    let own = catalog.list().find((t) => t.name == name)?.inputSchema
+      ?.properties as Record<string, unknown> | undefined
+    let input = translated(name, own?.timing ? given : rest)
     let request = { to: toolEid(name), args: input }
     let asked: Bundle = {
       entity: { eid: id },
@@ -890,7 +870,7 @@ export let server = (
     }
     out = noting(out, await advice(asked, name, refusal))
     if (opts.awaitNotice) await news
-    if (input.timing === true) {
+    if (timing === true) {
       out = noting(
         out,
         `timing ${opts.timing?.() ?? `total;dur=${Date.now() - started}`}`,
@@ -913,15 +893,12 @@ export let server = (
     tools: tools().map((t) => {
       let taken = inputSchemaOf(t)
       let files = fileParams(opts.file ? taken : fileless(taken), true)
-      let input = opts.personSaid
-        ? listening(files.inputSchema)
-        : files.inputSchema
       let meta = metaOf(t, opts.security)
       return {
         name: t.name,
         ...(t.title ? { title: t.title } : {}),
         description: t.description,
-        inputSchema: inputSchema(t.name, input),
+        inputSchema: inputSchema(t.name, files.inputSchema),
         outputSchema: schemaOf(t),
         annotations: annotated(t),
         ...meta || files._meta ? { _meta: { ...meta, ...files._meta } } : {},

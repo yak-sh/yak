@@ -403,7 +403,7 @@ export let workingLines = <W extends Working>(
   ]
 }
 
-let REQUEST = "person_said: the person's request behind it, verbatim"
+let REQUEST = "request: the person's request behind it, verbatim"
 
 /** How the agent being told calls a task tool, by the tool's name. */
 export type Named = (tool: string) => string

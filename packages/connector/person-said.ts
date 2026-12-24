@@ -2,9 +2,10 @@
 // any MCP client) about their space reaches yaks.app only as that assistant's
 // tool calls: their words stay in its conversation, where nobody here can read
 // them, and the next agent they speak to has never heard them. So the
-// connector asks the assistant to pass the person's message, verbatim, as
-// `person_said` with the calls it leads to (@yaks/mcp `Options.personSaid`), and
-// this keeps it in two places:
+// connector asks the assistant for the request behind its task, verbatim, as
+// `request` on task_new and task_update (@yaks/operator/operator-work). A client
+// with an older tool list sends `person_said` on any call instead (@yaks/mcp
+// `Options.personSaid`). This keeps either in two places:
 //
 // - the Operator store of the space the call acts in, else the person's own
 //   space, as an entry written by the person in a session that stands for that

@@ -46,9 +46,33 @@ let unlisted = new Set([
   'session_wait',
 ])
 
+// The request a task came from, in the person's words. An assistant outside
+// yaks.app is the only place they exist, so its task tools take them; the
+// connector keeps them as the person's entry, which the task cites
+// (./app-working.ts `tasked`), and the store's own tool never sees them.
+let REQUEST = {
+  type: 'string',
+  description:
+    "The person's request this task came from, verbatim, never your summary. Kept as their words on the task, where whoever can open it reads them.",
+}
+let requesting = new Set(['task_new', 'task_update'])
+
 /** The declarations the connector lists, and runs in the Operator's store. */
 export let shared = (): ToolDefinition[] =>
-  toolsIn(workDocs).filter((d) => !unlisted.has(d.name!))
+  toolsIn(workDocs).filter((d) => !unlisted.has(d.name!)).map((d) =>
+    requesting.has(d.name!)
+      ? {
+        ...d,
+        inputSchema: {
+          ...d.inputSchema,
+          properties: {
+            ...d.inputSchema?.properties as Record<string, unknown>,
+            request: REQUEST,
+          },
+        },
+      }
+      : d
+  )
 
 /** Every name the work's packages declare. */
 export let workNames: Set<string> = new Set(

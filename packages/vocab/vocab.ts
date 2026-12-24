@@ -865,7 +865,7 @@ let WRITTEN: Record<string, string> = {
   $was:
     "$was guards a write with the hash of a value as it was read, and no row holds one; a query reads a row's history as .updated.at and .created.at",
   timing:
-    "a query has no timing: graph_query's timing: true answers with where the call's time went, the Server-Timing line yak --timing prints",
+    "a query has no timing: every response's Server-Timing header says where the call's time went, and yak --timing prints it",
 }
 
 // Words other query languages spell as operators, which this grammar writes
@@ -963,7 +963,7 @@ let example = (names: string[], props: (comp: string) => string[]) => {
  *   'unknown prop: .spend (closest declared: .trend.spend)',
  * )
  * assertStringIncludes(unknownName('$was', []), '.updated.at and .created.at')
- * assertStringIncludes(unknownName('timing', []), "graph_query's timing: true")
+ * assertStringIncludes(unknownName('timing', []), 'yak --timing')
  * assertEquals(
  *   unknownName('comp', ['recipe'], (c) => c == 'recipe' ? ['title'] : []),
  *   'unknown prop: .comp — comp stands for a name: a filter names a ' +

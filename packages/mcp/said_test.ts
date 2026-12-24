@@ -34,7 +34,7 @@ test('an answer of entities says only the news beside its result', async () => {
   equal(quiet, undefined)
 })
 
-test('a query asking timing: true says where its time went', async () => {
+test('a client that still sends timing: true is told where the time went', async () => {
   let timed = await saidBy('graph_query', { q: '.book', timing: true })
   assert(/^timing total;dur=\d+$/.test(timed.said ?? ''), timed.said)
   equal((timed.out.content as { text: string }[]).at(-1)?.text, timed.said)
@@ -44,9 +44,9 @@ test('a query asking timing: true says where its time went', async () => {
   })
   equal(host.said, 'timing door;dur=12, hops;dur=3')
   equal((await saidBy('graph_query', { q: '.book' })).said, undefined)
-  // A caller who wrote it into the query is pointed at the argument.
+  // A caller who wrote it into the query is told where it is read.
   let read = text((await saidBy('graph_query', { q: '.timing=true' })).out)
-  assertStringIncludes(read, "graph_query's timing: true")
+  assertStringIncludes(read, 'yak --timing')
 })
 
 test('graph_schema says its prose beside the vocabulary', async () => {

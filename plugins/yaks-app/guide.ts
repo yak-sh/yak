@@ -437,21 +437,16 @@ memory is kept for the whole space. Call guide with page memory.
 
 What you change in an app belongs to a task you hold, so the other agents on
 that app can see what you are doing. Start one with task_new: status "wip", a
-short title, and the person's request, verbatim, as person_said. Take one that
+short title, and the person's request, verbatim, as request. Take one that
 is already filed with task_update and status "wip". If you change an app
 without one, a task is made for you and the answers ask for what it lacks;
 app_deploy needs a title (or your message) and the request, and keeps your
 draft until it has them. app_files op: list, and app_list naming the app, say who else is working
 on it, on what, and when they last changed it. Call guide with page files.
 
-Every tool takes person_said: the person's newest message to you, verbatim,
-never your summary of it. Pass it on the first call that message leads to.
-What they say to you reaches yaks.app in no other way, so the next agent they
-talk to has never heard it. yaks.app keeps it as their words, once per
-message: in the space the call acts in (else their own space), where their
-Operator recalls it, and on their own machine where that space has a tunnel
-they own. Nothing answers it there and it starts no work. Call guide with
-page memory.
+What the person says to you reaches yaks.app in no other way than the request
+on your task, so the next agent they talk to has heard nothing else. Call guide
+with page memory.
 
 An app can carry its own code too: a worker.js beside index.html handles
 every request that is not under /api/ before the files do, and any request it

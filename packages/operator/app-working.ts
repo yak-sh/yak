@@ -140,7 +140,7 @@ export let worked = async (
 export type Followed = {
   /** the agent's conversation, or none where nobody can tell which it is */
   talk?: Talk
-  /** the person's words, where the call carries them */
+  /** the person's words, where a client with an older tool list sends them */
   words?: () => string | undefined
   call: (
     space: Space,
@@ -268,9 +268,11 @@ export let following = (host: Followed): Following => {
     tasked: async (space, who, tool, args, rows) => {
       if (!talk || tool != 'task_new' && tool != 'task_update') return
       let tasks = tool == 'task_update'
-        ? args.task ? [String(args.task)] : []
+        ? [args.task ?? (args.updates as Comp[] | undefined)?.[0]?.task]
+          .flatMap((task) => task ? [String(task)] : [])
         : rows.filter((b) => b.task).map((b) => b.entity.eid)
-      let words = host.words?.()
+      let words = typeof args.request == 'string' && args.request.trim() ||
+        host.words?.()
       // A task filed for later is nobody's yet.
       let take = args.status == 'wip'
       if (!tasks.length || !take && !words) return

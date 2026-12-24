@@ -35,11 +35,9 @@ export let ELSEWHERE: Record<string, string | RefusalText> = {
     ' reads it',
   ),
   timing: words(
-    "an app's store keeps no timings: ",
-    call('graph_query', { q: '<query>', timing: true }),
-    " answers with where the call's time went, and a slow page is timed in the " +
-      'browser, with its resource timings and the Server-Timing header every ' +
-      'response carries: call guide with page speed',
+    "an app's store keeps no timings: every response's Server-Timing header " +
+      'says where its time went, and a slow page is timed in the browser with ' +
+      'its resource timings: call guide with page speed',
   ),
   app_error: appErrors,
   app_errors: appErrors,

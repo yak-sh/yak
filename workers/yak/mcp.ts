@@ -344,6 +344,12 @@ let serving = async (
   let listed = { version: rosterVersion(names, markOf(ctx.env)), names }
   ctx.roster = listed
   let landed = false
+  let hear = ctx.person ? hears(ctx, rpc) : undefined
+  ctx.saying = hear && ((words, space) =>
+    void hear(words, {
+      call: { entity: { eid: '' }, call: { args: { space } } },
+      started: ctx.env.CLOCK?.now() ?? Date.now(),
+    }))
   let retry = retryAdvice(ctx)
   ctx.listed = () => listing(shared).map((t) => ({ ...t, name: toolName(t) }))
   return {
@@ -355,8 +361,8 @@ let serving = async (
     handle: mcp({
       ...shared,
       ...asked ? { asked } : {},
-      // The person's own words, which their assistant passes on with a call.
-      personSaid: ctx.person ? hears(ctx, rpc) : undefined,
+      // The person's own words, from a client with an older tool list.
+      personSaid: hear,
       settled: (invocation, result) => {
         landed = result.state == 'returned' || result.state == 'accepted'
         observation?.settled(invocation, result, reach)
@@ -389,8 +395,7 @@ let serving = async (
           if (!ctx.who?.space || method.includes('/tools/')) publish(method)
         })
       }),
-      // A call asking `timing: true` is told this request's Server-Timing
-      // as it stands when the tool answers (@yaks/mcp `Options.timing`).
+      // For a client with an older tool list (@yaks/mcp `Options.timing`).
       timing: () => c.header(),
     }),
   }

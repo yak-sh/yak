@@ -64,7 +64,7 @@ test('an agent is asked once for its task, seen by the next, and releases under 
   let named = await one('task_update', {
     task,
     title: 'Say hello',
-    person_said: 'Can the farm say hello?',
+    request: 'Can the farm say hello?',
   })
   equal(named.failed, false)
   let more = await one('app_files', { ...page('Hello'), draft })
@@ -93,4 +93,21 @@ test('an app an agent makes is its work from the start', async () => {
   assertStringIncludes(made.text, 'task_update with task "')
   let seen = await chat('two')('app_list', { app: 'barn' })
   assertStringIncludes(seen.text, 'app_new')
+})
+
+test('a client with an older tool list has its words cited, its timing answered', async () => {
+  let { chat } = await opened()
+  let one = chat('one')
+  let wrote = await one('app_files', page('Hi'))
+  let task = /task_update with task "([^"]+)"/.exec(wrote.text)![1]
+  let named = await one('task_update', {
+    task,
+    title: 'Say hello',
+    person_said: 'Can the farm say hello?',
+    timing: true,
+  })
+  equal(named.failed, false)
+  assertStringIncludes(named.text, 'timing ')
+  let more = await one('app_files', page('Hello'))
+  equal(more.text.includes('task_update with'), false)
 })

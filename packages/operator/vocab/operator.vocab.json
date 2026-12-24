@@ -1039,7 +1039,7 @@
     "relayed": {
       "$id": "urn:uuid:6cd4388b-ac23-41ac-8c93-4351bbbf66c1",
       "component": true,
-      "description": "On a session: one conversation a person holds with an assistant outside yaks.app (ChatGPT, Claude.ai, another MCP client), whose messages that assistant passed on with its connector calls as `person_said` (@yaks/platform/person-said). Its entries are the person's words, which the Operator's recall finds; nothing here answers them, and no turn starts for them.",
+      "description": "On a session: one conversation a person holds with an assistant outside yaks.app (ChatGPT, Claude.ai, another MCP client), whose messages that assistant passed on through the connector (@yaks/connector/person-said). Its entries are the person's words, which the Operator's recall finds; nothing here answers them, and no turn starts for them.",
       "properties": {
         "person": {
           "$id": "urn:uuid:52358381-e24c-45c8-ab93-289ad364e32e",

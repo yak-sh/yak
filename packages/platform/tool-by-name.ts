@@ -49,8 +49,9 @@ export let toolAt = (at: string): string | undefined =>
 /**
  * The call a request makes: the named tool's own, where it came through
  * `command`, or nothing. Everything after reads the tool's call, so its
- * schema, its reach and its refusals are the ones a direct call gets. What any
- * call may carry beside its arguments (`person_said`, `timing`) goes along.
+ * schema, its reach and its refusals are the ones a direct call gets. What a
+ * client with an older tool list sends beside them (`person_said`, `timing`)
+ * goes along.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
