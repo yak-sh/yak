@@ -754,6 +754,25 @@ test('missing reads and patches point to the files in the tree they searched', a
   }
 })
 
+for (
+  let [held, asked] of [
+    ['vocab.json', 'vocab.yml'],
+    ['vocab.yml', 'vocab.json'],
+  ] as const
+) {
+  test(`a missing ${asked} beside ${held} points to ${held}, with no call to create it`, async () => {
+    let app = await made(`one-${held.replace('.', '-')}`)
+    await run('app_files', { app, files: sent({ [held]: '{}' }) })
+    let { message } = await throws(
+      () => run('app_files', { app, op: 'read', path: asked }),
+      `no file ${asked} in draft`,
+    ) as Error
+    ok(!message.includes('To create it'), message)
+    ok(!message.includes('op: "write"'), message)
+    ok(message.includes(`${held} is the app’s vocabulary.`), message)
+  })
+}
+
 test('a list tells the files a draft deleted from the ones it holds', async () => {
   let app = await made('draft-deletes')
   await run('app_files', {

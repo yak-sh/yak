@@ -34,6 +34,7 @@ import type { App, Space } from './directory-types.ts'
 import { overBudget } from './directory-pages.ts'
 import { expecting } from './gallery-review.ts'
 import { styleGuideRead } from './routes.ts'
+import { VOCABS } from './names.ts'
 import { fileOperation, writesFiles } from './file-operation.ts'
 import { vouched, type Who } from './caller.ts'
 import { type Clock, clock } from '@yaks/workerd/timing'
@@ -958,7 +959,23 @@ let operated = async (
         )
         : []
       let guide = styleGuideRead('GET', `/${path}`)
-      let next = guide
+      // An app's vocabulary is one file: a second one beside it would
+      // override it or go unread (./names.ts `VOCABS`).
+      let vocabulary = VOCABS.includes(path)
+        ? VOCABS.find((file) => paths.includes(file))
+        : undefined
+      let next = vocabulary
+        ? refusalWords(
+          `${vocabulary} is the app’s vocabulary. This call reads it.\n`,
+          commandRef('app_files', {
+            space: space.slug,
+            app: app.slug,
+            draft: draft ?? NEW,
+            op: 'read',
+            path: vocabulary,
+          }),
+        )
+        : guide
         ? refusalWords(
           'This call opens the app’s style guide, which can be generated from its styles.\n',
           commandRef('app_preview', {
@@ -974,7 +991,7 @@ let operated = async (
         : draft == NEW && !paths.length
         ? 'A write opens the new draft and saves its first file.'
         : undefined
-      let create = {
+      let create = vocabulary ? undefined : {
         space: space.slug,
         app: app.slug,
         draft: draft ?? NEW,
