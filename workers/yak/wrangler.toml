@@ -1104,6 +1104,13 @@ service = "yak-esbuild-staging"
 binding = "ONNX"
 service = "yak-onnx-staging"
 
+# yak-letters (letters/) sends the directory's letters. Without this binding
+# the directory sends them itself. It deploys after this Worker, so it must
+# already exist when the binding is added.
+[[env.staging.services]]
+binding = "LETTERS"
+service = "yak-letters-staging"
+
 [[env.staging.services]]
 binding = "RASTER"
 service = "yak-raster-staging"
