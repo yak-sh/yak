@@ -143,8 +143,9 @@ export let toolkits = (catalog: Catalog): Toolkits =>
 
 /** The compiler's own entry among the toolkit's digests, where a host keeps
  * one: the source of this package, which makes what pages compile to, as a
- * toolkit package's source makes what they import. */
-export let COMPILER: string = '@yaks/esbuild'
+ * toolkit package's source makes what they import. No package can be named
+ * so: the catalog holds @yaks/esbuild itself, whose digest is another. */
+export let COMPILER: string = '(compiler)'
 
 /** The source digest of each toolkit package a package.json reaches, through
  * the toolkit's own dependencies, as a compile seeds them, and of the
@@ -165,8 +166,8 @@ export let COMPILER: string = '@yaks/esbuild'
  * })
  * assertEquals(toolkitOf(null, kit), {})
  * assertEquals(
- *   toolkitOf(null, { '@yaks/esbuild': { version: 'sha256:e', uses: [] } }),
- *   { '@yaks/esbuild': 'sha256:e' },
+ *   toolkitOf(null, { '(compiler)': { version: 'sha256:e', uses: [] } }),
+ *   { '(compiler)': 'sha256:e' },
  * )
  * ```
  */

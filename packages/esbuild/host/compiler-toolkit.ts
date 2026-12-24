@@ -11,7 +11,7 @@
 // from a release whose record differs from them, or that was compiled before
 // compiles kept one, has that release made again as itself, compiled by the
 // toolkit serving it now. The compiler's own source is among the digests
-// (@yaks/esbuild `COMPILER`), so a change in what pages compile to reaches
+// (@yaks/esbuild/plan `COMPILER`), so a change in what pages compile to reaches
 // every app the same way (app-rerelease.ts `recompileRelease`, apps.ts `refresh`):
 // the next page is the fixed one, and nobody recompiles anything by hand.
 //
@@ -98,7 +98,7 @@ export let used = async (
 /// behind({ '@yaks/a': 'sha256:a' }, { '@yaks/a': { version: 'sha256:a', uses: [] } }) -> false
 /// behind({ '@yaks/a': 'sha256:a' }, { '@yaks/a': { version: 'sha256:b', uses: [] } }) -> true
 /// behind({ '@yaks/a': 'sha256:a' }, {}) -> true
-/// behind({}, { '@yaks/esbuild': { version: 'sha256:e', uses: [] } }) -> true
+/// behind({}, { '(compiler)': { version: 'sha256:e', uses: [] } }) -> true
 /** Whether a compile that recorded `record` (null: it kept none) was made of
  * a toolkit other than `kit`: a package it reached has other source now, or
  * is gone, or another compiler made it, a record from before compiles kept

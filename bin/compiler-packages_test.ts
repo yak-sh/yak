@@ -123,6 +123,29 @@ test('compiler catalog is stable, content-addressed and materialized atomically'
       return JSON.parse(await Deno.readTextFile(beside))
     }
     let one = await kit('export let v = 1'), two = await kit('export let v = 2')
+    // A catalog holding the compiler's own package agrees with the digests
+    // beside it, or every compile is refused as between two versions.
+    let base = JSON.parse(await Deno.readTextFile(`${root}/package.json`))
+    await Deno.writeTextFile(
+      `${root}/package.json`,
+      JSON.stringify({
+        workspaces: [...base.workspaces, './packages/esbuild'],
+      }),
+    )
+    await Deno.writeTextFile(
+      `${root}/packages/esbuild/package.json`,
+      JSON.stringify({
+        name: '@yaks/esbuild',
+        exports: { '.': './compile.ts' },
+        runs: { '.': ['browser'] },
+      }),
+    )
+    let own = await write(root, to, memo)
+    assertEquals(!!own['@yaks/esbuild'], true)
+    let digests = JSON.parse(await Deno.readTextFile(beside))
+    for (let [name, { version }] of Object.entries(toolkits(own))) {
+      assertEquals(digests[name].version, version, name)
+    }
     assertEquals(one, { ...toolkits(b), [COMPILER]: one[COMPILER] })
     assertEquals(one[COMPILER].version == two[COMPILER].version, false)
     await Deno.remove(`${root}/packages/esbuild`, { recursive: true })
