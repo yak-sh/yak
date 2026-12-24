@@ -20,7 +20,7 @@ test('a requested time before the database existed is a refusal, not a failure',
     let reported: unknown[] = []
     let response = await bookmarks(
       {
-        getCurrentBookmark: async () => 'from',
+        getCurrentBookmark: () => Promise.resolve('from'),
         getBookmarkForTime,
       },
       new Request(`https://store/restore?at=${encodeURIComponent(at)}`),
