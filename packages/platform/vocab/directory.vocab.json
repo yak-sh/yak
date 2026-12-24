@@ -1638,7 +1638,7 @@
           "stamped": true
         }
       },
-      "$comment": "./visits.ts, D-134327. Server-owned: a handle an app could write is a door into another app's store."
+      "$comment": "@yaks/visits/visits, D-134327. Server-owned: a handle an app could write is a door into another app's store."
     },
     "visit": {
       "$id": "urn:uuid:b01a62a7-7b98-4b8d-9e71-29894d2a0cd0",
@@ -1668,7 +1668,7 @@
           "stamped": true
         }
       },
-      "$comment": "./visits.ts, D-134327. Server-owned for the reason `demo` is."
+      "$comment": "@yaks/visits/visits, D-134327. Server-owned for the reason `demo` is."
     },
     "seller": {
       "$id": "urn:uuid:146a514e-a439-4eee-8bbc-62c9ea8136d8",

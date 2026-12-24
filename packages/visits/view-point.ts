@@ -1,9 +1,7 @@
 // One page view as Analytics Engine keeps it: what views.ts counts and reads
 // back, and what yak-front (front/) writes for a page it answers from the edge.
-// Nothing here imports past arrival.ts, @yaks/visits/arrival,
-// @yaks/visits/visitor and
-// variant.ts, which import at most @yaks/platform/cookie, isbot and
-// @yaks/sql/core, and @yaks/ui/ahead, so the front Worker can hold it.
+// Its imports stay as light as the front Worker can hold: ./arrival.ts,
+// ./platform-arrival.ts, ./visitor.ts and what of @yaks/platform they read.
 import { arrival, cameFrom, campaign } from './platform-arrival.ts'
 import { type Arrival, referred, sourceOf } from './arrival.ts'
 import { classed, isPerson, type Visited } from './visitor.ts'

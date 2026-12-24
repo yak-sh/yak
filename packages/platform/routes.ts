@@ -986,7 +986,7 @@ export let GET_PLAN = `/login?return=${
   encodeURIComponent(managePath('billing'))
 }`
 /** The page that installs a published app by its name (install.ts). Here
- * beside the sign-in address, since a visitor's bar (./visits.ts) sends a
+ * beside the sign-in address, since a visitor's bar (@yaks/visits/visits) sends a
  * stranger through the one to the other. */
 export let INSTALL = '/install'
 /** The page installing `name`, or, `back`, where it sends a stranger who

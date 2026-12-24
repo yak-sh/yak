@@ -1,5 +1,5 @@
 /**
- * What a space's Visits page (./visits-view.ts) is drawn from beside the
+ * What a space's Visits page (@yaks/visits/visits-view) is drawn from beside the
  * space's apps (./side-rows.ts `sideApps`), as the tab's page graph holds it
  * (D-475 step 5): each app's page views from Cloudflare's analytics, which no
  * store holds. The page graph's door answers `visitCounts(space)` with a read

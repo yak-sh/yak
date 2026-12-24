@@ -48,7 +48,7 @@ export let isTestNumber = (number: string): boolean => NUMBERS.has(number)
 
 // Whether an address is no person's: any the fleet holds, the admin's and the
 // demo's too, or one on `.invalid`. What either does is the fleet's, so a
-// count of people (./funnel-step.ts) leaves it out, though neither is a
+// count of people (@yaks/visits/funnel-step) leaves it out, though neither is a
 // throwaway.
 export let isFleetAddress = (address: string): boolean =>
   address.endsWith(BOT) || address.endsWith('.invalid')
@@ -56,7 +56,7 @@ export let isFleetAddress = (address: string): boolean =>
 // A visit is nobody's when its link names the fleet's own checks as its
 // source (`utm_source=agent-check`): an agent checking a live page, through a
 // browser or a script that says it is one, tags its visit so, and the funnel
-// counts what it does apart from a person's (./funnel-step.ts), while the
+// counts what it does apart from a person's (@yaks/visits/funnel-step), while the
 // page's report door files only the server failures it met.
 export let CHECK = 'agent-check'
 

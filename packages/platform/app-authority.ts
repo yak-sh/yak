@@ -54,7 +54,7 @@ export let appReads = (
 
 /** What the kernel vouched for one request: who is asking, the level the
  * platform says they hold on this app, what to call them, and whether they
- * stand in the app as a visitor (./visits.ts). */
+ * stand in the app as a visitor (@yaks/visits/visits). */
 export type Vouch = {
   person: string | null
   browsers?: string[]
@@ -70,7 +70,7 @@ export type Vouch = {
 }
 
 /** The header the kernel marks a visitor's request with: a stranger reading
- * the sample or standing in a store of their own (./visits.ts, session.ts
+ * the sample or standing in a store of their own (@yaks/visits/visits, session.ts
  * `vouched`). */
 export let VISIT = 'x-yak-visit'
 
@@ -265,7 +265,7 @@ export let FLOORS: Floors = {
 }
 
 /**
- * The floors a visitor stands below in a store of their own (./visits.ts),
+ * The floors a visitor stands below in a store of their own (@yaks/visits/visits),
  * where the door makes them its editor: the letter that would leave under the
  * app's address, and the model turns and builders the owner's space pays for.
  * Only the owner reaches these, and nobody is the owner of a visitor's store

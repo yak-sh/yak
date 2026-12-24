@@ -1,5 +1,5 @@
 // Which home page a visitor to yaks.app is shown. A home page is data: a name
-// in the funnel (./funnel-step.ts) and the page Site keeps it at. `/` is the
+// in the funnel (@yaks/visits/funnel-step) and the page Site keeps it at. `/` is the
 // "ask" page for everyone; every other page shows only at its own address,
 // which is where an ad for one audience points. The one a visitor opened last
 // is kept with their arrival (arrival.ts), and the steps they take after count
