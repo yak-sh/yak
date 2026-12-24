@@ -462,6 +462,12 @@ press or open slower than its budget but within twice it, a Slow turn, a storage
 Scan, and a SlowRead. The digest counts warnings on the day they occur. Grouping
 deletes warnings older than the chart's fourteen days.
 
+A failure with status 503 (`unheard`) is a warning unless its catch names a
+level. Code that retries one and still fails, where the cause can only be ours,
+reports it with `level: 'error'` before throwing it, so it opens a bug while its
+caller may still ask again. The compiler's catalog check does
+(`packages/esbuild/host/app-compiler.ts`, `serving`).
+
 `retained(rows, count)` is that choice on its own, and `trim(graph, bug, count)`
 applies it:
 

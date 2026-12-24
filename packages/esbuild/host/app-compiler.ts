@@ -59,7 +59,7 @@ import {
 } from './hashed.ts'
 import { KILLED, opened, PACKED_BY, REPLACED, UNKNOWN } from '../container.ts'
 import { ESM, type Module } from '@yaks/cloudflare/app-scripts'
-import { background, caught } from '@yaks/workerd/defects'
+import { background, caught, defect } from '@yaks/workerd/defects'
 import { Unsent } from '@yaks/host/senders'
 import { refuse } from '@yaks/tools/arguments'
 import { commandRef, refusalWords } from '@yaks/tools/errors'
@@ -181,7 +181,13 @@ let serving = async (env: Env): Promise<Catalog> => {
     try {
       return await agreed(env)
     } catch (e) {
-      if (!(e instanceof Disagree) || tries >= AGREE.tries) throw e
+      if (!(e instanceof Disagree)) throw e
+      if (tries >= AGREE.tries) {
+        // Two kernels agree again within the tries, so this is ours to fix: a
+        // bug, where an `Unsent` alone is a warning (T-10870).
+        defect(e, { request: 'compiler catalog' }, { level: 'error' })
+        throw e
+      }
       reread(env)
       await pause(AGREE.wait, env.CLOCK ?? system)
     }

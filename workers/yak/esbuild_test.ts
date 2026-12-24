@@ -27,7 +27,9 @@ import {
   sourcesOf,
   Unexported,
 } from '@yaks/esbuild/file'
+import type { Bundle, Comp } from '@yaks/graph'
 import { unheard } from '@yaks/graph/errors'
+import { within } from '@yaks/workerd/defects'
 import * as ui from '@yaks/ui/ui'
 import type { Catalog } from '@yaks/esbuild'
 import { unexported } from '../../packages/esbuild/shared.ts'
@@ -1286,12 +1288,25 @@ test('an unavailable or mismatched compiler catalog leaves the deploy retryable'
   )
   assert(unheard(failed), String(failed))
   unavailable = false
+  // Kernels that still disagree after every try are ours to fix: a bug, told
+  // once, though the caller may ask again.
+  let sent: Bundle[] = []
+  let ERRORS = {
+    send: (rows: Bundle[]) => {
+      sent.push(...rows)
+      return Promise.resolve()
+    },
+  }
   let e = await assertRejects(
-    () => s.tool('app_deploy'),
+    () => within({ ERRORS }, {}, () => s.tool('app_deploy')),
     Error,
     'between two versions',
   )
   assert(unheard(e), String(e))
+  assertEquals(
+    sent.flatMap((row) => row.error ? [(row.error as Comp).level] : []),
+    ['error'],
+  )
 })
 
 test('a compile that reads the toolkit of the kernel a deploy replaces reads both again', async () => {
