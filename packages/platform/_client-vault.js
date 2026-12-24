@@ -1,4 +1,4 @@
-import { idb, stash } from '@yaks/client'
+import { idb } from '@yaks/client'
 
 /** The browser's own durable components use the same person boundary.
  * @param {string} scope
@@ -9,18 +9,9 @@ export let appVault = (
   scope,
   identity,
 ) => {
-  let open = identity().then((person) => ({
-    disk: idb({ name: `yaks-local:${scope}:${person ?? 'anonymous'}` }),
-  }))
-  let vault = open.then(async ({ disk }) => {
-    try {
-      return { disk, rows: await disk.load() }
-    } catch (error) {
-      if (!(error instanceof DOMException) || error.name !== 'SecurityError') {
-        throw error
-      }
-      return { disk: stash(), rows: [] }
-    }
+  let vault = identity().then(async (person) => {
+    let disk = idb({ name: `yaks-local:${scope}:${person ?? 'anonymous'}` })
+    return { disk, rows: await disk.load() }
   })
   return {
     load: async () => (await vault).rows,

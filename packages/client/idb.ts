@@ -9,16 +9,15 @@ import { stringify } from '@yaks/vocab/wire'
 // store accepts the value; the transaction is what makes it durable, and a
 // caller writing through after a commit wants the second one.
 //
-// The database is opened lazily and once, on the first call. A page that
-// never writes a browser-owned component therefore never opens a database at
-// all — and a browser that refuses storage (private mode, a blocked origin)
-// fails at that first call rather than at import time.
+// Open lazily: a page that never needs its vault never opens a database.
+// If the browser denies access, that vault instead keeps rows in memory.
 
 import { answerCache } from './answers.ts'
-import { ask, done } from './idb-requests.ts'
+import { ask, done, opening } from './idb-requests.ts'
 import type { Eid } from '@yaks/graph'
-import type { Saved, Vault } from './vault.ts'
+import { type Saved, stash, type Vault } from './vault.ts'
 import { recover, removed, type Trashed } from './vault-trash.ts'
+import { wireStash, type WireVault } from './wire-vault.ts'
 
 /** How an IndexedDB vault is addressed. */
 export type IdbOpts = {
@@ -29,6 +28,38 @@ export type IdbOpts = {
   /** the IndexedDB implementation (default: the global `indexedDB`) — a test
    * passes a stand-in, a worker passes its own */
   indexedDB?: IDBFactory
+}
+
+// Switch only for a storage access denial. Unexpected open and transaction
+// failures still reach the caller rather than silently losing persistence.
+let available = <T extends object>(
+  db: () => Promise<IDBDatabase>,
+  disk: (db: () => Promise<IDBDatabase>) => T,
+  memory: () => T,
+): T => {
+  let kept = disk(db)
+  let chosen: Promise<T> | undefined
+  let select = () =>
+    chosen ??= db().then(() => kept, (error) => {
+      if (
+        error?.name !== 'SecurityError' && error?.name !== 'NotAllowedError'
+      ) {
+        chosen = undefined
+        throw error
+      }
+      console.warn('@yaks/client: IndexedDB access denied; using memory', error)
+      return memory()
+    })
+  return Object.fromEntries(
+    Object.keys(kept).map((name) => [
+      name,
+      async (...args: unknown[]) => {
+        let vault = await select()
+        let call = Reflect.get(vault, name) as (...args: unknown[]) => unknown
+        return call(...args)
+      },
+    ]),
+  ) as T
 }
 
 /**
@@ -48,33 +79,22 @@ export let idb = (opts: IdbOpts = {}): Vault => {
   let name = opts.name ?? 'yaks'
   let store = opts.store ?? 'local'
   let trash = store + '-trash'
-  let factory = () => {
-    let f = opts.indexedDB ?? globalThis.indexedDB
-    if (!f) throw new Error('@yaks/client — no indexedDB in this environment')
-    return f
-  }
+  let db = opening(opts, name, 2, (db) => {
+    if (!db.objectStoreNames.contains(store)) {
+      db.createObjectStore(store, { keyPath: 'eid' })
+    }
+    if (!db.objectStoreNames.contains(trash)) {
+      db.createObjectStore(trash, { keyPath: 'id' })
+    }
+  }, [store, trash])
+  return available(db, (db) => local(db, store, trash), stash)
+}
 
-  let held: Promise<IDBDatabase> | undefined
-  let db = () =>
-    held ??= new Promise<IDBDatabase>((ok, no) => {
-      let req = factory().open(name, 2)
-      req.onupgradeneeded = () => {
-        if (!req.result.objectStoreNames.contains(store)) {
-          req.result.createObjectStore(store, { keyPath: 'eid' })
-        }
-        if (!req.result.objectStoreNames.contains(trash)) {
-          req.result.createObjectStore(trash, { keyPath: 'id' })
-        }
-      }
-      req.onsuccess = () => {
-        req.result.onversionchange = () => req.result.close()
-        ok(req.result)
-      }
-      req.onblocked = () =>
-        no(new Error('Close older tabs to upgrade the draft vault'))
-      req.onerror = () => no(req.error)
-    })
-
+let local = (
+  db: () => Promise<IDBDatabase>,
+  store: string,
+  trash: string,
+): Vault => {
   // Capture and remove share one transaction: no tab can update a source
   // between its last recoverable snapshot and its removal.
   let write = async (body: (s: IDBObjectStore, t: IDBObjectStore) => void) => {
@@ -172,25 +192,16 @@ export let idb = (opts: IdbOpts = {}): Vault => {
  * an index cursor rather than calling getAll, and both what is kept on disk
  * and the array returned are bounded. The name passed must differ from the
  * vault's database name. */
-export let wireIdb = (
-  opts: IdbOpts = {},
-): import('./wire-vault.ts').WireVault => {
-  let held: Promise<IDBDatabase> | undefined
-  let db = () =>
-    held ??= new Promise<IDBDatabase>((ok, no) => {
-      let factory = opts.indexedDB ?? globalThis.indexedDB
-      if (!factory) {
-        throw new Error('@yaks/client — no indexedDB in this environment')
-      }
-      let req = factory.open(opts.name ?? 'yaks-wire', 1)
-      req.onupgradeneeded = () => {
-        let rows = req.result.createObjectStore('rows', { keyPath: 'eid' })
-        rows.createIndex('order', 'order')
-        req.result.createObjectStore('meta')
-      }
-      req.onsuccess = () => ok(req.result)
-      req.onerror = () => no(req.error)
-    })
+export let wireIdb = (opts: IdbOpts = {}): WireVault => {
+  let db = opening(opts, opts.name ?? 'yaks-wire', 1, (db) => {
+    let rows = db.createObjectStore('rows', { keyPath: 'eid' })
+    rows.createIndex('order', 'order')
+    db.createObjectStore('meta')
+  })
+  return available(db, wire, wireStash)
+}
+
+let wire = (db: () => Promise<IDBDatabase>): WireVault => {
   let transaction = async <T>(
     mode: IDBTransactionMode,
     body: (rows: IDBObjectStore, meta: IDBObjectStore) => Promise<T>,

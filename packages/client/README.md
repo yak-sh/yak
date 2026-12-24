@@ -468,6 +468,9 @@ has to name `local: {}` again.
 
 ### Where it is stored
 
+When the browser denies access to IndexedDB, `idb()` and `wireIdb()` warn once
+per vault and keep rows in memory until the page closes or reloads.
+
 In environments with IndexedDB, `idb()` is the default local `Vault`. Its
 configuration accepts `name`, `store`, and an `indexedDB` implementation. The
 default database is `yaks`, with an object store named `local`, keyed by eid.
