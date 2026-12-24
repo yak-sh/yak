@@ -187,7 +187,6 @@ let tell = async (
       !!s && !s.trashed && !!s.tunnel && !s.tunnelTrashed
     )
   let { builderOf, SPACE, storeHistory } = await import('./build-door.ts')
-  let { operatorCall } = await import('@yaks/platform/operator-door')
   let asked = (at: Space, path: string, args: object) =>
     builderOf(env, at.eid)(
       () =>
@@ -200,7 +199,6 @@ let tell = async (
           },
           body: JSON.stringify(args),
         }),
-      operatorCall(path.slice('/operator/'.length), args),
     )
   let holds = async (at: Space) => {
     let read = storeHistory(env, at, { person, role: 'owner' }, {
