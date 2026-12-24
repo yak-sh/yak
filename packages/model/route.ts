@@ -355,17 +355,31 @@ export let pace = (
   return { gone, spent, under: gone + more - spent }
 }
 
-// A week's unused share is lost at its reset, so in its last day the points an
-// account is under pace count for more the less time is left to spend them.
-const DAY = 24 * 60 * 60_000
+const HOUR = 60 * 60_000
+const DAY = 24 * HOUR
+
+// The points of a Claude week one point of its five hours spends: 122 for 1169
+// over 16 windows of two accounts, 2026-12-21 to 24. A whole five hours is
+// under a tenth of the week, so a week left unused cannot be spent in a day.
+const SHARE = 0.105
 
 // Fewer points than this lost at a reset are not worth moving work for.
 const LOST = 10
 
+// How long before they are lost unused points must start being spent: the five
+// hour windows they fill, and half as long again for the hours work is slow to
+// fill, at least a day.
+let horizon = (unused: number) =>
+  Math.max(DAY, 1.5 * 5 * HOUR * Math.min(100, unused) / (FULL * SHARE))
+
+// The points of a week unused, from its points under pace and the time left.
+let unusedOf = (under: number, left: number) =>
+  under + 100 * left / (WEEK * 60_000)
+
 /**
  * What an account's points under pace weigh against another's: themselves
- * until the last day of its week, then more in proportion as the time to
- * spend them runs out. Points over pace never weigh more.
+ * until the time left is what spending its unused week takes, then more as
+ * that time runs out. Points over pace never weigh more.
  *
  * ```ts
  * import { pull } from './route.ts'
@@ -373,17 +387,22 @@ const LOST = 10
  *
  * let hour = 60 * 60_000
  * equal(pull(30, 72 * hour), 30)
- * equal(pull(30, 6 * hour), 120)
+ * equal(pull(10, 6 * hour), 40)
  * equal(pull(-5, 6 * hour), -5)
  * ```
  */
 export let pull = (under: number, left: number): number =>
-  under > 0 && left > 0 ? under * Math.max(1, DAY / left) : under
+  under > 0 && left > 0
+    ? under * Math.max(1, horizon(unusedOf(under, left)) / left)
+    : under
 
 /**
- * Whether an account is about to lose week it has not used: its week resets
- * within a day and it is well under pace. Work goes there first, whatever the
- * cheapest subscription for it is.
+ * Whether an account is about to lose points it has not used: it is well under
+ * pace, and the time left is no more than spending them takes. Five hours
+ * spend under a tenth of a week, so a week hardly touched is about to be lost
+ * days before its reset. Work goes there first, whatever the cheapest
+ * subscription for it is. `unused` defaults to what a week that far under pace
+ * has left.
  *
  * ```ts
  * import { expiring } from './route.ts'
@@ -391,12 +410,17 @@ export let pull = (under: number, left: number): number =>
  *
  * let hour = 60 * 60_000
  * equal(expiring(77, 5 * hour), true)
- * equal(expiring(77, 48 * hour), false)
+ * equal(expiring(60, 60 * hour), true)
+ * equal(expiring(60, 96 * hour), false)
+ * equal(expiring(15, 48 * hour), false)
  * equal(expiring(4, 5 * hour), false)
  * ```
  */
-export let expiring = (under: number, left: number): boolean =>
-  left > 0 && left <= DAY && under >= LOST
+export let expiring = (
+  under: number,
+  left: number,
+  unused: number = unusedOf(under, left),
+): boolean => left > 0 && under >= LOST && left <= horizon(unused)
 
 // The points of the week left to the operator on their own account while a
 // reset it holds counts as room.
@@ -490,8 +514,9 @@ export type Burn = {
 
 /**
  * The accounts about to lose use they paid for, the soonest first: a week
- * resetting within a day well under pace ({@link expiring}), or a held reset
- * expiring within a day while the week it would refill has room left. A
+ * well under pace with little more time than spending it takes ({@link
+ * expiring}), or a held reset as near expiring while the week it would refill
+ * has room left. A
  * `paced` account's reserve is not counted against a held reset.
  *
  * ```ts
@@ -515,7 +540,7 @@ export type Burn = {
  *   burning({ accounts, now, readings: [...weeks, read('a', 300, hours, '2026-11-14T02:00:00Z')] })
  * equal(at(40), [
  *   { account: 'a', name: 'a', unused: 80, ends: '2026-11-14T05:00:00.000Z', reset: false, open: true, room: 50, by: '2026-11-14T02:00:00.000Z' },
- *   { account: 'b', name: 'b', unused: 30, ends: '2026-11-14T09:00:00.000Z', reset: true, open: true, room: 30, by: '2026-11-14T05:00:00.000Z' },
+ *   { account: 'b', name: 'b', unused: 30, ends: '2026-11-14T09:00:00.000Z', reset: true, open: true, room: 90, by: '2026-11-14T05:00:00.000Z' },
  * ])
  * // Near its five-hour cap it takes no more until those reset.
  * equal(at(95)[0].open, false)
@@ -543,14 +568,19 @@ export let burning = (
       reset,
       open: !(hours && spends(hours, now)),
       room: Math.round(
-        Math.min(unused, Math.max(0, FULL - (current ? hours!.used : 0))),
+        Math.min(
+          unused / SHARE,
+          Math.max(0, FULL - (current ? hours!.used : 0)),
+        ),
       ),
       by: new Date(Math.min(at, current ? resets : now + HOURS * 60_000))
         .toISOString(),
     }]
     let held = Math.min(...heldUntil(a.resets, now))
     let left = 100 - (a.paced ? RESERVE : 0) - week.used
-    if (held < ends && expiring(left, held - now)) return burn(left, held, true)
+    if (held < ends && expiring(left, held - now, left)) {
+      return burn(left, held, true)
+    }
     return expiring(elapsed(WEEK, ends, now) - week.used, ends - now)
       ? burn(100 - week.used, ends, false)
       : []

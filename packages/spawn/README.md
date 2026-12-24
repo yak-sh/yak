@@ -269,12 +269,13 @@ checking again, and a start whose task is more urgent goes before it.
 
 ### Work started by itself
 
-While an account is about to lose plan use (its week resets within a day well
-under pace, or a held reset expires within a day; @yaks/model/route `burning`),
-the duty at `@yaks/spawn/service` starts queued work on it. The queue is a
-board, `READY` (`@yaks/spawn/fill`): its query and order choose the tasks, and
-its project is who the runs are started as. Without that board nothing starts by
-itself.
+While an account is about to lose plan use (its week is well under pace, or it
+holds a reset, with little more time left than spending the unused points takes:
+from about three days before for a whole week, a day before for a little;
+@yaks/model/route `burning`), the duty at `@yaks/spawn/service` starts queued
+work on it. The queue is a board, `READY` (`@yaks/spawn/fill`): its query and
+order choose the tasks, and its project is who the runs are started as. Without
+that board nothing starts by itself.
 
 A pass, every 30 seconds, starts at most one run, through `session_spawn` and
 only where the router would choose that account. It passes over a task that
