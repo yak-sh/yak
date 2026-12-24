@@ -1,4 +1,5 @@
 import { stub } from '@std/testing/mock'
+import { IDBFactory } from 'fake-indexeddb'
 import {
   api,
   attach,
@@ -38,6 +39,62 @@ test('a sandboxed page can recover its outbox without asking who is signed in', 
       if (previous) Object.defineProperty(globalThis, key, previous)
       else Reflect.deleteProperty(globalThis, key)
     }
+  }
+})
+
+test('a queued write survives a reload, and an empty store asks nobody who', async () => {
+  let before = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB')
+  let disk = new IDBFactory()
+  Object.defineProperty(globalThis, 'indexedDB', {
+    configurable: true,
+    value: disk,
+  })
+  let asked = 0
+  let who = () => {
+    asked++
+    return Promise.resolve('person')
+  }
+  let url = 'https://app.test/notes/api/'
+  try {
+    let empty = appOutbox(url, who)
+    equal(await empty.load(), [])
+    equal(asked, 0)
+    equal(await indexedDB.databases(), [])
+    let entity = { entity: { eid: mint() } }
+    await empty.put({ key: 'one', sent: [entity], state: 'pending', at: 1 })
+    empty.close?.()
+
+    let next = appOutbox(url, who)
+    equal((await next.load()).map((row) => row.sent), [[entity]])
+    next.close?.()
+
+    // A browser that lists databases but opens none still takes the write.
+    Object.defineProperty(globalThis, 'indexedDB', {
+      configurable: true,
+      value: {
+        databases: () => Promise.resolve([]),
+        open: () => {
+          throw new DOMException('denied', 'SecurityError')
+        },
+      },
+    })
+    let shut = appOutbox(url, who)
+    equal(await shut.load(), [])
+    await shut.put({ key: 'two', sent: [entity], state: 'pending', at: 2 })
+    Object.defineProperty(globalThis, 'indexedDB', {
+      configurable: true,
+      value: disk,
+    })
+
+    // Another app's writes are not this one's to ask about.
+    asked = 0
+    let other = appOutbox('https://app.test/tasks/api/', who)
+    equal(await other.load(), [])
+    equal(asked, 0)
+    other.close?.()
+  } finally {
+    if (before) Object.defineProperty(globalThis, 'indexedDB', before)
+    else Reflect.deleteProperty(globalThis, 'indexedDB')
   }
 })
 

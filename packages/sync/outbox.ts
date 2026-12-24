@@ -26,32 +26,36 @@ export type OutboxStore<T> = {
   close?: () => void
 }
 
+let openOutbox = (): Promise<IDBDatabase> =>
+  new Promise((resolve, reject) => {
+    let req = indexedDB.open('yaks-write-outbox', 1)
+    req.onupgradeneeded = () =>
+      req.result.createObjectStore('writes', { keyPath: 'id' })
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => reject(req.error)
+    req.onblocked = () => reject(new Error('Write outbox database is blocked'))
+  })
+
+let transact = <R>(
+  database: IDBDatabase,
+  mode: IDBTransactionMode,
+  run: (store: IDBObjectStore) => IDBRequest<R>,
+): Promise<R> =>
+  new Promise((resolve, reject) => {
+    let tx = database.transaction('writes', mode)
+    let req = run(tx.objectStore('writes'))
+    tx.oncomplete = () => resolve(req.result)
+    tx.onabort = () => reject(tx.error ?? req.error)
+    tx.onerror = () => reject(tx.error ?? req.error)
+  })
+
 /** One database per origin, with app/store and credentials in the scope. */
 export let outboxIdb = <T>(scope: string): OutboxStore<T> => {
   let opening: Promise<IDBDatabase> | undefined
-  let db = () =>
-    opening ??= new Promise((resolve, reject) => {
-      let req = indexedDB.open('yaks-write-outbox', 1)
-      req.onupgradeneeded = () =>
-        req.result.createObjectStore('writes', { keyPath: 'id' })
-      req.onsuccess = () => resolve(req.result)
-      req.onerror = () => reject(req.error)
-      req.onblocked = () =>
-        reject(new Error('Write outbox database is blocked'))
-    })
   let transaction = async <R>(
     mode: IDBTransactionMode,
     run: (store: IDBObjectStore) => IDBRequest<R>,
-  ): Promise<R> => {
-    let database = await db()
-    return await new Promise((resolve, reject) => {
-      let tx = database.transaction('writes', mode)
-      let req = run(tx.objectStore('writes'))
-      tx.oncomplete = () => resolve(req.result)
-      tx.onabort = () => reject(tx.error ?? req.error)
-      tx.onerror = () => reject(tx.error ?? req.error)
-    })
-  }
+  ): Promise<R> => await transact(await (opening ??= openOutbox()), mode, run)
   let id = (key: string) => JSON.stringify([scope, key])
   return {
     load: async () =>
@@ -69,6 +73,24 @@ export let outboxIdb = <T>(scope: string): OutboxStore<T> => {
     close: () => {
       opening?.then((database) => database.close(), () => {})
     },
+  }
+}
+
+/** Whether this origin keeps a write under a scope starting with `prefix`.
+ * Asking creates no database, unless the browser cannot list them. */
+export let outboxHolds = async (prefix: string): Promise<boolean> => {
+  try {
+    let names = await indexedDB.databases()
+    if (!names.some(({ name }) => name === 'yaks-write-outbox')) return false
+  } catch {
+    // Unable to list them: open it and look.
+  }
+  let database = await openOutbox()
+  try {
+    let rows = await transact(database, 'readonly', (s) => s.getAll())
+    return rows.some((row) => row.scope.startsWith(prefix))
+  } finally {
+    database.close()
   }
 }
 
@@ -189,7 +211,7 @@ export let durableOutbox = <T, R>(opts: {
           notify()
         } catch (error) {
           let refused = (error as { outcome?: string })?.outcome === 'refused'
-          // A refusal is recorded before its caller hears of it, so a caller
+          // A refusal is recorded before its caller hears it, so a caller
           // that forgets or retries it acts on the kept entry, and nothing
           // written after puts it back.
           if (refused) {

@@ -151,6 +151,7 @@ export {
 export {
   durableOutbox,
   type Outbox,
+  outboxHolds,
   outboxIdb,
   type OutboxStore,
   type Pending,

@@ -1,5 +1,10 @@
 import type { Bundle } from '@yaks/graph'
-import { outboxIdb, type OutboxStore, type Pending } from '@yaks/sync'
+import {
+  outboxHolds,
+  outboxIdb,
+  type OutboxStore,
+  type Pending,
+} from '@yaks/sync'
 
 type Envelope = { entities: Bundle[]; image?: Bundle[] }
 
@@ -9,33 +14,48 @@ export let appOutbox = (
   identity: () => Promise<string | null>,
 ): OutboxStore<Bundle[]> => {
   let disk: OutboxStore<Envelope> | undefined
+  let denied = false
   let closed = false
+  // Sandboxed pages expose IndexedDB but cannot open a database in their
+  // opaque origin. There is no outbox to look up by person there.
+  let storable = () => !!globalThis.indexedDB && globalThis.origin != 'null'
+  // A browser that refuses the database keeps writes in memory only.
+  let refused = (error: unknown) => {
+    if (!(error instanceof DOMException) || error.name !== 'SecurityError') {
+      throw error
+    }
+    denied = true
+    disk?.close?.()
+    disk = undefined
+  }
+  let open = async () => {
+    if (disk) return disk
+    let person = await identity()
+    if (closed) return
+    return disk ??= outboxIdb<Envelope>(`${scope}:${person ?? 'anonymous'}`)
+  }
   return {
     load: async () => {
-      // Sandboxed pages expose IndexedDB but cannot open a database in their
-      // opaque origin. There is no outbox to look up by person there.
-      if (!globalThis.indexedDB || globalThis.origin == 'null') return []
-      let person = await identity()
-      if (closed) return []
-      disk = outboxIdb<Envelope>(`${scope}:${person ?? 'anonymous'}`)
+      if (!storable()) return []
       try {
-        return (await disk.load()).map(({ sent, ...entry }) => ({
-          ...entry,
-          sent: sent.entities,
-        }))
+        // Ask who only for a write that is waiting: a sibling store this space
+        // lacks refuses the question, and nothing was there to restore.
+        if (!await outboxHolds(`${scope}:`)) return []
+        return (await (await open())?.load() ?? []).map((
+          { sent, ...entry },
+        ) => ({ ...entry, sent: sent.entities }))
       } catch (error) {
-        if (
-          !(error instanceof DOMException) || error.name !== 'SecurityError'
-        ) {
-          throw error
-        }
-        disk.close?.()
-        disk = undefined
+        refused(error)
         return []
       }
     },
     put: async (entry: Pending<Bundle[]>) => {
-      await disk?.put({ ...entry, sent: { entities: entry.sent } })
+      if (!storable() || denied) return
+      try {
+        await (await open())?.put({ ...entry, sent: { entities: entry.sent } })
+      } catch (error) {
+        refused(error)
+      }
     },
     remove: async (key) => await disk?.remove(key),
     close: () => {
