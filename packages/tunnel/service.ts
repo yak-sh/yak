@@ -13,8 +13,11 @@ import { command as processCommand } from '@yaks/process/command'
 //
 // The token is a secret the config names (`{"secret": "TUNNEL_TOKEN"}`), read
 // from the vault by whoever composed the host. A config with no token has
-// nothing to run, and the duty ends at once: a machine whose tunnel something
-// else already runs leaves it out.
+// no connector to run: a machine whose tunnel something else already runs
+// leaves it out.
+//
+// Beside it, a machine linked to a space keeps a nightly copy of the space's
+// export (./vault_export.ts).
 
 import { sleep } from '@yaks/fp'
 import {
@@ -22,9 +25,14 @@ import {
   type Options as Platform,
   platformReady,
 } from './effects.ts'
+import {
+  type Hosting as Keeping,
+  nightly,
+  type Options as Copying,
+} from './vault_export.ts'
 
 /** What a config file can set for this plugin. */
-export type Options = Platform & {
+export type Options = Platform & Copying & {
   /** the tunnel's token; with none, there is nothing to run */
   token?: string
   /** the `cloudflared` to run (default: the one on PATH) */
@@ -144,21 +152,25 @@ let connector = async (
   }
 }
 
-/** Keep the tunnel up until the signal aborts; an already-aborted signal
- * starts nothing. */
-export let service = (
-  host: (Hosting & { report?: (error: unknown) => unknown }) | null,
+/** Keep the tunnel up, and the linked space's export copied, until the signal
+ * aborts; an already-aborted signal starts nothing. */
+export let service = async (
+  host: (Hosting & Keeping) | null,
   options: Options = {},
   signal: AbortSignal = AbortSignal.abort(),
-): Promise<void> =>
-  connector(
-    options,
-    signal,
-    host?.config?.person
-      ? (tunnel) =>
-        platformReady(host, options, tunnel).catch(async (error) => {
-          if (host.report) await host.report(error)
-          else console.error('Could not announce tunnel readiness', error)
-        })
-      : undefined,
-  )
+): Promise<void> => {
+  await Promise.all([
+    connector(
+      options,
+      signal,
+      host?.config?.person
+        ? (tunnel) =>
+          platformReady(host, options, tunnel).catch(async (error) => {
+            if (host.report) await host.report(error)
+            else console.error('Could not announce tunnel readiness', error)
+          })
+        : undefined,
+    ),
+    host && nightly(host, options, signal),
+  ])
+}

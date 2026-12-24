@@ -2,7 +2,7 @@
 // (@yaks/platform/machine-link), over this Worker's directory and egress.
 import { boxCalls, machineDoor } from '@yaks/platform/machine-link'
 import { adminWho } from './asking.ts'
-import { ctxOf, dirOf } from './connections.ts'
+import { ctxOf, dirOf, exported } from './connections.ts'
 import { stamp } from './directory.ts'
 import type { Env } from './env.ts'
 import { fromBox, fromMachine } from './outbound.ts'
@@ -18,6 +18,7 @@ export let fetch = machineDoor<Env>({
     }),
   send: (env, link, req) => fromMachine(req, env, link),
   sandbox: machineSandbox,
+  exported,
 })
 
 /** A linked machine's sandbox calling an outside service. */

@@ -365,7 +365,9 @@ export holds its own connections, with what each was given for and is limited
 to, and no salt, since every space shares the vault's one salt. The `yak`
 space's export also has the salt, the OAuth clients, the broker keys and every
 string the Worker was started with (`worker`), so a new Worker secret is in it
-without a list to update. An agent can't change recovery keys.
+without a list to update. A linked machine's `@yaks/tunnel` service fetches the
+export once a day from `/api/machine/export` with its link's token and keeps it
+as `vault.age` beside its database. An agent can't change recovery keys.
 
 ## yaks.app: calling out without holding the key
 

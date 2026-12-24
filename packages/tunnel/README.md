@@ -381,7 +381,7 @@ With a token, the service runs `cloudflared` and starts it again whenever it
 exits, after a pause that grows to a minute while it keeps failing. The machine
 needs `cloudflared` on its `PATH`, or `cloudflared` in the options names the one
 to run. A machine whose tunnel something else already runs leaves the token out,
-and the service ends at once. Ending the role stops the connector.
+and no connector runs. Ending the role stops the connector.
 
 ```ts
 import { equal } from '@yaks/testing'
@@ -435,6 +435,21 @@ yak machine show
 yak machine take github
 yak machine unlink
 ```
+
+## The nightly copy of the space's keys
+
+While a machine is linked, `./service` keeps the space's export as `vault.age`
+beside the machine's database, readable by its user alone. It asks the platform
+once a day with the link's token. An export is an age file that only the
+recovery keys the space's owners keep can open
+([@yaks/secrets](../secrets/README.md), "Exports of a vault"), so neither the
+machine nor its token can read it. A space with no recovery key has no export,
+and the machine looks again each hour. A fetch that fails is reported and tried
+again in an hour, and the last copy stays.
+
+The `link` option names the secret the token is kept as, where it was linked
+with `--name`. `yak vault check vault.age` opens the copy
+([@yaks/connections](../connections/README.md), "Exports").
 
 ## Limits
 

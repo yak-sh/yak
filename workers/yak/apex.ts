@@ -417,7 +417,7 @@ export let answer = async (req: Request, env: Env, path: string) => {
   // What that machine calls out through (machine-link.ts, T-3914).
   if (
     path == '/api/machine' || path == '/api/machine/fetch' ||
-    path == '/api/machine/sandbox'
+    path == '/api/machine/sandbox' || path == '/api/machine/export'
   ) {
     return (await import('./machine-link.ts')).fetch(req, env)
   }

@@ -781,9 +781,12 @@ machine's `yak.json`. The machine sends the token as `x-yak-link`:
 `GET /api/machine` answers a sentinel for each connection by name, and a request
 to `/api/machine/fetch?url=<address>` goes on to that address with the key in
 the sentinel's place, under the same rules as `./api/fetch`. A redirect's
-address comes back as `x-yak-location`. `yak machine unlink`, or disconnecting
-the tunnel, stops the machine at its next request. On a paid plan the same token
-lets the machine's `yak` run its agents in the space's sandboxes
+address comes back as `x-yak-location`. `GET /api/machine/export` answers the
+space's export, a copy of its keys that only the owners' recovery keys open; the
+plugin fetches it once a day and keeps it as `vault.age` beside the machine's
+database. `yak machine unlink`, or disconnecting the tunnel, stops the machine
+at its next request. On a paid plan the same token lets the machine's `yak` run
+its agents in the space's sandboxes
 ([Sandbox](https://yaks.app/docs/sandbox.md)).
 
 `ai` gives the worker the AI models the space may spend on:

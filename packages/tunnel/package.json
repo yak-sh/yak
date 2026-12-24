@@ -18,6 +18,7 @@
     "@yaks/cli": "0.2.43",
     "@yaks/connections": "0.2.43",
     "@yaks/effects": "0.2.43",
+    "@yaks/file": "0.2.43",
     "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",
     "@yaks/persona": "0.2.43",

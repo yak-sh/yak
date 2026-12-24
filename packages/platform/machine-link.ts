@@ -9,6 +9,8 @@
 //                                  address
 //   POST /api/machine/sandbox?id=…&do=…   the machine: one call on a sandbox of
 //                                  the space's (@yaks/sandbox/space)
+//   GET  /api/machine/export       the machine: the space's keys, encrypted to
+//                                  its owners' recovery keys (./recovery.ts)
 //   GET  /api/machine?space=ada    the owner: the link, and what it is given
 //   POST space=ada do=link         the link's token, once; asked again, a new
 //                                  one, and the old one stops
@@ -60,6 +62,8 @@ import type { LinkedCall } from './workbench.ts'
 
 /** Where the door is, at the apex. */
 export let MACHINE = '/api/machine'
+/** Where a linked machine fetches its space's export. */
+export let EXPORT = `${MACHINE}/export`
 export { LINK }
 /** The component a link is kept in. */
 export let MACHINE_LINK = 'machine_link'
@@ -84,6 +88,8 @@ export type Linking<E extends LinkEnv> = {
   send: (env: E, link: string, req: Request) => Promise<Response>
   /** one call on a sandbox the machine asked the space for */
   sandbox: (env: E, space: Space, call: LinkedCall) => Promise<unknown>
+  /** the space's export, or null while it has no recovery key */
+  exported: (env: E, space: Space) => Promise<string | null>
 }
 
 /** The link of the machine at the end of one tunnel of a space. */
@@ -395,6 +401,20 @@ export let machineDoor = <E extends LinkEnv>(host: Linking<E>) => {
     }
   }
 
+  // Ciphertext to keys only the space's owners hold, so the token that fetches
+  // it reads nothing.
+  let copied = async (env: E, space: Space, req: Request) => {
+    if (req.method != 'GET') {
+      return no(405, 'method_not_allowed', 'get the export')
+    }
+    let text = await host.exported(env, space)
+    return text == null
+      ? no(404, 'no_recovery_key', `${space.slug} has no recovery key`)
+      : new Response(text, {
+        headers: { 'content-type': 'text/plain; charset=utf-8' },
+      })
+  }
+
   let shown = async (env: E, space: Space, more = {}) => {
     let eid = machineOf(space)
     let row = eid ? await rowOf(env, eid) : undefined
@@ -482,6 +502,7 @@ export let machineDoor = <E extends LinkEnv>(host: Linking<E>) => {
       let at = await bearing(env, token ?? '')
       if (!at) return no(401, 'no_link', 'this machine is not linked')
       if (pathname == DOOR) return await boxed(env, at, req)
+      if (pathname == EXPORT) return await copied(env, at.space, req)
       return pathname == MACHINE
         ? Response.json({
           space: at.space.slug,

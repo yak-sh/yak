@@ -82,6 +82,11 @@ export let { connectionsAsked, connectionsOf, connectionsRow } = connectionRows<
 /** What an app gets from its connections (@yaks/platform/connection-apps). */
 export let { connectedEnv, rebind, carried, usedBy } = connectionApps(reads)
 
+/** The space's keys as the text its recovery keys open, or null for a space
+ * with none (@yaks/platform/recovery). */
+export let exported = (env: Env, space: Space): Promise<string | null> =>
+  spaceExport(env, readOf(env), space, () => workerKeys(env))
+
 /** The space's keys as the file its recovery keys open, for an owner to keep
  * (@yaks/platform/recovery); null for anyone else, or a space with no key. */
 export let exportOf = async (
@@ -90,7 +95,7 @@ export let exportOf = async (
   who: Who,
 ): Promise<Response | null> => {
   if (who.role != 'owner') return null
-  let text = await spaceExport(env, readOf(env), space, () => workerKeys(env))
+  let text = await exported(env, space)
   return text == null ? null : new Response(text, {
     headers: {
       'content-type': 'text/plain; charset=utf-8',

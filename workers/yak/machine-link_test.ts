@@ -3,6 +3,7 @@
 import { test } from '@yaks/testing'
 import { assertEquals, assertMatch } from '@std/assert'
 import type { D1Like } from '@yaks/d1'
+import { generateIdentity, identityToRecipient } from 'age-encryption'
 import { mint } from '@yaks/graph'
 import { KERNEL } from '@yaks/platform/meta'
 import { sign } from '@yaks/platform/token'
@@ -11,6 +12,7 @@ import type { Box } from '@yaks/sandbox/cloudflare'
 import { spaceSandboxes } from '@yaks/sandbox/space'
 import { compose } from '@yaks/cli/host'
 import { reveal } from '@yaks/secrets'
+import { opened } from '@yaks/secrets/export'
 import { machine } from '../../packages/tunnel/machine_link.ts'
 import { d1 } from '../../packages/d1/testing.ts'
 import { sandboxes } from '../../packages/sandbox/testing.ts'
@@ -212,6 +214,36 @@ test('a linked machine sends with its token, holds only sentinels, and each send
   )
 })
 
+test('a linked machine fetches its space’s export, which only a recovery key opens', async () => {
+  let s = await setup()
+  let token = await s.linked()
+  let none = await s.ask(token, '/export')
+  assertEquals([none.status, (await none.json()).error.code], [
+    404,
+    'no_recovery_key',
+  ])
+  let identity = await generateIdentity()
+  await stamp(s.p.env, {
+    entities: [{
+      entity: { eid: s.space.eid },
+      recovery: { recipients: [await identityToRecipient(identity)] },
+    }],
+  })
+  let res = await s.ask(token, '/export')
+  assertEquals([res.status, res.headers.get('cache-control')], [
+    200,
+    'no-store',
+  ])
+  let { secrets, salt, worker } = await opened(await res.text(), identity)
+  assertEquals(secrets.flatMap(([, one]) => one.value ?? []), [
+    'sk-live-0123456789',
+  ])
+  assertEquals([salt, worker], [undefined, undefined])
+  assertEquals((await s.ask(token, '/export', { method: 'POST' })).status, 405)
+  await s.owner({ do: 'unlink' })
+  assertEquals((await s.ask(token, '/export')).status, 401)
+})
+
 test('only an owner links a machine or gives it a connection', async () => {
   let s = await setup()
   assertEquals((await s.owner({ do: 'link' }, s.bob)).status, 403)
@@ -351,7 +383,12 @@ test('yak links the machine into its vault, gives and takes a connection by name
 
 test('the kernel routes a machine’s requests to the door, whatever its method', async () => {
   let k = await kernel()
-  for (let [path, method] of [['', 'GET'], ['/fetch?url=x', 'PUT']]) {
+  for (
+    let [path, method] of [['', 'GET'], ['/fetch?url=x', 'PUT'], [
+      '/export',
+      'GET',
+    ]]
+  ) {
     let r = await k.at(k.host, `/api/machine${path}`, {
       method,
       headers: { 'x-yak-link': 'yak_link_forged' },
