@@ -5,7 +5,7 @@ import * as system from '@yaks/process/system'
 // this one runtime a file at a time, each file's tests run as it loads.
 //
 //   main.ts [--tag=t]... [--platform=p] [--all] [--also=path]... [--keys=file]
-//     [--cases=file] [--timeout=ms] [--times=dir] [--rest=file] [--full=bytes] [--part=n]
+//     [--cases=file] [--timeout=ms] [--times=dir] [--rest=file] [--claims=dir] [--full=bytes] [--part=n]
 //     [--until=ms]
 //     [--verbose] path...
 //
@@ -34,6 +34,9 @@ import * as system from '@yaks/process/system'
 // did not reach to that file as a JSON list, for a fresh runtime to run
 // (bin/test.ts).
 //
+// Runtimes given the same files and one `--claims` directory divide them as they
+// go: each file is run by the first to make its entry there.
+//
 // `--until` is the time, in epoch milliseconds, past which it starts no more
 // tests. The files then load in the order given, so the caller says which
 // matter most.
@@ -56,7 +59,7 @@ system.env.delete('DENO_AUDIT_PERMISSIONS')
 let observation = observe()
 
 let FLAGS =
-  /^--(tag|platform|also|keys|cases|timeout|times|rest|part|full|until)=(.*)$|^--(all|verbose)$/
+  /^--(tag|platform|also|keys|cases|timeout|times|rest|claims|part|full|until)=(.*)$|^--(all|verbose)$/
 let odd = system.args.find((a) => a.startsWith('--') && !FLAGS.test(a))
 if (odd) {
   console.error(`main.ts: the runner has no flag ${odd}`)
@@ -83,6 +86,18 @@ let some: Record<string, string[]> = listed
   : {}
 let rest = flag('rest').at(-1)
 let part = flag('part').at(-1)
+let claims = flag('claims').at(-1)
+// Making a directory succeeds for one process only.
+let claim = (path: string) => {
+  if (!claims) return true
+  try {
+    io.mkdirSync(`${claims}/${encodeURIComponent(path)}`)
+    return true
+  } catch (error) {
+    if (io.isAlreadyExists(error)) return false
+    throw error
+  }
+}
 let GIB = 1024 ** 3
 let until = Number(flag('until').at(-1) ?? Infinity)
 let FULL = Number(flag('full').at(-1) ?? GIB)
@@ -174,7 +189,7 @@ let load = async (path: string) => {
 let { outcomes, loading, loads, took, rest: unreached } = await drive(
   until < Infinity ? paths : [...pages, ...modules],
   load,
-  { timeout, verbose, full, over: () => Date.now() >= until },
+  { timeout, verbose, full, claim, over: () => Date.now() >= until },
 )
 // What a file kept for those after it ends with the runtime's files, as it
 // would have ended with the runtime's memory.
