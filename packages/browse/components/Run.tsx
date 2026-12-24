@@ -25,7 +25,7 @@ import {
   usePlaceAt,
 } from '@yaks/ui'
 import type { Bundle, Comp } from '@yaks/graph'
-import { defaultUsing, HARNESS } from '@yaks/harness/default'
+import { defaultUsing, HARNESS } from '@yaks/session/default'
 import { WORK } from '@yaks/model/route'
 import { line } from '@yaks/query'
 import { menu, navigate, screenTarget } from './nav.tsx'
