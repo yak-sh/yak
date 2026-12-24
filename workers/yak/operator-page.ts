@@ -3162,14 +3162,6 @@ ${
 }))`
       : ''
   }
-let timers = new Set()
-let cancel = (id) => { clearTimeout(id); timers.delete(id) }
-let after = (fn, ms) => {
-  if (signal.aborted) return
-  let id = setTimeout(() => { timers.delete(id); fn() }, ms)
-  timers.add(id)
-  return id
-}
 let open = ${JSON.stringify(open)}
 let root = ${JSON.stringify(root)}
 let chats = ${JSON.stringify(chatPath(space.slug, ''))}
@@ -3328,7 +3320,6 @@ let talk = mountTalk({
   retry: async (request) => {
     await store.apply([operatorRetry(request, { chat: true })])
     await read()
-    poll()
   },
   older: (before, reading) => talked({ open: talk.task(), before }, 'Earlier lines of the conversation', AbortSignal.any([signal, reading])).then((got) => got.read),
   threaded: { ...${
@@ -3673,26 +3664,15 @@ let unhear = conversation.hear((told) => {
   })
   doing('writing')
 })
-// While the page graph's socket is closed the page reads its conversation
-// while it works; opening again may follow a deploy, which the page then
-// takes at its next link (public/deploy.js).
-let live = false, opened = false
-let polling = false
-let poll = async () => {
-  if (signal.aborted || live || polling || !working()) return
-  polling = true
-  try { await read() } catch (e) { globalThis.reportError?.(e) }
-  finally { polling = false; if (working()) after(poll, 2000) }
-}
-// It says at once whether it is open, which only a later close polls on.
-let known = false
+// The page graph opens its own socket again, and the conversation's row then
+// says whether to read it again (\`heed\`). Opening again may follow a deploy,
+// which the page takes at its next link (public/deploy.js).
+let opened = false
 let unlive = conversation.connected((open) => {
-  live = open
-  if (!open) return void (known && poll())
+  if (!open) return
   if (opened) dispatchEvent(new Event('yak-reconnect'))
   opened = true
 })
-known = true
 // Words sent from the box are drawn in the conversation at once, under the
 // id the box chose for them (\`talk.sent\`), and go to this page's door with
 // the rest of its form, the files held with them, in the request that spends
@@ -3731,7 +3711,7 @@ let send = async (b, replyTo) => {
     boxed.set({ request: crypto.randomUUID(), said: 'Message saved.' })
     if (here) {
       void turns.visible(request, 'acknowledgment', chatShowing)
-      return void (refresh(), poll())
+      return void refresh()
     }
     let sentAt = turns.handoff(request)
     if (sentAt != null) keepTurn(window, '${space.eid}', '${who.person}', request, sentAt)
@@ -3749,7 +3729,6 @@ signal.addEventListener('abort', () => {
   unlive()
   turns.close()
   conversation.close()
-  for (let id of timers) cancel(id)
   boxed?.close()
   happening.close()
   talk.close()

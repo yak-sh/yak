@@ -119,7 +119,6 @@ export type StepPicture =
     task: string
     entries: Bundle[]
     from: number
-    hush: boolean
     seen: SeenPicture
     stands: Bundle[]
     helper?: HelperPicture | null
@@ -130,13 +129,13 @@ export type StepPicture =
   })
 
 let drawStep = (
-  { task, entries, from, hush, seen, stands, helper, started, finalized }:
+  { task, entries, from, seen, stands, helper, started, finalized }:
     StepPicture,
 ): ReturnType<typeof frame> => {
   let shown = drawSeen(seen)
   let names = namer(shown)
   let line = helper ? drawHelper(helper, names) : undefined
-  let { operator } = started
+  return started
     ? helperFrame(
       task,
       { ...started, line },
@@ -147,7 +146,6 @@ let drawStep = (
       stands,
     )
     : frame(task, entries, names, from, shown, line, stands, new Set(finalized))
-  return { operator: hush ? { ...operator, said: [] } : operator }
 }
 
 export let drawSteps = (steps: StepPicture[]): ReturnType<typeof frame>[] =>

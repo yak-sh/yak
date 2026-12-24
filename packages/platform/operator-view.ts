@@ -8,19 +8,12 @@ import { scheduledNotice } from './operator-source.ts'
 // lines a step changed to the page's socket (`frame`) as the entries each
 // draws, which the page draws again over what it was drawn (operator-talk-browser.ts
 // `mountTalk`).
-import {
-  appChanges as CHANGES,
-  appStarts as STARTS,
-  appWork as WORKS,
-  appWrites as WRITES,
-} from './operator-go-step.ts'
+import { appChanges as CHANGES } from './operator-go-step.ts'
 import type { Bundle, Comp } from '@yaks/graph'
 import { progress } from '@yaks/effects/progress'
 import { statusOf } from '@yaks/session/status'
 import { passes, worded } from '@yaks/session/turn'
-import { blocks, parse } from '@yaks/markdown/structural'
 import { clip } from '@yaks/markdown/clip'
-import type { H } from '@yaks/render'
 import { createElement as h } from 'react'
 import { markup as renderToString } from '@yaks/html'
 import { Host } from '@yaks/markdown'
@@ -533,10 +526,10 @@ let doingNow = (entries: Bundle[], names: Names) => ({
  * the Operator's own) and the app's slug. */
 export type Changed = { space: string; app: string }
 
-// Each call to one of `tools` whose answer came back past `from` (by
-// `entry.seq`) and was not refused: the app it named, and when it answered.
-// An app named as space/app is that space's.
-let answered = (tools: Map<string, string>, entries: Bundle[], from = -1) => {
+/** The apps these lines put out a new version of, oldest first: each named by
+ * a call whose answer came back past `from` (by `entry.seq`) and was not
+ * refused. An app named as space/app is that space's. */
+export let changed = (entries: Bundle[], from = -1): Changed[] => {
   let calls = new Map(
     entries.filter((b) => b.call).map((b) => [b.entity.eid, comp(b, 'call')!]),
   )
@@ -545,107 +538,20 @@ let answered = (tools: Map<string, string>, entries: Bundle[], from = -1) => {
     if (Number(comp(b, 'entry')?.seq ?? 0) <= from) return []
     let call = calls.get(String(comp(b, 'result')!.call))
     let args = (call?.args ?? {}) as Record<string, unknown>
-    let named = args[tools.get(String(call?.to)) ?? '']
+    let named = args[CHANGES.get(String(call?.to)) ?? '']
     if (typeof named != 'string' || !named) return []
     let [space, app] = named.includes('/')
       ? named.split('/', 2)
       : [typeof args.space == 'string' ? args.space : '', named]
-    return [{ space, app, at: String(comp(b, 'created')?.at ?? '') }]
+    return [{ space, app }]
   })
-}
-let apps =
-  (tools: Map<string, string>) => (entries: Bundle[], from = -1): Changed[] =>
-    answered(tools, entries, from).map(({ space, app }) => ({ space, app }))
-
-/** The apps these lines put out a new version of, oldest first. */
-export let changed = apps(CHANGES)
-
-/** The apps these lines worked on, oldest first: those they changed, and
- * those whose draft they read or wrote, which the chat draws beside the
- * conversation as each step lands (@yaks/platform/app-canvas-view). */
-export let worked = apps(WORKS)
-
-/** The apps these lines started, oldest first, which open beside the
- * conversation that started them (yaks.app's operator-page.ts `chatPage`). */
-export let started = apps(STARTS)
-
-// What `app_files` does without changing a file.
-let LOOKS = ['list', 'read', 'history']
-
-// A reply's words as they are said aloud: its Markdown without the markup or
-// code, and only its first sentences, the most a person on their feet hears.
-let SENTENCES = 2
-let plainly: H<string> = (tag, _props, ...inside) => {
-  if (tag == 'pre' || tag == 'img') return ''
-  if (tag == 'br') return ' '
-  let words = (inside as unknown[]).flat(Infinity)
-    .filter((c) => typeof c == 'string' || typeof c == 'number').join('')
-  return /^(p|h\d|li|blockquote|tr)$/.test(tag) ? words + '\n' : words
-}
-let firstSaid = (text: string) =>
-  blocks(parse(text), plainly).join('').split('\n').map((l) => l.trim())
-    .filter(Boolean).join(' ').split(/(?<=[.!?])\s+/).slice(0, SENTENCES)
-    .join(' ')
-
-/**
- * What a step past `from` says aloud, oldest first: a short line for each
- * change that landed in an app (a release, a new app, files written), in
- * the words its step reads in, and the first sentences of each reply. The
- * frame also carries these descriptions for already-open clients.
- *
- * ```ts
- * import { equal } from '@yaks/testing'
- * import { toolEid } from '@yaks/tools/result'
- * import { aloud } from './operator-view.ts'
- * let names = (_: string, args?: Record<string, unknown>) =>
- *   ({ doing: '', done: `Wrote ${args?.path}` })
- * let call = (n: number, op: string) => [
- *   { entity: { eid: `c${n}` }, entry: { session: 's', seq: n },
- *     call: { to: toolEid('app_files'), args: { app: 'notes', op, path: `${n}.css` } } },
- *   { entity: { eid: `r${n}` }, entry: { session: 's', seq: n }, result: { call: `c${n}` } },
- * ]
- * let reply = { entity: { eid: 'o' }, entry: { session: 's', seq: 3 }, output: {},
- *   content: { body: 'Done. **Warmer** now. Tell me more.\n\n```css\na{}\n```' } }
- * equal(aloud([...call(1, 'read'), ...call(2, 'write'), reply], names, 0), [
- *   'Wrote 2.css', 'Done. Warmer now.',
- * ])
- * equal(aloud([...call(1, 'write'), reply], names, 2), ['Done. Warmer now.'])
- * ```
- */
-export let aloud = (
-  entries: Bundle[],
-  names: Names,
-  from: number,
-  finalized?: ReadonlySet<string>,
-) => {
-  let calls = new Map(
-    entries.filter((b) => b.call).map((b) => [b.entity.eid, comp(b, 'call')!]),
-  )
-  return entries.flatMap((b) => {
-    if (
-      Number(comp(b, 'entry')?.seq ?? 0) <= from &&
-      !finalized?.has(b.entity.eid)
-    ) return []
-    let body = String(comp(b, 'content')?.body ?? '')
-    if (b.reasoning || b.failed || b.exception || b.refusal) return []
-    if (b.output && !b.notice && body.trim()) return [firstSaid(body)]
-    if (!b.result) return []
-    let call = calls.get(String(comp(b, 'result')!.call))
-    let args = (call?.args ?? {}) as Record<string, unknown>
-    let to = String(call?.to)
-    let lands = CHANGES.has(to) || WRITES.has(to) && !LOOKS.includes(
-          String(args.op ?? ''),
-        )
-    return lands ? [names(to, args).done] : []
-  }).filter(Boolean)
 }
 
 /** One task's frame: the lines a step changed, as the entries each draws
  * (operator-draw.ts `Lines`), what it is doing now, read off `stands` (the
  * entries its status reads, @yaks/session `statusEntries`) where `entries`
- * are only its newest lines, the apps it changed, worked on and started,
- * what it says aloud, and for a helper's own conversation, its row
- * (`helping`). */
+ * are only its newest lines, the apps it changed, and for a helper's own
+ * conversation, its row (`helping`). */
 export let frame = (
   task: string,
   entries: Bundle[],
@@ -665,9 +571,6 @@ export let frame = (
       names,
     ),
     changed: changed(entries, from),
-    worked: worked(entries, from),
-    started: started(entries, from),
-    said: aloud(entries, names, from, finalized),
     ...doingNow(stands, names),
     ...line ? { helping: line } : {},
   },
@@ -675,11 +578,9 @@ export let frame = (
 
 /** A helper's frame: what it was told past `from`, drawn inside the step
  * that started it (that step drawn again) or, for a helper no step drawn
- * started, on its own; the apps it changed, worked on and started, and the
- * changes it landed said aloud, never its replies, which are the Operator's
- * to hear; what the Operator that started it is doing now, read off
- * `stands` as {@link frame} reads it; and the helper's row (`helping`), which
- * the step that started it draws too. */
+ * started, on its own; the apps it changed; what the Operator that started
+ * it is doing now, read off `stands` as {@link frame} reads it; and the
+ * helper's row (`helping`), which the step that started it draws too. */
 export let helperFrame = (
   task: string,
   helper: Helper,
@@ -716,9 +617,6 @@ export let helperFrame = (
         names,
       ),
       changed: changed(helper.entries, from),
-      worked: worked(helper.entries, from),
-      started: started(helper.entries, from),
-      said: aloud(helper.entries.filter((b) => !b.output), names, from),
       ...doingNow(stands, names),
       ...helper.line ? { helping: helper.line } : {},
     },

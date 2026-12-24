@@ -15,7 +15,6 @@ import {
   now,
   rows,
   touched,
-  worked,
 } from './operator-view.ts'
 import { channelMove } from './channel-move.ts'
 import { chatMarks } from './operator-replies.ts'
@@ -136,27 +135,6 @@ test('a conversation says which apps it put out a new version of, in which space
   assertEquals(
     helperFrame('t', { entries: steps.slice(0, 4) }, [], names, 0).operator
       .changed,
-    [{ space: '', app: 'notes' }],
-  )
-})
-
-test('a conversation says which apps it worked on, files read and written included', () => {
-  assertEquals(worked(steps), [
-    { space: '', app: 'notes' },
-    { space: '', app: 'notes' },
-    { space: 'mill', app: 'club' },
-    { space: 'mill', app: 'notes' },
-    { space: '', app: 'chores' },
-  ])
-  assertEquals(frame('t', steps, names, 2).operator.worked, [
-    { space: '', app: 'notes' },
-    { space: 'mill', app: 'club' },
-    { space: 'mill', app: 'notes' },
-    { space: '', app: 'chores' },
-  ])
-  assertEquals(
-    helperFrame('t', { entries: steps.slice(0, 2) }, [], names, 0).operator
-      .worked,
     [{ space: '', app: 'notes' }],
   )
 })

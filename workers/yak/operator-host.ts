@@ -1959,7 +1959,6 @@ export let frameOf = async (
       task: await keyOf(store, session),
       entries: rows,
       from: since,
-      hush: from == null,
       seen: seePicture({
         ...row.stalled ? { stalled: true } : {},
         helpers: await pictured(store, helpers, opens),
@@ -2034,7 +2033,6 @@ export let frameOf = async (
     helper,
     entries: started,
     from: from ?? 0,
-    hush: from == null,
     seen: seePicture({
       ...await askedOf(store, [...started, ...lines.entries]),
       ...threaded ? { chat: await chatMarks(store.g, started) } : {},
