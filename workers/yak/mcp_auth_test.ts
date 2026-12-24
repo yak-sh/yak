@@ -1,5 +1,5 @@
 // The connector through the whole kernel (probe.ts `kernel`), by subject.
-import { listingOf } from '@yaks/platform/listings'
+import { listingOf } from '@yaks/connector/listings'
 import { test } from '@yaks/testing'
 import { FEEDBACK } from './mail-config.ts'
 import {

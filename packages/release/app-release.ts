@@ -8,7 +8,7 @@ import { componentsOf } from '@yaks/platform/manifest-words'
 import { VOCABS } from '@yaks/platform/manifest'
 import { prefixOf } from '@yaks/platform/release-file'
 import { bindings } from '@yaks/directory/app-bindings'
-import { commandsOf } from '@yaks/platform/app-commands'
+import { commandsOf } from '@yaks/connector/app-commands'
 import {
   type Compiled,
   type compiled,
@@ -46,7 +46,7 @@ import { atTree, type Recording } from '@yaks/platform/git-objects'
 import { platformPath } from '@yaks/platform/home-router'
 import { sandboxed } from '@yaks/platform/installs'
 import { appTag, SHORT, spaceTag } from '@yaks/platform/kept'
-import { kitSaid } from '@yaks/platform/kit-advice'
+import { kitSaid } from '@yaks/connector/kit-advice'
 import { latestSpeaks, ownSpeaks } from '@yaks/platform/lenses'
 import {
   heldWords,
@@ -959,7 +959,7 @@ let published = async (
   // A tool is checked against the names, so the names are all this reads: the
   // core every app's store plants, the app's own, the ones its dependencies
   // lend, and the ones it borrows. And the two tools every kind this app
-  // declares is worth (@yaks/platform/app-commands), beside whatever the
+  // declares is worth (@yaks/connector/app-commands), beside whatever the
   // manifest said: an app that declared a recipe and no tool of its own still
   // has a verb for putting one in and one for finding it again, which is how
   // the next agent discovers the app at all.

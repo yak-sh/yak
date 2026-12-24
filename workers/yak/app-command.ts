@@ -1,6 +1,6 @@
 // One app's stored commands and the effect boundary that runs one. The MCP
 // command and a page's /api/command supply the same caller-scoped store acts;
-// what a command answers is @yaks/platform/app-command's.
+// what a command answers is @yaks/connector/app-command's.
 import type { ToolDef } from '@yaks/tools/declared'
 import { CallError } from '@yaks/tools/errors'
 import {
@@ -9,12 +9,12 @@ import {
   listed,
   type Reply,
   workerReply,
-} from '@yaks/platform/app-command'
+} from '@yaks/connector/app-command'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { commandWorker, workerBreak } from './dispatch.ts'
 import type { Env } from './env.ts'
 import { declarationOf, toolsOf } from './declaration.ts'
-import { callableTools } from '@yaks/platform/app-guide'
+import { callableTools } from '@yaks/connector/app-guide'
 import { remember } from '@yaks/selling/customers'
 import { caught } from '@yaks/workerd/defects'
 import { ledgerOf } from './visit.ts'

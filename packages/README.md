@@ -52,6 +52,9 @@ grouped approximately by function, **not** by dependency order.
   purchases of priced apps, giving, fundraising, quotes and refunds.
 - **[@yaks/release](./release)** manages app drafts, previews, releases and
   rollback.
+- **[@yaks/connector](./connector)** is yaks.app's MCP connector: a person's
+  connected agents, the guide they read, commands, and what a host lends their
+  tools.
 
 - **[@yaks/onnx](./onnx)** runs CPU ONNX models and decodes oriented image
   pixels for inference.

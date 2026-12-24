@@ -744,14 +744,6 @@ its callers use. Three documents only point at another package's words:
 - `listing`: what a listing carries: `STAMPS`, `KERNEL`, `PLATFORM`, `asking`,
   `listed`, `named`, `listing`; `Id` and `idOf`, a reference as a read hands it
   back and the eid it holds
-- `app-commands`: an app's commands as its release declares them: `commandsOf`,
-  its manifest's own (and `readTools` for a store's kept ones, each read through
-  @yaks/vocab's older documents) with the two each kind is worth (`withKinds`,
-  `kindsOf`, `generated`), and `index`, each kind in a line
-- `app-command`: running one for a caller through the acts its host lends
-  (`Acts`): `commandReply`, its floor checked and its answer said; `listed`, the
-  commands a caller can discover; `workerReply`, the app worker's answer as a
-  command's
 - `instrument`: `instrumentEid` and `instrumentActor`, a credential's one graph
   identity; `agentEid` and `agentRow`, an agent writing for a person
 - `running`: which deploy an isolate runs and whether a caller's is newer:
@@ -786,7 +778,6 @@ its callers use. Three documents only point at another package's words:
 An app's manifest is checked before a store opens on it:
 
 ```ts
-import { commandsOf } from '@yaks/platform/app-commands'
 import { manifest } from '@yaks/platform/manifest'
 import { equal, throws } from '@yaks/testing'
 
@@ -796,12 +787,6 @@ let source = {
 let doc = manifest(source)
 equal(Object.keys(doc.$defs ?? {}), ['recipe'])
 throws(() => manifest('[]'), 'vocab.json is an object')
-
-// each component is a kind, and a kind is worth two commands
-equal(Object.keys(commandsOf(source, doc, 'recipes', [])), [
-  'add_recipe',
-  'find_recipe',
-])
 ```
 
 ## Edge gateway, drawing and browser rendering
@@ -841,36 +826,6 @@ the runtime's bindings and compiled WebAssembly.
   behind the `BROWSER` binding for a page (`./browser-visit` is that Worker's
   side). `./browser-testing` has the page actions a test's fake browser needs.
 
-## MCP conversation metadata
-
-An authenticated MCP client with a durable conversation reference can put its
-opaque identifier in `tools/call` metadata at
-`params._meta["app.yaks/conversation"]`. Use 1–160 ASCII letters, digits,
-underscores or hyphens. Send the same reference for each call in that
-conversation. yaks.app scopes it to the person and the connection and keeps only
-the derived grouping key. A client without a reference can keep its connector
-session by returning the `Mcp-Session-Id` header from initialization. Clients
-can send a machine name in `params._meta["app.yaks/machine"]` to label their
-calls in the account's private feed. Use up to 48 ASCII letters, digits, periods
-or hyphens, beginning with a letter or digit.
-
-`listings` holds the MCP addresses: `/mcp`, which any MCP client connects to,
-and one for each directory listing whose rules limit what its calls may do.
-`connectorPath(path)` says whether the connector answers there, and
-`withholdsOf(path)` which outputs calls to it may start no model for.
-`listingOf(path)` holds all its limits, the tools it `omits` among them:
-
-```ts
-import { connectorPath, listingOf, withholdsOf } from '@yaks/platform/listings'
-import { equal } from '@yaks/testing'
-
-equal(connectorPath('/mcp/claude'), true)
-equal(connectorPath('/mcp/other'), false)
-equal(withholdsOf('/mcp'), undefined)
-equal(withholdsOf('/mcp/claude')?.outputs, ['image', 'video', 'audio'])
-equal(listingOf('/mcp/chatgpt').omits?.test('code_mode'), true)
-```
-
 ## Site pages and serving
 
 These exports draw and serve yaks.app's own pages, or do the work of one part of
@@ -896,10 +851,10 @@ that draws them and a `-browser` module that runs it in the browser.
   `plan-payment`, `trial`, `comp`, `leave`.
 - Account pages: `account-rows`, `account-browser`, `person-lines`,
   `profile-view`, `profile-browser`, `account-view`, `customer-view`,
-  `shared-view`, `shared-browser`, `agents`, `agent-guide`, `agents-view`,
-  `agents-browser`, `invite-view`, `invite-binding`, `invite-browser`,
-  `settings-drafts`, `settings-drafts-browser`, `credential-drafts`,
-  `credential-draft-move`, `passkeys`, `passkey-browser`, `consent`.
+  `shared-view`, `shared-browser`, `agents`, `invite-view`, `invite-binding`,
+  `invite-browser`, `settings-drafts`, `settings-drafts-browser`,
+  `credential-drafts`, `credential-draft-move`, `passkeys`, `passkey-browser`,
+  `consent`.
 - Administration: `admin-nav` (the admin's page addresses and what a page is
   drawn as), `admin-funnel-view`, `admin-visits`, `admin-visits-view`,
   `admin-visits-page`, `directory-row`, `directory-view`, `stamps`. The
@@ -912,9 +867,6 @@ that draws them and a `-browser` module that runs it in the browser.
 - Sidebar and the panes beside an app: `side-rows`, `side-parts`, `side-tree`,
   `side-browser`, `app-window-view`, `edit-mode`. The friends dock and sidecar
   are in [@yaks/friends](../friends/README.md).
-- Conversations from elsewhere: `connected-activity`, `connected-activity-wire`,
-  `connected-activity-view`, `connected-activity-browser`, `connected-work`,
-  `person-said`, `wire`.
 - Site search: `jump`, `jump-browser`, `jump-docs`, `jump-listings`,
   `jump-pages`, `jump-updates`, `directory-jump`.
 - Public site and page frame: `home-router`, `hosted-page`, `link-preview`,
@@ -931,28 +883,25 @@ that draws them and a `-browser` module that runs it in the browser.
   `release-index`, `release-seed`, `release-reads`, `asset-bytes`,
   `asset-response`, `fingerprint`, `preview-html`, `preview-audit`,
   `preview-fit`, `draft-choice`, `app-release`, `draft-files`, `draft-merge`,
-  `copy-files`, `declaration`, `manifest-words`, `store-words`, `kit-advice`,
-  `draft-frame`, `framed-draft`, `ladder`, `directory-copy`, `regional-route`,
-  `route-memory`, `reseed`, `store-merge`, `parts`, `object-hosts`,
-  `directory-route`.
+  `copy-files`, `declaration`, `manifest-words`, `store-words`, `draft-frame`,
+  `framed-draft`, `ladder`, `directory-copy`, `regional-route`, `route-memory`,
+  `reseed`, `store-merge`, `parts`, `object-hosts`, `directory-route`.
 - Files and media: `blob-routes`, `blob-images`, `blob-posters`,
   `poster-backfill`, `stream-posters`, `face-input`, `uploads`, `upload-erase`,
-  `connector-upload`, `file-operation`, `drawing`, `reference-read`,
-  `git-history`. Document OCR is in `@yaks/documents/document-ocr`.
-- Apps and agents: `app-mcp`, `app-agent`, `agent-page`, `agent-token`,
-  `agent-consent`, `app-guide`, `guide-door`, `app-patch`, `app-worker`,
-  `app-outbound`, `app-models`, `app-roles`, `app-role-tools`, `app-role-vocab`,
-  `app-proposal`, `app-recovery`, `app-referral`, `app-transfer`, `app-tile`,
-  `app-link`, `app-starter`, `app-style-guide`, `passes`, `toolkit`,
-  `platform-credentials`, `provider-credits`, `mcp-repl`, `mcp-repl-browser`
-  (the page at `/repl` for calling the MCP tools by hand).
+  `connector-upload`, `drawing`, `reference-read`, `git-history`. Document OCR
+  is in `@yaks/documents/document-ocr`.
+- Apps and agents: `agent-page`, `app-patch`, `app-worker`, `app-outbound`,
+  `app-models`, `app-roles`, `app-role-tools`, `app-role-vocab`, `app-proposal`,
+  `app-recovery`, `app-referral`, `app-transfer`, `app-tile`, `app-link`,
+  `app-starter`, `app-style-guide`, `passes`, `toolkit`, `platform-credentials`,
+  `provider-credits`.
 - Managed browser: `managed-browser`, `managed-browser-wire`,
   `managed-browser-pilot`, `managed-browser-sites`, `browser-visit`,
   `browser-viewer`, `browser-mockup`, `browser-wire`.
 - Requests and visitors: `arrival`, `signed-in`, `place`, `local-time`,
   `located`, `visitor-location`, `report-audience`, `interaction`,
   `interaction-browser`, `interaction-report`, `install-browser`,
-  `socket-bearer`, `query-refusal`, `refusal-loop`, `write-owner`, `eid-keeper`.
+  `socket-bearer`, `query-refusal`, `write-owner`, `eid-keeper`.
 - Directory reads and upkeep: `directory-index`, `directory-index-move`,
   `directory-derived`, `directory-eid-filter`, `directory-pages`, `store-wake`,
   `store-listing`, `newcomer-builds`, `sweep-vocab`, `outreach-vocab`,

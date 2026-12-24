@@ -18,7 +18,7 @@ import {
 import { foundOf, operatorSearch } from '@yaks/operator/operator-search'
 import { operatorJoin } from '@yaks/operator/operator-join'
 import { operatorSend } from '@yaks/operator/operator-send'
-import { personSaid } from '@yaks/platform/person-said'
+import { personSaid } from '@yaks/connector/person-said'
 import {
   addedOf,
   detailOf,

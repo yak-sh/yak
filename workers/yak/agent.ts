@@ -1,5 +1,5 @@
-import { callsOf } from '@yaks/platform/connector-calls'
-export { looks } from '@yaks/platform/connector-calls'
+import { callsOf } from '@yaks/connector/connector-calls'
+export { looks } from '@yaks/connector/connector-calls'
 import {
   defaultSpace,
   inAppRows,
@@ -167,7 +167,7 @@ export let { named, searching, connected, renewing, reachWrite, reaching } =
 // interrupted with no answer (T-8458).
 let OPERATOR_OUTLASTS = new Set(['app_preview', 'app_test'])
 
-// A tool called for one person (@yaks/platform/connector-calls).
+// A tool called for one person (@yaks/connector/connector-calls).
 export let { answered, running, sugared } = callsOf<Ctx>({
   reacquire: (ctx, space) => reacquire(ctx, space, undefined, false),
   serve: (ctx, space, who, apps) =>

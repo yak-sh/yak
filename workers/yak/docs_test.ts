@@ -19,7 +19,7 @@ import {
 } from '../../plugins/yaks-app/docs.ts'
 import { answer } from './docs.ts'
 import { docFile } from '../../plugins/yaks-app/files.ts'
-import { claudeAdd } from '@yaks/platform/agent-guide'
+import { claudeAdd } from '@yaks/connector/agent-guide'
 import type { Env } from './env.ts'
 import { PAGES } from '../../plugins/yaks-app/guide.ts'
 import { esc } from './html.ts'

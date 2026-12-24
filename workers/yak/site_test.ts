@@ -59,7 +59,7 @@ import { page as galleryPage } from './gallery.ts'
 import { INTEGRATIONS, page as integrationsPage } from './integrations.ts'
 import { PAGES, uriOf, WHOLE } from '../../plugins/yaks-app/guide.ts'
 import { askEmail } from './signin-pages.ts'
-import { doors } from '@yaks/platform/agent-guide'
+import { doors } from '@yaks/connector/agent-guide'
 import { paymentView } from '@yaks/selling/payment-view'
 import { createElement as h, Fragment } from 'react'
 import { markup } from './html.ts'
@@ -1304,7 +1304,7 @@ let panel = (html: string, key: string) => {
   return found
 }
 
-// The Agents page's steps (@yaks/platform/agent-guide).
+// The Agents page's steps (@yaks/connector/agent-guide).
 let page = () => markup(doors({}))
 
 test('ChatGPT gets a downloadable icon within its upload limit', () => {

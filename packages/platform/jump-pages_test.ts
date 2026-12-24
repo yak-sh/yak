@@ -3,7 +3,6 @@ import { listed, ranked } from '@yaks/ux/jump'
 import { parseHTML } from 'linkedom'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { pageDestinations } from './jump-pages.ts'
-import { page as agents, viewAt } from './agents_fixture_test.ts'
 import { page as connections } from './connections_fixture_test.ts'
 import { friendsView } from '@yaks/friends/friends-view'
 import { page as people } from './people_fixture_test.ts'
@@ -72,8 +71,6 @@ let pages: Record<string, string> = {
   '/manage/account/friends': renderToStaticMarkup(
     friendsView({ person: 'ada' }, account),
   ),
-  '/manage/account/agents': agents(viewAt(), []).outerHTML,
-  '/manage/ada/new': agents(viewAt('new'), []).outerHTML,
   '/manage/ada/people': people().root.outerHTML,
   '/manage/ada/connections': connections().outerHTML,
   '/manage/ada/settings': space().outerHTML,

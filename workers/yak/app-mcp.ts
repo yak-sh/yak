@@ -1,7 +1,7 @@
 // An app's own MCP server, at its own address: `<app>/mcp`, so a business on
 // a domain of its own hands its customers https://printbound.net/mcp to add
 // to ChatGPT or Claude. Its tools are the app's commands the caller may run
-// (@yaks/platform/app-mcp), and each runs as the app's page runs it.
+// (@yaks/connector/app-mcp), and each runs as the app's page runs it.
 //
 // A customer signs in through yaks.app's OAuth, as a connector does, with the
 // app's door as the resource: the protected-resource metadata is answered
@@ -10,14 +10,14 @@
 // in. The token minted opens this door and no other (oauth-provider.ts
 // `unwrapped`): an assistant a person connected to one shop holds nothing
 // that reaches the rest of their account.
-import { appServer, exchange } from '@yaks/platform/app-mcp'
+import { appServer, exchange } from '@yaks/connector/app-mcp'
 import { appReads } from '@yaks/platform/app-authority'
 import { Untaken } from '@yaks/blob/upload'
 import { CallError } from '@yaks/tools/errors'
 import { downloadChatFile, fromChat } from '@yaks/platform/connector-upload'
 import { foreign, OAUTH } from '@yaks/platform/routes'
 import { apex, url as hostUrl } from '@yaks/platform/host'
-import type { Acts } from '@yaks/platform/app-command'
+import type { Acts } from '@yaks/connector/app-command'
 import { commandAt, toolsOf } from './app-command.ts'
 import { asking } from './asking.ts'
 import type { Directory } from './directory.ts'

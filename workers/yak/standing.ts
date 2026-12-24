@@ -38,7 +38,7 @@
 // — half of what somebody wrote is worse than a pointer to all of it.
 import { NOTES } from '@yaks/platform/files'
 import { once } from '@yaks/fp'
-import { commandLine, signature } from '@yaks/platform/command-tools'
+import { commandLine, signature } from '@yaks/connector/command-tools'
 import { NOTES_LIMIT as CAP } from '@yaks/platform/files'
 import { clock } from '@yaks/workerd/timing'
 import { r2RawObjects, servedObjects } from '@yaks/platform/bucket'
@@ -55,7 +55,7 @@ import {
 } from './declared.ts'
 import { at, type Reach, vocabAt } from './reach.ts'
 import { told } from './memory.ts'
-import { generated, index, kindsOf } from '@yaks/platform/app-commands'
+import { generated, index, kindsOf } from '@yaks/connector/app-commands'
 import { meant, shapeOf } from './vocab.ts'
 import { unwritten } from '@yaks/platform/manifest-words'
 import { installWarning } from './installed-icons.ts'
@@ -68,14 +68,14 @@ import { declarationsFor } from './declaration.ts'
 export type Listed = {
   space: Space
   app: App
-  /** the kinds its vocab.json declares (@yaks/platform/app-commands) */
+  /** the kinds its vocab.json declares (@yaks/connector/app-commands) */
   kinds: string[]
-  /** each kind, what it is and what a whole one carries (@yaks/platform/app-commands `index`) */
+  /** each kind, what it is and what a whole one carries (@yaks/connector/app-commands `index`) */
   shapes: string[]
   /** the commands it declares, as `command` takes them (declared.ts) */
   commands: string[]
   /** of those, the ones its vocab.json wrote rather than the add_ and find_
-   * each kind is given (@yaks/platform/app-commands): what the app does beyond holding rows */
+   * each kind is given (@yaks/connector/app-commands): what the app does beyond holding rows */
   does: string[]
   /** whether it keeps a NOTES.md */
   noted: boolean

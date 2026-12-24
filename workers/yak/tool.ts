@@ -1,6 +1,6 @@
 import type { NamedTool } from '@yaks/graph'
-import type { ConnectorTool } from '@yaks/platform/connector-roster'
-export { runOf, type Shape } from '@yaks/platform/connector-roster'
+import type { ConnectorTool } from '@yaks/connector/connector-roster'
+export { runOf, type Shape } from '@yaks/connector/connector-roster'
 import { admissionOf, type Entered } from '@yaks/platform/admission'
 export {
   admin,
@@ -35,7 +35,7 @@ import {
   type Directory,
   directory,
 } from './directory.ts'
-import type { Binding } from '@yaks/platform/connected-activity'
+import type { Binding } from '@yaks/connector/connected-activity'
 import type { Bundle, Comp } from '@yaks/graph'
 import { str } from '@yaks/tools/arguments'
 import * as AIM from '@yaks/platform/aim'
@@ -110,7 +110,7 @@ export type Ctx = {
   // only a tool running sees it — which `about` is.
   roster?: { version: string; names: string[] }
   // The same tools whole, which `commands` says to a client whose list is
-  // older (@yaks/platform/command-tools `platformListing`).
+  // older (@yaks/connector/command-tools `platformListing`).
   listed?: () => NamedTool[]
   // What the apps in reach say about themselves (standing.ts), read when it
   // is asked for, by the door that also puts the roster in

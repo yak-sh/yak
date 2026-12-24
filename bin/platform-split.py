@@ -25,7 +25,7 @@ import sys
 ROOT = 'packages/platform'
 # (package, regex on the path below packages/platform); first match wins.
 RULES = [
-    ('platform', r'^(admin-nav|stages|turn-carry|space-switch|local-time|directory-(types|client|decisions|names|row|route|space|words)|routes\.|host\.|names\.|versions\.|config\.|facets\.|schema\.|vocab\.|mod\.|README|package\.json|deno\.json|(listing|installs|upstream|uptake-words)(\.|_test))'),
+    ('platform', r'^(admin-nav|stages|turn-carry|space-switch|local-time|directory-(types|client|decisions|names|row|route|space|words)|routes\.|host\.|names\.|versions\.|config\.|facets\.|schema\.|vocab\.|mod\.|README|package\.json|deno\.json|(listing|installs|upstream|uptake-words)(\.|_test)|tool-reach|aim\.|agents\.|agent-page|connector-upload|vocab/agents\.)'),
     ('site', r'^home/|^(mascot|nunito)'),
     ('operator', r'^(operator-|updates-browser|updates-list-browser|talk-views|entry-actions|work-standing|task-rows|tasks-view|ask-entity|screen-(browser|pair|tools)|app-canvas|app-decision|visitor-chat|visitor-stream|visitor-tools|channel-move|phone-move|oracle-move|app-sidecar|vocab/(operator|app-canvas|screen-tools))'),
     ('release', r'^(release-(files|record|reads)\.|released|site-preview|app-(settings-tool|release\.|rerelease|tools\.|new-tool|preview-tool|ship-tool|files-tool|deploy-tool|rollback-tool|versions-tool|test-tool|tests\.|patch|starter|made|proposal|worker-(deploy|grant|modules|run|shim|upload))|draft-(choice|files|frame|merge)|written|preview\.|file-read|copy-files|local-worker\.|draft-word|cli\.)'),

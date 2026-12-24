@@ -8,7 +8,7 @@ import {
   lost,
   slug,
   titled,
-} from '@yaks/platform/address-arguments'
+} from '@yaks/connector/address-arguments'
 import { access, taking, told } from '@yaks/directory/app-address'
 import { ON_FAIL, onFail, testsSaid } from '@yaks/platform/app-test-setting'
 import type { Answer } from '@yaks/platform/app-answer'

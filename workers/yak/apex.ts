@@ -1,6 +1,6 @@
-import { connectorPath } from '@yaks/platform/listings'
+import { connectorPath } from '@yaks/connector/listings'
 import { MANAGED_BROWSER } from '@yaks/platform/managed-browser-wire'
-import { AGENT_APPROVAL } from '@yaks/platform/agent-token'
+import { AGENT_APPROVAL } from '@yaks/connector/agent-token'
 import { toolsOf } from './declaration.ts'
 import { CONTRACTS } from '@yaks/selling/support-contract'
 import { system } from '@yaks/fp'
@@ -48,6 +48,7 @@ import {
   APPROVE,
   LOGOUT,
   MANAGE,
+  MCP_REPL,
   PAGE,
   PUBLISHER,
   SKILLS,
@@ -56,7 +57,7 @@ import {
   wholed,
 } from '@yaks/platform/routes'
 import { apex } from '@yaks/platform/host'
-import { MCP_REPL, mcpReplView } from '@yaks/platform/mcp-repl'
+import { mcpReplView } from '@yaks/connector/mcp-repl'
 import { INVITE, INVITED } from '@yaks/platform/names'
 import { START } from '@yaks/platform/routes'
 import * as pageReport from './page-report.ts'
@@ -151,7 +152,7 @@ export let answer = async (req: Request, env: Env, path: string) => {
     })
   }
   if (path == AGENT_APPROVAL) {
-    let { agentConsent } = await import('@yaks/platform/agent-consent')
+    let { agentConsent } = await import('@yaks/connector/agent-consent')
     let dir = dirPart.directoryAt(env)
     return agentConsent(req, env, {
       session: () => sessionReading(req, env, dir),
@@ -514,7 +515,7 @@ export let answer = async (req: Request, env: Env, path: string) => {
     let shown = await gallery.answer(req, env, path, dir, call)
     if (shown) return shown
   }
-  // The MCP tools called by hand (@yaks/platform/mcp-repl): a signed-in page
+  // The MCP tools called by hand (@yaks/connector/mcp-repl): a signed-in page
   // of the apex's own, the one origin `/mcp` takes a cookie from.
   if (path == MCP_REPL && (req.method == 'GET' || req.method == 'HEAD')) {
     let claims = await sessionReading(req, env, dir)

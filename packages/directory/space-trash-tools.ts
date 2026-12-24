@@ -4,7 +4,7 @@ import type { Runs } from '@yaks/graph/tools'
 import { saying } from '@yaks/tools/value'
 import type { SpaceReach } from './space-mutations-tools.ts'
 import { flag, refuse } from '@yaks/tools/arguments'
-import { slug } from '@yaks/platform/address-arguments'
+import { slug } from '@yaks/connector/address-arguments'
 import {
   doomed,
   door,

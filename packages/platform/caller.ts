@@ -68,7 +68,7 @@ export type Who = {
    * page reads as the person sees it and changes nothing. */
   look?: string
   /** Whether the app's access lets this caller in, where a door that admits
-   * strangers to some commands asks (@yaks/platform/app-command `admits`). */
+   * strangers to some commands asks (@yaks/connector/app-command `admits`). */
   reads?: boolean
   /** The passes this browser holds on the app, working now, by their `pass`
    * rows' eids (@yaks/platform/passes): what a caller who holds nothing else

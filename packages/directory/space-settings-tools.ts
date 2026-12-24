@@ -11,7 +11,7 @@ import {
   lost,
   slug,
   titled,
-} from '@yaks/platform/address-arguments'
+} from '@yaks/connector/address-arguments'
 import { vouched, type Who } from '@yaks/platform/caller'
 import type { Space } from '@yaks/platform/directory-types'
 import { mailFrom, spaceHost, subdomainMail } from '@yaks/platform/host'

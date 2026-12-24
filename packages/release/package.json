@@ -61,6 +61,7 @@
     "@yaks/cli": "0.2.43",
     "@yaks/client": "0.2.43",
     "@yaks/cloudflare": "0.2.43",
+    "@yaks/connector": "0.2.43",
     "@yaks/copy": "0.2.43",
     "@yaks/data-editor": "0.2.43",
     "@yaks/directory": "0.2.43",

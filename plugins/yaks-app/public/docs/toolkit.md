@@ -92,6 +92,9 @@ To inspect an app's store, a space owner calls `store_inspect`.
 - **@yaks/connections**: Integrations and connections: the outside services a
   space can reach, the link between a space or a person and one, and the
   credential behind it, kept as a secret.
+- **@yaks/connector**: The MCP connector: a person's connected agents, the guide
+  they read, commands, and what a host lends tools that work across a person's
+  spaces.
 - **@yaks/context**: Constructs instruction snapshots and prompt entries for
   graph transcripts, leaving admission, storage, and execution to the caller.
 - **@yaks/copy**: An app's copy as a file of keyed snippets: read by key, filled

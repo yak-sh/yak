@@ -287,17 +287,17 @@ export let ASSETS: Asset[] = [
     ...paged,
     named: true,
   },
-  // The MCP tools called by hand (@yaks/platform/mcp-repl-browser).
+  // The MCP tools called by hand (@yaks/connector/mcp-repl-browser).
   {
     name: '_mcp-repl.js',
-    bundle: of('@yaks/platform/mcp-repl-browser'),
+    bundle: of('@yaks/connector/mcp-repl-browser'),
     ...paged,
     named: true,
   },
-  // Agents and New app kept current (@yaks/platform/agents-browser).
+  // Agents and New app kept current (@yaks/connector/agents-browser).
   {
     name: '_agents.js',
-    bundle: of('@yaks/platform/agents-browser'),
+    bundle: of('@yaks/connector/agents-browser'),
     ...paged,
     named: true,
   },
@@ -439,7 +439,7 @@ export let ASSETS: Asset[] = [
   { name: 'door.js', file: doorScript, named: true },
   {
     name: '_connected-activity.css',
-    file: here('../../packages/platform/connected-activity.css'),
+    file: here('../../packages/connector/connected-activity.css'),
   },
   { name: 'style.css', named: true },
   {

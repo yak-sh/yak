@@ -38,7 +38,7 @@ import { RECALL_SOURCE } from './operator-recall.ts'
 import type { OperatorStore } from './operator-store.ts'
 import { naming, proven, type Rooms } from './operator-trust.ts'
 import { workingRow } from './operator-working.ts'
-import { operatorRefusal } from '@yaks/platform/refusal-loop'
+import { operatorRefusal } from '@yaks/connector/refusal-loop'
 import { planned, share } from '@yaks/platform/standing'
 
 /** Where the person a turn acts for stands. */

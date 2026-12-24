@@ -5,7 +5,7 @@ import {
   AGENT_PREFIX,
   agentApproval,
   agentOf,
-} from '@yaks/platform/agent-token'
+} from '@yaks/connector/agent-token'
 import { sign } from '@yaks/platform/token'
 import { hostCookie } from './browser-cookie.ts'
 import { answer } from './apex.ts'

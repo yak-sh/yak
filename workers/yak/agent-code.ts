@@ -9,7 +9,7 @@ import {
 import { connected, reaching, searching } from './agent.ts'
 import { inReach, picked } from './declared.ts'
 import type { Reach } from './reach.ts'
-import { offeredBy } from '@yaks/platform/listings'
+import { offeredBy } from '@yaks/connector/listings'
 import type { Listing } from '@yaks/platform/routes'
 import { stripping } from '@yaks/platform/app-compiler'
 import { ledger } from './ledger.ts'

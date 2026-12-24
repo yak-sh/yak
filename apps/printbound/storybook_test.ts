@@ -1,6 +1,6 @@
 import { equal, ok, test } from '@yaks/testing'
-import { appServer, exchange } from '@yaks/platform/app-mcp'
-import { commandReply, workerReply } from '@yaks/platform/app-command'
+import { appServer, exchange } from '@yaks/connector/app-mcp'
+import { commandReply, workerReply } from '@yaks/connector/app-command'
 import { parseTools } from '@yaks/tools/declared'
 import { guide, wrapPrompt, wrapSize } from '@yaks/print/illustration'
 import { catalogued, products } from '@yaks/print/products'

@@ -7,7 +7,7 @@ import './updates-browser.ts'
 export { mountTalk } from './operator-conversation-browser.ts'
 export { showError } from '@yaks/ui/ErrorNotice'
 export { refreshing } from '@yaks/ux/refresh'
-import { mountConnected as connected } from '@yaks/platform/connected-activity-browser'
+import { mountConnected as connected } from '@yaks/connector/connected-activity-browser'
 import { mountBrowserViewer } from '@yaks/platform/browser-viewer'
 
 export let mountConnected = (root: HTMLElement, person: string): () => void =>

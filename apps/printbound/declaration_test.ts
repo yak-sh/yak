@@ -1,7 +1,7 @@
 import { equal, test } from '@yaks/testing'
 import { appDoc, unmixed } from '../../workers/yak/vocab.ts'
 import { invoke, parseTools } from '@yaks/tools/declared'
-import { filed } from '@yaks/platform/app-mcp'
+import { filed } from '@yaks/connector/app-mcp'
 import printbound from './vocab.json' with { type: 'json' }
 import crayonbloom from '../crayonbloom/vocab.json' with { type: 'json' }
 

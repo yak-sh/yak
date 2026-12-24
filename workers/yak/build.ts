@@ -2,7 +2,7 @@ import type { Calling } from '@yaks/operator/operator-calling'
 import type { HistoryAsked } from '@yaks/operator/operator-history'
 import type { Pressing } from '@yaks/operator/operator-press'
 import type { Inspecting } from '@yaks/operator/operator-inspect'
-import type { Said } from '@yaks/platform/person-said'
+import type { Said } from '@yaks/connector/person-said'
 import type { Joining } from '@yaks/operator/operator-join'
 import type { Acting } from '@yaks/platform/updates-act'
 import type { Sending } from '@yaks/operator/operator-send'
@@ -919,7 +919,7 @@ export class Builder extends Durable {
             },
             said: async (said: Omit<Said, 'person'>) => {
               let { keepSaid, saidFrom } = await import(
-                '@yaks/platform/person-said'
+                '@yaks/connector/person-said'
               )
               return keepSaid(read.store.g, saidFrom(person, said))
             },

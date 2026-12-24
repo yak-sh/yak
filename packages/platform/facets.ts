@@ -106,7 +106,7 @@ export let facets: Record<string, Specifiers> = {
     tools: at('credential-tools'),
   },
   'yak/app-tools': {
-    vocab: at('app-tools-vocab'),
+    vocab: '@yaks/connector/app-tools-vocab',
     tools: '@yaks/release/app-tools',
   },
   // Publishing an app for other spaces, and the gallery, are @yaks/gallery's.
@@ -116,8 +116,8 @@ export let facets: Record<string, Specifiers> = {
     tools: at('upload-tools'),
   },
   'yak/commands': {
-    vocab: at('command-tools-vocab'),
-    tools: at('command-tools'),
+    vocab: '@yaks/connector/command-tools-vocab',
+    tools: '@yaks/connector/command-tools',
   },
   'yak/spaces': {
     vocab: '@yaks/directory/space-mutations-vocab',
@@ -153,8 +153,8 @@ export let facets: Record<string, Specifiers> = {
     tools: at('managed-browser-tools'),
   },
   'yak/support': {
-    vocab: at('support-tools-vocab'),
-    tools: at('support-tools'),
+    vocab: '@yaks/connector/support-tools-vocab',
+    tools: '@yaks/connector/support-tools',
   },
   'yak/client': { routes: at('client-routes') },
 }

@@ -1,8 +1,20 @@
 import type { Comp } from '@yaks/graph'
 import { folds, line, type Seen } from '@yaks/tracker/unseen'
-import { errorSelection } from './app-tools-vocab.ts'
+import { text } from '@yaks/tools/arguments'
 import type { Answer } from './app-answer.ts'
 import type { AppAt, Reach } from './tool-reach.ts'
+
+let ids = (v: unknown, what: string) =>
+  v == null ? [] : (Array.isArray(v) ? v : [v]).map((one) => text(one, what))
+
+/** Whether app_errors is archiving instead of only reading. */
+export let errorSelection = (
+  args: Comp,
+): { fixed: string[]; seen: string[] } | undefined => {
+  let fixed = ids(args.fixed, 'fixed')
+  let seen = args.seen === true ? ['all'] : ids(args.seen, 'seen')
+  return fixed.length || seen.length ? { fixed, seen } : undefined
+}
 
 const STORE_WAKING =
   "this app's store was still starting, so errors its own sessions " +

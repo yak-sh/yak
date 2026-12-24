@@ -1,5 +1,5 @@
 import { mint } from '@yaks/graph'
-import { agentToken } from '@yaks/platform/agent-token'
+import { agentToken } from '@yaks/connector/agent-token'
 import { equal, ok, test } from '@yaks/testing'
 import { parseTools } from '@yaks/tools/declared'
 import { fetch } from './apps.ts'

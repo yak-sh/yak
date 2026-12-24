@@ -427,7 +427,7 @@ import { workerAnatomy } from './anatomy.ts'
 import { answerOf, toolEid } from '@yaks/tools/result'
 import { OPEN, runner } from '@yaks/tools'
 import { commands, type ToolDef, type Tools } from '@yaks/tools/declared'
-import { readTools } from '@yaks/platform/app-commands'
+import { readTools } from '@yaks/connector/app-commands'
 import { soonest, tick, type Ticked } from '@yaks/wake'
 import { armed } from '@yaks/wake/cloudflare'
 import {
@@ -636,7 +636,7 @@ import { keeper } from '@yaks/directory/eid-keeper'
 import { added, eids as everyEid } from '@yaks/sqlite/meta'
 import { writeLog } from '@yaks/sqlite/writes'
 import { instrumentActor, instrumentEid } from '@yaks/platform/instrument'
-import { admits, commandReply, runsAs } from '@yaks/platform/app-command'
+import { admits, commandReply, runsAs } from '@yaks/connector/app-command'
 import { vaulted, vaultOf } from '@yaks/platform/vault'
 import { connectionAccess } from '@yaks/connections/access'
 import { decoded, INTENT, logged, rekey, replayed, writes } from '@yaks/api/log'
@@ -4497,7 +4497,7 @@ export class Store extends Durable {
       ? sessionStep
       : releasedSession ?? (legacyTemplate ? 0 : sessionStep)
     let acts = {
-      // A command's own declared line, as @yaks/platform/app-command
+      // A command's own declared line, as @yaks/connector/app-command
       // hands it on.
       query: (asked: string) =>
         Promise.resolve(g.read(asked as Line, { person })),

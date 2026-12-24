@@ -15,11 +15,16 @@ import type { Failed } from './signin-page.ts'
 import { CODE_NOTE } from './signin-copy.ts'
 import { texted } from './signin-rules.ts'
 import { beginPath, type Offered } from './signin-provider.ts'
-import { MANAGE, managePath, PASSKEY, PASSKEY_OPTIONS } from './routes.ts'
+import {
+  MANAGE,
+  managePath,
+  MCP_REPL,
+  PASSKEY,
+  PASSKEY_OPTIONS,
+} from './routes.ts'
 import { destination, type Preview } from './link-preview.ts'
 import type { Copy } from './signin-copy.ts'
 import { apex, type Host, spaceHost, url } from './host.ts'
-import { MCP_REPL } from './mcp-repl.ts'
 import { INVITE, PITCH } from './names.ts'
 import { STARTER } from './plans.ts'
 

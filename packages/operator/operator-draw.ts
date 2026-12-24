@@ -153,7 +153,7 @@ export let VIA: Record<string, [IconName, string]> = {
   support: ['message-circle', 'From yaks.app, answering feedback'],
   event: ['bell', 'From yaks.app'],
   // What the person said to their own assistant outside yaks.app, which it
-  // passed on with a connector call (@yaks/platform/person-said `CONNECTOR`).
+  // passed on with a connector call (@yaks/connector/person-said `CONNECTOR`).
   connector: ['bot', 'Said to your assistant outside yaks.app'],
 }
 

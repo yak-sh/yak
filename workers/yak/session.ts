@@ -53,7 +53,7 @@ export type Caller = {
   /** The agent holding this credential, by its name ({@link Who} `agent`). */
   agent?: string
   /** The outputs calls to the address asked may start no model for
-   * (@yaks/platform/listings `withholdsOf`). */
+   * (@yaks/connector/listings `withholdsOf`). */
   withholds?: Withholds
   /** A verified instrument, independent of the authentication method below. */
   instrument?: string

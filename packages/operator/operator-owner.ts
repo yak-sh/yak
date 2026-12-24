@@ -53,7 +53,7 @@ export const OWNED: [string, string, string?][] = [
   ['operator_event', 'person'],
   ['operator_item', 'person'],
   ['operator_handoff', 'person'],
-  // What they said to an assistant outside yaks.app (@yaks/platform/person-said).
+  // What they said to an assistant outside yaks.app (@yaks/connector/person-said).
   ['relayed', 'person'],
   ['wake', 'for'],
   // Retired, kept on a wake until contraction (./operator-vocab.ts).

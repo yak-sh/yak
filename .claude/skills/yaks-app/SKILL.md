@@ -257,7 +257,7 @@ package each area goes to; the move for your area is the one to do or to follow.
 - **An app's own MCP server**: `app-mcp.ts` answers `<app>/mcp` for every app,
   the address a business hands its customers' assistants (printbound.net/mcp).
   Its tools are the app's commands the caller may run
-  (@yaks/platform/app-command `admits`: a `floor: "person"` command is open to
+  (@yaks/connector/app-command `admits`: a `floor: "person"` command is open to
   anyone signed in, even on a private app), and its OAuth token is granted for
   that one door (oauth-provider.ts `unwrapped`), never the person's account.
 - **Spending**: one model and voice budget per space (D-398), spent against

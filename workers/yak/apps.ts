@@ -1,6 +1,6 @@
 import { meta } from './speaks.ts'
 import { noStore } from '@yaks/workerd/cache'
-import type { Given, Handed } from '@yaks/platform/app-command'
+import type { Given, Handed } from '@yaks/connector/app-command'
 import { appRoleStanding } from './directory.ts'
 import { releasesPrefix } from '@yaks/platform/file-root'
 import { carried, fitted, unpacked } from '@yaks/platform/arrival'
@@ -235,7 +235,7 @@ import {
   agentCaller,
   agentDenied,
   appActs,
-} from '@yaks/platform/app-agent'
+} from '@yaks/connector/app-agent'
 import { inviteFriend, queried, queryFriends } from './page-graph.ts'
 import { local } from './homes.ts'
 import { dataAsset, webAsset, webPage } from './web.ts'
@@ -352,7 +352,7 @@ import { CallError } from '@yaks/tools/errors'
 import { routes as commandRoutes } from '@yaks/tools/routes'
 import { commandIn, commandsIn, toolsOf, usedBy } from './app-command.ts'
 import { appMcp, isDoor } from './app-mcp.ts'
-import type { Reply } from '@yaks/platform/app-command'
+import type { Reply } from '@yaks/connector/app-command'
 import { type Limiter, source, tooMany, within } from '@yaks/workerd/rate'
 import {
   bearerOf,
@@ -4112,7 +4112,7 @@ let served = async (
   }
   // The app's own MCP server (app-mcp.ts), ahead of its worker and its
   // access: its caller signs in through OAuth for this app, and is admitted
-  // command by command (@yaks/platform/app-command `admits`).
+  // command by command (@yaks/connector/app-command `admits`).
   if (isDoor(path)) {
     if (edge) return passed()
     // Under the address the client asked, which is the one it signs in to: a

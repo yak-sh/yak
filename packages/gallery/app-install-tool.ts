@@ -1,4 +1,4 @@
-import { fresh, slug } from '@yaks/platform/address-arguments'
+import { fresh, slug } from '@yaks/connector/address-arguments'
 import { taking } from '@yaks/directory/app-address'
 import { born, paused } from '@yaks/directory/app-birth'
 import {

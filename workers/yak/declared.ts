@@ -1,6 +1,6 @@
 // The commands an app declares (T-32685, T-34541): the tool entries of the
 // `vocab.json` a deploy handed its store (@yaks/tools/declared) and the two tools each word it holds is
-// worth (@yaks/platform/app-commands), read back here and run through the platform's `command`
+// worth (@yaks/connector/app-commands), read back here and run through the platform's `command`
 // tool. tools.ts owns the tools the platform has; this owns the verbs a
 // person's own app grew.
 //
@@ -53,7 +53,7 @@ import {
   picked,
   runCommand as runIn,
   viewUri,
-} from '@yaks/platform/command-pool'
+} from '@yaks/connector/command-pool'
 import type { Ctx, Out } from './tools.ts'
 import { uiMeta, VIEW_MIME } from '@yaks/tools/app-view'
 import { asCaller } from '@yaks/platform/caller'

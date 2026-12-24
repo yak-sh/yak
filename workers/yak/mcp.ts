@@ -1,10 +1,10 @@
-import { servingOf } from '@yaks/platform/connector-serving'
+import { servingOf } from '@yaks/connector/connector-serving'
 import { type Entry, names, picked, section, standing } from './standing.ts'
 import {
   early,
   observing,
   type Watching,
-} from '@yaks/platform/connector-activity'
+} from '@yaks/connector/connector-activity'
 import {
   agentOf,
   clientOf,
@@ -13,7 +13,7 @@ import {
   minted,
   needsReach,
   scopeFor,
-} from '@yaks/platform/connector-request'
+} from '@yaks/connector/connector-request'
 import { CallError } from '@yaks/tools/errors'
 import { DEPLOY_RECEIPTS, IDEMPOTENCY } from '@yaks/api/headers'
 import { VIA } from '@yaks/api'
@@ -28,7 +28,7 @@ import { copyOf } from '@yaks/directory/directory-copy'
 // in move (T-33004), the three lists when it resumes on another release, and
 // the tool list when a call finds it is not the one the client cached. A client
 // of revision 2026-07-28 holds `subscriptions/listen` instead, and hears the
-// same down that (@yaks/platform/connector-news).
+// same down that (@yaks/connector/connector-news).
 //
 // The protocol is the package's (T-33812). @yaks/mcp implements all of it —
 // initialize, ping, tools, resources, prompts — over the graph and the
@@ -87,7 +87,7 @@ import { copyOf } from '@yaks/directory/directory-copy'
 //
 // `/mcp/claude` is the address Claude's directory lists, the same door with
 // its own resource metadata. It omits generic executors and starts no image,
-// video or audio models (@yaks/platform/listings). `/mcp/chatgpt` is OpenAI's, which leaves out the
+// video or audio models (@yaks/connector/listings). `/mcp/chatgpt` is OpenAI's, which leaves out the
 // tools its rules bar.
 import {
   door,
@@ -113,7 +113,7 @@ import { instructions, pageFor } from '../../plugins/yaks-app/guide.ts'
 import { asking, type Caller, unauthorized } from './asking.ts'
 import { narrowed } from './grants.ts'
 import { callNow, carried, CARRIER } from '@yaks/platform/tool-by-name'
-import { connectorPath, listingOf, withholdsOf } from '@yaks/platform/listings'
+import { connectorPath, listingOf, withholdsOf } from '@yaks/connector/listings'
 import { inReach, listViews, readView } from './declared.ts'
 import { answer, docs, guideText, SIGNIN } from './preauth.ts'
 import type { Reach } from './reach.ts'
@@ -134,7 +134,7 @@ import {
   wireOf,
 } from './stream.ts'
 import { doorOf } from '@yaks/durable-object/door'
-import { newsOf } from '@yaks/platform/connector-news'
+import { newsOf } from '@yaks/connector/connector-news'
 import { UNNAMED } from '@yaks/platform/instrument'
 import { type Clock, clock, timed } from '@yaks/workerd/timing'
 import { background, caught, failing } from '@yaks/workerd/defects'
@@ -153,7 +153,7 @@ import { scheduleUse } from './used.ts'
 
 let json = (status: number, body: unknown) => Response.json(body, { status })
 
-// What it serves beside its tools (@yaks/platform/connector-serving), over the
+// What it serves beside its tools (@yaks/connector/connector-serving), over the
 // guide, the person's stores and their Wire.
 let { current, extend, ahead, hears, retryAdvice, noticed } = servingOf<
   Ctx,
@@ -382,7 +382,7 @@ let serving = async (
   }
 }
 
-// What following a call (@yaks/platform/connector-activity) is lent.
+// What following a call (@yaks/connector/connector-activity) is lent.
 let watching = (
   env: Env,
   dir: ReturnType<typeof directory>,

@@ -1,4 +1,4 @@
-import { fresh, titled } from '@yaks/platform/address-arguments'
+import { fresh, titled } from '@yaks/connector/address-arguments'
 import { commandRef } from '@yaks/tools/errors'
 import { access, occupiedAt, taking, told } from '@yaks/directory/app-address'
 import { born, paused } from '@yaks/directory/app-birth'

@@ -189,8 +189,10 @@
     "@yaks/chat": "0.2.0",
     "@yaks/cli": "0.2.43",
     "@yaks/client": "0.2.43",
+    "@yaks/connector": "0.2.43",
     "@yaks/context": "0.2.43",
     "@yaks/dashboard": "0.2.43",
+    "@yaks/directory": "0.2.43",
     "@yaks/draft": "0.2.43",
     "@yaks/durable-object": "0.2.43",
     "@yaks/effects": "0.2.43",
@@ -199,6 +201,7 @@
     "@yaks/extension": "0.2.43",
     "@yaks/feedback": "0.2.43",
     "@yaks/fp": "0.2.43",
+    "@yaks/friends": "0.2.43",
     "@yaks/fts": "0.2.43",
     "@yaks/goal": "0.2.43",
     "@yaks/graph": "0.2.43",
@@ -221,6 +224,7 @@
     "@yaks/push": "0.2.43",
     "@yaks/query": "0.2.43",
     "@yaks/react": "0.2.43",
+    "@yaks/release": "0.2.43",
     "@yaks/render": "0.2.43",
     "@yaks/secrets": "0.2.43",
     "@yaks/session": "0.2.43",
@@ -245,10 +249,7 @@
     "@yaks/wake": "0.2.43",
     "@yaks/workerd": "0.2.43",
     "lucide": "1.31.0",
-    "react-dom": "19.3.0",
-    "@yaks/friends": "0.2.43",
-    "@yaks/release": "0.2.43",
-    "@yaks/directory": "0.2.43"
+    "react-dom": "19.3.0"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

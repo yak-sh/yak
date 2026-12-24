@@ -7,8 +7,8 @@ import type { Tool, ToolContext } from '@yaks/session'
 import { schemaOf, type ToolDef } from '@yaks/tools/declared'
 import type { VocabDoc } from '@yaks/vocab'
 import { floorsOf } from '@yaks/platform/app-authority'
-import type { Caller } from '@yaks/platform/app-command'
-import { addKind, kindsOf } from '@yaks/platform/app-commands'
+import type { Caller } from '@yaks/connector/app-command'
+import { addKind, kindsOf } from '@yaks/connector/app-commands'
 
 type Run = (
   name: string,

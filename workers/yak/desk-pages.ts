@@ -46,7 +46,7 @@ import {
   agentsSearch,
   type AgentsView,
   agentsView,
-} from '@yaks/platform/agents-view'
+} from '@yaks/connector/agents-view'
 import {
   appsSearch,
   type AppsView,
@@ -267,7 +267,7 @@ export let library = (at: DeskPage, env: Host) => {
 
 // Agents (Your account) and a space's New app, drawn from the agents the
 // person connected as the browser draws them again
-// (@yaks/platform/agents-view), which the page carries for its first paint
+// (@yaks/connector/agents-view), which the page carries for its first paint
 // (`data-view`).
 let agentsPage = (at: DeskPage, env: Host, page: 'agents' | 'new') => {
   let view: AgentsView = {

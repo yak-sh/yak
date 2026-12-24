@@ -16,7 +16,7 @@ import {
 } from '@std/assert'
 import { call, type Ctx, type Out, recover, TOOLS } from './tools.ts'
 import { edits, sri } from '@yaks/release/app-files-tool'
-import { fileOperation as opOf } from '@yaks/platform/file-operation'
+import { fileOperation as opOf } from '@yaks/connector/file-operation'
 import type { Listed } from '@yaks/directory/app-list-tool'
 import { parses, pinning, stored } from '@yaks/release/draft-files'
 import { patching } from '@yaks/release/app-patch'

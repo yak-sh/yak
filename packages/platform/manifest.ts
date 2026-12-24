@@ -97,7 +97,7 @@ export let rehome = <B extends Borrower>(
  * about a row — an entity wearing `recipe` is a recipe, not the `doc` it also
  * wears for its title — so it is a kind sorting before `doc` unless the
  * manifest says otherwise, which is also what earns it its two tools
- * (./app-commands.ts). A manifest that declares `kinds` says which its kinds are, so
+ * (@yaks/connector/app-commands). A manifest that declares `kinds` says which its kinds are, so
  * there a component is one only where it says `kind: true` itself. */
 let mine = (schema: PropSchema, implicit: boolean): PropSchema => {
   if (schema.lens === true || schema.effect === true) return schema
@@ -336,7 +336,7 @@ export let repairManifest = (source: string): string => {
  * `"tools": false`, `"models": "open"`, `"rtc": "open"` and `"blob"` are the
  * words a manifest says about itself rather than about a component, so each is
  * lifted off and carried on the document. `tools: false` synthesizes no tools
- * for its kinds (./app-commands.ts); a boolean tells it from a component named
+ * for its kinds (@yaks/connector/app-commands); a boolean tells it from a component named
  * `tools`, which is an object of properties like any other. `models` and `rtc`
  * are each {@link OPENS}: who may spend the space's budget through the
  * app. `blob` is which uploads the app takes (@yaks/blob `Accepts`), checked

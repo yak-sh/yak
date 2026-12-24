@@ -42,7 +42,7 @@ import {
   keptOf,
   personSaid,
   type Said,
-} from '@yaks/platform/person-said'
+} from '@yaks/connector/person-said'
 import { operatorRepairs, underwayOf } from '@yaks/operator/operator-repairs'
 import {
   type Inspected,

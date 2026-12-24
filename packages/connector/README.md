@@ -1,0 +1,116 @@
+# @yaks/connector
+
+yaks.app's MCP connector: what a person's AI agent connects to, the guide it
+reads, the commands it runs, and what a host lends the tools that answer it. It
+imports what it needs of [@yaks/platform](../platform/README.md), which does not
+import it. Each name below is `@yaks/connector/<name>`.
+
+## The connector
+
+A host lends its plugins, stores and the caller's standing; these decide what a
+call may do and what its answer carries.
+
+- `connector-roster`: the tools a connector offers beside its stores' own, each
+  plugin's declared tools bound to take the caller
+- `connector-request`: what a request says of itself before a tool runs: its
+  session, client, instrument and how much of the caller's reach it reads
+- `connector-serving`: the guide, pages and prompts served beside the tools, and
+  what a result carries back
+- `connector-calls`: one tool run for one person, its answer and what is unseen
+  in the space it worked in
+- `connector-news`: what a client's `subscriptions/listen` stream hears
+- `preauth`, `anon`: what answers before anyone has signed in
+- `support-tools`, `support-tools-vocab`: `feedback` and `about`
+- `command-tools`, `command-tools-vocab`, `command-pool`: the fixed pair that
+  lists and runs the commands apps and connected sources change
+- `app-tools-vocab`: the app tools' declarations, with their limits and examples
+- `address-arguments`: the names and former addresses the app and space tools
+  accept
+- `file-operation`, `attachment-text`, `kit-advice`: what the app file and
+  release tools read of their arguments and say back
+- `refusal-loop`: telling a caller to stop retrying the same refusal
+- `wire`: the Wire Durable Object, which keeps the MCP stream log, connector
+  activity and refusal streaks
+
+`aim`, `tool-reach` and `connector-upload` are
+[@yaks/platform's](../platform/README.md#tools-across-a-persons-spaces), because
+packages below this one read them.
+
+## Connected agents and their guide
+
+`agent-guide` says how a person connects each agent, `agents-view` and
+`agents-browser` draw the Agents and New app pages, `agent-consent` draws the
+approval page and `agent-token` mints an app agent's credential. `mcp-repl` and
+`mcp-repl-browser` are the page at `/repl` for calling the MCP tools by hand.
+`person-said` keeps what a person told their assistant.
+
+## Apps as MCP servers
+
+`app-mcp` is an app's own MCP server, and `app-agent` serves its agent guide and
+approved calls. `app-guide` builds that guide from one release and caller, and
+`guide-door` reads the connector's guide as the serving kernel has it.
+
+## Commands
+
+- `app-commands`: an app's commands as its release declares them: `commandsOf`,
+  its manifest's own (and `readTools` for a store's kept ones, each read through
+  @yaks/vocab's older documents) with the two each kind is worth (`withKinds`,
+  `kindsOf`, `generated`), and `index`, each kind in a line
+- `app-command`: running one for a caller through the acts its host lends
+  (`Acts`): `commandReply`, its floor checked and its answer said; `listed`, the
+  commands a caller can discover; `workerReply`, the app worker's answer as a
+  command's
+
+```ts
+import { commandsOf } from '@yaks/connector/app-commands'
+import { manifest } from '@yaks/platform/manifest'
+import { equal } from '@yaks/testing'
+
+let source = {
+  $defs: { recipe: { properties: { serves: { type: 'number' } } } },
+}
+let doc = manifest(source)
+
+// each component is a kind, and a kind is worth two commands
+equal(Object.keys(commandsOf(source, doc, 'recipes', [])), [
+  'add_recipe',
+  'find_recipe',
+])
+```
+
+## Connected activity
+
+`connected-activity` is the private feed of what a person's agents are doing:
+`connected-activity-wire` keeps it, `connected-activity-view` draws it,
+`connected-activity-browser` mounts it and `connected-work` sends what the
+connector observed to the person's sessions.
+
+## MCP conversation metadata
+
+An authenticated MCP client with a durable conversation reference can put its
+opaque identifier in `tools/call` metadata at
+`params._meta["app.yaks/conversation"]`. Use 1–160 ASCII letters, digits,
+underscores or hyphens. Send the same reference for each call in that
+conversation. yaks.app scopes it to the person and the connection and keeps only
+the derived grouping key. A client without a reference can keep its connector
+session by returning the `Mcp-Session-Id` header from initialization. Clients
+can send a machine name in `params._meta["app.yaks/machine"]` to label their
+calls in the account's private feed. Use up to 48 ASCII letters, digits, periods
+or hyphens, beginning with a letter or digit.
+
+`listings` holds the MCP addresses: `/mcp`, which any MCP client connects to,
+and one for each directory listing whose rules limit what its calls may do.
+`connectorPath(path)` says whether the connector answers there, and
+`withholdsOf(path)` which outputs calls to it may start no model for.
+`listingOf(path)` holds all its limits, the tools it `omits` among them:
+
+```ts
+import { connectorPath, listingOf, withholdsOf } from '@yaks/connector/listings'
+import { equal } from '@yaks/testing'
+
+equal(connectorPath('/mcp/claude'), true)
+equal(connectorPath('/mcp/other'), false)
+equal(withholdsOf('/mcp'), undefined)
+equal(withholdsOf('/mcp/claude')?.outputs, ['image', 'video', 'audio'])
+equal(listingOf('/mcp/chatgpt').omits?.test('code_mode'), true)
+```

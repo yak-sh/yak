@@ -50,6 +50,7 @@
   "dependencies": {
     "@yaks/blob": "0.2.43",
     "@yaks/client": "0.2.43",
+    "@yaks/connector": "0.2.43",
     "@yaks/effects": "0.2.43",
     "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",

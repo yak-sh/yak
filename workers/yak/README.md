@@ -1721,7 +1721,7 @@ that space's apps, files and rows. A renewed space scope applies to each tool
 call. Model requests charge the space's shared dollar budget as they answer;
 there is no round limit.
 
-A directory listing may withhold kinds of model output (@yaks/platform/listings
+A directory listing may withhold kinds of model output (@yaks/connector/listings
 `withholdsOf`): calls to `/mcp/claude`, the address Claude's directory lists,
 start no image, video or audio model and omit platform-admin, machine and
 coding-session tools and the ChatGPT-only upload tool. Omitted tools cannot be

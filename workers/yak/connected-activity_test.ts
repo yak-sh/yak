@@ -5,7 +5,7 @@ import {
   CLIENT_META,
   CONVERSATION_META,
   MACHINE_META,
-} from '@yaks/platform/connected-activity'
+} from '@yaks/connector/connected-activity'
 import { ACTIVITY_PATH, type Observation } from '@yaks/session/connected-work'
 import { equal, test } from '@yaks/testing'
 import { BY, CALLER } from '@yaks/tunnel'

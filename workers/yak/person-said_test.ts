@@ -1,10 +1,10 @@
 // What a person says to an assistant outside yaks.app reaches it only as that
 // assistant's connector calls, so a call passes the person's message on as
-// `person_said` (@yaks/platform/person-said): kept as their words in their
+// `person_said` (@yaks/connector/person-said): kept as their words in their
 // space's Operator store, read by them alone, starting no turn, kept once
 // however often it is passed, and recalled when they next talk to their
 // Operator about it.
-import { CONVERSATION_META } from '@yaks/platform/connected-activity'
+import { CONVERSATION_META } from '@yaks/connector/connected-activity'
 import { equal, test, until } from '@yaks/testing'
 import type { Bundle, Comp } from '@yaks/graph'
 import { bearerFor, connector, fresh, signIn } from './probe.ts'

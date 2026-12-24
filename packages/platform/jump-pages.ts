@@ -15,12 +15,13 @@ import {
 import type { Picked } from './side-rows.ts'
 import { updatesAt } from '@yaks/dashboard/updates-view'
 
-import { connectAgent, newSections } from './agents-view.ts'
 import { availableSection } from './connections-view.ts'
 import { domainSections } from './domain-pages.ts'
 import { presenceSection } from './person-presence-view.ts'
 import {
   billingSections,
+  connectAgent,
+  newSections,
   operatorSections,
   sellingSections,
 } from './page-parts.ts'

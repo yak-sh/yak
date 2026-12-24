@@ -966,7 +966,7 @@ test('a model builder can ask its own worker for a spark before answering', asyn
 
 // A signed-out turn's command runs as nobody, from a browser or not, and a
 // command for people is refused it before the worker is asked:
-// packages/platform/app-command_test.ts.
+// packages/connector/app-command_test.ts.
 
 // Who reads a visitor's transcript and who adds to it, and kept transcripts'
 // readers, are checked in packages/platform/app-session-access_test.ts; here

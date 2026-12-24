@@ -2,7 +2,7 @@ import {
   type Delivery,
   type DeliveryResult,
   sendWork,
-} from '@yaks/platform/connected-work'
+} from '@yaks/connector/connected-work'
 // `/api/tunnel` and the machine behind a space's tunnel, as yaks.app lends
 // them to @yaks/tunnel/hosted (D-39583), which says what the door answers,
 // who may open or reach a tunnel and how a request goes on to a machine. This

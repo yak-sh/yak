@@ -19,6 +19,7 @@
   "dependencies": {
     "@yaks/blob": "0.2.43",
     "@yaks/connections": "0.2.43",
+    "@yaks/connector": "0.2.43",
     "@yaks/directory": "0.2.43",
     "@yaks/durable-object": "0.2.43",
     "@yaks/effects": "0.2.43",

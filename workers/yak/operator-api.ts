@@ -101,7 +101,7 @@ import {
   keptRow,
   type Said,
   saidAsked,
-} from '@yaks/platform/person-said'
+} from '@yaks/connector/person-said'
 import { repairingAsked, repairingRow } from '@yaks/operator/operator-repairs'
 import {
   inspectAsked,

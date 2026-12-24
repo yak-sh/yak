@@ -220,7 +220,7 @@ import { handledIn } from '@yaks/operator/operator-updates'
 import { type UpdateCounts } from '@yaks/platform/update-rows'
 import { talkBeside } from './talk-beside.ts'
 import { ActivityLists } from '@yaks/operator/operator-activity-view'
-import { ConnectedAgents } from '@yaks/platform/connected-activity-view'
+import { ConnectedAgents } from '@yaks/connector/connected-activity-view'
 import {
   appCanvas,
   appQuestion,

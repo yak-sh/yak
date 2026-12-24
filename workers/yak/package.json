@@ -29,6 +29,7 @@
     "@yaks/code": "0.2.43",
     "@yaks/code-mode": "0.2.43",
     "@yaks/connections": "0.2.43",
+    "@yaks/connector": "0.2.43",
     "@yaks/context": "0.2.43",
     "@yaks/copy": "0.2.43",
     "@yaks/d1": "0.2.43",

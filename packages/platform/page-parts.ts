@@ -442,3 +442,13 @@ export let operatorSections = {
   alerts: section('alerts', 'Alerts', 'notifications push email'),
   texts: section('texts', 'Texts and calls', 'phone number SMS'),
 }
+
+export let connectAgent: PageSection = section(
+  'connect-agent',
+  'Connect an agent',
+  'setup MCP',
+)
+export let newSections: { ask: PageSection; upload: PageSection } = {
+  ask: section('ask-your-operator', 'Ask your Operator', 'build create'),
+  upload: section('upload-your-website', 'Upload your website', 'deploy'),
+}

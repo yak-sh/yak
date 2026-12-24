@@ -5,11 +5,11 @@ import {
   type Activity,
   type ActivityApp,
   type OperatorLink,
-} from '@yaks/platform/connected-activity'
+} from '@yaks/connector/connected-activity'
 import type { Target } from '@yaks/feedback/session'
-import type { Attempt } from '@yaks/platform/refusal-loop'
-import { type Asked, Wire as ActivityWire } from '@yaks/platform/wire'
-import type { Delivery } from '@yaks/platform/connected-work'
+import type { Attempt } from '@yaks/connector/refusal-loop'
+import { type Asked, Wire as ActivityWire } from '@yaks/connector/wire'
+import type { Delivery } from '@yaks/connector/connected-work'
 import type { State } from '@yaks/durable-object/object'
 import { pause } from '@yaks/fp'
 import type { Env } from './env.ts'

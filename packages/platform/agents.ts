@@ -1,6 +1,6 @@
 /**
  * The agents a person connected, as the tab's page graph holds them (D-475
- * step 5), which the Agents and New app pages (./agents-view.ts) and the Apps
+ * step 5), which the Agents and New app pages (@yaks/connector/agents-view) and the Apps
  * page's connect card (./space-apps-view.ts) are drawn from:
  *
  * - `agentsConnected{agents}`: the person's one row, each agent connected

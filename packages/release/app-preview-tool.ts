@@ -1,7 +1,7 @@
 // app_preview: open an app's draft or its release in a browser and say what
 // it shows. A host lends the draft built for its link, the browser and its
 // budget; reading the page and its words is done here.
-import { kitSaid } from '@yaks/platform/kit-advice'
+import { kitSaid } from '@yaks/connector/kit-advice'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { background, caught, defect } from '@yaks/workerd/defects'
 import { report } from '@yaks/platform/preview-audit'

@@ -2015,3 +2015,6 @@ export let RELEASE = new RegExp(`(?:^|/)\\.releases/[^/]+/(${UUID})$`)
 /// releaseId('apps/ada') -> null
 export let releaseId = (source: string | null | undefined): string | null =>
   RELEASE.exec(source ?? '')?.[1] ?? null
+
+/** Where the page for calling the MCP tools by hand is. */
+export let MCP_REPL = '/repl'

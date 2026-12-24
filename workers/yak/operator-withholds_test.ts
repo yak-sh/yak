@@ -1,10 +1,10 @@
-// What a directory listing withholds (@yaks/platform/listings `withholdsOf`) holds
+// What a directory listing withholds (@yaks/connector/listings `withholdsOf`) holds
 // for the Operator work it asks for, and for what that work leaves behind.
 import { equal, test } from '@yaks/testing'
 import { mint } from '@yaks/graph'
 import { line } from '@yaks/query'
 import type { Item, Request } from '@yaks/model'
-import { withholdsOf } from '@yaks/platform/listings'
+import { withholdsOf } from '@yaks/connector/listings'
 import { agentEid } from '@yaks/platform/instrument'
 import { platform } from './directory-rows-probe.ts'
 import {

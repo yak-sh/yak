@@ -64,7 +64,7 @@ import {
   ACTIVITY_LINE,
   ACTIVITY_LINK,
   ACTIVITY_WS,
-} from '@yaks/platform/connected-activity'
+} from '@yaks/connector/connected-activity'
 import { chatPath, DRAFT_PREVIEW } from '@yaks/platform/routes'
 import { activityCall, wireOf } from './stream.ts'
 import { type Tab, tabSaid } from '@yaks/notify/whereabouts'

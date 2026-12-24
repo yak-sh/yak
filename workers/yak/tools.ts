@@ -1,4 +1,4 @@
-export { writesFiles } from '@yaks/platform/file-operation'
+export { writesFiles } from '@yaks/connector/file-operation'
 import { TOOLS } from './connector-tools.ts'
 export { TOOLS }
 import {
