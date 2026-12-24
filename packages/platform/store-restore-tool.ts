@@ -1,4 +1,5 @@
 import type { Comp } from '@yaks/graph'
+import { mint } from '@yaks/graph/mint'
 import { flag, refuse, text } from '@yaks/tools/arguments'
 import type { Answer, AppWork } from './app-tools.ts'
 import type { App, Space } from './directory-types.ts'
@@ -64,7 +65,7 @@ export let restore = async (
     return {
       text: `${name} can be put back to a moment after its first write ` +
         `since ${oldest().toISOString()} — the last 30 days. ` +
-        'A moment before its first write has no history. ' +
+        'Timestamp restores may land earlier than requested. ' +
         `${again}, at: '<moment>') does it, and nothing moves until you name one.` +
         story,
       space,
@@ -73,12 +74,14 @@ export let restore = async (
   let at = moment(text(args.at, 'at'))
   // The moment of an earlier restore undoes it, from the bookmark it kept.
   let undoes = past.find((r) => r.from && Date.parse(r.at) == at.getTime())
+  let receipt = operator ? undefined : mint()
   let done = await putBack(
     store,
     async (r) => {
       await work.recordRestore(recorded(
         operator ? { space: of.eid } : { app: of.eid },
         r,
+        receipt,
       ))
     },
     at,
@@ -86,11 +89,14 @@ export let restore = async (
     new Date(),
     !operator,
     undoes?.from,
+    receipt,
   )
   // Uploads made after `at` are named by no row now, though nothing
   // deleted them.
   if (!operator) await work.refreshServing(of.eid)
-  let when = at.toISOString()
+  let when = `${
+    undoes ? 'the saved state before the restore at' : 'a recovery point near'
+  } ${at.toISOString()}`
   return {
     text:
       (operator

@@ -742,7 +742,7 @@
         "done": "Restored the data of %{app}",
         "icon": "restore"
       },
-      "description": "Restore app data to a moment in the store's history. Use this to undo a bad import or recover deleted rows. The restore keeps orders, refunds, buyer access and sale receipt delivery status. Set at to a timestamp such as 2026-09-06T14:20:00Z, within the last 30 days and after the store's first write. Call without at to see the restore window and history. The app restarts to load the restored data. To restore app files, use app_rollback or app_files with op set to restore. A space owner can set operator to true to restore the space's Operator, including its tasks, comments, conversations and rows removed by operator_remove. To undo a restore, call store_restore with the timestamp given in the response. Documentation: https://yaks.app/docs/files.",
+      "description": "Restore app data to an approximate point in the store's history. The recovery point may be earlier than the requested time; verify the rows after restoring. The restore keeps orders, refunds, buyer access and sale receipt delivery status. Set at to a timestamp such as 2026-09-06T14:20:00Z, within the last 30 days and after the store's first write. Call without at to see the restore window and history. The app restarts to load the restored data. To restore app files, use app_rollback or app_files with op set to restore. A space owner can set operator to true to restore the space's Operator, including its tasks, comments, conversations and rows removed by operator_remove. To undo a restore, call store_restore with the timestamp given in the response. Documentation: https://yaks.app/docs/files.",
       "input": {
         "space": {
           "type": "string",

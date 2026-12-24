@@ -500,11 +500,13 @@ description ends by naming how. There are four ways, at four scopes:
 - A deleted app or space stays in recoverable trash, above, and `app_restore` or
   `space_restore` brings back the files and data; an app may return at a
   different address.
-- A store can be restored to a moment in the last 30 days. Use `store_restore`
-  to undo a bad import or recover deleted rows. The store keeps orders, refunds,
-  buyer access and sale receipt delivery status. The response names the moment
-  to restore to if you need to undo the restore. Call it without a time to see
-  the restore window and history.
+- `store_restore` can recover a store from the last 30 days. A timestamp selects
+  an approximate recovery point and may omit writes shortly before the requested
+  time. Verify the restored rows. To undo the restore, pass the timestamp from
+  the response: it identifies the saved pre-restore bookmark rather than looking
+  up a recovery point by time. The app store keeps orders, refunds, buyer access
+  and sale receipt delivery status. Call the tool without a time to see the
+  restore window and history.
 - Every file write retains what it replaced, and
   `app_files(op: 'history', path)` and `app_files(op: 'restore', path)` list and
   put one back (<https://yaks.app/docs/files.md>).

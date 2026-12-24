@@ -137,7 +137,7 @@ export let mark = (store: Restorable) => asked(store, '/restore')
  * directory is somebody else's business (tools.ts stamps it).
  *
  * `exact` is the bookmark to restore, when one is known. Cloudflare finds a
- * bookmark for a time only approximately, up to a minute early, so an undo
+ * bookmark for a time only approximately, so an undo
  * names the one its restore recorded.
  */
 export let putBack = async (
@@ -148,6 +148,7 @@ export let putBack = async (
   now = new Date(),
   carrySales = false,
   exact?: string,
+  receipt?: string,
 ): Promise<Restore & { undo: string; orders?: number }> => {
   let path = carrySales ? APP_REWIND : '/restore'
   let { from, to } = exact
@@ -161,7 +162,7 @@ export let putBack = async (
   }
   await write(record)
   if (carrySales) {
-    return { ...record, ...await carrying(store, to) }
+    return { ...record, ...await carrying(store, to, receipt) }
   }
   let { undo = '' } = await asked(store, '/restore', {
     method: 'POST',
@@ -172,13 +173,17 @@ export let putBack = async (
   return { ...record, undo }
 }
 
-let carrying = async (store: Restorable, bookmark: string) => {
-  let id = mint()
+let carrying = async (
+  store: Restorable,
+  bookmark: string,
+  receipt?: string,
+) => {
+  let id = receipt ?? mint()
   let undo = ''
   try {
     let answer = await asked(store, APP_REWIND, {
       method: 'POST',
-      body: JSON.stringify({ bookmark, carry: id }),
+      body: JSON.stringify({ bookmark, carry: id, receipt }),
       headers: { 'content-type': 'application/json' },
     }, false)
     undo = answer.undo ?? ''
@@ -215,7 +220,8 @@ let reset = (e: unknown) =>
 export let recorded = (
   of: { app: string } | { space: string },
   r: Restore,
+  eid = '$restore',
 ): Bundle[] => [{
-  entity: { eid: '$restore' },
+  entity: { eid },
   restored: { ...of, at: r.at, to: r.to, by: r.by, from_bookmark: r.from },
 }]

@@ -71,6 +71,13 @@ export let bookmarks = async (
         if (e instanceof Error && /has no history/.test(e.message)) {
           throw new Refused(UNWRITTEN(at))
         }
+        if (
+          e instanceof Error && /before this database existed/.test(e.message)
+        ) {
+          throw new Refused(
+            `No recovery point is available for ${at}. Try a later time.`,
+          )
+        }
         throw e
       })
       return Response.json({ from, to })

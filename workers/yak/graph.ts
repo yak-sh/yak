@@ -9231,13 +9231,15 @@ export class Store extends Durable {
   }
 
   async #rewindApp(request: Request, rewind: ReturnType<typeof handoff>) {
-    let { bookmark, carry } = await request.json() as {
+    let { bookmark, carry, receipt } = await request.json() as {
       bookmark?: unknown
       carry?: unknown
+      receipt?: unknown
     }
     if (
       typeof bookmark != 'string' || !bookmark ||
-      carry != null && !(typeof carry == 'string' && mintedEid(carry))
+      carry != null && !(typeof carry == 'string' && mintedEid(carry)) ||
+      receipt != null && (receipt !== carry || !this.#bind.STORE)
     ) {
       throw new Refused('/restore takes a bookmark and a rewind identity')
     }
@@ -9256,6 +9258,18 @@ export class Store extends Durable {
       await this.#forgetLexicon()
       this.#put('rewind', JSON.stringify({ id }))
       await storage.sync?.()
+      if (receipt != null) {
+        // The caller's initial bookmark predates the exclusive visit. Keep
+        // the bookmark taken here so undo also includes intervening writes.
+        let from = await storage.getCurrentBookmark?.()
+        if (!from) throw new Refused('Could not save the pre-restore bookmark')
+        await stamp({ STORE: this.#bind.STORE! }, {
+          entities: [{
+            entity: { eid: id },
+            restored: { from_bookmark: from },
+          }],
+        })
+      }
       await rewind.save(id, salesForRestore(this.#graph))
     } catch (error) {
       this.#rewinding = false

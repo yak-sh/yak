@@ -10,7 +10,7 @@ import { appStore, stamp } from './directory.ts'
 import { platform } from './directory-rows-probe.ts'
 import { Store } from './graph.ts'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
-import { putBack } from '@yaks/platform/store-recovery'
+import { putBack, recorded } from '@yaks/platform/store-recovery'
 import { apply, orderEid } from './sell.ts'
 import { ADA, SECRET, seeded } from './serving-data-probe.ts'
 import { state } from './testing.ts'
@@ -137,13 +137,22 @@ let rewind = (pause = false) => {
     current = open(checkpoint)
     throw Object.assign(new Error('rewound'), { durableObjectReset: true })
   }
+  let id = mint()
+  let reads = 0
+  context.storage.getCurrentBookmark = () =>
+    Promise.resolve(reads++ ? 'exclusive' : 'early')
   return putBack(
     door,
-    () => Promise.resolve(),
+    async (r) => {
+      assertEquals(r.from, 'early')
+      await stamp(env, { entities: recorded({ app: app.eid }, r, id) })
+    },
     historical,
     ADA,
     new Date(),
     true,
+    undefined,
+    id,
   )
 }
 
@@ -173,6 +182,7 @@ test('an app rewind keeps the paid orders, refund marks and sent receipts while 
     release.resolve()
   }
   assertEquals((await first).orders, 2)
+  assertEquals((await dir.restores(app))[0]?.from, 'exclusive')
   await Promise.race([
     retrying.promise,
     paid.then(() => {
