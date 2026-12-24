@@ -845,6 +845,10 @@
       "type": "object",
       "properties": {
         "short": { "type": "string", "pattern": "^[a-zA-Z]$" },
+        "deprecated": {
+          "type": "boolean",
+          "description": "true = still taken from a caller that sends it, and no longer offered: every published schema leaves it out"
+        },
         "secret": {
           "type": "boolean",
           "description": "true = a key or password: a command line reads it from a hidden prompt or stdin, never as an argument"
