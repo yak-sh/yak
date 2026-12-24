@@ -1636,7 +1636,6 @@ let appDoor = async (
     }
     let decoded = fence.decoded(fingerprint.path)
     if (!decoded || fence.inside(decoded)) return json(404, 'no_such_file')
-    if (!mayUse && iconPath(decoded)) return refuse('not_a_reader')
     let name = decoded.slice(1)
     let raw = r2RawObjects(env.BLOBS)
     let sha = fingerprint.sha
@@ -1707,9 +1706,6 @@ let appDoor = async (
   }
   let versioned = assetPath(path)
   if (versioned) {
-    if (!mayUse && iconPath(fence.decoded(versioned.path) ?? '')) {
-      return refuse('not_a_reader')
-    }
     if (req.method != 'GET' && req.method != 'HEAD') {
       return json(405, 'method_not_allowed')
     }

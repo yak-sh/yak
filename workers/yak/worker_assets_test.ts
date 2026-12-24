@@ -144,6 +144,7 @@ await agent.tool('app_files', {
     { path: 'theme/room.js', content: 'export let room = import.meta.url' },
     { path: 'owner.js', content: 'export let owner = import.meta.url' },
     { path: 'icon.png', base64: PNG },
+    { path: 'icon.svg', content: '<svg>gated icon</svg>' },
     { path: 'fonts/f.ttf', content: 'gated font' },
     { path: 'images/photo.svg', content: '<svg>photo</svg>' },
     { path: 'images/dynamic.svg', content: '<svg>file</svg>' },
@@ -444,6 +445,15 @@ test("a private app's worker hands a stranger its release's file, kept privately
     headers: { 'if-none-match': font.headers.get('etag')! },
   })
   equal(held.status, 304)
+})
+
+test("a private app's worker hands a stranger its icon at its own address", async () => {
+  let sha = await digest('<svg>gated icon</svg>')
+  let icon = await at(`/gated/api/assets/${sha}/icon.svg`, {
+    headers: { 'sec-fetch-dest': 'image' },
+  })
+  equal(icon.status, 200)
+  equal(await icon.text(), '<svg>gated icon</svg>')
 })
 
 test('a passcode-gated worker can replace headers and still serve fingerprinted images', async () => {
