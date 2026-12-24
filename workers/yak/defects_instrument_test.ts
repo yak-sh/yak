@@ -7,6 +7,7 @@ import { restart, type Restartable } from '@yaks/platform/running'
 import { PLATFORM_OBJECT } from '@yaks/platform/door'
 import { storeOf } from './speaks.ts'
 import { bounded, SCAN } from '@yaks/durable-object/ceiling'
+import { Durable, type State } from '@yaks/durable-object/object'
 import { durable as raw } from '../../packages/durable-object/testing.ts'
 
 class Subject {
@@ -167,4 +168,46 @@ test('the directory is never stopped, even in an hour an earlier instance spent 
     return bounded(storage).refusal(true)?.name ?? null
   }
   equal([stopped(PLATFORM_OBJECT), stopped('ada/notes')], [null, 'Stopped'])
+})
+
+// An object that expects a failure of the work it times, as the Operator's
+// pool does of a model step it will ask again.
+class Expecting extends Durable {
+  constructor(ctx: State, _env: unknown) {
+    super(ctx, { open: () => Promise.resolve({}), report: () => {} })
+  }
+  expects() {
+    return this.timed('step', () => Promise.reject(Error('asked again')))
+      .catch(() => 'waiting')
+  }
+  breaks() {
+    return this.timed('step', () => Promise.reject(Error('broke')))
+  }
+}
+
+test('a failure of timed work is reported only where it escapes the entry', async () => {
+  let rows: Bundle[] = []
+  let env = {
+    ERRORS: {
+      send: (batch: Bundle[]) => {
+        rows.push(...batch)
+        return Promise.resolve()
+      },
+    },
+  }
+  let ctx = {
+    storage: { ...raw(), sql: { exec: () => [] } },
+    acceptWebSocket() {},
+    getWebSockets: () => [],
+  } as unknown as State
+  let object = new (instrument(Expecting))(ctx, env)
+  equal(await object.expects(), 'waiting')
+  await throws(() => object.breaks(), 'broke')
+  equal(
+    rows.filter((row) => row.error).map((row) => [
+      (row.exception as Comp).value,
+      ((row.error as Comp).tags as Comp).request,
+    ]),
+    [['broke', 'Expecting breaks']],
+  )
 })

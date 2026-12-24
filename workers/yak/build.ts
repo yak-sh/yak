@@ -1859,7 +1859,7 @@ export class Builder extends Durable {
     void this.timed('socket', () => {
       this.#message(ws, data)
       return Promise.resolve()
-    })
+    }).catch((e) => caught(e, { request: 'operator socket' }))
   }
 
   #message(ws: Wire, data: string | ArrayBuffer): void {

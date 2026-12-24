@@ -172,3 +172,16 @@ test('a stalled provider reaches the reporter with its original failure', async 
   await react(stalledFixture.g, session, stalledFixture.deps)
   equal(stalledFixture.reported, [stalled])
 })
+
+for (let last of [false, true]) {
+  let cut = new ModelError('unreachable', 'network connection lost', {})
+  let { g, deps, reported } = await fixture('model', false, cut)
+  test(`a machine cut off mid-step is ${last ? 'reported once its tries are spent' : 'asked again quietly'}`, async () => {
+    let thrown = await react(g, session, {
+      ...deps,
+      attempt: { last: () => last, progressed: () => Promise.resolve() },
+    }).then(() => undefined, (error) => error)
+    equal(thrown, last ? undefined : cut)
+    equal(reported, last ? [cut] : [])
+  })
+}

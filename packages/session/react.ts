@@ -1427,7 +1427,7 @@ export let react = async (
       if (failure && !superseded) {
         let exception = exceptionOf(failure.error)
         if (
-          transportFailure(failure.error) ||
+          failure.error instanceof ModelError ||
           actionable(String(exception.value))
         ) {
           deps.report?.(failure.error, session, failure.phase)
@@ -3391,6 +3391,9 @@ export let react = async (
       (deferring(e) || !!moved || !deps.attempt.last())
     let defect = !(e instanceof ModelError) &&
       !(e instanceof Error && e.name == 'AbortError')
+    // One that could have passed and now stands: its pool asks no more, and
+    // hears nothing thrown, so it is told here.
+    let exhausted = !!deps.attempt && !refused && !retried && passing(e)
     let retry = e instanceof ModelError ? e.retry : undefined
     let failed = await finish(
       ask,
@@ -3453,7 +3456,7 @@ export let react = async (
           )]
           : [],
       ],
-      (defect || transportFailure(e)) && !deferring(e)
+      (defect || transportFailure(e) || exhausted) && !deferring(e)
         ? { error: e, phase }
         : undefined,
     )

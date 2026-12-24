@@ -330,10 +330,15 @@ export class Durable {
 
   /** `work`, timed as one of the object's entries is, named `name` (`Lag`):
    * for a subclass whose own door or socket handler stands in for the
-   * object's, so a hold is still heard as it starts and ends. */
-  protected timed<T>(name: string, work: () => Promise<T>): Promise<T> {
-    return this.#around(name, work)
-  }
+   * object's, so a hold is still heard as it starts and ends. A field, not a
+   * method: it is part of whichever entry calls it, and a method would be an
+   * entry of its own to a tracker that wraps each one (@yaks/tracker
+   * `instrument`), which would file a failure its caller expects, such as a
+   * step its pool tries again. */
+  protected timed: <T>(name: string, work: () => Promise<T>) => Promise<T> = (
+    name,
+    work,
+  ) => this.#around(name, work)
 
   /** Work of the subclass's own, `name` to the bill of the rows it writes. */
   protected billed<T>(name: string, work: () => T | Promise<T>): Promise<T> {
