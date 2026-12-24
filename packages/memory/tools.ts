@@ -100,16 +100,40 @@ export let holding = async (
   said: string,
   by: string,
   space?: string,
+  latest = false,
 ): Promise<Bundle | undefined> => {
   let phrase = terms(said)
   if (!phrase) return undefined
   let found = await graph.read(
     q`${phrase}&.created.by=${by}${
       sub(space ? q`&.${MEMORY}.space=${space}` : q``)
-    }&*&.order=created.at&.limit=${LOOK}`,
+    }&*${
+      sub(latest ? q`&.order=-created.at` : q`&.order=created.at`)
+    }&.limit=${LOOK}`,
   )
   let want = flat(said)
   return found.find((b) => flat(words(b)).includes(want))
+}
+
+/** The entity holding what `by` said: what the graph already holds
+ * ({@link holding}: the earliest place, or the `latest`), else the latest input
+ * of the session `via`, read in from its transcript where the host can
+ * ({@link Host.hear}). */
+export let spokenAt = async (
+  host: Pick<Ranking, 'hear'>,
+  graph: Pick<Graph, 'read'>,
+  said: string,
+  by: string,
+  { via, space, latest }: { via?: string; space?: string; latest?: boolean } =
+    {},
+): Promise<Bundle | undefined> => {
+  let found = await holding(graph, said, by, space, latest)
+  if (found || !via || space) return found
+  let want = flat(said)
+  return await host.hear?.(via, {
+    by,
+    matches: (body) => flat(body).includes(want),
+  })
 }
 
 /** What the tools ask of their host: words ranked by meaning, where it keeps
@@ -139,22 +163,6 @@ export let runs = (
   host: Ranking = {},
   { space }: { space?: string } = {},
 ): Runs => {
-  // Words said a moment ago may still be in the transcript file. Ask the
-  // host for that input so the mark can go on the original words.
-  let heard = async (
-    graph: Graph,
-    said: string,
-    by: string,
-    via: string,
-  ): Promise<Bundle | undefined> => {
-    let found = await holding(graph, said, by, space)
-    if (found || !via || space) return found
-    let want = flat(said)
-    return await host.hear?.(via, {
-      by,
-      matches: (body) => flat(body).includes(want),
-    })
-  }
   return {
     memory_save: async (call, graph): Promise<Bundle[]> => {
       let args = argsOf(call)
@@ -175,7 +183,10 @@ export let runs = (
         let at = on
           ? space ? await held(graph, on, space) : (await graph.get([on]))[0]
           : said && by
-          ? await heard(graph, said, by, str(who(call)?.via))
+          ? await spokenAt(host, graph, said, by, {
+            via: str(who(call)?.via),
+            space,
+          })
           : undefined
         if (on && !at) {
           throw new Refused(space ? `no memory: ${on}` : `nothing is ${on}`)

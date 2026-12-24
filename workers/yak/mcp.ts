@@ -1,4 +1,6 @@
 import { type AppWork, followed } from './app-following.ts'
+import { CLI } from '@yaks/operator/app-working'
+import type { Outside } from '@yaks/connector/person-said'
 import {
   activityAgent,
   binding,
@@ -405,30 +407,40 @@ let serving = async (
 // one that keeps a session for each, that session. The CLI's session is one
 // command's, and a page of ours is the person themselves.
 let workOf = (
-  auth: Caller,
   rpc: Rpc,
+  talk: Outside,
   agent?: string,
   session?: string,
 ): AppWork | undefined => {
   if (!agent) return
-  let meta = rpc.params?._meta as Record<string, unknown> | undefined
-  let named = conversationIn(meta)
-  let cli = meta?.[CLIENT_META] == 'yak' || agent.toLowerCase() == 'yak'
-  if (!named && (!session || cli)) return
+  let named = conversationIn(metaOf(rpc))
+  if (!named && (!session || talk.agent == CLI)) return
   let [words] = heardIn(
     (rpc.params?.arguments ?? {}) as Record<string, unknown>,
   )
+  return { talk, ...words ? { words } : {} }
+}
+
+let metaOf = (rpc: Rpc) =>
+  rpc.params?._meta as Record<string, unknown> | undefined
+
+// The outside conversation a call came from, as near as its client says.
+let talkOf = (
+  auth: Caller,
+  rpc: Rpc,
+  agent = '',
+  session?: string,
+): Outside => {
+  let meta = metaOf(rpc)
+  let cli = meta?.[CLIENT_META] == 'yak' || agent.toLowerCase() == 'yak'
   return {
-    talk: {
-      agent: activityAgent(cli ? 'yak' : agent),
-      conversation: binding(
-        auth.person,
-        auth.connection ?? auth.grant ?? auth.agent ?? auth.via ?? '',
-        named,
-        session,
-      ).group,
-    },
-    ...words ? { words } : {},
+    agent: activityAgent(cli ? 'yak' : agent),
+    conversation: binding(
+      auth.person,
+      auth.connection ?? auth.grant ?? auth.agent ?? auth.via ?? '',
+      conversationIn(meta),
+      session,
+    ).group,
   }
 }
 
@@ -772,7 +784,8 @@ let served = async (
     receipt: isEid(receipt) ? receipt : undefined,
   }
   if (rpc.method == 'tools/call') {
-    followed(ctx, workOf(auth, rpc, agent, instrument || undefined))
+    ctx.talk = talkOf(auth, rpc, agent, instrument || undefined)
+    followed(ctx, workOf(rpc, ctx.talk, agent, instrument || undefined))
   }
   // The session id, per the transport: minted at `initialize` and sent back by
   // the client on every later request. It names which of this person's streams

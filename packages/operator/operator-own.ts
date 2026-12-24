@@ -10,6 +10,7 @@ import type { Host, View } from '@yaks/host'
 import type { Tool } from '@yaks/session'
 import type { Reach } from '@yaks/session/send'
 import { resolveReferences, unreferenced } from '@yaks/tools'
+import type { Requesting } from '@yaks/task/tools'
 import { worded } from '@yaks/tools/result'
 import { inputSchemaOf } from '@yaks/tools/schema'
 import type { PlatformOptions } from '@yaks/tracker/platform-tools'
@@ -47,6 +48,13 @@ let SESSIONS = '@yaks/session'
 
 let apart = new Set([...CONNECTOR, ...ADMIN, SESSIONS])
 
+/** Whose words a task's `request` is (@yaks/task/tools): the person's, and
+ * private to them where they are saved, as any memory of theirs is. */
+export let requestOf = (person: string): Requesting => ({
+  person,
+  mark: { operator_memory: { person } },
+})
+
 /**
  * The Operator's own tools for `reader`, made over `seenBy`, with what each
  * package is lent over that (`with`, by package: who answers a trial's
@@ -60,7 +68,11 @@ export let own = (
   lent: Pick<View, 'with'> = {},
 ): Own => {
   let graph = seenBy(store, reader)
-  let made = store.over({ graph, search: textSearch(graph), ...lent })
+  let made = store.over({
+    graph,
+    search: textSearch(graph),
+    with: { '@yaks/task': requestOf(reader.person), ...lent.with },
+  })
   let from = (tool: string) => made.describe(tool)?.provider
   return {
     graph,

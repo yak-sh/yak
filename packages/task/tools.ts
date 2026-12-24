@@ -26,6 +26,7 @@ import { Arguments } from '@yaks/graph/errors'
 import { conjoin, type Line, line, parse, whole } from '@yaks/query'
 import { taskText } from './text.ts'
 import { linking } from '@yaks/edge'
+import { type Lending, requested, type Requesting } from './request.ts'
 
 // Where the work is filed, as arguments. The two that name an entity arrive
 // as eids: a person types `P-19`, and the runner resolves every argument the
@@ -269,6 +270,9 @@ let plans = (args: Args): Bundle[] => {
   })
 }
 
+export { citeRequest, opened } from './request.ts'
+export type { Kept, Lending, Requesting } from './request.ts'
+
 /** The memories a caller says the work comes from (`from`): one or several. */
 let froms = (v: unknown): string[] => (v == null ? [] : [v].flat()).map(String)
 
@@ -411,9 +415,33 @@ let decision = (args: Args, pick: unknown, why?: string): Bundle[] => {
   ]
 }
 
+// A call with its `request` as one more of the words its tasks come from, so
+// every task it writes cites it: `run`'s rows, and the request's own after.
+let citing = async (
+  call: Bundle,
+  graph: Graph,
+  host: Lending,
+  lent: Requesting,
+  run: (call: Bundle) => Bundle[] | Promise<Bundle[]>,
+): Promise<Bundle[]> => {
+  let { from, rows } = await requested(call, graph, host, lent)
+  let { request: _, ...args }: Args = argsOf(call)
+  let made = await run({
+    ...call,
+    call: {
+      ...call.call as Comp,
+      args: from.length
+        ? { ...args, from: [...froms(args.from), ...from] }
+        : args,
+    },
+  })
+  return [...made, ...rows]
+}
+
 /** The implementations behind ./vocab.json. Scalar changes are data; partial
- * text changes read through the graph and keep the shared compiler's guard. */
-export let runs = (): Runs => ({
+ * text changes read through the graph and keep the shared compiler's guard.
+ * `lent` says whose words a `request` is (./request.ts). */
+export let runs = (host: Lending = {}, lent: Requesting = {}): Runs => ({
   decision_new: (call): Bundle[] => {
     let args = argsOf(call)
     return decision(args, args.recommended)
@@ -433,9 +461,11 @@ export let runs = (): Runs => ({
     )
   },
 
-  task_new: (call): Bundle[] => plans(argsOf(call)),
+  task_new: (call, graph) =>
+    citing(call, graph, host, lent, (call) => plans(argsOf(call))),
 
   task_list: listed,
 
-  task_update: updates,
+  task_update: (call, graph) =>
+    citing(call, graph, host, lent, (call) => updates(call, graph)),
 })

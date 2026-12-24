@@ -7549,6 +7549,9 @@ importers:
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph
+      '@yaks/host':
+        specifier: 0.2.43
+        version: link:../host
       '@yaks/html':
         specifier: 0.2.43
         version: link:../html
@@ -7564,6 +7567,9 @@ importers:
       '@yaks/match':
         specifier: 0.2.43
         version: link:../match
+      '@yaks/memory':
+        specifier: 0.2.43
+        version: link:../memory
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query

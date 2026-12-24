@@ -559,12 +559,6 @@
         }
       }
     },
-    "task_request": {
-      "$id": "urn:uuid:517a6c6d-6c6b-40b7-83af-99d30c9afeac",
-      "component": true,
-      "description": "On a person's words: the request a task came from, which the task cites. Whoever may open the task may read it, even where the rest of that conversation is its person's alone.",
-      "properties": {}
-    },
     "operating": {
       "$id": "urn:uuid:90b4fb34-f409-49bf-aec2-e612a99e20e8",
       "component": true,

@@ -19,7 +19,6 @@ import {
   changed,
   lacking,
   reminder,
-  requested,
   type Standing,
   standing,
   taken,
@@ -28,6 +27,7 @@ import {
   workingLines,
   workingOn,
 } from '@yaks/session/changes'
+import { citeRequest } from '@yaks/task/tools'
 import { keepSaid, saidRows, saidSession } from '@yaks/connector/person-said'
 
 /** The conversation an agent works in: one held outside yaks.app, by the
@@ -53,7 +53,8 @@ export let workerOf = (
     asked: talk.agent == CLI,
   }
 
-// The person's words, kept as their own entry and cited by the task.
+// The person's words from a client with an older tool list, which sends them
+// with a change: kept as their own entry and cited by its task.
 let citing = async (
   g: Graph,
   person: string,
@@ -63,7 +64,7 @@ let citing = async (
 ) => {
   if ('session' in talk || !words.trim()) return
   let { entry } = await keepSaid(g, { person, ...talk, words: words.trim() })
-  await requested(g, task, entry)
+  await citeRequest(g, task, entry)
 }
 
 let listed = async (
@@ -98,7 +99,6 @@ type Asked = {
   app: string
   change: Change
   task: string
-  take?: boolean
   words?: string
 }
 
@@ -110,7 +110,7 @@ export let worked = async (
   args: Record<string, unknown>,
   now: number,
 ): Promise<unknown> => {
-  let { talk, app, change, task, take, words } = args as Asked
+  let { talk, app, change, task, words } = args as Asked
   let worker = talk && workerOf(who, talk)
   if (talk && worker && 'session' in talk) {
     let [link] = await g.read(
@@ -131,8 +131,7 @@ export let worked = async (
     }
     return at
   }
-  if (take) await taken(g, worker, task, now)
-  if (words) await citing(g, who.person, talk, task, words)
+  await taken(g, worker, task, now)
   return null
 }
 
@@ -271,16 +270,9 @@ export let following = (host: Followed): Following => {
         ? [args.task ?? (args.updates as Comp[] | undefined)?.[0]?.task]
           .flatMap((task) => task ? [String(task)] : [])
         : rows.filter((b) => b.task).map((b) => b.entity.eid)
-      let words = typeof args.request == 'string' && args.request.trim() ||
-        host.words?.()
       // A task filed for later is nobody's yet.
-      let take = args.status == 'wip'
-      if (!tasks.length || !take && !words) return
-      await ask({ space, who }, 'app_work_task', {
-        task: tasks[0],
-        take,
-        words,
-      })
+      if (!tasks.length || args.status != 'wip') return
+      await ask({ space, who }, 'app_work_task', { task: tasks[0] })
     },
     working: async (at) => {
       let rows = await ask<AppWorking[]>(at, 'app_work_list', {

@@ -36,6 +36,7 @@ import {
   directory,
 } from './directory.ts'
 import type { Binding } from '@yaks/connector/connected-activity'
+import type { Outside } from '@yaks/connector/person-said'
 import type { Following } from '@yaks/operator/app-working'
 import type { AppWork } from './app-following.ts'
 import type { Bundle, Comp } from '@yaks/graph'
@@ -89,6 +90,8 @@ export type Ctx = {
    * whose work it is, for a run that goes on elsewhere. */
   following?: Following
   appWork?: AppWork
+  /** The conversation outside yaks.app this call came from. */
+  talk?: Outside
   /** Keeps the person's words a call passed on, in the space named. */
   saying?: (words: string, space: string) => void
   /** Hears the app this call was let in to change. */

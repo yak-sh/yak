@@ -756,14 +756,14 @@ export let storeCall = async (
   who: Who,
   to: string,
   args: Record<string, unknown>,
-  files?: Calling['files'],
+  beside: Pick<Calling, 'files' | 'talk'> = {},
 ): Promise<unknown> =>
   calledOf(
     await storeKept(
       env,
       space,
       who,
-      operatorCalling({ id: crypto.randomUUID(), to, args, files }),
+      operatorCalling({ id: crypto.randomUUID(), to, args, ...beside }),
     ),
   )
 

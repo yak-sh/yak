@@ -53,7 +53,11 @@ let reading = async ({ store }: Host, held: Held, to: string, args: Args) => {
   return JSON.parse(String((said.content as { body: string }).body))
 }
 
-let working = async ({ store }: Host, held: Held, to: string, args: Args) => {
+let working = async (
+  { store }: Host,
+  held: Held,
+  { to, args, talk }: Calling,
+) => {
   if (
     to == 'machine_register' && args.browser_key_hash != null &&
     held.role != 'owner'
@@ -69,15 +73,16 @@ let working = async ({ store }: Host, held: Held, to: string, args: Args) => {
     member: writes(held.role),
     ...held.actor ? { actor: held.actor } : {},
   }
-  return store.readable(await tasks.working(store, reader, to, args))
+  return store.readable(await tasks.working(store, reader, to, args, talk))
 }
 
 export let calledIn = async (
   host: Host,
   held: Held,
   space: Space,
-  { to, args, files = [] }: Calling,
+  calling: Calling,
 ): Promise<unknown> => {
+  let { to, args, files = [] } = calling
   await caughtUp(host.store)
   if (WORK.has(to)) {
     let { g } = host.store
@@ -101,5 +106,5 @@ export let calledIn = async (
     let kept = files.map((f) => keptOf(space, f))
     return converse(await host.work(), held, space, to, args, kept)
   }
-  return working(host, held, to, args)
+  return working(host, held, calling)
 }

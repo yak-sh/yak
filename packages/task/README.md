@@ -48,6 +48,7 @@ them **recommended**.
 | `low_risk{model, provider}`                | Coding work small and clear enough for a small model.                  |
 | `decision{question, choices, recommended}` | A question with its choices and the recommended label.                 |
 | `shows{choice}`                            | A link from a decision to an entity one of its choices presents.       |
+| `task_request{}`                           | On a person's words: a task's request, open to whoever opens the task. |
 | `requires{}`, `contains{}`                 | Relations on an `edge{from, to}` entity: waits for, and has as a part. |
 
 `completed{at, by, via}` and `cancelled{at, by, via, reason}` are marks from
@@ -397,6 +398,27 @@ option:
 ```sh
 yak task new "Take donations" --steps "Connect Stripe" --steps "Verify the bank"
 ```
+
+### Say whose words a task came from
+
+A task links to the person's words it came from with a `cites` edge, and an
+agent handed the task reads them verbatim. `task_new` and `task_update` take
+them two ways, and every task the call writes cites them:
+
+- `from`: the ids of memories already marking the words.
+- `request`: the words themselves, verbatim. The latest place the person wrote
+  them in this graph is cited; words found nowhere are saved as a memory
+  ([@yaks/memory](../memory)).
+
+```sh
+yak task new "Show a map" --request "Can the farm page have a map?"
+```
+
+The person is the one the call acts for, else the `person` of the config. A host
+whose callers talk with the person somewhere else passes `keep` in the options
+of `runs(host, options)`, which stores the words under that conversation and
+returns the entry to cite. A graph that names no person writes the task and
+answers that the request was not kept.
 
 ### Edit tasks
 

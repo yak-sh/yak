@@ -892,7 +892,7 @@ export let operatorAnswer = async (
               request,
               ...session ? { session, text: say } : { prompt: say },
             },
-            files.map(attachedOf),
+            { files: files.map(attachedOf) },
           ),
         )
       } catch (e) {

@@ -9,16 +9,19 @@
  * @module
  */
 import { type Attached, attachmentRows } from '@yaks/blob/attachment'
+import type { Outside } from '@yaks/connector/person-said'
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { filesIn } from './operator-send.ts'
 
-/** A call: its eid, the tool, its arguments, and the files sent with it. */
+/** A call: its eid, the tool, its arguments, the files sent with it, and the
+ * conversation outside yaks.app it came from. */
 export type Calling = {
   id: string
   to: string
   args: Record<string, unknown>
   files?: Attached[]
+  talk?: Outside
 }
 
 /** The write that makes it.
@@ -31,23 +34,29 @@ export type Calling = {
  * ```
  */
 export let operatorCalling = (
-  { id, to, args, files = [] }: Calling,
+  { id, to, args, files = [], talk }: Calling,
 ): Bundle[] => [
-  { entity: { eid: id }, call: { to, args } },
+  { entity: { eid: id }, call: { to, args, ...talk ? { talk } : {} } },
   ...attachmentRows(id, files),
 ]
 
 /** What `bundles` call, when their first row is a call and nothing else. */
 export let callingAsked = (bundles: Bundle[]): Calling | undefined => {
   let [b, ...rest] = bundles
-  let { to, args } = (b?.call ?? {}) as Partial<Calling>
+  let { to, args, talk } = (b?.call ?? {}) as Partial<Calling>
   let id = b?.entity?.eid
   if (
     !id || typeof to != 'string' || !to ||
     !Object.keys(b).every((k) => k == 'entity' || k == 'call')
   ) return undefined
   let files = filesIn(id, rest)
-  return { id, to, args: args ?? {}, ...files.length ? { files } : {} }
+  return {
+    id,
+    to,
+    args: args ?? {},
+    ...files.length ? { files } : {},
+    ...talk ? { talk } : {},
+  }
 }
 
 /** The row it is answered with.

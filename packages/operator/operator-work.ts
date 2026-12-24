@@ -16,13 +16,15 @@ import type { Bundle, Comp } from '@yaks/graph'
 import { goalDoc } from '@yaks/goal/vocab'
 import { kernelDoc } from '@yaks/kernel/vocab'
 import { spawnDoc } from '@yaks/spawn/vocab'
+import { keepSaid, type Outside, saidFrom } from '@yaks/connector/person-said'
+import { opened, type Requesting } from '@yaks/task/tools'
 import { taskDoc } from '@yaks/task/vocab'
 import { invoke } from '@yaks/tools'
 import { refuse } from '@yaks/tools/arguments'
 import { type ToolDefinition, toolsIn } from '@yaks/vocab/tools'
 import { caught } from '@yaks/workerd/defects'
 import { type Reader, seenBy } from './operator-access.ts'
-import type { Composed } from './operator-own.ts'
+import { type Composed, requestOf } from './operator-own.ts'
 
 /** The declarations of the work the Operator's store keeps. */
 let workDocs = [taskDoc, goalDoc, spawnDoc, kernelDoc]
@@ -46,33 +48,9 @@ let unlisted = new Set([
   'session_wait',
 ])
 
-// The request a task came from, in the person's words. An assistant outside
-// yaks.app is the only place they exist, so its task tools take them; the
-// connector keeps them as the person's entry, which the task cites
-// (./app-working.ts `tasked`), and the store's own tool never sees them.
-let REQUEST = {
-  type: 'string',
-  description:
-    "The person's request this task came from, verbatim, never your summary. Kept as their words on the task, where whoever can open it reads them.",
-}
-let requesting = new Set(['task_new', 'task_update'])
-
 /** The declarations the connector lists, and runs in the Operator's store. */
 export let shared = (): ToolDefinition[] =>
-  toolsIn(workDocs).filter((d) => !unlisted.has(d.name!)).map((d) =>
-    requesting.has(d.name!)
-      ? {
-        ...d,
-        inputSchema: {
-          ...d.inputSchema,
-          properties: {
-            ...d.inputSchema?.properties as Record<string, unknown>,
-            request: REQUEST,
-          },
-        },
-      }
-      : d
-  )
+  toolsIn(workDocs).filter((d) => !unlisted.has(d.name!))
 
 /** Every name the work's packages declare. */
 export let workNames: Set<string> = new Set(
@@ -82,13 +60,16 @@ export let workNames: Set<string> = new Set(
 /**
  * One of the shared work tools, called through the connector by `reader`:
  * the store's composed tool (@yaks/host `over`), run as they read the store,
- * its answer applied there, and the applied bundles returned.
+ * its answer applied there, and the applied bundles returned. A `request` is
+ * kept as the reader's words in `talk`, the outside conversation the call came
+ * from, whose transcript is not here.
  */
 export let working = async (
   store: Composed,
   reader: Reader,
   name: string,
   args: unknown,
+  talk?: Outside,
 ): Promise<Bundle[]> => {
   let self = seenBy(store, reader)
   // Registration tools scope their own reads and writes to the caller's
@@ -96,8 +77,27 @@ export let working = async (
   let graph = name == 'machine_register' || name == 'machine_remove'
     ? store.g
     : self
+  let requesting: Requesting = {
+    ...requestOf(reader.person),
+    ...talk
+      ? {
+        keep: async (words) => {
+          let { entry } = await keepSaid(
+            store.g,
+            saidFrom(reader.person, { ...talk, words }),
+          )
+          return {
+            entry,
+            rows: [opened(entry)],
+          }
+        },
+      }
+      : {},
+  }
   let tool = shared().some((d) => d.name == name)
-    ? store.over({ graph }).list().find((t) => t.name == name)
+    ? store.over({ graph, with: { '@yaks/task': requesting } }).list().find((
+      t,
+    ) => t.name == name)
     : undefined
   if (!tool) throw refuse('missing', `no Operator work tool ${name}`)
   // An agent asking for the person writes as itself (M-31958).

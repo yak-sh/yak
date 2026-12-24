@@ -3,7 +3,7 @@
 // tool calls: their words stay in its conversation, where nobody here can read
 // them, and the next agent they speak to has never heard them. So the
 // connector asks the assistant for the request behind its task, verbatim, as
-// `request` on task_new and task_update (@yaks/operator/operator-work). A client
+// `request` on task_new and task_update (@yaks/task/tools). A client
 // with an older tool list sends `person_said` on any call instead (@yaks/mcp
 // `Options.personSaid`). This keeps either in two places:
 //
@@ -43,6 +43,10 @@ export type Said = {
   conversation: string
   words: string
 }
+
+/** A conversation held outside yaks.app: the assistant, and an opaque
+ * reference to it. */
+export type Outside = Pick<Said, 'agent' | 'conversation'>
 
 /// let one = { person: 'p', agent: 'ChatGPT', conversation: 'c' }
 /// saidSession(one) == saidSession({ ...one }) ~> true

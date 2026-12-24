@@ -15,7 +15,6 @@
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/guard'
-import { linking } from '@yaks/edge'
 import { line } from '@yaks/query'
 
 /** How long after its last change a conversation still counts as working. */
@@ -289,20 +288,6 @@ export let taken = async (
       trusted: true,
     },
   )
-}
-
-/** Cite `entry`, the person's own words, as the request a task came from.
- * Whoever may open the task may read it, which `task_request{}` says of that
- * one entry. */
-export let requested = async (
-  g: Writes,
-  task: string,
-  entry: string,
-): Promise<void> => {
-  await g.apply([
-    { entity: { eid: entry }, task_request: {} },
-    ...linking(task, 'cites', [entry]),
-  ], { trusted: true })
 }
 
 /** Who is working on `target`, the latest first: each session with work on

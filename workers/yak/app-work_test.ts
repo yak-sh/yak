@@ -12,6 +12,7 @@ import {
   worked,
   workerOf,
 } from '@yaks/operator/app-working'
+import { working } from '@yaks/operator/operator-work'
 import { seenBy } from '@yaks/operator/operator-access'
 import { readyTasks } from '@yaks/operator/operator-tasks'
 import { equal, test } from '@yaks/testing'
@@ -44,12 +45,12 @@ let opened = async () => {
     claude: worker(bea, 'Claude'),
     // The person's request, as the kernel passes it on from their assistant.
     ask: (task: string, words: string) =>
-      worked(
-        g,
-        { person: ada, by: ada },
-        'app_work_task',
-        { talk: talk('ChatGPT'), task, words },
-        NOW,
+      working(
+        { g, ...store },
+        { person: ada, member: true },
+        'task_update',
+        { task, request: words },
+        { agent: 'ChatGPT', conversation: 'ChatGPT chat' },
       ),
     list: (now: number) =>
       worked(

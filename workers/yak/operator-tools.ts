@@ -29,11 +29,16 @@ export let operatorsHost = (
       if (to != 'task_new' && to != 'task_update') {
         return await storeCall(ctx.env, space, who, to, args)
       }
-      // The person's request is kept as their words and cited, not written by
-      // the store's own tool.
-      let { request, ...rest } = args
-      let out = await storeCall(ctx.env, space, who, to, rest)
-      if (typeof request == 'string') ctx.saying?.(request, space.slug)
+      // A client with an older tool list says the request with any call.
+      let request = args.request ?? ctx.appWork?.words
+      let out = await storeCall(ctx.env, space, who, to, {
+        ...args,
+        ...request ? { request } : {},
+      }, { talk: ctx.talk })
+      // Their machine keeps the words too.
+      if (typeof args.request == 'string') {
+        ctx.saying?.(args.request, space.slug)
+      }
       await ctx.following?.tasked(space, who, to, args, out as Bundle[])
       return out
     },

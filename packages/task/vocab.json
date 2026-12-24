@@ -145,6 +145,12 @@
       },
       "properties": {}
     },
+    "task_request": {
+      "$id": "urn:uuid:517a6c6d-6c6b-40b7-83af-99d30c9afeac",
+      "component": true,
+      "description": "On a person's words: the request a task came from, which the task cites. Whoever may open the task may read it, even where the rest of that conversation is its person's alone.",
+      "properties": {}
+    },
     "task_new": {
       "tool": true,
       "destructive": false,
@@ -166,6 +172,10 @@
             "ref": "memory"
           },
           "description": "Memory ids (M-…) of the person's words this work comes from. Each gets a cites edge, and an agent handed the work reads the words verbatim: link them here rather than pasting them into the text."
+        },
+        "request": {
+          "type": "string",
+          "description": "The person's request this task came from, verbatim, never your summary. Kept as their words, and every task of the call cites them."
         },
         "title": {
           "type": "string",
@@ -447,6 +457,10 @@
             "ref": "memory"
           },
           "description": "Memory ids (M-…) of the person's words this task comes from. Each gets a cites edge, and an agent handed the work reads the words verbatim: link them here rather than pasting them into the text."
+        },
+        "request": {
+          "type": "string",
+          "description": "The person's request this task came from, verbatim, never your summary. Kept as their words, and every task of the call cites them."
         },
         "task": {
           "type": "string",

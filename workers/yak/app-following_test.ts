@@ -14,13 +14,13 @@ let opened = async () => {
   let { slug: space } = (await k.dir.own(owner.person))!
   await browser.tool('app_new', { space, slug: 'farm', title: 'Farm' })
   let bearer = await bearerFor(k, owner.cookie)
-  let chat = (conversation: string) => {
+  let chat = (conversation?: string) => {
     let agent = connector(k, undefined, bearer)
     return async (name: string, args: Record<string, unknown>) => {
       let out = await agent.call('tools/call', {
         name,
         arguments: { space, ...args },
-        _meta: { [CONVERSATION_META]: conversation },
+        ...conversation ? { _meta: { [CONVERSATION_META]: conversation } } : {},
       }) as Said
       await k.settled()
       return {
@@ -110,4 +110,22 @@ test('a client with an older tool list has its words cited, its timing answered'
   assertStringIncludes(named.text, 'timing ')
   let more = await one('app_files', page('Hello'))
   equal(more.text.includes('task_update with'), false)
+})
+
+test('every task of a batch cites its request, from a client that names no conversation', async () => {
+  let { chat } = await opened()
+  let agent = chat()
+  let request = 'Can the farm have a map and a shop?'
+  let made = await agent('task_new', {
+    tasks: [{ title: 'Add a map' }, { title: 'Add a shop' }],
+    request,
+  })
+  equal(made.failed, false, made.text)
+  let cites = await agent('graph_query', {
+    self: true,
+    q: '.cites&.edge&*',
+  })
+  equal(cites.failed, false, cites.text)
+  let to = [...cites.text.matchAll(/"to":\s*"([^"]+)"/g)].map((m) => m[1])
+  equal([to.length, new Set(to).size], [2, 1], cites.text)
 })

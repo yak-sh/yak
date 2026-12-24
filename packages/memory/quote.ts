@@ -35,10 +35,10 @@ let persons = async (g: Reads, bs: Bundle[]): Promise<Set<Eid>> => {
   )
 }
 
-// A person's own words in a transcript, cited without being marked: an entry
-// with words, written by a person, that is no model's reply.
+// A person's own words, cited without being marked: a transcript entry with
+// words, written by a person, that is no model's reply, or their comment.
 let spoken = (b: Bundle, people: Set<Eid>): boolean =>
-  !!b.entry && !b.output && !b.result && !!words(b).trim() &&
+  !!(b.entry || b.comment) && !b.output && !b.result && !!words(b).trim() &&
   people.has(str(comp(b, 'created').by))
 
 /** What each of `eids` answers (`answers` edges), oldest first, by eid. */
