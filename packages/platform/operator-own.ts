@@ -12,7 +12,7 @@ import { unreferenced } from '@yaks/tools'
 import { worded } from '@yaks/tools/result'
 import { inputSchemaOf } from '@yaks/tools/schema'
 import type { PlatformOptions } from '@yaks/tracker/platform-tools'
-import type { AdminOptions } from './admin-tools.ts'
+import type { BudgetDirectory } from './budget-door.ts'
 import { type Reader, seenBy } from './operator-access.ts'
 import { memoryAudience } from './operator-memory.ts'
 import type { Store } from './operator-root.ts'
@@ -77,7 +77,7 @@ export let own = (
 export let administering = (
   store: Composed,
   reader: Reader,
-  lent: Required<PlatformOptions & AdminOptions>,
+  lent: Required<PlatformOptions> & { directory: BudgetDirectory },
 ): Tool[] => {
   let graph = seenBy(store, reader)
   let made = store.over({

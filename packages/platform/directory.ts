@@ -81,6 +81,7 @@ import {
 } from './directory-pages.ts'
 import { RECENT } from './versions.ts'
 import { onFail } from './app-tests.ts'
+import type { CensusFields, CensusKind } from './directory-types.ts'
 import type { GitStorage } from './directory-types.ts'
 import type { Written } from './directory-types.ts'
 import { CLEAR_FACE_TEMPLATES } from './space-pages.ts'
@@ -164,7 +165,6 @@ import { nameOf } from './named.ts'
 import type { Texting } from './directory-types.ts'
 import type { Alerting } from '@yaks/notify/alerts'
 import type { Gone, Target } from '@yaks/push'
-import type { Census, CensusFields } from './census.ts'
 import { principals, type Stamp, stampOf, writers } from './stamps.ts'
 import { agentName, instrumentEid } from './instrument.ts'
 import { type Id, idOf, unnamed } from './listing.ts'
@@ -3758,7 +3758,9 @@ export let directoryRows = (rows: {
     // every space (outreach.ts), and nothing else, asks this. A page reads
     // only the rows it draws (admin.ts `gather`). Fresh, since a trial reads
     // what is.
-    census: async (fields: CensusFields): Promise<Census> => {
+    census: async (
+      fields: CensusFields,
+    ): Promise<Record<CensusKind, Row[]>> => {
       let read = (kind: keyof CensusFields, of: Built) => {
         let paths = fields[kind]
         return paths?.length

@@ -111,6 +111,26 @@ export let storeName = (
 export let platformSpace = (space?: { store?: unknown } | null): boolean =>
   space?.store == PLATFORM_SPACE
 
+// `checks` is the agents' own space for live checks, its Operator included
+// (checks@bot.yak.sh): a check runs there, never in a person's space. `shep`
+// (shep@bot.yak.sh) is the Task Graph operator's own account, seated in the
+// spaces we run so it can use their apps.
+export let PROTECTED: Set<string> = new Set([
+  'checks',
+  'shep',
+  'admin',
+  'yourname',
+  'claude-review',
+  'claude-review-2',
+  'grok-review',
+  'grok-review-2',
+  'chata',
+  'chatb',
+])
+export let protectedSpace = (
+  space: { slug: string; store?: unknown },
+): boolean => platformSpace(space) || PROTECTED.has(space.slug)
+
 /** Where a sign-in link is spent. Under `/login/`, so the platform routes it
  * with the rest of the sign-in surface. */
 export let LINK = '/login/link'

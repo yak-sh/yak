@@ -15,11 +15,10 @@ import {
 } from './domain-erasure.ts'
 import { apex, appUrl, type Host as HostEnv } from './host.ts'
 import { confirmation, envelope } from './letters.ts'
-import { platformSpace } from './names.ts'
+import { platformSpace, protectedSpace } from './names.ts'
 import { dollars, perUnit } from './price.ts'
 import { planSettings } from './routes.ts'
 import { opened, seal } from './token.ts'
-import { protectedSpace } from './idle-spaces.ts'
 
 /** The inventory reads used by a space's confirmation. */
 export type Directory = Parameters<typeof home>[0] & {

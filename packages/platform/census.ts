@@ -11,6 +11,14 @@ import { isList, type List } from './admin-nav.ts'
 import { testIs } from './bots.ts'
 import { split, type Unmeasured, unmeasured } from './budget.ts'
 import type { Row } from './directory-row.ts'
+import {
+  appSpace,
+  byEid,
+  type CensusFields,
+  type CensusKind,
+  keyed,
+  type Reads,
+} from './directory-types.ts'
 import type { Uses } from './directory-view.ts'
 import { idOf } from './listing.ts'
 import {
@@ -26,25 +34,11 @@ import { personName, stampOf } from './stamps.ts'
 /** How many days a row's charts of spending and requests cover. */
 let DAYS = 30
 
-/** What answers the directory's queries. */
-export type Reads = {
-  read: (q: Built) => Promise<Bundle[]>
-  count: (q: Built) => Promise<number>
-}
+export { appSpace, byEid, keyed }
+export type { CensusFields, CensusKind, Reads }
 
 /** Each kind the admin's census reads, as rows. */
 export type Census = Record<CensusKind, Row[]>
-export type CensusKind =
-  | 'people'
-  | 'spaces'
-  | 'apps'
-  | 'seats'
-  | 'referrals'
-  | 'agents'
-/** The `.fields` paths the census reads each kind with; a kind given none is
- * not read. */
-export type CensusFields = Partial<Record<CensusKind, string[]>>
-
 // What the admin reads of each kind (directory.ts `census` for outreach.ts):
 // only the properties a page draws or counts, since the directory's bytes,
 // more than its rows, are what a page waits on (T-4002). A row is counted by
@@ -172,31 +166,9 @@ export let TILES: Required<CensusFields> = fieldsOf(
 
 // How many rows a list draws to a page.
 export let PAGE: number = 50
-// How many eids one read names: a line carries them in its address.
-let CHUNK = 100
-
 let unique = (all: string[]) => [...new Set(all)]
 /** The eids of these rows. */
 export let eids = (rows: Row[] = []): string[] => rows.map((r) => r.entity.eid)
-/** Each read of `keys`, a hundred keys to a read, and none for no keys. */
-export let keyed = async (
-  dir: Reads,
-  keys: string[],
-  read: (some: string[]) => Built,
-): Promise<Row[]> => {
-  let all = unique(keys)
-  let reads = []
-  for (let i = 0; i < all.length; i += CHUNK) {
-    reads.push(dir.read(read(all.slice(i, i + CHUNK))))
-  }
-  return (await Promise.all(reads)).flat() as Row[]
-}
-/** Rows by eid, the first of each kept: one a page read whole stays whole. */
-export let byEid = (...all: Row[][]): Map<string, Row> => {
-  let out = new Map<string, Row>()
-  for (let r of all.flat()) if (!out.has(r.entity.eid)) out.set(r.entity.eid, r)
-  return out
-}
 
 /** What a page draws: its rows of each kind, and the people and spaces it
  * names without saying their figures. */
@@ -262,19 +234,19 @@ export let gather = async (
   let month = monthOf(new Date())
   let read = (q: Built) => dir.read(q)
   let [mine, seated, meta, worked, legacy, held, theirs] = await Promise.all([
-    keyed(
+    keyed<Row>(
       dir,
       eids(shown.people),
       (some) => line`.member.person=${some}&.fields=${TILES.seats}`,
     ),
-    keyed(
+    keyed<Row>(
       dir,
       homes,
       (some) => line`.member.space=${some}&.fields=${TILES.seats}`,
     ),
     dir.read(line`.space.store=${PLATFORM_SPACE}&.fields=${TILES.spaces}`),
     // Spend in a space the person never sat in counts under their work too.
-    keyed(
+    keyed<Row>(
       dir,
       eids(shown.people),
       (some) =>
@@ -306,18 +278,18 @@ export let gather = async (
     all.filter((eid) => !held.has(eid))
   let named = missing(spaces, shown.named?.spaces ?? [])
   let [more, counted, who] = await Promise.all([
-    keyed(
+    keyed<Row>(
       dir,
       named,
       (some) => line`.entity.eid=${some}&.space&.fields=${TILES.spaces}`,
     ),
     // A space a page draws none of, only counts its people and apps by.
-    keyed(
+    keyed<Row>(
       dir,
       missing(spaces, sat).filter((eid) => !named.includes(eid)),
       (some) => line`.entity.eid=${some}&.space&.fields=${SUMMED}`,
     ),
-    keyed(
+    keyed<Row>(
       dir,
       missing(people, [
         ...seated.map(seatPerson),
@@ -524,7 +496,6 @@ export let group = (
 }
 export let seatSpace = (r: Row): string => idOf(r.member!.space)
 export let seatPerson = (r: Row): string => idOf(r.member!.person)
-export let appSpace = (r: Row): string => idOf(r.app!.space)
 // What a row holds (held.ts): app data and photos and files together, as the
 // hourly sweep last added a space's up, and as an app's own store last
 // weighed it.
@@ -692,12 +663,12 @@ export let shownAt = async (
     ])
     let owned = seats.filter((s) => s.member!.role == 'owner').map(seatSpace)
     let [spaces, apps] = await Promise.all([
-      keyed(
+      keyed<Row>(
         dir,
         seats.map(seatSpace),
         (some) => line`.entity.eid=${some}&.space&.fields=${TILES.spaces}`,
       ),
-      keyed(
+      keyed<Row>(
         dir,
         owned,
         (some) => line`.app.space=${some}&.fields=${TILES.apps}`,
@@ -720,7 +691,7 @@ export let shownAt = async (
       read(seated([eid])),
       read(line`.app.space=${eid}&.fields=${TILES.apps}`),
     ])
-    let people = await keyed(
+    let people = await keyed<Row>(
       dir,
       seats.map(seatPerson),
       (some) => line`.entity.eid=${some}&.person&.fields=${TILES.people}`,

@@ -9,7 +9,7 @@ import { type Built, line } from '@yaks/query'
 import { caught } from '@yaks/workerd/defects'
 import { arrivals } from './arrivals.ts'
 import type { Who } from './caller.ts'
-import { byEid, keyed } from './census.ts'
+import { byEid, keyed } from './directory-types.ts'
 import type { Directory } from './directory.ts'
 import type { Row } from './directory-row.ts'
 import type { Role } from './directory-types.ts'
@@ -56,13 +56,13 @@ let badgeReferrals = async (
     signed: r.created?.at ?? '',
     rewarded: r.rewarded?.at ?? '',
   }))
-  let apps = await keyed(
+  let apps = await keyed<Row>(
     dir,
     entries.map((r) => r.app),
     (keys) => line`.entity.eid=${keys}&.app&.fields=app.slug,app.space`,
   )
   let spaces = byEid(
-    await keyed(
+    await keyed<Row>(
       dir,
       apps.map((r) => idOf(r.app!.space)),
       (keys) => line`.entity.eid=${keys}&.space&.fields=space.slug`,

@@ -12,7 +12,8 @@ import { caught } from '@yaks/workerd/defects'
 import { type AdminView, adminView } from './admin-nav.ts'
 import { type Places, platformVisits, type Tallied } from './admin-visits.ts'
 import { adminVisitsSearch, adminVisitsView } from './admin-visits-view.ts'
-import { appSpace, byEid, keyed, type Reads } from './census.ts'
+import type { Row } from './directory-row.ts'
+import { appSpace, byEid, keyed, type Reads } from './directory-types.ts'
 import { ADMIN } from './routes.ts'
 import { botTabs } from './visits-view.ts'
 
@@ -52,7 +53,7 @@ export let placesOf = async (
   dir: Reads,
   t: Tallied | null,
 ): Promise<Places> => {
-  let apps = await keyed(
+  let apps = await keyed<Row>(
     dir,
     t?.apps.map((r) => r.app) ?? [],
     (some) => line`.entity.eid=${some}&.app&.fields=app.slug,app.space`,
@@ -60,12 +61,12 @@ export let placesOf = async (
   let fields = ['space.slug', 'space.test']
   let spaces = [
     ...byEid(
-      await keyed(
+      await keyed<Row>(
         dir,
         t?.daily.map((r) => r.space) ?? [],
         (some) => line`.space.slug=${some}&.fields=${fields}`,
       ),
-      await keyed(
+      await keyed<Row>(
         dir,
         apps.map(appSpace),
         (some) => line`.entity.eid=${some}&.space&.fields=${fields}`,

@@ -2,7 +2,7 @@
 // plan, seller, pins, gallery listing and the rest. These are the directory's
 // rows as every caller holds them, so a package that takes a space or an app
 // from its host names it in these words.
-import type { Asked } from '@yaks/query'
+import type { Asked, Built } from '@yaks/query'
 import type { Door } from '@yaks/durable-object/door'
 import type { Bundle } from '@yaks/graph'
 import type { Trash, TrashPage } from '@yaks/graph/trash'
@@ -639,3 +639,55 @@ export type Meta = {
     },
   ) => Promise<Bundle[]>
 }
+
+/** What answers the directory's queries. */
+export type Reads = {
+  read: (q: Built) => Promise<Bundle[]>
+  count: (q: Built) => Promise<number>
+}
+
+// How many eids one read names: a line carries them in its address.
+let CHUNK = 100
+
+/** Each read of `keys`, a hundred keys to a read, and none for no keys. */
+export let keyed = async <R = Bundle>(
+  dir: Pick<Reads, 'read'>,
+  keys: string[],
+  read: (some: string[]) => Built,
+): Promise<R[]> => {
+  let all = [...new Set(keys)]
+  let reads = []
+  for (let i = 0; i < all.length; i += CHUNK) {
+    reads.push(dir.read(read(all.slice(i, i + CHUNK))))
+  }
+  return (await Promise.all(reads)).flat() as R[]
+}
+
+/** Rows by eid, the first of each kept: one a page read whole stays whole. */
+export let byEid = <R extends { entity: { eid: string } }>(
+  ...all: R[][]
+): Map<string, R> => {
+  let out = new Map<string, R>()
+  for (let r of all.flat()) if (!out.has(r.entity.eid)) out.set(r.entity.eid, r)
+  return out
+}
+
+/** The eid of the space an app's row is in. */
+export let appSpace = (
+  r: { app?: { space: string | { eid: string } } | null },
+): string => {
+  let space = r.app!.space
+  return typeof space == 'string' ? space : space.eid
+}
+
+/** Each kind of directory row the admin's census reads. */
+export type CensusKind =
+  | 'people'
+  | 'spaces'
+  | 'apps'
+  | 'seats'
+  | 'referrals'
+  | 'agents'
+/** The `.fields` paths the census reads each kind with; a kind given none is
+ * not read. */
+export type CensusFields = Partial<Record<CensusKind, string[]>>

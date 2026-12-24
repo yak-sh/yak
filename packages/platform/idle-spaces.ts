@@ -3,27 +3,9 @@
 // Creation gives a new record its grace period, and used survives bookkeeping.
 import { type Line, line, sub } from '@yaks/query'
 import { isTestAddress } from './bots.ts'
-import { platformSpace } from './names.ts'
+import { PROTECTED, protectedSpace } from './names.ts'
 
-// `checks` is the agents' own space for live checks, its Operator included
-// (checks@bot.yak.sh): a check runs there, never in a person's space. `shep`
-// (shep@bot.yak.sh) is the Task Graph operator's own account, seated in the
-// spaces we run so it can use their apps.
-export let PROTECTED: Set<string> = new Set([
-  'checks',
-  'shep',
-  'admin',
-  'yourname',
-  'claude-review',
-  'claude-review-2',
-  'grok-review',
-  'grok-review-2',
-  'chata',
-  'chatb',
-])
-export let protectedSpace = (
-  space: { slug: string; store?: unknown },
-): boolean => platformSpace(space) || PROTECTED.has(space.slug)
+export { PROTECTED, protectedSpace }
 
 export let IDLE: number = 7 * 86_400_000
 

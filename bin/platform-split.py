@@ -25,7 +25,7 @@ import sys
 ROOT = 'packages/platform'
 # (package, regex on the path below packages/platform); first match wins.
 RULES = [
-    ('platform', r'^(directory-types|routes\.|host\.|names\.|config\.|facets\.|schema\.|vocab\.|mod\.|README|package\.json|deno\.json)'),
+    ('platform', r'^(admin-nav|directory-types|routes\.|host\.|names\.|config\.|facets\.|schema\.|vocab\.|mod\.|README|package\.json|deno\.json)'),
     ('site', r'^home/|^(public-site|site-assets|site-validation|site-preview|link-preview|mascot|pages\.css|nunito|variant|robots)'),
     ('operator', r'^(operator-|talk-views|entry-actions|work-standing|task-rows|tasks-view|local-time|ask-entity|person-said|theirs|screen-|app-canvas|space-switch|build-queue|app-decision|app-session-access|visitor-chat|visitor-stream|visitor-tools|channel-move|phone-move|oracle-move|chat-accounts|settings-drafts|attachment-|shown|app-agent|app-sidecar|corner|feedback-corner|sidecar-view|vocab/(operator|app-canvas|screen-tools))'),
     ('connector', r'^(connector-|connected-activity|connected-work|agents|agent-guide|agent-page|agent-token|agent-consent|app-guide|guide-door|app-mcp|mcp-repl|preauth|listings|command-|app-command|tool-reach|refusal-loop|wire\.|anon|support-tools|app-tools|kit-advice|aim|address-arguments|vocab/(agents|app-tools|command-tools|support-tools|mcp-retirement))'),

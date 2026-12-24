@@ -1,7 +1,20 @@
 /** The directory's pages, shared by its sidebar and site search. */
 import type { ReactNode } from 'react'
-import type { IconName } from './icons.ts'
 import { ADMIN } from './routes.ts'
+
+/** The icon each of the admin's pages goes by. */
+export type AdminIcon =
+  | 'bot'
+  | 'chart-no-axes-column-increasing'
+  | 'eye'
+  | 'globe'
+  | 'layout-grid'
+  | 'mail'
+  | 'message-square'
+  | 'phone'
+  | 'qr-code'
+  | 'receipt'
+  | 'users'
 
 export let directoryLists = {
   people: { title: 'People', icon: 'users' },
@@ -30,7 +43,7 @@ export let adminPages = (tests = false): {
   key: AdminPage
   href: string
   title: string
-  icon: IconName
+  icon: AdminIcon
 }[] =>
   (Object.keys(pages) as AdminPage[]).map((key) => {
     let tested = tests && (Object.hasOwn(directoryLists, key) ||
