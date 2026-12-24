@@ -597,8 +597,9 @@ yak session peek S-4211 -n 20
 The MCP names are `session_spawn`, `session_stop`, `session_wait` and
 `session_peek`, shown in [a complete example](#a-complete-example).
 
-- `session_spawn` calls `graph.apply()` itself, because the post-commit effect
-  must start the run before `--wait` can watch it.
+- `session_spawn` picks the provider, model and account, and starts the run
+  through `assign` (@yaks/session), which writes it itself, because the
+  post-commit effect must start the run before `--wait` can watch it.
 - `session_wait` polls the graph. A CLI run has ended after both process exit
   and the final log import; a session with no process ends when its transcript
   settles, stops or fails (`over()`). It answers where the run stands, its exit

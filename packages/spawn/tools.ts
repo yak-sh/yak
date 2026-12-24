@@ -24,8 +24,6 @@ import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { addressed, alive } from '@yaks/graph'
 import { line } from '@yaks/query'
 import { argsOf, who } from '@yaks/graph/call'
-import { Stale } from '@yaks/graph/errors'
-import { signed } from '@yaks/graph/provenance'
 import { system } from '@yaks/fp'
 import type { Runs } from '@yaks/graph/tools'
 import { human } from '@yaks/id'
@@ -34,16 +32,11 @@ import { EXIT } from '@yaks/process/vocab'
 import { cheaply } from '@yaks/session/low-risk'
 import {
   actorOf,
-  adding,
-  ask,
-  carrying,
-  CONTENT,
+  assign,
+  type Choice,
   ENTRY,
   entryStatus,
-  handing,
-  opening,
   ordered,
-  others,
   OUTPUT,
   parkedLine,
   receiptOf,
@@ -51,9 +44,7 @@ import {
   SESSION,
   sessionFor,
   sessionViews,
-  spendAlerts,
   stopSaid,
-  taking,
 } from '@yaks/session'
 import { render } from '@yaks/text'
 import { CallError } from '@yaks/tools/errors'
@@ -69,9 +60,7 @@ import {
 import { graded, spelling } from './asked.ts'
 import { type Grade, WORK, type Work } from '@yaks/model/route'
 import { adapters } from './adapters.ts'
-import { linking } from '@yaks/edge'
 import { taskText } from '@yaks/task/text'
-import { quoted } from '@yaks/memory'
 import { importing } from '@yaks/fp/imports'
 import { ENDED, over } from './over.ts'
 import {
@@ -423,68 +412,6 @@ export let runs = (
           `${str(args.provider)} does not serve ${str(args.model)}`,
         )
       }
-      // A run already on this task gets the instruction: a new one would be a
-      // second writer. Only the run starting under the write refuses it, and
-      // it is then still the run on this task.
-      let name = human(graph.vocab)(on)
-      // The words the instruction comes from are linked from the entry that
-      // hands it over (`from`), and rendered in it: the entry is what the run
-      // reads.
-      let from = (args.from ?? []) as string[]
-      let words = await quoted(graph, from)
-      // Words sent beside the task, as callers did before, are kept on it.
-      let extra = filed ? '' : str(args.instruction).trim()
-      let handed = async (): Promise<string | undefined> => {
-        let run = await carrying(graph, task)
-        if (!run) return
-        let input = uuid()
-        try {
-          await graph.apply(
-            signed(
-              [
-                ...await handing(
-                  graph,
-                  run,
-                  task,
-                  [extra || `Carry on with ${name}.`, words]
-                    .filter(Boolean).join('\n\n'),
-                  { eid: input },
-                ),
-                ...linking(input, 'cites', from),
-                // Said to the run above already, so it knocks nobody.
-                ...extra && graph.vocab.comp('comment') &&
-                    graph.vocab.comp('knock') && graph.vocab.comp('notified')
-                  ? [{
-                    ...ask(run, task, extra, who(call)?.via ?? who(call)?.by),
-                    notified: {},
-                  }]
-                  : [],
-              ],
-              who(call),
-            ),
-          )
-          return run
-        } catch (err) {
-          if (!(err instanceof Stale)) throw err
-          return await handed()
-        }
-      }
-      let run = filed ? undefined : await handed()
-      if (run) {
-        let rows = await spendAlerts(graph, run, who(call), args)
-        if (rows.length) await graph.apply(rows)
-        let line =
-          `${
-            human(graph.vocab)((await one(graph, run))!)
-          } carries on ${name}: it was told to, on its own provider, ` +
-          'and no second run started'
-        return [said(
-          call,
-          args.wait
-            ? `${line}\n${await watched(graph, run, patience(args.timeout))}`
-            : line,
-        )]
-      }
       // Where the agent runs is not how it was started: every spawn runs in
       // the native harness, on a subscription the harness reaches itself
       // (`claude`, `codex`) or any provider it serves, unless it names an
@@ -506,35 +433,19 @@ export let runs = (
       let grade = (str(args.tier) || str(args.grade) || WORK[work]) as Grade
       let routed = !provider && !model
       let cli = str(served?.api ?? served?.name)
-      let account = args.account == null
-        ? undefined
-        : await named(graph, str(args.account), cli)
       let trial = routed && !args.tier && !args.grade && !args.work &&
           !args.effort && args.force !== true
         ? await cheaply(graph, task, Date.now())
         : undefined
-      let session = uuid()
       let parent = str(comp(call, ENTRY)?.session) || str(who(call)?.via)
       let owner = parent ? await one(graph, parent) : undefined
       // A session starting a child cannot make it realtime with force.
       let realtime = args.force === true && !owner?.session
       let speaker = owner?.session ? await actorOf(graph, parent) : undefined
-      // Snapshot the task body into the request: the task is the brief, even
-      // for a provider that has no graph tools in its own context. Every ask
-      // already made of its work comes with it (@yaks/session ./asks.ts), so
-      // a new run does not undo what an earlier one was told.
-      let kept = extra ? adding(on, extra) : undefined
-      let instruction = [
-        ...await opening(graph, [kept?.task ?? on]),
-        await others(graph, task, parent || undefined),
-        words,
-      ].filter(Boolean).join('\n\n')
-      let brief = uuid()
-      // The request, plus the lease recording who is doing the work. The
-      // lease is guarded, so handing an agent work a run still going holds
-      // rejects the whole transaction rather than starting a second run on
-      // it. A run that came to rest hands it over (@yaks/session `taking`).
-      await assigning(graph, async () => {
+      let choose = async (): Promise<Choice> => {
+        let account = args.account == null
+          ? undefined
+          : await named(graph, str(args.account), cli)
         let now = system.now()
         let why: unknown
         if (trial) {
@@ -595,65 +506,69 @@ export let runs = (
         if (!model) {
           model = (await graded(graph, provider, grade, work))?.model ?? ''
         }
-        let alerts = await spendAlerts(graph, session, who(call), args)
-        await graph.apply(
-          signed([
-            ...alerts,
-            ...filed ? [filed, ...linking(task, 'cites', from)] : [],
-            {
-              entity: { eid: session },
-              [SESSION]: {
-                source: call.entity.eid,
-                task,
-                operator: false,
-                ...(persona ? { persona } : {}),
-                // A native run is no child of its starter's, so it speaks as
-                // its starter does where it wears no persona of its own.
-                ...(!outside && !persona && speaker ? { actor: speaker } : {}),
-              },
-              // A native run reports to whoever started it as a run of a
-              // command line does, on its task and by knock (@yaks/session
-              // `finished`), never as a harness child, whose report would be
-              // written into a starter that may be an outside agent.
-              ...outside ? {} : { native: {} },
-              ...trial ? { bakeoff: { task } } : {},
-              ...outside && owner?.session
-                ? {
-                  spawned: {
-                    parent,
-                    ...call.entry ? { call: call.entity.eid } : {},
-                  },
-                }
-                : {},
+        return {
+          using: {
+            provider,
+            ...trial ? { only: true } : routed ? { grade, work, why } : {},
+            ...(model ? { model } : {}),
+            ...(effort ? { effort } : {}),
+            ...(account ? { account } : {}),
+            ...realtime ? { realtime } : {},
+          },
+          session: {
+            [SESSION]: {
+              source: call.entity.eid,
+              operator: false,
+              ...(persona ? { persona } : {}),
+              // A native run is no child of its starter's, so it speaks as
+              // its starter does where it wears no persona of its own.
+              ...(!outside && !persona && speaker ? { actor: speaker } : {}),
             },
-            {
-              entity: { eid: brief },
-              [ENTRY]: { session },
-              [CONTENT]: { body: instruction },
-              using: {
-                provider,
-                ...trial ? { only: true } : routed ? { grade, work, why } : {},
-                ...(model ? { model } : {}),
-                ...(effort ? { effort } : {}),
-                ...(account ? { account } : {}),
-                ...realtime ? { realtime } : {},
-              },
-            },
-            ...kept ? [kept.edit] : [],
-            await taking(graph, task, session),
-            ...trial ? [trial.mark] : [],
-            ...linking(brief, 'cites', from),
-          ], who(call)),
-          // A handoff of a claim is a trusted write.
-          { trusted: true },
-        )
+            // A native run reports to whoever started it as a run of a
+            // command line does, on its task and by knock (@yaks/session
+            // `finished`), never as a harness child, whose report would be
+            // written into a starter that may be an outside agent.
+            ...outside ? {} : { native: {} },
+            ...trial ? { bakeoff: { task } } : {},
+            ...outside && owner?.session
+              ? {
+                spawned: {
+                  parent,
+                  ...call.entry ? { call: call.entity.eid } : {},
+                },
+              }
+              : {},
+          },
+          rows: trial ? [trial.mark] : [],
+        }
+      }
+      let { session, carried } = await assign(graph, {
+        session: uuid(),
+        task: on,
+        files: !!filed,
+        // Words sent beside a task are kept on it; a filed one has them.
+        words: filed ? '' : str(args.instruction).trim(),
+        from: (args.from ?? []) as string[],
+        parent: parent || undefined,
+        actor: who(call),
+        spend: args,
+        carry: true,
+        // The account is picked and taken in one turn, so two starts never
+        // both take the last room on one.
+        turn: (work) => assigning(graph, work),
+        choose,
       })
       let id = human(graph.vocab)
-      let spawned = `${id((await one(graph, session))!)} spawned`
-      if (filed) spawned += ` on ${id((await one(graph, task))!)}`
-      if (!args.wait) return [said(call, spawned)]
+      let name = id((await one(graph, session))!)
+      let line = carried
+        ? `${name} carries on ${id(on)}: it was told to, on its own ` +
+          'provider, and no second run started'
+        : filed
+        ? `${name} spawned on ${id((await one(graph, task))!)}`
+        : `${name} spawned`
+      if (!args.wait) return [said(call, line)]
       let ended = await watched(graph, session, patience(args.timeout))
-      return [said(call, filed ? `${spawned}\n${ended}` : ended)]
+      return [said(call, carried || filed ? `${line}\n${ended}` : ended)]
     },
 
     session_wait: async (call, graph): Promise<Bundle[]> => {

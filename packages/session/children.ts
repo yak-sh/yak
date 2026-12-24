@@ -35,8 +35,8 @@ import { coldFork, forkMark, forkRequest } from './fork.ts'
 import { contextTools } from './context-management.ts'
 import { sessionFor, speaking } from './who.ts'
 import { spendAlerts, spendSaid } from './spend-alert.ts'
-import { taking } from './takeover.ts'
-import { adding, briefing, briefTask, holding, others } from './opening.ts'
+import { assign } from './assign.ts'
+import { briefTask } from './opening.ts'
 import { CLAIM } from './comp.ts'
 import { parentOf, spawnedOf, workingChildren } from './working.ts'
 import { stopTool } from './stop.ts'
@@ -428,12 +428,6 @@ let delegation = (
             ...await limits.briefTask?.(ctx.session),
           }
           : undefined)
-      let edit: Bundle | undefined
-      if (assigns && extra) {
-        let added = adding(task!, extra)
-        task = added.task
-        edit = args.task == null ? added.task : added.edit
-      }
       let work = minted
         ? await g.read(line`.task .claim.session=${ctx.session}`)
         : []
@@ -444,15 +438,16 @@ let delegation = (
         minted ?? (task && (await shown(g)([task]))[0]),
         'doc',
       )
-      let prompt = latest
+      // A fresh helper opens on its task's own words (./assign.ts).
+      let opens = latest
         ? args.ask ? forkAsk(String(args.ask)) : FORK_LATEST
         : minted
-        ? doc?.body || doc?.title || ''
+        ? String(doc?.body || doc?.title || '')
         : assigns
-        ? (await briefing(seen, [task!]))[0]
+        ? undefined
         : task
         ? [doc?.title, doc?.body, args.prompt].filter(Boolean).join('\n\n')
-        : args.prompt
+        : String(args.prompt)
       if (minted && limits.taskDefaults) {
         args = { ...await limits.taskDefaults(ctx.session, eid), ...args }
       }
@@ -565,20 +560,6 @@ let delegation = (
           content: { body: String(args.instructions) },
         })
       }
-      // Apart from the input, which is the task's words alone: what reads a
-      // helper's request (its model's choice, its chat's notice) reads that.
-      if (assigns) {
-        context.push({
-          entity: { eid: derivedEid(eid + ':task') },
-          prompt: { scope: 'local', source: 'harness:task' },
-          content: {
-            body: [
-              await holding(seen, task!),
-              await others(g, task!.entity.eid, ctx.session),
-            ].filter(Boolean).join('\n\n'),
-          },
-        })
-      }
       context = context.map((b) => ({
         ...b,
         entry: {
@@ -595,105 +576,100 @@ let delegation = (
         ? await limits.forkRecap?.(request, cold.visible)
         : undefined
       let order = await tail(g)
-      let alerts = await spendAlerts(
-        g,
-        eid,
-        await speaking(g, { entity: { eid: ctx.session } }),
-        args,
-      )
-      await g.apply([
-        ...alerts,
-        ...minted
-          ? [{
-            entity: { eid: derivedEid('notice:' + eid) },
-            entry: {
-              session: ctx.session,
-            },
-            notice: { child: eid, task: minted.entity.eid },
-            content: {
-              body: [
-                'Task: ' + String(doc?.title ?? ''),
-                'Origin: user-created task, automatically delegated to child ' +
-                eid,
-                'Request:',
-                String(doc?.body ?? ''),
-              ].join('\n'),
-            },
-          }]
-          : [],
-        ...models,
-        ...context,
-        ...edit ? [edit] : [],
-        ...minted
-          ? [
-            minted,
-            ...parents.map((parent) =>
-              link(parent, 'contains', minted.entity.eid)
-            ),
-          ]
-          : [],
-        // A holder that came to rest hands the task over (./takeover.ts).
-        ...task ? [await taking(g, task.entity.eid, eid)] : [],
-        {
-          entity: { eid },
-          dispatch: { state: 'queued', args: JSON.stringify(args), order },
-          session: { id: eid, ...task ? { task: task.entity.eid } : {} },
-          native: {},
-          spawned: {
-            parent: ctx.session,
-            ...args.report == 'resume' || args.report == 'record'
-              ? { report: args.report }
-              : {},
-            ...(await spawnedOf(g, ctx.session))?.notice
-              ? { notice: true }
-              : {},
-            ...minted || submitted ? {} : { call: ctx.call.entity.eid },
-            ...asked ? { request: asked.entity.eid } : {},
+      let recapped: Bundle[] = recap
+        ? [{
+          entity: { eid: derivedEid(`${eid}:recap`) },
+          entry: { session: eid },
+          content: { body: recap },
+          prompt: { scope: 'recap', source: 'harness:recap' },
+          system: {},
+        }]
+        : []
+      let notice: Bundle[] = minted
+        ? [{
+          entity: { eid: derivedEid('notice:' + eid) },
+          entry: { session: ctx.session },
+          notice: { child: eid, task: minted.entity.eid },
+          content: {
+            body: [
+              'Task: ' + String(doc?.title ?? ''),
+              'Origin: user-created task, automatically delegated to child ' +
+              eid,
+              'Request:',
+              String(doc?.body ?? ''),
+            ].join('\n'),
           },
-          ...fork && anchor
-            ? {
-              fork: {
-                from: anchor.entity.eid,
-                ...request ? { request: request.entity.eid } : {},
-                ...recap && cold?.before ? { elided_before: cold.before } : {},
-              },
-            }
-            : {},
-          ...named(g, args.title ?? (assigns ? doc?.title : undefined)),
-        },
-        ...recap
-          ? [{
-            entity: { eid: derivedEid(`${eid}:recap`) },
-            entry: { session: eid },
-            content: { body: recap },
-            prompt: { scope: 'recap', source: 'harness:recap' },
-            system: {},
-          }]
-          : [],
-        {
-          entity: { eid: derivedEid(`${eid}:input`) },
-          entry: {
-            session: eid,
-            ...latest ? {} : { from: 'your parent session' },
-          },
-          content: { body: prompt },
-          ...latest
-            ? {
-              prompt: { scope: 'local', source: 'harness:fork' },
-              system: {},
-            }
-            : {},
+        }]
+        : []
+      let above = await spawnedOf(g, ctx.session)
+      await assign(g, {
+        session: eid,
+        input: derivedEid(`${eid}:input`),
+        task,
+        files: !!minted || assigns && args.task == null,
+        words: extra,
+        opens,
+        parent: ctx.session,
+        sight: seen,
+        apart: true,
+        spend: args,
+        choose: () => ({
           using,
-          // What a steered turn starts is steered: a call made where someone
-          // else's words may be asking hands its child those words' mark, so
-          // the child's own turn is steered too (./answer.ts `steered`),
-          // judged for whom the call's turn works (`askedFor`).
-          ...!minted && !submitted &&
-              steered(ctx.entries, askedFor(ctx.entries, ctx.call))
-            ? { heard: {} }
-            : {},
-        },
-      ], { trusted: true })
+          rows: [
+            ...notice,
+            ...models,
+            ...context,
+            ...recapped,
+            ...minted
+              ? parents.map((parent) =>
+                link(parent, 'contains', minted.entity.eid)
+              )
+              : [],
+          ],
+          session: {
+            dispatch: { state: 'queued', args: JSON.stringify(args), order },
+            session: { id: eid },
+            native: {},
+            spawned: {
+              parent: ctx.session,
+              ...args.report == 'resume' || args.report == 'record'
+                ? { report: args.report }
+                : {},
+              ...above?.notice ? { notice: true } : {},
+              ...minted || submitted ? {} : { call: ctx.call.entity.eid },
+              ...asked ? { request: asked.entity.eid } : {},
+            },
+            ...fork && anchor
+              ? {
+                fork: {
+                  from: anchor.entity.eid,
+                  ...request ? { request: request.entity.eid } : {},
+                  ...recap && cold?.before
+                    ? { elided_before: cold.before }
+                    : {},
+                },
+              }
+              : {},
+            ...named(g, args.title ?? (assigns ? doc?.title : undefined)),
+          },
+          input: {
+            ...latest
+              ? {
+                prompt: { scope: 'local', source: 'harness:fork' },
+                system: {},
+              }
+              : { entry: { from: 'your parent session' } },
+            // What a steered turn starts is steered: a call made where someone
+            // else's words may be asking hands its child those words' mark, so
+            // the child's own turn is steered too (./answer.ts `steered`),
+            // judged for whom the call's turn works (`askedFor`).
+            ...!minted && !submitted &&
+                steered(ctx.entries, askedFor(ctx.entries, ctx.call))
+              ? { heard: {} }
+              : {},
+          },
+        }),
+      })
       return started
     })
   },

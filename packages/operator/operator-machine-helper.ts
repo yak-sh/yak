@@ -9,7 +9,7 @@ import { type Working, workingRow } from './operator-working.ts'
 import { line } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
-import { atRest, briefTask, deliverChild, kept, taking } from '@yaks/session'
+import { assign, atRest, briefTask, deliverChild, kept } from '@yaks/session'
 import { refuse } from '@yaks/tools/arguments'
 import { type Asked, spawnThere, stopThere } from '@yaks/spawn/remote'
 import type { OperatorStore } from './operator-store.ts'
@@ -41,48 +41,54 @@ export let helperOnMachine = async (
   if (holder && !await atRest(g, String(holder), work)) {
     throw refuse('claimed', `Session ${holder} is working on that task.`)
   }
-  let claim = await taking(g, work, session)
-  let run = await spawnThere(reached, asked)
-  let names = `${run.names.task} ${run.names.session}`
+  let run: Awaited<ReturnType<typeof spawnThere>> | undefined
+  let names = ''
   try {
-    await g.apply([
-      ...task ? [] : [{
+    await assign(g, {
+      session,
+      input: derivedEid(`${session}:input`),
+      task: {
         entity: { eid: work },
-        task: {},
-        doc: {
-          title: asked.title || asked.brief.split('\n', 1)[0].slice(0, 80),
-          body: asked.brief,
+        ...task ? {} : {
+          task: {},
+          doc: {
+            title: asked.title || asked.brief.split('\n', 1)[0].slice(0, 80),
+            body: asked.brief,
+          },
+          ...made,
         },
-        ...made,
-      }],
-      claim,
-      {
-        entity: { eid: session },
-        session: { id: session, task: work },
-        spawned: { parent, notice: true, ...report ? { report } : {} },
-        ...scope ? workingRow({ ...scope, conversation: undefined }) : {},
-        operator_machine: {
-          space,
-          task: run.task,
-          session: run.session,
-          names,
-          ...run.machine ? { machine: run.machine } : {},
-          ...run.model ? { model: run.model } : {},
-        },
-        ...asked.title ? { doc: { title: asked.title } } : {},
       },
-      {
-        entity: { eid: derivedEid(`${session}:input`) },
-        entry: { session, from: 'your parent session' },
-        content: { body: asked.brief },
+      files: !task,
+      opens: asked.brief,
+      parent,
+      choose: async () => {
+        run = await spawnThere(reached, asked)
+        names = `${run.names.task} ${run.names.session}`
+        return {
+          session: {
+            session: { id: session },
+            spawned: { parent, notice: true, ...report ? { report } : {} },
+            ...scope ? workingRow({ ...scope, conversation: undefined }) : {},
+            operator_machine: {
+              space,
+              task: run.task,
+              session: run.session,
+              names,
+              ...run.machine ? { machine: run.machine } : {},
+              ...run.model ? { model: run.model } : {},
+            },
+            ...asked.title ? { doc: { title: asked.title } } : {},
+          },
+          input: { entry: { from: 'your parent session' } },
+          rows: report != 'record'
+            ? [{ entity: { eid: parent }, completed: null }]
+            : [],
+        }
       },
-      ...report != 'record'
-        ? [{ entity: { eid: parent }, completed: null }]
-        : [],
-    ], { trusted: true })
+    })
   } catch (error) {
     // Nothing here stands for the run, so it does not go on there.
-    await stopThere(reached, run.session, names)
+    if (run) await stopThere(reached, run.session, names)
     throw error
   }
   return { session, names }

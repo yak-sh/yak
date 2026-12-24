@@ -127,6 +127,7 @@ export {
 } from './title.ts'
 export * from './readers.ts'
 
+export * from './assign.ts'
 export * from './children.ts'
 export * from './working.ts'
 export * from './stop.ts'

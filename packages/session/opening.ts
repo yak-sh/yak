@@ -1,7 +1,7 @@
 // What an agent opens on when it is given a task, wherever it runs: the task
 // itself, the words it comes from, what the tasks it requires came to, what
 // was asked of it since, and what earlier work on it reported. Every way of
-// starting an agent on a task reads it here (./children.ts, @yaks/spawn), so
+// starting an agent on a task reads it here (./assign.ts), so
 // nothing that describes the work travels beside the task.
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
