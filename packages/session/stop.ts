@@ -37,7 +37,7 @@ type Member = {
   cli: boolean
   /** that process has started, whether or not it is over */
   launched: boolean
-  /** asked to stop already, or stopped */
+  /** asked to stop already, stopped, or marked ended with nothing owed */
   over: boolean
   /** at work, or due to go on by itself */
   working: boolean
@@ -74,7 +74,9 @@ let treeOf = async (g: Graph, session: Eid): Promise<Tree> => {
       // Its model does.
       let cli = !b.native &&
         (!!b.process || busy && await outside(g, eid, await usingOf(g, eid)))
-      let over = cli ? !!b.stop : status == 'stopped'
+      // A session may have started hundreds of runs that finished long ago.
+      let ended = comp(b, 'session')?.ended === true && !busy
+      let over = ended || (cli ? !!b.stop : status == 'stopped')
       return {
         eid,
         cli,

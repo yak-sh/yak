@@ -125,3 +125,22 @@ let byTitle = await stopOn(named, doc.title, { by: 'ann' })
 test('a title a session shares with a task names the session', () => {
   assertEquals(byTitle, { session: 'run', stopped: true })
 })
+
+let finished = await store(
+  {
+    entity: { eid: 'done' },
+    session: { id: 'done', ended: true },
+    spawned: { parent: 'run' },
+  },
+  input('done'),
+  {
+    entity: { eid: 'done:out' },
+    entry: { session: 'done' },
+    content: { body: 'The draft is fine.' },
+    output: { source: 'done:in' },
+  },
+)
+await stopOn(finished, 'run', { by: 'ann' })
+test('a helper that ended before the stop is left as it ended', async () => {
+  assertEquals(await stops(finished), ['helper', 'run'])
+})

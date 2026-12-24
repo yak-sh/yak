@@ -135,7 +135,10 @@ equal(
   await call('session_stop', { session }),
   'S-1 asked to stop, with every helper under it',
 )
-equal(await call('session_wait', { session }), 'S-1 — stopped')
+equal(
+  await call('session_wait', { session }),
+  'S-1 — stopped\nStopped by the person watching.',
+)
 ;[row] = await g.get([session])
 equal(await over(g, row, await entryStatus(g, session)), true)
 ```
