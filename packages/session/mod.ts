@@ -134,6 +134,7 @@ export * from './children.ts'
 export * from './working.ts'
 export * from './stop.ts'
 export * from './takeover.ts'
+export { awaited } from './woken.ts'
 export { contextManagement, contextTools } from './context-management.ts'
 export { forkAnswer, forkProgress, forkReceipt, settledEntry } from './fork.ts'
 export {

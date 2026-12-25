@@ -20,6 +20,8 @@ import { recoverSettled } from './unfinished.ts'
 
 let session = 'worker'
 let task = 'work'
+let spendTitle =
+  "The spend tally adds only new requests, so it never holds the agents' server"
 let latest = 'Resume from the policy trace. The policy write still needs a fix.'
 let provider = identityEid('provider', ['scripted'])
 let model = identityEid('model', ['scripted'])
@@ -63,7 +65,7 @@ let fixture = async (mode: string) => {
     {
       entity: { eid: task },
       task: {},
-      doc: { title: 'Policy trace' },
+      doc: { title: mode.endsWith('-wake') ? spendTitle : 'Policy trace' },
       claim: { session },
       ...mode.startsWith('snoozed')
         ? { snoozed: { until: '2099-01-01T00:00:00Z' } }
@@ -101,10 +103,16 @@ let fixture = async (mode: string) => {
       blocked: { on: 'the leaf' },
     }, link('root', 'requires', task))
   }
-  if (mode == 'blocked-wake' || mode == 'snoozed-wake') {
+  if (mode.endsWith('-wake')) {
     writes.push({
       entity: { eid: 'wake' },
-      wake: { at: '2099-01-01T00:00:00Z', target: session },
+      wake: {
+        target: session,
+        ...mode == 'brief-wake'
+          ? { brief: 'Check the live results in a fresh session.' }
+          : { note: 'Check a day of live runs.' },
+        ...mode == 'fired-wake' ? {} : { at: '2099-01-01T00:00:00Z' },
+      },
     })
   }
   if (mode == 'delegated') {
@@ -223,6 +231,8 @@ for (
     'complete',
     'release',
     'unfinished',
+    'fired-wake',
+    'brief-wake',
     'comment-unanswered',
     'muted-heal',
   ]
@@ -234,6 +244,11 @@ for (
     equal(work.claim, undefined)
     equal(!!work.completed, mode == 'complete')
     equal(reports.length, ['complete', 'release'].includes(mode) ? 0 : 1)
+    if (mode.endsWith('-wake')) {
+      equal(reports, [
+        `Error: Native session settled with unfinished claimed work: ${spendTitle}`,
+      ])
+    }
     if (mode != 'complete') {
       equal(comments.length, 1)
       match(
@@ -267,6 +282,7 @@ test('a session whose calls never close its task is handed back', async () => {
 
 for (
   let mode of [
+    'open-wake',
     'blocked-wake',
     'snoozed-wake',
     'dependency',
@@ -279,9 +295,9 @@ for (
   let f = await fixture(mode)
   test(`a resting ${mode} session keeps its claim without recovery`, async () => {
     let { work, reports, asks } = await f.run()
-    equal(asks, 1)
-    equal((work.claim as Comp).session, session)
     equal(reports, [])
+    equal((work.claim as Comp).session, session)
+    equal(asks, 1)
   })
 }
 

@@ -13,6 +13,7 @@ import { human } from '@yaks/id'
 import { line, sub } from '@yaks/query'
 import {
   atRest,
+  awaited,
   currentStatus,
   openOf,
   reach,
@@ -56,7 +57,7 @@ let candidates = async (g: Graph, session: string): Promise<Bundle[]> => {
       ...snooze,
     ]}`,
   )
-  if (!tasks.length) return []
+  if (!tasks.length || (await awaited(g, session)).has(session)) return []
   let source = comp(native, 'session')?.source
   let [asked] = source ? await g.get([String(source)], ['comment']) : []
   let answering = comp(asked, 'comment')?.target
@@ -222,8 +223,8 @@ let handBack = async (
 
 /** Ask about each open claim when the session ends with it, and hand it back
  * once a reminder brings no more work. Pending tool results and working
- * children can wake the session on their own. Blocked or snoozed work needs
- * no reminder: hand back the claim if nothing is due to resume the session. */
+ * children or a scheduled wake can resume the session. Blocked or snoozed work
+ * needs no reminder: hand back the claim if nothing is due to resume it. */
 export let recoverSettled = (g: Graph, report?: Report) => {
   let recover = async (session: string): Promise<boolean> => {
     let tail = await tailOf(g, session)

@@ -191,7 +191,10 @@ export let goneSessions = async (g: Graph, o: Sweep = {}): Promise<Eid[]> => {
     if (!path) {
       let keeps = coming.has(eid) ||
         holding.has(eid) && (owes || await parked(g, eid))
-      if (!keeps && await quiet(g, b, now - (owes ? STALLED : QUIET))) {
+      if (
+        !keeps && !coming.has(eid) &&
+        await quiet(g, b, now - (owes ? STALLED : QUIET))
+      ) {
         gone.push(eid)
       }
       continue

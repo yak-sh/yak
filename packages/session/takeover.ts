@@ -38,16 +38,6 @@ let occupied = async (g: Graph, session: Eid): Promise<boolean> => {
     !OVER.includes(await entryStatus(g, session))
 }
 
-// Whether a wake still to fire reaches it: one aimed at it (a wait on budget
-// too), or at its topic.
-let waking = async (g: Graph, session: Eid): Promise<boolean> =>
-  !!g.vocab.comp('wake') && (
-    (await g.read(
-        line`.wake.at&.wake.target=${session}&.limit=1&.fields=entity.eid`,
-      )).length > 0 ||
-    (await awaited(g)).has(session)
-  )
-
 // Whether a run it started with `session_spawn`, which is no child of it, has
 // yet to come to rest: that run's report knocks it (./watch.ts `reported`).
 let awaiting = async (g: Graph, session: Eid): Promise<boolean> => {
@@ -95,7 +85,8 @@ export let atRest = async (
   task?: Eid,
 ): Promise<boolean> =>
   !await occupied(g, session) && !await parkedFor(g, session, task) &&
-  !await workingChildren(g, session) && !await waking(g, session) &&
+  !await workingChildren(g, session) &&
+  !(await awaited(g, session)).has(session) &&
   !await awaiting(g, session)
 
 // A holder started for other work was handed this task while it waits on it

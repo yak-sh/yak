@@ -322,12 +322,20 @@ test('a session a wake still to fire reaches is not over, however quiet', async 
     { entity: { eid: 'pilots' }, topic: { name: 'pilots' } },
     on('stays', 'funnel'),
     on('asked', 'pilots'),
+    { entity: { eid: 'worker' }, session: { id: 'worker' }, native: {} },
     { entity: { eid: 'daily' }, wake: { ...coming, target: 'funnel' } },
+    {
+      entity: { eid: 'tomorrow' },
+      wake: { ...coming, target: 'worker', note: 'Check the live results.' },
+    },
   )
   let later = { now: Date.now() + 3 * HOUR }
   assertEquals(await endGone(g, later), ['asked'])
-  await seed(s, { entity: { eid: 'daily' }, wake: { at: null } })
-  assertEquals(await endGone(g, later), ['stays'])
+  await seed(s, { entity: { eid: 'daily' }, wake: { at: null } }, {
+    entity: { eid: 'tomorrow' },
+    wake: { at: null },
+  })
+  assertEquals((await endGone(g, later)).sort(), ['stays', 'worker'])
 })
 
 test('a session with no transcript file lets go of a claim only once quiet and not parked there', async () => {

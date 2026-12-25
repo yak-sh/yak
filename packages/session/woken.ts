@@ -40,7 +40,7 @@
 // failed, and `session_brief_failed` knocks whoever the wake would have
 // reached, or been passed on to, with why ({@link unbriefed}).
 
-import { line } from '@yaks/query'
+import { line, sub } from '@yaks/query'
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
 import { PLAN_WAIT } from './plan-wait.ts'
@@ -81,23 +81,48 @@ export let attending = async (g: G, topic: Eid): Promise<Eid | undefined> => {
     .toSorted((a, b) => opened(a).localeCompare(opened(b)))[0]?.entity.eid
 }
 
-/** The sessions a wake still to fire reaches ({@link attending}): each has a
- * turn coming, so it is not over however long it has rested. */
-export let awaited = async (g: G): Promise<Set<Eid>> => {
-  if (!g.vocab.comp('wake') || !g.vocab.prop(SESSION, 'topic')) {
-    return new Set()
+// A tool call, fresh brief, or record-only watch without a note can run
+// without giving its target another turn (see `woken`).
+let dueToKnock = (g: G) =>
+  line`.wake.at&!wake.for&(.wake.note|(!wake.brief${
+    sub(g.vocab.comp('call') ? line`&!call` : line``)
+  }${
+    sub(
+      g.vocab.comp('watch')
+        ? line`&(!watch.record_only|.watch.record_only=false)`
+        : line``,
+    )
+  }))`
+
+/** Sessions reached by a wake still to fire, directly or through their topic
+ * ({@link attending}). With `session`, only look for a wake it will hear. */
+export let awaited = async (g: G, session?: Eid): Promise<Set<Eid>> => {
+  if (!g.vocab.comp('wake')) return new Set()
+  let due = sub(dueToKnock(g))
+  let direct = await g.read(
+    line`${due}&.wake.target.session&!wake.target.session.ended${
+      sub(session ? line`&.wake.target=${session} .limit=1` : line``)
+    } .fields=wake.target`,
+  )
+  let reached = new Set(direct.map((w) => str(comp(w, 'wake').target)))
+  if ((session && reached.has(session)) || !g.vocab.prop(SESSION, 'topic')) {
+    return reached
   }
   let open = await g.read(
-    line`.${SESSION}.topic&!${SESSION}.ended&.fields=${SESSION}.topic`,
+    line`.${SESSION}.topic&!${SESSION}.ended${
+      sub(session ? line`&.entity.eid=${session}` : line``)
+    } .fields=${SESSION}.topic`,
   )
   let topics = [...new Set(open.map((s) => str(comp(s, SESSION).topic)))]
-  if (!topics.length) return new Set()
+  if (!topics.length) return reached
   let coming = await g.read(
-    line`.wake.at&.wake.target=${topics}&.fields=wake.target`,
+    line`${due}&.wake.target=${topics}&.fields=wake.target`,
   )
   let aimed = [...new Set(coming.map((w) => str(comp(w, 'wake').target)))]
-  let reached = await Promise.all(aimed.map((topic) => attending(g, topic)))
-  return new Set(reached.filter((s): s is Eid => !!s))
+  for (let s of await Promise.all(aimed.map((topic) => attending(g, topic)))) {
+    if (s && (!session || s == session)) reached.add(s)
+  }
+  return reached
 }
 
 // Whom a wake tells when nobody attends what it is aimed at, and the line that
