@@ -2,7 +2,12 @@
 // sandbox's machine, submit_patch and the host tools the isolation names.
 import { equal, ok, test } from '@yaks/testing'
 import { compose } from '@yaks/cli/host'
-import type { Comp, Graph } from '@yaks/graph'
+import { type Comp, type Graph, graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { executionComputed } from '@yaks/tools'
+import { sessions } from '@yaks/session'
+import { statusComputed } from '@yaks/session/state'
+import { attemptComputed } from '../session/attempt.ts'
 import { human } from '@yaks/id'
 import type { Proc, Workspace } from '@yaks/machine'
 import { SandboxReleased } from '@yaks/sandbox'
@@ -19,6 +24,7 @@ import { isolate, layerKey, setupLayer, snapshot } from './isolated.ts'
 import { at } from './testing.ts'
 
 let BUG = '55555555-5555-4555-8555-555555555555'
+let OPENAI = identityEid('provider', ['openai'])
 
 // Whether what a tool said ends the session's turn.
 let ends = (said: Told) => typeof said == 'object' && 'ends_turn' in said.with
@@ -42,15 +48,40 @@ let machine = (diff: string, ran: string[]): Workspace => {
 
 let PATCH = 'diff --git a/x b/x\n+fixed\r\n'
 
-let office = async (diff: string | ((id: string) => string) = PATCH) => {
+// Every plugin's words, loaded once; each case then has a graph of its own in
+// memory, with no database to open.
+let { vocab } = await (async () => {
   let config = at()
   let host = await compose(
     { ...config, plugins: [...config.plugins!, '@yaks/heal', '@yaks/mail'] },
     ['graph'],
     undefined,
   )
-  let g: Graph = host.graph
+  await host.close()
+  return host
+})()
+
+let office = async (diff: string | ((id: string) => string) = PATCH) => {
+  let g: Graph = graph({
+    vocab,
+    storage: ram(vocab, {
+      number: true,
+      computed: {
+        ...attemptComputed,
+        ...executionComputed,
+        ...statusComputed,
+      },
+    }),
+    plugins: [sessions()],
+  })
+  let host = { close: () => {} }
   await g.apply([
+    { entity: { eid: OPENAI }, provider: { name: 'openai' } },
+    { entity: { eid: identityEid('model', ['big']) }, model: { name: 'big' } },
+    {
+      entity: { eid: identityEid('model', ['small']) },
+      model: { name: 'small' },
+    },
     { entity: { eid: 'fixer' }, session: {}, fixer: { bug: BUG } },
     { entity: { eid: 'helper' }, session: {}, helping: { project: 'p' } },
     { entity: { eid: 'child' }, session: {}, spawned: { parent: 'fixer' } },
@@ -302,7 +333,7 @@ test('a trial run is sandboxed and its lander never asks its model', async () =>
     await o.g.apply([
       {
         entity: { eid: HARNESS },
-        using: { provider: 'openai', model: 'big' },
+        using: { provider: OPENAI, model: identityEid('model', ['big']) },
       },
       { entity: { eid: 'task' }, task: {}, claim: { session: 'trial' } },
       {
@@ -314,7 +345,11 @@ test('a trial run is sandboxed and its lander never asks its model', async () =>
         entity: { eid: 'asked' },
         entry: { session: 'trial' },
         content: { body: 'Fix it' },
-        using: { provider: 'openai', model: 'small', only: true },
+        using: {
+          provider: OPENAI,
+          model: identityEid('model', ['small']),
+          only: true,
+        },
       },
     ], { trusted: true })
     equal(await exposed(o.g, 'trial'), true)
@@ -347,7 +382,7 @@ test('submit_patch hands a fixer’s patch and claim, not old task or prompt tex
         entity: { eid: 'asked' },
         entry: { session: 'fixer' },
         content: { body: 'T-1 — Old report title\n\nOld fixer instructions' },
-        using: { provider: 'openai', effort: 'high' },
+        using: { provider: OPENAI, effort: 'high' },
       },
     ], { trusted: true })
     let r = await o.scope('fixer', o.runner)
@@ -409,7 +444,7 @@ test('submit_patch hands a fixer’s patch and claim, not old task or prompt tex
       entity: { eid: 'again' },
       entry: { session: 'fixer' },
       content: { body: 'continue' },
-      using: { provider: 'openai' },
+      using: { provider: OPENAI },
     }], { trusted: true })
     let shell = (call: string) =>
       r.tools.find((t) => t.name == 'shell')!.run(
@@ -427,7 +462,7 @@ test('submit_patch hands a fixer’s patch and claim, not old task or prompt tex
       entity: { eid: 'turn' },
       entry: { session: 'fixer' },
       ask: {},
-      using: { provider: 'openai' },
+      using: { provider: OPENAI },
     }], { trusted: true })
     await shell('c4')
     equal(o.requested.at(-1)!.id, o.requested.at(-2)!.id)
@@ -804,7 +839,7 @@ test('a knock after release opens one fresh sandbox across workers and hands off
     await o.g.apply([{
       entity: { eid: 'asked' },
       entry: { session: 'fixer' },
-      using: { provider: 'openai' },
+      using: { provider: OPENAI },
       content: { body: 'Fix the bug' },
     }], { trusted: true })
     let first = await tools()
