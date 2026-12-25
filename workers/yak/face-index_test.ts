@@ -19,6 +19,8 @@ for (let relayed of [false, true]) {
     let heard = (effect: string) => void ran.add(effect)
     let open = relayed ? stepped : platform
     let time = clock(Date.now())
+    // How often the model is busy: once is enough to wait through yak-steps.
+    let rounds = relayed ? 1 : 5
     let attempts = 0
     let embeds = 0
     let busy = () =>
@@ -54,7 +56,7 @@ for (let relayed of [false, true]) {
           }
           equal(pathname, '/index')
           return Promise.resolve(
-            ++attempts <= 5 ? busy() : new Response(vector),
+            ++attempts <= rounds ? busy() : new Response(vector),
           )
         },
       } as Env['ONNX'],
@@ -111,10 +113,13 @@ for (let relayed of [false, true]) {
     equal(upload.status, 200, await upload.clone().text())
     let { eid: photo } = await upload.json()
     let face = mint()
-    // More than one expansion page. The imported photos with no detections
-    // still get a completed recognition pass, without calling the model.
+    // More than one expansion page in the store; the paging is the same code
+    // through yak-steps, where each photo costs several calls. The imported
+    // photos with no detections still get a completed recognition pass, without
+    // calling the model.
+    let many = relayed ? 2 : 33
     let empty = Array.from(
-      { length: 33 },
+      { length: many },
       (_, i) => (i + 1).toString(16).padStart(64, '0'),
     )
     await apply([
@@ -150,7 +155,7 @@ for (let relayed of [false, true]) {
     let [single] = await query('.face_index_request.photo=' + photo)
     ok(single)
     await p.settled()
-    for (let n = 1; n <= 5; n++) {
+    for (let n = 1; n <= rounds; n++) {
       equal(attempts, n)
       let [waiting] = await query(line`.effect.target=${single.entity.eid}`)
       equal((waiting.effect as Comp).attempts, 0)
@@ -161,7 +166,7 @@ for (let relayed of [false, true]) {
       await time.advance(1)
       await p.settled()
     }
-    equal(attempts, 6)
+    equal(attempts, rounds + 1)
     equal(
       (await query(line`.face_index_request.photo=${photo} .completed`)).length,
       1,
@@ -170,7 +175,7 @@ for (let relayed of [false, true]) {
 
     let bulk = await ask('face_index_photos')
     equal(bulk.status, 200, await bulk.clone().text())
-    ok((await bulk.text()).includes('33 remaining at submission'))
+    ok((await bulk.text()).includes(`${many} remaining at submission`))
     let [batch] = await query('.face_index_batch')
     ok(batch)
     await p.settled()
@@ -180,11 +185,11 @@ for (let relayed of [false, true]) {
       (await query(
         line`.face_index_request.batch=${batch.entity.eid} .completed`,
       )).length,
-      33,
+      many,
     )
     equal((await query('.face_index_batch .completed')).length, 1)
-    equal((await query('.photo_indexed')).length, 34)
-    equal(attempts, 6)
+    equal((await query('.photo_indexed')).length, many + 1)
+    equal(attempts, rounds + 1)
 
     let next = mint(), unaligned = mint()
     await apply([next, unaligned].map((eid) => ({
