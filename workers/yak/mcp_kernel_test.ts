@@ -140,6 +140,16 @@ test('a granted token works until revoked, and one space opens no stream', async
   })
   await stream.body?.cancel()
   assertEquals(stream.status, 403)
+  await assertRejects(
+    () => cli.tool('space_new', { slug: unique('more'), title: 'More' }),
+    Error,
+    'acts on the whole account',
+  )
+  await assertRejects(
+    () => cli.tool('app_list', { space: other }),
+    Error,
+    `no space ${other}`,
+  )
   await agent.tool('grant', { revoke: id })
   await assertRejects(() => cli.call('tools/list'), Error, 'mcp 401')
 })
@@ -500,4 +510,26 @@ test('a conversation begun in the object goes on in yak-model once its space is 
     }),
     [42],
   )
+})
+
+test('a stranger is refused a space, its store tools and the platform directory', async () => {
+  let stranger = connector(k, (await k.account()).cookie)
+  for (
+    let [tool, args, said] of [
+      ['store_connection_list', { space }, space],
+      ['memory_recall', { space }, space],
+      [
+        'store_mail_send',
+        { space, app: 'notes', to: 'ana@x.test', subject: 'Hi', body: 'Hi.' },
+        space,
+      ],
+      ['graph_query', { app: 'yak/platform', q: '.space' }, 'yak'],
+    ] as const
+  ) {
+    await assertRejects(
+      () => stranger.tool(tool, args),
+      Error,
+      `not a member of ${said}`,
+    )
+  }
 })

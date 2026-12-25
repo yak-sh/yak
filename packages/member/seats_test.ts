@@ -160,6 +160,25 @@ test('a name or a number alone makes one counted link, and mails nobody', async 
   }
 })
 
+test("a guest's grant is taken back from one app, and a member's seat from the space", async () => {
+  let guest = tools({ grants: [{ eid: 'held' }] })
+  await guest.remove({ email: 'cy@x.com', app: 'menu' })
+  assertEquals(guest.wrote, [[{ entity: { eid: 'held' }, tombstone: {} }]])
+  assertEquals(guest.changed, [])
+  let member = tools({
+    seats: { 'p:cy@x.com': { eid: 'seat', role: 'editor' } },
+  })
+  await member.remove({ email: 'cy@x.com' })
+  assertEquals(member.changed, [['seat', null]])
+})
+
+test('naming one app for a member grants it and leaves their seat as it was', async () => {
+  let t = tools({ seats: { 'p:cy@x.com': { eid: 'seat', role: 'editor' } } })
+  await t.add({ email: 'cy@x.com', app: 'menu', role: 'viewer' })
+  assertEquals(t.changed, [])
+  assertEquals(t.wrote[0].map((b) => b.entity.eid), ['viewer'])
+})
+
 test('an unused invite link is withdrawn by its id', async () => {
   let t = tools()
   let gone = await t.remove({ invite: 'link' })

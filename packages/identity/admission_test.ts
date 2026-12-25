@@ -1,6 +1,7 @@
 import type { CallError } from '@yaks/tools/errors'
 import { equal, ok, test } from '@yaks/testing'
 import { mint } from '@yaks/graph'
+import { appStanding } from '@yaks/member/app-authority'
 import { assertRejects } from '@std/assert'
 import { admissionOf, type Admitting } from './admission.ts'
 
@@ -140,4 +141,120 @@ test('a call that names no space is refused when two could be meant', async () =
     Error,
     'name one of jeff, work — each has an app garden',
   )
+})
+
+// `ada` with two private apps, as a caller with `role` in the space and
+// `grants` on `menu` reads it.
+let ada = { eid: 'ada', slug: 'ada' }
+let shelf = ['menu', 'ledger'].map((slug) => ({
+  eid: slug,
+  slug,
+  space: ada.eid,
+  access: 'private',
+}))
+let visiting = (
+  person: string,
+  role: string | null,
+  grants: string[] = [],
+  who?: { space: string },
+) =>
+  ({
+    person,
+    who,
+    dir: {
+      ...dir,
+      page: (_: string, slug: string | null) =>
+        Promise.resolve({
+          space: ada,
+          app: shelf.find((a) => a.slug == slug),
+          role,
+          grants: new Map([['menu', grants]]),
+          roster: shelf,
+        }),
+      role: () => Promise.resolve(role),
+    },
+  }) as unknown as Admitting
+let doors = admissionOf<Admitting>(
+  {
+    store: () => null,
+    standing: (
+      _c: unknown,
+      _s: unknown,
+      _a: unknown,
+      seat: 'viewer' | null,
+      held?: string[],
+    ) => Promise.resolve(appStanding(seat, held)),
+  } as never,
+)
+let at = (app: string) => ({ space: 'ada', app })
+
+test('a guest of one app reads and writes its rows, and nothing else in the space', async () => {
+  let guest = () => visiting('ana', null, ['editor'])
+  let { who } = await doors.inAppRows(guest(), at('menu'), true)
+  equal([who.role, who.guest], ['editor', true])
+  for (
+    let refused of [
+      () => doors.inAppRows(guest(), at('ledger')),
+      () => doors.inApp(guest(), at('menu')),
+      () => doors.inSpace(guest(), { space: 'ada' }),
+    ]
+  ) await assertRejects(refused, Error, 'not a member of ada')
+  await assertRejects(
+    () => doors.inAppCode(guest(), at('menu'), true),
+    Error,
+    'Only a space owner or a full editor',
+  )
+})
+
+test('a stranger reaches no app of a space, and a viewer writes to none', async () => {
+  for (let write of [false, true]) {
+    await assertRejects(
+      () => doors.inApp(visiting('eve', null), at('menu'), write),
+      Error,
+      'not a member of ada',
+    )
+  }
+  await assertRejects(
+    () => doors.inApp(visiting('vic', 'viewer'), at('menu'), true),
+    Error,
+    'not a writer of ada',
+  )
+})
+
+test('a credential for one space opens no other, though its person could', async () => {
+  let narrowed = () => visiting('ada', 'owner', [], { space: 'work' })
+  for (
+    let refused of [
+      () => doors.inSpace(narrowed(), { space: 'ada' }),
+      () => doors.inApp(narrowed(), at('menu'), true),
+    ]
+  ) await assertRejects(refused, Error, 'this credential reaches only work')
+})
+
+test('the platform admin writes and releases an app in a space it holds no seat in', async () => {
+  for (
+    let door of [
+      () => doors.inApp(visiting('admin', null), at('menu'), true, true),
+      () => doors.inAppCode(visiting('admin', null), at('menu'), true),
+    ]
+  ) {
+    let { who } = await door()
+    equal([who.role, who.administrative], ['owner', true])
+  }
+})
+
+// Invited into another's space, or signed in before every person had one.
+test('a person who only belongs to a space is given their own when none is named', async () => {
+  let theirs = { eid: 'bo', slug: 'bo' }
+  let ctx = {
+    person: 'bo',
+    dir: {
+      ...dir,
+      narrowedTo: () => Promise.resolve(null),
+      seats: (_: string, role?: string) =>
+        Promise.resolve(role ? [] : [{ space: ada, role: 'editor' }]),
+      own: () => Promise.resolve(theirs),
+    },
+  } as unknown as Admitting
+  equal(await doors.ownSpace(ctx), theirs)
 })
