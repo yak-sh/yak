@@ -38,7 +38,12 @@ import { HEARD_WAKES, wakesJudged } from '@yaks/operator/operator-heard-wakes'
 import { TOLD } from '@yaks/operator/operator-told-move'
 import { MADE_DOCS } from '@yaks/operator/operator-docs'
 import { caught } from '@yaks/workerd/defects'
-import { RETRY, SLICE, tick as pause } from '@yaks/durable-object/alarm'
+import {
+  BACKSTOP,
+  RETRY,
+  SLICE,
+  tick as pause,
+} from '@yaks/durable-object/alarm'
 import { adopt, indexed, schema as ftsSchema, search } from '@yaks/fts'
 import { installed, meta, printOf, sole } from '@yaks/sqlite'
 import {
@@ -337,9 +342,10 @@ export let owing = (fx: Effects, made: () => Promise<unknown>) => {
  * object's alarm does: first each wake-up due fires (@yaks/wake `tick`), a
  * subscription only when its query's rows changed (read through `watching`);
  * then each session step is a run, and its commit owes the next; the steps
- * going at `until` finish. Answers when the next pending run it handles or the next
- * wake-up is due (ms since the epoch), now when the slice ended with one due,
- * or null when neither is.
+ * going at `until` finish, or go on beside it where `hold` takes them.
+ * Answers when the next pending run it handles or the next wake-up is due (ms
+ * since the epoch), now when the slice ended with one due, or null when
+ * neither is.
  */
 export let drain = async (
   { g, fx, marks, upkeep }: Pick<
@@ -360,6 +366,9 @@ export let drain = async (
     _,
     run,
   ) => run(),
+  // Given each step started, which the drain then leaves going: waited for, a
+  // long tool call in one conversation held a line in another 71 s (T-10783).
+  hold?: (run: Promise<unknown>) => void,
 ): Promise<number | null> => {
   // Each phase starts on a timer tick of its own. The phases run over the
   // object's own SQLite, which does no I/O, so back to back they held a
@@ -398,7 +407,7 @@ export let drain = async (
   for (let { wake, error } of refused) {
     caught(error, { request: 'operator wake', wake: wake.entity.eid })
   }
-  let run = await around('steps', () => working({ g, fx }, until))
+  let run = await around('steps', () => working({ g, fx }, until, hold))
   let chats = await around(
     'children',
     async () =>
@@ -456,7 +465,19 @@ let expiring = async (g: Graph, until: number) => {
 let working = async (
   { g, fx }: Pick<OperatorStore, 'g' | 'fx'>,
   until: number,
+  hold?: (run: Promise<unknown>) => void,
 ): Promise<number | null> => {
+  if (hold) {
+    let moved = await fx.work(g, undefined, { until, hold })
+    let now = Date.now()
+    let next = await fx.next(g, now)
+    // One due that would not start waits, rather than ringing at once again.
+    if (next != null && next <= now && now < until && !moved) next = now + 1000
+    // An object cut off while a step runs is rung again to take it up.
+    return fx.running().length
+      ? Math.min(next ?? Infinity, now + BACKSTOP)
+      : next
+  }
   for (let first = true;; first = false) {
     // A pass after the first hands the object back first (`drain`).
     if (!first) await pause()

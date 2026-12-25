@@ -376,6 +376,11 @@ export type WorkOpts = {
   until?: number
   /** Owe fresh start-up runs and start those fitting the worker's free slots. */
   startup?: boolean
+  /** Given each run going here once, those a commit started too, by a drain
+   * that then answers once nothing more can start rather than once they end:
+   * for a host that calls again beside them, so a slow run holds up no
+   * other. */
+  hold?: (run: Promise<unknown>) => void
 }
 
 /** The pool over one registry: what a commit owes, and the worker. */
@@ -592,6 +597,8 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
   // The runs this pool started: what it waits for. Another pool's hold slots
   // here, but its own host waits for them.
   let own = () => [...running.values()].filter((h) => h.by === ctx)
+  // The runs a host already holds (`WorkOpts.hold`).
+  let handed = new WeakSet<Promise<void>>()
   // Runs that ended here, however they ended: in all, by the second, and how
   // many threw. What a worker says of itself (./worker.ts).
   let ran = 0, errors = 0
@@ -1762,6 +1769,16 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
             )
             progressed ||= advanced
             if (!n && opening.length) started = [...opening, ...started]
+            if (requested.hold) {
+              for (let { run } of own()) {
+                if (handed.has(run)) continue
+                handed.add(run)
+                requested.hold(run)
+              }
+              if (!started.length && !more) break
+              if (n + 1 < passes && clock() < until) await turn()
+              continue
+            }
             if (!started.length && !more && !own().length) break
             // A drain refills a slot as soon as its run ends, even while a
             // slower run still holds another. A finite pass settles its batch

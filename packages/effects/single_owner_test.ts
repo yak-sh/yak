@@ -456,3 +456,30 @@ test('single owner progress restores attempts before a later failure', async () 
   noLeases(a)
   equal(a.errors.length, 2)
 })
+
+test('a drain that hands its runs over answers while they go, and another starts more', async () => {
+  let a = proc(), slow = Promise.withResolvers<void>()
+  let held: Promise<unknown>[] = []
+  a.fx.handle({
+    post_note: async (e) => {
+      a.ran.push(e.entity.eid)
+      if (e.entity.eid == 'p1') await slow.promise
+    },
+  })
+  let work = () =>
+    a.fx.work(a.g, undefined, { hold: (run) => void held.push(run) })
+  let notes = () => a.ran.filter((x) => x.startsWith('p'))
+  try {
+    await a.g.apply([post('p1')])
+    ok(await work())
+    equal(notes(), ['p1'])
+    await a.g.apply([post('p2')])
+    ok(await work())
+    equal(notes(), ['p1', 'p2'])
+    equal(a.fx.running().some((r) => r.target == 'p1'), true)
+  } finally {
+    slow.resolve()
+    await Promise.all(held)
+  }
+  equal(await runs(a), [])
+})

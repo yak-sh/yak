@@ -157,13 +157,10 @@ export class Builder extends Durable {
   // lands (operator-conversations.ts `settled`).
   #heard = new Set<() => void>()
   #revivals = 0
-  // When the Operator's work stops starting runs (the alarm's slice),
-  // and whether the alarm's drain is working it: beside a drain a write's
-  // work starts only within the drain's slice, so the drain ends; otherwise
-  // it opens a slice of its own, and the alarm it arms takes up what that
-  // leaves.
+  // When the Operator's work stops starting runs. While a run is going, a
+  // write starts more only within this slice, so a chain of runs doesn't go on
+  // inside one event; the alarm it arms opens the next.
   #until = 0
-  #draining = false
   // What this incarnation takes up from the one before it (`#stored`), on a
   // wake or its alarm, which nobody waits on: every answer it gives meanwhile
   // says so (build-door.ts `OWED`), and its caller wakes it once it has the
@@ -1106,14 +1103,17 @@ export class Builder extends Durable {
           { tasksChanged },
         ] = await elapsed('operator_modules_wait', storeParts)
         let drive = () => {
-          if (!this.#draining && Date.now() >= this.#until) {
+          if (!store.fx.running().length && Date.now() >= this.#until) {
             this.#until = Date.now() + SLICE
           }
           if (Date.now() >= this.#until) return
           let until = this.#until
           this.#ctx.waitUntil?.(
             this.#work().then(() =>
-              store.fx.work(store.g, undefined, { until })
+              store.fx.work(store.g, undefined, {
+                until,
+                hold: (run) => this.#beside(store, run),
+              })
             )
               .catch((e) => caught(e, { request: 'operator effects' })),
           )
@@ -1693,7 +1693,6 @@ export class Builder extends Durable {
           },
           drain: async (until) => {
             let { drain } = await import('./operator-store.ts')
-            this.#draining = true
             // The rows each phase read, summed by name over the drain: a
             // drain whose own rows were 394k logged no phase past HEAVY (bug
             // 39d70e26), so many light passes (a child's report each) add up
@@ -1715,9 +1714,9 @@ export class Builder extends Durable {
                       at.read += read
                     },
                   ),
+                (run) => this.#beside(store, run),
               )
             } finally {
-              this.#draining = false
               let read = Object.values(phases).reduce((n, p) => n + p.read, 0)
               if (read >= HEAVY) {
                 console.info('yak operator drain phases', { read, phases })
@@ -1741,6 +1740,30 @@ export class Builder extends Durable {
         this.#measured('yak operator alarm work', name, run),
     },
   })
+
+  // A run left going beside the object's other work. Once it ends, what it left
+  // ready starts within the slice, and the alarm takes up the rest: what waits
+  // past it, and once none is going, what a finished step leaves to tell.
+  #beside(store: OperatorStore, run: Promise<unknown>) {
+    let { g, fx } = store
+    let work = (async () => {
+      await run
+      let until = this.#until
+      if (Date.now() < until) {
+        await fx.work(g, undefined, {
+          until,
+          hold: (run) => this.#beside(store, run),
+        })
+      }
+      let now = Date.now()
+      let next = fx.running().length ? await fx.next(g, now) : now
+      if (next != null) await this.clock.arm(next)
+    })().catch(async (e) => {
+      caught(e, { request: 'operator effects' })
+      await this.clock.arm(Date.now() + RETRY)
+    }).catch((e) => caught(e, { request: 'operator effects' }))
+    this.#ctx.waitUntil?.(work)
+  }
 
   // `run`, logged as `said` with `name` when it held the object half a second
   // or read HEAVY rows: the alarm's works, and each frame a page's socket

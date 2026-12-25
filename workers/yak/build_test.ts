@@ -815,6 +815,62 @@ test('a cold send confirms its request before the caller wakes the Operator', as
   assertEquals(model.asked.length, 1)
 })
 
+// A long step in one conversation held a line in another until it ended: 71 s
+// in production (T-10783).
+test("a line is taken up while another conversation's step outlasts the alarm's slice", async () => {
+  // Moved before the object is made, whose alarm keeps the clock it finds.
+  let real = Date.now, ahead = 0
+  Date.now = () => real() + ahead
+  using _clock = { [Symbol.dispose]: () => void (Date.now = real) }
+  let o = await seeded([{ text: 'One.' }, { text: 'Two.' }])
+  let bo = crypto.randomUUID()
+  await dirOf(o.env).apply({
+    entities: [
+      { entity: { eid: bo }, person: {} },
+      {
+        entity: { eid: '$seat' },
+        member: { space: o.space.eid, person: bo, role: 'editor' },
+      },
+    ],
+  }, { 'x-yak-kernel': '1' })
+  let gate = Promise.withResolvers<void>(), asked: string[] = []
+  let model = o.env.AI as unknown as { run: (...a: unknown[]) => unknown }
+  let run = model.run.bind(model)
+  model.run = async (...args) => {
+    // A step's request offers tools; an embedding's or a title's has none.
+    let said = JSON.stringify(args[1])
+    if ((args[1] as { tools?: unknown }).tools) {
+      let slow = said.includes('slow words')
+      asked.push(slow ? 'slow' : 'quick')
+      if (slow) await gate.promise
+    }
+    return run(...args)
+  }
+  let say = async (person: string, words: string) => {
+    let r = await o.object.fetch(
+      new Request('https://builder/operator/receive', {
+        method: 'POST',
+        headers: { 'x-space-eid': o.space.eid, 'x-yak-person': person },
+        body: JSON.stringify({ say: words, request: { channel: 'web' } }),
+      }),
+    )
+    await r.body?.cancel()
+    assertEquals(r.status, 202)
+  }
+  try {
+    await say(ADA, 'slow words')
+    await o.object.alarm()
+    await until(() => asked.includes('slow'))
+    ahead = 11_000
+    await say(bo, 'quick words')
+    await o.object.alarm()
+    await until(() => asked.includes('quick'))
+  } finally {
+    gate.resolve()
+    while (o.ctx.pending.size) await Promise.all(o.ctx.pending)
+  }
+})
+
 // A write holds an object's answer until storage confirms it.
 test('a new incarnation answers a chat page writing nothing first', async () => {
   let o = await seeded()

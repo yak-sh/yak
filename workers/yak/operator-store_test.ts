@@ -193,3 +193,39 @@ test("a person's scheduled call is owed to wake_run alone", async () => {
   assertEquals(await store.g.read('.call&!wake'), [])
   assertEquals(await store.g.read('.memory'), [])
 })
+
+// A tool call of 75 s in one conversation held a line in another 71 s
+// (T-10783): the drain waited for every step going before it answered.
+test('a drain leaves a slow step going, and the next starts what is owed beside it', async () => {
+  let slow = Promise.withResolvers<void>()
+  let ran: string[] = [], held: Promise<unknown>[] = []
+  let ask = (channel: string) => ({
+    entity: { eid: crypto.randomUUID() },
+    operator_arrival: { channel },
+  })
+  let store = operatorMemory()
+  store.fx.handle({
+    operator_arrive: async (e) => {
+      let channel = String(e.comp?.channel)
+      ran.push(channel)
+      if (channel == 'slow') await slow.promise
+    },
+  })
+  let work = () =>
+    drain(store, undefined, undefined, undefined, (run) => void held.push(run))
+  try {
+    await store.g.apply([ask('slow')], { trusted: true })
+    let next = await work()
+    assertEquals(ran, ['slow'])
+    // Rung again while it goes, so an object cut off meanwhile takes it up.
+    assertEquals(next != null && next > Date.now(), true)
+    await store.g.apply([ask('quick')], { trusted: true })
+    await work()
+    await held[1]
+    assertEquals(ran, ['slow', 'quick'])
+  } finally {
+    slow.resolve()
+    await Promise.all(held)
+  }
+  assertEquals(await store.g.read('.effect.handler=operator_arrive'), [])
+})
