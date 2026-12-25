@@ -76,6 +76,7 @@ export let valueIn = (
 /** A tool's answer: words for a person, and the same answer as data. `heard`
  * marks words nobody verified, such as a web page's own title. */
 /// saying('hi', { n: 1 })[0].output -> { value: { n: 1 } }
+/// saying('a page title', undefined, true)[0].heard -> {}
 export let saying = (body: string, value?: Comp, heard = false): Bundle[] => [{
   entity: { eid: '$said' },
   content: { body },
