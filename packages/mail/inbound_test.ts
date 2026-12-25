@@ -4,6 +4,7 @@ import {
   author,
   inbound,
   messageId,
+  moment,
   own,
   type Received,
   verdict,
@@ -54,6 +55,19 @@ test('inbound: one letter, as it arrived', () => {
       target: 'club',
     },
   }])
+})
+
+test('inbound parses RFC 5322 dates and falls back for unreadable dates', () => {
+  assertEquals(
+    moment('Tue, 17 Nov 2026 08:49:44 -0500'),
+    '2026-11-17T13:49:44.000Z',
+  )
+  assertEquals(moment('last Tuesday'), undefined)
+  let [bad] = inbound(got({ date: 'last Tuesday' }), { eid: 'e-5' })
+  assertEquals(
+    new Date((bad.mail as Record<string, unknown>).at as string).toISOString(),
+    (bad.mail as Record<string, unknown>).at,
+  )
 })
 
 test('inbound: a relayed letter keeps whom it says to answer', () => {

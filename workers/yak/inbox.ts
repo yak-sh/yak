@@ -126,16 +126,6 @@ export let words = (mail: { text?: string; html?: string }) =>
 // it arrived.
 let spoken = (mail: Incoming) => own(words(mail), author(mail))
 
-// A time property takes a date-time, and a `Date:` header is RFC 5322 ("Tue, 27
-// Aug 2024 08:49:44 -0700"). The parser's reading is used where it parses and
-// the clock stands in where it does not, so `mail.at` is always a moment.
-let when = (said: string | undefined) => {
-  let at = said ? new Date(said) : null
-  return at && !isNaN(at.getTime())
-    ? at.toISOString()
-    : new Date().toISOString()
-}
-
 // A letter's attachments, filed where an app's own uploads are (apps.ts
 // `filed`), as far as the app takes them (`"blob"` in its vocab.json), and
 // hung off the letter with a `contains` edge: the letter contains them, and
@@ -245,7 +235,6 @@ export let deposited = async (
     count?: () => Promise<unknown>
   } = {},
 ): Promise<string> => {
-  let head = mail.headers
   let id = messageId(mail)
   let eid = options.eid ??
     (id
@@ -263,7 +252,6 @@ export let deposited = async (
   let letter = inbound(mail, {
     eid,
     text: words(mail),
-    at: when(head.get('date') ?? undefined),
     // The receiving server's verdict, recorded either way. Where nobody
     // checked, the property is left unwritten rather than claiming a `false`
     // nobody said.

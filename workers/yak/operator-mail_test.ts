@@ -141,6 +141,7 @@ let answer = (
     To: from,
     Subject: 'Re: Checkup on Tuesday',
     'Message-ID': `<${id}>`,
+    Date: 'Tue, 17 Nov 2026 08:49:44 -0500',
     'In-Reply-To': `<${answers}>`,
     References: `<${answers}>`,
     'Content-Type': 'text/plain',
@@ -220,6 +221,10 @@ test("a fork sends the owner's requested letter to someone new without a tap, fr
 test("a reply to the letter is answered in its writer's own conversation and in its thread, told in the person's, and counted", () => {
   assert(writer && writer != person)
   assertEquals(replied.operator_request, undefined)
+  assertEquals(
+    (replied.mail as Record<string, unknown>).at,
+    '2026-11-17T13:49:44.000Z',
+  )
   assertEquals((asking.created as { by: string }).by, writer)
   assertEquals((asking.channel as { name: string }).name, 'letter')
   assertEquals((asking.intake as { item: string }).item, request)

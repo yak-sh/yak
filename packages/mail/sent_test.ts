@@ -3,7 +3,7 @@
 import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { clubhouse } from './testing.ts'
-import { review, seal, seen, sentTo } from './sent.ts'
+import { review, seal, seen, sentTo, told } from './sent.ts'
 
 let NOW = '2026-12-12T21:00:00.000Z'
 
@@ -66,6 +66,28 @@ test('a history reaches back a week, or to her tenth-last message if that is fur
   equal(
     eids(await sentTo(await shelf(busy), ['ana'], { now: NOW })),
     busy.slice(1).map((b) => b.entity.eid),
+  )
+})
+
+test('a previously stored RFC 5322 date is normalized for history display and ordering', async () => {
+  let history = await sentTo(
+    await shelf([
+      to('old-raw', 20, { at: 'Tue, 17 Nov 2026 08:49:44 -0500' }),
+      to('new', 5),
+    ]),
+    ['ana'],
+    { now: NOW },
+  )
+  equal(eids(history), ['old-raw', 'new'])
+  equal(told(history).startsWith('2026-11-17 13:49'), true)
+})
+
+test('a stored RFC 5322 date older than the span is left out of a busy history', async () => {
+  let busy = Array.from({ length: 12 }, (_, i) => to(`busy-${i}`, 12 - i))
+  let raw = to('old-raw', 0, { at: 'Tue, 17 Nov 2026 08:49:44 -0500' })
+  equal(
+    eids(await sentTo(await shelf([raw, ...busy]), ['ana'], { now: NOW })),
+    busy.map((b) => b.entity.eid),
   )
 })
 

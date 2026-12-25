@@ -50,7 +50,7 @@ export type Arrival = {
   /** the letter this one answers, once something has looked up which letter
    * the `in-reply-to` header names (./arrive.ts `known`) */
   reply?: Eid
-  /** when it arrived (default: the Date header, else now) */
+  /** when it arrived (default: the Date header's {@link moment}, else now) */
   at?: string
   /**
    * whether the sending domain signed for it — the receiving MTA's verdict,
@@ -201,6 +201,12 @@ export let isAutomatic = (m: Received): boolean => {
     !!submitted && submitted.toLowerCase() != 'no'
 }
 
+/** A `Date:` header as an ISO time, or undefined where it cannot be read. */
+export let moment = (date: string | null | undefined): string | undefined => {
+  let ms = Date.parse(date ?? '')
+  return Number.isNaN(ms) ? undefined : new Date(ms).toISOString()
+}
+
 /**
  * A received message → the bundles that record it: one entity carrying the
  * envelope it arrived in (`mail`) and the words it carried
@@ -220,7 +226,8 @@ export let isAutomatic = (m: Received): boolean => {
  * Both lookups live in ./arrive.ts, which has a graph to query.
  */
 export let inbound = (m: Received, arrival: Arrival = {}): Bundle[] => {
-  let at = arrival.at ?? m.headers.get('date') ?? new Date().toISOString()
+  let at = arrival.at ?? moment(m.headers.get('date')) ??
+    new Date().toISOString()
   let answers = m.headers.get('in-reply-to')
   let answer = answerer(m)
   return [{

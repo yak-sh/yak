@@ -18,6 +18,7 @@ import type { Bundle, Comp, Eid } from '@yaks/graph'
 import { type Built, joined, line, sub } from '@yaks/query'
 import type { Vocab } from '@yaks/vocab'
 import { DELIVER } from './comp.ts'
+import { moment } from './inbound.ts'
 
 /** A way to reach a person: the component a message wears, and where on the
  * person its address lives. */
@@ -67,8 +68,9 @@ let declared = (
 /** When a message was sent or arrived: its own `at`, else when it was
  * delivered, else when it was written. */
 export let when = (b: Bundle): string =>
-  CHANNELS.map((c) => str(comp(b, c.message)?.at)).find(Boolean) ||
-  str(comp(b, 'delivered')?.at) || str(comp(b, 'created')?.at)
+  CHANNELS.map((c) => moment(str(comp(b, c.message)?.at))).find(Boolean) ||
+  moment(str(comp(b, 'delivered')?.at)) ||
+  moment(str(comp(b, 'created')?.at)) || ''
 
 /** Who a person is to a history: every row that wears one of their
  * addresses or numbers, and those addresses and numbers by channel. */
