@@ -34,6 +34,7 @@ import { NUMBERED } from '@yaks/operator/operator-number-move'
 import { SPEAKERS } from '@yaks/operator/operator-speaker-move'
 import { MEMORY_OWNERS } from '@yaks/operator/operator-memory'
 import { due, lapsed, soonest, tick, type Watching } from '@yaks/wake'
+import { SPACED } from '@yaks/operator/operator-root'
 import { HEARD_WAKES, wakesJudged } from '@yaks/operator/operator-heard-wakes'
 import { TOLD } from '@yaks/operator/operator-told-move'
 import { MADE_DOCS } from '@yaks/operator/operator-docs'
@@ -124,9 +125,9 @@ let FITTING = 3
 export let OUTAGE = 'operator:embedding-outage'
 
 // What it serves: its graph, and the effects of the packages whose config
-// names that facet: @yaks/mail's sending of its letters, and @yaks/chat's
-// posting of its chat answers. The rest are the
-// Operator's own code's to handle (operator-channels.ts `handleChannels`).
+// names that facet, but those it leaves to its workers (config.ts `workers`).
+// The rest are the Operator's own code's to handle (operator-channels.ts
+// `handleChannels`).
 let ROLES = ['graph', 'effects'] as const
 let plan = (config: Config) => async (): Promise<Assembly> =>
   (await planned(config, load, ROLES)())(words)
@@ -169,7 +170,10 @@ export type Vectors = {
 export let operatorStore = async (
   durable: DurableStorage,
   options: Parameters<typeof effects>[1] = {},
-  lends: Pick<Bound, 'senders' | 'chatters' | 'chatter'> = {},
+  // `space` is the object's own name, where the runtime gave it.
+  lends: Pick<Bound, 'senders' | 'chatters' | 'chatter' | 'bells'> & {
+    space?: string
+  } = {},
   vectors?: Vectors,
 ): Promise<OperatorStore> => {
   let plan = await operatorPlan()
@@ -219,6 +223,14 @@ export let operatorStore = async (
       }),
     extend: [search(text, sql)],
     ...lends,
+    bells: lends.bells ?? {},
+    stack: {
+      kind: 'space',
+      // Read once the file is fitted: a new one holds no marks before.
+      get name() {
+        return lends.space ?? marks.get(SPACED) ?? ''
+      },
+    },
     fit: () => {
       let print = prints.get(layout)
       if (!print) {

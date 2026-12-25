@@ -13,6 +13,7 @@ import type { Extension } from '@yaks/sql'
 import type { Assembly } from '@yaks/host/assembly'
 import type { Host, Meaning } from '@yaks/host'
 import { lent } from '@yaks/durable-object/compose'
+import type { Bells } from '@yaks/durable-object/rings'
 import { type Effects, effects } from '@yaks/effects'
 import { type Blobs, memoryBlobs } from '@yaks/blob'
 import { called, type Held, held } from '@yaks/id/graph'
@@ -93,6 +94,10 @@ export type Bound = {
   embedding?: Pick<Embedding, 'embedder' | 'sleeper'>
   /** the embedders that names (@yaks/host `embedders`) */
   embedders?: Host['embedders']
+  /** what rings each worker its config leaves effects to, by its name */
+  bells?: Bells
+  /** which stack a ring says has work */
+  stack?: Host['stack']
 }
 
 /** The Operator's work graph, independent of its durable storage boundary:
@@ -106,6 +111,7 @@ export let operatorGraph = (plan: Assembly, bound: Bound): Graphed => {
       senders: bound.senders ?? {},
       chatters: bound.chatters ?? {},
       chatter: bound.chatter,
+      ...bound.stack ? { stack: bound.stack } : {},
       ...bound.embedders ? { embedders: bound.embedders } : {},
     },
     // What a wake set for a person asks is this store's to run, as them.
@@ -114,6 +120,8 @@ export let operatorGraph = (plan: Assembly, bound: Bound): Graphed => {
         ? { ...options, ...bound.embedding }
         : plugin == '@yaks/wake'
         ? { ...options, run: true, singleOwner: true }
+        : plugin == '@yaks/durable-object' && bound.bells
+        ? { ...options, workers: bound.bells }
         : options,
     storage: (_host, extend) => bound.storage(extend),
     extend: () => bound.extend ?? [],

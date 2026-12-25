@@ -210,7 +210,7 @@ export let spaceLetters = async (env: Env): Promise<Spaces> => {
     import('./machine.ts'),
   ])
   // Whether yaks.app owes the letter, which its store says
-  // (operator-channels.ts `owes`).
+  // (operator-channels.ts `owedRows`).
   let owed = (space: string) => async (letter: string) => {
     let q = line`.entity.eid=${letter}&.operator_letter.platform=true`
     let answer = await spaceOf({ BUILDER: env.BUILDER! }, space).fetch(

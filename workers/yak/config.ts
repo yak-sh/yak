@@ -17,6 +17,10 @@ import { directoryConfigWith } from '@yaks/directory/directory-config'
 import { staffed } from '@yaks/directory/staffed'
 import { words as operatorWords } from '@yaks/operator/vocab'
 import { bindingOptions } from '@yaks/workers-ai/bindings'
+import {
+  mail as spaceMail,
+  workers as spaceWorkers,
+} from '@yaks/platform/space-letters'
 import { NANO_BANANA, PROVIDER as VERTEX } from '@yaks/vertex-ai'
 
 export let directoryConfig: Config = directoryConfigWith({
@@ -120,13 +124,9 @@ export let operatorConfig: Config = {
     '@yaks/edge',
     // The releases a task shipped (@yaks/session/changes).
     '@yaks/git',
-    // The letters its Operator writes, sent by @yaks/mail's `mail_post`
-    // through the sender the store lends as `operator` (metered.ts
-    // `operatorPost`).
-    {
-      use: '@yaks/mail',
-      with: { sender: { via: 'operator' } },
-    },
+    // The letters its Operator writes, sent by yak-letters running @yaks/mail's
+    // `mail_post` (metered.ts `spaceLetters`).
+    spaceMail,
     // Its own words, and the `owner{person}` a person's reads are screened
     // by (@yaks/operator/vocab, @yaks/operator/graph).
     { use: '@yaks/operator', words: operatorWords },
@@ -187,7 +187,10 @@ export let operatorConfig: Config = {
     // What was said, embedded and ranked by meaning. Its readers see different
     // rows, so a write is not answered with neighbours.
     { use: '@yaks/embedding', with: { reply: false } },
+    // Rings its workers.
+    { use: '@yaks/durable-object', facets: ['graph'] },
   ],
+  workers: spaceWorkers,
 }
 
 /** What the admin's view of an Operator's store draws with (admin.ts

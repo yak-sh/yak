@@ -1151,13 +1151,6 @@ export class Builder extends Durable {
             drive()
           }
         }
-        let post = once(async () => {
-          let { operatorPost } = await import('./metered.ts')
-          return operatorPost(this.#env, async (letter) => {
-            let { owes } = await import('./operator-channels.ts')
-            return await owes(store, letter)
-          }, () => spaceId())
-        })
         let chat = once(async () =>
           (await import('./chat.ts')).chatters(this.#env, 'operator')
         )
@@ -1174,11 +1167,11 @@ export class Builder extends Durable {
                     handler: where.handler,
                   }),
                 nudge,
+                keep: (work) => this.#ctx.waitUntil?.(work),
               },
               {
-                senders: {
-                  operator: { send: async (m) => (await post()).send(m) },
-                },
+                space: this.ctx.id?.name,
+                bells: this.#env.LETTERS ? { letters: this.#env.LETTERS } : {},
                 chatter: async (via) => (await chat())[via],
               },
               operatorVectors(this.#env, {
@@ -1494,6 +1487,8 @@ export class Builder extends Durable {
             this.#owed = undefined
             return null
           },
+          // The runs its workers have not come for, rung for again.
+          workers: () => store.fx.ring(),
           sockets: async () => (await this.#stored()).door.renew(),
           attachments: async () => {
             let { attachmentBackfill } = await import('./attachment-move.ts')

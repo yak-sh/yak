@@ -1178,12 +1178,6 @@ export let owedRows = async (
   }]
 }
 
-/** Whether letter `eid` is one yaks.app owes its person ({@link owedRows}). */
-export let owes = async (store: Store, eid: string) => {
-  let [row] = await store.g.get([eid], ['operator_letter'])
-  return part<Comp | undefined>(row, 'operator_letter')?.platform === true
-}
-
 /** The letter that carries `eid` (an answer, a notification) by email: one
  * each, so writing it again writes the same letter. */
 export let letterFor = (eid: string) => derivedEid('operator-letter|' + eid)

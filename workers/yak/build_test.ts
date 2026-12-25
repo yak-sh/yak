@@ -93,6 +93,8 @@ import { calling, streamDoor, type Ticket } from './operator-calls.ts'
 import type { Bundle } from '@yaks/graph'
 import { manage } from './manage.ts'
 import { operatorStore } from './operator-store.ts'
+import { letterRows } from './operator-channels.ts'
+import { GRAPH } from './operator-graph.ts'
 import { endpoints } from './endpoints.ts'
 import { redone, within } from '@yaks/workerd/defects'
 import { restarting } from '@yaks/directory/running'
@@ -2099,4 +2101,52 @@ test("a space's workers reach its Operator's runs and rows at the kernel's word 
   })
   assertEquals((await ask(`/query?q=${q}`, false)).ok, false)
   assertEquals((await ask('/effects/claim', false, claim)).ok, false)
+})
+
+test("an Operator's letter is sent by yak-letters from its space, once", async () => {
+  let o = await seeded()
+  Object.assign(o.ctx, { id: { name: o.space.eid } })
+  o.bound()
+  let sent: { to: unknown; from: unknown }[] = []
+  o.env.MAIL = {
+    send: (letter: { to: unknown; from: unknown }) => {
+      sent.push(letter)
+      return Promise.resolve({ messageId: `sent-${sent.length}` })
+    },
+  } as unknown as Env['MAIL']
+  let rings = 0, letters = o.env.LETTERS!
+  o.env.LETTERS = {
+    fetch: (request: Request) => (rings++, letters.fetch(request)),
+  } as unknown as Env['LETTERS']
+  let graph = async (asked: unknown) => {
+    let r = await o.object.fetch(
+      new Request(`https://builder${GRAPH}`, {
+        method: 'POST',
+        headers: { 'x-yak-kernel': '1', 'x-space-eid': o.space.eid },
+        body: JSON.stringify(asked),
+      }),
+    )
+    let said = await r.text()
+    assertEquals(r.status, 200, said)
+    return JSON.parse(said) as Bundle[]
+  }
+  let eid = crypto.randomUUID()
+  await graph({
+    by: ADA,
+    bundles: await letterRows(o.env, o.space, {
+      eid,
+      to: 'bea@example.com',
+      title: 'Potluck',
+      body: 'Friday at six.',
+    }),
+  })
+  let row: Bundle | undefined
+  await until(async () => {
+    ;[row] = await graph({ q: line`.entity.eid=${eid}&*` })
+    return row?.delivered || row?.bounced
+  }, { label: 'the letter settled' })
+  while (o.ctx.pending.size) await Promise.all(o.ctx.pending)
+  assertEquals(row?.bounced, undefined)
+  assertEquals([sent.length, rings > 0], [1, true])
+  assertStringIncludes(JSON.stringify(sent[0].to), 'bea@example.com')
 })
