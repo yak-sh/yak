@@ -7,6 +7,7 @@
     "./tools": "./friend-tools.ts",
     "./ui": "./ui.ts",
     "./app-friends": "./app-friends.ts",
+    "./app-friends-door": "./app-friends-door.ts",
     "./friends-view": "./friends-view.ts",
     "./feedback-corner": "./feedback-corner.ts",
     "./friend-acts": "./friend-acts.ts",

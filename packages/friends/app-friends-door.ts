@@ -1,6 +1,5 @@
-// A page's query of its app's store: asked across the homes of the words the
-// app borrows, which the store composes itself (graph.ts `#across`), and
-// answered by the platform's listing rule, as every door answers a page.
+// A person's friends at an app's own doors: their rows, read by the app's page
+// on its query door, and an invitation it sends for them on its write door.
 import { type Bundle, type Comp } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { presence } from '@yaks/notify/whereabouts'
@@ -11,12 +10,12 @@ import {
   type FriendInvite,
   friendPermission,
   friendsStatus,
-} from '@yaks/friends/app-friends'
+} from './app-friends.ts'
 import { appLink } from '@yaks/dashboard/app-link'
-import { type Directory, url } from './directory.ts'
+import type { Directory } from '@yaks/platform/directory-client'
+import { appUrl, type Host } from '@yaks/platform/host'
 import type { App, Space } from '@yaks/platform/directory-types'
-import type { Env } from './env.ts'
-import { type Who } from './session.ts'
+import type { Who } from '@yaks/platform/caller'
 import { EID, refuse } from '@yaks/tools/arguments'
 import { commandRef, refusalWords } from '@yaks/tools/errors'
 
@@ -35,9 +34,7 @@ export let queryFriends = async (
   let rows: Bundle[] = []
   if (line == APP_FRIENDS) rows = [friendsStatus(app.eid, person, allowed)]
   else if (person && allowed) {
-    let { friendsOf, friendWhereabouts } = await import(
-      '@yaks/friends/friend-reads'
-    )
+    let { friendsOf, friendWhereabouts } = await import('./friend-reads.ts')
     let friends = (await friendsOf(dir, person)).filter((f) =>
       f.standing == 'friend'
     )
@@ -58,7 +55,7 @@ export let queryFriends = async (
 
 /** Send an invitation on behalf of the signed-in person using this app. */
 export let inviteFriend = async (
-  env: Env,
+  env: Host,
   dir: Directory,
   space: Space,
   app: App,
@@ -95,9 +92,9 @@ export let inviteFriend = async (
       'Allow this app to see your friends before inviting one.',
     )
   }
-  let link = appLink(url(space, { ...app, home: false }, env), path ?? '')
+  let link = appLink(appUrl(space, { ...app, home: false }, env), path ?? '')
   if (!link) throw refuse('arguments', 'Choose a play link inside this app.')
-  let { sendFriend } = await import('@yaks/friends/friend-acts')
+  let { sendFriend } = await import('./friend-acts.ts')
   await sendFriend(dir, { ...who, person }, {
     eid: derivedEid(`play invite ${app.eid} ${person} ${b.entity.eid}`),
     to,
