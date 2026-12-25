@@ -1,5 +1,5 @@
-import { legacySeat, ownerSeats } from '@yaks/platform/owner-seats'
-export { legacySeat, ownerSeats } from '@yaks/platform/owner-seats'
+import { legacySeat, ownerSeats } from '@yaks/member/owner-seats'
+export { legacySeat, ownerSeats } from '@yaks/member/owner-seats'
 // The directory's owner seats are the authority for softphone sign-ins.
 // The carrier keeps the passwords. Only the signed-in reveal page reads them.
 import { type Row } from '@yaks/platform/directory-row'

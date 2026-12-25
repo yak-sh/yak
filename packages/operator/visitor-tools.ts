@@ -6,7 +6,7 @@ import { floor, GOVERNED, stands } from '@yaks/member'
 import type { Tool, ToolContext } from '@yaks/session'
 import { schemaOf, type ToolDef } from '@yaks/tools/declared'
 import type { VocabDoc } from '@yaks/vocab'
-import { floorsOf } from '@yaks/platform/app-authority'
+import { floorsOf } from '@yaks/member/app-authority'
 import type { Caller } from '@yaks/connector/app-command'
 import { addKind, kindsOf } from '@yaks/connector/app-commands'
 

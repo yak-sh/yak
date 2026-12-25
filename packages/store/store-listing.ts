@@ -21,7 +21,7 @@ import {
   authenticating,
   sessionAccess,
   type Vouch,
-} from '@yaks/platform/app-authority'
+} from '@yaks/member/app-authority'
 import { appListing, appRead } from './app-read.ts'
 import { THROUGH } from '@yaks/platform/config'
 

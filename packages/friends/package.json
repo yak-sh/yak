@@ -44,6 +44,7 @@
     "@yaks/html": "0.2.43",
     "@yaks/identity": "0.2.43",
     "@yaks/mail": "0.2.43",
+    "@yaks/member": "0.2.43",
     "@yaks/notify": "0.2.43",
     "@yaks/platform": "0.2.43",
     "@yaks/query": "0.2.43",

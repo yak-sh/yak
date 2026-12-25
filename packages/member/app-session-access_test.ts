@@ -18,14 +18,14 @@ import { sessionDoc } from '@yaks/session/vocab'
 import { sessionDerived } from '@yaks/session/status'
 import { equal, test } from '@yaks/testing'
 import { assertThrows } from '@std/assert'
-import { Denied, memberDoc, memberKeywords, personal } from '@yaks/member'
+import { Denied, memberDoc, memberKeywords, personal } from './mod.ts'
 import { toolsDoc } from '@yaks/tools/vocab'
 import { loadVocab, pick, type VocabDoc } from '@yaks/vocab'
 import { durable } from '../durable-object/testing.ts'
 import { sessionAccess } from './app-session-access.ts'
 import type { Vouch } from './app-authority.ts'
-import { instrumentEid } from './instrument.ts'
-import apps from './vocab/apps.vocab.json' with { type: 'json' }
+import { instrumentEid } from '@yaks/platform/instrument'
+import apps from '@yaks/platform/vocab/apps.vocab.json' with { type: 'json' }
 
 // An app's own words: a transcript wearing `talk` is one person's.
 let mine: VocabDoc = {

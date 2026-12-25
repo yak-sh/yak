@@ -22,7 +22,7 @@ import {
   REPLIES,
 } from './operator-texts.ts'
 import { endpoints } from './endpoints.ts'
-import { codeOf } from '@yaks/platform/referral'
+import { codeOf } from '@yaks/member/referral'
 import type { Env, Inbound } from './env.ts'
 import { fetch as identity } from './identity.ts'
 import { meta } from './speaks.ts'

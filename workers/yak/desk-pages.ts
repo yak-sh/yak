@@ -71,7 +71,7 @@ import {
   peopleRows,
   peopleSearch,
   type PeopleView,
-} from '@yaks/platform/people-view'
+} from '@yaks/member/people-view'
 import {
   accountView,
   chatPath,
@@ -95,7 +95,7 @@ import {
   sharedSearch,
   type SharedView,
   sharedView,
-} from '@yaks/platform/shared-view'
+} from '@yaks/member/shared-view'
 import { appsOf, pickedOf } from '@yaks/platform/side-rows'
 import { domainRenewals } from '@yaks/platform/domain-pages'
 import {
@@ -225,7 +225,7 @@ export let deskFrame = (
   })
 
 // Shared with you (Your account), drawn from the person's rows as the
-// browser draws it again (@yaks/platform/shared-view), which the page carries
+// browser draws it again (@yaks/member/shared-view), which the page carries
 // for its first paint (`data-view`).
 let sharedPage = (at: DeskPage, env: Host) => {
   let view: SharedView = { person: at.person ?? '', apex: apex(env) }
@@ -505,7 +505,7 @@ let payment = (at: DeskPage, env: Host, view: 'selling' | 'billing') => {
 }
 
 // Who is in the space and its apps, drawn from the owner's rows as the
-// browser draws it again (@yaks/platform/people-view), which the page carries
+// browser draws it again (@yaks/member/people-view), which the page carries
 // for its first paint (`data-view`).
 let peoplePage = (at: DeskPage) => {
   if (!at.person || !at.spaceEid || !at.drawn) return null

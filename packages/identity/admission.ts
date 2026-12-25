@@ -4,7 +4,7 @@
 import { asCaller, vouched, type Who } from '@yaks/platform/caller'
 import { below, owner } from '@yaks/platform/tool-reach'
 import { edits, mode, writes } from '@yaks/member'
-import { appCodes, appStanding } from '@yaks/platform/app-authority'
+import { appCodes, appStanding } from '@yaks/member/app-authority'
 import type { Comp } from '@yaks/graph'
 import {
   CallError,

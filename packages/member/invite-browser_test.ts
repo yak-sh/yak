@@ -3,14 +3,18 @@ import { equal, test } from '@yaks/testing'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { parseHTML } from 'linkedom'
 import { bindInvitePane, type Sharer } from './invite-binding.ts'
-import { INVITE_PANE, INVITE_TAB } from './invite-view.ts'
+import { INVITE_PANE, INVITE_TAB } from '@yaks/platform/site-nav'
 import { sidecarView } from '@yaks/friends/sidecar-view'
-import { SIDECAR } from './names.ts'
+import { SIDECAR } from '@yaks/platform/names'
 import { sidecar } from '@yaks/ux/sidecar'
-import { type Invitation, INVITE_PAGE, inviteRow } from './account-rows.ts'
-import { openInvite } from './open-invite.ts'
-import { graph } from './page-graph_fixture_test.ts'
-import { qr } from './qr.ts'
+import {
+  type Invitation,
+  INVITE_PAGE,
+  inviteRow,
+} from '@yaks/platform/account-rows'
+import { openInvite } from '@yaks/platform/open-invite'
+import { graph } from '../platform/page-graph_fixture_test.ts'
+import { qr } from '@yaks/platform/qr'
 
 let ADA = 'person-ada'
 let LINK = 'https://yaks.app/i/k7q2m'

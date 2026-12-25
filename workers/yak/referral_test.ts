@@ -9,7 +9,7 @@ import {
   codeOf,
   LENGTH,
   referralEid,
-} from '@yaks/platform/referral'
+} from '@yaks/member/referral'
 import { invitation } from './referral.ts'
 import { apart, tallying } from '@yaks/workerd/hops'
 

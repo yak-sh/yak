@@ -15,7 +15,7 @@
 import { decodedPath } from '@yaks/platform/routes'
 import { domainOf } from '@yaks/platform/routes'
 import { accessOf, whyOf } from './why.ts'
-import { appReads } from '@yaks/platform/app-authority'
+import { appReads } from '@yaks/member/app-authority'
 import { line } from '@yaks/query'
 import { CallError } from '@yaks/tools/errors'
 import {

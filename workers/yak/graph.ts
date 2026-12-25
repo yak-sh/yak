@@ -72,20 +72,19 @@ import {
 } from './app-declarations.ts'
 import { sowing } from '@yaks/store/reseed'
 import { storageDoor } from './page-storage.ts'
+import { APP_ROLES, PASSES } from '@yaks/platform/names'
 import {
-  APP_ROLES,
   appGuard,
   appReader,
   appStanding,
   authenticating,
   editing,
-  PASSES,
   sessionAccess,
   signer,
   type Vouch,
   vouchOf,
   writer,
-} from '@yaks/platform/app-authority'
+} from '@yaks/member/app-authority'
 import { ROUTE_MEMORY } from '@yaks/platform/route-memory'
 export {
   appGuard,
@@ -95,9 +94,9 @@ export {
   VISIT,
   type Vouch,
   vouchOf,
-} from '@yaks/platform/app-authority'
+} from '@yaks/member/app-authority'
 import { staleGrant, vouching } from '@yaks/store/app-writes'
-export { grantEid } from '@yaks/platform/app-authority'
+export { grantEid } from '@yaks/member/app-authority'
 import {
   type Context as AppContext,
   expired,

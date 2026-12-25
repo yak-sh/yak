@@ -3317,6 +3317,9 @@ importers:
       '@yaks/mail':
         specifier: 0.2.43
         version: link:../mail
+      '@yaks/member':
+        specifier: 0.2.43
+        version: link:../member
       '@yaks/notify':
         specifier: 0.2.43
         version: link:../notify
@@ -4894,6 +4897,18 @@ importers:
 
   packages/member:
     dependencies:
+      '@yaks/api':
+        specifier: 0.2.43
+        version: link:../api
+      '@yaks/archetype':
+        specifier: 0.2.43
+        version: link:../archetype
+      '@yaks/client':
+        specifier: 0.2.43
+        version: link:../client
+      '@yaks/draft':
+        specifier: 0.2.43
+        version: link:../draft
       '@yaks/fp':
         specifier: 0.2.43
         version: link:../fp
@@ -4903,34 +4918,100 @@ importers:
       '@yaks/host':
         specifier: 0.2.43
         version: link:../host
+      '@yaks/html':
+        specifier: 0.2.43
+        version: link:../html
+      '@yaks/mail':
+        specifier: 0.2.43
+        version: link:../mail
       '@yaks/match':
         specifier: 0.2.43
         version: link:../match
+      '@yaks/model':
+        specifier: 0.2.43
+        version: link:../model
+      '@yaks/platform':
+        specifier: 0.2.43
+        version: link:../platform
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
+      '@yaks/react':
+        specifier: 0.2.43
+        version: link:../react
+      '@yaks/text':
+        specifier: 0.2.43
+        version: link:../text
       '@yaks/tools':
         specifier: 0.2.43
         version: link:../tools
+      '@yaks/ui':
+        specifier: 0.2.43
+        version: link:../ui
+      '@yaks/ux':
+        specifier: 0.2.43
+        version: link:../ux
       '@yaks/vocab':
         specifier: 0.2.43
         version: link:../vocab
+      '@yaks/workerd':
+        specifier: 0.2.43
+        version: link:../workerd
+      lucide:
+        specifier: 1.31.0
+        version: 1.31.0
     devDependencies:
       '@std/assert':
         specifier: npm:@jsr/std__assert@^1.0.0
         version: '@jsr/std__assert@1.0.19'
+      '@yaks/doc':
+        specifier: 0.2.43
+        version: link:../doc
+      '@yaks/durable-object':
+        specifier: 0.2.43
+        version: link:../durable-object
+      '@yaks/effects':
+        specifier: 0.2.43
+        version: link:../effects
+      '@yaks/file':
+        specifier: 0.2.43
+        version: link:../file
+      '@yaks/friends':
+        specifier: 0.2.43
+        version: link:../friends
       '@yaks/journal':
         specifier: 0.2.43
         version: link:../journal
+      '@yaks/kernel':
+        specifier: 0.2.43
+        version: link:../kernel
+      '@yaks/provenance':
+        specifier: 0.2.43
+        version: link:../provenance
       '@yaks/ram':
         specifier: 0.2.43
         version: link:../ram
+      '@yaks/session':
+        specifier: 0.2.43
+        version: link:../session
       '@yaks/sqlite':
         specifier: 0.2.43
         version: link:../sqlite
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing
+      '@yaks/trace':
+        specifier: 0.2.43
+        version: link:../trace
+      linkedom:
+        specifier: ^0.18.12
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
+      react-dom:
+        specifier: 19.3.0
+        version: 19.3.0(react@19.3.0)
 
   packages/memory:
     dependencies:
@@ -6008,9 +6089,6 @@ importers:
       '@yaks/mcp-client':
         specifier: 0.2.43
         version: link:../mcp-client
-      '@yaks/member':
-        specifier: 0.2.43
-        version: link:../member
       '@yaks/memory':
         specifier: 0.2.43
         version: link:../memory
@@ -6159,6 +6237,9 @@ importers:
       '@std/assert':
         specifier: npm:@jsr/std__assert@^1.0.0
         version: '@jsr/std__assert@1.0.19'
+      '@yaks/member':
+        specifier: 0.2.43
+        version: link:../member
       '@yaks/ram':
         specifier: 0.2.43
         version: link:../ram

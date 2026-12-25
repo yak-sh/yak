@@ -1,7 +1,7 @@
 // Who an app's model call is for, read from its transcript in the app's store
 // (meter.ts `Whose`).
 import type { Comp, Graph } from '@yaks/graph'
-import { type Level, writes } from '@yaks/member'
+import { type Level, writes } from './mod.ts'
 import { audienceOf } from './app-session-access.ts'
 import { grantEid } from './app-authority.ts'
 import type { Whose } from '@yaks/model/space-spending'

@@ -1,4 +1,4 @@
-// A pass, through the whole kernel (@yaks/platform/passes): a guest with no
+// A pass, through the whole kernel (@yaks/member/pass-links): a guest with no
 // account opens a link to one album of a private app, sees only that album,
 // adds as many photos as the pass allows, and is shut out when it ends.
 import { type Bundle, mint } from '@yaks/graph'

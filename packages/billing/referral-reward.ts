@@ -18,7 +18,7 @@
 // Invites page), never refused here.
 import type { Plans } from '@yaks/host/payments'
 import type { Bundle } from '@yaks/graph'
-import type { RecordedReferral as Referral } from '@yaks/platform/referral'
+import type { RecordedReferral as Referral } from '@yaks/platform/directory-types'
 import type { Space } from '@yaks/platform/directory-types'
 import { paid } from '@yaks/platform/plans'
 import { Stale } from '@yaks/graph/errors'

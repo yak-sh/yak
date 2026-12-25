@@ -8,11 +8,11 @@ import {
   type ReadOpts,
 } from '@yaks/graph'
 import { actorOf } from '@yaks/graph/provenance'
-import { Denied, personalsIn, writes } from '@yaks/member'
+import { Denied, personalsIn, writes } from './mod.ts'
 import { absent, and, eq, list, or, through } from '@yaks/query/core'
 import type { Vocab } from '@yaks/vocab'
 import type { Vouch } from './app-authority.ts'
-import { instrumentEid } from './instrument.ts'
+import { instrumentEid } from '@yaks/platform/instrument'
 
 let access = 'session_access'
 let parts = ['session', 'entry', access]

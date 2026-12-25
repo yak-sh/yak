@@ -163,7 +163,7 @@ import {
 } from '@yaks/platform/updates-across'
 import { accountApply, accountWrites } from './account-writes.ts'
 import { reachedApply } from './reached-writes.ts'
-import { peopleWrites } from '@yaks/platform/people-rows'
+import { peopleWrites } from '@yaks/member/people-rows'
 import { peopleApply } from './people-writes.ts'
 import { connecting, connectionsRow } from './connections.ts'
 import { pageOf } from '@yaks/connections/connection-reads'

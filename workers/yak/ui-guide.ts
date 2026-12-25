@@ -6,6 +6,7 @@
 import type { Host } from '@yaks/platform/host'
 import * as dashboard from '@yaks/dashboard/ui'
 import * as friends from '@yaks/friends/ui'
+import * as member from '@yaks/member/ui'
 import * as platform from '@yaks/platform/ui'
 import { gather } from '@yaks/ui/contributions'
 import { dressed, page } from '@yaks/ui/routes'
@@ -14,7 +15,7 @@ import { ux } from '@yaks/ux/ui'
 import { asset } from './sheets.ts'
 
 /** What the guide shows: the ./ui facets of the packages yaks.app wears. */
-export let UI = gather([base, platform, friends, dashboard, { ux }])
+export let UI = gather([base, platform, member, friends, dashboard, { ux }])
 
 let { allThemes, allSkins } = dressed(undefined, undefined, UI)
 

@@ -1,6 +1,6 @@
 // The gateway's door to an app's notices (@yaks/platform/notices), which its
 // store answers.
-import { appReads } from '@yaks/platform/app-authority'
+import { appReads } from '@yaks/member/app-authority'
 import { type Noticing, reply } from '@yaks/platform/notices'
 import type { Answer } from './apps.ts'
 import type { Stored } from './graph.ts'

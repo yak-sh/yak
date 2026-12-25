@@ -7,7 +7,7 @@ import {
   friendPermissionPatch,
   friendPermissions,
   FRIENDS_ACCESS,
-} from '@yaks/platform/app-friend-permissions'
+} from '@yaks/member/app-friend-permissions'
 import { writes } from '@yaks/member'
 import { manageAt } from '@yaks/platform/routes'
 import {

@@ -19,7 +19,7 @@ import { toolsDoc } from '@yaks/tools/vocab'
 import { loadVocab, pick, type VocabDoc } from '@yaks/vocab'
 import { stepping } from '../sqlite/testing.ts'
 import { sessionAccess } from './app-session-access.ts'
-import apps from './vocab/apps.vocab.json' with { type: 'json' }
+import apps from '@yaks/platform/vocab/apps.vocab.json' with { type: 'json' }
 
 let vocab = loadVocab([
   kernelDoc,

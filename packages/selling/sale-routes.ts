@@ -3,7 +3,7 @@
 import type { Bundle, Comp } from '@yaks/graph'
 import { line, sub } from '@yaks/query'
 import { Untaken } from '@yaks/blob/upload'
-import { appReads } from '@yaks/platform/app-authority'
+import { appReads } from '@yaks/member/app-authority'
 import { donations, type GivingHost } from './giving-routes.ts'
 import {
   type ArtifactHost,

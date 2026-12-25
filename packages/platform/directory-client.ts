@@ -30,15 +30,17 @@ import type {
   Unmeasured,
   Written,
 } from './directory-types.ts'
-import type { RecordedReferral as Referral } from './referral.ts'
 import type { Allowance } from './plans.ts'
 import type { Release, Uses } from './dashboard.ts'
 import type { Upstream } from './upstream.ts'
 import type { Stamp } from './stamps.ts'
-import type { InviteLink } from './invite.ts'
 import type { BrowserSession } from './browser-session-rows.ts'
 import type { Gallery, Offer } from './directory-types.ts'
 import type { Walk } from './platform-helpers.ts'
+import type {
+  InviteLink,
+  RecordedReferral as Referral,
+} from './directory-types.ts'
 
 /** One app a person is a guest of, and what the grant lets them do. */
 export type Granted = { space: Space; app: App; access: Role }

@@ -8,7 +8,7 @@ import {
 import { AGENT_PREFIX, agentApproval, agentOf } from './agent-token.ts'
 import { type Acts } from './app-command.ts'
 import { appGuide, callableTools, type Guide } from './app-guide.ts'
-import { appReads } from '@yaks/platform/app-authority'
+import { appReads } from '@yaks/member/app-authority'
 import type { App, Role } from '@yaks/platform/directory-types'
 import { type Assets, encoded, moduleAsset } from '@yaks/platform/fingerprint'
 import { type Host, url } from '@yaks/platform/host'

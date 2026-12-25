@@ -26,7 +26,7 @@
 // a write to the directory nobody waits on (@yaks/egress `defer`), and a link
 // at its monthly cap is refused, saying whose limit it is and where the person
 // calling connects a key of their own.
-import { appReads } from '@yaks/platform/app-authority'
+import { appReads } from '@yaks/member/app-authority'
 import { namesOf, USES } from '@yaks/connections'
 import {
   type Caller,

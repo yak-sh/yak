@@ -8,7 +8,7 @@ import { Busy } from '@yaks/tools/errors'
 import { before, resending, retrying, TIME_LEFT } from '@yaks/workerd/fetch'
 import { background, caught, defect, reported } from '@yaks/workerd/defects'
 import { elapsed } from '@yaks/workerd/hops'
-import { APP_ROLES } from '@yaks/platform/app-authority'
+import { APP_ROLES } from '@yaks/platform/names'
 import { granting, owning } from './app-worker-grant.ts'
 import { DISPATCH_TRACE, SELF, WARMING } from './app-worker-shim.ts'
 import {

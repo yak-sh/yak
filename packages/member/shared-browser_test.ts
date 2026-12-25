@@ -4,8 +4,12 @@ import { createElement as h } from 'react'
 import { parseHTML } from 'linkedom'
 import { bindShared } from './shared-browser.ts'
 import { type SharedView, sharedView } from './shared-view.ts'
-import { type Shared, SHARED_APPS, sharedRows } from './account-rows.ts'
-import { graph } from './page-graph_fixture_test.ts'
+import {
+  type Shared,
+  SHARED_APPS,
+  sharedRows,
+} from '@yaks/platform/account-rows'
+import { graph } from '../platform/page-graph_fixture_test.ts'
 
 let ADA = 'person-ada'
 let view: SharedView = { person: ADA, apex: 'yaks.app' }

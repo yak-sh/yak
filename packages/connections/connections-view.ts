@@ -57,7 +57,7 @@ import {
   MoreMenu,
 } from '@yaks/ux/context-menu'
 import { type Host, spaceHost } from '@yaks/platform/host'
-import { FRIENDS_ACCESS } from '@yaks/platform/app-friend-permissions'
+import { FRIENDS_ACCESS } from '@yaks/member/app-friend-permissions'
 import { enabling, integrationLogo } from '@yaks/platform/routes'
 import { count } from '@yaks/text/money'
 import { aiUse, connectionsFull } from '@yaks/platform/plan-words'

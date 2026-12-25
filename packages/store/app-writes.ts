@@ -4,7 +4,7 @@ import { after } from '@yaks/fp'
 import type { Actor, Bundle, Plugin } from '@yaks/graph'
 import { actorOf as writerOf } from '@yaks/graph/provenance'
 import { actorOf } from '@yaks/member'
-import { grantEid, type Vouch } from '@yaks/platform/app-authority'
+import { grantEid, type Vouch } from '@yaks/member/app-authority'
 
 /** A directory vouch has withdrawn a grant previously mirrored here. */
 export let staleGrant = (

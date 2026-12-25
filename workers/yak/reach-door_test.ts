@@ -103,7 +103,7 @@ import {
 } from '@yaks/operator/operator-matches'
 import { ALL } from '@yaks/platform/updates-across'
 import { sessionRow } from './browser-sessions.ts'
-import { referralEid } from '@yaks/platform/referral'
+import { referralEid } from '@yaks/member/referral'
 import { client } from '@yaks/client'
 import { loadVocab } from '@yaks/vocab'
 import { installPair, made, type Pair } from '../../packages/workerd/testing.ts'
@@ -140,7 +140,7 @@ import {
   invitable,
   invitableOf,
   type PeopleAct,
-} from '@yaks/platform/people-rows'
+} from '@yaks/member/people-rows'
 
 let k = await kernel()
 let ada = await seed(k, [{ slug: 'adas', apps: ['notes', 'lists'] }])

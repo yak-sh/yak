@@ -1,8 +1,8 @@
 /** Referral links and the browser cookie that carries them to sign-up.
  * @module
  */
-import { cookieValue } from './cookie.ts'
-import { INVITED } from './names.ts'
+import { cookieValue } from '@yaks/platform/cookie'
+import { INVITED } from '@yaks/platform/names'
 
 let EID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 let eidOf = (value?: string | null): string | undefined => {

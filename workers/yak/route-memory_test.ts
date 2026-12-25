@@ -1,5 +1,5 @@
 import { type Row } from '@yaks/platform/directory-row'
-import { appStanding } from '@yaks/platform/app-authority'
+import { appStanding } from '@yaks/member/app-authority'
 import { graph, mint } from '@yaks/graph'
 import { edits, mode, reads } from '@yaks/member'
 import { by, tally } from '@yaks/sql'

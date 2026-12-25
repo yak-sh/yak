@@ -17,7 +17,7 @@ import {
   pressPeople,
   signIn,
 } from './probe.ts'
-import type { PeopleAct } from '@yaks/platform/people-rows'
+import type { PeopleAct } from '@yaks/member/people-rows'
 import { HELLO } from './mcp-probe.ts'
 import { managePath } from '@yaks/platform/routes'
 

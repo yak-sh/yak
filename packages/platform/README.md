@@ -116,10 +116,6 @@ space or app from the call takes a `Reach` (`@yaks/platform/tool-reach`) as its
 | `directoryAs(who)`           | the directory, written as an admitted caller                                                    |
 | `attachment(space, id, who)` | the bytes of a file `who` attached in a conversation there                                      |
 
-The app role tools (plugin `yak/app-roles`: `app_roles`, `role_set`,
-`role_remove` and `member_roles`) take `reach.roles` (`RoleReach`), one app's
-roles as its owner reads and changes them.
-
 `@yaks/platform/aim` describes the `space` and `app` arguments once, for every
 declaration that names them.
 
@@ -288,25 +284,6 @@ equal(await opened('invite', ticket, 'secret'), { to: 'ada' })
 equal(await opened('session', ticket, 'secret'), null)
 ```
 
-## Sign-up referrals
-
-`@yaks/platform/referral` issues personal invite and public share codes and
-records who brought each new account in. `./referral-link` carries the most
-recent referral from a link to sign-up. Member share links can open any platform
-page. Links from apps and space pages identify their source, so a sole owner
-receives credit. Badges also retain the app and reward its space, including
-shared spaces. `./referral-reward` gives the month of the Plus plan when the new
-member builds their first original app.
-
-```ts
-import { referredBy, shareLink } from '@yaks/platform/referral-link'
-import { equal } from '@yaks/testing'
-
-let link = shareLink('https://yaks.app/docs', 'abcde')
-equal(link, 'https://yaks.app/docs?ref=abcde')
-equal(referredBy(new URL(link)), { ref: 'abcde' })
-```
-
 ## App store plugins
 
 yaks.app composes these, beside other packages' words, into its stores, so any
@@ -337,10 +314,9 @@ its callers use. Three documents only point at another package's words:
 - `directory-row`, `directory-space`, `directory-decisions`: the directory's
   read model, space projection, and seat and landing decisions. `inside(tx)`
   uses the write's transaction and stays synchronous with synchronous storage.
-- `app-whose`: who an app's model call is for, which the host lends the model
-  turns. The `yak/models` plugin's facets are
-  [@yaks/model's](../model/README.md) and
-  [@yaks/session's](../session/README.md).
+- `access`: `Level`, `Mode`, `MODES`, `writes` and `Personal`, the access words
+  a file here reads without [@yaks/member](../member/README.md), which sits
+  above this package and re-exports them
 - `config`: `appConfig`, what an app's store composes, and `appVersionsConfig`
   with `versions`, the journal a store that keeps versions adds; `THROUGH` and
   the parts every platform store's config shares (`spine`, `provenance`,
@@ -348,9 +324,9 @@ its callers use. Three documents only point at another package's words:
 - [@yaks/directory](../directory/README.md) owns the directory configuration,
   local adapter and write fences.
 - `facets`: `facets`, where each `yak/*` plugin a store config names keeps its
-  facets in this package, the one table every host resolves those names through;
-  `beside(own)`, that table with a host's own facets added; and
-  `resolved(load)`, a host's loader resolving them through it
+  facets, the one table every host resolves those names through; `beside(own)`,
+  that table with a host's own facets added; and `resolved(load)`, a host's
+  loader resolving them through it
 - `notices-vocab`: `noticesDoc`, an app's notice subscriptions and letters, and
   `noticeEffects`, the effects an app that keeps them runs
 - `schema`: the scalar and ownership property shapes a retired declaration is
@@ -376,9 +352,6 @@ its callers use. Three documents only point at another package's words:
 - `friends-at`: the signed-in person's yaks.app friends at an app and inviting
   one (`friendsAt`, `friendsOver`, `ranked`), which the client offers app pages
   as `friends`
-- `app-authority`: `Vouch` and `vouchOf`, who the kernel vouches a request for;
-  `authenticating`; `FLOORS` and `floorsOf`, the level each write needs;
-  `appGuard`; and `grantEid`, one mirrored grant for each app and person
 - `@yaks/store/app-storage`: `eraseStore`, an app's storage cleared and planted
   again
 - `listing`: what a listing carries: `STAMPS`, `KERNEL`, `PLATFORM`, `asking`,
@@ -413,18 +386,19 @@ a module for the rows it is drawn from (such as `people-rows`), a `-view` module
 that draws them and a `-browser` module that runs it in the browser.
 
 - Space pages: `dashboard`, `dashboard-view`, `dashboard-browser`, `space-apps`,
-  `space-apps-view`, `space-apps-browser`, `people-rows`, `people-view`,
-  `people-browser`, `visit-counts`, `confirm-kind`, `space-file`, `space-pages`,
-  `space-pages-view`, `space-pages-browser`, `domain-pages`, `domain-settings`,
-  `domain-transfer`, `space-pick`, `space-switch`, `app-made`, `version-view`.
+  `space-apps-view`, `space-apps-browser`, `visit-counts`, `confirm-kind`,
+  `space-file`, `space-pages`, `space-pages-view`, `space-pages-browser`,
+  `domain-pages`, `domain-settings`, `domain-transfer`, `space-pick`,
+  `space-switch`, `app-made`, `version-view`.
 - Billing: `billing`, `billing-host`, `plan-billing`, `domain-billing`,
   `domain-renewal`, `plan-details`, `plan-invoice`, `plan-given`,
   `plan-payment`, `trial`, `comp`, `leave`.
-- Account pages: `account-rows`, `page-feedback`, `person-lines`, `shared-view`,
-  `shared-browser`, `agents`, `invite-view`, `invite-binding`, `invite-browser`,
-  `consent`. The account and profile pages themselves are
-  [@yaks/identity's](../identity/README.md), and a space's Connections page is
-  [@yaks/connections'](../connections/README.md#a-spaces-connections-page).
+- Account pages: `account-rows`, `page-feedback`, `person-lines`, `agents`,
+  `open-invite`, `consent`. The account and profile pages themselves are
+  [@yaks/identity's](../identity/README.md), a space's Connections page is
+  [@yaks/connections'](../connections/README.md#a-spaces-connections-page), and
+  invitations, a space's People page and the Shared with you page are
+  [@yaks/member's](../member/README.md#invitations-and-the-people-page).
 - Administration: `admin-nav` (the admin's page addresses and what a page is
   drawn as), `directory-row`, `directory-view`, `stamps`. The directory census,
   spending, letters and replays pages are
@@ -451,9 +425,9 @@ that draws them and a `-browser` module that runs it in the browser.
   `asset-bytes`. An app's uploads, pictures and posters are
   [@yaks/blob's](../blob/README.md#an-apps-uploads). Document OCR is in
   `@yaks/documents/document-ocr`.
-- Apps and agents: `agent-page`, `app-patch`, `app-roles`, `app-role-tools`,
-  `app-role-vocab`, `app-proposal`, `app-referral`, `app-transfer`, `app-tile`,
-  `app-link`, `app-starter`, `passes`, `provider-credits`.
+- Apps and agents: `agent-page`, `app-patch`, `app-proposal`, `app-transfer`,
+  `app-tile`, `app-link`, `app-starter`, `provider-credits`. An app's roles and
+  passes are [@yaks/member's](../member/README.md#app-roles-and-authority).
 - Requests and visitors: `bots`, `local-time`, `located`, `eid-keeper`, and
   `interaction` and `interaction-browser`, the names yaks.app gives its pages
   and controls in the timings it takes. What broke in a space's apps is
@@ -466,12 +440,11 @@ that draws them and a `-browser` module that runs it in the browser.
 ### Space pages
 
 A space page watches a query line, and its host answers with rows built from
-what it read. `space-apps` does this for the Apps page, `people-rows` for People
-and `visit-counts` for Visits:
+what it read. `space-apps` does this for the Apps page and `visit-counts` for
+Visits:
 
 ```ts
 import { listedOf, listedRows, spaceApps } from '@yaks/platform/space-apps'
-import { recipient } from '@yaks/platform/people-rows'
 import { countRows, countsOf, visitCounts } from '@yaks/platform/visit-counts'
 import { equal } from '@yaks/testing'
 
@@ -479,10 +452,6 @@ equal(spaceApps('s1'), '.spaceApp.space=s1')
 let apps = [{ eid: 'a1', slug: 'recipes', title: 'Recipes', source: null }]
 let rows = listedRows('p1', 's1', apps)
 equal(listedOf(rows, 's1'), apps)
-
-// what was typed in the invitation box
-equal(recipient('(269) 555-0142'), { phone: '2695550142' })
-equal(recipient('bo@example.com'), { email: 'bo@example.com' })
 
 equal(visitCounts('s1'), '.visitCount.space=s1&.visitCount.bots=false')
 // null: the platform cannot count this space's visits

@@ -30,7 +30,7 @@ import type { Fetcher } from '@yaks/store/door'
 import { PATHS } from '@yaks/platform/variant'
 import { COOKIE, HOST_COOKIE } from '@yaks/platform/cookie'
 import { ADDRESS, PICTURES, signInAppAt, signInAt } from '@yaks/platform/routes'
-import { appReferralLink } from '@yaks/platform/app-referral'
+import { appReferralLink } from '@yaks/member/app-referral'
 import { url } from '@yaks/platform/host'
 import { claimed, SPACE } from '@yaks/identity/site-data'
 

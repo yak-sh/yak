@@ -18,7 +18,7 @@ import {
 } from './friend-acts.ts'
 import { friendsOf } from './friend-reads.ts'
 import type { Verdict } from '@yaks/platform/friends'
-import { codeIn } from '@yaks/platform/referral'
+import { codeIn } from '@yaks/member/referral'
 
 /** What a host lends these tools, as their `reach` option. */
 export type Befriending = {

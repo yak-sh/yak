@@ -386,3 +386,14 @@ export let ARRIVED_HEADER = 'x-yak-arrived'
 
 /** Server-owned properties are admitted on a platform request. */
 export let KERNEL: Record<string, string> = { 'x-yak-kernel': '1' }
+
+/** The header that carries the app role names alongside the compatibility level. */
+export let APP_ROLES = 'x-yak-roles'
+
+/** The request vouch that the caller is a confirmed friend of a space owner. */
+export let FRIEND_READER = 'x-yak-friend-reader'
+
+/** The header naming the passes the kernel checked a request holds, by the
+ * eids of their `pass` rows in the app's store: each opens rows of its own
+ * to a caller who holds nothing else (@yaks/member/passes). */
+export let PASSES = 'x-yak-passes'

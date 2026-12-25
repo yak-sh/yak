@@ -130,7 +130,7 @@ import type {
 } from '@yaks/platform/directory-types'
 import { MODES } from '@yaks/member'
 import { ownerFriend } from '@yaks/platform/friend-relationship'
-import { appStanding } from '@yaks/platform/app-authority'
+import { appStanding } from '@yaks/member/app-authority'
 import { offerBlock } from '@yaks/selling/offer'
 import {
   batching,
@@ -165,8 +165,8 @@ import {
   regionOf,
 } from '@yaks/serving/regional-route'
 import type { Row as WhereaboutsRow } from '@yaks/notify/whereabouts'
-import type { RecordedReferral as Referral } from '@yaks/platform/referral'
-export type { RecordedReferral as Referral } from '@yaks/platform/referral'
+import type { RecordedReferral as Referral } from '@yaks/platform/directory-types'
+export type { RecordedReferral as Referral } from '@yaks/platform/directory-types'
 import {
   EPOCH,
   servingDirectory,
@@ -235,8 +235,8 @@ import type { Payment } from '@yaks/billing/plan-payment'
 import { type AppDraft, withLegacy } from '@yaks/platform/draft-row'
 import type { BrowserSession } from '@yaks/platform/browser-session-rows'
 
-import type { InviteLink } from '@yaks/platform/invite'
-export type { InviteLink } from '@yaks/platform/invite'
+import type { InviteLink } from '@yaks/platform/directory-types'
+export type { InviteLink } from '@yaks/platform/directory-types'
 /** The modes an app's `access.mode` takes, from everyone to its own people. */
 export { MODES }
 

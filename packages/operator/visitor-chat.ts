@@ -19,13 +19,13 @@ import type { Chat, ChatInput } from '@yaks/ux/conversation'
 import type { VocabDoc } from '@yaks/vocab'
 import { visitorKey } from '@yaks/workerd/rate'
 import { appLink } from '@yaks/platform/app-link'
-import { appReads } from '@yaks/platform/app-authority'
+import { appReads } from '@yaks/member/app-authority'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { instrumentEid } from '@yaks/platform/instrument'
 import { KERNEL, type Meta } from '@yaks/store/meta'
 import { seal } from '@yaks/platform/seal'
 import { visitorTools } from './visitor-tools.ts'
-import { type Audience } from '@yaks/platform/app-session-access'
+import { type Audience } from '@yaks/member/app-session-access'
 
 let admitted = (app: App, person: string | null) =>
   app.chat == 'anyone' || app.chat == 'signed-in' && !!person

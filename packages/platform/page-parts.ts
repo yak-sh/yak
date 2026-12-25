@@ -506,3 +506,10 @@ export let newSections: { ask: PageSection; upload: PageSection } = {
   ask: section('ask-your-operator', 'Ask your Operator', 'build create'),
   upload: section('upload-your-website', 'Upload your website', 'deploy'),
 }
+
+/** The People page's section for inviting someone. */
+export let inviteSection: PageSection = section(
+  'invite-someone',
+  'Invite someone',
+  'member share access',
+)

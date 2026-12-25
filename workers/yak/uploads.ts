@@ -26,7 +26,7 @@ import { FILED, type Refusal } from '@yaks/api/refuse'
 import { routed } from '@yaks/api/routed'
 import type { Door } from '@yaks/durable-object/door'
 import { Denied, mode, stands } from '@yaks/member'
-import { uploadFloor } from '@yaks/platform/app-authority'
+import { uploadFloor } from '@yaks/member/app-authority'
 import { sandboxed } from '@yaks/platform/installs'
 import { json } from '@yaks/tracker/refused'
 import {
@@ -286,7 +286,7 @@ export let blobImageSource = (
 export let signing = (env: Env): Signer | undefined =>
   env.SESSION_SECRET ? signer(env.SESSION_SECRET) : undefined
 
-// An upload's use row, naming the pass it came with (@yaks/platform/passes).
+// An upload's use row, naming the pass it came with (@yaks/member/pass-links).
 let passed = (bundles: Bundle[], pass: string) =>
   bundles.map((b) =>
     b.attachment ? { ...b, attachment: { ...b.attachment as Comp, pass } } : b

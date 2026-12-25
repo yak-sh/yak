@@ -30,8 +30,7 @@ import {
   summary,
   worked,
 } from './dashboard.ts'
-import { INVITE_CODE } from './site-nav.ts'
-import { INVITE_PANE } from './invite-view.ts'
+import { INVITE_CODE, INVITE_PANE } from './site-nav.ts'
 import { type ListedApp, listedOf } from './space-apps.ts'
 import { spaceUpdates, type Update } from './update-rows.ts'
 import { updateAnchor } from '@yaks/dashboard/update-rows'

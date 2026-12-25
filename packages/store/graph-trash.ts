@@ -12,7 +12,7 @@ import {
   type Trash,
 } from '@yaks/graph/trash'
 import { json } from '@yaks/api'
-import { appReader, vouchOf, writer } from '@yaks/platform/app-authority'
+import { appReader, vouchOf, writer } from '@yaks/member/app-authority'
 
 import { type Restored, trashPage } from './trash-wire.ts'
 

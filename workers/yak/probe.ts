@@ -22,7 +22,7 @@ import {
 } from '@yaks/platform/account-rows'
 import { REACH, TAB_PERSON } from '@yaks/platform/page-graph'
 import { AGENTS, agentsOf } from '@yaks/platform/agents'
-import type { PeopleAct } from '@yaks/platform/people-rows'
+import type { PeopleAct } from '@yaks/member/people-rows'
 import type { Load } from '@yaks/host'
 import type { Env, Vars } from './env.ts'
 import type { Purgers } from '@yaks/workerd/purge'
@@ -165,7 +165,7 @@ export let disconnectAgent = (
   }])
 
 /** `p` pressing a button of the People page of their space `slug`: the act
- * `act` (@yaks/platform/people-rows) with `args`, written through their page
+ * `act` (@yaks/member/people-rows) with `args`, written through their page
  * graph. The answer is the act with what it came to in `said`, or a refusal. */
 export let pressPeople = async (
   k: Pick<Kernel, 'at' | 'host' | 'dir'>,

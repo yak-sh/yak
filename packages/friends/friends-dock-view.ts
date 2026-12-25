@@ -55,7 +55,7 @@ import { appTile } from '@yaks/platform/app-tile'
 import { FACE, FRIENDS_TAB } from './friends-pane.ts'
 import { empty, said } from '@yaks/platform/page-parts'
 import { managePath } from '@yaks/platform/routes'
-import { INVITE_PANE } from '@yaks/platform/invite-view'
+import { INVITE_PANE } from '@yaks/platform/site-nav'
 import { activityOf, online, seenWords } from './presence.ts'
 import { possessive } from '@yaks/text'
 

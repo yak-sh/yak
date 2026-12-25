@@ -1,14 +1,11 @@
-// Where an app store's own plugins keep their facets in this package: each
-// `yak/*` name a store config lists (./config.ts), and the export of this
-// package each of its facets is. A host resolves those names through this one
-// table and adds the facets only it can give (yaks.app's Cloudflare effects,
+// Where an app store's own plugins keep their facets: each `yak/*` name a
+// store config lists (./config.ts), and the package export each of its facets
+// is. A host resolves those names through this one table and adds the facets only it can give (yaks.app's Cloudflare effects,
 // workers/yak config.ts `domains`); a facet neither names is skipped.
 import type { FacetName, Facets as HostFacets, Load } from '@yaks/host'
 
 /** A `yak/*` plugin's facets, each the specifier of the module it is. */
 export type Specifiers = Partial<Record<FacetName, string>>
-
-let at = (name: string): string => `@yaks/platform/${name}`
 
 export let facets: Record<string, Specifiers> = {
   'yak/models': {
@@ -37,7 +34,11 @@ export let facets: Record<string, Specifiers> = {
     vocab: '@yaks/connections/space-vocab',
     tools: '@yaks/connections/space-tools',
   },
-  'yak/app-roles': { vocab: at('app-role-vocab'), tools: at('app-role-tools') },
+  // @yaks/member's tools that read and change one app's roles.
+  'yak/app-roles': {
+    vocab: '@yaks/member/app-role-vocab',
+    tools: '@yaks/member/app-role-tools',
+  },
   // @yaks/member's tools that work across a person's spaces.
   'yak/member': {
     vocab: '@yaks/member/space-vocab',
@@ -127,7 +128,7 @@ export let beside = <O extends Record<string, Record<string, string>>>(
   )
 
 /** A host's `load`, each `yak/*` facet resolved through {@link facets} to the
- * export of this package it is, and one the table does not name absent;
+ * package export it is, and one the table does not name absent;
  * every other plugin's resolved by `load` itself. A table entry is a package
  * subpath, so `load` is asked for it as it is asked for any plugin's. */
 export let resolved = (load: Load): Load => {

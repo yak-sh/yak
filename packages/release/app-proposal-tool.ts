@@ -8,7 +8,7 @@ import { joined, line } from '@yaks/query'
 import { refuse, text } from '@yaks/tools/arguments'
 import { commandRef, refusalWords } from '@yaks/tools/errors'
 import { caught } from '@yaks/workerd/defects'
-import type { appStanding } from '@yaks/platform/app-authority'
+import type { appStanding } from '@yaks/member/app-authority'
 import { paused } from '@yaks/directory/app-birth'
 import {
   pendingProposal,

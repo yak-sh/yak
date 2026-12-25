@@ -78,7 +78,7 @@ import { type Host, url } from '@yaks/platform/host'
 import { instrumentEid } from '@yaks/platform/instrument'
 import { json } from '@yaks/tracker/refused'
 import { installAt, signInAt } from '@yaks/platform/routes'
-import { appReferralLink } from '@yaks/platform/app-referral'
+import { appReferralLink } from '@yaks/member/app-referral'
 import type { Files } from '@yaks/platform/versions'
 
 // ── The sample ───────────────────────────────────────────────────────────

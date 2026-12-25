@@ -1,5 +1,5 @@
 // The service door admits one operation, carrying no merchant membership.
-import { appReads } from '@yaks/platform/app-authority'
+import { appReads } from '@yaks/member/app-authority'
 import { line } from '@yaks/query'
 import type { Comp } from '@yaks/graph'
 import {

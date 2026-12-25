@@ -4,7 +4,7 @@ import { FRIENDS_TAB, paneAddress } from './sidecar-address.ts'
 import { appActions } from './app-actions.ts'
 import type { App, Role, Space } from './directory-types.ts'
 import { type Host, spaceHost } from './host.ts'
-import { type Holder, memberId } from './people-rows.ts'
+import { type Holder, memberId } from './directory-types.ts'
 import {
   admits,
   managePath,

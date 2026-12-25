@@ -9,7 +9,7 @@ import {
   SEARCH,
   WHO,
 } from '@yaks/platform/routes'
-import { inviteAt } from '@yaks/platform/referral-link'
+import { inviteAt } from '@yaks/member/referral-link'
 import type { SigninProvider } from './signin-rules.ts'
 
 type Provider = { name: SigninProvider; at: 'begin' | 'callback' }

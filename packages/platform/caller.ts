@@ -2,7 +2,7 @@
 import type { Bundle } from '@yaks/graph'
 import type { Withholds } from '@yaks/model'
 import type { SidecarFold } from '@yaks/ux/sidecar-fold'
-import { APP_ROLES, FRIEND_READER, PASSES } from './app-authority.ts'
+import { APP_ROLES, FRIEND_READER, PASSES } from './names.ts'
 import type { Role } from './directory-types.ts'
 import { agentEid, agentRow, instrumentEid } from './instrument.ts'
 
@@ -83,7 +83,7 @@ export type Who = {
    * strangers to some commands asks (@yaks/connector/app-command `admits`). */
   reads?: boolean
   /** The passes this browser holds on the app, working now, by their `pass`
-   * rows' eids (@yaks/platform/passes): what a caller who holds nothing else
+   * rows' eids (@yaks/member/pass-links): what a caller who holds nothing else
    * reads and uploads there. */
   passes?: string[]
 }

@@ -35,32 +35,8 @@ import { type Bundle, mint } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { numberOf } from './referral.ts'
 import type { VocabDoc } from '@yaks/vocab'
-import peopleJson from './vocab/people.vocab.json' with { type: 'json' }
-
-/** What one may do in a space or an app. */
-export type Role = 'owner' | 'editor' | 'viewer'
-
-/** One person holding or offered a place in a space or one of its apps:
- * a seat in the space, a grant on an app, or an invitation to either, and
- * for an invitation when its latest letter went. */
-export type Holder = {
-  place: string
-  held: 'seat' | 'grant' | 'invite' | 'link'
-  on: string
-  person: string
-  name: string
-  email: string | null
-  role: string
-  sent: string | null
-  /** the number of somebody with no address */
-  phone?: string
-  /** an invite link's address; `person` is then the link itself */
-  link?: string
-}
-
-/** The People page draws all of a guest's app roles in one row. */
-export let memberId = (p: Pick<Holder, 'on' | 'person' | 'held'>): string =>
-  `member-${p.on}-${p.held}-${p.person}`
+import peopleJson from './people.vocab.json' with { type: 'json' }
+import type { Holder, Role } from '@yaks/platform/directory-types'
 
 /** A person an invitation may name. An email names someone from a roster. */
 export type Invitable = {
@@ -207,7 +183,7 @@ let FIELDS: Record<PeopleAct, [string, string, ...string[]]> = {
  * somebody by name, who gets an invite link.
  *
  * ```ts
- * import { recipient } from '@yaks/platform/people-rows'
+ * import { recipient } from '@yaks/member/people-rows'
  * import { equal } from '@yaks/testing'
  * equal(recipient('bo@example.com'), { email: 'bo@example.com' })
  * equal(recipient('(269) 555-0142'), { phone: '2695550142' })

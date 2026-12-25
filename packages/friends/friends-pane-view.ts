@@ -11,7 +11,7 @@
 import { createElement as h, type ReactElement } from 'react'
 import { Sidecar } from '@yaks/ui/Sidecar'
 import { dock, type DockView, friendsTab } from './friends-dock-view.ts'
-import { invitePane, inviteTab } from '@yaks/platform/invite-view'
+import { invitePane, inviteTab } from '@yaks/member/invite-view'
 
 /** The class the page's body wears. */
 export let FRIENDS_PANE_LAYOUT = 'FriendsPane'

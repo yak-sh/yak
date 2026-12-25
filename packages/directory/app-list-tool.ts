@@ -30,7 +30,7 @@ import {
   peopleOwned,
   shown,
   type Someone,
-} from '@yaks/platform/space-people'
+} from '@yaks/member/space-people'
 import {
   billing,
   gauged,

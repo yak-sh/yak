@@ -14,8 +14,8 @@ export {
   friendPermissions,
   FRIENDS_ACCESS,
   friendsAccessEid,
-} from '@yaks/platform/app-friend-permissions'
-import { friendsAccessEid } from '@yaks/platform/app-friend-permissions'
+} from '@yaks/member/app-friend-permissions'
+import { friendsAccessEid } from '@yaks/member/app-friend-permissions'
 export { APP_FRIEND, APP_FRIENDS }
 export type { FriendInvite, Presence }
 

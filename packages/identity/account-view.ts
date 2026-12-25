@@ -13,7 +13,7 @@ import { Rows } from '@yaks/ui/Rows'
 import { NAMES } from '@yaks/ui/navigate'
 import { type Host, url } from '@yaks/platform/host'
 import { icons } from '@yaks/platform/icons'
-import { INVITE_PANE } from '@yaks/platform/invite-view'
+import { INVITE_PANE } from '@yaks/platform/site-nav'
 import { LOGOUT, managePath, viewTitles } from '@yaks/platform/routes'
 import { helpAt } from '@yaks/platform/side-tree'
 

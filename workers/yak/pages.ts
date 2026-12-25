@@ -478,7 +478,7 @@ export let nothingHere = (env: Host = {}) =>
     status: 404,
   }, home(env))
 
-/** A pass's link that opens nothing now (@yaks/platform/passes): its pass is
+/** A pass's link that opens nothing now (@yaks/member/pass-links): its pass is
  * over, not begun, deleted, or the link was never one. */
 export let passEnded = (env: Host = {}) =>
   page(env, {
@@ -751,7 +751,7 @@ export type DeskPage = {
   presenceHidden?: boolean
   /** what was typed into the new space form, when it was refused */
   made?: { title: string; slug: string; operator?: string }
-  peopleInvite?: import('@yaks/platform/people-rows').PeopleFields
+  peopleInvite?: import('@yaks/member/people-rows').PeopleFields
   /** what a refused People write asks the person for (CallError `ask`),
    * which the page asks them for with a field */
   peopleAsk?: string

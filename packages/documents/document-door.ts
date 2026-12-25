@@ -3,7 +3,7 @@
 // page read and drawn for its server code (`/pdf`). The host lends the store,
 // the model and the rasterizer.
 import { writes } from '@yaks/member'
-import { appReader, appReads } from '@yaks/platform/app-authority'
+import { appReader, appReads } from '@yaks/member/app-authority'
 import { cited, type Hit, question } from './document-search.ts'
 import type { Rasterizer } from './document-convert.ts'
 import type { Role } from '@yaks/platform/directory-types'

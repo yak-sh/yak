@@ -2,7 +2,7 @@
 // projections the person sees, never raw account or credential rows.
 import type { Bundle } from '@yaks/graph'
 import type { App, Role, Space } from '@yaks/platform/directory-types'
-import type { Holder } from '@yaks/platform/people-rows'
+import type { Holder } from '@yaks/platform/directory-types'
 import { asked } from '@yaks/graph/tools'
 import { SHOW_MISSING } from '@yaks/graph/errors'
 import { CallError } from '@yaks/tools/errors'

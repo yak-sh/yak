@@ -1,20 +1,21 @@
 // What the tools saying who a space or an app is for reach for one caller:
 // member_add, member_remove and grant (@yaks/member/space-tools), and the app
-// role tools (@yaks/platform/app-role-tools), over the directory, the
+// role tools (@yaks/member/app-role-tools), over the directory, the
 // invitation's letter, the Operators a seat lets in and the grant ledger.
 import type { Bundle, Comp } from '@yaks/graph'
 import { sendable } from '@yaks/mail'
 import { builtIn } from '@yaks/member'
 import type { Granting } from '@yaks/member/grant'
 import type { Reach as Seats } from '@yaks/member/space-tools'
-import { APP_ROLES, appCodes } from '@yaks/platform/app-authority'
-import type { RoleReach } from '@yaks/platform/app-role-tools'
+import { APP_ROLES } from '@yaks/platform/names'
+import { appCodes } from '@yaks/member/app-authority'
+import type { RoleReach } from '@yaks/member/app-role-tools'
 import {
   type AppGrant,
   knownRoles,
   roleGrants,
   roleReview,
-} from '@yaks/platform/app-roles'
+} from '@yaks/member/app-roles'
 import type { App, Role, Space } from '@yaks/platform/directory-types'
 import { refuse, text } from '@yaks/tools/arguments'
 import { background, caught } from '@yaks/workerd/defects'

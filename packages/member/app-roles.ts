@@ -1,9 +1,11 @@
 // Role assignment and definition patches, shared by the app tools and People.
 import { type Bundle, type Comp, mint } from '@yaks/graph'
 import { derivedEid, eidOf } from '@yaks/graph/identity'
-import { type Level } from '@yaks/member'
+import { type Level } from './mod.ts'
 import type { VocabDoc } from '@yaks/vocab'
-import directoryJson from './vocab/directory.vocab.json' with { type: 'json' }
+import directoryJson from '@yaks/platform/vocab/directory.vocab.json' with {
+  type: 'json',
+}
 
 export type AppGrant = { eid: string; access: string; build: boolean }
 

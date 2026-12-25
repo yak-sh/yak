@@ -1,4 +1,4 @@
-import { INVITE } from './names.ts'
+import { INVITE } from '@yaks/platform/names'
 import { referredBy } from './referral-link.ts'
 
 let referralLink = (

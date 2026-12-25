@@ -1,12 +1,12 @@
 // A sign-up credited by hand to the person who invited them, by an owner of
 // the platform's space, for an invite that went out without its link (a
 // friend told in person, a church's members brought in by its pastor). The
-// credit is the one a link would have written (@yaks/platform/referral
+// credit is the one a link would have written (@yaks/member/referral
 // `credit`), recorded as the owner who gave it, and the month it owes is
 // given at once when the newcomer has already built (identity.ts `owed`).
 import * as dirPart from './directory.ts'
 import { directory, stamp } from './directory.ts'
-import { credit } from '@yaks/platform/referral'
+import { credit } from '@yaks/member/referral'
 import { bound, type Env } from './env.ts'
 import { adminWho } from './asking.ts'
 

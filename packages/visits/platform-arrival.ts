@@ -34,7 +34,7 @@ import {
   type Referred,
   referred as referralOf,
   refKept,
-} from '@yaks/platform/referral-link'
+} from '@yaks/member/referral-link'
 import { attributionTag } from './arrival.ts'
 
 /** The cookie an arrival is kept in, apart from the session's. */

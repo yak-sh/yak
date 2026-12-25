@@ -47,7 +47,7 @@ import {
   type ServingCopyDoor,
 } from '@yaks/directory/directory-copy'
 import type { Env, Vars } from './env.ts'
-import { vouchOf } from '@yaks/platform/app-authority'
+import { vouchOf } from '@yaks/member/app-authority'
 import {
   directoryOf,
   directoryRows,

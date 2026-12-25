@@ -8,15 +8,13 @@ import { type Level, type Mode, mode } from '@yaks/member'
 import { EPOCH, FENCE_WAIT } from '@yaks/directory/directory-copy'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { ROUTE_MEMORY } from '@yaks/platform/route-memory'
+import { APP_ROLES, FRIEND_READER, PASSES } from '@yaks/platform/names'
 import {
-  APP_ROLES,
   appStanding,
-  FRIEND_READER,
-  PASSES,
   VISIT,
   type Vouch,
   vouchOf,
-} from '@yaks/platform/app-authority'
+} from '@yaks/member/app-authority'
 import { appAbout, directory } from './directory.ts'
 import { STATIC_QUERY } from '@yaks/store/door'
 import { visitEdge, visitOfRow, visitorRole } from '@yaks/visits/visits'

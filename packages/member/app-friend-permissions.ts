@@ -2,7 +2,7 @@ import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { type Built, line, sub } from '@yaks/query'
 import type { VocabDoc } from '@yaks/vocab'
-import appPermissionsJson from './vocab/app-permissions.vocab.json' with {
+import appPermissionsJson from './app-permissions.vocab.json' with {
   type: 'json',
 }
 

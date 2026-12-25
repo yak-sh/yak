@@ -1,6 +1,6 @@
 import type { Bundle } from '@yaks/graph'
 import { refuse } from '@yaks/tools/arguments'
-import { appCodes, type appStanding } from '@yaks/platform/app-authority'
+import { appCodes, type appStanding } from '@yaks/member/app-authority'
 import { owned } from '@yaks/platform/versions'
 
 export type ProposalFile = { path: string; content: string }

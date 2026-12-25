@@ -31,7 +31,7 @@ import {
   waitedSince,
 } from './operator-timing.ts'
 import { mailFrom, url as hostUrl } from '@yaks/platform/host'
-import { shareCodeOf, shareLink } from '@yaks/platform/referral'
+import { shareCodeOf, shareLink } from '@yaks/member/referral'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { familyChoice } from '@yaks/model/app-models'
 import { line as q, whole as wholeLine } from '@yaks/query'
@@ -103,7 +103,7 @@ import {
   type Watch,
   watched,
 } from '@yaks/tools'
-import { ranked, seatsAs } from '@yaks/platform/space-people'
+import { ranked, seatsAs } from '@yaks/member/space-people'
 import { friendsOf } from '@yaks/friends/friend-reads'
 import { withSelection } from '@yaks/operator/operator-selection'
 import { asked as showArgs } from '@yaks/graph/tools'
@@ -798,7 +798,7 @@ let MEMBERS = 'members'
 // member_list's query, as a reading tool declares one (@yaks/tools `watched`).
 let SEATS = ['.member', '.member.person=%{person}', '.member.role=%{role}']
 
-/** Who is in the space and as what, as `person` reads it (@yaks/platform/space-people
+/** Who is in the space and as what, as `person` reads it (@yaks/member/space-people
  * `seatsAs`): a subscription to it watches the seats live. */
 export let memberList = (
   dir: Pick<Directory, 'read' | 'persons'>,

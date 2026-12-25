@@ -3,7 +3,7 @@
 // friendship is, and who may write which side of it, is ./friends.ts.
 import type { Bundle } from '@yaks/graph'
 import type { Befriended, Seen, Shared } from '@yaks/platform/account-rows'
-import { appReads, appStanding } from '@yaks/platform/app-authority'
+import { appReads, appStanding } from '@yaks/member/app-authority'
 import { derivedEid } from '@yaks/graph/identity'
 import { updateSearch } from '@yaks/dashboard/update-rows'
 import {

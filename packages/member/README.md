@@ -5,6 +5,11 @@ memberships, permission grants and access modes as graph components. It checks
 writes inside `apply()`, provides app-level admission checks, and scopes
 person-owned data inside graph reads and transactions.
 
+It also holds what a hosting platform shows about who has a place in a space:
+[invitations and the People page](#invitations-and-the-people-page),
+[app roles and authority](#app-roles-and-authority), passes as links and
+[sign-up referrals](#sign-up-referrals).
+
 It does not authenticate callers or open storage. The caller supplies verified
 identity at the graph boundary.
 
@@ -790,10 +795,10 @@ A holder has the `viewer` level: it writes no rows. Only an app's owners and
 editors write a pass. The host checks the link, keeps the passes a browser
 opened, and names them on each read (`ReadOpts.passes`). This package answers
 what they open (`passReads`), whether one works now (`passOpen`) and how many
-uploads one has left (`passLeft`). @yaks/platform/passes is the yaks.app side:
+uploads one has left (`passLeft`). @yaks/member/pass-links is the yaks.app side:
 the sealed link, the cookie and the upload count.
 
-## Invitations are in another package
+## A letter when somebody joins
 
 [@yaks/mail](../mail) supplies invitation handling through
 [@yaks/effects](../effects). A `created('member')` handler runs after commit, so
@@ -801,6 +806,65 @@ a delivery failure does not roll back the membership write: an application
 registers `fx.created('member', run)` on its effects registry `fx`, where `run`
 reads `event.comp?.person` and `event.comp?.space`. This package registers no
 invitation handler.
+
+## Invitations and the People page
+
+What a hosting platform shows people about who has a place in a space. A page is
+split by what runs where: `./people-rows` is the rows it is drawn from,
+`./people-view` draws them and `./people-browser` runs it in the browser.
+`./space-people` reads a space's roster from the directory the host lends it.
+`./shared-view` and `./shared-browser` are the Shared with you page.
+
+`./invite` writes an invitation and answers its link, `./invite-view`,
+`./invite-binding` and `./invite-browser` are the invite pane, and `./ui` is
+that pane in the style guide. `./owner-seats` finds a space's owners, oldest
+first.
+
+```ts
+import { recipient } from '@yaks/member/people-rows'
+import { equal } from '@yaks/testing'
+
+// what was typed in the invitation box
+equal(recipient('(269) 555-0142'), { phone: '2695550142' })
+equal(recipient('bo@example.com'), { email: 'bo@example.com' })
+```
+
+## App roles and authority
+
+`./app-authority` is who a host vouches a request for (`Vouch`, `vouchOf`,
+`authenticating`), the level each write needs (`FLOORS`, `floorsOf`),
+`appGuard`, and `grantEid`, one mirrored grant for each app and person.
+`./app-session-access` is what a person may see of an app's sessions, and
+`./app-whose` is who an app's model call is for, which the host lends the model
+turns. `./app-friend-permissions` is the access a person gives their friends on
+an app.
+
+The app role tools (`app_roles`, `role_set`, `role_remove` and `member_roles`,
+declared by `./app-role-vocab`) take `reach.roles` (`RoleReach` of
+`./app-role-tools`), one app's roles as its owner reads and changes them.
+`./app-roles` is the rows both they and the People page write.
+
+`./pass-links` is a [pass](#passes) as a link: the address that hands it out,
+the cookie a browser keeps it in and the passes a request holds.
+
+## Sign-up referrals
+
+`@yaks/member/referral` issues personal invite and public share codes and
+records who brought each new account in. `./referral-link` carries the most
+recent referral from a link to sign-up. Member share links can open any platform
+page. Links from apps and space pages identify their source, so a sole owner
+receives credit. Badges also retain the app and reward its space, including
+shared spaces. [@yaks/billing](../billing)'s `referral-reward` gives the month
+of the Plus plan when the new member builds their first original app.
+
+```ts
+import { referredBy, shareLink } from '@yaks/member/referral-link'
+import { equal } from '@yaks/testing'
+
+let link = shareLink('https://yaks.app/docs', 'abcde')
+equal(link, 'https://yaks.app/docs?ref=abcde')
+equal(referredBy(new URL(link)), { ref: 'abcde' })
+```
 
 ## Exports
 
@@ -814,6 +878,9 @@ invitation handler.
 | `@yaks/member/space-vocab` | `docs`: the declarations of those three tools, which only a host that lends their reach lists.     |
 | `@yaks/member/space-tools` | `runs`: the three tools over the `Reach` a host lends.                                             |
 | `@yaks/member/passes`      | `passOpen`, `passLeft` and `passReads`: whether a pass works, its uploads left, and what it opens. |
+| `@yaks/member/directory`   | `directoryMembership`: the roster, grant and invitation words of a directory.                      |
+| `@yaks/member/reach`       | `reachLine` and `appStanding`: what a person's seats and grants reach.                             |
+| `@yaks/member/ui`          | `kits`: the invite pane in the style guide.                                                        |
 
 The main export includes:
 

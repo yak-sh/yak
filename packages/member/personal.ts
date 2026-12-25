@@ -21,11 +21,10 @@ import { Denied } from './deny.ts'
 import { asking, top } from './asking.ts'
 import { floorsIn, readersIn, shownIn } from './keywords.ts'
 import { type Declared, kept, privacy } from './privacy.ts'
+import type { Personal } from '@yaks/platform/access'
 import { type Level, LEVELS, stands, writes } from './words.ts'
 
-/** Component → owner: `entity` keeps just this aspect private on the person's
- * entity; a local reference property makes the entire entity private. */
-export type Personal = Record<string, string>
+export type { Personal }
 
 /** Derived component → reference property whose source owns its visibility. */
 export type PersonalSources = Record<string, string>

@@ -7,10 +7,10 @@ import type { Bundle } from '@yaks/graph'
 import {
   type Admitted,
   admittedRows,
-  type Holder,
   holderRows,
   invitableRows,
 } from './people-rows.ts'
+import { type Holder } from '@yaks/platform/directory-types'
 import {
   peopleContent,
   peopleLines,
@@ -19,8 +19,8 @@ import {
   type PeopleView,
   type Watched,
 } from './people-view.ts'
-import { drawnRows } from './page-graph.ts'
-import { appRows, spaceRows } from './side-rows.ts'
+import { drawnRows } from '@yaks/platform/page-graph'
+import { appRows, spaceRows } from '@yaks/platform/side-rows'
 
 export let ADA = 'person-ada'
 export let SPACE = { eid: 'space-gift', slug: 'gift', title: 'Gift shop' }

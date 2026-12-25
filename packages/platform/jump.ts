@@ -4,10 +4,11 @@ import { named } from '@yaks/fts/term'
 import { Stale } from '@yaks/graph/errors'
 import { eidOf } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/sha256'
-import { writes } from '@yaks/member/words'
 import { line } from '@yaks/query'
 import type { Choice, Destination } from '@yaks/ux/jump'
-import { directoryDoc } from './directory-words.ts'
+import { writes } from './access.ts'
+import directoryJson from './vocab/directory.vocab.json' with { type: 'json' }
+import type { VocabDoc } from '@yaks/vocab'
 import type { Meta } from './directory-types.ts'
 import { KERNEL } from './names.ts'
 import { managePath } from './routes.ts'
@@ -18,7 +19,7 @@ import type { Placed } from '@yaks/dashboard/updates-view'
 import type { Update } from './update-rows.ts'
 import type { Picked } from './side-rows.ts'
 
-let choicesOf = eidOf(directoryDoc, 'search_choices')
+let choicesOf = eidOf(directoryJson as VocabDoc, 'search_choices')
 
 /** The signed-in person's selections. These score current links and never
  * supply a destination. Keep only the latest choices, across all devices. */

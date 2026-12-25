@@ -60,10 +60,10 @@ import {
   unread,
 } from './friends-dock-view.ts'
 import { PANE, paneValue } from './friends-pane.ts'
-import { INVITE_PANE } from '@yaks/platform/invite-view'
+import { INVITE_PANE } from '@yaks/platform/site-nav'
 import { openInvite } from '@yaks/platform/open-invite'
 import { managePath } from '@yaks/platform/routes'
-import { bindInvitePane } from '@yaks/platform/invite-binding'
+import { bindInvitePane } from '@yaks/member/invite-binding'
 import { pageGraph } from '@yaks/platform/page-graph'
 import { settingsDrafts } from '@yaks/connections/settings-drafts-browser'
 

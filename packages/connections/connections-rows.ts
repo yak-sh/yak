@@ -8,7 +8,7 @@ import { recoveryAt, recoveryLine, recoveryOf } from './recovery.ts'
 import { type Built, line, sub } from '@yaks/query'
 import { GMAIL } from '@yaks/mail/gmail'
 import { gmailMailboxOf, mailboxQuery, mailboxReady } from './gmail-mailbox.ts'
-import { friendPermissions } from '@yaks/platform/app-friend-permissions'
+import { friendPermissions } from '@yaks/member/app-friend-permissions'
 import {
   bindingProgress,
   type Borrowed,

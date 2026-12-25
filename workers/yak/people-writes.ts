@@ -1,12 +1,12 @@
 // What a space's owner writes to its People page through the tab's page graph
-// (@yaks/platform/people-rows), done here as them: an invitation sent, sent
+// (@yaks/member/people-rows), done here as them: an invitation sent, sent
 // again or withdrawn, someone's role changed, someone taken off, and another space's Operator let in
 // or taken back out. Each is the tool their assistant calls, or what that
 // tool does, called as them, so the page and the assistant do each one way.
 // The answer is the act with what it came to in `said`; a refusal says why,
 // and the page says it under the form.
 import type { Bundle } from '@yaks/graph'
-import { PEOPLE_ACTS, type PeopleAct } from '@yaks/platform/people-rows'
+import { PEOPLE_ACTS, type PeopleAct } from '@yaks/member/people-rows'
 import { CallError } from '@yaks/tools/errors'
 import type { Directory } from './directory.ts'
 import type { Role } from '@yaks/platform/directory-types'

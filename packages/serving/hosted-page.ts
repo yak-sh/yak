@@ -19,7 +19,7 @@ import { type PageHref } from './files.ts'
 import { sandboxed } from '@yaks/platform/installs'
 import { admitted, based, hasBase, inline, intoHead, pinned } from './woven.ts'
 import { platformPath } from './home-router.ts'
-import { appReferralLink } from '@yaks/platform/app-referral'
+import { appReferralLink } from '@yaks/member/app-referral'
 import { agentLinks } from '@yaks/platform/agent-page'
 import { esc } from '@yaks/html/escape'
 

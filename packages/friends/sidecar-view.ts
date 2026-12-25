@@ -25,7 +25,7 @@ import {
   type DockView,
   friendsTab,
 } from './friends-dock-view.ts'
-import { invitePane, inviteTab } from '@yaks/platform/invite-view'
+import { invitePane, inviteTab } from '@yaks/member/invite-view'
 import { ACCOUNT_SIDECAR_FOLD } from '@yaks/platform/names'
 import { SIDECAR } from '@yaks/platform/names'
 

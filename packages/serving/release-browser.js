@@ -6,7 +6,7 @@ import { unanswered } from './release-fetch.js'
 import { pageUpdates } from './release-page.js'
 import { reloadState } from './release-state.js'
 import { previewSheets, swapSheets } from './release-sheets.js'
-import { appReferralLink } from '@yaks/platform/app-referral'
+import { appReferralLink } from '@yaks/member/app-referral'
 
 // The platform's store client this page runs, by the name of its bytes, as
 // its import map points the app's `api/client.js` at it (asset-url.ts

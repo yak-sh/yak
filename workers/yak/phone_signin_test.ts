@@ -20,7 +20,7 @@ import { onceLink, type Pass } from './link.ts'
 import { cookieValue } from '@yaks/platform/cookie'
 import { opened } from '@yaks/platform/seal'
 import { verify } from '@yaks/identity/token'
-import { shareLink } from '@yaks/platform/referral-link'
+import { shareLink } from '@yaks/member/referral-link'
 
 let FREE = '+18885550100'
 let OLD = '+18885550101'

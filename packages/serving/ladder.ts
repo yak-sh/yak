@@ -55,7 +55,7 @@
  * @module
  */
 import { type Level, type Mode, mode, reads } from '@yaks/member'
-import { appReads } from '@yaks/platform/app-authority'
+import { appReads } from '@yaks/member/app-authority'
 import { SITEMAP } from './files.ts'
 import { decoded } from '@yaks/platform/file-rules'
 import { type Host, spaceHost, url } from '@yaks/platform/host'

@@ -14,8 +14,12 @@ import { fragment } from '@yaks/html/dom'
 import type { Bundle } from '@yaks/graph'
 import type { Client } from '@yaks/client'
 import { leaving, morph, PAGE } from '@yaks/ui/navigate'
-import { accountWords, SHARED_APPS, sharedOf } from './account-rows.ts'
-import { pageGraph } from './page-graph.ts'
+import {
+  accountWords,
+  SHARED_APPS,
+  sharedOf,
+} from '@yaks/platform/account-rows'
+import { pageGraph } from '@yaks/platform/page-graph'
 import { type SharedView, sharedView } from './shared-view.ts'
 
 /** The Shared with you view. */

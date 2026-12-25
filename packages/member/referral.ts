@@ -5,10 +5,11 @@ import type { Bundle } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
-import { type Host, signupAddress, url } from './host.ts'
-import { INVITE, INVITED } from './names.ts'
-import type { Invitation } from './account-rows.ts'
+import { type Host, signupAddress, url } from '@yaks/platform/host'
+import { INVITE, INVITED } from '@yaks/platform/names'
+import type { Invitation } from '@yaks/platform/account-rows'
 import { type Referred, shareLink } from './referral-link.ts'
+import type { RecordedReferral } from '@yaks/platform/directory-types'
 
 export { shareLink } from './referral-link.ts'
 
@@ -62,7 +63,7 @@ export let texted = (number: string, said: string): string =>
  * one with its country's code), or undefined for anything else.
  *
  * ```ts
- * import { numberOf } from '@yaks/platform/referral'
+ * import { numberOf } from '@yaks/member/referral'
  * import { equal } from '@yaks/testing'
  * equal(numberOf('(269) 555-0142'), '2695550142')
  * equal(numberOf('+44 7700 900123'), '+447700900123')
@@ -87,21 +88,6 @@ export let mailed = (
 /** How many times a fresh code is tried before minting gives up: two
  * collisions in a row among 28 million codes is already a bug. */
 let TRIES = 3
-
-/** The source and reward recorded for a referred sign-up. */
-export type RecordedReferral = {
-  eid: string
-  inviter: string | null
-  badge: { app: string; space: string } | null
-  invitee: string
-  at: string
-  rewarded: {
-    at: string
-    space: string
-    until: string
-    subscription: string | null
-  } | null
-}
 
 type Code = 'code' | 'share'
 type Codes = Partial<Record<Code, string>>

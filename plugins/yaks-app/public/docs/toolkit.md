@@ -203,8 +203,8 @@ To inspect an app's store, a space owner calls `store_inspect`.
 - **@yaks/mcp-client**: Consume remote MCP tools as portable graph Tool
   definitions over Streamable HTTP.
 - **@yaks/member**: Access control for a graph: space membership, per-app
-  permission grants, and access modes, with the checks that enforce them on
-  reads and writes.
+  permission grants and access modes, with the checks that enforce them on reads
+  and writes, and a space's invitations, People page, passes and referrals.
 - **@yaks/memory**: Stores a person's words with context as graph entities and
   retrieves them for subsequent conversations.
 - **@yaks/model**: Defines provider-neutral model request and reply types,

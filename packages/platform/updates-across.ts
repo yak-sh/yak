@@ -24,7 +24,7 @@ import {
   type InboxAction,
   type InboxReceipt,
 } from '@yaks/inbox/actions'
-import { writes } from '@yaks/member'
+import { writes } from './access.ts'
 import { EID } from '@yaks/tools/arguments'
 import { CallError, refused as toolRefused } from '@yaks/tools/errors'
 import type { Acted, Acting } from './updates-act.ts'

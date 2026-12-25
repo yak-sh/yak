@@ -9,7 +9,7 @@ import { metaOf } from '@yaks/store/meta'
 import { doorOf } from '@yaks/durable-object/door'
 import { type Reach, trashed } from './reach.ts'
 import type { Env } from './env.ts'
-import { appGuard } from '@yaks/platform/app-authority'
+import { appGuard } from '@yaks/member/app-authority'
 import { Denied, memberDoc, memberKeywords } from '@yaks/member'
 import { assertRejects } from '@std/assert'
 

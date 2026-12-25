@@ -22,13 +22,14 @@ import {
   type Policy,
   reads,
   writes,
-} from '@yaks/member'
+} from './mod.ts'
 import type { Vocab, VocabDoc } from '@yaks/vocab'
-import { instrumentEid } from './instrument.ts'
-import { noticeComponents } from './notices-vocab.ts'
+import { instrumentEid } from '@yaks/platform/instrument'
+import { noticeComponents } from '@yaks/platform/notices-vocab'
+import { APP_ROLES, FRIEND_READER, PASSES } from '@yaks/platform/names'
 export { sessionAccess } from './app-session-access.ts'
 
-export { appStanding } from '@yaks/member/reach'
+export { appStanding } from './reach.ts'
 
 /** Whether this app standing includes changing its source and releases. A
  * custom role's level can open data writes without granting source access. */
@@ -43,9 +44,6 @@ export let appCodes = (
 ): boolean =>
   writes(role) && !guest && !visit && !appToken &&
   (!roles || roles.some((name) => name == 'owner' || name == 'editor'))
-
-/** The header that carries the app role names alongside the compatibility level. */
-export let APP_ROLES = 'x-yak-roles'
 
 /** The app-mode read decision at a door that already knows the caller. */
 export let appReads = (
@@ -75,21 +73,13 @@ export type Vouch = {
  * `vouched`). */
 export let VISIT = 'x-yak-visit'
 
-/** The request vouch that the caller is a confirmed friend of a space owner. */
-export let FRIEND_READER = 'x-yak-friend-reader'
-
-/** The header naming the passes the kernel checked a request holds, by the
- * eids of their `pass` rows in the app's store: each opens rows of its own
- * to a caller who holds nothing else (@yaks/member/passes). */
-export let PASSES = 'x-yak-passes'
-
 /** The kernel's authenticated person and verified instrument are separate:
  * a browser's via never supplies a person. The principal is `person ?? via`,
  * and it holds the level the kernel vouched, so a signed-out visitor is the
  * editor of a store of their own and the viewer of the sample (D-134327).
  *
  * ```ts
- * import { vouchOf } from '@yaks/platform/app-authority'
+ * import { vouchOf } from '@yaks/member/app-authority'
  * import { assertEquals } from '@std/assert'
  * let v = vouchOf(new Request('http://store', {
  *   headers: {
@@ -185,7 +175,7 @@ async (req) => {
  * instrument it came through. Nobody at all is `null`.
  *
  * ```ts
- * import { signer, vouchOf } from '@yaks/platform/app-authority'
+ * import { signer, vouchOf } from '@yaks/member/app-authority'
  * import { assertEquals } from '@std/assert'
  * let said = (headers: Record<string, string>) =>
  *   signer(vouchOf(new Request('http://store', { headers })))
@@ -284,7 +274,7 @@ let VISITING: Floors = {
  * editors. Unsaid, anyone who may write the app may.
  *
  * ```ts
- * import { uploadFloor } from '@yaks/platform/app-authority'
+ * import { uploadFloor } from '@yaks/member/app-authority'
  * import { assertEquals } from '@std/assert'
  * assertEquals(uploadFloor({ blob: { floor: 'editor' } }), 'editor')
  * assertEquals(uploadFloor({ blob: { maxLength: 1024 } }), undefined)
@@ -301,7 +291,7 @@ export let uploadFloor = (manifest: VocabDoc): Floor | undefined => {
  * the bytes; for a visitor, raised to {@link VISITING}.
  *
  * ```ts
- * import { floorsOf } from '@yaks/platform/app-authority'
+ * import { floorsOf } from '@yaks/member/app-authority'
  * import { assertEquals } from '@std/assert'
  * assertEquals(floorsOf({}).deliver, 'editor')
  * assertEquals(floorsOf({}, true).deliver, 'owner')

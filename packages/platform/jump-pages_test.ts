@@ -4,7 +4,7 @@ import { parseHTML } from 'linkedom'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { pageDestinations } from './jump-pages.ts'
 import { friendsView } from '@yaks/friends/friends-view'
-import { page as people } from './people_fixture_test.ts'
+import { page as people } from '../member/people_fixture_test.ts'
 import { page as space, spaceView } from './space-pages_fixture_test.ts'
 
 let ada = {

@@ -26,7 +26,7 @@ import {
 } from '@yaks/copy'
 import { visitorKey } from '@yaks/workerd/rate'
 import { seedy } from '@yaks/platform/file-rules'
-import { appCodes } from '@yaks/platform/app-authority'
+import { appCodes } from '@yaks/member/app-authority'
 import {
   addressed,
   BUILT,

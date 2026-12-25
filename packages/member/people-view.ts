@@ -48,7 +48,6 @@ import {
   admittedOf,
   type AppRole,
   appRolesOf,
-  type Holder,
   holders,
   holdersOf,
   type Invitable,
@@ -56,33 +55,31 @@ import {
   invitableOf,
   invitableTo,
   matchInvitable,
-  memberId,
   type PeopleAct,
   type PeopleFields,
   recipient,
 } from './people-rows.ts'
+import { type Holder, memberId } from '@yaks/platform/directory-types'
 import { inviteLink, inviteScan } from './invite-view.ts'
 import { shares } from './sharing.ts'
 import { texted } from './referral.ts'
-import { appsOf, pickedOf, SIDE_SPACES, sideApps } from './side-rows.ts'
+import {
+  appsOf,
+  pickedOf,
+  SIDE_SPACES,
+  sideApps,
+} from '@yaks/platform/side-rows'
 import {
   dialog,
   heading,
+  inviteSection,
   keepCard,
   labeled,
   option,
-  type PageSection,
   said,
-  section,
   send,
-} from './page-parts.ts'
-import { managePath } from './routes.ts'
-
-export let inviteSection: PageSection = section(
-  'invite-someone',
-  'Invite someone',
-  'member share access',
-)
+} from '@yaks/platform/page-parts'
+import { managePath } from '@yaks/platform/routes'
 
 /** What the page says about itself beside the rows: whose it is, and which
  * space's. */

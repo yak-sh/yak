@@ -7,7 +7,7 @@ import type { Door } from '@yaks/durable-object/door'
 import type { Bundle } from '@yaks/graph'
 import type { Trash, TrashPage } from '@yaks/graph/trash'
 export type Restored = { bundles: Bundle[]; notices: string[] }
-import type { Mode } from '@yaks/member'
+import type { Mode } from './access.ts'
 import type { Tunnel } from '@yaks/host/tunnels'
 import type { UsedCredit } from '@yaks/domains'
 import type { SidecarFold } from '@yaks/ux/sidecar-fold'
@@ -792,3 +792,52 @@ export type Offered = {
  * app is one store everyone already shares. */
 export let sampling = (app: Pick<Offered, 'access' | 'published'>) =>
   app.access == 'private' && !!app.published
+
+/** An invite link, with the person who joined through it, once used. */
+export type InviteLink = {
+  eid: string
+  code: string
+  to: string
+  roles: string[]
+  name: string | null
+  phone: string | null
+  by: string | null
+  used: string | null
+}
+
+/** The source and reward recorded for a referred sign-up. */
+export type RecordedReferral = {
+  eid: string
+  inviter: string | null
+  badge: { app: string; space: string } | null
+  invitee: string
+  at: string
+  rewarded: {
+    at: string
+    space: string
+    until: string
+    subscription: string | null
+  } | null
+}
+
+/** One person holding or offered a place in a space or one of its apps:
+ * a seat in the space, a grant on an app, or an invitation to either, and
+ * for an invitation when its latest letter went. */
+export type Holder = {
+  place: string
+  held: 'seat' | 'grant' | 'invite' | 'link'
+  on: string
+  person: string
+  name: string
+  email: string | null
+  role: string
+  sent: string | null
+  /** the number of somebody with no address */
+  phone?: string
+  /** an invite link's address; `person` is then the link itself */
+  link?: string
+}
+
+/** The People page draws all of a guest's app roles in one row. */
+export let memberId = (p: Pick<Holder, 'on' | 'person' | 'held'>): string =>
+  `member-${p.on}-${p.held}-${p.person}`

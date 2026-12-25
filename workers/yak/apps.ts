@@ -79,7 +79,7 @@ import { forwarded, NOBODY, NOT_A_WRITER } from './build-door.ts'
 import { asset as siteAsset, client } from './sheets.ts'
 import { apiOut, assetUrl } from '@yaks/serving/asset-url'
 import { cssUrls } from '@yaks/platform/css-urls'
-import { appReferralLink, spaceReferralLink } from '@yaks/platform/app-referral'
+import { appReferralLink, spaceReferralLink } from '@yaks/member/app-referral'
 import {
   appPreview,
   mapped,
@@ -176,7 +176,7 @@ import {
   standings,
   uploadedWith,
   working,
-} from '@yaks/platform/passes'
+} from '@yaks/member/pass-links'
 import { instrumentEid } from '@yaks/platform/instrument'
 import {
   batched,
@@ -307,7 +307,7 @@ import {
   appReads,
   appStanding,
   writer,
-} from '@yaks/platform/app-authority'
+} from '@yaks/member/app-authority'
 import { ADDRESS, shownRoot } from '@yaks/platform/routes'
 import { FORM } from '@yaks/forms/routes'
 import {
@@ -652,7 +652,7 @@ let PASS_USED = 'This link has added all the files it may. ' +
   'Ask whoever shared it for a new one.'
 
 // An app's own rows, read as the platform: what a pass says, and how many
-// files a browser uploaded with one (@yaks/platform/passes).
+// files a browser uploaded with one (@yaks/member/pass-links).
 let appRows = (env: Env, space: Space, app: App): Rows => (q) =>
   metaOf(appStore(env.STORE, space, app, env)).query(q, { trusted: true })
 
@@ -2549,7 +2549,7 @@ export let storeApi = async (
           // them and it is more than they hold (join.ts), else null.
           joinable(env, dir, space, app, who),
           // Each pass this browser holds that works, and its uploads left
-          // (@yaks/platform/passes).
+          // (@yaks/member/pass-links).
           passStandings(env, space, app, who),
         ])
         return {
@@ -2621,7 +2621,7 @@ export let storeApi = async (
       headers,
     )
   }
-  // A pass's link (@yaks/platform/passes), for whoever hands passes out: the
+  // A pass's link (@yaks/member/pass-links), for whoever hands passes out: the
   // app's owners and editors, as its `pass` floor says. `page` is where the
   // link lands, relative to the app's root.
   let passing = /^\/pass\/([\w-]+)$/.exec(path)
@@ -2939,7 +2939,7 @@ export let storeApi = async (
     } else if (writes) {
       // Somebody the app's access does not let write uploads with a pass
       // that has uploads left for their browser, and the file is marked
-      // with it, which is how the next one is counted (@yaks/platform/passes).
+      // with it, which is how the next one is counted (@yaks/member/pass-links).
       // The owner who made the pass chose who uploads, so its floor is theirs.
       pass = mayPost ? null : (await passStandings(env, space, app, who))
         .find((s) => s.left > 0)?.pass ?? null
@@ -3511,7 +3511,7 @@ let appAccess = async (
   let url = new URL(req.url)
   let walls = sandboxed(app)
   let seatOf = seatOn(dir, step, person)
-  // A pass's link (@yaks/platform/passes): the browser keeps the pass for
+  // A pass's link (@yaks/member/pass-links): the browser keeps the pass for
   // this app beside any it holds, and lands on the page the link names,
   // while the pass works.
   let opening = !walls && env.SESSION_SECRET ? passOpening(path) : null
@@ -3725,7 +3725,7 @@ let appAccess = async (
   }
   // A browser that holds nothing on the app stands by the passes it holds
   // that work now: a viewer, whose reads the store holds to what they open
-  // and whose uploads each pass counts (@yaks/platform/passes).
+  // and whose uploads each pass counts (@yaks/member/pass-links).
   if (
     !itself && !bearer && !paper && !walls && !who.role && env.SESSION_SECRET
   ) {

@@ -24,7 +24,7 @@ let platform = (at: Stored): Platform => ({
     },
     env: at.env,
     code: async (person) =>
-      await (await import('@yaks/platform/referral'))
+      await (await import('@yaks/member/referral'))
         .codeOf(await rows(at), person),
     unsubscribe: async (person) => {
       let secret = at.env.SESSION_SECRET

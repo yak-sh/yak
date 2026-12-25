@@ -80,7 +80,7 @@ let page = (path: string, fields?: Record<string, string>) =>
   )
 let people = `/manage/${books}/people`
 // A button of the books' People page, pressed: its act written through Ada's
-// page graph (@yaks/platform/people-rows), answered with what it came to.
+// page graph (@yaks/member/people-rows), answered with what it came to.
 let press = async (act: string, args: Record<string, string>) => {
   let res = await handler.fetch(
     new Request(new URL(`${REACH}/apply`, 'https://yaks.app'), {

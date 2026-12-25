@@ -34,7 +34,7 @@ let plain = (v: unknown): string =>
   )
 
 // Whether the call's job is the one its builder wears. Only an app editor
-// writes a builder or a shell_job (@yaks/platform/app-authority `FLOORS`), while anyone
+// writes a builder or a shell_job (@yaks/member/app-authority `FLOORS`), while anyone
 // whose row the builder reads can be the one a call is signed by.
 let builders = async (call: Bundle, graph: Graph): Promise<boolean> => {
   let asked = call.call as Comp

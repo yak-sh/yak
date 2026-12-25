@@ -12,9 +12,9 @@ import { Search } from '@yaks/ui/Search'
 import { createElement as h, type ReactNode as Kids } from 'react'
 import { Card } from '@yaks/ui/Card'
 import { Rows } from '@yaks/ui/Rows'
-import type { Shared } from './account-rows.ts'
-import { appTile } from './app-tile.ts'
-import { empty } from './page-parts.ts'
+import type { Shared } from '@yaks/platform/account-rows'
+import { appTile } from '@yaks/platform/app-tile'
+import { empty } from '@yaks/platform/page-parts'
 import type { El } from '@yaks/ui/parts'
 
 /** What the Shared with you page says about itself beside the rows: whose

@@ -18,7 +18,7 @@ import {
   peopleOwned,
   type Person,
   shown,
-} from '@yaks/platform/space-people'
+} from '@yaks/member/space-people'
 import {
   type Directory,
   directoryRows,

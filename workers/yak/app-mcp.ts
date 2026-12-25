@@ -11,7 +11,7 @@
 // `unwrapped`): an assistant a person connected to one shop holds nothing
 // that reaches the rest of their account.
 import { appServer, exchange } from '@yaks/connector/app-mcp'
-import { appReads } from '@yaks/platform/app-authority'
+import { appReads } from '@yaks/member/app-authority'
 import { Untaken } from '@yaks/blob/upload'
 import { CallError } from '@yaks/tools/errors'
 import { downloadChatFile, fromChat } from '@yaks/blob/connector-upload'

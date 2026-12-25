@@ -15,10 +15,10 @@
 //
 // Deleting the row ends the pass at once; changing `until` moves its end.
 import { type Bundle, type Comp } from '@yaks/graph'
-import { PASS, passLeft, passOpen } from '@yaks/member/passes'
+import { PASS, passLeft, passOpen } from './passes.ts'
 import { type Built, line } from '@yaks/query'
-import { cookieValue } from './cookie.ts'
-import { opened, seal } from './seal.ts'
+import { cookieValue } from '@yaks/platform/cookie'
+import { opened, seal } from '@yaks/platform/seal'
 
 /** The cookie a browser's passes on one app ride in, under the app's path. */
 export let PASS_COOKIE = 'yak_pass'
@@ -65,7 +65,7 @@ export let passesHeld = (
  * it held, at most {@link MOST}.
  *
  * ```ts
- * import { passesAfter } from '@yaks/platform/passes'
+ * import { passesAfter } from '@yaks/member/pass-links'
  * import { assertEquals } from '@std/assert'
  * assertEquals(passesAfter(['a', 'b'], 'b'), ['b', 'a'])
  * assertEquals(passesAfter('abcdefgh'.split(''), 'z').join(''), 'zabcdefg')
@@ -84,7 +84,7 @@ export let passCookie = (token: string, path: string) =>
  * token, and the page to land on.
  *
  * ```ts
- * import { passOpening } from '@yaks/platform/passes'
+ * import { passOpening } from '@yaks/member/pass-links'
  * import { assertEquals } from '@std/assert'
  * assertEquals(passOpening('/_pass/abc.def/camera'), { token: 'abc.def', page: 'camera' })
  * assertEquals(passOpening('/_pass/abc.def'), { token: 'abc.def', page: '' })

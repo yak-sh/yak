@@ -23,7 +23,7 @@ import type { Withholds } from '@yaks/model'
 import type { LogoSize } from '@yaks/blob/space-logo'
 import { live } from '@yaks/domains/sweep'
 import { knocks } from '@yaks/git/address'
-import { type Level, writes } from '@yaks/member/words'
+import { type Level, writes } from './access.ts'
 import { apex, type Host, spaceHost, url } from './host.ts'
 import {
   PLATFORM,

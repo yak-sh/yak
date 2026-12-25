@@ -2,7 +2,7 @@
 import type { Bundle, Comp } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
-import { abilityQuery, builtIn, LEVELS } from '@yaks/member'
+import { abilityQuery, builtIn, LEVELS } from './mod.ts'
 import { refuse, text } from '@yaks/tools/arguments'
 import { commandRef, refusalWords } from '@yaks/tools/errors'
 import { saying } from '@yaks/tools/value'

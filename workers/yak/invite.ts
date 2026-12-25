@@ -1,5 +1,5 @@
 // The Worker lends invitation routes their mail, news and page rendering.
-import { invitations } from '@yaks/platform/invite'
+import { invitations } from '@yaks/member/invite'
 import { stamp } from './directory.ts'
 import { reachChanged } from './declared.ts'
 import type { Env } from './env.ts'
@@ -11,7 +11,7 @@ import { hear } from './owner-news.ts'
 import { keepName } from './names.ts'
 import { meta } from './speaks.ts'
 
-export * from '@yaks/platform/invite'
+export * from '@yaks/member/invite'
 
 export let { allowed, send, again, door, taken, linkMade, joining } =
   invitations<Env>({

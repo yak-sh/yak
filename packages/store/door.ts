@@ -1,4 +1,4 @@
-import { APP_ROLES, FRIEND_READER, PASSES } from '@yaks/platform/app-authority'
+import { APP_ROLES, FRIEND_READER, PASSES } from '@yaks/platform/names'
 // The kernel's door onto one store: where its object stands, what the kernel
 // alone may say to it, and `storeOf`, which builds every request the kernel
 // makes to an object. The door itself — a stub by name, a request built from

@@ -273,10 +273,10 @@ export let ASSETS: Asset[] = [
     ...paged,
     named: true,
   },
-  // The Shared with you page kept current (@yaks/platform/shared-browser).
+  // The Shared with you page kept current (@yaks/member/shared-browser).
   {
     name: '_shared.js',
-    bundle: of('@yaks/platform/shared-browser'),
+    bundle: of('@yaks/member/shared-browser'),
     ...paged,
     named: true,
   },
@@ -330,10 +330,10 @@ export let ASSETS: Asset[] = [
     ...operator,
     named: true,
   },
-  // A space's People page kept current (@yaks/platform/people-browser).
+  // A space's People page kept current (@yaks/member/people-browser).
   {
     name: '_people.js',
-    bundle: of('@yaks/platform/people-browser'),
+    bundle: of('@yaks/member/people-browser'),
     ...paged,
     named: true,
   },

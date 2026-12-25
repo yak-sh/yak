@@ -1,7 +1,7 @@
 // The directory's store words, beside platformDoc's.
 import { type VocabDoc } from '@yaks/vocab'
 import { mcpRetirementDoc, sweepDoc } from './sweep-vocab.ts'
-import { appPermissionsWords } from '@yaks/platform/app-friend-permissions'
+import { appPermissionsWords } from '@yaks/member/app-friend-permissions'
 import bindingJson from '@yaks/connections/vocab/connection-binding.vocab.json' with {
   type: 'json',
 }
@@ -10,7 +10,7 @@ import proposalJson from '@yaks/platform/vocab/app-proposal.vocab.json' with {
 }
 import useJson from '@yaks/billing/vocab/use.vocab.json' with { type: 'json' }
 import servingJson from './vocab/serving.vocab.json' with { type: 'json' }
-import referralJson from '@yaks/platform/vocab/referral.vocab.json' with {
+import referralJson from '@yaks/member/referral.vocab.json' with {
   type: 'json',
 }
 import purchaseJson from '@yaks/selling/vocab/purchase.vocab.json' with {
@@ -31,8 +31,15 @@ import needsJson from '@yaks/connections/vocab/needs.vocab.json' with {
 import sweepInstallJson from './vocab/sweep-install.vocab.json' with {
   type: 'json',
 }
-import { directoryDoc } from '@yaks/platform/directory-words'
-export { directoryDoc } from '@yaks/platform/directory-words'
+import { directoryMembership } from '@yaks/member/directory'
+import directoryJson from '@yaks/platform/vocab/directory.vocab.json' with {
+  type: 'json',
+}
+/** The directory's words: its own, with the roster's from @yaks/member. */
+export let directoryDoc: VocabDoc = {
+  ...directoryJson as VocabDoc,
+  $defs: { ...directoryJson.$defs, ...directoryMembership },
+}
 export let useDoc: VocabDoc = useJson as VocabDoc
 // How the directory serves an app, in words no app's manifest needs kept
 // from it: they only ever sit on the directory's own app and deploy rows.

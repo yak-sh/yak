@@ -18,12 +18,13 @@ import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import { Icon } from '@yaks/ui/Icon'
 import { Loading } from '@yaks/ui/Loading'
 import { Notice } from '@yaks/ui/Notice'
-import { item, pane, Sidecar } from '@yaks/ui/Sidecar'
+import { item, Sidecar } from '@yaks/ui/Sidecar'
 // @ts-types="@yaks/ui/lucide"
 import gift from 'lucide/dist/esm/icons/gift.mjs'
-import { STARTER } from './plans.ts'
-import { qr } from './qr.ts'
+import { STARTER } from '@yaks/platform/plans'
+import { qr } from '@yaks/platform/qr'
 import type { El } from '@yaks/ui/parts'
+import { INVITE_PANE, INVITE_TAB } from '@yaks/platform/site-nav'
 
 type Link = { link: string; share?: boolean }
 
@@ -79,12 +80,6 @@ export let inviteView = ({ link, share }: Link): ReactNode =>
     ),
     inviteScan(link, 'Have a friend scan this.'),
   )
-
-/** The sidecar's tab and pane the invite is drawn in. */
-export let INVITE_TAB = 'invite'
-
-/** The invite pane's element. */
-export let INVITE_PANE: string = pane(INVITE_TAB)
 
 /** Where the invite is drawn. */
 export let INVITE_BODY = 'data-invite-view'

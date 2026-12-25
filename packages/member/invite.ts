@@ -29,37 +29,31 @@
 // would any link expire?"
 import type { Bundle } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
-import { builtIn, mode, reaches, reads } from '@yaks/member'
+import { builtIn, mode, reaches, reads } from './mod.ts'
 import { background, caught } from '@yaks/workerd/defects'
 import { apart } from '@yaks/workerd/hops'
 import { refuse } from '@yaks/tools/arguments'
 import { CallError } from '@yaks/tools/errors'
 import { Stale } from '@yaks/graph/errors'
 import { type AppGrant, roleGrants } from './app-roles.ts'
-import { opened, seal } from './seal.ts'
-import type { App, Role, Space } from './directory-types.ts'
-import { appUrl, type Host, spaceHost, url as hostUrl } from './host.ts'
-import { invitation } from './letters.ts'
-import { INVITE } from './names.ts'
-import { sentence } from './page-parts.ts'
-import * as news from './owner-news.ts'
+import { opened, seal } from '@yaks/platform/seal'
+import type { App, Role, Space } from '@yaks/platform/directory-types'
+import {
+  appUrl,
+  type Host,
+  spaceHost,
+  url as hostUrl,
+} from '@yaks/platform/host'
+import { invitation } from '@yaks/platform/letters'
+import { INVITE } from '@yaks/platform/names'
+import { sentence } from '@yaks/platform/page-parts'
+import * as news from '@yaks/platform/owner-news'
 import { remembered } from './referral-link.ts'
 import { credit, joinLink, mintJoin, numberOf } from './referral.ts'
-import { cookieValue } from './cookie.ts'
-import { suppliedName } from './person-naming.ts'
-import type { Happened } from './directory-types.ts'
-
-/** An invite link, with the person who joined through it, once used. */
-export type InviteLink = {
-  eid: string
-  code: string
-  to: string
-  roles: string[]
-  name: string | null
-  phone: string | null
-  by: string | null
-  used: string | null
-}
+import { cookieValue } from '@yaks/platform/cookie'
+import { suppliedName } from '@yaks/platform/person-naming'
+import type { Happened } from '@yaks/platform/directory-types'
+import type { InviteLink } from '@yaks/platform/directory-types'
 
 type Held = { eid: string; role: Role }
 type Invitation = {

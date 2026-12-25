@@ -2,7 +2,7 @@
 // writer's beside their app or anyone's in the yaks.app extension's side
 // panel (@yaks/extension): a ticket the frame bears on every request.
 import { writes } from '@yaks/member'
-import { appCodes } from '@yaks/platform/app-authority'
+import { appCodes } from '@yaks/member/app-authority'
 import { minted } from '@yaks/graph'
 import { apex, url } from '@yaks/platform/host'
 import {

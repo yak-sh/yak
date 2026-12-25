@@ -449,7 +449,8 @@ grouped approximately by function, **not** by dependency order.
   access modes. A `precondition` hook rejects unauthorized writes; callers must
   separately enforce `canRead` for reads. Authentication and graph opening are
   supplied by the application. HTTP and MCP signing alone do not enforce read
-  permission.
+  permission. Also a hosting platform's invitations, People page, app roles,
+  passes and sign-up referrals.
 
 - **[@yaks/secrets](./secrets)** — Write a secret through the graph and keep it
   elsewhere: `secret{name, value}` holds a random handle, and an effect seals

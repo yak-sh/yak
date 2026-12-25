@@ -23,7 +23,8 @@ import { kitAssets, productSkin } from '@yaks/identity/skin-assets'
 import { translationNote } from '@yaks/serving/edit-note'
 import { CHAT } from './operator-corner.ts'
 import { DOCK, FRIENDS_TAB, friendsTab } from '@yaks/friends/friends-dock-view'
-import { INVITE_TAB, inviteTab } from '@yaks/platform/invite-view'
+import { INVITE_TAB } from '@yaks/platform/site-nav'
+import { inviteTab } from '@yaks/member/invite-view'
 import { EDIT } from './app-sidecar.ts'
 
 /** The side-car an app's page holds: the edit tab, the friends tab, the

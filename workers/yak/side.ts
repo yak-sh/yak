@@ -1,4 +1,4 @@
-import { joinLink } from '@yaks/platform/referral'
+import { joinLink } from '@yaks/member/referral'
 import type { Recall } from '@yaks/api/recall'
 import { caught } from '@yaks/workerd/defects'
 // What the person's own pages draw, read from the directory: the sidebar's
@@ -19,7 +19,7 @@ import { ALERTING, TEXTING } from '@yaks/platform/names'
 import { routeOf } from '@yaks/notify/alerts'
 import { targetEid } from '@yaks/push'
 import { type Level, writes } from '@yaks/member'
-import { appCodes, appStanding } from '@yaks/platform/app-authority'
+import { appCodes, appStanding } from '@yaks/member/app-authority'
 import type { Bundle } from '@yaks/graph'
 import { logoPath } from '@yaks/platform/routes'
 import {
@@ -79,8 +79,8 @@ import {
   type Invitable,
   invitableRows,
   invitableSpace,
-} from '@yaks/platform/people-rows'
-import { ranked } from '@yaks/platform/space-people'
+} from '@yaks/member/people-rows'
+import { ranked } from '@yaks/member/space-people'
 import { offerRows, offersSpace } from '@yaks/platform/update-rows'
 import { updatesDesk } from './updates.ts'
 import { offersIn } from '@yaks/platform/updates-across'
@@ -485,7 +485,7 @@ export let ownedBy = async (dir: Directory, person: string, eid: string) =>
     ?.space
 
 // Who is in a space and the Operators let into it (People page,
-// @yaks/platform/people-rows), by the walk to its address, which the page
+// @yaks/member/people-rows), by the walk to its address, which the page
 // asked ahead (manage.ts `rowsAhead`); none but to its owner.
 let peopleRows = async (
   dir: Directory,

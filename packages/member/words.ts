@@ -17,32 +17,19 @@
  * grant gives them. */
 export type Role = 'owner' | 'member'
 
-/** What a `grant` gives one principal on one app: `owner` shares and deletes
- * it, `editor` writes it, `viewer` reads it. */
-export type Level = 'owner' | 'editor' | 'viewer'
+import { type Level, type Mode, MODES, writes } from '@yaks/platform/access'
+export { type Level, type Mode, MODES, writes }
 
 /** Who is calling out: the app, what the host vouches the caller holds on it
  * or `null` for nothing, and the person the host vouches they
  * are, or `null` for nobody signed in. */
 export type Caller = { app: string; level: Level | null; person: string | null }
 
-/** What an app allows everyone with no grant on it:
- *
- * - `public` — anyone with the link reads it; only the granted write.
- * - `open` — anyone with the link reads it and writes it, signed in or not.
- * - `private` — only principals holding a permission see it at all.
- * - `friends` — confirmed friends of a space owner may also read it.
- */
-export type Mode = typeof MODES[number]
-
 /** The roles, least to most. */
 export let ROLES: Role[] = ['member', 'owner']
 
 /** The levels a grant confers, least to most. */
 export let LEVELS: Level[] = ['viewer', 'editor', 'owner']
-
-/** The modes an app can be in. */
-export let MODES = ['public', 'open', 'private', 'friends'] as const
 
 /** Read a stored `member.role`: an unset one is a plain `member`. */
 export let role = (v: unknown): Role => v == 'owner' ? 'owner' : 'member'
@@ -58,10 +45,6 @@ export let level = (v: unknown): Level =>
  * a missing mode as a failure. */
 export let mode = (v: unknown): Mode =>
   MODES.includes(v as Mode) ? v as Mode : 'private'
-
-/** May a principal holding this level write? An `owner` and an `editor` write;
- * a `viewer`, and a principal holding nothing, do not. */
-export let writes = (l: Level | null): boolean => l == 'owner' || l == 'editor'
 
 /** Does this level reach that one? Holding nothing reaches nothing. */
 export let reaches = (l: Level | null, floor: Level): boolean =>

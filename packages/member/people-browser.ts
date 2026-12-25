@@ -19,8 +19,8 @@ import { leaving, PAGE } from '@yaks/ui/navigate'
 import { showError } from '@yaks/ui/ErrorNotice'
 import { copying } from '@yaks/ui/copy-browser'
 import { share, type Sharer } from './invite-binding.ts'
-import { actionFailure, tell } from './page-feedback.ts'
-import { drawn, pageGraph } from './page-graph.ts'
+import { actionFailure, tell } from '@yaks/platform/page-feedback'
+import { drawn, pageGraph } from '@yaks/platform/page-graph'
 import {
   PEOPLE_ACTS,
   type PeopleAct,
@@ -38,7 +38,7 @@ import {
   type SendInvites,
   type Watched,
 } from './people-view.ts'
-import { sideWords } from './side-rows.ts'
+import { sideWords } from '@yaks/platform/side-rows'
 
 /** The People view. */
 export let VIEW = '[data-view="people"]'

@@ -5,7 +5,7 @@ import {
   assertStringIncludes,
 } from '@std/assert'
 import { flushSync } from 'react-dom'
-import { bindPeople, VIEW } from '@yaks/platform/people-browser'
+import { bindPeople, VIEW } from '@yaks/member/people-browser'
 import type { Bundle } from '@yaks/graph'
 import { test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'

@@ -83,7 +83,7 @@ import {
   written,
 } from '@yaks/speech'
 import { type Directory, directoryOf } from './directory.ts'
-import { seatsAs } from '@yaks/platform/space-people'
+import { seatsAs } from '@yaks/member/space-people'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { defect } from '@yaks/workerd/defects'

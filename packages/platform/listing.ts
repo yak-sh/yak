@@ -23,7 +23,7 @@ import {
   parse,
   whole,
 } from '@yaks/query'
-import type { Personal } from '@yaks/member'
+import type { Personal } from './access.ts'
 
 // The platform's bookkeeping about a row — who wrote it and when, whether it
 // has been served. `archived` is not here: an app's agent reads and writes it

@@ -1,4 +1,5 @@
 import { AHEAD, READY } from '@yaks/ui/navigate'
+import { pane } from '@yaks/ui/Sidecar'
 import { MANAGE } from './routes.ts'
 import { WHO } from './routes.ts'
 export { INVITE_CODE, SEARCH, WHO } from './routes.ts'
@@ -92,3 +93,9 @@ export let island = (module: string, pencil?: string) =>
     }).finally(() => pressed = false)
   })
 })</script>`
+
+/** The sidecar's tab and pane the invite is drawn in. */
+export let INVITE_TAB = 'invite'
+
+/** The invite pane's element. */
+export let INVITE_PANE: string = pane(INVITE_TAB)

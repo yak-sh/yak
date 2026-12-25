@@ -32,7 +32,7 @@ import { paged } from './skill-page.ts'
 import { createElement as h, type ReactNode } from 'react'
 import { Card, Logo, Rows } from '@yaks/ui/parts'
 import { type Host, spaceHost, url as siteUrl } from '@yaks/platform/host'
-import { spaceReferralLink } from '@yaks/platform/app-referral'
+import { spaceReferralLink } from '@yaks/member/app-referral'
 import { lost } from './pages.ts'
 import { drawn, head } from './shell.ts'
 

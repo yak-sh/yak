@@ -1,7 +1,7 @@
 import { type Frame, subscriptions } from '@yaks/api'
 import { type Bundle, graph, mint } from '@yaks/graph'
 import { readDeletions } from '@yaks/graph/trash'
-import { appRoles, memberDoc } from '@yaks/member'
+import { appRoles, memberDoc } from './mod.ts'
 import { storage } from '@yaks/sqlite'
 import { open } from '@yaks/sqlite/db'
 import { equal, test } from '@yaks/testing'

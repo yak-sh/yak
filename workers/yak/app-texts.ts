@@ -21,7 +21,7 @@
 // Every text that leaves spends from the space's one budget (text-spend.ts).
 // One the budget cannot pay is `Undeliverable` in the budget's words, as a
 // letter over the month's allowance is: the outcome on the text, no fault.
-import { appReads } from '@yaks/platform/app-authority'
+import { appReads } from '@yaks/member/app-authority'
 import { line } from '@yaks/query'
 import { part } from '@yaks/effects/progress'
 import { caught } from '@yaks/workerd/defects'

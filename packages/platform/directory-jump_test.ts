@@ -13,7 +13,7 @@ import {
   roster,
   SPACE,
   watched,
-} from './people_fixture_test.ts'
+} from '../member/people_fixture_test.ts'
 
 let host = { APEX: 'example.org' }
 let apps = [{ ...DIARY, version: 1 }]

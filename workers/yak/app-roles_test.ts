@@ -1,7 +1,7 @@
 import { type Bundle, mint } from '@yaks/graph'
 import { draftEid } from '@yaks/draft'
 import { idOf } from '@yaks/platform/listing'
-import { appRolesOf } from '@yaks/platform/people-rows'
+import { appRolesOf } from '@yaks/member/people-rows'
 import { managePath } from '@yaks/platform/routes'
 import { equal, test, throws } from '@yaks/testing'
 import { parseHTML } from 'linkedom'

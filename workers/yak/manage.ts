@@ -45,12 +45,8 @@ import { askOf } from '@yaks/connections/connections-page'
 import { logoed, logoImage, logoPosted } from './logo.ts'
 import { monogram } from '@yaks/platform/monogram'
 import type { LogoSize } from '@yaks/blob/space-logo'
-import {
-  peopleAct,
-  peopleFields,
-  peopleWrite,
-} from '@yaks/platform/people-rows'
-import { peopleLines } from '@yaks/platform/people-view'
+import { peopleAct, peopleFields, peopleWrite } from '@yaks/member/people-rows'
+import { peopleLines } from '@yaks/member/people-view'
 import { CallError } from '@yaks/tools/errors'
 import {
   type AccountView,
@@ -110,7 +106,7 @@ import { warmApp, warmApps } from './app-warm.ts'
 import { apart, reached } from '@yaks/workerd/hops'
 import { background, caught, within as tagged } from '@yaks/workerd/defects'
 import { FILED } from '@yaks/api/refuse'
-import { codeAhead } from '@yaks/platform/referral'
+import { codeAhead } from '@yaks/member/referral'
 import { within } from '@yaks/fp'
 import { browserLanguages } from '@yaks/copy'
 import { waitingCounts } from '@yaks/platform/update-waiting'
@@ -479,7 +475,7 @@ export let manage = async (
       at.account == 'invite' && (req.method == 'GET' || req.method == 'HEAD')
     ) {
       let [{ INVITE_TAB }, { paneAddress }, own] = await Promise.all([
-        import('@yaks/platform/invite-view'),
+        import('@yaks/platform/site-nav'),
         import('@yaks/friends/friends-pane'),
         opens(dir, person),
       ])

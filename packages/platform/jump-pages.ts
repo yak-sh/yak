@@ -21,6 +21,7 @@ import {
   availableSection,
   billingSections,
   connectAgent,
+  inviteSection,
   newSections,
   openFirst,
   operatorSections,
@@ -28,7 +29,6 @@ import {
   sellingSections,
 } from './page-parts.ts'
 import type { PageSection } from './page-parts.ts'
-import { inviteSection } from './people-view.ts'
 import { settingsSections } from './space-pages-view.ts'
 
 type Page = Exclude<ManageView, 'versions'>
