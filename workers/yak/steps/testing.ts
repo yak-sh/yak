@@ -3,6 +3,7 @@
 import type { AppAbout } from '@yaks/platform/app-letters'
 import type { Env } from '../env.ts'
 import { relayDoor } from '../relay-door.ts'
+import { platform } from '../serving-probe.ts'
 import worker, { Room } from './index.ts'
 
 type Bound = Parameters<typeof worker.fetch>[1]
@@ -62,4 +63,20 @@ export let bindSteps = (
     waited = rung
     return worked
   }
+}
+
+/** A test's platform whose app stores leave yak-steps its work, and whose
+ * `settled` waits for that too. */
+export let stepped = (
+  vars: Partial<Env> = {},
+  heard?: (effect: string, store: string) => void,
+): ReturnType<typeof platform> => {
+  let p = platform(vars)
+  let rooms = bindSteps(p.env, heard)
+  let settled = p.settled
+  p.settled = async () => {
+    do await settled()
+    while (await rooms())
+  }
+  return p
 }

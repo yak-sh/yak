@@ -13,6 +13,7 @@ import { KERNEL } from '@yaks/store/meta'
 import { spaceApply } from './space-pages.ts'
 import type { Env } from './env.ts'
 import { ADA, ADA_OWNS, as, platform, seeded } from './serving-probe.ts'
+import { stepped } from './steps/testing.ts'
 import { visit } from './serving-data-probe.ts'
 
 let original = Uint8Array.of(0xff, 0xd8, 0xff, 0xe0, 1)
@@ -22,83 +23,96 @@ let detection = {
   score: 0.95,
 }
 
-test('a busy photo scan returns a durable job and resumes after the retry delay', async () => {
-  let time = clock(Date.now())
-  let scans = 0
-  await using p = platform({
-    CLOCK: {
-      ...time,
-      after: (ms, run) => (ms > 10 ? time : system).after(ms, run),
-    },
-    ONNX: {
-      fetch: (request: Request) => {
-        equal(new URL(request.url).pathname, '/scan')
-        return Promise.resolve(
-          ++scans <= 2
-            ? new Response(null, {
-              status: 503,
-              headers: { 'retry-after': '2' },
-            })
-            : new Response(
-              JSON.stringify({ detection, jpeg: portrait.toBase64() }) + '\n',
-            ),
-        )
+for (let relayed of [false, true]) {
+  test(`a busy photo scan returns a durable job and resumes after the retry delay${relayed ? ', through yak-steps' : ''}`, async () => {
+    let ran = new Set<string>()
+    let heard = (effect: string) => void ran.add(effect)
+    let open = relayed ? stepped : platform
+    let time = clock(Date.now())
+    let scans = 0
+    await using p = open({
+      CLOCK: {
+        ...time,
+        after: (ms, run) => (ms > 10 ? time : system).after(ms, run),
       },
-    } as Env['ONNX'],
-  })
-  let { app, space } = await seeded(p.env, 'private')
-  let upload = await apps.fetch(
-    visit('/cookbook/api/blob', {
-      method: 'POST',
-      headers: { cookie: await as(ADA), 'content-type': 'image/jpeg' },
-      body: original,
-    }),
-    p.env,
-  )
-  equal(upload.status, 200, await upload.clone().text())
-  let { eid: photo } = await upload.json()
-  let store = appStore(p.env.STORE, space, app)
-  let ask = () =>
-    store('/call', {
-      method: 'POST',
-      body: JSON.stringify({ name: 'face_scan_photo', args: { photo } }),
-    }, { ...ADA_OWNS, ...KERNEL })
-  let query = async (q: string): Promise<Bundle[]> => {
-    let res = await store('/query?' + new URLSearchParams({ q }), {}, ADA_OWNS)
-    equal(res.status, 200, await res.clone().text())
-    return await res.json()
-  }
+      ONNX: {
+        fetch: (request: Request) => {
+          equal(new URL(request.url).pathname, '/scan')
+          return Promise.resolve(
+            ++scans <= 2
+              ? new Response(null, {
+                status: 503,
+                headers: { 'retry-after': '2' },
+              })
+              : new Response(
+                JSON.stringify({ detection, jpeg: portrait.toBase64() }) + '\n',
+              ),
+          )
+        },
+      } as Env['ONNX'],
+    }, heard)
+    let { app, space } = await seeded(p.env, 'private')
+    let upload = await apps.fetch(
+      visit('/cookbook/api/blob', {
+        method: 'POST',
+        headers: { cookie: await as(ADA), 'content-type': 'image/jpeg' },
+        body: original,
+      }),
+      p.env,
+    )
+    equal(upload.status, 200, await upload.clone().text())
+    let { eid: photo } = await upload.json()
+    let store = appStore(p.env.STORE, space, app)
+    let ask = () =>
+      store('/call', {
+        method: 'POST',
+        body: JSON.stringify({ name: 'face_scan_photo', args: { photo } }),
+      }, { ...ADA_OWNS, ...KERNEL })
+    let query = async (q: string): Promise<Bundle[]> => {
+      let res = await store(
+        '/query?' + new URLSearchParams({ q }),
+        {},
+        ADA_OWNS,
+      )
+      equal(res.status, 200, await res.clone().text())
+      return await res.json()
+    }
 
-  let reply = await ask()
-  equal(reply.status, 200, await reply.clone().text())
-  let [job] = await query(line`.face_scan_request.photo=${photo}`)
-  ok((await reply.text()).includes(job.entity.eid))
-  await p.settled()
-  equal(scans, 2)
-  let [waiting] = await query(line`.effect.target=${job.entity.eid}`)
-  equal((waiting.effect as Comp).attempts, 0)
-  equal(await query('.photo_scanned'), [])
-  p.evict(storeName(space, app))
-  await time.advance(1999)
-  equal(scans, 2)
-  await time.advance(1)
-  await p.settled()
+    let reply = await ask()
+    equal(reply.status, 200, await reply.clone().text())
+    let [job] = await query(line`.face_scan_request.photo=${photo}`)
+    ok((await reply.text()).includes(job.entity.eid))
+    await p.settled()
+    equal(scans, 2)
+    let [waiting] = await query(line`.effect.target=${job.entity.eid}`)
+    equal((waiting.effect as Comp).attempts, 0)
+    equal(await query('.photo_scanned'), [])
+    p.evict(storeName(space, app))
+    await time.advance(1999)
+    equal(scans, 2)
+    await time.advance(1)
+    await p.settled()
 
-  equal(scans, 3)
-  equal((await query(line`.entity.eid=${job.entity.eid} .completed`)).length, 1)
-  equal((await query('.photo_scanned'))[0].photo_scanned, { count: 1 })
-  let [face] = await query('.face .portrait')
-  equal(face.face, { photo, ...detection })
-  let sha = await addressOf(portrait)
-  equal(face.portrait, {
-    artifact: sha,
-    batch: sha,
-    offset: 0,
-    bytes: portrait.length,
+    equal(scans, 3)
+    equal(
+      (await query(line`.entity.eid=${job.entity.eid} .completed`)).length,
+      1,
+    )
+    equal((await query('.photo_scanned'))[0].photo_scanned, { count: 1 })
+    let [face] = await query('.face .portrait')
+    equal(face.face, { photo, ...detection })
+    let sha = await addressOf(portrait)
+    equal(face.portrait, {
+      artifact: sha,
+      batch: sha,
+      offset: 0,
+      bytes: portrait.length,
+    })
+    equal((await ask()).status, 200)
+    equal(scans, 3)
+    equal(['face_scan_work'].filter((e) => ran.has(e) != relayed), [])
   })
-  equal((await ask()).status, 200)
-  equal(scans, 3)
-})
+}
 
 test('a photo workflow finds a face and its portrait is served by the app', async () => {
   let paths: string[] = []

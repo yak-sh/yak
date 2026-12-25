@@ -3,7 +3,7 @@
 // (./relay.ts).
 import type { Load } from '@yaks/host'
 import { type Rung, rung, type Working } from '@yaks/durable-object/rung'
-import { able, plugins, relayed as RELAYED } from '@yaks/platform/app-steps'
+import { plugins, relayed as RELAYED, workers } from '@yaks/platform/app-steps'
 import { type Relay, relayed } from './relay.ts'
 
 let relays = (plugin: string) =>
@@ -32,4 +32,4 @@ let load: Load =
 export let stepsWorker = <Env extends object>(
   given: (env: Env) => Rung,
 ): Working<Env> =>
-  rung('steps', { stacks: { app: { plugins, workers: able } } }, load, given)
+  rung('steps', { stacks: { app: { plugins, workers } } }, load, given)
