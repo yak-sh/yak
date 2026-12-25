@@ -347,9 +347,23 @@ export class Builder extends Durable {
     }
     if (url.pathname == WAKE) {
       if (request.headers.get('x-yak-kernel') != '1') return no(403, NOBODY)
-      await this.#stored()
-      // The caller wakes us again once it has any other answer still under way.
-      if (this.#asked == this.#waking) await this.#resume()
+      // A stopped object answers its wake with how long to wait, as any read
+      // there would (stopped_test.ts), before the 204 claims the work.
+      let stop = this.ceiling.refusal(false)
+      if (stop) throw stop
+      // The caller wakes us again once it has any other answer still under
+      // way. The store opens behind the answer, and the owed work starts once
+      // it has: a slow backfill or directory read holds no 204 (T-11101).
+      // Claimed before the hand-off, so the work runs even where a context
+      // has no waitUntil: the optional call must not skip building it.
+      let owed = this.#stored()
+        .then(() => {
+          if (this.#asked == this.#waking) this.#resume()
+        })
+        .catch((e) => {
+          if (!stopped(e)) caught(e, { request: 'operator wake' })
+        })
+      this.#ctx.waitUntil?.(owed)
       return new Response(null, { status: 204 })
     }
     // An app a subscription watches committed (graph.ts `#herald`): each
@@ -1433,7 +1447,7 @@ export class Builder extends Durable {
   // The work is claimed before the directory is asked whether the space
   // stands, so a wake beside this one never leaves it to neither. A space in
   // the trash starts nothing: its restore arms the alarm (`/revive`).
-  async #resume() {
+  #resume() {
     let owed = this.#owed
     if (!owed) return
     this.#owed = undefined
@@ -1441,7 +1455,6 @@ export class Builder extends Durable {
       if (standing) owed()
     }).catch((e) => caught(e, { request: 'operator resume' }))
     this.#ctx.waitUntil?.(work)
-    await work
   }
 
   // Whether the space stands, so its Operator may work: one in the trash

@@ -446,7 +446,38 @@ test('wakes that arrive together still take up owed work', async () => {
   await (await o.object.fetch(pageRead(o.space.eid))).text()
   await Promise.all(o.ctx.pending)
   let woke = await Promise.all([posted(o, WAKE), posted(o, WAKE)])
+  await Promise.all(o.ctx.pending)
   assertEquals([woke.map((r) => r.status), await armed(o)], [[204, 204], true])
+})
+
+// A wake answers while the space's standing is still being read: the read
+// runs behind the answer (waitUntil), so a slow directory holds no 204.
+test('a wake answers while the space’s standing is still being read', async () => {
+  let o = await seeded()
+  await (await o.object.fetch(pageRead(o.space.eid))).text()
+  await Promise.all(o.ctx.pending)
+  let gate = Promise.withResolvers<void>()
+  let real = { fetch: (r: Request) => dirPart.fetch(r, o.env) }
+  let asked = 0
+  o.env.DIRECTORY = {
+    fetch: async (r: Request) => {
+      asked++
+      await gate.promise
+      return real.fetch(r)
+    },
+  } as unknown as Env['DIRECTORY']
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let late = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error('the wake waited on the directory')),
+      10000,
+    )
+  })
+  let woke = await Promise.race([posted(o, WAKE).then((r) => r.status), late])
+  clearTimeout(timer)
+  gate.resolve()
+  await Promise.all(o.ctx.pending)
+  assertEquals([woke, asked > 0, await armed(o)], [204, true, true])
 })
 
 test('a wake starts nothing the Operator of a trashed space owes', async () => {
@@ -723,6 +754,7 @@ test('a wake beside an answer still under way leaves the work to the wake behind
   let answer = await read
   await answer.text()
   await posted(o, WAKE)
+  await Promise.all(o.ctx.pending)
   assertEquals([beside, answer.headers.has(OWED), await armed(o)], [
     false,
     true,
