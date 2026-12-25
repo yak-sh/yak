@@ -6,9 +6,7 @@ import type { Bundle, Graph, ReadTx } from '@yaks/graph'
 import { type Relay, relaying } from '@yaks/directory/relay'
 import { effects as platform } from '@yaks/platform/effects'
 import { PLATFORM_STORE } from '@yaks/platform/names'
-import { line } from '@yaks/query'
 import { effects as replay } from '@yaks/replay/effects'
-import { KERNEL } from '@yaks/store/meta'
 import { caught } from '@yaks/workerd/defects'
 import { directoryDelivery } from './directory-delivery.ts'
 import { directoryLoansOf } from './directory-loans.ts'
@@ -16,26 +14,15 @@ import type { Env } from './env.ts'
 import { effects as attribution } from './facets/attribution-effects.ts'
 import { effects as directory } from './facets/directory-effects.ts'
 import type { Stored } from './graph.ts'
+import { graphOver } from './relay-graph.ts'
 import { meta } from './speaks.ts'
 import { waits } from './wake.ts'
 
-// The directory's graph as its own handlers use it: every property, as it now
-// stands, each write the kernel's.
+// The directory's graph, and the writes its handlers book.
 let graphOf = (env: Env) => {
   let store = meta(env)
-  let read = (q: unknown): Promise<Bundle[]> =>
-    store.query(String(q) as never, { trusted: true, live: true })
   return {
-    read,
-    get: async (eids: string[], comps?: string[]): Promise<Bundle[]> =>
-      eids.length
-        ? await read(
-          `${line`.entity.eid=${eids}`}&${
-            comps ? comps.map((c) => `?${c}`).join('&') : '*'
-          }`,
-        )
-        : [],
-    apply: (rows: Bundle[]) => store.apply(rows, KERNEL),
+    ...graphOver(store),
     book: (rows: Bundle[]) => store.book!(rows),
   }
 }

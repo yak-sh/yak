@@ -255,6 +255,7 @@ export let classes: Record<string, Deferred> = {
       'withdrew',
       'closed',
       'effect',
+      'effectFor',
     ],
     async (_ctx, env) => {
       let [{ appUpkeep, kills, pages, seats, trash, upkeep }, { relayDoor }] =

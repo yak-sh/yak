@@ -29,6 +29,21 @@ export type Relay = {
   effect(effect: string, event: Event, last: boolean): Promise<Answer>
 }
 
+/** The host's half for many stores: run `effect` for the one `of` tells of. */
+export type Relays<Of> = {
+  effectFor(
+    of: Of,
+    effect: string,
+    event: Event,
+    last: boolean,
+  ): Promise<Answer>
+}
+
+/** {@link Relays} for the one store. */
+export let relayFor = <Of>(at: Relays<Of>, of: Of): Relay => ({
+  effect: (effect, event, last) => at.effectFor(of, effect, event, last),
+})
+
 let asking = (at: Relay, effect: string): Handler =>
 async (
   event,

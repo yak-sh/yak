@@ -6,7 +6,7 @@ import { upkeepWorker } from '@yaks/directory/upkeep-worker'
 import type { Upkeep } from '@yaks/billing/effects'
 import type { Kills, Trash } from '@yaks/directory/effects'
 import type { Pages } from '@yaks/directory/pages-effects'
-import type { Relay } from '@yaks/directory/relay'
+import { type Relay, relayFor, type Relays } from '@yaks/directory/relay'
 import type { Seats } from '@yaks/directory/seats-effects'
 import type { Namespace } from '@yaks/durable-object/door'
 import type { AppAbout } from '@yaks/platform/app-letters'
@@ -26,6 +26,7 @@ type Env = Bindings & {
     & Pages
     & Seats
     & Relay
+    & Relays<AppAbout>
     & AppUpkeep
   CF_VERSION_METADATA?: { id: string }
 }
@@ -47,9 +48,10 @@ let worker = upkeepWorker<Env>((env) => ({
   of: ({ kind, name, about }) => {
     if (kind != 'app') return
     let own = lent(env.UPKEEP, about as AppAbout)
+    let relay = relayFor(env.UPKEEP, about as AppAbout)
     return {
       headers: { 'x-yak-kernel': '1', 'x-store': name },
-      options: (plugin, said) => ({ ...said, ...own[plugin] }),
+      options: (plugin, said) => ({ ...said, ...own[plugin], relay }),
     }
   },
   report: (error, request) => caught(error, { request }),

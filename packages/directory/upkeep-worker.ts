@@ -47,7 +47,16 @@ let RELAYED: Record<string, string[]> = {
 let ONCE = ['outreach_write']
 let relays = (plugin: string) => ({
   effects: (_host: unknown, { relay }: { relay?: Relay }) =>
-    relay ? relayed(relay, RELAYED[plugin], ONCE) : {},
+    relay
+      ? relayed(
+        relay,
+        [
+          ...RELAYED[plugin],
+          ...plugin == '@yaks/platform' ? app.relayed : [],
+        ],
+        ONCE,
+      )
+      : {},
 })
 let directory: Plug = {
   use: '@yaks/directory',
@@ -82,13 +91,13 @@ let facets: Record<string, () => Promise<unknown>> = {
       import('@yaks/platform/letters-vocab'),
       import('@yaks/platform/outreach-vocab'),
       import('@yaks/tracker/refusals-vocab'),
-      import('@yaks/platform/app-vocab').then(({ kernelDoc }) => ({
-        docs: [kernelDoc],
+      import('@yaks/platform/app-vocab').then(({ appsDoc, kernelDoc }) => ({
+        docs: [kernelDoc, appsDoc],
       })),
     ])).flatMap(({ docs }) => docs),
   }),
-  // The directory's stack is lent a relay, an app's the ways to its
-  // directory: each gets the handlers of what it is lent.
+  // Each stack gets the handlers of what it is lent, and runs those its own
+  // entry names.
   '@yaks/platform/effects': async () => {
     let { effects } = await import('./effects.ts')
     return {
@@ -137,7 +146,7 @@ export let upkeepWorker = <Env extends object>(
           plugins: [billing, directory, ...others],
           workers,
         },
-        app: { plugins: app.plugins, workers: app.workers },
+        app: { plugins: app.plugins, workers: app.able },
       },
     },
     load,

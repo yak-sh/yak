@@ -23,17 +23,43 @@ export type AppUpkeep = {
   closed(row: Bundle): Promise<Ended>
 }
 
+/** What its host runs for it, over the store's door (@yaks/directory/relay):
+ * the models, the payments provider, the uploads and the Operators are there. */
+export let relayed: string[] = [
+  'refund_sale',
+  'decision_ask',
+  'speech_hear',
+  'document_extract',
+  'metadata_extract',
+]
+
 /** The plugins whose effects it runs, as an app's store composes them. */
 export let plugins: Plug[] = [
   { use: '@yaks/forms', words: ['form_held'] },
   '@yaks/rtc',
   { use: '@yaks/identity', words: ['register_writes'] },
   // Declared among an app store's own words, run by @yaks/directory's code.
-  { use: '@yaks/platform', words: ['notify_deaths', 'delete_upload'] },
+  {
+    use: '@yaks/platform',
+    words: ['notify_deaths', 'delete_upload', ...relayed],
+  },
 ]
 
+/** What it has the code of. A store deploys first, so an effect is here, live,
+ * before a store leaves it to this worker. */
+export let able: Config['workers'] = { upkeep: { plugins } }
+
 /** The worker that does it. */
-export let workers: Config['workers'] = { upkeep: { plugins } }
+export let workers: Config['workers'] = {
+  upkeep: {
+    plugins: plugins.map((plug) =>
+      typeof plug == 'string' || !plug.words ? plug : {
+        ...plug,
+        words: plug.words.filter((word) => !relayed.includes(word)),
+      }
+    ),
+  },
+}
 
 /** What each plugin is lent for the app store `of`, whose work goes through
  * `door`. A store that holds no app owes nobody. */
