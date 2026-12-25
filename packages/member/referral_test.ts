@@ -53,3 +53,11 @@ test('a sign-up is credited once, and a builder’s month given at once', () => 
   equal(again.body, { credited: false, already: true, inviter: 'ada' })
   equal(two.rewarded.length, 1)
 })
+
+let three = held()
+let early = await three.ask('b@x.co', 'a@x.co')
+
+test('a newcomer who has not built is credited, with no month yet', () => {
+  equal(early.body, { credited: true, inviter: 'ada', rewarded: false })
+  equal(three.rewarded.length, 0)
+})

@@ -686,6 +686,9 @@ test('an injected space admits no stranger to an app', async () => {
     )
   }
   assertStringIncludes(await agent.tool('app_list'), 'notes')
+  let app = await k.dir.app((await k.dir.space(space))!, 'notes')
+  assertEquals(app?.trashed, null)
+  await agent.tool('app_files', { space, app: 'notes', op: 'list' })
 })
 
 test('a grant follows its space through a rename, at every door', async () => {
