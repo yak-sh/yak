@@ -3,6 +3,7 @@
 // and the pages the sidebar lists. The door sets them once, before the app
 // paints (./inspect.tsx `contribute`); a config whose packages offer none
 // leaves `/` the host's own list and every entity on the app's own tabs.
+import { filled, used } from '@yaks/fp/fills'
 import { owner } from '../live.ts'
 import type { Bundle, Io } from '@yaks/inspect'
 import type { Item } from '@yaks/dashboard/places'
@@ -81,7 +82,7 @@ export let offerPlaces = (
   },
 ): () => void => {
   let prior = offered
-  offered = { home, tabs, places, pinned, ranking, aside }
+  offered = filled({ home, tabs, places, pinned, ranking, aside })
   return () => {
     offered = prior
   }
@@ -90,20 +91,20 @@ export let offerPlaces = (
 /** The home page a package offers, if one does. It is drawn for the owner, so a
  * host that names none (a page that only reads) lists its store at `/`. */
 export let homeOffer = (): Home | undefined =>
-  owner.value ? offered.home : undefined
+  owner.value ? used(offered).home : undefined
 
 /** The `.order=` a package offers for lists of open tasks. Only a host whose
  * packages rank that way offers one: a store without the ranking refuses it. */
-export let rankingOffer = (): string | undefined => offered.ranking
+export let rankingOffer = (): string | undefined => used(offered).ranking
 
 /** The pins packages offer, in the order the packages come. */
-export let pinnedOffers = (): Pinned[] => offered.pinned
+export let pinnedOffers = (): Pinned[] => used(offered).pinned
 
 /** The tabs packages offer, ahead of the app's own. */
-export let tabOffers = (): Offer[] => offered.tabs
+export let tabOffers = (): Offer[] => used(offered).tabs
 
 /** The pages packages list in the sidebar. */
-export let destinationOffers = (): Item[] => offered.places
+export let destinationOffers = (): Item[] => used(offered).places
 
 /** How Updates are put away, where a package offers it. */
-export let asideOffer = (): Aside | undefined => offered.aside
+export let asideOffer = (): Aside | undefined => used(offered).aside

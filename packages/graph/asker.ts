@@ -5,6 +5,7 @@
 // a read nobody waits for any more is let go. Nothing reads it to decide how to
 // answer.
 
+import { filled, used } from '@yaks/fp/fills'
 /** The door work came through (a route such as `/query`, `/ws`, a tool's
  * name) and the session or page that sent it, where known. */
 export type Asker = {
@@ -33,14 +34,15 @@ let current: Asker | undefined
  * restores the carrier before it. */
 export let installAsker = (next: AskerCarrier | undefined): () => void => {
   let before = carrier
-  carrier = next
+  carrier = filled(next)
   return () => {
     if (carrier == next) carrier = before
   }
 }
 
 /** Who the work running now answers, if a door said. */
-export let asker = (): Asker | undefined => carrier ? carrier.get() : current
+export let asker = (): Asker | undefined =>
+  carrier ? used(carrier).get() : current
 
 /**
  * Run `work` for `who`, which says what it knows over what an outer door
@@ -61,7 +63,7 @@ export let asker = (): Asker | undefined => carrier ? carrier.get() : current
 export let asking = <T>(who: Asker | undefined, work: () => T): T => {
   let outer = asker()
   let next = who && outer ? { ...outer, ...who } : who ?? outer
-  if (carrier) return carrier.run(next, work)
+  if (carrier) return used(carrier).run(next, work)
   let before = current
   current = next
   try {

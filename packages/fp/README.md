@@ -29,6 +29,7 @@ equal(tally('status')([{ status: 'open' }, { status: 'open' }]), { open: 2 })
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@yaks/fp`          | All functions, `Fn` (a function of any shape), `Table` (see [Dispatch](#dispatch)), `Clock`, with `system` (see [Waits](#waits)), and `Kept`, `Hold` and `Scope` (see [Shared reads](#shared-reads)) |
 | `@yaks/fp/imports`  | `importing`, `imported`, `watchImports`: observable module loading                                                                                                                                   |
+| `@yaks/fp/fills`    | `filled`, `used`, `watchFills`: which module filled a registry that another reads                                                                                                                    |
 | `@yaks/fp/lens`     | `document`, `documentChain`, `format`, `history`, `timestamp`: reversible changes between versions of a JSON document (see [Old documents](#old-documents))                                          |
 | `@yaks/fp/progress` | `progress`: turn saved work markers and caller-provided messages into the status a person sees                                                                                                       |
 
@@ -36,6 +37,20 @@ equal(tally('status')([{ status: 'open' }, { status: 'open' }]), { open: 2 })
 notifies `watchImports(listener)` observers before delegating to the runtime,
 including cached loads. `imported(specifiers)` reports a loader's own cache
 hits. The function returned by `watchImports` removes that observer.
+
+`@yaks/fp/fills` does the same for a registry, which a reader imports without
+importing what filled it. The registry's register door passes what it filled
+through `filled`, its read door passes what it read through `used`, and
+`watchFills(listener)` hears the module that did the filling:
+
+```ts ignore
+let held: Renderer[] = []
+export let register = (renderer: Renderer) => void filled(held).push(renderer)
+export let renderers = () => used(held)
+```
+
+`filled` is given the array or map itself where entries gather, and the entry
+where one replaces another. With no observer both only answer their argument.
 
 ## Composition and values
 

@@ -3,6 +3,7 @@
  * unobserved path creates neither channels, events, IDs nor clocks. This module
  * depends only on the web platform, not on a graph, server or UI. */
 
+import { filled, used } from '@yaks/fp/fills'
 import { type Capture, collecting } from './capture.ts'
 
 export type Kind =
@@ -117,7 +118,7 @@ let carrier: ContextCarrier | undefined
  * that behavior from a host-installed carrier, and restore it after the scope. */
 export let installContext = (next: ContextCarrier | undefined): () => void => {
   let before = carrier
-  carrier = next
+  carrier = filled(next)
   return () => {
     if (carrier == next) carrier = before
   }
@@ -537,7 +538,7 @@ export let live = (ctx: Context): boolean =>
 /** The subscribed context on this call stack or the host's optional task-local
  * carrier. Without a carrier, asynchronous boundaries restore it explicitly. */
 export let context = (ancestor?: string): Context | undefined => {
-  let active = (carrier?.get() ?? current) as Scope | undefined
+  let active = (used(carrier)?.get() ?? current) as Scope | undefined
   if (!active || !live(active)) return
   if (!ancestor) return active
   for (let at: Scope | undefined = active; at; at = at.outer) {
@@ -557,7 +558,7 @@ export let scope = <T>(ctx: Context | undefined, run: () => T): T => {
       current = before
     }
   }
-  return carrier ? carrier.run(ctx, scoped) : scoped()
+  return carrier ? used(carrier).run(ctx, scoped) : scoped()
 }
 
 /** Only the error's category, never its text or properties, is observable. */

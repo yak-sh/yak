@@ -4,6 +4,7 @@
 // components (@yaks/ux) are handed at the root: what a bundle they emit
 // writes, where their own state lives (the page's graph, ./fields.tsx), and
 // where what the person types waits (their drafts, ./drafts.ts).
+import { filled, used } from '@yaks/fp/fills'
 import { needsIn } from '@yaks/render'
 import {
   actions,
@@ -133,12 +134,13 @@ let installed = <T extends { plugin?: string }>(entries: T[]): T[] => {
 // installed renderer draws it.
 export let define = (rs: Entry[], views: string[]) => {
   let tabs: string[] = [], selected: Entry[] | undefined, ahead: Offer[] = []
+  filled(registry)
   Object.defineProperty(registry, 'renderers', {
     configurable: true,
     set: (entries: Entry[]) => {
       rs = entries
     },
-    get: () => installed(rs),
+    get: () => installed(used(registry) && rs),
   })
   Object.defineProperty(registry, 'views', {
     configurable: true,
@@ -147,7 +149,7 @@ export let define = (rs: Entry[], views: string[]) => {
       selected = undefined
     },
     get: () => {
-      let entries = installed(rs)
+      let entries = installed(used(registry) && rs)
       if (selected != entries || ahead != tabOffers()) {
         selected = entries
         ahead = tabOffers()
@@ -159,19 +161,20 @@ export let define = (rs: Entry[], views: string[]) => {
   })
 }
 export let defineActions = (cs: Contributor[]) => {
+  filled(registry)
   Object.defineProperty(registry, 'actions', {
     configurable: true,
     set: (entries: Contributor[]) => {
       cs = entries
     },
-    get: () => installed(cs),
+    get: () => installed(used(registry) && cs),
   })
 }
 /** Lay renderers over the app's registry, ahead of what it holds; the
  * function returned puts back the renderers it found. */
 export let extend = (rs: Entry[]): () => void => {
   let prior = registry.renderers
-  overlay(registry, rs)
+  overlay(filled(registry), rs)
   return () => {
     registry.renderers = prior
   }

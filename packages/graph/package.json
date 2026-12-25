@@ -23,6 +23,7 @@
     "./held": "./held.ts",
     "./hit": "./hit.ts",
     "./asker": "./asker.ts",
+    "./asker-local": "./asker-local.ts",
     "./mint": "./mint.ts"
   },
   "runs": {

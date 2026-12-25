@@ -1,5 +1,6 @@
 // The doors comments need from whichever interface mounts them. The domain
 // owns comment bundles; a host owns subscriptions, navigation and rendering.
+import { filled, used } from '@yaks/fp/fills'
 import type { Bundle } from '@yaks/graph'
 import type { ReactNode } from 'react'
 
@@ -32,9 +33,9 @@ export type CommentHost = {
 let current: CommentHost | undefined
 /** Bind the domain to an interface before mounting its views. */
 export let configureComments = (host: CommentHost): void => {
-  current = host
+  current = filled(host)
 }
 export let commentHost = (): CommentHost => {
   if (!current) throw new Error('Comments need an interface host')
-  return current
+  return used(current)
 }

@@ -70,6 +70,29 @@ sharing.mark('other_test.ts')
 let shared = sharing.reads()
 let sharedAsks = sharing.asks()
 sharing.close()
+// A registry a lazily loaded module fills as it loads, read by a file that never
+// loads it.
+let fills = new URL('../fp/fills.ts', import.meta.url).href
+Deno.writeTextFileSync(
+  at('registry.ts'),
+  `import { filled, used } from '${fills}'
+let held = []
+export let register = (entry) => void filled(held).push(entry)
+export let entries = () => used(held)`,
+)
+Deno.writeTextFileSync(
+  at('filler.ts'),
+  "import { register } from './registry.ts'\nregister('a')",
+)
+let filling = observe(root)
+let registry = await import(file('registry.ts'))
+filling.mark('filling_test.ts')
+await import(file('filler.ts'))
+filling.mark('reader_test.ts')
+registry.entries()
+filling.mark('idle_test.ts')
+let filledBy = filling.reads()
+filling.close()
 // The graph deno would say of them, each test importing what its name says.
 let imports = {
   'first_test.ts': ['user.ts'],
@@ -78,6 +101,9 @@ let imports = {
   'user.ts': ['memo.ts'],
   'memo.ts': [],
   'kept.ts': [],
+  'reader_test.ts': ['registry.ts'],
+  'registry.ts': [],
+  'filler.ts': ['registry.ts'],
 }
 let cwd = Deno.cwd()
 let graphed: Survey
@@ -151,6 +177,22 @@ test("what one file made a module keep is a later user's dependency too", () => 
   equal(chosen('first_test.ts'), true)
   equal(chosen('second_test.ts'), true)
   equal(chosen('other_test.ts'), false)
+})
+
+test('a registry read depends on the lazy module that filled it', () => {
+  let chosen = (name: string) =>
+    affected(
+      graphed,
+      [name],
+      [],
+      ['filler.ts'],
+      filledBy.get(name),
+      graphed,
+      true,
+    )
+  equal(filledBy.get('reader_test.ts'), ['filler.ts'])
+  equal(chosen('reader_test.ts'), true)
+  equal(filledBy.get('idle_test.ts'), [])
 })
 
 test('an observed fixture edit invalidates its pass and selects its consumer', () => {

@@ -339,16 +339,9 @@ import {
   within,
 } from '@yaks/fp'
 import { AsyncLocalStorage } from 'node:async_hooks'
+import '@yaks/trace/local'
 import { setImmediate } from 'node:timers'
-import {
-  type Context,
-  context,
-  during,
-  installContext,
-  peek,
-  record,
-  shareChannel,
-} from '@yaks/trace'
+import { context, during, peek, record, shareChannel } from '@yaks/trace'
 import { type RequestTraces, requestTraces } from '@yaks/timing/traced'
 import {
   phases,
@@ -1118,12 +1111,6 @@ let routeKind = (request: Request): string => {
     ? `${request.method} ${path}`
     : 'http other'
 }
-
-let traceContext = new AsyncLocalStorage<Context | undefined>()
-installContext({
-  get: () => traceContext.getStore(),
-  run: (ctx, work) => traceContext.run(ctx, work),
-})
 
 // A directory write that changes nothing an authorization reads raises no
 // serving fence. Each word says whether it does where it is declared, with

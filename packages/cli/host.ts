@@ -137,9 +137,9 @@ import { roles as serveRoles, type Thread } from '@yaks/threads'
 export type { Thread } from '@yaks/threads'
 import { during, outcome, peek as tracing, type Span } from '@yaks/trace'
 import { compositionAnatomy, secretNames } from '@yaks/host/anatomy'
-import { AsyncLocalStorage } from 'node:async_hooks'
-import { type Context as TraceContext, installContext } from '@yaks/trace'
-import { type Asker, installAsker } from '@yaks/graph/asker'
+import '@yaks/trace/local'
+import type { Asker } from '@yaks/graph/asker'
+import '@yaks/graph/asker-local'
 import { spool } from '@yaks/tracker/report'
 import { CallError } from '@yaks/tools/errors'
 import { persist } from '@yaks/tools/persist'
@@ -157,29 +157,15 @@ import { traceControl } from './trace_control.ts'
 import { upkeepThread } from './upkeep_thread.ts'
 import { watchRevision } from './watch_revision.ts'
 
-// One carrier per runtime, not per composed graph. Multiple CLI hosts can
-// coexist without replacing one another's async context.
 // How long a worker's pool may go without turning before the watchdog stops
 // pinging for it (./pulse.ts): a pass that takes this long has let every lease
 // it holds lapse ten times over.
 let STALLED = 5 * 60_000
 
-let traceLocal = new AsyncLocalStorage<TraceContext | undefined>()
-
 // What finds the processes that ended without closing, imported by the first
 // host that asks after one: a command that buries nobody never loads the
 // supervisor it lives in.
 let supervisor = () => import('@yaks/process')
-installContext({
-  get: () => traceLocal.getStore(),
-  run: (ctx, work) => traceLocal.run(ctx, work),
-})
-let askerLocal = new AsyncLocalStorage<Asker | undefined>()
-installAsker({
-  get: () => askerLocal.getStore(),
-  run: (asker, work) => askerLocal.run(asker, work),
-})
-
 // A read that ran on, named by who asked it: its door and page as tags, its
 // session as what it ran during.
 let asked = (asker?: Asker) => ({

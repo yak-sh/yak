@@ -7,8 +7,9 @@ import * as system from '@yaks/process/system'
 import { registerHooks } from 'node:module'
 import { basename, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { watchFills } from '@yaks/fp/fills'
 import { watchImports } from '@yaks/fp/imports'
-import { written } from './find.ts'
+import { tested, written } from './find.ts'
 
 /// path('file:///r/a%20b.ts', '/r') -> 'a b.ts'
 /// path('/r/pkg/', '/r') -> 'pkg'
@@ -200,6 +201,15 @@ export let observe = (root: string = system.cwd()): {
     }
   })
   let offFile = watchReads(record)
+  // A registry read is a load of what filled it. A test file's own entries are
+  // its to take out again, so no other file depends on them. A registry is read
+  // far more often than it is filled, so each filler is weighed once a file.
+  let heard = new Set<string>()
+  let offFills = watchFills((url) => {
+    if (heard.has(url)) return
+    heard.add(url)
+    if (!tested(url)) record(url)
+  })
   let off = watchImports((specifier) => {
     if (!specifier.startsWith('file:')) return
     let by = caller()
@@ -220,6 +230,7 @@ export let observe = (root: string = system.cwd()): {
     mark: (name: string) => {
       file = name
       current = out.get(file) ?? new Set()
+      heard.clear()
       out.set(file, current)
       at = [...out.keys()].indexOf(file)
     },
@@ -228,6 +239,7 @@ export let observe = (root: string = system.cwd()): {
     close: () => {
       off()
       offAsked()
+      offFills()
       offFile()
       restore.forEach((f) => f())
     },

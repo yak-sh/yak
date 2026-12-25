@@ -1,5 +1,7 @@
 // A history port is the platform primitive beneath an app's pages.
 // Its path names the page; state holds whatever the app restores with it.
+import { filled, used } from '@yaks/fp/fills'
+
 export type HistoryEntry = { path: string; state: unknown }
 export interface HistoryPort {
   read(): HistoryEntry
@@ -16,7 +18,7 @@ export let installHistory = (
   history?: HistoryPort,
 ): HistoryPort | undefined => {
   let prior = port
-  port = history
+  port = filled(history)
   return prior
 }
-export let historyPort = (): HistoryPort | undefined => port
+export let historyPort = (): HistoryPort | undefined => used(port)

@@ -124,26 +124,27 @@ across processes and does not implement every SQL query feature.
 
 ## Exports
 
-| Import                   | Exports                                                                                                                                                                                            |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@yaks/graph`            | `graph`; `Bundle`, `Graph`, `Access`, `Storage`, `Tx`, `ReadTx`, `Plugin`, `Rule`, `Tool`; identity, admission, gather, patch, projection, rule, stamp, schema, edit, transient, and error helpers |
-| `@yaks/graph/read`       | `graph`, a read-only graph; `reader`, the read pipeline; projection, aggregate, and transient helpers                                                                                              |
-| `@yaks/graph/plugin`     | `hook` and graph plugin types for declaring phase hooks                                                                                                                                            |
-| `@yaks/graph/bundle`     | Bundle types, component and tombstone helpers, `formed`, `requested`, `composed`, `coalesced`, `coalescer`                                                                                         |
-| `@yaks/graph/identity`   | `mint`, `minted`, `identityEid`, `derivedEid`, identity rules, `resolve`, `substitute`, `isAlias`                                                                                                  |
-| `@yaks/graph/provenance` | `signed`, `actorOf`, `writers`, provenance and mark rules                                                                                                                                          |
-| `@yaks/graph/sha256`     | `sha256`, `token`                                                                                                                                                                                  |
-| `@yaks/graph/errors`     | `Refused`, `Misfit`, `misfit`, `Stale`, `status`, `STATUS`                                                                                                                                         |
-| `@yaks/graph/storage`    | Storage and transaction types; `detached` for a committed read transaction                                                                                                                         |
-| `@yaks/graph/call`       | Tool naming, argument, actor, and reference helpers                                                                                                                                                |
-| `@yaks/graph/declared`   | Declared-rule matching, input preparation, and output planning                                                                                                                                     |
-| `@yaks/graph/guard`      | `guard`, the precondition phase, and its `Stale` and `token` bindings                                                                                                                              |
-| `@yaks/graph/schema`     | `admitSchema`, full checks for opted-in property schemas and numeric constraints                                                                                                                   |
-| `@yaks/graph/vocab`      | `graphDoc`, `docs`, `description`: built-in tool declarations                                                                                                                                      |
-| `@yaks/graph/tools`      | `loadTools`, `runs`, `tier`, `generic`, `edited`, `linked`, and their implementation types                                                                                                         |
-| `@yaks/graph/hit`        | `hit`, `called`, `snippet`, `titleOf`: the one line a search row says itself as, naming it by its human id where it has one. `wholeOf`, `folded`, `gathered`: a whole's parts, told as that whole  |
-| `@yaks/graph/held`       | `held`, `Held`: native reads kept across commits, read again only for the entities a commit touched                                                                                                |
-| `@yaks/graph/asker`      | `asking`, `asker`, `installAsker`: the door, session and page a piece of work answers, said once where it begins so a failure deep inside names its sender                                         |
+| Import                    | Exports                                                                                                                                                                                            |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@yaks/graph`             | `graph`; `Bundle`, `Graph`, `Access`, `Storage`, `Tx`, `ReadTx`, `Plugin`, `Rule`, `Tool`; identity, admission, gather, patch, projection, rule, stamp, schema, edit, transient, and error helpers |
+| `@yaks/graph/read`        | `graph`, a read-only graph; `reader`, the read pipeline; projection, aggregate, and transient helpers                                                                                              |
+| `@yaks/graph/plugin`      | `hook` and graph plugin types for declaring phase hooks                                                                                                                                            |
+| `@yaks/graph/bundle`      | Bundle types, component and tombstone helpers, `formed`, `requested`, `composed`, `coalesced`, `coalescer`                                                                                         |
+| `@yaks/graph/identity`    | `mint`, `minted`, `identityEid`, `derivedEid`, identity rules, `resolve`, `substitute`, `isAlias`                                                                                                  |
+| `@yaks/graph/provenance`  | `signed`, `actorOf`, `writers`, provenance and mark rules                                                                                                                                          |
+| `@yaks/graph/sha256`      | `sha256`, `token`                                                                                                                                                                                  |
+| `@yaks/graph/errors`      | `Refused`, `Misfit`, `misfit`, `Stale`, `status`, `STATUS`                                                                                                                                         |
+| `@yaks/graph/storage`     | Storage and transaction types; `detached` for a committed read transaction                                                                                                                         |
+| `@yaks/graph/call`        | Tool naming, argument, actor, and reference helpers                                                                                                                                                |
+| `@yaks/graph/declared`    | Declared-rule matching, input preparation, and output planning                                                                                                                                     |
+| `@yaks/graph/guard`       | `guard`, the precondition phase, and its `Stale` and `token` bindings                                                                                                                              |
+| `@yaks/graph/schema`      | `admitSchema`, full checks for opted-in property schemas and numeric constraints                                                                                                                   |
+| `@yaks/graph/vocab`       | `graphDoc`, `docs`, `description`: built-in tool declarations                                                                                                                                      |
+| `@yaks/graph/tools`       | `loadTools`, `runs`, `tier`, `generic`, `edited`, `linked`, and their implementation types                                                                                                         |
+| `@yaks/graph/hit`         | `hit`, `called`, `snippet`, `titleOf`: the one line a search row says itself as, naming it by its human id where it has one. `wholeOf`, `folded`, `gathered`: a whole's parts, told as that whole  |
+| `@yaks/graph/held`        | `held`, `Held`: native reads kept across commits, read again only for the entities a commit touched                                                                                                |
+| `@yaks/graph/asker-local` | imported for its effect: a server runtime's task-local carrier for the asker                                                                                                                       |
+| `@yaks/graph/asker`       | `asking`, `asker`, `installAsker`: the door, session and page a piece of work answers, said once where it begins so a failure deep inside names its sender                                         |
 
 ### Read-only graphs
 

@@ -203,11 +203,12 @@ equal(peek(), undefined)
 ```
 
 A **context carrier** provides task-local context through `get()` and `run()`.
-`installContext(carrier)` lets a host supply one without adding a runtime
-dependency to this package. `during()` and `scope()` then preserve their context
-across awaits. A child with no explicit parent inherits that context's parent
-only on the same channel. The cleanup returned by `installContext` restores the
-previous carrier.
+Importing `@yaks/trace/local` installs one over `AsyncLocalStorage`, for a
+server runtime. `installContext(carrier)` lets a host supply one without adding
+a runtime dependency to this package. `during()` and `scope()` then preserve
+their context across awaits. A child with no explicit parent inherits that
+context's parent only on the same channel. The cleanup returned by
+`installContext` restores the previous carrier.
 
 ```ts
 import { AsyncLocalStorage } from 'node:async_hooks'

@@ -11,6 +11,7 @@ import {
   type Stats,
   tmpdir,
 } from '#platform'
+import { filled, used } from '@yaks/fp/fills'
 import type { TextTail } from './mod.ts'
 export { fileURLToPath, homedir, pathToFileURL }
 
@@ -37,7 +38,7 @@ let disks: Disk[] = []
 /** Serve what a disk holds from it, through every call of this module
  * (./memory.ts is one). */
 export let mount = (disk: Disk): void => {
-  disks.push(disk)
+  disks.push(filled(disk))
 }
 type Call = (...args: unknown[]) => unknown
 let routed = <T extends object>(host: T, side: 'fs' | 'fsp'): T =>
@@ -55,7 +56,9 @@ let routed = <T extends object>(host: T, side: 'fs' | 'fsp'): T =>
           ? disks.find((d) => d.holds(target))
           : undefined
         return disk
-          ? (Reflect.get(disk[side], name) as Call)(...args.with(at, target))
+          ? (Reflect.get(used(disk)[side], name) as Call)(
+            ...args.with(at, target),
+          )
           : (value as Call)(...args)
       }
     },

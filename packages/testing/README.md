@@ -425,10 +425,14 @@ gave it makes that call for the first file alone. A file is therefore recorded
 with what it was seen to ask for, and with what any module it loads had already
 asked for in its runtime (`inherited` in `reads.ts`). A loader that keeps a
 module for callers that never load the loader itself says so on each hit, with
-`imported` from `@yaks/fp/imports`. What a module registers in another as it
-loads is nothing anyone asked for: a file that reads that registry without
-loading the module is not selected by a change to it, so a test fills what it
-reads itself.
+`imported` from `@yaks/fp/imports`.
+
+A file that reads a registry another module filled asked for nothing either: it
+loads the registry, never the filler. So a register door says what it was handed
+with `filled`, and each read of it says so with `used`, both from
+`@yaks/fp/fills`. The runner records the filler for each file that reads, but
+for a filler that is a test file, whose entries are its own to take out again. A
+registry with no such door is not followed, so a new one gets both.
 
 In this repository, `deno task test` chooses what runs before it starts
 anything, then starts one runner runtime for each platform holding a file that

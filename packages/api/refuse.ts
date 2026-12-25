@@ -11,6 +11,7 @@
 // every door reads to tell a caller's refusal from a defect, which any
 // package's error joins by setting its own `name`.
 
+import { filled, used } from '@yaks/fp/fills'
 import { stringify } from '@yaks/vocab/wire'
 import { type Stale, STATUS } from '@yaks/graph/errors'
 import { statusOf } from '@yaks/tools/errors'
@@ -95,7 +96,7 @@ let said = (err: unknown, where: string) =>
  * go the same way. The newest installed is the one told; the function
  * returned removes it. */
 export let faults = (report: Reporter): () => void => {
-  reporters.push(report)
+  reporters.push(filled(report))
   return () => {
     let at = reporters.lastIndexOf(report)
     if (at >= 0) reporters.splice(at, 1)
@@ -107,7 +108,7 @@ export let faults = (report: Reporter): () => void => {
 export { FILED }
 
 /** Whether a host's reporter hears this package's failures ({@link faults}). */
-export let reporting = (): boolean => reporters.length > 0
+export let reporting = (): boolean => !!used(reporters.at(-1))
 
 /** A server failure, reported with where it happened and its door's tags to
  * the host's reporter ({@link faults}), or said on the console while none is
@@ -117,7 +118,7 @@ export let reporting = (): boolean => reporters.length > 0
 export let fault = (err: unknown, where: string, tags: Tags = {}): void => {
   if (!(err instanceof Error)) err = errorOf(err)
   if (statusOf(err) < 500) return
-  let report = reporters.at(-1) ?? said
+  let report = used(reporters.at(-1)) ?? said
   try {
     report(err, where, tags)
   } catch (why) {

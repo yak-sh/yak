@@ -7259,6 +7259,7 @@
       "packages/trace": {
         "packageJson": {
           "dependencies": [
+            "npm:@yaks/fp@0.2.43",
             "npm:@yaks/testing@0.2.43"
           ]
         }
