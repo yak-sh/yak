@@ -1,6 +1,6 @@
 import { cleanup, test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
-import { imports, scopes } from './workspace-dependencies.ts'
+import { imports, scopes, unchanged } from './workspace-dependencies.ts'
 
 let dir = Deno.makeTempDirSync({ prefix: 'workspace-imports-' })
 cleanup(() => Deno.removeSync(dir, { recursive: true }))
@@ -42,4 +42,17 @@ test('bootstrap resolves each package its own # names', () => {
       '#platform': new URL('packages/process/deno.ts', root).href,
     },
   })
+})
+
+test('the Worker modules are made again when a file taken to make them changes', () => {
+  let kept = JSON.stringify({ deno: '2', files: { a: '1', gone: 'absent' } })
+  let disk: Record<string, string> = { a: '1' }
+  let now = (path: string) => disk[path] ?? 'absent'
+  assertEquals(unchanged(kept, now, '2'), true)
+  assertEquals(unchanged(kept, now, '3'), false)
+  assertEquals(unchanged(undefined, now, '2'), false)
+  // Read while another run was writing it.
+  assertEquals(unchanged(kept.slice(0, 9), now, '2'), false)
+  disk.gone = '5'
+  assertEquals(unchanged(kept, now, '2'), false)
 })

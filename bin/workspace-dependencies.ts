@@ -125,16 +125,56 @@ if (!agreed) {
 export let MODULES: string[] = [
   'plugins/yaks-app/content.ts',
   'plugins/yaks-app/guide-text.ts',
+  'packages/operator/testing-load.ts',
   'workers/yak/content.ts',
   'workers/yak/gateway-load.ts',
   'workers/yak/load.ts',
   'workers/yak/operator-load.ts',
+  'workers/yak/vocab-load.ts',
   'workers/yak/worker-facets.ts',
 ]
 
-/** Writes them, and answers gen.ts's exit code. */
+/** Where ./gen-inputs.ts keeps what the last generation loaded and read. */
+export let STAMP: string = fileURLToPath(new URL('.gen-stamp.json', root))
+
+/** What says a file or a directory's listing is as it was. A path not
+ * rooted is the checkout's. */
+export let signature = (path: string): string => {
+  try {
+    let s = Deno.statSync(new URL(path, root))
+    return s.isDirectory
+      ? `${s.mtime?.getTime()}`
+      : `${s.mtime?.getTime()} ${s.size} ${s.ino}`
+  } catch (error) {
+    if (error instanceof Deno.errors.NotFound) return 'absent'
+    throw error
+  }
+}
+
+/** Whether every file the `kept` generation took or wrote is as it left it,
+ * under the same Deno. */
+export let unchanged = (
+  kept: string | undefined,
+  now: (path: string) => string = signature,
+  deno: string = Deno.version.deno,
+): boolean => {
+  if (!kept) return false
+  let stamp: { deno: string; files: Record<string, string> }
+  try {
+    stamp = JSON.parse(kept)
+  } catch (error) {
+    // Another process is writing it.
+    if (error instanceof SyntaxError) return false
+    throw error
+  }
+  return stamp.deno == deno &&
+    Object.entries(stamp.files).every(([path, was]) => now(path) == was)
+}
+
+/** Writes them, unless they are as the last generation left them and so is
+ * all it took, and answers gen.ts's exit code. */
 export let generate = async (): Promise<number> =>
-  (await new Deno.Command(Deno.execPath(), {
+  unchanged(text(STAMP)) ? 0 : (await new Deno.Command(Deno.execPath(), {
     args: [
       'run',
       '-q',
@@ -143,7 +183,7 @@ export let generate = async (): Promise<number> =>
       '--allow-env',
       '--config',
       fileURLToPath(new URL('deno.json', root)),
-      fileURLToPath(new URL('workers/yak/gen.ts', root)),
+      fileURLToPath(new URL('bin/gen-inputs.ts', root)),
       '--modules',
     ],
     stdin: 'null',
