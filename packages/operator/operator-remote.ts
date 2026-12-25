@@ -42,6 +42,7 @@ export let operatorOver = async (
       storage: () =>
         remoteGraph(go, { vocab: plan.words.vocab, claim }).storage,
       graph: ({ vocab }) => over(vocab),
+      marks,
       // A recorded call is this run's while its claim stands, and another's
       // while that run's does.
       calls: (host) => ({

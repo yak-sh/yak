@@ -36,7 +36,7 @@ let eids = (rows: Bundle[]) => rows.map((b) => b.entity.eid)
 test("a member's read over the door leaves out another member's memory", async () => {
   let both = [hers.entity.eid, his.entity.eid]
   for (let [person, own] of [[ada, hers], [ben, his]] as const) {
-    let seen = sight(store, { person, member: true })
+    let seen = sight({}, { person, member: true })
     let mine = [own.entity.eid]
     equal(eids(await door.tx.read('.memory', seen)), mine)
     equal(eids(await door.tx.get(both, undefined, seen)), mine)

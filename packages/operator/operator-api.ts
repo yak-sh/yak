@@ -1,9 +1,9 @@
 // The Operator's store as its page reads and writes it: @yaks/api's `/apply`,
 // `/query` and `/ws`, each request as the person the kernel vouched for. Many
-// people share a space's store, so each reads only what is theirs or nobody's
-// (operator-access.ts `sight`), on the socket too, a reply's text as it is
-// written included (@yaks/api's transient frames go to a subscription's
-// members alone), and writes only what is theirs to write (`mayWrite`).
+// people share a space's store: this says who asks, and @yaks/api answers and
+// sends each only what the store's own scope shows them (./graph.ts
+// `sighted`), a reply's text as it is written included. Each writes only what
+// is theirs to write (`mayWrite`).
 //
 // The object the store stands in (build.ts) hands this its `/api/*` requests
 // from people who write in the space, and only theirs, and the sockets it
@@ -11,13 +11,8 @@
 // door's. A person's chat page watches its conversation here too
 // (@yaks/operator/operator-talk), answered by the Operator's frames
 // (operator-host.ts `operatorFrames`).
-// A socket outlives the seat it was opened with, so it stands by its person's
-// seat as it holds it: the level the handshake read, checked on every frame in
-// and every delivery out. It is read again when the directory says a seat in
-// the space moved (`reseat`), once more after a socket accepted just after
-// one moved, and on a frame or delivery once the held read is older than
-// FRESH, so a notice that was lost costs that long. Once they no longer write
-// in the space it hears nothing more, and closes.
+// A socket stands by its person's seat in the space (@yaks/durable-object/seats):
+// once they no longer write there it hears nothing more, and closes.
 import { calledRow, type Calling, callingAsked } from './operator-calling.ts'
 import {
   type HistoryAsked,
@@ -27,8 +22,9 @@ import {
 } from './operator-history.ts'
 import { api, type Handler, subscriptions } from '@yaks/api'
 import { beside, computed, type Reached } from '@yaks/api/reached'
-import { type Hibernation, socketRenewals, sockets } from '@yaks/durable-object'
-import { after, type Clock, system } from '@yaks/fp'
+import { type Hibernation, socketRenewals } from '@yaks/durable-object'
+import { type Seated, seated } from '@yaks/durable-object/seats'
+import { type Clock, system } from '@yaks/fp'
 import { type Level, writes } from '@yaks/member'
 import {
   actAsked,
@@ -111,7 +107,7 @@ import {
 import { trialDoc } from '@yaks/trial/vocab'
 import { line } from '@yaks/query'
 import type { Bundle, ReadOpts } from '@yaks/graph'
-import { mayWrite, owns, sight } from './operator-access.ts'
+import { about, mayWrite, owns } from './operator-access.ts'
 import { openAsked, openRow, settleAsked } from './operator-open.ts'
 import { operatorRemove, removeAsked } from './operator-removing.ts'
 import { copiedRow, copyAsked } from './operator-skill-copy.ts'
@@ -131,23 +127,22 @@ import {
   waitingOf,
 } from './operator-updates.ts'
 
-/** How long a socket's held seat stands unread: older, it is read again on
- * the socket's next frame or delivery, so a person whose seat was taken away
- * and whose notice (`reseat`) was lost stops hearing within this. */
-export let FRESH = 30_000
+// What a socket is opened with, beside its person and level.
+type Opened = ReadOpts & { contentApp?: string; whole?: boolean }
 
-/** How long a held seat stands that the directory could not confirm: a read
- * that fails keeps the hold and is tried again a FRESH later, and once the
- * seat was last read longer ago than this, the socket closes. */
-export let LAPSE = 10 * 60_000
-
-/** A socket's read as it holds its seat: `seated` is when `level` was read
- * (the clock's milliseconds). */
-type Seated = ReadOpts & {
-  seated?: number
-  contentApp?: string
-  whole?: boolean
-}
+// What the store is read with for a person: the level its scope asks. A
+// content panel reads as nobody who writes here, and only about its app; the
+// platform's admin inspecting the store reads every row.
+let reads = ({ person, level, contentApp, whole }: Opened): ReadOpts =>
+  whole ? { person, administrative: true } : contentApp
+    ? {
+      person,
+      level: null,
+      visibility: about(contentApp),
+      // Read by the page's own lines (operator-host.ts `operatorFrames`).
+      ...{ contentApp },
+    }
+    : { person, level }
 
 /** Who a request is from, as the kernel said: a person who writes in a
  * space (build.ts `#operate`). */
@@ -208,9 +203,8 @@ export type Asker = {
 export type Seating = {
   /** `person`'s seat in the space as the directory has it now, an
    * administrator's (`administrative`, as the kernel vouched at the
-   * handshake) read as theirs: the level it gives, or null for none. Read
-   * when a seat moved (`reseat`), when a held one is older than FRESH, and
-   * for a socket that holds no level. */
+   * handshake) read as theirs: the level it gives, or null for none
+   * (@yaks/durable-object/seats says when it is read). */
   seat: (
     person: string,
     administrative: boolean,
@@ -273,7 +267,7 @@ export let viewing = async (request: Request): Promise<boolean> => {
 /** The Operator store's door: its `/api` requests, its pages' sockets, and
  * the seats they hold. */
 export type OperatorApi =
-  & Pick<ReturnType<typeof sockets>, 'message' | 'close' | 'wake' | 'renew'>
+  & Pick<Seated, 'message' | 'close' | 'wake' | 'renew' | 'reseat'>
   & {
     answer: (
       request: Request,
@@ -281,7 +275,6 @@ export type OperatorApi =
       administrative?: boolean,
       level?: Level | null,
     ) => Response | Promise<Response>
-    reseat: () => Promise<void>
   }
 
 /** @yaks/api over `store`, its sockets among the object's (`ctx`). */
@@ -416,79 +409,6 @@ export let operatorApi = (
     read: fixesRead,
     tags: { request: 'Operator fixes' },
   })
-  // Whether each person holds a seat, as the directory last said for their
-  // socket: what it is read with.
-  let members = new Map<string, boolean>()
-  // The level of a socket that holds none (one accepted before sockets held
-  // theirs), read once for the incarnation, until a seat moves.
-  let unheld = new Map<string, Promise<Level | null>>()
-  let key = (person: string, administrative: boolean, contentApp?: string) =>
-    `${person} ${administrative} ${contentApp ?? ''}`
-  // When the space's seats last moved, as the directory said.
-  let moved = -Infinity
-  // Each person's seat as it is being read for their sockets, and when a
-  // read of it last failed.
-  let confirming = new Map<string, Promise<Level | null>>()
-  let missed = new Map<string, number>()
-  // `person`'s seat read again, and each of their sockets holding what it
-  // gives, as read now. A read under way is shared unless `again` (a seat
-  // moved since it began), and only the last one begun is held.
-  let confirm = (
-    person: string,
-    admin: boolean,
-    contentApp?: string,
-    again = false,
-  ) => {
-    let at = key(person, admin, contentApp)
-    let under = confirming.get(at)
-    if (under && !again) return under
-    let seated = clock.now()
-    let reading: Promise<Level | null> = seat(person, admin, contentApp).then(
-      async (level) => {
-        if (confirming.get(at) !== reading) return level
-        missed.delete(at)
-        await live.restand((read) =>
-          read?.person == person && !!read.administrative == admin &&
-            (read as Seated | undefined)?.contentApp == contentApp
-            ? { ...read, level, seated } as Seated
-            : read
-        )
-        return level
-      },
-      (e) => {
-        missed.set(at, clock.now())
-        if (!again) report?.(e)
-        throw e
-      },
-    ).finally(() => {
-      if (confirming.get(at) === reading) confirming.delete(at)
-    })
-    confirming.set(at, reading)
-    return reading
-  }
-  let levelOf = (read: ReadOpts) => {
-    let person = String(read.person), admin = !!read.administrative
-    let { seated, contentApp } = read as Seated
-    let at = key(person, admin, contentApp)
-    if ('level' in read) {
-      // A read held before holds were dated (`seated`) is read again, and
-      // never lapses.
-      let level = read.level as Level | null, now = clock.now()
-      if (seated != undefined && now - seated < FRESH) return level
-      let held = seated != undefined && now - seated > LAPSE ? null : level
-      if (now - (missed.get(at) ?? -Infinity) < FRESH) {
-        return held
-      }
-      return confirm(person, admin, contentApp).catch(() => held)
-    }
-    let known = unheld.get(at)
-    if (!known) {
-      known = seat(person, admin, contentApp)
-      known.catch(() => unheld.delete(at))
-      unheld.set(at, known)
-    }
-    return known
-  }
   let theirs = beside(
     beside(
       beside(
@@ -508,7 +428,7 @@ export let operatorApi = (
     (asked) => repairsSpace(asked) != undefined,
   )
   let shown = beside(active, fixes, (asked) => fixesSpace(asked) != undefined)
-  let live = sockets(
+  let live = seated(
     // Its chat pages' conversations, each socket carrying where its tab is
     // (build.ts).
     talks
@@ -525,27 +445,16 @@ export let operatorApi = (
     {
       renewals,
       protocol: (request) => protocolled(request) ? PROTOCOL : undefined,
-      // A socket keeps who opened it, and is read with their sight as their
-      // seat stands.
-      read: (read) => {
-        let person = String(read?.person)
-        let { contentApp, whole } = (read ?? {}) as Seated
-        if (whole) return { person, administrative: true }
-        let member = !contentApp && (members.get(person) ?? false)
-        return {
-          person,
-          ...sight(store, { person, member, contentApp }),
-          ...contentApp ? { contentApp } : {},
-        }
-      },
-      authorize: (_read, _writer, held) => {
-        let person = held?.person
-        if (!held || !person) return false
-        return after(levelOf(held), (level) => {
-          if (!(held as Seated).contentApp) members.set(person, level != null)
-          return writes(level)
-        })
-      },
+      // A socket keeps who opened it, and is read as their seat stands.
+      read: (read) => reads(read ?? {}),
+      seat: (read) =>
+        seat(
+          String(read.person),
+          !!read.administrative,
+          (read as Opened).contentApp,
+        ),
+      admits: (level) => writes(level as Level | null),
+      clock,
     },
   )
   // Until a kept store's owners are all written, a file's bytes are hidden
@@ -871,10 +780,12 @@ export let operatorApi = (
       subs,
       authenticate: () => ({ by: who.person }),
       read: () =>
-        who.whole ? { administrative: true } : sight(store, {
+        // Only people who write in the space ask here (build.ts `#operate`).
+        reads({
           person: who.person,
-          member: !who.contentApp,
+          level: 'editor',
           contentApp: who.contentApp,
+          whole: who.whole,
         }),
       write: async (_request, bundles) => {
         let routed = operatorWrite(bundles)
@@ -894,7 +805,7 @@ export let operatorApi = (
     ): Response | Promise<Response> => {
       let url = new URL(request.url)
       url.pathname = url.pathname.slice('/api'.length)
-      let read: Seated = {
+      let read: Opened = {
         person: who.person,
         administrative,
         contentApp: who.contentApp,
@@ -908,47 +819,13 @@ export let operatorApi = (
           ? apply(asked, who, administrative)
           : as(who)(asked)
       }
-      if (level === undefined) return live.accept(request, read)
-      let held: Seated = { ...read, level, seated: clock.now() }
-      return after(live.accept(request, held), (ok) => {
-        // The kernel read this seat before the socket reached here, so a
-        // notice that came in the meantime found no socket of theirs.
-        if (clock.now() - moved < FRESH) {
-          let again = confirm(who.person, administrative, who.contentApp)
-          hold?.(again.then(() => {}, () => {}))
-        }
-        return ok
-      })
-    },
-    /** A seat in the space moved (build.ts `SEATED`): each person with a
-     * socket here has their seat read again, once, and their sockets hold
-     * what it gives now; one who no longer writes is closed. A seat that
-     * could not be read is left as it was, read again after FRESH, and the
-     * failure thrown, so the directory tells again. */
-    reseat: async () => {
-      moved = clock.now()
-      unheld.clear()
-      let held = new Map<string, [string, boolean, string?]>()
-      for (let ws of ctx.getWebSockets()) {
-        let read = (ws.deserializeAttachment() as { read?: Seated } | null)
-          ?.read
-        if (read?.person) {
-          let admin = !!read.administrative
-          held.set(key(read.person, admin, read.contentApp), [
-            read.person,
-            admin,
-            read.contentApp,
-          ])
-        }
-      }
-      let read = await Promise.allSettled(
-        [...held.values()].map(([person, admin, contentApp]) =>
-          confirm(person, admin, contentApp, true)
-        ),
+      return live.accept(
+        request,
+        level === undefined ? read : { ...read, level },
       )
-      let failed = read.find((r) => r.status == 'rejected')
-      if (failed) throw failed.reason
     },
+    /** A seat in the space moved (build.ts `SEATED`). */
+    reseat: live.reseat,
     /** A frame from one of its sockets: the object's `webSocketMessage`. */
     message: live.message,
     /** One of its sockets closed: the object's `webSocketClose`. */

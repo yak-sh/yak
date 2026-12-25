@@ -33,7 +33,9 @@ host lends.
   whose each entity is by the components that name its person (`OWNED`, `ON`,
   `MADE`, `owners`, `owner`, `reckon`, and `OWNERS`, where a store says every
   owner is written); and the `@yaks/operator/graph` facet, the rule (`owning`)
-  that keeps each owner in the commit that changes what it is read from
+  that keeps each owner in the commit that changes what it is read from, and the
+  scope (`sighted`) that shows a person only what is theirs or shared, on
+  @yaks/api's queries, sockets and write answers alike
 - `operator-root`, `operator-access`, `oracle-move`: where a person's
   conversation with a space's Operator is (`rootOf`, `rootAt`) and the space a
   store is for (`spaceOf`, `spacedAt`); whose an Operator's session, request or

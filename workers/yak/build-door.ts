@@ -352,7 +352,7 @@ class Unseated extends Error {
  * cannot read a seat; a reset for a deploy is sent again by the door itself
  * (door.ts `callOf`). Any other failure is a fault, reported at once rather
  * than sent again for seconds. One lost all the same costs a socket's held
- * seat operator-api.ts `FRESH`. */
+ * seat @yaks/durable-object/seats `FRESH`. */
 export let reseated = (env: Wiring, space: string): Promise<void> =>
   retried(
     async () => {

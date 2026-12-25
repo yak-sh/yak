@@ -72,12 +72,10 @@ test('members and guests can read whole Operator sessions while oracle quarantin
 
 let [person, other, space, subject] = Array.from({ length: 4 }, id)
 let base = await operatorStore(durable())
-let kept = new Map([[SUMMARIES, 'done']])
-let marks = {
-  del: (k: string) => void kept.delete(k),
-  get: (k: string) => kept.get(k),
-  set: (k: string, v: string) => void kept.set(k, v),
-}
+// Its marks as a store from before these passes keeps them, which the store's
+// own scope reads too.
+let marks = base.marks!, kept = marks
+for (let mark of [OWNERS, MEMORY_OWNERS, ORACLES, PROJECTS]) marks.del(mark)
 let store = { ...base, marks }
 let source = derivedEid(`operator-oracle|memories|${subject}`)
 let edge = link(subject, 'contains', source)

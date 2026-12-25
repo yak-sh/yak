@@ -1187,6 +1187,7 @@ dispatch it brings:
 | `clock(ctx.storage, works, options?)`, `Work`           | The one alarm loop, in slices                       |
 | `composed(config, load, options?)`, `planned`, `lent`   | An object's spec, and its plan, from a config       |
 | `sockets(subs, ctx)`                                    | Returns `accept`, `message`, `close`, and `wake`    |
+| `seated(subs, ctx, report, seats)` (`/seats`)           | Sockets that close when their person's seat is lost |
 | `stubOf(ns, name, hint?)`, `Namespace`, `Stub`          | An object's stub by name, placed by a hint          |
 | `doorOf(send, scrub?)`, `Door`, `Send`, `Call`          | A request built from scratch for every call         |
 | `resending(door, { report?, wait? })`, `IDEMPOTENCY`    | A door that sends a call again across a reset       |

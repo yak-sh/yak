@@ -25,6 +25,7 @@
     "./children": "./children.ts",
     "./rings": "./rings.ts",
     "./rung": "./rung.ts",
+    "./seats": "./seats.ts",
     "./graph": "./graph.ts",
     "./compose": "./compose.ts",
     "./server": "./server.ts",

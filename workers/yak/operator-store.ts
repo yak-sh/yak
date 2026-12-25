@@ -219,6 +219,7 @@ export let operatorStore = async (
         schemaReady: () => stood,
       }),
     extend: [search(text, sql)],
+    marks,
     ...lends,
     bells: lends.bells ?? {},
     stack: {
@@ -287,7 +288,7 @@ export let operatorStore = async (
     ...graphed,
     ...swept ? { vectors: swept } : {},
     meaningFor: vectors && ((reader: Reader, share): Meaning => {
-      let seen: ReadOpts = sight({ g: graphed.g, marks }, reader)
+      let seen: ReadOpts = sight({ marks }, reader)
       let find = meaning({
         storage: {
           statements: store.statements,

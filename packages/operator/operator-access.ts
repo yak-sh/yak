@@ -27,6 +27,9 @@ import { inputOf } from '@yaks/session/intake'
 /** Who a store is asked for: a person in a space, and whether they hold the
  * platform's administrative access. */
 type Held = { person: string; space: string; administrative?: boolean }
+type Visibility = NonNullable<ReadOpts['visibility']>
+/** A store by the marks its file keeps, or none for one kept nowhere. */
+type Marked = { marks?: Pick<Meta, 'get'> }
 type Owner = Pick<Held, 'person' | 'space'> & { channel?: string }
 
 // What ownership is read by. A session's row is never read whole: its status
@@ -174,20 +177,11 @@ export let owns = async (
   who: Owner,
 ): Promise<boolean> => matches(await ownerOf(store, open), who)
 
-// A store seen to have every owner written, which never goes back.
-let written = new WeakSet<Graph>()
-
-/** Whether `store` keeps every entity's owner: once its marks say the pass
+/** Whether a store keeps every entity's owner: once its marks say the pass
  * has written them (@yaks/operator/operator-owner `OWNERS`), and always for a store kept
  * nowhere, which is made in memory with the rule. */
-export let owned = (
-  store: { g: Graph; marks?: Pick<Meta, 'get'> },
-): boolean => {
-  if (written.has(store.g)) return true
-  if (store.marks && store.marks.get(OWNERS) != 'done') return false
-  written.add(store.g)
-  return true
-}
+export let owned = ({ marks }: Marked): boolean =>
+  !marks || marks.get(OWNERS) == 'done'
 
 // Until the alarm quarantines old projections, hide their topics, links and
 // sources through their existing links. Policy relations inspect the underlying
@@ -218,9 +212,6 @@ export type Reader = {
   person: string
   member: boolean
   actor?: string
-  /** the app whose content panel they ask from: of their requests, they read
-   * only those about it */
-  contentApp?: string
 }
 
 /** What `reader` reads the Operator's store with: what is another person's
@@ -230,10 +221,10 @@ export type Reader = {
  * theirs (operator-runtime.ts `operatorRoster`). A store whose owners are not all
  * written yet is read by the paths they are named on. */
 export let sight = (
-  store: { g: Graph; marks?: Pick<Meta, 'get'> },
-  { person, member, contentApp }: Reader,
-): ReadOpts => {
-  let kept = owned(store)
+  { marks }: Marked,
+  { person, member }: Pick<Reader, 'person' | 'member'>,
+): { visibility: Visibility } => {
+  let kept = owned({ marks })
   return {
     visibility: {
       entity: and(
@@ -241,22 +232,10 @@ export let sight = (
           person,
           member,
           kept,
-          !store.marks || store.marks.get(SUMMARIES) == 'done',
+          !marks || marks.get(SUMMARIES) == 'done',
         ),
-        ...contentApp
-          ? [
-            or(
-              absent('operator_request'),
-              eq('operator_request.about', contentApp),
-            ),
-            or(
-              absent('operator_arrival'),
-              eq('operator_arrival.about', contentApp),
-            ),
-          ]
-          : [],
-        ...store.marks?.get(ORACLES) == 'done' ? [] : [oracles(person, kept)],
-        ...store.marks && store.marks.get(MEMORY_OWNERS) != 'done'
+        ...marks?.get(ORACLES) == 'done' ? [] : [oracles(person, kept)],
+        ...marks && marks.get(MEMORY_OWNERS) != 'done'
           ? [
             or(
               absent('memory'),
@@ -269,6 +248,15 @@ export let sight = (
     },
   }
 }
+
+/** What an app's content panel reads of its person's requests: only those
+ * about the app. */
+export let about = (app: string): Visibility => ({
+  entity: and(
+    or(absent('operator_request'), eq('operator_request.about', app)),
+    or(absent('operator_arrival'), eq('operator_arrival.about', app)),
+  ),
+})
 
 // Each id a batch names, a bundle's own and every reference's, with the kind
 // the reference declares, as the write resolves them (@yaks/graph `apply`).

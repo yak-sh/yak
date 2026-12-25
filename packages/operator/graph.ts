@@ -1,12 +1,17 @@
 // The `@yaks/operator/graph` facet: the rule that keeps each entity's
 // `owner{person}` in the commit that makes or changes what it is read from
-// (./operator-owner.ts), and the one that keeps what waits on a person's
-// answer the system's to write (`answering`).
+// (./operator-owner.ts), the one that keeps what waits on a person's
+// answer the system's to write (`answering`), and whom each row is shown to
+// (`sighted`).
 import type { Plugin } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { dead } from '@yaks/graph/bundle'
 import { after } from '@yaks/fp'
+import { absent, and } from '@yaks/query/core'
+import { writes } from '@yaks/member'
+import type { Options } from '@yaks/host'
 import { owning } from './operator-owner.ts'
+import { sight } from './operator-access.ts'
 
 // What waits on a person's answer: an act waiting for their tap, the asks of
 // the others it was routed to, and what a stranger's conversation raised
@@ -74,7 +79,27 @@ let unsaid = () =>
       'words with decision_relay.',
   )
 
-export let plugins = (): Plugin[] => [
+type Marks = Parameters<typeof sight>[0]['marks']
+
+/** Whom each row is shown to: a read made for a person (@yaks/graph
+ * `ReadOpts.person`) sees what is theirs and, where the level it names writes,
+ * the space's shared work (`sight`). @yaks/api names the person on every query,
+ * socket and write's answer, so none of them carries another's rows. A read
+ * naming no person is the store's own. */
+export let sighted = (marks?: Marks): Plugin => ({
+  name: 'operator-sight',
+  scope: ({ opts: { person, level, administrative } }) => {
+    if (person === undefined || administrative) return
+    // Every entity has an `entity`, so nobody is shown none.
+    if (person === null) return { entity: and(absent('entity')) }
+    let member = writes((level ?? null) as Parameters<typeof writes>[0])
+    return sight({ marks }, { person, member }).visibility
+  },
+})
+
+/** `marks` are what the store's file keeps of its moves, lent by its host. */
+export let plugins = (_host?: unknown, options: Options = {}): Plugin[] => [
+  sighted(options.marks as Marks),
   owning(),
   answering(),
 ]

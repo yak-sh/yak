@@ -48,15 +48,21 @@ let legacyOwners = {
   get: (mark: string) =>
     mark == MEMORY_OWNERS || mark == SUMMARIES ? 'done' : undefined,
 }
-// What each person reads by the kept owners, beside what the paths admit.
+// What each person reads by the kept owners, beside what the paths admit. An
+// item a session took in is left out: only its kept owner says whose it is, as
+// no path leads from the item to the input that names it.
 let agree = async (g = store.g) => {
+  let taken = new Set(
+    (await g.read('.intake')).map((b) => (b.intake as { item: string }).item),
+  )
   for (let person of [ada, bea, id()]) {
     for (let member of [true, false]) {
       let read = async (paths: boolean) =>
         (await seenBy(
           paths ? { g, marks: legacyOwners } : { g },
           { person, member },
-        ).read('.entity&.fields=entity.eid')).map((b) => b.entity.eid).sort()
+        ).read('.entity&.fields=entity.eid')).map((b) => b.entity.eid)
+          .filter((eid) => !taken.has(eid)).sort()
       equal(await read(false), await read(true))
     }
   }

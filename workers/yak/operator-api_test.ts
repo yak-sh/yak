@@ -26,12 +26,8 @@ import { inputOf } from '@yaks/session/intake'
 import type { Wire } from '@yaks/durable-object'
 import { settingsIn } from '@yaks/operator/operator-persona'
 import { operatorMemory } from './operator-testing.ts'
-import {
-  type Asker,
-  FRESH,
-  LAPSE,
-  operatorApi,
-} from '@yaks/operator/operator-api'
+import { FRESH, LAPSE } from '@yaks/durable-object/seats'
+import { type Asker, operatorApi } from '@yaks/operator/operator-api'
 import { operatorFrames } from './operator-host.ts'
 import type { Lines } from '@yaks/operator/operator-draw'
 import { state } from './testing.ts'

@@ -94,6 +94,9 @@ export type Bound = {
   chatters?: Host['chatters']
   chatter?: Host['chatter']
   fit?: () => void
+  /** what its file keeps of the moves done to it, which say how its rows'
+   * owners are read (./graph.ts `sighted`); none for a store kept nowhere */
+  marks?: Pick<Meta, 'get'>
   /** what makes its graph, where that is not one over `storage` here
    * (./operator-remote.ts) */
   graph?: Parameters<Assembly['bind']>[0]['graph']
@@ -137,7 +140,7 @@ export let operatorGraph = (plan: Assembly, bound: Bound): Graphed => {
         : plugin == '@yaks/wake'
         ? { ...options, run: true, singleOwner: true }
         : plugin == '@yaks/operator'
-        ? { ...options, lent: () => doors }
+        ? { ...options, lent: () => doors, marks: bound.marks }
         : plugin == '@yaks/durable-object' && bound.bells
         ? { ...options, workers: bound.bells }
         : options,
