@@ -1,9 +1,12 @@
-import { platformSpace } from './names.ts'
 import type { Bundle, Comp, Tx } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { after, together } from '@yaks/fp'
 import { line } from '@yaks/query'
-import { type Id, idOf } from './listing.ts'
+
+/** Whether a space, by its `space` component, is the platform's own, which
+ * takes nobody's domain. The host says (@yaks/platform/names
+ * `platformSpace`). */
+export type Platform = (space: Comp | undefined) => boolean
 
 export type Offer = {
   host: string
@@ -37,7 +40,12 @@ type Place = {
 let part = (row: Bundle | undefined, name: string) =>
   row?.[name] as Comp | undefined
 
-let id = (value: unknown) => value == null ? '' : idOf(value as Id)
+let id = (value: unknown) =>
+  value == null
+    ? ''
+    : typeof value == 'string'
+    ? value
+    : (value as { eid: string }).eid
 let one = (tx: Tx, eid: string): Read<Bundle> =>
   after(tx.get([eid]), (rows) => rows[0])
 
@@ -80,6 +88,7 @@ let pending = (tx: Tx, host: string): Read<Bundle[]> =>
 let offered = (
   tx: Tx,
   { person, eid, offer }: Extract<Request, { offer: unknown }>,
+  platformSpace: Platform,
 ): Read<Bundle[]> =>
   after(
     together([
@@ -205,5 +214,9 @@ let answered = (
     },
   )
 
-export let decide = (tx: Tx, asked: Request): Bundle[] | Promise<Bundle[]> =>
-  'offer' in asked ? offered(tx, asked) : answered(tx, asked)
+export let decide = (
+  tx: Tx,
+  asked: Request,
+  platform: Platform,
+): Bundle[] | Promise<Bundle[]> =>
+  'offer' in asked ? offered(tx, asked, platform) : answered(tx, asked)

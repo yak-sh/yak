@@ -7,10 +7,10 @@
  * carrying `data-logo` or `data-note` as an identity). The form sends the
  * picked space's eid, or its address where the caller asks for that, under
  * `name`; each option carries its space's name as `data-title`, for a field
- * the pick fills (./payment-browser.ts fills a fund's designation).
+ * the pick fills (@yaks/selling/payment-browser fills a fund's designation).
  *
  * ```ts
- * import { spacePick } from '@yaks/platform/space-pick'
+ * import { spacePick } from '@yaks/ui/space-pick'
  * import { renderToStaticMarkup } from 'react-dom/server'
  * import { assertStringIncludes } from '@std/assert'
  * let html = renderToStaticMarkup(spacePick({
@@ -27,10 +27,10 @@
  * @module
  */
 import { createElement as h, type ReactNode } from 'react'
-import { type El, Form, Identity, Select } from '@yaks/ui/parts'
+import { type El, Form, Identity, Select } from './parts.ts'
 
 /** A space a person can pick: its address, its name, a word on whose it
- * is, and where its logo is drawn from (./routes.ts `logoPath`), where the
+ * is, and where its logo is drawn from (@yaks/platform/routes `logoPath`), where the
  * person may see one. */
 export type SpaceChoice = {
   eid: string

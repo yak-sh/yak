@@ -2,13 +2,10 @@
  * (./plan-billing.ts, ./domain-billing.ts): its payment provider's plans, the
  * directory, the registrar, and where what happened is told. */
 import type { Registry } from '@yaks/domains'
+import type { Crediting, Renewing } from '@yaks/domains/renewing'
 import type { Bundle } from '@yaks/graph'
 import type { PayerName } from '@yaks/host/payments'
-import type {
-  BillingDirectory,
-  Crediting,
-  Renewing,
-} from '@yaks/platform/billing-host'
+import type { BillingDirectory } from '@yaks/platform/billing-host'
 import type { Step } from '@yaks/visits/funnel'
 import type { Host } from '@yaks/platform/host'
 import type { News, Row } from '@yaks/mail/owner-news'

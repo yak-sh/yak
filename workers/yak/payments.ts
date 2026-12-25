@@ -2,7 +2,8 @@
 // the platform's payment policy (@yaks/selling/payments).
 import type { Payments, Plans, Shops } from '@yaks/host/payments'
 import { type Borrow, lent } from '@yaks/host/lending'
-import type { Crediting } from '@yaks/platform/billing-host'
+import type { Crediting } from '@yaks/domains/renewing'
+import { planCredit } from '@yaks/platform/domain-host'
 import type { Provider } from '@yaks/connections/blockers'
 import type { Space } from '@yaks/platform/directory-types'
 import * as policy from '@yaks/selling/payments'
@@ -52,6 +53,7 @@ export let payingAt = (env: Env) => ({
 export let creditingAt = (env: Env): Crediting => ({
   CLOCK: env.CLOCK,
   plans: () => plans(env),
+  credit: planCredit,
 })
 
 export let shareDonationAccount = (

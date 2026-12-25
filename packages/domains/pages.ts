@@ -13,12 +13,25 @@ import {
   Stack,
 } from '@yaks/ui/parts'
 import { Answer } from '@yaks/ux'
-import { foundWords, MAIL_TOO } from '@yaks/domains/setup'
-import { copyable, type PageSection, section } from './page-section.ts'
-import { DOMAIN_RENEWAL } from './plans.ts'
+import { foundWords, MAIL_TOO } from './setup.ts'
+import { copyable, type PageSection, section } from '@yaks/ui/page-section'
 import { amount } from '@yaks/text/money'
-import { chatPath, managePath } from './routes.ts'
-import { type SpaceChoice, spacePick } from './space-pick.ts'
+import { type SpaceChoice, spacePick } from '@yaks/ui/space-pick'
+
+/** What a space's domain pages take from their host: where they link to, and
+ * what its plans say of renewal. */
+export type DomainHost = {
+  /** the space's Domains page, which its forms post to */
+  domains: string
+  /** where its plans are compared */
+  billing: string
+  /** the door a name to connect is sent to */
+  operator: string
+  /** the Operator's conversation */
+  chat: string
+  /** which domain's renewal a plan includes, in a sentence or two */
+  renewalTerms: string
+}
 
 /** The field of the Operator's door that holds a domain to connect. */
 export let CONNECT = 'connect_domain'
@@ -311,18 +324,18 @@ let byHand = (domain: Domain) =>
     )
     : null
 
-/** A domain's row for the space `space`: its name, where it stands in one
+/** A domain's row on a space's Domains page: its name, where it stands in one
  * plain line, and until it is live the way back to the Operator's
  * conversation. */
 export let ownedDomain = (
-  space: string,
+  at: DomainHost,
   domain: Domain,
   apps: DomainApp[],
   checkout = false,
   notes: Notes = {},
   spaces: SpaceChoice[] = [],
 ): El => {
-  let path = managePath('domains', space)
+  let path = at.domains
   let app = apps.find((a) => a.eid == domain.destination)
   let destination = domain.destination == 'space'
     ? 'Opens this space'
@@ -347,7 +360,7 @@ export let ownedDomain = (
         null,
         h(
           'a',
-          { href: chatPath(space), 'data-domain-continue': '' },
+          { href: at.chat, 'data-domain-continue': '' },
           'Continue with the Operator',
         ),
       ),
@@ -455,8 +468,8 @@ export type DomainPage = {
 // A domain bought elsewhere: its name begins the person's conversation with
 // the space's Operator, which connects it. The form is sent to the door the
 // dashboard's ask box uses (@yaks/dashboard/dashboard-view), and that
-// door makes the name a request (./domain-settings.ts `connectAsk`).
-let attachCard = (space: string, page: DomainPage) =>
+// door makes the name a request (./settings.ts `connectAsk`).
+let attachCard = (at: DomainHost, page: DomainPage) =>
   h(
     Card,
     {
@@ -468,12 +481,12 @@ let attachCard = (space: string, page: DomainPage) =>
         Form,
         {
           method: 'post',
-          action: managePath('operator', space),
+          action: at.operator,
           enctype: 'multipart/form-data',
           'data-operator-start': '',
           'data-domain-connect': '',
         },
-        hidden('page', managePath('domains', space)),
+        hidden('page', at.domains),
         h(
           Form.Field,
           null,
@@ -498,24 +511,24 @@ let attachCard = (space: string, page: DomainPage) =>
         Notice,
         null,
         'Using a domain you own comes with the Plus plan. ',
-        h('a', { href: managePath('billing', space) }, 'Compare plans'),
+        h('a', { href: at.billing }, 'Compare plans'),
         '.',
       ),
   )
 
 export let domainsPage = (
-  space: string,
+  at: DomainHost,
   apps: DomainApp[],
   page: DomainPage,
 ): El[] => {
-  let path = managePath('domains', space)
+  let path = at.domains
   return [
     h(
       Card,
       {
         id: domainSections.owned.id,
         title: domainSections.owned.title,
-        subtitle: DOMAIN_RENEWAL,
+        subtitle: at.renewalTerms,
       },
       page.renewed && h(
         Notice,
@@ -534,7 +547,7 @@ export let domainsPage = (
           { as: 'ul' },
           page.domains.map((d) =>
             ownedDomain(
-              space,
+              at,
               d,
               apps,
               page.checkout,
@@ -545,7 +558,7 @@ export let domainsPage = (
         )
         : h(Card.Sub, null, 'This space has no domains yet.'),
     ),
-    attachCard(space, page),
+    attachCard(at, page),
     h(
       Card,
       {
@@ -558,7 +571,7 @@ export let domainsPage = (
         Notice,
         null,
         'Buying a domain comes with the Plus plan. ',
-        h('a', { href: managePath('billing', space) }, 'Compare plans'),
+        h('a', { href: at.billing }, 'Compare plans'),
         '.',
       ),
       page.canBuy && !page.checkout
@@ -602,7 +615,9 @@ export let domainsPage = (
   ]
 }
 
-export let domainRenewals = (space: string, domains: Domain[]): El =>
+/** The renewals due on a space's domains, each a link to it on the space's
+ * Domains page at `path`. */
+export let domainRenewals = (path: string, domains: Domain[]): El =>
   h(
     Card,
     { title: 'Domain renewals' },
@@ -620,9 +635,7 @@ export let domainRenewals = (space: string, domains: Domain[]): El =>
               Rows.Name,
               null,
               h(Rows.Open, {
-                href: `${managePath('domains', space)}#${
-                  encodeURIComponent(domain.name)
-                }`,
+                href: `${path}#${encodeURIComponent(domain.name)}`,
               }, domain.name),
             ),
             h(Rows.Meta, null, domain.renewal),

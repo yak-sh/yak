@@ -26,7 +26,7 @@ import {
   paidReceipt,
   refuseRenewal,
   renewalRefunded,
-} from '@yaks/platform/domain-renewal'
+} from '@yaks/domains/renewing'
 import { apex } from '@yaks/platform/host'
 import * as news from '@yaks/mail/owner-news'
 import { json, payerFor, tagsOf, whose } from './plan-billing.ts'

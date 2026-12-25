@@ -18,7 +18,7 @@
  *   `active`, read live (`Pointing`), a domain's bare name and `www` one step
  *   where they open one place: where it stands in one plain line, and the way
  *   to the Operator's conversation, which connects it. While a bare name waits,
- *   its step says the line its Domains row says (@yaks/platform/domain-settings
+ *   its step says the line its Domains row says (@yaks/domains/settings
  *   `unswitched`). Once the step's own name is live and another still waits,
  *   the step names that one (`unopened`). One connected by its nameservers
  *   says the one thing left to do, the switch. A name bought here, or under one, is no
@@ -66,7 +66,7 @@ import { type Built, line } from '@yaks/query'
 import { CallError } from '@yaks/tools/errors'
 import type { VocabDoc } from '@yaks/vocab'
 import blockersJson from './vocab/blockers.vocab.json' with { type: 'json' }
-import { connectAsk } from '@yaks/platform/domain-settings'
+import { connectAsk } from '@yaks/domains/settings'
 import { platformSpace } from '@yaks/platform/names'
 import {
   BLOCKER,

@@ -20,11 +20,7 @@ import { Notice } from '@yaks/ui/Notice'
 import { Rows } from '@yaks/ui/Rows'
 import { State } from '@yaks/ui/State'
 import type { El } from '@yaks/ui/parts'
-import {
-  copyable,
-  type PageSection,
-  section,
-} from '@yaks/platform/page-section'
+import { copyable, type PageSection, section } from '@yaks/ui/page-section'
 
 export { copyable, type PageSection, section }
 

@@ -107,6 +107,8 @@ To inspect an app's store, a space owner calls `store_inspect`.
   state: storage configuration, reads, writes and tools.
 - **@yaks/doc**: A shared doc component for an entity's title and Markdown body,
   with portable views for displaying both.
+- **@yaks/domains**: Search, price, register and renew domains for a space and
+  attach them to an app with its DNS records.
 - **@yaks/draft**: What a person has typed and not yet sent, kept in the graph
   per person and place, synced to every interface they use, and merged when two
   type at once.

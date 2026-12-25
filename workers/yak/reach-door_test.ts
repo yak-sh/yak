@@ -7,7 +7,7 @@ import { clock, equal, ok, test, until } from '@yaks/testing'
 import type { Frame } from '@yaks/api'
 import type { Bundle } from '@yaks/graph'
 import { PLATFORM_STORE } from '@yaks/platform/names'
-import { pendingRecords } from '@yaks/platform/domain-settings'
+import { pendingRecords } from '@yaks/domains/settings'
 import { REACH, TAB_PERSON } from '@yaks/dashboard/page-graph'
 import {
   UPDATE_WAITING,

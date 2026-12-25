@@ -505,3 +505,30 @@ await sweeping({
 }).sweep_waiting_domains()
 equal(looked, ['www.ada.com'])
 ```
+
+## A space's domains
+
+What a space that bought a domain sees and is told. Each module takes what it
+needs of spaces, plans and addresses from its host; yaks.app's is
+`@yaks/platform/domain-host`.
+
+- `./pages` draws the Domains page: `domainsPage(host, apps, page)` lists the
+  domains owned, the form that connects one bought elsewhere and the search, and
+  `domainRenewals` the renewals due. The host (`DomainHost`) says where the
+  pages link and which renewal a plan includes.
+- `./settings` is the page's words: where each domain stands (`domainDetails`),
+  and what a person asks to connect one (`connectAsk`).
+- `./renewing` works the annual renewal: what a space owes past its plan's
+  credit (`creditOf`, `prepareRenewal`), the receipt a payment leaves, and what
+  its owners are told. `Renewing` is what the host lends.
+- `./transfer` decides a domain's offer to another space and its answer
+  (`decide`), inside the write's transaction.
+- `./erasure` says which of a person's spaces takes a domain kept from an erased
+  one (`home`), and what they are told.
+
+```ts
+import { connectAsk } from '@yaks/domains/settings'
+import { equal } from '@yaks/testing'
+
+equal(connectAsk(' ada.com ', true), 'Connect ada.com to this space')
+```

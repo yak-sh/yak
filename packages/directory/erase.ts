@@ -10,9 +10,11 @@ import {
   erasedLine,
   home,
   movedLine,
+  type Owning,
   trashedLine,
   under as boughtName,
-} from '@yaks/platform/domain-erasure'
+} from '@yaks/domains/erasure'
+import { erasureHost, keeping as homes } from '@yaks/platform/domain-host'
 import { apex, appUrl, type Host as HostEnv } from '@yaks/platform/host'
 import { confirmation } from '@yaks/mail/letters'
 import { envelope } from '@yaks/platform/host'
@@ -23,7 +25,7 @@ import { opened, seal } from '@yaks/platform/seal'
 import { goes, goesOn } from '@yaks/store/trash-expiry'
 
 /** The inventory reads used by a space's confirmation. */
-export type Directory = Parameters<typeof home>[0] & {
+export type Directory = Owning<Space> & {
   domainOrders: (space: Space) => Promise<Parameters<typeof boughtOf>[0]>
   members: (space: Space) => Promise<string[]>
   nameAt: (person: string) => Promise<string | null>
@@ -132,7 +134,7 @@ export let doomed = async (
     bought,
     person,
     to: bought.length && person
-      ? await home(dir, person, space.eid)
+      ? await home(dir, homes, person, space.eid)
       : undefined,
   }
 }
@@ -195,7 +197,7 @@ export let naming = (d: Doomed, env: HostEnv = {}): string[] => [
     'everything it has saved'
   ),
   ...going(d).map((h) => `${h.name} stops serving and is given back`),
-  ...d.bought.map((b) => erasedLine(b, d.to, env)),
+  ...d.bought.map((b) => erasedLine(b, d.to, erasureHost(env))),
   ...d.zones.filter((z) => !boughtName(z, d.bought)).map(unanswered),
   ...d.lines.map((l) =>
     `${shown(l.number)} will be returned to the phone company automatically`
@@ -231,7 +233,7 @@ export let keeping = (
     'files and everything it has saved are kept'
   ),
   ...going(d).map((h) => `${h.name} stops serving until the space is back`),
-  ...d.bought.map((b) => trashedLine(b, env)),
+  ...d.bought.map((b) => trashedLine(b, erasureHost(env))),
   ...d.lines.map((l) =>
     `${shown(l.number)} stays the space's, and costs ${
       perUnit(dollars(l.monthly), 'month')
@@ -336,7 +338,7 @@ export let went = (
           ? `, ${out.hosts} ${out.hosts == 1 ? 'domain' : 'domains'} given back`
           : ''
       }. The address is free for somebody else to take.${
-        d.bought.map((b) => ` ${movedLine(b, d.to, env)}`).join('')
+        d.bought.map((b) => ` ${movedLine(b, d.to, erasureHost(env))}`).join('')
       }${returnsOf(out.returning ?? [])}`
 
 /** A restore tells its caller which of its words another app homes now. */

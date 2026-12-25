@@ -4301,6 +4301,7 @@
             "npm:@yaks/client@0.2.43",
             "npm:@yaks/connections@0.2.43",
             "npm:@yaks/dashboard@0.2.43",
+            "npm:@yaks/domains@0.2.43",
             "npm:@yaks/durable-object@0.2.43",
             "npm:@yaks/esbuild@0.2.43",
             "npm:@yaks/feedback@0.2.43",
@@ -4384,6 +4385,7 @@
             "npm:@yaks/api@0.2.43",
             "npm:@yaks/blob@0.2.43",
             "npm:@yaks/client@0.2.43",
+            "npm:@yaks/domains@0.2.43",
             "npm:@yaks/fp@0.2.43",
             "npm:@yaks/friends@0.2.43",
             "npm:@yaks/fts@0.2.43",
@@ -4585,12 +4587,18 @@
           "dependencies": [
             "npm:@jsr/std__assert@1",
             "npm:@yaks/effects@0.2.43",
+            "npm:@yaks/fp@0.2.43",
             "npm:@yaks/graph@0.2.43",
+            "npm:@yaks/host@0.2.43",
             "npm:@yaks/match@0.2.43",
             "npm:@yaks/query@0.2.43",
             "npm:@yaks/testing@0.2.43",
+            "npm:@yaks/text@0.2.43",
             "npm:@yaks/tools@0.2.43",
-            "npm:@yaks/vocab@0.2.43"
+            "npm:@yaks/ui@0.2.43",
+            "npm:@yaks/ux@0.2.43",
+            "npm:@yaks/vocab@0.2.43",
+            "npm:react@19.3.0"
           ]
         }
       },

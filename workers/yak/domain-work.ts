@@ -26,7 +26,8 @@ import {
   renew,
   Waiting,
 } from '@yaks/domains'
-import { home } from '@yaks/platform/domain-erasure'
+import { home } from '@yaks/domains/erasure'
+import { keeping } from '@yaks/platform/domain-host'
 import {
   choiceOf,
   nextRenewal,
@@ -34,7 +35,7 @@ import {
   prepareRenewal,
   renewalFailed,
   renewalRecovered,
-} from '@yaks/platform/domain-renewal'
+} from '@yaks/domains/renewing'
 import { type Directory, directory, fetch, type Host } from './directory.ts'
 import { waits } from './wake.ts'
 import type { Env } from './env.ts'
@@ -182,7 +183,8 @@ let working = (env: Env): Work => {
   }
   // Domains kept from an erased space, moved to their owner's own space.
   let settle = async () => {
-    let owned = async (person: string) => (await home(dir, person))?.eid
+    let owned = async (person: string) =>
+      (await home(dir, keeping, person))?.eid
     for (let to of await place(p, owned)) await reconcile(to)
   }
   return {

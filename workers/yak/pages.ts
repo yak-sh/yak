@@ -110,7 +110,7 @@ import type { VocabDoc } from '@yaks/vocab'
 
 import { kinds } from '@yaks/data-editor'
 
-import type { Domain } from '@yaks/platform/domain-pages'
+import type { Domain } from '@yaks/domains/pages'
 import type { Held, SpaceView } from '@yaks/dashboard/space-pages-view'
 import { importMap } from './page-imports.ts'
 import { staged, type Staging } from '@yaks/web/stage'

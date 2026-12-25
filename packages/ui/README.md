@@ -185,6 +185,8 @@ equal(
 | `@yaks/ui/guide`           | `Guide`, `Specimens`, `Contents`, `Page`, `sections`, `stopsOf`, `stops`, `title`                                                                                                       |
 | `@yaks/ui/routes`          | `page`, `routes`: the static browser guide at `/ui`                                                                                                                                     |
 | `@yaks/ui/sheet`           | `Sheet` and `Style` define the kit’s terminal styling format.                                                                                                                           |
+| `@yaks/ui/page-section`    | `section`, a page’s addressable part for its markup and site search, and `copyable`, words with a button that copies them                                                               |
+| `@yaks/ui/space-pick`      | `spacePick`, a field that picks a space by name, and `spaceTile`, its logo or first letter                                                                                              |
 | `@yaks/ui/<Part>.css`      | A part's stylesheet. On yaks.app, a Worker-rendered page links the compiler's copy under `__packages/@yaks/ui/` within the app mount.                                                   |
 
 ## Building parts

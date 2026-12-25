@@ -19,7 +19,7 @@ import type {
 import type {
   Answer as DomainTransferAnswer,
   Offer as DomainTransferOffer,
-} from './domain-transfer.ts'
+} from '@yaks/domains/transfer'
 import type { Id } from './listing.ts'
 import type { Join } from './directory-types.ts'
 import type { MeteredRow } from './space-row.ts'

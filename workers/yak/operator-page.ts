@@ -109,7 +109,7 @@ import {
   versionPath,
 } from '@yaks/platform/routes'
 import { platformSpace, SLUG } from '@yaks/platform/names'
-import { connectAsk } from '@yaks/platform/domain-settings'
+import { connectAsk } from '@yaks/domains/settings'
 import { OPERATOR_CONTEXT_LIMIT } from '@yaks/operator/operator-door'
 import {
   PLATFORM_BACKGROUND,
@@ -955,7 +955,7 @@ export let operatorAnswer = async (
     let [, ...spent] = await storeSend(env, space, who, {
       id: request,
       // A domain typed on Domains is the person's request to connect it
-      // (@yaks/platform/domain-pages `CONNECT`).
+      // (@yaks/domains/pages `CONNECT`).
       say: form.has('connect_domain')
         ? connectAsk(String(form.get('connect_domain')), platformSpace(space))
         : String(form.get('say') ?? ''),

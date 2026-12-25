@@ -97,7 +97,7 @@ import {
   sharedView,
 } from '@yaks/member/shared-view'
 import { appsOf, pickedOf } from '@yaks/dashboard/side-rows'
-import { domainRenewals } from '@yaks/platform/domain-pages'
+import { domainRenewals } from '@yaks/domains/pages'
 import {
   donationFunds,
   paymentOf,
@@ -625,7 +625,10 @@ export let desk = (
     body = [
       at.member ? null : payment(at, env, 'billing'),
       at.support,
-      at.member ? null : domainRenewals(at.space, at.renewals ?? []),
+      at.member ? null : domainRenewals(
+        managePath('domains', at.space),
+        at.renewals ?? [],
+      ),
     ]
   }
   let connections = view == 'connections'

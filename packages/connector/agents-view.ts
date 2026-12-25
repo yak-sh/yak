@@ -36,7 +36,7 @@ import {
   pasteLink,
   state,
 } from '@yaks/dashboard/page-parts'
-import type { Note } from '@yaks/platform/domain-pages'
+import type { Note } from '@yaks/domains/pages'
 import { managePath } from '@yaks/platform/routes'
 import { connectCard } from '@yaks/dashboard/space-apps-view'
 

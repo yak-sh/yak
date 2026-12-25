@@ -24,7 +24,7 @@ import {
 } from './probe.ts'
 import { stamp } from './directory.ts'
 import { domainOffers, offersOf } from '@yaks/dashboard/space-pages'
-import type { DomainOffer } from '@yaks/platform/domain-pages'
+import type { DomainOffer } from '@yaks/domains/pages'
 import type { Env } from './env.ts'
 import { stub } from '@std/testing/mock'
 import { derivedEid } from '@yaks/graph/identity'

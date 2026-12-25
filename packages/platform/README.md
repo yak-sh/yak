@@ -349,14 +349,13 @@ in [@yaks/operator](../operator/README.md). A page is split by what runs where:
 a module for the rows it is drawn from (such as `people-rows`), a `-view` module
 that draws them and a `-browser` module that runs it in the browser.
 
-- Space pages: `visit-counts`, `space-file`, `domain-pages`, `domain-settings`,
-  `domain-transfer`, `space-pick`, `space-switch`, and `page-section`, the
-  addressable section and copy button a domain's pages share with
-  [@yaks/dashboard's](../dashboard/README.md#the-signed-in-pages) signed-in
-  pages.
-- Billing: `billing`, `billing-host`, `plan-billing`, `domain-billing`,
-  `domain-renewal`, `plan-details`, `plan-invoice`, `plan-given`,
-  `plan-payment`, `trial`, `comp`, `leave`.
+- Space pages: `visit-counts`, `space-file`, `space-switch`.
+- Billing: `billing-host`, the directory reads and writes
+  [@yaks/billing](../billing/README.md) decides over, `trial` and `leave`.
+- Domains: `domain-host`, what this platform lends
+  [@yaks/domains](../domains/README.md#a-spaces-domains): what a plan covers of
+  a renewal, where a space's domain pages link to, and what an owner is told
+  when a space that bought one is erased.
 - Account pages: `account-rows`, `page-feedback`, `person-lines`, `agents`,
   `consent`. The account and profile pages themselves are
   [@yaks/identity's](../identity/README.md), a space's Connections page is

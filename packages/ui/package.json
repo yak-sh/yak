@@ -92,7 +92,9 @@
     "./lucide": "./lucide.d.ts",
     "./*.css": "./*.css",
     "./interaction": "./interaction.ts",
-    "./store": "./store.ts"
+    "./store": "./store.ts",
+    "./page-section": "./page-section.ts",
+    "./space-pick": "./space-pick.ts"
   },
   "runs": {
     ".": [
@@ -120,6 +122,12 @@
       "browser"
     ],
     "./stock": [
+      "browser"
+    ],
+    "./page-section": [
+      "browser"
+    ],
+    "./space-pick": [
       "browser"
     ]
   },

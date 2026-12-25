@@ -1,18 +1,11 @@
-/** The directory and registrar reads that billing and domain renewal decide
- * over (@yaks/billing/billing-host adds what selling a plan takes, and
- * ./domain-renewal.ts renews with these). */
+/** The directory reads and writes billing decides over
+ * (@yaks/billing/billing-host adds what selling a plan takes). */
 import type { Purchase } from '@yaks/domains'
-import type { Clock } from '@yaks/fp'
 import type { Bundle } from '@yaks/graph'
-import type { Plans } from '@yaks/host/payments'
 import type { Line } from '@yaks/query'
 import type { Role, Space } from './directory-types.ts'
-import type { Happened } from './directory-types.ts'
 
 export type DomainPurchase = Purchase
-
-/** When a registered domain expires, and whether the registrar renews it. */
-export type DomainTerm = { expires_at: string | null; auto_renew: boolean }
 
 /** A domain attached to a space, as registering a wallet reads it. */
 export type SpaceDomain = {
@@ -51,17 +44,4 @@ export type BillingDirectory = {
   domainName: (order: string) => Promise<string | undefined>
   renewalPaid: (receipt: string) => Promise<boolean>
   renewalRefused: (receipt: string) => Promise<boolean>
-}
-
-/** What reading a plan's yearly domain credit takes. */
-export type Crediting = {
-  CLOCK?: Pick<Clock, 'now'>
-  plans: () => Promise<Plans>
-}
-
-/** What renewing a domain takes beside its credit. */
-export type Renewing = Crediting & {
-  registration: (name: string) => Promise<DomainTerm | null>
-  renewalPrice: (name: string) => Promise<number>
-  recordEvent: (space: string, telling: Happened) => Promise<void>
 }

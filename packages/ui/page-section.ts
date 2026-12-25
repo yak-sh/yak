@@ -4,7 +4,7 @@
  * addressable section and words with a button that copies them.
  *
  * ```ts
- * import { section } from '@yaks/platform/page-section'
+ * import { section } from '@yaks/ui/page-section'
  * import { equal } from '@yaks/testing'
  *
  * equal(section('find', 'Find', 'search').keywords, 'search')
@@ -13,8 +13,8 @@
  * @module
  */
 import { createElement as h, type ReactNode as Kids } from 'react'
-import { Copy } from '@yaks/ui/Copy'
-import type { El } from '@yaks/ui/parts'
+import { Copy } from './Copy.ts'
+import type { El } from './parts.ts'
 
 /** One addressable part of a page, for its markup and site search. */
 export type PageSection = {

@@ -3,10 +3,23 @@
 // person who confirmed. This is which of their spaces takes it, and what they
 // are told.
 import { day } from '@yaks/ui/relative'
-import type { Space } from './directory-types.ts'
-import { type Host, replyTo, spaceHost } from './host.ts'
-import { platformSpace } from './names.ts'
-import { ceilings, paid } from './plans.ts'
+
+/** A space as a domain kept from an erased one reads it. */
+export type Space = { eid: string; slug: string; trashed?: unknown }
+
+/** What the host says of its spaces and its addresses. */
+export type Lent<S extends Space = Space> = {
+  /** the platform's own space, which takes nobody's domain */
+  platform: (space: S) => boolean
+  /** a space on a paid plan */
+  paid: (space: S) => boolean
+  /** whether a space's plan serves a domain */
+  serves: (space: S) => boolean
+  /** the address a space answers at */
+  spaceHost: (slug: string) => string
+  /** where an owner writes to move a domain away */
+  replyTo: string
+}
 
 export type Bought = { eid: string; name: string; expires?: string }
 
@@ -28,7 +41,7 @@ let lapsed = ({ registered, renewal }: Order, now: number) =>
  * not past their year with no renewal paid.
  *
  * ```ts
- * import { boughtOf } from '@yaks/platform/domain-erasure'
+ * import { boughtOf } from '@yaks/domains/erasure'
  * import { equal } from '@yaks/testing'
  * let order = (eid: string, live: boolean, expires?: string) => ({
  *   eid,
@@ -56,57 +69,66 @@ export let boughtOf = (orders: Order[], now: number = Date.now()): Bought[] =>
 export let under = (host: string, bought: Bought[]): boolean =>
   bought.some((b) => host == b.name || host.endsWith(`.${b.name}`))
 
-export type Owning = {
-  spaces: (person: string, role: 'owner') => Promise<Space[]>
-  owners: (space: Pick<Space, 'eid'>) => Promise<string[]>
+export type Owning<S extends Space = Space> = {
+  spaces: (person: string, role: 'owner') => Promise<S[]>
+  owners: (space: S) => Promise<string[]>
 }
 
 /** The space a domain kept for `person` moves to: one they own, out of the
  * trash, one they alone own before a shared one, then a paid one. `leaving` is
  * the space being erased. */
-export let home = async (
-  dir: Owning,
+export let home = async <S extends Space>(
+  dir: Owning<S>,
+  lent: Pick<Lent<S>, 'platform' | 'paid'>,
   person: string,
   leaving?: string,
-): Promise<Space | undefined> => {
-  let mine: { space: Space; alone: boolean }[] = []
+): Promise<S | undefined> => {
+  let mine: { space: S; alone: boolean }[] = []
   for (let space of await dir.spaces(person, 'owner')) {
-    if (space.eid == leaving || space.trashed || platformSpace(space)) continue
+    if (space.eid == leaving || space.trashed || lent.platform(space)) continue
     let alone = (await dir.owners(space)).every((p) => p == person)
     mine.push({ space, alone })
   }
   let rank = (m: typeof mine[number]) =>
-    (m.alone ? 2 : 0) + (paid(m.space.tier) ? 1 : 0)
+    (m.alone ? 2 : 0) + (lent.paid(m.space) ? 1 : 0)
   return mine.sort((a, b) => rank(b) - rank(a))[0]?.space
 }
 
 let until = (b: Bought) =>
   b.expires ? `registered until ${day(b.expires, 'UTC')}` : 'registered'
 
-let away = (env: Host) =>
-  `To move it to another registrar, write to ${replyTo(env)}.`
+let away = (lent: Pick<Lent, 'replyTo'>) =>
+  `To move it to another registrar, write to ${lent.replyTo}.`
 
 /** What an owner is told of a bought domain before their space is erased. */
-export let erasedLine = (b: Bought, to?: Space, env: Host = {}): string =>
+export let erasedLine = <S extends Space>(
+  b: Bought,
+  to: S | undefined,
+  lent: Lent<S>,
+): string =>
   `${b.name} is not erased: it stays yours, ${until(b)}. ` +
   (to
-    ? `It moves to ${spaceHost(env, to.slug)} and serves nothing until you ` +
+    ? `It moves to ${lent.spaceHost(to.slug)} and serves nothing until you ` +
       "choose an app for it on that space's Domains page. "
     : 'It serves nothing and is held for you until you own another space, ' +
       'then moves there. It cannot be renewed before that. ') +
-  (to && ceilings(to.tier, to)?.domains !== 0
+  (to && lent.serves(to)
     ? ''
     : 'Serving it takes the Plus plan or the Pro plan. ') +
-  away(env)
+  away(lent)
 
 /** What an owner is told of a bought domain before their space is trashed. */
-export let trashedLine = (b: Bought, env: Host = {}): string =>
+export let trashedLine = (b: Bought, lent: Pick<Lent, 'replyTo'>): string =>
   `${b.name} stays yours, ${until(b)}. While the space is in the trash it ` +
   `serves nothing, and only a renewal already paid for goes through. ` +
-  away(env)
+  away(lent)
 
 /** Where a bought domain went, once the space is erased. */
-export let movedLine = (b: Bought, to?: Space, env: Host = {}): string =>
+export let movedLine = <S extends Space>(
+  b: Bought,
+  to: S | undefined,
+  lent: Pick<Lent, 'spaceHost'>,
+): string =>
   to
-    ? `${b.name} is still yours and moves to ${spaceHost(env, to.slug)}.`
+    ? `${b.name} is still yours and moves to ${lent.spaceHost(to.slug)}.`
     : `${b.name} is still yours, held until you own another space.`

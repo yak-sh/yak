@@ -10,7 +10,7 @@ import {
 import type {
   Answer as DomainAnswer,
   Request as DomainTransfer,
-} from '@yaks/platform/domain-transfer'
+} from '@yaks/domains/transfer'
 import { mint } from '@yaks/graph/identity'
 import { line, sub } from '@yaks/query'
 import { sendable } from '@yaks/mail'

@@ -1923,6 +1923,9 @@ importers:
       '@yaks/dashboard':
         specifier: 0.2.43
         version: link:../dashboard
+      '@yaks/domains':
+        specifier: 0.2.43
+        version: link:../domains
       '@yaks/durable-object':
         specifier: 0.2.43
         version: link:../durable-object
@@ -2118,6 +2121,9 @@ importers:
       '@yaks/client':
         specifier: 0.2.43
         version: link:../client
+      '@yaks/domains':
+        specifier: 0.2.43
+        version: link:../domains
       '@yaks/fp':
         specifier: 0.2.43
         version: link:../fp
@@ -2581,15 +2587,30 @@ importers:
       '@yaks/effects':
         specifier: 0.2.43
         version: link:../effects
+      '@yaks/fp':
+        specifier: 0.2.43
+        version: link:../fp
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph
+      '@yaks/host':
+        specifier: 0.2.43
+        version: link:../host
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
+      '@yaks/text':
+        specifier: 0.2.43
+        version: link:../text
       '@yaks/tools':
         specifier: 0.2.43
         version: link:../tools
+      '@yaks/ui':
+        specifier: 0.2.43
+        version: link:../ui
+      '@yaks/ux':
+        specifier: 0.2.43
+        version: link:../ux
       '@yaks/vocab':
         specifier: 0.2.43
         version: link:../vocab
@@ -2603,6 +2624,9 @@ importers:
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
 
   packages/draft:
     dependencies:

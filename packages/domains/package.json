@@ -11,20 +11,42 @@
     "./sweep": "./sweep.ts",
     "./setup": "./setup.ts",
     "./doh": "./doh.ts",
-    "./zone": "./zone.ts"
+    "./zone": "./zone.ts",
+    "./erasure": "./erasure.ts",
+    "./pages": "./pages.ts",
+    "./renewing": "./renewing.ts",
+    "./settings": "./settings.ts",
+    "./transfer": "./transfer.ts"
   },
   "license": "Apache-2.0",
   "description": "Search, price, register and renew domains for a space and attach them to an app with its DNS records.",
   "dependencies": {
     "@yaks/effects": "0.2.43",
+    "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",
+    "@yaks/host": "0.2.43",
     "@yaks/query": "0.2.43",
+    "@yaks/text": "0.2.43",
     "@yaks/tools": "0.2.43",
+    "@yaks/ui": "0.2.43",
+    "@yaks/ux": "0.2.43",
     "@yaks/vocab": "0.2.43"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
     "@yaks/match": "0.2.43",
-    "@yaks/testing": "0.2.43"
+    "@yaks/testing": "0.2.43",
+    "react": "19.3.0"
+  },
+  "peerDependencies": {
+    "react": "^18.3.0 || ^19.0.0"
+  },
+  "runs": {
+    "./pages": [
+      "browser"
+    ],
+    "./settings": [
+      "browser"
+    ]
   }
 }

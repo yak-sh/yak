@@ -1,7 +1,7 @@
 import type { Bundle } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
 import { day } from '@yaks/ui/relative'
-import type { Domain, DomainApp } from './domain-pages.ts'
+import type { Domain, DomainApp } from './pages.ts'
 import { amount } from '@yaks/text/money'
 
 /** What a person asks the space's Operator to begin setting up `domain`. */
@@ -134,7 +134,7 @@ export let unswitched = (to?: string | null): string =>
  * line says they are sent there only once both names are live.
  *
  * ```ts
- * import { domainDetails } from '@yaks/platform/domain-settings'
+ * import { domainDetails } from '@yaks/domains/settings'
  * import { equal } from '@yaks/testing'
  * let row = (name: string, stage: string, to: string | null = null) =>
  *   ({ eid: name, name, serves: 'space', to, stage })

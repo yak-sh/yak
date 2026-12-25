@@ -15,7 +15,7 @@ import {
 import type { Picked } from './side-rows.ts'
 import { updatesAt } from './updates-view.ts'
 
-import { domainSections } from '@yaks/platform/domain-pages'
+import { domainSections } from '@yaks/domains/pages'
 import { presenceSection } from './person-presence-view.ts'
 import {
   availableSection,

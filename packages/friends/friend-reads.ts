@@ -2,7 +2,7 @@
 import { type Stand, type Standing, standings } from '@yaks/platform/friends'
 import type { Row } from '@yaks/notify/whereabouts'
 import { logoPath } from '@yaks/platform/routes'
-import type { SpaceChoice } from '@yaks/platform/space-pick'
+import type { SpaceChoice } from '@yaks/ui/space-pick'
 import type { Directory } from '@yaks/directory/directory'
 import type { Seat } from '@yaks/platform/directory-decisions'
 import { nameOf } from '@yaks/directory/named'
@@ -55,7 +55,7 @@ export let friendWhereabouts = async (
   return seen
 }
 
-/** Every space `person` can reach, to pick one (@yaks/platform/space-pick):
+/** Every space `person` can reach, to pick one (@yaks/ui/space-pick):
  * those they own, then those they are a member of, then those their friends
  * own, each once, none in the trash. A friend's space wears no logo, since a
  * logo is private to its space's members. */

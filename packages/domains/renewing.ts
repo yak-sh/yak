@@ -5,36 +5,90 @@ import {
   covered,
   creditFor,
   DAY,
+  type Purchase,
   remaining,
   RENEWAL_WINDOW,
   stuck,
-} from '@yaks/domains'
-import { domainCredit, planTier } from './plans.ts'
+  type UsedCredit,
+} from './renewal.ts'
 import { amount, perUnit } from '@yaks/text/money'
-import { managePath } from './routes.ts'
 import { day } from '@yaks/ui/relative'
 import type { Bundle } from '@yaks/graph'
+import type { Clock } from '@yaks/fp'
+import type { Plans } from '@yaks/host/payments'
 import { CallError } from '@yaks/tools/errors'
 import { type Built, line } from '@yaks/query'
 import { token } from '@yaks/graph/sha256'
 import { derivedEid } from '@yaks/graph/identity'
-import type {
-  BillingDirectory as Directory,
-  Crediting,
-  DomainPurchase as Purchase,
-  Renewing,
-} from './billing-host.ts'
-import type { Role, Space } from './directory-types.ts'
+
+/** A space as renewing one of its domains reads it. */
+export type Space = {
+  eid: string
+  slug: string
+  plan?: {
+    tier?: 'free' | 'plus' | 'pro' | null
+    per?: 'month' | 'year' | null
+    subscription?: string | null
+    until?: string | null
+  } | null
+  /** the domain order whose renewal its plan includes */
+  domainChoice?: string | null
+  domainCreditUsed?: UsedCredit | null
+}
+
+/** When a registered domain expires, and whether the registrar renews it. */
+export type DomainTerm = { expires_at: string | null; auto_renew: boolean }
+
+/** What reading a plan's yearly domain credit takes. */
+export type Crediting = {
+  CLOCK?: Pick<Clock, 'now'>
+  plans: () => Promise<Plans>
+  /** the cents a year of renewal a space's plan covers when paid `per`, read
+   * at `now` */
+  credit: (space: Space, per: 'month' | 'year', now?: number) => number
+}
+
+/** What a space's owner is told, through their Operator. */
+export type Told = {
+  to: string
+  words: string
+  id: string
+  /** the domain lapses unless someone acts */
+  needs?: true
+}
+
+/** What renewing a domain takes beside its credit. */
+export type Renewing = Crediting & {
+  /** what the Plus plan covers a year when paid yearly, in cents */
+  plusCredit: number
+  /** a space's Domains page */
+  domainsPath: (slug: string) => string
+  registration: (name: string) => Promise<DomainTerm | null>
+  renewalPrice: (name: string) => Promise<number>
+  recordEvent: (space: string, telling: Told) => Promise<void>
+}
+
+/** The directory reads and writes renewal decides over. */
+export type Directory<S extends Space = Space> = {
+  owners: (space: S) => Promise<string[]>
+  domainOrders: (space: S) => Promise<Purchase[]>
+  domainName: (order: string) => Promise<string | undefined>
+  stamp: (
+    patch: { entities: Bundle[] },
+    headers?: Record<string, string>,
+  ) => Promise<unknown>
+}
 
 export let creditOf = async (
   host: Crediting,
-  { plan }: Space,
+  space: Space,
 ): Promise<number> => {
-  let tier = planTier(plan, host.CLOCK?.now() ?? Date.now())
-  let monthly = domainCredit(tier, 'month')
-  let yearly = domainCredit(tier, 'year')
+  let { plan } = space
+  let now = host.CLOCK?.now() ?? Date.now()
+  let monthly = host.credit(space, 'month', now)
+  let yearly = host.credit(space, 'year', now)
   if (monthly == yearly) return monthly
-  if (plan?.per) return domainCredit(tier, plan.per)
+  if (plan?.per) return host.credit(space, plan.per, now)
   if (!plan?.subscription) return 0
   let provider = await host.plans()
   if (!provider.on()) return 0
@@ -42,7 +96,7 @@ export let creditOf = async (
   if (!subscription?.per) {
     throw new Error(`No billing interval for subscription ${plan.subscription}`)
   }
-  return domainCredit(tier, subscription.per)
+  return host.credit(space, subscription.per, now)
 }
 
 export let choiceOf = async (
@@ -64,10 +118,10 @@ export let choiceOf = async (
   }
 }
 
-export let chooseDomain = async (
-  dir: Directory,
-  space: Space,
-  role: Role | null,
+export let chooseDomain = async <S extends Space>(
+  dir: Directory<S>,
+  space: S,
+  role: string | null,
   name: string,
   headers: Record<string, string>,
 ): Promise<void> => {
@@ -100,17 +154,17 @@ export let chooseDomain = async (
 // Tell the owners' Operators of a renewal, once for each `key`: a line that
 // waits, or, where the domain lapses unless someone acts (`needs`), a turn
 // that decides whether its owner hears of it.
-let tell = async (
+let tell = async <S extends Space>(
   host: Renewing,
-  dir: Directory,
-  space: Space,
+  dir: Directory<S>,
+  space: S,
   purchase: Pick<Purchase, 'eid'> & { order: { name: string } },
   key: string,
   words: string,
   needs?: true,
 ) => {
   let owners = await dir.owners(space)
-  let path = managePath('domains', space.slug) + '#' + purchase.order.name
+  let path = host.domainsPath(space.slug) + '#' + purchase.order.name
   await Promise.all(owners.map((to) =>
     host.recordEvent(space.eid, {
       to,
@@ -122,7 +176,7 @@ let tell = async (
 }
 
 let mark = async (
-  dir: Directory,
+  dir: Pick<Directory, 'stamp'>,
   purchase: Purchase,
   part: string,
   value: Record<string, unknown> | null,
@@ -137,10 +191,10 @@ let mark = async (
 
 /** A domain's renewal work threw: its owners hear of it once it lasts
  * (`stuck`), and never of a passing error. */
-export let renewalFailed = async (
+export let renewalFailed = async <S extends Space>(
   host: Renewing,
-  dir: Directory,
-  space: Space,
+  dir: Directory<S>,
+  space: S,
   purchase: Purchase,
   now: number,
 ): Promise<void> => {
@@ -167,7 +221,7 @@ export let renewalFailed = async (
 }
 
 export let renewalRecovered = async (
-  dir: Directory,
+  dir: Pick<Directory, 'stamp'>,
   purchase: Purchase,
 ): Promise<void> => {
   if (purchase.failing) {
@@ -176,10 +230,10 @@ export let renewalRecovered = async (
 }
 
 /** Tell the owners who paid that a renewal payment went back. */
-export let renewalRefunded = async (
+export let renewalRefunded = async <S extends Space>(
   host: Renewing,
-  dir: Directory,
-  space: Space,
+  dir: Directory<S>,
+  space: S,
   eid: string,
   checkout: string,
 ) => {
@@ -198,7 +252,7 @@ export let renewalRefunded = async (
 
 /** A checkout's payment marked as going back, unless it already paid. */
 export let refuseRenewal = (
-  dir: Directory,
+  dir: Pick<Directory, 'stamp'>,
   checkout: string,
 ): Promise<unknown> =>
   dir.stamp({
@@ -211,28 +265,28 @@ export let refuseRenewal = (
 
 /** Give an existing monthly subscriber one last covered renewal. The receipt
  * stays with the original owner even if the domain moves. */
-let grandfather = async (
+let grandfather = async <S extends Space>(
   host: Renewing,
-  dir: Directory,
-  space: Space,
+  dir: Directory<S>,
+  space: S,
   purchase: Purchase,
   expires: string,
   on: boolean,
 ) => {
   if (
     purchase.order.renewalTerms || purchase.courtesy || !on ||
-    !space.plan || !domainCredit(planTier(space.plan), 'year') ||
-    domainCredit(planTier(space.plan), 'month') || await creditOf(host, space)
+    !space.plan || !host.credit(space, 'year') ||
+    host.credit(space, 'month') || await creditOf(host, space)
   ) return purchase
   let courtesy = { expires, space: space.eid }
   await mark(dir, purchase, 'domain_courtesy', courtesy)
   return { ...purchase, courtesy }
 }
 
-let courtesyNotice = (
+let courtesyNotice = <S extends Space>(
   host: Renewing,
-  dir: Directory,
-  space: Space,
+  dir: Directory<S>,
+  space: S,
   purchase: Purchase,
   expires: string,
 ) =>
@@ -247,14 +301,14 @@ let courtesyNotice = (
     }, is still covered. ` +
       'After that, it renews at the registrar’s price with no markup. ' +
       `The Plus plan covers up to ${
-        perUnit(amount(domainCredit('plus', 'year')), 'year')
+        perUnit(amount(host.plusCredit), 'year')
       } toward one domain renewal when you pay yearly.`,
   )
 
-export let prepareRenewal = async (
+export let prepareRenewal = async <S extends Space>(
   host: Renewing,
-  dir: Directory,
-  space: Space,
+  dir: Directory<S>,
+  space: S,
   purchase: Purchase,
   now: number,
 ) => {
@@ -360,7 +414,7 @@ let allocation = (
 })
 
 let funded = (
-  dir: Directory,
+  dir: Pick<Directory, 'stamp'>,
   space: Space,
   purchase: Purchase,
   expires: string,

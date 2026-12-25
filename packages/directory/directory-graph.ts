@@ -49,7 +49,7 @@ import {
 import {
   decide as decideDomainTransfer,
   type Request as DomainTransfer,
-} from '@yaks/platform/domain-transfer'
+} from '@yaks/domains/transfer'
 import { friendsPlugin } from '@yaks/platform/friend-relationship'
 import {
   countBuild,
@@ -63,7 +63,7 @@ import { LAST_OWNER } from '@yaks/platform/directory-space'
 import type { Row } from '@yaks/platform/directory-row'
 import { reclaimFiles } from '@yaks/blob/retirement-graph'
 import { legacySeat, ownerSeats } from '@yaks/member/owner-seats'
-import { PLATFORM_STORE } from '@yaks/platform/names'
+import { PLATFORM_STORE, platformSpace } from '@yaks/platform/names'
 import type { Options } from '@yaks/store/lent'
 import { BOOK_BUILD, bookBuild } from './build-queue.ts'
 
@@ -482,7 +482,11 @@ export let plugins = (_host: unknown, options: Options): Plugin[] => [
             throw new Refused('Use the transfer form or Updates.')
           }
           let changes = b.$domainTransfer
-            ? decideDomainTransfer(tx, b.$domainTransfer as DomainTransfer)
+            ? decideDomainTransfer(
+              tx,
+              b.$domainTransfer as DomainTransfer,
+              platformSpace,
+            )
             : decideAppTransfer(tx, b.$appTransfer as AppTransfer)
           return after(changes, (rows) => [...out, ...rows])
         })

@@ -36,7 +36,7 @@ import { caught } from '@yaks/workerd/defects'
 import { type Directory, type Host, walkTo } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import { domainsIncluded } from '@yaks/billing/standing'
-import { chooseDomain } from '@yaks/platform/domain-renewal'
+import { chooseDomain } from '@yaks/domains/renewing'
 import {
   domainOffers,
   domainSuggestions,
@@ -57,7 +57,7 @@ import { personRows } from './side.ts'
 import { admin } from './tool.ts'
 import { TOOLS } from './tools.ts'
 import { apex, hostname } from '@yaks/domains/attach'
-import { pendingRecords, unswitched } from '@yaks/platform/domain-settings'
+import { pendingRecords, unswitched } from '@yaks/domains/settings'
 import { zonedOf } from './domain-zone.ts'
 
 // The space `eid` and its owner `person`, when they own it or are the

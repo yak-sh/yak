@@ -18,7 +18,6 @@
     "./comp": "./comp.ts",
     "./host": "./host.ts",
     "./routes": "./routes.ts",
-    "./space-pick": "./space-pick.ts",
     "./space-switch": "./space-switch.ts",
     "./account-rows": "./account-rows.ts",
     "./consent": "./consent.ts",
@@ -26,10 +25,6 @@
     "./visit-counts": "./visit-counts.ts",
     "./uptake-words": "./uptake-words.ts",
     "./agents": "./agents.ts",
-    "./domain-pages": "./domain-pages.ts",
-    "./domain-erasure": "./domain-erasure.ts",
-    "./domain-settings": "./domain-settings.ts",
-    "./domain-transfer": "./domain-transfer.ts",
     "./browser-visit": "./browser-visit.ts",
     "./local-time": "./local-time.ts",
     "./located": "./person-location.ts",
@@ -55,7 +50,6 @@
     "./versions": "./versions.ts",
     "./plans": "./plans.ts",
     "./billing-host": "./billing-host.ts",
-    "./domain-renewal": "./domain-renewal.ts",
     "./asset-bytes": "./asset-bytes.ts",
     "./fingerprint": "./fingerprint.ts",
     "./tool-by-name": "./tool-by-name.ts",
@@ -110,7 +104,7 @@
     "./vocab/apps.vocab.json": "./vocab/apps.vocab.json",
     "./access": "./access.ts",
     "./letter-links": "./letter-links.ts",
-    "./page-section": "./page-section.ts"
+    "./domain-host": "./domain-host.ts"
   },
   "yaksMoved": {
     "./operator-chat": "@yaks/operator/operator-chat",

@@ -24,7 +24,7 @@ import {
   domainsPage,
   type Note,
   type Notes,
-} from '@yaks/platform/domain-pages'
+} from '@yaks/domains/pages'
 import {
   addressBox,
   empty,
@@ -40,7 +40,8 @@ import {
   send,
 } from './page-parts.ts'
 import { logoUpload, managePath, type MarkedApp } from '@yaks/platform/routes'
-import { type SpaceChoice, spaceTile } from '@yaks/platform/space-pick'
+import { domainHost } from '@yaks/platform/domain-host'
+import { type SpaceChoice, spaceTile } from '@yaks/ui/space-pick'
 import { LOGO_TYPES } from '@yaks/blob/space-logo'
 import {
   type Binned,
@@ -51,7 +52,7 @@ import {
   type SpaceSettings,
   suggestionsOf,
 } from './space-pages.ts'
-import type { Domain } from '@yaks/platform/domain-pages'
+import type { Domain } from '@yaks/domains/pages'
 import { appsOf } from './side-rows.ts'
 import type { Bundle } from '@yaks/graph'
 
@@ -85,7 +86,7 @@ export type SpaceView = {
   page: SpacePage
   apex: string
   machines?: { id: string; name: string; browser: boolean }[]
-  /** The spaces a domain can be offered to (@yaks/platform/space-pick). */
+  /** The spaces a domain can be offered to (@yaks/ui/space-pick). */
   spaces?: SpaceChoice[]
   checkout?: boolean
   renewed?: string
@@ -485,7 +486,7 @@ export let spacePageView = (
     ? settingsPage(view, rows)
     : view.page == 'trash'
     ? trashPage(view, rows)
-    : domainsPage(rows.settings.slug, rows.apps, {
+    : domainsPage(domainHost(rows.settings.slug), rows.apps, {
       domains: rows.domains ?? [],
       search: rows.search?.query,
       found: rows.search?.found,

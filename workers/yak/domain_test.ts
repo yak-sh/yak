@@ -18,7 +18,7 @@ import {
 } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import { blockers, blockersHeld } from '@yaks/connections/blockers'
-import { pendingRecords } from '@yaks/platform/domain-settings'
+import { pendingRecords } from '@yaks/domains/settings'
 import { MAIL_TOO } from '@yaks/domains/setup'
 import { blockersSteps } from '@yaks/connections/blockers-view'
 import { renderToStaticMarkup } from 'react-dom/server'

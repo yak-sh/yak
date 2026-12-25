@@ -7,7 +7,7 @@ import { type Line, line } from '@yaks/query'
 import { opened, signed } from '@yaks/secrets/signed'
 import { CallError } from '@yaks/tools/errors'
 import { SLUG } from '@yaks/platform/names'
-import type { SpaceChoice } from '@yaks/platform/space-pick'
+import type { SpaceChoice } from '@yaks/ui/space-pick'
 
 type Seller = {
   via: string

@@ -8,7 +8,7 @@
  *   branding settings, its plan's domain eligibility, and its logo.
  * - `ownedDomain{space, rank, name, …, stage, records}`: each domain the
  *   space holds or ordered, as its Domains page lists it
- *   (@yaks/platform/domain-pages `Domain`), with the DNS records left to add until it
+ *   (@yaks/domains/pages `Domain`), with the DNS records left to add until it
  *   serves.
  * - `binned{space, rank, item, kind, name, monthly}`: each app, domain and
  *   phone number in its trash.
@@ -39,7 +39,7 @@
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import type { VocabDoc } from '@yaks/vocab'
-import type { Domain, DomainOffer } from '@yaks/platform/domain-pages'
+import type { Domain, DomainOffer } from '@yaks/domains/pages'
 import spacePagesJson from './vocab/space-pages.vocab.json' with {
   type: 'json',
 }

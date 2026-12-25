@@ -2,7 +2,7 @@ import type { Bundle } from '@yaks/graph'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { createElement as h } from 'react'
 import { parseHTML } from 'linkedom'
-import type { Domain } from '@yaks/platform/domain-pages'
+import type { Domain } from '@yaks/domains/pages'
 import { appRows, sideApps } from './side-rows.ts'
 import {
   type Binned,

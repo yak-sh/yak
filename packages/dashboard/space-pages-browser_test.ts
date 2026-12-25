@@ -28,7 +28,7 @@ import {
   spaceView,
 } from './space-pages_fixture_test.ts'
 import type { SpacePage } from './space-pages-view.ts'
-import type { SpaceChoice } from '@yaks/platform/space-pick'
+import type { SpaceChoice } from '@yaks/ui/space-pick'
 
 // A space page bound to a page graph holding `rows`, each write answered by
 // `answer`.

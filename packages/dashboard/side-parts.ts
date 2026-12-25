@@ -32,7 +32,7 @@ import {
   talkPath,
 } from '@yaks/platform/routes'
 import type { Picked } from './side-rows.ts'
-import { spaceTile } from '@yaks/platform/space-pick'
+import { spaceTile } from '@yaks/ui/space-pick'
 import { aboutPath, switchPage } from '@yaks/platform/space-switch'
 import { appActions, appMenuId } from './app-actions.ts'
 import { acrossBadge, countOf, type Counts, type Section } from './places.ts'

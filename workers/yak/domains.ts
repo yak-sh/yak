@@ -59,11 +59,7 @@ import {
   suggest,
   unavailable,
 } from '@yaks/domains'
-import type {
-  Domain,
-  DomainApp,
-  DomainOffer,
-} from '@yaks/platform/domain-pages'
+import type { Domain, DomainApp, DomainOffer } from '@yaks/domains/pages'
 import { CURRENCY } from '@yaks/platform/plans'
 import { domainsFull, domainsIncluded } from '@yaks/billing/standing'
 import { sentence } from './html.ts'
@@ -75,15 +71,16 @@ import {
   renewal,
   unopened,
   unswitched,
-} from '@yaks/platform/domain-settings'
+} from '@yaks/domains/settings'
 import { background, caught } from '@yaks/workerd/defects'
 import { platformSpace } from '@yaks/platform/names'
 import { running } from '@yaks/directory/running'
 import { within } from '@yaks/fp'
 import { afresh, type Recall } from '@yaks/api/recall'
 import { creditingAt, plans } from './payments.ts'
-import { choiceOf } from '@yaks/platform/domain-renewal'
-import type { Renewing } from '@yaks/platform/billing-host'
+import { choiceOf } from '@yaks/domains/renewing'
+import type { Renewing } from '@yaks/domains/renewing'
+import { renewalHost } from '@yaks/platform/domain-host'
 import { type Who } from './session.ts'
 import { vouched } from '@yaks/platform/caller'
 import { domainMail } from './mail-domains.ts'
@@ -535,6 +532,7 @@ export let renewalPrice = (env: Env, name: string) => {
 /** What renewing a domain takes of this Worker. */
 export let renewingAt = (env: Env): Renewing => ({
   ...creditingAt(env),
+  ...renewalHost,
   registration: (name) => registrationOf(env, name),
   renewalPrice: (name) => renewalPrice(env, name),
   recordEvent: async (space, telling) =>
