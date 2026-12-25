@@ -41,7 +41,7 @@ import { allowed, type Field, present, tablesIn, trimmed } from './fields.ts'
 import { TABLE } from './ddl.ts'
 import { type Due, due, left, owe, paid, watch } from './owed.ts'
 import { fill, filling } from './fill.ts'
-import { pack, unit } from './vector.ts'
+import { pack, packCodes, unit } from './vector.ts'
 import { prepare } from './native.ts'
 import { absorb } from './held.ts'
 import { heal, put as code } from './coded.ts'
@@ -261,7 +261,9 @@ let stored = (
         col('id'),
         val(model),
         val(source.hash),
-        val(pack(units)),
+        // A row of codes takes a quarter of the bytes. An exclusive store (a
+        // Durable Object's) keeps floats until its rollbacks can read codes.
+        val(db.ownership == 'shared' ? packCodes(units) : pack(units)),
       ],
       from: table('entity'),
       where: and(
