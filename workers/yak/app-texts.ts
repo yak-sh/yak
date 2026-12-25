@@ -26,6 +26,7 @@ import { line } from '@yaks/query'
 import { part } from '@yaks/effects/progress'
 import { caught } from '@yaks/workerd/defects'
 import { derivedEid } from '@yaks/graph'
+import type { Bundle } from '@yaks/graph'
 import type { Answer } from './apps.ts'
 import {
   type Arrival,
@@ -34,6 +35,7 @@ import {
   Denied,
   hasStopped,
   kept,
+  type Keyword,
   keyword,
   replies,
   type Sender,
@@ -58,6 +60,32 @@ export let PILOT =
   "This app has no number of its own yet, so it texts only people who agreed to texts from yaks.app. On a paid plan it texts everyone from yaks.app's shared numbers, or from a number of its own once one is registered."
 
 /**
+ * The number a text leaves from: the one a keyword's answer is owed from,
+ * else the app's own, else one of the shared pool's in a paid space. With none
+ * of those it goes from the platform's (null), and only to a number that
+ * agreed to the platform's texts.
+ */
+export let sentBy = async (
+  text: Text,
+  number: string | null,
+  paid: boolean,
+  lines: {
+    pooled: (to: string) => Promise<{ number: string; via?: string }>
+    agreed: (to: string) => Promise<string | undefined>
+  },
+): Promise<{ from: string | null; via?: string }> => {
+  let from = text.confirmation ? text.from ?? null : number || null
+  if (!from && paid) {
+    let line = await lines.pooled(text.to)
+    return { from: line.number, via: line.via }
+  }
+  if (!from && await lines.agreed(text.to) != text.to) {
+    throw new Blocked(PILOT)
+  }
+  return { from, via: text.confirmation?.via }
+}
+
+/**
  * The texter an app's store sends through: from the app's own number, as
  * the store last heard it from the directory (`number`, empty for none);
  * else, in a paid space, from a number in the platform's shared pool
@@ -76,17 +104,13 @@ export let appTexter = (
     let dir = directoryOf(env.STORE)
     let at = await dir.at(space() ?? '')
     if (!at) throw new Error('this store cannot name its space')
-    let from = text.confirmation ? text.from : number() || null
-    let via = text.confirmation?.via
-    if (!from && paidFor(at.tier)) {
-      let line = await pooled(env, app() ?? '', text.to)
-      from = line.number
-      via = line.via
-    } else if (!from) {
-      let person = await dir.phoned(text.to)
-      let agreed = person ? await dir.texting(person) : null
-      if (agreed?.number != text.to) throw new Blocked(PILOT)
-    }
+    let { from, via } = await sentBy(text, number(), paidFor(at.tier), {
+      pooled: (to) => pooled(env, app() ?? '', to),
+      agreed: async (to) => {
+        let person = await dir.phoned(to)
+        return person ? (await dir.texting(person))?.number : undefined
+      },
+    })
     let { lineFor } = await import('./operator-line.ts')
     let { phone, paid } = await lineFor(env, at, from ?? '', via)
     let asked = { to: text.to, text: text.text, ...(from ? { from } : {}) }
@@ -146,14 +170,17 @@ export let appTexter = (
  * the number. Only someone who writes in the app may ask: it calls the
  * provider with the owner's key, and may take it ten seconds.
  */
-export let lineAnswer: Answer = async (
-  { req, env, path, space, app, who, refuse, json },
-) => {
+export let lineAnswering = (
+  lines: () => Promise<
+    Pick<typeof import('./operator-line.ts'), 'accountFor' | 'campaignOf'>
+  >,
+): Answer =>
+async ({ req, env, path, space, app, who, refuse, json }) => {
   if (path != '/line') return null
   if (req.method != 'GET') return json(405, 'method_not_allowed')
   if (!appReads(app.access, who)) return await refuse('not_a_reader')
   let number = app.phone || null
-  let { accountFor, campaignOf } = await import('./operator-line.ts')
+  let { accountFor, campaignOf } = await lines()
   if (new URL(req.url).searchParams.has('sent')) {
     if (!writes(who.role)) return await refuse()
     let account = number ? await accountFor(env, number, space) : null
@@ -174,6 +201,8 @@ export let lineAnswer: Answer = async (
     campaign: number ? await campaignOf(env, number) : null,
   })
 }
+
+export let lineAnswer = lineAnswering(() => import('./operator-line.ts'))
 
 /**
  * Who to call or write to for help, as the app keeps it in its own store:
@@ -202,6 +231,45 @@ export let joinerEid = (number: string) =>
  * JOIN alone is a keyword), and not from a number that said STOP. */
 export let signsUp = (text: string, known: boolean, stopped: boolean) =>
   !stopped && (!known || /^\W*join\b/i.test(text))
+
+/**
+ * What a text that arrived at an app's number writes, and whether it goes on
+ * to sign-up. `known` is what the store already holds: who wears the sender's
+ * number, whether it said STOP before, and whether this text was posted
+ * before. `words` answers the keywords; with none, nothing may answer and the
+ * text is only kept.
+ */
+export let heard = async (
+  arrival: Arrival,
+  known: { people: string[]; stopped: boolean; again: boolean },
+  words: (() => Promise<Record<Keyword, string>>) | null,
+): Promise<{ bundles: Bundle[]; signup: boolean }> => {
+  let { people, stopped, again } = known
+  let word = keyword(arrival.text, stopped)
+  // Someone who opts in is kept as the number they opted in from, so their
+  // consent has someone to be on.
+  let joining = word == 'start' && !people.length
+    ? [{
+      entity: { eid: joinerEid(arrival.from) },
+      phone: { number: arrival.from },
+    }]
+    : []
+  return {
+    bundles: [
+      ...joining,
+      ...words && word && !again
+        ? [confirmation(arrival, (await words())[word])]
+        : [],
+      ...kept(
+        arrival,
+        [...people, ...joining.map((p) => p.entity.eid)],
+        stopped,
+      ),
+    ],
+    signup: !!words && !word &&
+      signsUp(arrival.text, people.length > 0, stopped),
+  }
+}
 
 /**
  * A text that arrived at an app's own number, kept in its store: the text,
@@ -238,14 +306,7 @@ export let appArrived = async (
     line`.text.message_id=${arrival.id}&.text.from=${from}`,
     { trusted: true },
   )).length > 0
-  let word = keyword(arrival.text, stopped)
-  // Someone who opts in is kept as the number they opted in from, so their
-  // consent has someone to be on.
-  let joining = word == 'start' && !people.length
-    ? [{ entity: { eid: joinerEid(from) }, phone: { number: from } }]
-    : []
-  let answer = []
-  if (answered && word && !again) {
+  let words = async () => {
     let { repliesOf } = await import('./operator-line.ts')
     let [registered, office] = await Promise.all([
       part(
@@ -257,34 +318,26 @@ export let appArrived = async (
         (error) => caught(error, { request: 'keyword contact' }),
       ),
     ])
-    let words = replies(
+    return replies(
       to.space.title || to.space.slug,
       registered.ok ? registered.value : {},
       office.ok ? office.value : '',
     )
-    answer.push(confirmation(arrival, words[word]))
   }
-  await graph.apply([
-    ...joining,
-    ...answer,
-    ...kept(
-      arrival,
-      [...people, ...joining].map((p) => p.entity.eid),
-      stopped,
-    ),
-  ], KERNEL)
-  if (!answered) return
-  if (!word) {
-    if (!signsUp(arrival.text, people.length > 0, stopped)) return
-    // A stranger, or anyone asking to join, is signing up (the Operator's
-    // form sign-up), not writing to the office; the text is kept either way.
-    let { signupArrived } = await import('./operator-signup.ts')
-    await signupArrived(
-      env,
-      to.space,
-      { ...arrival, via: arrival.via ?? '' },
-      sender,
-    )
-    return
-  }
+  let { bundles, signup } = await heard(
+    arrival,
+    { people: people.map((p) => p.entity.eid), stopped, again },
+    answered ? words : null,
+  )
+  await graph.apply(bundles, KERNEL)
+  if (!signup) return
+  // A stranger, or anyone asking to join, is signing up (the Operator's form
+  // sign-up), not writing to the office; the text is kept either way.
+  let { signupArrived } = await import('./operator-signup.ts')
+  await signupArrived(
+    env,
+    to.space,
+    { ...arrival, via: arrival.via ?? '' },
+    sender,
+  )
 }

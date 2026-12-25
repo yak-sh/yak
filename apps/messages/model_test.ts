@@ -6,12 +6,15 @@ import {
   conversations,
   e164,
   gather,
+  helpBundles,
   joinBundles,
+  NUMBERS,
   reach,
   recipients,
   replyBundles,
   resendBundles,
   room,
+  saveGroup,
   segments,
   size,
   stopped,
@@ -367,4 +370,32 @@ test('sending again reaches only the people a broadcast missed who can be texted
   )
   assertEquals(reach(m, 'b1').bounced, [])
   assertEquals(resendBundles(m, 'b1'), [])
+})
+
+test('a send to pasted numbers can be saved as a list of those it tried', () => {
+  let stop = arrived('t1', '+12695550143', 'Stop', '2026-11-03T00:00:00Z')
+  let typed = '(269) 555-0142, 269.555.0143 wrong'
+  let ana = [
+    { entity: { eid: 'n1' }, phone: { number: '+12695550142' } },
+    agreed('n1'),
+  ]
+  let [broadcast, ...copies] = broadcastBundles(
+    store(stop, ...ana),
+    NUMBERS,
+    'Potluck',
+    'b9',
+    typed,
+  )
+  let m = store(stop, ...ana, broadcast, ...copies)
+  assertEquals(saveGroup(m, 'b9', 'Weekend')!.group.numbers, ['+12695550142'])
+})
+
+test('the office number is handed to the platform once', () => {
+  let phoned = {
+    ...church,
+    congregation: { ...church.congregation, phone: '(269) 555-0100' },
+  }
+  let [kept] = helpBundles(store(phoned))
+  assertEquals(kept.help, { contact: '(269) 555-0100' })
+  assertEquals(helpBundles(store(phoned, kept)), [])
 })
