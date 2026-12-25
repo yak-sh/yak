@@ -39,6 +39,7 @@
     "./person-said": "./person-said.ts",
     "./support-tools": "./support-tools.ts",
     "./guide-door": "./guide-door.ts",
+    "./guide-tools": "./guide-tools.ts",
     "./mcp-repl": "./mcp-repl.ts",
     "./mcp-repl-browser": "./mcp-repl-browser.ts",
     "./attachment-text": "./attachment-text.ts",

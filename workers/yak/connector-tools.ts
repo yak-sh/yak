@@ -2,7 +2,7 @@ import { lentStore } from './machine.ts'
 import { connectorOf } from '@yaks/connector/connector-roster'
 import { permit, previewing } from './newcomer.ts'
 import type { Supporting } from '@yaks/connector/support-tools'
-import { NARROW } from '../../plugins/yaks-app/guide.ts'
+import { NARROW, PAGES, uriOf, whole } from '../../plugins/yaks-app/guide.ts'
 import { publics, servedGuideText, what } from './preauth.ts'
 import { faultFeedback } from './feedback.ts'
 import type { Browsed } from '@yaks/browser/tools'
@@ -34,7 +34,8 @@ import { vocabAt } from './reach.ts'
 import { platformFee } from './sell.ts'
 import { archive, countedIn, serve } from './unseen.ts'
 import { unwritten } from '@yaks/store/manifest-words'
-import { slots as guideSlots } from '../../plugins/yaks-app/vocab.ts'
+import { guideSlots } from '@yaks/connector/vocab'
+import type { Guiding } from '@yaks/connector/guide-tools'
 // The connector's declared tools (config.ts `connector`), each bound to the
 // person calling: its words and schema are its package's declaration, its code
 // is that package's `./tools`, and what it reaches is lent here as the caller.
@@ -193,7 +194,7 @@ type Reaches =
   & Browsed<Space>
   & Mailboxing
   & Screening
-  & { guide: (uri: string) => Promise<string>; guideSite: Ctx['env'] }
+  & Guiding
   & Reach
   & { spaces: SpaceReach }
   & ReachingCommands<Reached>
@@ -254,8 +255,14 @@ export let reachOf = (
     address: hostUrl(ctx.env, '/tv/pair'),
     now: () => Date.now(),
   },
-  guide: (uri) => servedGuideText(ctx.env, uri),
-  guideSite: ctx.env,
+  guide: {
+    slugs: PAGES.map((page) => page.slug),
+    read: (slug) =>
+      servedGuideText(
+        ctx.env,
+        slug ? uriOf(slug, ctx.env) : whole(ctx.env),
+      ),
+  },
   spaces: spaceToolReach(ctx, workedIn),
   commands: {
     ...commandReach(ctx),
@@ -588,7 +595,7 @@ export let { bound: connectorTools, tools: TOOLS, rows: connectorRows } =
   connectorOf<Ctx>({
     plugins: connector.plugins ?? [],
     docs: (plugin, words) => entered(vocabFacets[plugin], words, plugin),
-    slots: { 'yak/guide': guideSlots },
+    slots: { '@yaks/connector': guideSlots(PAGES) },
     tools: (plugin) => load(plugin, 'tools'),
     lent: (plugin, ctx, reported) => ({
       ...plugin == '@yaks/release' || plugin == '@yaks/gallery'

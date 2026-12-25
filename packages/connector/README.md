@@ -22,6 +22,8 @@ call may do and what its answer carries.
 - `preauth`, `anon`: what answers before anyone has signed in
 - `vocab`, `tools`: the declarations and code of the tools below
 - `support-tools`: `feedback` and `about`
+- `guide-tools`: `guide`, over the pages the host lends it; `vocab`'s
+  `guideSlots` names them in its words
 - `command-tools`, `command-pool`: the fixed pair that lists and runs the
   commands apps and connected sources change
 - `address-arguments`: the names and former addresses the app and space tools

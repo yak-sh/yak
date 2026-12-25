@@ -517,31 +517,60 @@ export type Outlasts = {
 }
 
 /**
- * A declaration with the holes its `slots` name filled in its description. A
- * hole the host gives no value for throws, so it is never listed unfilled.
+ * A declaration with the holes its `slots` name filled, in its description and
+ * its arguments'. A hole the host gives no value for throws, so it is never
+ * listed unfilled. The answer names no holes, so a later filler passes it by.
  *
  * ```ts
  * import { assertEquals, assertThrows } from '@std/assert'
- * let tool = { description: 'Up to {{most}} seconds.', slots: ['most'] }
- * assertEquals(slotted(tool, { most: '60' }).description, 'Up to 60 seconds.')
+ * let tool = {
+ *   description: 'Up to {{most}} seconds.',
+ *   inputSchema: { properties: { wait: { description: '1 to {{most}}' } } },
+ *   slots: ['most'],
+ * }
+ * let filled = slotted(tool, { most: '60' })
+ * assertEquals(filled.description, 'Up to 60 seconds.')
+ * assertEquals(filled.inputSchema.properties.wait.description, '1 to 60')
+ * assertEquals(slotted(filled, {}), filled)
  * assertThrows(() => slotted(tool, {}))
  * ```
  */
-export let slotted = <T extends Pick<ToolDefinition, 'description' | 'slots'>>(
+export let slotted = <
+  T extends Pick<ToolDefinition, 'description' | 'slots' | 'inputSchema'>,
+>(
   tool: T,
   values: Record<string, string>,
-): T =>
-  tool.slots?.length
-    ? {
-      ...tool,
-      description: tool.slots.reduce((text, name) => {
-        if (!Object.hasOwn(values, name)) {
-          throw new Error(`No value for the {{${name}}} in a tool description`)
-        }
-        return text.replaceAll(`{{${name}}}`, () => values[name])
-      }, tool.description),
-    }
-    : tool
+): T => {
+  let { slots, ...rest } = tool
+  if (!slots?.length) return tool
+  let fill = (text: string) =>
+    slots.reduce((text, name) => {
+      if (!Object.hasOwn(values, name)) {
+        throw new Error(`No value for the {{${name}}} in a tool description`)
+      }
+      return text.replaceAll(`{{${name}}}`, () => values[name])
+    }, text)
+  let props = tool.inputSchema?.properties as
+    | Record<string, { description?: string }>
+    | undefined
+  return {
+    ...rest,
+    description: fill(tool.description),
+    ...props && {
+      inputSchema: {
+        ...tool.inputSchema,
+        properties: Object.fromEntries(
+          Object.entries(props).map(([name, prop]) => [
+            name,
+            prop.description
+              ? { ...prop, description: fill(prop.description) }
+              : prop,
+          ]),
+        ),
+      },
+    },
+  } as T
+}
 
 /** A role a process serves over a graph (@yaks/cli `ROLES`). */
 export type Role = 'graph' | 'web' | 'effects'

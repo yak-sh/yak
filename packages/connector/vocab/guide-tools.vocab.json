@@ -1,6 +1,6 @@
 {
   "$id": "urn:uuid:0eaf69b6-2ed3-474d-956b-f7e92709cbc0",
-  "title": "yaks.app guide tools",
+  "title": "Guide tools",
   "$defs": {
     "guide": {
       "tool": true,
@@ -12,7 +12,8 @@
       },
       "description": "The guide, read here instead of fetched from the web. With no page: the overview, which says what an app is, how its pages read and write its store, and has a paragraph on every feature there is. It is the map. With a page: the whole of one subject. The pages are {{pages}}. A name that is none of them returns the overview, which lists them all. The same pages are served to a person at https://yaks.app/docs.md, and as web pages at https://yaks.app/docs.",
       "slots": [
-        "pages"
+        "pages",
+        "slugs"
       ],
       "readOnly": true,
       "security": [

@@ -20,7 +20,7 @@
 // the terms someone with that question would be searching for.
 //
 // An agent never has to leave the connector to read any of it (T-34284). The
-// `guide` tool (tools.ts) returns the same bytes, because plenty of agents are
+// `guide` tool (@yaks/connector/guide-tools) returns the same bytes, because plenty of agents are
 // not allowed to fetch yaks.app at all — owner, 2026-09-05: "claude often
 // can't fetch https://yaks.app/docs.md maybe cause of default allowlist
 // restrictions. can't we just present that same guide via the mcp server so
@@ -36,7 +36,7 @@ export type Page = {
   slug: string
   title: string
   description: string
-  /** A few words, for the `guide` tool's own description (tools.ts), which
+  /** A few words, for the `guide` tool's own description (@yaks/connector/guide-tools), which
    * names every page at once and has room for a phrase each where it has no
    * room for thirteen descriptions. */
   brief: string

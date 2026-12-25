@@ -909,8 +909,8 @@ These describe a tool to the door that serves it:
   caller is told meanwhile, `resumable` lets a run interrupted before its first
   effect start over, and `recovers` says its code can read how an interrupted
   run ended.
-- `slots` names the `{{name}}` holes in its description. `slotted(tool, values)`
-  fills them, and throws for a hole with no value.
+- `slots` names the `{{name}}` holes in its description and its arguments'.
+  `slotted(tool, values)` fills them, and throws for a hole with no value.
 - `guessed` lists names callers reach for that no tool has.
 - `role` is the least a caller must hold where it acts: `owner`, `editor`,
   `viewer`, or `self` for what only the person may do, as themselves.

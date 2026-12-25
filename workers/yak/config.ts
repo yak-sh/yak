@@ -575,7 +575,6 @@ export let connector: Config = {
     { use: '@yaks/connector', facets: reached },
     { use: '@yaks/documents', facets: reached },
     { use: '@yaks/friends', facets: reached },
-    'yak/guide',
     { use: '@yaks/store', facets: reached },
     {
       use: '@yaks/directory',
@@ -787,10 +786,6 @@ export let ARRIVAL = 'cloudflare'
  * for what moved there (`facets`), and beside them at local paths what is
  * still the Worker's own. */
 export let domains = beside({
-  'yak/guide': {
-    vocab: '../../plugins/yaks-app/vocab.ts',
-    tools: '../../plugins/yaks-app/tools.ts',
-  },
   // What a Worker runs of @yaks/admin: the package's own `./vocab` and
   // `./tools` add the box's commands, over its saved accounts and checkout.
   '@yaks/admin': {
