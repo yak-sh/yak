@@ -15,7 +15,11 @@ import type { Bundle } from '@yaks/graph'
 import { GRAPH } from './operator-graph.ts'
 import { letterRows } from './operator-channels.ts'
 import modelWorker, { Room as ModelRoom } from './model/index.ts'
-import { spaceDoor } from './relay-door.ts'
+import { SpaceSteps } from './index.ts'
+import { exports as loopback } from 'cloudflare:workers'
+import { evaluate } from '../../packages/code-mode/testing.ts'
+import { compiler } from '../../packages/esbuild/testing.ts'
+import type { spaceDoor } from './relay-door.ts'
 import { roomsOf } from './staff-probe.ts'
 
 let SECRET = 'a probe secret'
@@ -77,14 +81,44 @@ let seeded = async (
 // The space is switched between two incarnations of its object, as a deploy
 // switches it.
 test('a conversation begun in the object goes on in yak-model once its space is switched', async () => {
-  let o = await seeded([{ text: 'One.' }, { text: 'Two.' }])
+  let o = await seeded([
+    { text: 'One.' },
+    { calls: [{ name: 'code_mode', arguments: { script: 'return 6 * 7' } }] },
+    { text: 'Two.' },
+  ], { ESBUILD: compiler() })
   Object.assign(o.ctx, { id: { name: o.space.eid } })
+  // The kernel's own bindings run a script: its loader, and the entrypoints a
+  // script's Worker is lent.
+  Object.assign(loopback, {
+    ScriptOutbound: () => ({}),
+    ScriptTail: () => ({}),
+  })
+  o.env.LOADER = {
+    load: ({ modules }) => ({
+      getDurableObjectClass: () => undefined,
+      getEntrypoint: () => ({
+        run: (bridge) =>
+          Object.assign(
+            evaluate(
+              modules,
+              bridge as Parameters<typeof evaluate>[1],
+              new AbortController().signal,
+            ),
+            { [Symbol.dispose]: () => {} },
+          ),
+      }),
+    }),
+  }
   let object = o.object
   o.env.BUILDER = {
     idFromName: (name) => name,
     get: () => ({ fetch: (req: Request) => object.fetch(req) }),
   }
-  let relay = spaceDoor(o.env), relayed: string[] = []
+  let relay = new SpaceSteps(
+    {} as never,
+    o.env as never,
+  ) as unknown as ReturnType<typeof spaceDoor>
+  let relayed: string[] = []
   let bound = {
     STORE: o.env.STORE,
     BUILDER: o.env.BUILDER,
@@ -102,20 +136,19 @@ test('a conversation begun in the object goes on in yak-model once its space is 
     fetch: (request: Request) =>
       modelWorker.fetch(request, bound, { waitUntil: () => {} }),
   } as unknown as Env['SPACE_STEPS']
-  let replies = async () => {
+  let read = async (q: string) => {
     let r = await object.fetch(
       new Request(`https://builder${GRAPH}`, {
         method: 'POST',
         headers: { 'x-yak-kernel': '1', 'x-space-eid': o.space.eid },
-        body: JSON.stringify({
-          q: '.output&.content&.entry&*&.order=entry.seq',
-        }),
+        body: JSON.stringify({ q }),
       }),
     )
     let said = await r.text()
     assertEquals(r.status, 200, said)
     return JSON.parse(said) as Bundle[]
   }
+  let replies = () => read('.output&.content&.entry&*&.order=entry.seq')
   let say = async (words: string, count: number) => {
     let r = await object.fetch(
       new Request('https://builder/operator/receive', {
@@ -127,11 +160,9 @@ test('a conversation begun in the object goes on in yak-model once its space is 
     await r.body?.cancel()
     assertEquals(r.status, 202)
     await object.alarm()
-    await until(async () => (await replies()).length >= count, {
-      label: `reply ${count}`,
-    })
     do while (o.ctx.pending.size) await Promise.all(o.ctx.pending)
     while (await worked())
+    assertEquals((await replies()).length, count)
   }
   await say('first words', 1)
   assertEquals(relayed, [])
@@ -147,6 +178,17 @@ test('a conversation begun in the object goes on in yak-model once its space is 
   assertEquals(new Set(sessions).size, 1)
   assert(relayed.includes('operator_arrive'), relayed.join())
   assert(relayed.includes('session_run'), relayed.join())
+  let ran = await read('.result&*')
+  assertEquals(
+    ran.map((b) => {
+      let { value } = b.result as {
+        value: { structuredContent: { value: unknown; error?: string } }
+      }
+      let { value: answer, error } = value.structuredContent
+      return error ?? answer
+    }),
+    [42],
+  )
 })
 
 test("an Operator's letter is sent by yak-letters from its space, once", async () => {
