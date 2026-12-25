@@ -213,6 +213,10 @@ export type Opts = {
   /** where a failure that has nobody to throw at goes: the host's tracker
    * (@yaks/cli `Host.report`), else the console */
   report?: Report
+  /** leave each run a {@link start} launches to the duty (./service.ts), which
+   * records its ending and reads its log: what an effect does, since its own
+   * run is over once the process is recorded (default false) */
+  handed?: boolean
   /** the host shutting down (@yaks/cli `Host.stopping`): a run's log is read
    * until the run is over or this aborts, so a tail never polls a graph that
    * has closed (default never) */
@@ -1118,9 +1122,10 @@ export let start = async (
       without: o.without?.[job.provider],
     })
     // Placed before the child writes a line: a log cleaned since the last run
-    // is new, and its lines are numbered on from where the transcript stands.
+    // is new, and its lines are numbered on from where the transcript stands,
+    // which this writes down for whoever reads it.
     t = await tail(g, paths(session, o).out, { session })
-    run = await (o.launch ?? launch)(store(g), {
+    run = await (o.launch ?? launch)(o.handed ? handing(g) : store(g), {
       command: job.command ?? program,
       args,
       cwd,
@@ -1129,6 +1134,7 @@ export let start = async (
     }, {
       ...o,
       eid: session, // one entity: the transcript is the thing running
+      ...o.handed ? { watched: false } : {},
     })
   } catch (e) {
     await g.apply([{
@@ -1156,6 +1162,7 @@ export let start = async (
       ),
     )
   }
+  if (o.handed) return run
   let through = String(job.ask.through)
   run.done.catch(told(o))
   loose(
@@ -1163,6 +1170,21 @@ export let start = async (
     follow(g, session, reading(adapter, job, o), o, { through, tail: t }),
   )
   return run
+}
+
+// A store whose launch leaves its run with no watcher, in the write that
+// records its pid: the duty takes it up from there.
+let handing = (g: Graph): ReturnType<typeof store> => {
+  let to = store(g)
+  return {
+    ...to,
+    apply: (bundles) =>
+      to.apply(
+        bundles.map((b) =>
+          b[PROCESS] ? { ...b, [PROCESS]: { ...proc(b), watcher: null } } : b
+        ),
+      ),
+  }
 }
 
 // The run a session's row records, as it was read.
@@ -1341,7 +1363,8 @@ let finishReboot = async (g: Graph, session: string): Promise<boolean> => {
  * is its recovery, so nothing is told unless the start again fails. What
  * another process still reads, or still starts, is left to it, for
  * the next look. The duty looks once as it starts ({@link resume}) and again
- * every so often after (@yaks/spawn/service).
+ * every so often after (@yaks/spawn/service). In between it looks more often
+ * for the runs `handed` to it alone, which were launched and have no watcher.
  *
  * ```ts
  * import { takeUp } from '@yaks/spawn'
@@ -1349,12 +1372,19 @@ let finishReboot = async (g: Graph, session: string): Promise<boolean> => {
  * // let runs = await takeUp(graph)
  * ```
  */
-export let takeUp = async (g: Graph, o: Opts = {}): Promise<Run[]> => {
+export let takeUp = async (
+  g: Graph,
+  o: Opts = {},
+  { handed = false }: { handed?: boolean } = {},
+): Promise<Run[]> => {
   let me = selfEid()
   let mine: Bundle[] = []
   // Many runs share a watcher, and asking after one starts a process.
   let looked = new Map<unknown, Promise<Watcher>>()
-  for (let row of await g.read(line`.${SESSION}&.${PROCESS}&!${EXIT}&*`)) {
+  let going = handed
+    ? line`.${SESSION}&.process.command&!process.watcher&!${EXIT}&*`
+    : line`.${SESSION}&.${PROCESS}&!${EXIT}&*`
+  for (let row of await g.read(going)) {
     let w = proc(row)?.watcher
     if (!looked.has(w)) looked.set(w, watcherOf(g, row))
     let watcher = await looked.get(w)!

@@ -497,16 +497,18 @@ detached systemd user scope, so it can outlive the host that started it.
 The host that stays up holds the `@yaks/spawn/service`
 [duty](../effects/README.md#duties-and-leases) under the `@yaks/spawn` lease,
 and follows the logs of active runs, so no two hosts import the same log. A
-one-shot command adopts no run. Start effects await recording the child process;
-log following runs in the background, with failures sent to the `report`
+one-shot command adopts no run. A start effect ends once the child process is
+recorded, and leaves the run with no watcher for the duty to take up, so the
+effect can run in a [worker](../host/README.md#workers), whose writes are
+refused after its run. Failures while following a log go to the `report`
 callback.
 
-A run's `process{watcher}` is the process that reads it. The duty looks again
-every 30 seconds (`takeUp()`): it reads a run whose watcher is over or has
-stopped working, starts again a start whose watcher ended before launching, and
-reads to its end a run that is over but whose transcript never ended. A session
-whose CLI never began a thread starts its next run as a first run, given
-everything it was told.
+A run's `process{watcher}` is the process that reads it. The duty looks every
+half second for runs just handed to it, and every 30 seconds for the rest
+(`takeUp()`): it reads a run whose watcher is over or has stopped working,
+starts again a start whose watcher ended before launching, and reads to its end
+a run that is over but whose transcript never ended. A session whose CLI never
+began a thread starts its next run as a first run, given everything it was told.
 
 ## Logs and transcript storage
 
@@ -516,6 +518,7 @@ A CLI run's stdout is stored in the process directory as `<session-eid>.out`,
 and @yaks/session's importer reads it into the transcript: each recognized line
 becomes entries with `lines{file, start}` (@yaks/file), tool calls and their
 results included. The file's `transcript.consumed` is the durable read position,
+and `transcript.before` how many of those lines were in logs since cleaned away,
 so monitoring resumes after a restart where it stopped. A pass that fails is
 reported, and the next takes the log up where the transcript stands.
 Unrecognized and invalid JSON lines stay in the file and are not entries.

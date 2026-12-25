@@ -27,6 +27,7 @@ import {
   emptyOf,
   finish,
   type Opts,
+  resume,
   start,
   takeUp,
 } from './run.ts'
@@ -245,6 +246,10 @@ test('a request made beside a server is started by the server, not the command',
     // The server's next pass starts it.
     let server = process(serving)
     await server.fx.work(server.g)
+    // It leaves the run to the duty, which reads it to its end.
+    let [run] = await g.get(['S1'])
+    assertEquals([proc(run)?.command, proc(run)?.watcher], ['fake', undefined])
+    await resume(server.g, { dir: where, poll: 5, adapters: { fake } })
     await until(
       async () => comp((await said(g)).at(-1), 'stop'),
       'the run the server started to end',

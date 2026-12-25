@@ -14,6 +14,9 @@
 // one looked, and one that ends mid-start leaves a session taken that nothing
 // launched. Both are this duty's to take up.
 //
+// A run the start effect launched is handed to it with no watcher, so it looks
+// for those every `look` ms.
+//
 // Between looks it starts queued work on an account about to lose plan use
 // (./fill.ts), where the graph keeps a board of what may start.
 //
@@ -39,6 +42,9 @@ import { fill } from './fill.ts'
 /** How often the duty looks again for runs nobody reads (ms). */
 export let SWEEP = 30_000
 
+/** How often it looks for the runs just handed to it (ms). */
+export let LOOK = 500
+
 /**
  * The duty, with providers of your own added — the same `adapters` a server
  * with its own providers hands `spawning` (./effects.ts).
@@ -50,36 +56,43 @@ export let SWEEP = 30_000
  * export let service = adopting({ adapters: { ...adapters, mine } })
  * ```
  */
-export let adopting = (o: Opts & { sweep?: number } = {}) =>
-async (
-  host: Pick<Host, 'graph' | 'vault' | 'report' | 'defer'> & {
-    runner?: Runner
-  },
-  options: Options = {},
-  signal: AbortSignal = AbortSignal.abort(),
-): Promise<void> => {
-  if (signal.aborted || options.starts === false) return
-  let report = reporting(o, host)
-  let opts: Opts = {
-    ...options,
-    ...o,
-    signal,
-    report,
-    detach: detaching(o, host),
-    reveal: revealing(o, host),
+export let adopting =
+  (o: Opts & { sweep?: number; look?: number } = {}) =>
+  async (
+    host: Pick<Host, 'graph' | 'vault' | 'report' | 'defer'> & {
+      runner?: Runner
+    },
+    options: Options = {},
+    signal: AbortSignal = AbortSignal.abort(),
+  ): Promise<void> => {
+    if (signal.aborted || options.starts === false) return
+    let report = reporting(o, host)
+    let opts: Opts = {
+      ...options,
+      ...o,
+      signal,
+      report,
+      detach: detaching(o, host),
+      reveal: revealing(o, host),
+    }
+    await resume(host.graph, opts).catch(report)
+    let swept = Date.now()
+    while (!signal.aborted) {
+      await sleep(o.look ?? LOOK, signal)
+      if (signal.aborted) return
+      if (Date.now() - swept < (o.sweep ?? SWEEP)) {
+        await takeUp(host.graph, opts, { handed: true }).catch(report)
+        continue
+      }
+      swept = Date.now()
+      await takeUp(host.graph, opts).catch(report)
+      if (signal.aborted) return
+      await fill(host.graph, (by) => {
+        if (!host.runner) throw new Error('this host runs no tools')
+        return caller(host.runner, by ? { by } : {})
+      }).catch(report)
+    }
   }
-  await resume(host.graph, opts).catch(report)
-  while (!signal.aborted) {
-    await sleep(o.sweep ?? SWEEP, signal)
-    if (signal.aborted) return
-    await takeUp(host.graph, opts).catch(report)
-    if (signal.aborted) return
-    await fill(host.graph, (by) => {
-      if (!host.runner) throw new Error('this host runs no tools')
-      return caller(host.runner, by ? { by } : {})
-    }).catch(report)
-  }
-}
 
 /** The duty, with the providers this package ships. */
 export let service: ReturnType<typeof adopting> = adopting()

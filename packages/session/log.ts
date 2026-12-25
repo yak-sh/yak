@@ -12,6 +12,17 @@ type Cursor = {
   skip?: number
 }
 
+/** Whether there is no log at `path`. */
+export let missing = async (path: string): Promise<boolean> => {
+  try {
+    await fs.stat(path)
+    return false
+  } catch (error) {
+    if (error instanceof fs.errors.NotFound) return true
+    throw error
+  }
+}
+
 /** The byte after `lines` complete lines, without decoding the log. */
 export let after = async (path: string, lines: number): Promise<number> => {
   if (!lines) return 0

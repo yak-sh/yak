@@ -195,10 +195,10 @@ test('watch stamps a run launched before the machine restarted, following none o
   assertEquals(comp(row, EXIT), { reason: 'reboot' })
 })
 
-test('a run that ended without saying so is found; a live one, a launched one and the asker are not', async () => {
+test('a run that ended without saying so is found, and one launched here is over but left to its watcher', async () => {
   let g = tracked()
   let at = dir()
-  Deno.writeTextFileSync(`${at}/launched.started`, '1')
+  Deno.writeTextFileSync(`${at}/launched.started`, String(Date.now()))
   await g.apply(['me', 'dead', 'live', 'launched', 'ended'].map((eid) => ({
     entity: { eid },
     [PROCESS]: { pid: eid == 'live' || eid == 'ended' ? Deno.pid : 99 },
@@ -218,7 +218,7 @@ test('a run that ended without saying so is found; a live one, a launched one an
     await Promise.all(
       ['dead', 'ended', 'live', 'launched', 'me', 'nobody'].map(over),
     ),
-    [true, true, false, false, false, false],
+    [true, true, false, true, false, false],
   )
 })
 

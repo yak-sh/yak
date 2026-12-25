@@ -15,9 +15,9 @@
 // is the duty at `@yaks/spawn/service`, held by the process that stays up.
 //
 // The start effect waits until the process is recorded, so the durable pool
-// owns launch failures and retries. Following the log outlives that effect;
-// no handler stays open while the agent works, and the host's release waits
-// out a reader still under way as it closes, before its graph does.
+// owns launch failures and retries. That duty then reads the log and records
+// the ending: no handler stays open while the agent works, and a worker's
+// writes are refused once its run is over.
 //
 // Config sets the checkout agents work from, the directory each run's own
 // checkout is cut under, how often its log is read, the MCP servers a run is
@@ -194,6 +194,7 @@ export let spawning =
       report,
       detach: detaching(o, host),
       reveal: revealing(o, host),
+      handed: true,
     }
     let admit = o.admit ??
       reserving(o.room ?? managedRoom, undefined, o.clock?.now)

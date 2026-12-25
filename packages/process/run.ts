@@ -97,6 +97,10 @@ export type Opts = {
   /** when this machine last started (ms since the epoch, default from its
    * uptime): a run launched before then went with the restart */
   booted?: () => number
+  /** whether {@link launch} waits for the ending and records it (default
+   * true). With false the run is left for {@link watch}, in a process that
+   * stays up, and its `done` settles at once, having observed no code. */
+  watched?: boolean
   /** Stop retrying a failed exit write when the supervisor is shutting down. */
   signal?: AbortSignal
   /** Where to report a disk-full graph write while the observation waits. */
@@ -841,6 +845,9 @@ export let launch = async (
     ...(o.eid ? { [EXIT]: null } : {}),
   }])
   let timing = await elapsedOf(dir, eid)
+  if (o.watched === false) {
+    return { eid, pid, done: Promise.resolve(null), elapsed: timing.elapsed }
+  }
   let done = follow(store, eid, pid, reported(f, o, recovery), o).then(
     async (code) => {
       // Cache the ending before a caller cleans its file away, so a held Run
@@ -959,7 +966,8 @@ export type Asking = Opts & {
 
 /**
  * Whether a process is over, so nothing it held is held any more: its row
- * records an `exit`, or it is among the {@link vanished}. A Worker thread is a
+ * records an `exit`, or its pid is gone, even where this package launched it
+ * and nobody has recorded its ending yet. A Worker thread is a
  * row of its own in the pid it runs in (./self.ts), and that pid outlives it;
  * the `exit` the process that ended it writes is what says it is over. What a
  * process contending for something another holds asks (@yaks/effects `take`).
@@ -978,21 +986,23 @@ export let gone = async (
 ): Promise<boolean> => {
   if (eid == o.me) return false
   let [b] = await store.get([eid])
-  return !!b?.[EXIT] || (!!b?.[PROCESS] && await dead(b, o))
+  return !!b?.[EXIT] || (!!b?.[PROCESS] && await over(b, o))
 }
 
 // A running row whose pid is gone. A run this package launched is not one:
 // its wrapper writes the ending, and `watch` records it with the code.
-let dead = async (b: Bundle, o: Asking): Promise<boolean> => {
-  if ((b[PROCESS] as Process)?.workspace) return false
-  let eid = b.entity.eid
-  let pid = Number((b[PROCESS] as Process)?.pid ?? 0)
-  if (
-    eid == o.me || !pid || await mtimeOf(files(dirOf(o), eid).started) != null
-  ) {
-    return false
-  }
-  return !await alive(o)(pid)
+let dead = async (b: Bundle, o: Asking): Promise<boolean> =>
+  await mtimeOf(files(dirOf(o), b.entity.eid).started) == null &&
+  await over(b, o)
+
+// Whether a running row's pid is gone, whoever launched it. A launch from
+// before this machine started went with it, though its pid may name another.
+let over = async (b: Bundle, o: Asking): Promise<boolean> => {
+  let p = b[PROCESS] as Process
+  let pid = Number(p.pid ?? 0)
+  if (p.workspace || b.entity.eid == o.me || !pid) return false
+  return await restarted(files(dirOf(o), b.entity.eid), o) ||
+    !await alive(o)(pid)
 }
 
 /** How supervision behaves, in addition to how a process is watched. */

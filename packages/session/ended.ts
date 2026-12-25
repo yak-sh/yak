@@ -93,7 +93,7 @@ let endedFile = (path: string, read: Comp, cutoff: number): boolean => {
       return false
     }
     if (path.endsWith('.zst')) return read.finished == versionOf(before)
-    let consumed = Number(read.consumed)
+    let consumed = Number(read.consumed) - Number(read.before ?? 0)
     let bytes = fs.readFileSync(path)
     let after = fs.statSync(path)
     if (

@@ -154,7 +154,15 @@ import { eventOf, final, FREED, judged, missed, said, stamp } from './run.ts'
 import { callRun } from './invocation.ts'
 import { capacity } from './capacity.ts'
 import { ending, finishedRun } from './cleanup.ts'
-import { available, except, firstPending, ready } from './ready.ts'
+import {
+  available,
+  except,
+  firstPending,
+  foremost as foremostOf,
+  ready,
+} from './ready.ts'
+
+export { QUEUE } from './ready.ts'
 import { late, times } from './times.ts'
 import { lagging, SAY, seconds, SHOWN, WORKER } from './worker.ts'
 
@@ -192,9 +200,6 @@ let head = (
   }
   return q
 }
-
-/** How many of a ranked fifo queue's oldest runs its rank orders. */
-export let QUEUE = 200
 
 /** The most attempts a run gets where its declaration does not say: the
  * first, and two more. */
@@ -570,25 +575,9 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
   // run ranked above a deferred head goes before it.
   let foremost = async (g: Access, name: string) => {
     let rank = handled(name)?.rank
-    if (!rank) return firstPending(g, name)
-    let runs = await g.read(
-      and(
-        eq(`${EFFECT}.handler`, name),
-        eq(`${EFFECT}.state`, 'pending'),
-        order(`${EFFECT}.at`),
-        window(QUEUE),
-      ),
-      { unordered: true },
-    )
-    let now = clock()
-    let held = runs.find((b) =>
-      running.has(b.entity.eid) ||
-      Date.parse(String((b[EFFECT] as Comp).lease_expiry)) > now
-    )
-    if (held || runs.length < 2) return held ?? runs[0]
-    let ranks = await rank(runs, g.outside)
-    let at = (i: number) => ranks[i] ?? Infinity
-    return runs[runs.reduce((best, _, i) => at(i) < at(best) ? i : best, 0)]
+    return rank
+      ? await foremostOf(g, g.outside, name, rank, clock(), running)
+      : await firstPending(g, name)
   }
 
   // Whether this process works the pool, and the graph it works it on: until

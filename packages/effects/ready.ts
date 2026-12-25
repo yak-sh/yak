@@ -1,6 +1,7 @@
 // Work discovery asks for eligibility before taking a bounded page. Relative
 // time stays in the query; each pass supplies its clock at the read boundary.
-import type { Access, Bundle } from '@yaks/graph'
+import type { Access, Bundle, Comp, ReadTx } from '@yaks/graph'
+import type { Rank } from './registry.ts'
 import {
   absent,
   type And,
@@ -14,6 +15,38 @@ import {
   order,
   time,
 } from '@yaks/query'
+
+/** How many of a ranked fifo queue's oldest runs its rank orders. */
+export let QUEUE = 200
+
+/** A ranked fifo queue's head: the run somebody holds, else the one its rank
+ * puts first, else the oldest. */
+export let foremost = async (
+  g: Pick<Access, 'read'>,
+  tx: ReadTx,
+  handler: string,
+  rank: Rank,
+  now: number,
+  running?: { has: (run: string) => boolean },
+): Promise<Bundle | undefined> => {
+  let runs = await g.read(
+    and(
+      eq('effect.handler', handler),
+      eq('effect.state', 'pending'),
+      order('effect.at'),
+      limit(QUEUE),
+    ),
+    { unordered: true },
+  )
+  let held = runs.find((b) =>
+    running?.has(b.entity.eid) ||
+    Date.parse(String((b.effect as Comp).lease_expiry)) > now
+  )
+  if (held || runs.length < 2) return held ?? runs[0]
+  let ranks = await rank(runs, tx)
+  let at = (i: number) => ranks[i] ?? Infinity
+  return runs[runs.reduce((best, _, i) => at(i) < at(best) ? i : best, 0)]
+}
 
 /** The first outstanding run in request order, even if held or deferred. */
 export let firstPending = async (

@@ -822,6 +822,12 @@
           "stamped": true,
           "description": "how many of its lines the importer has read; where a resume begins"
         },
+        "before": {
+          "$id": "urn:uuid:14fc1f78-89a7-4a08-97d9-784a59797f05",
+          "type": "number",
+          "stamped": true,
+          "description": "how many of the lines counted in `consumed` were in earlier logs at this path, since removed: the file's first line is the one after them; absent, none were"
+        },
         "version": {
           "$id": "urn:uuid:309c1fda-b82b-4e36-949e-77f91b1adf61",
           "type": "string",

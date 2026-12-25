@@ -27,8 +27,9 @@ import {
   type Scoped,
 } from './door.ts'
 import { perform, retryOf } from './perform.ts'
+import { foremost } from './ready.ts'
 import type { Attempt } from './pool.ts'
-import type { Handlers, Report } from './registry.ts'
+import type { Handlers, Rank, Report } from './registry.ts'
 import { eventOf, said } from './run.ts'
 import type { Write } from './write.ts'
 
@@ -249,6 +250,9 @@ export let worker = (
   let max = opts.max ?? 8
   let report = opts.report ??
     ((err, { handler }) => console.warn(`effect ${handler} —`, err))
+  let ranks = Object.entries(handlers).flatMap(([name, run]) =>
+    'rank' in run ? [[name, run as { rank: Rank }] as const] : []
+  )
   let pause = (ms: number) =>
     new Promise<void>((done) => void time.after(ms, done))
 
@@ -394,6 +398,11 @@ export let worker = (
             let why = handler.waiting?.()
             if (why) waiting[name] = why
           }
+          let first: Record<string, Eid> = {}
+          for (let [name, { rank }] of n > 0 ? ranks : []) {
+            let head = await foremost(store, store.tx, name, rank, time.now())
+            if (head) first[name] = head.entity.eid
+          }
           let runs = n > 0
             ? await store.claim({
               handlers: Object.keys(handlers),
@@ -401,6 +410,7 @@ export let worker = (
               owner,
               version: opts.version,
               waiting,
+              ...ranks.length ? { first } : {},
             })
             : []
           took += runs.length

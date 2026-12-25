@@ -857,6 +857,56 @@ test('a run that stopped talking is still over, and says so once', async () => {
   }
 })
 
+test('a log cleaned since the last run is read whole by a reader that did not launch the next', async () => {
+  let says = (text: string) =>
+    JSON.stringify({
+      type: 'assistant',
+      message: { content: [{ type: 'text', text }] },
+    })
+  let { g, dir, close } = await logged([says('one'), says('two')])
+  let drain = () => Promise.resolve()
+  let detach = detached((release) => drain = release)
+  let opts = { dir, cwd: dir, poll: 5, adapters: { fake: claude }, detach }
+  try {
+    await follow(g, 'S1', claude.read, { dir })
+    await g.apply([asking('S1', 'E2', 'more').at(-1)!])
+    await start(g, 'S1', {
+      ...opts,
+      handed: true,
+      launch: async (store, spec, o) => {
+        await Deno.writeTextFile(
+          `${dir}/S1.out`,
+          [says('three'), says('four'), ''].join('\n'),
+        )
+        await store.apply([{
+          entity: { eid: 'S1' },
+          process: { pid: 1, command: spec.command },
+          exit: { code: 0 },
+        }])
+        assertEquals(o?.watched, false)
+        return {
+          eid: 'S1',
+          pid: 1,
+          done: Promise.resolve(null),
+          elapsed: () => 0,
+        }
+      },
+    })
+    await resume(g, opts)
+    await drain()
+    let rows = await entries(g)
+    assertEquals(
+      rows.map((e) => comp(e, 'content')?.body).filter((b) =>
+        ['one', 'two', 'three', 'four'].includes(String(b))
+      ),
+      ['one', 'two', 'three', 'four'],
+    )
+    assertEquals(rows.filter((e) => e.stop).length, 2)
+  } finally {
+    close()
+  }
+})
+
 test('a run handed to another watcher is finished by it alone', async () => {
   let { g, dir, close } = await logged([{ type: 'result' }])
   try {

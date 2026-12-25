@@ -47,6 +47,9 @@ export type Ask = {
   /** by handler, the dependency it still lacks: runs deferred for that reason
    * stay in the queue */
   waiting?: Record<string, string>
+  /** by `fifo` handler, the run its rank puts first (./registry.ts `ranked`):
+   * only the worker has the code that ranks them. Unnamed, the oldest is. */
+  first?: Record<string, Eid>
 }
 
 /** A run a worker holds. */
@@ -358,11 +361,21 @@ export let door = (g: Access, opts: Opts): Door => {
             { unordered: true, now },
           )
         }
-        // A fifo queue's oldest run is its only candidate, ready or not.
-        let head = await firstPending(g, id)
-        return head && !seen.includes(head.entity.eid)
-          ? await g.read(q, { eids: [head.entity.eid], now })
-          : []
+        // A fifo queue has one candidate, ready or not: the run its worker
+        // ranks first while nobody holds one, else its oldest.
+        let first = ask.first?.[id] ??
+          (await firstPending(g, id))?.entity.eid
+        if (!first || seen.includes(first)) return []
+        if (ask.first?.[id]) {
+          let [held] = await g.read(
+            line`.effect.handler=${id}&.effect.state=pending&.effect.lease_expiry>${
+              stamp(now)
+            }&.limit=1`,
+            { unordered: true },
+          )
+          if (held) return []
+        }
+        return await g.read(q, { eids: [first], now })
       }
       // Each handler's ready runs, asked for together: a worker names dozens of
       // handlers and few have any. A short page holds every ready run, so only

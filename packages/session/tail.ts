@@ -37,7 +37,7 @@
 // the main module, which a browser loads.
 
 import { line as query } from '@yaks/query'
-import { after, batches, records } from './log.ts'
+import { after, batches, missing, records } from './log.ts'
 
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { derivedEid, identityEid } from '@yaks/graph/identity'
@@ -90,6 +90,8 @@ export type Tail = {
   operatorStored?: boolean
   /** the lines read so far */
   line: number
+  /** how many of them earlier logs at this path held (`transcript.before`) */
+  before: number
   /** the line the file's `consumed` stands at */
   marked: number
   /** the byte the next read starts at */
@@ -348,8 +350,23 @@ export let tail = async (
   if (changed) {
     await g.apply([{
       entity: { eid: file.entity.eid },
-      transcript: { consumed: 0, finished: null, version: o.version },
+      transcript: {
+        consumed: 0,
+        before: null,
+        finished: null,
+        version: o.version,
+      },
     }], { trusted: true })
+  }
+  let before = changed ? 0 : Number(held?.before ?? 0)
+  // A log removed since it was read starts again empty, its lines numbered on.
+  // That is written down now, for whoever reads the new one from here.
+  if (!o.stream && line != before && await missing(path)) {
+    before = line
+    await g.apply([{
+      entity: { eid: file.entity.eid },
+      transcript: { before },
+    }], { trusted: true, stamp: false })
   }
   let fields = [
     'session.operator',
@@ -386,7 +403,8 @@ export let tail = async (
     known: !!held,
     line,
     marked: line,
-    at: o.stream ? 0 : await after(path, line),
+    before,
+    at: o.stream ? 0 : await after(path, line - before),
     ...(o.stream ? { skip: line } : {}),
     rest: o.prefix ?? '',
     dec: new TextDecoder(),
@@ -510,8 +528,8 @@ let walked = (w: Walk, made: Bundle[]): Bundle[] =>
 let follow = async (t: Tail, read: Reader, o: Pull): Promise<boolean> => {
   if (!t.walk) {
     t.walk = walker()
-    if (t.line && !t.stream && t.session) {
-      t.replay = { line: 0, lines: records(t.path) }
+    if (t.line > t.before && !t.stream && t.session) {
+      t.replay = { line: t.before, lines: records(t.path) }
     }
   }
   let replay = t.replay

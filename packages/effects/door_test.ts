@@ -14,6 +14,7 @@ import { and, eq, parse } from '@yaks/query'
 import { ram } from '@yaks/ram'
 import { storage } from '@yaks/sqlite'
 import { open } from '@yaks/sqlite/db'
+import { ranked } from './registry.ts'
 import { clock, equal, ok, test, tick } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
 import { stringify } from '@yaks/vocab/wire'
@@ -470,6 +471,26 @@ for (let [kind, kept] of Object.entries(stores)) {
     equal(await store.claim({ ...want, owner: 'b' }), [])
     await store.answer(head.run, head.token, {})
     one(await store.claim({ ...want, owner: 'b' }))
+  })
+
+  test(`a worker takes a ranked fifo queue in its rank's order (${kind})`, async () => {
+    let { g, hire, time } = made()
+    for (let eid of ['q1', 'q2', 'q3']) {
+      await g.apply([{ entity: { eid }, queued: {} }])
+      await time.advance(5)
+    }
+    let seen: string[] = []
+    let order = ['q3', 'q1', 'q2']
+    await hire({
+      queue_next: ranked(
+        (e) => void seen.push(e.entity.eid),
+        (runs) =>
+          Promise.resolve(
+            runs.map((b) => order.indexOf(String((b.effect as Comp).target))),
+          ),
+      ),
+    }).work()
+    equal(seen, order)
   })
 
   test(`an answer the graph refuses is that attempt’s failure (${kind})`, async () => {
