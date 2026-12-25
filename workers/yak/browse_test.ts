@@ -493,7 +493,7 @@ test('a window named is the one opened', async () => {
 
 test('the admin bot visits the directory without giving the browser an account session', async () => {
   let bot = await signIn(k, ADMIN)
-  let page = '/admin/people'
+  let page = '/admin/invites'
   let asked = { url: `https://${k.host}${page}` }
   let headers = { authorization: `Bearer ${await bearerFor(k, bot.cookie)}` }
   let door = '/api/browse/admin'
