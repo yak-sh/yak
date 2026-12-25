@@ -1,4 +1,5 @@
-// The words of this package a yaks.app store keeps: `admin_budget` and
+// The words of this package a yaks.app store keeps, with the lines that
+// describe its command groups (`nouns`), which the connector sends: `admin_budget` and
 // `admin_fee` (./rates.ts) and the directory's `admin_action` records. A
 // document of their own, so a Worker loads none of the box's commands;
 // ./vocab.ts declares them with the rest.

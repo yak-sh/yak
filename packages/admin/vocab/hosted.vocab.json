@@ -1,6 +1,11 @@
 {
   "$id": "urn:uuid:338beef6-465a-40e2-aa40-6a2f770d714c",
   "title": "platform-admin",
+  "nouns": {
+    "app": "A yaks app is its files, versions, tests and deploys.",
+    "gallery": "The gallery holds the apps people publish, and their reviews.",
+    "admin": "Operator tools run yaks.app as a platform."
+  },
   "$defs": {
     "admin_budget": {
       "tool": true,

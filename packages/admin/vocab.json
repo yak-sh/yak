@@ -1,10 +1,5 @@
 {
   "$id": "urn:uuid:1cb9611d-acee-4fc6-a2ce-818bc79085c0",
-  "nouns": {
-    "app": "A yaks app is its files, versions, tests and deploys.",
-    "gallery": "The gallery holds the apps people publish, and their reviews.",
-    "admin": "Operator tools run yaks.app as a platform."
-  },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true
   },

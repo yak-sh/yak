@@ -11,6 +11,7 @@ import manifest from './package.json' with { type: 'json' }
 /** The admin tools and their records. */
 export let adminDoc: VocabDoc = {
   ...doc as VocabDoc,
+  nouns: hostedDoc.nouns,
   $defs: { ...(doc as VocabDoc).$defs, ...hostedDoc.$defs },
 }
 
