@@ -1,6 +1,6 @@
 // A session's saves run one at a time, so two tool calls that end together
 // never stage the checkout at once; a save that failed lets the next run.
-import { equal, test } from '@yaks/testing'
+import { equal, test, tick } from '@yaks/testing'
 import { serial } from './patch.ts'
 
 test('a session’s saves never overlap, and a failed one lets the next run', async () => {
@@ -8,7 +8,7 @@ test('a session’s saves never overlap, and a failed one lets the next run', as
   let save = (fail = false) =>
     serial('session', async () => {
       most = Math.max(most, ++running)
-      await new Promise((r) => setTimeout(r, 5))
+      await tick()
       running--
       if (fail) throw new Error('git add failed')
       return 'saved'
@@ -23,7 +23,7 @@ test('two sessions save at once', async () => {
   let save = (session: string) =>
     serial(session, async () => {
       most = Math.max(most, ++running)
-      await new Promise((r) => setTimeout(r, 5))
+      await tick()
       running--
     })
   await Promise.all([save('one'), save('two')])

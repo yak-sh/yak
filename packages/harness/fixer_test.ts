@@ -1,5 +1,7 @@
 // A heal request is routed by its provider, not by whether a CLI launched it,
 // and a native fixer is the host's to isolate, not to place in a checkout.
+import * as fs from '@yaks/file/io'
+import { memory as files } from '@yaks/file/memory'
 import { equal, ok, test } from '@yaks/testing'
 import { compose } from '@yaks/cli/host'
 import { type Comp, identityEid } from '@yaks/graph'
@@ -8,8 +10,8 @@ import { effects } from './effects.ts'
 import { at, attachedWorkspace } from './testing.ts'
 
 let fixture = async () => {
-  let directory = await Deno.makeTempDir({ prefix: 'native-fixer-' })
-  await Deno.writeTextFile(
+  let directory = files()
+  await fs.writeTextFile(
     directory + '/AGENTS.md',
     'Preserve the task claim.\n',
   )
@@ -43,7 +45,7 @@ let fixture = async () => {
     homes: () => homes,
     close: async () => {
       await host.close()
-      await Deno.remove(directory, { recursive: true })
+      await fs.remove(directory, { recursive: true })
     },
   }
 }

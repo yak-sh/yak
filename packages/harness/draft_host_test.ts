@@ -1,9 +1,11 @@
+import * as fs from '@yaks/file/io'
+import { memory as files } from '@yaks/file/memory'
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
 import { openDrafts } from './draft_vault.ts'
 
 test('host profiles isolate frontends, lock concurrent writers and recover across reopen', async () => {
-  const directory = await Deno.makeTempDir()
+  const directory = files()
   // Each frontend reads its own environment; the test process's is untouched.
   const at = (frontend: string) => (name: string) =>
     new Map([
@@ -48,6 +50,6 @@ test('host profiles isolate frontends, lock concurrent writers and recover acros
     })
     await first.close()
   } finally {
-    await Deno.remove(directory, { recursive: true })
+    await fs.remove(directory, { recursive: true })
   }
 })

@@ -8,7 +8,7 @@ import { agent, seed } from './agent.ts'
 import { sessionTitle } from '@yaks/session'
 import { sessionTree } from './tree.ts'
 import { memory } from './memory.ts'
-import { test, until } from '@yaks/testing'
+import { test, tick, until } from '@yaks/testing'
 
 // A model that answers with whatever it was last told, so a test can see the
 // transcript go round.
@@ -425,7 +425,7 @@ test('Agent close stops admission and drains an active model before SQLite close
   let shutdown = a.close()
   shutdown.then(() => closed = true)
   assertEquals(a.close(), shutdown)
-  await new Promise((r) => setTimeout(r, 20))
+  await tick()
   assertEquals(closed, false)
   // The native connection is still usable under the admitted callback.
   assertEquals((await a.h.g.read('.session&*')).length, 1)
