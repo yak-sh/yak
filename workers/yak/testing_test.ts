@@ -3,7 +3,9 @@ import { lasting, seededState } from './testing.ts'
 // work, just as a Durable Object retains its waitUntil context.
 import { assertEquals, assertThrows } from '@std/assert'
 import { clock, test, until } from '@yaks/testing'
+import { appStore, storeName } from './directory.ts'
 import { DIM } from './embedding.ts'
+import { ADA_OWNS, seeded } from './serving-probe.ts'
 import { memoryBucket } from '@yaks/blob/memory'
 import { platform } from './testing.ts'
 import { digest } from '@yaks/graph/sha256'
@@ -49,19 +51,12 @@ test('platform disposal waits for store work before releasing storage', async ()
     },
   })
   try {
-    let name = 'ada/lifetime'
+    // An app the directory knows, since yak-steps embeds for no other.
+    let { space, app } = await seeded(p.env, 'private')
+    let name = storeName(space, app)
+    let store = appStore(p.env.STORE, space, app, p.env)
     let post = (path: string, body: unknown) =>
-      p.object(name).fetch(
-        new Request(`http://store${path}`, {
-          method: 'POST',
-          headers: {
-            'x-store': name,
-            'x-yak-role': 'owner',
-            'x-yak-person': 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',
-          },
-          body: JSON.stringify(body),
-        }),
-      )
+      store(path, { method: 'POST', body: JSON.stringify(body) }, ADA_OWNS)
     assertEquals((await post('/vocab', {})).status, 200)
     // A text the model is owed: an app's store holds none until it writes one.
     let note = [{ entity: { eid: 'note' }, doc: { title: 'A note' } }]

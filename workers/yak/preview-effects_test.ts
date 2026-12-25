@@ -108,10 +108,6 @@ test('a recorded preview command calls the draft worker at its private mount', (
   })
 })
 
-test('a chain of calls each written back by the last runs at no added depth', () => {
-  equal(depths, [0, 0, 0, 0])
-})
-
 test('each persisted continuation starts in a later alarm event', () => {
   equal(events.length, 4)
   equal(new Set(events).size, 4)

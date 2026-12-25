@@ -1,7 +1,7 @@
 // Which app a repository is and who is cloning it, through the in-memory
 // door. Its addresses, refusals and protocol are covered through @yaks/git's
 // own interface (door_test.ts, http_test.ts).
-import { childrenOf, lentStore, PLATFORM_OBJECT } from './machine.ts'
+import { lentStore, PLATFORM_OBJECT } from './machine.ts'
 import { DIRECTORY } from '@yaks/platform/names'
 import { gitLoan, recordingIn } from '@yaks/directory/directory-git'
 import { test, until } from '@yaks/testing'
@@ -61,7 +61,6 @@ import {
   importReleases,
   pruneGit,
   refAt,
-  refreshSpacePack,
 } from '@yaks/git/app-source'
 import { KERNEL, metaOf } from '@yaks/store/meta'
 import { GIT } from '@yaks/store/door'
@@ -491,27 +490,7 @@ test('a deployment owes yak-git its start-up work', async () => {
 let pruned = (ref: string) => line`.entity.eid=${ref}&.history_pruned`
 
 test('a space push writes only its new objects and clones and fetches see them', async () => {
-  let refreshes: string[] = []
-  let refreshing = false
-  let p = platform(SECRET, {
-    GIT_PACKS: {
-      refresh: async (space, tip) => {
-        refreshes.push(tip)
-        let { BLOBS, STORE, CLOCK } = p.env
-        refreshing = true
-        try {
-          await refreshSpacePack(
-            gitLoan({ BLOBS, STORE: childrenOf(STORE) })!,
-            held(meta({ STORE, CLOCK }), true),
-            space,
-            tip,
-          )
-        } finally {
-          refreshing = false
-        }
-      },
-    },
-  })
+  let p = platform(SECRET)
   let { env } = p
   let { dir, space, app } = await standing(env, 'private')
   let token = await tokenFor(env, ADA)
@@ -544,7 +523,7 @@ test('a space push writes only its new objects and clones and fetches see them',
   let packWrites: string[] = []
   let objectReads: string[] = []
   env.BLOBS.get = (key, options) => {
-    if (refreshing && key.endsWith('/pack')) packReads.push(key)
+    if (key.endsWith('/pack')) packReads.push(key)
     if (key.startsWith('git/') || key.startsWith('sha/')) objectReads.push(key)
     return get(key, options)
   }
@@ -563,8 +542,8 @@ test('a space push writes only its new objects and clones and fetches see them',
   await p.settled()
   assertEquals(await tip(), after)
   assertEquals(await packHead(env, space), after)
-  assertEquals(refreshes, [before, after])
-  assertEquals(packReads, [])
+  // The clone the push starts from; building the pack reads none.
+  assertEquals(packReads.length, 1)
   assertEquals(packWrites.length, 1)
   objectReads.length = 0
   let full = await loadPack(env, token, after)
