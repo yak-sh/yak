@@ -65,7 +65,7 @@ export let unreturned = (b: Bundle): boolean => {
  * returned is no attempt or guess yet, and is left out unless `planned` asks
  * for them. */
 export let gather = async (
-  g: Graph,
+  g: Pick<Graph, 'read' | 'get'>,
   round: Eid,
   planned = false,
 ): Promise<Bundle[]> => {
@@ -336,7 +336,7 @@ export let drop = async (g: Graph, round: Eid): Promise<number> => {
  * ({@link measured}), counting only the attempts `by` wrote: a host's own
  * runs, never a row a person or their agent wrote in. */
 export let roundsMeasured = async (
-  g: Graph,
+  g: Pick<Graph, 'read' | 'get'>,
   skill: Eid,
   by: Eid,
 ): Promise<Measured[]> => {

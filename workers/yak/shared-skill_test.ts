@@ -12,7 +12,7 @@ import { directoryOf, META } from './directory.ts'
 import { operatorMemory, storeApi, unwatched } from './operator-testing.ts'
 import { repoSkills } from '@yaks/persona/skills'
 import { skillText } from '@yaks/operator/operator-skills'
-import { roundsMeasured } from '@yaks/trial/round'
+import { workerAsked, workerDoor } from '@yaks/operator/operator-worker-door'
 import * as skillPage from './skill-page.ts'
 import * as publisherPage from './publisher-page.ts'
 import { publisherAt, skillPageAt, SKILLS } from '@yaks/platform/routes'
@@ -38,10 +38,7 @@ let { env, settled } = platform('shared-skill', {
         if (signalled) return signalled
         let space = request.headers.get(SPACE) ?? String(id)
         let store = storeOf(space)
-        if (new URL(request.url).pathname == skillPage.RESULTS) {
-          let { skill } = await request.json()
-          return Response.json(await roundsMeasured(store.g, skill, space))
-        }
+        if (workerAsked(request)) return (await workerDoor(store, request))!
         return storeApi(store).answer(request, {
           person: request.headers.get('x-yak-person')!,
           space,

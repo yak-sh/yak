@@ -30,7 +30,7 @@ import {
   reputationOf,
   standing,
 } from './gallery-row.ts'
-import { builderOf, SPACE } from './build-door.ts'
+import { spaceGraph } from './build-door.ts'
 import { createElement as h, type ReactNode } from 'react'
 import { Card, More, Rows } from '@yaks/ui/parts'
 import { detailRow } from '@yaks/dashboard/page-parts'
@@ -39,10 +39,6 @@ import { lost } from './pages.ts'
 import { drawn, head } from './shell.ts'
 import { type Measured, versions } from '@yaks/trial/measured'
 import { linked } from '@yaks/directory/upstream'
-
-/** The Builder's route answering what a skill's rounds measured, the kernel's
- * to ask for its public page. */
-export let RESULTS = '/skill/results'
 
 /** The skills that have a page: every one listed, newest first. */
 export let paged = async (dir: Directory) =>
@@ -54,21 +50,12 @@ export let measuredOf = async (
   space: Space,
   skill: SkillOffer,
 ): Promise<Measured[]> => {
-  let answer = await builderOf(env, space.eid)(
-    () =>
-      new Request('https://builder' + RESULTS, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-yak-kernel': '1',
-          [SPACE]: space.eid,
-        },
-        body: JSON.stringify({ skill: skill.eid }),
-      }),
-    { replayable: true },
+  let { roundsMeasured } = await import('@yaks/trial/round')
+  return await roundsMeasured(
+    spaceGraph(env, space.eid),
+    skill.eid,
+    space.eid,
   )
-  if (!answer.ok) throw new Error(`${RESULTS} answered ${answer.status}`)
-  return await answer.json() as Measured[]
 }
 
 let note = (...said: ReactNode[]) => h('p', { className: 'Note' }, ...said)
