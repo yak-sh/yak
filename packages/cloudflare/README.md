@@ -594,6 +594,11 @@ workers/yak/wrangler.ts is one.
 - The main Worker's version is uploaded serving nothing, put live, then given
   its triggers. When the door's probe gets no answer or a 5xx, Durable Objects
   take the new code at once rather than on their deferred schedule.
+- Wrangler attaches the queue consumers a config names and never detaches one it
+  stopped naming, and Cloudflare refuses an upload with no `queue` handler while
+  one is attached. A deploy refused for that detaches the Worker from the queues
+  its config no longer names and runs again (`./consumers`). The queues and
+  their messages stay.
 
 `./guard` decides which commit may go live, since builds finish in any order:
 `seen(root, live)` says whether each live commit is ahead of the checkout's, and

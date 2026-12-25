@@ -8,7 +8,7 @@ import * as system from '@yaks/process/system'
 import { command as spawnCommand } from '@yaks/process/command'
 import { once } from '@yaks/fp'
 import { openAsBlob } from 'node:fs'
-import { join, relative } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 import { parse, stringify } from 'smol-toml'
 import {
   assetFiles,
@@ -18,6 +18,7 @@ import {
   scratch,
   serviceBound,
 } from './bundle.ts'
+import { consumed, consuming, detach } from './consumers.ts'
 import {
   commits,
   credentials,
@@ -423,8 +424,25 @@ export let wrangle = async (door: Door, args: string[]): Promise<number> => {
       seen(root, ready.then(() => commits(read, 'wrangler.toml', envs(argv))))
     )
     : undefined
+  // Detaching changes what serves, so the guard looks first: a newer commit
+  // may consume a queue this one's config doesn't name.
+  let release = async (args: string[]): Promise<string[]> => {
+    if (!look || !await look.still()) return []
+    let config = args.includes('-c') ? configOf(args) : 'wrangler.toml'
+    let text = io.readTextFileSync(resolve(root, config)), env = named(args)
+    let { account, name } = script(text, env)
+    if (!account || !name) return []
+    return await detach(
+      { CF_ACCOUNT: account },
+      name,
+      consumed(text, env),
+      await headers(),
+    )
+  }
+  let sent = (args: string[], unpinned = false): Promise<StepResult> =>
+    consuming(() => spawned(args, unpinned), () => release(args))
   let run = (args: string[], unpinned = false): Promise<number> =>
-    runStep(args, (args) => spawned(args, unpinned), {
+    runStep(args, (args) => sent(args, unpinned), {
       signal,
       allowed: async () => look ? await look.still() : true,
     })
@@ -447,7 +465,7 @@ export let wrangle = async (door: Door, args: string[]): Promise<number> => {
     return stagedDeploy(
       args,
       (args) =>
-        retried(args, () => spawned(args), {
+        retried(args, () => sent(args), {
           signal,
           attempts: DEPLOY_ATTEMPTS,
         }),
