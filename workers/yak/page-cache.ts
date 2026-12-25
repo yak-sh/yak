@@ -23,9 +23,8 @@
 //
 // A kept page is the page as sent: woven, its base, its home-screen tags, its
 // release's addresses, the reporter and the free plan's badge. It is purged
-// when a directory write changes what it shows (@yaks/directory/pages-graph),
-// before that write answers, and a failing Site leaves the last good page
-// serving.
+// once a directory write changes what it shows (@yaks/directory/pages-graph),
+// and a failing Site leaves the last good page serving.
 //
 // The visitor's own answer is the gateway's: it counts the view and the use
 // from what the kept page says it was, gives the browser the app's own cache
