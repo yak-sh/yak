@@ -102,3 +102,20 @@ test('graph_apply writes on a task only what the task tools change, and another 
   )
   equal((await row(0, three)).cancelled, undefined)
 })
+
+test('graph_apply edits the text a task holds, by id or number, with no app named', async () => {
+  let eid = await task(0, 'Pack')
+  await stores[0].g.apply([{ entity: { eid }, doc: { body: 'Socks.' } }], {
+    trusted: true,
+  })
+  let edit = (id: string, text: object, more = {}) =>
+    apply({ edits: [{ id, text: [{ path: 'doc.body', ...text }] }], ...more })
+  let body = async () => ((await row(0, eid)).doc as Comp).body
+  await edit(eid, { append: ' Boots.' })
+  equal(await body(), 'Socks. Boots.')
+  let { num } = (await row(0, eid)).entity
+  await edit(`T-${num}`, { find: 'Socks', replace: 'Hats' })
+  equal(await body(), 'Hats. Boots.')
+  await edit(eid, { append: ' Map.' }, { space: slugs[0] })
+  equal(await body(), 'Hats. Boots. Map.')
+})

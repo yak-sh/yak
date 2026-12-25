@@ -24,9 +24,10 @@ import { addressing, aggregate, bareHandles, fits } from '@yaks/graph/read'
 import { minted } from '@yaks/graph/identity'
 import { composed as perEntity } from '@yaks/graph/bundle'
 import { counted } from '@yaks/graph/trash'
+import { answers } from '@yaks/graph/tools'
 import { detached } from '@yaks/graph/storage'
 import { Refused } from '@yaks/graph/errors'
-import { conjoin, parse, stringify, whole } from '@yaks/query'
+import { conjoin, line, parse, stringify, whole } from '@yaks/query'
 import { corrections, nearestFirst } from '@yaks/query/corrections'
 import { addressed, wordish } from '@yaks/alias'
 import { edges } from '@yaks/edge'
@@ -146,7 +147,9 @@ export type ComposingHost<E, C> = {
     spaceAt: (slug: unknown) => Promise<{ eid: string }>,
     vocabIn: (space: string) => Promise<Vocab>,
     vocabAt: (app: string) => Promise<Vocab>,
-    editIn: (graph: Graph, app: string) => Promise<Graph>,
+    /** the graph a text edit reads what it changes from: the app it names, or
+     * wherever a write naming none, kept to `space` if given, would land */
+    editIn: (graph: Graph, app?: string, space?: string) => Promise<Graph>,
   ) => Tool[]
   /** the platform's own tools, as plugins on the graph */
   plugins: (ctx: C) => Plugin[]
@@ -710,6 +713,45 @@ export let compositionOf = <E extends ComposingEnv, C extends Composing<E>>(
     return Array.isArray(hits) ? hits as Bundle[] : []
   }
 
+  // The reach as a text edit naming no app reads it. A patch to rows no app
+  // holds is written to the store beside the apps that does (@yaks/reach
+  // `routed`), so what it changes is read there too: read from the apps alone,
+  // the text is absent, and an append would replace it.
+  let beside = (ctx: C, reach: Reach[], host: Graph, space?: string): Graph => {
+    let fresh = renewing(ctx, reach)
+    let outside = async (ids: string[]): Promise<Bundle[]> => {
+      if (!lent.outside || !ids.length) return []
+      return await fresh(async () => {
+        let member = await lent.outside!(ctx, ids, space)
+        return member
+          ? await member.read(line`.entity.eid=${ids}&*`) as Bundle[]
+          : []
+      })
+    }
+    let unheld = (rows: Bundle[], ids: string[]) =>
+      ids.filter((id) => !rows.some(answers(id)))
+    return {
+      ...host,
+      get: async (eids, comps) => {
+        let rows = await host.get(eids, comps)
+        return [...rows, ...await outside(unheld(rows, eids))]
+      },
+      // A number is its own store's, so the store beside says whose it is.
+      address: async (ids) => {
+        let at = new Map(await host.address(ids))
+        let left = ids.filter((id) => !at.has(id) && !minted(id))
+        if (!left.length) return at
+        left = unheld(await host.get(left), left)
+        let rows = await outside(left)
+        for (let id of left) {
+          let row = rows.find(answers(id))
+          if (row) at.set(id, row.entity.eid)
+        }
+        return at
+      },
+    }
+  }
+
   /**
    * What the connector lists for a signed-in caller, as @yaks/mcp `listing`
    * options over their reach: the generic tier with each component's guide
@@ -747,7 +789,8 @@ export let compositionOf = <E extends ComposingEnv, C extends Composing<E>>(
           ? words().platformVocab()
           : spoken(ctx, [target])
       },
-      async (host, app) => {
+      async (host, app, space) => {
+        if (!app) return beside(ctx, reach, host, space)
         let target = await named(ctx, app, true, reach)
         let { scope } = inWriteSpace(reach, target)
         let fresh = renewing(ctx, scope, async () => {

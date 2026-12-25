@@ -9,7 +9,7 @@ import type { Bundle, Graph } from '@yaks/graph'
 import { answers } from '@yaks/graph/tools'
 import type { Who } from '@yaks/platform/caller'
 import type { Space } from '@yaks/platform/directory-types'
-import { line } from '@yaks/query'
+import { line, whole } from '@yaks/query'
 import type { Member } from '@yaks/reach'
 import { refuse, rejected } from '@yaks/tools/arguments'
 import type { Operating } from './operator-tools.ts'
@@ -74,7 +74,7 @@ export let holding = async (
  * the turn's person reads it, and `wrote` is told each row kept there. Nothing
  * where the store does not hold every id. */
 export let holdingOwn = (
-  graph: Pick<Graph, 'address' | 'get' | 'apply'>,
+  graph: Pick<Graph, 'address' | 'get' | 'read' | 'apply'>,
   space: string,
   actor: { by: string; via?: string },
   wrote: (eid: string) => void,
@@ -89,7 +89,7 @@ async (ids: string[]): Promise<Member | undefined> => {
     at: `${space}/operator`,
     space,
     vocab: () => Promise.resolve({}),
-    read: () => Promise.resolve(held),
+    read: async (q) => await graph.read(whole(q)),
     apply: async (bundles, check) => {
       let rows = await graph.apply(
         bundles.map((b) => ({ ...b, $actor: actor })),

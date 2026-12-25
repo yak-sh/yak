@@ -3,6 +3,7 @@
 // the model calls it, answers nothing of another person's.
 import { equal, ok, test } from '@yaks/testing'
 import { mint } from '@yaks/graph'
+import { token } from '@yaks/graph/sha256'
 import { own } from '@yaks/operator/operator-own'
 import { line as query } from '@yaks/query'
 import { wordsOf } from '@yaks/session'
@@ -338,4 +339,42 @@ test("a turn's write naming its own task lands in its own store without self", a
   ok(await done(numbered), counted)
   await close(theirs)
   equal(await done(theirs), undefined)
+})
+
+test("a turn's text edit of its own task reads the text it changes without self", async () => {
+  let task = mint()
+  await store.g.apply([
+    { entity: { eid: task }, task: {}, doc: { title: 'Pack', body: 'Socks.' } },
+  ], { trusted: true })
+  let body = async () =>
+    ((await store.g.get([task]))[0].doc as { body: string }).body
+  let ctx = await operatorContext(env, { person: ada }, space, () => dir)
+  let tools = await operatorRoster(ctx, store, {
+    space: eid,
+    session: conversation,
+  })
+  let append = async (text: string, was?: string, more = {}) => {
+    let edit = { path: 'doc.body', append: text, ...was ? { was } : {} }
+    let args = { edits: [{ id: task, text: [edit] }], ...more }
+    let call = {
+      entity: { eid: mint() },
+      call: { to: toolEid('graph_apply'), args },
+    }
+    await tools.find((t) => t.name == 'graph_apply')!.run(args, {
+      session: conversation,
+      call,
+      entries: () => Promise.resolve([]),
+    })
+  }
+  await append(' Boots.')
+  equal(await body(), 'Socks. Boots.')
+  // A token for the text as it stands never lets an append replace it.
+  await append(' Hat.', token(await body())!)
+  equal(await body(), 'Socks. Boots. Hat.')
+  // A last note beside the mark that closes the task, in one write.
+  await append(' Done.', undefined, {
+    bundles: [{ entity: { eid: task }, completed: {} }],
+  })
+  equal(await body(), 'Socks. Boots. Hat. Done.')
+  ok((await store.g.get([task]))[0].completed)
 })
