@@ -8,6 +8,8 @@
  * @module
  */
 
+import { Unsent } from '@yaks/host/senders'
+
 /** A DNS record type a lookup asks for. */
 export type Type =
   | 'A'
@@ -44,9 +46,13 @@ export class ServFail extends Error {
 
 /** `reply`, when DNS answered: records (status 0) or no such name (3). Any
  * other status throws, so a failed lookup is never read as a name with no
- * records: {@link ServFail} for SERVFAIL (2), a plain `Error` for the rest. Either
- * keeps the `reply` it failed on as its `cause`, so a bug records what the
- * nameservers answered.
+ * records: {@link ServFail} for SERVFAIL (2), `Unsent` (@yaks/host/senders) for
+ * REFUSED (5), a plain `Error` for the rest. Each keeps the `reply` it failed on
+ * as its `cause`.
+ *
+ * REFUSED is the DNS server declining the lookup: when a name's own nameservers
+ * refuse, Cloudflare's answers SERVFAIL. So it is a service of ours not
+ * answering for now, a warning that opens a bug once it lasts.
  *
  * ```ts
  * import { unheard } from '@yaks/graph/errors'
@@ -60,9 +66,10 @@ export class ServFail extends Error {
 export let answered = (reply: Reply, name: string, type: Type): Reply => {
   if (reply.Status == 0 || reply.Status == 3) return reply
   let said = `${type} lookup for ${name} answered DNS status ${reply.Status}`
-  throw reply.Status == 2
-    ? new ServFail(said, { cause: reply })
-    : new Error(said, { cause: reply })
+  let options = { cause: reply }
+  if (reply.Status == 2) throw new ServFail(said, options)
+  if (reply.Status == 5) throw new Unsent(said, undefined, undefined, options)
+  throw new Error(said, options)
 }
 
 /** The nearest of `names` (each a name and the ones above it, nearest first)

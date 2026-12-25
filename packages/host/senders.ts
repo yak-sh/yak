@@ -206,8 +206,13 @@ export class Unsent extends Error {
   retry: { after: number }
   /** What the provider said, for the log: a person reads the message. */
   detail?: string
-  constructor(message: string, after = 1000, detail?: string) {
-    super(message)
+  constructor(
+    message: string,
+    after = 1000,
+    detail?: string,
+    options?: ErrorOptions,
+  ) {
+    super(message, options)
     this.name = 'Unsent'
     this.retry = { after }
     this.detail = detail

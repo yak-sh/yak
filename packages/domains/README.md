@@ -260,8 +260,9 @@ equal(ready({ records: [{ type: 'MX', name: 'ada.com', value: 'mx' }] }), false)
 - `answered(reply, name, type)`: the reply, when DNS answered with records or
   "no such name". Any other status throws. SERVFAIL throws `ServFail`: the
   name's own nameservers did not answer, so a host asks again later and files no
-  bug. Either error keeps the reply it failed on as its `cause`, so a bug
-  records what the nameservers answered.
+  bug. REFUSED throws `Unsent` (`@yaks/host/senders`): the DNS server declined
+  the lookup, which is a bug only once it lasts. Every error keeps the reply it
+  failed on as its `cause`.
 - `nearestZone(names, replies)`: the nearest name above a domain that has
   nameservers, its zone and those nameservers. Throws where a lookup failed.
 - `hasMx(reply)`: whether an MX reply names a mail server.
