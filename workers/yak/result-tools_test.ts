@@ -6,7 +6,6 @@ import { rows } from './directory-rows-probe.ts'
 import type { Env } from './env.ts'
 import type { Ctx } from './tool.ts'
 import { operatorMemory } from './operator-testing.ts'
-import { resultRequest } from './result-host.ts'
 import { resultStore } from './result-tools.ts'
 
 let stores = new Map<string, ReturnType<typeof operatorMemory>>()
@@ -19,13 +18,7 @@ let env = {
         equal(request.headers.get('x-space-eid'), name)
         let store = stores.get(name) ?? operatorMemory()
         stores.set(name, store)
-        let args = await request.json() as Record<string, unknown>
-        return await resultRequest(
-          store.g,
-          new URL(request.url).pathname.slice('/result/'.length),
-          args,
-          String(args.reader),
-        ) ?? new Response(null, { status: 404 })
+        return await store.handler!(request)
       },
     }),
   },

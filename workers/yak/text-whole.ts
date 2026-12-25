@@ -43,15 +43,6 @@ export let wholeOf = async (
     : null
 }
 
-/** What a space's Builder answers `wholeDoor`, which asks as the kernel.
- * `words` is for a kernel rolled back to code that reads it (README, Store and
- * Builder releases). */
-export let wholeAsked = async (g: Graph, req: Request) => {
-  let { eid } = await req.json() as { eid: string }
-  let whole = await wholeOf(g, eid)
-  return Response.json({ whole, words: whole?.words ?? null })
-}
-
 // A text's page is kept by no cache, gives no referrer and is not indexed.
 let READ = {
   'cache-control': 'private, no-store',

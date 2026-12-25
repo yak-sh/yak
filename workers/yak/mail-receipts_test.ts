@@ -3,7 +3,7 @@ import { equal, test } from '@yaks/testing'
 import { webhook } from '../../packages/resend/testing.ts'
 import { platform } from './directory-rows-probe.ts'
 import { receipts } from './mail-receipts.ts'
-import { operatorReceipt } from './operator-host.ts'
+import { receipted } from '@yaks/mail'
 import { operatorMemory } from './operator-testing.ts'
 import { workerDoor } from '@yaks/operator/operator-worker-door'
 import { letterFor } from './operator-channels.ts'
@@ -80,7 +80,7 @@ test("a signed receipt for an Operator alert's letter threads the letter and lea
   equal(await operator.store.g.read('.effect'), [])
   await assertRejects(
     () =>
-      operatorReceipt(operator, {
+      receipted(operator.store.g, {
         letter,
         id: 'different@example.com',
       }),
@@ -92,7 +92,7 @@ test("a signed receipt for an Operator alert's letter threads the letter and lea
 test('a receipt still waits for its recorded letter', async () => {
   await assertRejects(
     () =>
-      operatorReceipt(operator, {
+      receipted(operator.store.g, {
         letter: crypto.randomUUID(),
         id: 'unknown@example.com',
       }),

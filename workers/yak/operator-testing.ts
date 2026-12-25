@@ -269,14 +269,7 @@ export let operatorService = (
     // writer.
     if (req.headers.get('x-yak-kernel') == '1') {
       if (path.startsWith('/result/')) {
-        let { resultRequest } = await import('./result-host.ts')
-        let args = await req.json() as Record<string, unknown>
-        return await resultRequest(
-          store.g,
-          path.slice('/result/'.length),
-          args,
-          String(args.reader),
-        ) ?? new Response(null, { status: 404 })
+        return await store.handler!(req)
       }
       if (path == '/operator/support') {
         let { heard } = await import('./support-reply.ts')

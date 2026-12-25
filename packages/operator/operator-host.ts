@@ -2929,15 +2929,3 @@ export let operatorRead = async (
     ? answer
     : { oversized: { eid: open, bytes } }
 }
-
-/** A kernel-vouched delivery receipt for this space's private mail: every
- * letter the Operator sends is a @yaks/mail letter of its own, whose
- * Message-ID goes on its `mail` (@yaks/mail `receipted`). */
-export let operatorReceipt = async (
-  operator: { store: { g: Pick<Graph, 'get' | 'apply'> } },
-  args: { letter: string; id: string },
-): Promise<Response> => {
-  let { receipted } = await import('@yaks/mail')
-  await receipted(operator.store.g, args)
-  return Response.json({ ok: true })
-}

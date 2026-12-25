@@ -2,7 +2,7 @@
 // one carrying an answer.
 import { equal, test } from '@yaks/testing'
 import type { ApplyOpts, Bundle, Comp } from '@yaks/graph'
-import { operatorReceipt } from './operator-host.ts'
+import { receipted } from '@yaks/mail'
 
 let letters: Bundle[] = [
   {
@@ -56,8 +56,8 @@ for (
     let row = letters[index]
     let before = writes
     let request = { letter: row.entity.eid, id: 'thread@example.com' }
-    equal((await operatorReceipt(operator, request)).status, 200)
-    equal((await operatorReceipt(operator, request)).status, 200)
+    await receipted(operator.store.g, request)
+    await receipted(operator.store.g, request)
     equal((row.mail as Comp).message_id, 'thread@example.com')
     equal(writes - before, 1)
   })

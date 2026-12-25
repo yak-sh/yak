@@ -7,7 +7,7 @@ import { retryOf } from '@yaks/operator/operator-retry'
 import { line as ql } from '@yaks/query'
 import { attachedTo } from '@yaks/blob/attachment'
 import { answer as atApex } from './apex.ts'
-import { wholeAsked, wholeDoor, wholeOf } from './text-whole.ts'
+import { wholeDoor, wholeOf } from './text-whole.ts'
 import { WHOLE_DAYS } from '@yaks/operator/operator-sent'
 import { wholed } from '@yaks/platform/routes'
 import { markOf } from '@yaks/mail/sent'
@@ -632,21 +632,6 @@ test('a text_send cut to fit ends with a link to the whole, and says so', () => 
   assertStringIncludes(longPage.html, 'That is all.')
   assertEquals((longRow.text as { cut?: boolean }).cut, true)
   assertStringIncludes(longHistory, 'went cut to fit')
-})
-// The kernel reads `whole`; one rolled back to older code reads `words`.
-let wholeAnswer = async (eid: string) => {
-  let req = new Request('https://builder/operator/whole', {
-    method: 'POST',
-    body: JSON.stringify({ eid }),
-  })
-  return await (await wholeAsked(f.served.g, req)).json()
-}
-let cutAnswer = await wholeAnswer(longSend.id)
-let heardAnswer = await wholeAnswer(heardRow.entity.eid)
-test('a Builder answers a cut text as `whole` and as `words`', () => {
-  assertEquals(cutAnswer.words, LONG)
-  assertEquals(cutAnswer.whole.words, LONG)
-  assertEquals(heardAnswer, { whole: null, words: null })
 })
 test('the link to a whole text reads no text that arrived', () => {
   assertEquals(heardPage, null)

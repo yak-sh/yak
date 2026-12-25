@@ -461,42 +461,11 @@ export class Builder extends Durable {
         )
       }
     }
-    // What a published skill's rounds measured, for its public page
-    // (skill-page.ts): the kernel's to ask, by no person.
-    if (url.pathname == '/skill/results') {
-      let space = request.headers.get(SPACE)
-      if (!space) return no(403, NOBODY)
-      let { roundsMeasured } = await import('@yaks/trial/round')
-      let { store } = await this.#stored()
-      let { skill } = await request.json() as { skill?: unknown }
-      return Response.json(
-        await roundsMeasured(store.g, String(skill ?? ''), space),
-      )
-    }
+    // What the store's plugins answer its kernel by routes of their own
+    // (@yaks/operator/routes says who is asking).
     if (url.pathname.startsWith('/result/')) {
-      if (
-        request.headers.get('x-yak-kernel') != '1' ||
-        !request.headers.get(SPACE)
-      ) return no(403, NOBODY)
-      let args = await request.json() as Record<string, unknown>
-      if (typeof args.reader != 'string' || !args.reader) {
-        return no(403, NOBODY)
-      }
-      let { resultRequest } = await import('./result-host.ts')
-      try {
-        return await resultRequest(
-          (await this.#stored()).store.g,
-          url.pathname.slice('/result/'.length),
-          args,
-          args.reader,
-        ) ?? no(404, 'no result route')
-      } catch (error) {
-        if (stopped(error)) throw error
-        return no(
-          refusing(error, { request: 'result' }),
-          error instanceof Error ? error.message : String(error),
-        )
-      }
+      let { store } = await this.#stored()
+      return await store.handler!(request)
     }
     // The Operator's store as its page reads it, through @yaks/api
     // (operator-api.ts), asked as a person in the space, as `#operate` reads
@@ -516,38 +485,25 @@ export class Builder extends Durable {
         // writer's seat to ask with (`/operator/guest`, operator-host.ts
         // `operatorReply`).
         if (
-          url.pathname == '/operator/machines' ||
           url.pathname == '/operator/signup' ||
           url.pathname == '/operator/guest' ||
           url.pathname == '/operator/inbound' ||
           url.pathname == '/operator/control' ||
-          url.pathname == '/operator/receipt' ||
           url.pathname == '/operator/letter' ||
           url.pathname == '/operator/replied' ||
           url.pathname == '/operator/support' ||
           url.pathname == '/operator/tell' ||
-          url.pathname == '/operator/write' ||
-          url.pathname == '/operator/ask' ||
-          url.pathname == '/operator/app-decision' ||
-          url.pathname == '/operator/app-decision/answer' ||
           url.pathname == '/operator/proposal-review' ||
           url.pathname == '/operator/rerun' ||
           url.pathname == '/operator/chat' ||
           url.pathname == '/operator/call' ||
           url.pathname == '/operator/press' ||
           url.pathname == '/operator/handoff' ||
-          url.pathname == '/operator/approval' ||
-          url.pathname == '/operator/whole'
+          url.pathname == '/operator/approval'
         ) {
           let space = request.headers.get(SPACE)
           if (request.headers.get('x-yak-kernel') != '1' || !space) {
             return no(403, NOBODY)
-          }
-          if (url.pathname == '/operator/machines') {
-            let { registeredMachines } = await import('@yaks/spawn/machines')
-            return Response.json(
-              await registeredMachines((await this.#stored()).store.g),
-            )
           }
           if (url.pathname == '/operator/handoff') {
             let [{ acceptHandoff, acceptHandoffReport }, { acrossSpaces }] =
@@ -615,17 +571,6 @@ export class Builder extends Durable {
             await this.#arming
             return Response.json(took)
           }
-          // A letter yaks.app owes a person, written by the space's Operator
-          // (mail.ts `owe`).
-          if (url.pathname == '/operator/write') {
-            let at = await dirPart.directoryOf(this.#env.STORE).at(space)
-            if (!at) return no(404, 'that space is gone')
-            let { owedRows } = await import('./operator-channels.ts')
-            let { store } = await this.#stored()
-            let rows = owedRows(this.#env, at, await request.json())
-            await store.g.apply(rows, { trusted: true })
-            return Response.json({ letter: rows[1].entity.eid })
-          }
           // A call's audio, its ticket sealed and opened by the kernel
           // (operator-calls.ts `streamDoor`): a caller here, or the guest
           // who stands for a voice room, who has no seat to check.
@@ -688,12 +633,6 @@ export class Builder extends Durable {
             await this.#arming
             return Response.json(standing)
           }
-          // The whole of a text that went cut to fit (text-whole.ts).
-          if (url.pathname == '/operator/whole') {
-            let { wholeAsked } = await import('./text-whole.ts')
-            let { store } = await this.#stored()
-            return await wholeAsked(store.g, request)
-          }
           // A conversation a fixed yaks.app bug stopped, taken up again
           // (operator-rerun.ts).
           if (url.pathname == '/operator/rerun') {
@@ -702,36 +641,6 @@ export class Builder extends Durable {
             let requests = await rerun(store, space, await request.json())
             await this.#arming
             return Response.json({ requests })
-          }
-          // What a released draft's merge asks its person (draft-merge.ts
-          // `ask`).
-          if (url.pathname == '/operator/ask') {
-            let { asked } = await import('@yaks/release/draft-merge')
-            let { store } = await this.#stored()
-            await store.g.apply(asked(await request.json()), { trusted: true })
-            return Response.json({ ok: true })
-          }
-          // An app's question for a person's Updates (@yaks/operator/app-decisions).
-          if (url.pathname == '/operator/app-decision') {
-            let { askAppDecision } = await import(
-              '@yaks/operator/app-decision'
-            )
-            let { store } = await this.#stored()
-            await askAppDecision(store.g, await request.json())
-            return Response.json({ ok: true })
-          }
-          if (url.pathname == '/operator/app-decision/answer') {
-            let { keepAppAnswer } = await import('@yaks/operator/app-decision')
-            let { store } = await this.#stored()
-            await keepAppAnswer(store.g, await request.json())
-            return Response.json({ ok: true })
-          }
-          if (url.pathname == '/operator/receipt') {
-            let { operatorReceipt } = await import('./operator-host.ts')
-            return await operatorReceipt(
-              await this.#stored(),
-              await request.json(),
-            )
           }
           let { operatorReply } = await import('./operator-host.ts')
           return await operatorReply(

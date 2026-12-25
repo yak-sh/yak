@@ -35,7 +35,6 @@ let KERNELS = [
   '/wipe',
   '/restore',
   '/restart',
-  '/skill/results',
 ]
 
 /** The refusal of a request on one of the kernel's own paths (or `also`)
