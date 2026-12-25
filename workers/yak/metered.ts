@@ -156,6 +156,18 @@ export let embeddings = (
   spaceOf: (dir: Directory) => Promise<Space | null>,
 ): Native => metered(bind, spaceOf, undefined, undefined, tabbed)
 
+/** Sends an app's letters from its own address, counted against its space. */
+export let appSender = (
+  env: Env,
+  of: {
+    store: string
+    app: string | null
+    space: string | null
+    mail: string | null
+  },
+): Sender =>
+  metering(env, () => of.mail, outgoing(env, mailTags(of.store)), () => of)
+
 /** What sends each app store's letters and texts for yak-letters: from the
  * app's own addresses, counted against its space, as the store itself would
  * (graph.ts `lending`). */
@@ -168,8 +180,7 @@ export let appLetters = async (env: Env): Promise<Handing> => {
       import('@yaks/platform/notices'),
     ])
   return handing({
-    sender: (of) =>
-      metering(env, () => of.mail, outgoing(env, mailTags(of.store)), () => of),
+    sender: (of) => appSender(env, of),
     texter: (of) =>
       appTexter(env, () => of.phone, () => of.space, () => of.app),
     chatters: (of) => appChatters(env, () => of),

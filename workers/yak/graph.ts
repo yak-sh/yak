@@ -249,7 +249,6 @@ import {
 import type { App, Space } from '@yaks/platform/directory-types'
 import { consenting, faceStore } from './faces.ts'
 import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
-import { filed as fileUpload } from './uploads.ts'
 import {
   type Driver,
   populated,
@@ -385,15 +384,7 @@ import {
 } from '@yaks/graph'
 import { actorOf as writerOf } from '@yaks/graph/provenance'
 import { misfit, Refused, status } from '@yaks/graph/errors'
-import { fetchEffect } from '@yaks/egress/effects'
-import { workspaceEffects } from '@yaks/machine/effects'
-import { recordedWorkspace } from '@yaks/machine/recorded'
-import { bodyOf } from '@yaks/blob'
-import { mailRequest } from '@yaks/mail/mail-request'
-import { bound as boundService } from './env.ts'
-import { fromApp } from './outbound.ts'
-import { GRANT } from '@yaks/platform/routes'
-import { owning } from '@yaks/release/app-worker-grant'
+import { operationsOf } from './app-operations.ts'
 import { storeWorkspace } from './sandbox.ts'
 import { heldBy } from '@yaks/mail/mailboxes'
 import { posting } from '@yaks/mail/posting'
@@ -520,7 +511,7 @@ import { UNREAD as UNREAD_ROWS } from '@yaks/api/headers'
 import { readDeletions } from '@yaks/graph/trash'
 import { type Who } from './session.ts'
 import { vouched, vouchedAs } from '@yaks/platform/caller'
-import { mailbox, stamp, whereaboutsAsked } from './directory.ts'
+import { stamp, whereaboutsAsked } from './directory.ts'
 import type { Role } from '@yaks/platform/directory-types'
 import { monthOf, rowDollars } from '@yaks/billing/meter'
 import type { Payer } from '@yaks/durable-object/ceiling'
@@ -593,7 +584,6 @@ import {
   inTrash,
   regionalPageAsked,
   regionalPageRows,
-  url as appUrl,
 } from './directory.ts'
 import { UPDATE_WAITING } from '@yaks/dashboard/update-waiting'
 import {
@@ -2555,104 +2545,15 @@ export class Store extends Durable {
       effects: () => fx,
       operations: (made) => {
         if (!app || !env.STORE || this.kind != 'app') return {}
-        let graph = this.#kernelGraph(made.graph)
-        return {
-          fetch: async (args, context) => {
-            let { actor, id } = context
-            let { held, person, level } = await caller(app, actor)
-            let { space, app: target } = held
-            let base = appUrl(space, target, env)
-            let mail = new URL('api/mail/send', base).href
-            let fetch = fetchEffect(
-              async (req) => {
-                if (req.url == mail) {
-                  if (!mayWrite(level)) {
-                    throw new Refused('Sending mail requires an app editor.')
-                  }
-                  return mailRequest(
-                    req,
-                    mailbox(space, target, env),
-                    lending.senders.worker,
-                    id,
-                  )
-                }
-                return await fromApp(
-                  req,
-                  env as Env,
-                  { app, person, level },
-                  async (asked) => {
-                    if (!mayWrite(level)) {
-                      throw new Refused(
-                        'Calling as the app requires an app editor.',
-                      )
-                    }
-                    let api = new URL('api/', base)
-                    let at = new URL(asked.url)
-                    if (
-                      env.SESSION_SECRET && at.origin == api.origin &&
-                      at.pathname.startsWith(api.pathname) &&
-                      !asked.headers.has(GRANT)
-                    ) {
-                      let headers = new Headers(asked.headers)
-                      headers.set(
-                        GRANT,
-                        await owning(env.SESSION_SECRET, name, target),
-                      )
-                      asked = new Request(asked, { headers })
-                    }
-                    return boundService(
-                      env.APPS,
-                      (await import('./apps.ts')).fetch,
-                      env as Env,
-                    ).fetch(asked)
-                  },
-                )
-              },
-              env.BLOBS
-                ? async (response, limit) => {
-                  let file = await fileUpload(
-                    env as Env,
-                    space,
-                    target,
-                    { query: async (line) => await graph.read(line as Line) },
-                    bodyOf(response),
-                    response.headers.get('content-type') ??
-                      'application/octet-stream',
-                    '',
-                    undefined,
-                    { limit },
-                  )
-                  await graph.apply(file.bundles, { trusted: true })
-                  return {
-                    blob: file.sha,
-                    size: file.bytes,
-                    url: new URL('api/blob/' + file.path, base).href,
-                  }
-                }
-                : made.artifacts,
-            )
-            return await fetch(args, context)
-          },
-          ...workspaceEffects(graph, async (workspace, actor, run) => {
-            let { held, level } = await caller(app, actor)
-            if (!mayWrite(level)) {
-              throw new Refused('Workspace access requires an app editor.')
-            }
-            let [row] = await graph.get([workspace], [
-              'workspace',
-              'released',
-            ])
-            if (!row?.workspace || row.released) {
-              throw new Refused('Workspace is unavailable.')
-            }
-            return await storeWorkspace(
-              env as Env,
-              held.space,
-              app,
-              (port) => run(recordedWorkspace(graph, workspace, port)),
-            )
-          }),
-        }
+        return operationsOf({
+          env: env as Env,
+          store: name,
+          app,
+          graph: this.#kernelGraph(made.graph),
+          sender: lending.senders.worker,
+          caller: (actor) => caller(app, actor),
+          artifacts: made.artifacts,
+        })
       },
       branches: (made) => {
         let kept = made.storage.branches

@@ -2,6 +2,11 @@
 // yak-steps (@yaks/directory/relay `Relays`): the handlers that store's own pool
 // has, over the door of the store that rang instead of inside it. The keys, the
 // uploads and the Operators they need are here.
+import type { Caller } from './app-operations.ts'
+import { answering } from '@yaks/effects/invocation'
+import { turnsOver } from '@yaks/session/turn-door'
+import { callsOver } from '@yaks/tools/call-door'
+import type { App, Space } from '@yaks/platform/directory-types'
 import { effects as builders } from '@yaks/builders/effects'
 import { STAND } from '@yaks/builders/stand'
 import type { Relays } from '@yaks/directory/relay'
@@ -23,7 +28,7 @@ import { appStore, directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
 import { effects as documents } from './facets/documents-effects.ts'
 import type { Stored } from './graph.ts'
-import { declares, graphOver } from './relay-graph.ts'
+import { declares, graphOver, reaching } from './relay-graph.ts'
 import { appVocab } from './vocab.ts'
 import { waits } from './wake.ts'
 
@@ -46,6 +51,45 @@ let handlersOf = (
 }
 
 let CALLS = new Set(['call_ready', 'call_woken'])
+let OPERATIONS = new Set(['fetch', 'shell', 'wait', 'stop', 'read', 'write'])
+
+// Each operation records its answer as the store's own does.
+let operating = async (
+  env: Env,
+  of: AppAbout,
+  { space, app, door, graph }: {
+    space: Space
+    app: App
+    door: ReturnType<typeof appStore>
+    graph: Graph
+  },
+): Promise<Handlers> => {
+  let [{ operationsOf }, { appSender }] = await Promise.all([
+    import('./app-operations.ts'),
+    import('./metered.ts'),
+  ])
+  let calls = callsOver(reaching(door))
+  let turns = turnsOver(reaching(door))
+  let operations = operationsOf({
+    env,
+    store: of.store,
+    app: app.eid,
+    // A process row says which session started it, which `/apply` would sign
+    // over.
+    graph: { ...graph, apply: turns.apply } as Graph,
+    sender: appSender(env, of),
+    caller: async (actor) => {
+      let { person, level } = await calls.caller(actor)
+      return { held: { space, app }, person, level: level as Caller['level'] }
+    },
+  })
+  return Object.fromEntries(
+    Object.entries(operations).map(([name, run]) => [
+      name,
+      answering(name, run),
+    ]),
+  )
+}
 
 /** An app store's relayed effects, done by this Worker. A store that holds no
  * app owes nobody. */
@@ -112,6 +156,8 @@ export let appRelay = (env: Env): Relays<AppAbout> => ({
         graph: at.graph,
         claim,
       })
+      : OPERATIONS.has(effect)
+      ? await operating(env, of, { space, app, door, graph: at.graph })
       : handlersOf(at, stand)
     // An app that declares a `metadata` of its own has none read for it.
     if (effect == 'metadata_extract' && !handlers[effect]) return {}

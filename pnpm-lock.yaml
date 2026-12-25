@@ -2305,6 +2305,9 @@ importers:
       '@yaks/effects':
         specifier: 0.2.43
         version: link:../effects
+      '@yaks/egress':
+        specifier: 0.2.43
+        version: link:../egress
       '@yaks/face':
         specifier: 0.2.0
         version: link:../face
@@ -2329,6 +2332,9 @@ importers:
       '@yaks/identity':
         specifier: 0.2.43
         version: link:../identity
+      '@yaks/machine':
+        specifier: 0.2.43
+        version: link:../machine
       '@yaks/mail':
         specifier: 0.2.43
         version: link:../mail
