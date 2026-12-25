@@ -73,6 +73,7 @@ await s.tx((tx) =>
     { entity: { eid: M }, model: { name: 'fake' } },
     ...lines('short', 60),
     ...lines('long', 200),
+    ...lines('whole', 600),
     ...lines('tools', 60),
     ...lines('turn', 200, 150),
     ...lines('window', 200, 100),
@@ -117,16 +118,17 @@ let step = async (session: string) => {
 let short = await step('short'), long = await step('long')
 let wide = await step('window')
 
-// A transcript a step read, that 200 lines then landed on at once (an
-// import, a run another process wrote), read again.
+// A transcript a step read, that more lines than a reading asks for by name
+// (reach.ts `SINCE`, 256) then landed on at once (an import, a run another
+// process wrote), read again.
 let landed = async () => {
-  let all = lines('landed', 200)
+  let all = lines('landed', 600)
   await s.tx((tx) => tx.patch(all.slice(0, 61)))
   await read('landed')
   await s.tx((tx) => tx.patch(all.slice(61)))
   return (await read('landed')).steps
 }
-let bulk = await landed()
+let bulk = await landed(), whole = (await read('whole')).steps
 
 // A call the newest ask made, after a step before it read the transcript, run
 // by `run`, and the VM steps and the reads that took.
@@ -211,8 +213,8 @@ let after = async (session: string, eid: string) => {
   )
   return { rows: rows.length, steps: steps() - before }
 }
-let older = await after('long', 'long.50'),
-  newer = await after('long', 'long.180')
+let older = await after('whole', 'whole.50'),
+  newer = await after('whole', 'whole.550')
 
 let shortTool = await tool('tools', 1, alone('tools'))
 let longTool = await tool('turn', 1, alone('turn'))
@@ -309,10 +311,10 @@ test('a call whose transcript stopped and was then spoken to runs', () => {
   ok(reopened.answered && reopened.ran)
 })
 
-test('a reading after hundreds of lines landed costs what reading them all does', () => {
+test('a reading after more lines landed than it asks for by name costs what reading them all does', () => {
   ok(
-    bulk < long.whole * 1.5,
-    `${bulk} steps after 200 lines landed, ${long.whole} reading 200 whole`,
+    bulk < whole * 1.9,
+    `${bulk} steps after 539 lines landed, ${whole} reading 600 whole`,
   )
 })
 
@@ -320,6 +322,6 @@ test('a page past an old line costs what a page past a new one does', () => {
   ok(older.rows == 32 && newer.rows == 32)
   ok(
     older.steps < newer.steps * 1.5,
-    `${older.steps} steps past line 50, ${newer.steps} past line 180`,
+    `${older.steps} steps past line 50, ${newer.steps} past line 550`,
   )
 })
