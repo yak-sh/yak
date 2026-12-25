@@ -17,9 +17,10 @@
 //     question starts a turn there on the `support` channel, and any other
 //     answer is a line it reads on its next turn. Neither is drawn to the
 //     person (operator-draw.ts);
-//   - for a thread the platform's owner opened, a letter to Shep
+//   - for a completed thread the platform's owner opened, a letter to Shep
 //     (support.ts `relayed`), as his feedback's own letter went: whichever
-//     session answers or closes it, Shep hears it.
+//     session completes it, Shep hears how it was settled. Open-thread answers
+//     stay with the person's Operator or connector without mailing Shep.
 //
 // A thread said signed out has nobody to carry it to.
 import { SUPPORT_CHANNEL } from '@yaks/operator/operator-trust'
@@ -201,7 +202,10 @@ export let carry = async (
   // The app Operator's instant first answer is read in the page's own chat.
   if (forApp(t) && what.m?.by == t.space) return
   let c = carried(t, eid, what.m, env)
-  if (!forApp(t) && await owns(dir, t.person, await dir.emailAt(t.person!))) {
+  if (
+    t.completed && !forApp(t) &&
+    await owns(dir, t.person, await dir.emailAt(t.person!))
+  ) {
     await store.apply(relayed(env, t, what.m, eid), KERNEL)
   }
   let connector = !t.page &&
