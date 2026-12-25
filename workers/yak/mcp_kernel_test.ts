@@ -1,3 +1,13 @@
+import { meta as speaks } from './speaks.ts'
+import { platformVocab } from './vocab.ts'
+import { Store } from './graph.ts'
+import { directoryRelay } from './directory-relay.ts'
+import { bells } from './config.ts'
+import { KERNEL } from '@yaks/store/meta'
+import { token } from '@yaks/graph/guard'
+import { effectsIn } from '@yaks/vocab'
+import { PLATFORM_STORE } from '@yaks/platform/names'
+import type { Event } from '@yaks/effects'
 import { headings } from '@yaks/ui/contents'
 // The connector's doors reach the functions behind them, one case each. What
 // those functions decide is tested in their packages. One kernel serves them
@@ -1345,4 +1355,162 @@ test('a pass link lets a guest into one album of a private app', async () => {
   }
   // The count is the browser's, kept in the cookie the first upload sets.
   assertEquals([await upload(1), await upload(2)], [200, 403])
+})
+
+test('an absent person’s cookies, grants and connector tokens cannot authenticate or recreate them', async () => {
+  let gone = await signIn(k), live = await signIn(k)
+  let grant =
+    /yak login (\S+)/.exec(await connector(k, gone.cookie).tool('grant'))![1]
+  let oauth = await bearerFor(k, gone.cookie)
+  let old = `yak_session=${await sign({
+    person: gone.person,
+    space: null,
+    exp: Math.floor(Date.now() / 1000) + 3600,
+  }, k.secret)}`
+  let spaces = await k.dir.spaces(gone.person, 'owner')
+  await k.dir.stamp({
+    entities: [
+      ...spaces.map(({ eid }) => ({
+        entity: { eid: crypto.randomUUID() },
+        member: { space: eid, person: live.person, role: 'owner' },
+      })),
+      { entity: { eid: gone.person }, $delete: true },
+    ],
+  })
+  for (let cookie of [gone.cookie, old]) {
+    let r = await k.at(k.host, '/login/who', { headers: { cookie } })
+    assertEquals((await r.json()).signedIn, false)
+  }
+  let credentials: Record<string, string>[] = [{ cookie: gone.cookie }, {
+    cookie: old,
+  }, {
+    authorization: `Bearer ${grant}`,
+  }, { authorization: `Bearer ${oauth}` }]
+  for (let headers of credentials) {
+    let r = await k.at(k.host, '/mcp', {
+      method: 'POST',
+      headers: {
+        ...headers,
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'space_new', arguments: { slug: 'ghost-account' } },
+      }),
+    })
+    assertEquals(r.status, 401)
+    await r.body?.cancel()
+  }
+  assertEquals(await k.dir.hasPerson(gone.person), false)
+  assertEquals(
+    (await k.dir.read(line`.entity.eid=${gone.person}&.person`)).length,
+    0,
+  )
+  let r = await k.at(k.host, '/login/who', { headers: { cookie: live.cookie } })
+  assertEquals((await r.json()).signedIn, true)
+})
+
+test('a directory registers no handler of its own', async () => {
+  // The declared effects a directory over `bound` has the code of. What arms its
+  // own alarm observes its commits and is no effect.
+  let declared = new Set(effectsIn(platformVocab().docs).map((e) => e.name))
+  let handled = async (bound: object) => {
+    let store = new Store(state(PLATFORM_STORE), { ...k.env, ...bound } as Env)
+    let answer = await store.fetch(
+      new Request('http://store/query?q=.space%26.limit=1', {
+        headers: { 'x-store': PLATFORM_STORE, 'x-yak-kernel': '1' },
+      }),
+    )
+    await answer.body?.cancel()
+    return store.anatomy().effects.filter((e) => e.bound && e.handler)
+      .map((e) => e.name).filter((name) => declared.has(name)).sort()
+  }
+  let bell = {
+    fetch: () => Promise.resolve(new Response(null, { status: 202 })),
+  }
+  assertEquals(
+    await handled(
+      Object.fromEntries(Object.values(bells).map((name) => [name, undefined])),
+    ),
+    [],
+  )
+  assertEquals(
+    await handled(
+      Object.fromEntries(Object.values(bells).map((name) => [name, bell])),
+    ),
+    [],
+  )
+})
+
+test('the kernel has the code of each effect the workers relay', async () => {
+  let at = (eid: string): Event => ({
+    kind: 'created',
+    entity: { eid },
+    name: '',
+    at: new Date().toISOString(),
+  })
+  let relay = directoryRelay(k.env)
+  let failed: string[] = []
+  for (
+    let name of [
+      'sign_up',
+      'operator_funds',
+      'issue_plan_invoice',
+      'reward_referral',
+      'badge_referral_update',
+      'app_feedback',
+      'support_reply',
+      'support_title',
+      'chat_dm_arrived',
+      'chat_linked',
+      'attribute_writes',
+      'notify_trash',
+      'make_sample',
+      'clear_sample',
+      'clear_face_templates',
+      'sweep_install',
+      'member_letter_prove',
+      'member_letter_send',
+      'outreach_write',
+      'outreach_read',
+      'report_refusals',
+      'push_receipts',
+      'forget_replays',
+      'embed_texts',
+    ]
+  ) {
+    let { error } = await relay.effect(name, at(crypto.randomUUID()), false)
+    if (error) failed.push(`${name}: ${error.message}`)
+  }
+  assertEquals(failed, [])
+})
+
+test("the directory's bookkeeping door clears a value and keeps no copy", async () => {
+  let eid = crypto.randomUUID(),
+    said = { id: 'm1', text: 'hello', author: { id: 'u' } }
+  await speaks(k.env).apply([{
+    entity: { eid },
+    chat_dm: { via: 'none', account: 'u', said },
+  }], KERNEL)
+  let [held] = await speaks(k.env).query(line`.entity.eid=${eid}&.chat_dm`, {
+    trusted: true,
+    live: true,
+  })
+  await speaks(k.env).book!([{
+    entity: { eid },
+    chat_dm: { said: null },
+    $was: {
+      chat_dm: { said: token((held.chat_dm as { said: unknown }).said) },
+    },
+  }])
+  let [now] = await speaks(k.env).query(line`.entity.eid=${eid}&.chat_dm`, {
+    trusted: true,
+    live: true,
+  })
+  assertEquals(!!(now.chat_dm as { said?: unknown }).said, false)
+  assertEquals(await speaks(k.env).trash!([eid]), [])
+  await k.settled()
 })
