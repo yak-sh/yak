@@ -2190,8 +2190,8 @@ await proof(
 
 // A directory put back through its door to a point two writes ago, under a
 // copy that heard both and holds a row from after the point.
-let restored = async (unread = false) => {
-  let f = await fixture()
+let restored = async (unread = false, time?: Clock) => {
+  let f = await fixture([], time)
   let { bucket } = memoryBucket()
   Object.assign(f.env, { BLOBS: bucket })
   let write = async (title: string) => {
@@ -2215,7 +2215,7 @@ let restored = async (unread = false) => {
       BLOBS: { ...bucket, get: () => Promise.reject(new Error('no bucket')) },
     })
   }
-  return { f, write, ahead, put, id }
+  return { f, write, ahead, put, id, bucket }
 }
 
 for (
@@ -2259,6 +2259,60 @@ for (
     )
   }
 }
+
+// The start after a restore asks the bucket what it owes before it answers. The
+// object is free meanwhile, for the read that began the start and for the one
+// that joined it (graph.ts `#slow`).
+await proof(
+  "reads held only by the bucket after a restore are not the directory's stall",
+  async () => {
+    let time = clock()
+    let { f, bucket } = await restored(false, time)
+    let asked = resolvers<void>(), told = resolvers<void>()
+    Object.assign(f.env, {
+      BLOBS: {
+        ...bucket,
+        get: async (...args: Parameters<typeof bucket.get>) => {
+          asked.resolve()
+          await told.promise
+          return await bucket.get(...args)
+        },
+      },
+    })
+    // Past any report the restore itself could stand behind.
+    await time.advance(10_000)
+    let reports: Bundle[] = []
+    let env = {
+      ERRORS: {
+        send: (rows: Bundle[]) => Promise.resolve(void reports.push(...rows)),
+      },
+    }
+    let statuses = await within(env, {}, async () => {
+      let reads = [f.read(), f.read()]
+      try {
+        await asked.promise
+        await time.advance(1200)
+      } finally {
+        told.resolve()
+      }
+      return await Promise.all(reads.map(async (read) => {
+        let answer = await read
+        await answer.body?.cancel()
+        return answer.status
+      }))
+    }, time)
+    await time.advance(10_000)
+    await f.settle()
+    let faults = reports.flatMap((row) => {
+      let error = row.error as Comp | undefined
+      return error ? [[error.fault, error.tags]] : []
+    })
+    return () => {
+      equal(statuses, [200, 200])
+      equal(faults, [])
+    }
+  },
+)
 
 await proof('a restored directory names the way back', async () => {
   let { f, id, ahead } = await restored()

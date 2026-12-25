@@ -1236,8 +1236,9 @@ export class Store extends Durable {
   #doing = new AsyncLocalStorage<Ran>()
   #fenceWaits = new WeakMap<Ran, FenceWaits>()
   // How long each request waited on confirmations the runtime owes it: the
-  // storage's that its write is durable, and the serving copy's that it holds
-  // the revision answered (`#confirming`).
+  // storage's that its write is durable, the serving copy's that it holds the
+  // revision answered, and the bucket's whether a restore is owed
+  // (`#confirming`).
   #confirms = new WeakMap<Ran, number>()
   // The writes the storage is confirming now, and when it last confirmed one:
   // the runtime holds this object's answers meanwhile (`#unsynced`).
@@ -1645,6 +1646,11 @@ export class Store extends Durable {
       })
     )
     if (!this.#refused && !this.#dormant) {
+      // Each request that waits on this start times the bucket's answer for
+      // itself, whichever of them began the start.
+      if (this.kind == 'directory' && this.#restored.holds) {
+        await this.#confirming(() => this.#directoryRewind?.heard())
+      }
       await this.#restored.run(() =>
         this.ceiling.free(() => this.#replayRewind()).catch((error) => {
           this.#restored.forget()
@@ -6608,9 +6614,13 @@ export class Store extends Durable {
   // object ran its alarm's 1,272 rows in no measurable time, and reads held
   // exactly LOWERED, the repair's limit (bug 73244693, 2026-12-15 17:22-17:58
   // and 2026-12-16 05:54 UTC). A copy that does not confirm in time is filed
-  // on its own, as the directory serving fence. A copy that never answers
-  // leaves the write's caller without one, which `#leaving` reports. One
-  // report a few seconds: the requests queued behind one stall all say the
+  // on its own, as the directory serving fence. So is the bucket's word on
+  // whether a restore is owed, which every start asks (`#ensureStarted`): live,
+  // the reads behind a start after a restore waited 1,137 and 1,061 ms on two
+  // bucket reads (bug 73244693, 2026-12-25 21:48-21:49 UTC). A bucket that does
+  // not answer in time is filed as `read directory restore`. A copy that never
+  // answers leaves the write's caller without one, which `#leaving` reports.
+  // One report a few seconds: the requests queued behind one stall all say the
   // same thing.
   #slow(request: Request): (() => void) | undefined {
     if (this.kind != 'directory') return

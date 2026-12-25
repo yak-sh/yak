@@ -58,6 +58,10 @@ type Carried = { held: Handoff; given?: Given }
 export type DirectoryRewind = {
   /** Begin asking the bucket whether a restore is owed its revision. */
   look(): void
+  /** Wait for the bucket's answer, for at most `CARRIED_WAIT` from the first
+   * call. A request awaits this ahead of `settle`, so it can tell the bucket's
+   * time from the directory's own. */
+  heard(): Promise<void>
   /** Settle what a restore owes, before the directory answers anyone. */
   settle(): Promise<void>
   /** Put the directory back to `bookmark`, as the restore `id`. */
@@ -101,6 +105,8 @@ export let directoryRewind = (host: RewindHost): DirectoryRewind => {
       (carried) => ({ carried }),
       (error) => ({ error }),
     )
+  let waited: Promise<Looked | null> | undefined
+  let answered = () => waited ??= within(look(), CARRIED_WAIT, clock)
 
   let kept = async (key: string): Promise<DirectoryRestore | null> => {
     let object = await loadObject(bucket, key, undefined, clock)
@@ -110,8 +116,10 @@ export let directoryRewind = (host: RewindHost): DirectoryRewind => {
   return {
     look: () => void look(),
 
+    heard: async () => void await answered(),
+
     settle: async () => {
-      let answer = await within(look(), CARRIED_WAIT, clock)
+      let answer = await answered()
       if (!answer || 'error' in answer) {
         host.failed(
           answer?.error ??
