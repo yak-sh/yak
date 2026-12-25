@@ -1131,8 +1131,9 @@ seconds, so it stops taking runs after 15.
 A worker whose runs take minutes works in **rooms**: Durable Objects of its own,
 of the class `rung(...).Room`, which the Worker exports and `given` hands back
 as `rooms`, their namespace. The ring starts a room's alarm, which the runtime
-gives 15 minutes; it takes runs for the first 5. A room takes `max` runs at
-once, what one isolate should hold, and when full rings the next room. So as
+gives 15 minutes; it takes runs for the first 5, or for `staying` ms where
+`given` says so, which leaves a long run more of the 15. A room takes `max` runs
+at once, what one isolate should hold, and when full rings the next room. So as
 many rooms work as there is work for, each in an isolate of its own, and no
 total is configured. Give the Worker a deferred `code_update_strategy`, so a
 deploy waits for the runs a room holds.

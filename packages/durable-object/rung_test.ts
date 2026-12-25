@@ -2,7 +2,7 @@
 // A store and its `letters` worker, each composed apart: the store has none of
 // the handler's code, and the two meet only through the ring and the door.
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { equal, test } from '@yaks/testing'
+import { clock, equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import type { Load } from '@yaks/host'
 import type { Config } from '@yaks/host/config'
@@ -12,7 +12,7 @@ import { children } from './children.ts'
 import { composed } from './compose.ts'
 import * as machine from './graph.ts'
 import { Durable } from './object.ts'
-import { rung, type Working } from './rung.ts'
+import { type Rung, rung, type Working } from './rung.ts'
 import { durable } from './testing.ts'
 
 let vocab = {
@@ -56,6 +56,7 @@ let made = (
   queued = false,
   // How many runs a room of the worker takes at once; none has it no rooms.
   roomed = 0,
+  lent: Pick<Rung, 'staying' | 'clock'> = {},
 ) => {
   let pending = new Set<Promise<unknown>>()
   let waitUntil = (work: Promise<unknown>) => {
@@ -164,6 +165,7 @@ let made = (
   }
   let letters: Working<typeof env> = rung('letters', config, inWorker, (e) => ({
     ...roomed ? { rooms: ROOMS, max: roomed } : {},
+    ...lent,
     children: children({ binding: e.STORE }),
     headers: TRUST,
     report: (e) => void errors.push((e as Error).message),
@@ -316,6 +318,36 @@ for (let queued of [false, true]) {
     await s.settled()
     equal(await sent(s.read), [true, true, true, true, true])
     equal(await s.read('.effect'), [])
+    equal(s.errors, [])
+  })
+}
+
+// Where the first run is still going a second on, whether the next goes to its
+// room or to another.
+for (let [staying, rooms] of [[1000, 2], [undefined, 1]] as const) {
+  test(`a run ${staying ? 'after a room stops taking them goes to the next' : 'within the default time joins its room'}`, async () => {
+    let gate = Promise.withResolvers<void>()
+    let began = [1, 2].map(() => Promise.withResolvers<void>())
+    let time = clock(1_000_000), n = 0
+    let s = made(
+      async ({ entity }, _tx, write) => {
+        began[n++].resolve()
+        await gate.promise
+        write([{ entity, letter: { sent: true } }])
+      },
+      false,
+      20,
+      { clock: time, staying },
+    )
+    await s.send('/apply', letter)
+    await began[0].promise
+    await time.advance(1000)
+    await s.send('/apply', [{ ...letter[0], entity: { eid: 'l2' } }])
+    await began[1].promise
+    gate.resolve()
+    await s.settled()
+    equal(s.rooms.size, rooms)
+    equal(await sent(s.read), [true, true])
     equal(s.errors, [])
   })
 }

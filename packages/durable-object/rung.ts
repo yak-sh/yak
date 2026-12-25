@@ -19,7 +19,7 @@ import type { Ring } from './rings.ts'
 export let TAKING = 15_000
 
 /** An object's alarm runs 15 minutes. It takes runs for the first five, so each
- * has at least ten. */
+ * has at least ten, unless its Worker says otherwise (`Rung.staying`). */
 export let STAYING = 5 * 60_000
 
 /** What a rung Worker is given of its environment. */
@@ -29,6 +29,10 @@ export type Rung = Omit<Lent, 'report'> & {
   /** The namespace of its own `Room` objects, for runs longer than the 30
    * seconds an answered request may work. Each takes `max` runs at once. */
   rooms?: Namespace
+  /** How long a room takes runs, in ms (default {@link STAYING}). What is left
+   * of its alarm's 15 minutes is the least a run has, so a worker whose runs
+   * may be long takes them for less. A ring after that goes to the next room. */
+  staying?: number
   /** What it is lent for the one stack that rang, over the rest: a sender that
    * spends from that stack's budget, its own options (`Ring.about`). Nothing
    * where every stack of the kind is lent the same. */
@@ -98,7 +102,7 @@ export let rung = <Env extends object>(
   // Kept once composed, never as its promise, which belongs to the request
   // that made it.
   let composed = async (env: Env, ring: Ring): Promise<Hired> => {
-    let { kinds, report, rooms: _, of, ...every } = holds(env)
+    let { kinds, report, rooms: _, staying: __, of, ...every } = holds(env)
     let { kind } = ring
     let own = of?.(ring)
     let made = own ? undefined : kinds.get(kind)
@@ -178,10 +182,10 @@ export let rung = <Env extends object>(
     }
     async alarm() {
       let ring = await this.#ctx.storage.get<Placed>('ring')
-      let env = this.#env, { rooms, report } = holds(env)
+      let env = this.#env, { rooms, report, staying = STAYING } = holds(env)
       if (!ring || !rooms) return
       try {
-        await work(env, ring, STAYING, {
+        await work(env, ring, staying, {
           hear: (heard) => this.#heard = heard,
           full: () =>
             void enter(rooms, { ...ring, n: ring.n + 1 })
