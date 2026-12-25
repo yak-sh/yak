@@ -403,7 +403,8 @@ export let filing = (error: unknown): boolean => {
 type Details = {
   hit?: Hit
   fault?: string
-  /** A warning is counted in the tracker's digest and opens no bug. */
+  /** A warning is counted in the tracker's digest and opens no bug, unless it
+   * is a service's silence that lasts (@yaks/tracker/group `lasts`). */
   level?: 'error' | 'warning'
   /** A report about a recorded occurrence keeps that occurrence's time. */
   at?: string

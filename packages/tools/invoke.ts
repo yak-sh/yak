@@ -117,10 +117,11 @@ export let invoke = async (
         ...(g.vocab.comp('notice') ? { notice: {} } : {}),
       }]
     }
-    // A service that did not answer for now is a retry and a metric, never a
-    // bug: the caller is answered `unavailable` and asks again. It is reported
-    // as a warning, which the tracker counts and files under no bug. It is told
-    // to no refusal hearer, since the tool did not refuse the call.
+    // A service that did not answer for now is a retry and a metric: the
+    // caller is answered `unavailable` and asks again. It is reported as a
+    // warning, which the tracker counts, and files under a bug only once the
+    // silence lasts (@yaks/tracker/group `lasts`). It is told to no refusal
+    // hearer, since the tool did not refuse the call.
     if (unheard(error)) {
       await opts.report?.(error, call, asked)
       return [{
