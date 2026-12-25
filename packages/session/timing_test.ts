@@ -12,6 +12,10 @@ test('wall-clock formats quick and slow calls alike', () => {
   assertEquals(duration(252_000), '4m12s')
   assertEquals(took('', 60_000), 'took 1m0s')
   assertEquals(took('failed', 61_000), 'failed\ntook 1m1s')
+  assertEquals(
+    took('', 12_000, { waited: 20_000, locked: 999, late: 8_000 }),
+    'took 12s (20s waiting to start before that, 8s of it while its thread was busy)',
+  )
 })
 
 test('tool account sums measured calls once, ranks three, and ignores old results', () => {

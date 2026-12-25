@@ -378,6 +378,9 @@ export type Deps = {
   runCall?: Eid
   /** When the effect started preparing the recorded call. */
   toolStartedAt?: number
+  /** Keep what each call waited for on its result (@yaks/tools
+   * `Opts.times`). */
+  times?: boolean
   /** Deliver one saved request result without starting another model/tool step. */
   resultCall?: Eid
   /** How long a background call runs before it is given a Pending entry
@@ -2398,6 +2401,7 @@ export let react = async (
       ...deps.refused ? { refused: deps.refused } : {},
       // A refusal is the call's answer: one entry, its result.
       onResult: true,
+      times: deps.times,
     })
     let older = deps.runCall
       ? []

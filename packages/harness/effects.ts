@@ -292,6 +292,8 @@ export let effects = (
         },
         // Reports here are read by the fleet and whoever pays for it.
         costs: true,
+        // Every session's calls share this process's thread.
+        times: true,
         stopping: host.stopping,
         grace: host.grace,
         over: async (session) => {

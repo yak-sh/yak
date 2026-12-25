@@ -82,12 +82,15 @@ import {
   answerOf,
   measuring,
   results,
+  type Times,
   toolEid,
   toolRow,
   worded,
 } from './result.ts'
 import type { CommandRef } from './errors.ts'
-import type { Clock } from '@yaks/fp'
+import { lateness } from './late.ts'
+import { asker, asking } from '@yaks/graph/asker'
+import { type Clock, system } from '@yaks/fp'
 import type { Vocab } from '@yaks/vocab'
 import { type Registry, registryOf } from './registry.ts'
 
@@ -151,6 +154,10 @@ export type Opts = {
    * write storage refused is tried again after its `after` (default
    * {@link measuring}) */
   clock?: Clock
+  /** keep on each result what the call waited for: `waited` before its tool
+   * started, `locked` for its writes' turns and `late` for its thread. For a
+   * host whose calls share one thread; it runs a timer while a tool runs. */
+  times?: boolean
   /** the most characters an answer may take as JSON; past it the call is
    * refused as `too_large` (default {@link MOST}) */
   most?: number
@@ -683,6 +690,32 @@ export let runner = (g: Graph, opts: Opts): Runner => {
     let started = deferred.get(id) ?? now()
     deferred.delete(id)
     held.set(id, { call, started })
+    let locked = 0
+    let since = Date.parse(String((call.created as Comp | undefined)?.at))
+    // A wake's call was recorded long before it was due. A deferred one's
+    // earlier attempts are in its `ms`.
+    let waited = (opts.clock ?? system).now() - since - (now() - started)
+    let late = opts.times ? lateness(clock) : undefined
+    let kept: Times | undefined
+    let times = () =>
+      kept ??= late && {
+        ...call.wake || !Number.isFinite(waited)
+          ? {}
+          : { waited: Math.max(0, Math.round(waited)) },
+        locked: Math.round(locked),
+        late: Math.round(late()),
+      }
+    let outer = asker()
+    let timed = <T>(work: () => T): T =>
+      late
+        ? asking({
+          door: tool.name,
+          locked: (ms) => {
+            locked += ms
+            outer?.locked?.(ms)
+          },
+        }, work)
+        : work()
     // Writing the answer, where `keeps` says to. A rehearsal's answer is what
     // a write would have been, and is not written either.
     let land = async (
@@ -695,7 +728,8 @@ export let runner = (g: Graph, opts: Opts): Runner => {
       let told = made.filter((b) => b.entity.eid == TOLD)
       made = made.filter((b) => b.entity.eid != TOLD)
       let words: Bundle[] = []
-      let end = (said: Bundle[]) => ending(call, started, state, words = said)
+      let end = (said: Bundle[]) =>
+        ending(call, started, state, words = said, undefined, times())
       let ended: Bundle[]
       ;[ended, made] = opts.onResult
         ? ridden(made, state, end)
@@ -735,21 +769,23 @@ export let runner = (g: Graph, opts: Opts): Runner => {
     let wrote: Bundle[] = []
     let answered: Bundle[]
     try {
-      answered = await invoke(
-        call,
-        tool,
-        g,
-        opts,
-        async (made, state, keep, code) => {
-          let out = await land(made, state, keep, code)
-          if (state == 'done' && keeps(tool, state) && keep !== false) {
-            wrote = answerOf(out, id)
-          }
-          return out
-        },
-        !!defer,
-        // A recorded call's tool runs on past the cut (`born`).
-        unrecorded ? cut : undefined,
+      answered = await timed(() =>
+        invoke(
+          call,
+          tool,
+          g,
+          opts,
+          async (made, state, keep, code) => {
+            let out = await land(made, state, keep, code)
+            if (state == 'done' && keeps(tool, state) && keep !== false) {
+              wrote = answerOf(out, id)
+            }
+            return out
+          },
+          !!defer,
+          // A recorded call's tool runs on past the cut (`born`).
+          unrecorded ? cut : undefined,
+        )
       )
     } catch (error) {
       if (!defer || !(error instanceof Busy)) throw error
@@ -762,6 +798,7 @@ export let runner = (g: Graph, opts: Opts): Runner => {
       await defer(error.after, error.message)
       return []
     } finally {
+      times()
       held.delete(id)
     }
     if (unrecorded || !direct || !opts.reply || cut?.aborted) return answered

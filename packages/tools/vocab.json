@@ -77,6 +77,21 @@
           "type": "number",
           "description": "how long the tool took, in milliseconds"
         },
+        "waited": {
+          "$id": "urn:uuid:b736bcbb-527d-4179-9174-4b203a7c783a",
+          "type": "number",
+          "description": "how long the call waited after it was recorded before its tool started, in milliseconds, where the host keeps it"
+        },
+        "locked": {
+          "$id": "urn:uuid:c0dc1d4a-e13e-4ee6-a523-6e0e9db66472",
+          "type": "number",
+          "description": "of ms, how long its writes waited for their turn to write, in milliseconds; writes made at once add"
+        },
+        "late": {
+          "$id": "urn:uuid:00441558-0955-4d5f-b05f-2654dd683361",
+          "type": "number",
+          "description": "of ms, how late its thread was running its timers, in milliseconds: time the thread spent on other work, or waiting for a CPU"
+        },
         "call": {
           "$id": "urn:uuid:40290495-9d34-442b-8ca7-4053945a316a",
           "type": "string",

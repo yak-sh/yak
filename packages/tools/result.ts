@@ -26,6 +26,10 @@ import { type Clock, system } from '@yaks/fp'
  * long a call took. */
 export let measuring: Clock = { ...system, now: () => performance.now() }
 
+/** What kept a call besides its tool's own work, in ms, as `result` keeps it
+ * (./vocab.json). */
+export type Times = { waited?: number; locked: number; late: number }
+
 /** The two effects this package declares, as written in the vocabulary: the
  * call that is due now, and the one that is due once its wake has fired —
  * each a query the runner also asks on its own, for what a crash left. */
@@ -511,6 +515,7 @@ export let results = (
     state: string,
     said: Bundle[],
     before?: string | null,
+    times?: Times,
   ) => Bundle[]
 } => {
   // The rules as this graph can query them (@yaks/graph `asked`). A graph that
@@ -529,7 +534,12 @@ export let results = (
   // The result entity, built the way the rule would write it: one match of
   // `call_ready`, emitted. Its id is derived from that match, so it is the
   // same entity however many times a call is run.
-  let attached = (id: Eid, ms?: number, sleeps = false): Bundle => {
+  let attached = (
+    id: Eid,
+    ms?: number,
+    sleeps = false,
+    times?: Times,
+  ): Bundle => {
     let rule = sleeps && woken ? woken : answering
     let name = rule.plan.patterns[0].entity!
     let [made] = emitted(rule, {
@@ -538,7 +548,7 @@ export let results = (
     }, vocab)
     return {
       ...made,
-      result: { ...made.result as Comp, ...ms == null ? {} : { ms } },
+      result: { ...made.result as Comp, ...ms == null ? {} : { ms }, ...times },
     }
   }
 
@@ -553,12 +563,14 @@ export let results = (
     state: string,
     said: Bundle[],
     before: string | null = 'running',
+    times?: Times,
   ): Bundle[] => [
     {
       ...attached(
         call.entity.eid,
         started == null ? undefined : Math.round(now() - started),
         !!call.wake,
+        times,
       ),
       content: { body: worded(said) },
       $was: { entity: { eid: null }, result: { call: null } },

@@ -1,9 +1,13 @@
 // A waiting writer retries entry, never a transaction body or an uncertain
 // commit. The pause is controlled so the checks need no clock delay.
 
-import { equal, test } from '@yaks/testing'
+import { clock, equal, test } from '@yaks/testing'
 import { assertRejects, assertThrows } from '@std/assert'
+import { ram } from '@yaks/ram'
+import { asking } from './asker.ts'
 import { enter, PATIENCE } from './enter.ts'
+import { graph } from './graph.ts'
+import { books } from './testing.ts'
 
 let busy = Object.assign(new Error('database is locked'), { retryable: true })
 let pause = () => Promise.resolve()
@@ -93,4 +97,29 @@ test('an uncontended synchronous write stays synchronous', () => {
     }),
     42,
   )
+})
+
+test('a write tells its asker how long it waited for its turn', async () => {
+  let time = clock()
+  let base = ram(books)
+  let tries = 0
+  let g = graph({
+    vocab: books,
+    clock: time,
+    storage: {
+      ...base,
+      tx: (body) => {
+        if (++tries == 1) throw busy
+        return base.tx(body)
+      },
+    },
+  })
+  let waits: number[] = []
+  let wrote = asking(
+    { door: 'test', locked: (ms) => void waits.push(ms) },
+    () => g.apply([{ entity: { eid: 'b1' }, book: { pages: 7 } }]),
+  )
+  await time.advance(5)
+  await wrote
+  equal([tries, waits], [2, [5]])
 })

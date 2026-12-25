@@ -18,6 +18,8 @@ export type Asker = {
    * thread lets its reads go then, as for a read's own `signal`; only work
    * that writes nothing is given one. */
   signal?: AbortSignal
+  /** told how long each write this work makes waited for its turn (ms) */
+  locked?: (ms: number) => void
 }
 
 /** A host's task-local carrier, such as an `AsyncLocalStorage`. */

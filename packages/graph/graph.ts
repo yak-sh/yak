@@ -186,6 +186,7 @@ import {
 import { NeedsWrite, rehearsing } from './admission.ts'
 import { referenced, takes } from './tool.ts'
 import { prune } from './prune.ts'
+import { asker } from './asker.ts'
 import { enter } from './enter.ts'
 
 /** Checking options. `overlay` is the host's already admitted, canonical
@@ -1641,6 +1642,8 @@ export let graph = (opts: Options): Graph => {
           )
           : audited(bundles, e)
       let skipped = false
+      let locked = asker()?.locked
+      let queued = locked ? clock.now() : 0
       let committed: Bundle[] | Promise<Bundle[]>
       try {
         committed = timed(
@@ -1650,6 +1653,7 @@ export let graph = (opts: Options): Graph => {
               (begun) =>
                 storage.tx((tx) => {
                   begun()
+                  locked?.(clock.now() - queued)
                   let write = () =>
                     o.expand
                       ? after(

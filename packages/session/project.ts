@@ -380,7 +380,9 @@ export let project = (
       }
       let text = opts.results?.get(b.entity.eid) ?? textOf(b)
       let ms = comp(b, RESULT)?.ms
-      let output = typeof ms == 'number' ? took(text, ms) : text
+      let output = typeof ms == 'number'
+        ? took(text, ms, comp(b, RESULT))
+        : text
       let { id, name, args } = spelled(call)
       // A result names its call's id, which is how a session names the call
       // again (to drop or summarize it).

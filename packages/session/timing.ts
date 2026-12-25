@@ -10,9 +10,25 @@ export let duration = (ms: number): string => {
 
 /** Timing is appended after bounded output, never inside a truncation window.
  * It only measures: what a slow call asks of its reader is the reader's
- * persona's to say. */
-export let took = (text: string, ms: number): string =>
-  `${text}${text ? '\n' : ''}took ${duration(ms)}`
+ * persona's to say. What the call waited for (@yaks/tools `Times`) is said where
+ * it came to a second or more. */
+export let took = (
+  text: string,
+  ms: number,
+  waits: Record<string, unknown> = {},
+): string => {
+  let said = [
+    ['waited', (d: string) => `${d} waiting to start before that`],
+    ['locked', (d: string) => `${d} of it waiting to write`],
+    ['late', (d: string) => `${d} of it while its thread was busy`],
+  ] as const
+  let parts = said.flatMap(([name, say]) => {
+    let n = waits[name]
+    return typeof n == 'number' && n >= 1000 ? [say(duration(n))] : []
+  })
+  return `${text}${text ? '\n' : ''}took ${duration(ms)}` +
+    (parts.length ? ` (${parts.join(', ')})` : '')
+}
 
 type TimingRow = {
   eid: string

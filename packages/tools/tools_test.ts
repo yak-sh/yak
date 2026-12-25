@@ -19,7 +19,8 @@ import {
 } from '@yaks/graph'
 import { effectDoc, effects } from '@yaks/effects'
 import { ram } from '@yaks/ram'
-import { asker } from '@yaks/graph/asker'
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { type Asker, asker, installAsker } from '@yaks/graph/asker'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel'
 import { provenanceDoc } from '@yaks/provenance'
 import { idDoc } from '@yaks/id/vocab'
@@ -282,6 +283,34 @@ test('a scheduled call a busy service declined resumes without a failed attempt'
   assertEquals(((await g.read('.result'))[0].result as Comp).ms, 2000)
   assertEquals(await g.read('.effect'), [])
   assertEquals([calls, reports], [2, []])
+})
+
+test('a runner given times keeps what a call waited for on its result', async () => {
+  let time = clock()
+  let { g } = world()
+  let slow: Tool = {
+    ...echo,
+    run: async (call, graph) => {
+      await time.advance(7)
+      asker()?.locked?.(5)
+      return echo.run(call, graph)
+    },
+  }
+  let r = runner(g, { tools: [slow], clock: time, times: true })
+  await r.ensure()
+  // A host carries the asker across awaits.
+  let local = new AsyncLocalStorage<Asker | undefined>()
+  let restore = installAsker({
+    get: () => local.getStore(),
+    run: (who, work) => local.run(who, work),
+  })
+  try {
+    let result = (await r.call(called('example_echo', { value: 'hi' })))
+      .find((b) => b.result)!.result as Comp
+    assertEquals([result.ms, result.locked, result.late], [7, 5, 0])
+  } finally {
+    restore()
+  }
 })
 
 test('a call is the transcript: the ask, the answer, the result beside it', async () => {
