@@ -1,12 +1,13 @@
 // A native session's steps sign in with the account the spawn picker gives,
 // and keep it.
 import { equal, test } from '@yaks/testing'
-import { compose } from '@yaks/cli/host'
 import { onDisk } from '@yaks/file/local'
-import { mint } from '@yaks/graph'
+import { graph, mint } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { accountEid } from '@yaks/model'
 import { accountFull, accountUsing } from './accounts.ts'
+import { sessions } from './plugin.ts'
+import { pages, transcripts } from './testing.ts'
 
 const NOW = Date.parse('2026-11-14T00:00:00Z') // three days into the week
 let week = (account: string, used: number) => ({
@@ -23,17 +24,11 @@ let week = (account: string, used: number) => ({
 // The personal account further under its pace, with a person talking on it;
 // the teams account under its pace too.
 let box = async () => {
-  let { graph: g } = await compose({
-    db: ':memory:',
-    person: 'owner',
-    plugins: [
-      '@yaks/kernel',
-      '@yaks/id',
-      '@yaks/file',
-      '@yaks/session',
-      '@yaks/model',
-    ],
-  }, ['graph'])
+  let g = graph({
+    vocab: pages,
+    storage: transcripts(pages),
+    plugins: [sessions()],
+  })
   let claude = identityEid('provider', ['claude'])
   let codex = identityEid('provider', ['openai'])
   let own = accountEid('/u/.claude'), teams = accountEid('/u/.claude-teams')

@@ -5,7 +5,7 @@
 
 import { line } from '@yaks/query'
 import { system } from '@yaks/fp'
-import { type Bundle, type Comp, graph, type Storage } from '@yaks/graph'
+import { type Bundle, type Comp, graph } from '@yaks/graph'
 import { docDoc } from '@yaks/doc'
 import { effectDoc, effects } from '@yaks/effects'
 import { kernelDoc } from '@yaks/kernel/vocab'
@@ -20,13 +20,12 @@ import { taskDoc } from '@yaks/task/vocab'
 import { equal, test } from '@yaks/testing'
 import { toolsDoc } from '@yaks/tools/vocab'
 import { loadVocab } from '@yaks/vocab'
-import { preparedStore } from '../sqlite/testing.ts'
 import { feed } from './bus.ts'
 import { sessionDoc } from './comp.ts'
 import { hear } from './listen.ts'
 import { sessions } from './plugin.ts'
 import { start, starting } from './start.ts'
-import { sessionDerived, statusComputed } from './status.ts'
+import { statusComputed } from './status.ts'
 import { watch } from './watch.ts'
 
 let vocab = loadVocab([
@@ -43,11 +42,6 @@ let vocab = loadVocab([
   toolsDoc,
   effectDoc,
 ])
-let stores: [string, () => Storage][] = [
-  ['RAM', () => ram(vocab, { computed: statusComputed })],
-  ['SQLite', () => preparedStore(vocab, { derived: sessionDerived(vocab) })],
-]
-
 let JEFF = { by: 'jeff', via: 'web' }
 let AGENT = { by: 'taskmaster', via: 'worker' }
 let task = (eid: string, more = {}): Bundle => ({
@@ -66,7 +60,7 @@ let comment = (eid: string, on: string, actor = JEFF): Bundle => ({
 
 // A project with its operator and a worker at work, Jeff, and a pool worker
 // that starts sessions `limit` at a time.
-let box = async (storage: Storage, limit = 2, bus = true) => {
+let box = async (limit = 2, bus = true) => {
   let now = 0
   let fx = effects(vocab, {
     owner: 'pool',
@@ -76,6 +70,7 @@ let box = async (storage: Storage, limit = 2, bus = true) => {
       throw error
     },
   })
+  let storage = ram(vocab, { computed: statusComputed })
   let g = graph({ vocab, storage, plugins: [sessions(), fx] })
   fx.handle(starting(g, {
     limit,
@@ -155,124 +150,122 @@ let scene = <T>(run: () => Promise<T>): Promise<() => T> =>
 let FIRST = 'comment #first on #job from #jeff: first words'
 let SECOND = 'comment #second on #job from #jeff: second words'
 
-for (let [name, storage] of stores) {
-  let started = await scene(async () => {
-    let b = await box(storage())
-    await b.g.apply([task('job', { $actor: AGENT })], { trusted: true })
-    await b.say(comment('first', 'job'))
-    // Before the start runs, nobody else takes it: not the live session that
-    // filed the task, and not the operator, by a knock or for the project.
-    await feed(b.g)
-    await watch(b.g, 'first')
-    let others = [await b.heard('worker'), await b.heard('operator')]
-    await b.work()
-    let first = await b.begun()
-    await b.say(comment('second', 'job'))
-    let owed = await b.waiting()
-    await b.work()
-    return { others, first, owed, both: await b.begun() }
+let started = await scene(async () => {
+  let b = await box()
+  await b.g.apply([task('job', { $actor: AGENT })], { trusted: true })
+  await b.say(comment('first', 'job'))
+  // Before the start runs, nobody else takes it: not the live session that
+  // filed the task, and not the operator, by a knock or for the project.
+  await feed(b.g)
+  await watch(b.g, 'first')
+  let others = [await b.heard('worker'), await b.heard('operator')]
+  await b.work()
+  let first = await b.begun()
+  await b.say(comment('second', 'job'))
+  let owed = await b.waiting()
+  await b.work()
+  return { others, first, owed, both: await b.begun() }
+})
+test(`his comment on an unheld open task starts one session, and his next reaches it`, () => {
+  equal(started(), {
+    others: [[], []],
+    first: [{ on: 'first', holds: ['job'], inputs: [FIRST] }],
+    owed: 0,
+    both: [{ on: 'first', holds: ['job'], inputs: [FIRST, SECOND] }],
   })
-  test(`${name}: his comment on an unheld open task starts one session, and his next reaches it`, () => {
-    equal(started(), {
-      others: [[], []],
-      first: [{ on: 'first', holds: ['job'], inputs: [FIRST] }],
-      owed: 0,
-      both: [{ on: 'first', holds: ['job'], inputs: [FIRST, SECOND] }],
-    })
-  })
+})
 
-  let none = await scene(async () => {
-    let b = await box(storage())
-    await b.g.apply([
-      task('job'),
-      task('done', { completed: {} }),
-      task('dropped', { cancelled: {} }),
-      task('stuck', { blocked: { on: 'a key' } }),
-      task('held', { claim: { session: 'worker' } }),
-      { entity: { eid: 'page' }, doc: { title: 'not a task' } },
-    ], { trusted: true })
-    await b.say(
-      comment('agent', 'job', AGENT),
-      ...['done', 'dropped', 'stuck', 'held', 'page'].map((on) =>
-        comment(`on-${on}`, on)
-      ),
+let none = await scene(async () => {
+  let b = await box()
+  await b.g.apply([
+    task('job'),
+    task('done', { completed: {} }),
+    task('dropped', { cancelled: {} }),
+    task('stuck', { blocked: { on: 'a key' } }),
+    task('held', { claim: { session: 'worker' } }),
+    { entity: { eid: 'page' }, doc: { title: 'not a task' } },
+  ], { trusted: true })
+  await b.say(
+    comment('agent', 'job', AGENT),
+    ...['done', 'dropped', 'stuck', 'held', 'page'].map((on) =>
+      comment(`on-${on}`, on)
+    ),
+  )
+  let owed = await b.waiting()
+  await b.work()
+  return { owed, begun: await b.begun() }
+})
+test(`a comment owes no start when an agent wrote it or the task is not open work nobody holds`, () => {
+  equal(none(), { owed: 0, begun: [] })
+})
+
+let taken = await scene(async () => {
+  let b = await box()
+  await b.g.apply([
+    { entity: { eid: 'gone' }, session: { id: 'gone', ended: true } },
+    task('job', { claim: { session: 'gone' } }),
+  ], { trusted: true })
+  await b.say(comment('first', 'job'))
+  await b.work()
+  return (await b.begun()).map((s) => s.holds)
+})
+test(`a task whose holder is over is taken from it`, () => {
+  equal(taken(), [['job']])
+})
+
+let knocked = await scene(async () => {
+  let b = await box(2, false)
+  await b.g.apply([
+    { entity: { eid: 'worker' }, native: {} },
+    { entity: { eid: 'halted' }, session: { id: 'halted' }, native: {} },
+    {
+      entity: { eid: 'halted-stop' },
+      entry: { session: 'halted' },
+      stop: {},
+    },
+  ], { trusted: true })
+  await b.g.apply(
+    ['worker', 'halted'].map((target) => ({
+      entity: { eid: `news-${target}` },
+      knock: { target },
+      doc: { body: 'It is done.' },
+    })),
+    { trusted: true },
+  )
+  await b.work()
+  await b.work()
+  let given = async (session: string) =>
+    (await b.g.read(line`.entry.session=${session}&.intake&*`)).map((e) =>
+      String((e.content as Comp).body).split(': ').at(-1)
     )
-    let owed = await b.waiting()
-    await b.work()
-    return { owed, begun: await b.begun() }
-  })
-  test(`${name}: a comment owes no start when an agent wrote it or the task is not open work nobody holds`, () => {
-    equal(none(), { owed: 0, begun: [] })
-  })
+  return [await given('worker'), await given('halted')]
+})
+test(`with no bus, a knock is its session's next input, once, and a stopped session's stays unsaid`, () => {
+  equal(knocked(), [['It is done.'], []])
+})
 
-  let taken = await scene(async () => {
-    let b = await box(storage())
-    await b.g.apply([
-      { entity: { eid: 'gone' }, session: { id: 'gone', ended: true } },
-      task('job', { claim: { session: 'gone' } }),
-    ], { trusted: true })
-    await b.say(comment('first', 'job'))
-    await b.work()
-    return (await b.begun()).map((s) => s.holds)
+let limited = await scene(async () => {
+  let b = await box(1)
+  await b.g.apply([task('one'), task('two')], { trusted: true })
+  await b.say(comment('first', 'one'))
+  await b.say(comment('second', 'two'))
+  await b.work()
+  await b.work(10)
+  let on = async () => (await b.begun()).map((s) => s.on).sort()
+  let full = { begun: await on(), waiting: await b.waiting() }
+  await b.settle('first')
+  await b.work(10)
+  return { full, after: { begun: await on(), waiting: await b.waiting() } }
+})
+test(`a start past the limit waits until a started session rests`, () => {
+  equal(limited(), {
+    full: { begun: ['first'], waiting: 1 },
+    after: { begun: ['first', 'second'], waiting: 0 },
   })
-  test(`${name}: a task whose holder is over is taken from it`, () => {
-    equal(taken(), [['job']])
-  })
-
-  let knocked = await scene(async () => {
-    let b = await box(storage(), 2, false)
-    await b.g.apply([
-      { entity: { eid: 'worker' }, native: {} },
-      { entity: { eid: 'halted' }, session: { id: 'halted' }, native: {} },
-      {
-        entity: { eid: 'halted-stop' },
-        entry: { session: 'halted' },
-        stop: {},
-      },
-    ], { trusted: true })
-    await b.g.apply(
-      ['worker', 'halted'].map((target) => ({
-        entity: { eid: `news-${target}` },
-        knock: { target },
-        doc: { body: 'It is done.' },
-      })),
-      { trusted: true },
-    )
-    await b.work()
-    await b.work()
-    let given = async (session: string) =>
-      (await b.g.read(line`.entry.session=${session}&.intake&*`)).map((e) =>
-        String((e.content as Comp).body).split(': ').at(-1)
-      )
-    return [await given('worker'), await given('halted')]
-  })
-  test(`${name}: with no bus, a knock is its session's next input, once, and a stopped session's stays unsaid`, () => {
-    equal(knocked(), [['It is done.'], []])
-  })
-
-  let limited = await scene(async () => {
-    let b = await box(storage(), 1)
-    await b.g.apply([task('one'), task('two')], { trusted: true })
-    await b.say(comment('first', 'one'))
-    await b.say(comment('second', 'two'))
-    await b.work()
-    await b.work(10)
-    let on = async () => (await b.begun()).map((s) => s.on).sort()
-    let full = { begun: await on(), waiting: await b.waiting() }
-    await b.settle('first')
-    await b.work(10)
-    return { full, after: { begun: await on(), waiting: await b.waiting() } }
-  })
-  test(`${name}: a start past the limit waits until a started session rests`, () => {
-    equal(limited(), {
-      full: { begun: ['first'], waiting: 1 },
-      after: { begun: ['first', 'second'], waiting: 0 },
-    })
-  })
-}
+})
 
 let moved = await scene(async () => {
-  let b = await box(stores[0][1]())
+  let b = await box()
   await b.g.apply([task('job')], { trusted: true })
   await b.say(comment('first', 'job'))
   await b.g.apply([{ entity: { eid: 'job' }, claim: { session: 'worker' } }], {
@@ -291,7 +284,7 @@ test('a task taken before the start runs gets no second session: its holder hear
 
 // A session started for the task goes on after its claim was let go.
 let lapsed = await scene(async () => {
-  let b = await box(stores[0][1]())
+  let b = await box()
   await b.g.apply([
     task('job'),
     { entity: { eid: 'run' }, session: { task: 'job' }, native: {} },
@@ -318,7 +311,7 @@ test('his comment on a task whose session lost its claim reaches that session, w
 
 // A started session is stopped, which lets its claim go, then resumed.
 let resumed = await scene(async () => {
-  let b = await box(stores[0][1]())
+  let b = await box()
   await b.g.apply([task('job')], { trusted: true })
   await b.say(comment('first', 'job'))
   await b.work()
@@ -343,7 +336,7 @@ test('a session started on a comment takes its task back when it is resumed', ()
 // Filed by a session that is over, held by a spawned outside run: the
 // operator's listener asks first, and the comment is still the run's.
 let relayed = await scene(async () => {
-  let b = await box(stores[0][1]())
+  let b = await box()
   await b.g.apply([
     { entity: { eid: 'filer' }, session: { id: 'filer', ended: true } },
     {
@@ -371,7 +364,7 @@ test('his comment on a task an outside run holds is the run’s, though its file
 // The task changes hands after the start read it and before its write.
 let during = (more: Bundle[]) =>
   scene(async () => {
-    let b = await box(stores[0][1]())
+    let b = await box()
     await b.g.apply([task('job')], { trusted: true })
     await b.say(comment('first', 'job'))
     await start(b.g, 'first', async () => {

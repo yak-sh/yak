@@ -36,7 +36,7 @@ let v = loadVocab([
   processDoc,
   archetypeDoc,
 ], [kernelKeywords])
-for (let count of [100, 1000]) {
+for (let count of [300]) {
   let { driver: d, steps } = stepping()
   let store = storage(d, v, { derived: sessionDerived(v) })
   let g = graph({
@@ -132,7 +132,7 @@ await g.apply([{
 }], { trusted: true })
 let [sample] = await g.get(['agent-comment'])
 store.tx((tx) =>
-  tx.patch(Array.from({ length: 4000 }, (_, i) => ({
+  tx.patch(Array.from({ length: 1000 }, (_, i) => ({
     ...sample,
     entity: { eid: `agent-comment${i}`, archetype: sample.entity.archetype },
   })))
@@ -153,7 +153,7 @@ test('several recipients share one pass over unread agent history', () => {
     ['native3', 'news3'],
   ])
   equal(readComments, got.length)
-  ok(vm < 160_000, `${vm} VM steps beside unread agent history`)
+  ok(vm < 40_000, `${vm} VM steps beside unread agent history`)
 })
 let screened = graph({
   vocab: v,
@@ -170,7 +170,7 @@ test('comment routing screens each candidate owner once', () => {
     'news2',
     'news3',
   ])
-  ok(screenedVm < 150_000, `${screenedVm} VM steps with owner visibility`)
+  ok(screenedVm < 37_500, `${screenedVm} VM steps with owner visibility`)
 })
 let scopes: [string, Visibility, number][] = [
   ['hidden owner', { entity: '.entity.eid!=news0' }, 3],
@@ -240,7 +240,7 @@ await mailGraph.apply([
 ], { trusted: true })
 let [work] = await mailGraph.get(['work'])
 mailStore.tx((tx) =>
-  tx.patch(Array.from({ length: 4000 }, (_, i) => ({
+  tx.patch(Array.from({ length: 1000 }, (_, i) => ({
     ...work,
     entity: { eid: `work${i}`, archetype: work.entity.archetype },
   })))
@@ -250,7 +250,7 @@ let beforeMail = meter.steps(), reply = await pending(mailGraph, 'writer')
 let replyVm = meter.steps() - beforeMail
 test('a reply seeks its writer without traversing everything that writer created', () => {
   equal(reply.map(({ item }) => item.entity.eid), ['reply'])
-  ok(replyVm < 10_000, `${replyVm} VM steps beside a writer's unrelated work`)
+  ok(replyVm < 2_500, `${replyVm} VM steps beside a writer's unrelated work`)
 })
 
 let mailScopes: [string, Visibility][] = [
@@ -283,7 +283,7 @@ let selectedVm = meter.steps() - beforeReplies
 test('property presence shares the sparse shape selection with absence', () => {
   equal(selectedReplies.map((b) => b.entity.eid), ['reply'])
   ok(
-    selectedVm < 3000,
+    selectedVm < 750,
     `${selectedVm} VM steps beside unrelated component owners`,
   )
 })

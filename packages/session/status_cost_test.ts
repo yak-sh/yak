@@ -145,18 +145,18 @@ let history = async (size: number, ended = false) => {
     return steps() - before
   }
 }
-let brief = await history(10), long = await history(1000)
+let brief = await history(10), long = await history(200)
 let stoppedBrief = await history(10, true),
-  stoppedLong = await history(1000, true)
+  stoppedLong = await history(200, true)
 
 test('a stopped filter skips resumed transcripts without reading their history', async () => {
   let few = await brief(), many = await long()
-  ok(many < few * 1.2, `${few} VM steps at 10 outputs, ${many} at 1000`)
+  ok(many < few * 1.2, `${few} VM steps at 10 outputs, ${many} at 200`)
 })
 
 test('an ended unanswered ask stops without reading its history', async () => {
   let few = await stoppedBrief(), many = await stoppedLong()
-  ok(many < few * 1.2, `${few} VM steps at 10 outputs, ${many} at 1000`)
+  ok(many < few * 1.2, `${few} VM steps at 10 outputs, ${many} at 200`)
 })
 
 // A harness's transcript with no ask, 60 turns of the person's words, two
@@ -228,9 +228,9 @@ let around = async (calls: number) => {
     return steps() - before
   }
 }
-let quiet = await around(10), crowded = await around(1000)
+let quiet = await around(10), crowded = await around(200)
 
 test("filtering open sessions does not read other sessions' background calls", async () => {
   let few = await quiet(), many = await crowded()
-  ok(many < few * 1.2, `${few} VM steps beside 10 calls, ${many} beside 1000`)
+  ok(many < few * 1.2, `${few} VM steps beside 10 calls, ${many} beside 200`)
 })

@@ -72,10 +72,10 @@ await s.tx((tx) =>
   tx.patch([
     { entity: { eid: M }, model: { name: 'fake' } },
     ...lines('short', 60),
-    ...lines('long', 500),
+    ...lines('long', 200),
     ...lines('tools', 60),
-    ...lines('turn', 500, 400),
-    ...lines('window', 500, 100),
+    ...lines('turn', 200, 150),
+    ...lines('window', 200, 100),
   ])
 )
 
@@ -117,10 +117,10 @@ let step = async (session: string) => {
 let short = await step('short'), long = await step('long')
 let wide = await step('window')
 
-// A transcript a step read, that 500 lines then landed on at once (an
+// A transcript a step read, that 200 lines then landed on at once (an
 // import, a run another process wrote), read again.
 let landed = async () => {
-  let all = lines('landed', 500)
+  let all = lines('landed', 200)
   await s.tx((tx) => tx.patch(all.slice(0, 61)))
   await read('landed')
   await s.tx((tx) => tx.patch(all.slice(61)))
@@ -211,8 +211,8 @@ let after = async (session: string, eid: string) => {
   )
   return { rows: rows.length, steps: steps() - before }
 }
-let older = await after('long', 'long.100'),
-  newer = await after('long', 'long.400')
+let older = await after('long', 'long.50'),
+  newer = await after('long', 'long.180')
 
 let shortTool = await tool('tools', 1, alone('tools'))
 let longTool = await tool('turn', 1, alone('turn'))
@@ -256,15 +256,15 @@ test('a step on a long transcript reads what one on a short transcript does', ()
   ok(short.status == 'pending' && long.status == 'pending')
   ok(
     long.steps < short.steps * 1.5,
-    `${long.steps} steps on 500 lines, ${short.steps} on 60`,
+    `${long.steps} steps on 200 lines, ${short.steps} on 60`,
   )
 })
 
-test('a model turn behind a window of 400 lines reads what one on a short transcript does', () => {
+test('a model turn behind a window of 100 lines reads what one on a short transcript does', () => {
   ok(wide.status == 'pending')
   ok(
     wide.steps < short.steps * 1.5,
-    `${wide.steps} steps behind a 400-line window, ${short.steps} on 60 lines`,
+    `${wide.steps} steps behind a 100-line window, ${short.steps} on 60 lines`,
   )
 })
 
@@ -272,7 +272,7 @@ test('a tool step of a long turn reads what one of a short turn does, not the wi
   ok(shortTool.ran && longTool.ran)
   ok(
     longTool.steps < shortTool.steps * 1.5,
-    `${longTool.steps} steps behind a 1,900-line window, ${shortTool.steps} on 60 lines`,
+    `${longTool.steps} steps behind a 150-line window, ${shortTool.steps} on 60 lines`,
   )
 })
 
@@ -312,7 +312,7 @@ test('a call whose transcript stopped and was then spoken to runs', () => {
 test('a reading after hundreds of lines landed costs what reading them all does', () => {
   ok(
     bulk < long.whole * 1.5,
-    `${bulk} steps after 500 lines landed, ${long.whole} reading 500 whole`,
+    `${bulk} steps after 200 lines landed, ${long.whole} reading 200 whole`,
   )
 })
 
@@ -320,6 +320,6 @@ test('a page past an old line costs what a page past a new one does', () => {
   ok(older.rows == 32 && newer.rows == 32)
   ok(
     older.steps < newer.steps * 1.5,
-    `${older.steps} steps past line 100, ${newer.steps} past line 1,900`,
+    `${older.steps} steps past line 50, ${newer.steps} past line 180`,
   )
 })

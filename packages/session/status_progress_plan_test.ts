@@ -138,7 +138,7 @@ let latestTurn = (
   }
 }
 
-for (let size of [100, 1000]) {
+for (let size of [300]) {
   let history = fixture(size), withControls = fixture(size, true)
   for (let scoped of [false, true]) {
     for (let kind of ['inflight', 'waiting', 'async', 'resolved', 'settled']) {

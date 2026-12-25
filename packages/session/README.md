@@ -1983,6 +1983,7 @@ the shapes a credential takes.
 ```ts
 import { graph } from '@yaks/graph'
 import { edgeDoc, edgeKeywords } from '@yaks/edge'
+import { memory } from '@yaks/file/memory'
 import { fileDoc } from '@yaks/file/vocab'
 import { machineDoc } from '@yaks/machine/vocab'
 import { modelDoc } from '@yaks/model'
@@ -2005,24 +2006,27 @@ let vocab = loadVocab([
 ], [edgeKeywords])
 let g = graph({ storage: ram(vocab), vocab, plugins: [sessions()] })
 
-let path = await Deno.makeTempFile({ suffix: '.jsonl' })
-await Deno.writeTextFile(
-  path,
-  [
-    { type: 'user', message: { content: 'fix it' }, origin: { kind: 'human' } },
-    {
-      type: 'assistant',
-      message: { content: [{ type: 'text', text: 'fixed' }] },
-    },
-  ].map((line) => JSON.stringify(line)).join('\n') + '\n',
-)
+let path = `${
+  memory({
+    'log.jsonl': [
+      {
+        type: 'user',
+        message: { content: 'fix it' },
+        origin: { kind: 'human' },
+      },
+      {
+        type: 'assistant',
+        message: { content: [{ type: 'text', text: 'fixed' }] },
+      },
+    ].map((line) => JSON.stringify(line)).join('\n') + '\n',
+  })
+}/log.jsonl`
 let reading = await tail(g, path, { id: 'outside-run' })
 await pull(g, reading, claude)
 
 let [session] = await g.read('.session.id=outside-run')
 let entries = await transcript(g, session.entity.eid)
 equal(entries.map(textOf), ['fix it', 'fixed'])
-await Deno.remove(path)
 ```
 
 Each file read is a @yaks/file `file{path, root}` on the volume that holds it,

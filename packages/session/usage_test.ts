@@ -2,26 +2,19 @@
 import * as io from '@yaks/file/io'
 import { memory } from '@yaks/file/memory'
 import { equal, test } from '@yaks/testing'
-import { compose } from '@yaks/cli/host'
 import { link } from '@yaks/edge'
-import type { Bundle, Comp } from '@yaks/graph'
+import { type Bundle, type Comp, graph as open } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { accountEid, limitEid } from '@yaks/model'
+import { sessions } from './plugin.ts'
+import { pages, transcripts } from './testing.ts'
 import { cached, meter, read } from './usage.ts'
 
+let fresh = () =>
+  open({ vocab: pages, storage: transcripts(pages), plugins: [sessions()] })
+
 test("each account's newest status-line reading is kept as its own", async () => {
-  let { graph } = await compose({
-    db: ':memory:',
-    person: 'owner',
-    plugins: [
-      '@yaks/kernel',
-      '@yaks/id',
-      '@yaks/session',
-      '@yaks/model',
-      '@yaks/edge',
-      '@yaks/provenance',
-    ],
-  }, ['graph'])
+  let graph = fresh()
   let dir = memory()
   let file = (name: string, used: number, at: number, of?: string) =>
     io.writeTextFileSync(
@@ -98,11 +91,7 @@ test("each account's newest status-line reading is kept as its own", async () =>
 })
 
 test("each account's provider is asked for its meters without a session", async () => {
-  let { graph } = await compose({
-    db: ':memory:',
-    person: 'owner',
-    plugins: ['@yaks/kernel', '@yaks/id', '@yaks/session', '@yaks/model'],
-  }, ['graph'])
+  let graph = fresh()
   let dir = memory()
   let now = Date.parse('2026-12-21T17:00:00Z')
   let codex = identityEid('provider', ['codex'])
