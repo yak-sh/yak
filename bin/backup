@@ -156,20 +156,19 @@ completed() {
   printf '%s\n' "$found" | sed -n 's#/counts$##p' | sort
 }
 
-# The query that writes the query counting database $1's rows per ordinary
-# table, as `<database> <table> <rows>` lines. Virtual tables and their
-# shadows are left out: the page copy carries them, and the tables they index
-# are counted.
+# The query that writes the queries counting database $1's rows per ordinary
+# table, as `<database> <table> <rows>` lines. Each table has a statement of its
+# own: SQLite joins at most 500 selects in one, and a graph has more tables.
+# Virtual tables and their shadows are left out: the page copy carries them, and
+# the tables they index are counted.
 counter() {
-  echo "select group_concat(
-      printf('select %Q, %Q, count(*) from \"%w\"', '$1', name, name),
-      ' union all ' order by name)
+  echo "select printf('select %Q, %Q, count(*) from \"%w\";', '$1', name, name)
     from pragma_table_list
-    where schema = 'main' and type = 'table' and name not glob 'sqlite_*'"
+    where schema = 'main' and type = 'table' and name not glob 'sqlite_*'
+    order by name"
 }
 counts() {
-  sql=$(sq "$2" "$(counter "$1")")
-  sq -separator "$tab" "$2" "$sql"
+  sq "$2" "$(counter "$1")" | sq -bail -separator "$tab" "$2"
 }
 
 # KiB free in the snapshot directory above the reserve. With none, the run
@@ -268,7 +267,7 @@ stream_pages() (
     )" \
     '.once check' 'PRAGMA quick_check' \
     '.once count.sql' "$(counter "$1")" \
-    '.once db.counts' '.read count.sql' \
+    '.output db.counts' '.read count.sql' '.output /dev/null' \
     COMMIT | paced | zstd -q -T2 --check -c
 )
 

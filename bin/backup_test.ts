@@ -51,9 +51,12 @@ exec "$@"
 `,
     { mode: 0o700 },
   )
+  // More tables than SQLite joins selects in one statement (500).
+  let tables = Array.from({ length: 501 }, (_, i) => `create table t${i}(n);`)
   await sqlite(
     `${data}/tracker.db`,
-    'create table reports(n); insert into reports values(42);',
+    `begin; create table reports(n); insert into reports values(42);
+     ${tables.join('')} commit;`,
   )
   return {
     root,
