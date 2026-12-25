@@ -83,11 +83,12 @@ let nullOperand = (filter: string, error: RuntimeError) => {
   }
 }
 
-// Follow the slice's input. An as-binding passes its original input to
-// the body and can supply variables used by the slice's bounds.
-let slicePath = (filter: string, { start, end }: RuntimeError['span']) => {
+// Follow the pipes to the expression at a span, keeping the steps that make its
+// input. An as-binding passes its original input to the body and can supply
+// variables used there.
+let follow = (filter: string, { start, end }: RuntimeError['span']) => {
   let node = parse(filter)
-  let path = []
+  let path: string[] = []
   while (node.kind == 'Pipe' || node.kind == 'As') {
     if (node.kind == 'As') {
       node = end <= node.bind.span.end ? node.bind : node.body
@@ -98,11 +99,15 @@ let slicePath = (filter: string, { start, end }: RuntimeError['span']) => {
       node = node.right
     }
   }
-  if (
-    node.kind != 'Slice' || node.span.start != start || node.span.end != end
-  ) {
-    return
-  }
+  return node.span.start == start && node.span.end == end
+    ? { node, path }
+    : undefined
+}
+
+let slicePath = (filter: string, span: RuntimeError['span']) => {
+  let found = follow(filter, span)
+  if (found?.node.kind != 'Slice') return
+  let { node, path } = found
   let target = filter.slice(node.target.span.start, node.target.span.end)
   let atRoot = target == '.' && !path.length
   if (target != '.' || atRoot) path.push(target)
@@ -143,6 +148,30 @@ let sliceHint = (filter: string, value: Value, error: RuntimeError) => {
   }
   let { start, end } = error.span
   return ' Failing slice: ' + filter.slice(start, end) + '.'
+}
+
+// A call that refuses null says only the type it wanted. Name the path that was
+// null, asking of the first input the call fails on, not of any null beside it.
+let nullHint = (filter: string, value: Value, error: RuntimeError) => {
+  if (error.message == 'Step limit exceeded') return ''
+  try {
+    let found = follow(filter, error.span)
+    if (found?.node.kind != 'Call' || !found.path.length) return ''
+    let path = found.path.join(' | ')
+    let call = filter.slice(error.span.start, error.span.end)
+    let [isNull] = run(
+      `first((${path}) | select(try ((${call}) | false) catch true)) | . == null`,
+      value,
+      { limits: { ...LIMITS, maxOutputs: RESULT_MAX } },
+    )
+    if (isNull !== true) return ''
+    let table = rows(value)
+    return ` ${path} evaluated to null.` +
+      (table ? ` The rows are at ${table.path}.` : '')
+  } catch {
+    // The diagnostic is bounded by the same evaluation limits.
+    return ''
+  }
 }
 
 let stepHint = (error: RuntimeError) =>
@@ -206,7 +235,8 @@ let jqFailure = (
         ' // 0) in the subtraction.'
       : said +
         (error instanceof RuntimeError
-          ? sliceHint(filter, value, error) + caseHint(value, error) +
+          ? nullHint(filter, value, error) +
+            sliceHint(filter, value, error) + caseHint(value, error) +
             stepHint(error)
           : ''),
   )

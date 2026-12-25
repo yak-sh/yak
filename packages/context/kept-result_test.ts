@@ -8,7 +8,7 @@ import { loadVocab } from '@yaks/vocab'
 import { callDoc } from '@yaks/tools'
 import { contextDoc } from './vocab.ts'
 import { keepResult, readResult, resultValue } from './kept-result.ts'
-import { RESULT_LIMIT, resultBytes, resultSummary } from './result.ts'
+import { jqOver, RESULT_LIMIT, resultBytes, resultSummary } from './result.ts'
 import { queryResult } from './result-query.ts'
 
 let vocab = loadVocab([callDoc, contextDoc])
@@ -69,6 +69,29 @@ test('jq narrows kept data and returns full query outputs to programs', () => {
     values: [[{ id: 98, name: 'row 98' }, { id: 99, name: 'row 99' }]],
   })
   equal(repeated, { values: [{ result: data }] })
+})
+
+test('a jq refusal of null names the path that was null and where rows are', () => {
+  let value = { result: [{ name: 'a', tags: ['x'] }, { name: 'b' }] }
+  let refusal = (query: string) =>
+    assertThrows(() => jqOver(query, value), Error).message
+  for (
+    let [query, path] of [
+      ['.rows | keys', '.rows'],
+      ['.rows | map(.name)', '.rows'],
+      ['.result[] | .missing | test("a")', '.result[] | .missing'],
+      ['.result[] | .tags | join(",")', '.result[] | .tags'],
+    ]
+  ) {
+    let said = refusal(query)
+    ok(
+      said.endsWith(` ${path} evaluated to null. The rows are at .result.`),
+      said,
+    )
+  }
+  // The input it failed on was a string; a null elsewhere is not the reason.
+  let said = refusal('(.result[0].name, null) | keys')
+  ok(!said.includes('evaluated to null'), said)
 })
 
 test('jq accepts regex escapes alongside valid jq escapes', async () => {
