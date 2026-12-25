@@ -240,11 +240,12 @@ let carrying = async (
  * The object restarted, so it wakes at the bookmark it was told now rather
  * than whenever it is next evicted. The restart resets it under the request
  * asking for it, so that request failing with the runtime's reset is the
- * answer; any other failure is one.
+ * answer; any other failure is one. It is never sent twice: a second would
+ * restart the object that had just woken.
  */
 let restarted = async (store: Restorable) => {
   try {
-    await asked(store, '/restart', { method: 'POST' })
+    await asked(store, '/restart', { method: 'POST' }, false)
   } catch (e) {
     if (!reset(e)) throw e
   }

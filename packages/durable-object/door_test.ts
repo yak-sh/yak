@@ -11,6 +11,7 @@ import {
   stubOf,
   WHOLE,
 } from './door.ts'
+import { RESTORING } from './bookmarks.ts'
 import { backoff, STALLED } from './resets.ts'
 import { type Answer, namespace } from './testing.ts'
 
@@ -69,6 +70,21 @@ test('a reset POST, thrown or answered, is sent again with its body intact', asy
       assertEquals(d.bodies(), ['[1]', '[1]'])
     }
   }
+})
+
+test('a call in flight when its object restarts for a restore is sent again', async () => {
+  // As the runtime throws it: an object's own abort is never `retryable`.
+  let restored = () =>
+    Object.assign(new Error(RESTORING), {
+      remote: true,
+      durableObjectReset: true,
+    })
+  let read = door([restored(), 'ok'])
+  assertEquals(await (await read.store('/query')).text(), 'ok')
+  let write = door([restored(), 'ok'])
+  assertEquals(await (await write.store('/apply', post)).text(), 'ok')
+  assertEquals(write.bodies(), ['[1]', '[1]'])
+  assertEquals([read.reported, write.reported], [[], []])
 })
 
 test('a GET is sent again once per pause at most; other errors throw', async () => {

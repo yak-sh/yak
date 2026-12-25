@@ -27,8 +27,12 @@ export type Bookmarked = {
   onNextSessionRestoreBookmark?: (bookmark: string) => Promise<string>
 }
 
-/** What `/restart` resets the object with: the reason the runtime logs. */
-export let RESTORING = 'restarting to wake at a restored bookmark'
+/** What `/restart` resets the object with: the reason the runtime logs, and
+ * the words every other call in flight fails with. They are ones a caller's
+ * door sends again (./resets.ts `evicted`), since the runtime sets no
+ * `retryable` flag on a reset the object asked for. */
+export let RESTORING =
+  'Durable Object reset because it is waking at a restored bookmark'
 
 /** App recovery uses this door so a caller reaching an older Store cannot
  * schedule a rewind without first capturing its sales. */

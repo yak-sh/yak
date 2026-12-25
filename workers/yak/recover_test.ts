@@ -13,6 +13,8 @@
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { doorOf } from '@yaks/store/door'
+import { resending } from '@yaks/durable-object/door'
+import { RESTORING } from '@yaks/durable-object/bookmarks'
 import { Store } from './graph.ts'
 import { state } from './testing.ts'
 import {
@@ -218,23 +220,28 @@ test('the store answers where it stands, and wakes where it is told', async () =
 })
 
 test('a restart that resets the object under its own request is done', async () => {
-  let reset = Object.assign(new Error('restarting'), {
+  let reset = Object.assign(new Error(RESTORING), {
+    remote: true,
     durableObjectReset: true,
   })
   let asked: string[] = []
-  let store = doorOf((req) => {
-    let path = new URL(req.url).pathname
-    asked.push(`${req.method} ${path}`)
-    if (path == '/restart') return Promise.reject(reset)
-    return Promise.resolve(
-      Response.json(
-        req.method == 'POST' ? { undo: 'u' } : { from: 'f', to: 't' },
-      ),
-    )
-  }, 'ada/cookbook')
+  // Through the door that sends resets again, which must not send this one.
+  let store = resending(
+    doorOf((req) => {
+      let path = new URL(req.url).pathname
+      asked.push(`${req.method} ${path}`)
+      if (path == '/restart') return Promise.reject(reset)
+      return Promise.resolve(
+        Response.json(
+          req.method == 'POST' ? { undo: 'u' } : { from: 'f', to: 't' },
+        ),
+      )
+    }, 'ada/cookbook'),
+    { wait: () => Promise.resolve() },
+  )
   let done = await putBack(store, () => Promise.resolve(), new Date(NOW), 'ada')
   assertEquals(done.undo, 'u')
-  assertEquals(asked.at(-1), 'POST /restart')
+  assertEquals(asked.filter((a) => a == 'POST /restart').length, 1)
   // Any other failure of the restart is one.
   let broken = doorOf(
     (req) =>
