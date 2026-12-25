@@ -70,7 +70,7 @@ import { createElement as h } from 'react'
 import { markup as renderToString } from '@yaks/html'
 import { Host } from '@yaks/markdown'
 import { Folds } from '@yaks/ux/conversation'
-import { opening } from '@yaks/session/conversation'
+import { opening } from '@yaks/session/conversation-data'
 import { drawLines, type Lines } from '@yaks/operator/operator-draw'
 import type { Row } from '@yaks/operator/operator-view'
 

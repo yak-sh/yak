@@ -3580,8 +3580,7 @@ The main module exports:
   `sessionDerived`, `statusComputed`, and the bounded transcript functions;
 - names: `sessionName()`, `sessionTitle()`, `asks()`, `titling()` and
   `onAccount()`;
-- identity and rendering: `sessionFor()`, `sessionEid()`, `speaking()`, and
-  `sessionViews`, the portable transcript renderers;
+- identity: `sessionFor()`, `sessionEid()` and `speaking()`;
 - harness readers: `claude`, `subagent`, `codex`, `codexRollout`, `readers`, and
   `scrub()`;
 - error types including `Bounced`, `Unnamed`, and `UnknownSession`.
@@ -3598,6 +3597,7 @@ The entry points:
 | `/machine-tools`                                                 | the tools that need a machine's files or processes, which `/tools` finds through its host's `load`                                         |
 | `/cli`                                                           | the local context hooks                                                                                                                    |
 | `/views`, `/conversation`, `/talk`, `/inspect`                   | how a transcript is drawn                                                                                                                  |
+| `/conversation-data`, `/lines`                                   | what a conversation's lines say, loading no kit, and the lines a CLI or terminal prints                                                    |
 | `/service`                                                       | the duty that reads transcripts and delivers to native sessions                                                                            |
 | `/routes`                                                        | the hook door                                                                                                                              |
 | `/tail`, `/files`, `/parts`                                      | the importer, the transcript files each CLI keeps, and what each request carried                                                           |
@@ -3628,6 +3628,13 @@ its conversation (`Inspect.Turn`), the turns either side of it
 (`Inspect.Conversation`, what a belief citing the entry shows), the entry's page
 inside its conversation, and a session's page with its status, brief and latest
 turns.
+
+A conversation is split in two, so that a store reads one without loading how it
+is drawn. `@yaks/session/conversation-data` is what the lines say: which entries
+make one (`joined`), which are a person's own words (`theirs`, `words`), how a
+tool call reads (`namer`) and what a file that came with a line is. It loads no
+kit. `@yaks/session/lines` is `sessionViews`, the portable renderers a CLI or
+terminal prints.
 
 `@yaks/session/conversation` draws a conversation's lines with @yaks/ui: a
 person's words, a reply, a tool call as one step that opens on what it asked for

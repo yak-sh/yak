@@ -30,7 +30,6 @@ import {
   resolve,
 } from '@yaks/render'
 import { loadVocab, type Vocab } from '@yaks/vocab'
-import { drawMore } from '@yaks/ui/parts'
 import { docs as blobDocs, keywords as blobKeywords } from '@yaks/blob/vocab'
 import { docs as docDocs } from '@yaks/doc/vocab'
 import { docs as trialDocs } from './vocab.ts'
@@ -51,12 +50,23 @@ export let shown = (b: Bundle): Bundle => {
   return out
 }
 
+/** How the parts past the second are folded under one `line` that opens on
+ * them: a page's kit has its own fold, which it gives, so that reading a side
+ * as text loads no kit. */
+export type Fold = <Node>(h: H<Node>, line: string, body: Node[]) => Node
+
+let details: Fold = (h, line, body) =>
+  h('details', { class: 'more' }, h('summary', null, line), ...body)
+
 /** What the views read off their caller: the parts of an attempt, in order,
- * of which the first two show and the rest fold. */
-export type SideContext = { parts: string[] }
+ * of which the first two show and the rest `fold`. */
+export type SideContext = { parts: string[]; fold?: Fold }
 
 /** The context for a round whose attempts return `parts`. */
-export let side = (parts: string[]): SideContext => ({ parts })
+export let side = (parts: string[], fold?: Fold): SideContext => ({
+  parts,
+  fold,
+})
 
 let get = (b: Bundle, name: string) =>
   (b[name] ?? {}) as Record<string, unknown>
@@ -68,24 +78,21 @@ export let sides: Registry = define([
     view: 'Side',
     match: parse('.writing'),
     render: (b, h, ctx) => {
-      let { parts } = ctx as RenderContext<unknown> & SideContext
+      let { parts, fold = details } = ctx as
+        & RenderContext<unknown>
+        & SideContext
       let output = get(b, 'writing').output as Record<string, unknown> ?? {}
       let [head, lead, ...rest] = (parts ?? Object.keys(output)).map((p) =>
         text(output[p])
       )
       let more = rest.filter((t) => t)
-      let More = drawMore(h)
       return h(
         'div',
         { class: 'shown' },
         h('h2', null, head),
         lead ? h('p', { class: 'lead' }, lead) : null,
         more.length
-          ? More(
-            { class: 'more' },
-            More.Summary(null, 'Read the rest'),
-            ...more.map((t) => h('p', null, t)),
-          )
+          ? fold(h, 'Read the rest', more.map((t) => h('p', null, t)))
           : null,
       )
     },
@@ -138,14 +145,15 @@ export let vocab = (): Vocab =>
 let loaded: Vocab | undefined
 
 /** A side drawn with the host's `h`, for a round whose attempts return
- * `parts`. */
+ * `parts`, folded by the host's `fold` where it has one. */
 export let draw = <Node>(
   b: Bundle,
   h: H<Node>,
   parts: string[],
+  fold?: Fold,
 ): Node | null => {
   let v = loaded ??= vocab()
-  let ctx = { ...side(parts), readOnly: true, vocab: v } as
+  let ctx = { ...side(parts, fold), readOnly: true, vocab: v } as
     & RenderContext<Node>
     & SideContext
   let selected = resolve(sides, b, 'Side', v, ctx)

@@ -24,16 +24,13 @@ import { conversingOf, type Line, TAKE } from '@yaks/ux/conversation'
 import { markdown } from '@yaks/ui/prose'
 import {
   draw,
-  joined,
   type Kind,
   kind,
   kinds,
   lazyStep,
-  type Named,
-  namer,
-  type Names,
   type Said,
 } from './conversation.ts'
+import { joined, type Named, namer, type Names } from './conversation-data.ts'
 import { CALL, ENTRY } from './native.ts'
 import { SESSION } from './comp.ts'
 import { openCalls, statusOf } from './state.ts'

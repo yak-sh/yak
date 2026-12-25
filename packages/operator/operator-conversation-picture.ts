@@ -1,6 +1,6 @@
 import type { Bundle } from '@yaks/graph/bundle'
 import { define } from '@yaks/render'
-import { namer } from '@yaks/session/conversation'
+import { namer } from '@yaks/session/conversation-data'
 import { type Aside, ordered } from './operator-aside.ts'
 import {
   DEBUG,

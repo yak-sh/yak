@@ -33,7 +33,8 @@ import { Button, Notice } from '@yaks/ui/parts'
 import { DrawnAt } from '@yaks/ui/Time'
 import { retryLoading } from '@yaks/ui/interaction'
 import { refreshing } from '@yaks/ux/refresh'
-import { type Filed, opening, unsaid } from '@yaks/session/conversation'
+import { type Filed } from '@yaks/session/conversation'
+import { opening, unsaid } from '@yaks/session/conversation-data'
 import { inputOf } from '@yaks/session/intake'
 import {
   CHAT_SESSION,

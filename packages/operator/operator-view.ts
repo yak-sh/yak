@@ -42,7 +42,8 @@ import {
   type View,
   wire,
 } from './operator-draw.ts'
-import { called, type Names, opening, theirs } from '@yaks/session/conversation'
+import { called } from '@yaks/session/conversation'
+import { type Names, opening, theirs } from '@yaks/session/conversation-data'
 import { readerAt, Talk, type TalkRead } from './operator-conversation.ts'
 import { type HelperLine, type Turn, Work } from './operator-aside.ts'
 import { going, type Standing } from './work-standing.ts'

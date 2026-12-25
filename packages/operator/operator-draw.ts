@@ -56,29 +56,31 @@ import {
   draw,
   Filed,
   files,
-  joined,
   type Kind,
   kind,
   kinds as conversation,
   lazyStep,
   margin,
+  opened,
+  reply,
+  type Said,
+  step,
+  type Tone,
+  trouble,
+  yours,
+} from '@yaks/session/conversation'
+import {
+  joined,
   type Named,
   namer,
   type Names,
   type Naming,
-  opened,
   paged,
-  reply,
-  type Said,
-  step,
   textual,
   theirs,
-  type Tone,
-  trouble,
   unsaid,
   words,
-  yours,
-} from '@yaks/session/conversation'
+} from '@yaks/session/conversation-data'
 import { markdown } from '@yaks/ui/prose'
 import { passes, worded } from '@yaks/session/turn'
 import { type HelperLine, Helping, Work } from './operator-aside.ts'

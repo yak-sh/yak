@@ -10,11 +10,17 @@
  *
  * @module
  */
-import { drawButton, drawField } from '@yaks/ui/parts'
+import { drawButton, drawField, drawMore } from '@yaks/ui/parts'
 import type { H } from '@yaks/render'
 import { next } from './rating.ts'
-import { draw } from './sides.ts'
+import { draw, type Fold } from './sides.ts'
 import type { Card, Deck, Side } from './skill.ts'
+
+// The rest of a side, folded as the kit folds what most never read.
+let fold: Fold = (h, line, body) => {
+  let More = drawMore(h)
+  return More({ class: 'more' }, More.Summary(null, line), ...body)
+}
 
 /** What the page reaches the world through. */
 export type Io = {
@@ -189,7 +195,7 @@ export let mount = async (root: Element, io: Io): Promise<void> => {
           if (!on.closest?.('button, summary, a')) choose(c, p.eid)
         },
       },
-      draw(p.shown, h as unknown as H<Node>, c.deck.parts),
+      draw(p.shown, h as unknown as H<Node>, c.deck.parts, fold),
       h(
         'footer',
         {},

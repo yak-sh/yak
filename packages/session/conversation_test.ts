@@ -11,14 +11,13 @@ import {
   type Beside,
   draw,
   files,
-  joined,
   type Kind,
   kind,
   kinds,
   MARGIN,
   margin,
-  namer,
 } from './conversation.ts'
+import { joined, namer } from './conversation-data.ts'
 import { markdown } from '@yaks/ui/prose'
 
 let e = (eid: string, comps: object = {}) =>

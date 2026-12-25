@@ -1,6 +1,6 @@
 import type { Bundle, Comp } from '@yaks/graph'
 import { labelOf, type Tool } from '@yaks/model'
-import { namer } from '@yaks/session/conversation'
+import { namer } from '@yaks/session/conversation-data'
 import type { HelperLine } from './operator-aside.ts'
 import {
   type Helper,

@@ -9,7 +9,8 @@ import type { ReplyReference } from './entry-actions.ts'
 import { receiveEntity } from './ask-entity-browser.ts'
 import { replyAt, replyPlace } from './operator-drafts.ts'
 import type { CanvasChoice } from './app-canvas-view.ts'
-import { type Filed, PICTURES } from '@yaks/session/conversation'
+import { type Filed } from '@yaks/session/conversation'
+import { PICTURES } from '@yaks/session/conversation-data'
 import {
   Ask,
   type AskProps,

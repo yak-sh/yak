@@ -198,7 +198,8 @@ import {
   type Line,
   row,
 } from '@yaks/operator/operator-draw'
-import { PICTURES, reply, textual, trouble } from '@yaks/session/conversation'
+import { reply, trouble } from '@yaks/session/conversation'
+import { PICTURES, textual } from '@yaks/session/conversation-data'
 import { DOCUMENTS } from '@yaks/documents/documents'
 import { phoneAddress } from './phones.ts'
 import { icons } from '@yaks/dashboard/icons'

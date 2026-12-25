@@ -5,7 +5,7 @@
  */
 import { YEAR } from '@yaks/platform/answers'
 import type { Bucket } from '@yaks/blob'
-import { PICTURES } from '@yaks/session/conversation'
+import { PICTURES } from '@yaks/session/conversation-data'
 import type { Space } from '@yaks/platform/directory-types'
 
 /** A file kept in the space, as a page shows it: a picture in place, and

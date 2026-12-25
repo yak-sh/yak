@@ -11,7 +11,7 @@ import { parseHTML } from 'linkedom'
 import { stub } from '@std/testing/mock'
 import { markup } from '@yaks/html'
 import { panelView } from '@yaks/operator/operator-panel-view'
-import { namer } from '@yaks/session/conversation'
+import { namer } from '@yaks/session/conversation-data'
 import { inputOf } from '@yaks/session/intake'
 import { TAKE } from '@yaks/ux/conversation'
 import {

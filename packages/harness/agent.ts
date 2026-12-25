@@ -66,7 +66,6 @@ import {
   running,
   type Served,
   sessionTitle,
-  sessionViews,
   type Step,
   taskEntry,
   type Tool,
@@ -77,6 +76,7 @@ import {
   transcriptWindow,
   usingOf,
 } from '@yaks/session'
+import { sessionViews } from '@yaks/session/lines'
 import { outputView, promptEntry } from '@yaks/context'
 import { render } from '@yaks/text'
 import { defaultUsing, movedOn } from '@yaks/session/default'

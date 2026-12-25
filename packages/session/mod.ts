@@ -121,7 +121,6 @@ export { asking, queued, urgencies } from './queue.ts'
 export { sooner, type Wait } from './waits.ts'
 export { kindOf, seqOf } from './state.ts'
 export * from './providers.ts'
-export * from './lines.ts'
 export { asks, type Read, sessionName, sessionTitle } from './name.ts'
 export {
   onAccount,

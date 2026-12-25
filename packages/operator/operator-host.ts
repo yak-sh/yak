@@ -121,7 +121,7 @@ import {
   namer,
   type Naming,
   NOT_INPUT,
-} from '@yaks/session/conversation'
+} from '@yaks/session/conversation-data'
 
 import { type Fix, summary } from '@yaks/dashboard/dashboard'
 

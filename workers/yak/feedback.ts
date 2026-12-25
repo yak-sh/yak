@@ -18,7 +18,7 @@ import {
 import { threadView } from '@yaks/feedback/thread-view'
 import { createElement as h } from 'react'
 import { Host } from '@yaks/markdown'
-import { opening } from '@yaks/session/conversation'
+import { opening } from '@yaks/session/conversation-data'
 import { statusOf } from '@yaks/tools/errors'
 import { line } from '@yaks/query'
 import { replyTo, url as hostUrl } from '@yaks/platform/host'

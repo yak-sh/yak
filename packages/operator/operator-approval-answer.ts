@@ -6,7 +6,7 @@ import { answerAs } from '@yaks/task'
 import { caught } from '@yaks/workerd/defects'
 import { CallError } from '@yaks/tools/errors'
 import { line } from '@yaks/query'
-import { integrationNamed } from '@yaks/session/conversation'
+import { integrationNamed } from '@yaks/session/conversation-data'
 import {
   type Approval,
   approversOf,

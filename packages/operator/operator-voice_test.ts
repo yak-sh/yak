@@ -2,7 +2,7 @@
 // them on a call where both talked at once, read as whole turns.
 import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph/bundle'
-import { namer } from '@yaks/session/conversation'
+import { namer } from '@yaks/session/conversation-data'
 import { parseHTML } from 'linkedom'
 import { markup } from '@yaks/html'
 import { type Held, reread } from './operator-conversation.ts'

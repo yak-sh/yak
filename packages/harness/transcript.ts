@@ -4,7 +4,7 @@ import { toolEid } from '@yaks/tools/result'
 import { parse } from '@yaks/query'
 import { showing } from '@yaks/tui'
 import { define, type Renderer, type Rendering } from '@yaks/render'
-import { entryBody } from '@yaks/session'
+import { entryBody } from '@yaks/session/lines'
 import { parse as markdown, render as renderMarkdown } from '@yaks/markdown'
 
 let row = (

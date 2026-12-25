@@ -1,7 +1,7 @@
 import { parseHTML } from 'linkedom'
 import { clock, equal, test } from '@yaks/testing'
 import { markup } from '@yaks/html'
-import { namer } from '@yaks/session/conversation'
+import { namer } from '@yaks/session/conversation-data'
 import type { Bundle } from '@yaks/graph'
 import { parse, words } from '@yaks/query'
 import { conversationSearch, talk } from './operator-view.ts'
