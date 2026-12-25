@@ -7,15 +7,7 @@
 import type { Access, Bundle, Eid, ReadTx } from '@yaks/graph'
 import { backoff, type Clock, system } from '@yaks/fp'
 import { Stale } from '@yaks/graph/errors'
-import {
-  and,
-  eq,
-  every,
-  fields,
-  list,
-  stringify as text,
-  want,
-} from '@yaks/query'
+import { and, eq, every, list, stringify as text, want } from '@yaks/query'
 import type { Vocab } from '@yaks/vocab'
 import { decode, stringify } from '@yaks/vocab/wire'
 import { type Answer, type Claimed, type Door, lapsed, PATHS } from './door.ts'
@@ -94,12 +86,14 @@ export let remote = (
     tx: {
       read: (async (q, o, comps) => {
         if (o?.eids && !o.eids.length) return []
-        let line = typeof q == 'string' ? q : text(q)
-        let more = [
-          ...o?.eids ? [among(o.eids)] : [],
-          ...comps ? [fields(...comps)] : [],
-        ]
-        return await ask(more.length ? `${line}&${text(and(...more))}` : line)
+        return rows(
+          await post<Bundle[]>(PATHS.read, {
+            q: typeof q == 'string' ? q : text(q),
+            eids: o?.eids,
+            now: o?.now,
+            comps,
+          }),
+        )
       }) as ReadTx['read'],
       get: async (eids, comps) =>
         // An empty eid names no row, as in a graph's own `get`.

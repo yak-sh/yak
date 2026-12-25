@@ -54,7 +54,7 @@ export let graphOver = (store: Meta) => {
       KERNEL,
     )
   )
-  return {
+  let graph = {
     read,
     // A deleted entity comes back with its `tombstone`, as a graph's own `get`
     // answers it. An empty eid, such as the source of a call that has none,
@@ -83,6 +83,15 @@ export let graphOver = (store: Meta) => {
       book: doors.book,
       land: ({ run, token }: Claim, rows: Bundle[]) =>
         doors.land(run, token, rows),
+    },
+  }
+  return {
+    ...graph,
+    // What a handler is handed beside its graph: its reads answer whole rows.
+    tx: {
+      get: graph.get,
+      read: doors?.tx.read ?? read,
+      bindings: doors?.tx.bindings,
     },
   }
 }

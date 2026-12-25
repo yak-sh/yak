@@ -163,7 +163,7 @@ export let appRelay = (env: Env): Relays<AppAbout> => ({
     if (effect == 'metadata_extract' && !handlers[effect]) return {}
     return await relaying({
       handlers,
-      tx: graph as unknown as ReadTx,
+      tx: graph.tx as unknown as ReadTx,
       write: graph.apply,
       land: graph.land,
       waits,

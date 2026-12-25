@@ -6,6 +6,7 @@ import { equal, test } from '@yaks/testing'
 import { appStore } from './directory.ts'
 import { graphOver } from './relay-graph.ts'
 import { platform, seeded } from './serving-probe.ts'
+import { meta } from './speaks.ts'
 
 test('a lookup over the door takes many eids and answers the deleted', async () => {
   await using p = platform()
@@ -30,4 +31,29 @@ test('a lookup over the door takes many eids and answers the deleted', async () 
   // A query built as a tree reads as its line does.
   let [row] = await g.read(and(eq('doc.title', eids[1])))
   equal(row.entity.eid, eids[1])
+})
+
+test("a handler's read over the door answers whole rows, as in the store", async () => {
+  await using p = platform()
+  let { space, app } = await seeded(p.env, 'private')
+  let { apply, tx } = graphOver(
+    metaOf(appStore(p.env.STORE, space, app, p.env), KERNEL),
+  )
+  let eid = crypto.randomUUID(), title = crypto.randomUUID()
+  await apply([{ entity: { eid }, doc: { title }, comment: { target: eid } }])
+  let [row] = await tx.read(`.doc.title=${title}` as never)
+  equal((row.comment as Comp)?.target, eid)
+  equal(!!row.created, true)
+  let [cut] = await tx.read(`.doc.title=${title}` as never, undefined, ['doc'])
+  equal([!!cut.doc, !!cut.comment], [true, false])
+  equal(await tx.read('.doc' as never, { eids: [] }), [])
+})
+
+test("the directory's relayed reads answer whole rows too", async () => {
+  await using p = platform()
+  let { space } = await seeded(p.env, 'private')
+  let { tx } = graphOver(meta(p.env))
+  let [row] = await tx.read(`.space.slug=${space.slug}` as never)
+  equal(row.entity.eid, space.eid)
+  equal(!!row.doc, true)
 })

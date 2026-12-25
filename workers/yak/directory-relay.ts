@@ -48,7 +48,7 @@ export let directoryRelay = (env: Env): Relay => {
   } as unknown as Stored
   return relaying({
     handlers: handlersOf(at),
-    tx: graph as unknown as ReadTx,
+    tx: graph.tx as unknown as ReadTx,
     write: graph.apply,
     land: graph.land,
     waits,

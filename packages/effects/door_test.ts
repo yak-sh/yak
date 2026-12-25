@@ -127,6 +127,21 @@ for (let [kind, kept] of Object.entries(stores)) {
     )
   })
 
+  test(`a worker's read answers whole rows, as the store's own does (${kind})`, async () => {
+    let { g, store } = made()
+    await g.apply([{ ...post, order: { paid: true } }])
+    let q = '.post' as const
+    let found = await store.tx.read(q)
+    equal(found, await g.outside.read(q))
+    // The query names `post`; a handler may use the rest of the row.
+    equal((found[0].order as Comp)?.paid, true)
+    equal(
+      await store.tx.read(q, undefined, ['post']),
+      await g.outside.read(q, undefined, ['post']),
+    )
+    equal(await store.tx.read(q, { eids: ['p2'] }), [])
+  })
+
   test(`a worker reads raw rows and books what it guards (${kind})`, async () => {
     let { g, store, get } = made()
     await g.apply([post])
