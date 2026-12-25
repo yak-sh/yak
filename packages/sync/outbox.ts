@@ -15,6 +15,9 @@ export type Pending<T> = {
     comp?: string
     prop?: string
     was?: string | null
+    /** The HTTP status, where the server failed (500 and up) rather than
+     * said no. */
+    status?: number
   }
 }
 
@@ -112,7 +115,9 @@ export type Outbox<T, R> = {
 
 /** A durable, ordered queue. An unknown answer rejects that caller (unsaved),
  * but retains and retries the exact intent/key. A refusal is retained for the
- * person to inspect, never silently discarded or automatically resubmitted.
+ * person to inspect, never silently discarded or automatically resubmitted. A
+ * caller that submits it again hears the same refusal, unless the server had
+ * failed (a 5xx): then it is sent again.
  * When IndexedDB is absent or the browser denies access at startup, the queue
  * lasts for this instance. A failed disk write prevents sending. */
 export let durableOutbox = <T, R>(opts: {
@@ -219,7 +224,7 @@ export let durableOutbox = <T, R>(opts: {
             let no = error as Error & {
               refusal?: NonNullable<Pending<T>['refusal']>
             }
-            let { eid, comp, prop, was } = no.refusal ?? {}
+            let { eid, comp, prop, was, status } = no.refusal ?? {}
             entry.refusal = {
               name: no.name,
               message: no.message,
@@ -227,6 +232,7 @@ export let durableOutbox = <T, R>(opts: {
               ...(comp ? { comp } : {}),
               ...(prop ? { prop } : {}),
               ...(was !== undefined ? { was } : {}),
+              ...(typeof status == 'number' && status >= 500 ? { status } : {}),
             }
             await disk?.put(entry)
             notify()
@@ -278,7 +284,11 @@ export let durableOutbox = <T, R>(opts: {
           throw new Error('Write key already names different intent')
         }
         if (old?.state === 'refused') {
-          throw new Error(old.refusal?.message ?? 'Write refused')
+          if ((old.refusal?.status ?? 0) < 500) {
+            throw new Error(old.refusal?.message ?? 'Write refused')
+          }
+          // Do not let the drain see this as pending until put commits.
+          old = { key, sent: old.sent, at: old.at, state: 'pending' }
         }
         last = Math.max(Date.now(), last + 0.001)
         let entry: Pending<T> = old ??

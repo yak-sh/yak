@@ -6,12 +6,13 @@
 // harness is the wire.
 
 import { test } from '@yaks/testing'
-import { assert, assertEquals } from '@std/assert'
+import { assert, assertEquals, assertRejects } from '@std/assert'
 import { type Bundle, dead, Refused, token } from '@yaks/graph'
 import { REACHABILITY_PROBE } from '@yaks/trace/browser'
 import { at, boxGraph, client, comp, COOK, pair, server } from './testing.ts'
 import { Dropped, wire } from './socket.ts'
-import { MOVED, type WriteRefused } from './outbound.ts'
+import { MOVED, WriteRefused } from './outbound.ts'
+import { sync } from './sync.ts'
 
 let dal = (eid = 'r1'): Bundle => ({
   entity: { eid },
@@ -1044,3 +1045,36 @@ test('submit returns the authoritative selected bundles', () => {
   assertEquals(comp(submittedAnswer[0], 'recipe').serves, 4)
   submitted.wire.close()
 })
+
+for (let status of [500, 403]) {
+  test(`same-key resubmission after HTTP ${status}`, async () => {
+    let keys: (string | null)[] = []
+    let wire = sync(boxGraph(true), {
+      url: 'http://box.test',
+      fetch: async (request) => {
+        keys.push(request.headers.get('idempotency-key'))
+        if (keys.length > 1) return Response.json(await request.json())
+        return Response.json({
+          error: status == 500 ? 'Error' : 'Denied',
+          message: status == 500 ? 'disk I/O error' : 'not a writer',
+        }, { status })
+      },
+      report: () => {},
+    })
+    let key = 'outbox:mark', write = [dal()]
+    let submit = () => wire.submit(write, key)
+    try {
+      await assertRejects(submit, WriteRefused)
+      assertEquals(keys, [key])
+      if (status == 500) {
+        assertEquals(await submit(), write)
+        assertEquals(keys, [key, key])
+      } else {
+        await assertRejects(submit, Error, 'not a writer')
+        assertEquals(keys, [key])
+      }
+    } finally {
+      wire.close()
+    }
+  })
+}

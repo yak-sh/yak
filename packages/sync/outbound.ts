@@ -204,7 +204,9 @@ export let exchange = async (
     if (res.status >= 500 && refused.error == `HTTP ${res.status}`) {
       return unknown(new Error(refused.message))
     }
-    return await refuse(refused)
+    // The server's own failure, not its no: the outbox sends this write again
+    // when its caller does.
+    return await refuse({ ...refused, status: res.status })
   }
   if (res.headers.has(MOVED)) opts.moved?.()
   let applied: Bundle[]
