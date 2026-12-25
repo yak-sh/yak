@@ -14,11 +14,15 @@ export let contactCard = (body: string): ReactNode | null => {
   }
   if (
     !contact?.id || !/^\+1\d{10}$/.test(contact.number ?? '') ||
-    !/^\/manage\/[^/?]+\/operator\?texts=1$/.test(contact.action ?? '')
+    contact.action &&
+      !/^\/manage\/[^/?]+\/operator\?texts=1$/.test(contact.action)
   ) return null
   return h(
     Form,
-    { method: 'post', action: contact.action, 'data-contact-form': '' },
+    // The page writes what is submitted to the store's `/apply`; `dialog`
+    // sends nothing anywhere before its script listens. Only a tab opened
+    // before that write reads `action`, and posts there (W-524).
+    { method: 'dialog', action: contact.action, 'data-contact-form': '' },
     h(Form.Hidden, { name: 'contact', value: contact.id }),
     h(Form.Hidden, { name: 'number', value: contact.number }),
     h('p', null, `Text you at ${contact.number}?`),

@@ -282,6 +282,7 @@ test('a contact request stays inline in the person’s conversation through conf
   let html = whole.find((r) => r.id == contact.id)!.html
   let form = parseHTML(html).document.querySelector('form')!
   assertEquals(form.closest('details'), null)
+  assertEquals(form.getAttribute('method'), 'dialog')
   assertEquals(form.getAttribute('action'), contact.action)
   assertEquals(
     form.querySelector('[name=number]')!.getAttribute('value'),

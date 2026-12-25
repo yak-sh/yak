@@ -559,6 +559,10 @@ export let operatorAnswer = async (
       },
     })
   }
+  // Kept for pages and phones from before 2026-12-24 (W-524). Workers Logs
+  // drops query strings, so each use is said here.
+  let old = ['talk', 'retry', 'texts', 'approval', 'stop'].find((k) => q.has(k))
+  if (old) console.log(`old operator door ?${old}`)
   if (q.has('attachment')) {
     let file = who.person && await attachmentAt(
       (line) => storeQuery(env, space, who, line),

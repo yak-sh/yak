@@ -26,6 +26,7 @@ import type { Env } from './env.ts'
 import { platform } from './directory-probe.ts'
 import { operatorModel, operatorService, released } from './operator-testing.ts'
 import { rootOf } from '@yaks/operator/operator-root'
+import { operatorStop } from '@yaks/operator/operator-stop'
 import { inputOf } from '@yaks/session/intake'
 import { inputBody } from '@yaks/operator/operator-source'
 import { personalMarks } from '@yaks/operator/operator-replies'
@@ -43,6 +44,7 @@ import {
   installing,
   operatorAnswer,
   operatorBody,
+  storeAnswer,
   updatesPage,
 } from './operator-page.ts'
 import { NAMES, pick } from '@yaks/persona'
@@ -851,11 +853,17 @@ let answer = (path: string, init?: RequestInit) =>
     who,
   )
 let moved = (await answer(`${at}?open=${task}`))!
-let stopped = await (await answer(`${at}?stop=1`, {
-  method: 'POST',
-  headers: { 'content-type': 'application/json' },
-  body: JSON.stringify({ task }),
-}))!.json()
+let stopped = await (await storeAnswer(
+  new Request(`https://yaks.app${at}/apply`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify([operatorStop(task)]),
+  }),
+  p.env,
+  space,
+  who,
+  'apply',
+)).json()
 let talk = await (await answer(`${at}?talk=${task}`))!.json()
 test('an address from before the chat app is sent to its conversation there', () => {
   assertEquals(moved.status, 301)
@@ -877,8 +885,7 @@ test('an address from before the chat app is sent to its conversation there', ()
 })
 
 test('Stop from the page reaches the Operator', () => {
-  assertEquals(stopped.task, task)
-  assertEquals(stopped.stopped, false)
+  assertEquals(stopped, [{ entity: { eid: task } }])
 })
 
 test('a conversation read again carries its title and its lines', () => {
