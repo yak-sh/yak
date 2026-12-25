@@ -15,52 +15,54 @@ export type Program = {
 /** What a check found, and the sources it had no time to check. */
 export type Checked = { found: Diagnostic[]; left: string[] }
 
+// How many sources are asked about at once: a compiler answers them on its
+// threads, and one at a time leaves those idle.
+let AT_ONCE = 16
+
 /** Diagnostics of the project and the selected sources, including parsing
  * and binding failures. Imported types remain part of the native program.
  * Whole-program global diagnostics belong to --all: the native API's global
  * request checks every imported body before returning those diagnostics.
- * Sources are checked in the order given. Once `late` settles, those not yet
- * checked are `left`, and what the others found is kept. */
+ * Sources are started in the order given, several at once. Once `late`
+ * settles, those not yet checked are `left`, and what the others found is
+ * kept. */
 export let diagnostics = async (
   program: Program,
   roots: string[],
   late: Promise<unknown> = new Promise(() => {}),
 ): Promise<Checked> => {
-  let found: Diagnostic[] = []
   let over = false
   let out = late.then(() => {
     over = true
   })
-  // Whether the answers came in time.
+  // The answers, or nothing when they did not come in time.
   let take = async (asked: Promise<readonly Diagnostic[]>[]) => {
     let all = Promise.all(asked)
     all.catch(() => {})
     let got = await Promise.race([all, out])
-    if (got) found.push(...got.flat())
-    return !!got
+    return got ? got.flat() : undefined
   }
+  let whole = await take([
+    program.getProgramDiagnostics(),
+    program.getConfigFileParsingDiagnostics(),
+  ])
+  let by: (Diagnostic[] | undefined)[] = roots.map(() => undefined)
   let next = 0
-  if (
-    await take([
-      program.getProgramDiagnostics(),
-      program.getConfigFileParsingDiagnostics(),
-    ])
-  ) {
+  let worker = async () => {
     while (next < roots.length && !over) {
-      let root = roots[next]
-      if (
-        !await take([
-          program.getSyntacticDiagnostics(root),
-          program.getBindDiagnostics(root),
-          program.getSemanticDiagnostics(root),
-        ])
-      ) break
-      next++
+      let at = next++, root = roots[at]
+      by[at] = await take([
+        program.getSyntacticDiagnostics(root),
+        program.getBindDiagnostics(root),
+        program.getSemanticDiagnostics(root),
+      ])
     }
   }
+  if (whole) await Promise.all(Array.from({ length: AT_ONCE }, worker))
+  let found = [...whole ?? [], ...by.flatMap((d) => d ?? [])]
   return {
     found: [...new Map(found.map((d) => [JSON.stringify(d), d])).values()],
-    left: roots.slice(next),
+    left: roots.filter((_, at) => !by[at]),
   }
 }
 
@@ -120,19 +122,29 @@ export let format = (
 
 /** One compiler for the checks running at once: each takes it as its own, it
  * parses what their programs share only once, and the last to close it ends
- * it. */
-export let pooled = (make: () => API): () => API => {
-  let held: API | undefined
+ * it. Its process starts with a request of its own before any project opens:
+ * a native API asked twice before it has started one starts two, and the one
+ * it forgets keeps this process from exiting. `starting` surrounds that start. */
+export let pooled = (
+  make: () => API,
+  starting = <T>(start: () => Promise<T>): Promise<T> => start(),
+): () => API => {
+  let held: { api: API; started?: Promise<unknown> } | undefined
   let users = 0
   return () => {
-    let api = held ??= make()
+    let one = held ??= { api: make() }
     users++
     return {
-      updateSnapshot: (params) => api.updateSnapshot(params),
+      updateSnapshot: async (params) => {
+        await (one.started ??= starting(() =>
+          one.api.updateSnapshot({ openProjects: [] })
+        ))
+        return await one.api.updateSnapshot(params)
+      },
       close: async () => {
         if (--users) return
         held = undefined
-        await api.close()
+        await one.api.close()
       },
     }
   }

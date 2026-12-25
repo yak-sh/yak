@@ -193,3 +193,24 @@ test('checks running at once share a compiler, which the last one closes', async
   await take().close()
   equal([made, closed], [2, 2])
 })
+
+test('projects opened at once wait for the compiler to start, so one serves all', async () => {
+  let asked: string[][] = []
+  let started = Promise.withResolvers<void>()
+  let take = pooled((): API => ({
+    updateSnapshot: async ({ openProjects }) => {
+      asked.push(openProjects)
+      await started.promise
+      return { getProject: () => ({ program: rig().program }) }
+    },
+    close: () => Promise.resolve(),
+  }))
+  let open = (config: string) =>
+    take().updateSnapshot({ openProjects: [config] })
+  let both = Promise.all([open('a.json'), open('b.json')])
+  await Promise.resolve()
+  equal(asked, [[]])
+  started.resolve()
+  await both
+  equal(asked, [[], ['a.json'], ['b.json']])
+})

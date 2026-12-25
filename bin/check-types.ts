@@ -56,7 +56,7 @@ import { generate, MODULES } from './workspace-dependencies.ts'
 import { type Info, type Project, project, relative } from './tsconfig.ts'
 import { type Boundary, platformConfig } from './check-platform.ts'
 import { incremental } from './check-incremental.ts'
-import { compiler } from './check-compiler.ts'
+import { compiler, GO } from './check-compiler.ts'
 import { check as compiled, format, pooled } from './check-source.ts'
 import { diagnostic, unavailable } from './check-imports.ts'
 import { backgroundCheck, onRunner } from './check-work.ts'
@@ -94,10 +94,6 @@ let NATIVE = `npm:@typescript/typescript-${
 /** How many modules a check with a deadline takes on: past the changed ones,
  * each importer brings its own dependencies into the program to parse. */
 export let NEAR = 40
-
-// The most arguments (a tsconfig and its roots) of a check made in this
-// process.
-let FEW = 9
 
 /** What `deno task check:types` with no paths has, in milliseconds. */
 let OWN_MS = 7_000
@@ -825,13 +821,26 @@ let compile = compiler(async (args, env) => {
     : await output(['run', '-A', TSC, ...args], env)
 }, Deno.env.toObject())
 
-// A check in this process. Its compiler keeps Go's own settings (`GO` is for
-// longer ones), which the API offers no way to change short of this process's
-// environment, and so that of everything it starts. The programs a change
-// reaches share one, since most of what each parses the others do too.
+// Starts a compiler that collects as `GO` says: it takes this process's
+// environment, and the API has no other way to tell it. What was unset is unset
+// again, for the processes started after. It keeps Go's own threads, since one
+// would check the programs in turn.
+let collecting = async <T>(start: () => Promise<T>) => {
+  let unset = (['GOGC', 'GOMEMLIMIT'] as const).filter((n) => !Deno.env.has(n))
+  for (let name of unset) Deno.env.set(name, GO[name])
+  try {
+    return await start()
+  } finally {
+    for (let name of unset) Deno.env.delete(name)
+  }
+}
+
+// A check in this process. The programs a change reaches share one compiler,
+// since most of what each parses the others do too, and check at once on its
+// threads.
 let api = once(async () => {
   let { API } = await import('typescript-native/unstable/async')
-  return pooled(() => new API({ cwd: CHECKOUT }))
+  return pooled(() => new API({ cwd: CHECKOUT }), collecting)
 })
 let here = async ([config, ...roots]: string[]) => {
   let { found } = await compiled((await api())(), config, roots)
@@ -842,26 +851,22 @@ let here = async ([config, ...roots]: string[]) => {
   }
 }
 
-// The API host inherits the same Go budget as the command-line compiler.
-// It asks the native program for diagnostics only in the selected sources.
+// Asks a native program for diagnostics only in the selected sources.
 let source = (args: string[], until?: number) => {
+  // A compiler with a deadline runs in a process that can be ended with it.
+  if (until == undefined) return here(args)
   let host = [
     'run',
     '--no-lock',
     '-A',
     `${CHECKOUT}/bin/check-source.ts`,
-    ...until == undefined ? [] : [`--until=${until}`],
+    `--until=${until}`,
   ]
-  // A few files are compiled from this process, sooner than another starts.
-  if (until == undefined && args.length <= FEW) return here(args)
-  let env = Deno.env.toObject()
-  return until == undefined
-    ? compiler((args, env) => output([...host, ...args], env), env)(args)
-    // A check with a deadline is short, and takes more of the computer for it.
-    : compiler(
-      (args, env) => bounded([...host, ...args], env, until),
-      { GOMAXPROCS: '4', ...env },
-    )(args)
+  // Such a check is short, and takes more of the computer for it.
+  return compiler(
+    (args, env) => bounded([...host, ...args], env, until),
+    { GOMAXPROCS: '4', ...Deno.env.toObject() },
+  )(args)
 }
 
 /** Runs `deno` until shortly past `until`, in a process group of its own that
@@ -1261,11 +1266,6 @@ let check = async (
         ? [{
           made: made(roots),
           check: async () => {
-            // Both renderers use the Deno slot so a fourth compiler doesn't
-            // compete with the browser and Worker programs for memory. A
-            // few roots take little memory and start both at once: the
-            // second would otherwise wait out the first.
-            let few = local.length + legacy.length <= NEAR
             let react = async () =>
               !local.length ||
               await program(deno(), local, snapshot, all, until, left)
@@ -1279,7 +1279,9 @@ let check = async (
                 until,
                 left,
               )
-            if (until != undefined || few) {
+            // `--all` compiles each program in a process of its own, so there
+            // the two renderers take turns rather than hold a fourth.
+            if (!all) {
               return (await Promise.all([react(), preact()])).every(Boolean)
             }
             let passed = await react()
@@ -1386,7 +1388,9 @@ if (import.meta.main) {
   }
   // A few modules naming what was retyped are checked here too.
   let surveyed: Promise<Survey | undefined> | undefined
-  let wide = false
+  // Names were already found not to narrow these modules, by the run that sent
+  // this one here.
+  let wide = Deno.args.includes('--wide')
   let few = async () => {
     if (MODULES.some((path) => !exists(`${CHECKOUT}/${path}`))) await made()
     let [all, s] = await Promise.all([every(), surveyed = sourceSurvey(paths)])
@@ -1395,11 +1399,14 @@ if (import.meta.main) {
     return found && await alone(found.roots, s, found.added)
   }
   // What the modules take is worked out while their edits are read.
-  let named = !all && !!paths.length && paths.every(checked)
+  let named = !all && !wide && !!paths.length && paths.every(checked)
   let settled = named && still()
   settled && settled.catch(() => {})
   let just = named ? await (await settled ? alone(paths) : few()) : undefined
-  let code = own || just ? undefined : await onRunner('check:types', Deno.args)
+  let code = own || just ? undefined : await onRunner(
+    'check:types',
+    wide ? [...new Set([...Deno.args, '--wide'])] : Deno.args,
+  )
   if (code != undefined) Deno.exit(code)
   if (!just) await made()
   let on = await hosts()
