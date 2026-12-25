@@ -63,7 +63,13 @@ import {
   fromPreview,
   staged,
 } from './release-files.ts'
-import { nameable, strayTools, told } from './release-words.ts'
+import {
+  carrying,
+  homing,
+  nameable,
+  strayTools,
+  told,
+} from './release-words.ts'
 import { checkedIndex, releaseView } from '@yaks/platform/release-index'
 import {
   committed,
@@ -347,10 +353,7 @@ let declaring = async (
 // and all: a home's manifest is written back whole when a sibling grows it,
 // and read as types alone it would come back with every `search` erased.
 let vocabs = async (host: Releasing, space: Space, app?: App) => {
-  // A trashed app keeps its store for restoration, but it no longer homes
-  // component names for apps that are serving in the space.
-  let all = ranked((await host.directory.apps(space)).filter((a) => !a.trashed))
-  if (app && !all.some((a) => a.eid == app.eid)) all = [...all, app]
+  let all = homing(ranked(await host.directory.apps(space)), app)
   return new Map(
     await Promise.all(
       all.map(async (one) =>
@@ -971,11 +974,7 @@ let published = async (
       !Object.keys(retired).length
     ? await host.declarations.of(space, standing).catch(() => null)
     : null
-  let carried = standingWords?.told == telling &&
-      JSON.stringify(commands(standingWords.vocab)) ==
-        JSON.stringify(standingWords.tools)
-    ? standingWords
-    : null
+  let carried = carrying(standingWords, telling, commands)
   if (carried) {
     pointer = standing.declaration!
     draft = host.draftStore(space, app, pointer)

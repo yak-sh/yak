@@ -55,15 +55,19 @@ let listing = {
   unsure: new Map(),
 } as unknown as Listing
 
-let ask = (args: Record<string, unknown>, site: Partial<Host> = {}) =>
+let ask = (
+  args: Record<string, unknown>,
+  site: Partial<Host> = {},
+  held: unknown = listing,
+) =>
   list(
     { admin: () => Promise.resolve(false) },
     {
       person: 'ada',
       site: site as Host,
       directory: {
-        listing: () => Promise.resolve(listing),
-        listingIn: () => Promise.resolve(listing),
+        listing: () => Promise.resolve(held as Listing),
+        listingIn: () => Promise.resolve(held as Listing),
         own: () => Promise.reject(new Error('has a space')),
         sampleRuns: () => Promise.resolve(new Map()),
       },
@@ -119,5 +123,15 @@ test('a listing that restricts commerce says nothing of selling or billing', asy
   equal(
     sells.test((await ask({}, { commerceRestricted: true })).text ?? ''),
     false,
+  )
+})
+
+test('an installed app says which published version it was taken at', async () => {
+  let held = { ...app, installed: { version: 1 } }
+  let said = await ask({ app: 'recipes' }, {}, { ...listing, apps: [held] })
+  equal(
+    said.text?.includes('installed from a published app at its version 1'),
+    true,
+    said.text,
   )
 })

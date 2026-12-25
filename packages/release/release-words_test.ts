@@ -2,7 +2,13 @@
 import { equal, test } from '@yaks/testing'
 import { assertRejects } from '@std/assert'
 import type { VocabDoc } from '@yaks/vocab'
-import { nameable, strayTools, told } from './release-words.ts'
+import {
+  carrying,
+  homing,
+  nameable,
+  strayTools,
+  told,
+} from './release-words.ts'
 
 let lent = (...props: string[]): VocabDoc[] => [{
   $defs: {
@@ -32,4 +38,18 @@ test('a command file apart from the manifest is refused', async () => {
     Error,
     'tools.json is not read',
   )
+})
+
+test('a trashed app homes no word, and the app releasing is always read', () => {
+  let apps = [{ eid: 'first', trashed: {} }, { eid: 'other' }]
+  equal(homing(apps), [{ eid: 'other' }])
+  equal(homing(apps, { eid: 'new' }), [{ eid: 'other' }, { eid: 'new' }])
+})
+
+test('a release whose words did not move carries the live declaration', () => {
+  let live = { told: 'a', vocab: {}, tools: ['add'] }
+  equal(carrying(live, 'a', () => ['add']), live)
+  equal(carrying(live, 'b', () => ['add']), null)
+  equal(carrying(live, 'a', () => ['add', 'find']), null)
+  equal(carrying(null, 'a', () => []), null)
 })

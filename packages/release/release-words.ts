@@ -41,3 +41,28 @@ export let told = (
   uses: Record<string, string>,
   lent: VocabDoc[],
 ): Promise<string> => digest(JSON.stringify([mine, accepted, uses, lent]))
+
+/** The apps whose words a release reads, in the order given: those not in the
+ * trash, and the one releasing. A trashed app keeps its store, and homes no
+ * component name for the apps still serving. */
+export let homing = <A extends { eid: string; trashed?: unknown }>(
+  apps: A[],
+  app?: A,
+): A[] => {
+  let all = apps.filter((a) => !a.trashed)
+  return app && !all.some((a) => a.eid == app.eid) ? [...all, app] : all
+}
+
+/** The declaration the live release serves, where this release would tell the
+ * store the same words and make the same commands of them, or null. */
+export let carrying = <
+  S extends { told?: string; vocab: VocabDoc; tools: unknown },
+>(
+  standing: S | null | undefined,
+  telling: string,
+  commands: (vocab: VocabDoc) => unknown,
+): S | null =>
+  standing?.told == telling &&
+    JSON.stringify(commands(standing.vocab)) == JSON.stringify(standing.tools)
+    ? standing
+    : null
