@@ -4,14 +4,15 @@
 // are reached from here.
 import { facesOver } from '@yaks/face/door'
 import { effects, type Pace, pacing } from '@yaks/face/effects'
+import type { Access } from '@yaks/face/tools'
 import type { Handlers } from '@yaks/effects'
 import { type Clock, system } from '@yaks/fp'
 import type { Graph } from '@yaks/graph'
 import type { App, Space } from '@yaks/platform/directory-types'
-import { KERNEL } from '@yaks/store/meta'
 import { type appStore, directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
 import { consenting, faceStore } from './faces.ts'
+import { reaching } from './relay-graph.ts'
 
 // A busy inference service is waited for by every later run of the store that
 // heard it, and each relayed run makes its handlers afresh.
@@ -29,32 +30,23 @@ let kept = (): never => {
   throw new Error('a face vector stays in its store')
 }
 
-/** The handlers of the face work `store` owes, for one run. */
-export let facing = (
-  { env, store, space, app, door, graph }: {
-    env: Env
-    /** the store that rang */
-    store: string
-    space: Space
-    app: App
-    door: ReturnType<typeof appStore>
-    graph: Graph
-  },
-): Handlers => {
-  let faces = facesOver((path, init) =>
-    door.consume(
-      path,
-      async (r) => new Response(await r.text(), { status: r.status }),
-      init,
-      KERNEL,
-    )
-  )
+type At = {
+  env: Env
+  space: Space
+  app: App
+  door: ReturnType<typeof appStore>
+  graph: Graph
+}
+
+/** An app's faces, and its graph as their caller reads it. */
+export let facesAt = (
+  { env, space, app, door, graph }: At,
+): { access: Access; graph: Graph } => {
+  let faces = facesOver(reaching(door))
   let consent = consenting(directoryOf(env.STORE), space)
   let { get, read, rows } = faces
-  let clock = env.CLOCK ?? system
-  return effects({ graph: { ...graph, get, read, rows } }, {
-    clock,
-    pace: paceOf(clock, store),
+  return {
+    graph: { ...graph, get, read, rows },
     access: async (call) => {
       let caller = await faces.standing(call)
       return faceStore({
@@ -83,5 +75,17 @@ export let facing = (
         },
       })
     },
-  })
+  }
+}
+
+/** The handlers of the face work `store` owes, for one run. */
+export let facing = (
+  { store, ...at }: At & {
+    /** the store that rang */
+    store: string
+  },
+): Handlers => {
+  let clock = at.env.CLOCK ?? system
+  let { access, graph } = facesAt(at)
+  return effects({ graph }, { access, clock, pace: paceOf(clock, store) })
 }

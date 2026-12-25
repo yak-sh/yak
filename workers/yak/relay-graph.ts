@@ -5,6 +5,7 @@ import { remote } from '@yaks/effects/work'
 import type { Bundle } from '@yaks/graph'
 import { line, stringify } from '@yaks/query'
 import { KERNEL, type Meta } from '@yaks/store/meta'
+import type { Go } from '@yaks/tools/over'
 import type { appStore } from './directory.ts'
 
 // How many eids one lookup names: a store is asked by a URL.
@@ -24,6 +25,15 @@ export let declares = (
       return body
     },
     {},
+    KERNEL,
+  )
+
+/** Reaches a store's kernel-only paths (@yaks/tools/over). */
+export let reaching = (door: ReturnType<typeof appStore>): Go => (path, init) =>
+  door.consume(
+    path,
+    async (r) => new Response(await r.text(), { status: r.status }),
+    init,
     KERNEL,
   )
 

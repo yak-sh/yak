@@ -45,6 +45,8 @@ let handlersOf = (
   }
 }
 
+let CALLS = new Set(['call_ready', 'call_woken'])
+
 /** An app store's relayed effects, done by this Worker. A store that holds no
  * app owes nobody. */
 export let appRelay = (env: Env): Relays<AppAbout> => ({
@@ -99,6 +101,16 @@ export let appRelay = (env: Env): Relays<AppAbout> => ({
         app,
         door,
         graph: at.graph,
+      })
+      : CALLS.has(effect)
+      ? (await import('./app-calls.ts')).calling({
+        env,
+        store: of.store,
+        space,
+        app,
+        door,
+        graph: at.graph,
+        claim,
       })
       : handlersOf(at, stand)
     // An app that declares a `metadata` of its own has none read for it.

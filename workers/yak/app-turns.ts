@@ -4,26 +4,18 @@
 // worker are reached from here.
 import { readTools } from '@yaks/connector/app-commands'
 import type { Handlers } from '@yaks/effects'
-import type { Bundle, Comp } from '@yaks/graph'
-import { argsOf } from '@yaks/graph/call'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { effects } from '@yaks/session/model-effects'
-import { turnsOver } from '@yaks/session/turn-door'
-import { KERNEL } from '@yaks/store/meta'
 import type { VocabDoc } from '@yaks/vocab'
 import { caught } from '@yaks/workerd/defects'
-import { commandAt } from './app-command.ts'
+import { commanding } from './app-commanding.ts'
 import type { appStore } from './directory.ts'
 import type { Env } from './env.ts'
 import type { Stored } from './graph.ts'
 import { appModels } from './models.ts'
 import { declares } from './relay-graph.ts'
-import type { Who } from './session.ts'
 
 type Door = ReturnType<typeof appStore>
-
-// A command's own graph acts are its store's to do.
-let elsewhere = () => Promise.reject(new Error('the store runs this command'))
 
 /** What an app's store declares now: its manifest and its commands. */
 export let declared = async (door: Door) => {
@@ -47,40 +39,7 @@ export let turning = (
     door: Door
   } & Awaited<ReturnType<typeof declared>>,
 ): Handlers => {
-  let turns = turnsOver<Who>((path, init) =>
-    door.consume(
-      path,
-      async (r) => new Response(await r.text(), { status: r.status }),
-      init,
-      KERNEL,
-    )
-  )
-  let command: Stored['command'] = async (name, def, call, input) => {
-    let judged = await turns.command(name, def, call, input)
-    if ('answer' in judged) return judged.answer
-    let reply = await commandAt(
-      env,
-      space,
-      app,
-      judged.caller,
-      name,
-      def,
-      argsOf(call),
-      { apply: elsewhere, query: elsewhere },
-      {
-        call: call.entity.eid,
-        at: String((call.created as Comp | undefined)?.at ?? ''),
-        source: String(
-          (call.call as Comp | undefined)?.source ?? call.entity.eid,
-        ),
-      },
-    )
-    return [{
-      entity: { eid: '$answer' },
-      content: { body: reply.text },
-      output: { source: call.entity.eid, value: reply.json ?? reply.value },
-    }] as Bundle[]
-  }
+  let { turns, command } = commanding({ env, space, app, door })
   let stored: Stored = {
     ...at,
     // A turn signs what it writes, which `/apply` would sign over.

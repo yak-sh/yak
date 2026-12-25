@@ -29,6 +29,7 @@ export let relayed: Record<string, string[]> = {
     'face_index_work',
     'face_index_expand',
   ],
+  '@yaks/tools': ['call_ready', 'call_woken'],
 }
 
 /** The plugins whose effects it runs, as an app's store composes them. */
@@ -38,5 +39,15 @@ export let plugins: Plug[] = Object.entries(relayed).map(([use, words]) => ({
   words,
 }))
 
-/** The worker that does it. */
-export let workers: Config['workers'] = { steps: { plugins } }
+/** What it has the code of. A store deploys first, so an effect is here, live,
+ * before a store leaves it to this worker. */
+export let able: Config['workers'] = { steps: { plugins } }
+
+/** The worker that does it: a store still runs its own recorded calls. */
+export let workers: Config['workers'] = {
+  steps: {
+    plugins: plugins.filter((p) =>
+      typeof p != 'string' && p.use != '@yaks/tools'
+    ),
+  },
+}
