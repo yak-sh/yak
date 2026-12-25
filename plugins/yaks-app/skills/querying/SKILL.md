@@ -466,6 +466,12 @@ add `.after` using the last row's `entity.eid`.
     let last = page.at(-1)?.entity.eid
     let next = page.length === 50 ? await readOnce(`${q}&.after=${last}`) : []
 
+When `graph_query` meets the budget it answers the first rows that fit, then a
+row whose `entity.eid` is `$said`. Its `content.body` says the answer is partial
+and gives the call that reads on, and its `$page.after` is the cursor. An answer
+with no `$page` was not cut by the budget. `yak admin query` follows the cursor
+and prints every row.
+
 ## Reading entities by id
 
     await readOnce(`id=${eid}`)

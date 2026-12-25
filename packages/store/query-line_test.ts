@@ -80,17 +80,18 @@ test('a query over budget returns rows and a cursor for the same selection', asy
         .map((eid) => ({ entity: { eid } })),
     )
   }
-  let { rows, note } = await firstQueryPage(
+  let { rows, note, page } = await firstQueryPage(
     '.chore|.doc&.limit=40&.order=entity.eid&.after=a&.in=chores',
     read,
   )
   assertEquals(rows.map((row) => row.entity.eid), ['b', 'c'])
+  assertEquals(page, { after: 'c', left: 38 })
   let [next] = argsOf(note!)
   assertEquals((await read(next)).map((row) => row.entity.eid), ['d', 'e'])
 })
 
 test('a row wider than the read budget returns its ID', async () => {
-  let { rows, note } = await firstQueryPage(
+  let { rows, note, page } = await firstQueryPage(
     '.doc&.fields=doc.body&.limit=5',
     (q) => {
       if (!q.includes('.fields=entity.eid')) {
@@ -104,6 +105,7 @@ test('a row wider than the read budget returns its ID', async () => {
   )
   assertEquals(rows, [{ entity: { eid: 'a' } }])
   assertStringIncludes(note!, 'only entity IDs')
+  assertEquals(page, { ids: true })
 })
 
 for (

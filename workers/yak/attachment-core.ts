@@ -174,7 +174,7 @@ let located = async (
 }
 
 let pagedQuery = async (tool: Tool, call: Bundle, graph: Graph) => {
-  let note: string | undefined
+  let cut: Awaited<ReturnType<typeof firstQueryPage>> | undefined
   let bundles = await tool.run(call, {
     ...graph,
     read: async (query, opts) => {
@@ -183,11 +183,13 @@ let pagedQuery = async (tool: Tool, call: Bundle, graph: Graph) => {
         query,
         (line) => Promise.resolve(graph.read(whole(line), opts)),
       )
-      note = page.note
+      cut = page
       return page.rows
     },
   })
-  return note ? shownWith(bundles, call, note) : bundles
+  if (!cut?.note) return bundles
+  let [said] = shownWith([], call, cut.note)
+  return [...bundles, { ...said, $page: cut.page }]
 }
 
 // Attach the destination to bundles after graph_apply has built the patch.

@@ -1,4 +1,5 @@
 import { type Built, line, sub } from './line.ts'
+import { bareLine, tokens, untokens } from './parse.ts'
 
 type Row = { entity: { eid: string } }
 type Read<R> = (query: Built) => Promise<R[]>
@@ -33,6 +34,69 @@ export let overBudget = (error: unknown): boolean =>
       ? error
       : '',
   )
+
+/** Where a tool's answer over the Store read budget stopped: `$page` on the
+ * `$said` row that says so. `after` is the last row's eid, absent where no row
+ * is left; `left` is how many more its `.limit` allows, the store's own default
+ * included, absent where it has none; `ids` marks a page of ids alone, whose
+ * rows are too wide to send. */
+export type Cut = { after?: string; left?: number; ids?: true }
+
+let cutOf = (row: Row) => (row as Row & { $page?: Cut }).$page
+
+/** Every row a tool's query asks for: an answer the Store read budget cut
+ * ({@link Cut}) is read on from its last row, at the size that fit, until its
+ * `.limit` or its last match. Where a row is too wide to send at all, the
+ * answer stops there and keeps the row that says so, last.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ *
+ * let sent: string[] = []
+ * let pages = [
+ *   [
+ *     { entity: { eid: 'a' } },
+ *     { entity: { eid: 'b' } },
+ *     { entity: { eid: '$said' }, $page: { after: 'b', left: 7 } },
+ *   ],
+ *   [{ entity: { eid: 'c' } }],
+ * ]
+ * let read = (q: string) => (sent.push(q), Promise.resolve(pages.shift()!))
+ * let rows = await everyPage(read, '.app .limit=9')
+ * equal(rows.map((r) => r.entity.eid), ['a', 'b', 'c'])
+ * equal(sent, ['.app .limit=9', '.app&.limit=2&.after=b'])
+ * ```
+ */
+export let everyPage = async <R extends Row>(
+  read: (query: string) => Promise<R[]>,
+  query: string,
+): Promise<R[]> => {
+  let page = await read(query)
+  let first = page.map(cutOf).find((cut) => cut)
+  if (!first) return page
+  let found = (page: R[]) => page.filter((r) => r.entity.eid != '$said')
+  let rest = tokens(bareLine(query)).filter((c) => !/^\.(limit|after)=/.test(c))
+  let left = (first.left ?? Infinity) + found(page).length
+  let rows: R[] = []
+  let size = Infinity
+  for (;;) {
+    let said = page.find(cutOf)
+    let cut = said && cutOf(said)
+    let notes = page.filter((r) => r.entity.eid == '$said' && r != said)
+    let here = found(page)
+    rows.push(...here)
+    left -= here.length
+    if (cut?.ids) return [...rows, ...notes, said!]
+    let last = here.at(-1)?.entity.eid
+    if (!last || left <= 0 || (cut ? !cut.after : here.length < size)) {
+      return [...rows, ...notes]
+    }
+    size = Math.min(cut ? here.length : size, left)
+    page = await read(
+      untokens([...rest, `.limit=${size}`, `.after=${last}`]),
+    )
+  }
+}
 
 /** Read every match a page at a time, in the order `paging` says (by eid
  * unless told otherwise). Halve a page whose rows are wider than expected. A

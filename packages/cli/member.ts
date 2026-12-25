@@ -12,6 +12,7 @@
 
 import * as system from '@yaks/process/system'
 import type { Bundle } from '@yaks/graph'
+import { everyPage } from '@yaks/query/paged'
 import type { Member } from '@yaks/reach'
 import { CallError } from '@yaks/tools/errors'
 import type { VocabDoc } from '@yaks/vocab'
@@ -58,7 +59,8 @@ let reduction = (rows: Bundle[]): unknown => {
  * The host at `at`, asked through `ask`, as a reach member. A read is one
  * `graph_query` of the line, including the gather by eid reach sends
  * (`.entity.eid=a,b`): a host holding none of them answers nothing rather
- * than refusing, which graph_show would. The words are asked once.
+ * than refusing, which graph_show would. An answer the host cut to its read
+ * budget is read on to its end. The words are asked once.
  *
  * ```ts ignore
  * let member = hostMember('yaks.app', hostDoor('yaks.app', { aimed: 'yaks.app' }))
@@ -70,9 +72,14 @@ export let hostMember = (at: string, ask: Rpc): Member => {
   return {
     at,
     read: async (line) => {
-      let rows = await called(ask, 'graph_query', { q: line })
-      if (!Array.isArray(rows)) return rows
-      return reduction(rows) ?? rows
+      let other: { value: unknown } | undefined
+      let rows = await everyPage(async (q) => {
+        let answer = await called(ask, 'graph_query', { q })
+        if (Array.isArray(answer)) return answer as Bundle[]
+        other = { value: answer }
+        return []
+      }, line)
+      return other ? other.value : reduction(rows) ?? rows
     },
     apply: async (bundles, check) =>
       await called(ask, 'graph_apply', {

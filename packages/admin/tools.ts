@@ -1370,6 +1370,11 @@ export let runs = (
           q: filters.join('&'),
         })
         : await storeQuery(at.bearer, String(a.where), filters)
+      // What the answer lacks is also said where a pipe through jq shows it.
+      for (let row of rows as Bundle[]) {
+        let body = row.entity.eid == '$said' && (row.content as Comp)?.body
+        if (body) note(String(body))
+      }
       return [valued(call, { result: rows })]
     }),
 

@@ -23,6 +23,7 @@ import type { Checked } from '@yaks/speech'
 import * as systemProcess from '@yaks/process/system'
 import { sleep } from '@yaks/fp'
 import { type Bundle, type Comp, mint, minted } from '@yaks/graph'
+import { everyPage } from '@yaks/query/paged'
 import { timed } from '@yaks/api/timing'
 import { DEPLOY_RECEIPTS, IDEMPOTENCY } from '@yaks/api/headers'
 import { brokerKey, type Registered, registration } from '@yaks/connections'
@@ -1346,7 +1347,8 @@ let graphed = async (
 // client.js sends. `&` joins clauses even when both are in one CLI word. A
 // named app is asked through the graph tier; a bare space is its front page's
 // store door. The platform's space names its directory, which is served only
-// through the graph tier.
+// through the graph tier, which cuts an answer to the Store read budget: the
+// rest is read a page at a time, so a caller holds every row it asked for.
 export let storeQuery = (
   session: string,
   at: string,
@@ -1367,10 +1369,11 @@ export let storeQuery = (
   }
   let [space, app] = where(at)
   if (app || space == PLATFORM_STORE.split('/')[0]) {
-    return graphed(session, 'graph_query', {
-      app: app ? at : PLATFORM_STORE,
-      q: filters.join('&'),
-    })
+    return everyPage(
+      (q) =>
+        graphed(session, 'graph_query', { app: app ? at : PLATFORM_STORE, q }),
+      filters.join('&'),
+    )
   }
   return storeRead(
     session,

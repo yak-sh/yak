@@ -21,6 +21,7 @@ import {
 import { minted } from './mcp-probe.ts'
 import { type Bundle, type Comp } from '@yaks/graph'
 import { short } from '@yaks/id'
+import { everyPage } from '@yaks/query/paged'
 import { commandRef } from '@yaks/tools/errors'
 import { Ajv } from 'ajv'
 
@@ -904,4 +905,46 @@ test('graph_query and graph_schema read the forms agents write', async () => {
     await cook.tool('graph_schema', { component: 'dish' }),
     '# dish (kind)',
   )
+})
+
+test('an answer the read budget cut says where it stopped, and reads on to every row', async () => {
+  let slug = unique('wide')
+  await cook.tool('app_new', { blank: true, slug, title: 'Wide' })
+  await cook.tool('app_files', {
+    app: slug,
+    files: [{
+      path: 'vocab.json',
+      content: vocabFile({ scan: { text: txt } }),
+    }],
+  })
+  await cook.tool('app_deploy', { app: slug })
+  let text = 'w'.repeat(1_000_000)
+  for (let i = 0; i < 4; i++) {
+    await cook.tool('graph_apply', {
+      app: slug,
+      entities: Array.from({ length: 4 }, (_, n) => ({
+        entity: { eid: `$s${n}` },
+        scan: { text },
+      })),
+    })
+  }
+  let read = async (q: string): Promise<Bundle[]> => {
+    let out = await cook.call('tools/call', {
+      name: 'graph_query',
+      arguments: { app: slug, q },
+    })
+    return out.structuredContent.result
+  }
+  let q = '.scan .limit=1000'
+  let cut = await read(q)
+  let said = cut.at(-1)!
+  assertEquals(said.entity.eid, '$said')
+  assert(cut.length < 17)
+  assertEquals(
+    (said as { $page?: unknown }).$page,
+    { after: cut.at(-2)!.entity.eid, left: 1001 - cut.length },
+  )
+  let every = await everyPage(read, q)
+  assertEquals(every.length, 16)
+  assertEquals(new Set(every.map((b) => b.entity.eid)).size, 16)
 })

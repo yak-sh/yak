@@ -23,7 +23,7 @@ import {
 import { refuse } from '@yaks/tools/arguments'
 import type { Bundle } from '@yaks/graph'
 import type { Refusal } from '@yaks/api'
-import { overBudget } from '@yaks/query/paged'
+import { type Cut, overBudget } from '@yaks/query/paged'
 
 // The `.in=` rider: which app a read is scoped to. It is the platform's word,
 // not the query grammar's, so it comes off the line before any store sees it —
@@ -118,7 +118,9 @@ export let confirmedRefusal = (
 let queryCall = (q: string) => commandRef('graph_query', { q })
 
 /** Recover the first page of an oversized tool read without changing its
- * selection. If a single row is too wide, return IDs for the same query. */
+ * selection. If a single row is too wide, return IDs for the same query.
+ * `note` says so in words and `page` as data, for a reader that goes on by
+ * itself (@yaks/query/paged `everyPage`). */
 export let firstQueryPage = async (
   requested: string,
   read: (line: string) => Promise<Bundle[]>,
@@ -131,7 +133,8 @@ export let firstQueryPage = async (
     let ast = parse(line)
     let budget = error as Error & { limit?: number }
     let compact = budget.limit == 0
-    let size = ast.clauses.find((c) => c.kind == 'limit')?.n ?? 256
+    let asked = ast.clauses.find((c) => c.kind == 'limit')?.n
+    let size = asked ?? 256
     let nested = false
     map(ast, (clause) => {
       if (clause.kind == 'limit' && !ast.clauses.includes(clause)) nested = true
@@ -170,6 +173,11 @@ export let firstQueryPage = async (
           : ''
         return {
           rows,
+          page: {
+            ...next ? { after: last } : {},
+            ...next && asked != null ? { left: asked - rows.length } : {},
+            ...compact ? { ids: true } : {},
+          } as Cut,
           note:
             `Returned the first ${rows.length} rows within the Store read budget.` +
             (compact ? ' This page contains only entity IDs.' : '') +
