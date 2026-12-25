@@ -1905,15 +1905,15 @@ as itself, once its cause is fixed: its failure and the answer that told of it
 are dropped, and its intake runs anew.
 
 A conversation that could not finish because yaks.app failed is taken up again
-on its own once that bug is fixed (operator-rerun.ts). Its report names the
-space as whose stopped work it is (the tag `rerun`), and the conversation keeps
-the fault the report was filed under (`stalled{fault}`). The platform tracker's
-resolution of the bug (`bug_settle`) hands the space those faults through the
-kernel's `Reruns` entrypoint. The space's Operator resumes each stalled
-conversation once per bug. App repairs resume on the `error` channel in the same
-app task, without sending a member an update. Other conversations resume on the
-`fixed` channel, whose turn tells the person how it ended. Nothing is posted to
-their Updates for them.
+on its own once that bug is fixed (`@yaks/operator/operator-rerun`). Its report
+names the space as whose stopped work it is (the tag `rerun`), and the
+conversation keeps the fault the report was filed under (`stalled{fault}`). The
+platform tracker's resolution of the bug (`bug_settle`) hands the space those
+faults through the kernel's `Reruns` entrypoint. The space's Operator resumes
+each stalled conversation once per bug. App repairs resume on the `error`
+channel in the same app task, without sending a member an update. Other
+conversations resume on the `fixed` channel, whose turn tells the person how it
+ended. Nothing is posted to their Updates for them.
 
 The Operator's model is a row, changed live with no deploy. The directory's base
 persona (operator-persona.ts `BASE`) names it by `using{provider, model}`,

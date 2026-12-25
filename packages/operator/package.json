@@ -192,7 +192,9 @@
     "./app-decision-ask": "./app-decision-ask.ts",
     "./canvas-read": "./canvas-read.ts",
     "./operator-heard": "./operator-heard.ts",
-    "./operator-rerun": "./operator-rerun.ts"
+    "./operator-rerun": "./operator-rerun.ts",
+    "./operator-inputs": "./operator-inputs.ts",
+    "./operator-schedules": "./operator-schedules.ts"
   },
   "runs": {
     "./operator-chat": [

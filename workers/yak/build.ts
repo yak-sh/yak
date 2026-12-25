@@ -372,7 +372,7 @@ export class Builder extends Durable {
     if (url.pathname == HEARD && request.method == 'POST') {
       if (request.headers.get('x-yak-kernel') != '1') return no(403, NOBODY)
       let { store } = await this.#stored()
-      let { heard } = await import('./operator-schedules.ts')
+      let { heard } = await import('@yaks/operator/operator-schedules')
       let at = await heard(store, false)
       if (at != null) await this.clock.arm(at)
       return new Response(null, { status: at == null ? 410 : 204 })
@@ -384,7 +384,7 @@ export class Builder extends Durable {
     if (url.pathname == SEATED && request.method == 'POST') {
       if (request.headers.get('x-yak-kernel') != '1') return no(403, NOBODY)
       let { store, door } = await this.#stored()
-      let { heard } = await import('./operator-schedules.ts')
+      let { heard } = await import('@yaks/operator/operator-schedules')
       let [at] = await Promise.all([heard(store, false), door.reseat()])
       if (at != null) await this.clock.arm(at)
       return new Response(null, { status: 204 })
@@ -1256,7 +1256,7 @@ export class Builder extends Durable {
           if (stirring) return
           stirring = true
           this.#ctx.waitUntil?.(
-            import('./operator-schedules.ts')
+            import('@yaks/operator/operator-schedules')
               .then(({ heard }) => heard(store, true))
               .then((at) => at == null ? undefined : this.clock.arm(at))
               .catch((e) => caught(e, { request: 'operator subscriptions' }))
@@ -1692,7 +1692,9 @@ export class Builder extends Durable {
           // cadence and read once, so each app they read tells them of its
           // commits from then on (operator-schedules.ts).
           subscriptions: async () => {
-            let { uncadenced } = await import('./operator-schedules.ts')
+            let { uncadenced } = await import(
+              '@yaks/operator/operator-schedules'
+            )
             return backfill(uncadenced(store))
           },
           // Each ask's instructions kept once per text

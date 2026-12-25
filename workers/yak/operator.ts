@@ -95,7 +95,7 @@ import {
   fileContext,
   PROJECTION,
   showing,
-} from './operator-inputs.ts'
+} from '@yaks/operator/operator-inputs'
 import { agents, operatorProviders, operatorSocketProviders } from './config.ts'
 import { inputSchemaOf } from '@yaks/tools/schema'
 import {
@@ -182,7 +182,10 @@ import { type Embedder, sharingText, Withheld } from '@yaks/embedding'
 import { embeddings } from './metered.ts'
 import { warmReads } from '@yaks/operator/operator-reads'
 import {
+  asIs,
   beginning,
+  fileText,
+  fire,
   fromWhom,
   giving,
   keepFile,
@@ -263,7 +266,10 @@ import { voiceTools } from './operator-voices.ts'
 import { googleAccounts, googleTold, googleTools } from './operator-google.ts'
 import { apiCall, integrationsTold } from './operator-integrations.ts'
 import { spaceTrials } from '@yaks/operator/operator-trials'
-import { finished as workFinished, fired } from './operator-schedules.ts'
+import {
+  finished as workFinished,
+  fired,
+} from '@yaks/operator/operator-schedules'
 import { UNSUBSCRIBABLE, type Watching } from '@yaks/wake'
 import type { Options as WakeOptions } from '@yaks/wake/tools'
 import { type BrowsersLent, browserTools, PICTURE } from './operator-browser.ts'
@@ -2054,7 +2060,12 @@ export let operating = (
   // The space a step's files are kept in is the one its work already read
   // (`workFor`, once a step): asked of the directory again, it held each
   // turn's files back behind another directory trip (bug 52444713).
-  let shown = fileContext(store, env, async (session) => {
+  let shown = fileContext(store, {
+    bytes: env.BLOBS,
+    clock: env.CLOCK,
+    asIs,
+    fileText: (space, file) => fileText(env, space, file),
+  }, async (session) => {
     let at = await (await workFor(session)).space
     if (!at) throw new Error('Operator attachment has no space')
     return at
@@ -2705,6 +2716,7 @@ export let operating = (
     let space = await spaceOf(store)
     if (!space) throw new Error('This Operator store holds no space')
     await fired(store, space, row, at, {
+      fire,
       give,
       runner: offering.runner,
       helper: offering.helper,

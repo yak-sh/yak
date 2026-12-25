@@ -350,7 +350,7 @@ export let operatorService = (
       (path == HEARD || path == SEATED) &&
       req.headers.get('x-yak-kernel') == '1'
     ) {
-      let { heard } = await import('./operator-schedules.ts')
+      let { heard } = await import('@yaks/operator/operator-schedules')
       let at = await heard(store, false)
       let gone = at == null && path == HEARD
       return new Response(null, { status: gone ? 410 : 204 })
