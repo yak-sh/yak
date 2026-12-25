@@ -5,6 +5,59 @@ import { fileURLToPath } from 'node:url'
 
 let script = fileURLToPath(new URL('./backup', import.meta.url))
 let text = (bytes: Uint8Array) => new TextDecoder().decode(bytes).trim()
+test(
+  'backup failure reports bounded progress without arbitrary stdout',
+  async () => {
+    let root = await Deno.makeTempDir({ prefix: 'yak-backup-report-' })
+    try {
+      await Deno.writeTextFile(
+        `${root}/yak.json`,
+        JSON.stringify({ tracker: { spool: 'spool' } }),
+      )
+      // Stand in for the bounded invocation: it reports several completed
+      // steps, starts one more, then exits with timeout's status and no stderr.
+      await Deno.writeTextFile(
+        `${root}/timeout`,
+        `#!/bin/bash
+printf 'backup: begin staging\\n'
+for n in {1..12}; do printf 'backup: copy yak.db %ss\\n' "$n"; done
+printf 'backup: snapshots in /private/backup-staging\\n'
+printf 'backup: begin check yak.db\\n'
+exit 124
+`,
+        { mode: 0o700 },
+      )
+      let out = await new Deno.Command(Deno.execPath(), {
+        args: [
+          'run',
+          '-A',
+          new URL('./backup-run.ts', import.meta.url).pathname,
+        ],
+        env: {
+          PATH: `${root}:${Deno.env.get('PATH')}`,
+          YAK_CONFIG: `${root}/yak.json`,
+          YAK_DATA: root,
+        },
+      }).output()
+      assertEquals(out.code, 124, text(out.stderr))
+      assertMatch(text(out.stdout), /snapshots in \/private\/backup-staging/)
+      let files = [...Deno.readDirSync(`${root}/spool`)]
+      assertEquals(files.length, 1)
+      let report = await Deno.readTextFile(`${root}/spool/${files[0].name}`)
+      let [{ error: { tags } }] = JSON.parse(report)
+      assertEquals(tags.exit_code, 124)
+      assertEquals(tags.backup_progress.split('\n'), [
+        ...Array.from({ length: 11 }, (_, i) => `copy yak.db ${i + 2}s`),
+        'begin check yak.db',
+      ])
+      assert(!report.includes('/private/backup-staging'))
+    } finally {
+      await Deno.remove(root, { recursive: true })
+    }
+  },
+  { skip: Deno.build.os == 'windows' },
+)
+
 let sqlite = async (db: string, sql: string) => {
   let out = await new Deno.Command('sqlite3', {
     args: [
@@ -155,7 +208,12 @@ test(
       await Deno.writeTextFile(`${f.data}/roles/serve.json`, '{"fixture":true}')
       let backup = await f.run([], 1_000_000)
       assert(backup.success, text(backup.stderr))
-      assertMatch(text(backup.stdout), /copy yak\.db/)
+      assertMatch(
+        text(backup.stdout),
+        /backup: begin copy yak\.db\nbackup: copy yak\.db [0-9]+s/,
+      )
+      assertMatch(text(backup.stdout), /begin check yak\.db/)
+      assertMatch(text(backup.stdout), /begin verify upload files/)
       let restored = await f.run(['restore', f.restore], 1_000_000)
       assert(restored.success, text(restored.stderr))
       assertEquals(

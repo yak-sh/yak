@@ -14,6 +14,41 @@ let capped = fileURLToPath(new URL('./capped', import.meta.url))
 let restoring = Deno.args[0] == 'restore'
 let data = Deno.env.get('YAK_DATA') || `${Deno.env.get('HOME')}/.yak`
 
+// Only the script's fixed stage names and elapsed times go to the tracker.
+// Keep paths, remote names and arbitrary output in the host journal.
+let stage = [
+  /^(?:tools|upkeep|staging|optimize|images|write counts|list nights|trash nights)$/,
+  /^(?:measure|copy|stream|check|compress|upload|verify upload) (?:yak|tracker)\.db$/,
+  /^(?:pack|upload|verify upload) files$/,
+]
+let lap = [
+  /^(?:copy|quick_check|count|compress|prepare|stream and check) (?:yak|tracker)\.db [0-9]{1,10}s$/,
+  /^(?:upload|tar files|images) [0-9]{1,10}s$/,
+]
+let recent: string[] = []
+let partial = ''
+let progressFrom = (chunk: string) => {
+  let lines = chunk.split('\n')
+  let last = lines.pop()!
+  // Cap even an unterminated line; an overlong line cannot be a marker.
+  if (!lines.length) {
+    partial = (partial + last).slice(0, 128)
+    return
+  }
+  lines[0] = partial + lines[0]
+  partial = last.slice(0, 128)
+  for (let line of lines) {
+    if (!line.startsWith('backup: ')) continue
+    let text = line.slice('backup: '.length)
+    let matches = text.startsWith('begin ')
+      ? stage.some((pattern) => pattern.test(text.slice('begin '.length)))
+      : lap.some((pattern) => pattern.test(text))
+    if (!matches) continue
+    recent.push(text)
+    if (recent.length > 12) recent.shift()
+  }
+}
+
 let diagnostic = ''
 let code = 1
 let elapsed = 0
@@ -44,27 +79,37 @@ try {
     ],
     env,
     stdin: 'null',
-    stdout: 'inherit',
+    stdout: restoring ? 'inherit' : 'piped',
     stderr: 'piped',
   }).spawn()
-  let decoder = new TextDecoder()
-  let forwarded = child.stderr.pipeThrough(
-    new TransformStream<Uint8Array, Uint8Array>({
-      transform(chunk, controller) {
-        // Keep only a bounded diagnostic tail, not the whole log.
-        diagnostic = (diagnostic + decoder.decode(chunk, { stream: true }))
-          .slice(-8192)
-        controller.enqueue(chunk)
-      },
+  let forward = (
+    from: ReadableStream<Uint8Array>,
+    to: WritableStream<Uint8Array>,
+    keep: (text: string) => void,
+  ) => {
+    let decoder = new TextDecoder()
+    return from.pipeThrough(
+      new TransformStream<Uint8Array, Uint8Array>({
+        transform(chunk, controller) {
+          keep(decoder.decode(chunk, { stream: true }))
+          controller.enqueue(chunk)
+        },
+      }),
+    ).pipeTo(to, { preventClose: true }).then(() => keep(decoder.decode()))
+  }
+  let [status] = await Promise.all([
+    child.status.then((status) => {
+      // Measure the child, not the time to finish forwarding the logs.
+      elapsed = Math.floor((performance.now() - began) / 1000)
+      return status
     }),
-  ).pipeTo(Deno.stderr.writable, { preventClose: true })
-  let status = await child.status
-  // Whole seconds from the launch to the exit, floored. The clock starts
-  // before the spawn, so a run the timeout ended lasted at least its limit,
-  // and one stopped before its limit lasted less.
-  elapsed = Math.floor((performance.now() - began) / 1000)
-  await forwarded
-  diagnostic += decoder.decode()
+    forward(child.stderr, Deno.stderr.writable, (text) => {
+      diagnostic = (diagnostic + text).slice(-8192)
+    }),
+    restoring
+      ? undefined
+      : forward(child.stdout, Deno.stdout.writable, progressFrom),
+  ])
   code = status.code
 } catch (error) {
   diagnostic = String(error)
@@ -79,7 +124,12 @@ if (code != 0 && !restoring) {
       new Error(`backup failed (exit ${code}): ${diagnostic.trim()}`),
       {
         during: { kind: 'backup' },
-        tags: { job: 'backup', exit_code: code, elapsed_seconds: elapsed },
+        tags: {
+          job: 'backup',
+          exit_code: code,
+          elapsed_seconds: elapsed,
+          ...recent.length ? { backup_progress: recent.join('\n') } : {},
+        },
       },
     )
   } catch (error) {

@@ -1723,22 +1723,24 @@ The daily `bin/backup` uses this same reporter for nonzero exits, including its
 hard timeout. Its supervisor stays outside the bounded backup child, forwards
 stdout and stderr to the cron log, and retains only the last 8 KiB of stderr in
 the error. The report has `during.kind=backup` and `job`, `exit_code` and
-`elapsed_seconds` tags. `elapsed_seconds` is how long the run lasted, in whole
-seconds: at least its limit (`YAK_BACKUP_TIMEOUT`, an hour by default) when the
-timeout ended it, less when someone stopped it before its limit. Intake groups
-it into a bug like other box errors. A successful backup writes no report.
-Reporting failure never changes the backup's exit code. A restore
-(`bin/backup restore`) is a person's: it runs unbounded and reports nothing. The
-newest seven completed nights stay in `snapshots/`; older and incomplete nights
-move to `trash/snapshots/`, which is never automatically purged.
-`bin/backup restore <new dir> trash/<night>` restores a completed trashed night.
-Copies are staged in `backup-staging/` beside the real `yak.db`, wherever
-`~/.yak/yak.db` links to, unless `YAK_BACKUP_SNAPSHOT_DIR` names a directory.
-Failed and interrupted local snapshot work moves into private records in
-`backup-failures/` there, or in `YAK_BACKUP_TRASH_DIR`, with its original path,
-time and bytes. The filesystem `restore(record)` operation recovers it.
-Interrupted runs discard raw database copies when the retained compressed copy
-decodes to the same bytes. Unique local snapshots are kept.
+`elapsed_seconds` tags. When available, `backup_progress` gives the last 12
+stage starts and timings, without paths or arbitrary command output.
+`elapsed_seconds` is how long the run lasted, in whole seconds: at least its
+limit (`YAK_BACKUP_TIMEOUT`, 75 minutes by default) when the timeout ended it,
+less when someone stopped it before its limit. Intake groups it into a bug like
+other box errors. A successful backup writes no report. Reporting failure never
+changes the backup's exit code. A restore (`bin/backup restore`) is a person's:
+it runs unbounded and reports nothing. The newest seven completed nights stay in
+`snapshots/`; older and incomplete nights move to `trash/snapshots/`, which is
+never automatically purged. `bin/backup restore <new dir> trash/<night>`
+restores a completed trashed night. Copies are staged in `backup-staging/`
+beside the real `yak.db`, wherever `~/.yak/yak.db` links to, unless
+`YAK_BACKUP_SNAPSHOT_DIR` names a directory. Failed and interrupted local
+snapshot work moves into private records in `backup-failures/` there, or in
+`YAK_BACKUP_TRASH_DIR`, with its original path, time and bytes. The filesystem
+`restore(record)` operation recovers it. Interrupted runs discard raw database
+copies when the retained compressed copy decodes to the same bytes. Unique local
+snapshots are kept.
 
 Before copying databases, the nightly job trims local filesystem trash to 8 GiB,
 process output trash to 2 GiB, and the selected build and download caches to 8

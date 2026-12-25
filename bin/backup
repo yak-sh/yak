@@ -85,6 +85,11 @@ config="${here%/*}/deno.json"
 if [ -z "${YAK_BACKUP_BOUND:-}" ]; then
   exec deno run -A --config "$config" "$here/backup-run.ts" "$@"
 fi
+say() { echo "backup: $*"; }
+# Static stage names consumed by backup-run.ts. Starts matter when a command
+# times out without ever reaching its lap. Do not put paths or data here.
+begin() { say "begin $*"; }
+[ "$#" -ne 0 ] || begin tools
 # Every sqlite3 here is the repository's pinned shell
 # (bin/sqlite.ts), never the machine's: the page stream reads sqlite_dbpage,
 # which a package manager's build can leave out, as Homebrew's 3.55.0 did.
@@ -101,7 +106,6 @@ databases="yak.db tracker.db"
 files="frozen migration roles"
 tab=$(printf '\t')
 
-say() { echo "backup: $*"; }
 # Each step's seconds in the log, so a night that runs long says which step
 # grew: "copy yak.db 300s".
 lap() {
@@ -206,6 +210,7 @@ kept() {
 # find.
 check_copy() {
   local found
+  begin "check $1"
   found=$(sq -readonly "$2" 'PRAGMA quick_check' 2>&1) && [ "$found" = ok ] ||
     die "$1 failed quick_check: $(printf '%s\n' "$found" | head -n 20)"
   lap "quick_check $1"
@@ -240,6 +245,7 @@ squeeze() { paced < "$1" | zstd -q -T2 --check -c | paced; }
 tarred() { tar -C "$data" --zstd -cf - "$@" | paced; }
 
 compress_copy() {
+  begin "compress $1"
   kept "$3.partial" squeeze "$2" || die "$1: compressing the copy failed"
   verified_copy "$1" "$3" "$(stat -c %s "$2")"
   lap "compress $1"
@@ -292,6 +298,7 @@ copy_pages() (
 )
 
 stream_snapshot() {
+  begin "stream $1"
   say "streaming $1 with $left KiB free above the reserve"
   kept "$z.partial" stream_pages "$1" || die "$1: streaming the page copy failed"
   check=$(cat "$work/check")
@@ -302,6 +309,7 @@ stream_snapshot() {
 }
 
 snapshot() {
+  begin "measure $1"
   copy="$work/$1"
   z="$work/night/$1.zst"
   left=$(room) || exit 1
@@ -314,9 +322,10 @@ snapshot() {
   # including headroom for zstd overhead on incompressible data.
   if [ "$(( bytes * 2 + bytes / 100 ))" -ge "$(( left * 1024 ))" ]; then
     stream_snapshot "$1"
-    uploaded
+    uploaded "$1"
     return
   fi
+  begin "copy $1"
   kept "$copy" copy_pages "$1" || die "$1: copying the pages failed"
   [ "$(stat -c %s "$copy")" -eq "$(cat "$work/bytes")" ] ||
     die "$1: the copy is not every page"
@@ -326,7 +335,7 @@ snapshot() {
   # failed work moves to trash.
   check_copy "$1" "$copy" &
   checking=$!
-  { compress_copy "$1" "$copy" "$z"; uploaded; } &
+  { compress_copy "$1" "$copy" "$z"; uploaded "$1"; } &
   compressing=$!
   failed=0
   wait "$checking" || failed=1
@@ -377,8 +386,10 @@ restore() {
 # here, at the pace.
 # Only a complete night gets a counts marker and can be restored.
 uploaded() {
+  begin "upload $1"
   rclone copy --ignore-checksum --bwlimit "${pace}B" \
     "$work/night" "$remote/snapshots/$night"
+  begin "verify upload $1"
   rclone checksum -q --one-way --download sha256 "$work/sums" \
     "$remote/snapshots/$night"
   rm "$work/night"/*.zst
@@ -416,9 +427,11 @@ backup() {
     exit 0
   fi
   if [ "$data" = "$HOME/.yak" ]; then
+    begin upkeep
     deno run -q -A --config "$config" "$here/storage-upkeep.ts"
   fi
 
+  begin staging
   # Copies are staged, and a failed run's kept, on the disk that holds the
   # graph itself: $data/yak.db can be a link to a larger one, and a run by hand
   # that staged in /tmp left 9.8 GB on the box's root disk (T-5390).
@@ -453,6 +466,7 @@ backup() {
   # Keep the query planner's stats fresh (T-16325): PRAGMA optimize updates
   # sqlite_stat1 for tables that drifted as the graph grew. The server runs it
   # at a graceful shutdown; this covers the exits that never reach the drain.
+  begin optimize
   sq "$data/yak.db" "PRAGMA optimize;"
 
   for db in $databases; do
@@ -462,20 +476,24 @@ backup() {
   set --
   for f in $files; do [ ! -e "$data/$f" ] || set -- "$@" "$f"; done
   if [ $# != 0 ]; then
+    begin "pack files"
     archive="$work/night/files.tar.zst"
     kept "$archive.partial" tarred "$@" || die "files.tar.zst: tar failed"
     verified_copy files.tar.zst "$archive"
     lap "tar files"
-    uploaded
+    uploaded files
   fi
+  begin images
   mark=$(date +%s)
   [ ! -d "$data/images" ] ||
     rclone copy --ignore-existing --bwlimit "${pace}B" "$data/images" "$remote/images"
   lap images
+  begin "write counts"
   rclone copyto "$work/counts" "$remote/snapshots/$night/counts"
 
   # Only a complete night moves older and partial nights into trash. The
   # trash is never purged by a backup; restore accepts trash/<night>.
+  begin "list nights"
   nights=$(completed)
   kept=$(printf '%s\n' "$nights" | tail -n "$keep")
   printf '%s\n' "$kept" | grep -qxF "$night" ||
@@ -486,6 +504,7 @@ backup() {
   for n in $kept; do
     set -- "$@" --exclude "/$n/**"
   done
+  begin "trash nights"
   rclone move --delete-empty-src-dirs "$remote/snapshots" \
     "$remote/trash/snapshots" "$@"
 
