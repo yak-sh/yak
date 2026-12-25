@@ -1,3 +1,5 @@
+import { constants } from 'node:os'
+import { getSystemErrorMap } from 'node:util'
 import { equal, ok, test, throws } from '@yaks/testing'
 import * as io from './io.ts'
 
@@ -35,6 +37,12 @@ test('exclusive creation refuses overwrite and missing input has a shared error'
     return
   }
   throw new Error('missing input was accepted')
+})
+
+// The runtime names a failed call from this table, and leaves EDQUOT out of it.
+test('a write refused by a disk quota is named, not an unknown error', () => {
+  let { EDQUOT } = constants.errno
+  equal(getSystemErrorMap().get(-EDQUOT)?.[0], 'EDQUOT')
 })
 
 test('descriptor locks contend and closing releases the holder', async () => {

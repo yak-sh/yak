@@ -731,11 +731,14 @@ async () => {
   }
 }
 
-/** Whether a write failed because the filesystem or SQLite was out of space. */
+/** Whether a write failed because the filesystem, its quota or SQLite was out
+ * of space. */
 let diskFull = (error: unknown): boolean =>
-  /\b(?:ENOSPC|SQLITE_FULL|no space left on device|database or disk is full)\b/i
+  /\b(?:ENOSPC|EDQUOT|SQLITE_FULL|no space left on device|disk quota exceeded|database or disk is full)\b/i
     .test(String(error)) ||
-  (error as NodeJS.ErrnoException | undefined)?.code == 'ENOSPC'
+  ['ENOSPC', 'EDQUOT'].includes(
+    (error as NodeJS.ErrnoException | undefined)?.code ?? '',
+  )
 
 // The one loop: watch the pid, record how it ended.
 let follow = async (

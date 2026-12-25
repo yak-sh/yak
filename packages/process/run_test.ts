@@ -258,6 +258,28 @@ test("an ending records the memory limit's kills the wrapper counted beside its 
   assertEquals(await ended('3\n'), [3, { code: 3 }])
 })
 
+test('an ending whose last output is a full disk or a spent quota says so', async () => {
+  let reason = async (said: string) => {
+    let g = tracked()
+    let d = dir()
+    await g.apply([{ entity: { eid: 'p1' }, [PROCESS]: { pid: 7002 } }])
+    Deno.writeTextFileSync(`${d}/p1.started`, '1')
+    Deno.writeTextFileSync(`${d}/p1.err`, said + '\n')
+    Deno.writeTextFileSync(`${d}/p1.code`, '1\n')
+    Deno.writeTextFileSync(`${d}/p1.pid`, '7001 7002\n')
+    let [run] = await watch(store(g), {
+      dir: d,
+      running: () => Promise.resolve(false),
+    })
+    await run.done
+    return comp((await g.read(line`.${PROCESS}&*`))[0], EXIT)?.reason
+  }
+  assertEquals(await reason('write: No space left on device'), 'disk_full')
+  assertEquals(await reason('write: Disk quota exceeded'), 'disk_full')
+  assertEquals(await reason('EDQUOT: disk quota exceeded, write'), 'disk_full')
+  assertEquals(await reason('some other failure'), undefined)
+})
+
 test('cleanup yields to its caller while removal is outstanding', async () => {
   let at = dir()
   Deno.writeTextFileSync(`${at}/finished.out`, 'kept')
