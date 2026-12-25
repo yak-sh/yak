@@ -18,10 +18,13 @@ let draining = await (async () => {
       return finished.promise
     },
   })
-  let config = { db: 'graph.db', plugins: ['@yaks/journal'] }
+  let tended = {
+    config: { db: 'graph.db', plugins: ['@yaks/journal'] },
+    path: 'yak.json#app/ada',
+  }
   try {
     let running = upkeepThread(
-      config,
+      tended,
       stopping.signal,
       (...e) => errors.push(e),
       () => Object.assign(port1, { terminate: () => ended++ }),
@@ -37,7 +40,7 @@ let draining = await (async () => {
     await running
     return {
       sent,
-      config,
+      tended,
       before,
       ended,
       failure: [error.message, error.statement, error.stack == thrown.stack],
@@ -51,7 +54,7 @@ let draining = await (async () => {
 })()
 
 test('file upkeep runs beside its caller and drains its write before ending', () => {
-  equal(draining.sent, draining.config)
+  equal(draining.sent, draining.tended)
   equal([draining.before, draining.ended], [0, 1])
   equal(draining.work, 'analyze')
   equal(draining.failure, ['disk failure', 'begin immediate', true])
@@ -69,7 +72,7 @@ let failing = await (async () => {
     await assertRejects(
       () =>
         upkeepThread(
-          {},
+          { config: {} },
           new AbortController().signal,
           () => {},
           () =>
@@ -93,7 +96,7 @@ test('a failed upkeep thread rejects its duty and releases its transport', () =>
 })
 
 test('stopped upkeep opens no connection', async () => {
-  await upkeepThread({}, AbortSignal.abort(), () => {}, () => {
+  await upkeepThread({ config: {} }, AbortSignal.abort(), () => {}, () => {
     throw new Error('opened after stop')
   })
 })

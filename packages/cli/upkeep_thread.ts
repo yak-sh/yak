@@ -6,8 +6,13 @@ import { decodeError } from '@yaks/threads/graph'
 
 type Thread = Port & { terminate: () => void }
 
+/** The graph a thread opens: its config, and the path it was read from, which
+ * the thread asks for what the config's kind lends it (./stack.ts), since code
+ * cannot be sent to it. */
+export type Tended = { config: Config; path?: string }
+
 export let upkeepThread = async (
-  config: Config,
+  tended: Tended,
   signal: AbortSignal,
   report: (error: unknown, work: string) => void,
   start: () => Thread = () =>
@@ -27,7 +32,7 @@ export let upkeepThread = async (
   }
   signal.addEventListener('abort', stop, { once: true })
   try {
-    await link.request('run', config, { timeout: null })
+    await link.request('run', tended, { timeout: null })
   } finally {
     signal.removeEventListener('abort', stop)
     link.close()

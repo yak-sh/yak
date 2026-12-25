@@ -1275,7 +1275,8 @@ let composed = async (
       await Promise.all([tended, sql.file && artifacts.now && packs()])
     }
     let tending: Served['upkeep'] = sql.file
-      ? (signal, tell) => upkeepThread(config, signal, tell)
+      ? (signal, tell) =>
+        upkeepThread({ config, path: opts.path }, signal, tell)
       : upkeep
     let duties = effecting
       ? [...built.services, {
