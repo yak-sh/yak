@@ -1,7 +1,7 @@
 import { equal, test } from '@yaks/testing'
 import type { Bundle, Comp } from '@yaks/graph'
-import { noteBackfill, NOTES } from '@yaks/operator/operator-notes'
-import { operatorMemory } from './operator-testing.ts'
+import { noteBackfill, NOTES } from './operator-notes.ts'
+import { operatorMemory } from './testing.ts'
 
 let session = crypto.randomUUID()
 let note = (source: string, scope = 'local'): Bundle => ({

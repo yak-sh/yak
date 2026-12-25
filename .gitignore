@@ -122,6 +122,7 @@ node_modules
 /workers/yak/load.ts
 /workers/yak/gateway-load.ts
 /workers/yak/operator-load.ts
+/packages/operator/testing-load.ts
 /workers/yak/worker-facets.ts
 # Where gen.ts formats the plugin's skills before it compares them.
 /plugins/.gen/

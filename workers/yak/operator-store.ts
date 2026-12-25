@@ -10,10 +10,6 @@ import type { Graph, ReadOpts } from '@yaks/graph'
 import { driver, type DurableStorage } from '@yaks/durable-object/sql'
 import { bounded } from '@yaks/durable-object/ceiling'
 import { storage } from '@yaks/durable-object/store'
-import { type Config, used } from '@yaks/host/config'
-import type { Assembly } from '@yaks/host/assembly'
-import { planned } from '@yaks/durable-object/compose'
-import { wordsOf } from '@yaks/host/words'
 import { trialDoc } from '@yaks/trial/vocab'
 import { deliverChild } from '@yaks/session'
 import { type Effects, effects, expireDaily, type Handler } from '@yaks/effects'
@@ -67,13 +63,11 @@ import {
   type OperatorStore,
 } from '@yaks/operator/operator-store'
 import { load, vocabFacets } from './operator-load.ts'
-import { vocabsOf } from '@yaks/host/vocabs'
+import { inMemory, planFor, wordsFor } from '@yaks/operator/operator-plan'
 
-// Its words alone, held to what its config names: read without loading any
-// of its graph facets, and shared by every store the isolate opens.
-let words = wordsOf(vocabsOf(operatorConfig, vocabFacets), undefined, {
-  implicit: false,
-})
+// Read without loading any of its graph facets, and shared by every store the
+// isolate opens.
+let words = wordsFor(operatorConfig, vocabFacets)
 export let operatorVocab = words.vocab
 
 /** How the store numbers what it keeps: each entity in the series of the
@@ -124,27 +118,12 @@ let FITTING = 3
  * (@yaks/embedding `sleeper`). */
 export let OUTAGE = 'operator:embedding-outage'
 
-// What it serves: its graph, and the effects of the packages whose config
-// names that facet, but those it leaves to its workers (config.ts `workers`).
-// The rest are the Operator's own code's to handle (operator-channels.ts
-// `handleChannels`).
-let ROLES = ['graph', 'effects'] as const
-let plan = (config: Config) => async (): Promise<Assembly> =>
-  (await planned(config, load, ROLES)())(words)
-
 /** The Operator's store as its object composes it, made once an isolate. */
-export let operatorPlan = plan(operatorConfig)
+export let operatorPlan = planFor(operatorConfig, load, words)
 
-/** The same composition over rows in memory, where a body stays the text it
- * was written as: nothing there reads an address back as its text, and no SQL
- * keeps a vector. */
-export let memoryPlan = plan({
-  plugins: operatorConfig.plugins!
-    .filter((plug) => used(plug) != '@yaks/embedding')
-    .map((plug) =>
-      used(plug) == '@yaks/blob' ? { use: used(plug), facets: ['vocab'] } : plug
-    ),
-})
+/** The same composition over rows in memory (@yaks/operator/operator-plan
+ * `inMemory`). */
+export let memoryPlan = planFor(inMemory(operatorConfig), load, words)
 
 /** What the object lends its store's vectors: the embedder, and how it holds
  * a drain past a request and comes back for the rest (@yaks/embedding

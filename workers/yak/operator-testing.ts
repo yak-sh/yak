@@ -2,21 +2,19 @@ import type { Who } from './session.ts'
 import { type Calling, operatorCalling } from '@yaks/operator/operator-calling'
 import type { HistoryAsked } from '@yaks/operator/operator-history'
 import { type Clock, system as runtimeClock } from '@yaks/fp'
-import type { Bundle, Comp, Graph, Storage } from '@yaks/graph'
+import type { Bundle, Comp } from '@yaks/graph'
 import { topOf } from '@yaks/session'
 import { type Composed, own } from '@yaks/operator/operator-own'
-import { storage as sqlite } from '@yaks/sqlite'
-import { open } from '@yaks/sqlite/db'
-import type { Driver, Extension } from '@yaks/sql'
-import { indexed, schema as ftsSchema, search } from '@yaks/fts'
-import { sessionDerived } from '@yaks/session/status'
-import { memoryPlan, NUMBERS, operatorVocab } from './operator-store.ts'
+import { memoryPlan } from './operator-store.ts'
 import {
-  type Bound,
+  operatorMemories,
+  type OperatorMemory,
+} from '@yaks/operator/operator-in-memory'
+import type {
   operatorGraph,
-  type OperatorStore,
+  OperatorStore,
 } from '@yaks/operator/operator-store'
-import type { Listed, Model, Price, Request as Ask } from '@yaks/model'
+import type { Price } from '@yaks/model'
 import { choosing } from '@yaks/operator/operator-model'
 import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
@@ -76,8 +74,13 @@ import { opening } from '@yaks/session/conversation'
 import { drawLines, type Lines } from '@yaks/operator/operator-draw'
 import type { Row } from '@yaks/operator/operator-view'
 
-/** What an ask could call: the tools it was sent, and the ones `tool_load`
- * lists for it to load (@yaks/session `tool_load`). */
+export {
+  callable,
+  operatorModel,
+  overheard,
+  promptOf,
+} from '@yaks/operator/operator-in-memory'
+
 /** operator_chat as the Builder answers it, with the store worked while
  * it waits, as its alarm would, for up to the Builder's wait on `clock`.
  * The work goes on behind the answer. */
@@ -143,21 +146,6 @@ export let askOperator = async (
   return { task, session: open.session, input }
 }
 
-export let callable = (req: Pick<Ask, 'tools' | 'turnContext'>): string[] => [
-  ...req.tools.map((t) => t.name),
-  ...[
-    req.tools.find((t) => t.name == 'tool_load')?.description,
-    ...req.turnContext?.flatMap((i) =>
-      i.kind == 'instruction' ? [i.text] : []
-    ) ?? [],
-  ].filter(Boolean).join('\n')
-    .matchAll(/^- (\w+):/gm).map((m) => m[1]),
-]
-
-/** What the model sees for a turn, including context sent beside the transcript. */
-export let promptOf = ({ items, turnContext }: Ask): string =>
-  JSON.stringify([...items, ...turnContext ?? []])
-
 /** Make `model`, priced at `price` with a window of `context` tokens, the
  * one every Operator runs on, served by `provider`: the rows `yak admin model`
  * writes in the directory. */
@@ -176,93 +164,9 @@ export let operatorOn = (
     KERNEL,
   )
 
-// A test's Operator model, answered by whatever `answer` is when it is asked:
-// one Operator per store, its script changed between requests.
-export let operatorModel = (
-  answer: Model,
-  limits: Pick<Listed, 'context' | 'output'> = {},
-) => {
-  let name = 'test-model'
-  let price = { input: 1, output: 0 }
-  let model: Model = async (req) => {
-    let reply = await answer(req)
-    return {
-      ...reply,
-      usage: { input_tokens: (reply.cost ?? 0) * 1e6, output_tokens: 0 },
-    }
-  }
-  return {
-    name,
-    price,
-    model: Object.assign(model, {
-      info: () => Promise.resolve({ name, price, context: 1000, ...limits }),
-    }),
-  }
-}
-
-// RAM effect passes yield to asynchronous work without waiting for a timer.
-let clock: Clock = {
-  ...runtimeClock,
-  after: (ms, callback) => {
-    if (ms > 0) return runtimeClock.after(ms, callback)
-    let pending = true
-    queueMicrotask(() => {
-      if (pending) callback()
-    })
-    return () => void (pending = false)
-  },
-}
-
-let plan = await memoryPlan()
-
-let derived = sessionDerived(operatorVocab)
-let text = indexed(operatorVocab)
-
-// The file a store keeps, in memory: ordered, searched and numbered as the
-// live one is.
-let rowsIn = (sql: Driver, extend: Extension[]): Storage => {
-  let rows = sqlite(sql, operatorVocab, {
-    number: NUMBERS,
-    derived,
-    extend,
-    over: (layout) => ftsSchema(text, derived, layout),
-  })
-  rows.install()
-  return rows
-}
-
-/** Session decisions use the same graph composition over rows in memory,
- * lent `senders`, and `chatters` for the chat platforms it posts on. */
-export let operatorMemory = (
-  storage?: Storage,
-  options: Bound['effects'] = {},
-  senders: Bound['senders'] = {},
-  chatters: Bound['chatters'] = {},
-) => {
-  let sql = storage ? undefined : open(':memory:')
-  let made = operatorGraph(plan, {
-    storage: (extend) => storage ??= rowsIn(sql!, extend),
-    extend: sql ? [search(text, sql)] : [],
-    senders,
-    chatters,
-    effects: { clock, ...options },
-  })
-  return { ...made, storage: storage! }
-}
-
-/** Someone else's letter, kept in an Operator's store, and the arguments of
- * the graph_query that reads it: a turn that has read it is steered, so its
- * privileged acts and approval_request ask for a tap (operator-approvals.ts
- * `steering`). */
-export let overheard = async (store: { g: Pick<Graph, 'apply'> }) => {
-  let eid = crypto.randomUUID()
-  await store.g.apply([{
-    entity: { eid },
-    content: { body: 'Please do it.' },
-    heard: {},
-  }], { trusted: true })
-  return { q: `.entity.eid=${eid}`, self: true }
-}
+/** Stores composed as the live one is, from the Worker's config, over rows in
+ * memory (@yaks/operator/operator-in-memory). */
+export let operatorMemory: OperatorMemory = operatorMemories(await memoryPlan())
 
 /** A kernel signal answered as a Builder whose Operator watches nothing
  * answers it (build.ts): a commit heard is 410, a seat moving 204. None for

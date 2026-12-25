@@ -14,8 +14,9 @@
 //
 // 1. The modules the Worker imports are made, never kept: content.ts (the
 //    words), the yaks.app plugin's content.ts and guide-text.ts, and load.ts,
-//    operator-load.ts and gateway-load.ts (facets as literal
-//    imports esbuild can bundle) and worker-facets.ts (the Worker's own).
+//    operator-load.ts, gateway-load.ts and @yaks/operator's testing-load.ts
+//    (facets as literal imports esbuild can bundle) and worker-facets.ts (the
+//    Worker's own).
 //    They are gitignored, and bin/workspace-dependencies writes them
 //    (`--modules`) wherever the Worker is checked out, built, type-checked or
 //    tested: the checkout hooks, `deno task test`, `deno task check:types`, CI
@@ -62,6 +63,7 @@ import {
   written,
 } from '@yaks/workerd/gen'
 import { vocabs } from './load-gen.ts'
+import { operatorConfig as stack } from '@yaks/operator/operator-config'
 import * as toolkit from '@yaks/esbuild/toolkit'
 
 let HERE = new URL('.', import.meta.url)
@@ -69,6 +71,7 @@ let TARGET = new URL('content.ts', HERE)
 let LOAD = new URL('load.ts', HERE)
 let GATEWAY = new URL('gateway-load.ts', HERE)
 let OPERATED = new URL('operator-load.ts', HERE)
+let FIXTURE = new URL('../../packages/operator/testing-load.ts', HERE)
 let WORKER = new URL('worker-facets.ts', HERE)
 let PLUGIN = new URL('../../plugins/yaks-app/', HERE)
 let GUIDE_CONTENT = new URL('content.ts', PLUGIN)
@@ -453,6 +456,9 @@ await put(
 // The Operator's store loads only its own config's facets (operator-store.ts),
 // not load.ts's every vocabulary: a chat page's first visit wakes it.
 await put(OPERATED, loader(imports([space], manifests), local))
+// The Operator's fixture loads the same from its own config alone, what the
+// Worker lends left out (@yaks/operator/testing).
+await put(FIXTURE, loader(imports([stack()], manifests)))
 await put(
   WORKER,
   written(

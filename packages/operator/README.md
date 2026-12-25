@@ -49,6 +49,13 @@ host lends.
   never an Update (`happened`): a line that waits in the conversation of whoever
   it concerns, or, where it may need them (`needs`), a turn that decides whether
   they hear of it
+- `operator-config`, `operator-plan`, `operator-in-memory`: the store's config,
+  taking the plugins only its host can compose (`operatorConfig`); the plan
+  composed from it with a host's loader (`planFor`, `wordsFor`), and as it
+  composes over memory (`inMemory`); and stores made over rows in memory with a
+  scripted model (`operatorMemories`, `operatorModel`)
+- `testing`: `operatorMemory`, the Operator's own plan over memory, for a test
+  that needs the graph and nothing a host lends
 - `effects`: `decision_ask`, an app's decision asked in its person's Updates and
   closed once answered (`app-decision-ask`), where the host lends the way there
   (`updates`)

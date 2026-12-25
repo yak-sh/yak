@@ -5609,6 +5609,12 @@ importers:
 
   packages/operator:
     dependencies:
+      '@yaks/alias':
+        specifier: 0.2.43
+        version: link:../alias
+      '@yaks/anthropic':
+        specifier: 0.2.43
+        version: link:../anthropic
       '@yaks/api':
         specifier: 0.2.43
         version: link:../api
@@ -5633,6 +5639,9 @@ importers:
       '@yaks/client':
         specifier: 0.2.43
         version: link:../client
+      '@yaks/code-mode':
+        specifier: 0.2.43
+        version: link:../code-mode
       '@yaks/connections':
         specifier: 0.2.43
         version: link:../connections
@@ -5648,12 +5657,18 @@ importers:
       '@yaks/directory':
         specifier: 0.2.43
         version: link:../directory
+      '@yaks/doc':
+        specifier: 0.2.43
+        version: link:../doc
       '@yaks/draft':
         specifier: 0.2.43
         version: link:../draft
       '@yaks/durable-object':
         specifier: 0.2.43
         version: link:../durable-object
+      '@yaks/edge':
+        specifier: 0.2.43
+        version: link:../edge
       '@yaks/effects':
         specifier: 0.2.43
         version: link:../effects
@@ -5678,6 +5693,9 @@ importers:
       '@yaks/fts':
         specifier: 0.2.43
         version: link:../fts
+      '@yaks/git':
+        specifier: 0.2.43
+        version: link:../git
       '@yaks/goal':
         specifier: 0.2.43
         version: link:../goal
@@ -5705,6 +5723,12 @@ importers:
       '@yaks/kernel':
         specifier: 0.2.43
         version: link:../kernel
+      '@yaks/key':
+        specifier: 0.2.43
+        version: link:../key
+      '@yaks/machine':
+        specifier: 0.2.43
+        version: link:../machine
       '@yaks/mail':
         specifier: 0.2.43
         version: link:../mail
@@ -5726,6 +5750,9 @@ importers:
       '@yaks/notify':
         specifier: 0.2.43
         version: link:../notify
+      '@yaks/openai':
+        specifier: 0.2.43
+        version: link:../openai
       '@yaks/persona':
         specifier: 0.2.43
         version: link:../persona
@@ -5735,6 +5762,12 @@ importers:
       '@yaks/platform':
         specifier: 0.2.43
         version: link:../platform
+      '@yaks/process':
+        specifier: 0.2.43
+        version: link:../process
+      '@yaks/project':
+        specifier: 0.2.43
+        version: link:../project
       '@yaks/provenance':
         specifier: 0.2.43
         version: link:../provenance
@@ -5774,6 +5807,9 @@ importers:
       '@yaks/speech':
         specifier: 0.2.43
         version: link:../speech
+      '@yaks/spend':
+        specifier: 0.2.43
+        version: link:../spend
       '@yaks/sql':
         specifier: 0.2.43
         version: link:../sql

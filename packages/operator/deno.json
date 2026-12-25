@@ -2,6 +2,8 @@
   "publish": {
     "exclude": [
       "**/*_test.ts",
+      "testing.ts",
+      "testing-load.ts",
       "fixtures"
     ]
   }
