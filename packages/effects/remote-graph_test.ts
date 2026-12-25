@@ -70,6 +70,14 @@ let writes = await made()
 test('a graph over the door writes under its claim, on conditions that cross', async () => {
   let g = writes.over()
   equal(titles(await g.apply([post('p3', 'Three')])), ['Three'])
+  // Written as the store's own code writes, so a chain of them never reaches
+  // the depth past which a commit owes nothing.
+  let owed = await writes.own.read('.effect.target=p3' as '.post')
+  ok(owed.length > 0, 'the write owes its runs')
+  equal(
+    owed.map((b) => Number((b.effect as Comp).generation ?? 0)).some(Boolean),
+    false,
+  )
   let below = { query: parse('.post.title=Three'), count: 1 }
   equal(await g.apply([post('p4', 'Four')], { below }), [])
   equal(await g.apply([post('p4', 'Four')], { when: () => false }), [])

@@ -104,6 +104,13 @@ export type Door = {
 export type Landing =
   & Omit<WriteOpts, 'branch'>
   & Pick<ApplyOpts, 'receipt'>
+  & {
+    /** Written as code calling the store's own graph writes, not as a
+     * handler's `write`: it counts no generation deeper, so a chain of such
+     * writes, as a conversation's steps are, never reaches the depth past
+     * which a commit owes nothing. */
+    own?: boolean
+  }
 
 /** Whether `err` says a worker's claim on `run` is no longer its own. */
 export let lapsed = (err: unknown, run: Eid): boolean =>
@@ -187,7 +194,7 @@ export let door = (g: Access, opts: Opts): Door => {
     row: Comp,
     bundles: Bundle[],
     settle: Partial<Bundle> = {},
-    how: Landing = {},
+    { own, ...how }: Landing = {},
   ): Promise<Bundle[]> => {
     let held: Bundle = {
       ...settle,
@@ -197,7 +204,8 @@ export let door = (g: Access, opts: Opts): Door => {
         tombstone: { '': tokenOf(null) },
       },
     }
-    let batch = marked([held, ...bundles], Number(row.generation ?? 0) + 1)
+    let deep = own ? 0 : Number(row.generation ?? 0) + 1
+    let batch = marked([held, ...bundles], deep)
     try {
       let applied = await g.apply(batch, { trusted: true, ...how })
       return applied.filter((b) => b.entity.eid != run)

@@ -88,6 +88,9 @@ export type Bound = {
   chatters?: Host['chatters']
   chatter?: Host['chatter']
   fit?: () => void
+  /** what makes its graph, where that is not one over `storage` here
+   * (./operator-remote.ts) */
+  graph?: Parameters<Assembly['bind']>[0]['graph']
   effects?: Parameters<typeof effects>[1]
   /** what @yaks/embedding is given beside its config: the embedder its vectors
    * are made by, and their drains, which a committed write starts */
@@ -129,6 +132,7 @@ export let operatorGraph = (plan: Assembly, bound: Bound): Graphed => {
     // (@yaks/wake), never the store's own runner's.
     calls: () => ({ takes: (call) => !call.wake }),
     schema: () => bound.fit?.(),
+    ...bound.graph ? { graph: bound.graph } : {},
     // Several runs at once: a person's next words, an email and a tool call
     // are taken while a session waits on its model. Each incarnation owes its
     // start-up runs as it first works the pool, so it takes up what the one

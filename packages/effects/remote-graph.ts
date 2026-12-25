@@ -148,7 +148,7 @@ export let remoteGraph = (
         claim.run,
         claim.token,
         bundles,
-        landing({ ...opts, ...when ? { when } : {} }),
+        { ...landing({ ...opts, ...when ? { when } : {} }), own: true },
       )
     },
     admit: async (bundles, opts) =>
