@@ -220,7 +220,8 @@ export let selector = (css: string): string =>
     .replace(/(?<!:):(?:has-)?text\(/g, '::-p-text(')
 
 /** The interaction steps accepted by an app preview. A step it cannot read
- * is refused with the actions there are.
+ * is refused with the actions there are, and a selector holding a Playwright
+ * `>>` chain with what to write instead, before any step runs.
  *
  * ```ts
  * import { assertThrows } from '@std/assert'
@@ -229,6 +230,11 @@ export let selector = (css: string): string =>
  *   () => previewSteps([{ click: '#go' }]),
  *   Error,
  *   'Invalid action in steps[0]: a step is {tap: selector}, ',
+ * )
+ * assertThrows(
+ *   () => previewSteps([{ tap: 'li input >> nth=1' }]),
+ *   Error,
+ *   "steps[0]: `>> nth=` is Playwright's",
  * )
  * ```
  */
@@ -251,6 +257,21 @@ export let previewSteps = (value: unknown): Step[] => {
     )
   }
   let word = (v: unknown) => typeof v == 'string' && v.length > 0
+  // Refused here: a browser only finds it unreadable after the earlier steps
+  // ran and its own wait ran out. `>>>` is Puppeteer's and stays.
+  let readable = (css: string, at: string) => {
+    let chain = css.match(/(?<!>)>>(?!>)\s*([a-z][a-z-]*=)/i)
+    if (!chain) return selector(css)
+    throw new CallError(
+      'arguments',
+      `${at}: \`>> ${
+        chain[1]
+      }\` is Playwright's, and a preview does not read it.`,
+      "A selector is CSS, with :has-text('…') or text=… to match by words. " +
+        'It takes the first visible match: to reach another, name what sets it ' +
+        'apart, such as its ID or a container (li:nth-child(2) input).',
+    )
+  }
   return value.map((step, i) => {
     let invalid = () => refused(step, `steps[${i}]`)
     if (!step || typeof step != 'object' || Array.isArray(step)) throw invalid()
@@ -260,10 +281,16 @@ export let previewSteps = (value: unknown): Step[] => {
       keys.every((key) => key == 'type' || key == 'into') &&
       typeof step.type == 'string' &&
       (!keys.includes('into') || word(step.into))
-    ) return step.into ? { ...step, into: selector(step.into) } : step
+    ) {
+      return step.into
+        ? { ...step, into: readable(step.into, `steps[${i}]`) }
+        : step
+    }
     if (keys.length != 1) throw invalid()
     let [key] = keys
-    if (key == 'tap' && word(step.tap)) return { tap: selector(step.tap) }
+    if (key == 'tap' && word(step.tap)) {
+      return { tap: readable(step.tap, `steps[${i}]`) }
+    }
     if (key == 'press' && word(step.press)) return step
     if (key == 'history' && ['back', 'forward'].includes(step.history)) {
       return step
