@@ -15,6 +15,16 @@
           "$id": "urn:uuid:a6f39d38-ee29-4be8-addc-32e54660983c",
           "type": "string"
         },
+        "model_evidence": {
+          "$id": "urn:uuid:951636a3-d18e-450e-9de5-72c9215f8f28",
+          "type": "object",
+          "description": "Model IDs from the CLI when the reply still names its requested alias: start and assistant for the reply's message, result for the successful turn's modelUsage keys (absent when stopped at a tool call). Not a price or a guess at the release.",
+          "properties": {
+            "start": { "type": "string" },
+            "assistant": { "type": "string" },
+            "result": { "type": "array", "items": { "type": "string" } }
+          }
+        },
         "cache_expires_at": {
           "$id": "urn:uuid:e6e99f9f-34ae-4943-bc62-5d58c426e81e",
           "type": "string",

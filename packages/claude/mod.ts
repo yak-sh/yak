@@ -35,7 +35,7 @@ import {
 } from '@yaks/model'
 import { metered } from './limits.ts'
 import { stallMs, watchdog, watchedBody } from '@yaks/model/stall'
-import { mark } from './mark.ts'
+import { type ClaudeReply, mark } from './mark.ts'
 import { offer } from './offer.ts'
 
 /** Host override, chiefly for deterministic CLI contract tests. */
@@ -63,8 +63,9 @@ export type Options = {
 }
 
 /** CLI aliases are resolved by the installed Claude Code, not pinned releases. */
+let aliases = ['haiku', 'sonnet', 'opus']
 export let listing = (): Listed[] =>
-  ['haiku', 'sonnet', 'opus'].map((name) => ({
+  aliases.map((name) => ({
     name,
     label: `Claude Code ${name}`,
     modalities: ['text'],
@@ -313,12 +314,18 @@ let resets = (limits: Limit[], now: number) => {
 /** What the frames of one turn came to. `terminal` says the CLI reported a
  * successful result, which a turn ended by a call never reaches. */
 export type Turn = {
-  reply?: Reply
+  reply?: ClaudeReply
   session: string
   terminal: boolean
   /** each plan window's newest reading the stream gave (`rate_limit_event`) */
   limits: Limit[]
 }
+
+// Keep model identifiers only, never the CLI frames or prompt/response text.
+let modelId = (value: unknown): string | undefined =>
+  typeof value == 'string' && /^[a-z0-9][a-z0-9._:-]{0,127}$/i.test(value)
+    ? value
+    : undefined
 
 /**
  * Read one turn from the CLI's frames. Text reaches `onText` as its
@@ -346,6 +353,7 @@ export let read = async (
 ): Promise<Turn> => {
   let turn: Turn = { session: '', terminal: false, limits: [] }
   let id = ''
+  let startModel: string | undefined
   // The message's content block index to its place among the reply's
   // assistant items, the first of which is `base`.
   let place = new Map<number, number>()
@@ -382,6 +390,7 @@ export let read = async (
       more = false
     }
     id = message
+    startModel = undefined
   }
   let tell = (index: number, text: string) => {
     if (!text) return
@@ -406,6 +415,7 @@ export let read = async (
       let e = frame.event ?? {}
       if (e.type == 'message_start') {
         next(String(e.message?.id))
+        startModel = modelId(e.message?.model)
         usage = { ...e.message?.usage }
       }
       if (e.type == 'message_delta') {
@@ -442,9 +452,20 @@ export let read = async (
       }
       // The frame's count is the message's start: never below a later one.
       usage = { ...message.usage, ...usage }
+      let model = message.model ?? req.model
+      // An alias is not a release. Keep the names the CLI supplied when we
+      // could not resolve it, so an unpriced ask shows which frame had one.
+      let assistantModel = modelId(message.model)
+      let modelEvidence = model == req.model && aliases.includes(model)
+        ? {
+          ...startModel ? { start: startModel } : {},
+          ...assistantModel ? { assistant: assistantModel } : {},
+        }
+        : undefined
       turn.reply = {
         id,
-        model: message.model ?? req.model,
+        model,
+        ...modelEvidence ? { modelEvidence } : {},
         items: [...prior, ...output],
         usage: count(),
       }
@@ -471,6 +492,16 @@ export let read = async (
           new ModelError('claude', JSON.stringify(frame)),
           turn.limits.length ? { limits: turn.limits } : {},
         )
+      }
+      if (turn.reply?.modelEvidence) {
+        let models = frame.modelUsage
+        turn.reply.modelEvidence.result = models && typeof models == 'object' &&
+            !Array.isArray(models)
+          ? Object.keys(models).flatMap((name) => modelId(name) ?? []).slice(
+            0,
+            8,
+          )
+          : []
       }
       break
     }
