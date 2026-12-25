@@ -189,11 +189,14 @@ test('a kind the config does not name is refused', async () => {
 })
 
 test('a stopped child is gone, and its next request starts it afresh', async () => {
-  let { ask, stop, box } = meta()
+  let { ask, stop, box, time } = meta()
   await stop('app', 'ada')
   equal(box.launches.length, 0)
   equal(await ask('app', 'ada'), 'http://ada.test/ from 1')
+  let from = time.now()
   await stop('app', 'ada')
   equal(box.up.size, 0)
+  // It was asked to end, not killed once its time to start ran out.
+  equal(time.now() - from < 1000, true)
   equal(await ask('app', 'ada'), 'http://ada.test/ from 2')
 })
