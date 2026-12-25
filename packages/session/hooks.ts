@@ -16,6 +16,12 @@ import { accountHome } from '@yaks/model'
 import { served } from '@yaks/api/address'
 import { PATH, STATUS } from './routes.ts'
 
+/** The files connecting and installing read and write. */
+export type Files = Pick<
+  typeof fs,
+  'readTextFileSync' | 'writeTextFileSync' | 'mkdirSync'
+>
+
 /** The Claude Code plugin that carries these hooks and the MCP connection
  * (plugins/yak), as an account's settings enable it: its name, then its
  * marketplace's. */
@@ -77,10 +83,11 @@ let connectedDoor = (entry: Connected): string | undefined => {
 export let connect = (
   path: string,
   opts: { server: string; name?: string; yak?: string; remove?: boolean },
+  files: Files = fs,
 ): string => {
   let config: Record<string, unknown> = {}
   try {
-    config = JSON.parse(fs.readTextFileSync(path))
+    config = JSON.parse(files.readTextFileSync(path))
   } catch (e) {
     if (!fs.isNotFound(e)) throw e
   }
@@ -91,7 +98,7 @@ export let connect = (
   let name = ours[0] ?? opts.name ?? 'yak'
   for (let n of ours) delete servers[n]
   if (!opts.remove) servers[name] = entry
-  fs.writeTextFileSync(
+  files.writeTextFileSync(
     path,
     `${JSON.stringify({ ...config, mcpServers: servers }, null, 2)}\n`,
   )
@@ -299,10 +306,11 @@ export let installed = (
 export let install = (
   path: string,
   opts: { server: string; yak?: string; remove?: boolean },
+  files: Files = fs,
 ): Installed => {
   let settings: Record<string, unknown> = {}
   try {
-    settings = JSON.parse(fs.readTextFileSync(path))
+    settings = JSON.parse(files.readTextFileSync(path))
   } catch (e) {
     if (!fs.isNotFound(e)) throw e
   }
@@ -335,7 +343,7 @@ export let install = (
     }
   }
   let dir = path.slice(0, path.lastIndexOf('/'))
-  if (dir) fs.mkdirSync(dir, { recursive: true })
-  fs.writeTextFileSync(path, `${JSON.stringify(next, null, 2)}\n`)
+  if (dir) files.mkdirSync(dir, { recursive: true })
+  files.writeTextFileSync(path, `${JSON.stringify(next, null, 2)}\n`)
   return { path, plugin, line }
 }

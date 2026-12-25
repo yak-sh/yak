@@ -1,4 +1,4 @@
-import { tailTextSync } from '@yaks/file/io'
+import type { TextTail } from '@yaks/file'
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { promptContext, promptHook, promptTiming } from './prompt.ts'
@@ -87,34 +87,35 @@ test('a first prompt reports an unknown reply without inventing times', () => {
   )
 })
 
-let path = Deno.makeTempFileSync()
-Deno.writeTextFileSync(path, jsonl(enqueue, reply()))
-let large = Deno.makeTempFileSync()
-Deno.writeTextFileSync(
-  large,
-  'x'.repeat(1024 * 1024 + 5) + '\n' + jsonl(reply()),
-)
+let path = '/reply.jsonl'
+let large = '/large.jsonl'
+let tails: Record<string, ReturnType<TextTail>> = {
+  [path]: { text: jsonl(enqueue, reply()), truncated: false },
+  // The bound cut into the first record.
+  [large]: { text: 'xxxxx\n' + jsonl(reply()), truncated: true },
+}
+let tail: TextTail = (path) => tails[String(path)]
 
 test('the hook reads its local transcript as one short context line', () => {
   assertEquals(
-    promptContext({ ...hook, transcript_path: path }, tailTextSync, now),
+    promptContext({ ...hook, transcript_path: path }, tail, now),
     `Prompt sent: ${queued}; previous reply ended: ${ended}.`,
   )
 })
 
 test('the bounded tail drops its partial first record', () => {
   assertStringIncludes(
-    promptContext({ ...hook, transcript_path: large }, tailTextSync, now),
+    promptContext({ ...hook, transcript_path: large }, tail, now),
     `previous reply ended: ${ended}.`,
   )
 })
 
 test('missing transcripts and malformed hook payloads are silent', () => {
   assertEquals(
-    promptContext({ transcript_path: `${path}.missing` }, tailTextSync, now),
+    promptContext({ transcript_path: `${path}.missing` }, tail, now),
     '',
   )
-  assertEquals(promptContext({}, tailTextSync, now), '')
+  assertEquals(promptContext({}, tail, now), '')
   assertEquals(promptHook('{'), undefined)
   assertEquals(promptHook('null'), undefined)
   assertEquals(promptHook('{"hook_event_name":"SessionStart"}'), undefined)

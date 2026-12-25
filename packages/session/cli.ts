@@ -1,3 +1,4 @@
+import type { TextTail } from '@yaks/file'
 import { tailTextSync } from '@yaks/file/io'
 import type { Graph } from '@yaks/graph'
 import type { Host } from '@yaks/host'
@@ -11,7 +12,7 @@ type Lent = {
   graph: <T>(use: (g: Graph) => Promise<T>) => Promise<T>
 }
 
-export let tools: {
+type Tools = {
   session_context: (
     args: Record<string, unknown>,
     context: {
@@ -25,7 +26,10 @@ export let tools: {
     args: Record<string, unknown>,
     context: Lent,
   ) => Promise<undefined>
-} = {
+}
+
+/** The command line's local halves, reading transcripts through `tail`. */
+export let local = (tail: TextTail): Tools => ({
   // The local command supplies its own checkout before the stored call. A
   // remote invocation never observes the server's directory.
   session_new: async (
@@ -46,7 +50,7 @@ export let tools: {
     if (context.json) return undefined
     let prompt = promptHook(args.hook)
     if (prompt) {
-      let body = promptContext(prompt, tailTextSync)
+      let body = promptContext(prompt, tail)
       if (body) context.out(body)
       let exit = env.get('YAK_PROMPT_HOOK_EXIT')
       // curl reports an HTTP error as 22. The server already handled it.
@@ -72,4 +76,6 @@ export let tools: {
     } catch { /* A malformed hook says nothing. */ }
     return 0
   },
-}
+})
+
+export let tools: Tools = local(tailTextSync)

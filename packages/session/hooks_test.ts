@@ -3,6 +3,7 @@ import { assert, assertEquals } from '@std/assert'
 import {
   connect,
   connection,
+  type Files,
   install,
   lifecycle,
   merged,
@@ -53,15 +54,26 @@ test('removing takes ours out and leaves theirs', () => {
   assertEquals(gone, { SessionStart: [theirs], Stop: [theirs] })
 })
 
-let settings = Deno.makeTempFileSync({ suffix: '.json' })
-Deno.writeTextFileSync(settings, JSON.stringify({ model: 'opus', hooks: {} }))
-let removable = Deno.makeTempFileSync({ suffix: '.json' })
-Deno.writeTextFileSync(removable, JSON.stringify({ model: 'opus', hooks: {} }))
-install(removable, { server: at })
+let held = new Map<string, string>()
+let files: Files = {
+  readTextFileSync: (path) => held.get(String(path))!,
+  writeTextFileSync: (path, text) => void held.set(String(path), String(text)),
+  mkdirSync: () => {},
+}
+let config = (had: Record<string, unknown>) => {
+  let path = `/${held.size}.json`
+  held.set(path, JSON.stringify(had))
+  return path
+}
+let read = (path: string) => JSON.parse(held.get(path)!)
+
+let settings = config({ model: 'opus', hooks: {} })
+let removable = config({ model: 'opus', hooks: {} })
+install(removable, { server: at }, files)
 
 test('a settings file keeps the keys nobody asked about', () => {
-  install(settings, { server: at })
-  let said = JSON.parse(Deno.readTextFileSync(settings))
+  install(settings, { server: at }, files)
+  let said = read(settings)
   assertEquals(said.model, 'opus')
   assertEquals(Object.keys(said.hooks).sort(), [
     'PostToolUse',
@@ -75,8 +87,8 @@ test('a settings file keeps the keys nobody asked about', () => {
 })
 
 test('uninstall leaves the settings outside hooks untouched', () => {
-  install(removable, { server: at, remove: true })
-  assertEquals(JSON.parse(Deno.readTextFileSync(removable)), { model: 'opus' })
+  install(removable, { server: at, remove: true }, files)
+  assertEquals(read(removable), { model: 'opus' })
 })
 
 test('an install takes out the turn hooks an older one wrote', () => {
@@ -95,21 +107,14 @@ test('an install takes out the turn hooks an older one wrote', () => {
   assertEquals(out.UserPromptSubmit, ours.UserPromptSubmit)
 })
 
-let config = (had: Record<string, unknown>) => {
-  let path = Deno.makeTempFileSync({ suffix: '.json' })
-  Deno.writeTextFileSync(path, JSON.stringify(had))
-  return path
-}
-let read = (path: string) => JSON.parse(Deno.readTextFileSync(path))
-
 test("the connection goes into Claude Code's config beside everything else", () => {
   let path = config({ numStartups: 3, mcpServers: { docs: { url: 'x' } } })
-  assertEquals(connect(path, { server: at }), 'yak')
+  assertEquals(connect(path, { server: at }, files), 'yak')
   assertEquals(read(path), {
     numStartups: 3,
     mcpServers: { docs: { url: 'x' }, yak: connection(at) },
   })
-  connect(path, { server: at, remove: true })
+  connect(path, { server: at, remove: true }, files)
   assertEquals(read(path).mcpServers, { docs: { url: 'x' } })
 })
 
@@ -121,7 +126,7 @@ test('an entry already on this door keeps its name, however its host is spelled'
       elsewhere: { type: 'http', url: 'http://localhost:9999/mcp' },
     },
   })
-  assertEquals(connect(path, { server: at, name: 'other' }), 'tasks')
+  assertEquals(connect(path, { server: at, name: 'other' }, files), 'tasks')
   assertEquals(read(path).mcpServers, {
     tasks: connection(at),
     elsewhere: { type: 'http', url: 'http://localhost:9999/mcp' },
@@ -135,31 +140,31 @@ test('an existing local MCP client is replaced and removed on the same door', ()
       docs: { command: 'docs', args: [] },
     },
   })
-  assertEquals(connect(path, { server: at, yak: '/new/yak' }), 'tasks')
+  assertEquals(connect(path, { server: at, yak: '/new/yak' }, files), 'tasks')
   assertEquals(read(path).mcpServers, {
     tasks: { type: 'stdio', command: '/new/yak', args: ['mcp', '--host', at] },
     docs: { command: 'docs', args: [] },
   })
-  connect(path, { server: at, remove: true })
+  connect(path, { server: at, remove: true }, files)
   assertEquals(read(path).mcpServers, { docs: { command: 'docs', args: [] } })
 })
 
 test("the status line is written where the account has none, and a person's own stays", () => {
   let none = config({})
-  assertEquals(install(none, { server: at }).line, true)
-  install(none, { server: 'http://box:9' })
+  assertEquals(install(none, { server: at }, files).line, true)
+  install(none, { server: 'http://box:9' }, files)
   assertEquals(read(none).statusLine, statusLine('http://box:9'))
   let own = { type: 'command', command: '~/bin/my-line' }
   let mine = config({ statusLine: own })
-  assertEquals(install(mine, { server: at }).line, false)
-  install(mine, { server: at, remove: true })
+  assertEquals(install(mine, { server: at }, files).line, false)
+  install(mine, { server: at, remove: true }, files)
   assertEquals(read(mine).statusLine, own)
 })
 
 test('an account running the plugin is pointed at the server, and the hooks written by hand come out', () => {
   let path = config({ enabledPlugins: { [PLUGIN]: true } })
-  install(path, { server: at })
-  assertEquals(install(path, { server: 'http://box:9/' }).plugin, true)
+  install(path, { server: at }, files)
+  assertEquals(install(path, { server: 'http://box:9/' }, files).plugin, true)
   let said = read(path)
   assertEquals(said.hooks, undefined)
   assertEquals(said.pluginConfigs, {

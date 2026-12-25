@@ -1,7 +1,6 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
-import { tailTextSync } from '@yaks/file/io'
 import { loadTools } from '@yaks/graph/tools'
 import { loadVocab } from '@yaks/vocab'
 import { docDoc } from '@yaks/doc'
@@ -19,7 +18,14 @@ let vocab = loadVocab([docDoc, taskDoc, sessionDoc])
 
 // The runs, built the way a host builds them: a facet is a factory now, and
 // these tools take nothing from the host but its words.
-let tools = runs({ vocab, tailText: tailTextSync })
+let transcripts = new Map<string, string>()
+let tools = runs({
+  vocab,
+  tailText: (path) => {
+    let text = transcripts.get(String(path))
+    return text == null ? undefined : { text, truncated: false }
+  },
+})
 
 // The store, as far as these tools read it: a list of bundles and the queries
 // they answer. Each tool asks one thing, so the stub answers by prefix — and
@@ -586,8 +592,8 @@ test('a settled transcript is never stalled, however old', async () => {
 })
 
 // The prompt event is read-only and needs no session lookup or claim read.
-let promptTranscript = Deno.makeTempFileSync()
-Deno.writeTextFileSync(
+let promptTranscript = '/prompt.jsonl'
+transcripts.set(
   promptTranscript,
   JSON.stringify({
     type: 'assistant',

@@ -2,23 +2,22 @@
 // events that need a session still reach the graph's ordinary tool runner.
 import { equal, test } from '@yaks/testing'
 import type { Ctx } from '@yaks/cli'
-import { tools } from './cli.ts'
+import { local } from './cli.ts'
 
-let path = Deno.makeTempFileSync()
-Deno.writeTextFileSync(
-  path,
-  JSON.stringify({
-    type: 'assistant',
-    timestamp: '2026-10-17T18:00:00Z',
-    message: { stop_reason: 'end_turn' },
-  }) + '\n',
-)
+let path = '/transcript.jsonl'
+let line = JSON.stringify({
+  type: 'assistant',
+  timestamp: '2026-10-17T18:00:00Z',
+  message: { stop_reason: 'end_turn' },
+}) + '\n'
 let said: string[] = []
 let context = {
   out: (s: string) => said.push(s),
   json: false,
 } as unknown as Ctx
-let run = tools.session_context
+let run =
+  local((at) => at == path ? { text: line, truncated: false } : undefined)
+    .session_context
 
 test('local prompt context reads its transcript without opening a graph', async () => {
   said.length = 0
@@ -65,9 +64,6 @@ test('structured context delegates to the ordinary tool runner', async () => {
   )
 })
 
-let config = Deno.makeTempFileSync()
-Deno.writeTextFileSync(config, JSON.stringify({ port: 1 }))
-
 test('prompt submission prints timing without fetching historical context', async () => {
   let fetch = globalThis.fetch
   let requests = 0
@@ -84,7 +80,7 @@ test('prompt submission prints timing without fetching historical context', asyn
           transcript_path: path,
           prompt: 'attachment files',
         }),
-      }, { ...context, config, out: (s) => out.push(s) }),
+      }, { ...context, out: (s) => out.push(s) }),
       0,
     )
     equal(requests, 0)
