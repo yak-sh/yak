@@ -21,7 +21,9 @@ let comp = (b: Bundle | undefined, name: string) =>
  * new line that lets the model take a turn while it runs. The final arrives
  * later, naming its call ({@link project}). */
 export let PENDING =
-  'Pending; its result will follow. Do not wait on this call: wait does not take its id.'
+  'Pending; its result will follow. Files it writes may be missing or ' +
+  'half-written until then, so leave work that needs them until its result ' +
+  'arrives. Do not wait on this call: wait does not take its id.'
 
 /** What closes a request whose conversation ends on the agent's own words,
  * such as a voice's on a call said outside a model turn (`notice.own`):
@@ -180,7 +182,7 @@ export let replied = (
  *     ? i.text
  *     : i.label
  * )
- * // -> ['From an unknown sender:\ngo', 'a', 'b', 'From the system:\nPending; its result will follow. Do not wait on this call: wait does not take its id.', 'From the echo tool:\nB',
+ * // -> ['From an unknown sender:\ngo', 'a', 'b', 'From the system:\nPending; its result will follow. Files it writes may be missing or half-written until then, so leave work that needs them until its result arrives. Do not wait on this call: wait does not take its id.', 'From the echo tool:\nB',
  * //     'From the echo tool:\nThe pending echo call a {"id":"a"} finished:\nA']
  * ```
  */

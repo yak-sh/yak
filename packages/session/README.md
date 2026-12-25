@@ -314,18 +314,18 @@ one turn. Each `session_tool` effect claims and executes one call independently,
 so several calls can run together. A stop written while a call runs aborts the
 signal its tool was given and ends the call `interrupted{code: withdrawn}`; what
 the tool had already done stays. A background call (`tool_async`) is answered by
-`PENDING` ("Pending; its result will follow. Do not wait on this call: wait does
-not take its id."), which a request derives from the call. A model turn starts
-while calls run only when there is something new to read: an input, a result, or
-the Pending entry (`tool_progress`) a call is given when it outlasts its
-patience (`PATIENCE`, 10 seconds; `Deps.patience`), since a call that has run
-that long leaves other work worth doing. An input asks at once; a result or a
-Pending waits until each call of its reply has answered or outlasted its
-patience, since the model asked for them together. A call that answers sooner
-costs two entries, the call and its result, and no turn of its own. A tool that
-`waits` (on a process, a child, a task) is never given one: the model chose to
-wait. Older transcripts hold a `tool_progress` entry beside every background
-call, which still answers it.
+`PENDING`, which a request derives from the call: its result will follow, files
+it writes may be unfinished until then, and `wait` does not take its id. A model
+turn starts while calls run only when there is something new to read: an input,
+a result, or the Pending entry (`tool_progress`) a call is given when it
+outlasts its patience (`PATIENCE`, 10 seconds; `Deps.patience`), since a call
+that has run that long leaves other work worth doing. An input asks at once; a
+result or a Pending waits until each call of its reply has answered or outlasted
+its patience, since the model asked for them together. A call that answers
+sooner costs two entries, the call and its result, and no turn of its own. A
+tool that `waits` (on a process, a child, a task) is never given one: the model
+chose to wait. Older transcripts hold a `tool_progress` entry beside every
+background call, which still answers it.
 
 A tool ends its session's turn by answering `{text, with: {ends_turn: {}}}`.
 Once the reply's other calls have answered, the transcript is `settled` and the

@@ -30,6 +30,12 @@ let list = (v: unknown, what: string) =>
 // Above the former SDK whole-file ceiling, ship puts data in the app's store.
 let SHIP_DRAFT_LIMIT = 32 * 1024 * 1024
 
+// A picture cut short in the sandbox is most often one a command is still
+// writing: a shell call can be left running while its caller goes on to ship.
+let unfinished = () =>
+  'A sandbox command may still be writing it: once that command has ' +
+  'finished, ship it again. If none is running, make the file again'
+
 // Keep a file too large for a draft among the app's uploads.
 let shipBlob = async (
   reach: Pick<Reach, 'address'>,
@@ -102,7 +108,7 @@ export let ship = async (
           ),
         )
       }
-      let pins = pinning(drafting.raw, PIECE, true)
+      let pins = pinning(drafting.raw, PIECE, true, unfinished)
       let files: Change[] = []
       let blobs = []
       let upload: ReturnType<typeof shipBlob> | undefined

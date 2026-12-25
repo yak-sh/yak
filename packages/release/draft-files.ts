@@ -95,21 +95,27 @@ export type Drafting = {
 // and what to send instead, whichever door brought it (@yaks/blob `broken`). A
 // chat model asked for a PNG transcribes one it cannot checksum, and kept as it
 // came, that file served as the app's icon and drew nothing (T-123684).
-let pictured = async (files: { path: string; bytes: Uint8Array }[]) => {
+let pictured = async (
+  files: { path: string; bytes: Uint8Array }[],
+  advice: Advice = instead,
+) => {
   for (let f of files) {
     let path = f.path.replace(/^\/+/, '')
     let why = await broken(f.bytes, mimeOf(path))
     if (why) {
       throw refuse(
         'arguments',
-        refusalWords(`${path} does not decode: ${why}. `, instead(path)),
+        refusalWords(`${path} does not decode: ${why}. `, advice(path)),
       )
     }
   }
 }
 
+/** What to do about a picture at `path` that does not decode. */
+export type Advice = (path: string) => string | RefusalText
+
 // What to send in place of a picture that does not decode.
-let instead = (path: string): string | RefusalText =>
+let instead: Advice = (path) =>
   path == 'icon.png'
     ? `Write the icon as ${ICON_SVG} instead. Send its markup as content ` +
       'and the platform will draw each install size.'
@@ -382,11 +388,14 @@ export let fannedAt = async (
  * whole to check that it decodes. `pinned` answers each file as a write
  * records it, bytes let go, once the last put is done, and `wrotePinned`
  * records them. A put that failed fails whichever of the two comes next.
+ * `advice` words what to do about a picture that does not decode, where the
+ * door has better to say than what to send instead.
  */
 export let pinning = (
   blobs: Objects,
   held: number,
   reuse = false,
+  advice?: Advice,
 ): Pinning => {
   let sent: Change[] = []
   let flying = new Set<Promise<void>>()
@@ -409,7 +418,7 @@ export let pinning = (
         fail()
         return f
       }
-      await pictured([{ path: file.path, bytes }])
+      await pictured([{ path: file.path, bytes }], advice)
       let [{ path, sha, size }] = await hashed([{ path: file.path, bytes }])
       let f = { path, sha, size }
       sent.push(f)

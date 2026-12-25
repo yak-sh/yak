@@ -410,6 +410,28 @@ test('a ship that matches nothing says what to look at', async () => {
   assertStringIncludes(String(said), 'nothing in the sandbox matches')
 })
 
+test('a picture a command is still writing is refused, then ships once whole', async () => {
+  let { ctx, box } = await bench((cmd) =>
+    cmd.startsWith('find ') ? { stdout: '0\t./crop.png\t\n' } : {}
+  )
+  let whole = Uint8Array.fromBase64(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  )
+  let written = whole.slice(0, 50)
+  box.streams.set('/workspace/crop.png', () => ({
+    size: written.length,
+    stream: new Blob([written]).stream(),
+  }))
+  let ship = () =>
+    tool('sandbox_ship').run(ctx, { app: 'chess', paths: ['crop.png'] })
+  let said = String(await assertRejects(ship))
+  assertStringIncludes(said, 'it ends inside its IDAT chunk')
+  assertStringIncludes(said, 'A sandbox command may still be writing it')
+  assert(!said.includes('sandbox_ship'))
+  written = whole
+  assertStringIncludes((await ship()).text, 'shipped 1 file')
+})
+
 test('a path that is not one is refused before the shell sees it', async () => {
   let { ctx, box } = await bench()
   for (let path of ['pkg/../../etc/passwd', 'a; rm -rf /', '$(whoami)']) {
