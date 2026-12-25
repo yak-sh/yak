@@ -171,6 +171,11 @@ export type Shown = {
   attempts?: Bundle[]
 }
 
+// Who wrote each part of a row's values, which says nothing of the failure. A
+// bug seen on many days keeps enough of it to push its occurrences' stacks out
+// of the answer a model is sent whole.
+let evidence = ({ authorship: _, ...row }: Bundle): Bundle => row as Bundle
+
 /** A bug and its `size` newest retained occurrences past the one `cursor`
  * names, at most 100, with no copies written locally. */
 export let bug = async (
@@ -204,7 +209,7 @@ export let bug = async (
     )
     : []
   return {
-    rows: [row, ...page, ...companions],
+    rows: [row, ...page, ...companions].map(evidence),
     ...attempts.length ? { attempts } : {},
     occurrences: await counted(
       g,

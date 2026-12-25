@@ -16,13 +16,14 @@ import { comp } from './model.ts'
 import { door } from './hosted/door.ts'
 import { options, platform, store, vocab } from './hosted/core.ts'
 import { trackerDoc } from './vocab.ts'
-import { runs, type ToolOptions } from './tools.ts'
+import { bug, runs, type ToolOptions } from './tools.ts'
 import { routes } from './routes.ts'
 import { api, asking } from '@yaks/api'
 import { sign } from './ticket.ts'
 import { storage } from '@yaks/sqlite'
 import { open } from '@yaks/sqlite/db'
 import { CallError } from '@yaks/tools/errors'
+import { type Query, stringify } from '@yaks/query'
 
 let ids = [1, 2, 3, 4, 5, 6].map((n) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
@@ -837,4 +838,32 @@ test('tracker_retry refuses a name with no failed run, by handler or id', async 
       'names no failed effect run in the platform tracker',
     )
   }
+})
+
+test('a bug shows its occurrence without who wrote each of its values', async () => {
+  let cause = 'Error: held\n    at work (file:///a.ts:1:1)'
+  let authorship = { fields: { '["bug","days"]': [{ from: 0, to: 1 }] } }
+  let rows: Bundle[] = [
+    { entity: { eid: ids[0] }, bug: { fault: 'held' }, authorship },
+    {
+      entity: { eid: ids[1] },
+      error: { bug: ids[0] },
+      exception: { type: 'Stalled', cause },
+      authorship,
+    },
+  ]
+  let read = (q: unknown) => {
+    let said = typeof q == 'string' ? q : stringify(q as Query)
+    return Promise.resolve(said.includes('error.bug') ? [rows[1]] : [rows[0]])
+  }
+  let g = {
+    vocab: boxVocab,
+    read,
+    get: () => Promise.resolve([rows[0]]),
+    address: (at: string[]) => Promise.resolve(new Map(at.map((x) => [x, x]))),
+    count: () => Promise.resolve(1),
+  } as unknown as Parameters<typeof bug>[0]
+  let shown = await bug(g, ids[0])
+  equal(shown.rows.map((b) => 'authorship' in b), [false, false])
+  equal((shown.rows[1].exception as { cause: string }).cause, cause)
 })
