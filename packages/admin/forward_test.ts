@@ -80,6 +80,7 @@ test('forwarding passes the house and the calls doors, which set what the whole 
       '/api/house?space=ann',
       '/api/operator-calls',
       '/api/speech-setup',
+      '/api/support-contracts?space=ann',
       NEWS,
     ]
   ) {
