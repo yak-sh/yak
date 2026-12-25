@@ -46,7 +46,8 @@ import {
   upgraded,
 } from './operator-calls.ts'
 import { SPACE } from './build-door.ts'
-import { bases, settled } from './operator-persona.ts'
+import { bases } from './operator-persona.ts'
+import { settled } from '@yaks/operator/operator-persona'
 import { keyed } from './platform-keys.ts'
 
 /** What a minute of a call on a provider's own line costs on the phone

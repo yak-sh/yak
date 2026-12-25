@@ -9,7 +9,7 @@ import { receive } from '@yaks/operator/operator-receive'
 import type { Bundle } from '@yaks/graph'
 import { settingsAt } from './build-door.ts'
 import { checked } from './operator-persona.ts'
-import type { Settings } from './operator-settings.ts'
+import type { Settings } from '@yaks/operator/operator-worn'
 import { CallError } from '@yaks/tools/errors'
 import { clock, test } from '@yaks/testing'
 import {

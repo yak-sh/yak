@@ -74,7 +74,7 @@ import {
   readingOf,
 } from '@yaks/operator/operator-reading'
 import type { Space } from '@yaks/platform/directory-types'
-import { type Settings, worn } from './operator-settings.ts'
+import { type Settings, worn } from '@yaks/operator/operator-worn'
 import type { Env } from './env.ts'
 import { type Who } from './session.ts'
 import { acting, asCaller, type Calls, vouched } from '@yaks/platform/caller'

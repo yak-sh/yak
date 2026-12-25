@@ -343,7 +343,7 @@ export let operatorApi = (
       if (!read?.person || !space || settingsSpace(asked) != space) return []
       let [{ personaFor }, { settingsIn }] = await Promise.all([
         import('@yaks/operator/operator-model'),
-        import('./operator-persona.ts'),
+        import('@yaks/operator/operator-persona'),
       ])
       persona = personaFor(space)
       let settings = choices

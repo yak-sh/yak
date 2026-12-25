@@ -38,7 +38,7 @@ import { directory } from './directory.ts'
 import { onceRead, restart, type Restartable } from '@yaks/directory/running'
 import * as dirPart from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
-import type { Settings } from './operator-settings.ts'
+import type { Settings } from '@yaks/operator/operator-worn'
 import type { Env } from './env.ts'
 import { caught, refusing, stopped } from '@yaks/workerd/defects'
 import { refuse } from '@yaks/api/refuse'
@@ -1009,7 +1009,10 @@ export class Builder extends Durable {
       )
     }
     if (new URL(request.url).pathname == '/operator/settings') {
-      let { bases, setting } = await import('./operator-persona.ts')
+      let { bases } = await import('./operator-persona.ts')
+      let { setting } = await import(
+        '@yaks/operator/operator-persona'
+      )
       let { set } = await request.json() as { set?: Settings }
       let dir = directory({
         fetch: (req: Request) => dirPart.fetch(req, this.#env),
@@ -1275,9 +1278,10 @@ export class Builder extends Durable {
         let door = operatorApi(store, this.#ctx, {
           talks: this.#frames.talks,
           settings: async (eid) => {
-            let [space, { held, heldBases }, { choicesFor }] = await Promise
+            let [space, { held }, { heldBases }, { choicesFor }] = await Promise
               .all([
                 dirPart.directoryAt(this.#env).at(eid),
+                import('@yaks/operator/operator-persona'),
                 import('./operator-persona.ts'),
                 import('./operator-settings.ts'),
               ])

@@ -5870,6 +5870,9 @@ importers:
       '@yaks/workflow':
         specifier: 0.2.43
         version: link:../workflow
+      '@yaks/yaml':
+        specifier: 0.2.43
+        version: link:../yaml
       lucide:
         specifier: 1.31.0
         version: 1.31.0

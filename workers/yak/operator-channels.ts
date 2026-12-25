@@ -2428,7 +2428,9 @@ export let handleChannels = (
     // copied to its space's directory row, which the platform reads it off,
     // and its chat bots go by it in each server (chat.ts `renamed`).
     operator_named: async (event) => {
-      let { named } = await import('./operator-persona.ts')
+      let { named } = await import(
+        '@yaks/operator/operator-persona'
+      )
       let [row] = await g.get([event.entity.eid])
       let copy = named(row)
       if (!copy.length) return

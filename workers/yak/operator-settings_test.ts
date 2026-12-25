@@ -12,7 +12,9 @@ import { directoryOf } from './directory.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
 import { operating } from './operator-lent.ts'
-import { BASE, bases, held, setting } from './operator-persona.ts'
+import { bases } from './operator-persona.ts'
+import { BASE } from '@yaks/model/app-models'
+import { held, setting } from '@yaks/operator/operator-persona'
 import { KERNEL } from '@yaks/store/meta'
 import {
   DESIGN_MODEL,
