@@ -5,6 +5,7 @@
 import { denoListen } from '@yaks/api'
 import * as disk from '@yaks/file/io'
 import { artifactsAt } from '@yaks/file/blobs'
+import { resolvers } from '@yaks/fp'
 import type { Config, Options } from '@yaks/host'
 import { facetsOf, revealed, used } from '@yaks/host/config'
 import { hired } from '@yaks/host/hired'
@@ -53,6 +54,16 @@ export let worker = async (
   let report = reporter(config, { via: selfEid() }, version, { worker: name })
   let secret = lookup(vaultOf(dbOf(config)))
   let stop = new AbortController()
+  // Asked to end, it finishes the runs it holds: the store keeps its door open
+  // for their answers. The process exits once this settles, so it covers the
+  // socket's removal and the last reports too.
+  let gone = resolvers<void>()
+  let release = ending.hold({
+    drain: () => {
+      stop.abort()
+      return gone.promise
+    },
+  })
   let store = socketClient(door)
   let failed = (error: unknown, handler?: string) =>
     void report(error, { tags: handler ? { handler } : {} })
@@ -79,18 +90,9 @@ export let worker = async (
       { stays: config.workers?.[name].realtime, signal: stop.signal },
     )
     ring = going.ring
-    // Asked to end, it finishes the runs it holds: the store keeps its door
-    // open for their answers.
-    let release = ending.hold({
-      drain: () => {
-        stop.abort()
-        return going.done.catch(() => {})
-      },
-    })
     try {
       await going.done
     } finally {
-      release()
       await server.shutdown()
       await disk.remove(socket).catch((error) => {
         if (!(error instanceof disk.errors.NotFound)) throw error
@@ -100,7 +102,12 @@ export let worker = async (
     failed(error)
     throw error
   } finally {
-    await store.close()
-    await report.close()
+    try {
+      await store.close()
+      await report.close()
+    } finally {
+      release()
+      gone.resolve()
+    }
   }
 }
