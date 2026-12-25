@@ -7,6 +7,7 @@
  * import { assertEquals } from '@std/assert'
  * assertEquals(spaceHost({ APEX: 'yaks.fyi' }, 'ada'), 'ada.yaks.fyi')
  * assertEquals(url({}, '/login'), 'https://yaks.app/login')
+ * assertEquals(url(undefined, '/login'), 'https://yaks.app/login')
  * assertEquals(url({ ORIGIN: 'http://localhost:8787' }, '/x'), 'http://localhost:8787/x')
  * ```
  *
@@ -37,7 +38,7 @@ export type Host = {
 // Addresses belong to the deployment; the product is always called yaks.app.
 export let apex = (env: Host = {}) => env.APEX || PLATFORM
 export let spaceHost = (env: Host, space: string) => `${space}.${apex(env)}`
-export let url = (env: Host, path = '') =>
+export let url = (env: Host = {}, path = '') =>
   `${env.ORIGIN ?? `https://${apex(env)}`}${path}`
 /** Whether an address is on the apex. */
 export let onApex = (at: string, env: Host): boolean => {
