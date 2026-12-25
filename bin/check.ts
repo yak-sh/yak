@@ -10,9 +10,9 @@
 //
 // Types are checked as `deno task test` checks them: what the branch and
 // working changes reach (`check:types`). `--all` checks every module
-// (`check:types:all`), as main's CI does after the push: a change to a
-// package's exports has the compiler check most of the repository again,
-// close to a minute on the box.
+// (`check:types:all`). Main's CI runs this task without it, so it checks what
+// the push reaches: a change to a package's exports has the compiler check
+// most of the repository again, close to a minute on the box.
 //
 // `check:fmt` and `check:lint` skip what .gitignore names, the Worker's build
 // outputs among them. Deno reads a directory holding `.git`, even an empty

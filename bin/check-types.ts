@@ -57,7 +57,7 @@ import { type Info, type Project, project, relative } from './tsconfig.ts'
 import { type Boundary, platformConfig } from './check-platform.ts'
 import { incremental } from './check-incremental.ts'
 import { compiler } from './check-compiler.ts'
-import { compileIn, format } from './check-source.ts'
+import { check as compiled, format, pooled } from './check-source.ts'
 import { diagnostic, unavailable } from './check-imports.ts'
 import { backgroundCheck, onRunner } from './check-work.ts'
 import { preactImports, usesPreact } from './app-renderer.ts'
@@ -648,13 +648,14 @@ export let narrowed = async (changed: string[], s: Survey, all: string[]) => {
   let reach = [...new Set([...scope(s, all, changed), ...entries])]
   // A host's entry can be one Deno's program leaves out, as a conform.ts is.
   let info = await s.info([...new Set([...all, ...entries])])
+  let within = new Set(reach)
   let found = info && users(
     moved,
     info,
     text,
     `file://${CHECKOUT}/`,
     NEAR,
-    (f) => reach.includes(f),
+    (f) => within.has(f),
   )
   return found && { roots: reach.filter((f) => found.has(f)), added }
 }
@@ -826,9 +827,14 @@ let compile = compiler(async (args, env) => {
 
 // A check in this process. Its compiler keeps Go's own settings (`GO` is for
 // longer ones), which the API offers no way to change short of this process's
-// environment, and so that of everything it starts.
+// environment, and so that of everything it starts. The programs a change
+// reaches share one, since most of what each parses the others do too.
+let api = once(async () => {
+  let { API } = await import('typescript-native/unstable/async')
+  return pooled(() => new API({ cwd: CHECKOUT }))
+})
 let here = async ([config, ...roots]: string[]) => {
-  let { found } = await compileIn(CHECKOUT, config, roots)
+  let { found } = await compiled((await api())(), config, roots)
   return {
     success: !found.length,
     out: found.map((d) => format(d, undefined, CHECKOUT)).join('\n'),

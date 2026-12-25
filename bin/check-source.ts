@@ -118,6 +118,26 @@ export let format = (
   }): error TS${d.code}: ${message(d)}`
 }
 
+/** One compiler for the checks running at once: each takes it as its own, it
+ * parses what their programs share only once, and the last to close it ends
+ * it. */
+export let pooled = (make: () => API): () => API => {
+  let held: API | undefined
+  let users = 0
+  return () => {
+    let api = held ??= make()
+    users++
+    return {
+      updateSnapshot: (params) => api.updateSnapshot(params),
+      close: async () => {
+        if (--users) return
+        held = undefined
+        await api.close()
+      },
+    }
+  }
+}
+
 /** `check` under a native compiler of its own, started in `cwd`. */
 export let compileIn = async (
   cwd: string,

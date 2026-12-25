@@ -1,8 +1,8 @@
 # Publish the @yaks/* family to JSR.
 #
 # A tag v* publishes the release bin/release.ts cut. Main's CI already
-# validates publication through `deno task check:types --all`, including the
-# package-local Deno settings and public types, after each push.
+# validates publication through `deno task check:types` after each push, for
+# what the push reaches, including package-local Deno settings and public types.
 #
 # JSR trusts GitHub's OIDC identity (`id-token: write`) for packages linked to
 # this repository. The release agent registers and links them with

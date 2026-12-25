@@ -1,6 +1,13 @@
 import { equal, test, throws } from '@yaks/testing'
 import type { Diagnostic } from 'typescript-native/unstable/async'
-import { check, diagnostics, format, type Program } from './check-source.ts'
+import {
+  type API,
+  check,
+  diagnostics,
+  format,
+  pooled,
+  type Program,
+} from './check-source.ts'
 
 let error = (code: number, fileName?: string, pos = 0): Diagnostic => ({
   code,
@@ -163,4 +170,26 @@ test('native diagnostic positions count UTF-16 characters across non-ASCII text'
   let text = "// 🐂 café\nlet café = '🐂'; let count: number = café\n"
   let d = error(2322, '/c/a.ts', text.indexOf('count'))
   equal(format(d, () => text, '/c'), 'a.ts(2,22): error TS2322: failure 2322')
+})
+
+test('checks running at once share a compiler, which the last one closes', async () => {
+  let made = 0, closed = 0
+  let take = pooled((): API => {
+    made++
+    return {
+      updateSnapshot: () =>
+        Promise.resolve({ getProject: () => ({ program: rig().program }) }),
+      close: () => {
+        closed++
+        return Promise.resolve()
+      },
+    }
+  })
+  let a = take(), b = take()
+  await a.close()
+  equal([made, closed], [1, 0])
+  await b.close()
+  equal([made, closed], [1, 1])
+  await take().close()
+  equal([made, closed], [2, 2])
 })

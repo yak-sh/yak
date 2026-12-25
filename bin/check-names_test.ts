@@ -17,6 +17,8 @@ let files: Record<string, string> = {
   'typed.ts': "export let t: import('./a.ts').A = { n: 1 }",
   'later.ts': "let m = await import('./a.ts')\nm.z()",
   'other.ts': "import { z } from './a.ts'\nz()",
+  'named.ts': "import * as a from './a.ts'\nexport { a }",
+  'far.ts': "import { a } from './named.ts'\na.z()",
 }
 let info = {
   redirects: {},
@@ -39,6 +41,7 @@ test('a retyped declaration reaches what names it, or a signature saying it', ()
     'b.ts',
     'c.ts',
     'd.ts',
+    'far.ts',
     'inside.ts',
     'later.ts',
     'mod.ts',
@@ -48,7 +51,25 @@ test('a retyped declaration reaches what names it, or a signature saying it', ()
 
 test('an importer of other names is not reached', () => {
   equal(reached([]), ['a.ts'])
-  equal(reached(['z']), ['a.ts', 'later.ts', 'other.ts', 'whole.ts'])
+  equal(reached(['z']), [
+    'a.ts',
+    'far.ts',
+    'later.ts',
+    'other.ts',
+    'whole.ts',
+  ])
+})
+
+test('a name is followed only toward a module the check covers', () => {
+  let found = users(
+    { 'a.ts': ['A'] },
+    info,
+    (p) => files[p],
+    base,
+    Infinity,
+    (p) => p == 'inside.ts',
+  )
+  equal([...found!].sort(), ['a.ts', 'b.ts', 'inside.ts'])
 })
 
 test('a name used past what a check takes on narrows nothing', () => {

@@ -288,7 +288,8 @@ let follow = (m: Module, tainted: Set<string>) => {
       for (let name of u.exports) exports.add(name)
     }
     for (let { local, as } of m.listed) {
-      if (tainted.has(local)) exports.add(as)
+      // A namespace is passed on whole, as `*a`.
+      if (tainted.has(local) || tainted.has(`*${local}`)) exports.add(as)
     }
     grew = tainted.size + exports.size > size
   }
@@ -351,8 +352,9 @@ let takes = (source: string, name: string, specs: string[]) =>
  * The modules, by path under `base`, that the `retyped` names of each module
  * can fail: those modules, and each naming one of the names or a declaration
  * whose surface says it, as `info` resolved their imports and `text` reads
- * them. Undefined where one reaches a global, or once more than `most` of them
- * are ones the check `takes` on: a name used that widely narrows little, and
+ * them. A name is followed only through modules a `wanted` one imports, since
+ * no other leads to one. Undefined where one reaches a global, or once more than
+ * `most` wanted ones use them: a name used that widely narrows little, and
  * reading every user of it takes longer than checking them.
  */
 export let users = (
@@ -379,6 +381,13 @@ export let users = (
     resolved.set(m.specifier, to)
   }
   let path = (url: string) => decodeURIComponent(url.slice(base.length))
+  // The wanted modules and all they import, the only ways to one.
+  let toward = new Set(
+    [...resolved.keys()].filter((u) => u.startsWith(base) && wanted(path(u))),
+  )
+  for (let u of toward) {
+    for (let to of resolved.get(u)?.values() ?? []) toward.add(to)
+  }
   let sources = new Map<string, string>()
   let source = (url: string) => {
     let s = sources.get(url)
@@ -411,7 +420,7 @@ export let users = (
   }
   for (let [url, name] of go) {
     for (let at of importers.get(url) ?? []) {
-      if (!at.startsWith(base)) continue
+      if (!at.startsWith(base) || !toward.has(at)) continue
       let specs = [...resolved.get(at)!].flatMap(([spec, to]) =>
         to == url ? [spec] : []
       )
