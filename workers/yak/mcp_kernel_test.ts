@@ -25,6 +25,11 @@ import {
 } from './probe.ts'
 import { exports as loopback } from 'cloudflare:workers'
 import type { Bundle } from '@yaks/graph'
+import { parseHTML } from 'linkedom'
+import { INVITE_PANE, INVITE_TAB } from '@yaks/dashboard/site-nav'
+import { INVITE_PAGE, inviteOf } from '@yaks/dashboard/account-rows'
+import { paneAddress } from '@yaks/friends/friends-pane'
+import { personRows } from './side.ts'
 import { seal } from '@yaks/platform/seal'
 import { line } from '@yaks/query'
 import { evaluate } from '../../packages/code-mode/testing.ts'
@@ -620,4 +625,92 @@ test('an injected space admits no stranger to an app', async () => {
     )
   }
   assertStringIncludes(await agent.tool('app_list'), 'notes')
+})
+
+test('a grant follows its space through a rename, at every door', async () => {
+  let slug = unique('grant-rename')
+  let moved = `${slug}-moved`, spare = `${slug}-other`
+  let owner = await seed(k, [{ slug, apps: [] }, { slug: spare, apps: [] }])
+  let person = connector(k, owner.cookie)
+  for (let space of [slug, spare]) {
+    await person.tool('app_new', {
+      space,
+      slug: 'private',
+      title: space,
+      access: 'private',
+    })
+  }
+  let said = await person.tool('grant', { space: slug })
+  let token = /^yak login (\S+)$/m.exec(said)![1]
+  let cli = connector(k, undefined, token)
+  await person.tool('space_set', { space: slug, slug: moved })
+  await person.tool('space_set', { space: spare, slug })
+
+  assertStringIncludes(await cli.tool('app_list', { space: moved }), moved)
+  await assertRejects(
+    () => cli.tool('app_list', { space: slug }),
+    Error,
+    `no space ${slug}`,
+  )
+  let own = await cli.tool('app_list')
+  assertStringIncludes(own, moved)
+  assertEquals(own.includes(`${slug}.yaks.app`), false)
+
+  let status = async (
+    host: string,
+    path: string,
+    headers: Record<string, string> = {},
+  ) => {
+    let res = await k.at(host, path, {
+      headers: { authorization: `Bearer ${token}`, ...headers },
+    })
+    await res.body?.cancel()
+    return res.status
+  }
+  let git = '/private.git/info/refs?service=git-upload-pack'
+  let clone = {
+    authorization: `Basic ${btoa(`x:${token}`)}`,
+    'git-protocol': 'version=2',
+  }
+  assertEquals(
+    [
+      await status(`${moved}.yaks.app`, '/private/api/query?.doc'),
+      await status(`${slug}.yaks.app`, '/private/api/query?.doc'),
+      await status('yaks.app', `/manage/${slug}/operator?browser=1`, {
+        upgrade: 'websocket',
+      }),
+      await status(`${moved}.yaks.app`, git, clone),
+      await status(`${slug}.yaks.app`, git, clone),
+    ],
+    [200, 401, 403, 200, 403],
+  )
+  let app = await k.at('yaks.app', '/api/app?app=private', {
+    headers: { authorization: `Bearer ${token}` },
+  })
+  assertEquals((await app.json()).app, `${moved}/private`)
+})
+
+test('the invite address opens the gift pane, with one invite link', async () => {
+  let person = await signIn(k)
+  let open = (path: string) =>
+    k.at('yaks.app', path, { headers: { cookie: person.cookie } })
+  let invite = managePath('invite')
+  let own = (await k.dir.own(person.person))!
+  let address = new URL(
+    dashboardPath(own.slug) + paneAddress(INVITE_TAB),
+    'https://yaks.app',
+  )
+  let answer = await open(invite)
+  assertEquals(answer.status, 302)
+  assertEquals(answer.headers.get('location'), address.href)
+  let page = parseHTML(await (await open(address.pathname)).text()).document
+  let action = page.querySelector(`.Dash_Invite a.Button[href="${invite}"]`)
+  assertEquals(action?.textContent, 'Invite a friend')
+  assertEquals(action?.getAttribute('aria-controls'), INVITE_PANE)
+  assert(page.getElementById(INVITE_PANE))
+  let link = async () =>
+    inviteOf(await personRows(k.dir, person.person, INVITE_PAGE, k.env))?.link
+  let first = await link()
+  assert(first?.startsWith('https://yaks.app/i/'))
+  assertEquals(await link(), first)
 })
