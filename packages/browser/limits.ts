@@ -13,12 +13,14 @@ export let PREVIEW_VIEW = {
 
 export let PREVIEW_STEPS = 6
 export let PREVIEW_WAIT_EXAMPLE = 500
-let waitRange = `${PREVIEW_WAIT.minimum}–${PREVIEW_WAIT.maximum} ms`
+export let PREVIEW_WAIT_SPAN =
+  `${PREVIEW_WAIT.minimum}–${PREVIEW_WAIT.maximum} ms`
 export let PREVIEW_WAIT_RANGE =
-  `A wait step takes ${waitRange} in whole numbers.`
-let capped = `Longer waits are capped at ${PREVIEW_WAIT.maximum} ms.`
+  `A wait step takes ${PREVIEW_WAIT_SPAN} in whole numbers.`
+export let PREVIEW_WAIT_CAPPED =
+  `Longer waits are capped at ${PREVIEW_WAIT.maximum} ms.`
 export let PREVIEW_WAIT_HELP = PREVIEW_WAIT_RANGE +
-  ` ${capped} For example, {"wait": ${PREVIEW_WAIT_EXAMPLE}} pauses for half a second.`
+  ` ${PREVIEW_WAIT_CAPPED} For example, {"wait": ${PREVIEW_WAIT_EXAMPLE}} pauses for half a second.`
 export let PREVIEW_STEPS_HELP = `steps takes 0–${PREVIEW_STEPS} actions.`
 
 export let RENDER = 15_000

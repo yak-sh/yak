@@ -19,7 +19,9 @@ import {
   PREVIEW_STEPS,
   PREVIEW_STEPS_HELP,
   PREVIEW_WAIT,
+  PREVIEW_WAIT_CAPPED,
   PREVIEW_WAIT_HELP,
+  PREVIEW_WAIT_SPAN,
   QUIET,
   RENDER,
   STEP,
@@ -197,8 +199,10 @@ export let previewDelay = (value: unknown, at = 'wait'): number => {
   }
   throw new CallError(
     'arguments',
-    `${at} takes ${waitRange} in whole numbers.`,
-    `You sent ${String(JSON.stringify(value)).slice(0, 200)}. ${capped}`,
+    `${at} takes ${PREVIEW_WAIT_SPAN} in whole numbers.`,
+    `You sent ${
+      String(JSON.stringify(value)).slice(0, 200)
+    }. ${PREVIEW_WAIT_CAPPED}`,
   )
 }
 
