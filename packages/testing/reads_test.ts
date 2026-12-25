@@ -1,9 +1,9 @@
 import { readFile } from '@yaks/file/io'
 import { importing } from '@yaks/fp/imports'
 import { equal, test, throws } from './mod.ts'
-import { observe } from './reads.ts'
+import { inherited, observe } from './reads.ts'
 import { affected } from './choose.ts'
-import { proof, survey } from './deps.ts'
+import { proof, type Survey, survey } from './deps.ts'
 
 let dir = Deno.makeTempDirSync({ prefix: 'yaks-reads-' })
 let fixture = `${dir}/fixture.json`
@@ -45,6 +45,67 @@ asking.mark('two_test.ts')
 await caller.go()
 let asked = asking.reads()
 asking.close()
+
+// A module that keeps what it loaded its own way, so only the first file to ask
+// it makes the `import()`.
+let root = await Deno.realPath(dir)
+let file = (name: string) => new URL(`file://${root}/${name}`).href
+Deno.writeTextFileSync(at('kept.ts'), 'export let k = 1')
+Deno.writeTextFileSync(
+  at('memo.ts'),
+  `let held = new Map()
+export let get = () => {
+  if (!held.has('k')) held.set('k', import('./kept.ts'))
+  return held.get('k')
+}`,
+)
+Deno.writeTextFileSync(at('user.ts'), "export { get } from './memo.ts'")
+let sharing = observe(root)
+let user = await import(file('user.ts'))
+sharing.mark('first_test.ts')
+await user.get()
+sharing.mark('second_test.ts')
+await user.get()
+sharing.mark('other_test.ts')
+let shared = sharing.reads()
+let sharedAsks = sharing.asks()
+sharing.close()
+// The graph deno would say of them, each test importing what its name says.
+let imports = {
+  'first_test.ts': ['user.ts'],
+  'second_test.ts': ['user.ts'],
+  'other_test.ts': [],
+  'user.ts': ['memo.ts'],
+  'memo.ts': [],
+  'kept.ts': [],
+}
+let cwd = Deno.cwd()
+let graphed: Survey
+Deno.chdir(root)
+try {
+  for (let [name, to] of Object.entries(imports)) {
+    if (name.endsWith('_test.ts')) {
+      Deno.writeTextFileSync(name, to.map((t) => `import './${t}'`).join('\n'))
+    }
+  }
+  graphed = (await survey(
+    Object.keys(imports),
+    () =>
+      Promise.resolve({
+        redirects: {},
+        modules: Object.entries(imports).map(([name, to]) => ({
+          specifier: file(name),
+          dependencies: to.map((t) => ({
+            specifier: `./${t}`,
+            code: { specifier: file(t) },
+          })),
+        })),
+      }),
+  ))!
+} finally {
+  Deno.chdir(cwd)
+}
+
 let fixtureSurvey = (await survey(
   [fixture],
   () => Promise.resolve({ modules: [], redirects: {} }),
@@ -80,6 +141,16 @@ test('computed and cached module loads retain dependency paths for both consumer
 test('a module asked for by import() is recorded for each file that asks', () => {
   equal(asked.get('one_test.ts'), ['caller.ts', 'subject.ts'])
   equal(asked.get('two_test.ts'), ['subject.ts'])
+})
+
+test("what one file made a module keep is a later user's dependency too", () => {
+  let depends = inherited(shared, sharedAsks, graphed.loaders)
+  let chosen = (name: string) =>
+    affected(graphed, [name], [], ['kept.ts'], depends(name), graphed, true)
+  equal(shared.get('second_test.ts'), [])
+  equal(chosen('first_test.ts'), true)
+  equal(chosen('second_test.ts'), true)
+  equal(chosen('other_test.ts'), false)
 })
 
 test('an observed fixture edit invalidates its pass and selects its consumer', () => {

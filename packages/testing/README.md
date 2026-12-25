@@ -368,7 +368,7 @@ produces no permission audit and never observes FFI calls. The pass record is
 `$XDG_CACHE_HOME/yak/tests-passed.log`, or `~/.cache/yak/tests-passed.log` when
 `XDG_CACHE_HOME` is unset, a proof a line, shared by checkouts on the machine: a
 run appends its own passes, so runs at once keep each other's. What each file
-read as it last passed is kept beside it in `tests-reads-v2.json`, reading
+read as it last passed is kept beside it in `tests-reads-v3.json`, reading
 nothing included. Each checkout keeps its own stores under `yak/checkouts/`
 (`stores` from `@yaks/testing/kept`), since checkouts differ: what deno says
 each module imports, in `graph-v4.json` by the module's import lines
@@ -414,10 +414,14 @@ files with no distance if budget remains. The runner counts deferred files as
 Running a file follows its static imports and the modules recorded for it, so a
 change behind an `import()` it never made does not select it. A file with no
 record follows every `import()`. So does a module another names with `new URL`,
-which a subprocess or worker may run, and an `import()` a runtime makes once: a
-top-level one, or one kept with `??=` or `once`. A loader that keeps a module
-behind a call of its own says so on each hit, with `imported` from
-`@yaks/fp/imports`.
+which a subprocess or worker may run.
+
+A runtime's files share its modules, so a module that keeps what an `import()`
+gave it makes that call for the first file alone. A file is therefore recorded
+with what it was seen to ask for, and with what any module it loads had already
+asked for in its runtime (`inherited` in `reads.ts`). A loader that keeps a
+module for callers that never load the loader itself says so on each hit, with
+`imported` from `@yaks/fp/imports`.
 
 In this repository, `deno task test` chooses what runs before it starts
 anything, then starts one runner runtime for each platform holding a file that

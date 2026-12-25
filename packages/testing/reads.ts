@@ -46,8 +46,11 @@ export let loads = (source: string): Set<string> =>
 
 // Every module asked for by `import()`, one already loaded too: the resolver
 // sees each. It sees static imports as well, which the parent's source says,
-// and the graph already holds.
-let watchAsked = (listener: (url: string) => void): () => void => {
+// and the graph already holds. A page's example is the runner's file, in no
+// graph, so what it imports is all the page's to keep.
+let watchAsked = (
+  listener: (url: string, parent: string) => void,
+): () => void => {
   let parents = new Map<string, Set<string>>()
   let statics = (parent = '') => {
     if (!parents.has(parent)) {
@@ -65,19 +68,82 @@ let watchAsked = (listener: (url: string) => void): () => void => {
       // What an installed package holds is the lockfile's to say.
       if (
         to.url.startsWith('file:') && !to.url.includes('/node_modules/') &&
-        !statics(context.parentURL).has(specifier)
-      ) listener(to.url)
+        (written(basename(context.parentURL ?? '')) ||
+          !statics(context.parentURL).has(specifier))
+      ) listener(to.url, context.parentURL ?? '')
       return to
     },
   })
   return () => hooks.deregister()
 }
 
-/** Observe only reads, retaining one path per file. Restore the runtime's doors
- * after the run; wrappers preserve arguments, receiver, result and exceptions. */
+/** A module's code asked for another as the runtime ran: `from` the module
+ * holding the `import()`, or the call into @yaks/fp/imports ('' where the
+ * stack names none), `to` what it asked for, and `at` the place among the
+ * files marked of the one first seen asking (-1 before any). */
+export type Ask = { from: string; to: string; at: number }
+
+/** What a file depends on: what it was seen to read, and what it may have used
+ * without asking. A runtime's files share every module that keeps what it
+ * loaded, so a later file gets that module asking nothing: a file that loads
+ * the asker has what was asked for before it ran, and what that asked for in
+ * turn. `above` answers the paths that load a module statically, itself among
+ * them. */
+export let inherited = (
+  reads: Map<string, string[]>,
+  asks: Ask[],
+  above: (module: string) => Set<string>,
+): (file: string) => string[] => {
+  let order = [...reads.keys()]
+  let loaders = new Map<string, Set<string>>()
+  let loading = (from: string) => {
+    if (!loaders.has(from)) loaders.set(from, above(from))
+    return loaders.get(from)!
+  }
+  return (file) => {
+    let got = new Set(reads.get(file))
+    let at = order.indexOf(file)
+    let left = asks.filter((a) => a.at < at)
+    for (;;) {
+      left = left.filter((a) => !got.has(a.to))
+      let roots = [file, ...got]
+      let held = new Map<string, boolean>()
+      let has = (from: string) => {
+        if (!held.has(from)) {
+          let set = from ? loading(from) : undefined
+          held.set(from, !set || roots.some((r) => set.has(r)))
+        }
+        return held.get(from)!
+      }
+      let more = left.filter((a) => has(a.from))
+      if (!more.length) break
+      for (let a of more) got.add(a.to)
+    }
+    got.delete(file)
+    return [...got].sort()
+  }
+}
+
+// The one module that loads for its callers, and says so itself.
+let DOOR = import.meta.resolve('@yaks/fp/imports')
+let OWN = new Set([
+  DOOR,
+  ...['./main.ts', './load.ts'].map((m) => new URL(m, import.meta.url).href),
+])
+
+// The module that called into the door: the first on the stack that is neither
+// it nor this one.
+let caller = () =>
+  new Error().stack?.match(/file:\/\/[^\s():]+/g)
+    ?.find((url) => url != DOOR && url != import.meta.url)
+
+/** Observe reads and loads, retaining one path per file. Restore the runtime's
+ * doors after the run; wrappers preserve arguments, receiver, result and
+ * exceptions. */
 export let observe = (root: string = system.cwd()): {
   mark: (name: string) => void
   reads: () => Map<string, string[]>
+  asks: () => Ask[]
   close: () => void
 } => {
   let out = new Map<string, Set<string>>()
@@ -89,6 +155,15 @@ export let observe = (root: string = system.cwd()): {
     if (typeof value != 'string') return
     let p = path(value, root)
     if (p && p != file) current.add(p)
+  }
+  let asked = new Map<string, Ask>()
+  let at = -1
+  let ask = (from: string, url: string) => {
+    record(url)
+    let to = path(url, root)
+    if (!to) return
+    let key = `${from}\0${to}`
+    if (!asked.has(key)) asked.set(key, { from, to, at })
   }
   let names = [
     'readFile',
@@ -127,16 +202,28 @@ export let observe = (root: string = system.cwd()): {
   })
   let offFile = watchReads(record)
   let off = watchImports((specifier) => {
-    if (specifier.startsWith('file:')) record(specifier)
+    if (!specifier.startsWith('file:')) return
+    let by = caller()
+    ask(by ? path(by, root) ?? '' : '', specifier)
   })
-  let offAsked = watchAsked(record)
+  // The door's own `import()` is said by its callers above, the runner loads
+  // files to run them and keeps none for another, and a parent that is no file
+  // of this checkout is in no graph: each records the file alone.
+  let offAsked = watchAsked((url, parent) => {
+    let from = !OWN.has(parent) && parent.startsWith('file:')
+      ? path(parent, root)
+      : undefined
+    from ? ask(from, url) : record(url)
+  })
   return {
     mark: (name: string) => {
       file = name
       current = out.get(file) ?? new Set()
       out.set(file, current)
+      at = [...out.keys()].indexOf(file)
     },
     reads: () => new Map([...out].map(([f, paths]) => [f, [...paths].sort()])),
+    asks: () => [...asked.values()],
     close: () => {
       off()
       offAsked()

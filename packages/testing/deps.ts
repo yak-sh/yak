@@ -22,7 +22,7 @@ import { type Info, modules } from '@yaks/process/modules'
 import { createHash } from 'node:crypto'
 import { dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { once as lazy } from '@yaks/fp'
+import { once } from '@yaks/fp'
 import { written } from './find.ts'
 import {
   append,
@@ -650,29 +650,6 @@ export let named = (
   ]
 }
 
-// A literal `import()` a runtime makes only for the first file that needs it:
-// a module's own top-level `await`, or one it keeps (`??=`, `once`). The
-// record of what a later file asks for never holds it (./reads.ts).
-let ONCE =
-  /(?:^(?:let|const|export|await|\})(?:(?!=>)[^\n])*?(?:\bawait\s+|=\s*)|(?:\?\?|\|\|)=[\s(]*(?:await\s+)?|\bonce\(\s*(?:async\s*)?\(\)\s*=>\s*)import\(\s*(['"])([^'"\n]+)\1/gm
-
-/// once("let { a } = await import('./a.ts')") -> ['./a.ts']
-/// once("let {\n  a,\n} = await import(\n  './a.ts'\n)") -> ['./a.ts']
-/// once("let load = () => made ??= import('./a.ts')") -> ['./a.ts']
-/// once("let site = once(() => import('./a.ts'))") -> ['./a.ts']
-/// once("worded ??= (await import('./a.ts')).text") -> ['./a.ts']
-/// once("let loading = import('./a.ts')") -> ['./a.ts']
-/// once("let load = () => import('./a.ts')") -> []
-/// once("let load = async () => await import('./a.ts')") -> []
-/// once("let load = async () => {\n  await import('./a.ts')\n}") -> []
-/** The specifiers a module imports by an `import()` that runs once in a
- * runtime (`ONCE`), so they load with it as a static import does. */
-export let once = (source: string): string[] =>
-  // Most files hold no import() at all, which is far cheaper to say.
-  source.includes('import(')
-    ? Array.from(source.matchAll(ONCE), (m) => m[2])
-    : []
-
 /** What a path holds now: a file's bytes, a directory's listing (each entry's
  * name, a directory's ending in `/`, but for what the runner writes beside a
  * page while it is keyed or loads), or nothing. A directory a module only
@@ -790,6 +767,8 @@ export type Survey = {
   said: Bytes
   of: (path: string, runtime?: boolean) => Promise<string>
   loads: (path: string) => Promise<string>
+  // The paths loading a module as they load, itself among them.
+  loaders: (module: string) => Set<string>
   next: (path: string, runtime?: boolean) => string[]
   reaches: (
     roots: string[],
@@ -811,11 +790,10 @@ export type Survey = {
 export const WIDE = 200
 
 // What `survey` keeps of a file: its digest, the files it names, what it
-// imports once (`once`), and what decides its imports (`said`).
+// and what decides its imports (`said`).
 type Fact = {
   digest: string
   names: string[]
-  once: string[]
   imports: string
 }
 
@@ -844,7 +822,6 @@ export let survey = async (
   let bare = (digest: string, imports = digest): Fact => ({
     digest,
     names: [],
-    once: [],
     imports,
   })
   let look = (path: string): Promise<Fact> => {
@@ -870,7 +847,6 @@ export let survey = async (
       return {
         digest,
         names: named(text, path, where),
-        once: once(text),
         imports: hex(importing(text)),
       }
     }))
@@ -902,14 +878,14 @@ export let survey = async (
   let own = new Map<string, string>()
   for (let m of local) {
     let path = rel(m.specifier)
-    let { digest: d, names, once: kept } = await fact(path)
+    let { digest: d, names } = await fact(path)
     own.set(m.specifier, `${path} ${d}`)
     let deps = (m.dependencies ?? []).flatMap((d) =>
       [d.code?.specifier, d.type?.specifier].flatMap((specifier) =>
         specifier
           ? [{
             to: at(specifier),
-            asked: d.isDynamic && !kept.includes(d.specifier!),
+            asked: d.isDynamic,
             typed: specifier != d.code?.specifier,
           }]
           : []
@@ -949,8 +925,8 @@ export let survey = async (
   known.save((path) => !facts.has(path))
   let mine = (n: string) => own.get(n) ?? n
   // Sealed when first asked: a survey asked only what reaches what never is.
-  let seals = lazy(() => seal(next, mine))
-  let executed = lazy(() =>
+  let seals = once(() => seal(next, mine))
+  let executed = once(() =>
     seal(new Map([...next].map(([n]) => [n, runtime.get(n) ?? []])), mine)
   )
   let held = new Map<string, Promise<string>>()
@@ -1081,6 +1057,20 @@ export let survey = async (
       }
       return Promise.resolve(hex([...reached].map(mine).sort().join('\n')))
     },
+    loaders: (module) => {
+      let edges = incoming(still)
+      let reached = new Set<string>()
+      let visit = changedNodes([module])
+      while (visit.length) {
+        let node = visit.pop()!
+        if (reached.has(node)) continue
+        reached.add(node)
+        visit.push(...edges.get(node) ?? [])
+      }
+      return new Set(
+        [...reached].map((n) => n.startsWith('file:') ? rel(n) : n),
+      )
+    },
     reaches: (roots, changed, loaded = false, run = false) => {
       let reached = closure(changed, loaded, run)
       return roots.some((p) => reached.has(p) || reached.has(at(url(p))))
@@ -1196,7 +1186,7 @@ export let proof = async (
 export let STORE: string = `${cache}/yak/tests-passed.log`
 
 /** Where what each file read as it last passed is kept, beside them. */
-export let READS: string = `${cache}/yak/tests-reads-v2.json`
+export let READS: string = `${cache}/yak/tests-reads-v3.json`
 
 // Enough passes for every file of many checkouts; the oldest go first.
 let KEEP = 100_000

@@ -409,7 +409,6 @@ test('relevance includes type-only consumers', () => {
 })
 
 write('lazy.ts', "export let go = () => import('./subject.ts')")
-write('kept.ts', "let held = () => made ??= import('./subject.ts')")
 write('named_test.ts', "new URL('./lazy.ts', import.meta.url)")
 let loads = (table: Record<string, [string, boolean?][]>) => () =>
   Promise.resolve({
@@ -424,10 +423,9 @@ let loads = (table: Record<string, [string, boolean?][]>) => () =>
     redirects: {},
   })
 let lazy = (await survey(
-  [at('lazy.ts'), at('kept.ts'), at('named_test.ts')],
+  [at('lazy.ts'), at('named_test.ts')],
   loads({
     'lazy.ts': [['subject.ts', true]],
-    'kept.ts': [['subject.ts', true]],
     'named_test.ts': [],
     'subject.ts': [],
   }),
@@ -443,8 +441,7 @@ test('an import() reaches a file that asked for it, or has no record', () => {
   equal(runs('lazy.ts', [at('subject.ts')]), true)
 })
 
-test('an import() kept for the runtime, or in a module a file names, always counts', () => {
-  equal(runs('kept.ts', []), true)
+test('an import() in a module a file names always counts', () => {
   equal(runs('named_test.ts', []), true)
 })
 

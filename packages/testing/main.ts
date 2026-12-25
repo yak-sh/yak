@@ -49,7 +49,7 @@ import { drive } from './drive.ts'
 import { FACTS, LOADS, note, proof, remember, survey, tally } from './deps.ts'
 import { discover, tested } from './find.ts'
 import { examples } from './load.ts'
-import { observe } from './reads.ts'
+import { inherited, observe } from './reads.ts'
 import { among, type Outcome, release, summary, timed } from './run.ts'
 import { collect, from, type Test, test } from './suite.ts'
 import { tick } from './wait.ts'
@@ -215,26 +215,37 @@ tally(
   LOADS,
 )
 let seen = observation.reads()
+let asks = observation.asks()
 observation.close()
-let read = (p: string) => seen && (seen.get(p) ?? [])
 let s = await survey(
   [
-    ...new Set(passing.flatMap((p) => read(p) ?? []).filter(code)),
+    ...new Set([
+      ...passing,
+      ...passing.flatMap((p) => seen.get(p) ?? []),
+      ...asks.map((a) => a.to),
+    ].filter(code)),
   ],
   undefined,
   FACTS,
 )
+// What each file depends on: what it read, and what it may have been given by a
+// module an earlier file of this runtime loaded it through.
+let depends = s && inherited(seen, asks, s.loaders)
+let read = new Map(depends ? passing.map((p) => [p, depends(p)]) : [])
 let remembered: Record<string, string> = s
   ? Object.fromEntries(
     await Promise.all(
-      passing.map(async (p) => [p, await proof(s, key.get(p)!, read(p), true)]),
+      passing.map(async (p) => [
+        p,
+        await proof(s, key.get(p)!, read.get(p), true),
+      ]),
     ),
   )
   : {}
 remember(Object.values(remembered))
-if (seen && s) {
+if (s) {
   note(
-    Object.fromEntries(passing.map((p) => [p, read(p)!])),
+    Object.fromEntries(read),
     undefined,
     Object.fromEntries(passing.map((p) => [p, key.get(p)!])),
   )
